@@ -23,7 +23,7 @@ directions. Pairs with the owned station task `20261124-110113`.
 - Factions at war are not part of this task.
 
 ## Agent findings
-- Parked hulls and escort slots: `crates/nova_world_base/src/parked_hulls.rs`,
+- Parked hulls and escort slots: `crates/nova_scenario/src/objects/parked_hulls.rs`,
   two escort slots (`web/src/wiki/interface.md:249-274`).
 - Sector ships are generated per sector (`sector_ships.rs`); frozen
   sectors hold no live AI.
@@ -35,3 +35,20 @@ directions. Pairs with the owned station task `20261124-110113`.
 - Station workers fly mining and trade runs that change station stock.
 - A bought station hands its ships to the player.
 - A playable example shows a station's fleet at work.
+
+## Agent findings (design pass 2026-11-24)
+- Design page: `tasks/20261124-110113/DESIGN-owned-stations.html` (proposed, not approved).
+- No AI mining exists; only player input holds a beam
+  (`crates/nova_ship/src/input/player/mod.rs:167-169`). No A-to-B trade
+  run exists; visits dock at the nearest station only
+  (`crates/nova_world_base/src/station_visits.rs:81-92`).
+- Per station today: 2 traffic hulls + 1-3 escorts for hire
+  (`clusters.rs:280`, `station_hulls.rs:36`). Proposed roster is 3 at
+  ring 1, 6 at a=0.5, 10 at a=1.0.
+- Sensor reference: 100 AI hulls, 4.47 ms mean frame, v0.13.2, hardware
+  (`tasks/20260913-090620/PROBE-SWEEP.md:117-118`). Not re-measured; a
+  lavapipe run cannot isolate the sensor pass.
+
+## Open decisions (page, Owner decisions)
+- 5 AI miner ore (rec: straight to its hold), 6 hire terms (rec: wage
+  contract), 11 sensor mitigation (rec: non-combatant workers skip).

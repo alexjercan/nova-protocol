@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nova Owned Stations</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f3f7f2; --panel: #ffffff; --raised: #e4f2e7; --rule: #7fb894;
+  --ink: #123b20; --ink-hi: #0a7a35; --ink-dim: #4a7a5a; --ink-lit: #06210f; --ink-inverse: #ffffff;
+  --accent: #a35f00; --danger: #b3261e; --nav: #00658f;
+  --heat-up: #0a7a35; --heat-down: #b3261e;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+    --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+    --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+    --heat-up: #36ff79; --heat-down: #ff4e42;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+  --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+  --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+  --heat-up: #36ff79; --heat-down: #ff4e42;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--sans); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: var(--s5) var(--s6); display: grid; gap: var(--s6); }
+h1, h2, h3 { font-family: var(--mono); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--ink-hi); letter-spacing: 0.04em; text-transform: uppercase; }
+h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-inverse); background: var(--ink-hi); padding: 6px 10px; }
+h3 { font-size: 15px; font-weight: 600; color: var(--ink-hi); letter-spacing: 0.02em; }
+p { margin: 0; max-width: 72ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+code { color: var(--ink-lit); }
+section { display: grid; gap: var(--s4); border: 1px solid var(--rule); background: var(--panel); min-width: 0; }
+section > h2 { margin: -1px -1px 0; }
+.body { display: grid; gap: var(--s4); padding: 0 var(--s4) var(--s4); min-width: 0; }
+.body > * { min-width: 0; }
+header { display: grid; gap: var(--s3); }
+.lead { font-size: 17px; color: var(--ink-lit); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: 0; }
+.chips li { font: 600 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--rule); padding: 6px 8px; color: var(--ink); }
+.chips b { color: var(--ink-hi); font-weight: 700; }
+.note { font-size: 13px; color: var(--ink-dim); }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--rule); background: var(--bg); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { font: 600 11px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; background: var(--panel); }
+th.c { text-align: center; border-left: 1px solid var(--rule); }
+td { padding: 7px 10px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+td.path { font: 12px/1.45 var(--mono); color: var(--ink-lit); white-space: nowrap; }
+td.nw, td.n { white-space: nowrap; }
+td.n { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.n small { display: block; font-size: 10.5px; color: var(--ink-dim); }
+td.ok { color: var(--ink-hi); font-weight: 700; }
+td.bad { color: var(--danger); font-weight: 700; }
+td.mid { color: var(--accent); font-weight: 700; }
+td.good { color: var(--ink-hi); }
+td.ok:not(.n), td.bad:not(.n), td.mid:not(.n) { font: 700 12px var(--mono); }
+.wide { min-width: 880px; }
+.mid-t { min-width: 600px; }
+tr.group td { font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-hi); background: color-mix(in srgb, var(--ink-hi) 8%, var(--bg)); border-bottom: 1px solid var(--rule); }
+figure { margin: 0; display: grid; gap: var(--s2); }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); background: #8c8c8c; }
+figcaption { font: 12px/1.45 var(--mono); color: var(--ink-dim); }
+figcaption b { color: var(--ink-hi); }
+ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 74ch; }
+pre { margin: 0; padding: var(--s3) var(--s4); font: 12.5px/1.5 var(--mono); color: var(--ink-lit); white-space: pre; }
+.spike { border: 1px dashed var(--accent); padding: var(--s3) var(--s4); color: var(--ink-lit); display: grid; gap: 6px; }
+.spike b { color: var(--accent); font-family: var(--mono); letter-spacing: 0.08em; }
+.verdict { border: 1px solid var(--rule); padding: var(--s3) var(--s4); background: var(--bg); font-family: var(--mono); font-size: 13px; }
+.verdict.ok { border-color: var(--ink-hi); }
+.verdict.bad { border-color: var(--danger); }
+.verdict.mid { border-color: var(--accent); }
+.decisions { list-style: none; padding: 0; margin: 0; display: grid; border: 1px solid var(--rule); background: var(--bg); counter-reset: d; }
+.decisions > li { counter-increment: d; padding: var(--s3) var(--s4); border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); display: grid; gap: 6px; }
+.decisions > li:last-child { border-bottom: 0; }
+.decisions .q { font-weight: 600; color: var(--ink-lit); }
+.decisions .q::before { content: counter(d) ". "; font-family: var(--mono); color: var(--ink-dim); }
+.decisions .opts { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.decisions .opts b { font-family: var(--mono); color: var(--ink-hi); font-weight: 600; }
+.decisions .rec { font-size: 14px; }
+.decisions .rec b { font: 700 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+details { border-top: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding-top: var(--s2); }
+details > summary { cursor: pointer; font: 600 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); list-style: none; }
+details > summary::before { content: "[+] "; color: var(--ink-hi); }
+details[open] > summary::before { content: "[-] "; }
+details > summary:focus-visible { outline: 2px solid var(--nav); outline-offset: 2px; }
+details > .fold { display: grid; gap: var(--s3); padding-top: var(--s3); }
+svg.bars { width: 100%; height: auto; display: block; min-width: 620px; }
+svg.bars .lbl { font: 600 12px var(--mono); fill: var(--ink-lit); }
+svg.bars .tick { font: 10px var(--mono); fill: var(--ink-dim); }
+svg.bars .axis { stroke: var(--rule); stroke-width: 1; }
+svg.bars .today { fill: none; stroke: var(--ink-lit); stroke-width: 2; }
+svg.bars .prop { fill: color-mix(in srgb, var(--ink-hi) 35%, transparent); }
+svg.bars .prop.mid { fill: color-mix(in srgb, var(--accent) 45%, transparent); }
+svg.bars .prop.bad { fill: color-mix(in srgb, var(--danger) 45%, transparent); }
+svg.bars .tested { fill: var(--bg); stroke: var(--ink-hi); stroke-width: 2; }
+.legend { font: 12px var(--mono); color: var(--ink-dim); display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.legend .li { white-space: nowrap; }
+.legend .k { display: inline-block; width: 16px; height: 10px; vertical-align: -1px; margin-right: 4px; }
+.legend .k.today { border: 2px solid var(--ink-lit); }
+.legend .k.prop.ok { background: color-mix(in srgb, var(--ink-hi) 35%, transparent); }
+.legend .k.prop.mid { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.legend .k.prop.bad { background: color-mix(in srgb, var(--danger) 45%, transparent); }
+.legend .k.tested { width: 10px; border-radius: 50%; border: 2px solid var(--ink-hi); }
+.controls { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: end; }
+.controls label { flex: 1 1 220px; min-width: 0; display: grid; gap: 4px; font: 600 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+.controls select { font: 13px var(--mono); color: var(--ink-lit); background: var(--bg); border: 1px solid var(--rule); padding: 6px 8px; border-radius: 0; width: 100%; max-width: 420px; }
+.controls select:focus-visible { outline: 2px solid var(--nav); outline-offset: 1px; }
+.heat td.n { text-align: right; }
+.heat td.cell { position: relative; }
+.heat .bar { position: absolute; left: 0; bottom: 0; height: 3px; }
+.readout { font: 12px var(--mono); color: var(--ink-dim); }
+.readout b { color: var(--ink-hi); }
+
+/* Owned stations page additions. */
+svg.dia { width: 100%; height: auto; display: block; min-width: 640px; }
+svg.dia .box { fill: var(--panel); stroke: var(--rule); stroke-width: 1.5; }
+svg.dia .box.hi { stroke: var(--ink-hi); stroke-width: 2; }
+svg.dia .box.out { stroke: var(--danger); stroke-width: 2; }
+svg.dia .box.mid { stroke: var(--accent); stroke-width: 2; }
+svg.dia .t { font: 600 12px var(--mono); fill: var(--ink-lit); }
+svg.dia .s { font: 11px var(--mono); fill: var(--ink-dim); }
+svg.dia .flow { stroke: var(--ink-hi); stroke-width: 2; fill: none; }
+svg.dia .flow.out { stroke: var(--danger); }
+svg.dia .flow.mid { stroke: var(--accent); stroke-dasharray: 5 4; }
+svg.dia .fl { font: 600 11px var(--mono); fill: var(--ink-hi); }
+svg.dia .fl.out { fill: var(--danger); }
+svg.dia .fl.mid { fill: var(--accent); }
+svg.dia .band { fill: color-mix(in srgb, var(--ink-hi) 10%, transparent); stroke: none; }
+svg.dia .band.frozen { fill: color-mix(in srgb, var(--nav) 14%, transparent); }
+svg.dia .tick { stroke: var(--ink-lit); stroke-width: 2; }
+svg.dia .axis { stroke: var(--rule); stroke-width: 1; }
+.calc { display: grid; gap: var(--s3); }
+.calc .sl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s3); }
+.calc label { display: grid; gap: 4px; font: 600 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+.calc label output { color: var(--ink-hi); font-size: 13px; }
+.calc input[type=range] { width: 100%; accent-color: var(--ink-hi); }
+.calc input[type=range]:focus-visible { outline: 2px solid var(--nav); outline-offset: 2px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--s2); }
+.tile { border: 1px solid var(--rule); background: var(--bg); padding: var(--s2) var(--s3); display: grid; gap: 2px; }
+.tile .k { font: 600 10.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+.tile .v { font: 700 18px var(--mono); color: var(--ink-lit); font-variant-numeric: tabular-nums; }
+.tile.ok .v { color: var(--ink-hi); }
+.tile.bad .v { color: var(--danger); }
+.tile.mid .v { color: var(--accent); }
+svg.chart { width: 100%; height: auto; display: block; min-width: 560px; }
+svg.chart .grid { stroke: color-mix(in srgb, var(--rule) 45%, transparent); stroke-width: 1; }
+svg.chart .axis { stroke: var(--rule); stroke-width: 1; }
+svg.chart .zero { stroke: var(--ink-dim); stroke-width: 1; stroke-dasharray: 3 3; }
+svg.chart .tick { font: 10px var(--mono); fill: var(--ink-dim); }
+svg.chart .lbl { font: 600 11px var(--mono); fill: var(--ink-lit); }
+svg.chart .net { stroke: var(--ink-hi); stroke-width: 2; fill: none; }
+svg.chart .inc { stroke: var(--nav); stroke-width: 2; fill: none; }
+svg.chart .cost { stroke: var(--danger); stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+svg.chart .now { fill: var(--bg); stroke: var(--ink-lit); stroke-width: 2; }
+svg.chart .hit { fill: transparent; }
+.legend .k.net { background: var(--ink-hi); height: 3px; vertical-align: 3px; }
+.legend .k.inc { background: var(--nav); height: 3px; vertical-align: 3px; }
+.legend .k.cost { border-top: 3px dashed var(--danger); height: 0; vertical-align: 3px; }
+.tip { font: 12px var(--mono); color: var(--ink-lit); min-height: 1.5em; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s4); }
+.cols > * { min-width: 0; }
+.mock { background: var(--bg); border: 1px solid var(--rule); }
+.mock pre { color: var(--ink); }
+.tag { display: inline-block; font: 700 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 6px; border: 1px solid currentColor; }
+.tag.ok { color: var(--ink-hi); } .tag.bad { color: var(--danger); } .tag.mid { color: var(--accent); } .tag.nav { color: var(--nav); }
+@media (max-width: 560px) { .tile .v { font-size: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Nova Owned Stations</h1>
+  <p class="lead">One station economy for four tasks. Workers mine, trade and patrol for their station. An owned station pays them and its restock, and earns only what its markets can take. A Fleet tab runs it from anywhere.</p>
+  <ul class="chips">
+    <li>Status <b>Proposed</b></li>
+    <li>Tasks <b>110113 110114 110115 110116</b></li>
+    <li>Release <b>v0.19.0</b></li>
+    <li>Code at <b>ece79831f</b></li>
+    <li>Built <b>Nothing</b></li>
+  </ul>
+  <p class="note">Design pass, 2026-11-24. Every rate in the money model is provisional and not measured; the model shows the shape, not the balance. 1 engine unit = 10 m = one cell. "cr/h" is credits per hour of play on the <code>WorldClock</code>.</p>
+</header>
+
+<section id="verdict" aria-labelledby="h-verdict">
+  <h2 id="h-verdict">Verdict</h2>
+  <div class="body">
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Question</th><th>Proposal</th><th>Today</th></tr></thead>
+      <tbody>
+        <tr><td>What does an owned station give?</td><td class="ok">STOCK + CREDITS</td><td>Nothing. "An owned station earns nothing" (<code>station_buy.rs:14</code>). Its hold drifts to target on thaw, both ways (<code>economy.rs:40-56</code>).</td></tr>
+        <tr><td>Is it an infinite money machine?</td><td class="ok">NO</td><td>Income per station is capped by market demand, not by worker count. Wages grow per worker. Net peaks, then falls (see Money flow).</td></tr>
+        <tr><td>What runs off-screen?</td><td class="mid">LEDGER, SETTLED ON READ</td><td>Nothing frozen simulates (<code>nova_world/src/lib.rs:122</code>). Restock and credit refill catch up on thaw from <code>ThawedAfter</code> (<code>frozen.rs:518</code>).</td></tr>
+        <tr><td>Do AI ships mine?</td><td class="bad">NEW</td><td>No AI mining exists. Industrial hulls carry beams (<code>ship_layout.rs:187</code>); only player input holds them (<code>input/player/mod.rs:167-169</code>).</td></tr>
+        <tr><td>Do AI ships fly trade runs?</td><td class="mid">NEW</td><td>Only one-station visits: dock at the nearest station in 20 km, trade, dwell 60 s (<code>station_visits.rs:81-92</code>).</td></tr>
+        <tr><td>Can the player order owned ships?</td><td class="bad">NEW</td><td>Escorts only follow (<code>follow.rs:132</code>). No hold, recall, dismiss or remote list.</td></tr>
+        <tr><td>Will the player find a free port?</td><td class="ok">YES, GUARANTEED</td><td>First-ring stations have 2 ports; one holds a sale hull, one the player; a visitor takes it on undock (<code>station_layout.rs:404-407</code>, <code>parked_hulls.rs:469</code>).</td></tr>
+        <tr><td>Sensor cost with more ships</td><td class="mid">FLAT AT RING 1, UP LATER</td><td>Every AI ship scans every rigid body every frame with a ray per in-range body (<code>sensing.rs:162-198</code>, <code>:313-330</code>). Not measured in this pass.</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="money" aria-labelledby="h-money">
+  <h2 id="h-money">Money flow</h2>
+  <div class="body">
+    <div class="calc" id="calc">
+      <div class="sl">
+        <label>Miners <output id="o-m">2</output><input type="range" id="i-m" min="0" max="24" value="2"></label>
+        <label>Traders <output id="o-t">1</output><input type="range" id="i-t" min="0" max="10" value="1"></label>
+        <label>Patrols <output id="o-p">1</output><input type="range" id="i-p" min="0" max="6" value="1"></label>
+        <label>Visitor ports <output id="o-v">1</output><input type="range" id="i-v" min="0" max="4" value="1"></label>
+        <label>Markets in reach <output id="o-d">2</output><input type="range" id="i-d" min="0" max="4" value="2"></label>
+        <label>Wage %/h of hull <output id="o-w">2.0</output><input type="range" id="i-w" min="1" max="4" step="0.5" value="2"></label>
+      </div>
+      <div class="tiles" aria-live="polite">
+        <div class="tile"><span class="k">Goods made /h</span><span class="v" id="t-sup">-</span></div>
+        <div class="tile"><span class="k">Sold /h</span><span class="v" id="t-inc">-</span></div>
+        <div class="tile"><span class="k">Wages + fee /h</span><span class="v" id="t-cost">-</span></div>
+        <div class="tile" id="tile-net"><span class="k">Net cr /h</span><span class="v" id="t-net">-</span></div>
+        <div class="tile"><span class="k">Hold full in</span><span class="v" id="t-full">-</span></div>
+        <div class="tile"><span class="k">Payback 55k</span><span class="v" id="t-pay">-</span></div>
+      </div>
+      <div class="legend"><span class="li"><span class="k net"></span>Net cr/h</span><span class="li"><span class="k inc"></span>Sold cr/h (demand cap)</span><span class="li"><span class="k cost"></span>Wages + restock fee</span><span class="li">x: miners, others as set</span></div>
+      <div class="scroll"><svg class="chart" id="chart" viewBox="0 0 760 300" role="img" aria-label="Net credits per hour against miner count"></svg></div>
+      <div class="tip" id="tip">Hover the chart for a value.</div>
+    </div>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Scale</th><th>M / T / P</th><th>Made /h</th><th>Sold /h</th><th>Wages + fee /h</th><th>Net /h</th><th>Hold full</th></tr></thead>
+      <tbody>
+        <tr><td>Bought, no workers</td><td class="n">0 / 0 / 0</td><td class="n">0</td><td class="n">0</td><td class="n">300</td><td class="n bad">-300</td><td class="n">-</td></tr>
+        <tr><td>One miner</td><td class="n">1 / 0 / 0</td><td class="n">2,400</td><td class="n">480</td><td class="n">420</td><td class="n mid">+60</td><td class="n">10.4 h</td></tr>
+        <tr><td>Inherited fleet (a = 0.5)</td><td class="n">2 / 1 / 1</td><td class="n">4,800</td><td class="n">4,480</td><td class="n">900</td><td class="n ok">+3,580</td><td class="n">62 h</td></tr>
+        <tr><td>More miners</td><td class="n">8 / 1 / 1</td><td class="n">19,200</td><td class="n">4,480</td><td class="n">1,620</td><td class="n ok">+2,860</td><td class="n">1.4 h</td></tr>
+        <tr><td>More traders</td><td class="n">4 / 4 / 1</td><td class="n">9,600</td><td class="n">4,480</td><td class="n">1,620</td><td class="n ok">+2,860</td><td class="n">3.9 h</td></tr>
+        <tr><td>Bloated</td><td class="n">16 / 8 / 4</td><td class="n">38,400</td><td class="n">4,480</td><td class="n">4,300</td><td class="n mid">+180</td><td class="n">0.6 h</td></tr>
+        <tr><td>Over the edge</td><td class="n">24 / 10 / 6</td><td class="n">57,600</td><td class="n">4,480</td><td class="n">5,980</td><td class="n bad">-1,500</td><td class="n">0.4 h</td></tr>
+        <tr class="group"><td colspan="7">Expansion</td></tr>
+        <tr><td>Three stations, far apart</td><td class="n">3 x (2 / 1 / 1)</td><td class="n">14,400</td><td class="n">13,440</td><td class="n">2,700</td><td class="n ok">+10,740</td><td class="n">62 h</td></tr>
+        <tr><td>Three stations, one shared market pair</td><td class="n">3 x (2 / 1 / 1)</td><td class="n">14,400</td><td class="n">5,440</td><td class="n">2,700</td><td class="n mid">+2,740</td><td class="n">-</td></tr>
+      </tbody>
+    </table></div>
+    <div class="verdict ok">Sold /h stops at <b>visitor ports x 480 + markets in reach x 2,000</b> whatever the fleet. Wages grow per worker. So net per station has a ceiling (here about 3,800 cr/h with 2 miners and 1 trader) and goes negative once wages and fee pass about 4,480 cr/h. Only more stations in new markets grow income, and each costs about 48-61k cr.</div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p>Model, per station per play-hour. <b>Made</b> = miners x 240 ore x 10 cr (ore turned into goods by the station's production orders, valued at bid). <b>Sold</b> = min(made, visitor ports x 480) to visitors at the station, plus min(rest, traders x 7,200 carry, markets x 2,000 demand) by trade runs. <b>Cost</b> = wages (miner 6,000, trader 8,000, patrol 10,000 cr hull at the wage share) + a 300 cr/h restock fee. What is made and not sold fills the hold; a full hold stops deliveries and the miners stand idle, still paid.</p>
+      <p>Why the demand cap holds: a market's stock over its target drifts back down at <code>target / recovery_seconds</code> (<code>market.rs:490</code>, <code>RESTOCK_RECOVERY_SECONDS = 1_800</code> at <code>base_content/market.rs:38</code>), and the price falls to the glut factor (bid x 0.6 at 3 x target, <code>base_content/market.rs:26-28</code>). So one market takes about 2 x its target per hour at a fair price. 2,000 cr/h per market assumes a goods target worth 1,250 cr at bid. Not measured.</p>
+      <p>The one hole: an item a market keeps none of sells at the flat unkept bid (0.9) with no glut and no drift (<code>market.rs:150-169</code>, <code>base_content/market.rs:31</code>). No station keeps ore today (<code>station_layout.rs:111-123</code> lists goods only), so ore sells flat to any station until its credits run out, and credits refill to start on thaw (<code>economy.rs:98-127</code>, 10k-40k per 30 min). Trade runs would turn that into a money machine. Decision 3 closes it.</p>
+      <p>The player still gains the goods: free crafting from station stock, buying at bid (<code>inventory.rs:976-992</code>), and hauling the surplus to sell by hand. That gain costs play time, which is the point.</p>
+    </div></details>
+  </div>
+</section>
+
+<section id="model" aria-labelledby="h-model">
+  <h2 id="h-model">Station simulation</h2>
+  <div class="body">
+    <div class="scroll"><svg class="dia" viewBox="0 0 760 330" role="img" aria-label="Station economy flow: miners deliver ore to the hold, production turns ore into goods, visitors and traders sell goods for credits, wages and restock fee leave the balance">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
+      <rect class="box" x="10" y="20" width="150" height="56"/><text class="t" x="22" y="44">MINERS</text><text class="s" x="22" y="62">Industrial, beam</text>
+      <rect class="box" x="10" y="130" width="150" height="56"/><text class="t" x="22" y="154">FIELDS</text><text class="s" x="22" y="172">rocks, near planets</text>
+      <rect class="box hi" x="260" y="20" width="190" height="166"/><text class="t" x="274" y="44">STATION HOLD</text><text class="s" x="274" y="64">cap = capacity_g</text><text class="s" x="274" y="84">ore -&gt; PRODUCTION</text><text class="s" x="274" y="100">  station recipes</text><text class="s" x="274" y="120">goods &lt;- KEEP targets</text><text class="s" x="274" y="140">player crafts free</text><text class="s" x="274" y="160">player buys at bid</text>
+      <rect class="box" x="560" y="20" width="190" height="56"/><text class="t" x="572" y="44">VISITORS</text><text class="s" x="572" y="62">free ports - 1</text>
+      <rect class="box" x="560" y="130" width="190" height="56"/><text class="t" x="572" y="154">TRADERS -&gt; MARKETS</text><text class="s" x="572" y="172">sell into demand only</text>
+      <rect class="box hi" x="300" y="250" width="260" height="56"/><text class="t" x="314" y="274">STATION CREDITS</text><text class="s" x="314" y="292">ShipCredits on root</text>
+      <rect class="box out" x="590" y="250" width="160" height="56"/><text class="t" x="600" y="274">WAGES + FEE</text><text class="s" x="600" y="292">per worker per hour</text>
+      <rect class="box mid" x="10" y="250" width="150" height="56"/><text class="t" x="22" y="274">PLAYER</text><text class="s" x="22" y="292">transfer in / out</text>
+      <path class="flow" d="M85 130 V76" marker-end="url(#ah)"/><text class="fl" x="92" y="108">mine</text>
+      <path class="flow" d="M160 48 H258" marker-end="url(#ah)"/><text class="fl" x="176" y="40">ore</text>
+      <path class="flow" d="M450 48 H558" marker-end="url(#ah)"/><text class="fl" x="454" y="40">goods</text>
+      <path class="flow" d="M450 158 H558" marker-end="url(#ah)"/><text class="fl" x="454" y="150">goods</text>
+      <path class="flow" d="M575 76 V100 H500 V248" marker-end="url(#ah)"/><text class="fl" x="508" y="96">cr</text>
+      <path class="flow" d="M600 186 V220 H525 V248" marker-end="url(#ah)"/><text class="fl" x="608" y="216">cr</text>
+      <path class="flow out" d="M560 278 H588" marker-end="url(#ah)"/>
+      <path class="flow mid" d="M160 272 H298" marker-end="url(#ah)"/><path class="flow mid" d="M298 290 H162" marker-end="url(#ah)"/>
+    </svg></div>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Rule</th><th>Proposal</th><th>Evidence today</th><th>Kind</th></tr></thead>
+      <tbody>
+        <tr><td>Hold cap</td><td>The station hold's <code>capacity_g</code>. A delivery that does not fit stays in the miner; the miner waits docked.</td><td class="path">inventory.rs:440; station_layout.rs:109</td><td class="ok">KEEP</td></tr>
+        <tr><td>Wages</td><td><code>wage_share_per_hour</code> x worker hull price, paid every settle step from station credits. Short balance: the worker stands down.</td><td class="path">hull_buy.rs:112 (hull price)</td><td class="bad">NEW</td></tr>
+        <tr><td>Restock fee</td><td>Owned station: KEEP targets set by the player. Restock moves stock up to KEEP at the recovery rate and pays the civilization's ask. Never removes stock.</td><td class="path">economy.rs:40-56 (moves both ways, free)</td><td class="bad">REPLACES</td></tr>
+        <tr><td>Production</td><td>Owned station runs the station and ship recipes the player ticks, one batch line, from its own hold. No fee.</td><td class="path">craft_job.rs:222 (ships only)</td><td class="bad">NEW</td></tr>
+        <tr><td>Player crafting there</td><td>Inputs may come from the station hold; fee 0.</td><td class="path">crafting.rs:70, :498</td><td class="mid">CHANGE</td></tr>
+        <tr><td>Visitors</td><td>Owned stations get visits again; visitors trade with the station hold, credits to the station.</td><td class="path">station_visits.rs:256, :281 (owned excluded)</td><td class="mid">CHANGE</td></tr>
+        <tr><td>Trade run sales</td><td>Sell only while the market's stock stays under <code>glut_share x target</code>; price by the scarcity rule.</td><td class="path">market.rs:150-169, :436</td><td class="bad">NEW</td></tr>
+        <tr><td>Credit refill</td><td>None for an owned station (as today). Player moves credits in and out.</td><td class="path">economy.rs:114</td><td class="ok">KEEP</td></tr>
+        <tr><td>Unpaid</td><td>Workers stand down (docked, no runs); wages stop; the Fleet tab shows the balance red. They never leave.</td><td class="path">-</td><td class="bad">NEW</td></tr>
+      </tbody>
+    </table></div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p>The station keeps one hold and one balance, as today: <code>ShipInventory</code> and <code>ShipCredits</code> on the station root, frozen inside <code>FrozenStation.ship</code> (<code>station.rs:555</code>). The ledger adds the roster, the production line, the KEEP targets and the settle clock. It does not keep a second copy of stock.</p>
+      <p>All rates live in one authored record, <code>StationEconomyRule</code>, inside the price table content. Every field is required; lint refuses a missing or non-finite field.</p>
+    </div></details>
+  </div>
+</section>
+
+<section id="offscreen" aria-labelledby="h-offscreen">
+  <h2 id="h-offscreen">Off-screen tick and catch-up</h2>
+  <div class="body">
+    <div class="scroll"><svg class="dia" viewBox="0 0 760 210" role="img" aria-label="Timeline: a live stretch where workers fly real runs, a frozen stretch where nothing runs, then settle on read replays the frozen time in fixed steps">
+      <line class="axis" x1="20" y1="120" x2="740" y2="120"/>
+      <rect class="band" x="20" y="60" width="220" height="60"/><text class="t" x="30" y="82">LIVE</text><text class="s" x="30" y="100">real runs, real ore</text>
+      <rect class="band frozen" x="240" y="60" width="330" height="60"/><text class="t" x="250" y="82">FROZEN</text><text class="s" x="250" y="100">no entities, no work</text>
+      <rect class="band" x="570" y="60" width="170" height="60"/><text class="t" x="580" y="82">LIVE AGAIN</text><text class="s" x="580" y="100">poses snapped</text>
+      <line class="tick" x1="240" y1="40" x2="240" y2="130"/><text class="s" x="200" y="34">freeze</text>
+      <line class="tick" x1="420" y1="40" x2="420" y2="130"/><text class="s" x="372" y="34">Fleet tab read</text>
+      <line class="tick" x1="570" y1="40" x2="570" y2="130"/><text class="s" x="548" y="34">thaw</text>
+      <g class="s"><text x="250" y="150">settle(now): steps of 60 s</text><text x="250" y="166">wages, abstract runs, production,</text><text x="250" y="182">trade sales, restock fee</text></g>
+            <text class="fl mid" x="586" y="150">settle, then write</text><text class="fl mid" x="586" y="166">hold + credits live</text>
+    </svg></div>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Trigger</th><th>What settles</th><th>Writes</th></tr></thead>
+      <tbody>
+        <tr><td>Every 60 s of play while live</td><td>Wages, production, restock fee. Live workers report real deliveries as they happen.</td><td>Live station components</td></tr>
+        <tr><td>Fleet tab opens or refreshes</td><td>Every owned station, from <code>settled_at</code> to now</td><td>Frozen station record (write-through)</td></tr>
+        <tr><td>Station thaws</td><td>That station, then hold and credits land on the live root</td><td>Live root</td></tr>
+        <tr><td>Worker thaws</td><td>Its phase from the ledger; pose snaps to the phase anchor (docked, beside its rock, or on its leg)</td><td>Live worker</td></tr>
+        <tr><td>Save</td><td>Every owned station</td><td><code>WorldSaveState.stations</code></td></tr>
+      </tbody>
+    </table></div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p>Today's catch-up is thaw-only: <code>restock_thawed_traders</code> and <code>refill_thawed_station_credits</code> read <code>ThawedAfter.play_seconds</code> (<code>economy.rs:40</code>, <code>:98</code>; schedule <code>nova_world_base/src/lib.rs:316-371</code>). That is enough for a station the player cannot see. An owned station is seen from anywhere through the Fleet tab, so the ledger settles on read as well.</p>
+      <p>Settle is a bounded loop of 60 s steps over pure arithmetic: 10 h frozen is 600 steps per station. It is deterministic: no RNG, keyed only by clock seconds. The clock must not run backwards; a settle with <code>now &lt; settled_at</code> panics.</p>
+      <p>Abstract runs use a timetable per worker: leg time = distance / the hull's cruise speed, plus authored mine and unload times. Abstract mining does not carve rocks. Live mining does.</p>
+    </div></details>
+  </div>
+</section>
+
+<section id="fleets" aria-labelledby="h-fleets">
+  <h2 id="h-fleets">Station fleets</h2>
+  <div class="body">
+    <div class="cols">
+      <div class="scroll"><table>
+        <thead><tr><th>Ships near a station</th><th>Today</th><th>Proposed</th></tr></thead>
+        <tbody>
+          <tr><td>Traffic (visits)</td><td class="n">2</td><td class="n">0 (become traders)</td></tr>
+          <tr><td>Escorts for hire, parked</td><td class="n">1-3</td><td class="n">0 (become patrols)</td></tr>
+          <tr><td>Miners</td><td class="n">0</td><td class="n">1 + floor(3a)</td></tr>
+          <tr><td>Traders</td><td class="n">0</td><td class="n">1 + floor(2a)</td></tr>
+          <tr><td>Patrols</td><td class="n">0</td><td class="n">1 + floor(2a)</td></tr>
+          <tr class="group"><td colspan="3">AI ships per station</td></tr>
+          <tr><td>a &lt;= 0.15 (ring 1)</td><td class="n">3-5</td><td class="n">3</td></tr>
+          <tr><td>a = 0.5</td><td class="n">3-5</td><td class="n">6</td></tr>
+          <tr><td>a = 1.0</td><td class="n">3-5</td><td class="n">10</td></tr>
+        </tbody>
+      </table></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Run</th><th>Role</th><th>Live</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag ok">MINE</span></td><td>Industrial</td><td>Fly to a rock of the site, hold the beam, ore to hold, dock, unload</td></tr>
+          <tr><td><span class="tag nav">TRADE</span></td><td>Civilian</td><td>Load surplus, fly to a market, dock, sell into demand, buy KEEP shortfall, return</td></tr>
+          <tr><td><span class="tag mid">PATROL</span></td><td>Scavenger, Armored</td><td>Today's 4-point patrol around the station or a site</td></tr>
+          <tr><td><span class="tag">IDLE</span></td><td>any</td><td>Docked or coasting beside the station</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="scroll"><svg class="dia" viewBox="0 0 760 150" role="img" aria-label="Worker run phases: docked, outbound, working, inbound, unloading, back to docked">
+      <rect class="box" x="10" y="50" width="110" height="44"/><text class="t" x="22" y="77">DOCKED</text>
+      <rect class="box" x="160" y="50" width="120" height="44"/><text class="t" x="172" y="77">OUTBOUND</text>
+      <rect class="box hi" x="320" y="50" width="110" height="44"/><text class="t" x="332" y="77">WORKING</text>
+      <rect class="box" x="470" y="50" width="110" height="44"/><text class="t" x="482" y="77">INBOUND</text>
+      <rect class="box" x="620" y="50" width="130" height="44"/><text class="t" x="632" y="77">UNLOADING</text>
+      <path class="flow" d="M120 72 H158" marker-end="url(#ah)"/><path class="flow" d="M280 72 H318" marker-end="url(#ah)"/><path class="flow" d="M430 72 H468" marker-end="url(#ah)"/><path class="flow" d="M580 72 H618" marker-end="url(#ah)"/>
+      <path class="flow" d="M685 94 V128 H65 V96" marker-end="url(#ah)"/>
+      <text class="s" x="300" y="122">hold full or unpaid: stays DOCKED</text>
+      <text class="s" x="312" y="38">mine / trade / patrol</text>
+    </svg></div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p>Assignment is data, not a marker: a <code>StationAssignment { station, run }</code> component on the worker, saved in its frozen record. The station's id is its <code>GeneratedBodyId</code> (<code>nova_events/src/generated.rs:189</code>). A worker's own id is a generated body id with stem <code>station_worker</code>, so a bought or hired worker keeps one name across saves.</p>
+      <p>Sites: the rocks of the station's own cluster and of clusters within a mining reach, including PlanetHeavy clusters (4-10 rocks, <code>clusters.rs:251-254</code>), so miners work near planets. Rock kind picks the ore (<code>mining.rs:159</code>).</p>
+      <p>Today's free cluster hulls (<code>hull_band</code>, <code>clusters.rs:328</code>) stay; an intact one is assigned to the nearest living station of its civilization in reach when one exists, else it stays free traffic. Derelicts stay unassigned.</p>
+      <p>NPC stations fly the same runs live. Their deliveries add stock up to target; off-screen they rely on today's thaw restock (decision 4).</p>
+    </div></details>
+  </div>
+</section>
+
+<section id="hire" aria-labelledby="h-hire">
+  <h2 id="h-hire">Hire, buy and transfer</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Verb</th><th>Where</th><th>Gate</th><th>Price</th><th>Result</th><th>Today</th></tr></thead>
+      <tbody>
+        <tr><td><b>Buy worker</b></td><td>Station pane, docked at its station</td><td>Worker DOCKED or IDLE; refit service</td><td>Hull price x 1</td><td>Owned ship, unassigned, parked at a port; slot refills after one recovery (1,800 s)</td><td class="path">hull_buy.rs:168 (sale hulls)</td></tr>
+        <tr><td><b>Hire worker</b></td><td>Station pane, docked at its station</td><td>Free fleet slot</td><td>1 h wage now, then wage/h from player credits</td><td>Recalled from its run, joins as escort; Dismiss sends it home to its run</td><td class="path">escort_hire.rs:21, :151 (1.5 x hull, for good)</td></tr>
+        <tr><td><b>Buy station</b></td><td>Station pane, docked</td><td>As today</td><td>As today (decision 7)</td><td>Station + every assigned worker: Player side, <code>OwnedShipMarker</code>, still assigned. Hired workers of it end their contract and become owned.</td><td class="path">station_buy.rs:384-427 (marker only)</td></tr>
+        <tr><td><b>Assign</b></td><td>Fleet tab, anywhere</td><td>Owned ship, owned station</td><td>Wage/h from that station</td><td>Ship joins the roster with a run</td><td class="path">-</td></tr>
+        <tr><td><b>Transfer cr</b></td><td>Fleet tab (decision 10)</td><td>Owned station</td><td>-</td><td>Credits between player and station balance</td><td class="path">-</td></tr>
+      </tbody>
+    </table></div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p>Transfer touches live and frozen workers. A live worker gets the Player side and <code>OwnedShipMarker</code> at once. A frozen worker's <code>FrozenShip.allegiance</code> is rewritten in <code>FrozenSectors</code> by id. A worker id the ledger names but no record holds is a load fault, not a skip.</p>
+      <p>After transfer the station drops its civilization ties the way the 2026-10-14 decision says (Player side, no civilization). Three ties survive today and should go in the same slice: job boards still post there, hand-ins record merits for the old civilization, and neutralizing it records an offence (<code>jobs.rs:291</code>; <code>nova_interface/src/jobs.rs:2362</code>; <code>stance.rs:233</code>).</p>
+    </div></details>
+  </div>
+</section>
+
+<section id="orders" aria-labelledby="h-orders">
+  <h2 id="h-orders">Orders</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Order</th><th>Target</th><th>Disabled when</th><th>Runs on</th><th>Today</th></tr></thead>
+      <tbody>
+        <tr><td><b>Follow</b></td><td>Player</td><td>Both fleet slots held</td><td><code>AIFollow</code></td><td class="path">follow.rs:132</td></tr>
+        <tr><td><b>Hold</b></td><td>Here</td><td>-</td><td><code>ShipOrderDirective::Stop</code></td><td class="path">order.rs:73</td></tr>
+        <tr><td><b>Go to</b></td><td>Map pick</td><td>-</td><td><code>Move</code></td><td class="path">order.rs:75</td></tr>
+        <tr><td><b>Dock</b></td><td>Home station</td><td>No home</td><td><code>Dock</code></td><td class="path">order.rs:124</td></tr>
+        <tr><td><b>Mine</b></td><td>Site + home</td><td>No beam or no intake</td><td>New <code>Mine</code> directive</td><td class="bad">NEW</td></tr>
+        <tr><td><b>Trade</b></td><td>Market + home</td><td>No hold</td><td>Dock / Move legs</td><td class="bad">NEW</td></tr>
+        <tr><td><b>Patrol</b></td><td>Home or site</td><td>-</td><td><code>Patrol</code></td><td class="path">sector_ships.rs:418</td></tr>
+        <tr><td><b>Assign</b></td><td>Owned station</td><td>No owned station</td><td>Ledger roster</td><td class="bad">NEW</td></tr>
+        <tr class="group"><td colspan="5">Station orders</td></tr>
+        <tr><td><b>Make</b></td><td>Recipes</td><td>Inputs short (red count)</td><td>Ledger production line</td><td class="bad">NEW</td></tr>
+        <tr><td><b>Keep</b></td><td>Item targets</td><td>-</td><td>Ledger restock</td><td class="bad">NEW</td></tr>
+        <tr><td><b>Stand down</b></td><td>All workers</td><td>-</td><td>Runs stop; wages still due (decision 2)</td><td class="bad">NEW</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="ui" aria-labelledby="h-ui">
+  <h2 id="h-ui">Fleet tab</h2>
+  <div class="body">
+    <div class="mock scroll"><pre>[ Map ][ Ship ][ Inventory ][ Jobs ][ Fleet ][ Station ]
++- STATIONS 2  SHIPS 9  +3,580/h ------+- KESTREL YARD ---------------- 4/6 PORTS -+
+| Kestrel Yard        6   +3,580  &lt;   | HOLD  14.2 / 20.0 t  [##########------]   |
+| Hadal Spire         3     -120      | CR    18,450   +4,480  -600  -300        |
+|                                     |       [ In ] [ Out ]                      |
+| Mule-3      MINE    Kestrel  [###-] | ORE   Iron 410  Stone 220  Ice 90  C 40    |
+| Mule-7      UNLOAD  Kestrel  [####] | MAKE  [x] Hull plate  [ ] Alloy  [x] PDC  |
+| Drover-1    TRADE   Hadal    [##--] | KEEP  PDC 4000  Plate 20  Rations 30      |
+| Pike-2      PATROL  Kestrel         |                                           |
+| Lark        FOLLOW  STBD            | Mule-3     MINE    [###-]   120           |
+| Wren        DOCKED  Hadal           | Mule-7     UNLOAD  [####]   120           |
+|                                     | Drover-1   TRADE   [##--]   160           |
+|                                     | Pike-2     PATROL           200           |
++-------------------------------------+-------------------------------------------+</pre></div>
+    <div class="mock scroll"><pre>+- MULE-3 ------------------------------ Industrial  41 / 60 t  --------------+
+| HOME  Kestrel Yard  v      SITE  Kestrel field 2  v                         |
+| [ Follow ][ Hold ][ Go to ][ Dock ][ MINE ][ Trade ][ Patrol ]               |
+| Iron 22  Stone 9                                    [ Info ]  [ Board ]     |
++------------------------------------------------------------------------------+</pre></div>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Element</th><th>State shown by</th></tr></thead>
+      <tbody>
+        <tr><td>Net per hour</td><td>Signed number; red below zero. No sentence.</td></tr>
+        <tr><td>Run progress</td><td>Bar per worker; phase word in the run column.</td></tr>
+        <tr><td>Unpaid station</td><td>CR red; worker rows dimmed.</td></tr>
+        <tr><td>Order verbs</td><td>Active verb filled; unusable verb disabled; verb that cannot work for this hull hidden.</td></tr>
+        <tr><td>Board</td><td>Only when docked at the same station (existing rule).</td></tr>
+        <tr><td>Corners</td><td>Theme radius only; kit widgets: <code>segmented_option_fit</code>, <code>list_row</code>, <code>card</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p>A new <code>InterfacePaneType::Fleet</code> (<code>pane.rs:66</code>), always shown, between Jobs and Station. Wiring follows the other panes: <code>ALL</code>, <code>context_id</code>, <code>next</code> (<code>pane.rs:83-112</code>), a <code>pane_body</code> arm (<code>:1239</code>), a <code>"fleet"</code> binding context, and <code>FleetPanePlugin</code> / <code>FleetPaneSystems</code> ordered in <code>lib.rs:151-186</code>. The Station pane keeps docked trade: its Escorts block becomes Workers with Buy and Hire.</p>
+      <p>Data: live owned ships by <code>OwnedShipMarker</code>; frozen ones through <code>FrozenSectors</code> as <code>owned_ships</code> already does (<code>save/session.rs:738-760</code>); stations through <code>StationLedgers</code>.</p>
+    </div></details>
+  </div>
+</section>
+
+<section id="ports" aria-labelledby="h-ports">
+  <h2 id="h-ports">Docking ports</h2>
+  <div class="body">
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Advancement</th><th>Ports today</th><th>Sale today</th><th>Free today</th><th>Ports proposed</th><th>Sale</th><th>Free at start</th></tr></thead>
+      <tbody>
+        <tr><td class="n">0 - 0.15 (ring 1)</td><td class="n">2</td><td class="n">1</td><td class="n bad">1</td><td class="n">4</td><td class="n">2</td><td class="n ok">2</td></tr>
+        <tr><td class="n">0.34</td><td class="n">4</td><td class="n">3</td><td class="n bad">1</td><td class="n">6</td><td class="n">4</td><td class="n ok">2</td></tr>
+        <tr><td class="n">0.5</td><td class="n">5</td><td class="n">4</td><td class="n bad">1</td><td class="n">7</td><td class="n">5</td><td class="n ok">2</td></tr>
+        <tr><td class="n">1.0</td><td class="n">8</td><td class="n">7</td><td class="n bad">1</td><td class="n">10</td><td class="n">8</td><td class="n ok">2</td></tr>
+      </tbody>
+    </table></div>
+    <div class="verdict ok">Rule: <b>ports = 4 + floor(6a)</b>; parking leaves <b>2</b> free; an AI ship (visitor or worker) never takes the <b>last</b> free port. The player finds a port unless the player's own escorts or a dock already in flight hold it.</div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p>Today: <code>station_ports(a) = 2 + floor(6a)</code> (<code>station_layout.rs:404-407</code>); sale hulls = ports - 1 (<code>station_hulls.rs:151</code>); parking keeps one free (<code>parked_hulls.rs:469</code>); the player's start berth is reserved (<code>:406-433</code>). One visitor per station (<code>station_visits.rs</code> <code>!taken</code>). A full station refuses the player with "DOCK OCCUPIED" (<code>hints.rs:258</code>); AI on a Dock order waits (<code>order.rs:741</code>).</p>
+      <p>Risk: four sideways, backed ports with clear lanes on a 100 m ring-1 station may fail layouts more often (<code>station_layout.rs:1032-1050</code>, <code>lane_open</code> <code>:1382</code>). A layout that fails all 8 attempts fails the sector loud (<code>:41</code>, <code>:87</code>). Slice 1 sweeps the generator before it lands. Not measured.</p>
+    </div></details>
+  </div>
+</section>
+
+<section id="sensing" aria-labelledby="h-sensing">
+  <h2 id="h-sensing">Sensor cost</h2>
+  <div class="body">
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Term</th><th>Value</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>Observers</td><td>Every ship root with <code>SensorRange</code>: the player and every AI ship, combatant or not</td><td class="path">sensing.rs:183-199; ai/mod.rs:280</td></tr>
+        <tr><td>Candidates</td><td>Every non-bullet rigid body: ships, rocks, canisters, debris, torpedoes</td><td class="path">sensing.rs:162-180</td></tr>
+        <tr><td>Per frame</td><td>observers x candidates distance checks + one ray per in-range candidate</td><td class="path">sensing.rs:313, :330</td></tr>
+        <tr><td>AI range</td><td>2,000 u = 20 km</td><td class="path">sensing.rs:38</td></tr>
+        <tr><td>Partition / throttle</td><td>None</td><td class="path">sensing.rs:235</td></tr>
+        <tr><td>Recorded reference</td><td>stress_many_structures, 100 AI hulls: 4.47 ms mean frame, v0.13.2, hardware, 2026-09-14. Not re-measured.</td><td class="path">tasks/20260913-090620/PROBE-SWEEP.md:117-118</td></tr>
+      </tbody>
+    </table></div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p>Ring 1 keeps about the same AI count per station (3 against 3-5). Higher rings add up to 7 per station, and miners bring the rocks they work into range. AI miners that cut canisters would add more bodies; decision 5 keeps their ore off the field.</p>
+      <p>No live measurement in this pass. Under lavapipe the frame is bound by draw count, so it cannot isolate the sensor pass; a hardware probe needs a quiet host. Slice 2 measures <code>stress_many_structures</code> before and after the mitigation on a quiet host.</p>
+    </div></details>
+  </div>
+</section>
+
+<section id="map" aria-labelledby="h-map">
+  <h2 id="h-map">Code map</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Area</th><th>Today</th><th>Evidence</th><th>Moves</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="4">Ownership and purchase</td></tr>
+        <tr><td>Marker</td><td><code>OwnedStationMarker</code>; changes admission, buy at bid, chart</td><td class="path">nova_gameplay/src/markers.rs:145-160</td><td class="ok">KEEP</td></tr>
+        <tr><td>Price</td><td>(hull + stock at ask + credits) x 2</td><td class="path">nova_ship/src/sections/station_buy.rs:62, :69</td><td class="ok">KEEP</td></tr>
+        <tr><td>Buy action</td><td>Credits sink, inserts <code>owned_station()</code>; stock, parked hulls, escorts untouched</td><td class="path">nova_interface/src/station/station_buy.rs:384-427</td><td class="mid">ADD FLEET TRANSFER</td></tr>
+        <tr><td>Goal</td><td>Role step 2 = <code>StationsOwned{1}</code>, reward 10,000</td><td class="path">start_roles.rs:42-64; goal.rs:187</td><td class="ok">KEEP</td></tr>
+        <tr><td>Save</td><td><code>FrozenStation.owned</code> is the only record</td><td class="path">nova_scenario/src/objects/station.rs:555</td><td class="mid">+ LEDGER</td></tr>
+        <tr class="group"><td colspan="4">Stock, prices, restock</td></tr>
+        <tr><td>Hold</td><td><code>ShipInventory{capacity_g, stacks}</code></td><td class="path">nova_gameplay/src/inventory.rs:440</td><td class="ok">KEEP</td></tr>
+        <tr><td>Price</td><td>reference x scarcity x cluster x civ, clamped 0.25-3.0</td><td class="path">nova_gameplay/src/market.rs:436</td><td class="ok">KEEP</td></tr>
+        <tr><td>Unkept items</td><td>Flat 0.9 bid, no glut, no drift</td><td class="path">market.rs:150-169</td><td class="bad">DECISION 3</td></tr>
+        <tr><td>Restock</td><td>Thaw only, toward target both ways, free; owned not excluded</td><td class="path">nova_world_base/src/economy.rs:40-56; market.rs:490</td><td class="bad">OWNED: LEDGER</td></tr>
+        <tr><td>Credit refill</td><td>Thaw only, up to start, not owned</td><td class="path">economy.rs:98-127</td><td class="ok">KEEP</td></tr>
+        <tr><td>Credits</td><td><code>ShipCredits</code> per root; one writer <code>change_credits</code></td><td class="path">inventory.rs:655, :835</td><td class="mid">+ CAUSES</td></tr>
+        <tr class="group"><td colspan="4">Crafting</td></tr>
+        <tr><td>Jobs</td><td><code>ShipCraftJob</code>, one per ship, stations never craft</td><td class="path">nova_ship/src/sections/craft_job.rs:61, :222</td><td class="mid">LEDGER LINE</td></tr>
+        <tr><td>Recipes</td><td>Ship and Station sites; station fee 10-40</td><td class="path">nova_gameplay/src/crafting.rs:70, :124; base_content/recipes.rs:50-138</td><td class="ok">KEEP</td></tr>
+        <tr class="group"><td colspan="4">Parked hulls and escorts</td></tr>
+        <tr><td>Parked hull</td><td><code>ParkedHullType{Sale, Owned, Hire{slot}}</code>, inert</td><td class="path">hull_buy.rs:61-92; nova_scenario/src/objects/parked_hulls.rs:1-37</td><td class="bad">HIRE DIES</td></tr>
+        <tr><td>Escorts for hire</td><td>1-3 per station, Scavenger/Armored, coast beside</td><td class="path">station_hulls.rs:36, :88-107</td><td class="bad">BECOME PATROLS</td></tr>
+        <tr><td>Hire</td><td>1.5 x hull, 2 slots, for good</td><td class="path">escort_hire.rs:21, :27, :151; objects/fleet.rs:184-251</td><td class="bad">DECISION 6</td></tr>
+        <tr class="group"><td colspan="4">Ships and AI</td></tr>
+        <tr><td>Generation</td><td>Seeded per cell; 2 traffic per station</td><td class="path">sector_ships.rs:189; clusters.rs:280, :2031</td><td class="mid">ROSTER</td></tr>
+        <tr><td>Behaviours</td><td>Idle, Patrol, Orbit, Engage, Evade, Retreat (stub)</td><td class="path">input/ai/behavior.rs:29, :47</td><td class="ok">KEEP</td></tr>
+        <tr><td>Helm orders</td><td>Move, Align, Stop, Patrol, Orbit, Dock</td><td class="path">flight/order.rs:73-124</td><td class="mid">+ MINE</td></tr>
+        <tr><td>Visits</td><td>Nearest station in 20 km, one visitor, 60 s dwell</td><td class="path">station_visits.rs:81-92, :205</td><td class="mid">PORT RULE</td></tr>
+        <tr><td>Mining</td><td>Player only; beam pulse 1 s, carve 1.5 cells</td><td class="path">nova_scenario/src/mining.rs:1-47; mining_beam.rs:153</td><td class="bad">AI NEW</td></tr>
+        <tr class="group"><td colspan="4">Freeze and thaw</td></tr>
+        <tr><td>Ledger</td><td><code>FrozenSectors</code>, bodies as data</td><td class="path">nova_world/src/frozen.rs:67, :311, :533</td><td class="ok">KEEP</td></tr>
+        <tr><td>Catch-up</td><td><code>ThawedAfter{play_seconds}</code></td><td class="path">frozen.rs:518, :1032</td><td class="ok">KEEP</td></tr>
+        <tr><td>Window</td><td>5 x 5 x 5 cells of 32 km</td><td class="path">nova_world_base/src/lib.rs:221, :227</td><td class="ok">KEEP</td></tr>
+        <tr class="group"><td colspan="4">Ports and UI</td></tr>
+        <tr><td>Ports</td><td>2 + floor(6a), sideways, backed</td><td class="path">station_layout.rs:404-407, :1032-1050</td><td class="bad">4 + floor(6a)</td></tr>
+        <tr><td>Berth fit</td><td>4-roll pose search; no fit = not parked</td><td class="path">hull_buy.rs:258-298; parked_hulls.rs:518-525</td><td class="ok">KEEP</td></tr>
+        <tr><td>Admission</td><td>Occupied checked first</td><td class="path">docking_section/admission.rs:82, :126-135</td><td class="mid">LAST-PORT RULE</td></tr>
+        <tr><td>Panes</td><td>Map, Ship, Inventory, Jobs, Station</td><td class="path">nova_interface/src/pane.rs:66-112, :1239</td><td class="mid">+ FLEET</td></tr>
+        <tr><td>Save</td><td><code>WorldSaveState</code>, version v0.18.0</td><td class="path">nova_world_base/src/save/mod.rs:110, :300, :359</td><td class="bad">BUMP</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="types" aria-labelledby="h-types">
+  <h2 id="h-types">Types</h2>
+  <div class="body">
+    <div class="scroll"><pre>// nova_gameplay::station_fleet  (lowest crate shared by ship, world_base, scenario, interface)
+
+/// A closed set of run kinds a worker flies for its station.
+pub enum WorkerRunType {
+    Mine { site: GeneratedBodyId },              // a rock; ore kind from the rock
+    Trade { market: GeneratedBodyId },           // another living station
+    Patrol { around: GeneratedBodyId, radius: Meters },
+    Idle,
+}
+
+/// Where a worker is in its run.
+pub enum WorkerPhaseType { Docked, Outbound, Working, Inbound, Unloading }
+
+/// On a worker ship root; saved in FrozenShip.
+#[derive(Component)]
+pub struct StationAssignment { pub station: GeneratedBodyId, pub run: WorkerRunType }
+
+/// One authored record in the price table content. Every field required.
+pub struct StationEconomyRule {
+    pub wage_share_per_hour: f32,   // of hull price
+    pub settle_step_seconds: f32,   // 60
+    pub mine_seconds: f32,          // abstract dwell at the rock
+    pub unload_seconds: f32,
+    pub unkept_target: u32,         // decision 3: nominal target for unkept items
+}
+
+// nova_world_base::station_ledger
+
+pub struct WorkerRecord {
+    pub ship: GeneratedBodyId,
+    pub role: ShipRoleType,
+    pub wage_cr_per_hour: u32,
+    pub run: WorkerRunType,
+    pub phase: WorkerPhaseType,
+    pub phase_since: f64,           // WorldClock seconds
+    pub cargo: BTreeMap&lt;ItemDesignId, u32&gt;,
+    pub contract: Option&lt;HireContract&gt;, // Some while hired by the player
+}
+
+pub struct StationLedger {
+    pub settled_at: f64,
+    pub roster: Vec&lt;WorkerRecord&gt;,
+    pub make: Vec&lt;RecipeDesignId&gt;,
+    pub keep: BTreeMap&lt;ItemDesignId, u32&gt;,
+    pub sold_over: BTreeMap&lt;(GeneratedBodyId, ItemDesignId), u32&gt;, // demand memory per market
+    pub hour: LedgerHour,           // last-hour totals the Fleet tab shows
+}
+
+#[derive(Resource)]
+pub struct StationLedgers(BTreeMap&lt;GeneratedBodyId, StationLedger&gt;); // owned stations; saved
+
+pub fn settle(
+    ledger: &amp;mut StationLedger,
+    station: StationBooks&lt;'_&gt;,       // &amp;mut ShipInventory + &amp;mut u32 credits, live or frozen
+    now: f64,
+    rule: &amp;StationEconomyRule,
+    world: &amp;SettleWorld&lt;'_&gt;,         // items, recipes, price table, market lookup
+) -&gt; SettleReport;                    // panics when now &lt; settled_at
+
+// nova_ship::flight::order
+ShipOrderDirective::Mine { rock: Entity }   // never saved, like Dock
+
+// nova_interface::fleet
+pub enum InterfacePaneType { Map, Ship, Inventory, Jobs, Fleet, Station }
+pub struct FleetOrderCommand { pub ship: GeneratedBodyId, pub order: FleetOrderType }
+pub enum FleetOrderType { Follow, Hold, GoTo(Meters3), Dock, Run(WorkerRunType), Assign(GeneratedBodyId) }</pre></div>
+  </div>
+</section>
+
+<section id="graphs" aria-labelledby="h-graphs">
+  <h2 id="h-graphs">Callers before and after</h2>
+  <div class="body">
+    <div class="cols">
+      <div class="mock scroll"><pre>BEFORE
+clusters::plan (cell)
+  +- sector_ships::plan_ship  x2 traffic
+  +- station_hulls  sale ports-1, hire 1-3
+       -&gt; PendingParkedHulls -&gt; park_pending_hulls
+station_visits::drive_station_visits
+  -&gt; Dock -&gt; apply_visit_trades
+economy::restock_thawed_traders   (ThawedAfter)
+economy::refill_thawed_station_credits
+ui station_buy -&gt; insert owned_station()
+ui escorts -&gt; EscortHireRequest
+  -&gt; fleet::make_hired_escort -&gt; AIFollow</pre></div>
+      <div class="mock scroll"><pre>AFTER
+clusters::plan (cell)
+  +- station_fleet::plan_roster(station, civ, a)
+  |    -&gt; PlannedShip + StationAssignment
+  +- station_hulls  sale ports-2
+station_fleet::drive_worker_runs (live)
+  -&gt; Mine | Dock | Move | Patrol
+  -&gt; ai::mining -&gt; worker hold
+  -&gt; unload -&gt; StationDelivered
+station_ledger::settle
+  &lt;- 60 s step live, Fleet tab read, thaw, save
+ui station_buy -&gt; owned_station()
+  -&gt; transfer_station_fleet(id)
+ui station workers -&gt; Buy | Hire
+ui fleet -&gt; FleetOrderCommand
+  -&gt; ledger roster + live helm order</pre></div>
+    </div>
+  </div>
+</section>
+
+<section id="risk" aria-labelledby="h-risk">
+  <h2 id="h-risk">Dies, breaks, fails loud</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Kind</th><th>Item</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td class="bad">DIES</td><td><code>STATION_TRAFFIC_HULLS</code> free traffic; traders replace it</td><td class="path">clusters.rs:280-289</td></tr>
+        <tr><td class="bad">DIES</td><td>Parked escorts for hire: <code>ParkedHullType::Hire</code>, <code>HullOfferType::Hire</code>, <code>hire_offer_place</code>, <code>HIRE_OFFER_CLEARANCE</code>, <code>STATION_ESCORTS</code></td><td class="path">hull_buy.rs:42, :61, :416, :444; parked_hulls.rs:649; station_hulls.rs:36</td></tr>
+        <tr><td class="bad">DIES</td><td>Permanent upfront hire, <code>ESCORT_HIRE_FACTOR</code> (if decision 6 A)</td><td class="path">escort_hire.rs:21</td></tr>
+        <tr><td class="bad">DIES</td><td>Free restock of an owned station's hold</td><td class="path">economy.rs:40-56</td></tr>
+        <tr><td class="bad">DIES</td><td>"earns nothing" doc; owned exclusion from visits; wiki escort section</td><td class="path">station_buy.rs:14; station_visits.rs:256, :281; web/src/wiki/interface.md:245-274</td></tr>
+        <tr><td class="mid">MAY BREAK</td><td>Saves: format bump, old saves refused (no migration)</td><td class="path">save/mod.rs:110</td></tr>
+        <tr><td class="mid">MAY BREAK</td><td>Station layouts at 4 ports on ring-1 stations</td><td class="path">station_layout.rs:1032-1050</td></tr>
+        <tr><td class="mid">MAY BREAK</td><td>Frame cost with more AI ships and rocks in range</td><td class="path">sensing.rs:235</td></tr>
+        <tr><td class="mid">MAY BREAK</td><td>Examples and ranges built on hire offers and 2 ports: <code>escort_sandbox</code>, <code>shipyard_sandbox</code>, <code>system_station_hire</code>, <code>system_station_visits</code>, <code>system_docking_ports</code>, <code>station_own_sandbox</code></td><td class="path">examples/</td></tr>
+        <tr><td class="mid">MAY BREAK</td><td>Start berth pick with more ports (<code>outward_berth</code>)</td><td class="path">hull_buy.rs:316</td></tr>
+        <tr><td class="ok">FAILS LOUD</td><td>Assignment to an unknown station id, or a roster worker with no record: load refused</td><td class="path">save/mod.rs (check_saved_fleet pattern :779)</td></tr>
+        <tr><td class="ok">FAILS LOUD</td><td>Settle with a clock that ran backwards: panic</td><td class="path">new</td></tr>
+        <tr><td class="ok">FAILS LOUD</td><td>Missing or non-finite <code>StationEconomyRule</code> field: lint, then load</td><td class="path">content lint</td></tr>
+        <tr><td class="ok">FAILS LOUD</td><td>A layout with fewer ports than sale + free: <code>check</code> refuses it</td><td class="path">station_layout.rs:1354-1366</td></tr>
+        <tr><td class="ok">FAILS LOUD</td><td>Station destroyed: its workers are unassigned with a log line and a Fleet row state, never dropped</td><td class="path">new</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="slices" aria-labelledby="h-slices">
+  <h2 id="h-slices">Build slices</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>#</th><th>Slice</th><th>Task</th><th>Proof</th><th>Playable example</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Ports 4 + floor(6a), 2 free, AI never takes the last free port</td><td class="n">110116</td><td>Generator sweep: layout fail count before/after; admission unit test</td><td><code>station_ports_sandbox</code>: start at a busy ring-1 station, visitors dock, player docks</td></tr>
+        <tr><td class="n">2</td><td>Station roster and assignment; live Mine, Trade, Patrol runs; AI mining; deliveries change stock; sensor mitigation</td><td class="n">110114</td><td>Asserted ECS example: ore in station hold rises; probe of <code>stress_many_structures</code> before/after on a quiet host</td><td><code>station_fleet_sandbox</code>: watch miners cut rock and deliver, traders leave and return</td></tr>
+        <tr><td class="n">3</td><td>Ledger: wages, restock fee, KEEP, MAKE, unkept glut, settle on read, catch-up on thaw; save</td><td class="n">110113</td><td>Unit tests for <code>settle</code> (cap, unpaid, clock); save round trip</td><td><code>owned_station_ledger_sandbox</code>: own a station, skip the clock 1 h, leave and return</td></tr>
+        <tr><td class="n">4</td><td>Buy and hire workers; station fleet transfer; old-civilization ties cut</td><td class="n">110113, 110114</td><td>Asserted example: bought station's workers are Player side, live and frozen</td><td><code>station_workers_sandbox</code>: hire one back from its run, buy one docked, buy the station</td></tr>
+        <tr><td class="n">5</td><td>Fleet tab and orders</td><td class="n">110115</td><td>nova-bench walk: order a miner from far away; frames inspected</td><td><code>fleet_overview_sandbox</code>: two owned stations, order ships from the tab</td></tr>
+      </tbody>
+    </table></div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p>Slice 1 stands alone and fixes the waiting complaint first. Slice 2 brings the visible traffic and must pass the frame-cost gate before more ships land. Slice 3 is the economy; it needs workers to pay. Slice 4 needs the ledger for wages. Slice 5 reads all of it. Each slice ships its wiki and changelog lines.</p>
+    </div></details>
+  </div>
+</section>
+
+<section id="decisions" aria-labelledby="h-decisions">
+  <h2 id="h-decisions">Owner decisions</h2>
+  <div class="body">
+    <ol class="decisions">
+      <li><span class="q">How does an owned station run while frozen?</span><ul class="opts"><li><b>A ledger, settle on read</b>: settles on thaw, on Fleet tab read, every 60 s live and on save; writes through to the frozen record. The tab shows true numbers anywhere.</li><li><b>B thaw only</b>: like today's restock. Cheap; the tab shows stale numbers until the player visits.</li><li><b>C live tick</b>: every owned station ticks every step whether read or not. Same numbers as A, more work per frame, no benefit.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">When are wages due?</span><ul class="opts"><li><b>A retainer</b>: every assigned worker, every hour, working or not. An oversized fleet costs money; this is what makes the cap bite.</li><li><b>B per run</b>: only for runs flown. Idle workers are free, so the player can keep any number.</li></ul><span class="rec"><b>Rec</b>A. Unpaid workers stand down; they never leave.</span></li>
+      <li><span class="q">Do unkept goods glut?</span><ul class="opts"><li><b>A as today</b>: flat 0.9 bid with no limit but station credits (10k-40k, refilled each 30 min frozen). Trade runs of ore become a money machine.</li><li><b>B nominal target</b>: an unkept item glut-prices and drifts out as if its target were <code>unkept_target</code>. Hand-sold ore also gets cheaper in bulk.</li></ul><span class="rec"><b>Rec</b>B.</span></li>
+      <li><span class="q">Do NPC stations run the ledger?</span><ul class="opts"><li><b>A owned only</b>: NPC workers fly live runs and their deliveries add stock up to target; off-screen NPC stations keep today's free restock.</li><li><b>B every station</b>: one model; NPC stocks can starve; more save state; more tuning.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">How does an AI miner take its ore?</span><ul class="opts"><li><b>A straight to its hold</b>: the beam, carve and sparks show; no canisters for AI cuts. No new pickup AI, fewer bodies to scan.</li><li><b>B canisters + pickup</b>: the AI flies its intake through canisters. Truer look; a new steering task and more rigid bodies.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">Hire terms</span><ul class="opts"><li><b>A wage contract</b>: 1 h wage now, then wage/h from player credits; Dismiss sends it home to its run.</li><li><b>B as today</b>: 1.5 x hull price, follows for good.</li></ul><span class="rec"><b>Rec</b>A. It matches "hire one so it comes back" and the wage model.</span></li>
+      <li><span class="q">Does the station price include its fleet?</span><ul class="opts"><li><b>A unchanged</b>: 48-61k; the fleet comes with it, and its wages are the cost.</li><li><b>B plus fleet hulls</b>: 6-10 more hulls at about 6-10k each (provisional); the final goal moves further away.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">Port rule</span><ul class="opts"><li><b>A 4 + floor(6a), 2 free, last port player-only</b>: needs a layout sweep on small stations.</li><li><b>B ports as today, sale hulls coast off-port</b>: no layout risk; Board must first move the hull to a port.</li><li><b>C last-port rule only</b>: 1 free port; no sale hulls lost at ring 1 but none gained.</li></ul><span class="rec"><b>Rec</b>A. Fall back to B for a station archetype the sweep shows cannot fit 4 ports.</span></li>
+      <li><span class="q">Where does the fleet overview live?</span><ul class="opts"><li><b>A new Fleet tab</b>: always shown; Station tab stays docked-only.</li><li><b>B Station tab undocked</b>: one tab less; mixes docked trade with remote orders.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">Can the player move credits to and from an owned station remotely?</span><ul class="opts"><li><b>A anywhere from the Fleet tab</b>: a remote station can be paid before it stands down. Breaks the 2026-10-12 rule 2b (station transactions only docked) for owned stations only.</li><li><b>B docked only</b>: keeps rule 2b; a far station can run dry.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">Sensor mitigation</span><ul class="opts"><li><b>A non-combatant workers skip the pass</b>: unarmed miners and traders (<code>AINonCombatant</code>) neither fight nor lock; they keep a cheap threat check for evade.</li><li><b>B time-slice all AI</b>: every AI ship scans at a fixed rate in turns; changes combat timing.</li><li><b>C none, measure</b>.</li></ul><span class="rec"><b>Rec</b>A, then measure; B only if the gate fails.</span></li>
+      <li><span class="q">What is the goal after the first station?</span><ul class="opts"><li><b>A open expansion</b>: role goals end at one station; the Fleet tab header counts stations, ships and net cr/h.</li><li><b>B third goal step</b>: <code>StationsOwned{3}</code> with a reward; a finite end per role.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="unverified" aria-labelledby="h-unverified">
+  <h2 id="h-unverified">Not verified</h2>
+  <div class="body">
+    <ul class="plain">
+      <li>Every rate in the money model: 240 ore/h per miner, 10 cr goods per ore, 7,200 cr/h trader carry, 2,000 cr/h per market, 480 cr/h per visitor port, 300 cr/h restock fee, hull prices 6k/8k/10k, the 20 t free hold.</li>
+      <li>Live ore per beam pulse; no measured figure exists in the repo.</li>
+      <li>Layout success at 4 ports on ring-1 stations.</li>
+      <li>Frame cost with station fleets; the only reference is the 2026-09-14 hardware probe of 100 AI hulls.</li>
+      <li>That a worker can fly a mining approach with the existing GOTO and align primitives without new steering.</li>
+    </ul>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function () {
+  // Provisional rates, not measured. Same numbers as the scale table.
+  var R = { ore: 240, goods: 10, carry: 7200, market: 2000, visitor: 480, fee: 300, hold: 20000,
+            hull: { m: 6000, t: 8000, p: 10000 }, price: 55000 };
+  var NS = "http://www.w3.org/2000/svg";
+  function $(id) { return document.getElementById(id); }
+  function model(m, t, p, v, d, w) {
+    var made = m * R.ore * R.goods;
+    var vis = Math.min(made, v * R.visitor);
+    var tr = Math.min(made - vis, t * R.carry, d * R.market);
+    var sold = vis + tr;
+    var share = w / 100;
+    var wages = Math.round(m * R.hull.m * share + t * R.hull.t * share + p * R.hull.p * share);
+    var cost = wages + R.fee;
+    return { made: made, sold: sold, cost: cost, net: sold - cost, surplus: made - sold };
+  }
+  function fmt(n) { var s = Math.abs(Math.round(n)).toLocaleString("en-US"); return (n < 0 ? "-" : "") + s; }
+  function el(tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function read() {
+    return { m: +$("i-m").value, t: +$("i-t").value, p: +$("i-p").value, v: +$("i-v").value,
+             d: +$("i-d").value, w: +$("i-w").value };
+  }
+  function draw(s) {
+    var svg = $("chart");
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var W = 760, H = 300, L = 64, Rr = 20, T = 16, B = 40, N = 24;
+    var pts = [];
+    for (var m = 0; m <= N; m++) pts.push(model(m, s.t, s.p, s.v, s.d, s.w));
+    var lo = Math.min(0, Math.min.apply(null, pts.map(function (q) { return q.net; })));
+    var hi = Math.max.apply(null, pts.map(function (q) { return Math.max(q.sold, q.cost); }));
+    hi = Math.max(1000, Math.ceil(hi / 1000) * 1000); lo = Math.floor(lo / 1000) * 1000;
+    function x(m) { return L + (W - L - Rr) * m / N; }
+    function y(v) { return T + (H - T - B) * (hi - v) / (hi - lo); }
+    var step = (hi - lo) > 8000 ? 2000 : 1000;
+    for (var g = lo; g <= hi; g += step) {
+      svg.appendChild(el("line", { class: g === 0 ? "zero" : "grid", x1: L, x2: W - Rr, y1: y(g), y2: y(g) }));
+      svg.appendChild(el("text", { class: "tick", x: L - 6, y: y(g) + 3, "text-anchor": "end" }, fmt(g)));
+    }
+    for (var k = 0; k <= N; k += 4) svg.appendChild(el("text", { class: "tick", x: x(k), y: H - B + 16, "text-anchor": "middle" }, k));
+    svg.appendChild(el("text", { class: "tick", x: (L + W - Rr) / 2, y: H - 6, "text-anchor": "middle" }, "miners"));
+    svg.appendChild(el("line", { class: "axis", x1: L, x2: W - Rr, y1: H - B, y2: H - B }));
+    function path(key, cls) {
+      var dd = pts.map(function (q, i) { return (i ? "L" : "M") + x(i).toFixed(1) + " " + y(q[key]).toFixed(1); }).join(" ");
+      svg.appendChild(el("path", { class: cls, d: dd }));
+    }
+    path("sold", "inc"); path("cost", "cost"); path("net", "net");
+    var last = pts[N];
+    svg.appendChild(el("text", { class: "lbl", x: W - Rr - 4, y: y(last.net) - 6, "text-anchor": "end" }, "net"));
+    var cur = pts[s.m];
+    svg.appendChild(el("circle", { class: "now", cx: x(s.m), cy: y(cur.net), r: 5 }));
+    for (var i = 0; i <= N; i++) {
+      var hit = el("rect", { class: "hit", x: x(i) - (W - L - Rr) / N / 2, y: T, width: (W - L - Rr) / N, height: H - T - B });
+      (function (i) {
+        var q = pts[i];
+        var msg = i + " miners: sold " + fmt(q.sold) + ", cost " + fmt(q.cost) + ", net " + fmt(q.net) + " cr/h";
+        hit.addEventListener("mouseenter", function () { $("tip").textContent = msg; });
+        hit.appendChild(el("title", {}, msg));
+      })(i);
+      svg.appendChild(hit);
+    }
+  }
+  function update() {
+    var s = read();
+    ["m", "t", "p", "v", "d"].forEach(function (k) { $("o-" + k).textContent = s[k]; });
+    $("o-w").textContent = s.w.toFixed(1);
+    var q = model(s.m, s.t, s.p, s.v, s.d, s.w);
+    $("t-sup").textContent = fmt(q.made);
+    $("t-inc").textContent = fmt(q.sold);
+    $("t-cost").textContent = fmt(q.cost);
+    $("t-net").textContent = (q.net > 0 ? "+" : "") + fmt(q.net);
+    $("tile-net").className = "tile " + (q.net > 1000 ? "ok" : q.net >= 0 ? "mid" : "bad");
+    $("t-full").textContent = q.surplus > 0 ? (R.hold / q.surplus).toFixed(1) + " h" : "-";
+    $("t-pay").textContent = q.net > 0 ? Math.round(R.price / q.net) + " h" : "never";
+    draw(s);
+  }
+  ["m", "t", "p", "v", "d", "w"].forEach(function (k) { $("i-" + k).addEventListener("input", update); });
+  update();
+})();
+</script>
+</body>
+</html>

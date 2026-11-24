@@ -18,3 +18,18 @@ directions. Needs the station fleets task `20261124-110114`.
 ## Done when
 - The player manages owned ships and stations from anywhere through the
   tab, and a playable example covers it.
+
+## Agent findings (design pass 2026-11-24)
+- Design page: `tasks/20261124-110113/DESIGN-owned-stations.html` (proposed, not approved).
+- Panes are a closed enum and match arms, no registry
+  (`crates/nova_interface/src/pane.rs:66-112`, `:1239`). The Station tab
+  is skipped unless docked.
+- Escorts have no orders beyond follow and auto-engage
+  (`crates/nova_ship/src/input/ai/follow.rs:132`). Frozen owned hulls are
+  only reachable through `FrozenSectors`
+  (`crates/nova_world_base/src/save/session.rs:738-760`).
+- Page has ASCII mockups of the tab and the order set.
+
+## Open decisions (page, Owner decisions)
+- 9 where the overview lives (rec: new Fleet tab), 10 remote credit
+  transfer (rec: anywhere).

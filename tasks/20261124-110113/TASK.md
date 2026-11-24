@@ -40,3 +40,25 @@ tasks: `20261124-110114`, `20261124-110115`, `20261124-110116`.
 ## Done when
 - The owner approves a design page in this folder.
 - An owned station runs its economy in play, with a playable example.
+
+## Agent findings (design pass 2026-11-24)
+- Design page: `tasks/20261124-110113/DESIGN-owned-stations.html` (proposed, not approved).
+- Owned station restock is free and moves stock both ways on thaw; it is
+  not excluded (`crates/nova_world_base/src/economy.rs:40-56`).
+- Stations never craft; only ships run `ShipCraftJob`
+  (`crates/nova_ship/src/sections/craft_job.rs:222`).
+- Owned stations get no NPC visits (`station_visits.rs:256`, `:281`) and
+  keep old-civilization ties: job boards, merits, offences
+  (`nova_world_base/src/jobs.rs:291`, `stance.rs:233`).
+- Money hole: an item a market keeps none of sells at a flat 0.9 bid with
+  no glut and no drift (`crates/nova_gameplay/src/market.rs:150-169`). No
+  station keeps ore. Automated trade runs would make this a money machine.
+- Proposed model: income is capped by market demand per station, wages
+  grow per worker, so net per station peaks and then falls (page, Money
+  flow). All rates are provisional and not measured.
+
+## Open decisions (page, Owner decisions)
+- 1 off-screen model (rec: ledger settled on read), 2 wages (rec:
+  retainer), 3 unkept glut (rec: yes), 4 NPC ledger (rec: owned only),
+  7 station price with fleet (rec: unchanged), 10 remote credit transfer
+  (rec: anywhere), 12 goal after the first station (rec: open expansion).
