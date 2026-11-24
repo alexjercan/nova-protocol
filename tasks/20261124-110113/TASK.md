@@ -30,7 +30,7 @@ tasks: `20261124-110114`, `20261124-110115`, `20261124-110116`.
 - Role goal step 2 is one owned station
   (`crates/nova_authoring/src/base_content/start_roles.rs:39-64`).
 
-## Open questions (for the design page)
+## Open questions (answered on the design page)
 - Upkeep model: settled by the 2026-11-24 decision (job fee per run).
   Still open: what runs while the station sector is frozen (catch-up on
   thaw).
@@ -80,7 +80,7 @@ tasks: `20261124-110114`, `20261124-110115`, `20261124-110116`.
 - The fee scales with the hull: `StationEconomyRule.fee_share_per_run` x
   hull price, every field required. The share is provisional (2 %).
 
-## Open decisions (page, Owner decisions)
+## Approved decisions (owner approved every page recommendation, 2026-11-24)
 - 1 off-screen model (rec: ledger settled on read), 3 unkept glut (rec:
   yes), 4 NPC ledger (rec: owned only), 7 station price with fleet (rec:
   unchanged), 10 remote credit transfer (rec: anywhere), 12 goal after

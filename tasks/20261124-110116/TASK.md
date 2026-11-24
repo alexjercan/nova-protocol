@@ -33,5 +33,5 @@ directions.
   the last free port. Layout success at 4 ports on small stations is not
   measured.
 
-## Open decisions (page, Owner decisions)
+## Approved decisions (owner approved every page recommendation, 2026-11-24)
 - 8 port rule (rec: 4 + floor(6a), 2 free, last port kept for the player).

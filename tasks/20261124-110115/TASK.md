@@ -46,6 +46,6 @@ directions. Needs the station fleets task `20261124-110114`.
 - Undocked: full management for every owned station; Make and Keep are
   editable remotely. Trade, Buy, Hire and Board stay docked-only.
 
-## Open decisions (page, Owner decisions)
+## Approved decisions (owner approved every page recommendation, 2026-11-24)
 - 9 tab name: "Management" (owner's idea; rec) or "Holdings".
 - 10 remote credit transfer (rec: anywhere).

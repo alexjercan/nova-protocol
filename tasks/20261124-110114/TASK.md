@@ -49,7 +49,7 @@ directions. Pairs with the owned station task `20261124-110113`.
   (`tasks/20260913-090620/PROBE-SWEEP.md:117-118`). Not re-measured; a
   lavapipe run cannot isolate the sensor pass.
 
-## Open decisions (page, Owner decisions)
+## Approved decisions (owner approved every page recommendation, 2026-11-24)
 - 5 AI miner ore (rec: straight to its hold), 6 hire terms (rec: job fee
   per escort shift from player credits, Repeat for more), 11 sensor
   mitigation (rec: non-combatant workers skip).
