@@ -1,0 +1,37 @@
+# Station fleets: assigned ships that mine, trade and patrol
+
+- STATUS: OPEN
+- PRIORITY: 44
+- TAGS: v0.19.0,stations,ai,world
+
+Planned 2026-11-24 from the owner's answer to the post-v0.19.0 review
+directions. Pairs with the owned station task `20261124-110113`.
+
+## User facts
+- Most ships are assigned to a station. The station manages them even
+  when they are far away. They fly trade, mining and patrol runs for it.
+- Miners go to asteroids and near planets, mine, and deliver ore to
+  their station. The player can see ships mining and trading; more
+  ships, trade and travel around the world.
+- A station is the "heart" of a civilization; a civilization can have
+  several stations.
+- The escort ships parked at stations today become station workers
+  (mining, travel). The player can buy one when it is free to take over,
+  or hire one so it comes back ("workers hired by the station").
+- Buying a station gives the player all of its assigned ships.
+- Ammo crafting stays as is: buy a mining section, or buy ore or ammo.
+- Factions at war are not part of this task.
+
+## Agent findings
+- Parked hulls and escort slots: `crates/nova_world_base/src/parked_hulls.rs`,
+  two escort slots (`web/src/wiki/interface.md:249-274`).
+- Sector ships are generated per sector (`sector_ships.rs`); frozen
+  sectors hold no live AI.
+- Cost risk: the sensor pass is ships x rigid bodies per frame with a
+  ray each (`crates/nova_ship/src/input/targeting/sensing.rs:162-198`).
+  More ships raise it; measure before and after.
+
+## Done when
+- Station workers fly mining and trade runs that change station stock.
+- A bought station hands its ships to the player.
+- A playable example shows a station's fleet at work.
