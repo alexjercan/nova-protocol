@@ -105,23 +105,26 @@ pub(crate) fn sync_editor_skin(
     // `sections_of` hands them over in id order, which is why the sort this
     // used to do by POSITION is gone: the document has a stable key now, so the
     // signature below cannot report a change that is only a change of order.
-    let mut placed: Vec<PlacedPart> = sections_of(root, &nodes)
-        .into_iter()
-        .filter_map(|(_, _, section, transform)| {
-            let config = section.resolve(Some(&sections))?;
-            Some(PlacedPart {
-                position: transform.translation,
-                rotation: transform.rotation,
-                link_points: config.base.link_points.as_slice(),
-                footprint: *SectionFootprint::from_collider(
-                    config.base.collider.unwrap_or_default(),
-                ),
-                exit: exit_normal(&config.kind),
-            })
-        })
-        .collect();
-    if let Some(ghost) = ghost_section(&preview, &sections) {
+    // Each part beside the config it was read from: the decoration's
+    // keep-out reads the ports and boxes off the same build state.
+    let mut configs: Vec<&SectionConfig> = Vec::new();
+    let mut placed: Vec<PlacedPart> = Vec::new();
+    for (_, _, section, transform) in sections_of(root, &nodes) {
+        let Some(config) = section.resolve(Some(&sections)) else {
+            continue;
+        };
+        placed.push(PlacedPart {
+            position: transform.translation,
+            rotation: transform.rotation,
+            link_points: config.base.link_points.as_slice(),
+            footprint: *SectionFootprint::from_collider(config.base.collider.unwrap_or_default()),
+            exit: exit_normal(&config.kind),
+        });
+        configs.push(config);
+    }
+    if let Some((ghost, config)) = ghost_section(&preview, &sections) {
         placed.push(ghost);
+        configs.push(config);
     }
 
     let signature = signature(root, &placed);
@@ -151,7 +154,15 @@ pub(crate) fn sync_editor_skin(
     // show it without a gameplay half. Solved before the plates are drawn,
     // because a plate that takes a piece is reshaped to seat it.
     let decor = style.map_or_else(Vec::new, |style| {
-        solve_decor(&structure, &mut plates, style)
+        let keep_out = DecorKeepOut::of(
+            placed
+                .iter()
+                .zip(&configs)
+                .map(|(part, config)| (part.position, part.rotation, *config)),
+            &plates,
+            phase,
+        );
+        solve_decor(&structure, &mut plates, style, &keep_out)
     });
     let mut laid: Vec<Entity> = Vec::with_capacity(plates.len());
     for plate in &plates {
@@ -256,19 +267,22 @@ fn strip(commands: &mut Commands, q_plates: &Query<Entity, With<EditorSkinPlate>
 fn ghost_section<'a>(
     preview: &PlacementPreview,
     sections: &'a GameSections,
-) -> Option<PlacedPart<'a>> {
+) -> Option<(PlacedPart<'a>, &'a SectionConfig)> {
     let placement = preview.placement.as_ref()?;
     if placement.solve.refusal.is_some() {
         return None;
     }
     let part = sections.get_section(&placement.prototype)?;
-    Some(PlacedPart {
-        position: placement.solve.transform.translation,
-        rotation: placement.solve.transform.rotation,
-        link_points: part.base.link_points.as_slice(),
-        footprint: *SectionFootprint::from_collider(part.base.collider.unwrap_or_default()),
-        exit: exit_normal(&part.kind),
-    })
+    Some((
+        PlacedPart {
+            position: placement.solve.transform.translation,
+            rotation: placement.solve.transform.rotation,
+            link_points: part.base.link_points.as_slice(),
+            footprint: *SectionFootprint::from_collider(part.base.collider.unwrap_or_default()),
+            exit: exit_normal(&part.kind),
+        },
+        part,
+    ))
 }
 
 /// What the skin on screen was derived from, in one number.

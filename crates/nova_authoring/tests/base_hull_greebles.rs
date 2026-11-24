@@ -11,7 +11,7 @@ use nova_ship::{
     sections::{
         clearance::exit_normal,
         shell_skin::{derive_skin, read_structure},
-        skin_decor::{decor_footprint, solve_decor},
+        skin_decor::{decor_footprint, solve_decor, DecorKeepOut},
     },
 };
 
@@ -64,9 +64,17 @@ fn every_base_greeble_stands_on_a_plateau_that_covers_its_footprint() {
                 exit: exit_normal(&section.config.kind),
             })
             .collect();
-        let (structure, _, _) = read_structure(&parts);
+        let (structure, phase, _) = read_structure(&parts);
         let mut plates = derive_skin(&structure);
-        for piece in solve_decor(&structure, &mut plates, style) {
+        let keep_out = DecorKeepOut::of(
+            resolved
+                .sections
+                .iter()
+                .map(|section| (section.position, section.rotation, &section.config)),
+            &plates,
+            phase,
+        );
+        for piece in solve_decor(&structure, &mut plates, style, &keep_out) {
             placed += 1;
             let fixture = &style.fixtures[piece.fixture];
             let half = decor_footprint(fixture, piece.turns);

@@ -120,7 +120,14 @@ pub fn spawn_display_skin(
     let (structure, phase, _) = read_structure(&placed);
     let mut plates = derive_skin(&structure);
     let decor = style.map_or_else(Vec::new, |style| {
-        solve_decor(&structure, &mut plates, style)
+        let keep_out = DecorKeepOut::of(
+            sections
+                .iter()
+                .map(|section| (section.position, section.rotation, &section.config)),
+            &plates,
+            phase,
+        );
+        solve_decor(&structure, &mut plates, style, &keep_out)
     });
     let laid: Vec<Entity> = plates
         .iter()

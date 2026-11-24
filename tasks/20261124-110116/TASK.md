@@ -284,3 +284,52 @@ directions.
   2. The front clamp (options A/B above).
   3. Parking uses real hull extents, so fewer sale hulls park than
      `ports - 2`.
+
+## Decor and visitor plan (2026-11-24, uncommitted on master)
+- Decor rule: the decor solver never puts a piece, or the plate it seats
+  on, in a port's DOCK corridor, nor past the bare hull about that port
+  (`skin_decor::DecorKeepOut`, judged per port on the shared
+  `berth_room.rs` geometry). It is a solver rule: decor that does not fit
+  is not placed; no fallback ignores it. Every solve caller passes a
+  keep-out (live skin, section preview, skin report, editor, probe
+  snapshot, base greeble census, the bench examples).
+- Visitor no plan, cause 1: the sale hull parked at `dock_0` stood in the
+  `dock_1` and `dock_2` corridors (its decor first). Fixed by the decor
+  rule and by parking: a sale hull parks only where one free port that is
+  not the kept one stays open to the band's largest visitor
+  (`DesignPort::leaves_one_open`, `StationVisitorHull` on the station
+  root). A sale that fits nowhere is not parked and is logged at info.
+- Visitor no plan, cause 2 (run-dependent): a rock's forecast sphere
+  (Metal asteroid, radius 44 u, centre about 70 u from the corridor entry)
+  refused all three free ports for a visitor of radius 7.65 u (clearance
+  26.73 u); the shape cast found every corridor clear. The kept port was
+  clear, so `dock_approach_target` took its "full to this ship" branch:
+  the visitor waited off the station without end, unlogged, never counting
+  toward `NoSafeDockPath`. Which visitor goes first is the nearest AI ship
+  at that moment, so a smaller hull (radius 6.2 u) docked in other runs.
+  Fix: the full-wait applies only when no pair was refused; a blocked
+  corridor beside a clear kept port holds and fails at the 300 s bound.
+  Proof: `a_visitor_whose_free_ports_are_blocked_beside_the_clear_kept_port_holds_then_fails`
+  (fails on the old rule with no report; passes now).
+- Sales, measured (temporary census, 48 stations per band, sales planned
+  `ports - 2`): the old rule fits 96/96 (a 0), 238/240 (a 0.5), 384/384
+  (a 1). With the visitor port rule, 0 sales fit at any band, and 0
+  stations fit even one sale: every non-kept port's corridor is blocked by
+  a band hull docked at another non-kept port. So generated stations sell
+  no hulls now. Owner decision needed: port spacing in the layout, or
+  sales parked off the ports.
+- docked_helm drift: caused by 5b4df9c06. Its compliance on the angle
+  constraint let a docked pair bend about 0.2 deg (0.1978 deg against the
+  0.2 limit; rigid 0.0685 deg). Point compliance alone (1e-6) still holds
+  three hulls on a light station; drift 0.069 to 0.079 deg. Limit
+  unchanged.
+- Live run (lavapipe, seed 13, `station_ports_sandbox`): PASS. One
+  visitor docked at a free port, the next refused, the player docked at
+  the kept port. Frame: `frames/visitors-docked.jpg`.
+- Sweep (release, 6912 layouts): 0 failed, 0 ports into their own hull;
+  redraws 0 everywhere except ring a 0.5, 7 of 192 (3.6 %). Same as
+  before this change.
+- Open: a refused visitor holding a blocked corridor keeps the station's
+  dock turn, so the player's approach waits up to 300 s for it to fail
+  (seen before this change too, run 3). The `station_visitor` front clamp
+  stays.

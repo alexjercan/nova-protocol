@@ -31,16 +31,25 @@ pub mod prelude {
         bought_hull_pose, design_envelope, design_reach, hire_offer_offsets, hull_price_cr,
         outward_berth, parked_hull_clear_pose, parked_hull_pose, plan_hull_buy, HullBuyPartner,
         HullBuyPlan, HullBuyRefusalType, HullBuyRequest, HullOfferType, ParkedHull, ParkedHullType,
-        ParkedHulls, HIRE_OFFER_CLEARANCE, STATION_FREE_PORTS,
+        ParkedHulls, StationVisitorHull, HIRE_OFFER_CLEARANCE, STATION_FREE_PORTS,
     };
 }
 
 /// The docking ports a generated station keeps free of parked hulls: the
-/// station sells one hull per port but these. One is the port it keeps for
-/// the player, which no AI ship takes
+/// station offers one hull for sale per port but these. One is the port it
+/// keeps for the player, which no AI ship takes
 /// ([`DockAdmission::kept_port`](super::docking_section::DockAdmission::kept_port)),
-/// and a visitor may hold the other.
+/// and the other stays open for a visitor: a hull for sale parks only where
+/// the largest visitor ([`StationVisitorHull`]) can still dock at one free
+/// port that is not the kept one, so a station may sell fewer.
 pub const STATION_FREE_PORTS: usize = 2;
+
+/// The largest hull that visits a station, measured about its docking port:
+/// the hull whose DOCK corridor into one free port, not the kept one, every
+/// hull the station parks for sale leaves clear. The world's spawn puts it
+/// on a station that has hulls to sell.
+#[derive(Component, Clone, Copy, Debug, PartialEq)]
+pub struct StationVisitorHull(pub PortExtent);
 
 /// The terms a station offers one catalogue hull on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
@@ -399,19 +408,12 @@ pub fn design_envelope(
             })
             .collect();
         let (structure, phase, _) = read_structure(&placed);
-        envelope.extend(derive_skin(&structure).into_iter().map(|plate| {
-            // As `plate_body` builds it: the box hangs off the floor
-            // of the cell, in the plate's own turn.
-            let height = plate.shape.volume();
-            let centre = plate.cell.as_vec3()
-                + phase
-                + plate.rotation * Vec3::new(0.0, (height - 1.0) * 0.5, 0.0);
+        envelope.extend(derive_skin(&structure).iter().map(|plate| {
+            let boxed = plate_box(plate, phase);
             PlacedSectionCollider {
-                position: position + rotation * centre,
-                rotation: rotation * plate.rotation,
-                collider: SectionCollider::Cuboid {
-                    size: Vec3::new(1.0, height, 1.0),
-                },
+                position: position + rotation * boxed.position,
+                rotation: rotation * boxed.rotation,
+                ..boxed
             }
         }));
     }

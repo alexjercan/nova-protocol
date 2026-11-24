@@ -35,7 +35,7 @@ use nova_scenario::prelude::{
     BaseScenarioObjectConfig, CurrentScenario, GameShipDesigns, NovaEventWorld, PendingParkedHull,
     PendingParkedHulls, PlanetMarker, ShipDesignSource, StationMarker,
 };
-use nova_ship::prelude::GameSections;
+use nova_ship::prelude::{GameSections, StationVisitorHull};
 
 use crate::{
     bodies_clear,
@@ -405,6 +405,7 @@ fn spawn_sector_station(commands: &mut Commands, root: Entity, station: SectorSt
         civilization,
         spawn,
         hulls,
+        visitor,
         market,
     } = station;
     let name = generated_station_name(&civilization.name(), spawn.derelict);
@@ -423,6 +424,7 @@ fn spawn_sector_station(commands: &mut Commands, root: Entity, station: SectorSt
         entity.insert(market);
     }
     if !hulls.is_empty() {
+        entity.insert(StationVisitorHull(visitor));
         entity.insert(PendingParkedHulls(
             hulls
                 .into_iter()

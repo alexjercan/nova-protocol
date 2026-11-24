@@ -97,6 +97,7 @@ use crate::{
     sector_stations::StationClaims,
     ship_parts::ShipPartSnapshot,
     station_hulls::station_hulls,
+    station_layout::station_visitor,
     NovaLayeredWorld, CLEARANCE_MARGIN,
 };
 
@@ -1150,6 +1151,7 @@ impl SectorPlan {
                             initial_velocity,
                         },
                         hulls: station.hulls.clone(),
+                        visitor: station_visitor(station.design.advancement),
                         market: station.market.clone(),
                     });
                 }

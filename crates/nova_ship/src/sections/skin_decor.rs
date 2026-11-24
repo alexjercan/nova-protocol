@@ -26,6 +26,17 @@
 //! solve never draws it there. A piece wider than a cell seats nowhere, and
 //! content lint refuses the style that names it.
 //!
+//! # Decoration never costs a dock
+//!
+//! A piece is cosmetic, so it gives way wherever it would change what a
+//! docking port can take ([`DecorKeepOut`]). It never stands, nor reshapes
+//! its plate to stand, in a port's DOCK corridor for a hull whose port is its
+//! foremost point, and it never reaches past the room the bare hull takes
+//! about any of its own ports. So a station's ports stay clear for the hulls
+//! its layout planned for, and a docking hull measures live as its design
+//! measures: every design check (the station layout, parking, the kept port)
+//! reads the same hull the corridor planner later casts.
+//!
 //! [`ShellShape::seated`]: super::shell_shape::ShellShape::seated
 
 use std::f32::consts::FRAC_PI_2;
@@ -35,11 +46,13 @@ use bevy::{prelude::*, world_serialization::WorldInstanceReady};
 use nova_gameplay::prelude::{destructible_body, AssetRef, Health};
 
 use crate::sections::{
+    base_section::{PlacedSectionCollider, SectionCollider, SectionConfig},
+    docking_section::{box_corners, CorridorSweep, DesignPort, PortExtent, PortPose, BERTH_GAP},
     faction_palette::DECOR_KEY_COLOR,
     fixture::prelude::SectionFixture,
     greeble_solver::{greeble_seed, solve_greebles, GreebleSolution},
-    shell_shape::{ShellSurface, REACH},
-    shell_skin::{worn_style, SkinAssets, SkinPlate, SkinStructure},
+    shell_shape::{ShellShape, ShellSurface, REACH},
+    shell_skin::{plate_box, worn_style, SkinAssets, SkinPlate, SkinStructure},
     skin_style::{
         DecorTintType, GameStyles, ShipStyle, ShipStyleConfig, StyleFixtureConfig, StyleGreebles,
         DECOR_DENSITY,
@@ -52,7 +65,7 @@ use crate::sections::{
 pub mod prelude {
     pub use super::{
         decor_body, decor_footprint, decor_pose, decor_tally, solve_decor, solve_seated_greebles,
-        DecorPlacement, DecorTint, ShipDecorMarker,
+        DecorKeepOut, DecorPlacement, DecorTint, ShipDecorMarker,
     };
 }
 
@@ -81,8 +94,131 @@ pub struct DecorPlacement {
     pub turns: u8,
 }
 
+/// What decoration on one hull keeps clear of, per docking port of the hull:
+/// the port's DOCK corridor for a hull whose port is its foremost point and
+/// that is as wide as this whole hull, and the room the bare hull (sections
+/// and underived plates, as [`design_envelope`] reads it) takes about the
+/// port ([`PortExtent`]). Root frame, the frame the skin's lattice stands in.
+///
+/// The corridor keeps a station's ports clear for any visitor the layout
+/// planned for ([`DesignPort::meets_own_hull`] checks the bare hull the same
+/// way); the room keeps a docking hull's live extent, which the corridor
+/// planner measures over every collider, equal to its design extent.
+///
+/// [`design_envelope`]: super::hull_buy::design_envelope
+pub struct DecorKeepOut {
+    /// The lattice phase the plates stand on.
+    phase: Vec3,
+    /// Each docking port's corridor and the bare hull's room about it.
+    ports: Vec<(CorridorSweep, PortPose, PortExtent)>,
+}
+
+impl DecorKeepOut {
+    /// The keep-out of a hull with no docking port: decoration stands
+    /// anywhere its plate can seat it.
+    pub fn portless() -> Self {
+        Self {
+            phase: Vec3::ZERO,
+            ports: Vec::new(),
+        }
+    }
+
+    /// The keep-out of the hull whose `sections` (position, rotation and
+    /// config, root frame) derive `plates` on the lattice `phase` places.
+    ///
+    /// # Panics
+    ///
+    /// When a docking port's axis cannot be turned into a corridor: a port
+    /// section's rotation is a unit quaternion.
+    pub fn of<'a>(
+        sections: impl IntoIterator<Item = (Vec3, Quat, &'a SectionConfig)>,
+        plates: &[SkinPlate],
+        phase: Vec3,
+    ) -> Self {
+        let sections: Vec<(Vec3, Quat, &SectionConfig)> = sections.into_iter().collect();
+        let mut bare: Vec<PlacedSectionCollider> = sections
+            .iter()
+            .map(|(position, rotation, config)| PlacedSectionCollider {
+                position: *position,
+                rotation: *rotation,
+                collider: config.base.collider.unwrap_or_default(),
+            })
+            .collect();
+        bare.extend(plates.iter().map(|plate| plate_box(plate, phase)));
+        let corners: Vec<Vec3> = bare.iter().flat_map(|boxed| box_corners(*boxed)).collect();
+        let room = corners
+            .iter()
+            .map(|corner| corner.length())
+            .fold(0.0, f32::max);
+        // Any hull, its port foremost, wide enough that every corner of this
+        // hull stands inside its swept radius about any port.
+        let any_hull = PortExtent {
+            radius: room * 2.0,
+            front: 0.0,
+            back: BERTH_GAP,
+            reach: 0.0,
+        };
+        let ports = sections
+            .iter()
+            .enumerate()
+            .filter_map(|(index, (position, rotation, config))| {
+                DesignPort::of(index, *position, *rotation, config)
+            })
+            .map(|port| {
+                let corridor = port
+                    .corridor(&any_hull, (Vec3::ZERO, room))
+                    .expect("DecorKeepOut::of: a docking port has an axis");
+                let extent = PortExtent::measure(port.pose, corners.iter().copied())
+                    .expect("a hull with a docking port has a box");
+                (corridor, port.pose, extent)
+            })
+            .collect();
+        Self { phase, ports }
+    }
+
+    /// Whether `boxed` (root frame) stands clear of every port's corridor
+    /// and inside the bare hull's room about every port.
+    fn admits(&self, boxed: PlacedSectionCollider) -> bool {
+        let collider = boxed.collider.to_collider();
+        self.ports.iter().all(|(corridor, pose, extent)| {
+            !corridor.meets(&collider, boxed.position, boxed.rotation)
+                && PortExtent::measure(*pose, box_corners(boxed))
+                    .is_some_and(|piece| extent.holds(&piece))
+        })
+    }
+
+    /// Whether `fixture`, turned `turns` quarter turns on `plate` reshaped
+    /// to `seated`, keeps clear: the piece and the reshaped plate both.
+    fn admits_piece(
+        &self,
+        plate: &SkinPlate,
+        seated: ShellShape,
+        fixture: &StyleFixtureConfig,
+        turns: u8,
+    ) -> bool {
+        if self.ports.is_empty() {
+            return true;
+        }
+        let seated = SkinPlate {
+            shape: seated,
+            ..*plate
+        };
+        let pose = decor_pose(&seated, turns);
+        let size = fixture.collider.max(Vec3::splat(MIN_COLLIDER));
+        let piece = PlacedSectionCollider {
+            position: plate.cell.as_vec3()
+                + self.phase
+                + plate.rotation * (pose.translation + pose.rotation * Vec3::Y * size.y * 0.5),
+            rotation: plate.rotation * pose.rotation,
+            collider: SectionCollider::Cuboid { size },
+        };
+        self.admits(plate_box(&seated, self.phase)) && self.admits(piece)
+    }
+}
+
 /// Every decoration `style` places on the skin `plates` of `structure`, with
-/// each plate that takes a piece reshaped to seat it.
+/// each plate that takes a piece reshaped to seat it, and none where
+/// `keep_out` refuses it.
 ///
 /// Run it before the plates are meshed or spawned: a plate's shape is only
 /// final once this has seated its piece. Empty, and no plate changed, when
@@ -93,6 +229,7 @@ pub fn solve_decor(
     structure: &SkinStructure,
     plates: &mut [SkinPlate],
     style: &ShipStyleConfig,
+    keep_out: &DecorKeepOut,
 ) -> Vec<DecorPlacement> {
     let greebles = match style.compile_greebles() {
         Ok(Some(greebles)) => greebles,
@@ -105,7 +242,7 @@ pub fn solve_decor(
         }
     };
     let surface = skin_surface(structure, plates);
-    let solution = solve_seated_greebles(plates, &surface, style, &greebles);
+    let solution = solve_seated_greebles(plates, &surface, style, &greebles, keep_out);
     let placements = decor_placements(plates, &surface, &greebles, &solution);
     for placement in &placements {
         let half = decor_footprint(&style.fixtures[placement.fixture], placement.turns);
@@ -119,7 +256,8 @@ pub fn solve_decor(
 }
 
 /// The greeble solve of `surface` under `style`'s rules, drawing each piece
-/// only on a plate of `plates` that can seat its turned footprint.
+/// only on a plate of `plates` that can seat its turned footprint, and only
+/// where `keep_out` admits the piece and its reshaped plate.
 ///
 /// The solve [`solve_decor`] runs, for a caller that wants the solution itself
 /// - a diagnostic drawing of the cells and links.
@@ -128,6 +266,7 @@ pub fn solve_seated_greebles(
     surface: &SkinSurface,
     style: &ShipStyleConfig,
     greebles: &StyleGreebles,
+    keep_out: &DecorKeepOut,
 ) -> GreebleSolution {
     solve_greebles(
         surface,
@@ -137,8 +276,12 @@ pub fn solve_seated_greebles(
             greebles.fixture(placed.greeble).is_none_or(|fixture| {
                 let plate = &plates[cell];
                 let turns = plate_turns(plate, usize::from(placed.turns));
-                let half = decor_footprint(&style.fixtures[fixture], turns);
-                plate.shape.seated(half).is_some()
+                let config = &style.fixtures[fixture];
+                let half = decor_footprint(config, turns);
+                plate
+                    .shape
+                    .seated(half)
+                    .is_some_and(|seated| keep_out.admits_piece(plate, seated, config, turns))
             })
         },
     )
@@ -529,14 +672,82 @@ mod tests {
         structure.insert(IVec3::new(2, 1, 2), OPEN);
         let plates = derive_skin(&structure);
         let style = block_style(Vec3::splat(0.2));
-        let first = solve_decor(&structure, &mut plates.clone(), &style);
-        assert_eq!(first, solve_decor(&structure, &mut plates.clone(), &style));
+        let keep_out = DecorKeepOut::portless();
+        let first = solve_decor(&structure, &mut plates.clone(), &style, &keep_out);
+        assert_eq!(
+            first,
+            solve_decor(&structure, &mut plates.clone(), &style, &keep_out)
+        );
         assert!(
             first.len() * 10 >= plates.len() * 9,
             "{} of {} plates dressed",
             first.len(),
             plates.len(),
         );
+    }
+
+    /// A docking port standing on a hull keeps decoration out of the room in
+    /// front of its face: a piece tall enough to stand past the port face
+    /// is placed on no plate, while the same hull with no port wears it.
+    /// Decoration never makes a hull reach past its own port, so it never
+    /// costs a dock.
+    #[test]
+    fn decoration_never_stands_past_a_docking_port_face() {
+        use crate::sections::{
+            base_section::{BaseSectionConfig, SectionKind},
+            docking_section::{DockingSectionConfig, PortPose},
+        };
+
+        let mut structure = slab(6);
+        let port_cell = IVec3::new(2, 1, 2);
+        structure.insert(port_cell, OPEN);
+        let plates = derive_skin(&structure);
+        // Taller than the port stands proud of the slab.
+        let style = block_style(Vec3::new(0.4, 1.5, 0.4));
+        let port = SectionConfig {
+            base: BaseSectionConfig::default(),
+            kind: SectionKind::Docking(DockingSectionConfig::default()),
+        };
+        // The port faces +Y, away from the slab.
+        let turn = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+        let face = PortPose::of_section(port_cell.as_vec3(), turn);
+        assert!(face.axis.abs_diff_eq(Vec3::Y, 1e-5));
+
+        let bare = solve_decor(
+            &structure,
+            &mut plates.clone(),
+            &style,
+            &DecorKeepOut::portless(),
+        );
+        let keep_out = DecorKeepOut::of([(port_cell.as_vec3(), turn, &port)], &plates, Vec3::ZERO);
+        let mut seated = plates.clone();
+        let ported = solve_decor(&structure, &mut seated, &style, &keep_out);
+        assert!(
+            ported.len() < bare.len(),
+            "the port refuses some piece: {} with it, {} without",
+            ported.len(),
+            bare.len()
+        );
+        let size = style.fixtures[0].collider;
+        for piece in &ported {
+            let plate = &seated[piece.plate];
+            let pose = decor_pose(plate, piece.turns);
+            let boxed = PlacedSectionCollider {
+                position: plate.cell.as_vec3()
+                    + plate.rotation * (pose.translation + pose.rotation * Vec3::Y * size.y * 0.5),
+                rotation: plate.rotation * pose.rotation,
+                collider: SectionCollider::Cuboid { size },
+            };
+            for corner in box_corners(boxed) {
+                assert!(
+                    corner.y <= face.face.y + 1e-3,
+                    "a piece on plate {:?} reaches y {} past the port face at y {}",
+                    plate.cell,
+                    corner.y,
+                    face.face.y
+                );
+            }
+        }
     }
 
     /// A placed model's `+Z` lies on the cell slot its turn names, on every

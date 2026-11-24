@@ -498,8 +498,9 @@ The gap gate allows `GAP_SLACK` (0.0625 units, 0.625 m) over
 `capture_distance` for the f32 noise of absolute world positions, so a berth
 posed at exactly one cell holds out to the advancement saturation radius; a
 player's `DOCK` gets the same 0.625 m past the authored 10 m, and a berth a
-half cell or a cell off still fails. A hull that fits nowhere is not parked,
-with a warning, so a station sells at most its ports less two. At the session's
+half cell or a cell off still fails. A hull that fits nowhere, or only where
+it leaves the station's visitors no port (see "The kept port" below), is not
+parked, logged at info, so a station sells at most its ports less two. At the session's
 starting station the fresh player ship berths first: `outward_berth`
 (`hull_buy.rs`) picks its berth, the most outward port first, with nothing
 parked; the parking keeps that port as one of the free ones and parks the sales round
@@ -1023,8 +1024,10 @@ kept port's DOCK corridor for the player's hull, the same `CorridorSweep` as
 judged; the world is not cast. With no player ship, or one with no live
 port, nothing is blocked; two player ships panic. The DOCK approach picks
 only a pair it may take and drops a held pair that turns false; with none,
-it waits off the station without counting toward the `NoSafeDockPath` bound,
-and an approach kept off every free pair (`keeps_off_every_pair`) takes no
+and no other pair refused by its corridor cast or forecast, it waits off the
+station without counting toward the `NoSafeDockPath` bound. Where a pair it
+may take is blocked, it holds as on any blocked corridor and fails at the
+bound, though the kept port is clear. An approach kept off every free pair (`keeps_off_every_pair`) takes no
 dock turn, so it never starves the player's approach. The order layer
 (`drive_ship_orders`) gates the one AI station request on the same answer.
 
@@ -1046,7 +1049,13 @@ hull meets plating flush with the port face and past 1.75 u the port's own
 backing block. The live corridor refuses those hulls too.
 Parked sale hulls never take the kept port and never park where, docked by
 the port they use, their own hull would stand in its corridor; the start
-ship berths at the kept port, and the sales park round that berth.
+ship berths at the kept port, and the sales park round that berth. A sale
+also parks only where one more free port, not the kept one, keeps its DOCK
+corridor clear of every hull parked for sale for the band's largest visitor
+(`StationVisitorHull`, from `station_visitor`, checked by
+`DesignPort::leaves_one_open`). A sale that fits nowhere is not parked and not
+offered, logged at info, so a station may sell fewer hulls than its ports
+less `STATION_FREE_PORTS`.
 
 **A station is a hub.** A ship holds one connection (`DockedShip`); the port
 search names no pair for a ship that already has one. A station holds one
@@ -1377,7 +1386,16 @@ The solve has three parts, each in its own module:
   The solve also takes a `fits` test that trims each cell's starting domain:
   `solve_seated_greebles` keeps a fixture variant on a plate only when
   `ShellShape::seated` can fit that plate to the variant's turned collider
-  footprint (`decor_footprint`).
+  footprint (`decor_footprint`), and only when `DecorKeepOut` admits the
+  piece and its seated plate: clear of every docking port's DOCK corridor
+  (`DesignPort::corridor` for a hull as wide as this one, its port foremost)
+  and inside the room the bare hull, sections and unseated plates, takes about
+  each port (`PortExtent::holds`). Decoration never makes a hull reach past
+  its own port or stand in a corridor, so it never costs a dock; the station
+  layout and the parking rule judge the bare hull (`design_envelope`) and stay
+  true live. Every caller builds the keep-out from each section's config
+  (`DecorKeepOut::of`); a hull with no port, or a test fixture with no
+  configs, takes `DecorKeepOut::portless`.
 - `solve_decor` (`sections/skin_decor.rs`) turns the answer into a
   `DecorPlacement` per dressed plate: the fixture, and the quarter turn about
   the plate's own out axis that points the model's `+Z` at the slot holding the

@@ -45,7 +45,9 @@ use nova_gameplay::prelude::{
 };
 
 use crate::sections::{
-    base_section::prelude::SectionFootprint,
+    base_section::{
+        prelude::SectionFootprint, PlacedSectionCollider, SectionBuildConfig, SectionCollider,
+    },
     clearance::prelude::SectionExit,
     design_sections::SectionRemoveRequest,
     faction_palette::SkinLook,
@@ -58,7 +60,7 @@ use crate::sections::{
     shell_shape::{ShellEdgeType, ShellShape, ShellSurface, FULL, HALF, REACH},
     skin_decor::{
         decor_body, decor_pose, decor_tally, dress_skin_decor, solve_decor, tint_decor_keys,
-        ShipDecorMarker,
+        DecorKeepOut, ShipDecorMarker,
     },
     skin_reading::{read_plates, relief_tally},
     skin_report::{skin_report, skin_summary},
@@ -70,7 +72,7 @@ use crate::sections::{
 /// `ShipSkinMarker`, `SkinSurfaceMarker` and `ShipSkinPlugin`.
 pub mod prelude {
     pub use super::{
-        derive_skin, plate_body, read_structure, section_cell, PlacedPart, ShipSkin,
+        derive_skin, plate_body, plate_box, read_structure, section_cell, PlacedPart, ShipSkin,
         ShipSkinMarker, ShipSkinPlugin, ShipSkinRestored, SkinAssets, SkinPlate, SkinStructure,
         SkinSurfaceMarker,
     };
@@ -874,6 +876,7 @@ type SkinSectionQuery<'w, 's> = Query<
         &'static SectionLinkPoints,
         Option<&'static SectionExit>,
         Option<&'static SectionFootprint>,
+        Option<&'static SectionBuildConfig>,
     ),
     With<SectionMarker>,
 >;
@@ -887,7 +890,7 @@ fn skin_parts<'a>(
     let mut entities: Vec<Entity> = Vec::new();
     let mut placed: Vec<PlacedPart> = Vec::new();
     for section in q_children.get(root).into_iter().flatten() {
-        let Ok((transform, link_points, exit, footprint)) = q_sections.get(*section) else {
+        let Ok((transform, link_points, exit, footprint, _)) = q_sections.get(*section) else {
             continue;
         };
         entities.push(*section);
@@ -964,13 +967,13 @@ fn spawn_ship_skin(
             continue;
         }
         let phase = lattice_phase(placed.iter().map(|part| part.position));
-        let before: Option<Vec<PlacedPart>> = (!whole).then(|| {
-            placed
+        let before: Option<(Vec<Entity>, Vec<PlacedPart>)> = (!whole).then(|| {
+            entities
                 .iter()
-                .zip(&entities)
-                .filter(|(_, section)| !new.contains(*section))
-                .map(|(part, _)| part.clone())
-                .collect()
+                .zip(&placed)
+                .filter(|(section, _)| !new.contains(*section))
+                .map(|(section, part)| (*section, part.clone()))
+                .unzip()
         });
         let look = worn
             .zip(styles.as_deref())
@@ -981,7 +984,9 @@ fn spawn_ship_skin(
                 root,
                 entities: &entities,
                 placed: &placed,
-                before: before.as_deref(),
+                before: before
+                    .as_ref()
+                    .map(|(entities, placed)| (entities.as_slice(), placed.as_slice())),
                 phase,
                 look,
             },
@@ -1036,7 +1041,7 @@ pub(crate) fn reclad_round_removal(
             root,
             entities: &kept,
             placed: &kept_placed,
-            before: Some(&placed),
+            before: Some((&entities, &placed)),
             phase,
             look,
         },
@@ -1053,10 +1058,33 @@ struct SkinLayout<'a> {
     root: Entity,
     entities: &'a [Entity],
     placed: &'a [PlacedPart<'a>],
-    /// The hull before a change, or `None` to clad the whole ship.
-    before: Option<&'a [PlacedPart<'a>]>,
+    /// The hull before a change, each entity beside its part, or `None` to
+    /// clad the whole ship.
+    before: Option<(&'a [Entity], &'a [PlacedPart<'a>])>,
     phase: Vec3,
     look: Option<SkinLook<'a>>,
+}
+
+/// The decoration keep-out ([`DecorKeepOut`]) of the live hull whose
+/// sections `entities`, each beside its part in `placed`, derive `plates` on
+/// the lattice `phase` places. Each section is read through the
+/// [`SectionBuildConfig`] every section spawn inserts; a section built
+/// without one (a bare test fixture) is no port and takes no room.
+fn keep_out_of(
+    entities: &[Entity],
+    placed: &[PlacedPart],
+    plates: &[SkinPlate],
+    phase: Vec3,
+    q_sections: &SkinSectionQuery,
+) -> DecorKeepOut {
+    DecorKeepOut::of(
+        entities.iter().zip(placed).filter_map(|(section, part)| {
+            let (.., config) = q_sections.get(*section).ok()?;
+            Some((part.position, part.rotation, &config?.0))
+        }),
+        plates,
+        phase,
+    )
 }
 
 /// Lay the skin of `layout.placed`: every plate, or with a `before` hull
@@ -1097,16 +1125,18 @@ fn lay_skin(
     let style = worn.as_deref();
     let mut plates = derive_skin(&structure);
     let decor = style.map_or_else(Vec::new, |style| {
-        solve_decor(&structure, &mut plates, style)
+        let keep_out = keep_out_of(entities, placed, &plates, phase, q_sections);
+        solve_decor(&structure, &mut plates, style, &keep_out)
     });
     // Index-aligned with `plates`: whether this pass lays that plate.
     let relaid: Vec<bool> = match before {
         None => vec![true; plates.len()],
-        Some(before) => {
-            let (before, _) = read_cells(before, phase);
-            let mut worn = derive_skin(&before);
+        Some((before_entities, before)) => {
+            let (before_structure, _) = read_cells(before, phase);
+            let mut worn = derive_skin(&before_structure);
             if let Some(style) = style {
-                solve_decor(&before, &mut worn, style);
+                let keep_out = keep_out_of(before_entities, before, &worn, phase, q_sections);
+                solve_decor(&before_structure, &mut worn, style, &keep_out);
             }
             let changed = changed_cells(&worn, &plates);
             for section in entities {
@@ -1544,6 +1574,22 @@ pub(crate) fn worn_style<'a>(
 /// from the entity carrying it. A plate hangs off the floor of its cell, not
 /// its middle, so a box centred on the entity would float above the surface a
 /// shot has to hit.
+/// The box [`plate_collider`] gives `plate`, in the frame its cell stands in
+/// on the lattice `phase` places: what a design reads a plate as
+/// ([`design_envelope`](super::hull_buy::design_envelope)) and what a
+/// decoration's room about a docking port is measured over
+/// ([`DecorKeepOut`](super::skin_decor::DecorKeepOut)).
+pub fn plate_box(plate: &SkinPlate, phase: Vec3) -> PlacedSectionCollider {
+    let height = plate.shape.volume();
+    PlacedSectionCollider {
+        position: plate.cell.as_vec3() + phase + plate.rotation * Vec3::Y * (-REACH + height * 0.5),
+        rotation: plate.rotation,
+        collider: SectionCollider::Cuboid {
+            size: Vec3::new(REACH * 2.0, height, REACH * 2.0),
+        },
+    }
+}
+
 fn plate_collider(volume: f32) -> Collider {
     Collider::compound(vec![(
         Vec3::Y * (-REACH + volume * 0.5),

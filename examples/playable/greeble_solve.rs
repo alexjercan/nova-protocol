@@ -282,6 +282,7 @@ fn solve_the_hull(
             &SectionLinkPoints,
             Option<&SectionExit>,
             Option<&SectionFootprint>,
+            Option<&SectionBuildConfig>,
         ),
         With<SectionMarker>,
     >,
@@ -311,7 +312,7 @@ fn solve_the_hull(
     };
     let placed: Vec<PlacedPart> = sections
         .iter()
-        .map(|(pose, sockets, exit, footprint)| PlacedPart {
+        .map(|(pose, sockets, exit, footprint, _)| PlacedPart {
             position: pose.translation,
             rotation: pose.rotation,
             link_points: sockets.0.as_slice(),
@@ -323,7 +324,14 @@ fn solve_the_hull(
     let plates = derive_skin(&structure);
     let surface = skin_surface(&structure, &plates);
     // The spawn path's own solve: a piece only where its plate can seat it.
-    let solution = solve_seated_greebles(&plates, &surface, style, &greebles);
+    let keep_out = DecorKeepOut::of(
+        sections.iter().filter_map(|(pose, .., config)| {
+            Some((pose.translation, pose.rotation, &config.as_ref()?.0))
+        }),
+        &plates,
+        phase,
+    );
+    let solution = solve_seated_greebles(&plates, &surface, style, &greebles, &keep_out);
 
     let rules = &style.greeble_rules;
     let link_index = |id: &GreebleLinkDesignId| {

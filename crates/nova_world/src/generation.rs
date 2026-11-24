@@ -47,6 +47,7 @@ use nova_scenario::prelude::{
     SpaceshipController, StationConfig, StationDesign, StationDesignSource, StationHullOffer,
     ASTEROID_GEOMETRIC_FACTOR_MAX,
 };
+use nova_ship::prelude::PortExtent;
 
 use crate::{
     frozen::{FrozenSector, PreparedFrozenBody},
@@ -197,6 +198,10 @@ pub struct SectorStation {
     /// like a ship's. Empty on a dead station, which sells nothing;
     /// [`validate_manifest`] refuses hulls on one.
     pub hulls: Vec<StationHullOffer>,
+    /// The largest hull its band sends, measured about its docking port:
+    /// what the hulls it parks for sale leave one free port open for. The
+    /// spawn puts it on a station with `hulls` ([`StationVisitorHull`]).
+    pub visitor: PortExtent,
     /// What it prices its trades by, `None` on a dead station, which does
     /// not trade. The spawn puts it on the root.
     pub market: Option<TraderMarket>,

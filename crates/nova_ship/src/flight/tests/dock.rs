@@ -1886,3 +1886,68 @@ fn a_visitor_kept_off_every_port_leaves_the_dock_turn_to_the_player() {
         "the visitor still waits on its order, undocked"
     );
 }
+
+/// A visitor whose only free port but the kept one is blocked holds for a
+/// clear corridor and fails its order once the hold reaches its bound. The
+/// clear kept port does not make the station full to it: waited out as full,
+/// a visitor whose free ports a rock's forecast closed held off the station
+/// without end and logged nothing (`station_ports_sandbox`, seed 13).
+#[test]
+fn a_visitor_whose_free_ports_are_blocked_beside_the_clear_kept_port_holds_then_fails() {
+    let mut app = dock_flight_app();
+    let (station, [_, middle, right]) = beam_row_station(&mut app);
+    app.world_mut().entity_mut(middle).despawn();
+    app.world_mut().spawn((
+        ChildOf(station),
+        Name::new("pylon"),
+        EntityId("pylon".to_string()),
+        Transform::from_xyz(3.0, 3.0, 0.0),
+        Collider::cuboid(1.0, 1.0, 1.0),
+        ColliderDensity(100.0),
+    ));
+    settle(&mut app);
+    let (visitor, _) = placed_visitor(&mut app, station, Vec3::new(14.0, 0.0, 0.0), Quat::IDENTITY);
+    app.world_mut()
+        .entity_mut(visitor)
+        .insert(AISpaceshipMarker);
+
+    let blocker = app
+        .world_mut()
+        .run_system_once(move |corridors: DockCorridors| {
+            let pairs = corridors.ports.ranked_pairs(visitor, station);
+            let pair = pairs
+                .iter()
+                .find(|pair| pair.second_section == right)
+                .copied()
+                .expect("the visitor has a pair to the right port");
+            corridors.plan(visitor, &pair, 0.0, &[]).err().flatten()
+        })
+        .expect("the sweep runs");
+    assert_eq!(
+        blocker.and_then(|blocker| blocker.id),
+        Some("pylon".to_string()),
+        "the pylon blocks the right port's corridor"
+    );
+
+    order_dock(&mut app, visitor, station);
+    let start = flown_s(&app);
+    while app.world().get::<ShipOrderReported>(visitor).is_none()
+        && flown_s(&app) - start < DOCK_BLOCKED_SECS + 2.0
+    {
+        app.update();
+    }
+    let held = flown_s(&app) - start;
+    assert_eq!(
+        report_outcomes(&app, visitor),
+        vec![ShipOrderOutcome::Failed],
+        "the order fails once, after {held} s"
+    );
+    assert!(
+        held >= DOCK_BLOCKED_SECS - 0.1,
+        "the approach held {held} s, short of its {DOCK_BLOCKED_SECS} s bound"
+    );
+    assert!(
+        app.world().get::<DockedShip>(visitor).is_none(),
+        "the visitor never docks"
+    );
+}

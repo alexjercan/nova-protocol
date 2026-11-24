@@ -3,7 +3,9 @@
 //!
 //! New Game on a pinned seed starts the player docked at the session's
 //! starting station, a first-ring station with `4 + floor(6a)` = 4 ports.
-//! The station parks one hull for sale per port but the
+//! The station parks a hull for sale at a port only where one free port
+//! that is not the kept one stays open to its largest visitor
+//! ([`StationVisitorHull`]), at most one per port but the
 //! [`STATION_FREE_PORTS`] kept free, and the start berths the player at the
 //! port the station keeps for the player ([`StationKeptPort`]). The sandbox
 //! then:
@@ -35,7 +37,8 @@
 //! visitor docked at another port, the kept port free, the waiting visitor
 //! kept off and the player admitted), shoots `station-ports-sandbox-visitors.png`, gives the
 //! player a Dock order off the kept port, checks the player docked there and
-//! no port free, and shoots `station-ports-sandbox.png`, with
+//! the waiting visitor still kept off every port left, and shoots
+//! `station-ports-sandbox.png`, with
 //! `NOVA_CAPTURE=1`. Unset, no walk and no deadline run.
 
 #[path = "shared/open_world_stage.rs"]
@@ -858,13 +861,13 @@ mod smoke {
             "station ports sandbox: the waiting visitor never docked"
         );
         let (ports, free, _) = census(world, station);
-        assert_eq!(
-            free, 0,
-            "station ports sandbox: the player took the last free port"
+        assert!(
+            refused.is_some_and(|refused| !has_clear_pair(world, refused, station)),
+            "station ports sandbox: no port the player left is open to the waiting visitor"
         );
         info!(
-            "station ports sandbox: PASS the player docked at the kept port; 0 of {ports} ports \
-             free"
+            "station ports sandbox: PASS the player docked at the kept port; {free} of {ports} \
+             ports free, none open to the waiting visitor"
         );
     }
 

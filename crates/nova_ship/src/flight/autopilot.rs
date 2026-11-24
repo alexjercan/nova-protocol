@@ -1023,9 +1023,13 @@ fn dock_approach_target<'a>(
             }
         }
     }
-    if let (None, Some(pair)) = (chosen, kept) {
-        // Full to this ship, as on held ports: wait, and never count the wait
-        // toward the blocked bound.
+    // Full to this ship only when no pair's corridor is blocked: then it
+    // waits, as on held ports, and never counts the wait toward the blocked
+    // bound. A blocked corridor beside a clear kept port is a hold like any
+    // other; waited out as full, a visitor whose free ports a rock's forecast
+    // closed held off the station without end, unlogged
+    // (`station_ports_sandbox`, seed 13).
+    if let (None, Some(pair), None) = (chosen, kept, &first_refusal) {
         if selected.is_some() || blocked_s.is_some() {
             debug!(
                 "autopilot_system: ship {ship:?} waits off station {station:?}: its clear DOCK \

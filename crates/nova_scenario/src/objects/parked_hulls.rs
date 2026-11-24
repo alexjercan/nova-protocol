@@ -15,8 +15,11 @@
 //! lets it stand clear of the station, plating included
 //! ([`parked_hull_clear_pose`]), never at the port the station keeps for the
 //! player ([`StationKeptPort`]) nor where it would stand in that port's DOCK
-//! corridor ([`DesignPort::blocked_by`]), with [`STATION_FREE_PORTS`] ports
-//! always free, the kept port one of them (at the starting station, the
+//! corridor ([`DesignPort::blocked_by`]), and only where one more free port
+//! keeps a DOCK corridor clear of every hull parked for sale for the largest
+//! hull that visits ([`StationVisitorHull`], [`DesignPort::blocked_by_hull`]),
+//! with [`STATION_FREE_PORTS`] ports always free, the kept port one of them
+//! (at the starting station, the
 //! berth the fresh player ship takes, [`outward_berth`]), a thawed docked
 //! hull where it froze relative to the
 //! station, every new escort for hire on a line through the station
@@ -34,8 +37,10 @@
 //! froze with relative to the station, so a hire never moves the escorts it
 //! leaves.
 //!
-//! A hull for sale that fits at no free port is not parked, with a warning:
-//! the catalogue offers what the station's ports hold. A hull for sale with
+//! A hull for sale that fits at no free port is not parked and not offered,
+//! logged at info: a station sells what its ports hold and still lets a
+//! visitor dock, so it may sell fewer than its ports less
+//! [`STATION_FREE_PORTS`]. A hull for sale with
 //! no docking port, or one whose design does not resolve, is a generator bug
 //! and panics.
 
@@ -335,10 +340,11 @@ fn resolve_hull(
 /// with no docking port, on a hull for sale at a station that keeps no port
 /// or whose kept port names no docking section (the station spawn inserts
 /// it from a linted design), and at the starting station on a session start
-/// role whose hull is not in the loaded content.
+/// role whose hull is not in the loaded content, and on hulls for sale at a
+/// station with no [`StationVisitorHull`].
 #[expect(
     clippy::type_complexity,
-    reason = "the station's pending list, id, pose, motion, design, skin and kept port"
+    reason = "the station's pending list, id, pose, motion, design, skin, kept port and visitor"
 )]
 fn park_pending_hulls(
     mut commands: Commands,
@@ -356,6 +362,7 @@ fn park_pending_hulls(
         Option<&ShipDesignSections>,
         Option<&ShipSkin>,
         Option<&StationKeptPort>,
+        Option<&StationVisitorHull>,
     )>,
     q_wells: Query<(&Transform, &GravityWell)>,
     gravity: Res<GravitySettings>,
@@ -366,7 +373,9 @@ fn park_pending_hulls(
         .iter()
         .map(|(transform, well)| (transform.translation, well.clone()))
         .collect();
-    for (station, pending, id, transform, velocity, spin, design, skin, kept) in &q_stations {
+    for (station, pending, id, transform, velocity, spin, design, skin, kept, visitor) in
+        &q_stations
+    {
         // The section spawn has yet to run.
         let Some(design) = design else {
             continue;
@@ -428,6 +437,9 @@ fn park_pending_hulls(
         // What a sale must stand clear of besides the station: the hulls
         // parked before it and, at the starting station, the player ship.
         let mut parked: Vec<PlacedSectionCollider> = Vec::new();
+        // Each hull parked for sale so far: its station port and its extent
+        // about the port it docks by.
+        let mut sold: Vec<(DesignPort, PortExtent)> = Vec::new();
         // Derived on the first sale: a clad station's envelope is its whole
         // skin, and every sale tries it at every free port.
         let mut station_envelope: Option<Vec<PlacedSectionCollider>> = None;
@@ -542,6 +554,12 @@ fn park_pending_hulls(
                             .expect("a free port is a docking section")
                         })
                         .collect();
+                    let visitor = visitor.unwrap_or_else(|| {
+                        panic!(
+                            "park_pending_hulls: station {station:?} parks hulls for sale but \
+                             names no visiting hull; the world's spawn inserts StationVisitorHull"
+                        )
+                    });
                     let fit = free_ports
                         .iter()
                         .enumerate()
@@ -550,6 +568,23 @@ fn park_pending_hulls(
                             ports.iter().find_map(|&port| {
                                 let extent = PortExtent::of_design(&sections, hull_skin, port)?;
                                 if kept_port.blocked_by(berth_port, &extent) {
+                                    return None;
+                                }
+                                // One free port but the kept one stays open
+                                // to the largest visitor past every hull
+                                // parked for sale, this one included.
+                                let open: Vec<DesignPort> = free_ports
+                                    .iter()
+                                    .filter(|open| open.index != berth)
+                                    .copied()
+                                    .collect();
+                                let parked_for_sale: Vec<(DesignPort, PortExtent)> = sold
+                                    .iter()
+                                    .copied()
+                                    .chain([(*berth_port, extent)])
+                                    .collect();
+                                if !DesignPort::leaves_one_open(&open, &parked_for_sale, &visitor.0)
+                                {
                                     return None;
                                 }
                                 parked_hull_clear_pose(
@@ -561,17 +596,20 @@ fn park_pending_hulls(
                                     port,
                                     &parked,
                                 )
-                                .map(|pose| (slot, pose))
+                                .map(|pose| (slot, extent, pose))
                             })
                         });
-                    let Some((slot, (at, turn))) = fit else {
-                        warn!(
-                            "park_pending_hulls: hull '{}' fits at no free port of station \
-                             {station:?} clear of its kept port's corridor; it is not parked",
+                    let Some((slot, extent, (at, turn))) = fit else {
+                        info!(
+                            "park_pending_hulls: station {station:?} does not sell '{}': it \
+                             fits at no free port clear of the station, the hulls parked \
+                             before it, the kept port's corridor and the one free port left \
+                             open to visitors",
                             offer.name
                         );
                         continue;
                     };
+                    sold.push((free_ports[slot], extent));
                     let berth = free.remove(slot);
                     parked.extend(hull_envelope.iter().map(|boxed| PlacedSectionCollider {
                         position: at + turn * boxed.position,

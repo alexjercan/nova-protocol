@@ -420,7 +420,7 @@ mod tests {
     use crate::sections::{
         shell_shape::{ShellEdgeType, FULL},
         shell_skin::derive_skin,
-        skin_decor::solve_decor,
+        skin_decor::{solve_decor, DecorKeepOut},
         skin_reading::read_plates,
         skin_style::block_style,
     };
@@ -446,7 +446,9 @@ mod tests {
 
     fn report(structure: &SkinStructure, style: Option<&ShipStyleConfig>) -> SkinReport {
         let mut plates = derive_skin(structure);
-        let decor = style.map_or_else(Vec::new, |style| solve_decor(structure, &mut plates, style));
+        let decor = style.map_or_else(Vec::new, |style| {
+            solve_decor(structure, &mut plates, style, &DecorKeepOut::portless())
+        });
         let readings = read_plates(structure, &plates);
         skin_report(structure, &plates, &readings, style, &decor)
     }

@@ -700,17 +700,28 @@ fn place_labels(
 fn report_skins(
     mut reported: Local<Vec<Entity>>,
     roots: Query<(Entity, &Name, &Children), With<SpaceshipRootMarker>>,
-    q_section: Query<(&Transform, &SectionLinkPoints, Option<&SectionExit>), With<SectionMarker>>,
+    q_section: Query<
+        (
+            &Transform,
+            &SectionLinkPoints,
+            Option<&SectionExit>,
+            Option<&SectionBuildConfig>,
+        ),
+        With<SectionMarker>,
+    >,
     styles: Res<GameStyles>,
 ) {
     for (root, name, children) in &roots {
         if reported.contains(&root) {
             continue;
         }
-        let placed: Vec<PlacedPart> = children
+        let sections: Vec<_> = children
             .iter()
             .filter_map(|child| q_section.get(child).ok())
-            .map(|(pose, sockets, exit)| PlacedPart {
+            .collect();
+        let placed: Vec<PlacedPart> = sections
+            .iter()
+            .map(|(pose, sockets, exit, _)| PlacedPart {
                 position: pose.translation,
                 rotation: pose.rotation,
                 link_points: sockets.as_slice(),
@@ -725,8 +736,15 @@ fn report_skins(
         }
         reported.push(root);
 
-        let (structure, _, _) = read_structure(&placed);
+        let (structure, phase, _) = read_structure(&placed);
         let plates = derive_skin(&structure);
+        let keep_out = DecorKeepOut::of(
+            sections.iter().filter_map(|(pose, .., config)| {
+                Some((pose.translation, pose.rotation, &config.as_ref()?.0))
+            }),
+            &plates,
+            phase,
+        );
         let readings = read_plates(&structure, &plates);
         let bare = skin_report(&structure, &plates, &readings, None, &[]);
 
@@ -763,7 +781,7 @@ fn report_skins(
         for style in styles.iter() {
             // Each style seats its own pieces, so it reads its own plates.
             let mut seated = plates.clone();
-            let decor = solve_decor(&structure, &mut seated, style);
+            let decor = solve_decor(&structure, &mut seated, style, &keep_out);
             let readings = read_plates(&structure, &seated);
             let report = skin_report(&structure, &seated, &readings, Some(style), &decor);
             let taken: Vec<usize> = report.rules.iter().map(|rule| rule.taken).collect();
