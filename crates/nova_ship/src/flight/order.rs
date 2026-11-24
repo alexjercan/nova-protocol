@@ -25,8 +25,8 @@ use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 
 use super::{
-    ship_turn_rate, slew_rotation, Autopilot, AutopilotAction, AutopilotPhase,
-    FlightArrivalStandoff, FlightSettings, LiveWells, NeutralizedBrakeType,
+    dock_corridor::DockCorridors, ship_turn_rate, slew_rotation, Autopilot, AutopilotAction,
+    AutopilotPhase, FlightArrivalStandoff, FlightSettings, LiveWells, NeutralizedBrakeType,
 };
 use crate::prelude::*;
 
@@ -492,10 +492,12 @@ pub(super) fn drive_ship_orders(
     // is said once per loss, not at the fixed rate.
     mut missing_assembly: Local<EntityHashSet>,
     // What a DOCK order judges: the ports, whether the station lets the ship
-    // in, the connection a docked ship holds and which roots are stations.
-    (ports, admission, q_connections, q_stations): (
+    // in, which pairs leave the player a port it can reach, the connection a
+    // docked ship holds and which roots are stations.
+    (ports, admission, corridors, q_connections, q_stations): (
         DockingPorts,
         DockAdmission,
+        DockCorridors,
         Query<&DockingConnection>,
         Query<(), With<StationMarker>>,
     ),
@@ -748,7 +750,14 @@ pub(super) fn drive_ship_orders(
                 // it needs no more flight even when it is not the selected
                 // pair: waiting for the selected pair to rank first could
                 // overrun the deadline at a port that ranks behind another.
-                if ports.best_candidate(ship, station).is_some() {
+                // A pair whose berth would block the last free port the
+                // player can reach is waited out, like a full station: this
+                // is the one request an AI ship makes to a station, and the
+                // approach never selects such a pair.
+                if ports
+                    .best_candidate(ship, station)
+                    .is_some_and(|pair| corridors.may_take(&pair))
+                {
                     commands.trigger(DockingConnectionRequest {
                         entity: ship,
                         target: station,
@@ -1163,8 +1172,12 @@ mod tests {
     /// without flying a ship across a kilometre of physics.
     fn order_app() -> App {
         let mut app = App::new();
+        // A DOCK order sweeps the player's corridor through a
+        // `SpatialQuery`; no physics plugin runs here to insert its collider
+        // trees.
         app.init_resource::<GravitySettings>()
             .init_resource::<FlightSettings>()
+            .init_resource::<avian3d::collider_tree::ColliderTrees>()
             .add_systems(Update, drive_ship_orders);
         app
     }

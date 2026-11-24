@@ -173,6 +173,24 @@ impl DockAdmission<'_, '_> {
         self.judge(ship, target, true)
     }
 
+    /// Whether `station` keeps `ship` off its last free port
+    /// ([`station_occupied`]): `station` is a station and `ship` an AI ship
+    /// that is not a hull parked there. The DOCK approach and the AI's request
+    /// read it too: such a ship also never docks where its hull would block
+    /// the corridor of the free port it leaves the player
+    /// (`flight::dock_corridor`).
+    pub fn kept_off_last_port(&self, ship: Entity, station: Entity) -> bool {
+        let is_station = self
+            .ships
+            .get(station)
+            .is_ok_and(|(.., is_station, _, _)| is_station);
+        let berth = self
+            .parked
+            .get(ship)
+            .is_ok_and(|parked| parked.0 == station);
+        is_station && self.ai.contains(ship) && !berth
+    }
+
     /// Whether station `target` turns `ship` away for hostility
     /// ([`DockRefusalType::EnemyStation`] or
     /// [`DockRefusalType::HostileStation`]), whatever its ports hold:
@@ -220,7 +238,7 @@ impl DockAdmission<'_, '_> {
                 .filter(|mount| mount.0 == target)
                 .count();
             let occupied =
-                count_occupied && station_occupied(free, self.ai.contains(ship) && !berth);
+                count_occupied && station_occupied(free, self.kept_off_last_port(ship, target));
             return station_admission(
                 allegiance.copied(),
                 derelict || neutralized,

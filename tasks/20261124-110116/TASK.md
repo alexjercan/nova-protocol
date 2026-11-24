@@ -96,3 +96,46 @@ directions.
   and the sandbox check only the parked hulls, not the corridors of the
   ports left free.
 - Skipped: workspace tests, clippy, a live v0.18.0 run.
+
+## Reachable free port (2026-11-24, uncommitted on master)
+- Cause: admission counted free ports only (`station_occupied`). An AI ship
+  could dock where its hull stands in the DOCK corridor of the last free
+  port the player can reach. Seed 13: a visitor at port 3807 put its thruster
+  in 3805's corridor; the player's approach held 300 s, then
+  `NoSafeDockPath`.
+- Fix: `DockCorridors::may_take` (`flight/dock_corridor.rs`). A ship that
+  `DockAdmission::kept_off_last_port` names may take a pair only if another
+  free port keeps a clear corridor for the player's hull. The check builds
+  the planner's own `CorridorSweep` (shared with `plan`), tests it against
+  the visitor's berth volume with one parry shape cast, and casts it into the
+  world without the player, the visitor and that port.
+- Where: port choice plus a backstop. The DOCK approach selects only pairs it
+  may take and drops a held pair that turns false; with none, it waits and
+  the wait never counts toward the blocked bound. `drive_ship_orders` gates
+  the one AI station request on the same answer. Reason: the request
+  captures on `best_candidate`, not the selected pair, so the choice alone
+  cannot stop a capture at a blocking port.
+- Second cause, found live: a waiting approach still held the station's dock
+  turn (longest engaged ranks first), so the kept-off visitor starved the
+  player's approach. An approach that every free pair keeps off
+  (`keeps_off_every_pair`) now takes no turn.
+- Seed 13 result: the two free ports stand so close that a visitor at either
+  blocks the other for the scavenger hull, so no visitor docks. The sandbox
+  stops at the first visitor the station keeps out and asserts either
+  `StationOccupied` (1 free) or kept off every free port (more free).
+- Proof: `an_ai_visitor_never_docks_where_its_hull_blocks_the_players_last_free_port`
+  (docked at the middle port before the fix) and
+  `a_visitor_kept_off_every_port_leaves_the_dock_turn_to_the_player` (no
+  report in 12000 ticks without the turn rule). Filtered tests pass:
+  `nova_ship --lib` dock 112, order 41, station 58, parked 3,
+  docking_section 65; `nova_scenario --lib parked` 2, `nova_world --lib dock`
+  4, `nova_world_base --lib station` 50. Live run (lavapipe, seed 13): every
+  step passes; the player armed 0.4 s after its order and docked in 52 s.
+  Frame `frames/player-docked.jpg`.
+- Parking: sale hulls stand clear only of each other free port's
+  `approach_lane` (1x1x3 cells, `parked_hulls.rs:684`), narrower than the
+  corridor (the scavenger sweeps about 9.6 u wide), so a sale hull can block
+  a reserved port in principle. Not changed: parking is design-space and the
+  corridor geometry reads live colliders. On seed 13 the world cast with the
+  sale hulls in place was clear for both free ports.
+- Skipped: workspace tests, clippy, other examples live.

@@ -146,6 +146,19 @@ pub struct DockingPorts<'w, 's> {
             Without<SectionInactiveMarker>,
         ),
     >,
+    /// Every live port, held or free, with the hull it is mounted on and its
+    /// authored envelope: a hull's ports whatever they hold, as the corridor
+    /// kept for the player's ship measures them.
+    live: Query<
+        'w,
+        's,
+        (
+            Entity,
+            &'static ChildOf,
+            &'static DockingSectionConfigHelper,
+        ),
+        (With<DockingSectionMarker>, Without<SectionInactiveMarker>),
+    >,
     /// The mount chain from a section up to its root.
     chain: Query<'w, 's, (&'static Transform, &'static ChildOf)>,
     /// Ship roots, in avian's own pose and velocity - never `GlobalTransform`,
@@ -218,6 +231,29 @@ impl DockingPorts<'_, '_> {
     /// Whether `root` has a free, live port.
     pub(crate) fn has_free_port(&self, root: Entity) -> bool {
         self.ports.iter().any(|(_, mount, _)| mount.0 == root)
+    }
+
+    /// The free, live ports mounted on `root`, with their authored envelopes.
+    pub(crate) fn free_ports(
+        &self,
+        root: Entity,
+    ) -> impl Iterator<Item = (Entity, DockingEnvelope)> + '_ {
+        self.ports
+            .iter()
+            .filter(move |(_, mount, _)| mount.0 == root)
+            .map(|(section, _, config)| (section, config.envelope()))
+    }
+
+    /// Every live port mounted on `root`, held or free, with its authored
+    /// envelope.
+    pub(crate) fn live_ports(
+        &self,
+        root: Entity,
+    ) -> impl Iterator<Item = (Entity, DockingEnvelope)> + '_ {
+        self.live
+            .iter()
+            .filter(move |(_, mount, _)| mount.0 == root)
+            .map(|(section, _, config)| (section, config.envelope()))
     }
 
     /// The pair of `first_section` on `first_ship` and `second_section` on

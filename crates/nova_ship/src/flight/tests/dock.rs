@@ -1698,3 +1698,186 @@ fn a_dock_hull_drifting_just_outside_the_corridor_entry_trims_into_it_and_captur
         "the capture joins the hull's port to the slab's"
     );
 }
+
+/// The containment radius of the 7x1x1 beam about its centre, rounded up.
+const BEAM_ROW_ENVELOPE: f32 = 3.6;
+
+/// A 7x1x1 cell beam along X drifting at [`STATION_VELOCITY`], with three free
+/// ports on its top face facing +Y: `left` at x -3, `middle` at x 0 and
+/// `right` at x 3. A hull of the flight rig docked at the middle port stands
+/// in both outer ports' corridors; docked at an outer port it leaves the far
+/// one clear. Returns the station and the ports, left to right.
+fn beam_row_station(app: &mut App) -> (Entity, [Entity; 3]) {
+    let station = app
+        .world_mut()
+        .spawn((
+            SpaceshipRootMarker,
+            StationMarker,
+            HullEnvelopeRadius(BEAM_ROW_ENVELOPE),
+            RigidBody::Dynamic,
+            Transform::default(),
+            LinearVelocity(STATION_VELOCITY),
+        ))
+        .id();
+    for x in -3..=3 {
+        let id = format!("beam_{x}");
+        app.world_mut().spawn((
+            ChildOf(station),
+            Name::new(id.clone()),
+            EntityId(id),
+            Transform::from_xyz(x as f32, 0.0, 0.0),
+            Collider::cuboid(1.0, 1.0, 1.0),
+            ColliderDensity(100.0),
+        ));
+    }
+    let dorsal = Quat::from_rotation_x(FRAC_PI_2);
+    let ports = [("left", -3.0), ("middle", 0.0), ("right", 3.0)].map(|(id, x)| {
+        let port = spawn_port(app, station, id, dorsal);
+        app.world_mut()
+            .entity_mut(port)
+            .insert(Transform::from_xyz(x, 0.0, 0.0).with_rotation(dorsal));
+        port
+    });
+    settle(app);
+    (station, ports)
+}
+
+/// An AI visitor that starts over the middle port, whose berth would stand in
+/// both other ports' corridors, docks at an outer port instead, and the player
+/// then docks at a port left free. Taking the nearest port, the visitor
+/// left two free ports with no clear corridor, and the player's approach held
+/// for its bound and failed (`station_ports_sandbox`, seed 13).
+#[test]
+fn an_ai_visitor_never_docks_where_its_hull_blocks_the_players_last_free_port() {
+    let mut app = dock_flight_app();
+    let (station, [left, middle, right]) = beam_row_station(&mut app);
+    let facing_down = Quat::from_rotation_z(-FRAC_PI_2);
+    let (visitor, _) = placed_visitor(&mut app, station, Vec3::new(0.0, 8.0, 0.0), facing_down);
+    app.world_mut()
+        .entity_mut(visitor)
+        .insert(AISpaceshipMarker);
+    let (player, _) = placed_visitor(
+        &mut app,
+        station,
+        Vec3::new(0.0, -12.0, 0.0),
+        Quat::IDENTITY,
+    );
+    app.world_mut()
+        .entity_mut(player)
+        .insert(PlayerSpaceshipMarker);
+    order_dock(&mut app, visitor, station);
+
+    let mut frames = 0;
+    while app.world().get::<ShipOrderReported>(visitor).is_none() && frames < APPROACH_FRAMES {
+        app.update();
+        frames += 1;
+    }
+    assert_eq!(
+        report_outcomes(&app, visitor),
+        vec![ShipOrderOutcome::Complete],
+        "the visitor docks, after {frames} ticks"
+    );
+    let held = |app: &App, ship: Entity| {
+        let docked = *app
+            .world()
+            .get::<DockedShip>(ship)
+            .expect("the ship is docked");
+        app.world()
+            .get::<DockingConnection>(docked.connection)
+            .expect("the dock names its connection")
+            .second_section
+    };
+    let visited = held(&app, visitor);
+    assert!(
+        visited == left || visited == right,
+        "the visitor docks at an outer port, not the middle {middle:?} that blocks both others"
+    );
+
+    order_dock(&mut app, player, station);
+    let mut frames = 0;
+    while app.world().get::<ShipOrderReported>(player).is_none() && frames < APPROACH_FRAMES {
+        app.update();
+        frames += 1;
+    }
+    assert_eq!(
+        report_outcomes(&app, player),
+        vec![ShipOrderOutcome::Complete],
+        "the player docks, after {frames} ticks"
+    );
+    let taken = held(&app, player);
+    assert!(
+        taken != visited && [left, middle, right].contains(&taken),
+        "the player docks at a station port the visitor left free"
+    );
+}
+
+/// With only two neighbouring free ports, a berth at either stands in the
+/// other's corridor, so the station keeps an AI visitor off both. The visitor
+/// waits on its order and takes no dock turn, so the player ordered after it
+/// still flies in and docks. Holding the turn, the waiting visitor starved the
+/// player's approach (`station_ports_sandbox`, seed 13).
+#[test]
+fn a_visitor_kept_off_every_port_leaves_the_dock_turn_to_the_player() {
+    let mut app = dock_flight_app();
+    let (station, [left, middle, right]) = beam_row_station(&mut app);
+    app.world_mut().entity_mut(right).despawn();
+    settle(&mut app);
+    // Off the beam's end, clear of both corridors, as a waiting hull is put.
+    let (visitor, _) = placed_visitor(&mut app, station, Vec3::new(14.0, 0.0, 0.0), Quat::IDENTITY);
+    app.world_mut()
+        .entity_mut(visitor)
+        .insert(AISpaceshipMarker);
+    let (player, _) = placed_visitor(
+        &mut app,
+        station,
+        Vec3::new(0.0, -12.0, 0.0),
+        Quat::IDENTITY,
+    );
+    app.world_mut()
+        .entity_mut(player)
+        .insert(PlayerSpaceshipMarker);
+    order_dock(&mut app, visitor, station);
+    for _ in 0..60 {
+        app.update();
+    }
+    let kept_off = app
+        .world_mut()
+        .run_system_once(move |corridors: DockCorridors| {
+            corridors.keeps_off_every_pair(visitor, station)
+        })
+        .expect("the corridor queries run");
+    assert!(
+        kept_off,
+        "the station keeps the visitor off both free ports"
+    );
+
+    order_dock(&mut app, player, station);
+    let mut frames = 0;
+    while app.world().get::<ShipOrderReported>(player).is_none() && frames < APPROACH_FRAMES {
+        app.update();
+        frames += 1;
+    }
+    assert_eq!(
+        report_outcomes(&app, player),
+        vec![ShipOrderOutcome::Complete],
+        "the player docks while the visitor waits, after {frames} ticks"
+    );
+    let docked = *app
+        .world()
+        .get::<DockedShip>(player)
+        .expect("the player is docked");
+    let taken = app
+        .world()
+        .get::<DockingConnection>(docked.connection)
+        .expect("the dock names its connection")
+        .second_section;
+    assert!(
+        [left, middle].contains(&taken),
+        "the player docks at a free port"
+    );
+    assert!(
+        app.world().get::<DockedShip>(visitor).is_none()
+            && app.world().get::<ShipOrderReported>(visitor).is_none(),
+        "the visitor still waits on its order, undocked"
+    );
+}

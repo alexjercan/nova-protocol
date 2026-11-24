@@ -868,13 +868,19 @@ pub(super) fn arrival_target(
 /// the selection and its deadline are kept and the approach waits. With free
 /// pairs but none clear, the approach holds with no pair and casts again on
 /// each refresh, and refuses once it has held that way [`DOCK_BLOCKED_SECS`]
-/// in all. `clearance` is the leg's clearance outside the station's bubble,
-/// the hull's arm plus its detour margin. `forecast` is the field's paths
+/// in all. A clear pair the station keeps off the ship
+/// ([`DockCorridors::may_take`]: docked there, an AI ship would block the last
+/// free port the player can reach) is never selected, and a held one is
+/// dropped on a refresh; with only such pairs clear the approach waits as on
+/// held ports, and the wait never counts toward the bound. `clearance` is the
+/// leg's clearance outside the station's bubble, the hull's arm plus its
+/// detour margin. `forecast` is the field's paths
 /// relative to the station; a corridor they come within `clearance` of is
 /// refused like a cast one.
 ///
 /// One approach per station flies at a time ([`dock_turns`]): without the
 /// `turn`, the approach waits as it does on held ports, before any selection.
+/// An approach the station keeps off every free pair takes no turn.
 /// Every call walks the approach's engaged time by `dt`.
 ///
 /// # Errors
@@ -959,7 +965,17 @@ fn dock_approach_target<'a>(
         selected.and_then(|plan| ports.pair(ship, plan.own_port, station, plan.station_port));
     let held = match held_ports {
         Some(pair) if refreshed => match corridors.plan(ship, &pair, clearance, forecast) {
-            Ok(_) => Some(pair),
+            Ok(_) if corridors.may_take(&pair) => Some(pair),
+            Ok(_) => {
+                debug!(
+                    "autopilot_system: ship {ship:?} drops its DOCK pair {:?} -> {:?} to station \
+                     {station:?}: docked there it would block the last free port the player can \
+                     reach",
+                    pair.first_section, pair.second_section,
+                );
+                set(autopilot, None, blocked_s);
+                None
+            }
             Err(blocker) => {
                 debug!(
                     "autopilot_system: ship {ship:?} drops its DOCK pair {:?} -> {:?} to station \
@@ -990,16 +1006,35 @@ fn dock_approach_target<'a>(
     }
     let mut first_refusal = None;
     let mut chosen = None;
+    // A clear pair the station keeps off this ship: docked there, it would
+    // block the last free port the player can reach.
+    let mut kept = None;
     for pair in ports.ranked_pairs(ship, station) {
         match corridors.plan(ship, &pair, clearance, forecast) {
-            Ok(plan) => {
+            Ok(plan) if corridors.may_take(&pair) => {
                 chosen = Some((pair, plan));
                 break;
+            }
+            Ok(_) => {
+                kept.get_or_insert(pair);
             }
             Err(blocker) => {
                 first_refusal.get_or_insert((pair, blocker));
             }
         }
+    }
+    if let (None, Some(pair)) = (chosen, kept) {
+        // Full to this ship, as on held ports: wait, and never count the wait
+        // toward the blocked bound.
+        if selected.is_some() || blocked_s.is_some() {
+            debug!(
+                "autopilot_system: ship {ship:?} waits off station {station:?}: its clear DOCK \
+                 pair {:?} -> {:?} would block the last free port the player can reach",
+                pair.first_section, pair.second_section,
+            );
+            set(autopilot, None, None);
+        }
+        return Ok(Some(target(None)));
     }
     match (chosen, first_refusal) {
         (Some((pair, plan)), _) => {
@@ -1281,10 +1316,19 @@ pub(super) fn autopilot_system(
             .is_ok_and(|(.., (docked, assembly), _)| docked.is_some() && assembly.is_none())
     });
     endings.retain(|(ship, _), _| q_roots.contains(*ship));
+    // An approach the station keeps off every free pair cannot fly, so it
+    // takes no turn: holding one, it would starve the player's approach to
+    // the very port it is kept off for.
     let dock_turns = dock_turns(
         q_ship
             .iter()
             .filter(|(.., (docked, _), _)| docked.is_none_or(|docked| docked.drives))
+            .filter(|(ship, autopilot, ..)| match autopilot.action {
+                AutopilotAction::DockApproach { station, .. } => {
+                    !dock_corridors.keeps_off_every_pair(*ship, station)
+                }
+                _ => true,
+            })
             .map(|(ship, autopilot, ..)| (ship, autopilot.action)),
     );
     forecasts.retain(|ship, _| {

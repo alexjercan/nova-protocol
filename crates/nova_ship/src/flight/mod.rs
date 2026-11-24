@@ -64,6 +64,7 @@ mod tests;
 pub(crate) use self::guidance::hull_turn_rate;
 pub use self::{
     authority::prelude::FlightAuthority,
+    dock_corridor::DockCorridors,
     guidance::orbit_radius_band,
     navigation::prelude::{plan_leg, DetourPolicy, LegPlan},
     order::{
@@ -105,22 +106,23 @@ pub(crate) use self::{
 };
 
 /// The flight intent, settings, authority and the RCS budget, the autopilot
-/// and orbit plan, RCS state, the neutralized brake, leg navigation, maneuver
-/// telemetry, and
+/// and orbit plan, RCS state, the neutralized brake, leg navigation, the DOCK
+/// corridor reads, maneuver telemetry, and
 /// `NovaFlightPlugin` with `NovaFlightSystems`.
 pub mod prelude {
     pub use super::{
         cancel_ship_order, capability::prelude::*, decimate_path, interrupt_ship_order,
         orbit_radius_band, plan_leg, resolved_arrival_standoff, resolved_avoid_margin,
         resume_ship_order, retire_ship_order_execution, AIOrderInterrupted, Autopilot,
-        AutopilotAction, AutopilotPhase, BodyRadius, DetourPolicy, DockPlan, FlightArrivalStandoff,
-        FlightAuthority, FlightAvoidMargin, FlightCruiseCap, FlightIntent, FlightPrediction,
-        FlightPredictionEndType, FlightSettings, LegPlan, MainDriveCommanded, ManeuverTelemetry,
-        MatchRefusal, MatchRefusalType, NeutralizedBrakeType, NovaFlightPlugin, NovaFlightSystems,
-        OrbitPlan, PlayerAutopilotCompleted, RcsActive, RcsBudget, RcsIntent, RcsPuffMarker,
-        RcsPuffPlugin, ScriptedAlign, ScriptedAlignSettled, ShipHelmOrder, ShipOrderDirective,
-        ShipOrderEngaged, ShipOrderHelmAuthority, ShipOrderOutcome, ShipOrderReport,
-        ShipOrderReported, ShipOrderReports, StationPost, SuspendedArrivalStandoff, WellTargetType,
+        AutopilotAction, AutopilotPhase, BodyRadius, DetourPolicy, DockCorridors, DockPlan,
+        FlightArrivalStandoff, FlightAuthority, FlightAvoidMargin, FlightCruiseCap, FlightIntent,
+        FlightPrediction, FlightPredictionEndType, FlightSettings, LegPlan, MainDriveCommanded,
+        ManeuverTelemetry, MatchRefusal, MatchRefusalType, NeutralizedBrakeType, NovaFlightPlugin,
+        NovaFlightSystems, OrbitPlan, PlayerAutopilotCompleted, RcsActive, RcsBudget, RcsIntent,
+        RcsPuffMarker, RcsPuffPlugin, ScriptedAlign, ScriptedAlignSettled, ShipHelmOrder,
+        ShipOrderDirective, ShipOrderEngaged, ShipOrderHelmAuthority, ShipOrderOutcome,
+        ShipOrderReport, ShipOrderReported, ShipOrderReports, StationPost,
+        SuspendedArrivalStandoff, WellTargetType,
     };
 }
 
