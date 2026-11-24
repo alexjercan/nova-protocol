@@ -1,6 +1,6 @@
 # Faction build doctrine: per-civilization hull proportions
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 27
 - TAGS: v0.19.0,ships,generation
 
@@ -143,3 +143,6 @@ and its spike frames. This task is option 3 on that page.
 - Skipped: workspace tests and clippy (policy). Berth fit at the new
   scale is not measured (scale stays <= 1.0 + 0.1). Owner sign-off on
   the frames is open.
+
+## Closed (2026-11-24)
+- Owner sign-off: the build frames look good. Ranges stay as approved.
