@@ -153,6 +153,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map panel names a GOTO on a body it does not plot, such as a scenario beacon, and its range. Before, it read `GOTO target lost` while the ship flew there.
 - The RCS magazine now refills while you hold Shift with your hand resting on the mouse. Before, each one-count tick of a resting mouse pushed the ship and restarted the 2 s refill delay.
 - Generated ships stay inside the 2,000-section limit. Before, a few large armored and industrial hulls at high advancement carried more.
+- Escort raiders stay inside their band's section budget. Before, a few raiders from advancement 0.5 carried up to 110 sections against a budget of 108.
 
 ## [0.18.0] - 2026-11-15
 

@@ -864,11 +864,10 @@ fn tab_typed_into_a_focused_field_does_not_close_the_interface() {
 }
 
 /// The Ship pane's side panel scrolled so its nested rows run up past the
-/// panel's top edge, under the tabs. bevy_ui 0.19.0 clips a node only by its
-/// direct parent, so a row nested in a non-clipping wrapper stays pickable
-/// where the panel hides it. Before the head took a `ZIndex`, a tab click
-/// there landed on the hidden row and the pane did not switch, the bug the
-/// owner saw after a placement until the HUD was reopened.
+/// panel's top edge, under the tabs. A row nested in a non-clipping wrapper
+/// must stay clipped by the panel for picking too: a tab click there that
+/// lands on the hidden row does not switch the pane, the bug the owner saw
+/// after a placement until the HUD was reopened.
 #[test]
 fn a_tab_click_lands_while_the_ship_panel_is_scrolled_under_the_head() {
     let mut rig = card_rig();

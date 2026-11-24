@@ -18,8 +18,9 @@
 //! of the whole ship, and the ship carries one flight computer per
 //! [`CELLS_PER_CONTROLLER`](nova_ship::prelude::CELLS_PER_CONTROLLER) cells:
 //! the floors a section swap at a station also holds a ship to. A spine plan
-//! shrinks until its cubes leave room for the fittings under
-//! [`MAX_SHIP_SECTIONS`].
+//! shrinks until its cubes leave room for the fittings under its size's
+//! section budget: [`MAX_SHIP_SECTIONS`], or a [`ShipSizeType::Budget`]'s own
+//! `sections`.
 //!
 //! DOCTRINE. Every hull reads its civilization's [`BuildDoctrine`]: the
 //! scale centre, the broad and compact shares, the waist or shoulder, the
@@ -132,6 +133,17 @@ const FITTING_SECTIONS: usize = 100;
 /// weapons, the intake and the docking ports of a small hull. The base parts
 /// fit 8 to 13 on a scavenger at advancement 0.
 const BUDGET_FITTING_SECTIONS: usize = 12;
+
+/// The most sections a fitted hull of `size` carries: a budget's own
+/// `sections`, or [`MAX_SHIP_SECTIONS`] at the advancement's size. The plan
+/// leaves its fitting reserve under this, and [`check`] refuses a design past
+/// it.
+fn section_budget(size: ShipSizeType) -> usize {
+    match size {
+        ShipSizeType::Advancement => MAX_SHIP_SECTIONS,
+        ShipSizeType::Budget { sections, .. } => sections as usize,
+    }
+}
 
 /// The scale a [`ShipSizeType::Budget`] hull draws on its role's spine
 /// length, as `(low, span)`, in place of its civilization's
@@ -366,9 +378,15 @@ pub enum ShipLayoutConstraintType {
         /// How many a visible ruin of this hull needs.
         needed: usize,
     },
-    /// The ship carries more than [`MAX_SHIP_SECTIONS`] sections once
-    /// fitted.
-    TooManySections(usize),
+    /// The ship carries more sections once fitted than its size allows: its
+    /// budget's `sections`, or [`MAX_SHIP_SECTIONS`] at the advancement's own
+    /// size ([`section_budget`]).
+    TooManySections {
+        /// The sections the fitted design carries.
+        sections: usize,
+        /// The most its size allows.
+        budget: usize,
+    },
     /// The hull clearance radius exceeds the advancement's ceiling.
     TooLarge {
         /// The hull's clearance radius.
@@ -451,9 +469,9 @@ impl fmt::Display for ShipLayoutConstraintType {
                 "the wreck omits {omitted} hull sections off its mirror image where a visible \
                  ruin needs {needed}"
             ),
-            Self::TooManySections(sections) => write!(
+            Self::TooManySections { sections, budget } => write!(
                 f,
-                "the ship carries {sections} sections, above the {MAX_SHIP_SECTIONS} budget"
+                "the ship carries {sections} sections, above the {budget} budget"
             ),
             Self::TooLarge { clearance, ceiling } => write!(
                 f,
@@ -2022,10 +2040,11 @@ impl<'a> Draw<'a> {
         let nose = self.nose();
 
         let ceiling = ship_ceiling(request.advancement);
-        let (fittings, most_sections) = match request.size {
-            ShipSizeType::Advancement => (FITTING_SECTIONS, MAX_SHIP_SECTIONS),
-            ShipSizeType::Budget { sections, .. } => (BUDGET_FITTING_SECTIONS, sections as usize),
+        let fittings = match request.size {
+            ShipSizeType::Advancement => FITTING_SECTIONS,
+            ShipSizeType::Budget { .. } => BUDGET_FITTING_SECTIONS,
         };
+        let most_sections = section_budget(request.size);
         // Once the ceiling or the section budget has cut the length, the
         // aspect no longer lengthens it: a stern as wide as its drive bank
         // cannot narrow.
@@ -2438,10 +2457,14 @@ fn check(
 ) -> Result<(), ShipLayoutConstraintType> {
     use ShipLayoutConstraintType as Constraint;
 
-    // The plan budgets cubes plus a fitting reserve; a large body with many
-    // fittings can still pass the budget once fitted.
-    if design.sections.len() > MAX_SHIP_SECTIONS {
-        return Err(Constraint::TooManySections(design.sections.len()));
+    // The plan budgets cubes plus a fitting reserve; a body with more
+    // fittings than the reserve can still pass the budget once fitted.
+    let budget = section_budget(request.size);
+    if design.sections.len() > budget {
+        return Err(Constraint::TooManySections {
+            sections: design.sections.len(),
+            budget,
+        });
     }
     let (resolved, bounds) = resolve_and_mate(snapshot, request, design)?;
     let docks = resolved
@@ -3501,9 +3524,40 @@ pub(crate) mod tests {
         }
         assert_eq!(
             check(&snapshot, request, &design),
-            Err(ShipLayoutConstraintType::TooManySections(
-                MAX_SHIP_SECTIONS + 1
-            ))
+            Err(ShipLayoutConstraintType::TooManySections {
+                sections: MAX_SHIP_SECTIONS + 1,
+                budget: MAX_SHIP_SECTIONS,
+            })
+        );
+    }
+
+    /// A budget hull is held to its own `sections`, not to
+    /// [`MAX_SHIP_SECTIONS`]: a fitted design one section over the budget is
+    /// refused and drawn again, and one at the budget passes.
+    #[test]
+    fn a_budget_design_over_its_own_sections_is_refused() {
+        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
+            .expect("the packs build");
+        let request = request(0, ShipRoleType::Civilian, 0.0);
+        let design = generate_ship(&snapshot, request)
+            .expect("the ship generates")
+            .design;
+        let fitted = design.sections.len();
+        let budget = |sections: usize| ShipLayoutRequest {
+            size: ShipSizeType::Budget {
+                sections: sections as u32,
+                turrets: u32::MAX,
+            },
+            ..request
+        };
+
+        assert_eq!(check(&snapshot, budget(fitted), &design), Ok(()));
+        assert_eq!(
+            check(&snapshot, budget(fitted - 1), &design),
+            Err(ShipLayoutConstraintType::TooManySections {
+                sections: fitted,
+                budget: fitted - 1,
+            })
         );
     }
 

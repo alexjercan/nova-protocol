@@ -172,7 +172,7 @@ Nothing here ends. The objective on your HUD just names the way out: <kbd>F1</kb
 
 ## Mining and cargo
 
-<!-- Route verified against crates/nova_authoring/src/base_content/start_roles.rs (the start roles and their kits), crates/nova_authoring/src/base_content/ships/block.rs (each start hull's collar, intake and mining beam), crates/nova_world_base/src/sector_ships.rs (`ship_stock`, `ship_credits`; every generated ship starts with goods and credits) and crates/nova_world/src/streaming.rs `spawn_sector_ship` (derelicts are lootable; a living generated ship trades its own stock and credits). -->
+<!-- Route verified against crates/nova_authoring/src/base_content/start_roles.rs (the start roles and their kits), crates/nova_authoring/src/base_content/ships/block.rs (each start hull's collar, intake and mining beam), crates/nova_world_base/src/sector_ships.rs (`ship_stock`, `ship_credits`; every generated ship starts with goods and credits), crates/nova_world_base/src/clusters.rs (a living station gets a `trader_market`) and crates/nova_world/src/streaming.rs `spawn_sector_ship` (derelicts are lootable; a living generated ship trades its own stock and credits). -->
 
 Every start hull carries a docking port on its port flank and a cargo intake. The mining tug and the salvage hauler also carry a mining beam. The hold is what keeps a ship fighting: a [repair](../interface/#the-ship) spends hull plates, and every idle [reload](../combat-weapons/#magazines) spends ammunition. Press <kbd>Tab</kbd> and step to the **Inventory** pane to see what you carry.
 
@@ -181,7 +181,7 @@ Every start hull carries a docking port on its port flank and a cargo intake. Th
 3. **Pick up a canister.** Fly your top-deck [cargo intake](../sections/cargo-intake/#taking-a-canister-in) up onto a canister, door first. Every whole item your hold has room for goes in; the rest stays in the canister.
 4. **Drop cargo.** Undocked, click an item in the Inventory pane and **Confirm** a [Jettison](../interface/#jettison-and-pickup). Close the pane and the intake drops it as canisters, which you can pick up again.
 
-Ore sells to a docked ship that trades: a living generated ship carries its own goods and credits, so Buy and Sell work once you dock with a calm one you have not neutralized. Mined ore stays in your hold until you find one.
+Ore sells to a docked partner that trades: a living station or a living generated ship, each with its own goods and credits. Buy and Sell work once you dock with a calm one you have not neutralized. A station's job board may also ask for ore in a [Bring job](../interface/#jobs). Mined ore stays in your hold until you sell it or hand it in.
 
 ## Where to go next
 

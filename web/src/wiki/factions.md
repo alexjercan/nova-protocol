@@ -1,6 +1,6 @@
 # Factions
 
-Sides in Nova Protocol are deliberately minimal - three states, no alliances or reputation. It is just enough to tell friend from foe from furniture.
+Sides in combat are deliberately minimal - three allegiances and no alliances. It is just enough to tell friend from foe from furniture. In an Open World each civilization also holds a stance toward you - Ally, Neutral or Enemy - that what you do there moves; see [Open World](../scenarios/#the-shipped-scenarios).
 
 ## The relation model
 

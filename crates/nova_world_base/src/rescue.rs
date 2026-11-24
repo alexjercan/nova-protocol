@@ -45,13 +45,18 @@ fn lattice_node(at: Meters3) -> [i32; 3] {
 }
 
 /// Whether `civilization` answers the player now: any stance but Enemy.
+///
+/// # Panics
+///
+/// Without a [`WorldClock`] or [`CivilizationStances`]: the world and
+/// gameplay plugins insert both, and a rescue is asked for only in an armed
+/// open world.
 fn answers(world: &World, civilization: &CivilizationId) -> bool {
-    let now = world
-        .get_resource::<WorldClock>()
-        .map_or(0.0, |clock| clock.play_seconds);
-    let stance = world.get_resource::<CivilizationStances>().map_or_else(
-        || seeded_stance(civilization),
-        |stances| stances.effective(civilization, seeded_stance(civilization), now),
+    let now = world.resource::<WorldClock>().play_seconds;
+    let stance = world.resource::<CivilizationStances>().effective(
+        civilization,
+        seeded_stance(civilization),
+        now,
     );
     stance != StanceType::Enemy
 }

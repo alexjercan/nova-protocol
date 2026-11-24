@@ -293,8 +293,8 @@ fn every_civilization_builds_every_role_and_its_wrecks_within_the_section_budget
 }
 
 /// Every escort raider band of 200 civilizations, at three advancements and
-/// eight seeds each, lays out a scavenger inside its section budget: a job
-/// raider that fails panics.
+/// eight seeds each, lays out a scavenger inside its band's own section
+/// budget: a job raider that fails panics.
 #[test]
 #[ignore = "14,400 layouts: run by hand with the doctrine sweep"]
 fn every_civilization_builds_its_escort_raiders_in_every_band() {
@@ -338,6 +338,15 @@ fn every_civilization_builds_its_escort_raiders_in_every_band() {
             cell.fails.is_empty(),
             "{band} at {advancement}: {:?}",
             cell.fails
+        );
+        let ShipSizeType::Budget { sections, .. } = escort_raider_size(*advancement as f32 / 100.0)
+        else {
+            panic!("{band} at {advancement}: a raider band below 0.75 has a budget");
+        };
+        assert!(
+            cell.most_sections <= sections as usize,
+            "{band} at {advancement}: {} sections, above the {sections} budget",
+            cell.most_sections
         );
     }
 }

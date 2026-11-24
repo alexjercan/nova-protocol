@@ -124,7 +124,7 @@ pub struct ShipStyleConfig {
 /// like a plate - because the alternative is art a round passes through. It is
 /// NOT a section: shooting an antenna off costs the ship no capability, and that
 /// is the line.
-#[derive(Clone, Debug, Default, Reflect)]
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct StyleFixtureConfig {
     /// Names the piece within its style. A greeble's `fixture` names this id.

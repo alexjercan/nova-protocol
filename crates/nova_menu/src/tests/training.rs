@@ -5,13 +5,13 @@
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_input::prelude::{BindingSpec, InputBindings, InputSource};
-use nova_scenario::prelude::OpenWorldSession;
+use nova_scenario::prelude::{GameScenarios, OpenWorldSession};
 use nova_training::prelude::*;
 use nova_ui::prelude::Selected;
 
 use super::support::{
-    all_texts, app, dummy_lessons, dummy_progress, dummy_scenarios, entity_by_name, FIXTURE_NOTE,
-    FIXTURE_NOTE_LESSON, TEST_RANGE_ID,
+    all_texts, app, dummy_lesson_range, dummy_lessons, dummy_progress, dummy_scenarios,
+    entity_by_name, FIXTURE_NOTE, FIXTURE_NOTE_LESSON, TEST_RANGE_ID,
 };
 use crate::{
     scenarios::NewGameScenario,
@@ -574,6 +574,11 @@ fn practice_launches_the_lessons_own_range_through_new_game() {
 #[test]
 fn a_basic_training_click_selects_and_only_start_plays_it() {
     let mut app = answered_prompt_app();
+    let (tutorial, config) = dummy_lesson_range(TUTORIAL_SCENARIO_ID);
+    app.world_mut()
+        .resource_mut::<GameScenarios>()
+        .0
+        .insert(tutorial, config);
     app.world_mut().resource_mut::<NewGameScenario>().0 = Some("something_else".to_string());
     click(&mut app, "Lessons Button");
 

@@ -905,7 +905,8 @@ fn status_badge(status: LessonStatus) -> Option<(UiColorType, &'static str)> {
 /// there are no pages.
 ///
 /// Basic Training draws in the same frame and box from its scenario: the
-/// thumbnail, the name, the description and a `Start` button.
+/// thumbnail, the name, the description and a `Start` button. With no
+/// tutorial scenario loaded it logs an error and draws no `Start`.
 #[expect(
     clippy::too_many_arguments,
     reason = "the pane draws from the catalog, the record, the selection, the scenarios, the \
@@ -970,6 +971,14 @@ pub(crate) fn refresh_training_details(
                     )
                 })
                 .map(|(handle, _)| ResolvedMedia::Still(handle));
+            // The base content ships the tutorial, so a catalog without it is
+            // broken content: Start would hand New Game an id it refuses.
+            if scenario.is_none() {
+                error!(
+                    "refresh_training_details: no scenario '{TUTORIAL_SCENARIO_ID}' is \
+                     loaded; Basic Training draws no Start"
+                );
+            }
             let title = scenario.map_or(BASIC_TRAINING_TITLE, |scenario| scenario.name.as_str());
             let body = scenario.map_or("", |scenario| scenario.description.as_str());
             commands.entity(stack).with_children(|details| {
@@ -981,6 +990,9 @@ pub(crate) fn refresh_training_details(
                     body,
                     |_| {},
                     |box_| {
+                        if scenario.is_none() {
+                            return;
+                        }
                         box_.spawn((
                             Name::new("Training Start Actions"),
                             action_row(JustifyContent::FlexStart),

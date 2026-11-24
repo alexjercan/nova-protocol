@@ -126,7 +126,7 @@ pub struct ObjectiveChipSystems;
 /// full chip has left on a target in view, and how long the target has been
 /// out of view.
 #[derive(Component, Debug, Clone, Default)]
-pub(crate) struct ObjectiveChipDwell {
+struct ObjectiveChipDwell {
     /// The tag label the chip last opened for; `None` until the first pass.
     label: Option<String>,
     /// Seconds the full chip still shows on a target in view.
@@ -160,12 +160,6 @@ impl ObjectiveChipDwell {
         } else {
             ObjectiveChipType::Mark
         }
-    }
-
-    /// Whether the target is out of view, so the full chip leads from the
-    /// screen edge.
-    pub(crate) fn leads_from_the_edge(&self) -> bool {
-        self.away_secs.is_some()
     }
 }
 

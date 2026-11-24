@@ -44,15 +44,30 @@ pub struct StopMusicActionConfig {
 }
 
 /// Whether `seconds` is a fade a music action may carry: finite and not
-/// negative. The lint reads it, and the action plays only what it allows.
+/// negative. The lint refuses any other fade, so a scenario that carries one
+/// never loads.
 pub fn music_fade_is_valid(seconds: f32) -> bool {
     seconds.is_finite() && seconds >= 0.0
+}
+
+/// The fade `seconds` as a duration.
+///
+/// # Panics
+///
+/// When `seconds` is not a fade [`music_fade_is_valid`] allows: lint refuses
+/// such a scenario before it loads.
+fn music_fade(action: &str, field: &str, seconds: f32) -> Duration {
+    assert!(
+        music_fade_is_valid(seconds),
+        "{action}: {field} {seconds} s is not a fade, which lint refuses"
+    );
+    Duration::from_secs_f32(seconds)
 }
 
 impl EventAction<NovaEventWorld> for PlayMusicActionConfig {
     fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
         let sound = self.sound.clone();
-        let fade_in = Duration::from_secs_f32(self.fade_in.max(0.0));
+        let fade_in = music_fade("PlayMusic", "fade_in", self.fade_in);
         let (then, in_combat) = (self.then, self.in_combat);
         debug!(
             "PlayMusic: {:?} then {then:?}, {in_combat:?} in combat",
@@ -75,7 +90,7 @@ impl EventAction<NovaEventWorld> for PlayMusicActionConfig {
 
 impl EventAction<NovaEventWorld> for StopMusicActionConfig {
     fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
-        let fade_out = Duration::from_secs_f32(self.fade_out.max(0.0));
+        let fade_out = music_fade("StopMusic", "fade_out", self.fade_out);
         debug!("StopMusic: fade out {:.1} s", fade_out.as_secs_f32());
 
         world.push_command(move |commands| {

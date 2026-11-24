@@ -1083,14 +1083,6 @@ fn collect_declared(action: &EventActionConfig, declared: &mut Declared) {
     }
 }
 
-/// Everything one action owns BEYOND the ids it names: ranges, keys, counts,
-/// controller classes - the half no field attribute can state.
-///
-/// The references are [`check_object_names`], read off the field itself, which
-/// is why the catch-all at the end of the match is not a hole in the name
-/// vocabulary: an action added with a `Names::Object` field is resolved whether
-/// or not anyone writes an arm here. What falls through is an action with
-/// nothing else to check, which is most of them.
 /// A music action's fade must be a finite number of seconds, zero or more.
 fn check_music_fade(
     action: &str,
@@ -1107,6 +1099,14 @@ fn check_music_fade(
     }
 }
 
+/// Everything one action owns BEYOND the ids it names: ranges, keys, counts,
+/// controller classes - the half no field attribute can state.
+///
+/// The references are [`check_object_names`], read off the field itself, which
+/// is why the catch-all at the end of the match is not a hole in the name
+/// vocabulary: an action added with a `Names::Object` field is resolved whether
+/// or not anyone writes an arm here. What falls through is an action with
+/// nothing else to check, which is most of them.
 fn check_action(
     action: &EventActionConfig,
     scenario: &str,

@@ -225,6 +225,18 @@ pub enum FactionPaletteFault {
     },
     /// An accent names one fixture a second time.
     DuplicateAccent(String),
+    /// An accent's fixture id is also a fixture of another style that lists
+    /// a different piece under it. A hull of that style wearing this palette
+    /// would place the style's own piece for the accent, since a worn style
+    /// keeps one fixture per id.
+    AccentCollision {
+        /// The style the accent names.
+        style: String,
+        /// The fixture id the two styles share.
+        fixture: String,
+        /// The style that lists a different piece under that id.
+        worn: String,
+    },
     /// An accent's weight is not above zero, or its cap is zero.
     AccentWeight(String),
     /// A style's greebles with this palette's habit applied do not compile.
@@ -255,6 +267,15 @@ impl fmt::Display for FactionPaletteFault {
                 "accent '{fixture}' of style '{style}': no loaded style lists that fixture"
             ),
             Self::DuplicateAccent(fixture) => write!(f, "accent '{fixture}' is listed twice"),
+            Self::AccentCollision {
+                style,
+                fixture,
+                worn,
+            } => write!(
+                f,
+                "accent '{fixture}' of style '{style}': style '{worn}' lists a different \
+                 fixture under that id, and a hull of '{worn}' would wear its own"
+            ),
             Self::AccentWeight(fixture) => write!(
                 f,
                 "accent '{fixture}' needs a weight above zero and a max_count of at least 1"
@@ -283,7 +304,7 @@ fn hue_of(color: Color) -> Option<f32> {
 
 impl FactionPaletteConfig {
     /// Every fault of this palette against the loaded `styles`: a finish in
-    /// the key band, a density out of range, an unknown, repeated
+    /// the key band, a density out of range, an unknown, repeated, colliding
     /// or unweighted accent, and a role style whose greebles do not compile
     /// with this habit. Lint and the mod merge both call it.
     pub fn faults(&self, styles: &GameStyles) -> Vec<FactionPaletteFault> {
@@ -311,11 +332,25 @@ impl FactionPaletteConfig {
             if accent.weight.is_nan() || accent.weight <= 0.0 || accent.max_count == 0 {
                 faults.push(FactionPaletteFault::AccentWeight(accent.fixture.clone()));
             }
-            if accent_fixture(styles, accent).is_none() {
+            let Some(fixture) = accent_fixture(styles, accent) else {
                 faults.push(FactionPaletteFault::UnknownAccent {
                     style: accent.style.clone(),
                     fixture: accent.fixture.clone(),
                 });
+                continue;
+            };
+            for worn in styles.iter() {
+                let differs = worn
+                    .fixtures
+                    .iter()
+                    .any(|known| known.id == fixture.id && known != fixture);
+                if differs {
+                    faults.push(FactionPaletteFault::AccentCollision {
+                        style: accent.style.clone(),
+                        fixture: accent.fixture.clone(),
+                        worn: worn.id.clone(),
+                    });
+                }
             }
         }
         if faults.is_empty() {
@@ -539,6 +574,46 @@ mod tests {
             fixture: "nowhere".to_string(),
         }));
         assert!(faults.contains(&FactionPaletteFault::Density(5.0)));
+    }
+
+    /// An accent whose fixture id another style lists for a different piece
+    /// is refused: a hull of that style would wear its own piece for the
+    /// accent. A style that lists the same piece under that id is no fault.
+    #[test]
+    fn an_accent_whose_id_another_style_lists_for_another_piece_is_refused() {
+        let accented = |styles: &GameStyles| {
+            let mut habit = palette(Color::hsl(180.0, 0.4, 0.4));
+            habit.accents.push(GreebleAccentConfig {
+                style: "test".to_string(),
+                fixture: "block".to_string(),
+                weight: 0.5,
+                max_count: 3,
+            });
+            habit.faults(styles)
+        };
+        let worn = |collider: Vec3| ShipStyleConfig {
+            id: "worn".to_string(),
+            ..block_style(collider)
+        };
+
+        let shared = GameStyles::new(
+            vec![block_style(Vec3::splat(0.2)), worn(Vec3::splat(0.2))],
+            Vec::new(),
+        );
+        assert_eq!(accented(&shared), Vec::new());
+
+        let colliding = GameStyles::new(
+            vec![block_style(Vec3::splat(0.2)), worn(Vec3::splat(0.4))],
+            Vec::new(),
+        );
+        assert_eq!(
+            accented(&colliding),
+            vec![FactionPaletteFault::AccentCollision {
+                style: "test".to_string(),
+                fixture: "block".to_string(),
+                worn: "worn".to_string(),
+            }]
+        );
     }
 
     /// A worn style takes the palette's finish for its role, scales its empty

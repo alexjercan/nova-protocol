@@ -86,7 +86,13 @@ enum Command {
 }
 
 fn main() -> ExitCode {
-    #[allow(unused_variables)]
+    #[cfg_attr(
+        all(target_arch = "wasm32", not(feature = "debug")),
+        expect(
+            unused_variables,
+            reason = "the wasm release build has no flag to read; the parse still runs"
+        )
+    )]
     let cli = Cli::parse();
 
     #[cfg(not(target_arch = "wasm32"))]

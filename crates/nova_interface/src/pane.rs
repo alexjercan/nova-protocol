@@ -1059,15 +1059,9 @@ fn spawn_interface_card(
             panel(),
         ))
         .with_children(|card| {
-            // TODO: bevy_ui 0.19.0 `clip_check_recursive` clips a node only by
-            // its direct parent, so a scrolled side panel's nested rows stay
-            // pickable past the panel's top edge and take tab clicks. The
-            // `ZIndex` stacks the head above the body for picking. Remove it
-            // when bevy_ui is at 0.19.1 or later, which walks every ancestor.
             let mut tabs = Entity::PLACEHOLDER;
             card.spawn((
                 InterfacePaneHead,
-                ZIndex(1),
                 panel_head_fixed(pane.label(), TITLE_SLOT_PX, PanelHeadType::Band, &[]),
             ))
             .with_children(|head| {

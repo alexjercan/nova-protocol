@@ -37,7 +37,8 @@ pub mod prelude {
         ScreenIndicatorAnchorInView, ScreenIndicatorAnchorKind, ScreenIndicatorArrowMarker,
         ScreenIndicatorCamera, ScreenIndicatorClearance, ScreenIndicatorConfig,
         ScreenIndicatorMarker, ScreenIndicatorOffscreen, ScreenIndicatorOffset,
-        ScreenIndicatorPlugin, ScreenIndicatorSize, ScreenIndicatorSystems, ScreenLabelType,
+        ScreenIndicatorPlugin, ScreenIndicatorSize, ScreenIndicatorSystems,
+        ScreenIndicatorYieldedMarker, ScreenLabelType,
     };
 }
 
@@ -71,6 +72,12 @@ pub struct ScreenIndicatorAnchor(pub Option<ScreenIndicatorAnchorKind>);
 /// target near the edge.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, Deref, Reflect)]
 pub struct ScreenIndicatorAnchorInView(pub bool);
+
+/// Marker for an indicator another HUD element stands in for: the widget
+/// hides it and its arrows and leaves it out of the label fit, so it claims
+/// no room. Its owner adds and removes it before [`ScreenIndicatorSystems`].
+#[derive(Component, Debug, Clone, Reflect)]
+pub struct ScreenIndicatorYieldedMarker;
 
 /// How the indicator node is sized each frame.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Reflect)]
@@ -708,7 +715,9 @@ fn indicator_size(
 /// hides the node), project through the [`ScreenIndicatorCamera`], size the
 /// node, apply the pixel offset, and apply the off-screen policy including
 /// the direction arrow. Then fit every [`ScreenLabelType`] label clear of the
-/// fixed panels and of the labels fitted before it.
+/// fixed panels and of the labels fitted before it. A
+/// [`ScreenIndicatorYieldedMarker`] indicator hides and takes no part in the
+/// fit.
 #[expect(
     clippy::type_complexity,
     clippy::too_many_arguments,
@@ -725,6 +734,7 @@ fn update_screen_indicators(
             &ScreenIndicatorOffscreen,
             Option<&ScreenLabelType>,
             Option<&mut ScreenIndicatorAnchorInView>,
+            Has<ScreenIndicatorYieldedMarker>,
             &ComputedNode,
             &UiGlobalTransform,
             &mut Node,
@@ -799,6 +809,7 @@ fn update_screen_indicators(
         offscreen,
         label,
         anchor_in_view,
+        yielded,
         computed,
         drawn,
         mut node,
@@ -833,6 +844,13 @@ fn update_screen_indicators(
             anchor_in_view.set_if_neq(ScreenIndicatorAnchorInView(
                 projected.is_some_and(|pos| in_view(pos, viewport)),
             ));
+        }
+        // Decided before the fit below, so a yielded label takes no room
+        // another label then gives way to.
+        if yielded {
+            visibility.set_if_neq(Visibility::Hidden);
+            update_arrows(entity, None, &q_children, &q_nested, &mut q_arrow);
+            continue;
         }
         let view_pos = camera_transform
             .affine()
@@ -1566,6 +1584,55 @@ mod tests {
                 "an on-screen label shows no edge arrow"
             );
         }
+    }
+
+    /// A clamped label of `kind` on an anchor out of view to the right, with
+    /// a hidden arrow child.
+    fn spawn_edge_label(world: &mut World, kind: ScreenLabelType) -> (Entity, Entity) {
+        let (label, arrow) = spawn_label(world, kind, Vec3::new(40.0, 0.0, -10.0));
+        world
+            .entity_mut(label)
+            .insert(ScreenIndicatorOffscreen::ClampToEdge { margin_px: 16.0 });
+        (label, arrow)
+    }
+
+    /// A yielded edge pointer hides with its arrow and takes no room in the
+    /// fit: a later label clamped to the same spot holds it, as it does with
+    /// no pointer there at all.
+    #[test]
+    fn a_yielded_edge_pointer_takes_no_room_in_the_label_fit() {
+        let mut alone = World::new();
+        spawn_camera(&mut alone);
+        let (canister, _) = spawn_edge_label(&mut alone, ScreenLabelType::Canister);
+        alone.run_system_once(update_screen_indicators).unwrap();
+        let held = label_rect(&alone, canister);
+
+        let mut world = World::new();
+        spawn_camera(&mut world);
+        let (pointer, pointer_arrow) = spawn_edge_label(&mut world, ScreenLabelType::EdgePointer);
+        world
+            .entity_mut(pointer)
+            .insert(ScreenIndicatorYieldedMarker);
+        let (canister, _) = spawn_edge_label(&mut world, ScreenLabelType::Canister);
+        world.run_system_once(update_screen_indicators).unwrap();
+
+        assert_eq!(label_rect(&world, canister), held);
+        assert_eq!(
+            *world.entity(pointer).get::<Visibility>().unwrap(),
+            Visibility::Hidden
+        );
+        assert_eq!(
+            *world.entity(pointer_arrow).get::<Visibility>().unwrap(),
+            Visibility::Hidden
+        );
+
+        // The same pointer not yielded holds the spot, and the canister
+        // gives way: the room the yield frees is real.
+        world
+            .entity_mut(pointer)
+            .remove::<ScreenIndicatorYieldedMarker>();
+        world.run_system_once(update_screen_indicators).unwrap();
+        assert_ne!(label_rect(&world, canister), held);
     }
 
     #[test]

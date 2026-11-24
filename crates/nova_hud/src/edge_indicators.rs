@@ -18,7 +18,7 @@ use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 use nova_ui::{theme::combat, widget::UiText};
 
-use crate::{objective_markers::ObjectiveChipDwell, prelude::*};
+use crate::prelude::*;
 
 /// Square size (px) of one edge-arrow node. Sized to read at a glance
 /// from the screen edge; the first cut's 14 px was too small.
@@ -199,10 +199,9 @@ fn edge_arrow(color: Color) -> impl Bundle {
 /// Keeps one edge-clamped arrow per off-screen tracked entity (the combat
 /// lock, hostile torpedoes, multi-target candidates), tinted by kind.
 /// Registers [`EdgeIndicatorKind`], runs `sync_edge_indicators` in Update
-/// within [`super::NovaHudSystems`], and runs
-/// `yield_edge_arrows_to_objective_chips` then `update_edge_labels` in
-/// PostUpdate after `ScreenIndicatorSystems` and `ObjectiveChipSystems`, before
-/// UI layout.
+/// within [`super::NovaHudSystems`], runs `yield_edge_pointers_to_objective_chips`
+/// in PostUpdate before `ScreenIndicatorSystems`, and runs `update_edge_labels`
+/// in PostUpdate after `ScreenIndicatorSystems`, before UI layout.
 #[derive(Default)]
 pub struct EdgeIndicatorsHudPlugin;
 
@@ -212,17 +211,21 @@ impl Plugin for EdgeIndicatorsHudPlugin {
 
         app.register_type::<EdgeIndicatorKind>();
         app.add_systems(Update, sync_edge_indicators.in_set(super::NovaHudSystems));
+        // The yield marks a pointer before the widget places and fits the
+        // labels (ScreenIndicatorSystems), so a yielded pointer claims no
+        // room another label gives way to.
+        app.add_systems(
+            PostUpdate,
+            yield_edge_pointers_to_objective_chips.before(ScreenIndicatorSystems),
+        );
         // The label mirrors the arrow's visibility, which the widget
         // writes in PostUpdate (ScreenIndicatorSystems) - mirroring from
         // Update would lag it by a frame, so the driver runs right after the
-        // widget, still before UI layout consumes the text. The yield reads
-        // the objective chips' settle (ObjectiveChipSystems) of this frame.
+        // widget, still before UI layout consumes the text.
         app.add_systems(
             PostUpdate,
-            (yield_edge_arrows_to_objective_chips, update_edge_labels)
-                .chain()
+            update_edge_labels
                 .after(ScreenIndicatorSystems)
-                .after(ObjectiveChipSystems)
                 .before(bevy::ui::UiSystems::Layout),
         );
     }
@@ -357,26 +360,38 @@ fn sync_edge_indicators(
     }
 }
 
-/// One edge cue per target: while a marked target is out of view its full
-/// gold objective chip leads from the screen edge, so its red arrow, and with
-/// it the distance label, stands down. Both indicators test the target's own
+/// One edge cue per target: a target with an objective chip yields its edge
+/// pointer to the chip ([`ScreenIndicatorYieldedMarker`]). Out of view the
+/// full gold chip leads from the screen edge, so the red arrow, its distance
+/// label and the room they took in the label fit stand down. In view the
+/// pointer draws nothing either way. Both indicators test the target's own
 /// projection, so the chip leads on exactly the frames the arrow would show.
-fn yield_edge_arrows_to_objective_chips(
-    q_chips: Query<(&AnchoredChipTarget, &ObjectiveChipDwell), With<ObjectiveMarkerChipHudMarker>>,
-    q_indicators: Query<(&EdgeIndicatorTarget, &Children), With<EdgeIndicatorMarker>>,
-    mut q_arrow: Query<&mut Visibility, With<ScreenIndicatorArrowMarker>>,
+fn yield_edge_pointers_to_objective_chips(
+    mut commands: Commands,
+    q_chips: Query<&AnchoredChipTarget, With<ObjectiveMarkerChipHudMarker>>,
+    q_indicators: Query<
+        (
+            Entity,
+            &EdgeIndicatorTarget,
+            Has<ScreenIndicatorYieldedMarker>,
+        ),
+        With<EdgeIndicatorMarker>,
+    >,
 ) {
-    for (target, children) in &q_indicators {
-        let led = q_chips
-            .iter()
-            .any(|(chip, dwell)| **chip == **target && dwell.leads_from_the_edge());
-        if !led {
-            continue;
-        }
-        for child in children.iter() {
-            if let Ok(mut visibility) = q_arrow.get_mut(child) {
-                visibility.set_if_neq(Visibility::Hidden);
+    for (indicator, target, yielded) in &q_indicators {
+        let led = q_chips.iter().any(|chip| **chip == **target);
+        match (led, yielded) {
+            (true, false) => {
+                commands
+                    .entity(indicator)
+                    .insert(ScreenIndicatorYieldedMarker);
             }
+            (false, true) => {
+                commands
+                    .entity(indicator)
+                    .remove::<ScreenIndicatorYieldedMarker>();
+            }
+            _ => {}
         }
     }
 }

@@ -179,10 +179,13 @@ pub(crate) fn count_hull_taken(
 /// current already met. The first frame a goal is derived (New Game, and a
 /// Load, whose `Cleanup` cleared the progress) only records it. No session
 /// or a role the catalog does not hold: the progress is empty and the
-/// record is left as it is. Owned stations are read live and frozen.
+/// record is left as it is. Owned stations are read live and frozen; the
+/// frozen ones are counted again only on a frame the frozen ledger changed
+/// (a freeze, a thaw, a retired body, a Load), since the count walks every
+/// frozen body.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one system reading the session, the roles, the jobs, the items, the owned stations live and frozen, the progress, the record and the announced step"
+    reason = "one system reading the session, the roles, the jobs, the items, the owned stations live and frozen, the progress, the record, the announced step and the frozen count"
 )]
 pub(crate) fn track_role_goal(
     session: Option<Res<OpenWorldSession>>,
@@ -194,6 +197,7 @@ pub(crate) fn track_role_goal(
     mut progress: ResMut<GoalProgress>,
     record: Res<GoalRecord>,
     mut announced: Local<Option<(usize, bool)>>,
+    mut frozen_owned: Local<Option<usize>>,
     mut commands: Commands,
 ) {
     let goal = session
@@ -205,15 +209,25 @@ pub(crate) fn track_role_goal(
             *progress = GoalProgress::default();
         }
         *announced = None;
+        // A frame with no goal does not watch the ledger, so the count is
+        // taken again when a goal comes back.
+        *frozen_owned = None;
         return;
     };
-    let frozen_owned = frozen
-        .iter()
-        .flat_map(|(_, sector)| sector.bodies())
-        .filter(
-            |body| matches!(body.body(), FrozenBodyType::Station(station, _) if station.owned()),
-        )
-        .count();
+    let frozen_owned = match *frozen_owned {
+        Some(count) if !frozen.is_changed() => count,
+        _ => {
+            let count = frozen
+                .iter()
+                .flat_map(|(_, sector)| sector.bodies())
+                .filter(|body| {
+                    matches!(body.body(), FrozenBodyType::Station(station, _) if station.owned())
+                })
+                .count();
+            *frozen_owned = Some(count);
+            count
+        }
+    };
     let next = goal_progress(
         goal,
         &GoalFacts {

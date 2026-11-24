@@ -37,3 +37,54 @@ post-v0.19.0 review in one task.
 ## Done when
 - Each fix lands with the proof its item names, or is closed with a
   reason.
+
+## Build
+2026-11-24. Not committed.
+
+1. Budget hulls: `check` now refuses a design over `section_budget(size)`:
+   a `Budget`'s own `sections`, or `MAX_SHIP_SECTIONS`
+   (`ship_layout.rs`). `TooManySections` carries `sections` and `budget`.
+   The raider sweep asserts each cell's most sections against its band.
+   Repro with the old check: band 2 (budget 108) drew raiders of 110
+   sections; the new assert panics. After: 14,400 raiders, 0 fails,
+   20.4% redrawn (was 20.2%), most sections 36/68/108. No band fails.
+   Unit test `a_budget_design_over_its_own_sections_is_refused`.
+   Changelog Fixes entry: the budget and the gap shipped in v0.18.0.
+2. Role goal: `track_role_goal` caches the owned frozen station count in
+   a `Local` and counts again only when `FrozenSectors` changes. The other
+   `frozen.iter()` users are not per-frame: waypoint pose (gated on
+   change or a new waypoint), save `owned_ships` (save only),
+   `retire_job_bodies` (drop or renewal), the encounter ledger (throttled),
+   map scene (click). No change there.
+3. Palette accent collision: `faults` refuses an accent whose fixture id
+   another style lists for a different piece (`AccentCollision`).
+   `StyleFixtureConfig` derives `PartialEq`. Test
+   `an_accent_whose_id_another_style_lists_for_another_piece_is_refused`.
+   `content lint`: 0 errors on base and mods.
+4. Basic Training: no tutorial scenario logs an `error!` and draws no
+   Start, as `start_new_game_scenario` does for a missing start. The Start
+   test now inserts a tutorial fixture. No new test.
+5. Edge pointer yield: `yield_edge_pointers_to_objective_chips` marks an
+   edge indicator `ScreenIndicatorYieldedMarker` before
+   `ScreenIndicatorSystems`; the widget hides a yielded indicator and its
+   arrows and leaves it out of the label fit. The dwell read
+   (`leads_from_the_edge`) is gone. Test
+   `a_yielded_edge_pointer_takes_no_room_in_the_label_fit`; the old
+   `a_marked_target_behind_shows_its_gold_chip_and_no_red_arrow` passes.
+   Live `objective_chip_sandbox` under lavapipe: three PASS lines, frame
+   shows JOB-5 pinned at the edge with no red arrow.
+6. Rescue reads `WorldClock` and `CivilizationStances` as required
+   resources (documented panic). Music actions assert the fade lint
+   already refuses (`check_music_fade`, run at load too); the clamp is
+   gone. The misplaced `check_action` doc moved back to its function.
+7. `factions.md`: keeps three allegiances, drops "no reputation", names
+   the Open World stance. `getting-started.md`: ore sells to a living
+   station or ship that trades, and Bring jobs ask for it.
+   `station_layout.rs:126` left alone.
+8. `ui_app_variants.rs` and its Cargo entry deleted (no README, CI or
+   code reference). `ui_gallery` kept: live, README row, recent commits.
+   Pane head `ZIndex(1)` removed: bevy_ui 0.20 clips picking by every
+   ancestor; `a_tab_click_lands_while_the_ship_panel_is_scrolled_under_the_head`
+   passes. README rows for 17 examples. `src/main.rs` uses a
+   `cfg_attr(..., expect(unused_variables, reason))`; native and wasm32
+   checks pass with no unfulfilled expectation. Store tasks untouched.
