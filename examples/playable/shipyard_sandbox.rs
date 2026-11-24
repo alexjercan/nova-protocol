@@ -55,7 +55,8 @@
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the fixture,
 //! checks the buy charged the full price, the station parks one hull per
-//! port but one with the old ship among them, owned, and escorts for hire
+//! port but the two kept free, with the old ship among them, owned, and
+//! escorts for hire
 //! coast undocked, and shoots
 //! `shipyard-sandbox.png` and the Station tab's cards as
 //! `shipyard-sandbox-cards.png`, then again as
@@ -474,9 +475,9 @@ fn draw_the_shipyard(
         ports.saturating_sub(held),
     ));
     panel.detail(format!(
-        "parked {} of ports less one ({}), connections held {held}",
+        "parked {} of ports less {STATION_FREE_PORTS} ({}), connections held {held}",
         parked.len(),
-        ports.saturating_sub(1),
+        ports.saturating_sub(STATION_FREE_PORTS),
     ));
 
     for hull in &parked {
@@ -1105,8 +1106,8 @@ mod smoke {
         let parked = parked_hulls(world, station);
         assert_eq!(
             parked.len(),
-            ports - 1,
-            "shipyard sandbox: one parked hull per port but one"
+            ports - STATION_FREE_PORTS,
+            "shipyard sandbox: one parked hull per port but the free ones"
         );
         assert!(
             all_parked_docked(world, station),

@@ -4,8 +4,9 @@
 //! PURE. Every draw comes from a stream keyed by the world seed and the
 //! station's id, so a station sells the same hulls from every cell, in any
 //! visit order, and a thawed or loaded station keeps the list it froze with.
-//! The station sells one hull per docking port but one, each parked at its
-//! port, the last port kept free for the player. Their roles
+//! The station sells one hull per docking port but [`STATION_FREE_PORTS`],
+//! each parked at its port, the free ports kept for visitors and the
+//! player. Their roles
 //! cycle, from a seeded start, through the roles the civilization's
 //! advancement can build, and each is [`generate_ship`] at that advancement,
 //! so the generator's size ceiling tiers the catalogue: a station near the
@@ -21,7 +22,7 @@
 
 use nova_gameplay::prelude::{Fnv32, SeedStream, ShipRoleType, ShipSizeType};
 use nova_scenario::prelude::StationHullOffer;
-use nova_ship::prelude::HullOfferType;
+use nova_ship::prelude::{HullOfferType, STATION_FREE_PORTS};
 
 use crate::{
     civilizations::Civilization,
@@ -134,12 +135,17 @@ fn seeded_roster(
 }
 
 /// The catalogue [`station_hull_layouts`] lays out for a station of `ports`
-/// docking ports, one hull for sale at each but one, as the station carries
-/// it.
+/// docking ports, one hull for sale at each but [`STATION_FREE_PORTS`], as
+/// the station carries it.
 ///
 /// # Errors
 ///
 /// The first [`ShipLayoutFailure`] a hull's layout gives.
+///
+/// # Panics
+///
+/// On fewer `ports` than [`STATION_FREE_PORTS`]: the station layout check
+/// refuses such a station before it sells anything.
 pub(crate) fn station_hulls(
     parts: &ShipPartSnapshot,
     seed: u32,
@@ -147,8 +153,11 @@ pub(crate) fn station_hulls(
     civilization: &Civilization,
     ports: usize,
 ) -> Result<Vec<StationHullOffer>, ShipLayoutFailure> {
+    let sales = ports.checked_sub(STATION_FREE_PORTS).unwrap_or_else(|| {
+        panic!("station_hulls: '{station}' has {ports} ports, fewer than its free ports")
+    });
     Ok(
-        station_hull_layouts(parts, seed, station, civilization, ports.saturating_sub(1))?
+        station_hull_layouts(parts, seed, station, civilization, sales)?
             .into_iter()
             .map(|(name, terms, _, layout)| StationHullOffer {
                 name,
@@ -169,13 +178,13 @@ mod tests {
     };
 
     /// The ports of a generated station at advancement 1/3.
-    const PORTS: usize = 4;
+    const PORTS: usize = 6;
 
     /// A station in the first ring around the origin sells only small hulls:
     /// every hull's clearance stays under the medium band's ceiling (the
     /// band `no_medium_hull_spawns_inside_the_second_ring` reads). The same
     /// seed and station give the same catalogue, one hull for sale per port
-    /// but one.
+    /// but the free ones.
     #[test]
     fn a_first_ring_station_sells_small_hulls_and_the_same_catalogue_for_a_seed() {
         let parts = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
@@ -195,14 +204,23 @@ mod tests {
                         }
                         stations += 1;
                         let station = format!("ring_one_{x}_{y}_{z}_station");
-                        let hulls =
-                            station_hull_layouts(&parts, seed, &station, &civilization, PORTS - 1)
-                                .unwrap_or_else(|failure| panic!("seed {seed}: {failure}"));
+                        let hulls = station_hull_layouts(
+                            &parts,
+                            seed,
+                            &station,
+                            &civilization,
+                            PORTS - STATION_FREE_PORTS,
+                        )
+                        .unwrap_or_else(|failure| panic!("seed {seed}: {failure}"));
                         let sales = hulls
                             .iter()
                             .filter(|(_, terms, _, _)| *terms == HullOfferType::Sale)
                             .count();
-                        assert_eq!(sales, PORTS - 1, "seed {seed}: {sales} hulls for sale");
+                        assert_eq!(
+                            sales,
+                            PORTS - STATION_FREE_PORTS,
+                            "seed {seed}: {sales} hulls for sale"
+                        );
                         for (name, _, _, layout) in &hulls {
                             assert!(
                                 layout.clearance < medium,
@@ -262,9 +280,14 @@ mod tests {
                             continue;
                         }
                         let station = format!("sweep_{x}_{y}_{z}_station");
-                        let hulls =
-                            station_hull_layouts(&parts, seed, &station, &civilization, PORTS - 1)
-                                .unwrap_or_else(|failure| panic!("seed {seed}: {failure}"));
+                        let hulls = station_hull_layouts(
+                            &parts,
+                            seed,
+                            &station,
+                            &civilization,
+                            PORTS - STATION_FREE_PORTS,
+                        )
+                        .unwrap_or_else(|failure| panic!("seed {seed}: {failure}"));
                         let first_hire = hulls
                             .iter()
                             .position(|(_, terms, _, _)| *terms != HullOfferType::Sale)

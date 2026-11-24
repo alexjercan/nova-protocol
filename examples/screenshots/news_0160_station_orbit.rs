@@ -5,9 +5,10 @@
 //!
 //! A STAGED fixture, not a seeded world cluster. The station is the open
 //! world's generator run as a ring at [`STATION_ADVANCEMENT`], which gives it
-//! three docking ports; it is handed two hulls for sale, each the open world's
+//! five docking ports; it is handed two hulls for sale, each the open world's
 //! ship generator at that advancement, and parks and docks them as a world
-//! station parks its catalogue, one port kept free. The planetoid is the one
+//! station parks its catalogue, the other ports kept free. The loop was shot
+//! when the ring had three ports. The planetoid is the one
 //! `system_station_orbit` scales for a short walk: 200 m with its mass at the
 //! surface-gravity cap, so the 550 m orbit takes about 40 s.
 //!
@@ -111,14 +112,15 @@ const WELL_FADE_RADIUS: Meters = Meters(1075.0);
 /// station and its docked hulls reach.
 const ORBIT_RADIUS: Meters = Meters(550.0);
 
-/// The advancement the ring is generated at: `2 + floor(6 * 0.25)` is three
-/// docking ports, two hulls for sale and the player's free one.
+/// The advancement the ring is generated at: `4 + floor(6 * 0.25)` is five
+/// docking ports, room for the two hulls for sale and the free ports.
 const STATION_ADVANCEMENT: f32 = 0.25;
 
 /// The seed the ring and its hulls are generated from.
 const STATION_SEED: u32 = 3;
 
-/// The hulls the station sells: one at each port but one.
+/// The hulls the station is handed: two, fewer than a world station of five
+/// ports sells, so the loop keeps the two hulls it was shot with.
 const TENDERS: usize = 2;
 
 /// The roles of the hulls for sale, in park order. Both are roles every
@@ -304,10 +306,9 @@ fn setup_stage(
         STATION_ADVANCEMENT,
         STATION_SEED,
     );
-    assert_eq!(
-        layout.ports,
-        TENDERS + 1,
-        "station orbit: the ring has {} ports, not one per hull for sale and a free one",
+    assert!(
+        layout.ports >= TENDERS + STATION_FREE_PORTS,
+        "station orbit: the ring has {} ports, too few for the hulls for sale and the free ports",
         layout.ports
     );
     let packs: Vec<ShipPartPack> = loaded
@@ -390,7 +391,7 @@ fn setup_stage(
 }
 
 /// Hand the station its hulls for sale as the world's spawn does, so it
-/// parks and docks one at each port but one once its sections are live.
+/// parks and docks them once its sections are live.
 fn offer_the_tenders(
     add: On<Add<StationMarker>>,
     offers: Res<TenderOffers>,

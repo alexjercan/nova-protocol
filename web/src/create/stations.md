@@ -272,7 +272,8 @@ and each keeps its binding and its health across a freeze and thaw.
 ## Buy a hull
 
 A living station that a generated world places sells one whole hull per
-docking port but one, so one port is always free for the player. A hull
+docking port but two, so two ports are always free: a visiting AI ship may
+take one, never the last, which stays the player's. A hull
 that fits at no free port without touching the station or another parked
 hull is not offered. The world lays them out for the station's civilization
 from the world seed and the station's id, so a station sells the same list on
@@ -456,7 +457,7 @@ every cell.
 | what | at `a` 0 | at `a` 1 |
 |---|---|---|
 | clearance radius, at most | 100 m | 300 m |
-| docking ports, `2 + floor(6a)` | 2 | 8 |
+| docking ports, `4 + floor(6a)` | 4 | 10 |
 | turrets, `4 + floor(12a)` | 4 | 16 |
 | storage cap | 1 t | 4 t |
 | credits | 10000 | 40000 |

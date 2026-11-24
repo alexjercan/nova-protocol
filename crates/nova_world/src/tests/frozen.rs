@@ -1528,14 +1528,15 @@ fn a_save_refuses_a_dock_the_observer_is_not_in() {
     );
 }
 
-/// A cell's one generated station with a live docking port, and one
-/// generated visitor ship 15 m off its stern, rotated to face it: the same
-/// face-gap geometry the bare `docking_hull` pair captures at (1.5 engine
+/// A cell's one generated station with a live docking port and a spare
+/// dorsal one, and one generated visitor ship 15 m off its stern, rotated to
+/// face it: the same face-gap geometry the bare `docking_hull` pair captures at (1.5 engine
 /// units), scaled into meters at this crate's own engine boundary. Both
 /// clearances are shrunk to 5 m so the two bodies' spheres (sum 10 m) stay
 /// clear of each other at the 15 m root separation `validate` demands
 /// (margin 0); the docking envelope never looks at clearance, it measures
-/// the port faces.
+/// the port faces. The visitor flies an AI crew, which never takes a
+/// station's last free port: the spare is that port.
 fn station_dock_home(input: SectorGenerationInput) -> SectorManifest {
     let centre = input.coord.centre(input.geometry.sector_edge);
     let mut manifest = empty(input.coord, Vec::new());
@@ -1545,6 +1546,15 @@ fn station_dock_home(input: SectorGenerationInput) -> SectorManifest {
         TEST_DOCKING_SECTION_ID,
     );
     dock.clearance = Meters(5.0);
+    let StationDesignSource::Inline(design) = &mut dock.spawn.design else {
+        unreachable!("the test station is inline");
+    };
+    design.hull.sections.push(SpaceshipSectionConfig {
+        id: "spare".into(),
+        position: Vec3::new(0.0, 1.0, 0.0),
+        rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+        source: SectionSource::prototype(TEST_DOCKING_SECTION_ID),
+    });
     manifest.stations.push(dock);
     let mut visitor = ship(
         sector_id(input.coord, "ship", 0),

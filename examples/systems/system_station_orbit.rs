@@ -2,8 +2,8 @@
 //!
 //! A generated yard station is spawned in a circular orbit of a small planet
 //! with the velocity `station_orbit_velocity` gives it, with a player ship
-//! parked outside the well. It sells a tender at each docking port but one,
-//! so three hulls ride the orbit docked to it, as a generated station's
+//! parked outside the well. It sells a tender at each docking port but the
+//! two kept free, so four hulls ride the orbit docked to it, as a generated station's
 //! hulls for sale do. A scripted hit takes hit points off one of its
 //! sections without collapsing it; a kick the size of a ram spins the
 //! station and its docked hulls and shoves them along the orbit, its own
@@ -13,7 +13,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: station rides its orbit` | the station moves at the circular speed of the planet's well, on the radius it was placed at, posted on that orbit, with a hull docked at each port but one |
+//! | 1 | `outcome: station rides its orbit` | the station moves at the circular speed of the planet's well, on the radius it was placed at, posted on that orbit, with a hull docked at each port but the two kept free |
 //! | 2 | `outcome: station takes a hit` | a hit on one of its sections drops the hull pool below the hull it was built with; the root is not collapsed, marked at zero, disabled, neutralized or derelict |
 //! | 3 | `outcome: station levels after a hit under gravity` | spun and shoved, the station and its docked hulls come to rest within `STATION_LEVEL_TOLERANCE_RAD` of its parked attitude while the well pulls on it |
 //! | 4 | `outcome: station holds its orbit` | after three orbits and the hit the radius never left the post deadband plus [`POST_OVERSHOOT`] of where it started, the RCS magazine never emptied, the station is still level, every parked hull is still docked and no pool on the station or a hull changed since the hit |
@@ -117,7 +117,7 @@ const ORBIT_RADIUS: Meters = Meters(450.0);
 /// sphere of influence so it neither falls nor orbits.
 const PLAYER_POSITION: Meters3 = Meters3::new(0.0, 1500.0, 0.0);
 
-/// The advancement the yard is generated at: `2 + floor(6 * 0.35)` is four
+/// The advancement the yard is generated at: `4 + floor(6 * 0.35)` is six
 /// docking ports, and its clearance ceiling is 170 m.
 const STATION_ADVANCEMENT: f32 = 0.35;
 
@@ -226,12 +226,13 @@ fn setup_range(
     commands.trigger(LoadScenario(orbit_range(&game_assets, &sections, yard)));
 }
 
-/// The hulls the station sells: one tender per docking port but one, the
-/// yard's four ports less the one kept free for the player.
-const TENDERS: usize = 3;
+/// The hulls the station sells: one tender per docking port but the free
+/// ones, the yard's six ports less [`STATION_FREE_PORTS`].
+const TENDERS: usize = 4;
 
 /// Hand the station its hulls for sale as the world's spawn does, so it
-/// parks and docks a tender at each port but one once its sections are live.
+/// parks and docks a tender at each port but the free ones once its sections
+/// are live.
 fn offer_the_tenders(add: On<Add<StationMarker>>, mut commands: Commands) {
     let tenders = (1..=TENDERS)
         .map(|n| {
@@ -303,7 +304,7 @@ fn orbit_range(
         kind: ScenarioObjectKind::Spaceship(player_ship(sections)),
     };
     ScenarioConfig {
-        description: "The yard station in orbit of a small planet with three hulls docked."
+        description: "The yard station in orbit of a small planet with four hulls docked."
             .to_string(),
         events: vec![ScenarioEventConfig {
             label: None,
@@ -622,9 +623,10 @@ fn assert_station_orbits(world: &mut World) {
     let ports = station_ports(world, station);
     let parked = parked_hulls(world, station);
     assert_eq!(
-        parked.len() + 1,
+        parked.len() + STATION_FREE_PORTS,
         ports,
-        "station probe: the station parked {} hulls at {ports} ports, not one at each port but one",
+        "station probe: the station parked {} hulls at {ports} ports, not one at each port but \
+         the free ones",
         parked.len()
     );
     assert!(

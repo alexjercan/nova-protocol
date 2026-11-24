@@ -26,7 +26,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a station parks its hulls for sale at its ports` | the station parks one hull for sale per docking port but one, each docked with it and inert: no driver, Neutral, not lootable; one port stays free |
+//! | 1 | `outcome: a station parks its hulls for sale at its ports` | the station parks one hull for sale per docking port but two, each docked with it and inert: no driver, Neutral, not lootable; two ports stay free |
 //! | 2 | `outcome: a buy hands the player the parked hull and parks the old one` | the player's design is the parked hull's, every section live, its hold empty and docked with the station through a new connection; the old ship is parked as the player's own (`Owned`, `OwnedShipMarker`), docked, with its design and the hold it had; the player paid the full price and the station took it, both as `ShipBuy`; `OnShipBought` fired once; storage did not change and nothing was stored; the bought hull then undocks |
 //! | 3 | `outcome: the retired record holds the parked hulls` | the cell is not live and the station's record lists every parked hull and escort for hire by name and listing, the old ship with its sections and its hold |
 //! | 4 | `outcome: the thawed station parks the same hulls` | the thawed station lists the same hulls and escorts for hire in the same order, each hull for sale or owned docked with it, only the owned ones the player's, the old ship with its hold |
@@ -857,20 +857,27 @@ mod walk {
         watch.position = Some(position);
     }
 
-    /// Claim 1: the station parks one hull for sale per port but one, each
-    /// docked and inert, and one port stays free.
+    /// Claim 1: the station parks one hull for sale per port but
+    /// [`STATION_FREE_PORTS`], each docked and inert, and those ports stay
+    /// free.
     fn assert_the_parked(world: &mut World) {
         let station = station(world);
         let ports = ports_of(world, station).len();
         let free = free_ports(world, station).len();
         let parked = parked_hulls(world, station);
-        assert!(ports >= 2, "station buy: the station has {ports} ports");
+        assert!(
+            ports > STATION_FREE_PORTS,
+            "station buy: the station has {ports} ports"
+        );
         assert_eq!(
             parked.len(),
-            ports - 1,
-            "station buy: one hull for sale per port but one"
+            ports - STATION_FREE_PORTS,
+            "station buy: one hull for sale per port but the free ones"
         );
-        assert_eq!(free, 1, "station buy: one port stays free");
+        assert_eq!(
+            free, STATION_FREE_PORTS,
+            "station buy: {STATION_FREE_PORTS} ports stay free"
+        );
         for hull in &parked {
             let view = parked_view(world, *hull);
             assert_eq!(
@@ -921,8 +928,8 @@ mod walk {
             }),
         );
         info!(
-            "station buy: {ports} ports, parked for sale {names:?}, one port free, escorts for \
-             hire {hires:?}"
+            "station buy: {ports} ports, parked for sale {names:?}, {free} ports free, escorts \
+             for hire {hires:?}"
         );
     }
 

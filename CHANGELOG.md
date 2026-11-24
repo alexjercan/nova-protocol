@@ -42,6 +42,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - RCS input with Shift held now ends a MATCH and flies at once: a wheel step or a deliberate mouse move, not a settling hand. Before, the mouse did nothing until MATCH ended or Shift + X again.
 - A ship with no live flight computer, undocked, now settles its tumble: the spin halves every 8 s, under the 5 deg/s dock limit in about 30 s. Its drift stays. Before, a wreck kept its spin.
 - The 5 m/s dock limit is now measured between the two port faces, spin included. Before, it compared the hull centres, so a port a turning hull swung could dock too fast.
+- Generated stations have two more docking ports: 4 in the first ring, up to 10 far out. Hulls for sale leave 2 free, and an AI ship never takes the last one, so you can always dock.
 
 ### Combat & Weapons
 

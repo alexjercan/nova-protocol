@@ -8,7 +8,8 @@
 //! - an intact AI generated ship with a profile, no helm order, no dock and
 //!   no pending visit, whose wait has passed, binds the nearest live living
 //!   station within [`VISIT_RANGE`] that offers Trade or Jobs, is not the
-//!   player's, admits it, has a free port and has no other visitor, and
+//!   player's, admits it (an AI ship is admitted only while two ports are
+//!   free: the last one stays the player's) and has no other visitor, and
 //!   takes a Dock order to it. One visitor per station bounds the traffic by
 //!   the stations the window holds;
 //! - on the frame the ship stands docked at its station, the same system
@@ -897,8 +898,11 @@ mod tests {
                     HullEnvelopeRadius(20.0),
                 ))
                 .id();
-            app.world_mut()
-                .spawn((DockingSectionMarker, ChildOf(station)));
+            // Two ports: an AI visitor never takes a station's last free one.
+            for _ in 0..2 {
+                app.world_mut()
+                    .spawn((DockingSectionMarker, ChildOf(station)));
+            }
             let mut rig = Self {
                 app,
                 ship: Entity::PLACEHOLDER,
@@ -1042,8 +1046,9 @@ mod tests {
                 .app
                 .world_mut()
                 .query_filtered::<Entity, With<DockingSectionMarker>>()
-                .single(self.app.world())
-                .expect("the station has one port");
+                .iter(self.app.world())
+                .next()
+                .expect("the station has its ports");
             let connection = self
                 .app
                 .world_mut()

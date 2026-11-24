@@ -440,3 +440,73 @@ fn generated_stations_build_second_tier_sections_that_swap_for_their_base() {
         "no census civilization's station at 0.5 builds a second-tier section"
     );
 }
+
+/// The station layout sweep: every archetype for twelve civilizations at
+/// the ring-1 advancements and every band past them, over sixteen seeds,
+/// lays out from the base parts with its `4 + floor(6a)` ports. Prints the
+/// failures and the redraws (layouts that needed more than one attempt) per
+/// archetype. Heavy; run it by name when the port or turret rule changes.
+#[test]
+#[ignore = "heavy: about 7,000 station layouts"]
+fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
+    let parts = ShipPartSnapshot::build(&repo_ship_part_packs(&["base"]), &build_palettes())
+        .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
+    let advancements = [
+        0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.34, 0.5, 0.67, 0.75, 0.84, 1.0,
+    ];
+    let civilizations: Vec<CivilizationId> = [3, 11, 20_260_922, 7]
+        .into_iter()
+        .flat_map(|world_seed| {
+            [[0, 0, 0], [2, 0, -1], [1, -1, 0]].map(|node| CivilizationId { world_seed, node })
+        })
+        .collect();
+    let mut failures = Vec::new();
+    // Per archetype and advancement in thousandths: layouts, failed
+    // requests, redrawn layouts, draws.
+    let mut tally: BTreeMap<(StationArchetypeType, u32), (u32, u32, u32, u32)> = BTreeMap::new();
+    for &id in &civilizations {
+        for archetype in StationArchetypeType::ALL {
+            for advancement in advancements {
+                for seed in 0..16 {
+                    let request = StationLayoutRequest {
+                        seed,
+                        civilization: id,
+                        archetype,
+                        advancement,
+                    };
+                    let entry = tally
+                        .entry((archetype, (advancement * 1000.0).round() as u32))
+                        .or_default();
+                    entry.0 += 1;
+                    match generate_station(&parts, request) {
+                        Ok(layout) => {
+                            assert_eq!(
+                                layout.ports,
+                                4 + (6.0 * advancement).floor() as usize,
+                                "{id}, {archetype}, advancement {advancement}, seed {seed}"
+                            );
+                            entry.2 += u32::from(layout.attempt > 0);
+                            entry.3 += layout.attempt + 1;
+                        }
+                        Err(failure) => {
+                            entry.1 += 1;
+                            entry.2 += 1;
+                            entry.3 += failure.attempts;
+                            failures.push(failure.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for ((archetype, advancement), (layouts, failed, redrawn, draws)) in &tally {
+        println!(
+            "sweep {archetype} a {:.2}: {layouts} layouts, {failed} failed, {redrawn} redrawn \
+             ({:.1} %), {draws} draws",
+            f64::from(*advancement) / 1000.0,
+            100.0 * f64::from(*redrawn) / f64::from(*layouts)
+        );
+    }
+    println!("sweep failures: {}", failures.len());
+    assert!(failures.is_empty(), "{failures:#?}");
+}

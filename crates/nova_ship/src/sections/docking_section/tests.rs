@@ -2135,6 +2135,81 @@ fn a_station_root_is_admitted_through_the_station_rule() {
     );
 }
 
+/// A station keeps its last free port for the player: with two ports an AI
+/// ship docks at the first, a second AI ship is refused the last one as
+/// `StationOccupied` and its request docks nothing, and the player is
+/// admitted to that port and docks there.
+#[test]
+fn an_ai_ship_is_refused_the_last_free_port_and_the_player_takes_it() {
+    let mut app = docking_app();
+    let (visitor, _, station, _) = facing_pair(&mut app, NOMINAL_GAP);
+    app.world_mut()
+        .entity_mut(station)
+        .insert((StationMarker, Allegiance::Neutral));
+    app.world_mut()
+        .entity_mut(visitor)
+        .insert((AISpaceshipMarker, Allegiance::Neutral));
+    spawn_port(
+        &mut app,
+        station,
+        "aft",
+        Vec3::Z,
+        Quat::from_rotation_y(std::f32::consts::PI),
+    );
+    let aft = Vec3::NEG_Z * (3.0 + 2.0 * NOMINAL_GAP);
+    let late = spawn_hull(&mut app, aft, Quat::from_rotation_y(std::f32::consts::PI));
+    spawn_port(&mut app, late, "fore", Vec3::ZERO, Quat::IDENTITY);
+    app.world_mut()
+        .entity_mut(late)
+        .insert((AISpaceshipMarker, Allegiance::Neutral));
+    settle(&mut app);
+    let refusal = |app: &mut App, ship: Entity| {
+        app.world_mut()
+            .run_system_once(move |admission: DockAdmission| admission.refusal(ship, station))
+            .expect("the admission runs")
+    };
+
+    assert_eq!(
+        refusal(&mut app, visitor),
+        None,
+        "an AI ship takes a port while two are free"
+    );
+    request_dock(&mut app, visitor, station);
+    assert_eq!(connections(&mut app).len(), 1, "the visitor docks");
+
+    assert_eq!(
+        refusal(&mut app, late),
+        Some(DockRefusalType::StationOccupied),
+        "an AI ship is refused the last free port"
+    );
+    request_dock(&mut app, late, station);
+    assert_eq!(
+        connections(&mut app).len(),
+        1,
+        "the AI ship's request docks nothing"
+    );
+    app.world_mut().entity_mut(late).despawn();
+
+    let player = spawn_hull(&mut app, aft, Quat::from_rotation_y(std::f32::consts::PI));
+    spawn_port(&mut app, player, "fore", Vec3::ZERO, Quat::IDENTITY);
+    app.world_mut()
+        .entity_mut(player)
+        .insert((PlayerSpaceshipMarker, Allegiance::Player));
+    settle(&mut app);
+    assert_eq!(
+        refusal(&mut app, player),
+        None,
+        "the player is admitted to the last free port"
+    );
+    request_dock(&mut app, player, station);
+    assert_eq!(
+        connections(&mut app).len(),
+        2,
+        "the player docks at the last port"
+    );
+    assert!(app.world().get::<DockedShip>(player).is_some());
+}
+
 /// Docked to a living station the station holds the helm and `HELM` is
 /// refused; docked to a dead station the player holds it from the capture.
 #[test]

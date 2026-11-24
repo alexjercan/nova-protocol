@@ -4,8 +4,9 @@
 //!
 //! Boots the shipped app (via [`editor_app`]), starts New Game on a pinned
 //! seed the way the Create World modal does, then lets the player go from
-//! the session's starting station (its one port, taken, refuses every
-//! visitor) and holds it at rest while play time runs. Nothing is staged:
+//! the session's starting station (docked there, the player leaves its last
+//! free port, which refuses every visitor) and holds it at rest while play
+//! time runs. Nothing is staged:
 //! the ships, the stations, the trade profiles and the visit writer
 //! (`nova_world_base::station_visits`) are the shipped ones. The example
 //! only READS. It never writes the world clock or the visit ledger, and the
@@ -1594,9 +1595,9 @@ mod walk {
         if scanning() {
             return script;
         }
-        // The starting station has one port and the player's dock fills it:
-        // the dock rule refuses every ship there with `StationOccupied`
-        // (the census prints it). The player lets go and holds still.
+        // The player's dock leaves the starting station one free port, and
+        // the dock rule refuses every AI ship that last port with
+        // `StationOccupied` (the census prints it). The player lets go and holds still.
         script
             // Moved aside on the release frame: a visit that binds while the
             // player still stands at its berth finds that port's corridor

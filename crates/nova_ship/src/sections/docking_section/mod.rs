@@ -39,7 +39,8 @@ mod port;
 mod render;
 
 pub use admission::{
-    station_admission, DockAdmission, DockPressRefusal, DockPressRefusalType, DockRefusalType,
+    station_admission, station_occupied, DockAdmission, DockPressRefusal, DockPressRefusalType,
+    DockRefusalType,
 };
 pub use assembly::DockedAssembly;
 pub(crate) use assembly::{assembly_root, assembly_roots, measure_docked_assembly};
@@ -65,7 +66,7 @@ use render::{insert_docking_section_render, on_dock_clamped_light};
 pub mod prelude {
     pub use super::{
         docking_section, helm_on_capture, helm_request_admitted, preview_docking_section,
-        restore_docking_connection, station_admission, DockAdmission, DockClamped, DockPartnerType,
+        restore_docking_connection, station_admission, station_occupied, DockAdmission, DockClamped, DockPartnerType,
         DockPressRefusal, DockPressRefusalType, DockRefusalType, DockReleased, DockedAssembly,
         DockedHelmType, DockedPort, DockedShip, DockedStation, DockingConnection,
         DockingConnectionRequest, DockingEnvelope, DockingHelmRequest, DockingPair, DockingPorts,

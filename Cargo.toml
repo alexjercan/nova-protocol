@@ -160,6 +160,15 @@ name = "shipyard_sandbox"
 path = "examples/playable/shipyard_sandbox.rs"
 required-features = ["debug"]
 
+# The last free port by hand: New Game on a pinned seed, the player undocked
+# off its first-ring starting station while AI visitors hold every port but
+# its own, and the next visitor is refused. Dock by hand. No deadline ends it;
+# under NOVA_AUTOPILOT a smoke walk checks the ports, docks the player and ends.
+[[example]]
+name = "station_ports_sandbox"
+path = "examples/playable/station_ports_sandbox.rs"
+required-features = ["debug"]
+
 # The whole-ship strip by hand: New Game on a pinned seed, docked at a
 # lootable generated wreck, stripped from the Inventory pane. The overlay
 # marks each section by strip order, the port last, and reads the strip and

@@ -467,17 +467,19 @@ saved.
 
 A generated living station sells whole inline designs that `station_hulls`
 (`nova_world_base/src/station_hulls.rs`) lays out for its civilization from
-the world seed and the station id: one per docking port but one, the count
-the station's generated layout carries, so the last port stays free for the
-player. Roles cycle from a seeded start through the roles the
-civilization's advancement can build, and each hull is `generate_ship` at
+the world seed and the station id: one per docking port but
+`STATION_FREE_PORTS` (two, `hull_buy.rs`), the count the station's generated
+layout carries, so two ports stay free for a visitor and the player. Roles
+cycle from a seeded start through the roles the civilization's advancement
+can build, and each hull is `generate_ship` at
 that advancement, so the size ceiling tiers the list: a first-ring station
 sells small hulls only. They ride `SectorStation.hulls` in the manifest
 (checked by `check_ship_design`, refused on a dead station).
 `spawn_sector_station` hands every offer to `PendingParkedHulls`, and
 `park_pending_hulls` (`nova_scenario/src/objects/parked_hulls.rs`) spawns each
 as a real ship once the station's sections are live, in list order: a hull
-for sale while two ports are free, docked by `dock_parked_hulls`. A hull takes
+for sale while more than `STATION_FREE_PORTS` ports are free, docked by
+`dock_parked_hulls`. A hull takes
 the first free port in design order where one of its own ports, tried in
 design order, lets it stand clear: `parked_hull_clear_pose`
 (`nova_ship/src/sections/hull_buy.rs`) poses it by `parked_hull_pose`, the
@@ -497,10 +499,10 @@ The gap gate allows `GAP_SLACK` (0.0625 units, 0.625 m) over
 posed at exactly one cell holds out to the advancement saturation radius; a
 player's `DOCK` gets the same 0.625 m past the authored 10 m, and a berth a
 half cell or a cell off still fails. A hull that fits nowhere is not parked,
-with a warning, so a station sells at most its ports less one. At the session's
+with a warning, so a station sells at most its ports less two. At the session's
 starting station the fresh player ship berths first: `outward_berth`
 (`hull_buy.rs`) picks its berth, the most outward port first, with nothing
-parked; the parking keeps that port as the free one and parks the sales round
+parked; the parking keeps that port as one of the free ones and parks the sales round
 the ship's envelope. `berth_at_station` (`nova_world_base/src/start.rs`)
 then berths the ship that carries `StationBerth` by the same rule, clear of
 the parked hulls (`parked_envelopes`). At the start (`StationBerthType::Start`)
@@ -986,7 +988,9 @@ read by the DOCK chip and by the request. A ship target refuses with
 `station_admission(allegiance, derelict, occupied, owned, hostile)`, in
 that order: `StationOccupied` while every live port on its root is held (a held
 port is no candidate in the port search; this names the reason so the HUD
-can say it); admitted for a station the player owns (`OwnedStationMarker`)
+can say it), and, to an AI ship (`AISpaceshipMarker`) that is not a hull
+parked at the station, while only one port is free (`station_occupied`): the
+last free port stays the player's, and an AI Dock order waits for another; admitted for a station the player owns (`OwnedStationMarker`)
 or a derelict, on any side; `EnemyStation` for a living station on the Enemy
 side (a generated station's side is its civilization's effective stance to
 the player, written every frame by `nova_world_base`'s

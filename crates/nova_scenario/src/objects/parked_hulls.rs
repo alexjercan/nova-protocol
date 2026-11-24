@@ -13,9 +13,9 @@
 //! [`park_pending_hulls`] spawns them once the station's ports are live: a
 //! hull for sale at the first free station port where one of its own ports
 //! lets it stand clear of the station, plating included
-//! ([`parked_hull_clear_pose`]), one port always kept free for the player
-//! (at the starting station, the berth the fresh player ship takes,
-//! [`outward_berth`]), a thawed docked hull where it froze relative to the
+//! ([`parked_hull_clear_pose`]), [`STATION_FREE_PORTS`] ports always kept
+//! free (at the starting station, one of them the berth the fresh player ship
+//! takes, [`outward_berth`]), a thawed docked hull where it froze relative to the
 //! station, every new escort for hire on a line through the station
 //! ([`hire_offer_offsets`]) and every thawed one where it froze, moving as
 //! it froze relative to the station.
@@ -465,11 +465,12 @@ fn park_pending_hulls(
                     ));
                 }
                 PendingParkedHull::Offer(offer) => {
-                    // The player ship's berth is the port the rule keeps.
-                    if free.len() + reserved < 2 {
+                    // The player ship's berth is one of the ports the rule
+                    // keeps.
+                    if free.len() + reserved <= STATION_FREE_PORTS {
                         warn!(
-                            "park_pending_hulls: station {station:?} keeps its last free port; \
-                             '{}' is not parked",
+                            "park_pending_hulls: station {station:?} keeps its {STATION_FREE_PORTS} \
+                             free ports; '{}' is not parked",
                             offer.name
                         );
                         continue;

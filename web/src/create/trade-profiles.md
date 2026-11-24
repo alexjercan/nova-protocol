@@ -56,7 +56,8 @@ A visit job is `Procure(item, count, reward_cr)`: bring `count` units of
 `reward_cr` are above 0.
 
 A ship whose role no profile names never visits. A ship visits only a
-station that admits it. A lawful station admits a ship that carries a
+station that admits it, and a station never admits a visitor to its last
+free docking port: that port stays the player's. A lawful station admits a ship that carries a
 `Contraband` item, but its market does not deal in the item: the visit
 trades none of it there and posts no `Procure` job for it. A profile that
 sells the item, like `base/salvage_broker`, clears its hold at a station

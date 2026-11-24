@@ -23,8 +23,9 @@
 //!
 //! FITTINGS. Flight computers replace solid cells inside the frame, one per
 //! [`CELLS_PER_CONTROLLER`](nova_ship::prelude::CELLS_PER_CONTROLLER) cells of
-//! mass, as for a ship. Then the docking ports, `2 + floor(6a)`, open level out
-//! of a block, and the turrets, `4 + floor(12a)`, stand on the surface, up and
+//! mass, as for a ship. Then the docking ports, `4 + floor(6a)`, open level out
+//! of a block: one per hull the station sells, `2 + floor(6a)`, and
+//! [`STATION_FREE_PORTS`] kept free, and the turrets, `4 + floor(12a)`, stand on the surface, up and
 //! down in turn. Each fitting stands as far from the others of its kind as the
 //! surface allows, with its lane clear.
 //!
@@ -63,7 +64,7 @@ use nova_ship::prelude::{
     blocked_exits, cube_rotations, derive_link_point_graph, oriented_part, read_structure,
     ship_exits, LinkPointGraphError, OrientedPart, PaletteRoleType, PlacedPart,
     PlacedSectionLinkPoints, SectionCollider, SectionKind, ShipMeasure, ShipPaletteConfig,
-    GRID_EPSILON,
+    GRID_EPSILON, STATION_FREE_PORTS,
 };
 
 use crate::{
@@ -123,8 +124,8 @@ const GOODS: [(ItemRoleType, f32); 7] = [
 ];
 
 /// The goods weight of each usable item ([`GameConsumables`]): a station
-/// sells the repair kits, boost cells and flares a ship uses in flight, mod
-/// consumables included, unless its market does not deal in one.
+/// sells every consumable a ship uses in flight, the base repair kit and mod
+/// consumables alike, unless its market does not deal in one.
 const CONSUMABLE_GOODS_WEIGHT: f32 = 1.0;
 
 /// The PDC rounds a newly generated station that stocks them opens with at
@@ -401,9 +402,16 @@ pub fn station_archetype(civilization: &Civilization) -> StationArchetypeType {
     StationArchetypeType::ALL[((draw * count as f32) as usize).min(count - 1)]
 }
 
-/// The docking ports a station carries at `advancement`: `2 + floor(6a)`.
-fn station_ports(advancement: f32) -> usize {
+/// The hulls a station at `advancement` sells, one parked at each of its
+/// ports but [`STATION_FREE_PORTS`]: `2 + floor(6a)`.
+fn station_sales(advancement: f32) -> usize {
     2 + (6.0 * advancement.clamp(0.0, 1.0)).floor() as usize
+}
+
+/// The docking ports a station carries at `advancement`: one per hull it
+/// sells ([`station_sales`]) and [`STATION_FREE_PORTS`] more, `4 + floor(6a)`.
+fn station_ports(advancement: f32) -> usize {
+    station_sales(advancement) + STATION_FREE_PORTS
 }
 
 /// The turrets a station carries at `advancement`: `4 + floor(12a)`.
@@ -1029,7 +1037,8 @@ impl<'a> StationDraw<'a> {
             }
         }
 
-        // The docking ports open level, backed by a block.
+        // The docking ports open level, backed by a block: one per hull for
+        // sale and the free ones.
         let ports = station_ports(advancement);
         let docks = self.ranked(ShipPartFamilyType::Docking, b"dock", |_| true);
         let placed = self.mount(
@@ -1351,6 +1360,8 @@ impl<'a> StationDraw<'a> {
             return Err(Constraint::BlockedExit(design.sections[index].id.clone()));
         }
 
+        // Fewer ports than the hulls for sale and the free ports leave a
+        // visitor or the player no berth: refused, never parked short.
         for (family, wanted) in [
             (ShipPartFamilyType::Docking, station_ports(advancement)),
             (ShipPartFamilyType::Weapon, station_turrets(advancement)),
@@ -2453,7 +2464,7 @@ mod tests {
         }
     }
 
-    /// Every station carries `2 + floor(6a)` docking ports and
+    /// Every station carries `4 + floor(6a)` docking ports and
     /// `4 + floor(12a)` turrets, enough flight computers for its mass and no
     /// drive, inside its advancement's ceiling.
     #[test]
@@ -2480,7 +2491,7 @@ mod tests {
                             .filter(|section| family(section).family == wanted)
                             .count()
                     };
-                    let ports = 2 + (6.0 * advancement).floor() as usize;
+                    let ports = 4 + (6.0 * advancement).floor() as usize;
                     let turrets = 4 + (12.0 * advancement).floor() as usize;
                     assert_eq!(count(ShipPartFamilyType::Docking), ports, "{context}");
                     assert_eq!(count(ShipPartFamilyType::Weapon), turrets, "{context}");

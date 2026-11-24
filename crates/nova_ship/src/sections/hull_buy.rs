@@ -1,7 +1,7 @@
 //! A whole hull bought from a station, the old hull kept and parked.
 //!
 //! A living generated station parks every hull it sells at its docking
-//! ports, one hull per port and one port kept free for the player: each is a
+//! ports, one hull per port and [`STATION_FREE_PORTS`] ports kept free: each is a
 //! [`ParkedHull`] of the station, docked, inert and listed in the station's
 //! [`ParkedHulls`]. A buy at a docked station that offers Refit swaps the
 //! player's hull with a parked one for its full price, every section's
@@ -31,9 +31,16 @@ pub mod prelude {
         bought_hull_pose, design_envelope, design_reach, hire_offer_offsets, hull_price_cr,
         outward_berth, parked_hull_clear_pose, parked_hull_pose, plan_hull_buy, HullBuyPartner,
         HullBuyPlan, HullBuyRefusalType, HullBuyRequest, HullOfferType, ParkedHull, ParkedHullType,
-        ParkedHulls, HIRE_OFFER_CLEARANCE,
+        ParkedHulls, HIRE_OFFER_CLEARANCE, STATION_FREE_PORTS,
     };
 }
+
+/// The docking ports a generated station keeps free of parked hulls: the
+/// station sells one hull per port but these. An AI ship never takes the
+/// last free port, which stays the player's
+/// ([`DockAdmission`](super::docking_section::DockAdmission)), so a visitor
+/// may hold the other.
+pub const STATION_FREE_PORTS: usize = 2;
 
 /// The terms a station offers one catalogue hull on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
