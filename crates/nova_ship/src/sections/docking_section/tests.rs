@@ -2135,17 +2135,19 @@ fn a_station_root_is_admitted_through_the_station_rule() {
     );
 }
 
-/// A station keeps its last free port for the player: with two ports an AI
-/// ship docks at the first, a second AI ship is refused the last one as
-/// `StationOccupied` and its request docks nothing, and the player is
-/// admitted to that port and docks there.
+/// A station keeps one port for the player: with two ports, the other kept,
+/// an AI ship docks at the free one, a second AI ship is refused the kept
+/// port as `StationOccupied` and its request docks nothing, and the player
+/// is admitted to the kept port and docks there.
 #[test]
-fn an_ai_ship_is_refused_the_last_free_port_and_the_player_takes_it() {
+fn an_ai_ship_is_refused_the_kept_port_and_the_player_takes_it() {
     let mut app = docking_app();
     let (visitor, _, station, _) = facing_pair(&mut app, NOMINAL_GAP);
-    app.world_mut()
-        .entity_mut(station)
-        .insert((StationMarker, Allegiance::Neutral));
+    app.world_mut().entity_mut(station).insert((
+        StationMarker,
+        Allegiance::Neutral,
+        StationKeptPort("aft".to_string()),
+    ));
     app.world_mut()
         .entity_mut(visitor)
         .insert((AISpaceshipMarker, Allegiance::Neutral));
@@ -2172,7 +2174,7 @@ fn an_ai_ship_is_refused_the_last_free_port_and_the_player_takes_it() {
     assert_eq!(
         refusal(&mut app, visitor),
         None,
-        "an AI ship takes a port while two are free"
+        "an AI ship takes the port the station does not keep"
     );
     request_dock(&mut app, visitor, station);
     assert_eq!(connections(&mut app).len(), 1, "the visitor docks");
@@ -2180,7 +2182,7 @@ fn an_ai_ship_is_refused_the_last_free_port_and_the_player_takes_it() {
     assert_eq!(
         refusal(&mut app, late),
         Some(DockRefusalType::StationOccupied),
-        "an AI ship is refused the last free port"
+        "an AI ship is refused the kept port"
     );
     request_dock(&mut app, late, station);
     assert_eq!(
@@ -2199,15 +2201,63 @@ fn an_ai_ship_is_refused_the_last_free_port_and_the_player_takes_it() {
     assert_eq!(
         refusal(&mut app, player),
         None,
-        "the player is admitted to the last free port"
+        "the player is admitted to the kept port"
     );
     request_dock(&mut app, player, station);
     assert_eq!(
         connections(&mut app).len(),
         2,
-        "the player docks at the last port"
+        "the player docks at the kept port"
     );
     assert!(app.world().get::<DockedShip>(player).is_some());
+}
+
+/// An AI ship whose nearest pair is the kept port docks nothing there, even
+/// while another port is free; the player in the same place docks at it.
+#[test]
+fn an_ai_ship_at_the_kept_port_docks_nothing_while_another_port_is_free() {
+    let mut app = docking_app();
+    let (visitor, _, station, _) = facing_pair(&mut app, NOMINAL_GAP);
+    app.world_mut().entity_mut(station).insert((
+        StationMarker,
+        Allegiance::Neutral,
+        StationKeptPort("fore".to_string()),
+    ));
+    app.world_mut()
+        .entity_mut(visitor)
+        .insert((AISpaceshipMarker, Allegiance::Neutral));
+    spawn_port(
+        &mut app,
+        station,
+        "aft",
+        Vec3::Z,
+        Quat::from_rotation_y(std::f32::consts::PI),
+    );
+    settle(&mut app);
+
+    assert_eq!(
+        app.world_mut()
+            .run_system_once(move |admission: DockAdmission| admission.refusal(visitor, station))
+            .expect("the admission runs"),
+        None,
+        "the station admits the AI ship to its free port"
+    );
+    request_dock(&mut app, visitor, station);
+    assert!(
+        connections(&mut app).is_empty(),
+        "the AI ship's pair is the kept port: its request docks nothing"
+    );
+
+    app.world_mut()
+        .entity_mut(visitor)
+        .remove::<AISpaceshipMarker>()
+        .insert((PlayerSpaceshipMarker, Allegiance::Player));
+    request_dock(&mut app, visitor, station);
+    assert_eq!(
+        connections(&mut app).len(),
+        1,
+        "the player docks at the kept port"
+    );
 }
 
 /// Docked to a living station the station holds the helm and `HELM` is
@@ -3113,4 +3163,71 @@ fn a_light_station_holding_three_heavy_hulls_stays_still() {
         }
     }
     assert_eq!(joints(&mut app), 3, "every dock holds");
+}
+
+/// A port's DOCK corridor clears its own design when every box beside the
+/// port stands behind its face; a block standing proud of the face beside
+/// it, or a hull reaching past its own port onto plating flush with the
+/// face, meets the design. The port's own box never counts.
+#[test]
+fn a_port_corridor_meets_its_own_hull_only_where_a_box_stands_in_it() {
+    use crate::sections::base_section::{PlacedSectionCollider, SectionCollider};
+
+    let port = DesignPort {
+        index: 0,
+        pose: PortPose::of_section(Vec3::ZERO, Quat::IDENTITY),
+        envelope: DockingEnvelope {
+            capture_distance: 2.0,
+            capture_angle: 0.3,
+            maximum_relative_speed: 1.0,
+            maximum_relative_angular_speed: 0.3,
+        },
+    };
+    let cell = |at: Vec3| PlacedSectionCollider {
+        position: at,
+        rotation: Quat::IDENTITY,
+        collider: SectionCollider::Cuboid { size: Vec3::ONE },
+    };
+    let flat_hull = PortExtent {
+        radius: 3.0,
+        front: 0.0,
+        back: 2.0,
+        reach: 3.5,
+    };
+    // The port, its backing block, and a face of blocks one cell behind the
+    // port face.
+    let mut station = vec![cell(Vec3::ZERO), cell(Vec3::Z)];
+    for x in -4..=4 {
+        for y in -4..=4 {
+            if (x, y) != (0, 0) {
+                station.push(cell(Vec3::new(x as f32, y as f32, 1.0)));
+            }
+        }
+    }
+    assert!(
+        !port.meets_own_hull(&flat_hull, &station),
+        "a port standing one cell proud of a flat face clears its own hull"
+    );
+
+    let mut recess = station.clone();
+    recess.push(cell(Vec3::new(2.0, 0.0, 0.0)));
+    assert!(
+        !port.meets_own_hull(&flat_hull, &recess),
+        "a block flush with the port face stays clear of a hull whose port is its foremost point"
+    );
+    let reaching = PortExtent {
+        front: -1.5,
+        ..flat_hull
+    };
+    assert!(
+        port.meets_own_hull(&reaching, &recess),
+        "a hull reaching past its own port meets a block flush with the port face"
+    );
+
+    let mut proud = station;
+    proud.push(cell(Vec3::new(2.0, 0.0, -1.0)));
+    assert!(
+        port.meets_own_hull(&flat_hull, &proud),
+        "a block standing proud of the port face beside it meets the corridor"
+    );
 }

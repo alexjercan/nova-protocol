@@ -121,7 +121,8 @@ pub enum ShipOrderDirective {
     /// ship moves with the station and waits; whoever installed the order
     /// owns giving up on it. The order fails when the station is gone or
     /// turns the ship away for hostility, or when the ship docks elsewhere,
-    /// loses its last free port or overruns the approach deadline.
+    /// is left only the port the station keeps for the player, or overruns
+    /// the approach deadline.
     Dock {
         /// The station. A live entity: the order is never saved or frozen,
         /// and whoever installs it derives it again after a thaw or a load.
@@ -492,7 +493,7 @@ pub(super) fn drive_ship_orders(
     // is said once per loss, not at the fixed rate.
     mut missing_assembly: Local<EntityHashSet>,
     // What a DOCK order judges: the ports, whether the station lets the ship
-    // in, which pairs leave the player a port it can reach, the connection a
+    // in, which pairs keep off the station's kept port, the connection a
     // docked ship holds and which roots are stations.
     (ports, admission, corridors, q_connections, q_stations): (
         DockingPorts,
@@ -750,8 +751,8 @@ pub(super) fn drive_ship_orders(
                 // it needs no more flight even when it is not the selected
                 // pair: waiting for the selected pair to rank first could
                 // overrun the deadline at a port that ranks behind another.
-                // A pair whose berth would block the last free port the
-                // player can reach is waited out, like a full station: this
+                // The kept port, and a pair whose berth would stand in its
+                // corridor, are waited out, like a full station: this
                 // is the one request an AI ship makes to a station, and the
                 // approach never selects such a pair.
                 if ports

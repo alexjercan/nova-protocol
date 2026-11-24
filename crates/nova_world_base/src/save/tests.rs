@@ -37,7 +37,8 @@ use nova_scenario::prelude::{
     spaceship_scenario_object, AsteroidKind, AsteroidKindId, AsteroidMarker, AsteroidRadius,
     AsteroidSeed, AsteroidTexture, CurrentScenario, GameShipDesigns, GameStartRoles,
     MinedCanisterQueue, MinedOre, MinedOreDrop, SpaceshipConfig, StartingStation,
-    StationAdvancement, StationBuilds, StationMarker, StationServices, StationStorage,
+    StationAdvancement, StationBuilds, StationKeptPort, StationMarker, StationServices,
+    StationStorage,
 };
 use nova_ship::prelude::{
     cargo_canister, docking_section, freeze_canister, freeze_wreck_fragment,
@@ -1586,6 +1587,7 @@ fn a_station_craft_job_saved_at_a_station_below_its_advancement_is_refused() {
                 StationServices(vec![StationServiceType::Craft]),
                 StationBuilds(Vec::new()),
                 StationAdvancement(advancement),
+                StationKeptPort("port".to_string()),
                 StationPdcReserve::full(),
                 StationStorage::new(0),
             ))
@@ -1724,6 +1726,7 @@ fn a_station_craft_job_saved_docked_resumes_and_finishes() {
         StationMarker,
         StationServices(vec![StationServiceType::Craft]),
         StationAdvancement(0.25),
+        StationKeptPort("port".to_string()),
         ShipCredits(0),
         nova_gameplay::prelude::ShipInventoryReports::default(),
     ));
@@ -5195,6 +5198,7 @@ fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, Frozen
             StationServices(vec![StationServiceType::Storage]),
             StationBuilds(Vec::new()),
             StationAdvancement(0.0),
+            StationKeptPort("port".to_string()),
             StationPdcReserve::full(),
             ron::from_str::<StationStorage>(&format!(
                 "(cap_g: 10000, items: {{{}: 1}})",
@@ -5563,6 +5567,7 @@ fn a_world_whose_saved_stock_is_over_its_hold_canister_or_storage_cap_is_refused
                 StationServices(vec![StationServiceType::Storage]),
                 StationBuilds(Vec::new()),
                 StationAdvancement(0.0),
+                StationKeptPort("port".to_string()),
                 StationPdcReserve::full(),
                 ron::from_str::<StationStorage>(&format!(
                     "(cap_g: {cap_g}, items: {{{iron}: {ore}}})"
@@ -5692,6 +5697,7 @@ fn a_load_refuses_a_living_trade_station_with_no_market_or_an_unpriceable_one() 
                 StationServices(vec![StationServiceType::Trade]),
                 StationBuilds(Vec::new()),
                 StationAdvancement(0.0),
+                StationKeptPort("port".to_string()),
                 StationPdcReserve::full(),
                 StationStorage::default(),
             ))
@@ -5981,6 +5987,7 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
                 StationServices(Vec::new()),
                 StationBuilds(Vec::new()),
                 StationAdvancement(0.0),
+                StationKeptPort("port".to_string()),
                 StationStorage::new(0),
                 reserve,
             ))
@@ -6104,6 +6111,7 @@ fn a_world_whose_parked_escort_moves_non_finite_is_refused_on_open() {
             StationServices(Vec::new()),
             StationBuilds(Vec::new()),
             StationAdvancement(0.0),
+            StationKeptPort("port".to_string()),
             StationStorage::new(0),
             StationPdcReserve::full(),
         ))
@@ -6703,6 +6711,7 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
                 StationServices(Vec::new()),
                 StationBuilds(Vec::new()),
                 StationAdvancement(0.0),
+                StationKeptPort("port".to_string()),
                 StationStorage::new(0),
                 StationPdcReserve::full(),
             ))
@@ -7002,6 +7011,7 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
             StationServices(Vec::new()),
             StationBuilds(Vec::new()),
             StationAdvancement(0.0),
+            StationKeptPort("port".to_string()),
             StationStorage::new(0),
             StationPdcReserve::full(),
             ChildOf(home),

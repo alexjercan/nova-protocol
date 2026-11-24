@@ -25,9 +25,16 @@
 //! [`CELLS_PER_CONTROLLER`](nova_ship::prelude::CELLS_PER_CONTROLLER) cells of
 //! mass, as for a ship. Then the docking ports, `4 + floor(6a)`, open level out
 //! of a block: one per hull the station sells, `2 + floor(6a)`, and
-//! [`STATION_FREE_PORTS`] kept free, and the turrets, `4 + floor(12a)`, stand on the surface, up and
-//! down in turn. Each fitting stands as far from the others of its kind as the
-//! surface allows, with its lane clear.
+//! [`STATION_FREE_PORTS`] kept free. One port is the KEPT port, the one the
+//! player always gets: every other port opens on another face, the far one
+//! first, where the largest hull that visits the station
+//! ([`station_visitor`]) docked at it stands clear of the kept port's DOCK
+//! corridor. Every port opens only where the DOCK corridor that hull flies
+//! into it meets nothing of the station: a port in a recess, or with a
+//! section beside it standing proud of its face, is one some ships cannot
+//! dock at. Then the turrets, `4 + floor(12a)`, stand on the surface, up
+//! and down in turn, never in a port's corridor. Each fitting stands as far
+//! from the others of its kind as the surface allows, with its lane clear.
 //!
 //! SIZE. The clearance radius rises linearly from 100 m at advancement 0 to
 //! 300 m at 1, under the 400 m a sector body may declare. A plan that reaches
@@ -35,10 +42,12 @@
 //!
 //! Every layout is checked after it is built: unique section ids, usable and
 //! eligible station parts, no drive, mated contacts, one connected socket
-//! graph, clear exit and docking lanes, the port and turret counts, the flight
-//! computer count and the size ceiling. A seeded layout that fails is redrawn
-//! a fixed number of times, then the request fails with its seed,
-//! civilization, archetype, advancement and the last failed constraint.
+//! graph, clear exit and docking lanes, the port and turret counts, a kept
+//! port no other berth blocks, DOCK corridors clear of the station's own
+//! hull and skin, the flight computer count and the size ceiling. A seeded
+//! layout that fails is redrawn a fixed number of times, then the request
+//! fails with its seed, civilization, archetype, advancement and the last
+//! failed constraint.
 //! Nothing substitutes an authored hull.
 //!
 //! PURE. Every size, share and count here is provisional until generated
@@ -61,10 +70,11 @@ use nova_scenario::prelude::{
     StationDesign, StationServiceType, HULL_SECTION_CARGO_G, STATION_COLLAPSE_THRESHOLD,
 };
 use nova_ship::prelude::{
-    blocked_exits, cube_rotations, derive_link_point_graph, oriented_part, read_structure,
-    ship_exits, LinkPointGraphError, OrientedPart, PaletteRoleType, PlacedPart,
-    PlacedSectionLinkPoints, SectionCollider, SectionKind, ShipMeasure, ShipPaletteConfig,
-    GRID_EPSILON, STATION_FREE_PORTS,
+    blocked_exits, box_corners, cube_rotations, derive_link_point_graph, design_envelope,
+    oriented_part, read_structure, ship_exits, DesignPort, DesignSection, LinkPointGraphError,
+    OrientedPart, PaletteRoleType, PlacedPart, PlacedSectionCollider, PlacedSectionLinkPoints,
+    PortExtent, SectionCollider, SectionKind, ShipMeasure, ShipPaletteConfig, GRID_EPSILON,
+    STATION_FREE_PORTS,
 };
 
 use crate::{
@@ -101,6 +111,40 @@ pub(crate) const MAX_STATION_CLEARANCE: Meters = Meters(300.0);
 /// How much a plan that does not fit its ceiling shrinks per step, and the
 /// most steps it takes before the request fails as too large.
 const SHRINK: (f32, u32) = (0.9, 24);
+
+/// The largest hull a civilization at each advancement sends, measured about
+/// its docking port, engine units: (advancement, extent). Source: every
+/// docking port of every hull `generate_ship` builds from the base parts for
+/// every role open at that advancement, twelve civilizations by six seeds,
+/// covered into one [`PortExtent`] and rounded outward to 0.01 u (swept
+/// radius 14.5 u at 0 to 60.4 u at 1). Generated ships open their ports
+/// sideways, so a visitor docks broadside and reaches about half its length
+/// off the port axis. Measure again when ship layouts or the base parts
+/// change.
+const STATION_VISITORS: [(f32, PortExtent); 12] = [
+    (0.0, visitor(12.02, -1.44, 7.01, 12.38)),
+    (0.05, visitor(13.04, -1.44, 7.51, 13.64)),
+    (0.1, visitor(15.01, -1.44, 7.44, 15.53)),
+    (0.15, visitor(15.01, -0.51, 7.44, 15.53)),
+    (0.2, visitor(18.07, -1.44, 7.51, 18.50)),
+    (0.25, visitor(19.06, -2.44, 11.01, 19.48)),
+    (0.34, visitor(21.99, -3.44, 11.44, 22.80)),
+    (0.5, visitor(30.57, -4.44, 17.01, 31.01)),
+    (0.67, visitor(37.01, -4.50, 17.00, 37.49)),
+    (0.75, visitor(36.09, -4.44, 15.00, 36.97)),
+    (0.84, visitor(42.03, -5.50, 17.44, 42.80)),
+    (1.0, visitor(51.03, -5.51, 17.00, 51.50)),
+];
+
+/// One row of [`STATION_VISITORS`].
+const fn visitor(radius: f32, front: f32, back: f32, reach: f32) -> PortExtent {
+    PortExtent {
+        radius,
+        front,
+        back,
+        reach,
+    }
+}
 
 /// The cargo hold share a station's opening stock fills, at advancement 0 and
 /// at advancement 1, read linearly between. Half is goods, half is the parts
@@ -230,6 +274,9 @@ pub struct StationLayout {
     pub clearance: Meters,
     /// The docking ports it carries.
     pub ports: usize,
+    /// The section id of the port it keeps for the player: no berth at any
+    /// other port blocks its DOCK corridor.
+    pub kept_port: String,
     /// The turrets it carries.
     pub turrets: usize,
     /// The attempt that built it, from 0.
@@ -285,6 +332,19 @@ pub enum StationLayoutConstraintType {
     /// Something stands in, or asks for cladding across, a section's exit
     /// lane.
     BlockedExit(String),
+    /// The kept port names no docking port of the layout.
+    UnknownKeptPort(String),
+    /// A hull of [`station_visitor`]'s extent docked at the `berth` port
+    /// stands in the DOCK corridor the same hull flies into the kept port.
+    BlockedKeptPort {
+        /// The kept port.
+        kept: String,
+        /// The port whose berth blocks it.
+        berth: String,
+    },
+    /// The DOCK corridor a hull of [`station_visitor`]'s extent flies into
+    /// this port meets the station's own hull: a section or a skin plate.
+    PortIntoOwnHull(String),
     /// The station carries fewer flight computers than its mass needs.
     Undercontrolled {
         /// The flight computers it carries.
@@ -337,6 +397,18 @@ impl fmt::Display for StationLayoutConstraintType {
             Self::BlockedExit(id) => {
                 write!(f, "section '{id}' cannot fire or dock down a clear lane")
             }
+            Self::UnknownKeptPort(id) => {
+                write!(f, "the kept port '{id}' is no docking port of the station")
+            }
+            Self::BlockedKeptPort { kept, berth } => write!(
+                f,
+                "a visitor docked at port '{berth}' stands in the DOCK corridor of the kept port \
+                 '{kept}'"
+            ),
+            Self::PortIntoOwnHull(id) => write!(
+                f,
+                "the DOCK corridor of port '{id}' meets the station's own hull"
+            ),
             Self::Undercontrolled {
                 controllers,
                 needed,
@@ -412,6 +484,35 @@ fn station_sales(advancement: f32) -> usize {
 /// sells ([`station_sales`]) and [`STATION_FREE_PORTS`] more, `4 + floor(6a)`.
 fn station_ports(advancement: f32) -> usize {
     station_sales(advancement) + STATION_FREE_PORTS
+}
+
+/// The largest hull that visits a station at `advancement`, measured about
+/// its docking port: the cover of every [`STATION_VISITORS`] row up to the
+/// first at or past `advancement`, its port its foremost point. A station's
+/// band sends hulls of its own advancement and below; the next measured row
+/// up bounds a band between two rows.
+pub fn station_visitor(advancement: f32) -> PortExtent {
+    let (_, first) = STATION_VISITORS[0];
+    let covered = STATION_VISITORS
+        .iter()
+        .scan(false, |past, &(row, extent)| {
+            let take = !*past;
+            *past |= row >= advancement;
+            take.then_some(extent)
+        })
+        .fold(first, PortExtent::covering);
+    // TODO(20261124-110116): the covered hulls reach 0.5 to 5.5 u past their
+    // own port (`front` below 0). A hull reaching past its port by more than
+    // the berth gap less the corridor skin (0.75 u) meets plating flush with
+    // the port face, and past 1.75 u the port's own backing block, so no
+    // layout clears a band's largest hull at any port, and the live corridor
+    // refuses it the same way. The station plans for a hull whose port is its
+    // foremost point. Remove the clamp once generated ships open their ports
+    // proud of their hull, and measure the table again.
+    PortExtent {
+        front: covered.front.max(0.0),
+        ..covered
+    }
 }
 
 /// The turrets a station carries at `advancement`: `4 + floor(12a)`.
@@ -602,6 +703,7 @@ pub fn generated_station(
         storage_cap_g: lerp(STORAGE_CAP_G, advancement).round() as u32,
         stock,
         credits: station_start_credits(advancement),
+        kept_port: layout.kept_port.clone(),
     })
 }
 
@@ -1027,6 +1129,7 @@ impl<'a> StationDraw<'a> {
                 false,
                 b"computer_slot",
                 |aims, _| aims.is_none().then_some(1),
+                |_| true,
             );
             if placed < controllers {
                 return Err(StationLayoutConstraintType::Unplaced {
@@ -1038,25 +1141,81 @@ impl<'a> StationDraw<'a> {
         }
 
         // The docking ports open level, backed by a block: one per hull for
-        // sale and the free ones.
+        // sale and the free ones. The kept port opens first, on one of the
+        // four level faces in a seeded order. Every other port opens on the
+        // opposite face first, then on the two beside it, never on the kept
+        // port's own face, and only where the largest visitor docked there
+        // stands clear of the kept port's corridor; a kept face whose others
+        // do not all fit gives way to the next. Every port, the kept one
+        // too, opens only where the largest visitor's corridor into it meets
+        // no section: the largest visitor is the largest hull that docks at
+        // any port, a hull for sale included.
         let ports = station_ports(advancement);
         let docks = self.ranked(ShipPartFamilyType::Docking, b"dock", |_| true);
-        let placed = self.mount(
-            &mut grid,
-            &docks,
-            "dock",
-            ports,
-            true,
-            b"dock_slot",
-            |aims, _| matches!(aims?, 0 | 1 | 4 | 5).then_some(1),
-        );
-        if placed < ports {
+        let visitor = station_visitor(advancement);
+        let mut kept_port = None;
+        for face in shuffled(vec![0, 1, 4, 5], &mut self.stream(b"kept_face")) {
+            let kept_placed = self.mount(
+                &mut grid,
+                &docks,
+                "dock_kept",
+                1,
+                true,
+                b"dock_slot",
+                |aims, _| (aims? == face).then_some(1),
+                |grid| last_keeps_corridors(grid, &visitor),
+            );
+            if kept_placed == 0 {
+                continue;
+            }
+            let last = grid.placements.last().expect("the kept port was mounted");
+            let kept = DesignPort::of(
+                grid.placements.len() - 1,
+                last.position(),
+                last.oriented.rotation,
+                &last.part.config,
+            )
+            .expect("a docking part mounts as a port");
+            let kept_id = last.id.clone();
+            let placed = self.mount(
+                &mut grid,
+                &docks,
+                "dock",
+                ports - 1,
+                true,
+                b"dock_slot",
+                |aims, _| match aims? {
+                    far if far == face ^ 1 => Some(2),
+                    near if near == face => None,
+                    0 | 1 | 4 | 5 => Some(1),
+                    _ => None,
+                },
+                |grid| {
+                    let index = grid.placements.len() - 1;
+                    let last = &grid.placements[index];
+                    DesignPort::of(
+                        index,
+                        last.position(),
+                        last.oriented.rotation,
+                        &last.part.config,
+                    )
+                    .is_some_and(|berth| !kept.blocked_by(&berth, &visitor))
+                        && last_keeps_corridors(grid, &visitor)
+                },
+            );
+            if placed == ports - 1 {
+                kept_port = Some(kept_id);
+                break;
+            }
+            grid.pop();
+        }
+        let Some(kept_port) = kept_port else {
             return Err(StationLayoutConstraintType::Unplaced {
                 family: ShipPartFamilyType::Docking,
-                placed,
+                placed: 0,
                 wanted: ports,
             });
-        }
+        };
 
         // The turrets, up and down in turn, then out of a side.
         let turrets = station_turrets(advancement);
@@ -1073,6 +1232,7 @@ impl<'a> StationDraw<'a> {
                 (0 | 1 | 4 | 5, _) => Some(1),
                 _ => Some(0),
             },
+            |grid| last_keeps_corridors(grid, &visitor),
         );
         if placed < turrets {
             return Err(StationLayoutConstraintType::Unplaced {
@@ -1101,6 +1261,7 @@ impl<'a> StationDraw<'a> {
             })
             .collect();
         Ok(StationLayout {
+            kept_port,
             design: ShipDesign {
                 sections,
                 integrity: ShipIntegrityConfig {
@@ -1130,7 +1291,9 @@ impl<'a> StationDraw<'a> {
     /// surface where `aim` scores it best and as far from the others as the
     /// surface allows, with every exit lane clear. A `backed` part needs a
     /// block behind its back. `aim` reads a turned part's exit face and how
-    /// many are already mounted. Returns how many were mounted.
+    /// many are already mounted. `keeps` reads the grid with the part just
+    /// mounted last, and a part it refuses is taken back out, as one that
+    /// blocks an exit is. Returns how many were mounted: `count`, or 0.
     #[expect(
         clippy::too_many_arguments,
         reason = "one mount call names the slot, the count, the backing and the aim"
@@ -1144,6 +1307,7 @@ impl<'a> StationDraw<'a> {
         backed: bool,
         aspect: &[u8],
         aim: impl Fn(Option<usize>, usize) -> Option<u32>,
+        keeps: impl Fn(&Grid<'a>) -> bool,
     ) -> usize {
         let surface: BTreeSet<[i32; 3]> = grid
             .filled
@@ -1227,7 +1391,7 @@ impl<'a> StationDraw<'a> {
                     anchor,
                     false,
                 );
-                if grid.last_blocks_an_exit() {
+                if grid.last_blocks_an_exit() || !keeps(grid) {
                     grid.pop();
                     continue;
                 }
@@ -1376,6 +1540,52 @@ impl<'a> StationDraw<'a> {
             }
         }
 
+        // No visitor docked at another port may stand in the kept port's
+        // DOCK corridor: the player would find the one port kept for them
+        // blocked.
+        let ports: Vec<(&str, DesignPort)> = design
+            .sections
+            .iter()
+            .zip(&resolved)
+            .enumerate()
+            .filter_map(|(index, (section, part))| {
+                DesignPort::of(index, section.position, section.rotation, &part.config)
+                    .map(|port| (section.id.as_str(), port))
+            })
+            .collect();
+        let Some((_, kept)) = ports.iter().find(|(id, _)| *id == layout.kept_port) else {
+            return Err(Constraint::UnknownKeptPort(layout.kept_port.clone()));
+        };
+        let visitor = station_visitor(advancement);
+        if let Some((berth, _)) = ports
+            .iter()
+            .find(|(id, berth)| *id != layout.kept_port && kept.blocked_by(berth, &visitor))
+        {
+            return Err(Constraint::BlockedKeptPort {
+                kept: layout.kept_port.clone(),
+                berth: (*berth).to_string(),
+            });
+        }
+
+        // Every port's DOCK corridor, for the largest visitor, clears the
+        // station's own hull as it stands, skin plates included: a port in
+        // a recess is one some ships cannot dock at.
+        let sections: Vec<DesignSection> = design
+            .sections
+            .iter()
+            .zip(&resolved)
+            .map(|(section, part)| DesignSection {
+                id: section.id.clone(),
+                position: section.position,
+                rotation: section.rotation,
+                config: part.config.clone(),
+            })
+            .collect();
+        if let Some(index) = first_port_into_own_hull(&sections, design.presentation.skin, &visitor)
+        {
+            return Err(Constraint::PortIntoOwnHull(sections[index].id.clone()));
+        }
+
         let ceiling = station_ceiling(advancement);
         if layout.clearance.0 > ceiling.0 {
             return Err(Constraint::TooLarge {
@@ -1385,6 +1595,75 @@ impl<'a> StationDraw<'a> {
         }
         Ok(())
     }
+}
+
+/// The design index of the first docking port of `sections` whose DOCK
+/// corridor, for a hull of `visitor`'s extent, meets the design itself: a
+/// section, or a skin plate where `skin` says the design wears one.
+fn first_port_into_own_hull(
+    sections: &[DesignSection],
+    skin: bool,
+    visitor: &PortExtent,
+) -> Option<usize> {
+    let envelope = design_envelope(sections, skin, (Vec3::ZERO, Quat::IDENTITY));
+    DesignPort::all(sections)
+        .into_iter()
+        .find(|port| port.meets_own_hull(visitor, &envelope))
+        .map(|port| port.index)
+}
+
+/// Whether the last placement of `grid` keeps every docking port's DOCK
+/// corridor, for a hull of `visitor`'s extent, clear of the station's
+/// sections: a port it opens has a corridor no other section stands in, and
+/// it stands in no other port's corridor. The skin plates are checked when
+/// the layout stands ([`StationLayoutConstraintType::PortIntoOwnHull`]).
+fn last_keeps_corridors(grid: &Grid<'_>, visitor: &PortExtent) -> bool {
+    let boxes: Vec<PlacedSectionCollider> = grid
+        .placements
+        .iter()
+        .map(|placement| PlacedSectionCollider {
+            position: placement.position(),
+            rotation: placement.oriented.rotation,
+            collider: placement.part.config.base.collider.unwrap_or_default(),
+        })
+        .collect();
+    let last = boxes.len() - 1;
+    let room = boxes
+        .iter()
+        .flat_map(|boxed| box_corners(*boxed))
+        .map(Vec3::length)
+        .fold(0.0, f32::max);
+    let meets = |sweep: &nova_ship::prelude::CorridorSweep, boxed: &PlacedSectionCollider| {
+        sweep.meets(
+            &boxed.collider.to_collider(),
+            boxed.position,
+            boxed.rotation,
+        )
+    };
+    grid.placements
+        .iter()
+        .enumerate()
+        .filter_map(|(index, placement)| {
+            DesignPort::of(
+                index,
+                placement.position(),
+                placement.oriented.rotation,
+                &placement.part.config,
+            )
+        })
+        .all(|port| {
+            let Some(sweep) = port.corridor(visitor, (Vec3::ZERO, room)) else {
+                return false;
+            };
+            if port.index == last {
+                boxes
+                    .iter()
+                    .enumerate()
+                    .all(|(index, boxed)| index == last || !meets(&sweep, boxed))
+            } else {
+                !meets(&sweep, &boxes[last])
+            }
+        })
 }
 
 /// Whether nothing filled stands in the lane `oriented` at `anchor` fires or
@@ -1543,8 +1822,8 @@ fn ring_cells(radius: i32) -> BTreeSet<[i32; 3]> {
 }
 
 /// The ring: a solid hub, one ring at advancement 0 to three at 1 inside the
-/// ceiling, four axis spokes and, from advancement 0.5, four stepped diagonal
-/// spokes.
+/// ceiling, the outer one solid where it runs flat on a level face, four axis
+/// spokes and, from advancement 0.5, four stepped diagonal spokes.
 fn ring_frame(advancement: f32, jitter: [f32; 3], scale: f32) -> Frame {
     let mut frame = Frame::default();
     let hub = 1 + (2.0 * advancement).round() as i32;
@@ -1556,7 +1835,16 @@ fn ring_frame(advancement: f32, jitter: [f32; 3], scale: f32) -> Frame {
     for ring in 0..rings {
         let radius = outer - (ring as f32 * gap).round() as i32;
         for cell in ring_cells(radius) {
-            frame.add(IVec3::from_array(cell), FrameType::Line);
+            // The outer rim's flat run on each level face is solid: a strut
+            // backs no port, and a port seated inside a strut rim has the
+            // rim standing in its DOCK corridor.
+            let seat = ring == 0 && (cell[0].abs() == radius || cell[2].abs() == radius);
+            let kind = if seat {
+                FrameType::Solid
+            } else {
+                FrameType::Line
+            };
+            frame.add(IVec3::from_array(cell), kind);
         }
     }
     for out in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z] {
@@ -2616,6 +2904,135 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Every station keeps one port no visitor's berth blocks: the largest
+    /// hull its band sends ([`station_visitor`]), docked at any other port,
+    /// stands clear of the kept port's DOCK corridor. A layout whose kept
+    /// port is a port the others block, or names no port, is refused.
+    #[test]
+    fn a_station_keeps_one_port_no_visitor_berth_blocks_and_check_refuses_one_that_is_blocked() {
+        let parts = snapshot();
+        for archetype in StationArchetypeType::ALL {
+            for advancement in ADVANCEMENTS {
+                for seed in 0..4 {
+                    let context = format!("{archetype} a {advancement} seed {seed}");
+                    let request = request(seed, archetype, advancement);
+                    let station = generate_station(&parts, request)
+                        .unwrap_or_else(|failure| panic!("{context}: {failure}"));
+                    let ports: Vec<(String, DesignPort)> = station
+                        .design
+                        .sections
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(index, section)| {
+                            let part = parts
+                                .parts()
+                                .iter()
+                                .find(|part| part.id() == section.source.prototype_id())
+                                .expect("a snapshot part");
+                            DesignPort::of(index, section.position, section.rotation, &part.config)
+                                .map(|port| (section.id.clone(), port))
+                        })
+                        .collect();
+                    let visitor = station_visitor(advancement);
+                    let (_, kept) = ports
+                        .iter()
+                        .find(|(id, _)| *id == station.kept_port)
+                        .unwrap_or_else(|| panic!("{context}: the kept port is a port"));
+                    for (id, berth) in &ports {
+                        assert!(
+                            id == &station.kept_port || !kept.blocked_by(berth, &visitor),
+                            "{context}: a visitor at '{id}' blocks the kept port"
+                        );
+                    }
+
+                    let draw = StationDraw {
+                        parts: &parts,
+                        request,
+                        attempt: 0,
+                    };
+                    assert_eq!(draw.check(&station), Ok(()), "{context}");
+                    // The other ports stand close on the far faces, so a
+                    // visitor at one blocks the corridor of a neighbour:
+                    // keep that neighbour instead and the check refuses it.
+                    let blocked = ports
+                        .iter()
+                        .filter(|(id, _)| *id != station.kept_port)
+                        .find(|(id, port)| {
+                            ports.iter().any(|(other, berth)| {
+                                other != id && port.blocked_by(berth, &visitor)
+                            })
+                        })
+                        .unwrap_or_else(|| panic!("{context}: one far-side port is blocked"));
+                    let mut moved = station.clone();
+                    moved.kept_port = blocked.0.clone();
+                    assert!(
+                        matches!(
+                            draw.check(&moved),
+                            Err(StationLayoutConstraintType::BlockedKeptPort { .. })
+                        ),
+                        "{context}: {:?}",
+                        draw.check(&moved)
+                    );
+                    let mut unknown = station.clone();
+                    unknown.kept_port = "no_such_port".to_string();
+                    assert_eq!(
+                        draw.check(&unknown),
+                        Err(StationLayoutConstraintType::UnknownKeptPort(
+                            "no_such_port".to_string()
+                        )),
+                        "{context}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A port whose DOCK corridor meets the station's own hull is refused.
+    /// A port one cell proud of a flat face of blocks clears it for the
+    /// largest visitor; a block standing proud of the port face beside it
+    /// stands in the corridor, so that port is the one refused.
+    #[test]
+    fn a_port_whose_dock_corridor_meets_the_station_itself_is_refused() {
+        use crate::ship_layout::fixture::{cube, dock, DOCK_FACES};
+
+        let block = cube("block", 100.0, 0.0);
+        let port = dock("dock", &DOCK_FACES);
+        let section = |id: String, config: &SectionConfig, position: Vec3| DesignSection {
+            id,
+            position,
+            rotation: Quat::IDENTITY,
+            config: config.clone(),
+        };
+        // The port opens down -Z, its backing block and a 25 by 25 face of
+        // blocks one cell behind its face.
+        let mut sections = vec![section("dock".to_string(), &port, Vec3::ZERO)];
+        for x in -12..=12 {
+            for y in -12..=12 {
+                sections.push(section(
+                    format!("block_{x}_{y}"),
+                    &block,
+                    Vec3::new(x as f32, y as f32, 1.0),
+                ));
+            }
+        }
+        let visitor = station_visitor(0.0);
+        assert_eq!(
+            first_port_into_own_hull(&sections, true, &visitor),
+            None,
+            "a port one cell proud of a flat face clears its corridor"
+        );
+        sections.push(section(
+            "proud".to_string(),
+            &block,
+            Vec3::new(4.0, 0.0, -1.0),
+        ));
+        assert_eq!(
+            first_port_into_own_hull(&sections, true, &visitor),
+            Some(0),
+            "a block standing proud beside the port stands in its corridor"
+        );
     }
 
     /// A more advanced civilization builds a larger station: the median

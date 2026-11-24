@@ -111,5 +111,7 @@ fn waystation_design(assets: &BaseContentAssets) -> StationDesign {
             (FLIGHT_CORE.into(), 1),
         ]),
         credits: 5_000,
+        // Its one collar: no AI ship takes it, so the player always docks.
+        kept_port: ships::BLOCK_PORT_COLLAR_SECTION_ID.to_string(),
     }
 }

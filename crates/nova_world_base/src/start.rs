@@ -26,7 +26,7 @@ use nova_gameplay::prelude::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 use nova_gameplay::prelude::{
-    PointRotation, PointRotationOutput, SectionInactiveMarker, SectionMarker,
+    PointRotation, PointRotationOutput, SectionInactiveMarker, SectionMarker, StationKeptPort,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use nova_scenario::prelude::{
@@ -457,13 +457,15 @@ fn free_ports(world: &mut World, root: Entity) -> Vec<Entity> {
 /// The berth `ship` takes at `station`, as `(position, rotation)` in the
 /// station root's frame: [`outward_berth`] at the station's `free` ports,
 /// clear of its parked hulls ([`parked_envelopes`]), or `None` when it
-/// stands clear at none.
+/// stands clear at none. A start takes only the port the station keeps for
+/// the player ([`StationKeptPort`]); a station that keeps none offers every
+/// free port. A rescue takes any free port.
 ///
-/// The sale hulls parked round the berth the same rule picked at every
-/// port with nothing parked, so the two agree. When they do not, a hull
-/// took the reserved port or stands in the way, and the disagreement is
-/// logged as an error: the ship still takes the berth it stands clear at,
-/// never the reserved one.
+/// The sale hulls parked round the kept port's berth, picked by the same
+/// rule with nothing parked, so the two agree. When they do not, a hull
+/// took the kept port or stands in the way, and the disagreement is logged
+/// as an error: the ship takes the kept berth only where it stands clear,
+/// and otherwise stays undocked.
 ///
 /// # Panics
 ///
@@ -532,8 +534,26 @@ fn clear_berth(
                 .unwrap_or_else(|| panic!("berth_at_station: port {port:?} has no design section"))
         })
         .collect();
+    // A start takes the port the station keeps for the player: its sale hulls
+    // parked round that berth, and no AI ship takes it. A rescue takes what
+    // is free.
+    let kept = match berth.purpose {
+        StationBerthType::Start => world.get::<StationKeptPort>(station).map(|kept| {
+            station_sections
+                .iter()
+                .position(|section| section.id == kept.0)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "berth_at_station: station {} keeps port '{}', which is no section of \
+                         its design",
+                        berth.station, kept.0
+                    )
+                })
+        }),
+        StationBerthType::Rescue { .. } => None,
+    };
     let taken: Vec<usize> = (0..station_sections.len())
-        .filter(|index| !free.contains(index))
+        .filter(|index| !free.contains(index) || kept.is_some_and(|kept| kept != *index))
         .collect();
     let placed = outward_berth(
         station_sections,
@@ -546,17 +566,22 @@ fn clear_berth(
     );
     // Only a start has a berth reserved: the station parked its sale hulls
     // round it before the ship came. A rescue takes what is free.
-    let reserved = match berth.purpose {
-        StationBerthType::Start => outward_berth(
-            station_sections,
-            station_skin,
-            ship_sections,
-            ship_skin,
-            &[],
-            &ship_taken,
-            &[],
-        ),
-        StationBerthType::Rescue { .. } => None,
+    let reserved = match (berth.purpose, kept) {
+        (StationBerthType::Start, Some(kept)) => {
+            let others: Vec<usize> = (0..station_sections.len())
+                .filter(|&index| index != kept)
+                .collect();
+            outward_berth(
+                station_sections,
+                station_skin,
+                ship_sections,
+                ship_skin,
+                &others,
+                &ship_taken,
+                &[],
+            )
+        }
+        _ => None,
     };
     if let Some((reserved_port, reserved_own, reserved_at, reserved_turn)) = reserved {
         let same = placed.is_some_and(|(port, own, at, turn)| {

@@ -5,8 +5,10 @@
 //! [`StationDesignPrototype`] states is a sandbox default, chosen to match what the
 //! generated stations offer: the four dock services, every non-hidden
 //! catalog part as what it builds, the waystation's storage cap and credits,
-//! and the waystation's role goods cut to the hull's hold. The editor has no
-//! panel for those; a save rewrites them from these defaults every time.
+//! the waystation's role goods cut to the hull's hold, and the hull's first
+//! docking port, in design order, as the port it keeps for the player. The
+//! editor has no panel for those; a save rewrites them from these defaults
+//! every time.
 //!
 //! The faults are [`lint_station_design`]'s own errors, so the editor refuses
 //! exactly what the content lint refuses: no docking port, a thruster, no
@@ -19,7 +21,7 @@ use nova_scenario::prelude::{
     ShipDesign, ShipDesignSource, ShipIntegrityConfig, StationDesign, StationDesignId,
     StationDesignPrototype, StationServiceType, STATION_COLLAPSE_THRESHOLD,
 };
-use nova_ship::prelude::{GameSections, GameStyles};
+use nova_ship::prelude::{GameSections, GameStyles, SectionKind};
 
 use crate::{
     project::ids::design_id,
@@ -117,6 +119,14 @@ pub(crate) fn station_design(
             storage_cap_g: STORAGE_CAP_G,
             stock: stock_within(u64::from(resolved.cargo_capacity_g()), items),
             credits: CREDITS,
+            // A hull with no docking port keeps an empty id, which the lint
+            // refuses with the missing port.
+            kept_port: resolved
+                .sections
+                .iter()
+                .find(|section| matches!(section.config.kind, SectionKind::Docking(_)))
+                .map(|section| section.id.clone())
+                .unwrap_or_default(),
         },
     }
 }

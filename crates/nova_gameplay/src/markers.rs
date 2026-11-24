@@ -30,8 +30,8 @@ pub mod prelude {
         LawfulStationMarker, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
         PlayerSpaceshipMarker, RailgunSectionMarker, RailgunSlugProjectileMarker,
         SectionInactiveMarker, SectionMarker, SpaceshipRootMarker, StationAdvancement,
-        StationBuilds, StationDesignId, StationMarker, StationServiceType, StationServices,
-        ThrusterSectionMarker, TorpedoProjectileMarker, TorpedoSectionMarker,
+        StationBuilds, StationDesignId, StationKeptPort, StationMarker, StationServiceType,
+        StationServices, ThrusterSectionMarker, TorpedoProjectileMarker, TorpedoSectionMarker,
         TurretBulletProjectileMarker, TurretSectionMarker,
     };
 }
@@ -238,6 +238,18 @@ pub struct StationBuilds(pub Vec<String>);
 /// site that reads it panics.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Reflect)]
 pub struct StationAdvancement(pub f32);
+
+/// The design section id of the docking port a station root keeps for the
+/// player: no AI ship takes it, and none docks where its hull would stand in
+/// that port's DOCK corridor (`nova_ship`'s `DockAdmission` and
+/// `DockCorridors`).
+///
+/// Inserted beside [`StationBuilds`] by the spawn from its design and by the
+/// thaw from its frozen record. A station whose kept port section is lost or
+/// switched off keeps no port. A hand-built station root without it (a test
+/// fixture) keeps no port either.
+#[derive(Component, Clone, Debug, PartialEq, Eq, Reflect)]
+pub struct StationKeptPort(pub String);
 
 /// Whether a docked partner offers `service` now: it is a living station
 /// whose design lists it. `services` is the partner's [`StationServices`],

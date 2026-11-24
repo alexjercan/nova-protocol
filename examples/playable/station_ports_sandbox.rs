@@ -1,39 +1,41 @@
-//! station_ports_sandbox: a busy first-ring station keeps its last free
-//! docking port for the player, and the way into it clear.
+//! station_ports_sandbox: a busy first-ring station keeps one docking port
+//! for the player, and the way into it clear.
 //!
 //! New Game on a pinned seed starts the player docked at the session's
 //! starting station, a first-ring station with `4 + floor(6a)` = 4 ports.
 //! The station parks one hull for sale per port but the
-//! [`STATION_FREE_PORTS`] kept free, and the start berths the player at one
-//! of the free ones. The sandbox then:
+//! [`STATION_FREE_PORTS`] kept free, and the start berths the player at the
+//! port the station keeps for the player ([`StationKeptPort`]). The sandbox
+//! then:
 //!
 //! 1. undocks the player and holds it at rest well off the station, on the
 //!    side no port faces, so it blocks no approach;
 //! 2. sends the nearest AI ships in, one at a time: each is put at rest off
-//!    a free port and given the Dock order a station visit gives, so the AI
-//!    helm flies the corridor and docks, while its berth leaves the player a
-//!    free port it can reach;
-//! 3. stops at the first AI ship the station keeps out: with one port free
-//!    it refuses it ([`DockRefusalType::StationOccupied`]); with more free,
-//!    a berth at any of them would stand in the corridor of the last free
-//!    port the player can reach ([`DockCorridors::keeps_off_every_pair`]).
-//!    That ship waits on its Dock order, moved off the station, and the
-//!    station admits the player.
+//!    a free port that is not the kept one and given the Dock order a
+//!    station visit gives, so the AI helm flies the corridor and docks,
+//!    until no port is left that the next one may take with a clear
+//!    corridor ([`DockCorridors::has_clear_pair`]). The station's kept port
+//!    is independent (`generate_station` refuses a layout where the largest
+//!    visitor docked at another port stands in its DOCK corridor), so no
+//!    visitor is kept off every port
+//!    ([`DockCorridors::keeps_off_every_pair`]); the other ports are not
+//!    independent of each other, so one visitor can close another's port;
+//! 3. sends one more AI ship in on a Dock order: the station keeps it off
+//!    the kept port ([`DockAdmission::kept_port`]) and no other port is
+//!    open to it, so it waits off the station, and the station admits the
+//!    player.
 //!
-//! On seed 13 the station's two free ports stand so close that a visitor
-//! docked at either would block the other for the player's hull, so no
-//! visitor docks and the first one waits.
+//! Then the run is the player's: lock the station and `DOCK`, the kept port
+//! takes you. The overlay marks each port by its holder (kept, free, you,
+//! sale, visitor, other traffic), labels the waiting visitor, and the panel
+//! reads the station's admission answer to the waiting visitor and to the
+//! player.
 //!
-//! Then the run is the player's: lock the station and `DOCK`, a free port
-//! takes you. The overlay marks each port by its holder (free, you, sale,
-//! visitor, other traffic), labels the waiting visitor, and the panel reads
-//! the station's admission answer to the waiting visitor and to the player.
-//!
-//! With `NOVA_AUTOPILOT=1` a smoke walk checks the staging (a free port,
-//! every visitor docked, the waiting visitor kept out and the player
-//! admitted), shoots `station-ports-sandbox-visitors.png`, gives the player
-//! a Dock order off a free port, checks the player docked and the waiting
-//! visitor still out, and shoots `station-ports-sandbox.png`, with
+//! With `NOVA_AUTOPILOT=1` a smoke walk checks the staging (at least one
+//! visitor docked at another port, the kept port free, the waiting visitor
+//! kept off and the player admitted), shoots `station-ports-sandbox-visitors.png`, gives the
+//! player a Dock order off the kept port, checks the player docked there and
+//! no port free, and shoots `station-ports-sandbox.png`, with
 //! `NOVA_CAPTURE=1`. Unset, no walk and no deadline run.
 
 #[path = "shared/open_world_stage.rs"]
@@ -50,8 +52,8 @@ use open_world_stage::{free_ports, jump_facing, the_player, window_settled, Open
 #[command(name = "station_ports_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Start at a busy first-ring station: AI visitors dock at its free ports where they \
-             block no way in, the next one waits, and the last free port stays yours",
+    about = "Start at a busy first-ring station: AI visitors dock at its free ports but the one \
+             it keeps for you, the next one waits, and the kept port stays yours",
     long_about = None
 )]
 struct Cli;
@@ -86,7 +88,7 @@ fn main() -> bevy::app::AppExit {
     });
     app.init_resource::<Sandbox>();
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "A busy station: AI visitors hold its ports, and the last free one stays yours.",
+        "A busy station: AI visitors hold its ports, and the kept one stays yours.",
     ));
     app.add_systems(
         Update,
@@ -123,10 +125,10 @@ enum SandboxPhaseType {
     Streaming,
     /// The player was asked to let go of the station.
     Undocking,
-    /// AI visitors fly in and dock, one at a time, until the station keeps
-    /// one out.
+    /// AI visitors fly in and dock, one at a time, until only the kept port
+    /// is free.
     Visiting,
-    /// A visitor the station keeps out waits. The run is the player's.
+    /// A visitor the station refuses waits. The run is the player's.
     Ready,
 }
 
@@ -142,8 +144,7 @@ struct Sandbox {
     visitors: Vec<Entity>,
     /// AI ships whose Dock order failed.
     failed: Vec<Entity>,
-    /// The visitor the station keeps out: refused its last free port, or
-    /// kept off every free port that would block the player's way in.
+    /// The visitor the station refuses the kept port.
     refused: Option<Entity>,
     /// The walk asked the sandbox to dock the player.
     dock_player: bool,
@@ -172,6 +173,23 @@ fn station_ports(world: &mut World, root: Entity) -> Vec<Entity> {
         .collect();
     ports.sort();
     ports
+}
+
+/// The live port section `station` keeps for the player.
+///
+/// # Panics
+///
+/// When the station keeps no port, or no live port wears its id.
+fn kept_port(world: &mut World, station: Entity) -> Entity {
+    let kept = world
+        .get::<StationKeptPort>(station)
+        .expect("station ports sandbox: a generated station keeps a port")
+        .0
+        .clone();
+    station_ports(world, station)
+        .into_iter()
+        .find(|port| world.get::<EntityId>(*port).is_some_and(|id| id.0 == kept))
+        .unwrap_or_else(|| panic!("station ports sandbox: no live port is the kept '{kept}'"))
 }
 
 /// The position of `root` in avian's frame.
@@ -384,9 +402,11 @@ fn drive_the_sandbox(world: &mut World) {
             let Some(player) = the_player(world) else {
                 return;
             };
-            let Some(port) = free_ports(world, station).first().copied() else {
-                panic!("station ports sandbox: no port is free for the player");
-            };
+            let port = kept_port(world, station);
+            assert!(
+                free_ports(world, station).contains(&port),
+                "station ports sandbox: the kept port is free for the player"
+            );
             let (face, out) = port_face(world, port);
             jump_facing(
                 world,
@@ -401,7 +421,7 @@ fn drive_the_sandbox(world: &mut World) {
                 "station ports sandbox: the player docks".to_string(),
             );
             world.resource_mut::<Sandbox>().player_ordered = true;
-            info!("station ports sandbox: the player is ordered to dock at a free port");
+            info!("station ports sandbox: the player is ordered to dock at the kept port");
         }
     }
 }
@@ -440,8 +460,24 @@ fn parked_overlaps(world: &World, station: Entity, ship: Entity) -> usize {
         .sum()
 }
 
-/// Whether `station` keeps `ship` off every free port: docked at any, it
-/// would block the last free port the player can reach.
+/// Whether `station` keeps `ship` off every free port: each is the kept
+/// port, or docked there it would block the kept port.
+/// Whether `ship` has a free port at `station` it may take with a clear
+/// corridor, at the clearance its DOCK legs keep: its arm plus its avoid
+/// margin.
+fn has_clear_pair(world: &mut World, ship: Entity, station: Entity) -> bool {
+    let clearance = world.get::<HullRadius>(ship).map_or(0.0, |arm| **arm)
+        + resolved_avoid_margin(
+            world.get::<FlightAvoidMargin>(ship),
+            world.resource::<FlightSettings>(),
+        );
+    let mut corridors = SystemState::<DockCorridors>::new(world);
+    corridors
+        .get(world)
+        .expect("station ports sandbox: the corridor queries stand")
+        .has_clear_pair(ship, station, clearance)
+}
+
 fn kept_off_every_port(world: &mut World, ship: Entity, station: Entity) -> bool {
     let mut corridors = SystemState::<DockCorridors>::new(world);
     corridors
@@ -450,8 +486,8 @@ fn kept_off_every_port(world: &mut World, ship: Entity, station: Entity) -> bool
         .keeps_off_every_pair(ship, station)
 }
 
-/// Put the visitor the station keeps out on the side no port faces, clear
-/// of the docked hulls, where nothing it does blocks a corridor, and hand the
+/// Put the visitor the station refuses on the side no port faces, clear of
+/// the docked hulls, where nothing it does blocks a corridor, and hand the
 /// run to the player.
 fn keep_out(world: &mut World, ship: Entity, station: Entity) {
     let side = portless_side(world, station);
@@ -462,27 +498,31 @@ fn keep_out(world: &mut World, ship: Entity, station: Entity) {
     sandbox.pending = None;
     sandbox.phase = SandboxPhaseType::Ready;
     info!(
-        "station ports sandbox: {} visitor(s) docked, {ship:?} waits on its Dock order; a free \
-         port is yours",
+        "station ports sandbox: {} visitor(s) docked, {ship:?} waits on its Dock order; the \
+         kept port is yours",
         sandbox.visitors.len()
     );
 }
 
 /// One step of the visits: watch the visitor flying in, or send the next
-/// one in, or, with one port free, send in the visitor the station refuses.
-/// A visitor the station keeps off every free port waits instead of docking.
+/// one in, or, with only the kept port free, send in the visitor the station
+/// refuses.
+///
+/// # Panics
+///
+/// On a visitor the station keeps off every free port: the kept port is
+/// independent, so a berth at another port never blocks it.
 fn visit(world: &mut World) {
     let Some(station) = world.resource::<Sandbox>().station else {
         return;
     };
     if let Some(ship) = world.resource::<Sandbox>().pending {
-        if kept_off_every_port(world, ship, station) {
-            info!(
-                "station ports sandbox: visitor {ship:?} is kept off every free port: docked at \
-                 any, it would block the last free port you can reach"
-            );
-            keep_out(world, ship, station);
-        } else if docked_at(world, ship, station) {
+        assert!(
+            !kept_off_every_port(world, ship, station),
+            "station ports sandbox: visitor {ship:?} is kept off every free port; the station's \
+             kept port is not independent"
+        );
+        if docked_at(world, ship, station) {
             let mut sandbox = world.resource_mut::<Sandbox>();
             sandbox.visitors.push(ship);
             sandbox.pending = None;
@@ -511,8 +551,12 @@ fn visit(world: &mut World) {
     let Some(ship) = visitor_candidates(world, station, &skip).first().copied() else {
         panic!("station ports sandbox: no AI ship is left to send in; pick another seed");
     };
-    let free = free_ports(world, station);
-    if free.len() <= 1 {
+    let kept = kept_port(world, station);
+    let free: Vec<Entity> = free_ports(world, station)
+        .into_iter()
+        .filter(|port| *port != kept)
+        .collect();
+    if free.is_empty() || !has_clear_pair(world, ship, station) {
         order_to_dock(
             world,
             ship,
@@ -535,6 +579,7 @@ fn visit(world: &mut World) {
 
 /// What holds a port.
 enum PortHolderType {
+    Kept,
     Free,
     Player,
     Sale,
@@ -566,6 +611,8 @@ fn draw_the_ports(
         Has<PlayerSpaceshipMarker>,
         Has<DockedShip>,
     )>,
+    q_kept: Query<&StationKeptPort>,
+    q_ids: Query<&EntityId>,
 ) {
     if sandbox.phase != SandboxPhaseType::Ready {
         panel.line(format!("setup: {:?}", sandbox.phase));
@@ -577,8 +624,10 @@ fn draw_the_ports(
         .iter_descendants(station)
         .filter(|entity| q_ports.contains(*entity))
         .collect();
+    let kept = q_kept.get(station).ok();
     let mut free = 0;
     for port in &ports {
+        let is_kept = kept.is_some_and(|kept| q_ids.get(*port).is_ok_and(|id| id.0 == kept.0));
         let Ok((at, docked)) = q_ports.get(*port) else {
             continue;
         };
@@ -593,6 +642,7 @@ fn draw_the_ports(
                 }
             });
         let state = match holder.and_then(|ship| q_ships.get(ship).ok()) {
+            None if holder.is_none() && is_kept => PortHolderType::Kept,
             None if holder.is_none() => PortHolderType::Free,
             None => PortHolderType::Other,
             Some((ship, ship_at, terms, player, _)) => {
@@ -608,6 +658,10 @@ fn draw_the_ports(
             }
         };
         let (color, label) = match state {
+            PortHolderType::Kept => {
+                free += 1;
+                (palette::OK, "kept")
+            }
             PortHolderType::Free => {
                 free += 1;
                 (palette::OK, "free")
@@ -640,7 +694,7 @@ fn draw_the_ports(
     if let Some((player, _, _, _, docked)) = player {
         panel.line(format!("to you: {:?}", admission.refusal(player, station)));
         if !docked && sandbox.phase == SandboxPhaseType::Ready {
-            panel.hint("DOCK", "lock the station: a free port is yours");
+            panel.hint("DOCK", "lock the station: the kept port is yours");
         }
     }
 }
@@ -663,7 +717,7 @@ mod smoke {
     const SETTLE_FRAMES: u32 = 20;
     /// The PNG of the station with the visitors docked and the player off it.
     const VISITORS_SHOT: &str = "station-ports-sandbox-visitors.png";
-    /// The PNG of the station with the player docked at a free port.
+    /// The PNG of the station with the player docked at the kept port.
     const SHOT: &str = "station-ports-sandbox.png";
 
     fn ready(world: &World) -> bool {
@@ -703,11 +757,11 @@ mod smoke {
         (ports, free, sales)
     }
 
-    /// The station has the first ring's ports, one hull for sale per port
-    /// but the free ones, every visitor docked to it and a port free. It
-    /// keeps the waiting visitor out, `StationOccupied` at its last free port
-    /// or off every free port whose berth would block the player's way in,
-    /// and answers the player nothing.
+    /// The station has the first ring's ports, at most one hull for sale per
+    /// port but the free ones (a hull that would block a port is not
+    /// parked), at least one visitor docked at a port that is not the kept
+    /// one, and the kept port free. It keeps the waiting visitor off the
+    /// kept port with no other port open to it, and admits the player.
     fn assert_the_visitors(world: &mut World) {
         let player = the_player(world).expect("station ports sandbox: one player ship");
         let sandbox = world.resource::<Sandbox>();
@@ -723,10 +777,10 @@ mod smoke {
             ports, RING_ONE_PORTS,
             "station ports sandbox: a first-ring station has {RING_ONE_PORTS} ports"
         );
-        assert_eq!(
-            sales + STATION_FREE_PORTS,
-            ports,
-            "station ports sandbox: the station sells a hull at every port but the free ones"
+        assert!(
+            sales + STATION_FREE_PORTS <= ports,
+            "station ports sandbox: the station sells a hull at most at every port but the free \
+             ones"
         );
         for visitor in &visitors {
             assert!(
@@ -734,49 +788,51 @@ mod smoke {
                 "station ports sandbox: visitor {visitor:?} is docked at the station"
             );
         }
+        let kept = kept_port(world, station);
         assert!(
-            free >= 1,
-            "station ports sandbox: the visitors leave a port free"
+            !visitors.is_empty()
+                && visitors
+                    .iter()
+                    .all(|visitor| docked_port(world, *visitor) != Some((station, kept))),
+            "station ports sandbox: at least one visitor docked, none at the kept port"
+        );
+        assert!(
+            free_ports(world, station).contains(&kept),
+            "station ports sandbox: the free port is the kept one"
         );
         assert!(
             world.get::<DockedShip>(refused).is_none()
                 && world.get::<ShipHelmOrder>(refused).is_some(),
             "station ports sandbox: the refused visitor waits on its Dock order, undocked"
         );
-        let kept_off = kept_off_every_port(world, refused, station);
+        assert!(
+            !has_clear_pair(world, refused, station),
+            "station ports sandbox: no port is open to the waiting visitor"
+        );
         let mut admission = SystemState::<DockAdmission>::new(world);
         let admission = admission
             .get(world)
             .expect("station ports sandbox: the admission queries stand");
-        let refusal = admission.refusal(refused, station);
-        if free == 1 {
-            assert_eq!(
-                refusal,
-                Some(DockRefusalType::StationOccupied),
-                "station ports sandbox: the station refuses an AI ship its last free port"
-            );
-        } else {
-            assert!(
-                refusal.is_none() && kept_off,
-                "station ports sandbox: with {free} ports free the station keeps the AI ship off \
-                 every one whose berth would block the player's way in ({refusal:?})"
-            );
-        }
+        assert_eq!(
+            admission.kept_port(refused, station),
+            Some(kept),
+            "station ports sandbox: the station keeps its kept port from the waiting visitor"
+        );
         assert_eq!(
             admission.refusal(player, station),
             None,
-            "station ports sandbox: the station admits the player at a free port"
+            "station ports sandbox: the station admits the player at the kept port"
         );
         info!(
             "station ports sandbox: PASS {ports} ports, {sales} for sale, {} visitor(s) docked, \
-             {free} free; the waiting AI visitor is kept out ({refusal:?}, kept off every free \
-             port: {kept_off}) and the player admitted",
+             {free} free with the kept port; the waiting AI visitor is kept off and the player \
+             admitted",
             visitors.len()
         );
     }
 
-    /// The player docked, every visitor stays docked and the waiting visitor
-    /// is still out.
+    /// The player docked at the kept port, every visitor stays docked and
+    /// the waiting visitor is still out.
     fn assert_the_dock(world: &mut World) {
         let player = the_player(world).expect("station ports sandbox: one player ship");
         let sandbox = world.resource::<Sandbox>();
@@ -785,9 +841,11 @@ mod smoke {
             .expect("station ports sandbox: the station stands");
         let refused = sandbox.refused;
         let visitors = sandbox.visitors.clone();
-        assert!(
-            docked_at(world, player, station),
-            "station ports sandbox: the player docked at the station"
+        let kept = kept_port(world, station);
+        assert_eq!(
+            docked_port(world, player),
+            Some((station, kept)),
+            "station ports sandbox: the player docked at the station's kept port"
         );
         for visitor in &visitors {
             assert!(
@@ -800,14 +858,18 @@ mod smoke {
             "station ports sandbox: the waiting visitor never docked"
         );
         let (ports, free, _) = census(world, station);
+        assert_eq!(
+            free, 0,
+            "station ports sandbox: the player took the last free port"
+        );
         info!(
-            "station ports sandbox: PASS the player docked at the station; {free} of {ports} \
-             ports free"
+            "station ports sandbox: PASS the player docked at the kept port; 0 of {ports} ports \
+             free"
         );
     }
 
     /// The smoke walk: the visitors dock and one waits, the station is
-    /// shot, the player docks at a free port, and the station is shot
+    /// shot, the player docks at the kept port, and the station is shot
     /// again.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         AutopilotPlugin::<GameStates>::new()
@@ -827,7 +889,7 @@ mod smoke {
             .until(shot_written(VISITORS_SHOT))
             .deadline(SHOT_SECS)
             .add()
-            .step("station ports sandbox: dock the player at a free port")
+            .step("station ports sandbox: dock the player at the kept port")
             .on_enter(|world: &mut World| {
                 world.resource_mut::<Sandbox>().dock_player = true;
             })

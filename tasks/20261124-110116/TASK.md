@@ -198,3 +198,89 @@ directions.
      docks; widen parking to the same corridor rule
      (`parked_hulls.rs:684` `approach_lane` is 1x1x3 cells, the corridors are
      12 to 29 u wide at a 0).
+
+## Kept port (2026-11-24, uncommitted on master)
+- Rule (option 3): every station names one kept port. No AI ship docks
+  there, and no AI ship or parked sale hull docks where its hull stands in
+  the kept port's DOCK corridor. Other ports need not be independent.
+- Content: station designs carry `kept_port` (a Docking section id); lint
+  refuses an unknown id. Runtime marker `StationKeptPort`.
+- Layout: `station_layout.rs` opens the kept port first on a level face;
+  every other port goes where the band's largest visitor
+  (`station_visitor`, the measured `STATION_VISITORS` table) docked there
+  stands clear of the kept corridor (`DesignPort::blocked_by`). `check`
+  refuses `BlockedKeptPort`; the generator redraws. Ports `4 + floor(6a)`.
+- Runtime: `may_take` refuses the kept port and any port whose hull would
+  block the kept corridor; `DockAdmission::kept_port`; `free_ports` gone.
+- Parking: sale hulls `ports - 2`, never at the kept port, fit by
+  `blocked_by` with the real sale hull; `approach_lane` deleted.
+- Start: a Start berth takes only the kept port, so a fresh game starts
+  docked at it.
+
+## Own-hull corridors (2026-11-24, uncommitted on master)
+- Owner, after playing `station_ports_sandbox`: "ports placed inwards make
+  it not possible to dock certain ships".
+- Rule: every port's DOCK corridor, sized from the band's largest visitor,
+  meets nothing of the station itself, sections and skin plates
+  (`DesignPort::meets_own_hull`, design data, the live planner's cast).
+  `check` refuses `PortIntoOwnHull`; port and turret mounts keep it while
+  they place (`last_keeps_corridors`). One visitor size serves every port:
+  the largest visitor is also the largest hull that docks anywhere.
+- Before (kept rule only, 4 civilizations x 4 seeds = 16 layouts a band):
+  every layout of every band has a port into its own hull with the full
+  visitor (100 %, kept port included). With the visitor's front at 0, ports
+  into the hull: ring 32 to 132 of 64 to 160, spire 4 to 32, yard 16 to 44;
+  kept port into the hull up to 16 of 16 (ring a 0.75). Half-size visitors
+  gave the same counts: the cause is geometry next to the port (a rim or
+  deck standing proud of the port face).
+- Infeasible as measured: the visitor hulls reach 0.5 to 5.5 u past their
+  own port (`front` below 0). Past 0.75 u (berth gap less corridor skin)
+  such a hull meets plating flush with the port face, past 1.75 u the
+  port's own backing block. With the full table, 144 of 144 layouts fail
+  (1 civilization x 4 seeds, every band). The live corridor refuses those
+  hulls the same way.
+- Choice made, visible: `station_visitor` clamps `front` at 0 (a hull whose
+  port is its foremost point), with `TODO(20261124-110116)` in
+  `station_layout.rs`. Options:
+  A. Generated ships open their ports proud of their hull (front >= 0),
+     then measure the table again and remove the clamp. Root fix.
+  B. Station ports on booms 1 to 5 cells proud of the face.
+  C. The clamp (landed).
+- Second cause found by the sweep: rings of civilizations that know a
+  truss part (5 of 12) failed every layout from a 0.2 (640 of 6912): a
+  strut backs no port, so ports sat inside a strut rim. Fix: the outer
+  ring's flat run on each level face is solid (`ring_frame`).
+- After (6912 layouts, release sweep): 0 failed, 0 ports into their own
+  hull, every kept port clear. Redraws 0 everywhere except ring a 0.5,
+  7 of 192 (3.6 %); 0 before.
+- Proof: `a_port_whose_dock_corridor_meets_the_station_itself_is_refused`
+  (station_layout), `a_port_corridor_meets_its_own_hull_only_where_a_box_stands_in_it`
+  (docking_section), the ignored sweep in
+  `nova_authoring/tests/generated_stations.rs`.
+- Live run (lavapipe, seed 13, `station_ports_sandbox`): FAILS. No AI
+  visitor docks at a port that is not the kept one, so no frame was saved.
+  - One of the two sale hulls parks ('Maris industrial Mk 1' at
+    `dock_0`). The other, 'Maris scavenger Mk 1', is not parked: with its
+    real extent, every free port it could take blocks the kept corridor.
+  - Visitor approach: every pair it may take is refused by the live
+    corridor cast. The first blocker is skin decor (an industrial radiator)
+    of the parked hull at about 30 u. Every pair whose corridor is clear is
+    the kept port, which `may_take` refuses. The approach holds with no
+    pair. After 900 s the visit withdraws, and after 1200 s the step stalls.
+  - With no hull parked (a trial rule, reverted), the corridors of all three
+    other ports still meet the station's own skin decor (an industrial duct
+    or radiator, at about 36.6 u). `design_envelope` contains section boxes
+    and skin plates, but no decor, so the layout rule cannot see it.
+  - With decor left out of the cast (a debug trial, reverted), the visitor
+    still holds with no plan. It was not traced further.
+  - Because the other ports are not independent of each other, the sandbox
+    now sends visitors until the next one has no clear pair
+    (`DockCorridors::has_clear_pair`). It asserts that at least one
+    visitor is docked at a port that is not the kept one, so the run now
+    fails loudly at that check.
+- Open:
+  1. Decor in the corridors: the decor solver keeps decor out of the port
+     corridors, or `design_envelope` includes decor.
+  2. The front clamp (options A/B above).
+  3. Parking uses real hull extents, so fewer sale hulls park than
+     `ports - 2`.

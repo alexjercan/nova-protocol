@@ -869,8 +869,8 @@ pub(super) fn arrival_target(
 /// pairs but none clear, the approach holds with no pair and casts again on
 /// each refresh, and refuses once it has held that way [`DOCK_BLOCKED_SECS`]
 /// in all. A clear pair the station keeps off the ship
-/// ([`DockCorridors::may_take`]: docked there, an AI ship would block the last
-/// free port the player can reach) is never selected, and a held one is
+/// ([`DockCorridors::may_take`]: an AI ship at the port the station keeps for
+/// the player, or docked where it would block that port) is never selected, and a held one is
 /// dropped on a refresh; with only such pairs clear the approach waits as on
 /// held ports, and the wait never counts toward the bound. `clearance` is the
 /// leg's clearance outside the station's bubble, the hull's arm plus its
@@ -969,8 +969,8 @@ fn dock_approach_target<'a>(
             Ok(_) => {
                 debug!(
                     "autopilot_system: ship {ship:?} drops its DOCK pair {:?} -> {:?} to station \
-                     {station:?}: docked there it would block the last free port the player can \
-                     reach",
+                     {station:?}: it is the kept port, or docked there it would block the kept \
+                     port",
                     pair.first_section, pair.second_section,
                 );
                 set(autopilot, None, blocked_s);
@@ -1006,8 +1006,8 @@ fn dock_approach_target<'a>(
     }
     let mut first_refusal = None;
     let mut chosen = None;
-    // A clear pair the station keeps off this ship: docked there, it would
-    // block the last free port the player can reach.
+    // A clear pair the station keeps off this ship: the kept port, or one
+    // where its berth would block the kept port.
     let mut kept = None;
     for pair in ports.ranked_pairs(ship, station) {
         match corridors.plan(ship, &pair, clearance, forecast) {
@@ -1029,7 +1029,7 @@ fn dock_approach_target<'a>(
         if selected.is_some() || blocked_s.is_some() {
             debug!(
                 "autopilot_system: ship {ship:?} waits off station {station:?}: its clear DOCK \
-                 pair {:?} -> {:?} would block the last free port the player can reach",
+                 pair {:?} -> {:?} is the kept port or would block it",
                 pair.first_section, pair.second_section,
             );
             set(autopilot, None, None);

@@ -6,9 +6,11 @@
 //!
 //! A ship target is judged by its combat state. A station target is judged by
 //! [`station_admission`]: a station with every port held refuses the next
-//! hull, and one with a single free port refuses an AI ship
-//! ([`AISpaceshipMarker`]), so that port stays the player's
-//! ([`station_occupied`]); a hull parked at the station ([`ParkedHull`]) is let in whatever
+//! hull, and an AI ship ([`AISpaceshipMarker`]) never counts the port the
+//! station keeps for the player ([`StationKeptPort`],
+//! [`DockAdmission::kept_port`]), so a station whose other ports are all held
+//! refuses it while the player still finds that port; a hull parked at the
+//! station ([`ParkedHull`]) is let in whatever
 //! the sides; a station the player owns ([`OwnedStationMarker`]) refuses nobody
 //! else; a derelict or neutralized station admits whoever comes to loot it; a
 //! living station refuses while it is on the Enemy side (a civilization's
@@ -24,6 +26,7 @@
 //! (`input::ai::threat`).
 
 use bevy::{ecs::system::SystemParam, prelude::*};
+use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
 
 use super::{DockedPort, DockingSectionMarker};
@@ -44,7 +47,8 @@ pub enum DockRefusalType {
     /// or one answers the other's fire.
     HostileStation,
     /// A station whose every live port is already held, or, to an AI ship,
-    /// whose one free port is the last ([`station_occupied`]).
+    /// whose only free port is the one it keeps for the player
+    /// ([`DockAdmission::kept_port`]).
     StationOccupied,
 }
 
@@ -72,15 +76,6 @@ pub enum DockPressRefusalType {
     TooFast,
 }
 
-/// Whether a station with `free` live ports is full to a ship: with none it
-/// is full to every ship, and with one it is full to a ship `kept_off` the
-/// last free port. That is an AI ship that is not a hull parked at the
-/// station: the last port stays the player's, so a player arriving after
-/// visitors still finds one.
-pub fn station_occupied(free: usize, kept_off: bool) -> bool {
-    free <= usize::from(kept_off)
-}
-
 /// The station branch of admission: what a station on `allegiance`'s side
 /// answers, dead or alive, owned or not, with or without a free port, to a
 /// ship that is `hostile` to it ([`ship_relation`]). `dead` is a derelict or
@@ -89,7 +84,8 @@ pub fn station_occupied(free: usize, kept_off: bool) -> bool {
 /// # Errors
 ///
 /// [`DockRefusalType::StationOccupied`] while the station is full to the ship
-/// (`occupied`, [`station_occupied`]), whatever the station is. An `owned` station then admits: it refuses nobody. A `dead`
+/// (`occupied`: no free live port the ship may take), whatever the station
+/// is. An `owned` station then admits: it refuses nobody. A `dead`
 /// station admits on any side: it is a hull to loot, and a `None` side is
 /// hostile to no one. A living station refuses with [`DockRefusalType::EnemyStation`]
 /// on the Enemy side, then with [`DockRefusalType::HostileStation`] while it
@@ -136,19 +132,22 @@ pub struct DockAdmission<'w, 's> {
     >,
     /// The hulls parked at a station, which berth there whatever its side.
     parked: Query<'w, 's, &'static ParkedHull>,
-    /// The AI ships, which never take a station's last free port.
+    /// The AI ships, which never take the port a station keeps.
     ai: Query<'w, 's, (), With<AISpaceshipMarker>>,
-    /// The free live ports, by the hull they are mounted on: a station with
-    /// none is occupied, and one with one is occupied to an AI ship.
-    free_ports: Query<
+    /// The design section id of the port each station keeps for the player.
+    kept: Query<'w, 's, &'static StationKeptPort>,
+    /// The live ports, by the hull they are mounted on, with their design
+    /// section id where the spawn gave one and whether a dock holds them.
+    ports: Query<
         'w,
         's,
-        &'static ChildOf,
         (
-            With<DockingSectionMarker>,
-            Without<DockedPort>,
-            Without<SectionInactiveMarker>,
+            Entity,
+            &'static ChildOf,
+            Option<&'static EntityId>,
+            Has<DockedPort>,
         ),
+        (With<DockingSectionMarker>, Without<SectionInactiveMarker>),
     >,
 }
 
@@ -162,8 +161,9 @@ impl DockAdmission<'_, '_> {
     /// Why `target` refuses `ship`, or `None` when it lets it dock.
     ///
     /// A station answers by [`station_admission`], and to a hull parked at
-    /// it as an owned station does. An AI ship that is not parked there
-    /// finds it full at its last free port ([`station_occupied`]). A neutralized ship always admits: the
+    /// it as an owned station does. It is full to a ship when no free live
+    /// port is left but the one it keeps from that ship
+    /// ([`Self::kept_port`]). A neutralized ship always admits: the
     /// dock is a boarding. Otherwise a ship refuses while it is hostile to
     /// `ship`, while it is on the Enemy side, while it answers any ship's
     /// fire, and while its AI is fighting; a calm Player-aligned or Neutral
@@ -173,13 +173,15 @@ impl DockAdmission<'_, '_> {
         self.judge(ship, target, true)
     }
 
-    /// Whether `station` keeps `ship` off its last free port
-    /// ([`station_occupied`]): `station` is a station and `ship` an AI ship
-    /// that is not a hull parked there. The DOCK approach and the AI's request
-    /// read it too: such a ship also never docks where its hull would block
-    /// the corridor of the free port it leaves the player
-    /// (`flight::dock_corridor`).
-    pub fn kept_off_last_port(&self, ship: Entity, station: Entity) -> bool {
+    /// The port section `station` keeps from `ship`, held or free: the live
+    /// docking section its [`StationKeptPort`] names, when `station` is a
+    /// station and `ship` an AI ship that is not a hull parked there. The
+    /// DOCK approach and the AI's request read it too: such a ship also never
+    /// docks where its hull would stand in that port's DOCK corridor
+    /// (`flight::dock_corridor`). `None` for any other ship, and for a
+    /// station that keeps no port or whose kept port section is lost or
+    /// switched off.
+    pub fn kept_port(&self, ship: Entity, station: Entity) -> Option<Entity> {
         let is_station = self
             .ships
             .get(station)
@@ -188,7 +190,14 @@ impl DockAdmission<'_, '_> {
             .parked
             .get(ship)
             .is_ok_and(|parked| parked.0 == station);
-        is_station && self.ai.contains(ship) && !berth
+        if !is_station || !self.ai.contains(ship) || berth {
+            return None;
+        }
+        let kept = self.kept.get(station).ok()?;
+        self.ports
+            .iter()
+            .find(|(_, mount, id, _)| mount.0 == station && id.is_some_and(|id| id.0 == kept.0))
+            .map(|(port, ..)| port)
     }
 
     /// Whether station `target` turns `ship` away for hostility
@@ -232,13 +241,12 @@ impl DockAdmission<'_, '_> {
         ) == Relation::Hostile;
         if station {
             let berth = self.parked.get(ship).is_ok_and(|parked| parked.0 == target);
+            let kept = self.kept_port(ship, target);
             let free = self
-                .free_ports
+                .ports
                 .iter()
-                .filter(|mount| mount.0 == target)
-                .count();
-            let occupied =
-                count_occupied && station_occupied(free, self.kept_off_last_port(ship, target));
+                .any(|(port, mount, _, held)| mount.0 == target && !held && Some(port) != kept);
+            let occupied = count_occupied && !free;
             return station_admission(
                 allegiance.copied(),
                 derelict || neutralized,

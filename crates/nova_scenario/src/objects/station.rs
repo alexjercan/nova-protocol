@@ -54,8 +54,8 @@ use nova_gameplay::prelude::{
     SectionInactiveMarker, SectionMarker, ShipInventoryStock, UnsettledBody,
 };
 pub use nova_gameplay::prelude::{
-    StationAdvancement, StationBuilds, StationDesignId, StationMarker, StationServiceType,
-    StationServices, StationStorage,
+    StationAdvancement, StationBuilds, StationDesignId, StationKeptPort, StationMarker,
+    StationServiceType, StationServices, StationStorage,
 };
 use nova_ship::prelude::{
     AISpaceshipMarker, SectionBuildConfig, ShipCapabilities, StationPdcReserve, StationPost,
@@ -81,8 +81,9 @@ pub mod prelude {
         derive_station_post, freeze_station, station_orbit_velocity, station_scenario_object,
         station_well, thaw_station, FrozenStation, GameStationDesigns, StationAdvancement,
         StationBuilds, StationConfig, StationDesign, StationDesignId, StationDesignPrototype,
-        StationDesignSource, StationMarker, StationServiceType, StationServices, StationStorage,
-        STATION_COLLAPSE_THRESHOLD, STATION_LEVEL_TOLERANCE_RAD, STATION_POST_CIRCULAR_TOLERANCE,
+        StationDesignSource, StationKeptPort, StationMarker, StationServiceType, StationServices,
+        StationStorage, STATION_COLLAPSE_THRESHOLD, STATION_LEVEL_TOLERANCE_RAD,
+        STATION_POST_CIRCULAR_TOLERANCE,
     };
 }
 
@@ -315,6 +316,11 @@ pub struct StationDesign {
     pub stock: ShipInventoryStock,
     /// The credits the station trades with at spawn.
     pub credits: u32,
+    /// The id of the hull's docking section the station keeps for the
+    /// player ([`StationKeptPort`]): no AI ship docks there, or where its hull
+    /// stands in that port's DOCK corridor. A generated station opens every
+    /// other port on the far side, so no berth blocks it.
+    pub kept_port: String,
 }
 
 /// One authored station design in the catalog: an id, a name, what it is,
@@ -453,6 +459,7 @@ pub fn station_scenario_object(
         StationServices(design.services.clone()),
         StationBuilds(design.builds.clone()),
         StationAdvancement(design.advancement),
+        StationKeptPort(design.kept_port.clone()),
         StationStorage::new(design.storage_cap_g),
         StationPdcReserve::full(),
     ));
@@ -556,6 +563,7 @@ pub struct FrozenStation {
     services: Vec<StationServiceType>,
     builds: Vec<String>,
     advancement: f32,
+    kept_port: String,
     ship: FrozenShip,
     storage: StationStorage,
     parked: Vec<FrozenParkedHull>,
@@ -622,7 +630,7 @@ impl FrozenStation {
 }
 
 /// Freeze a station: its hull as [`freeze_ship`] records it, with its
-/// services, storage, parked hulls ([`freeze_parked_hulls`]), whether it carries
+/// services, kept port, storage, parked hulls ([`freeze_parked_hulls`]), whether it carries
 /// [`OwnedStationMarker`] and its [`StationPdcReserve`].
 ///
 /// # Errors
@@ -636,8 +644,9 @@ impl FrozenStation {
 /// # Panics
 ///
 /// On an entity that carries no [`StationMarker`], no [`StationServices`],
-/// no [`StationBuilds`], no [`StationAdvancement`], no [`StationStorage`] or
-/// no [`StationPdcReserve`]: not a station root this module spawned.
+/// no [`StationBuilds`], no [`StationAdvancement`], no [`StationKeptPort`],
+/// no [`StationStorage`] or no [`StationPdcReserve`]: not a station root this
+/// module spawned.
 pub fn freeze_station(world: &World, station: Entity) -> Result<FrozenStation, UnsettledBody> {
     let root = world.entity(station);
     if !root.contains::<StationMarker>() {
@@ -657,6 +666,9 @@ pub fn freeze_station(world: &World, station: Entity) -> Result<FrozenStation, U
     let Some(advancement) = root.get::<StationAdvancement>() else {
         panic!("freeze_station: station {station} has no advancement");
     };
+    let Some(kept_port) = root.get::<StationKeptPort>() else {
+        panic!("freeze_station: station {station} has no kept port");
+    };
     let Some(storage) = root.get::<StationStorage>() else {
         panic!("freeze_station: station {station} has no storage");
     };
@@ -667,6 +679,7 @@ pub fn freeze_station(world: &World, station: Entity) -> Result<FrozenStation, U
         services: services.0.clone(),
         builds: builds.0.clone(),
         advancement: advancement.0,
+        kept_port: kept_port.0.clone(),
         ship: freeze_ship(world, station)?,
         storage: storage.clone(),
         parked: freeze_parked_hulls(world, station)?,
@@ -678,7 +691,7 @@ pub fn freeze_station(world: &World, station: Entity) -> Result<FrozenStation, U
 
 /// Rebuild a frozen station on `entity`, which the caller spawned with its
 /// pose, identity and parent. The hull thaws through [`thaw_ship`]; the
-/// marker, the services, the storage, the post, the PDC reserve as it froze
+/// marker, the services, the kept port, the storage, the post, the PDC reserve as it froze
 /// (`nova_world_base` catches up the play time it stood frozen), the parked hulls to park
 /// again ([`PendingParkedHulls`]) and, for an owned station,
 /// [`OwnedStationMarker`] land beside it. The caller inserts the
@@ -688,6 +701,7 @@ pub fn thaw_station(entity: &mut EntityCommands, frozen: FrozenStation) {
         services,
         builds,
         advancement,
+        kept_port,
         ship,
         storage,
         parked,
@@ -702,6 +716,7 @@ pub fn thaw_station(entity: &mut EntityCommands, frozen: FrozenStation) {
         StationServices(services),
         StationBuilds(builds),
         StationAdvancement(advancement),
+        StationKeptPort(kept_port),
         storage,
         post,
         pdc_reserve,

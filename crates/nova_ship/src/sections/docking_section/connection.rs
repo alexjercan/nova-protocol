@@ -336,7 +336,8 @@ pub struct DockReleased {
 }
 
 /// Execute `DOCK`: pick the pair, reserve both ports, and lock the two hulls
-/// together with one fixed joint.
+/// together with one fixed joint. An AI ship whose pair is the port a
+/// station keeps for the player ([`DockAdmission::kept_port`]) is refused.
 ///
 /// The joint is created BEFORE the sleeves move, and its frames hold the
 /// pose the two ships are in right now: both anchors on the midpoint of the
@@ -382,6 +383,14 @@ pub(super) fn on_docking_connection_request(
         debug!("on_docking_connection_request: no eligible port pair, refused");
         return;
     };
+    if admission.kept_port(first_ship, second_ship) == Some(candidate.second_section) {
+        debug!(
+            "on_docking_connection_request: {second_ship:?} keeps port {:?} for the player, \
+             refused",
+            candidate.second_section
+        );
+        return;
+    }
     let (Some(first_pose), Some(second_pose)) = (
         ports.pose(candidate.first_section, first_ship),
         ports.pose(candidate.second_section, second_ship),

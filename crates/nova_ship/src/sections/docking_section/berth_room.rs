@@ -5,9 +5,9 @@
 //!
 //! ONE rule for three readers that must agree. The live approach plans its
 //! corridor with it from live colliders (`flight::dock_corridor`), a station
-//! layout keeps its ports independent with it from design data
-//! ([`first_blocked_corridor`]), and parking keeps a sale hull out of a free
-//! port's corridor with it.
+//! layout keeps its kept port clear of every other berth with it from design
+//! data ([`DesignPort::blocked_by`]), and parking keeps a sale hull out of the
+//! kept port's corridor with it.
 //!
 //! Engine units throughout, in whatever frame the caller gives every input.
 
@@ -320,28 +320,43 @@ impl DesignPort {
             entry.max(BERTH_GAP),
         )
     }
-}
 
-/// The first pair of `ports` that is not independent for a docking hull of
-/// `hull`, as (berth, corridor): a hull of `hull` docked at the berth port
-/// stands in the DOCK corridor ([`DesignPort::corridor`]) the same hull flies
-/// into the corridor port. Each port grades its side of the pair against its
-/// own envelope: the hull's port is taken to be no stricter. `None` when
-/// every port leaves every other port's corridor clear.
-pub fn first_blocked_corridor(ports: &[DesignPort], hull: &PortExtent) -> Option<(usize, usize)> {
-    ports.iter().find_map(|berth| {
+    /// Whether a hull of `hull` docked at `berth` stands in the DOCK corridor
+    /// ([`Self::corridor`]) the same hull flies into this port. Each port
+    /// grades its side against its own envelope: the hull's port is taken to
+    /// be no stricter. A station keeps its kept port clear this way of every
+    /// berth a visitor or a hull for sale may take.
+    pub fn blocked_by(&self, berth: &DesignPort, hull: &PortExtent) -> bool {
         let (shape, centre, turn) = berth_volume(berth.pose, hull, berth.envelope);
         let room = (centre, shape_half_length(hull, berth.envelope));
-        ports
+        self.corridor(hull, room)
+            .is_some_and(|sweep| sweep.meets(&shape, centre, turn))
+    }
+
+    /// Whether the DOCK corridor ([`Self::corridor`]) a hull of `hull` flies
+    /// into this port meets the port's own design: any box of `envelope`
+    /// (the design's [`design_envelope`] in the root's frame, sections in
+    /// design order, then skin plates) but the port section's own. The live
+    /// planner leaves out only the port section too, so a port this refuses
+    /// is a port that hull cannot dock at.
+    pub fn meets_own_hull(&self, hull: &PortExtent, envelope: &[PlacedSectionCollider]) -> bool {
+        let radius = envelope
             .iter()
-            .filter(|corridor| corridor.index != berth.index)
-            .find(|corridor| {
-                corridor
-                    .corridor(hull, room)
-                    .is_some_and(|sweep| sweep.meets(&shape, centre, turn))
-            })
-            .map(|corridor| (berth.index, corridor.index))
-    })
+            .flat_map(|boxed| box_corners(*boxed))
+            .map(Vec3::length)
+            .fold(0.0, f32::max);
+        let Some(sweep) = self.corridor(hull, (Vec3::ZERO, radius)) else {
+            return true;
+        };
+        envelope.iter().enumerate().any(|(index, boxed)| {
+            index != self.index
+                && sweep.meets(
+                    &boxed.collider.to_collider(),
+                    boxed.position,
+                    boxed.rotation,
+                )
+        })
+    }
 }
 
 /// The radius of a sphere about a [`berth_volume`]'s centre that holds it.

@@ -22,6 +22,7 @@ use crate::prelude::*;
 /// - the hull has no Docking section (nothing could dock), any Thruster
 ///   section (a station never flies) or no Controller section (nothing holds
 ///   its attitude);
+/// - `kept_port` names no Docking section of the hull;
 /// - the hull authors no `integrity.collapse_threshold` in `0..=1`: a
 ///   station states the share of its hull it collapses at;
 /// - `services` is empty;
@@ -69,6 +70,17 @@ pub fn lint_station_design(
         issues.push(LintIssue::error(
             source,
             format!("station '{id}': no Docking section; nothing could dock with it"),
+        ));
+    }
+    if !resolved.sections.iter().any(|section| {
+        section.id == design.kept_port && matches!(section.config.kind, SectionKind::Docking(_))
+    }) {
+        issues.push(LintIssue::error(
+            source,
+            format!(
+                "station '{id}': kept_port '{}' names no Docking section of the hull",
+                design.kept_port
+            ),
         ));
     }
     for section in &resolved.sections {
@@ -298,6 +310,7 @@ mod tests {
             storage_cap_g: 100_000,
             stock: ShipInventoryStock::new([(ItemDesignId::from("crate"), 1)]),
             credits: 100,
+            kept_port: "port".to_string(),
         }
     }
 
@@ -358,6 +371,20 @@ mod tests {
                 .any(|message| message.contains("no Docking section")),
             "{found:?}"
         );
+    }
+
+    #[test]
+    fn a_kept_port_that_names_no_docking_section_is_refused() {
+        for kept in ["bridge", "no_such_port"] {
+            let mut design = sound();
+            design.kept_port = kept.to_string();
+            let found = errors(&design);
+            assert!(
+                found.iter().any(|message| message
+                    .contains(&format!("kept_port '{kept}' names no Docking section"))),
+                "{found:?}"
+            );
+        }
     }
 
     #[test]

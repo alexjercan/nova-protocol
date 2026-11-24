@@ -36,10 +36,10 @@ pub mod prelude {
 }
 
 /// The docking ports a generated station keeps free of parked hulls: the
-/// station sells one hull per port but these. An AI ship never takes the
-/// last free port, which stays the player's
-/// ([`DockAdmission`](super::docking_section::DockAdmission)), so a visitor
-/// may hold the other.
+/// station sells one hull per port but these. One is the port it keeps for
+/// the player, which no AI ship takes
+/// ([`DockAdmission::kept_port`](super::docking_section::DockAdmission::kept_port)),
+/// and a visitor may hold the other.
 pub const STATION_FREE_PORTS: usize = 2;
 
 /// The terms a station offers one catalogue hull on.

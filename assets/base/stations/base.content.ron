@@ -385,6 +385,7 @@
                 "TurretBody": 1,
             },
             credits: 5000,
+            kept_port: "port_collar",
         ),
     )),
 ]

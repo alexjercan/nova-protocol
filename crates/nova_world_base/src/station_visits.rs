@@ -898,7 +898,7 @@ mod tests {
                     HullEnvelopeRadius(20.0),
                 ))
                 .id();
-            // Two ports: an AI visitor never takes a station's last free one.
+            // Two free ports; the station keeps none from the AI visitor.
             for _ in 0..2 {
                 app.world_mut()
                     .spawn((DockingSectionMarker, ChildOf(station)));

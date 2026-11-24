@@ -989,8 +989,9 @@ read by the DOCK chip and by the request. A ship target refuses with
 that order: `StationOccupied` while every live port on its root is held (a held
 port is no candidate in the port search; this names the reason so the HUD
 can say it), and, to an AI ship (`AISpaceshipMarker`) that is not a hull
-parked at the station, while only one port is free (`station_occupied`): the
-last free port stays the player's, and an AI Dock order waits for another;
+parked at the station, while the only free port is the one the station keeps
+for the player (`StationKeptPort`, read by `DockAdmission::kept_port`): the
+kept port stays the player's, and an AI Dock order waits for another;
 admitted for a station the player owns (`OwnedStationMarker`)
 or a derelict, on any side; `EnemyStation` for a living station on the Enemy
 side (a generated station's side is its civilization's effective stance to
@@ -1008,24 +1009,44 @@ DOCKING`, `<NAME> DOCK OCCUPIED`) while the travel lock is on it; the HUD
 posts it once as a notice (`hud_notice`), not on the mode chip, and the DOCK
 chip draws dim. A ship's refusal stays the dark chip.
 
-**An AI berth leaves the player a way in.** The count rule alone let a
-visitor dock where its hull stands in the approach corridor of the last free
-port. `DockCorridors::may_take` (`flight/dock_corridor.rs`) adds the corridor
-rule for a ship that `DockAdmission::kept_off_last_port` names: it may take a
-pair only when some other free port of the station still has a clear DOCK
-corridor for the player's hull. That check builds the same `CorridorSweep` as
-`DockCorridors::plan` (entry, swept hull cylinder, skin), tests it against the
-visitor's berth volume (its swept hull cylinder from the port face back to the
-capture distance) with one parry shape cast, and casts it into the world with
-the player, the visitor and the target port excluded. With no player ship the
-rule is moot; two player ships panic. The DOCK approach picks only a pair it
-may take and drops a held pair that turns false; with none, it waits off the
-station without counting toward the `NoSafeDockPath` bound, and an approach
-kept off every free pair (`keeps_off_every_pair`) takes no dock turn, so it
-never starves the player's approach to the port it is kept off for. The order
-layer (`drive_ship_orders`) gates the one AI station request on the same
-answer, so the request is the backstop. Parked sale hulls are not judged by
-this rule: they stand clear of each free port's `approach_lane` only.
+**The kept port.** Every station design names one docking section as
+`kept_port` (lint refuses a name that is no Docking section); the spawn and
+the thaw put it on the root as `StationKeptPort`. No AI ship that is not a
+hull parked there takes it: `DockAdmission` leaves it out of the free count,
+and the request (`on_docking_connection_request`) refuses an AI ship whose
+pair is the kept port. A kept port section that is lost or switched off keeps
+nothing. `DockCorridors::may_take` (`flight/dock_corridor.rs`) adds the
+corridor rule: such a ship also never docks where its berth volume (its swept
+hull cylinder from the port face back to the capture distance) meets the
+kept port's DOCK corridor for the player's hull, the same `CorridorSweep` as
+`DockCorridors::plan` (entry, swept hull cylinder, skin). Only the berth is
+judged; the world is not cast. With no player ship, or one with no live
+port, nothing is blocked; two player ships panic. The DOCK approach picks
+only a pair it may take and drops a held pair that turns false; with none,
+it waits off the station without counting toward the `NoSafeDockPath` bound,
+and an approach kept off every free pair (`keeps_off_every_pair`) takes no
+dock turn, so it never starves the player's approach. The order layer
+(`drive_ship_orders`) gates the one AI station request on the same answer.
+
+A generated station opens its kept port first, on a level face, and every
+other port on another face, the far one first, where the largest hull its
+band sends (`station_visitor`, a measured table in `station_layout.rs`)
+docked there stands clear of the kept port's corridor
+(`DesignPort::blocked_by`, design data only). The layout `check` refuses a
+layout that breaks this (`BlockedKeptPort`), and the generator redraws.
+Every port, the kept one too, opens only where that hull's DOCK corridor
+meets nothing of the station itself, sections and skin plates
+(`DesignPort::meets_own_hull`, the live planner's cast on design data): a
+port in a recess, or with a rim or deck standing proud of its face, is one
+some ships cannot dock at. Turrets never stand in a port's corridor. The
+`check` refuses such a layout (`PortIntoOwnHull`). `station_visitor` plans
+for a hull whose port is its foremost point: the measured hulls reach 0.5 to
+5.5 u past their own port, and no port clears that, since past 0.75 u the
+hull meets plating flush with the port face and past 1.75 u the port's own
+backing block. The live corridor refuses those hulls too.
+Parked sale hulls never take the kept port and never park where, docked by
+the port they use, their own hull would stand in its corridor; the start
+ship berths at the kept port, and the sales park round that berth.
 
 **A station is a hub.** A ship holds one connection (`DockedShip`); the port
 search names no pair for a ship that already has one. A station holds one

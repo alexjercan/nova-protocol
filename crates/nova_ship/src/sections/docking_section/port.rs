@@ -233,17 +233,6 @@ impl DockingPorts<'_, '_> {
         self.ports.iter().any(|(_, mount, _)| mount.0 == root)
     }
 
-    /// The free, live ports mounted on `root`, with their authored envelopes.
-    pub(crate) fn free_ports(
-        &self,
-        root: Entity,
-    ) -> impl Iterator<Item = (Entity, DockingEnvelope)> + '_ {
-        self.ports
-            .iter()
-            .filter(move |(_, mount, _)| mount.0 == root)
-            .map(|(section, _, config)| (section, config.envelope()))
-    }
-
     /// Every live port mounted on `root`, held or free, with its authored
     /// envelope.
     pub(crate) fn live_ports(

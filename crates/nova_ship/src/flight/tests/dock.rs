@@ -1704,15 +1704,17 @@ const BEAM_ROW_ENVELOPE: f32 = 3.6;
 
 /// A 7x1x1 cell beam along X drifting at [`STATION_VELOCITY`], with three free
 /// ports on its top face facing +Y: `left` at x -3, `middle` at x 0 and
-/// `right` at x 3. A hull of the flight rig docked at the middle port stands
-/// in both outer ports' corridors; docked at an outer port it leaves the far
-/// one clear. Returns the station and the ports, left to right.
+/// `right` at x 3, and `left` the port it keeps for the player
+/// ([`StationKeptPort`]). A hull of the flight rig docked at the middle port
+/// stands in both outer ports' corridors; docked at an outer port it leaves
+/// the far one clear. Returns the station and the ports, left to right.
 fn beam_row_station(app: &mut App) -> (Entity, [Entity; 3]) {
     let station = app
         .world_mut()
         .spawn((
             SpaceshipRootMarker,
             StationMarker,
+            StationKeptPort("left".to_string()),
             HullEnvelopeRadius(BEAM_ROW_ENVELOPE),
             RigidBody::Dynamic,
             Transform::default(),
@@ -1743,12 +1745,13 @@ fn beam_row_station(app: &mut App) -> (Entity, [Entity; 3]) {
 }
 
 /// An AI visitor that starts over the middle port, whose berth would stand in
-/// both other ports' corridors, docks at an outer port instead, and the player
-/// then docks at a port left free. Taking the nearest port, the visitor
-/// left two free ports with no clear corridor, and the player's approach held
-/// for its bound and failed (`station_ports_sandbox`, seed 13).
+/// the kept `left` port's corridor, takes neither the kept port nor the
+/// middle one: it docks at `right`, and the player then docks at the kept
+/// port. Taking the nearest port, a visitor left the player no clear
+/// corridor, and the player's approach held for its bound and failed
+/// (`station_ports_sandbox`, seed 13).
 #[test]
-fn an_ai_visitor_never_docks_where_its_hull_blocks_the_players_last_free_port() {
+fn an_ai_visitor_never_takes_the_kept_port_nor_docks_where_it_blocks_it() {
     let mut app = dock_flight_app();
     let (station, [left, middle, right]) = beam_row_station(&mut app);
     let facing_down = Quat::from_rotation_z(-FRAC_PI_2);
@@ -1788,9 +1791,10 @@ fn an_ai_visitor_never_docks_where_its_hull_blocks_the_players_last_free_port() 
             .second_section
     };
     let visited = held(&app, visitor);
-    assert!(
-        visited == left || visited == right,
-        "the visitor docks at an outer port, not the middle {middle:?} that blocks both others"
+    assert_eq!(
+        visited, right,
+        "the visitor docks at the right port, not the kept left {left:?} nor the middle \
+         {middle:?} that blocks it"
     );
 
     order_dock(&mut app, player, station);
@@ -1804,18 +1808,19 @@ fn an_ai_visitor_never_docks_where_its_hull_blocks_the_players_last_free_port() 
         vec![ShipOrderOutcome::Complete],
         "the player docks, after {frames} ticks"
     );
-    let taken = held(&app, player);
-    assert!(
-        taken != visited && [left, middle, right].contains(&taken),
-        "the player docks at a station port the visitor left free"
+    assert_eq!(
+        held(&app, player),
+        left,
+        "the player docks at the kept port"
     );
 }
 
-/// With only two neighbouring free ports, a berth at either stands in the
-/// other's corridor, so the station keeps an AI visitor off both. The visitor
-/// waits on its order and takes no dock turn, so the player ordered after it
-/// still flies in and docks. Holding the turn, the waiting visitor starved the
-/// player's approach (`station_ports_sandbox`, seed 13).
+/// With only the kept port and its neighbour free, the station keeps an AI
+/// visitor off both: the kept port is the player's, and a berth at the
+/// neighbour stands in its corridor. The visitor waits on its order and takes
+/// no dock turn, so the player ordered after it still flies in and docks.
+/// Holding the turn, the waiting visitor starved the player's
+/// approach (`station_ports_sandbox`, seed 13).
 #[test]
 fn a_visitor_kept_off_every_port_leaves_the_dock_turn_to_the_player() {
     let mut app = dock_flight_app();
@@ -1848,7 +1853,7 @@ fn a_visitor_kept_off_every_port_leaves_the_dock_turn_to_the_player() {
         .expect("the corridor queries run");
     assert!(
         kept_off,
-        "the station keeps the visitor off both free ports"
+        "the station keeps the visitor off the kept port and the one that blocks it"
     );
 
     order_dock(&mut app, player, station);

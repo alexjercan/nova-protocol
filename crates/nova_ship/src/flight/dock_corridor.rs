@@ -119,8 +119,8 @@ pub(super) fn forecast_blocker(
 /// The sweep of `hull` into `station_port` to `berth_gap`, from the entry
 /// `bubble` and `clearance` set ([`dock_entry`]). The approach's planner
 /// ([`DockCorridors::plan`]) and the corridor an AI berth keeps clear for the
-/// player ([`DockCorridors::leaves_player_a_port`]) both cast it. `None` when
-/// the port has no axis.
+/// player ([`DockCorridors::blocks_kept_port`]) both build it. `None` when the
+/// port has no axis.
 fn corridor_sweep(
     station_port: PortPose,
     bubble: (Vec3, f32),
@@ -188,10 +188,10 @@ pub struct DockCorridors<'w, 's> {
     envelopes: Query<'w, 's, &'static HullEnvelopeRadius>,
     /// What a blocker is called.
     labels: Query<'w, 's, (Option<&'static Name>, Option<&'static EntityId>)>,
-    /// Which ships a station keeps off its last free port.
+    /// Which port a station keeps from a ship.
     admission: DockAdmission<'w, 's>,
     /// The player's ship, with the arm and the margin its own DOCK legs keep:
-    /// the hull whose corridor an AI berth leaves clear.
+    /// the hull whose corridor into the kept port an AI berth leaves clear.
     players: Query<
         'w,
         's,
@@ -321,92 +321,92 @@ impl DockCorridors<'_, '_> {
         })
     }
 
+    /// Whether `ship` has a free pair of ports to `station` it may take
+    /// ([`Self::may_take`]) whose corridor is clear now ([`Self::plan`] with
+    /// `clearance`, field bodies' paths aside): a pair its DOCK approach can
+    /// select. `false` with no free pair.
+    pub fn has_clear_pair(&self, ship: Entity, station: Entity, clearance: f32) -> bool {
+        self.ports
+            .ranked_pairs(ship, station)
+            .iter()
+            .any(|pair| self.may_take(pair) && self.plan(ship, pair, clearance, &[]).is_ok())
+    }
+
     /// Whether `station` keeps `ship` off every free pair of ports between
-    /// them, their corridors aside: `ship` is kept off the station's last free
-    /// port ([`DockAdmission::kept_off_last_port`]), and docked at any free
-    /// port it would block the last free port the player can reach. Its DOCK
-    /// approach then waits, as on held ports. `false` with no free pair.
+    /// them, their corridors aside: no pair passes [`Self::may_take`]. Its
+    /// DOCK approach then waits, as on held ports. `false` with no free pair.
     pub fn keeps_off_every_pair(&self, ship: Entity, station: Entity) -> bool {
         let pairs = self.ports.ranked_pairs(ship, station);
         !pairs.is_empty() && pairs.iter().all(|pair| !self.may_take(pair))
     }
 
     /// Whether `pair.first_ship` may take `pair`: always, unless its station
-    /// keeps it off the last free port ([`DockAdmission::kept_off_last_port`]);
-    /// then only while the berth leaves the player a port it can reach
-    /// ([`Self::leaves_player_a_port`]).
+    /// keeps a port from it ([`DockAdmission::kept_port`]); then only at
+    /// another port, and only where its berth stays clear of the kept port's
+    /// corridor ([`Self::blocks_kept_port`]).
     pub(super) fn may_take(&self, pair: &DockingPair) -> bool {
-        !self
-            .admission
-            .kept_off_last_port(pair.first_ship, pair.second_ship)
-            || self.leaves_player_a_port(pair)
+        let Some(kept) = self.admission.kept_port(pair.first_ship, pair.second_ship) else {
+            return true;
+        };
+        kept != pair.second_section && !self.blocks_kept_port(pair, kept)
     }
 
-    /// Whether `pair.first_ship`, docked on `pair`, leaves its station a free
-    /// port the player's ship can reach: another free station port whose DOCK
-    /// corridor, for the player's hull from one of its live ports, meets
-    /// nothing in the world now and stays clear of the berth `pair` holds
-    /// ([`Self::berth_volume`]). The corridor is the sweep the player's own
-    /// approach casts ([`Self::plan`]), with the player's clearance, the hull
-    /// arm and avoid margin its legs keep. The field forecast is left out: a
-    /// body passing the station clears the corridor again.
+    /// Whether `pair.first_ship`, docked on `pair`, stands in the DOCK
+    /// corridor of the station's port `kept` for the player's hull from any
+    /// of its live ports ([`Self::berth_volume`] against the sweep). The
+    /// corridor is the one the player's own approach casts ([`Self::plan`]),
+    /// with the player's clearance, the hull arm and the avoid margin its
+    /// legs keep. Only the berth is judged: what else stands in the corridor
+    /// is the station's layout ([`DesignPort::blocked_by`]) or passes.
     ///
-    /// With no other free port it leaves none. With no player ship, or one
-    /// with no live docking port, every other free port counts: there is no
-    /// hull to keep a corridor for. A berth, a player hull or a station
-    /// that cannot be measured leaves none, so the ship waits.
+    /// With no player ship, or one with no live docking port, it blocks
+    /// nothing: there is no hull to keep a corridor for. A berth, a player
+    /// hull or a station that cannot be measured blocks it, so the ship
+    /// waits.
     ///
     /// # Panics
     ///
     /// On more than one player ship.
-    pub(super) fn leaves_player_a_port(&self, pair: &DockingPair) -> bool {
+    pub(super) fn blocks_kept_port(&self, pair: &DockingPair, kept: Entity) -> bool {
         let station = pair.second_ship;
-        let others: Vec<(Entity, DockingEnvelope)> = self
-            .ports
-            .free_ports(station)
-            .filter(|(port, _)| *port != pair.second_section)
-            .collect();
-        if others.is_empty() {
-            return false;
-        }
         let (player, arm, margin) = match self.players.single() {
             Ok(player) => player,
-            Err(QuerySingleError::NoEntities(_)) => return true,
+            Err(QuerySingleError::NoEntities(_)) => return false,
             Err(QuerySingleError::MultipleEntities(_)) => {
-                panic!("DockCorridors::leaves_player_a_port: more than one player ship")
+                panic!("DockCorridors::blocks_kept_port: more than one player ship")
             }
         };
         let player_ports: Vec<(Entity, DockingEnvelope)> = self.ports.live_ports(player).collect();
         if player_ports.is_empty() {
-            return true;
-        }
-        let (Some(bubble), Some((berth, berth_at, berth_turn))) =
-            (self.bubble(station), self.berth_volume(pair))
-        else {
             return false;
+        }
+        let (Some(bubble), Some((berth, berth_at, berth_turn)), Some(kept_pose)) = (
+            self.bubble(station),
+            self.berth_volume(pair),
+            self.ports.pose(kept, station),
+        ) else {
+            return true;
+        };
+        let Some(kept_envelope) = self
+            .ports
+            .live_ports(station)
+            .find_map(|(port, envelope)| (port == kept).then_some(envelope))
+        else {
+            return true;
         };
         let clearance =
             arm.map_or(0.0, |arm| **arm) + resolved_avoid_margin(margin, &self.settings);
-        others.iter().any(|&(port, envelope)| {
-            let Some(station_port) = self.ports.pose(port, station) else {
-                return false;
+        player_ports.iter().any(|&(own, own_envelope)| {
+            let Some(hull) = self
+                .ports
+                .pose(own, player)
+                .and_then(|own| self.port_envelope(player, own))
+            else {
+                return true;
             };
-            player_ports.iter().any(|&(own, own_envelope)| {
-                let Some(hull) = self
-                    .ports
-                    .pose(own, player)
-                    .and_then(|own| self.port_envelope(player, own))
-                else {
-                    return false;
-                };
-                let gap = dock_berth_gap(own_envelope.strictest(envelope));
-                corridor_sweep(station_port, bubble, clearance, &hull, gap).is_some_and(|sweep| {
-                    !sweep.meets(&berth, berth_at, berth_turn)
-                        && self
-                            .cast(&sweep, &[player, pair.first_ship], port)
-                            .is_none()
-                })
-            })
+            let gap = dock_berth_gap(own_envelope.strictest(kept_envelope));
+            corridor_sweep(kept_pose, bubble, clearance, &hull, gap)
+                .is_none_or(|sweep| sweep.meets(&berth, berth_at, berth_turn))
         })
     }
 

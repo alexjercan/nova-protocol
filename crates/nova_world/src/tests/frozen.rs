@@ -1535,8 +1535,8 @@ fn a_save_refuses_a_dock_the_observer_is_not_in() {
 /// clearances are shrunk to 5 m so the two bodies' spheres (sum 10 m) stay
 /// clear of each other at the 15 m root separation `validate` demands
 /// (margin 0); the docking envelope never looks at clearance, it measures
-/// the port faces. The visitor flies an AI crew, which never takes a
-/// station's last free port: the spare is that port.
+/// the port faces. The visitor flies an AI crew, which never takes the port
+/// a station keeps for the player: the spare is that port.
 fn station_dock_home(input: SectorGenerationInput) -> SectorManifest {
     let centre = input.coord.centre(input.geometry.sector_edge);
     let mut manifest = empty(input.coord, Vec::new());
@@ -1555,6 +1555,7 @@ fn station_dock_home(input: SectorGenerationInput) -> SectorManifest {
         rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
         source: SectionSource::prototype(TEST_DOCKING_SECTION_ID),
     });
+    design.kept_port = "spare".into();
     manifest.stations.push(dock);
     let mut visitor = ship(
         sector_id(input.coord, "ship", 0),

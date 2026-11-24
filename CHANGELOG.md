@@ -42,7 +42,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - RCS input with Shift held now ends a MATCH and flies at once: a wheel step or a deliberate mouse move, not a settling hand. Before, the mouse did nothing until MATCH ended or Shift + X again.
 - A ship with no live flight computer, undocked, now settles its tumble: the spin halves every 8 s, under the 5 deg/s dock limit in about 30 s. Its drift stays. Before, a wreck kept its spin.
 - The 5 m/s dock limit is now measured between the two port faces, spin included. Before, it compared the hull centres, so a port a turning hull swung could dock too fast.
-- Generated stations have two more docking ports: 4 in the first ring, up to 10 far out. Hulls for sale leave 2 free, and an AI ship never takes the last one, so you can always dock.
+- Generated stations have 2 more docking ports, 4 in the first ring and up to 10 far out, none set inward. One is kept for you: no AI ship docks there or blocks it, and a new game starts docked at it.
 
 ### Combat & Weapons
 
@@ -75,6 +75,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Recipes are content: `Recipe((id, inputs, output, duration_secs, site))`, with `site: Ship` or `Station(fee_cr: n, advancement: a)`. The item `refine` field is gone.
 - Consumables are content: `Consumable((item, effect))`, effect `Repair`. Lint refuses bad numbers, an unknown or engine item, and a duplicate item.
 - **(breaking)** Station designs need `advancement` in [0, 1]. A station runs a Station recipe only at or above its `advancement`; lint refuses ammo below the weapons that fire it.
+- **(breaking)** Station designs need `kept_port`: the id of the Docking section kept for the player. No AI ship docks there or in its DOCK corridor; lint refuses an id that is no Docking section.
 - **(breaking)** The station service `Refine` is now `Craft`, and the `OnCreditsChanged` cause `Refine` is now `Craft`: one per party for each Station recipe batch.
 - New content kind `Encounter`: `id`, `weight`, `player` (`Any` or `Armed`) and `kind` (`Hail` with `job` and `line`, `Ambush` or `Derelict`). A mod adds one or replaces a base one by id.
 - A job hailed in space fires no job events: `OnJobAccepted`, `OnJobDone`, `OnJobHandedIn` and `OnJobDropped` follow station board and `PostJob` jobs only.

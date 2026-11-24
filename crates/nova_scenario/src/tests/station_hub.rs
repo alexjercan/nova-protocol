@@ -116,6 +116,7 @@ fn station_design() -> StationDesign {
         storage_cap_g: 0,
         stock: ShipInventoryStock::default(),
         credits: 100,
+        kept_port: "west".to_string(),
     }
 }
 

@@ -13,9 +13,12 @@
 //! [`park_pending_hulls`] spawns them once the station's ports are live: a
 //! hull for sale at the first free station port where one of its own ports
 //! lets it stand clear of the station, plating included
-//! ([`parked_hull_clear_pose`]), [`STATION_FREE_PORTS`] ports always kept
-//! free (at the starting station, one of them the berth the fresh player ship
-//! takes, [`outward_berth`]), a thawed docked hull where it froze relative to the
+//! ([`parked_hull_clear_pose`]), never at the port the station keeps for the
+//! player ([`StationKeptPort`]) nor where it would stand in that port's DOCK
+//! corridor ([`DesignPort::blocked_by`]), with [`STATION_FREE_PORTS`] ports
+//! always free, the kept port one of them (at the starting station, the
+//! berth the fresh player ship takes, [`outward_berth`]), a thawed docked
+//! hull where it froze relative to the
 //! station, every new escort for hire on a line through the station
 //! ([`hire_offer_offsets`]) and every thawed one where it froze, moving as
 //! it froze relative to the station.
@@ -306,16 +309,18 @@ fn resolve_hull(
 
 /// Park every station's pending hulls once its sections are live: a hull
 /// for sale, in catalogue order, at the first free station port in design
-/// order where one of its docking ports, tried in design order, lets it
-/// stand clear of the station, of the hulls parked before it and of the
-/// other free ports' approach lanes, plating included
-/// ([`parked_hull_clear_pose`]), while two ports are still free, so one
-/// stays free for the player; a hull that fits nowhere is dropped with a
-/// warning. At the session's starting station new offers park round the
-/// fresh player ship: the berth it will take ([`outward_berth`], with
-/// nothing parked) is that port, out of the free ones, and its envelope
-/// stands in every sale's way, so `berth_at_station` finds the same berth
-/// once the sales are docked. A thawed docked hull parks where it froze relative to the
+/// order but the kept one ([`StationKeptPort`]) where one of its docking
+/// ports, tried in design order, lets it stand clear of the station and of
+/// the hulls parked before it, plating included ([`parked_hull_clear_pose`]),
+/// and where, docked by that port, it stands clear of the kept port's DOCK
+/// corridor for its own hull ([`DesignPort::blocked_by`]), while one port
+/// besides the kept one is still free ([`STATION_FREE_PORTS`]); a hull that
+/// fits nowhere is dropped with a warning. At the session's starting station
+/// new offers park round the fresh player ship: the berth it will take is
+/// the kept port ([`outward_berth`] with every other port taken and nothing
+/// parked), and its envelope stands in every sale's way, so
+/// `berth_at_station` finds the same berth once the sales are docked. A
+/// thawed docked hull parks where it froze relative to the
 /// station, moving as the station moves. A thawed escort for hire coasts
 /// where it froze relative to the station, moving as it froze relative to
 /// it; a new escort for hire coasts where [`hire_offer_place`] puts it.
@@ -327,11 +332,13 @@ fn resolve_hull(
 ///
 /// On new offers beside thawed hulls (a thawed station carries no new
 /// offers), on an offer whose design does not resolve or a hull for sale
-/// with no docking port, and at the starting station on a session start role
-/// whose hull is not in the loaded content.
+/// with no docking port, on a hull for sale at a station that keeps no port
+/// or whose kept port names no docking section (the station spawn inserts
+/// it from a linted design), and at the starting station on a session start
+/// role whose hull is not in the loaded content.
 #[expect(
     clippy::type_complexity,
-    reason = "the station's pending list, id, pose, motion, design and skin in one query"
+    reason = "the station's pending list, id, pose, motion, design, skin and kept port"
 )]
 fn park_pending_hulls(
     mut commands: Commands,
@@ -348,6 +355,7 @@ fn park_pending_hulls(
         Option<&AngularVelocity>,
         Option<&ShipDesignSections>,
         Option<&ShipSkin>,
+        Option<&StationKeptPort>,
     )>,
     q_wells: Query<(&Transform, &GravityWell)>,
     gravity: Res<GravitySettings>,
@@ -358,7 +366,7 @@ fn park_pending_hulls(
         .iter()
         .map(|(transform, well)| (transform.translation, well.clone()))
         .collect();
-    for (station, pending, id, transform, velocity, spin, design, skin) in &q_stations {
+    for (station, pending, id, transform, velocity, spin, design, skin, kept) in &q_stations {
         // The section spawn has yet to run.
         let Some(design) = design else {
             continue;
@@ -371,9 +379,33 @@ fn park_pending_hulls(
         });
         let velocity = velocity.copied().unwrap_or_default();
         let spin = spin.copied().unwrap_or_default();
+        let docking = |index: usize| design.0[index].config.kind.class() == SectionClass::Docking;
+        let sales = pending.0.iter().any(|hull| {
+            matches!(hull, PendingParkedHull::Offer(offer) if offer.terms == HullOfferType::Sale)
+        });
+        // Only a station with a sale to park reads its kept port.
+        let kept = sales.then(|| {
+            let kept = kept.unwrap_or_else(|| {
+                panic!("park_pending_hulls: station {station:?} parks hulls for sale but keeps no port")
+            });
+            (0..design.0.len())
+                .find(|&index| docking(index) && design.0[index].id == kept.0)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "park_pending_hulls: station {station:?} keeps port '{}', which is no \
+                         docking section of its design",
+                        kept.0
+                    )
+                })
+        });
         let mut free: Vec<usize> = (0..design.0.len())
-            .filter(|&index| design.0[index].config.kind.class() == SectionClass::Docking)
+            .filter(|&index| docking(index) && Some(index) != kept)
             .collect();
+        let kept_port = kept.map(|kept| {
+            let section = &design.0[kept];
+            DesignPort::of(kept, section.position, section.rotation, &section.config)
+                .expect("the kept port is a docking section")
+        });
         let offers = pending
             .0
             .iter()
@@ -396,7 +428,6 @@ fn park_pending_hulls(
         // What a sale must stand clear of besides the station: the hulls
         // parked before it and, at the starting station, the player ship.
         let mut parked: Vec<PlacedSectionCollider> = Vec::new();
-        let mut reserved = 0;
         // Derived on the first sale: a clad station's envelope is its whole
         // skin, and every sale tries it at every free port.
         let mut station_envelope: Option<Vec<PlacedSectionCollider>> = None;
@@ -419,15 +450,17 @@ fn park_pending_hulls(
                 &game_designs,
                 &game_sections,
             );
-            match outward_berth(&design.0, station_skin, &ship, ship_skin, &[], &[], &[]) {
-                Some((berth, _, at, turn)) => {
-                    free.retain(|&port| port != berth);
-                    reserved = 1;
+            let taken: Vec<usize> = (0..design.0.len())
+                .filter(|&index| Some(index) != kept)
+                .collect();
+            match outward_berth(&design.0, station_skin, &ship, ship_skin, &taken, &[], &[]) {
+                Some((_, _, at, turn)) => {
                     parked.extend(design_envelope(&ship, ship_skin, (at, turn)));
                 }
                 None => error!(
                     "park_pending_hulls: the player ship '{hull}' stands clear of starting \
-                     station {station:?} at no port; its hulls park with no berth kept for it"
+                     station {station:?} at no kept port; its hulls park with no berth kept \
+                     for it"
                 ),
             }
         }
@@ -465,9 +498,8 @@ fn park_pending_hulls(
                     ));
                 }
                 PendingParkedHull::Offer(offer) => {
-                    // The player ship's berth is one of the ports the rule
-                    // keeps.
-                    if free.len() + reserved <= STATION_FREE_PORTS {
+                    // The kept port is one of the free ones.
+                    if free.len() < STATION_FREE_PORTS {
                         warn!(
                             "park_pending_hulls: station {station:?} keeps its {STATION_FREE_PORTS} \
                              free ports; '{}' is not parked",
@@ -496,30 +528,46 @@ fn park_pending_hulls(
                     });
                     let hull_envelope =
                         design_envelope(&sections, hull_skin, (Vec3::ZERO, Quat::IDENTITY));
-                    let fit = free.iter().enumerate().find_map(|(slot, &berth)| {
-                        let mut obstacles = parked.clone();
-                        obstacles.extend(
-                            free.iter()
-                                .filter(|&&other| other != berth)
-                                .map(|&other| approach_lane(&design.0[other])),
-                        );
-                        ports.iter().find_map(|&port| {
-                            parked_hull_clear_pose(
-                                &design.0,
-                                station_envelope,
+                    let kept_port = kept_port.expect("a station with a sale keeps a port");
+                    let free_ports: Vec<DesignPort> = free
+                        .iter()
+                        .map(|&berth| {
+                            let section = &design.0[berth];
+                            DesignPort::of(
                                 berth,
-                                &sections,
-                                &hull_envelope,
-                                port,
-                                &obstacles,
+                                section.position,
+                                section.rotation,
+                                &section.config,
                             )
-                            .map(|pose| (slot, pose))
+                            .expect("a free port is a docking section")
                         })
-                    });
+                        .collect();
+                    let fit = free_ports
+                        .iter()
+                        .enumerate()
+                        .find_map(|(slot, berth_port)| {
+                            let berth = berth_port.index;
+                            ports.iter().find_map(|&port| {
+                                let extent = PortExtent::of_design(&sections, hull_skin, port)?;
+                                if kept_port.blocked_by(berth_port, &extent) {
+                                    return None;
+                                }
+                                parked_hull_clear_pose(
+                                    &design.0,
+                                    station_envelope,
+                                    berth,
+                                    &sections,
+                                    &hull_envelope,
+                                    port,
+                                    &parked,
+                                )
+                                .map(|pose| (slot, pose))
+                            })
+                        });
                     let Some((slot, (at, turn))) = fit else {
                         warn!(
                             "park_pending_hulls: hull '{}' fits at no free port of station \
-                             {station:?}; it is not parked",
+                             {station:?} clear of its kept port's corridor; it is not parked",
                             offer.name
                         );
                         continue;
@@ -676,18 +724,6 @@ fn hire_offer_place(
                 velocity + spin.cross(arm),
             )
         }
-    }
-}
-
-/// The lane a ship docks along at a free station port: the three cells
-/// straight out from its face, one cell wide, in the station root's frame.
-fn approach_lane(port: &DesignSection) -> PlacedSectionCollider {
-    PlacedSectionCollider {
-        position: port.position + port.rotation * Vec3::new(0.0, 0.0, -2.0),
-        rotation: port.rotation,
-        collider: SectionCollider::Cuboid {
-            size: Vec3::new(1.0, 1.0, 3.0),
-        },
     }
 }
 

@@ -55,6 +55,7 @@ capability set) off it.
             storage_cap_g: 50000,
             stock: {"HullPlate": 4},
             credits: 1000,
+            kept_port: "collar",
         ),
     )),
 ]
@@ -68,7 +69,7 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 | `id` | string | what a spawn names this design by. A mod reusing a base id REPLACES that station everywhere |
 | `name` | string | the name a picker shows. A parked station is named by the scenario object that placed it |
 | `about` | string | what this station is, for a reader |
-| `design` | station | the station itself: the six fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
+| `design` | station | the station itself: the eight fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
 | `hull` | design | the same fields a [ship design](../ships/#the-design) takes: `sections`, `integrity`, `presentation`. It must hold a `Docking` section and a `Controller` section and no `Thruster` section, and author `integrity.collapse_threshold`: the share of its hull a station collapses at, see below |
 | `services` | list | what a docked ship may do here, from the closed set `Rebuild`, `Refit`, `Trade`, `Storage`, `Craft`, `Jobs`, `Roster`. At least one |
 | `builds` | list | the section prototype ids this station crafts, each listed once. Nonempty exactly when `services` lists `Refit` or `Rebuild`, empty otherwise |
@@ -76,6 +77,7 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 | `storage_cap_g` | whole number | how many grams the station's storage takes. Above zero exactly when `services` lists `Storage` |
 | `stock` | stock | what the hull's own hold opens with, in the [stock format](../objects/#inventory). It must fit the hull's hold (100 kg per hull section) |
 | `credits` | whole number | the credits the station trades with at spawn |
+| `kept_port` | string | the id of the hull's `Docking` section the station keeps for the player. No AI ship docks there, or where its hull would stand in that port's DOCK corridor, so the player always finds a way in. Lint refuses an id that names no `Docking` section |
 
 The `Docking` section is what a ship docks to. The `Controller` section is
 what levels the station, see below.
@@ -272,10 +274,12 @@ and each keeps its binding and its health across a freeze and thaw.
 ## Buy a hull
 
 A living station that a generated world places sells one whole hull per
-docking port but two, so two ports are always free: a visiting AI ship may
-take one, never the last, which stays the player's. A hull
-that fits at no free port without touching the station or another parked
-hull is not offered. The world lays them out for the station's civilization
+docking port but two, so two ports are always free: the kept port, which
+stays the player's, and one a visiting AI ship may take. No hull for sale
+parks at the kept port or where it would stand in that port's DOCK corridor,
+and a fresh start docks you at the kept port. A hull that fits at no free
+port that way without touching the station or another parked hull is not
+offered. The world lays them out for the station's civilization
 from the world seed and the station's id, so a station sells the same list on
 every visit and keeps it across a save. Each hull's roles follow what the
 civilization can build, and its size grows with the civilization's
@@ -463,6 +467,15 @@ every cell.
 | credits | 10000 | 40000 |
 | opening stock, share of the hold, at least | 4% | 8% |
 | parts floor | one recipe of each built part | one recipe of each built part |
+
+One port is the kept port. It opens on a level face, and every other port
+opens on another face, the far one first, where the largest hull the
+station's civilization sends, docked broadside, stands clear of the kept
+port's DOCK corridor. That hull's swept radius about its port grows from
+145 m at `a` 0 to 604 m at `a` 1. Every port also opens only where nothing
+of the station, no rim, deck, turret or hull plate, stands in that hull's
+way in: no port sits in a recess. A layout that breaks either rule is drawn
+again.
 
 Every generated station offers Rebuild, Refit, Trade, Storage and Jobs, and
 Craft when its civilization's advancement is 0.25 or more. Its stock

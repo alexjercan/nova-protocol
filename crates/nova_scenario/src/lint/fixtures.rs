@@ -133,6 +133,7 @@ pub(crate) fn stations(ids: &[&str]) -> KnownStationDesigns {
                 storage_cap_g: 0,
                 stock: ShipInventoryStock::default(),
                 credits: 0,
+                kept_port: "hull".to_string(),
             },
         })
         .collect();

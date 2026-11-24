@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use bevy::math::{Quat, Vec3};
 use nova_authoring::{
     generation::{
         build_consumables, build_items, build_palettes, build_section_catalog, build_styles,
@@ -18,15 +19,16 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
-    ShipDesignSource,
+    ShipDesign, ShipDesignSource,
 };
 use nova_ship::prelude::{
-    section_swap_family, GameSections, GameStyles, BASIC_CONTROLLER_SECTION_ID,
-    DOCKING_PORT_SECTION_ID, RAILGUN_LANCE_SECTION_ID, TORPEDO_SECTION_ID,
+    design_envelope, section_swap_family, DesignPort, DesignSection, GameSections, GameStyles,
+    BASIC_CONTROLLER_SECTION_ID, DOCKING_PORT_SECTION_ID, RAILGUN_LANCE_SECTION_ID,
+    TORPEDO_SECTION_ID,
 };
 use nova_world_base::prelude::{
-    generate_station, generated_station, station_ceiling, Civilization, CivilizationStatusType,
-    ShipPartSnapshot, StationArchetypeType, StationLayoutRequest,
+    generate_station, generated_station, station_ceiling, station_visitor, Civilization,
+    CivilizationStatusType, ShipPartSnapshot, StationArchetypeType, StationLayoutRequest,
 };
 
 /// The civilizations every sweep builds for. The first knew no structural
@@ -443,9 +445,12 @@ fn generated_stations_build_second_tier_sections_that_swap_for_their_base() {
 
 /// The station layout sweep: every archetype for twelve civilizations at
 /// the ring-1 advancements and every band past them, over sixteen seeds,
-/// lays out from the base parts with its `4 + floor(6a)` ports. Prints the
-/// failures and the redraws (layouts that needed more than one attempt) per
-/// archetype. Heavy; run it by name when the port or turret rule changes.
+/// lays out from the base parts with its `4 + floor(6a)` ports, a kept
+/// port that the largest visitor of its band ([`station_visitor`]) docked at
+/// any other port never blocks, and every port's DOCK corridor for that
+/// visitor clear of the station's own hull and skin. Prints the failures and
+/// the redraws (layouts that needed more than one attempt) per archetype.
+/// Heavy; run it by name when the port or turret rule changes.
 #[test]
 #[ignore = "heavy: about 7,000 station layouts"]
 fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
@@ -485,6 +490,30 @@ fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
                                 4 + (6.0 * advancement).floor() as usize,
                                 "{id}, {archetype}, advancement {advancement}, seed {seed}"
                             );
+                            let sections = design_sections(&parts, &layout.design);
+                            let ports = DesignPort::all(&sections);
+                            let kept = ports
+                                .iter()
+                                .find(|port| sections[port.index].id == layout.kept_port)
+                                .unwrap_or_else(|| {
+                                    panic!("{id}, {archetype}, {advancement}, {seed}: no kept port")
+                                });
+                            let visitor = station_visitor(advancement);
+                            let envelope =
+                                design_envelope(&sections, true, (Vec3::ZERO, Quat::IDENTITY));
+                            for berth in &ports {
+                                let other = &sections[berth.index].id;
+                                assert!(
+                                    *other == layout.kept_port || !kept.blocked_by(berth, &visitor),
+                                    "{id}, {archetype}, advancement {advancement}, seed {seed}: a \
+                                     visitor at '{other}' blocks the kept port"
+                                );
+                                assert!(
+                                    !berth.meets_own_hull(&visitor, &envelope),
+                                    "{id}, {archetype}, advancement {advancement}, seed {seed}: \
+                                     the DOCK corridor of '{other}' meets the station"
+                                );
+                            }
                             entry.2 += u32::from(layout.attempt > 0);
                             entry.3 += layout.attempt + 1;
                         }
@@ -509,4 +538,24 @@ fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
     }
     println!("sweep failures: {}", failures.len());
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// The sections of a generated `design`, each standing as its snapshot part.
+fn design_sections(parts: &ShipPartSnapshot, design: &ShipDesign) -> Vec<DesignSection> {
+    design
+        .sections
+        .iter()
+        .map(|section| DesignSection {
+            id: section.id.clone(),
+            position: section.position,
+            rotation: section.rotation,
+            config: parts
+                .parts()
+                .iter()
+                .find(|part| part.id() == section.source.prototype_id())
+                .expect("a layout section names a snapshot part")
+                .config
+                .clone(),
+        })
+        .collect()
 }

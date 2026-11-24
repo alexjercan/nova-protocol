@@ -231,6 +231,7 @@ fn station(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorSta
         storage_cap_g: 0,
         stock: ShipInventoryStock::default(),
         credits: 0,
+        kept_port: "hull".to_string(),
     };
     SectorStation {
         id,
