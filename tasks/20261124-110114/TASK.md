@@ -50,5 +50,8 @@ directions. Pairs with the owned station task `20261124-110113`.
   lavapipe run cannot isolate the sensor pass.
 
 ## Open decisions (page, Owner decisions)
-- 5 AI miner ore (rec: straight to its hold), 6 hire terms (rec: wage
-  contract), 11 sensor mitigation (rec: non-combatant workers skip).
+- 5 AI miner ore (rec: straight to its hold), 6 hire terms (rec: job fee
+  per escort shift from player credits, Repeat for more), 11 sensor
+  mitigation (rec: non-combatant workers skip).
+- Worker cost follows the owner's 2026-11-24 job-fee rule recorded in
+  `20261124-110113` (Decisions): a fee per run, no hourly wage.

@@ -166,11 +166,13 @@ svg.chart .lbl { font: 600 11px var(--mono); fill: var(--ink-lit); }
 svg.chart .net { stroke: var(--ink-hi); stroke-width: 2; fill: none; }
 svg.chart .inc { stroke: var(--nav); stroke-width: 2; fill: none; }
 svg.chart .cost { stroke: var(--danger); stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+svg.chart .steady { stroke: var(--ink-hi); stroke-width: 2; fill: none; stroke-dasharray: 2 3; }
 svg.chart .now { fill: var(--bg); stroke: var(--ink-lit); stroke-width: 2; }
 svg.chart .hit { fill: transparent; }
 .legend .k.net { background: var(--ink-hi); height: 3px; vertical-align: 3px; }
 .legend .k.inc { background: var(--nav); height: 3px; vertical-align: 3px; }
 .legend .k.cost { border-top: 3px dashed var(--danger); height: 0; vertical-align: 3px; }
+.legend .k.steady { border-top: 3px dotted var(--ink-hi); height: 0; vertical-align: 3px; }
 .tip { font: 12px var(--mono); color: var(--ink-lit); min-height: 1.5em; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s4); }
 .cols > * { min-width: 0; }
@@ -186,7 +188,7 @@ svg.chart .hit { fill: transparent; }
 
 <header>
   <h1>Nova Owned Stations</h1>
-  <p class="lead">One station economy for four tasks. Workers mine, trade and patrol for their station. An owned station pays them and its restock, and earns only what its markets can take. A Fleet tab runs it from anywhere.</p>
+  <p class="lead">One station economy for four tasks. Workers mine, trade and patrol for their station. An owned station's stock is free to its owner; the only cost is a job fee, paid once per run. It earns only what its markets can take. One Management tab, which replaces the Station tab, runs it from anywhere.</p>
   <ul class="chips">
     <li>Status <b>Proposed</b></li>
     <li>Tasks <b>110113 110114 110115 110116</b></li>
@@ -195,6 +197,15 @@ svg.chart .hit { fill: transparent; }
     <li>Built <b>Nothing</b></li>
   </ul>
   <p class="note">Design pass, 2026-11-24. Every rate in the money model is provisional and not measured; the model shows the shape, not the balance. 1 engine unit = 10 m = one cell. "cr/h" is credits per hour of play on the <code>WorldClock</code>.</p>
+  <div class="spike"><b>OWNER CHANGES 2026-11-24</b>
+    <ul class="plain">
+      <li>Owned station stock is free to the owner: crafting inputs, goods taken into the ship, production. Buy at bid goes for owned stations.</li>
+      <li>The only cost is a job fee, paid once when a job starts. A job is one run: one mining load, one trade trip or one patrol shift.</li>
+      <li>Repeat queues the same run again and pays the fee again for each run. A short balance stops the next run from starting.</li>
+      <li>No hourly wages, no restock fee, no unpaid state, no stand-down. Workers restock: miners bring ore, traders buy the KEEP shortfall.</li>
+      <li>One tab replaces Station and Fleet. It lists owned stations and ships; the docked station is pinned on top, owned or not. Name: decision 9.</li>
+    </ul>
+  </div>
 </header>
 
 <section id="verdict" aria-labelledby="h-verdict">
@@ -203,8 +214,9 @@ svg.chart .hit { fill: transparent; }
     <div class="scroll"><table class="mid-t">
       <thead><tr><th>Question</th><th>Proposal</th><th>Today</th></tr></thead>
       <tbody>
-        <tr><td>What does an owned station give?</td><td class="ok">STOCK + CREDITS</td><td>Nothing. "An owned station earns nothing" (<code>station_buy.rs:14</code>). Its hold drifts to target on thaw, both ways (<code>economy.rs:40-56</code>).</td></tr>
-        <tr><td>Is it an infinite money machine?</td><td class="ok">NO</td><td>Income per station is capped by market demand, not by worker count. Wages grow per worker. Net peaks, then falls (see Money flow).</td></tr>
+        <tr><td>What does an owned station give?</td><td class="ok">FREE STOCK + CREDITS</td><td>Nothing. "An owned station earns nothing" (<code>station_buy.rs:14</code>). Its hold drifts to target on thaw, both ways (<code>economy.rs:40-56</code>). The owner buys its stock at bid (<code>inventory.rs:976-992</code>).</td></tr>
+        <tr><td>What does the owner pay?</td><td class="mid">JOB FEE, ONCE PER RUN</td><td>No running cost exists. Hiring an escort costs 1.5 x hull, for good (<code>escort_hire.rs:21</code>).</td></tr>
+        <tr><td>Is it an infinite money machine?</td><td class="ok">NO</td><td>Income per station is capped by market demand, not by worker count. Every run pays its fee. With Repeat on, income is passive but has a ceiling (see Money flow).</td></tr>
         <tr><td>What runs off-screen?</td><td class="mid">LEDGER, SETTLED ON READ</td><td>Nothing frozen simulates (<code>nova_world/src/lib.rs:122</code>). Restock and credit refill catch up on thaw from <code>ThawedAfter</code> (<code>frozen.rs:518</code>).</td></tr>
         <tr><td>Do AI ships mine?</td><td class="bad">NEW</td><td>No AI mining exists. Industrial hulls carry beams (<code>ship_layout.rs:187</code>); only player input holds them (<code>input/player/mod.rs:167-169</code>).</td></tr>
         <tr><td>Do AI ships fly trade runs?</td><td class="mid">NEW</td><td>Only one-station visits: dock at the nearest station in 20 km, trade, dwell 60 s (<code>station_visits.rs:81-92</code>).</td></tr>
@@ -226,41 +238,51 @@ svg.chart .hit { fill: transparent; }
         <label>Patrols <output id="o-p">1</output><input type="range" id="i-p" min="0" max="6" value="1"></label>
         <label>Visitor ports <output id="o-v">1</output><input type="range" id="i-v" min="0" max="4" value="1"></label>
         <label>Markets in reach <output id="o-d">2</output><input type="range" id="i-d" min="0" max="4" value="2"></label>
-        <label>Wage %/h of hull <output id="o-w">2.0</output><input type="range" id="i-w" min="1" max="4" step="0.5" value="2"></label>
+        <label>Fee % of hull per run <output id="o-w">2.0</output><input type="range" id="i-w" min="0.5" max="6" step="0.5" value="2"></label>
+        <label>Goods cr per ore <output id="o-g">10</output><input type="range" id="i-g" min="1" max="20" value="10"></label>
       </div>
       <div class="tiles" aria-live="polite">
         <div class="tile"><span class="k">Goods made /h</span><span class="v" id="t-sup">-</span></div>
         <div class="tile"><span class="k">Sold /h</span><span class="v" id="t-inc">-</span></div>
-        <div class="tile"><span class="k">Wages + fee /h</span><span class="v" id="t-cost">-</span></div>
+        <div class="tile"><span class="k">Job fees /h</span><span class="v" id="t-cost">-</span></div>
         <div class="tile" id="tile-net"><span class="k">Net cr /h</span><span class="v" id="t-net">-</span></div>
+        <div class="tile" id="tile-full"><span class="k">Net, hold full</span><span class="v" id="t-nfull">-</span></div>
+        <div class="tile" id="tile-run"><span class="k">Mine run net</span><span class="v" id="t-run">-</span></div>
         <div class="tile"><span class="k">Hold full in</span><span class="v" id="t-full">-</span></div>
         <div class="tile"><span class="k">Payback 55k</span><span class="v" id="t-pay">-</span></div>
       </div>
-      <div class="legend"><span class="li"><span class="k net"></span>Net cr/h</span><span class="li"><span class="k inc"></span>Sold cr/h (demand cap)</span><span class="li"><span class="k cost"></span>Wages + restock fee</span><span class="li">x: miners, others as set</span></div>
-      <div class="scroll"><svg class="chart" id="chart" viewBox="0 0 760 300" role="img" aria-label="Net credits per hour against miner count"></svg></div>
+      <div class="legend"><span class="li"><span class="k net"></span>Net cr/h, hold filling</span><span class="li"><span class="k steady"></span>Net cr/h, hold full</span><span class="li"><span class="k inc"></span>Sold cr/h (demand cap)</span><span class="li"><span class="k cost"></span>Job fees, every Repeat run</span><span class="li">x: miners, others as set</span></div>
+      <div class="scroll"><svg class="chart" id="chart" viewBox="0 0 760 300" role="img" aria-label="Net credits per hour against miner count, with every worker on Repeat"></svg></div>
       <div class="tip" id="tip">Hover the chart for a value.</div>
     </div>
-    <div class="scroll"><table class="mid-t">
-      <thead><tr><th>Scale</th><th>M / T / P</th><th>Made /h</th><th>Sold /h</th><th>Wages + fee /h</th><th>Net /h</th><th>Hold full</th></tr></thead>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Scale</th><th>M / T / P</th><th>Ore cr</th><th>Made /h</th><th>Sold /h</th><th>Job fees /h</th><th>Net /h</th><th>Net, hold full</th><th>Hold full</th></tr></thead>
       <tbody>
-        <tr><td>Bought, no workers</td><td class="n">0 / 0 / 0</td><td class="n">0</td><td class="n">0</td><td class="n">300</td><td class="n bad">-300</td><td class="n">-</td></tr>
-        <tr><td>One miner</td><td class="n">1 / 0 / 0</td><td class="n">2,400</td><td class="n">480</td><td class="n">420</td><td class="n mid">+60</td><td class="n">10.4 h</td></tr>
-        <tr><td>Inherited fleet (a = 0.5)</td><td class="n">2 / 1 / 1</td><td class="n">4,800</td><td class="n">4,480</td><td class="n">900</td><td class="n ok">+3,580</td><td class="n">62 h</td></tr>
-        <tr><td>More miners</td><td class="n">8 / 1 / 1</td><td class="n">19,200</td><td class="n">4,480</td><td class="n">1,620</td><td class="n ok">+2,860</td><td class="n">1.4 h</td></tr>
-        <tr><td>More traders</td><td class="n">4 / 4 / 1</td><td class="n">9,600</td><td class="n">4,480</td><td class="n">1,620</td><td class="n ok">+2,860</td><td class="n">3.9 h</td></tr>
-        <tr><td>Bloated</td><td class="n">16 / 8 / 4</td><td class="n">38,400</td><td class="n">4,480</td><td class="n">4,300</td><td class="n mid">+180</td><td class="n">0.6 h</td></tr>
-        <tr><td>Over the edge</td><td class="n">24 / 10 / 6</td><td class="n">57,600</td><td class="n">4,480</td><td class="n">5,980</td><td class="n bad">-1,500</td><td class="n">0.4 h</td></tr>
-        <tr class="group"><td colspan="7">Expansion</td></tr>
-        <tr><td>Three stations, far apart</td><td class="n">3 x (2 / 1 / 1)</td><td class="n">14,400</td><td class="n">13,440</td><td class="n">2,700</td><td class="n ok">+10,740</td><td class="n">62 h</td></tr>
-        <tr><td>Three stations, one shared market pair</td><td class="n">3 x (2 / 1 / 1)</td><td class="n">14,400</td><td class="n">5,440</td><td class="n">2,700</td><td class="n mid">+2,740</td><td class="n">-</td></tr>
+        <tr><td>Bought, no runs</td><td class="n">0 / 0 / 0</td><td class="n">10</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">-</td></tr>
+        <tr><td>One miner</td><td class="n">1 / 0 / 0</td><td class="n">10</td><td class="n">2,400</td><td class="n">480</td><td class="n">240</td><td class="n mid">+240</td><td class="n mid">+432</td><td class="n">10.4 h</td></tr>
+        <tr><td>Inherited fleet (a = 0.5)</td><td class="n">2 / 1 / 1</td><td class="n">10</td><td class="n">4,800</td><td class="n">4,480</td><td class="n">840</td><td class="n ok">+3,640</td><td class="n ok">+3,672</td><td class="n">62.5 h</td></tr>
+        <tr><td>More miners</td><td class="n">8 / 1 / 1</td><td class="n">10</td><td class="n">19,200</td><td class="n">4,480</td><td class="n">2,280</td><td class="n ok">+2,200</td><td class="n ok">+3,672</td><td class="n">1.4 h</td></tr>
+        <tr><td>More traders</td><td class="n">4 / 4 / 1</td><td class="n">10</td><td class="n">9,600</td><td class="n">4,480</td><td class="n">1,800</td><td class="n ok">+2,680</td><td class="n ok">+3,192</td><td class="n">3.9 h</td></tr>
+        <tr><td>Bloated</td><td class="n">16 / 8 / 4</td><td class="n">10</td><td class="n">38,400</td><td class="n">4,480</td><td class="n">5,920</td><td class="n bad">-1,440</td><td class="n ok">+1,952</td><td class="n">0.6 h</td></tr>
+        <tr><td>Over the edge</td><td class="n">24 / 10 / 6</td><td class="n">10</td><td class="n">57,600</td><td class="n">4,480</td><td class="n">8,560</td><td class="n bad">-4,080</td><td class="n ok">+1,232</td><td class="n">0.4 h</td></tr>
+        <tr class="group"><td colspan="9">Low-value runs: the fee eats the margin</td></tr>
+        <tr><td>Stone, miners only</td><td class="n">2 / 0 / 0</td><td class="n">1</td><td class="n">480</td><td class="n">48</td><td class="n">480</td><td class="n bad">-432</td><td class="n mid">0</td><td class="n">4.6 h</td></tr>
+        <tr><td>Stone, inherited fleet</td><td class="n">2 / 1 / 1</td><td class="n">1</td><td class="n">480</td><td class="n">448</td><td class="n">840</td><td class="n bad">-392</td><td class="n bad">-360</td><td class="n">62.5 h</td></tr>
+        <tr><td>Thin ore, inherited fleet</td><td class="n">2 / 1 / 1</td><td class="n">2</td><td class="n">960</td><td class="n">896</td><td class="n">840</td><td class="n mid">+56</td><td class="n mid">+88</td><td class="n">62.5 h</td></tr>
+        <tr class="group"><td colspan="9">Expansion</td></tr>
+        <tr><td>Three stations, far apart</td><td class="n">3 x (2 / 1 / 1)</td><td class="n">10</td><td class="n">14,400</td><td class="n">13,440</td><td class="n">2,520</td><td class="n ok">+10,920</td><td class="n ok">+11,016</td><td class="n">62.5 h</td></tr>
+        <tr><td>Three stations, one shared market pair</td><td class="n">3 x (2 / 1 / 1)</td><td class="n">10</td><td class="n">14,400</td><td class="n">5,440</td><td class="n">2,520</td><td class="n mid">+2,920</td><td class="n mid">+3,816</td><td class="n">6.7 h</td></tr>
       </tbody>
     </table></div>
-    <div class="verdict ok">Sold /h stops at <b>visitor ports x 480 + markets in reach x 2,000</b> whatever the fleet. Wages grow per worker. So net per station has a ceiling (here about 3,800 cr/h with 2 miners and 1 trader) and goes negative once wages and fee pass about 4,480 cr/h. Only more stations in new markets grow income, and each costs about 48-61k cr.</div>
+    <div class="verdict ok">Sold /h stops at <b>(visitor ports x 480 + markets in reach x 2,000) x ore cr / 10</b> whatever the fleet, and net can never pass it. Every run pays its fee once. So net per station has a ceiling: here <b>3,672 cr/h</b> with 2 miners, 1 trader and 1 patrol on Repeat. Extra miners pay fees only while the hold fills, then wait docked for free. Extra traders and patrols pay on every run. Repeat makes the income passive, but capped. Only more stations in new markets grow it, and each costs about 48-61k cr.</div>
     <details><summary>Show explanation</summary><div class="fold">
-      <p>Model, per station per play-hour. <b>Made</b> = miners x 240 ore x 10 cr (ore turned into goods by the station's production orders, valued at bid). <b>Sold</b> = min(made, visitor ports x 480) to visitors at the station, plus min(rest, traders x 7,200 carry, markets x 2,000 demand) by trade runs. <b>Cost</b> = wages (miner 6,000, trader 8,000, patrol 10,000 cr hull at the wage share) + a 300 cr/h restock fee. What is made and not sold fills the hold; a full hold stops deliveries and the miners stand idle, still paid.</p>
+      <p>Model, per station per play-hour, every worker on Repeat. A <b>mining run</b> is one load: 120 ore, until the worker's hold is full, then unload; 2 runs per hour. A <b>trade trip</b> carries up to 7,200 cr of goods; 1 per hour. A <b>patrol shift</b> is 1 h. <b>Made</b> = miners x 2 x 120 ore x ore cr (ore turned into goods by the station's production orders, valued at bid). <b>Sold</b> = min(made, visitor ports x 480) to visitors at the station, plus min(rest, traders x 7,200 carry, markets x 2,000 demand) by trade trips. The caps count goods, not credits: 48, 720 and 200 units, which is 480, 7,200 and 2,000 cr at 10 cr per unit. Cheaper ore moves the same units for fewer credits. <b>Job fees</b> = runs x fee share x the worker's hull price (miner 6,000, trader 8,000, patrol 10,000 cr): at 2 %, 120, 160 and 200 cr per run. There is no other cost.</p>
+      <p><b>Net /h</b> is the hold-filling phase: every Repeat run flies and pays. What is made and not sold fills the hold. Once the hold is full, a miner whose load does not fit waits docked and starts no new run, so it pays no fee. <b>Net, hold full</b> counts miner runs only as fast as the station sells their goods. Payback uses that rate.</p>
+      <p>Profit per run is sale value minus fee. A mining run of 10 cr ore makes 1,200 cr of goods for a 120 cr fee: +1,080. A run of stone at 1 cr makes 120 cr for the same fee: 0. The fee eats the margin, and a trader or patrol on Repeat beside it turns the station negative. A trade trip earns what it sells minus 160; past the demand cap it sells less and still pays. A patrol shift is always -200; it buys safety, not credits.</p>
+      <p>Why this is not an infinite money generator: sold per hour is capped by market demand per station, and every run costs a fee. So a station with Repeat on earns a bounded rate, and more workers past the cap only add fees. Repeat makes the income passive, but capped. A negative station drains its own balance until its next run cannot start; it never goes below zero and never owes. Traders also buy the KEEP shortfall at the market's ask with station credits; that turns credits into stock, so the model leaves it out.</p>
       <p>Why the demand cap holds: a market's stock over its target drifts back down at <code>target / recovery_seconds</code> (<code>market.rs:490</code>, <code>RESTOCK_RECOVERY_SECONDS = 1_800</code> at <code>base_content/market.rs:38</code>), and the price falls to the glut factor (bid x 0.6 at 3 x target, <code>base_content/market.rs:26-28</code>). So one market takes about 2 x its target per hour at a fair price. 2,000 cr/h per market assumes a goods target worth 1,250 cr at bid. Not measured.</p>
       <p>The one hole: an item a market keeps none of sells at the flat unkept bid (0.9) with no glut and no drift (<code>market.rs:150-169</code>, <code>base_content/market.rs:31</code>). No station keeps ore today (<code>station_layout.rs:111-123</code> lists goods only), so ore sells flat to any station until its credits run out, and credits refill to start on thaw (<code>economy.rs:98-127</code>, 10k-40k per 30 min). Trade runs would turn that into a money machine. Decision 3 closes it.</p>
-      <p>The player still gains the goods: free crafting from station stock, buying at bid (<code>inventory.rs:976-992</code>), and hauling the surplus to sell by hand. That gain costs play time, which is the point.</p>
+      <p>The owner also gains the goods, free: crafting from station stock, taking any of it into the ship, and hauling the surplus to sell by hand. What workers bring came from runs that paid their fee, and KEEP buys were paid in station credits, so the goods are paid for already. Stock that came with the purchase is paid for in the station price. Hand sales meet the same market glut, and they cost play time, which is the point.</p>
     </div></details>
   </div>
 </section>
@@ -268,15 +290,15 @@ svg.chart .hit { fill: transparent; }
 <section id="model" aria-labelledby="h-model">
   <h2 id="h-model">Station simulation</h2>
   <div class="body">
-    <div class="scroll"><svg class="dia" viewBox="0 0 760 330" role="img" aria-label="Station economy flow: miners deliver ore to the hold, production turns ore into goods, visitors and traders sell goods for credits, wages and restock fee leave the balance">
+    <div class="scroll"><svg class="dia" viewBox="0 0 760 330" role="img" aria-label="Station economy flow: miners deliver ore to the hold, production turns ore into goods, visitors and traders sell goods for credits, the job fee leaves the balance once per run">
       <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
       <rect class="box" x="10" y="20" width="150" height="56"/><text class="t" x="22" y="44">MINERS</text><text class="s" x="22" y="62">Industrial, beam</text>
       <rect class="box" x="10" y="130" width="150" height="56"/><text class="t" x="22" y="154">FIELDS</text><text class="s" x="22" y="172">rocks, near planets</text>
-      <rect class="box hi" x="260" y="20" width="190" height="166"/><text class="t" x="274" y="44">STATION HOLD</text><text class="s" x="274" y="64">cap = capacity_g</text><text class="s" x="274" y="84">ore -&gt; PRODUCTION</text><text class="s" x="274" y="100">  station recipes</text><text class="s" x="274" y="120">goods &lt;- KEEP targets</text><text class="s" x="274" y="140">player crafts free</text><text class="s" x="274" y="160">player buys at bid</text>
+      <rect class="box hi" x="260" y="20" width="190" height="166"/><text class="t" x="274" y="44">STATION HOLD</text><text class="s" x="274" y="64">cap = capacity_g</text><text class="s" x="274" y="84">ore -&gt; PRODUCTION</text><text class="s" x="274" y="100">  station recipes</text><text class="s" x="274" y="120">goods &lt;- KEEP targets</text><text class="s" x="274" y="140">player crafts free</text><text class="s" x="274" y="160">player takes free</text>
       <rect class="box" x="560" y="20" width="190" height="56"/><text class="t" x="572" y="44">VISITORS</text><text class="s" x="572" y="62">free ports - 1</text>
       <rect class="box" x="560" y="130" width="190" height="56"/><text class="t" x="572" y="154">TRADERS -&gt; MARKETS</text><text class="s" x="572" y="172">sell into demand only</text>
       <rect class="box hi" x="300" y="250" width="260" height="56"/><text class="t" x="314" y="274">STATION CREDITS</text><text class="s" x="314" y="292">ShipCredits on root</text>
-      <rect class="box out" x="590" y="250" width="160" height="56"/><text class="t" x="600" y="274">WAGES + FEE</text><text class="s" x="600" y="292">per worker per hour</text>
+      <rect class="box out" x="590" y="250" width="160" height="56"/><text class="t" x="600" y="274">JOB FEE</text><text class="s" x="600" y="292">once per run</text>
       <rect class="box mid" x="10" y="250" width="150" height="56"/><text class="t" x="22" y="274">PLAYER</text><text class="s" x="22" y="292">transfer in / out</text>
       <path class="flow" d="M85 130 V76" marker-end="url(#ah)"/><text class="fl" x="92" y="108">mine</text>
       <path class="flow" d="M160 48 H258" marker-end="url(#ah)"/><text class="fl" x="176" y="40">ore</text>
@@ -291,18 +313,20 @@ svg.chart .hit { fill: transparent; }
       <thead><tr><th>Rule</th><th>Proposal</th><th>Evidence today</th><th>Kind</th></tr></thead>
       <tbody>
         <tr><td>Hold cap</td><td>The station hold's <code>capacity_g</code>. A delivery that does not fit stays in the miner; the miner waits docked.</td><td class="path">inventory.rs:440; station_layout.rs:109</td><td class="ok">KEEP</td></tr>
-        <tr><td>Wages</td><td><code>wage_share_per_hour</code> x worker hull price, paid every settle step from station credits. Short balance: the worker stands down.</td><td class="path">hull_buy.rs:112 (hull price)</td><td class="bad">NEW</td></tr>
-        <tr><td>Restock fee</td><td>Owned station: KEEP targets set by the player. Restock moves stock up to KEEP at the recovery rate and pays the civilization's ask. Never removes stock.</td><td class="path">economy.rs:40-56 (moves both ways, free)</td><td class="bad">REPLACES</td></tr>
-        <tr><td>Production</td><td>Owned station runs the station and ship recipes the player ticks, one batch line, from its own hold. No fee.</td><td class="path">craft_job.rs:222 (ships only)</td><td class="bad">NEW</td></tr>
-        <tr><td>Player crafting there</td><td>Inputs may come from the station hold; fee 0.</td><td class="path">crafting.rs:70, :498</td><td class="mid">CHANGE</td></tr>
+        <tr><td>Job fee</td><td><code>fee_share_per_run</code> x the worker's hull price, paid once when a run starts: one mining load (until the worker's hold is full, then unload), one trade trip, or one patrol shift of <code>patrol_shift_seconds</code>. Paid from the station balance (decision 13). The only cost an owned station has.</td><td class="path">hull_buy.rs:112 (hull price)</td><td class="bad">NEW</td></tr>
+        <tr><td>Repeat</td><td>On: when a run ends, the same run starts again and pays its fee again. Off: the worker docks and idles, free.</td><td class="path">-</td><td class="bad">NEW</td></tr>
+        <tr><td>Short balance</td><td>The run does not start; the worker waits docked and Repeat tries again each settle step. No debt, no unpaid state; the worker never leaves.</td><td class="path">-</td><td class="bad">NEW</td></tr>
+        <tr><td>Restock</td><td>Owned station: KEEP targets set by the player. Workers restock: miners bring ore; traders buy the KEEP shortfall at the market's ask with station credits on their trips. No restock fee, no free drift. Never removes stock.</td><td class="path">economy.rs:40-56 (moves both ways, free)</td><td class="bad">REPLACES</td></tr>
+        <tr><td>Production</td><td>Owned station runs the station and ship recipes the player ticks, one batch line, from its own hold. Free.</td><td class="path">craft_job.rs:222 (ships only)</td><td class="bad">NEW</td></tr>
+        <tr><td>Player crafting there</td><td>Inputs may come from the station hold; free, fee 0.</td><td class="path">crafting.rs:70, :498</td><td class="mid">CHANGE</td></tr>
+        <tr><td>Player takes goods</td><td>The owner moves any stock into the ship for 0 cr. Buy at bid ends for owned stations.</td><td class="path">inventory.rs:976-992 (owner buys at bid)</td><td class="mid">CHANGE</td></tr>
         <tr><td>Visitors</td><td>Owned stations get visits again; visitors trade with the station hold, credits to the station.</td><td class="path">station_visits.rs:256, :281 (owned excluded)</td><td class="mid">CHANGE</td></tr>
         <tr><td>Trade run sales</td><td>Sell only while the market's stock stays under <code>glut_share x target</code>; price by the scarcity rule.</td><td class="path">market.rs:150-169, :436</td><td class="bad">NEW</td></tr>
         <tr><td>Credit refill</td><td>None for an owned station (as today). Player moves credits in and out.</td><td class="path">economy.rs:114</td><td class="ok">KEEP</td></tr>
-        <tr><td>Unpaid</td><td>Workers stand down (docked, no runs); wages stop; the Fleet tab shows the balance red. They never leave.</td><td class="path">-</td><td class="bad">NEW</td></tr>
       </tbody>
     </table></div>
     <details><summary>Show explanation</summary><div class="fold">
-      <p>The station keeps one hold and one balance, as today: <code>ShipInventory</code> and <code>ShipCredits</code> on the station root, frozen inside <code>FrozenStation.ship</code> (<code>station.rs:555</code>). The ledger adds the roster, the production line, the KEEP targets and the settle clock. It does not keep a second copy of stock.</p>
+      <p>The station keeps one hold and one balance, as today: <code>ShipInventory</code> and <code>ShipCredits</code> on the station root, frozen inside <code>FrozenStation.ship</code> (<code>station.rs:555</code>). The ledger adds the roster with each worker's run and Repeat state, the production line, the KEEP targets and the settle clock. It does not keep a second copy of stock.</p>
       <p>All rates live in one authored record, <code>StationEconomyRule</code>, inside the price table content. Every field is required; lint refuses a missing or non-finite field.</p>
     </div></details>
   </div>
@@ -317,24 +341,25 @@ svg.chart .hit { fill: transparent; }
       <rect class="band frozen" x="240" y="60" width="330" height="60"/><text class="t" x="250" y="82">FROZEN</text><text class="s" x="250" y="100">no entities, no work</text>
       <rect class="band" x="570" y="60" width="170" height="60"/><text class="t" x="580" y="82">LIVE AGAIN</text><text class="s" x="580" y="100">poses snapped</text>
       <line class="tick" x1="240" y1="40" x2="240" y2="130"/><text class="s" x="200" y="34">freeze</text>
-      <line class="tick" x1="420" y1="40" x2="420" y2="130"/><text class="s" x="372" y="34">Fleet tab read</text>
+      <line class="tick" x1="420" y1="40" x2="420" y2="130"/><text class="s" x="348" y="34">Management tab read</text>
       <line class="tick" x1="570" y1="40" x2="570" y2="130"/><text class="s" x="548" y="34">thaw</text>
-      <g class="s"><text x="250" y="150">settle(now): steps of 60 s</text><text x="250" y="166">wages, abstract runs, production,</text><text x="250" y="182">trade sales, restock fee</text></g>
+      <g class="s"><text x="250" y="150">settle(now): steps of 60 s</text><text x="250" y="166">Repeat runs (fee per run), production,</text><text x="250" y="182">trade sales, KEEP buys</text></g>
             <text class="fl mid" x="586" y="150">settle, then write</text><text class="fl mid" x="586" y="166">hold + credits live</text>
     </svg></div>
     <div class="scroll"><table class="mid-t">
       <thead><tr><th>Trigger</th><th>What settles</th><th>Writes</th></tr></thead>
       <tbody>
-        <tr><td>Every 60 s of play while live</td><td>Wages, production, restock fee. Live workers report real deliveries as they happen.</td><td>Live station components</td></tr>
-        <tr><td>Fleet tab opens or refreshes</td><td>Every owned station, from <code>settled_at</code> to now</td><td>Frozen station record (write-through)</td></tr>
+        <tr><td>Every 60 s of play while live</td><td>Production. Live workers report run starts (fee paid) and real deliveries as they happen.</td><td>Live station components</td></tr>
+        <tr><td>Management tab opens or refreshes</td><td>Every owned station, from <code>settled_at</code> to now</td><td>Frozen station record (write-through)</td></tr>
         <tr><td>Station thaws</td><td>That station, then hold and credits land on the live root</td><td>Live root</td></tr>
         <tr><td>Worker thaws</td><td>Its phase from the ledger; pose snaps to the phase anchor (docked, beside its rock, or on its leg)</td><td>Live worker</td></tr>
         <tr><td>Save</td><td>Every owned station</td><td><code>WorldSaveState.stations</code></td></tr>
       </tbody>
     </table></div>
     <details><summary>Show explanation</summary><div class="fold">
-      <p>Today's catch-up is thaw-only: <code>restock_thawed_traders</code> and <code>refill_thawed_station_credits</code> read <code>ThawedAfter.play_seconds</code> (<code>economy.rs:40</code>, <code>:98</code>; schedule <code>nova_world_base/src/lib.rs:316-371</code>). That is enough for a station the player cannot see. An owned station is seen from anywhere through the Fleet tab, so the ledger settles on read as well.</p>
+      <p>Today's catch-up is thaw-only: <code>restock_thawed_traders</code> and <code>refill_thawed_station_credits</code> read <code>ThawedAfter.play_seconds</code> (<code>economy.rs:40</code>, <code>:98</code>; schedule <code>nova_world_base/src/lib.rs:316-371</code>). That is enough for a station the player cannot see. An owned station is seen from anywhere through the Management tab, so the ledger settles on read as well.</p>
       <p>Settle is a bounded loop of 60 s steps over pure arithmetic: 10 h frozen is 600 steps per station. It is deterministic: no RNG, keyed only by clock seconds. The clock must not run backwards; a settle with <code>now &lt; settled_at</code> panics.</p>
+      <p>No cost accrues with time. Settle charges a fee only when a run starts inside the stretch: the first run of a new job, and each next run of a worker on Repeat, at the step it starts. A run that finds the balance short does not start; the worker waits docked, and each later step tries again. A worker without Repeat ends its run, docks and costs nothing more.</p>
       <p>Abstract runs use a timetable per worker: leg time = distance / the hull's cruise speed, plus authored mine and unload times. Abstract mining does not carve rocks. Live mining does.</p>
     </div></details>
   </div>
@@ -361,10 +386,10 @@ svg.chart .hit { fill: transparent; }
       <div class="scroll"><table>
         <thead><tr><th>Run</th><th>Role</th><th>Live</th></tr></thead>
         <tbody>
-          <tr><td><span class="tag ok">MINE</span></td><td>Industrial</td><td>Fly to a rock of the site, hold the beam, ore to hold, dock, unload</td></tr>
-          <tr><td><span class="tag nav">TRADE</span></td><td>Civilian</td><td>Load surplus, fly to a market, dock, sell into demand, buy KEEP shortfall, return</td></tr>
-          <tr><td><span class="tag mid">PATROL</span></td><td>Scavenger, Armored</td><td>Today's 4-point patrol around the station or a site</td></tr>
-          <tr><td><span class="tag">IDLE</span></td><td>any</td><td>Docked or coasting beside the station</td></tr>
+          <tr><td><span class="tag ok">MINE</span></td><td>Industrial</td><td>One run: fly to a rock of the site, hold the beam until the worker's hold is full, dock, unload</td></tr>
+          <tr><td><span class="tag nav">TRADE</span></td><td>Civilian</td><td>One trip: load surplus, fly to a market, dock, sell into demand, buy KEEP shortfall, return</td></tr>
+          <tr><td><span class="tag mid">PATROL</span></td><td>Scavenger, Armored</td><td>One shift of <code>patrol_shift_seconds</code>: today's 4-point patrol around the station or a site</td></tr>
+          <tr><td><span class="tag">IDLE</span></td><td>any</td><td>Docked or coasting beside the station; no fee</td></tr>
         </tbody>
       </table></div>
     </div>
@@ -376,7 +401,7 @@ svg.chart .hit { fill: transparent; }
       <rect class="box" x="620" y="50" width="130" height="44"/><text class="t" x="632" y="77">UNLOADING</text>
       <path class="flow" d="M120 72 H158" marker-end="url(#ah)"/><path class="flow" d="M280 72 H318" marker-end="url(#ah)"/><path class="flow" d="M430 72 H468" marker-end="url(#ah)"/><path class="flow" d="M580 72 H618" marker-end="url(#ah)"/>
       <path class="flow" d="M685 94 V128 H65 V96" marker-end="url(#ah)"/>
-      <text class="s" x="300" y="122">hold full or unpaid: stays DOCKED</text>
+      <text class="s" x="232" y="122">run ends; Repeat on and fee paid: next run; else DOCKED</text>
       <text class="s" x="312" y="38">mine / trade / patrol</text>
     </svg></div>
     <details><summary>Show explanation</summary><div class="fold">
@@ -394,14 +419,15 @@ svg.chart .hit { fill: transparent; }
     <div class="scroll"><table class="wide">
       <thead><tr><th>Verb</th><th>Where</th><th>Gate</th><th>Price</th><th>Result</th><th>Today</th></tr></thead>
       <tbody>
-        <tr><td><b>Buy worker</b></td><td>Station pane, docked at its station</td><td>Worker DOCKED or IDLE; refit service</td><td>Hull price x 1</td><td>Owned ship, unassigned, parked at a port; slot refills after one recovery (1,800 s)</td><td class="path">hull_buy.rs:168 (sale hulls)</td></tr>
-        <tr><td><b>Hire worker</b></td><td>Station pane, docked at its station</td><td>Free fleet slot</td><td>1 h wage now, then wage/h from player credits</td><td>Recalled from its run, joins as escort; Dismiss sends it home to its run</td><td class="path">escort_hire.rs:21, :151 (1.5 x hull, for good)</td></tr>
-        <tr><td><b>Buy station</b></td><td>Station pane, docked</td><td>As today</td><td>As today (decision 7)</td><td>Station + every assigned worker: Player side, <code>OwnedShipMarker</code>, still assigned. Hired workers of it end their contract and become owned.</td><td class="path">station_buy.rs:384-427 (marker only)</td></tr>
-        <tr><td><b>Assign</b></td><td>Fleet tab, anywhere</td><td>Owned ship, owned station</td><td>Wage/h from that station</td><td>Ship joins the roster with a run</td><td class="path">-</td></tr>
-        <tr><td><b>Transfer cr</b></td><td>Fleet tab (decision 10)</td><td>Owned station</td><td>-</td><td>Credits between player and station balance</td><td class="path">-</td></tr>
+        <tr><td><b>Buy worker</b></td><td>Management tab, docked at its station</td><td>Worker DOCKED or IDLE; refit service</td><td>Hull price x 1</td><td>Owned ship, unassigned, parked at a port; slot refills after one recovery (1,800 s)</td><td class="path">hull_buy.rs:168 (sale hulls)</td></tr>
+        <tr><td><b>Hire worker</b></td><td>Management tab, docked at its station</td><td>Free fleet slot; player credits cover the fee</td><td>Job fee per escort shift, once, from player credits</td><td>Recalled from its run, follows as escort for one shift; Repeat queues another shift and pays again; shift end, a short balance or Dismiss sends it home to its run</td><td class="path">escort_hire.rs:21, :151 (1.5 x hull, for good)</td></tr>
+        <tr><td><b>Buy station</b></td><td>Management tab, docked</td><td>As today</td><td>As today (decision 7)</td><td>Station + every assigned worker: Player side, <code>OwnedShipMarker</code>, still assigned. Hired workers of it end their contract and become owned. Inherited workers keep their run and Repeat on.</td><td class="path">station_buy.rs:384-427 (marker only)</td></tr>
+        <tr><td><b>Assign</b></td><td>Management tab, anywhere</td><td>Owned ship, owned station; balance covers the fee</td><td>Job fee once for the run (decision 13 payer)</td><td>Ship joins the roster with a run, Repeat off</td><td class="path">-</td></tr>
+        <tr><td><b>Transfer cr</b></td><td>Management tab (decision 10)</td><td>Owned station</td><td>-</td><td>Credits between player and station balance</td><td class="path">-</td></tr>
       </tbody>
     </table></div>
     <details><summary>Show explanation</summary><div class="fold">
+      <p>Hire uses the same job fee: <code>fee_share_per_run</code> x the hull price for one escort shift of <code>patrol_shift_seconds</code>, paid from player credits because the worker is not the player's. A miner hull at 2 % is 120 cr a shift, against about 9,000 cr (1.5 x hull) for good today. There is no hourly wage.</p>
       <p>Transfer touches live and frozen workers. A live worker gets the Player side and <code>OwnedShipMarker</code> at once. A frozen worker's <code>FrozenShip.allegiance</code> is rewritten in <code>FrozenSectors</code> by id. A worker id the ledger names but no record holds is a load fault, not a skip.</p>
       <p>After transfer the station drops its civilization ties the way the 2026-10-14 decision says (Player side, no civilization). Three ties survive today and should go in the same slice: job boards still post there, hand-ins record merits for the old civilization, and neutralizing it records an offence (<code>jobs.rs:291</code>; <code>nova_interface/src/jobs.rs:2362</code>; <code>stance.rs:233</code>).</p>
     </div></details>
@@ -418,55 +444,84 @@ svg.chart .hit { fill: transparent; }
         <tr><td><b>Hold</b></td><td>Here</td><td>-</td><td><code>ShipOrderDirective::Stop</code></td><td class="path">order.rs:73</td></tr>
         <tr><td><b>Go to</b></td><td>Map pick</td><td>-</td><td><code>Move</code></td><td class="path">order.rs:75</td></tr>
         <tr><td><b>Dock</b></td><td>Home station</td><td>No home</td><td><code>Dock</code></td><td class="path">order.rs:124</td></tr>
-        <tr><td><b>Mine</b></td><td>Site + home</td><td>No beam or no intake</td><td>New <code>Mine</code> directive</td><td class="bad">NEW</td></tr>
-        <tr><td><b>Trade</b></td><td>Market + home</td><td>No hold</td><td>Dock / Move legs</td><td class="bad">NEW</td></tr>
-        <tr><td><b>Patrol</b></td><td>Home or site</td><td>-</td><td><code>Patrol</code></td><td class="path">sector_ships.rs:418</td></tr>
+        <tr><td><b>Mine</b></td><td>Site + home</td><td>No beam or no intake; balance short of the fee</td><td>New <code>Mine</code> directive; one load, fee once</td><td class="bad">NEW</td></tr>
+        <tr><td><b>Trade</b></td><td>Market + home</td><td>No hold; balance short of the fee</td><td>Dock / Move legs; one trip, fee once</td><td class="bad">NEW</td></tr>
+        <tr><td><b>Patrol</b></td><td>Home or site</td><td>Balance short of the fee</td><td><code>Patrol</code>; one shift, fee once</td><td class="path">sector_ships.rs:418</td></tr>
+        <tr><td><b>Repeat</b></td><td>Worker's run</td><td>No run (Follow, Hold, Go to, Dock)</td><td>Ledger roster: next run starts at run end, fee each run</td><td class="bad">NEW</td></tr>
         <tr><td><b>Assign</b></td><td>Owned station</td><td>No owned station</td><td>Ledger roster</td><td class="bad">NEW</td></tr>
         <tr class="group"><td colspan="5">Station orders</td></tr>
         <tr><td><b>Make</b></td><td>Recipes</td><td>Inputs short (red count)</td><td>Ledger production line</td><td class="bad">NEW</td></tr>
-        <tr><td><b>Keep</b></td><td>Item targets</td><td>-</td><td>Ledger restock</td><td class="bad">NEW</td></tr>
-        <tr><td><b>Stand down</b></td><td>All workers</td><td>-</td><td>Runs stop; wages still due (decision 2)</td><td class="bad">NEW</td></tr>
+        <tr><td><b>Keep</b></td><td>Item targets</td><td>-</td><td>Ledger restock by traders</td><td class="bad">NEW</td></tr>
+        <tr><td><b>Stand down</b></td><td>All workers</td><td>-</td><td>Runs stop and Repeat goes off; costs nothing</td><td class="bad">NEW</td></tr>
       </tbody>
     </table></div>
+    <p class="note">Follow, Hold, Go to and Dock are not jobs and cost nothing. Mine, Trade and Patrol each start one run and pay its fee once. A new run order on a busy worker ends the old run at once; the old fee is not refunded.</p>
   </div>
 </section>
 
 <section id="ui" aria-labelledby="h-ui">
-  <h2 id="h-ui">Fleet tab</h2>
+  <h2 id="h-ui">Management tab</h2>
   <div class="body">
-    <div class="mock scroll"><pre>[ Map ][ Ship ][ Inventory ][ Jobs ][ Fleet ][ Station ]
-+- STATIONS 2  SHIPS 9  +3,580/h ------+- KESTREL YARD ---------------- 4/6 PORTS -+
-| Kestrel Yard        6   +3,580  &lt;   | HOLD  14.2 / 20.0 t  [##########------]   |
-| Hadal Spire         3     -120      | CR    18,450   +4,480  -600  -300        |
-|                                     |       [ In ] [ Out ]                      |
-| Mule-3      MINE    Kestrel  [###-] | ORE   Iron 410  Stone 220  Ice 90  C 40    |
-| Mule-7      UNLOAD  Kestrel  [####] | MAKE  [x] Hull plate  [ ] Alloy  [x] PDC  |
-| Drover-1    TRADE   Hadal    [##--] | KEEP  PDC 4000  Plate 20  Rations 30      |
-| Pike-2      PATROL  Kestrel         |                                           |
-| Lark        FOLLOW  STBD            | Mule-3     MINE    [###-]   120           |
-| Wren        DOCKED  Hadal           | Mule-7     UNLOAD  [####]   120           |
-|                                     | Drover-1   TRADE   [##--]   160           |
-|                                     | Pike-2     PATROL           200           |
-+-------------------------------------+-------------------------------------------+</pre></div>
-    <div class="mock scroll"><pre>+- MULE-3 ------------------------------ Industrial  41 / 60 t  --------------+
-| HOME  Kestrel Yard  v      SITE  Kestrel field 2  v                         |
-| [ Follow ][ Hold ][ Go to ][ Dock ][ MINE ][ Trade ][ Patrol ]               |
-| Iron 22  Stone 9                                    [ Info ]  [ Board ]     |
-+------------------------------------------------------------------------------+</pre></div>
+    <p class="note">One tab replaces Station and the proposed Fleet tab. Name: "Management" (decision 9). Left: the docked station pinned on top with a DOCKED tag, owned or not; then owned stations; then ships on no station roster. Right: the detail of the picked row. <code>( )</code> marks a disabled verb.</p>
+    <figure><div class="mock scroll"><pre>[ Map ][ Ship ][ Inventory ][ Jobs ][ Management ]
++- STATIONS 2  SHIPS 7  +3,472/h -----+- CORVID EXCHANGE -------------------- DOCKED -+
+| Corvid Exchange    DOCKED      &lt;    | Halcyon Union                 3/6 PORTS       |
+| Kestrel Yard        4   +3,672      | [ Trade ]                                     |
+| Hadal Spire         1     -200      |                                               |
+|                                     | SHIPS FOR SALE                                |
+| Lark        FOLLOW  STBD            | Mule        Industrial   6,000   [ Buy ]      |
+| Wren        DOCKED  Corvid          | Drover      Civilian     8,000   [ Buy ]      |
+|                                     | WORKERS                                       |
+|                                     | Mule-4    MINE    [##--]  ( Buy ) [ Hire 120 ]|
+|                                     | Pike-5    DOCKED          [ Buy ] [ Hire 200 ]|
+|                                     | STATION      52,400 cr           [ Buy ]      |
++-------------------------------------+-----------------------------------------------+</pre></div><figcaption><b>Docked, not owned.</b> Today's Station pane blocks: sale hulls, Workers with Buy and Hire, Buy station with its price. No roster, MAKE, KEEP or credit transfer.</figcaption></figure>
+    <figure><div class="mock scroll"><pre>[ Map ][ Ship ][ Inventory ][ Jobs ][ Management ]
++- STATIONS 2  SHIPS 7  +3,472/h -----+- KESTREL YARD -------------------- 4/6 PORTS -+
+| Kestrel Yard        4   +3,672  &lt;   | HOLD  14.2 / 20.0 t  [##########------]       |
+| Hadal Spire         1     -200      | CR    18,450               [ In ][ Out ]      |
+|                                     | ORE   Iron 410  Stone 220  Ice 90  C 40       |
+| Lark        FOLLOW  STBD            | MAKE  [x] Hull plate  [ ] Alloy  [x] PDC      |
+| Wren        DOCKED  Corvid          | KEEP  PDC 4000  Plate 20  Rations 30          |
+|                                     |                                               |
+|                                     | Mule-3     MINE    [###-]   REPEAT [x]        |
+|                                     | Mule-7     UNLOAD  [####]   REPEAT [x]        |
+|                                     | Drover-1   TRADE   [##--]   REPEAT [ ]        |
+|                                     | Pike-2     PATROL  [#---]   REPEAT [x]        |
++-------------------------------------+-----------------------------------------------+</pre></div><figcaption><b>Undocked, owned station picked.</b> Full management, remote: hold, CR transfer, MAKE and KEEP editable, roster with run and Repeat state. No pinned row.</figcaption></figure>
+    <figure><div class="mock scroll"><pre>+- MULE-3 -------------------------------- Industrial  41 / 60 t --------------+
+| HOME  Kestrel Yard  v      SITE  Kestrel field 2  v                          |
+| [ Follow ][ Hold ][ Go to ][ Dock ]                                          |
+| [ MINE 120 ][ Trade 120 ][ Patrol 120 ]                       REPEAT [x]     |
+| Iron 22  Stone 9                                    [ Info ]  [ Board ]      |
++------------------------------------------------------------------------------+</pre></div><figcaption><b>Worker picked.</b> Run verbs carry the fee per run; Repeat beside them. Board only when docked at the same station.</figcaption></figure>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Dock state</th><th>Pinned row</th><th>Detail of a station</th><th>Docked-only verbs</th></tr></thead>
+      <tbody>
+        <tr><td>Docked, not owned</td><td>That station, DOCKED</td><td>Sale hulls, Workers (Buy, Hire), Buy station with price</td><td>Trade, Buy, Hire; Board for own ships parked there</td></tr>
+        <tr><td>Docked, owned</td><td>That station, DOCKED</td><td>Full management, plus sale hulls and Workers</td><td>Trade, Buy, Hire, Board</td></tr>
+        <tr><td>Undocked</td><td>None</td><td>Full management for every owned station; MAKE and KEEP editable remotely</td><td>None; shown disabled</td></tr>
+        <tr><td>Buy station, docked</td><td>Same row stays</td><td>Turns into full management in place</td><td>As docked, owned</td></tr>
+      </tbody>
+    </table></div>
     <div class="scroll"><table class="mid-t">
       <thead><tr><th>Element</th><th>State shown by</th></tr></thead>
       <tbody>
-        <tr><td>Net per hour</td><td>Signed number; red below zero. No sentence.</td></tr>
+        <tr><td>Net, last hour</td><td>Signed number; red below zero. No sentence.</td></tr>
         <tr><td>Run progress</td><td>Bar per worker; phase word in the run column.</td></tr>
-        <tr><td>Unpaid station</td><td>CR red; worker rows dimmed.</td></tr>
+        <tr><td>Run verbs</td><td>Fee per run on the verb; disabled when the balance is short.</td></tr>
+        <tr><td>Repeat</td><td>Toggle per worker, filled when on. A Repeat run that cannot start: row dimmed, CR red.</td></tr>
+        <tr><td>Docked row</td><td>Pinned first with a DOCKED tag; gone when undocked.</td></tr>
         <tr><td>Order verbs</td><td>Active verb filled; unusable verb disabled; verb that cannot work for this hull hidden.</td></tr>
         <tr><td>Board</td><td>Only when docked at the same station (existing rule).</td></tr>
         <tr><td>Corners</td><td>Theme radius only; kit widgets: <code>segmented_option_fit</code>, <code>list_row</code>, <code>card</code>.</td></tr>
       </tbody>
     </table></div>
     <details><summary>Show explanation</summary><div class="fold">
-      <p>A new <code>InterfacePaneType::Fleet</code> (<code>pane.rs:66</code>), always shown, between Jobs and Station. Wiring follows the other panes: <code>ALL</code>, <code>context_id</code>, <code>next</code> (<code>pane.rs:83-112</code>), a <code>pane_body</code> arm (<code>:1239</code>), a <code>"fleet"</code> binding context, and <code>FleetPanePlugin</code> / <code>FleetPaneSystems</code> ordered in <code>lib.rs:151-186</code>. The Station pane keeps docked trade: its Escorts block becomes Workers with Buy and Hire.</p>
-      <p>Data: live owned ships by <code>OwnedShipMarker</code>; frozen ones through <code>FrozenSectors</code> as <code>owned_ships</code> already does (<code>save/session.rs:738-760</code>); stations through <code>StationLedgers</code>.</p>
+      <p><code>InterfacePaneType::Station</code> becomes <code>InterfacePaneType::Management</code> (<code>pane.rs:66-78</code>), always shown, after Jobs. No Fleet variant is added. The docked-only hide dies: <code>next(docked)</code> loses its skip (<code>pane.rs:104-110</code>), and <code>leave_station_pane</code> and the tab display toggle go (<code>pane.rs:282-283</code>, <code>:301</code>). The <code>"station"</code> binding context becomes <code>"management"</code>; <code>StationPanePlugin</code> becomes <code>ManagementPanePlugin</code> / <code>ManagementPaneSystems</code>, ordered in <code>lib.rs:233</code>. Callers that open or gate on the Station pane move to the new variant: <code>hull_info.rs:62</code>, <code>station_buy.rs:363</code>, <code>hull_preview.rs:109</code>, <code>terminal/input.rs:92</code>.</p>
+      <p>The docked detail reuses today's Station pane blocks (<code>station_body</code>, <code>station/mod.rs:151-173</code>: sale block, hull list, escort list). The escort list becomes Workers with Buy and Hire. Buying the station keeps the pinned row and rebuilds its detail from the ledger.</p>
+      <p>Market trade does not live in the Station pane today; it is in the Inventory pane's docked view (<code>inventory/mod.rs</code>, <code>TradePriceType</code>). The Trade button switches to that pane. Moving trade into this tab is a separate change; this design does not make it.</p>
+      <p>Data: live owned ships by <code>OwnedShipMarker</code>; frozen ones through <code>FrozenSectors</code> as <code>owned_ships</code> already does (<code>save/session.rs:738-760</code>); stations through <code>StationLedgers</code>; the docked station through <code>StationDock</code>, which the Station tab reads today.</p>
     </div></details>
   </div>
 </section>
@@ -519,7 +574,7 @@ svg.chart .hit { fill: transparent; }
       <thead><tr><th>Area</th><th>Today</th><th>Evidence</th><th>Moves</th></tr></thead>
       <tbody>
         <tr class="group"><td colspan="4">Ownership and purchase</td></tr>
-        <tr><td>Marker</td><td><code>OwnedStationMarker</code>; changes admission, buy at bid, chart</td><td class="path">nova_gameplay/src/markers.rs:145-160</td><td class="ok">KEEP</td></tr>
+        <tr><td>Marker</td><td><code>OwnedStationMarker</code>; changes admission, buy at bid, chart</td><td class="path">nova_gameplay/src/markers.rs:145-160</td><td class="mid">KEEP; BID -&gt; FREE</td></tr>
         <tr><td>Price</td><td>(hull + stock at ask + credits) x 2</td><td class="path">nova_ship/src/sections/station_buy.rs:62, :69</td><td class="ok">KEEP</td></tr>
         <tr><td>Buy action</td><td>Credits sink, inserts <code>owned_station()</code>; stock, parked hulls, escorts untouched</td><td class="path">nova_interface/src/station/station_buy.rs:384-427</td><td class="mid">ADD FLEET TRANSFER</td></tr>
         <tr><td>Goal</td><td>Role step 2 = <code>StationsOwned{1}</code>, reward 10,000</td><td class="path">start_roles.rs:42-64; goal.rs:187</td><td class="ok">KEEP</td></tr>
@@ -552,7 +607,7 @@ svg.chart .hit { fill: transparent; }
         <tr><td>Ports</td><td>2 + floor(6a), sideways, backed</td><td class="path">station_layout.rs:404-407, :1032-1050</td><td class="bad">4 + floor(6a)</td></tr>
         <tr><td>Berth fit</td><td>4-roll pose search; no fit = not parked</td><td class="path">hull_buy.rs:258-298; parked_hulls.rs:518-525</td><td class="ok">KEEP</td></tr>
         <tr><td>Admission</td><td>Occupied checked first</td><td class="path">docking_section/admission.rs:82, :126-135</td><td class="mid">LAST-PORT RULE</td></tr>
-        <tr><td>Panes</td><td>Map, Ship, Inventory, Jobs, Station</td><td class="path">nova_interface/src/pane.rs:66-112, :1239</td><td class="mid">+ FLEET</td></tr>
+        <tr><td>Panes</td><td>Map, Ship, Inventory, Jobs, Station (docked only)</td><td class="path">nova_interface/src/pane.rs:66-112, :283, :1245</td><td class="mid">STATION -&gt; MANAGEMENT, ALWAYS SHOWN</td></tr>
         <tr><td>Save</td><td><code>WorldSaveState</code>, version v0.18.0</td><td class="path">nova_world_base/src/save/mod.rs:110, :300, :359</td><td class="bad">BUMP</td></tr>
       </tbody>
     </table></div>
@@ -581,7 +636,8 @@ pub struct StationAssignment { pub station: GeneratedBodyId, pub run: WorkerRunT
 
 /// One authored record in the price table content. Every field required.
 pub struct StationEconomyRule {
-    pub wage_share_per_hour: f32,   // of hull price
+    pub fee_share_per_run: f32,     // of the worker's hull price; paid once per run (owner, 2026-11-24)
+    pub patrol_shift_seconds: f32,  // one patrol shift or one hired escort shift
     pub settle_step_seconds: f32,   // 60
     pub mine_seconds: f32,          // abstract dwell at the rock
     pub unload_seconds: f32,
@@ -593,12 +649,19 @@ pub struct StationEconomyRule {
 pub struct WorkerRecord {
     pub ship: GeneratedBodyId,
     pub role: ShipRoleType,
-    pub wage_cr_per_hour: u32,
+    pub fee_cr_per_run: u32,        // fee_share_per_run x hull price, set at assignment
     pub run: WorkerRunType,
+    pub repeat: bool,               // start the same run again at run end, fee again
     pub phase: WorkerPhaseType,
     pub phase_since: f64,           // WorldClock seconds
     pub cargo: BTreeMap&lt;ItemDesignId, u32&gt;,
     pub contract: Option&lt;HireContract&gt;, // Some while hired by the player
+}
+
+/// A hired escort shift; its fee came from player credits, not the station.
+pub struct HireContract {
+    pub shift_ends_at: f64,         // WorldClock seconds; then home to `run`
+    pub repeat: bool,               // another shift at its end, fee again from player credits
 }
 
 pub struct StationLedger {
@@ -607,7 +670,7 @@ pub struct StationLedger {
     pub make: Vec&lt;RecipeDesignId&gt;,
     pub keep: BTreeMap&lt;ItemDesignId, u32&gt;,
     pub sold_over: BTreeMap&lt;(GeneratedBodyId, ItemDesignId), u32&gt;, // demand memory per market
-    pub hour: LedgerHour,           // last-hour totals the Fleet tab shows
+    pub hour: LedgerHour,           // last-hour totals the Management tab shows
 }
 
 #[derive(Resource)]
@@ -625,9 +688,9 @@ pub fn settle(
 ShipOrderDirective::Mine { rock: Entity }   // never saved, like Dock
 
 // nova_interface::fleet
-pub enum InterfacePaneType { Map, Ship, Inventory, Jobs, Fleet, Station }
+pub enum InterfacePaneType { Map, Ship, Inventory, Jobs, Management } // Station dies; name per decision 9
 pub struct FleetOrderCommand { pub ship: GeneratedBodyId, pub order: FleetOrderType }
-pub enum FleetOrderType { Follow, Hold, GoTo(Meters3), Dock, Run(WorkerRunType), Assign(GeneratedBodyId) }</pre></div>
+pub enum FleetOrderType { Follow, Hold, GoTo(Meters3), Dock, Run(WorkerRunType), Repeat(bool), Assign(GeneratedBodyId), StandDown }</pre></div>
   </div>
 </section>
 
@@ -657,11 +720,11 @@ station_fleet::drive_worker_runs (live)
   -&gt; ai::mining -&gt; worker hold
   -&gt; unload -&gt; StationDelivered
 station_ledger::settle
-  &lt;- 60 s step live, Fleet tab read, thaw, save
+  &lt;- 60 s step live, Management tab read, thaw, save
 ui station_buy -&gt; owned_station()
   -&gt; transfer_station_fleet(id)
-ui station workers -&gt; Buy | Hire
-ui fleet -&gt; FleetOrderCommand
+ui management (docked) -&gt; Buy | Hire
+ui management -&gt; FleetOrderCommand
   -&gt; ledger roster + live helm order</pre></div>
     </div>
   </div>
@@ -676,18 +739,22 @@ ui fleet -&gt; FleetOrderCommand
         <tr><td class="bad">DIES</td><td><code>STATION_TRAFFIC_HULLS</code> free traffic; traders replace it</td><td class="path">clusters.rs:280-289</td></tr>
         <tr><td class="bad">DIES</td><td>Parked escorts for hire: <code>ParkedHullType::Hire</code>, <code>HullOfferType::Hire</code>, <code>hire_offer_place</code>, <code>HIRE_OFFER_CLEARANCE</code>, <code>STATION_ESCORTS</code></td><td class="path">hull_buy.rs:42, :61, :416, :444; parked_hulls.rs:649; station_hulls.rs:36</td></tr>
         <tr><td class="bad">DIES</td><td>Permanent upfront hire, <code>ESCORT_HIRE_FACTOR</code> (if decision 6 A)</td><td class="path">escort_hire.rs:21</td></tr>
-        <tr><td class="bad">DIES</td><td>Free restock of an owned station's hold</td><td class="path">economy.rs:40-56</td></tr>
-        <tr><td class="bad">DIES</td><td>"earns nothing" doc; owned exclusion from visits; wiki escort section</td><td class="path">station_buy.rs:14; station_visits.rs:256, :281; web/src/wiki/interface.md:245-274</td></tr>
+        <tr><td class="bad">DIES</td><td>Free restock of an owned station's hold; workers restock it</td><td class="path">economy.rs:40-56</td></tr>
+        <tr><td class="bad">DIES</td><td>Owner buys at bid from an owned station: <code>TradePriceType::Owned</code> Buy becomes 0 cr</td><td class="path">inventory.rs:976-992</td></tr>
+        <tr><td class="bad">DIES</td><td>The Station pane as a separate, docked-only tab: <code>InterfacePaneType::Station</code>, <code>leave_station_pane</code>, <code>show_station_tab</code>, the <code>"station"</code> context</td><td class="path">pane.rs:66-112, :282-303; station/mod.rs:151</td></tr>
+        <tr><td class="bad">DIES</td><td>"earns nothing" doc; owned exclusion from visits; wiki escort and Station tab sections</td><td class="path">station_buy.rs:14; station_visits.rs:256, :281; web/src/wiki/interface.md:245-274</td></tr>
         <tr><td class="mid">MAY BREAK</td><td>Saves: format bump, old saves refused (no migration)</td><td class="path">save/mod.rs:110</td></tr>
         <tr><td class="mid">MAY BREAK</td><td>Station layouts at 4 ports on ring-1 stations</td><td class="path">station_layout.rs:1032-1050</td></tr>
         <tr><td class="mid">MAY BREAK</td><td>Frame cost with more AI ships and rocks in range</td><td class="path">sensing.rs:235</td></tr>
         <tr><td class="mid">MAY BREAK</td><td>Examples and ranges built on hire offers and 2 ports: <code>escort_sandbox</code>, <code>shipyard_sandbox</code>, <code>system_station_hire</code>, <code>system_station_visits</code>, <code>system_docking_ports</code>, <code>station_own_sandbox</code></td><td class="path">examples/</td></tr>
+        <tr><td class="mid">MAY BREAK</td><td>Tests, walks and wiki that open the Station tab or expect it hidden while undocked</td><td class="path">pane/tests.rs:933-1029; terminal/tests/toggle.rs:449; web/src/wiki/interface.md:3, :41-42</td></tr>
         <tr><td class="mid">MAY BREAK</td><td>Start berth pick with more ports (<code>outward_berth</code>)</td><td class="path">hull_buy.rs:316</td></tr>
         <tr><td class="ok">FAILS LOUD</td><td>Assignment to an unknown station id, or a roster worker with no record: load refused</td><td class="path">save/mod.rs (check_saved_fleet pattern :779)</td></tr>
         <tr><td class="ok">FAILS LOUD</td><td>Settle with a clock that ran backwards: panic</td><td class="path">new</td></tr>
-        <tr><td class="ok">FAILS LOUD</td><td>Missing or non-finite <code>StationEconomyRule</code> field: lint, then load</td><td class="path">content lint</td></tr>
+        <tr><td class="ok">FAILS LOUD</td><td>A fee debit below a zero balance: panic. The run start gate checks the balance first; a short balance is a state, never a debt</td><td class="path">new</td></tr>
+        <tr><td class="ok">FAILS LOUD</td><td>Missing, non-finite or non-positive <code>StationEconomyRule</code> field (<code>fee_share_per_run</code>, <code>patrol_shift_seconds</code>, ...): lint, then load</td><td class="path">content lint</td></tr>
         <tr><td class="ok">FAILS LOUD</td><td>A layout with fewer ports than sale + free: <code>check</code> refuses it</td><td class="path">station_layout.rs:1354-1366</td></tr>
-        <tr><td class="ok">FAILS LOUD</td><td>Station destroyed: its workers are unassigned with a log line and a Fleet row state, never dropped</td><td class="path">new</td></tr>
+        <tr><td class="ok">FAILS LOUD</td><td>Station destroyed: its workers are unassigned with a log line and a Management row state, never dropped</td><td class="path">new</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -701,13 +768,13 @@ ui fleet -&gt; FleetOrderCommand
       <tbody>
         <tr><td class="n">1</td><td>Ports 4 + floor(6a), 2 free, AI never takes the last free port</td><td class="n">110116</td><td>Generator sweep: layout fail count before/after; admission unit test</td><td><code>station_ports_sandbox</code>: start at a busy ring-1 station, visitors dock, player docks</td></tr>
         <tr><td class="n">2</td><td>Station roster and assignment; live Mine, Trade, Patrol runs; AI mining; deliveries change stock; sensor mitigation</td><td class="n">110114</td><td>Asserted ECS example: ore in station hold rises; probe of <code>stress_many_structures</code> before/after on a quiet host</td><td><code>station_fleet_sandbox</code>: watch miners cut rock and deliver, traders leave and return</td></tr>
-        <tr><td class="n">3</td><td>Ledger: wages, restock fee, KEEP, MAKE, unkept glut, settle on read, catch-up on thaw; save</td><td class="n">110113</td><td>Unit tests for <code>settle</code> (cap, unpaid, clock); save round trip</td><td><code>owned_station_ledger_sandbox</code>: own a station, skip the clock 1 h, leave and return</td></tr>
+        <tr><td class="n">3</td><td>Ledger: job fee per run, Repeat, KEEP buys by traders, MAKE, free owner stock, unkept glut, settle on read, catch-up on thaw; save</td><td class="n">110113</td><td>Unit tests for <code>settle</code> (cap, fee once per run start, short balance blocks the start, clock); save round trip</td><td><code>owned_station_ledger_sandbox</code>: own a station, skip the clock 1 h, leave and return</td></tr>
         <tr><td class="n">4</td><td>Buy and hire workers; station fleet transfer; old-civilization ties cut</td><td class="n">110113, 110114</td><td>Asserted example: bought station's workers are Player side, live and frozen</td><td><code>station_workers_sandbox</code>: hire one back from its run, buy one docked, buy the station</td></tr>
-        <tr><td class="n">5</td><td>Fleet tab and orders</td><td class="n">110115</td><td>nova-bench walk: order a miner from far away; frames inspected</td><td><code>fleet_overview_sandbox</code>: two owned stations, order ships from the tab</td></tr>
+        <tr><td class="n">5</td><td>Management tab (replaces Station), orders and Repeat</td><td class="n">110115</td><td>nova-bench walk: dock at an unowned station, buy it, see the row turn into management; undock, order a miner from far away; frames inspected</td><td><code>management_tab_sandbox</code>: two owned stations and one unowned dock, order ships from the tab</td></tr>
       </tbody>
     </table></div>
     <details><summary>Show explanation</summary><div class="fold">
-      <p>Slice 1 stands alone and fixes the waiting complaint first. Slice 2 brings the visible traffic and must pass the frame-cost gate before more ships land. Slice 3 is the economy; it needs workers to pay. Slice 4 needs the ledger for wages. Slice 5 reads all of it. Each slice ships its wiki and changelog lines.</p>
+      <p>Slice 1 stands alone and fixes the waiting complaint first. Slice 2 brings the visible traffic and must pass the frame-cost gate before more ships land. Slice 3 is the economy; it needs workers to pay. Slice 4 needs the ledger for job fees. Slice 5 reads all of it. Each slice ships its wiki and changelog lines.</p>
     </div></details>
   </div>
 </section>
@@ -716,18 +783,19 @@ ui fleet -&gt; FleetOrderCommand
   <h2 id="h-decisions">Owner decisions</h2>
   <div class="body">
     <ol class="decisions">
-      <li><span class="q">How does an owned station run while frozen?</span><ul class="opts"><li><b>A ledger, settle on read</b>: settles on thaw, on Fleet tab read, every 60 s live and on save; writes through to the frozen record. The tab shows true numbers anywhere.</li><li><b>B thaw only</b>: like today's restock. Cheap; the tab shows stale numbers until the player visits.</li><li><b>C live tick</b>: every owned station ticks every step whether read or not. Same numbers as A, more work per frame, no benefit.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
-      <li><span class="q">When are wages due?</span><ul class="opts"><li><b>A retainer</b>: every assigned worker, every hour, working or not. An oversized fleet costs money; this is what makes the cap bite.</li><li><b>B per run</b>: only for runs flown. Idle workers are free, so the player can keep any number.</li></ul><span class="rec"><b>Rec</b>A. Unpaid workers stand down; they never leave.</span></li>
-      <li><span class="q">Do unkept goods glut?</span><ul class="opts"><li><b>A as today</b>: flat 0.9 bid with no limit but station credits (10k-40k, refilled each 30 min frozen). Trade runs of ore become a money machine.</li><li><b>B nominal target</b>: an unkept item glut-prices and drifts out as if its target were <code>unkept_target</code>. Hand-sold ore also gets cheaper in bulk.</li></ul><span class="rec"><b>Rec</b>B.</span></li>
+      <li><span class="q">How does an owned station run while frozen?</span><ul class="opts"><li><b>A ledger, settle on read</b>: settles on thaw, on Management tab read, every 60 s live and on save; writes through to the frozen record. The tab shows true numbers anywhere.</li><li><b>B thaw only</b>: like today's restock. Cheap; the tab shows stale numbers until the player visits.</li><li><b>C live tick</b>: every owned station ticks every step whether read or not. Same numbers as A, more work per frame, no benefit.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">What does a worker cost? (owner's call, 2026-11-24)</span><ul class="opts"><li><b>Job fee</b>: <code>fee_share_per_run</code> x the worker's hull price, paid once when a job starts. A job is one run: one mining load, one trade trip or one patrol shift. Repeat queues the same run and pays again for each run. A short balance stops the next run from starting; the row shows it by state.</li><li><b>Free stock</b>: crafting inputs, goods taken into the ship and production cost the owner nothing. Workers restock the hold.</li><li><b>Gone</b>: hourly wages, the restock fee, the unpaid state and stand-down for unpaid workers.</li></ul><span class="rec"><b>Owner</b>Decided. Not open.</span></li>
+      <li><span class="q">Do unkept goods glut?</span><ul class="opts"><li><b>A as today</b>: flat 0.9 bid with no limit but station credits (10k-40k, refilled each 30 min frozen). Repeat trade runs of ore become a passive money machine past the demand cap.</li><li><b>B nominal target</b>: an unkept item glut-prices and drifts out as if its target were <code>unkept_target</code>. Hand-sold ore also gets cheaper in bulk.</li></ul><span class="rec"><b>Rec</b>B.</span></li>
       <li><span class="q">Do NPC stations run the ledger?</span><ul class="opts"><li><b>A owned only</b>: NPC workers fly live runs and their deliveries add stock up to target; off-screen NPC stations keep today's free restock.</li><li><b>B every station</b>: one model; NPC stocks can starve; more save state; more tuning.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
       <li><span class="q">How does an AI miner take its ore?</span><ul class="opts"><li><b>A straight to its hold</b>: the beam, carve and sparks show; no canisters for AI cuts. No new pickup AI, fewer bodies to scan.</li><li><b>B canisters + pickup</b>: the AI flies its intake through canisters. Truer look; a new steering task and more rigid bodies.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
-      <li><span class="q">Hire terms</span><ul class="opts"><li><b>A wage contract</b>: 1 h wage now, then wage/h from player credits; Dismiss sends it home to its run.</li><li><b>B as today</b>: 1.5 x hull price, follows for good.</li></ul><span class="rec"><b>Rec</b>A. It matches "hire one so it comes back" and the wage model.</span></li>
-      <li><span class="q">Does the station price include its fleet?</span><ul class="opts"><li><b>A unchanged</b>: 48-61k; the fleet comes with it, and its wages are the cost.</li><li><b>B plus fleet hulls</b>: 6-10 more hulls at about 6-10k each (provisional); the final goal moves further away.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">Hire terms</span><ul class="opts"><li><b>A job-fee shift</b>: the job fee once from player credits for one escort shift; Repeat buys the next shift; shift end, a short balance or Dismiss sends it home to its run.</li><li><b>B as today</b>: 1.5 x hull price, follows for good.</li></ul><span class="rec"><b>Rec</b>A. It matches "hire one so it comes back" and the job-fee rule.</span></li>
+      <li><span class="q">Does the station price include its fleet?</span><ul class="opts"><li><b>A unchanged</b>: 48-61k; the fleet comes with it, and its job fees are the cost.</li><li><b>B plus fleet hulls</b>: 6-10 more hulls at about 6-10k each (provisional); the final goal moves further away.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
       <li><span class="q">Port rule</span><ul class="opts"><li><b>A 4 + floor(6a), 2 free, last port player-only</b>: needs a layout sweep on small stations.</li><li><b>B ports as today, sale hulls coast off-port</b>: no layout risk; Board must first move the hull to a port.</li><li><b>C last-port rule only</b>: 1 free port; no sale hulls lost at ring 1 but none gained.</li></ul><span class="rec"><b>Rec</b>A. Fall back to B for a station archetype the sweep shows cannot fit 4 ports.</span></li>
-      <li><span class="q">Where does the fleet overview live?</span><ul class="opts"><li><b>A new Fleet tab</b>: always shown; Station tab stays docked-only.</li><li><b>B Station tab undocked</b>: one tab less; mixes docked trade with remote orders.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
-      <li><span class="q">Can the player move credits to and from an owned station remotely?</span><ul class="opts"><li><b>A anywhere from the Fleet tab</b>: a remote station can be paid before it stands down. Breaks the 2026-10-12 rule 2b (station transactions only docked) for owned stations only.</li><li><b>B docked only</b>: keeps rule 2b; a far station can run dry.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">What is the one tab called?</span><ul class="opts"><li><b>A "Management"</b>: the owner's idea, as in Mount&amp;Blade.</li><li><b>B "Holdings"</b>: names what is listed, owned stations and ships; reads odd for a docked station the player does not own.</li></ul><span class="rec"><b>Rec</b>A, because the owner suggested it. The owner already merged Station and Fleet into this one tab (2026-11-24); only the name is open.</span></li>
+      <li><span class="q">Can the player move credits to and from an owned station remotely?</span><ul class="opts"><li><b>A anywhere from the Management tab</b>: a far station can be topped up so its Repeat runs keep starting. Breaks the 2026-10-12 rule 2b (station transactions only docked) for owned stations only.</li><li><b>B docked only</b>: keeps rule 2b; a far station's Repeat runs stop when its balance runs short, until the player docks there.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
       <li><span class="q">Sensor mitigation</span><ul class="opts"><li><b>A non-combatant workers skip the pass</b>: unarmed miners and traders (<code>AINonCombatant</code>) neither fight nor lock; they keep a cheap threat check for evade.</li><li><b>B time-slice all AI</b>: every AI ship scans at a fixed rate in turns; changes combat timing.</li><li><b>C none, measure</b>.</li></ul><span class="rec"><b>Rec</b>A, then measure; B only if the gate fails.</span></li>
-      <li><span class="q">What is the goal after the first station?</span><ul class="opts"><li><b>A open expansion</b>: role goals end at one station; the Fleet tab header counts stations, ships and net cr/h.</li><li><b>B third goal step</b>: <code>StationsOwned{3}</code> with a reward; a finite end per role.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">What is the goal after the first station?</span><ul class="opts"><li><b>A open expansion</b>: role goals end at one station; the Management tab header counts stations, ships and net cr/h.</li><li><b>B third goal step</b>: <code>StationsOwned{3}</code> with a reward; a finite end per role.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">Who pays the job fee of an owned station's worker?</span><ul class="opts"><li><b>A station balance</b>: the station earns and the station pays; Repeat runs live on income; Transfer tops it up. A negative station drains only its own balance.</li><li><b>B player credits</b>: one wallet; every run is a direct charge to the player, and a station balance only grows.</li></ul><span class="rec"><b>Rec</b>A. It keeps Repeat passive and bounds a bad station's loss to its balance. A hired escort's fee is player credits under both.</span></li>
     </ol>
   </div>
 </section>
@@ -736,7 +804,7 @@ ui fleet -&gt; FleetOrderCommand
   <h2 id="h-unverified">Not verified</h2>
   <div class="body">
     <ul class="plain">
-      <li>Every rate in the money model: 240 ore/h per miner, 10 cr goods per ore, 7,200 cr/h trader carry, 2,000 cr/h per market, 480 cr/h per visitor port, 300 cr/h restock fee, hull prices 6k/8k/10k, the 20 t free hold.</li>
+      <li>Every rate in the money model: 120 ore per mining load, 2 mining runs/h, 1 trade trip/h carrying 720 units, 1 h patrol shift, 10 cr goods per ore, 200 units/h per market, 48 units/h per visitor port, fee 2 % of hull per run, hull prices 6k/8k/10k, the 2,000-unit (20 t) free hold.</li>
       <li>Live ore per beam pulse; no measured figure exists in the repo.</li>
       <li>Layout success at 4 ports on ring-1 stations.</li>
       <li>Frame cost with station fleets; the only reference is the 2026-09-14 hardware probe of 100 AI hulls.</li>
@@ -750,21 +818,30 @@ ui fleet -&gt; FleetOrderCommand
 <script>
 (function () {
   // Provisional rates, not measured. Same numbers as the scale table.
-  var R = { ore: 240, goods: 10, carry: 7200, market: 2000, visitor: 480, fee: 300, hold: 20000,
+  // Caps and the hold count goods units; credits = units x ore cr.
+  var R = { load: 120, mineRuns: 2, carry: 720, market: 200, visitor: 48, hold: 2000,
             hull: { m: 6000, t: 8000, p: 10000 }, price: 55000 };
   var NS = "http://www.w3.org/2000/svg";
   function $(id) { return document.getElementById(id); }
-  function model(m, t, p, v, d, w) {
-    var made = m * R.ore * R.goods;
-    var vis = Math.min(made, v * R.visitor);
-    var tr = Math.min(made - vis, t * R.carry, d * R.market);
-    var sold = vis + tr;
-    var share = w / 100;
-    var wages = Math.round(m * R.hull.m * share + t * R.hull.t * share + p * R.hull.p * share);
-    var cost = wages + R.fee;
-    return { made: made, sold: sold, cost: cost, net: sold - cost, surplus: made - sold };
+  // Every worker on Repeat. f = fee % of hull per run, g = goods cr per ore.
+  function model(m, t, p, v, d, f, g) {
+    var share = f / 100;
+    var fee = { m: Math.round(R.hull.m * share), t: Math.round(R.hull.t * share), p: Math.round(R.hull.p * share) };
+    var madeU = m * R.mineRuns * R.load;
+    var visU = Math.min(madeU, v * R.visitor);
+    var trU = Math.min(madeU - visU, t * R.carry, d * R.market);
+    var soldU = visU + trU;
+    var fixed = t * fee.t + p * fee.p;            // one trip and one shift per hour each
+    var fees = m * R.mineRuns * fee.m + fixed;     // hold filling: every Repeat run flies
+    var fullRuns = Math.min(m * R.mineRuns, soldU / R.load); // hold full: miners run as fast as goods sell
+    var feesFull = Math.round(fullRuns * fee.m + fixed);
+    var made = madeU * g, sold = soldU * g;
+    return { made: made, sold: sold, fees: fees, net: sold - fees, netFull: sold - feesFull,
+             surplusU: madeU - soldU, runNet: R.load * g - fee.m };
   }
   function fmt(n) { var s = Math.abs(Math.round(n)).toLocaleString("en-US"); return (n < 0 ? "-" : "") + s; }
+  function sgn(n) { return (n > 0 ? "+" : "") + fmt(n); }
+  function cls(n) { return n > 1000 ? "ok" : n >= 0 ? "mid" : "bad"; }
   function el(tag, attrs, text) {
     var e = document.createElementNS(NS, tag);
     for (var k in attrs) e.setAttribute(k, attrs[k]);
@@ -773,20 +850,20 @@ ui fleet -&gt; FleetOrderCommand
   }
   function read() {
     return { m: +$("i-m").value, t: +$("i-t").value, p: +$("i-p").value, v: +$("i-v").value,
-             d: +$("i-d").value, w: +$("i-w").value };
+             d: +$("i-d").value, w: +$("i-w").value, g: +$("i-g").value };
   }
   function draw(s) {
     var svg = $("chart");
     while (svg.firstChild) svg.removeChild(svg.firstChild);
     var W = 760, H = 300, L = 64, Rr = 20, T = 16, B = 40, N = 24;
     var pts = [];
-    for (var m = 0; m <= N; m++) pts.push(model(m, s.t, s.p, s.v, s.d, s.w));
-    var lo = Math.min(0, Math.min.apply(null, pts.map(function (q) { return q.net; })));
-    var hi = Math.max.apply(null, pts.map(function (q) { return Math.max(q.sold, q.cost); }));
+    for (var m = 0; m <= N; m++) pts.push(model(m, s.t, s.p, s.v, s.d, s.w, s.g));
+    var lo = Math.min(0, Math.min.apply(null, pts.map(function (q) { return Math.min(q.net, q.netFull); })));
+    var hi = Math.max.apply(null, pts.map(function (q) { return Math.max(q.sold, q.fees, q.netFull); }));
     hi = Math.max(1000, Math.ceil(hi / 1000) * 1000); lo = Math.floor(lo / 1000) * 1000;
     function x(m) { return L + (W - L - Rr) * m / N; }
     function y(v) { return T + (H - T - B) * (hi - v) / (hi - lo); }
-    var step = (hi - lo) > 8000 ? 2000 : 1000;
+    var span = hi - lo, step = span > 16000 ? 4000 : span > 8000 ? 2000 : 1000;
     for (var g = lo; g <= hi; g += step) {
       svg.appendChild(el("line", { class: g === 0 ? "zero" : "grid", x1: L, x2: W - Rr, y1: y(g), y2: y(g) }));
       svg.appendChild(el("text", { class: "tick", x: L - 6, y: y(g) + 3, "text-anchor": "end" }, fmt(g)));
@@ -794,20 +871,22 @@ ui fleet -&gt; FleetOrderCommand
     for (var k = 0; k <= N; k += 4) svg.appendChild(el("text", { class: "tick", x: x(k), y: H - B + 16, "text-anchor": "middle" }, k));
     svg.appendChild(el("text", { class: "tick", x: (L + W - Rr) / 2, y: H - 6, "text-anchor": "middle" }, "miners"));
     svg.appendChild(el("line", { class: "axis", x1: L, x2: W - Rr, y1: H - B, y2: H - B }));
-    function path(key, cls) {
+    function path(key, c) {
       var dd = pts.map(function (q, i) { return (i ? "L" : "M") + x(i).toFixed(1) + " " + y(q[key]).toFixed(1); }).join(" ");
-      svg.appendChild(el("path", { class: cls, d: dd }));
+      svg.appendChild(el("path", { class: c, d: dd }));
     }
-    path("sold", "inc"); path("cost", "cost"); path("net", "net");
+    path("sold", "inc"); path("fees", "cost"); path("netFull", "steady"); path("net", "net");
     var last = pts[N];
-    svg.appendChild(el("text", { class: "lbl", x: W - Rr - 4, y: y(last.net) - 6, "text-anchor": "end" }, "net"));
+    svg.appendChild(el("text", { class: "lbl", x: W - Rr - 4, y: y(last.net) - 6, "text-anchor": "end" }, "net, filling"));
+    svg.appendChild(el("text", { class: "lbl", x: W - Rr - 4, y: y(last.netFull) - 6, "text-anchor": "end" }, "net, hold full"));
     var cur = pts[s.m];
     svg.appendChild(el("circle", { class: "now", cx: x(s.m), cy: y(cur.net), r: 5 }));
     for (var i = 0; i <= N; i++) {
       var hit = el("rect", { class: "hit", x: x(i) - (W - L - Rr) / N / 2, y: T, width: (W - L - Rr) / N, height: H - T - B });
       (function (i) {
         var q = pts[i];
-        var msg = i + " miners: sold " + fmt(q.sold) + ", cost " + fmt(q.cost) + ", net " + fmt(q.net) + " cr/h";
+        var msg = i + " miners: sold " + fmt(q.sold) + ", fees " + fmt(q.fees) + ", net " + fmt(q.net) +
+                  ", hold full " + fmt(q.netFull) + " cr/h";
         hit.addEventListener("mouseenter", function () { $("tip").textContent = msg; });
         hit.appendChild(el("title", {}, msg));
       })(i);
@@ -816,19 +895,23 @@ ui fleet -&gt; FleetOrderCommand
   }
   function update() {
     var s = read();
-    ["m", "t", "p", "v", "d"].forEach(function (k) { $("o-" + k).textContent = s[k]; });
+    ["m", "t", "p", "v", "d", "g"].forEach(function (k) { $("o-" + k).textContent = s[k]; });
     $("o-w").textContent = s.w.toFixed(1);
-    var q = model(s.m, s.t, s.p, s.v, s.d, s.w);
+    var q = model(s.m, s.t, s.p, s.v, s.d, s.w, s.g);
     $("t-sup").textContent = fmt(q.made);
     $("t-inc").textContent = fmt(q.sold);
-    $("t-cost").textContent = fmt(q.cost);
-    $("t-net").textContent = (q.net > 0 ? "+" : "") + fmt(q.net);
-    $("tile-net").className = "tile " + (q.net > 1000 ? "ok" : q.net >= 0 ? "mid" : "bad");
-    $("t-full").textContent = q.surplus > 0 ? (R.hold / q.surplus).toFixed(1) + " h" : "-";
-    $("t-pay").textContent = q.net > 0 ? Math.round(R.price / q.net) + " h" : "never";
+    $("t-cost").textContent = fmt(q.fees);
+    $("t-net").textContent = sgn(q.net);
+    $("tile-net").className = "tile " + cls(q.net);
+    $("t-nfull").textContent = sgn(q.netFull);
+    $("tile-full").className = "tile " + cls(q.netFull);
+    $("t-run").textContent = sgn(q.runNet);
+    $("tile-run").className = "tile " + (q.runNet > 0 ? "ok" : q.runNet === 0 ? "mid" : "bad");
+    $("t-full").textContent = q.surplusU > 0 ? (R.hold / q.surplusU).toFixed(1) + " h" : "-";
+    $("t-pay").textContent = q.netFull > 0 ? Math.round(R.price / q.netFull) + " h" : "never";
     draw(s);
   }
-  ["m", "t", "p", "v", "d", "w"].forEach(function (k) { $("i-" + k).addEventListener("input", update); });
+  ["m", "t", "p", "v", "d", "w", "g"].forEach(function (k) { $("i-" + k).addEventListener("input", update); });
   update();
 })();
 </script>

@@ -29,7 +29,23 @@ directions. Needs the station fleets task `20261124-110114`.
   only reachable through `FrozenSectors`
   (`crates/nova_world_base/src/save/session.rs:738-760`).
 - Page has ASCII mockups of the tab and the order set.
+- Market trade lives in the Inventory pane today, not the Station pane
+  (`web/src/wiki/interface.md:249`); the merged tab's Trade button
+  switches to it.
+
+## Decisions
+- 2026-11-24, owner: one tab replaces both Station and the proposed Fleet
+  tab. The tab row becomes Map / Ship / Inventory / Jobs / <one tab>.
+- It lists the docked station first with a DOCKED tag, owned or not; then
+  owned stations; then ships on no station roster.
+- Docked at a station the player does not own: today's Station pane
+  content (sale hulls, Workers with Buy and Hire, Buy station with its
+  price); no roster, no Make/Keep, no credit transfer. Buying the station
+  turns the same row into full management in place.
+- Docked at an owned station: full management, plus trade and Board.
+- Undocked: full management for every owned station; Make and Keep are
+  editable remotely. Trade, Buy, Hire and Board stay docked-only.
 
 ## Open decisions (page, Owner decisions)
-- 9 where the overview lives (rec: new Fleet tab), 10 remote credit
-  transfer (rec: anywhere).
+- 9 tab name: "Management" (owner's idea; rec) or "Holdings".
+- 10 remote credit transfer (rec: anywhere).
