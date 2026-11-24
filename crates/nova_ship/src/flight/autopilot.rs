@@ -19,9 +19,7 @@ use nova_gameplay::prelude::*;
 
 use super::{
     capability::{ship_capabilities, LiveFlightComputers, ShipCapabilityQuery},
-    dock_corridor::{
-        dock_berth_gap, DockBlocker, DockCorridors, DOCK_FINAL_LEG_ANGLE, DOCK_FINAL_LEG_LATERAL,
-    },
+    dock_corridor::{DockBlocker, DockCorridors},
     dock_forecast::{
         station_frame_sweep, swept_exit, DockForecast, FieldBody, DOCK_FORECAST_REFRESH,
     },
@@ -41,7 +39,9 @@ use crate::{
     input::ai::AI_EVADE_LEG_SLACK_SECS,
     prelude::*,
     sections::{
-        docking_section::GAP_SLACK,
+        docking_section::{
+            dock_berth_gap, DOCK_FINAL_LEG_ANGLE, DOCK_FINAL_LEG_LATERAL, GAP_SLACK,
+        },
         thruster_section::{engine_direction, engine_direction_local},
     },
 };
@@ -2296,7 +2296,7 @@ pub(super) fn autopilot_step(
                         unreachable!("a graded DOCK pair is a planned one");
                     };
                     let axis = pair.second.axis;
-                    let berth_gap = dock_berth_gap(&pair);
+                    let berth_gap = dock_berth_gap(pair.envelope);
                     let entry_face = pair.second.face + axis * plan.entry;
                     let from_face = pair.first.face - pair.second.face;
                     let along = from_face.dot(axis);

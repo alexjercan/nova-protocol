@@ -4,10 +4,7 @@
 //!
 //! Engine units throughout, like every avian `Position` the cast reads.
 
-use avian3d::{
-    parry::{math::Pose, query::ShapeCastOptions},
-    prelude::*,
-};
+use avian3d::prelude::*;
 use bevy::{
     ecs::{query::QuerySingleError, system::SystemParam},
     prelude::*,
@@ -21,53 +18,18 @@ use super::{
 };
 use crate::{
     prelude::*,
-    sections::docking_section::{DockingEnvelope, BERTH_GAP, GAP_SLACK},
+    sections::docking_section::{
+        berth_volume, dock_berth_gap, CorridorSweep, DockingEnvelope, PortExtent,
+    },
 };
 
-/// The separation, engine units (2.5 m), inside which the corridor sweep
-/// counts a collider as hit. Below [`BERTH_GAP`], so station plating flush
-/// with the host port's face, one berth gap from a hull whose port face is
-/// its foremost point, is not a hit. A hull part reaching past its own port
-/// into that gap, or plating standing proud of the port, is.
-const DOCK_CORRIDOR_SKIN: f32 = 0.25;
-
-/// How far the two port axes may be off opposed while leg B flies, radians:
-/// the gate the final leg starts on. The sweep tilts the hull by this much.
-pub(super) const DOCK_FINAL_LEG_ANGLE: f32 = 10.0_f32.to_radians();
-
-/// How far the hull's port may sit off the station port's axis while leg B
-/// flies, engine units: the gate the final leg starts on. The sweep widens
-/// the hull by this much.
-pub(super) const DOCK_FINAL_LEG_LATERAL: f32 = 0.3;
-
-/// The berth gap a DOCK approach's final leg rests at: the scripted berth gap,
-/// or the pair's capture distance where that is tighter.
-pub(super) fn dock_berth_gap(pair: &DockingPair) -> f32 {
-    berth_gap(pair.envelope)
-}
-
-/// [`dock_berth_gap`] for a pair graded against `envelope`.
-fn berth_gap(envelope: DockingEnvelope) -> f32 {
-    BERTH_GAP.min(envelope.capture_distance)
-}
-
-/// A hull measured about one of its own docking ports, in that port's frame:
-/// how far the hull reaches off the port axis, and how far in front of and
-/// behind the port face it reaches. Roll about the port axis does not change
-/// any of it, which is why it can be swept while the approach leaves roll
-/// free.
+/// A live hull measured about one of its own docking ports: its
+/// [`PortExtent`], and where its centre of mass rides, which sets where its
+/// corridor starts ([`dock_entry`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct PortEnvelope {
-    /// The furthest any collider corner stands off the port axis.
-    pub(super) radius: f32,
-    /// The least depth behind the port face of any corner; negative where the
-    /// hull reaches past its own port.
-    pub(super) front: f32,
-    /// The greatest depth behind the port face of any corner.
-    pub(super) back: f32,
-    /// The furthest any corner stands from the port face's centre: the lever a
-    /// tilt of the hull swings it sideways through.
-    pub(super) reach: f32,
+    /// The hull's extent about the port.
+    pub(super) extent: PortExtent,
     /// The centre of mass's distance off the port axis.
     pub(super) com_radius: f32,
     /// The centre of mass's depth behind the port face.
@@ -75,53 +37,20 @@ pub(super) struct PortEnvelope {
 }
 
 impl PortEnvelope {
-    /// Measure `corners`, given with the port face centre `face` and the
-    /// outward port `axis`, all in one frame.
+    /// Measure `corners` about `port`, with the hull's centre of mass
+    /// `center_of_mass`, all in one frame.
     pub(super) fn measure(
-        face: Vec3,
-        axis: Vec3,
+        port: PortPose,
         center_of_mass: Vec3,
         corners: impl IntoIterator<Item = Vec3>,
     ) -> Option<Self> {
-        let depth_and_radius = |point: Vec3| {
-            let offset = point - face;
-            let along = offset.dot(axis);
-            (-along, (offset - axis * along).length(), offset.length())
-        };
-        let (com_depth, com_radius, _) = depth_and_radius(center_of_mass);
-        let mut envelope: Option<Self> = None;
-        for corner in corners {
-            let (depth, radius, reach) = depth_and_radius(corner);
-            let next = envelope.get_or_insert(Self {
-                radius,
-                front: depth,
-                back: depth,
-                reach,
-                com_radius,
-                com_depth,
-            });
-            next.radius = next.radius.max(radius);
-            next.front = next.front.min(depth);
-            next.back = next.back.max(depth);
-            next.reach = next.reach.max(reach);
-        }
-        envelope
-    }
-
-    /// The swept volume of the hull at any roll: a cylinder on the port axis,
-    /// as its port-offset allowance, its radius, and its front and back depths
-    /// behind the port face.
-    ///
-    /// The allowance, and so the radius, takes the sideways swing of a hull tilted up to
-    /// [`DOCK_FINAL_LEG_ANGLE`] and offset up to [`DOCK_FINAL_LEG_LATERAL`],
-    /// the gates leg B starts on. The length is the hull's own. A tilt also
-    /// moves one rim point of the front forward by up to `radius * sin`, and
-    /// that is not swept: the hull holds the axes opposed as it closes, so its
-    /// tilt at the berth is far under the gate, and the berth gap less
-    /// [`DOCK_CORRIDOR_SKIN`] is the margin left for it.
-    fn swept(&self) -> (f32, f32, f32, f32) {
-        let lateral = self.reach * DOCK_FINAL_LEG_ANGLE.tan() + DOCK_FINAL_LEG_LATERAL;
-        (lateral, self.radius + lateral, self.front, self.back)
+        let offset = center_of_mass - port.face;
+        let along = offset.dot(port.axis);
+        Some(Self {
+            extent: PortExtent::measure(port, corners)?,
+            com_radius: (offset - port.axis * along).length(),
+            com_depth: -along,
+        })
     }
 }
 
@@ -187,85 +116,27 @@ pub(super) fn forecast_blocker(
         .min_by(|(_, a), (_, b)| a.total_cmp(b))
 }
 
-/// One DOCK corridor's sweep: the hull's roll-swept cylinder
-/// ([`PortEnvelope::swept`]) at the corridor entry, turned onto the station
-/// port's axis, and the cast that closes it to the berth gap. The approach's
-/// planner ([`DockCorridors::plan`]) and the corridor an AI berth keeps clear
-/// for the player ([`DockCorridors::leaves_player_a_port`]) both cast it.
-struct CorridorSweep {
-    /// The swept hull.
-    shape: Collider,
-    /// Where the cast starts: the swept hull with its port face at the entry.
-    start: Vec3,
-    /// The swept hull's turn: its axis on the station port's.
-    rotation: Quat,
-    /// In along the station port's axis.
-    direction: Dir3,
-    /// The cast's length, from the entry to the berth gap, and its skin.
-    config: ShapeCastConfig,
-    /// How far out on the station port's axis the corridor starts, engine
-    /// units from the station port's face ([`dock_entry`]).
-    entry: f32,
-    /// The swept hull's port-offset allowance.
-    lateral: f32,
-}
-
-impl CorridorSweep {
-    /// The sweep of `hull` into `station_port` to `berth_gap`, from the entry
-    /// `bubble` and `clearance` set ([`dock_entry`]). `None` when the port has
-    /// no axis.
-    fn new(
-        station_port: PortPose,
-        bubble: (Vec3, f32),
-        clearance: f32,
-        hull: &PortEnvelope,
-        berth_gap: f32,
-    ) -> Option<Self> {
-        let axis = station_port.axis;
-        let entry = dock_entry(station_port.face, axis, bubble, clearance, hull, berth_gap);
-        let (lateral, radius, front, back) = hull.swept();
-        Some(Self {
-            shape: Collider::cylinder(radius, back - front),
-            start: station_port.face + axis * (entry + (front + back) * 0.5),
-            rotation: Quat::from_rotation_arc(Vec3::Y, axis),
-            direction: Dir3::new(-axis).ok()?,
-            config: ShapeCastConfig {
-                max_distance: entry - berth_gap,
-                target_distance: DOCK_CORRIDOR_SKIN,
-                compute_contact_on_penetration: true,
-                ignore_origin_penetration: false,
-            },
-            entry,
-            lateral,
-        })
-    }
-
-    /// Whether the sweep meets `collider` standing at `position` turned by
-    /// `rotation`: the one cast avian's spatial query runs against each
-    /// collider it reaches, with the same options.
-    ///
-    /// # Panics
-    ///
-    /// When parry cannot cast the sweep's cylinder against `collider`'s
-    /// shape: the caller passes only shapes it can.
-    fn meets(&self, collider: &Collider, position: Vec3, rotation: Quat) -> bool {
-        avian3d::parry::query::cast_shapes(
-            &Pose::from_parts(position, rotation),
-            Vec3::ZERO,
-            collider.shape_scaled().as_ref(),
-            &Pose::from_parts(self.start, self.rotation),
-            self.direction.as_vec3(),
-            self.shape.shape_scaled().as_ref(),
-            ShapeCastOptions {
-                max_time_of_impact: self.config.max_distance,
-                target_distance: self.config.target_distance,
-                stop_at_penetration: !self.config.ignore_origin_penetration,
-                compute_impact_geometry_on_penetration: self.config.compute_contact_on_penetration,
-            },
-        )
-        .expect("CorridorSweep::meets: parry casts a cylinder against a cylinder")
-        .is_some()
-    }
+/// The sweep of `hull` into `station_port` to `berth_gap`, from the entry
+/// `bubble` and `clearance` set ([`dock_entry`]). The approach's planner
+/// ([`DockCorridors::plan`]) and the corridor an AI berth keeps clear for the
+/// player ([`DockCorridors::leaves_player_a_port`]) both cast it. `None` when
+/// the port has no axis.
+fn corridor_sweep(
+    station_port: PortPose,
+    bubble: (Vec3, f32),
+    clearance: f32,
+    hull: &PortEnvelope,
+    berth_gap: f32,
+) -> Option<CorridorSweep> {
+    let entry = dock_entry(
+        station_port.face,
+        station_port.axis,
+        bubble,
+        clearance,
+        hull,
+        berth_gap,
+    );
+    CorridorSweep::new(station_port, &hull.extent, berth_gap, entry)
 }
 
 /// The collider that refused a corridor: what it is and whose.
@@ -368,12 +239,7 @@ impl DockCorridors<'_, '_> {
                     position + rotation * (pose.translation + pose.rotation * point)
                 })
             });
-        PortEnvelope::measure(
-            port.face,
-            port.axis,
-            position + rotation * center_of_mass.0,
-            corners,
-        )
+        PortEnvelope::measure(port, position + rotation * center_of_mass.0, corners)
     }
 
     /// The first collider `sweep` meets, leaving out every collider of
@@ -428,9 +294,8 @@ impl DockCorridors<'_, '_> {
     ) -> Result<DockPlan, Option<DockBlocker>> {
         let bubble = self.bubble(pair.second_ship).ok_or(None)?;
         let hull = self.port_envelope(ship, pair.first).ok_or(None)?;
-        let berth_gap = dock_berth_gap(pair);
-        let sweep =
-            CorridorSweep::new(pair.second, bubble, clearance, &hull, berth_gap).ok_or(None)?;
+        let berth_gap = dock_berth_gap(pair.envelope);
+        let sweep = corridor_sweep(pair.second, bubble, clearance, &hull, berth_gap).ok_or(None)?;
         if let Some(hit) = self.cast(&sweep, &[ship], pair.second_section) {
             return Err(Some(self.blocker(
                 hit.entity,
@@ -534,35 +399,24 @@ impl DockCorridors<'_, '_> {
                 else {
                     return false;
                 };
-                let gap = berth_gap(own_envelope.strictest(envelope));
-                CorridorSweep::new(station_port, bubble, clearance, &hull, gap).is_some_and(
-                    |sweep| {
-                        !sweep.meets(&berth, berth_at, berth_turn)
-                            && self
-                                .cast(&sweep, &[player, pair.first_ship], port)
-                                .is_none()
-                    },
-                )
+                let gap = dock_berth_gap(own_envelope.strictest(envelope));
+                corridor_sweep(station_port, bubble, clearance, &hull, gap).is_some_and(|sweep| {
+                    !sweep.meets(&berth, berth_at, berth_turn)
+                        && self
+                            .cast(&sweep, &[player, pair.first_ship], port)
+                            .is_none()
+                })
             })
         })
     }
 
     /// The room `pair.first_ship` fills once docked on `pair`, at any roll and
     /// any capture gap, as a cylinder on the station port's axis: its swept
-    /// hull ([`PortEnvelope::swept`], the shape its own corridor casts), from
-    /// its front at a closed gap to its back at the widest gap a capture is
-    /// made at. As (shape, centre, turn); `None` when the hull has no solid
-    /// collider.
+    /// hull, the shape its own corridor casts ([`berth_volume`]). As (shape,
+    /// centre, turn); `None` when the hull has no solid collider.
     fn berth_volume(&self, pair: &DockingPair) -> Option<(Collider, Vec3, Quat)> {
         let hull = self.port_envelope(pair.first_ship, pair.first)?;
-        let (_, radius, front, back) = hull.swept();
-        let far = back + pair.envelope.capture_distance + GAP_SLACK;
-        let axis = pair.second.axis;
-        Some((
-            Collider::cylinder(radius, far - front),
-            pair.second.face + axis * ((front + far) * 0.5),
-            Quat::from_rotation_arc(Vec3::Y, axis),
-        ))
+        Some(berth_volume(pair.second, &hull.extent, pair.envelope))
     }
 
     /// `entity`, attached to `body`, met `distance` along the corridor.

@@ -139,3 +139,62 @@ directions.
   corridor geometry reads live colliders. On seed 13 the world cast with the
   sale hulls in place was clear for both free ports.
 - Skipped: workspace tests, clippy, other examples live.
+
+## Independent ports (2026-11-24, measured, stopped before the fix)
+- Goal: a hull of the largest visiting size, docked at any port, never
+  blocks the DOCK corridor of another port.
+- Geometry factored out, no behavior change: `PortExtent`, `CorridorSweep`,
+  `berth_volume`, `dock_berth_gap` and the corridor constants moved to
+  `nova_ship/src/sections/docking_section/berth_room.rs`; the live planner
+  (`flight/dock_corridor.rs`) calls them. Design-data side in the same file:
+  `PortExtent::of_design` (the `design_envelope` boxes, skin included),
+  `DesignPort`, `first_blocked_corridor` (berth volume vs corridor sweep,
+  one parry cast per ordered pair). These have no in-tree caller until a
+  layout rule is chosen. `nova_ship --lib dock`: 112 pass.
+- Visiting hull: generated hulls (every role the band builds, 12
+  civilizations, 6 seeds) measured about each of their ports. Generated
+  ships open their ports sideways (`ship_layout.rs:10`), so a visitor docks
+  broadside: its swept radius is about half its length. The best port of
+  each hull gives the same bound as the worst.
+
+  | a | swept radius, generated (u) | station clearance ceiling (u) |
+  |---|---|---|
+  | 0 | 14.5 | 10 |
+  | 0.15 | 18.0 | 13 |
+  | 0.25 | 22.8 | 15 |
+  | 0.5 | 36.3 | 20 |
+  | 1 | 60.4 | 30 |
+
+  Start hulls (authored, end-on ports): salvage_hauler 9.56, raider 7.44,
+  light_freighter 7.34, mining_tug 7.03, interceptor 6.53, patrol_picket
+  5.90.
+- Before (6912 layouts, this bound): every layout of every archetype and
+  advancement has at least one blocked corridor (100 %). Ordered pairs
+  blocked: 63 to 98 % (ring a 0 1500/2304, yard a 0 1452/2304, spire a 1
+  16860/17280). Every layout also has a port whose corridor meets the
+  station's own envelope, except ring a 0.15 (132/192) and spire a 0.15
+  (156/192).
+- Why the layout cannot fix it: ports open level only, on four faces
+  (`station_layout.rs:1051`). Two ports on one face need a lateral spacing
+  of two swept radii (29 u at a 0) on a station at most 20 u across
+  (`station_ceiling`, `station_layout.rs:391`); two ports on adjacent faces
+  meet at the corner for any spacing the ceiling allows. So at most the two
+  ports of one opposed pair can be independent: 2, against 4 to 10
+  required. Stations would have to grow to about 3x their ceiling.
+- Stopped after step 1 by the brief's rule. Not built: the `check`
+  refusal, the placement filter, parking, the sandbox, the frame. Drafts in
+  the session scratchpad only.
+- Options:
+  1. Grow stations to hold independent ports (ceiling about 3x). Large
+     redesign; sector spacing and the 400 m body limit move too.
+  2. Dock generated hulls end-on: a bow port gives a swept radius near the
+     half-width, close to the start hulls (6 to 10 u). Needs a ship layout
+     rule change and a new measurement; independence at 4 ports on a 10 u
+     station is still not proven.
+  3. Keep one kept port independent of the others only (the others on the
+     opposite face), and let visitors use the rest while the live corridor
+     rule allows. Sales and visitors on one face still crowd each other.
+  4. Keep the live rule as landed (`may_take`) and accept fewer visitor
+     docks; widen parking to the same corridor rule
+     (`parked_hulls.rs:684` `approach_lane` is 1x1x3 cells, the corridors are
+     12 to 29 u wide at a 0).
