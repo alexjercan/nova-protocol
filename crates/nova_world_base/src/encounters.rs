@@ -1064,6 +1064,7 @@ fn lose_bodies(
 /// a body it does not hold: [`end_encounters`] reads the ledger only every
 /// [`LEDGER_LOOK_SECONDS`], and a hull destroyed since its last look is
 /// still on the record.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn drop_lost_bodies(
     mut commands: Commands,
     mut record: ResMut<Encounters>,

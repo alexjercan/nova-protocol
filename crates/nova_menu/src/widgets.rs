@@ -7,7 +7,7 @@ use nova_input::prelude::{gamepad_label, InputDeviceType};
 use nova_ui::{
     theme::UiColorType,
     widget::{
-        action_row, button_stack,
+        button_stack,
         metrics::{CONTROL_H, GAP, GAP_L, GAP_S, PANEL_PAD_MENU},
         ButtonCueType, ButtonSpec, ButtonVariant, KeyChipLabel, ThemedText, UiText,
     },
@@ -188,15 +188,17 @@ pub(crate) fn button_slot(name: &'static str, width: f32) -> impl Bundle {
 /// An action row whose buttons stay on one line in a pane narrower than their
 /// slots: its [`fitted_button_slot`]s give up width together instead of
 /// wrapping one button under another of a different width.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn fitted_action_row() -> Node {
     Node {
         flex_wrap: FlexWrap::NoWrap,
-        ..action_row(JustifyContent::FlexStart)
+        ..nova_ui::widget::action_row(JustifyContent::FlexStart)
     }
 }
 
 /// A [`button_slot`] for a [`fitted_action_row`]: `width` wide where the row
 /// has the room, narrower where it does not.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn fitted_button_slot(name: &'static str, width: f32) -> impl Bundle {
     (
         Name::new(name),

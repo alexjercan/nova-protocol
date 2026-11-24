@@ -223,6 +223,7 @@ pub struct ShipRuntime {
     pub(crate) rebind_refused: Option<&'static str>,
     /// Why the last SOS call found no answer, as Call SOS's tag word;
     /// cleared when the Distress block stops offering a call.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) rescue_refused: Option<&'static str>,
     /// Whether Repair is valid for the current selection, cached by
     /// `update_ship_panel` so the button `Activate` observer can no-op on a
