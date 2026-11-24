@@ -2922,3 +2922,195 @@ fn the_pad_chord_docks_under_a_held_rcs_modifier_and_undocks_again() {
     );
     assert!(connections(&mut app).is_empty(), "and undocks");
 }
+
+/// One body of the station crush, as the live sandbox measured it on the
+/// first step after the third dock: pose relative to the station, motion, and
+/// mass properties. The inertia is `[xx, xy, xz, yy, yz, zz]`.
+struct CrushBody {
+    position: Vec3,
+    rotation: Quat,
+    velocity: Vec3,
+    spin: Vec3,
+    mass: f32,
+    centre_of_mass: Vec3,
+    inertia: [f32; 6],
+}
+
+impl CrushBody {
+    fn spawn(&self, app: &mut App) -> Entity {
+        let ship = spawn_hull(app, self.position, self.rotation.normalize());
+        let [xx, xy, xz, yy, yz, zz] = self.inertia;
+        let tensor = Mat3::from_cols(
+            Vec3::new(xx, xy, xz),
+            Vec3::new(xy, yy, yz),
+            Vec3::new(xz, yz, zz),
+        );
+        app.world_mut().entity_mut(ship).insert((
+            Mass(self.mass),
+            CenterOfMass(self.centre_of_mass),
+            AngularInertia::from_tensor(AngularInertiaTensor::from_mat3_unchecked(tensor)),
+            NoAutoMass,
+            NoAutoCenterOfMass,
+            NoAutoAngularInertia,
+            LinearVelocity(self.velocity),
+            AngularVelocity(self.spin),
+        ));
+        ship
+    }
+}
+
+/// The reproduced `station_ports_sandbox` crush (seed 13): a station of mass
+/// 117 holding two parked hulls for sale and one visitor. With rigid docking
+/// joints the error grew every substep and the assembly spun up to thousands
+/// of rad/s within two seconds, broke the ports and threw the ships about
+/// 57 km. The station and the hulls must stay as still as they docked.
+#[test]
+fn a_light_station_holding_three_heavy_hulls_stays_still() {
+    let mut app = docking_app();
+    let station = CrushBody {
+        position: Vec3::ZERO,
+        rotation: Quat::from_xyzw(-1.685_378_3e-6, 0.923_744, -1.762_912_3e-6, 0.383_010_33),
+        velocity: Vec3::new(0.026_59, -0.006_095_382, 0.047_623_035),
+        spin: Vec3::new(-0.009_741_897, -0.000_419_825, 0.010_954_455),
+        mass: 116.685_89,
+        centre_of_mass: Vec3::new(0.000_645_873, 0.009_632_12, 0.121_095_52),
+        inertia: [
+            3311.2544,
+            -1.097_209,
+            -17.044_403,
+            3444.0906,
+            -10.519_915,
+            293.431_9,
+        ],
+    }
+    .spawn(&mut app);
+    app.world_mut()
+        .entity_mut(station)
+        .insert((StationMarker, Allegiance::Neutral));
+    // Each hull, its port anchor and the station's anchor and basis.
+    let hulls = [
+        (
+            CrushBody {
+                position: Vec3::new(7.775_69, -0.999_3, 3.541),
+                rotation: Quat::from_xyzw(5.855_79e-6, 0.923_743_3, -9.170_079e-7, 0.383_012),
+                velocity: Vec3::new(0.010_720_423, -0.005_042_462, 0.043_641_13),
+                spin: Vec3::new(0.005_186_23, -0.004_459_062_6, -0.005_841_478),
+                mass: 92.480_79,
+                centre_of_mass: Vec3::new(-3.004_883_4e-5, 0.264_584_72, 0.641_721_1),
+                inertia: [
+                    465.912_38,
+                    0.223_866_24,
+                    -0.085_060_164,
+                    518.3668,
+                    -9.917_151,
+                    238.4121,
+                ],
+            },
+            Vec3::new(3.000_198, 1.0, 0.000_125_289),
+            Vec3::new(-4.999_808, 0.000_488_281, 3.000_145_4),
+            Quat::from_xyzw(0.0, -1.192_092_9e-7, 0.0, 1.0),
+        ),
+        (
+            CrushBody {
+                position: Vec3::new(-0.005_92, 0.000_7, 8.484),
+                rotation: Quat::from_xyzw(-0.270_829_14, -0.653_186_9, 0.653_186_1, -0.270_825_33),
+                velocity: Vec3::new(0.013_531_061, -0.000_542_360_4, 0.060_834_598),
+                spin: Vec3::new(0.000_594_882_8, -0.004_974_360_6, -0.000_698_066_9),
+                mass: 148.4791,
+                centre_of_mass: Vec3::new(-0.000_551_254_7, 0.104_513_2, 0.429_504_7),
+                inertia: [
+                    1120.5175,
+                    0.160_905_24,
+                    -0.023_713_857,
+                    1273.1779,
+                    39.089_25,
+                    455.458_16,
+                ],
+            },
+            Vec3::new(4.000_064, 1.000_046, 4.768_371_6e-7),
+            Vec3::new(-1.999_303, 0.000_488_281, -4.999_306),
+            Quat::from_xyzw(-0.707_106_7, 8.940_697e-8, -8.940_697e-8, -0.707_106_65),
+        ),
+        (
+            CrushBody {
+                position: Vec3::new(-2.845_16, 0.0, -8.551),
+                rotation: Quat::from_xyzw(
+                    -4.954_021_3e-5,
+                    0.923_736_9,
+                    0.000_119_862_71,
+                    0.383_027_73,
+                ),
+                velocity: Vec3::new(0.016_748_41, 0.011_772_369, 0.028_881_78),
+                spin: Vec3::new(-0.011_839_697, -0.000_158_868_86, 0.009_243_66),
+                mass: 117.281_24,
+                centre_of_mass: Vec3::new(0.000_450_049_3, 0.191_307_98, 1.208_739),
+                inertia: [
+                    1112.2789,
+                    -0.014_348_022,
+                    0.362_725_35,
+                    1140.4417,
+                    -44.015_068,
+                    258.979_03,
+                ],
+            },
+            Vec3::new(-3.030_692_6, -0.000_221_915, -1.014_416_3),
+            Vec3::new(5.030_468, -0.000_491_058_4, 3.014_212),
+            Quat::from_xyzw(-0.000_131_326_16, 5.662_441e-7, -2.698_798_2e-7, 1.0),
+        ),
+    ];
+    let mut ships = vec![station];
+    let mut docks = Vec::new();
+    for (index, (body, anchor1, anchor2, basis2)) in hulls.iter().enumerate() {
+        let hull = body.spawn(&mut app);
+        let hull_port = spawn_port(&mut app, hull, "fore", Vec3::ZERO, Quat::IDENTITY);
+        let station_port = spawn_port(
+            &mut app,
+            station,
+            &format!("port {index}"),
+            Vec3::ZERO,
+            Quat::IDENTITY,
+        );
+        ships.push(hull);
+        docks.push((
+            DockingConnection {
+                first_ship: hull,
+                first_section: hull_port,
+                second_ship: station,
+                second_section: station_port,
+                helm: DockedHelmType::Station(station),
+                measurement_fault: false,
+            },
+            [
+                JointFrame {
+                    anchor: JointAnchor::Local(*anchor1),
+                    basis: JointBasis::Local(Quat::IDENTITY),
+                },
+                JointFrame {
+                    anchor: JointAnchor::Local(*anchor2),
+                    basis: JointBasis::Local(basis2.normalize()),
+                },
+            ],
+        ));
+    }
+    app.update();
+    for (record, frames) in docks {
+        restore_docking_connection(app.world_mut(), record, frames);
+    }
+
+    for tick in 0..300 {
+        app.update();
+        for ship in &ships {
+            let spin = app
+                .world()
+                .get::<AngularVelocity>(*ship)
+                .expect("a docked hull is a body")
+                .0
+                .length();
+            assert!(
+                spin < 0.05,
+                "tick {tick}: the station assembly holds {ship} still, not at {spin} rad/s"
+            );
+        }
+    }
+    assert_eq!(joints(&mut app), 3, "every dock holds");
+}

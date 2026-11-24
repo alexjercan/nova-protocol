@@ -442,6 +442,24 @@ pub(super) fn on_docking_connection_request(
     });
 }
 
+/// The compliance of every docking joint, point and angle alike, in avian's
+/// solver units (engine units per newton, radians per newton-metre).
+///
+/// TODO: avian 0.8's XPBD point and angle constraints project each error
+/// along its own direction with the scalar inverse mass `n . W n`. The step
+/// then moves the bodies along `W n`, so for an effective inverse mass `W`
+/// with a condition number above `3 + 2 sqrt(2)` one rigid projection leaves
+/// a LARGER error than it found. A station is a light hub: the lever from its
+/// centre of mass to a port makes `W` that ill-conditioned (8.5 for a visitor
+/// of mass 117 at a station of mass 117). With three hulls at one station the
+/// serial joint pass grows the error every substep, and about a second after
+/// the third dock the assembly spins up and throws the ships apart. This
+/// compliance turns each projection into a damped step that converges for up
+/// to ten hulls at one station; the joint gives 1e-4 units (1 mm) under a
+/// 100 N load. Delete it when avian solves each fixed-joint constraint as a
+/// 3x3 block.
+const DOCKING_JOINT_COMPLIANCE: f32 = 1e-6;
+
 /// Spawn the connection `record` held by `joint`, reserve both ports and put
 /// each hull on its docked record with the attitude command `helms` names for
 /// it. `hub` is the station endpoint, if one is. The caller starts both
@@ -456,6 +474,9 @@ fn connect(
     hub: Option<Entity>,
     helms: [(Entity, Quat); 2],
 ) -> Entity {
+    let joint = joint
+        .with_point_compliance(DOCKING_JOINT_COMPLIANCE)
+        .with_angle_compliance(DOCKING_JOINT_COMPLIANCE);
     let mut connection = commands.spawn((
         Name::new("Docking Connection"),
         record,

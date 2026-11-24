@@ -60,3 +60,39 @@ directions.
 - Skipped: workspace tests, clippy, live runs of `system_station_buy`,
   `system_station_orbit`, `news_0160_station_orbit`, `system_station_visits`
   and `shipyard_sandbox` (compiled only).
+
+## Crush (2026-11-24, uncommitted on master)
+- Cause: avian 0.8 XPBD joint projection, not Nova forces. Each point and
+  angle constraint is projected along its own error with the scalar inverse
+  mass `n . W n`, so the bodies move along `W n`. When `W` has a condition
+  number above `3 + 2 sqrt(2)` (5.83), one rigid projection leaves a larger
+  error than it found. A station (mass 117, inertia 293 about one axis) is a
+  light hub: the lever to its ports gives `W` a condition number of 8.5
+  (visitor joint) and 6.9 (one sale hull). With 3 hulls on the hub the serial
+  pass grows the error each substep; spin e-folds in about 7 ticks and the
+  ports break about 1 s after the third dock.
+- Evidence: a bare avian replay of the dumped post-dock state (no Nova
+  systems) explodes; stable with 2 hulls, with an isotropic hub, or with the
+  hub inertia x10; more substeps make it worse. Ruled out: stale contacts,
+  the helm wrench, mass churn, the quaternion cover, the gyroscopic step,
+  the f32 quantum, `shifted_tensor`, `with_basis`.
+- Fix: every docking joint gets point and angle compliance 1e-6
+  (`DOCKING_JOINT_COMPLIANCE`, `connection.rs`, set in `connect`, so request
+  and restore both get it), with a TODO to delete it when avian solves a
+  fixed joint as a 3x3 block. Replay: stable for 3 to 10 hulls, 6 and 24
+  substeps, hub inertia down to x0.125.
+- Older than slice 1: v0.18.0 builds the same rigid `FixedJoint` star
+  (`connection.rs:426` at the tag) on avian 0.8.0, and a 4-port station there
+  parks 3 sale hulls. Slice 1 made it reachable at small stations.
+- Proof: `a_light_station_holding_three_heavy_hulls_stays_still` (fails at
+  tick 25 with compliance 0, passes with the fix); `nova_ship --lib dock`
+  110 pass; `nova_scenario --lib parked`, `nova_world --lib dock` pass. Live
+  run: visitor docks, staging PASS, assembly holds; frame `frames/ports.jpg`.
+  Sweep: 6912 layouts, 0 failed, 0 redrawn.
+- OPEN: the player-dock step still fails, for another cause. The player
+  starts docked at port 3805 and undocks; the visitor then docks at the next
+  port 3807, and its thruster section stands in 3805's DOCK corridor for the
+  player's hull. After 300 s the approach ends `NoSafeDockPath`. Admission
+  and the sandbox check only the parked hulls, not the corridors of the
+  ports left free.
+- Skipped: workspace tests, clippy, a live v0.18.0 run.
