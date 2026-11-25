@@ -2113,3 +2113,135 @@ fn a_visitor_whose_free_ports_are_blocked_beside_the_clear_kept_port_holds_then_
         "the visitor never docks"
     );
 }
+
+/// The angular authority of [`miner`]'s controller, rad/s^2: the 56 deg/s
+/// turn the station miners of `station_fleet_sandbox` fly with.
+const MINER_ANGULAR_ACCELERATION: f32 = 1.5;
+
+/// The flight rig's ship as a station miner: its port on the stern, facing
+/// aft, 4.5 u behind the centre of mass, so a burn toward the station turns
+/// the port away from it, and the controller's authority cut to
+/// [`MINER_ANGULAR_ACCELERATION`]. Placed at `offset` from `station`, rolled
+/// by `rotation`, drifting with the station, and the controller holding that
+/// attitude.
+fn miner(app: &mut App, station: Entity, offset: Vec3, rotation: Quat) -> (Entity, Entity) {
+    let at = position_of(app, station) + offset;
+    let (ship, ..) = spawn_ship(app);
+    app.world_mut()
+        .entity_mut(ship)
+        .insert((Transform::from_translation(at), RcsIntent::default()));
+    let aft = Quat::from_rotation_y(PI);
+    let port = spawn_port(app, ship, "stern", aft);
+    app.world_mut()
+        .entity_mut(port)
+        .insert(Transform::from_xyz(0.0, 0.0, 4.0).with_rotation(aft));
+    let mut controllers = app.world_mut().query::<(
+        &ChildOf,
+        &mut PDController,
+        &mut ControllerSectionRotationInput,
+    )>();
+    for (&ChildOf(parent), mut pd, mut input) in controllers.iter_mut(app.world_mut()) {
+        if parent == ship {
+            pd.max_angular_acceleration = MINER_ANGULAR_ACCELERATION;
+            **input = rotation;
+        }
+    }
+    settle(app);
+    app.world_mut().entity_mut(ship).insert((
+        Transform::from_translation(at).with_rotation(rotation),
+        Position(at),
+        Rotation(rotation),
+        LinearVelocity(STATION_VELOCITY),
+        AngularVelocity::ZERO,
+    ));
+    (ship, port)
+}
+
+/// A miner at rest just inside its corridor entry, 30 u off the slab, with its
+/// stern port 90 deg off the axis, turns the port on there, keeps it on and
+/// docks inside its deadline. The turn swings the face, 4.5 u from the centre
+/// of mass, out of the tube and over 2 u from the entry. With the RCS gate
+/// measured from the face, the drive then took the hull to burn and turned
+/// the aligned port away; the miners of `station_fleet_sandbox` (seed 10)
+/// flew out and back that way until their deadline.
+#[test]
+fn a_stern_port_miner_turning_its_port_on_at_the_corridor_entry_keeps_it_on_and_docks() {
+    let mut app = dock_flight_app();
+    let (station, station_port) = slab_station(&mut app, false, Vec3::ZERO);
+    let port_sideways = Quat::from_rotation_arc(Vec3::Z, Vec3::X);
+    let (ship, port) = miner(&mut app, station, Vec3::new(0.0, 40.0, 0.0), port_sideways);
+    order_dock(&mut app, ship, station);
+
+    let mut frames = 0;
+    let plan = loop {
+        app.update();
+        frames += 1;
+        if let Some(AutopilotAction::DockApproach {
+            plan: Some(plan), ..
+        }) = app
+            .world()
+            .get::<Autopilot>(ship)
+            .map(|autopilot| autopilot.action)
+        {
+            break plan;
+        }
+        assert!(frames < 600, "the approach never planned a corridor");
+    };
+
+    // Re-place the face on the axis 0.5 u inside the entry, at rest in the
+    // station's frame.
+    let (station_face, axis) = port_face(&app, station, station_port);
+    let (face, _) = port_face(&app, ship, port);
+    let target = station_face + axis * (plan.entry - 0.5);
+    let at = position_of(&app, ship) + (target - face);
+    let start = at.distance(position_of(&app, station));
+    assert!(
+        (25.0..=60.0).contains(&start),
+        "the miner starts {start} u off the station"
+    );
+    let station_velocity = **app.world().get::<LinearVelocity>(station).unwrap();
+    app.world_mut().entity_mut(ship).insert((
+        Transform::from_translation(at).with_rotation(port_sideways),
+        Position(at),
+        Rotation(port_sideways),
+        LinearVelocity(station_velocity),
+        AngularVelocity::ZERO,
+    ));
+
+    // Degrees the port stands off opposing the station port's axis.
+    let off_axis = |app: &App| {
+        let (_, axis) = port_face(app, station, station_port);
+        let (_, own) = port_face(app, ship, port);
+        own.angle_between(-axis).to_degrees()
+    };
+    let mut aligned = false;
+    while app.world().get::<ShipOrderReported>(ship).is_none() && frames < APPROACH_FRAMES {
+        app.update();
+        frames += 1;
+        let off = off_axis(&app);
+        aligned |= off < 5.0;
+        assert!(
+            !aligned || off < 20.0,
+            "the port turned {off} deg off the axis after it was on, at tick {frames}"
+        );
+    }
+
+    assert_eq!(
+        report_outcomes(&app, ship),
+        vec![ShipOrderOutcome::Complete],
+        "the order completes once, after {frames} ticks"
+    );
+    let docked = *app
+        .world()
+        .get::<DockedShip>(ship)
+        .expect("the captured miner is docked");
+    let connection = *app
+        .world()
+        .get::<DockingConnection>(docked.connection)
+        .expect("the dock names its connection");
+    assert_eq!(
+        (connection.first_section, connection.second_section),
+        (port, station_port),
+        "the capture joins the miner's stern port to the slab's"
+    );
+}

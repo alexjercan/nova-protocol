@@ -2072,8 +2072,9 @@ pub(super) fn autopilot_step(
     let mut hold_axis: Option<(Vec3, Vec3)> = None;
     let mut is_velocity_hold = false;
     // Cleared by a MatchVelocity that leaves every push to the drive, and by
-    // a DockApproach flying its pair outside the corridor tube, except
-    // within DOCK_CLOSING_SWITCH of the corridor entry.
+    // a DockApproach flying its pair outside the corridor tube, except with
+    // its centre of mass within DOCK_CLOSING_SWITCH plus its port's lever of
+    // the corridor entry.
     let mut rcs_permitted = true;
     // Set by the arrival leg when it loses its stopping plan this tick; the
     // system logs the edge.
@@ -2360,16 +2361,25 @@ pub(super) fn autopilot_step(
                     // few hundred u of a station on a 73 s orbit; trimmed on
                     // the RCS through leg A, that emptied the magazine before
                     // the corridor (seed 26). The last DOCK_CLOSING_SWITCH to
-                    // the entry trims on the RCS: there the command is capped
+                    // the entry, and the port's lever round it, trims on the
+                    // RCS: within DOCK_CLOSING_SWITCH the command is capped
                     // at DOCK_NEAR_CAP, inside the drive's attitude_deadband,
                     // so the drive takes the error as a crumb and the port
                     // sat aligned just outside the tube until its deadline
                     // (seed 13). A hull that waits for a pair or the
                     // station's turn keeps the RCS: on the drive alone it
                     // turned onto each error for minutes and then overran.
+                    // The gate is measured from the centre of mass, which the
+                    // turn onto the axis does not move; the turn swings the
+                    // port's face by up to twice its lever. Measured from the
+                    // face, the turn carried the face out of the tube and the
+                    // gate, the drive turned the aligned port away to burn,
+                    // and the hull flew out and back every 15 s until its
+                    // deadline (`station_fleet_sandbox`, seed 10).
+                    let lever = pair.first.face.distance(com_world);
                     rcs_permitted = in_tube
                         || (escape.is_none()
-                            && entry_face.distance(pair.first.face) <= DOCK_CLOSING_SWITCH);
+                            && entry_face.distance(com_world) <= lever + DOCK_CLOSING_SWITCH);
                     let (offset, to_entry, closing, frame) = if in_tube {
                         autopilot.detour = None;
                         let aligned =

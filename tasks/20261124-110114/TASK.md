@@ -101,3 +101,41 @@ directions. Pairs with the owned station task `20261124-110113`.
   stash, no checkout, no worktree asked). Load during the session was
   5.0-8.7 (1/5/15 min at the end: 2.36 4.32 6.38). Run before and after on a
   quiet host once the slice lands.
+
+## Dock approach oscillation (2026-11-25)
+
+- Claim: fixed. A DOCK approach whose hull turns its port on at the corridor
+  entry keeps the RCS and the port hold, and docks.
+- Cause: the RCS gate measured the entry distance from the port face
+  (`crates/nova_ship/src/flight/autopilot.rs:2382`, before:
+  `entry_face.distance(pair.first.face) <= DOCK_CLOSING_SWITCH`). The hull
+  turns about its centre of mass, so the turn onto the axis swings the face
+  by up to twice its lever (4.5 u on the miner's stern port). The face left
+  the tube and the 2 u gate, `rcs_permitted` fell, the error grew over the
+  0.4 u/s crumb band, and the port hold
+  (`crates/nova_ship/src/flight/autopilot.rs:2847`, `fine || use_rcs`)
+  gave way to the drive, which turned the aligned port up to 178 deg away to
+  burn. The hull flew about 9 u out and back every 15 s until the deadline.
+  Live trace, seed 10 before the fix: 62 u from the station, 134 s left,
+  overran with the axes 161 deg apart.
+- Delta: the gate is measured from the centre of mass with radius
+  lever + `DOCK_CLOSING_SWITCH`. It contains the old region and does not
+  change with attitude. Regression test
+  `a_stern_port_miner_turning_its_port_on_at_the_corridor_entry_keeps_it_on_and_docks`
+  (`crates/nova_ship/src/flight/tests/dock.rs:2168`): miner turn rate
+  (1.5 rad/s^2), stern port 4.5 u from the centre, placed at the entry 30 u
+  out with the port 90 deg off. Old gate: port turned 20.3 deg off after it
+  was on, tick 503. New gate: passes, port held, docks.
+- Verified: `cargo test -p nova_ship --lib` filters `dock` (119, includes
+  `docking_section`), `mine_order` (3), `autopilot` (16): all pass. Live,
+  lavapipe, `NOVA_AUTOPILOT=1`, HEAD plus this fix in a scratch tree (the
+  shared checkout panicked at start on in-progress escort hire code, B0001):
+  `station_fleet_sandbox` seed 10 PASS (30 IronOre, 0 overruns) and seed 13
+  PASS (30 WaterIce, 0 overruns); `station_ports_sandbox` PASS both checks;
+  `system_encounters` PASS all five.
+- Open problem: `system_station_buy` panics in `berth and dock again`
+  (`examples/systems/system_station_buy.rs:806`, every free port's berth
+  meets another body). HEAD without this fix fails the same way, so it is
+  not this change; owner is the berth search against the parked hulls.
+- Open problem: the `SANDBOX_SEED` doc comment in `station_fleet_sandbox`
+  still says seed 10 overran; seed 10 now passes.
