@@ -6,11 +6,10 @@
 //! ONE rule for the readers that must agree. The live approach plans its
 //! corridor with it from live colliders (`flight::dock_corridor`), a station
 //! layout keeps its kept port clear of every other berth with it from design
-//! data ([`DesignPort::blocked_by`]), parking keeps a sale hull out of the
-//! kept port's corridor and out of the corridor of the port it leaves open
-//! for visitors ([`DesignPort::blocked_by_hull`]), and decoration keeps out
-//! of every port's corridor and inside the bare hull's [`PortExtent`]
-//! (`skin_decor::DecorKeepOut`).
+//! data ([`DesignPort::blocked_by`]), a station's sale spots keep every hull
+//! for sale out of every port's corridor (`hull_buy::sale_spots`), and
+//! decoration keeps out of every port's corridor and inside the bare hull's
+//! [`PortExtent`] (`skin_decor::DecorKeepOut`).
 //!
 //! Engine units throughout, in whatever frame the caller gives every input.
 
@@ -343,41 +342,12 @@ impl DesignPort {
     /// ([`Self::corridor`]) the same hull flies into this port. Each port
     /// grades its side against its own envelope: the hull's port is taken to
     /// be no stricter. A station keeps its kept port clear this way of every
-    /// berth a visitor or a hull for sale may take.
+    /// berth a visitor may take.
     pub fn blocked_by(&self, berth: &DesignPort, hull: &PortExtent) -> bool {
-        self.blocked_by_hull(berth, hull, hull)
-    }
-
-    /// Whether a hull of `berth_hull` docked at `berth` stands in the DOCK
-    /// corridor ([`Self::corridor`]) a hull of `hull` flies into this port:
-    /// [`Self::blocked_by`] for two hulls. Parking keeps a station's port for
-    /// visitors clear this way of every hull it parks.
-    pub fn blocked_by_hull(
-        &self,
-        berth: &DesignPort,
-        berth_hull: &PortExtent,
-        hull: &PortExtent,
-    ) -> bool {
-        let (shape, centre, turn) = berth_volume(berth.pose, berth_hull, berth.envelope);
-        let room = (centre, shape_half_length(berth_hull, berth.envelope));
+        let (shape, centre, turn) = berth_volume(berth.pose, hull, berth.envelope);
+        let room = (centre, shape_half_length(hull, berth.envelope));
         self.corridor(hull, room)
             .is_some_and(|sweep| sweep.meets(&shape, centre, turn))
-    }
-
-    /// Whether one of `open`, ports that hold no hull, keeps its DOCK
-    /// corridor ([`Self::corridor`]) clear for a hull of `visitor` past every
-    /// hull in `parked`, each a port beside the extent of the hull docked
-    /// there. Parking leaves a station's visitors a port this way.
-    pub fn leaves_one_open(
-        open: &[Self],
-        parked: &[(Self, PortExtent)],
-        visitor: &PortExtent,
-    ) -> bool {
-        open.iter().any(|port| {
-            parked
-                .iter()
-                .all(|(berth, hull)| !port.blocked_by_hull(berth, hull, visitor))
-        })
     }
 
     /// Whether the DOCK corridor ([`Self::corridor`]) a hull of `hull` flies

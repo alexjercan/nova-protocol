@@ -199,8 +199,8 @@ pub struct SectorStation {
     /// [`validate_manifest`] refuses hulls on one.
     pub hulls: Vec<StationHullOffer>,
     /// The largest hull its band sends, measured about its docking port:
-    /// what the hulls it parks for sale leave one free port open for. The
-    /// spawn puts it on a station with `hulls` ([`StationVisitorHull`]).
+    /// the hull whose DOCK corridors its sale spots keep clear. The spawn
+    /// puts it on a station with `hulls` ([`StationVisitorHull`]).
     pub visitor: PortExtent,
     /// What it prices its trades by, `None` on a dead station, which does
     /// not trade. The spawn puts it on the root.

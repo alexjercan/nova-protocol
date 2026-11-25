@@ -25,7 +25,9 @@
 //! [`CELLS_PER_CONTROLLER`](nova_ship::prelude::CELLS_PER_CONTROLLER) cells of
 //! mass, as for a ship. Then the docking ports, `4 + floor(6a)`, open level out
 //! of a block: one per hull the station sells, `2 + floor(6a)`, and
-//! [`STATION_FREE_PORTS`] kept free. One port is the KEPT port, the one the
+//! [`STATION_PORT_SURPLUS`] more. The hulls for sale take no port: each waits
+//! at a sale spot above or below the station, off every port's DOCK corridor
+//! (`sale_spots`). One port is the KEPT port, the one the
 //! player always gets: every other port opens on another face, the far one
 //! first, where the largest hull that visits the station
 //! ([`station_visitor`]) docked at it stands clear of the kept port's DOCK
@@ -74,7 +76,7 @@ use nova_ship::prelude::{
     oriented_part, read_structure, ship_exits, DesignPort, DesignSection, LinkPointGraphError,
     OrientedPart, PaletteRoleType, PlacedPart, PlacedSectionCollider, PlacedSectionLinkPoints,
     PortExtent, SectionCollider, SectionKind, ShipMeasure, ShipPaletteConfig, GRID_EPSILON,
-    STATION_FREE_PORTS,
+    STATION_PORT_SURPLUS,
 };
 
 use crate::{
@@ -474,16 +476,17 @@ pub fn station_archetype(civilization: &Civilization) -> StationArchetypeType {
     StationArchetypeType::ALL[((draw * count as f32) as usize).min(count - 1)]
 }
 
-/// The hulls a station at `advancement` sells, one parked at each of its
-/// ports but [`STATION_FREE_PORTS`]: `2 + floor(6a)`.
+/// The hulls a station at `advancement` sells: `2 + floor(6a)`, each at a
+/// sale spot beside it, not at a port.
 fn station_sales(advancement: f32) -> usize {
     2 + (6.0 * advancement.clamp(0.0, 1.0)).floor() as usize
 }
 
 /// The docking ports a station carries at `advancement`: one per hull it
-/// sells ([`station_sales`]) and [`STATION_FREE_PORTS`] more, `4 + floor(6a)`.
+/// sells ([`station_sales`]) and [`STATION_PORT_SURPLUS`] more,
+/// `4 + floor(6a)`.
 fn station_ports(advancement: f32) -> usize {
-    station_sales(advancement) + STATION_FREE_PORTS
+    station_sales(advancement) + STATION_PORT_SURPLUS
 }
 
 /// The largest hull that visits a station at `advancement`, measured about
@@ -1524,8 +1527,8 @@ impl<'a> StationDraw<'a> {
             return Err(Constraint::BlockedExit(design.sections[index].id.clone()));
         }
 
-        // Fewer ports than the hulls for sale and the free ports leave a
-        // visitor or the player no berth: refused, never parked short.
+        // Fewer ports than the rule asks leave a visitor or the player no
+        // berth: refused, never laid out short.
         for (family, wanted) in [
             (ShipPartFamilyType::Docking, station_ports(advancement)),
             (ShipPartFamilyType::Weapon, station_turrets(advancement)),

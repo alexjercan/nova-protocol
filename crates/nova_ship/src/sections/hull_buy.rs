@@ -1,20 +1,23 @@
 //! A whole hull bought from a station, the old hull kept and parked.
 //!
-//! A living generated station parks every hull it sells at its docking
-//! ports, one hull per port and [`STATION_FREE_PORTS`] ports kept free: each is a
-//! [`ParkedHull`] of the station, docked, inert and listed in the station's
-//! [`ParkedHulls`]. A buy at a docked station that offers Refit swaps the
-//! player's hull with a parked one for its full price, every section's
-//! recipe at ask ([`hull_price_cr`]). The old hull stays the player's: it
-//! stays docked where it was as an owned parked hull
-//! ([`ParkedHullType::Owned`], [`OwnedShipMarker`]), its hold whole, and a
-//! board swaps the player back into it for free. [`plan_hull_buy`] checks
-//! the station and the balance, and a [`HullBuyRequest`] asks the scenario
-//! crate to do the swap.
+//! A living generated station holds every hull it sells at a sale spot
+//! beside it ([`sale_spots`]), off every port: each is a [`ParkedHull`] of
+//! the station, inert, undocked, held at its [`SaleSpot`] in the station
+//! root's frame and listed in the station's [`ParkedHulls`]. A buy at a
+//! docked station that offers Refit swaps the player's hull with a hull for
+//! sale for its full price, every section's recipe at ask
+//! ([`hull_price_cr`]): the player takes the new hull where it waits, at
+//! its spot, undocked. The old hull stays the player's: it stays docked
+//! where it was as an owned parked hull ([`ParkedHullType::Owned`],
+//! [`OwnedShipMarker`]), its hold whole, and a board swaps the player back
+//! into it for free, docked at its port. [`plan_hull_buy`] checks the
+//! station and the balance, and a [`HullBuyRequest`] asks the scenario crate
+//! to do the swap.
 //!
 //! A station's escorts for hire are its hulls too: each coasts beside it,
 //! undocked, listed [`ParkedHullType::Hire`], where [`hire_offer_offsets`]
-//! puts it (`crate::sections::escort_hire`).
+//! puts it past the station and its sale spots
+//! (`crate::sections::escort_hire`).
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::{BuildRecipe, GameItems, SectionClass};
@@ -29,35 +32,42 @@ use super::{
 pub mod prelude {
     pub use super::{
         bought_hull_pose, design_envelope, design_reach, hire_offer_offsets, hull_price_cr,
-        outward_berth, parked_hull_clear_pose, parked_hull_pose, plan_hull_buy, HullBuyPartner,
-        HullBuyPlan, HullBuyRefusalType, HullBuyRequest, HullOfferType, ParkedHull, ParkedHullType,
-        ParkedHulls, StationVisitorHull, HIRE_OFFER_CLEARANCE, STATION_FREE_PORTS,
+        outward_berth, parked_hull_clear_pose, parked_hull_pose, plan_hull_buy, sale_spots,
+        HullBuyPartner, HullBuyPlan, HullBuyRefusalType, HullBuyRequest, HullOfferType, ParkedHull,
+        ParkedHullType, ParkedHulls, SaleSpot, SaleSpotFailure, StationVisitorHull,
+        STATION_OFFER_CLEARANCE, STATION_PORT_SURPLUS,
     };
 }
 
-/// The docking ports a generated station keeps free of parked hulls: the
-/// station offers one hull for sale per port but these. One is the port it
-/// keeps for the player, which no AI ship takes
+/// How many more docking ports a generated station carries than hulls it
+/// sells: one is the port it keeps for the player, which no AI ship takes
 /// ([`DockAdmission::kept_port`](super::docking_section::DockAdmission::kept_port)),
-/// and the other stays open for a visitor: a hull for sale parks only where
-/// the largest visitor ([`StationVisitorHull`]) can still dock at one free
-/// port that is not the kept one, so a station may sell fewer.
-pub const STATION_FREE_PORTS: usize = 2;
+/// and one more stays for visitors. Its hulls for sale take no port: each
+/// waits at a sale spot ([`sale_spots`]).
+pub const STATION_PORT_SURPLUS: usize = 2;
 
 /// The largest hull that visits a station, measured about its docking port:
-/// the hull whose DOCK corridor into one free port, not the kept one, every
-/// hull the station parks for sale leaves clear. The world's spawn puts it
-/// on a station that has hulls to sell.
+/// the hull whose DOCK corridor into every port each sale spot keeps clear
+/// ([`sale_spots`]). The world's spawn puts it on a station that has hulls
+/// to sell.
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub struct StationVisitorHull(pub PortExtent);
+
+/// Where a hull for sale waits: its pose in its station root's frame. The
+/// scenario crate holds the hull there each fixed tick, moving as the
+/// station moves, so it follows an orbiting or rammed station; a freeze
+/// records it as the hull's pose.
+#[derive(Component, Clone, Copy, Debug, PartialEq)]
+pub struct SaleSpot(pub Transform);
 
 /// The terms a station offers one catalogue hull on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub enum HullOfferType {
-    /// The player buys the hull: it spawns parked at one of the station's
-    /// ports ([`ParkedHull`]) and a buy swaps it for the player's own.
+    /// The player buys the hull: it spawns at a sale spot beside the
+    /// station ([`ParkedHull`], [`SaleSpot`]) and a buy swaps it for the
+    /// player's own.
     Sale,
     /// The player hires the hull, crewed, as an escort that joins the fleet
     /// (`crate::sections::escort_hire`). It coasts beside the station until
@@ -75,10 +85,12 @@ pub enum HullOfferType {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub enum ParkedHullType {
-    /// A new hull for sale at its recipes' price ([`hull_price_cr`]).
+    /// A new hull for sale at its recipes' price ([`hull_price_cr`]),
+    /// waiting at its [`SaleSpot`], not docked.
     Sale,
-    /// The player's own ship, parked after a buy or a board: a board swaps
-    /// the player into it for free. It carries [`OwnedShipMarker`].
+    /// The player's own ship, docked at the port it was left at after a
+    /// buy or a board: a board swaps the player into it for free. It carries
+    /// [`OwnedShipMarker`].
     Owned,
     /// An escort for hire, coasting beside the station, not docked.
     Hire {
@@ -88,15 +100,16 @@ pub enum ParkedHullType {
 }
 
 /// A ship root the station it names holds, listed by its
-/// [`ParkedHullType`]: for sale or the player's own, docked at one of its ports, or
-/// for hire, coasting beside it.
+/// [`ParkedHullType`]: for sale, held at its [`SaleSpot`] beside the
+/// station; the player's own, docked at one of its ports; or for hire,
+/// coasting beside it.
 ///
 /// A parked hull is inert: nobody drives it, it is Neutral, every
 /// capability is off, and it is neither lootable nor a body of any cell. It
 /// freezes and thaws inside the station's record, and it despawns with the
-/// station ([`ParkedHulls`]). A buy or a board swaps a docked one with the
-/// player's hull ([`HullBuyRequest`]); a hire makes one for hire the
-/// player's escort.
+/// station ([`ParkedHulls`]). A buy or a board swaps one for sale or owned
+/// with the player's hull ([`HullBuyRequest`]); a hire makes one for hire
+/// the player's escort.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 #[relationship(relationship_target = ParkedHulls)]
 pub struct ParkedHull(pub Entity);
@@ -109,10 +122,11 @@ pub struct ParkedHulls(Vec<Entity>);
 
 /// Asks to swap ship `entity`'s hull with the parked hull `hull` of
 /// `station`: the ship root takes the parked hull's design, state and
-/// place, docked at its port, and the old hull stays docked where it was as
-/// the player's own ([`ParkedHullType::Owned`]). Raised by a Station pane
-/// buy after the buy rule moved the credits, or by a board, which moves
-/// none; the scenario crate observes it.
+/// place, undocked at the sale spot of a hull for sale, docked at the port
+/// of an owned one, and the old hull stays docked where it was as the
+/// player's own ([`ParkedHullType::Owned`]). Raised by a Station pane buy
+/// after the buy rule moved the credits, or by a board, which moves none;
+/// the scenario crate observes it.
 #[derive(EntityEvent, Clone, Debug)]
 pub struct HullBuyRequest {
     /// The ship root.
@@ -257,7 +271,8 @@ pub fn parked_hull_pose(
 ///
 /// `station` and `hull` are each design's sections in its own root's frame,
 /// `hull_port` the hull section that docks and `obstacles` boxes in the
-/// station root's frame, such as the envelopes of hulls parked before.
+/// station root's frame, such as the envelopes of the owned hulls docked
+/// there.
 /// `station_envelope` and `hull_envelope` are each design's
 /// [`design_envelope`] with its root at the origin, its sections first in
 /// design order: the caller derives each once for every port and hull it
@@ -325,10 +340,6 @@ pub fn parked_hull_clear_pose(
 /// through [`parked_hull_clear_pose`].
 /// `station_skin` and `ship_skin` say whether each design wears the derived
 /// skin ([`design_envelope`]).
-///
-/// ONE rule for two callers that must agree: the sale hulls park round the
-/// berth this picks before the ship exists, and the ship then berths by it
-/// with those hulls as `obstacles`, which leaves the same port and pose.
 pub fn outward_berth(
     station: &[DesignSection],
     station_skin: bool,
@@ -420,9 +431,11 @@ pub fn design_envelope(
     envelope
 }
 
-/// The daylight (world units, 100 m) an escort for hire keeps to its
-/// station's reach and to the escort before it on its side of the line.
-pub const HIRE_OFFER_CLEARANCE: f32 = 10.0;
+/// The daylight (world units, 100 m) a station's offers keep: an escort for
+/// hire to the station's reach, past its sale spots, and to the escort
+/// before it on its side of the line; a hull for sale to every port's DOCK
+/// corridor, to the station and to the hull before it in its row.
+pub const STATION_OFFER_CLEARANCE: f32 = 10.0;
 
 /// The reach (world units) of a design from its root: the furthest corner of
 /// any section's collider box.
@@ -446,18 +459,27 @@ pub fn design_reach(sections: &[DesignSection]) -> f32 {
 /// distance (world units) from the station root along one line: the first
 /// ahead, the second behind, the third ahead past the first, and so on.
 ///
-/// `station_reach` is the station's [`design_reach`] and `reaches` each
-/// escort's, in list order. Each keeps [`HIRE_OFFER_CLEARANCE`] between its
-/// reach and the station's, and between its reach and the escort's before
-/// it on its side.
-pub fn hire_offer_offsets(station_reach: f32, reaches: &[f32]) -> Vec<f32> {
-    let mut edges = [station_reach; 2];
+/// `past` is how far out from the station root the escorts start: the
+/// station's [`design_reach`], or its outermost sale spot's reach where that
+/// is further ([`sale_spots`]). `reaches` are each escort's, in list order.
+/// Each keeps [`STATION_OFFER_CLEARANCE`] between its reach and `past`, and
+/// between its reach and the escort's before it on its side.
+pub fn hire_offer_offsets(past: f32, reaches: &[f32]) -> Vec<f32> {
+    line_offsets([past; 2], reaches)
+}
+
+/// Signed offsets along one line for hulls of `reaches`, in list order,
+/// alternately on the + side and the - side: each centre
+/// [`STATION_OFFER_CLEARANCE`] plus its reach past its side's edge, which it
+/// then moves out past itself. `edges` are where each side starts, the
+/// - side's as a distance.
+fn line_offsets(mut edges: [f32; 2], reaches: &[f32]) -> Vec<f32> {
     reaches
         .iter()
         .enumerate()
         .map(|(index, &reach)| {
             let side = index % 2;
-            let centre = edges[side] + HIRE_OFFER_CLEARANCE + reach;
+            let centre = edges[side] + STATION_OFFER_CLEARANCE + reach;
             edges[side] = centre + reach;
             if side == 0 {
                 centre
@@ -466,6 +488,150 @@ pub fn hire_offer_offsets(station_reach: f32, reaches: &[f32]) -> Vec<f32> {
             }
         })
         .collect()
+}
+
+/// Why a station's hulls for sale have no sale spots ([`sale_spots`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaleSpotFailure {
+    /// The hull at index `hull`, at its spot, stands in the DOCK corridor the
+    /// station's largest visitor flies into the port section at index `port`.
+    InCorridor {
+        /// The hull's index in the list.
+        hull: usize,
+        /// The port's index in the station's sections.
+        port: usize,
+    },
+    /// The hull at index `hull`, at its spot, overlaps the station.
+    InStation {
+        /// The hull's index in the list.
+        hull: usize,
+    },
+}
+
+impl std::fmt::Display for SaleSpotFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InCorridor { hull, port } => write!(
+                f,
+                "hull for sale {hull} at its spot stands in the DOCK corridor of port section \
+                 {port}"
+            ),
+            Self::InStation { hull } => {
+                write!(f, "hull for sale {hull} at its spot overlaps the station")
+            }
+        }
+    }
+}
+
+/// Where each hull a station sells waits, as a position of the hull's root
+/// in the station root's frame, turned as the station is: off every port's
+/// DOCK corridor and clear of the station, the hulls in list order.
+///
+/// `station` is the station design and `station_skin` whether it wears the
+/// derived skin ([`design_envelope`]); `visitor` the largest hull that
+/// visits it ([`StationVisitorHull`]); `hulls` each hull's
+/// [`design_envelope`] with its root at the origin, unturned.
+///
+/// Generated stations open every port level, so a DOCK corridor is a
+/// cylinder of the visitor's swept radius ([`PortExtent::swept`]) on a level
+/// axis. The hulls wait in two rows along the station's X axis, one above
+/// every corridor and the station, one below: hull `i` in the upper row
+/// when `i` is even. Each row alternates +X and -X out from the Y axis, its
+/// hulls [`STATION_OFFER_CLEARANCE`] apart, and each hull's reach (the
+/// furthest corner of its envelope from its root) stands that clearance
+/// above the highest corridor rim or station corner, or below the lowest.
+/// A spot rides the station's frame, so it holds still against every port.
+///
+/// Each spot is then checked on the berth geometry the live approach plans
+/// with: every box of the hull at its spot against each port's DOCK
+/// corridor for `visitor` ([`DesignPort::corridor`], run out past the
+/// hull), and against every box of the station.
+///
+/// # Errors
+///
+/// The first spot the check refuses: a station whose ports do not all open
+/// level can put a corridor through a row.
+pub fn sale_spots(
+    station: &[DesignSection],
+    station_skin: bool,
+    visitor: &PortExtent,
+    hulls: &[Vec<PlacedSectionCollider>],
+) -> Result<Vec<Vec3>, SaleSpotFailure> {
+    let envelope = design_envelope(station, station_skin, (Vec3::ZERO, Quat::IDENTITY));
+    let ports = DesignPort::all(station);
+    let (_, rim, _, _) = visitor.swept();
+    let heights = envelope
+        .iter()
+        .flat_map(|boxed| box_corners(*boxed))
+        .map(|corner| (corner.y, corner.y))
+        .chain(
+            ports
+                .iter()
+                .map(|port| (port.pose.face.y + rim, port.pose.face.y - rim)),
+        );
+    let (top, bottom) = heights.fold((f32::MIN, f32::MAX), |(top, bottom), (high, low)| {
+        (top.max(high), bottom.min(low))
+    });
+    let reach = |hull: &[PlacedSectionCollider]| {
+        hull.iter()
+            .flat_map(|boxed| box_corners(*boxed))
+            .map(Vec3::length)
+            .fold(0.0, f32::max)
+    };
+    let reaches: Vec<f32> = hulls.iter().map(|hull| reach(hull)).collect();
+    // Each row lays out as a line with both edges half a clearance behind
+    // the Y axis, so its first two hulls stand one clearance apart.
+    let rows: [Vec<f32>; 2] = std::array::from_fn(|row| {
+        let row_reaches: Vec<f32> = reaches.iter().skip(row).step_by(2).copied().collect();
+        line_offsets([-0.5 * STATION_OFFER_CLEARANCE; 2], &row_reaches)
+    });
+    let spots: Vec<Vec3> = reaches
+        .iter()
+        .enumerate()
+        .map(|(index, &reach)| {
+            let x = rows[index % 2][index / 2];
+            let y = if index % 2 == 0 {
+                top + STATION_OFFER_CLEARANCE + reach
+            } else {
+                bottom - STATION_OFFER_CLEARANCE - reach
+            };
+            Vec3::new(x, y, 0.0)
+        })
+        .collect();
+    for (index, (spot, hull)) in spots.iter().zip(hulls).enumerate() {
+        let posed: Vec<PlacedSectionCollider> = hull
+            .iter()
+            .map(|boxed| PlacedSectionCollider {
+                position: *spot + boxed.position,
+                ..*boxed
+            })
+            .collect();
+        for port in &ports {
+            let Some(sweep) = port.corridor(visitor, (*spot, reaches[index])) else {
+                continue;
+            };
+            if posed.iter().any(|boxed| {
+                sweep.meets(
+                    &boxed.collider.to_collider(),
+                    boxed.position,
+                    boxed.rotation,
+                )
+            }) {
+                return Err(SaleSpotFailure::InCorridor {
+                    hull: index,
+                    port: port.index,
+                });
+            }
+        }
+        if posed.iter().any(|boxed| {
+            envelope
+                .iter()
+                .any(|station_box| section_colliders_overlap(*boxed, *station_box))
+        }) {
+            return Err(SaleSpotFailure::InStation { hull: index });
+        }
+    }
+    Ok(spots)
 }
 
 #[cfg(test)]
@@ -546,9 +712,9 @@ pub(crate) mod tests {
         let offsets = hire_offer_offsets(10.0, &reaches);
         assert_eq!(offsets, vec![22.0, -23.0, 36.0]);
         for (offset, reach) in offsets.iter().zip(reaches) {
-            assert!(offset.abs() - reach >= 10.0 + HIRE_OFFER_CLEARANCE);
+            assert!(offset.abs() - reach >= 10.0 + STATION_OFFER_CLEARANCE);
         }
-        assert!(offsets[2] - reaches[2] - (offsets[0] + reaches[0]) >= HIRE_OFFER_CLEARANCE);
+        assert!(offsets[2] - reaches[2] - (offsets[0] + reaches[0]) >= STATION_OFFER_CLEARANCE);
     }
 
     /// The price is every recipe at ask.
@@ -711,7 +877,7 @@ pub(crate) mod tests {
     /// The yard station split when a parked hull's wing landed in the solar
     /// row beside its collar: the hull rolls about the port until it clears.
     #[test]
-    fn a_hull_for_sale_rolls_about_its_port_clear_of_a_station_part() {
+    fn a_parked_hull_rolls_about_its_port_clear_of_a_station_part() {
         let (station, hull) = east_collar(&[Vec3::new(5.0, 0.0, 1.5)]);
         let unrolled = parked_hull_pose(
             (Vec3::ZERO, Quat::IDENTITY),
@@ -898,6 +1064,99 @@ pub(crate) mod tests {
                 &[obstacle(Vec3::new(5.0, 1.5, 0.0))]
             ),
             None
+        );
+    }
+
+    /// A station port facing `facing`, one cell out from the core on that
+    /// axis.
+    fn port_facing(id: &str, facing: Vec3) -> DesignSection {
+        let mut port = part(
+            id,
+            facing,
+            Quat::from_rotation_arc(Vec3::NEG_Z, facing),
+            Vec3::ONE,
+        );
+        port.config.kind = SectionKind::Docking(DockingSectionConfig::default());
+        port
+    }
+
+    /// Every hull a station sells gets a spot, the rows above and below the
+    /// station, where no box of the hull meets any port's DOCK corridor or
+    /// the station; a port opening up into a row refuses the spot, loud.
+    #[test]
+    fn every_hull_for_sale_waits_at_a_spot_clear_of_every_port_corridor_and_the_station() {
+        let mut station = vec![part("core", Vec3::ZERO, Quat::IDENTITY, Vec3::ONE)];
+        station.extend(
+            [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z]
+                .into_iter()
+                .enumerate()
+                .map(|(index, facing)| port_facing(&format!("port_{index}"), facing)),
+        );
+        let (_, hull) = east_collar(&[]);
+        let hull = design_envelope(&hull, false, (Vec3::ZERO, Quat::IDENTITY));
+        let visitor = PortExtent {
+            radius: 1.5,
+            front: 0.0,
+            back: 3.0,
+            reach: 1.5,
+        };
+        // Two ports past the hulls for sale: the station's sale count.
+        let sales = DesignPort::all(&station).len() - STATION_PORT_SURPLUS;
+        let hulls = vec![hull.clone(); sales + 1];
+        let spots = sale_spots(&station, false, &visitor, &hulls).expect("every hull has a spot");
+        assert_eq!(spots.len(), hulls.len(), "one spot per hull for sale");
+        assert!(spots[0].y > 0.0 && spots[1].y < 0.0 && spots[2].y > 0.0);
+        let station_boxes = design_envelope(&station, false, (Vec3::ZERO, Quat::IDENTITY));
+        let reach = hull
+            .iter()
+            .flat_map(|boxed| box_corners(*boxed))
+            .map(Vec3::length)
+            .fold(0.0, f32::max);
+        for (index, spot) in spots.iter().enumerate() {
+            let posed: Vec<PlacedSectionCollider> = hull
+                .iter()
+                .map(|boxed| PlacedSectionCollider {
+                    position: *spot + boxed.position,
+                    ..*boxed
+                })
+                .collect();
+            for port in DesignPort::all(&station) {
+                let sweep = port
+                    .corridor(&visitor, (*spot, reach))
+                    .expect("a level port has a corridor");
+                for boxed in &posed {
+                    assert!(
+                        !sweep.meets(
+                            &boxed.collider.to_collider(),
+                            boxed.position,
+                            boxed.rotation
+                        ),
+                        "hull {index} at {spot} stands in port {}'s corridor",
+                        port.index
+                    );
+                }
+            }
+            for boxed in &posed {
+                assert!(station_boxes
+                    .iter()
+                    .all(|station_box| !section_colliders_overlap(*boxed, *station_box)));
+            }
+            for other in &spots[index + 1..] {
+                assert!(
+                    spot.distance(*other) >= 2.0 * reach + STATION_OFFER_CLEARANCE - 1e-3,
+                    "{spot} and {other} stand a clearance apart"
+                );
+            }
+        }
+
+        // A port opening up under the first spot.
+        let mut up = port_facing("port_up", Vec3::Y);
+        up.position.x = spots[0].x;
+        station.push(up);
+        assert_eq!(
+            sale_spots(&station, false, &visitor, &hulls),
+            Err(SaleSpotFailure::InCorridor { hull: 0, port: 5 }),
+            "a port opening up into the upper row refuses its first spot"
         );
     }
 }

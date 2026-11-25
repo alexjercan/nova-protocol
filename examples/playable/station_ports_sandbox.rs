@@ -3,12 +3,11 @@
 //!
 //! New Game on a pinned seed starts the player docked at the session's
 //! starting station, a first-ring station with `4 + floor(6a)` = 4 ports.
-//! The station parks a hull for sale at a port only where one free port
-//! that is not the kept one stays open to its largest visitor
-//! ([`StationVisitorHull`]), at most one per port but the
-//! [`STATION_FREE_PORTS`] kept free, and the start berths the player at the
-//! port the station keeps for the player ([`StationKeptPort`]). The sandbox
-//! then:
+//! The station holds one hull for sale per port but the
+//! [`STATION_PORT_SURPLUS`] at its sale spots ([`SaleSpot`]), off every
+//! port's DOCK corridor, so every port is free to its visitors, and the
+//! start berths the player at the port the station keeps for the player
+//! ([`StationKeptPort`]). The sandbox then:
 //!
 //! 1. undocks the player and holds it at rest well off the station, on the
 //!    side no port faces, so it blocks no approach;
@@ -29,7 +28,7 @@
 //!
 //! Then the run is the player's: lock the station and `DOCK`, the kept port
 //! takes you. The overlay marks each port by its holder (kept, free, you,
-//! sale, visitor, other traffic), labels the waiting visitor, and the panel
+//! owned hull, visitor, other traffic), labels the waiting visitor, and the panel
 //! reads the station's admission answer to the waiting visitor and to the
 //! player.
 //!
@@ -585,7 +584,7 @@ enum PortHolderType {
     Kept,
     Free,
     Player,
-    Sale,
+    Owned,
     Visitor,
     Other,
 }
@@ -652,9 +651,7 @@ fn draw_the_ports(
                 gizmos.line(at, ship_at.translation(), palette::MUTED);
                 match (player, terms) {
                     (true, _) => PortHolderType::Player,
-                    (false, Some(ParkedHullType::Sale | ParkedHullType::Owned)) => {
-                        PortHolderType::Sale
-                    }
+                    (false, Some(ParkedHullType::Owned)) => PortHolderType::Owned,
                     _ if sandbox.visitors.contains(&ship) => PortHolderType::Visitor,
                     _ => PortHolderType::Other,
                 }
@@ -670,7 +667,7 @@ fn draw_the_ports(
                 (palette::OK, "free")
             }
             PortHolderType::Player => (palette::VELOCITY, "you"),
-            PortHolderType::Sale => (palette::TARGET, "sale"),
+            PortHolderType::Owned => (palette::TARGET, "owned"),
             PortHolderType::Visitor => (palette::ZONE, "visitor"),
             PortHolderType::Other => (palette::ALERT, "other"),
         };
@@ -746,7 +743,8 @@ mod smoke {
             .is_some_and(|player| docked_at(world, player, station))
     }
 
-    /// The station's ports, its free ones and its docked hulls for sale.
+    /// The station's ports, its free ones and its hulls for sale waiting
+    /// undocked at their spots.
     fn census(world: &mut World, station: Entity) -> (usize, usize, usize) {
         let ports = station_ports(world, station).len();
         let free = free_ports(world, station).len();
@@ -755,15 +753,16 @@ mod smoke {
             .into_iter()
             .flat_map(|parked| parked.iter())
             .filter(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Sale))
-            .filter(|hull| world.get::<DockedShip>(*hull).is_some())
+            .filter(|hull| {
+                world.get::<DockedShip>(*hull).is_none() && world.get::<SaleSpot>(*hull).is_some()
+            })
             .count();
         (ports, free, sales)
     }
 
-    /// The station has the first ring's ports, at most one hull for sale per
-    /// port but the free ones (a hull that would block a port is not
-    /// parked), at least one visitor docked at a port that is not the kept
-    /// one, and the kept port free. It keeps the waiting visitor off the
+    /// The station has the first ring's ports, one hull for sale per port
+    /// but the surplus, each at its spot, at least one visitor docked at a
+    /// port that is not the kept one, and the kept port free. It keeps the waiting visitor off the
     /// kept port with no other port open to it, and admits the player.
     fn assert_the_visitors(world: &mut World) {
         let player = the_player(world).expect("station ports sandbox: one player ship");
@@ -780,10 +779,11 @@ mod smoke {
             ports, RING_ONE_PORTS,
             "station ports sandbox: a first-ring station has {RING_ONE_PORTS} ports"
         );
-        assert!(
-            sales + STATION_FREE_PORTS <= ports,
-            "station ports sandbox: the station sells a hull at most at every port but the free \
-             ones"
+        assert_eq!(
+            sales + STATION_PORT_SURPLUS,
+            ports,
+            "station ports sandbox: the station holds one hull for sale per port but the surplus, \
+             each at its spot"
         );
         for visitor in &visitors {
             assert!(

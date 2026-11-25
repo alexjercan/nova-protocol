@@ -2,21 +2,22 @@
 //!
 //! A generated yard station is spawned in a circular orbit of a small planet
 //! with the velocity `station_orbit_velocity` gives it, with a player ship
-//! parked outside the well. It sells a tender at each docking port but the
-//! two kept free, so four hulls ride the orbit docked to it, as a generated station's
-//! hulls for sale do. A scripted hit takes hit points off one of its
-//! sections without collapsing it; a kick the size of a ram spins the
-//! station and its docked hulls and shoves them along the orbit, its own
-//! flight computer levels them under gravity and its RCS rides them back
-//! onto the orbit it is posted on; then the damaged station rides three
-//! full orbits held on its post without a hull coming loose.
+//! parked outside the well. It sells one tender per docking port but the two
+//! of its port surplus, so four hulls ride the orbit held at their sale spots
+//! beside it, as a generated station's hulls for sale do. A scripted hit
+//! takes hit points off one of its sections without collapsing it; a kick
+//! the size of a ram spins the station and shoves it along the orbit, the
+//! tenders held at their spots as it turns, its own flight computer levels
+//! it under gravity and its RCS rides it back onto the orbit it is posted
+//! on; then the damaged station rides three full orbits held on its post
+//! with every tender at its spot.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: station rides its orbit` | the station moves at the circular speed of the planet's well, on the radius it was placed at, posted on that orbit, with a hull docked at each port but the two kept free |
+//! | 1 | `outcome: station rides its orbit` | the station moves at the circular speed of the planet's well, on the radius it was placed at, posted on that orbit, with one hull for sale per port but the two of the surplus, each undocked at its spot |
 //! | 2 | `outcome: station takes a hit` | a hit on one of its sections drops the hull pool below the hull it was built with; the root is not collapsed, marked at zero, disabled, neutralized or derelict |
-//! | 3 | `outcome: station levels after a hit under gravity` | spun and shoved, the station and its docked hulls come to rest within `STATION_LEVEL_TOLERANCE_RAD` of its parked attitude while the well pulls on it |
-//! | 4 | `outcome: station holds its orbit` | after three orbits and the hit the radius never left the post deadband plus [`POST_OVERSHOOT`] of where it started, the RCS magazine never emptied, the station is still level, every parked hull is still docked and no pool on the station or a hull changed since the hit |
+//! | 3 | `outcome: station levels after a hit under gravity` | spun and shoved, the station comes to rest within `STATION_LEVEL_TOLERANCE_RAD` of its parked attitude while the well pulls on it |
+//! | 4 | `outcome: station holds its orbit` | after three orbits and the hit the radius never left the post deadband plus [`POST_OVERSHOOT`] of where it started, the RCS magazine never emptied, the station is still level, every hull for sale is still at its spot and no pool on the station or a hull changed since the hit |
 //!
 //! The planet is scaled for the walk, not for the world. A generated
 //! planetoid is 500-1600 m with the mass that reaches 3.5 radii of influence
@@ -24,10 +25,10 @@
 //! cap, which puts a 450 m orbit at a 30 s period so three orbits fit a
 //! software-rendered run. The tolerances are the shipped constants, unscaled.
 //!
-//! The yard is generated at advancement 0.35, which gives it four docking
-//! ports and a clearance of at most 170 m. A docked tender reaches 45 m past
-//! its port, so at the 450 m orbit the assembly passes no closer than 235 m
-//! to the planet's centre, over its 211 m outer surface.
+//! The yard is generated at advancement 0.35, which gives it six docking
+//! ports and a clearance of at most 170 m. Its tenders wait above and below
+//! it, off the orbit plane, so at the 450 m orbit the station passes no
+//! closer than 280 m to the planet's centre, over its 211 m outer surface.
 //!
 //! The hit is scripted, half of one section's pool, because a station
 //! collapses as a ship does: one Serpent torpedo takes a station under its
@@ -36,8 +37,8 @@
 //! authored too: the same 0.5 rad turn and 0.3 rad/s spin
 //! `system_station_body` uses, plus a tangential delta-v of one percent of
 //! orbital speed, which is what a ram leaves behind. The kick turns and
-//! moves the docked hulls with the station, as a ram moves a rigid
-//! assembly; a turn of the station alone would tear at its joints.
+//! moves the station alone: the tenders are held at their spots in its
+//! frame, not joined to it, and follow it each tick.
 //!
 //! The hold the proof measures is the station's own. The pull is a force
 //! held constant over each fixed step, so an orbit gains energy every step:
@@ -153,8 +154,8 @@ fn orbit_script() -> Script {
         .until(and(station_present(), planet_present()))
         .deadline(120.0)
         .add()
-        .step("wait for the station's hulls to dock")
-        .until(hulls_docked())
+        .step("wait for the station's hulls to take their spots")
+        .until(hulls_at_spots())
         .deadline(120.0)
         .add()
         .step("wait for the station to move on its orbit")
@@ -226,13 +227,13 @@ fn setup_range(
     commands.trigger(LoadScenario(orbit_range(&game_assets, &sections, yard)));
 }
 
-/// The hulls the station sells: one tender per docking port but the free
-/// ones, the yard's six ports less [`STATION_FREE_PORTS`].
+/// The hulls the station sells: one tender per docking port but the
+/// surplus, the yard's six ports less [`STATION_PORT_SURPLUS`].
 const TENDERS: usize = 4;
 
-/// Hand the station its hulls for sale as the world's spawn does, so it
-/// parks and docks a tender at each port but the free ones once its sections
-/// are live.
+/// Hand the station its hulls for sale and its visiting hull as the world's
+/// spawn does, so it holds a tender at each sale spot once its sections are
+/// live.
 fn offer_the_tenders(add: On<Add<StationMarker>>, mut commands: Commands) {
     let tenders = (1..=TENDERS)
         .map(|n| {
@@ -243,9 +244,10 @@ fn offer_the_tenders(add: On<Add<StationMarker>>, mut commands: Commands) {
             }))
         })
         .collect();
-    commands
-        .entity(add.entity)
-        .insert(PendingParkedHulls(tenders));
+    commands.entity(add.entity).insert((
+        PendingParkedHulls(tenders),
+        StationVisitorHull(station_visitor(STATION_ADVANCEMENT)),
+    ));
 }
 
 /// Where the station starts, engine units: on +X of the planet, which puts
@@ -304,7 +306,7 @@ fn orbit_range(
         kind: ScenarioObjectKind::Spaceship(player_ship(sections)),
     };
     ScenarioConfig {
-        description: "The yard station in orbit of a small planet with four hulls docked."
+        description: "The yard station in orbit of a small planet with four hulls for sale."
             .to_string(),
         events: vec![ScenarioEventConfig {
             label: None,
@@ -362,7 +364,7 @@ const KICK_SPEED_FRACTION: f32 = 0.01;
 
 /// How far past the post deadband the radius may swing while the station
 /// holds its ring, engine units. Measured on this rig: the return from the
-/// kick's outward swing carried the docked assembly 0.53 u inside the
+/// kick's outward swing carried the then docked assembly 0.53 u inside the
 /// deadband (43.97 u on the 45 u ring), where the 0.21 rad/s orbit turns
 /// the hold deadband's 0.05 u/s residual into a radial swing of its own;
 /// 7.5 m leaves room for the sampling and is still a tenth of the unheld
@@ -513,23 +515,36 @@ fn station_ports(world: &World, station: Entity) -> usize {
     })
 }
 
-/// Every hull the station parked is docked: with it, through a live
-/// connection.
+/// How far off its spot a held hull may stand, engine units: gravity and
+/// the station's spin move it within one fixed step before the hold takes
+/// it back.
 #[cfg(feature = "debug")]
-fn every_hull_docked(world: &World, station: Entity) -> bool {
+const SPOT_TOLERANCE: f32 = 0.05;
+
+/// Every hull the station parked waits undocked at its sale spot in the
+/// station's frame.
+#[cfg(feature = "debug")]
+fn every_hull_at_its_spot(world: &World, station: Entity) -> bool {
+    let (Some(at), Some(turn)) = (
+        world.get::<Position>(station),
+        world.get::<Rotation>(station),
+    ) else {
+        return false;
+    };
     parked_hulls(world, station).iter().all(|&hull| {
-        world
-            .get::<DockedShip>(hull)
-            .and_then(|docked| world.get::<DockingConnection>(docked.connection))
-            .is_some_and(|connection| {
-                connection.first_ship == station || connection.second_ship == station
-            })
+        world.get::<DockedShip>(hull).is_none()
+            && world
+                .get::<SaleSpot>(hull)
+                .zip(world.get::<Position>(hull))
+                .is_some_and(|(spot, found)| {
+                    found.0.distance(at.0 + turn.0 * spot.0.translation) < SPOT_TOLERANCE
+                })
     })
 }
 
-/// The station has parked its hulls and every one docked.
+/// The station has parked its hulls and every one waits at its spot.
 #[cfg(feature = "debug")]
-fn hulls_docked() -> Arc<nova_protocol::nova_debug::harness::Predicate> {
+fn hulls_at_spots() -> Arc<nova_protocol::nova_debug::harness::Predicate> {
     Arc::new(|world: &World| {
         let Some(mut stations) = world.try_query_filtered::<Entity, With<StationMarker>>() else {
             return false;
@@ -537,7 +552,7 @@ fn hulls_docked() -> Arc<nova_protocol::nova_debug::harness::Predicate> {
         stations.iter(world).any(|station| {
             world.get::<PendingParkedHulls>(station).is_none()
                 && !parked_hulls(world, station).is_empty()
-                && every_hull_docked(world, station)
+                && every_hull_at_its_spot(world, station)
         })
     })
 }
@@ -623,15 +638,15 @@ fn assert_station_orbits(world: &mut World) {
     let ports = station_ports(world, station);
     let parked = parked_hulls(world, station);
     assert_eq!(
-        parked.len() + STATION_FREE_PORTS,
+        parked.len() + STATION_PORT_SURPLUS,
         ports,
-        "station probe: the station parked {} hulls at {ports} ports, not one at each port but \
-         the free ones",
+        "station probe: the station holds {} hulls for sale at {ports} ports, not one per port \
+         but the surplus",
         parked.len()
     );
     assert!(
-        every_hull_docked(world, station),
-        "station probe: a parked hull is not docked with the station"
+        every_hull_at_its_spot(world, station),
+        "station probe: a hull for sale is not at its spot"
     );
     let health = health_under(world, station);
     assert!(
@@ -641,7 +656,7 @@ fn assert_station_orbits(world: &mut World) {
     let elapsed = world.resource::<Time>().elapsed_secs();
     info!(
         "station probe: the yard rides its orbit at {radius:.2} u and {speed:.3} u/s \
-         with {} hulls docked at {ports} ports and {} pools on it",
+         with {} hulls for sale at their spots, {ports} ports and {} pools on it",
         parked.len(),
         health.len()
     );
@@ -828,18 +843,17 @@ fn assert_station_damaged(world: &mut World) {
     );
 }
 
-/// Turn the station and its docked hulls as one rigid body about their
-/// common centre of mass, leave them spinning and shove them along the
-/// orbit: what a ram leaves behind, written the way the engine's own
-/// teleports write it. Each body takes the velocity its place on the
-/// spinning assembly has, so the kick adds only the shove to the
-/// assembly's momentum; a spin about any other point would add more.
+/// Turn the station about its centre of mass, leave it spinning and shove
+/// it along the orbit: what a ram leaves behind, written the way the
+/// engine's own teleports write it. The station takes the velocity its
+/// centre has, so the kick adds only the shove to its momentum; a spin
+/// about any other point would add more. Its hulls for sale are held at
+/// their spots and follow it.
 #[cfg(feature = "debug")]
 fn kick_station(world: &mut World) {
     let station = live_station(world).expect("station probe: the station must be up");
     let spawn_rotation = world.resource::<OrbitEpoch>().spawn_rotation;
     let bodies: Vec<(Entity, f32, Vec3, Vec3, Quat, Vec3)> = std::iter::once(station)
-        .chain(parked_hulls(world, station))
         .map(|body| {
             let entity = world.entity(body);
             let (Some(mass), Some(center), Some(position), Some(rotation), Some(velocity)) = (
@@ -976,8 +990,9 @@ fn assert_station_holds_orbit(world: &mut World) {
     );
     let parked = parked_hulls(world, station);
     assert!(
-        parked.len() == TENDERS && every_hull_docked(world, station),
-        "station probe: {} of {TENDERS} parked hulls are left after three orbits, or one came loose",
+        parked.len() == TENDERS && every_hull_at_its_spot(world, station),
+        "station probe: {} of {TENDERS} hulls for sale are left after three orbits, or one left \
+         its spot",
         parked.len()
     );
     assert_eq!(

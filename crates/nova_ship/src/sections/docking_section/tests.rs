@@ -3165,45 +3165,6 @@ fn a_light_station_holding_three_heavy_hulls_stays_still() {
     assert_eq!(joints(&mut app), 3, "every dock holds");
 }
 
-/// A hull parked at one port that stands in the DOCK corridor of the only
-/// other open port leaves a visitor no port: the cause of a visitor that
-/// holds off a station with no plan until it withdraws. A third port whose
-/// corridor stays clear leaves one open.
-#[test]
-fn a_parked_hull_in_the_last_open_corridor_leaves_a_visitor_no_port() {
-    let port = |x: f32| DesignPort {
-        index: 0,
-        pose: PortPose::of_section(Vec3::new(x, 0.0, 0.0), Quat::IDENTITY),
-        envelope: DockingEnvelope {
-            capture_distance: 2.0,
-            capture_angle: 0.3,
-            maximum_relative_speed: 1.0,
-            maximum_relative_angular_speed: 0.3,
-        },
-    };
-    let hull = |radius: f32| PortExtent {
-        radius,
-        front: 0.0,
-        back: 4.0,
-        reach: radius,
-    };
-    let visitor = hull(1.5);
-    let wide = [(port(0.0), hull(3.0))];
-    let narrow = [(port(0.0), hull(1.0))];
-    assert!(
-        !DesignPort::leaves_one_open(&[port(4.0)], &wide, &visitor),
-        "a hull 3 wide at x 0 stands in the corridor of the port at x 4"
-    );
-    assert!(
-        DesignPort::leaves_one_open(&[port(4.0)], &narrow, &visitor),
-        "a hull 1 wide at x 0 clears the corridor of the port at x 4"
-    );
-    assert!(
-        DesignPort::leaves_one_open(&[port(4.0), port(-20.0)], &wide, &visitor),
-        "the port at x -20 stays open past the wide hull"
-    );
-}
-
 /// A port's DOCK corridor clears its own design when every box beside the
 /// port stands behind its face; a block standing proud of the face beside
 /// it, or a hull reaching past its own port onto plating flush with the

@@ -31,7 +31,7 @@ use nova_ship::prelude::{
     cargo_canister, docking_section, thruster_section, AINonCombatant, BaseSectionConfig,
     BodyRadius, DockedHelmType, DockedShip, DockingConnection, DockingConnectionRequest,
     DockingHelmRequest, DockingSectionConfig, FlightIntent, GameSections, HullOfferType,
-    NovaFlightPlugin, PDControllerPlugin, ParkedHull, SavedJointFrame, SectionAnimations,
+    NovaFlightPlugin, PDControllerPlugin, ParkedHull, SaleSpot, SavedJointFrame, SectionAnimations,
     SectionConfig, SectionKind, ShipCapabilities, SpaceshipSectionPlugin, ThrusterSectionConfig,
     TurretSectionConfig, UndockSeparation,
 };
@@ -2248,10 +2248,10 @@ fn a_saved_station_dock_reads_back_and_thaws_docked() {
     );
 }
 
-/// [`station_dock_home`] with two more station ports, `bow` facing +Z and
-/// `side` facing +X, ahead of the visitor's `hull` port, and one hull for
-/// sale: the parked hull takes `bow`, the first free port it fits at, and the
-/// visitor docks at `hull`.
+/// [`station_dock_home`] with its spare port turned to face +X, level like
+/// every port of a generated station, and one hull for sale, which waits at
+/// a sale spot clear of both ports' DOCK corridors while the visitor docks
+/// at `hull`.
 #[cfg(feature = "serde")]
 fn parked_and_visitor_home(input: SectorGenerationInput) -> SectorManifest {
     let mut manifest = station_dock_home(input);
@@ -2259,32 +2259,24 @@ fn parked_and_visitor_home(input: SectorGenerationInput) -> SectorManifest {
     let StationDesignSource::Inline(design) = &mut dock.spawn.design else {
         unreachable!("the test station is inline");
     };
-    let port = |id: &str, position: Vec3, rotation: Quat| SpaceshipSectionConfig {
-        id: id.into(),
-        position,
-        rotation,
-        source: SectionSource::prototype(TEST_DOCKING_SECTION_ID),
-    };
-    design.hull.sections.splice(
-        0..0,
-        [
-            port(
-                "bow",
-                Vec3::new(0.0, 0.0, 1.0),
-                Quat::from_rotation_y(std::f32::consts::PI),
-            ),
-            port(
-                "side",
-                Vec3::new(1.0, 0.0, 0.0),
-                Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
-            ),
-        ],
-    );
+    let spare = design
+        .hull
+        .sections
+        .iter_mut()
+        .find(|section| section.id == "spare")
+        .expect("station_dock_home has a spare port");
+    spare.position = Vec3::new(1.0, 0.0, 0.0);
+    spare.rotation = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
     dock.hulls.push(StationHullOffer {
         name: "parked hull".into(),
         terms: HullOfferType::Sale,
         design: ShipDesign {
-            sections: vec![port("fore", Vec3::ZERO, Quat::IDENTITY)],
+            sections: vec![SpaceshipSectionConfig {
+                id: "fore".into(),
+                position: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                source: SectionSource::prototype(TEST_DOCKING_SECTION_ID),
+            }],
             ..default()
         },
     });
@@ -2329,16 +2321,16 @@ fn parked_hull(world: &mut World, station: Entity) -> Entity {
     hull
 }
 
-/// Asserts the live world holds the visitor and the parked hull docked at
-/// the one station, each by its own connection with the ports it docked
-/// with, the visitor still as `visitor_dock` holds it, and returns the
-/// station.
+/// Asserts the live world holds the visitor docked at the one station, as
+/// `visitor_dock` holds it, and the station's hull for sale undocked at its
+/// sale spot, `spot` if one is given, and returns that spot.
 #[cfg(feature = "serde")]
-fn assert_parked_and_visitor_docked(
+fn assert_sale_hull_at_its_spot_and_visitor_docked(
     world: &mut World,
     visitor_dock: &DockSnapshot,
+    spot: Option<Transform>,
     context: &str,
-) -> Entity {
+) -> Transform {
     let home = SectorCoord::ORIGIN;
     let [visitor] = body_with_id(world, &sector_id(home, "ship", 0))[..] else {
         panic!("{context}: the visitor must be live once");
@@ -2349,8 +2341,8 @@ fn assert_parked_and_visitor_docked(
     let parked = parked_hull(world, station);
     assert_eq!(
         world.query::<&DockingConnection>().iter(world).count(),
-        2,
-        "{context}: one connection each for the visitor and the parked hull"
+        1,
+        "{context}: the visitor's connection only"
     );
     assert_eq!(
         world.query::<&UndockSeparation>().iter(world).count(),
@@ -2358,27 +2350,40 @@ fn assert_parked_and_visitor_docked(
         "{context}: no undock separation"
     );
     assert_dock_matches(world, visitor, station, visitor_dock, context);
-    let parked_dock = dock_snapshot(world, parked, station);
-    assert_eq!(
-        (
-            parked_dock.ship_port.as_str(),
-            parked_dock.station_port.as_str()
-        ),
-        ("fore", "bow"),
-        "{context}: the parked hull docks at its own port"
+    assert!(
+        world.get::<DockedShip>(parked).is_none(),
+        "{context}: the hull for sale docks nowhere"
     );
-    station
+    let SaleSpot(held) = *world
+        .get::<SaleSpot>(parked)
+        .unwrap_or_else(|| panic!("{context}: the hull for sale has a spot"));
+    if let Some(spot) = spot {
+        assert_eq!(held, spot, "{context}: the hull for sale keeps its spot");
+    }
+    let station_at = world
+        .get::<Position>(station)
+        .expect("the station is a body")
+        .0;
+    let station_turn = world
+        .get::<Rotation>(station)
+        .expect("the station is a body")
+        .0;
+    let at = world.get::<Position>(parked).expect("the hull is a body").0;
+    let want = station_at + station_turn * held.translation;
+    assert!(
+        at.distance(want) < 1e-2,
+        "{context}: the hull for sale stands at its spot, {at} vs {want}"
+    );
+    held
 }
 
-/// A station that holds a parked hull and a docked visitor brings both back
-/// docked, each at its own port, after a retire and thaw and after a save
-/// and Load. The visitor docks again in the thaw's own command flush, before
-/// the parked-hull pass runs, so the parked hull never takes its port: the
-/// visitor's connection is the one restore adds, and the parked hull's the
-/// one capture adds, with no second connection for either.
+/// A station that holds a hull for sale and a docked visitor brings both
+/// back after a retire and thaw and after a save and Load: the visitor
+/// docked at its port, by the one connection restore adds, and the hull
+/// for sale undocked at the spot it froze at.
 #[cfg(feature = "serde")]
 #[test]
-fn a_station_brings_back_its_parked_hull_and_its_visitor_each_at_its_own_port() {
+fn a_station_brings_back_its_hull_for_sale_at_its_spot_and_its_visitor_docked() {
     let mut app = parked_hull_app();
     let home = SectorCoord::ORIGIN;
     let config = answering(parked_and_visitor_home);
@@ -2413,30 +2418,34 @@ fn a_station_brings_back_its_parked_hull_and_its_visitor_each_at_its_own_port() 
         ("hull", "hull"),
         "the visitor docks at the station's hull port"
     );
-    assert_parked_and_visitor_docked(world, &visitor_dock, "before freezing");
-    let saved = crate::snapshot_sectors::<Answers>(world).expect("both docks are kept");
+    let spot = assert_sale_hull_at_its_spot_and_visitor_docked(
+        world,
+        &visitor_dock,
+        None,
+        "before freezing",
+    );
+    let saved = crate::snapshot_sectors::<Answers>(world).expect("the dock is kept");
 
     world.resource_mut::<ConnectionsAdded>().0 = 0;
     walk_to::<Answers>(world, home.offset(5, 0, 0));
     assert_eq!(
         world.query::<&DockingConnection>().iter(world).count(),
         0,
-        "both docks despawn with the station"
+        "the dock despawns with the station"
     );
     walk_to::<Answers>(world, home);
     materialize::<Answers>(world, home, observer);
-    let world = app.world_mut();
-    assert_eq!(
-        world.resource::<ConnectionsAdded>().0,
-        1,
-        "the thaw flush docks the visitor before any parked hull spawns"
-    );
     settle(&mut app);
-    assert_parked_and_visitor_docked(app.world_mut(), &visitor_dock, "after a thaw");
+    assert_sale_hull_at_its_spot_and_visitor_docked(
+        app.world_mut(),
+        &visitor_dock,
+        Some(spot),
+        "after a thaw",
+    );
     assert_eq!(
         app.world().resource::<ConnectionsAdded>().0,
-        2,
-        "a thaw adds one connection per dock"
+        1,
+        "a thaw adds the visitor's connection only"
     );
 
     let text = ron::to_string(&saved).expect("the ledger writes");
@@ -2446,17 +2455,17 @@ fn a_station_brings_back_its_parked_hull_and_its_visitor_each_at_its_own_port() 
     let world = fresh.world_mut();
     world.resource_mut::<FrozenSectors>().restore(read);
     materialize::<Answers>(world, home, observer);
-    assert_eq!(
-        world.resource::<ConnectionsAdded>().0,
-        1,
-        "the Load's thaw flush docks the visitor before any parked hull spawns"
-    );
     settle(&mut fresh);
-    assert_parked_and_visitor_docked(fresh.world_mut(), &visitor_dock, "after a Load");
+    assert_sale_hull_at_its_spot_and_visitor_docked(
+        fresh.world_mut(),
+        &visitor_dock,
+        Some(spot),
+        "after a Load",
+    );
     assert_eq!(
         fresh.world().resource::<ConnectionsAdded>().0,
-        2,
-        "a Load adds one connection per dock"
+        1,
+        "a Load adds the visitor's connection only"
     );
 }
 

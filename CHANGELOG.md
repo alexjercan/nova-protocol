@@ -43,6 +43,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A ship with no live flight computer, undocked, now settles its tumble: the spin halves every 8 s, under the 5 deg/s dock limit in about 30 s. Its drift stays. Before, a wreck kept its spin.
 - The 5 m/s dock limit is now measured between the two port faces, spin included. Before, it compared the hull centres, so a port a turning hull swung could dock too fast.
 - Generated stations have 2 more docking ports, 4 in the first ring and up to 10 far out, none set inward. One is kept for you: no AI ship docks there or blocks it, and a new game starts docked at it.
+- Hulls for sale now wait beside a station, clear of its ports, and a bought hull flies from its spot. Before, a Refit station parked a hull for sale at each port but one.
 
 ### Combat & Weapons
 

@@ -1,6 +1,7 @@
-//! system_station_buy: a station parks its hulls for sale at its docking
-//! ports, a buy hands the player one of them at its full price and parks the
-//! old ship as the player's own, and a free board hands the old ship back.
+//! system_station_buy: a station holds its hulls for sale at sale spots
+//! beside it, a buy hands the player one of them at its spot at its full
+//! price and leaves the old ship docked as the player's own, and a free
+//! board hands the old ship back.
 //!
 //! Boots the shipped app (via [`editor_app`]), starts New Game on a pinned
 //! seed the way the Create World modal does, and lets the window stream in
@@ -9,30 +10,31 @@
 //! docked start: stations are a civilization apart, so the station it wants
 //! never streams in round the start. Once the window stands round the origin
 //! it picks the nearest generated station that is living, not on the Enemy
-//! side, offers Refit, parks hulls for sale, and stands outside the origin's
-//! cell. The player jumps beside it and is put on a berth at its one free
-//! port each frame until the dock takes; the walk never flies the approach
+//! side, offers Refit, sells hulls, and stands outside the origin's cell.
+//! The player jumps beside it and is put on a berth at a free port each
+//! frame until the dock takes; the walk never flies the approach
 //! (`system_station_docking` does).
 //!
 //! THE HOLD AND BOTH BALANCES ARE DISCLOSED FIXTURE STATE: once docked, the
 //! hold is set to two section panels, and the player and the station each
 //! hold 1,000,000 cr, so every hull is affordable. The buy and the board go
 //! through the Station pane's Buy and Board buttons, the code path a player
-//! clicks. Between them the player undocks, jumps away
-//! until the station's cell retires, and jumps back until it thaws. Then the
+//! clicks. The buy leaves the player undocked in the bought hull at its spot.
+//! Between the buy and the board the player jumps away until the station's
+//! cell retires, and jumps back until it thaws. Then the
 //! player leaves to the main menu, the leave save is read back off disk
 //! through [`open_world`], and the world is loaded again in this process
 //! through the Load screen.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a station parks its hulls for sale at its ports` | the station parks one hull for sale per docking port but two, each docked with it and inert: no driver, Neutral, not lootable; two ports stay free |
-//! | 2 | `outcome: a buy hands the player the parked hull and parks the old one` | the player's design is the parked hull's, every section live, its hold empty and docked with the station through a new connection; the old ship is parked as the player's own (`Owned`, `OwnedShipMarker`), docked, with its design and the hold it had; the player paid the full price and the station took it, both as `ShipBuy`; `OnShipBought` fired once; storage did not change and nothing was stored; the bought hull then undocks |
-//! | 3 | `outcome: the retired record holds the parked hulls` | the cell is not live and the station's record lists every parked hull and escort for hire by name and listing, the old ship with its sections and its hold |
-//! | 4 | `outcome: the thawed station parks the same hulls` | the thawed station lists the same hulls and escorts for hire in the same order, each hull for sale or owned docked with it, only the owned ones the player's, the old ship with its hold |
-//! | 5 | `outcome: a board hands the player the old ship back for free` | the Station pane lists the old ship with Board; after the board the player's design and hold are the old ship's, the hull it flew is parked as the player's own, neither balance moved and no buy was reported |
-//! | 6 | `outcome: the leave save holds the player's hull and the parked hulls` | the saved player carries the old ship's sections and none the bought hull adds; the saved station lists the same parked hulls and escorts for hire |
-//! | 7 | `outcome: a loaded world gives back the player's hull and the parked hulls` | after Load the player's live sections and hold are the old ship's, and the station lists the same parked hulls and escorts for hire |
+//! | 1 | `outcome: a station holds its hulls for sale at sale spots` | the station holds one hull for sale per docking port but two, each undocked at its own sale spot in the station's frame and inert: no driver, Neutral, not lootable; every port stays free |
+//! | 2 | `outcome: a buy hands the player the hull at its spot and leaves the old one docked` | the player's design is the bought hull's, every section live, its hold empty, undocked within a cell of the hull's spot; the old ship is parked as the player's own (`Owned`, `OwnedShipMarker`), docked, with its design and the hold it had; the player paid the full price and the station took it, both as `ShipBuy`; `OnShipBought` fired once; storage did not change and nothing was stored |
+//! | 3 | `outcome: the retired record holds the parked hulls` | the cell is not live and the station's record lists every parked hull and escort for hire by name and listing, each hull for sale at its spot, the old ship with its sections and its hold |
+//! | 4 | `outcome: the thawed station parks the same hulls` | the thawed station lists the same hulls and escorts for hire in the same order, each hull for sale undocked at the same spot, the owned one docked, only the owned ones the player's, the old ship with its hold |
+//! | 5 | `outcome: a board hands the player the old ship back for free` | the Station pane lists the old ship with Board; after the board the player's design and hold are the old ship's, docked with the station through a new connection, the hull it flew is parked as the player's own, neither balance moved and no buy was reported |
+//! | 6 | `outcome: the leave save holds the player's hull and the parked hulls` | the saved player carries the old ship's sections and none the bought hull adds; the saved station lists the same parked hulls, each hull for sale at its spot, and escorts for hire |
+//! | 7 | `outcome: a loaded world gives back the player's hull and the parked hulls` | after Load the player's live sections and hold are the old ship's, and the station lists the same parked hulls, each hull for sale at its spot, and escorts for hire |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -41,10 +43,11 @@
 //! # look for: `station buy: PASS the loaded world gives back the player's hull and the parked hulls`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```
-//! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the parked hulls as
-//! `station-buy-parked.png`, the hull list as `station-buy-offer.png`, the
-//! bought hull docked as `station-buy-docked.png` and the old ship's Board
-//! card as `station-buy-board.png`.
+//! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the hulls for sale at
+//! their spots as `station-buy-parked.png`, the hull list as
+//! `station-buy-offer.png`, the bought hull at its spot as
+//! `station-buy-spot.png` and the old ship's Board card as
+//! `station-buy-board.png`.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -53,9 +56,9 @@ use clap::Parser;
 #[command(name = "system_station_buy")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "New Game on a pinned seed: dock at a living generated station that parks hulls for \
-             sale, buy one, retire and thaw the station, board the old ship, then check both \
-             through a save and a Load. Autopilot-only correctness range",
+    about = "New Game on a pinned seed: dock at a living generated station that sells hulls, buy \
+             one at its sale spot, retire and thaw the station, board the old ship, then check \
+             both through a save and a Load. Autopilot-only correctness range",
     long_about = None
 )]
 struct Cli;
@@ -156,7 +159,7 @@ mod walk {
     /// The PNGs the capture path shoots.
     const PARKED_SHOT: &str = "station-buy-parked.png";
     const OFFER_SHOT: &str = "station-buy-offer.png";
-    const DOCKED_SHOT: &str = "station-buy-docked.png";
+    const SPOT_SHOT: &str = "station-buy-spot.png";
     const BOARD_SHOT: &str = "station-buy-board.png";
 
     /// How far from the station the player parks before the berth.
@@ -172,13 +175,15 @@ mod walk {
     const WALK_CLOCK_SECS: f32 = 1.0;
 
     /// A parked hull as the walk compares it: its name, its listing, its
-    /// design's section ids and its hold.
+    /// design's section ids, its hold and, for a hull for sale, its spot in
+    /// the station's frame.
     #[derive(Clone, Debug, PartialEq)]
     struct ParkedView {
         name: String,
         terms: ParkedHullType,
         sections: BTreeSet<String>,
         hold: BTreeMap<String, u32>,
+        spot: Option<Vec3>,
     }
 
     /// What the walk recorded right before a buy or a board.
@@ -198,6 +203,8 @@ mod walk {
         flown: String,
         parked: Vec<ParkedView>,
         connection: Entity,
+        /// A hull for sale's spot, in the station's frame.
+        spot: Option<Vec3>,
     }
 
     /// What the run saw and recorded between beats.
@@ -379,8 +386,8 @@ mod walk {
             .map_or_else(Vec::new, |parked| parked.iter().collect())
     }
 
-    /// The hulls docked at `station` for sale or owned, in park order: the
-    /// Station pane's hull rows.
+    /// The hulls of `station` for sale or owned, in park order: the Station
+    /// pane's hull rows.
     fn parked_hulls(world: &World, station: Entity) -> Vec<Entity> {
         listed_hulls(world, station)
             .into_iter()
@@ -414,6 +421,7 @@ mod walk {
                 .expect("station buy: a parked hull is listed"),
             sections: design_ids(world, hull),
             hold: hold_of(world, hull),
+            spot: world.get::<SaleSpot>(hull).map(|spot| spot.0.translation),
         }
     }
 
@@ -518,15 +526,28 @@ mod walk {
         })
     }
 
-    /// The station stands with its hulls parked and every one docked with it.
+    /// Every ship the player owns at `station` is docked with it, and every
+    /// hull for sale stands undocked at its spot.
+    fn hulls_in_place(world: &World, station: Entity) -> bool {
+        parked_hulls(world, station)
+            .iter()
+            .all(|hull| match world.get::<ParkedHullType>(*hull) {
+                Some(ParkedHullType::Owned) => docked_with(world, *hull, station),
+                _ => {
+                    world.get::<DockedShip>(*hull).is_none()
+                        && world.get::<SaleSpot>(*hull).is_some()
+                }
+            })
+    }
+
+    /// The station stands with its hulls parked, each in place.
     fn the_station_stands() -> Arc<Predicate> {
         when(|world| {
             station_root(world).is_some_and(|station| {
-                let parked = parked_hulls(world, station);
                 world.get::<Position>(station).is_some()
                     && world.get::<PendingParkedHulls>(station).is_none()
-                    && !parked.is_empty()
-                    && parked.iter().all(|hull| docked_with(world, *hull, station))
+                    && !parked_hulls(world, station).is_empty()
+                    && hulls_in_place(world, station)
             })
         })
     }
@@ -556,9 +577,10 @@ mod walk {
         })
     }
 
-    /// The swap reported and the player docked through a new connection, the
-    /// old hull parked and docked with the station.
-    fn swapped_and_redocked(pick: fn(&BuyWatch) -> Option<&BeforeBuy>) -> Arc<Predicate> {
+    /// The swap reported, the player undocked at the bought hull's spot or,
+    /// for a board, docked through a new connection, and the old hull parked
+    /// and docked with the station.
+    fn swapped(pick: fn(&BuyWatch) -> Option<&BeforeBuy>) -> Arc<Predicate> {
         when(move |world| {
             let watch = world.resource::<BuyWatch>();
             let Some(before) = pick(watch) else {
@@ -568,14 +590,18 @@ mod walk {
                 return false;
             };
             // A board reports no buy, so the buy's report stands for both.
+            let docked = world.get::<DockedShip>(player);
+            let placed = match before.spot {
+                Some(_) => docked.is_none(),
+                None => docked.is_some_and(|docked| docked.connection != before.connection),
+            };
             !watch.named("onshipbought").is_empty()
                 && live_ids(world, player) == before.offered
-                && world
-                    .get::<DockedShip>(player)
-                    .is_some_and(|docked| docked.connection != before.connection)
+                && placed
                 && parked_hulls(world, station)
                     .iter()
-                    .all(|hull| docked_with(world, *hull, station))
+                    .any(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Owned))
+                && hulls_in_place(world, station)
         })
     }
 
@@ -793,8 +819,8 @@ mod walk {
     }
 
     /// Pick the nearest station that is living, not on the Enemy side,
-    /// offers Refit, parks hulls for sale, and stands outside the origin's
-    /// cell, where the walk stands after its jump; choose the retire jump.
+    /// offers Refit, sells hulls, and stands outside the origin's cell, where
+    /// the walk stands after its jump; choose the retire jump.
     fn choose_the_station(world: &mut World) {
         let (edge, radius) = world_shape(world);
         let mut stations: Vec<(f32, GeneratedBodyId, Vec3)> = world
@@ -857,27 +883,26 @@ mod walk {
         watch.position = Some(position);
     }
 
-    /// Claim 1: the station parks one hull for sale per port but
-    /// [`STATION_FREE_PORTS`], each docked and inert, and those ports stay
-    /// free.
+    /// Claim 1: the station holds one hull for sale per port but
+    /// [`STATION_PORT_SURPLUS`], each undocked and inert at its own spot in
+    /// the station's frame, and every port stays free.
     fn assert_the_parked(world: &mut World) {
         let station = station(world);
         let ports = ports_of(world, station).len();
         let free = free_ports(world, station).len();
         let parked = parked_hulls(world, station);
         assert!(
-            ports > STATION_FREE_PORTS,
+            ports > STATION_PORT_SURPLUS,
             "station buy: the station has {ports} ports"
         );
         assert_eq!(
             parked.len(),
-            ports - STATION_FREE_PORTS,
-            "station buy: one hull for sale per port but the free ones"
+            ports - STATION_PORT_SURPLUS,
+            "station buy: one hull for sale per port but the surplus"
         );
-        assert_eq!(
-            free, STATION_FREE_PORTS,
-            "station buy: {STATION_FREE_PORTS} ports stay free"
-        );
+        assert_eq!(free, ports, "station buy: every port stays free");
+        let station_at = world.get::<Position>(station).expect("a station stands").0;
+        let station_turn = world.get::<Rotation>(station).expect("a station stands").0;
         for hull in &parked {
             let view = parked_view(world, *hull);
             assert_eq!(
@@ -886,9 +911,14 @@ mod walk {
                 "station buy: '{}' is for sale",
                 view.name
             );
+            let spot = view
+                .spot
+                .unwrap_or_else(|| panic!("station buy: '{}' has no sale spot", view.name));
+            let at = world.get::<Position>(*hull).expect("a hull stands").0;
+            let found = station_turn.inverse() * (at - station_at);
             assert!(
-                docked_with(world, *hull, station),
-                "station buy: '{}' is docked with the station",
+                world.get::<DockedShip>(*hull).is_none() && found.distance(spot) < 0.01,
+                "station buy: '{}' waits undocked at its spot {spot}, found at {found}",
                 view.name
             );
             assert!(
@@ -915,21 +945,27 @@ mod walk {
             .iter()
             .map(|hull| parked_view(world, *hull).name)
             .collect();
+        let spots: Vec<[f32; 3]> = parked
+            .iter()
+            .filter_map(|hull| parked_view(world, *hull).spot)
+            .map(|spot| (spot * 10.0).to_array())
+            .collect();
         let hires = hire_names(world, station);
         world.resource_mut::<BuyWatch>().ports = ports;
         nova_probe::probe_marker(
             world,
-            "outcome: a station parks its hulls for sale at its ports",
+            "outcome: a station holds its hulls for sale at sale spots",
             serde_json::json!({
                 "station": station_id(world).to_string(),
                 "ports": ports,
                 "parked": names,
+                "spots_m": spots,
                 "hires": hires,
             }),
         );
         info!(
-            "station buy: {ports} ports, parked for sale {names:?}, {free} ports free, escorts \
-             for hire {hires:?}"
+            "station buy: {ports} ports, {free} free, for sale {names:?} at spots {spots:?} m, \
+             escorts for hire {hires:?}"
         );
     }
 
@@ -975,6 +1011,7 @@ mod walk {
                 .get::<Name>(player)
                 .expect("station buy: the player's ship has a name")
                 .to_string(),
+            spot: view.spot,
             parked: parked_views(world, station),
             connection: world
                 .get::<DockedShip>(player)
@@ -1019,10 +1056,11 @@ mod walk {
     }
 
     /// Check the swap `before` led to: the player flies the hull bought or
-    /// boarded, the hull it flew is parked as the player's own with the hold
-    /// it had, the balances moved by the price (none for a board), and one
-    /// `OnShipBought` report stands, the buy's. Returns the station's parked
-    /// hulls.
+    /// boarded, undocked from a hull for sale's spot or docked through a new
+    /// connection from an owned hull's port, the hull it flew is parked as
+    /// the player's own with the hold it had, the balances moved by the price
+    /// (none for a board), and one `OnShipBought` report stands, the buy's.
+    /// Returns the station's parked hulls.
     fn assert_the_swap(world: &World, before: &BeforeBuy, buy: &BeforeBuy) -> Vec<ParkedView> {
         let player = player(world);
         let station = station(world);
@@ -1132,22 +1170,39 @@ mod walk {
             event.get("trade_in_cr").is_none(),
             "station buy: OnShipBought carries no trade-in"
         );
-        assert!(
-            docked_with(world, player, station),
-            "station buy: the player docked with the station"
-        );
-        assert_ne!(
-            world
-                .get::<DockedShip>(player)
-                .expect("station buy: the player is docked")
-                .connection,
-            before.connection,
-            "station buy: the player docked through a new connection"
-        );
+        if let Some(spot) = before.spot {
+            assert!(
+                world.get::<DockedShip>(player).is_none(),
+                "station buy: the bought hull flies from its spot, undocked"
+            );
+            let station_at = world.get::<Position>(station).expect("a station stands").0;
+            let station_turn = world.get::<Rotation>(station).expect("a station stands").0;
+            let at = world.get::<Position>(player).expect("the player stands").0;
+            let found = station_turn.inverse() * (at - station_at);
+            assert!(
+                found.distance(spot) < 1.0,
+                "station buy: the bought hull stands within a cell of its spot {spot}, found at \
+                 {found}"
+            );
+        } else {
+            assert!(
+                docked_with(world, player, station),
+                "station buy: the player docked with the station"
+            );
+            assert_ne!(
+                world
+                    .get::<DockedShip>(player)
+                    .expect("station buy: the player is docked")
+                    .connection,
+                before.connection,
+                "station buy: the player docked through a new connection"
+            );
+        }
         parked
     }
 
-    /// Claim 2: the buy; then undock.
+    /// Claim 2: the buy, which leaves the player undocked at the hull's
+    /// spot.
     fn assert_the_buy(world: &mut World) {
         let before = world.resource::<BuyWatch>().buy().clone();
         let player = player(world);
@@ -1165,7 +1220,7 @@ mod walk {
             .clone();
         nova_probe::probe_marker(
             world,
-            "outcome: a buy hands the player the parked hull and parks the old one",
+            "outcome: a buy hands the player the hull at its spot and leaves the old one docked",
             serde_json::json!({
                 "station": station_id(world).to_string(),
                 "hull": before.name,
@@ -1176,15 +1231,14 @@ mod walk {
             }),
         );
         info!(
-            "station buy: bought '{}' ({} sections) for {} cr; '{}' parked as the player's own \
-             holding {:?}",
+            "station buy: bought '{}' ({} sections) for {} cr at its spot; '{}' docked as the \
+             player's own holding {:?}",
             before.name,
             before.offered.len(),
             before.price_cr,
             old.name,
             old.hold
         );
-        world.trigger(DockingReleaseRequest { entity: player });
     }
 
     /// The station's parked hulls as the player leaves it for the retire.
@@ -1233,6 +1287,7 @@ mod walk {
                         .collect()
                 }),
                 hold: hold_map(parked.ship().inventory()),
+                spot: (parked.terms() == ParkedHullType::Sale).then(|| parked.pose().translation),
             })
             .collect()
     }
@@ -1267,7 +1322,8 @@ mod walk {
         info!("station buy: sector {cell} retired with '{id}' parking {names:?}");
     }
 
-    /// Claim 4: the thawed station parks the same hulls, each docked.
+    /// Claim 4: the thawed station parks the same hulls, each hull for sale
+    /// at its spot and the owned one docked.
     fn assert_the_thaw(world: &mut World) {
         let watch = world.resource::<BuyWatch>();
         let left = watch.left.clone().expect("left");
@@ -1293,7 +1349,7 @@ mod walk {
             "outcome: the thawed station parks the same hulls",
             serde_json::json!({ "id": station_id(world).to_string(), "parked": names }),
         );
-        info!("station buy: the thawed station parks {names:?}, each docked");
+        info!("station buy: the thawed station parks {names:?}, each in place");
     }
 
     /// Record the facts the board must change.
@@ -1629,22 +1685,20 @@ mod walk {
         // The pane pushed its reports under the interface pause; the tracker
         // drains them once the clock runs again.
         let script = tap(script, "the interface key", "interface_toggle", unpaused())
-            .step("station buy: the buy reports and the bought hull docks")
-            .until(swapped_and_redocked(|watch| watch.buy.as_ref()))
+            .step("station buy: the buy reports and the player takes the hull at its spot")
+            .until(swapped(|watch| watch.buy.as_ref()))
             .deadline(SESSION_SECS)
+            .add()
+            .step("station buy: assert the buy")
+            .on_enter(assert_the_buy)
             .add()
             .step("station buy: settle the view")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("station buy: shoot the docked hull")
-            .on_enter(|world: &mut World| shoot(world, DOCKED_SHOT))
-            .until(shot_written(DOCKED_SHOT))
+            .step("station buy: shoot the bought hull at its spot")
+            .on_enter(|world: &mut World| shoot(world, SPOT_SHOT))
+            .until(shot_written(SPOT_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
-            .add()
-            .step("station buy: assert the buy, and undock")
-            .on_enter(assert_the_buy)
-            .until(player_free())
-            .deadline(SESSION_SECS)
             .add()
             .step("station buy: record the station as left")
             .on_enter(record_the_station_as_left)
@@ -1703,10 +1757,24 @@ mod walk {
             "station buy: board the old ship",
             flies(|watch| &watch.board().offered),
         );
-        tap(script, "the interface key", "interface_toggle", unpaused())
+        // The board swaps the root's ports, so for a frame the player docks
+        // nowhere and the interface leaves the Station pane for the Ship
+        // pane (`leave_station_pane`); docked again at a refit station, the
+        // interface key there opens the catalogue. Escape closes the
+        // interface from any pane.
+        script
             .step("station buy: the old ship docks")
-            .until(swapped_and_redocked(|watch| watch.board.as_ref()))
+            .until(swapped(|watch| watch.board.as_ref()))
             .deadline(SESSION_SECS)
+            .add()
+            .step("station buy: press escape")
+            .on_enter(press_key(KeyCode::Escape))
+            .until(frames(1))
+            .add()
+            .step("station buy: let escape go, the interface closed")
+            .on_enter(release_key(KeyCode::Escape))
+            .until(unpaused())
+            .deadline(BEAT_SECS)
             .add()
             .step("station buy: assert the board, and undock")
             .on_enter(assert_the_board)

@@ -192,7 +192,7 @@ pub struct StationCandidate<'a> {
     pub derelict: bool,
     /// Its side.
     pub allegiance: Option<&'a Allegiance>,
-    /// It parks hulls for sale, or is about to.
+    /// It sells hulls, or is about to.
     pub sells_hulls: bool,
     /// It has escorts for hire coasting beside it, or is about to.
     pub hires_escorts: bool,
@@ -552,7 +552,8 @@ const PARK_DISTANCE: Meters = Meters(2_000.0);
 /// Advance `dock` one step: once the start's window is in and the start has
 /// docked the player at its starting station, undock, jump to the origin,
 /// choose the station once the origin's window is in, park beside it, wait
-/// for its window and for its parked hulls to dock, then berth the player
+/// for its window and for the player's own ships there to dock, then berth
+/// the player
 /// each call until the dock takes. Returns the player and the station once
 /// docked.
 ///
@@ -601,18 +602,16 @@ pub fn advance_station_dock(
         }
         StationDockPhaseType::Jumped => {
             let chosen = dock.station.clone()?;
-            // Every hull the station parks for sale or owned takes its port
-            // first, so the berth takes the port left free. An escort for
-            // hire coasts beside the station and never docks.
+            // Every ship the player owns at the station takes its port
+            // first, so the berth takes a port left free. A hull for sale
+            // waits at its spot and an escort for hire coasts; neither docks.
             let stands = body_by_id(world, &chosen.id).is_some_and(|station| {
                 world.get::<Position>(station).is_some()
                     && world.get::<PendingParkedHulls>(station).is_none()
                     && world.get::<ParkedHulls>(station).is_none_or(|parked| {
                         parked.iter().all(|hull| {
-                            matches!(
-                                world.get::<ParkedHullType>(hull),
-                                Some(ParkedHullType::Hire { .. })
-                            ) || world.get::<DockedShip>(hull).is_some()
+                            world.get::<ParkedHullType>(hull) != Some(&ParkedHullType::Owned)
+                                || world.get::<DockedShip>(hull).is_some()
                         })
                     })
             });

@@ -274,20 +274,22 @@ and each keeps its binding and its health across a freeze and thaw.
 ## Buy a hull
 
 A living station that a generated world places sells one whole hull per
-docking port but two, so two ports are always free: the kept port, which
-stays the player's, and one a visiting AI ship may take. No hull for sale
-parks at the kept port or where it would stand in that port's DOCK corridor,
-and a fresh start docks you at the kept port. A hull that fits at no free
-port that way without touching the station or another parked hull is not
-offered. The world lays them out for the station's civilization
+docking port but two. No hull for sale takes a port: each waits at a fixed
+spot beside the station, in a row above or below it, clear of the station
+and of every port's DOCK corridor, so every port stays open to the ships
+that dock there. A fresh start docks you at the port the station keeps for
+you. A station whose spots would stand in a corridor is a generator fault
+and stops the game, never a hull quietly left out. The world lays them out
+for the station's civilization
 from the world seed and the station's id, so a station sells the same list on
 every visit and keeps it across a save. Each hull's roles follow what the
 civilization can build, and its size grows with the civilization's
 advancement: a station near the origin sells small hulls only. A station a
 scenario places sells none.
 
-Every hull for sale is a real ship parked at one of the station's ports. A
-parked hull is inert: nobody flies it, it is Neutral, it does not shoot, and
+Every hull for sale is a real ship held at its spot. It turns and moves with
+the station, and a knock moves it back the next tick. A parked hull is
+inert: nobody flies it, it is Neutral, it does not shoot, and
 it cannot be looted or stripped. Docked to a living station that offers
 `Refit`, the Station pane lists the parked hulls under **Ships for sale**:
 each a card with the real hull turning slowly, its name, length and price,
@@ -301,18 +303,18 @@ only while it has a card.
 |---|---|
 | the gate | docked to a living station whose `services` list `Refit`, with a hull parked |
 | the price | every section's [build recipe](../sections/#build-recipe) at ask: its `credits` plus its parts at the item's ask, rounded up per lot. The station pays nothing for the old ship |
-| the swap | the player takes the controls of the parked hull, which undocks and redocks with the station. The old ship parks where it stood, still the player's |
-| the board | Board on the card of a ship the player owns swaps the player into it the same way, for free. The ship left parks where it stood, still the player's |
+| the swap | the player takes the controls of the hull for sale at its spot and flies from there, undocked. The old ship stays docked at its port, still the player's |
+| the board | Board on the card of a ship the player owns swaps the player into it at its port, for free, and docks it there. The ship left parks where it stood, still the player's |
 | the hold | the old hold stays in the old ship. While docked at that station, its hold lists as the player's storage. The new hold opens empty |
 | the credits | the ship pays the price and the station takes it. A board moves no credits |
 | the binding | the start-role keys for the new hull: turrets the trigger, railguns `R`, torpedoes `F`, mining emitters `V` then `B`, `N`, `C`. No old binding carries over |
 | refusals | in this order: not docked, no `Refit` service, too few credits |
-| the result | the new hull docks where it was parked, at full health. The ship and the parked hulls keep across a retire, a save and a Load |
+| the result | a bought hull flies from its spot at full health. The ship, the hulls for sale at their spots and the owned hulls keep across a retire, a save and a Load |
 | events | a buy fires `OnShipBought` and one `OnCreditsChanged` per party with `cause: ShipBuy`, see [Hold events](../events/#hold-events). A board fires neither |
 
-The proof is `system_station_buy`: on a New Game, the station parks its hulls
-for sale; the player buys one through the pane, the old ship parks as the
-player's own, the station's cell retires and thaws, the player boards the
+The proof is `system_station_buy`: on a New Game, the station holds its hulls
+for sale at their spots; the player buys one through the pane and flies it
+from its spot, the old ship stays docked as the player's own, the station's cell retires and thaws, the player boards the
 old ship for free, and the player's hull and the parked hulls come back
 after a save and a Load.
 

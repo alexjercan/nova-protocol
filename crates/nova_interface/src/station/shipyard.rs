@@ -1,8 +1,9 @@
 //! The Station pane's "Your ships" and "Ships for sale" lists, and the Buy
 //! and Board actions.
 //!
-//! While the ship is docked at a living station that offers Refit and has
-//! hulls parked at its ports ([`ParkedHulls`]), the pane lists every one as
+//! While the ship is docked at a living station that offers Refit and holds
+//! hulls for sale at its sale spots or the player's own ships docked at its
+//! ports ([`ParkedHulls`]), the pane lists every one as
 //! a card: the hull's own model turning (`hull_preview`), its name, its
 //! length and its price. A ship the player owns ([`ParkedHullType::Owned`])
 //! lists under "Your ships", above the hulls for sale, with no price. Each
@@ -11,8 +12,10 @@
 //! owned ship has a Board button. A click
 //! raises a [`HullBuyCommand`]; [`apply_station_hull_buy_commands`] plans a
 //! buy with [`plan_hull_buy`] and moves the price, or boards for free, and
-//! raises the [`HullBuyRequest`] the scenario crate swaps the hulls from.
-//! The old ship stays the player's, parked with its hold.
+//! raises the [`HullBuyRequest`] the scenario crate swaps the hulls from: a
+//! bought hull is taken at its sale spot, undocked, and a boarded one at its
+//! port. The old ship stays the player's, docked where it was with its
+//! hold.
 //!
 //! Touch this module when changing what the list shows or what Buy and
 //! Board move.

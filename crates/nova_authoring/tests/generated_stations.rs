@@ -22,13 +22,14 @@ use nova_scenario::prelude::{
     ShipDesign, ShipDesignSource,
 };
 use nova_ship::prelude::{
-    design_envelope, section_swap_family, DesignPort, DesignSection, GameSections, GameStyles,
-    BASIC_CONTROLLER_SECTION_ID, DOCKING_PORT_SECTION_ID, RAILGUN_LANCE_SECTION_ID,
-    TORPEDO_SECTION_ID,
+    design_envelope, sale_spots, section_swap_family, DesignPort, DesignSection, GameSections,
+    GameStyles, HullOfferType, PlacedSectionCollider, BASIC_CONTROLLER_SECTION_ID,
+    DOCKING_PORT_SECTION_ID, RAILGUN_LANCE_SECTION_ID, TORPEDO_SECTION_ID,
 };
 use nova_world_base::prelude::{
-    generate_station, generated_station, station_ceiling, station_visitor, Civilization,
-    CivilizationStatusType, ShipPartSnapshot, StationArchetypeType, StationLayoutRequest,
+    generate_station, generated_station, station_ceiling, station_hulls, station_visitor,
+    Civilization, CivilizationStatusType, ShipLayoutFailure, ShipPartSnapshot,
+    StationArchetypeType, StationLayoutRequest,
 };
 
 /// The civilizations every sweep builds for. The first knew no structural
@@ -447,10 +448,14 @@ fn generated_stations_build_second_tier_sections_that_swap_for_their_base() {
 /// the ring-1 advancements and every band past them, over sixteen seeds,
 /// lays out from the base parts with its `4 + floor(6a)` ports, a kept
 /// port that the largest visitor of its band ([`station_visitor`]) docked at
-/// any other port never blocks, and every port's DOCK corridor for that
-/// visitor clear of the station's own hull and skin. Prints the failures and
-/// the redraws (layouts that needed more than one attempt) per archetype.
-/// Heavy; run it by name when the port or turret rule changes.
+/// any other port never blocks, every port's DOCK corridor for that visitor
+/// clear of the station's own hull and skin, and a sale spot ([`sale_spots`])
+/// for each of its `2 + floor(6a)` hulls for sale, from one catalogue per
+/// civilization and band ([`sale_hull_envelopes`]). Prints the failures and
+/// the redraws (layouts that needed more than one attempt) per archetype,
+/// and the hulls for sale placed per band against that count, with the
+/// furthest spot. Heavy; run it by name when the port, turret or sale rule
+/// changes.
 #[test]
 #[ignore = "heavy: about 7,000 station layouts"]
 fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
@@ -465,10 +470,20 @@ fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
             [[0, 0, 0], [2, 0, -1], [1, -1, 0]].map(|node| CivilizationId { world_seed, node })
         })
         .collect();
+    let game_designs = GameShipDesigns::default();
+    let game_sections = GameSections(build_section_catalog());
     let mut failures = Vec::new();
     // Per archetype and advancement in thousandths: layouts, failed
     // requests, redrawn layouts, draws.
     let mut tally: BTreeMap<(StationArchetypeType, u32), (u32, u32, u32, u32)> = BTreeMap::new();
+    // Per advancement in thousandths: hulls for sale wanted, placed, and the
+    // furthest spot from the station root, engine units.
+    let mut sales: BTreeMap<u32, (usize, usize, f32)> = BTreeMap::new();
+    // Each hull for sale is the ship generator's, the heavy part of the
+    // sweep: one catalogue per civilization and advancement serves every
+    // archetype and seed of that band.
+    let mut sale_hulls: BTreeMap<(CivilizationId, u32), Option<Vec<Vec<PlacedSectionCollider>>>> =
+        BTreeMap::new();
     for &id in &civilizations {
         for archetype in StationArchetypeType::ALL {
             for advancement in advancements {
@@ -516,6 +531,50 @@ fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
                             }
                             entry.2 += u32::from(layout.attempt > 0);
                             entry.3 += layout.attempt + 1;
+                            let band = sales
+                                .entry((advancement * 1000.0).round() as u32)
+                                .or_default();
+                            let wanted = 2 + (6.0 * advancement).floor() as usize;
+                            band.0 += wanted;
+                            let station = format!("{id}_{archetype}_{seed}");
+                            let Some(hulls) = sale_hulls
+                                .entry((id, (advancement * 1000.0).round() as u32))
+                                .or_insert_with(|| {
+                                    sale_hull_envelopes(
+                                        &parts,
+                                        id,
+                                        advancement,
+                                        layout.ports,
+                                        &game_designs,
+                                        &game_sections,
+                                    )
+                                    .map_err(|failure| {
+                                        failures.push(format!("{station}: hulls: {failure}"));
+                                    })
+                                    .ok()
+                                })
+                                .as_ref()
+                            else {
+                                continue;
+                            };
+                            assert_eq!(hulls.len(), wanted, "{station}: the sale count");
+                            match sale_spots(
+                                &sections,
+                                layout.design.presentation.skin,
+                                &visitor,
+                                hulls,
+                            ) {
+                                Ok(spots) => {
+                                    band.1 += spots.len();
+                                    band.2 = spots
+                                        .iter()
+                                        .map(|spot| spot.length())
+                                        .fold(band.2, f32::max);
+                                }
+                                Err(failure) => {
+                                    failures.push(format!("{station}: sale spots: {failure}"));
+                                }
+                            }
                         }
                         Err(failure) => {
                             entry.1 += 1;
@@ -536,8 +595,67 @@ fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
             100.0 * f64::from(*redrawn) / f64::from(*layouts)
         );
     }
+    for (advancement, (wanted, placed, furthest)) in &sales {
+        println!(
+            "sweep sales a {:.2}: {placed} of {wanted} hulls for sale placed, furthest spot {:.0} \
+             m",
+            f64::from(*advancement) / 1000.0,
+            furthest * 10.0
+        );
+    }
     println!("sweep failures: {}", failures.len());
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// The envelope of each hull for sale a station of `ports` sells for
+/// civilization `id` at `advancement` ([`station_hulls`]), its root at the
+/// origin.
+fn sale_hull_envelopes(
+    parts: &ShipPartSnapshot,
+    id: CivilizationId,
+    advancement: f32,
+    ports: usize,
+    game_designs: &GameShipDesigns,
+    game_sections: &GameSections,
+) -> Result<Vec<Vec<PlacedSectionCollider>>, ShipLayoutFailure> {
+    let civilization = Civilization {
+        id,
+        centroid: Meters3::ZERO,
+        status: CivilizationStatusType::Living,
+        advancement,
+        role_preference: [1.0; 4],
+        stance: StanceType::Neutral,
+        lawful: false,
+    };
+    let station = format!("{id}_sweep");
+    let offers = station_hulls(parts, 0, &station, &civilization, ports)?;
+    Ok(offers
+        .iter()
+        .filter(|offer| offer.terms == HullOfferType::Sale)
+        .map(|offer| {
+            let (resolved, errors) = resolve_ship_design(
+                &ShipDesignSource::Inline(offer.design.clone()),
+                game_designs,
+                game_sections,
+            );
+            assert!(errors.is_empty(), "{station}: {errors:?}");
+            let hull: Vec<DesignSection> = resolved
+                .sections
+                .into_iter()
+                .map(|section| DesignSection {
+                    id: section.id,
+                    position: section.position,
+                    rotation: section.rotation,
+                    config: section.config,
+                })
+                .collect();
+            design_envelope(
+                &hull,
+                resolved.presentation.skin,
+                (Vec3::ZERO, Quat::IDENTITY),
+            )
+        })
+        .collect())
 }
 
 /// The sections of a generated `design`, each standing as its snapshot part.

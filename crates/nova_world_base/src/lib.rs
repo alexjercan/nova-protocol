@@ -140,6 +140,7 @@ pub use crate::{
         StationArchetypeType, StationLayout, StationLayoutConstraintType, StationLayoutFailure,
         StationLayoutRequest, CRAFT_ADVANCEMENT,
     },
+    station_hulls::station_hulls,
     waypoint::{waypoint_mark, WaypointFault, WaypointPlugin, WaypointSystems},
 };
 
@@ -155,7 +156,7 @@ pub mod prelude {
         plan_ship, post_station_boards, record_merit, retire_dropped_job_bodies, role_style_id,
         sector_clusters, seeded_lawful, seeded_stance, settle, ship_ceiling, ship_stock, standing,
         start_preview, start_session, starting_station, station_archetype, station_ceiling,
-        station_visitor,
+        station_hulls, station_visitor,
         waypoint_mark, BuildDoctrine, Civilization, CivilizationField, CivilizationReach,
         CivilizationStatusType, ClusterSummary, CubePatternType, EncounterPlugin, EncounterSystems,
         Environment, EnvironmentFieldType, EnvironmentFields, FieldBodies, GoalFacts,

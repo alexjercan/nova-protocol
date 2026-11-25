@@ -4,9 +4,9 @@
 //! PURE. Every draw comes from a stream keyed by the world seed and the
 //! station's id, so a station sells the same hulls from every cell, in any
 //! visit order, and a thawed or loaded station keeps the list it froze with.
-//! The station sells one hull per docking port but [`STATION_FREE_PORTS`],
-//! each parked at its port, the free ports kept for visitors and the
-//! player. Their roles
+//! The station sells one hull per docking port but [`STATION_PORT_SURPLUS`],
+//! each waiting at a sale spot beside the station, every port left for
+//! visitors and the player. Their roles
 //! cycle, from a seeded start, through the roles the civilization's
 //! advancement can build, and each is [`generate_ship`] at that advancement,
 //! so the generator's size ceiling tiers the catalogue: a station near the
@@ -22,7 +22,7 @@
 
 use nova_gameplay::prelude::{Fnv32, SeedStream, ShipRoleType, ShipSizeType};
 use nova_scenario::prelude::StationHullOffer;
-use nova_ship::prelude::{HullOfferType, STATION_FREE_PORTS};
+use nova_ship::prelude::{HullOfferType, STATION_PORT_SURPLUS};
 
 use crate::{
     civilizations::Civilization,
@@ -135,7 +135,7 @@ fn seeded_roster(
 }
 
 /// The catalogue [`station_hull_layouts`] lays out for a station of `ports`
-/// docking ports, one hull for sale at each but [`STATION_FREE_PORTS`], as
+/// docking ports, one hull for sale per port but [`STATION_PORT_SURPLUS`], as
 /// the station carries it.
 ///
 /// # Errors
@@ -144,17 +144,17 @@ fn seeded_roster(
 ///
 /// # Panics
 ///
-/// On fewer `ports` than [`STATION_FREE_PORTS`]: the station layout check
+/// On fewer `ports` than [`STATION_PORT_SURPLUS`]: the station layout check
 /// refuses such a station before it sells anything.
-pub(crate) fn station_hulls(
+pub fn station_hulls(
     parts: &ShipPartSnapshot,
     seed: u32,
     station: &str,
     civilization: &Civilization,
     ports: usize,
 ) -> Result<Vec<StationHullOffer>, ShipLayoutFailure> {
-    let sales = ports.checked_sub(STATION_FREE_PORTS).unwrap_or_else(|| {
-        panic!("station_hulls: '{station}' has {ports} ports, fewer than its free ports")
+    let sales = ports.checked_sub(STATION_PORT_SURPLUS).unwrap_or_else(|| {
+        panic!("station_hulls: '{station}' has {ports} ports, fewer than its port surplus")
     });
     Ok(
         station_hull_layouts(parts, seed, station, civilization, sales)?
@@ -184,7 +184,7 @@ mod tests {
     /// every hull's clearance stays under the medium band's ceiling (the
     /// band `no_medium_hull_spawns_inside_the_second_ring` reads). The same
     /// seed and station give the same catalogue, one hull for sale per port
-    /// but the free ones.
+    /// but the port surplus.
     #[test]
     fn a_first_ring_station_sells_small_hulls_and_the_same_catalogue_for_a_seed() {
         let parts = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
@@ -209,7 +209,7 @@ mod tests {
                             seed,
                             &station,
                             &civilization,
-                            PORTS - STATION_FREE_PORTS,
+                            PORTS - STATION_PORT_SURPLUS,
                         )
                         .unwrap_or_else(|failure| panic!("seed {seed}: {failure}"));
                         let sales = hulls
@@ -218,7 +218,7 @@ mod tests {
                             .count();
                         assert_eq!(
                             sales,
-                            PORTS - STATION_FREE_PORTS,
+                            PORTS - STATION_PORT_SURPLUS,
                             "seed {seed}: {sales} hulls for sale"
                         );
                         for (name, _, _, layout) in &hulls {
@@ -285,7 +285,7 @@ mod tests {
                             seed,
                             &station,
                             &civilization,
-                            PORTS - STATION_FREE_PORTS,
+                            PORTS - STATION_PORT_SURPLUS,
                         )
                         .unwrap_or_else(|failure| panic!("seed {seed}: {failure}"));
                         let first_hire = hulls

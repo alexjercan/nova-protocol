@@ -333,3 +333,63 @@ directions.
   dock turn, so the player's approach waits up to 300 s for it to fail
   (seen before this change too, run 3). The `station_visitor` front clamp
   stays.
+
+## Sale spots (2026-11-25, uncommitted on master)
+
+Owner decision 2026-11-25: hulls for sale wait beside the station, not at a
+port.
+
+- Rule: `sale_spots` (`nova_ship/src/sections/hull_buy.rs`) puts the
+  `ports - STATION_PORT_SURPLUS` hulls in two rows along station X, even
+  hulls above every DOCK corridor rim and station corner, odd hulls below,
+  `STATION_OFFER_CLEARANCE` (100 m) apart. Each spot is checked on the live
+  berth geometry (`DesignPort::corridor` for `StationVisitorHull`, and
+  `section_colliders_overlap` against the station). A refusal
+  (`SaleSpotFailure`) or a missing visitor panics in `park_pending_hulls`.
+- Hold: `SaleSpot(Transform)` in the station-root frame;
+  `hold_sale_spots` (FixedUpdate, before the avian step) writes pose,
+  `v + w x arm` and `w` each tick. Rejected: coasting (a station keeps a
+  world attitude, so a coasting hull drifts in a well) and a joint (the
+  crush instability).
+- Buy: the root takes the hull at its spot, undocked, with the spot's
+  motion; `shift_chase_cameras` moves the view with it. No port fit, so
+  no fit failure. The old hull parks `Owned` where it stood and docks again
+  (`dock_parked_hulls`). Board of an `Owned` hull keeps `HullBuyRedock`.
+- Removed: `DesignPort::leaves_one_open`, `blocked_by_hull`, the info log,
+  port parking for sale hulls. `STATION_FREE_PORTS` is
+  `STATION_PORT_SURPLUS`, `HIRE_OFFER_CLEARANCE` is
+  `STATION_OFFER_CLEARANCE`. Hires start past the outermost sale spot.
+  Admission keeps the `ParkedHull` berth exemption: only `Owned` hulls
+  dock now.
+- Saves: `FrozenParkedHull.pose` holds the spot. No format change, no
+  breaking mark.
+- Proof: `every_hull_for_sale_waits_at_a_spot_clear_of_every_port_corridor_and_the_station`
+  (nova_ship), `a_hull_bought_at_its_sale_spot_flies_from_there_and_the_old_hull_stays_docked`
+  (nova_scenario), `a_station_brings_back_its_hull_for_sale_at_its_spot_and_its_visitor_docked`
+  (nova_world, `serde`).
+- Sweep (release, 6912 layouts, one sale catalogue per civilization and
+  band; per-station catalogues ran past 47 min and were stopped): 0
+  failed, 0 spot refusals; redraws 0 except ring a 0.5, 7 of 192 (3.6 %),
+  as before. Hulls for sale placed of `2 + floor(6a)` wanted, furthest spot
+  from the station root: a 0 1152/1152 364 m, 0.05 1152/1152 390 m, 0.1
+  1152/1152 431 m, 0.15 1152/1152 431 m, 0.2 1728/1728 489 m, 0.25
+  1728/1728 537 m, 0.34 2304/2304 595 m, 0.5 2880/2880 979 m, 0.67
+  3456/3456 1183 m, 0.75 3456/3456 1196 m, 0.84 4032/4032 1387 m, 1.0
+  4608/4608 1549 m.
+- Live `system_station_buy` (lavapipe): PASS. 4 ports, 4 free, 2 hulls for
+  sale at spots 347 m and 320 m from the station root, buy at the spot,
+  retire and thaw, board, save and Load. Frame: `frames/sale-spots.jpg`
+  (the bought hull flying free at its spot; the station is out of shot).
+  The board step closed the interface with the toggle key; the board's
+  port swap moves the interface to the Ship pane, where that key opens the
+  catalogue. The walk now waits for the dock and closes with Escape.
+- Live `station_ports_sandbox` (lavapipe): FAIL, not from this change. The
+  first visitor's first-ranked pair is blocked by `rock_0` "0.00 u along
+  the corridor"; it holds 300 s and fails (`NoSafeDockPath`). Same failure
+  with every parked hull despawned before the visits (temporary
+  instrumentation, removed).
+- Open: spots far out at high advancement (1.5 km at a 1). The world
+  generator places a station clear of rocks by its own clearance only, so
+  a spot is not checked against rocks or other bodies; a held hull pushes
+  what it meets. A held hull a ship strikes is back at its spot next tick.
+  Escorts for hire in a well still coast through port corridors.

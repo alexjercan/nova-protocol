@@ -1,22 +1,21 @@
 //! news_0160_station_orbit: the v0.16.0 news loop of a generated ring
-//! station riding a planetoid's well with two generated hulls docked at its
-//! ports, its turrets tracking and firing on a hostile hull that passes it
-//! (`news-0160-station-orbit.webm`).
+//! station riding a planetoid's well with two generated hulls for sale held
+//! at their sale spots beside it, its turrets tracking and firing on a
+//! hostile hull that passes it (`news-0160-station-orbit.webm`).
 //!
 //! A STAGED fixture, not a seeded world cluster. The station is the open
 //! world's generator run as a ring at [`STATION_ADVANCEMENT`], which gives it
 //! five docking ports; it is handed two hulls for sale, each the open world's
-//! ship generator at that advancement, and parks and docks them as a world
-//! station parks its catalogue, the other ports kept free. The loop was shot
-//! when the ring had three ports. The planetoid is the one
+//! ship generator at that advancement, and holds them at its sale spots as a
+//! world station holds its catalogue, every port left free. The loop was
+//! shot when the ring had three ports and its hulls docked at two of them.
+//! The planetoid is the one
 //! `system_station_orbit` scales for a short walk: 200 m with its mass at the
 //! surface-gravity cap, so the 550 m orbit takes about 40 s.
 //!
-//! The docked assembly is unusual: two hulls rigidly docked to a small ring
-//! load its root far off the centre of mass, so the root does not keep its
-//! post exactly. Over the loop it strays 9% to 10% in radius and sweeps 6% to
-//! 8% ahead of the circular rate. The walk logs those departures and does not
-//! assert a circular orbit.
+//! The walk logs how far the station strays from a circular orbit over the
+//! loop and does not assert one: station keeping holds a post deadband, not
+//! a circle.
 //!
 //! The station flies the player's side, and the contact is an undriven
 //! Enemy hull from the same ship generator. It waits 40 km out, past every AI
@@ -34,9 +33,9 @@
 //! | # | claim |
 //! | - | - |
 //! | 1 | the station wears the ring style and is posted on an orbit of the planetoid at the radius it was placed at |
-//! | 2 | its two generated hulls are parked and docked, each through a connection to a different station port |
+//! | 2 | its two generated hulls for sale wait undocked at their sale spots, clear of the planetoid and of the contact's pass |
 //! | 3 | over the loop the station sweeps forward about the planetoid and no sampled tick's sweep runs back |
-//! | 4 | every sampled tick both hulls stay docked at two distinct ports |
+//! | 4 | every sampled tick both hulls stay at their sale spots |
 //! | 5 | a station turret selects the contact ([`TurretSectionTargetEntity`]) and its muzzle holds within [`TRACK_CONE_RAD`] of the contact while it swings at least [`TRACK_SWING_RAD`] |
 //! | 6 | turret fire strips the contact: at the loop's close it has fewer live sections than at the open |
 //!
@@ -64,7 +63,7 @@
 //! ```
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     f32::consts::{FRAC_PI_2, PI, TAU},
     sync::Arc,
 };
@@ -84,7 +83,7 @@ mod generated_station;
 #[command(name = "news_0160_station_orbit")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Capture the v0.16.0 station loop: a generated ring station in orbit with two docked hulls, its turrets on a passing hull",
+    about = "Capture the v0.16.0 station loop: a generated ring station in orbit with two hulls for sale, its turrets on a passing hull",
     long_about = None
 )]
 struct Cli;
@@ -109,11 +108,11 @@ const PLANET_OUTER_RADIUS: Meters = Meters(211.0);
 const WELL_FADE_RADIUS: Meters = Meters(1075.0);
 
 /// The station's orbit radius: past the planetoid's surface by more than the
-/// station and its docked hulls reach.
+/// station reaches. Its hulls for sale wait off the orbit plane.
 const ORBIT_RADIUS: Meters = Meters(550.0);
 
 /// The advancement the ring is generated at: `4 + floor(6 * 0.25)` is five
-/// docking ports, room for the two hulls for sale and the free ports.
+/// docking ports, enough for the two hulls for sale and the port surplus.
 const STATION_ADVANCEMENT: f32 = 0.25;
 
 /// The seed the ring and its hulls are generated from.
@@ -137,7 +136,7 @@ const FIRST_HULL_SEED: u32 = 1;
 const HULL_SEED_SEARCH: u32 = 32;
 
 /// The largest clearance radius a generated hull here may have: small hulls
-/// keep the docked assembly clear of the planetoid and of the contact. The
+/// keep the hulls at their spots clear of the planetoid and of the contact. The
 /// generator lays out no civilian or industrial hull under 80 m at
 /// [`STATION_ADVANCEMENT`], and each role's seed slot holds one under this.
 const HULL_CLEARANCE: Meters = Meters(87.0);
@@ -169,7 +168,7 @@ const PLAYER_POSITION: Meters3 = Meters3::new(0.0, 1500.0, 0.0);
 
 /// The camera: on +Z, where the three-point rig is lit from, outside the
 /// contact's orbit and about 30 degrees above the station's plane, so the
-/// ring and its two docked hulls read apart instead of edge-on. The
+/// ring and its two hulls for sale read apart instead of edge-on. The
 /// planetoid sits mid-frame with the station crossing below it and the
 /// contact above.
 const CAMERA_POSITION: Meters3 = Meters3::new(0.0, 500.0, 1400.0);
@@ -307,8 +306,8 @@ fn setup_stage(
         STATION_SEED,
     );
     assert!(
-        layout.ports >= TENDERS + STATION_FREE_PORTS,
-        "station orbit: the ring has {} ports, too few for the hulls for sale and the free ports",
+        layout.ports >= TENDERS + STATION_PORT_SURPLUS,
+        "station orbit: the ring has {} ports, too few for the hulls for sale and the surplus",
         layout.ports
     );
     let packs: Vec<ShipPartPack> = loaded
@@ -338,22 +337,15 @@ fn setup_stage(
         .collect();
     let contact = small_hull(&snapshot, civilization, CONTACT_ROLE, seeds(TENDERS as u32));
 
-    // A hull docked at a port inside the station's clearance reaches at most
-    // its own diameter past it.
-    let reach = layout.clearance.0
-        + 2.0
-            * tenders
-                .iter()
-                .map(|tender| tender.clearance.0)
-                .fold(0.0, f32::max);
+    // The hulls for sale stand off the orbit plane; their clearance is
+    // checked where they stand ([`assert_ring_orbits`]).
+    let reach = layout.clearance.0;
     assert!(
         ORBIT_RADIUS.0 - reach > PLANET_OUTER_RADIUS.0,
-        "station orbit: the docked ring reaches {reach:.0} m, into the planetoid from a {:.0} m orbit",
+        "station orbit: the ring reaches {reach:.0} m, into the planetoid from a {:.0} m orbit",
         ORBIT_RADIUS.0
     );
-    let pass = (ORBIT_RADIUS.0.powi(2) + CONTACT_ORBIT_RADIUS.0.powi(2)
-        - 2.0 * ORBIT_RADIUS.0 * CONTACT_ORBIT_RADIUS.0 * CONTACT_INCLINATION_RAD.cos())
-    .sqrt();
+    let pass = contact_pass().0;
     assert!(
         pass > reach + contact.clearance.0,
         "station orbit: the contact passes {pass:.0} m from the station, inside the {:.0} m the \
@@ -365,8 +357,8 @@ fn setup_stage(
         "station orbit: the contact's orbit reaches the well's fade"
     );
     info!(
-        "station orbit: the ring has {} ports, {} turrets and a {:.0} m clearance; docked it \
-         reaches {reach:.0} m and the contact passes {pass:.0} m out",
+        "station orbit: the ring has {} ports, {} turrets and a {:.0} m clearance; it reaches \
+         {reach:.0} m and the contact passes {pass:.0} m out",
         layout.ports, layout.turrets, layout.clearance.0
     );
 
@@ -390,8 +382,9 @@ fn setup_stage(
     )));
 }
 
-/// Hand the station its hulls for sale as the world's spawn does, so it
-/// parks and docks them once its sections are live.
+/// Hand the station its hulls for sale and its visiting hull as the world's
+/// spawn does, so it holds them at its sale spots once its sections are
+/// live.
 fn offer_the_tenders(
     add: On<Add<StationMarker>>,
     offers: Res<TenderOffers>,
@@ -402,9 +395,19 @@ fn offer_the_tenders(
         .iter()
         .map(|offer| PendingParkedHull::Offer(Box::new(offer.clone())))
         .collect();
-    commands
-        .entity(add.entity)
-        .insert(PendingParkedHulls(hulls));
+    commands.entity(add.entity).insert((
+        PendingParkedHulls(hulls),
+        StationVisitorHull(station_visitor(STATION_ADVANCEMENT)),
+    ));
+}
+
+/// How close the contact passes the station's centre, at the pass.
+fn contact_pass() -> Meters {
+    Meters(
+        (ORBIT_RADIUS.0.powi(2) + CONTACT_ORBIT_RADIUS.0.powi(2)
+            - 2.0 * ORBIT_RADIUS.0 * CONTACT_ORBIT_RADIUS.0 * CONTACT_INCLINATION_RAD.cos())
+        .sqrt(),
+    )
 }
 
 /// Where the station spawns, engine units: half an orbit before the loop's
@@ -475,9 +478,10 @@ fn orbit_stage(
         }),
     };
     ScenarioConfig {
-        description: "A generated ring station in orbit of a planetoid with two hulls docked and \
+        description:
+            "A generated ring station in orbit of a planetoid with two hulls for sale and \
                       a hostile hull passing."
-            .to_string(),
+                .to_string(),
         events: vec![ScenarioEventConfig {
             label: None,
             position: None,
@@ -558,37 +562,37 @@ fn parked_hulls(world: &World, station: Entity) -> Vec<Entity> {
         .unwrap_or_default()
 }
 
-/// The station ports `station`'s parked hulls are docked at, one per hull
-/// that is docked with it through a live connection.
-fn docked_ports(world: &World, station: Entity) -> Vec<Entity> {
-    parked_hulls(world, station)
-        .into_iter()
-        .filter_map(|hull| {
-            let connection =
-                world.get::<DockingConnection>(world.get::<DockedShip>(hull)?.connection)?;
-            if connection.first_ship == station {
-                Some(connection.first_section)
-            } else if connection.second_ship == station {
-                Some(connection.second_section)
-            } else {
-                None
-            }
+/// How far off its spot a held hull may stand, engine units: gravity and
+/// the station's spin move it within one fixed step before the hold takes
+/// it back.
+const SPOT_TOLERANCE: f32 = 0.05;
+
+/// Both hulls for sale wait undocked at their sale spots in the station's
+/// frame.
+fn both_at_spots(world: &World, station: Entity) -> bool {
+    let (Some(at), Some(turn)) = (
+        world.get::<Position>(station),
+        world.get::<Rotation>(station),
+    ) else {
+        return false;
+    };
+    let parked = parked_hulls(world, station);
+    parked.len() == TENDERS
+        && parked.iter().all(|&hull| {
+            world.get::<DockedShip>(hull).is_none()
+                && world
+                    .get::<SaleSpot>(hull)
+                    .zip(world.get::<Position>(hull))
+                    .is_some_and(|(spot, found)| {
+                        found.0.distance(at.0 + turn.0 * spot.0.translation) < SPOT_TOLERANCE
+                    })
         })
-        .collect()
 }
 
-/// Both hulls for sale are docked with the station, at two different ports.
-fn two_distinct_docks(world: &World, station: Entity) -> bool {
-    let ports = docked_ports(world, station);
-    parked_hulls(world, station).len() == TENDERS
-        && ports.len() == TENDERS
-        && ports.iter().collect::<BTreeSet<_>>().len() == TENDERS
-}
-
-/// The station has parked its hulls and both docked at their own ports.
-fn hulls_docked(world: &World) -> bool {
+/// The station has parked its hulls and both wait at their spots.
+fn hulls_at_spots(world: &World) -> bool {
     the_station(world).is_some_and(|station| {
-        world.get::<PendingParkedHulls>(station).is_none() && two_distinct_docks(world, station)
+        world.get::<PendingParkedHulls>(station).is_none() && both_at_spots(world, station)
     })
 }
 
@@ -633,7 +637,8 @@ fn at_loop_phase(world: &World) -> bool {
 }
 
 /// Invariants 1 and 2: the ring is posted on the orbit it was placed on and
-/// both its generated hulls are docked at their own ports.
+/// both its generated hulls wait at their sale spots, clear of the
+/// planetoid and of the contact's pass.
 fn assert_ring_orbits(world: &mut World) {
     let station = the_station(world).expect("station orbit: the station must be up");
     let (mu, centre) = the_well(world).expect("station orbit: the planetoid must be up");
@@ -673,16 +678,42 @@ fn assert_ring_orbits(world: &mut World) {
         "station orbit: the station is posted on {post:?}, not the {expected_radius:.2} u orbit"
     );
     assert!(
-        two_distinct_docks(world, station),
-        "station orbit: the station's {} parked hull(s) are not docked at {TENDERS} distinct \
-         ports ({:?})",
+        both_at_spots(world, station),
+        "station orbit: the station's {} parked hull(s) are not at {TENDERS} sale spots",
         parked_hulls(world, station).len(),
-        docked_ports(world, station)
     );
+    // How far each hull for sale stands from the station and from the
+    // planetoid, its radius taken off.
+    let hulls: Vec<(f32, f32)> = parked_hulls(world, station)
+        .into_iter()
+        .map(|hull| {
+            let at = world.get::<Position>(hull).expect("a hull stands").0;
+            let radius = world.get::<HullRadius>(hull).map_or(0.0, |radius| radius.0);
+            (
+                Meters::from_engine(at.distance(position) + radius).0,
+                Meters::from_engine((at - centre).length() - radius).0,
+            )
+        })
+        .collect();
+    let contact_radius = the_contact(world)
+        .and_then(|contact| world.get::<HullRadius>(contact))
+        .map_or(0.0, |radius| Meters::from_engine(radius.0).0);
+    for &(reach, clear) in &hulls {
+        assert!(
+            clear > PLANET_OUTER_RADIUS.0,
+            "station orbit: a hull for sale stands {clear:.0} m from the planetoid's centre"
+        );
+        assert!(
+            contact_pass().0 > reach + contact_radius,
+            "station orbit: a hull for sale reaches {reach:.0} m from the station, into the \
+             contact's pass {:.0} m out",
+            contact_pass().0
+        );
+    }
     info!(
         "station orbit: the ring is posted on a {post_radius:.2} u orbit, at {radius:.2} u and \
-         {speed:.3} u/s, with {TENDERS} hulls docked at ports {:?}",
-        docked_ports(world, station)
+         {speed:.3} u/s, with {TENDERS} hulls for sale at their spots (reach and planetoid \
+         clearance, m: {hulls:?})"
     );
 }
 
@@ -779,7 +810,7 @@ struct PassWatch {
     /// The most a tick's sweep ran back, radians.
     reversal: f32,
     /// The widest radius and speed departures from the open, as fractions.
-    /// Logged, not asserted: the docked assembly does not hold a circle.
+    /// Logged, not asserted: station keeping holds a deadband, not a circle.
     radius_off: f32,
     speed_off: f32,
     /// The contact's live sections at the open and at the last sample.
@@ -787,8 +818,8 @@ struct PassWatch {
     contact_sections: usize,
     /// World seconds after the open the contact was first seen neutralized.
     neutralized_at: Option<f32>,
-    /// The ticks sampled, and those that did not see both hulls docked at
-    /// two distinct ports.
+    /// The ticks sampled, and those that did not see both hulls at their
+    /// sale spots.
     samples: u32,
     loose_ticks: u32,
     mounts: BTreeMap<Entity, MountTrack>,
@@ -839,7 +870,7 @@ fn watch_the_pass(world: &mut World) {
     let Some((position, velocity)) = station_motion(world, station) else {
         return;
     };
-    let docks_held = two_distinct_docks(world, station);
+    let docks_held = both_at_spots(world, station);
     let neutralized = world.get::<NeutralizedMarker>(contact).is_some();
     let contact_sections = live_sections(world, contact);
     let anchor = match (
@@ -938,7 +969,7 @@ fn assert_the_pass(world: &mut World) {
     let circular = watch.speed / watch.radius * (watch.last_sampled - watch.opened);
     assert_eq!(
         watch.loose_ticks, 0,
-        "station orbit: {} of {} ticks did not see both hulls docked at two distinct ports",
+        "station orbit: {} of {} ticks did not see both hulls at their sale spots",
         watch.loose_ticks, watch.samples
     );
     let selected = watch
@@ -982,7 +1013,7 @@ fn assert_the_pass(world: &mut World) {
     info!(
         "station orbit: the pass held - {:.3} rad swept forward (a circular orbit sweeps \
          {circular:.3}) over {} ticks, radius strayed up to {:.4} and speed up to {:.4}, both \
-         hulls docked every tick, {selected} of {} turrets selected the contact and {tracking} \
+         hulls at their spots every tick, {selected} of {} turrets selected the contact and {tracking} \
          swung on it (best {best:?}, {:.3} rad), the contact kept {} of {} live sections, \
          {neutralized}",
         watch.swept,
@@ -1009,15 +1040,15 @@ fn orbit_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
         }))
         .deadline(SETUP_SECS)
         .add()
-        .step("wait for the ring's hulls to dock")
-        .until(when(hulls_docked))
+        .step("wait for the ring's hulls to take their spots")
+        .until(when(hulls_at_spots))
         .deadline(SETUP_SECS)
         .add()
         .step("wait for the ring to move on its orbit")
         .until(when(station_under_way))
         .deadline(SETUP_SECS)
         .add()
-        .step("assert the ring is posted on its orbit with both hulls docked")
+        .step("assert the ring is posted on its orbit with both hulls at their spots")
         .on_enter(assert_ring_orbits)
         .add()
         .step("frame the orbit")

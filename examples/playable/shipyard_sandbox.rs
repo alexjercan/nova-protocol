@@ -1,21 +1,23 @@
-//! shipyard_sandbox: dock at a station that parks its hulls for sale at its
-//! ports, with the ship you flew before a buy parked beside them, still
+//! shipyard_sandbox: dock at a station whose hulls for sale wait at sale spots
+//! beside it, with the ship you flew before a buy docked at its port, still
 //! yours.
 //!
 //! Boots the shipped app and starts New Game on a pinned seed as the
 //! scavenger, as the Create World modal does, but without a save folder. When
 //! the origin's window has streamed in, it picks the nearest generated
-//! station that is living, not on the Enemy side, offers Refit, parks hulls
-//! for sale and has escorts for hire,
-//! waits for every parked hull to dock, and berths the player at the port
-//! left free until the dock takes. Then the fixture lands, once:
+//! station that is living, not on the Enemy side, offers Refit, sells hulls
+//! and has escorts for hire, waits for its hulls to park, and berths the
+//! player at a free port until the dock takes. Then the fixture lands, once:
 //!
 //! - the player holds [`PLAYER_CREDITS`] and [`HELD_COUNT`] more
 //!   [`HELD_ITEM`] in its hold;
 //! - the first hull for sale is bought through [`HullBuyCommand`], the
 //!   message the Station tab's Buy button writes;
-//! - the bought hull redocks with the station, and the old ship parks at the
-//!   port the player held, still the player's, with the hold it had.
+//! - the player flies the bought hull from its sale spot, undocked, and the
+//!   old ship stays docked at the port the player held, still the player's,
+//!   with the hold it had;
+//! - the bought hull is berthed and docked at a free port, as the player
+//!   flying back would dock it.
 //!
 //! From there it is yours. Nothing ends the run.
 //!
@@ -27,8 +29,9 @@
 //!    ships** lists above it the old ship's card with Board and no price;
 //! 2. Inventory tab: the old ship's hold lists as storage while you are
 //!    docked;
-//! 3. buy another hull at its full price, or Board the old ship for free:
-//!    you take its helm and the hull you flew parks at its port, still
+//! 3. buy another hull at its full price: you fly it from its sale spot and
+//!    the hull you flew stays docked, still yours; or Board the old ship for
+//!    free: you take its helm at its port and the hull you flew parks at
 //!    yours;
 //! 4. Station tab, **Escorts for hire**: a card per escort, the same way;
 //!    each escort coasts beside the station, undocked and Neutral; Hire one
@@ -36,27 +39,29 @@
 //! 5. Info on any card: the hull in the Ship view, read-only; right-drag
 //!    turns it, the wheel zooms, a click selects a section; Close goes back
 //!    to the Station tab;
-//! 6. undock (`D`) and fly clear: the parked hulls stay docked and inert.
+//! 6. undock (`D`) and fly clear: your ships stay docked and inert, the
+//!    hulls for sale wait at their spots above and below the station.
 //!
 //! ```text
 //! nix develop --command cargo run --example shipyard_sandbox --features debug
 //! ```
 //!
 //! The diagnostics (`F3`) mark every docking port of the station, coloured
-//! and labelled by what holds it: free (green), the player (cyan), a hull for
-//! sale (yellow), a ship the player owns (violet), anything else (red). A
-//! line runs from each held port to the hull on it, and a ring with its price
-//! marks each parked hull. Each escort for hire gets a green ring (red if it
-//! docked) and a line from the station, labelled with its price and
-//! distance. The panel counts the ports, the hulls for sale and owned, the
-//! free ports, and the escorts for hire and hired. `Shift+F3` lists each
-//! port's holder, each hull's price, default keys and hold, each escort's
-//! price, distance, coasting or DOCKED and side, and the hired escorts.
+//! and labelled by what holds it: free (green), the player (cyan), a ship the
+//! player owns (violet), anything else (red). A line runs from each held port
+//! to the hull on it, and a ring marks each owned ship. Each hull for sale
+//! gets a yellow ring at its spot (red if it docked) and a line from the
+//! station, labelled with its price and distance; each escort for hire a
+//! green ring (red if it docked), the same way. The panel counts the ports,
+//! the owned and free ones, the hulls for sale against the sale count, and
+//! the escorts for hire and hired. `Shift+F3` lists each port's holder, each
+//! hull's price, default keys and hold, each escort's price, distance,
+//! coasting or DOCKED and side, and the hired escorts.
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the fixture,
-//! checks the buy charged the full price, the station parks one hull per
-//! port but the two kept free, with the old ship among them, owned, and
-//! escorts for hire
+//! checks the buy charged the full price, the station holds one hull for
+//! sale per port but [`STATION_PORT_SURPLUS`], less the one bought, each
+//! undocked at its spot, the old ship docked, owned, and escorts for hire
 //! coast undocked, and shoots
 //! `shipyard-sandbox.png` and the Station tab's cards as
 //! `shipyard-sandbox-cards.png`, then again as
@@ -99,14 +104,14 @@ use open_world_stage::{advance_station_dock, the_player, OpenWorldStartPlugin, S
 #[command(name = "shipyard_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Dock at a generated station that parks its hulls for sale at its ports, with your \
-             old ship parked beside them to board for free",
+    about = "Dock at a generated station whose hulls for sale wait beside it, with your old ship \
+             docked at its port to board for free",
     long_about = None
 )]
 struct Cli;
 
 /// The world seed: `system_station_buy`'s, whose window around the
-/// origin holds a living Neutral station that parks hulls for sale.
+/// origin holds a living Neutral station that sells hulls.
 const SANDBOX_SEED: u32 = 10;
 /// The start role the player flies.
 const SANDBOX_ROLE: &str = "scavenger";
@@ -129,7 +134,7 @@ fn main() -> bevy::app::AppExit {
     });
     app.init_resource::<Sandbox>();
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "A shipyard station: hulls for sale dock at its ports, escorts for hire coast beside it.",
+        "A shipyard station: hulls for sale wait beside it, escorts for hire coast beside it.",
     ));
     app.add_systems(
         Update,
@@ -166,8 +171,10 @@ enum SandboxPhaseType {
     Docking,
     /// Docked; the buy is asked for.
     Buying,
-    /// The bought hull redocks and the old ship parks.
-    Redocking,
+    /// The player takes the bought hull at its spot and the old ship docks.
+    Bought,
+    /// The bought hull is berthed and docked at a free port.
+    Returning,
     /// The player is docked in the bought hull. The run is the player's.
     Ready,
 }
@@ -177,8 +184,6 @@ enum SandboxPhaseType {
 struct Sandbox {
     phase: SandboxPhaseType,
     dock: StationDock,
-    /// The connection the player held before the buy.
-    released: Option<Entity>,
     /// The bought hull's price, as the buy plans it.
     price_cr: Option<u32>,
 }
@@ -190,8 +195,8 @@ fn chosen_station(world: &mut World) -> Option<Entity> {
 }
 
 /// The hulls `station` lists of terms `hire` or not, in park order: the
-/// escorts for hire coasting beside it, or the hulls docked for sale or
-/// owned.
+/// escorts for hire coasting beside it, or the hulls for sale at their spots
+/// and the player's own ships docked at its ports.
 fn listed_hulls(world: &World, station: Entity, hire: bool) -> Vec<Entity> {
     world
         .get::<ParkedHulls>(station)
@@ -206,17 +211,19 @@ fn listed_hulls(world: &World, station: Entity, hire: bool) -> Vec<Entity> {
         .collect()
 }
 
-/// The hulls docked at `station` for sale or owned, in park order: the
-/// Station tab's hull cards, in card order.
+/// The hulls of `station` for sale or owned, in park order: the Station
+/// tab's hull cards, in card order.
 fn parked_hulls(world: &World, station: Entity) -> Vec<Entity> {
     listed_hulls(world, station, false)
 }
 
-/// Every hull parked at `station` is docked.
-fn all_parked_docked(world: &World, station: Entity) -> bool {
-    parked_hulls(world, station)
-        .iter()
-        .all(|hull| world.get::<DockedShip>(*hull).is_some())
+/// Every ship the player owns at `station` is docked, and no hull for sale
+/// is.
+fn hulls_in_place(world: &World, station: Entity) -> bool {
+    parked_hulls(world, station).iter().all(|hull| {
+        world.get::<DockedShip>(*hull).is_some()
+            == (world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Owned))
+    })
 }
 
 /// Advance the setup one phase at a time.
@@ -262,10 +269,10 @@ fn drive_the_sandbox(world: &mut World) {
             else {
                 panic!("shipyard sandbox: the station parks no hull for sale");
             };
-            let released = world
-                .get::<DockedShip>(player)
-                .expect("shipyard sandbox: the player is docked")
-                .connection;
+            assert!(
+                world.get::<DockedShip>(player).is_some(),
+                "shipyard sandbox: the player is docked"
+            );
             let price_cr = world.get::<ShipDesignSections>(hull).map(|design| {
                 let price = hull_price_cr(
                     world.resource::<GameItems>(),
@@ -279,24 +286,39 @@ fn drive_the_sandbox(world: &mut World) {
             );
             world.write_message(HullBuyCommand { hull });
             let mut sandbox = world.resource_mut::<Sandbox>();
-            sandbox.released = Some(released);
             sandbox.price_cr = price_cr;
-            sandbox.phase = SandboxPhaseType::Redocking;
+            sandbox.phase = SandboxPhaseType::Bought;
         }
-        SandboxPhaseType::Redocking => {
+        SandboxPhaseType::Bought => {
             let (Some(player), Some(station)) = (the_player(world), chosen_station(world)) else {
                 return;
             };
-            let released = world.resource::<Sandbox>().released;
-            let redocked = world
-                .get::<DockedShip>(player)
-                .is_some_and(|docked| Some(docked.connection) != released);
             let parked_old = parked_hulls(world, station)
                 .iter()
                 .any(|hull| world.get::<OwnedShipMarker>(*hull).is_some());
-            if redocked && parked_old && all_parked_docked(world, station) {
+            if world.get::<DockedShip>(player).is_none()
+                && parked_old
+                && hulls_in_place(world, station)
+            {
+                info!(
+                    "shipyard sandbox: the player flies the bought hull from its spot, the old \
+                     ship docked; docking it at a free port"
+                );
+                world.resource_mut::<Sandbox>().phase = SandboxPhaseType::Returning;
+            }
+        }
+        SandboxPhaseType::Returning => {
+            let (Some(player), Some(station)) = (the_player(world), chosen_station(world)) else {
+                return;
+            };
+            if world.get::<DockedShip>(player).is_some() {
                 world.resource_mut::<Sandbox>().phase = SandboxPhaseType::Ready;
-                info!("shipyard sandbox: the bought hull is docked and the old ship parked; the run is yours");
+                info!(
+                    "shipyard sandbox: the bought hull is docked and the old ship parked; the run \
+                     is yours"
+                );
+            } else {
+                open_world_stage::berth_and_dock(world, player, station);
             }
         }
         SandboxPhaseType::Ready => {}
@@ -340,14 +362,13 @@ fn default_keys(
 enum PortHolderType {
     Free,
     Player,
-    Sale(String),
     Owned(String),
     Other(String),
 }
 
 /// Every port of the chosen station by what holds it, the line from each
-/// held port to its hull, a ring where each parked hull sits, and the panel
-/// rows that count them.
+/// held port to its hull, a ring where each owned ship and each hull for
+/// sale sits, and the panel rows that count them.
 #[expect(
     clippy::too_many_arguments,
     reason = "one overlay reading the station, its ports, its connections, its parked hulls and \
@@ -431,11 +452,8 @@ fn draw_the_shipyard(
                         gizmos.line(at, anchor(ship_at, com), palette::MUTED);
                         match (player, terms) {
                             (true, _) => PortHolderType::Player,
-                            (false, Some(ParkedHullType::Sale)) => PortHolderType::Sale(name),
                             (false, Some(ParkedHullType::Owned)) => PortHolderType::Owned(name),
-                            (false, Some(ParkedHullType::Hire { .. }) | None) => {
-                                PortHolderType::Other(name)
-                            }
+                            (false, _) => PortHolderType::Other(name),
                         }
                     }
                     Err(_) => PortHolderType::Other(format!("{ship:?}")),
@@ -445,7 +463,6 @@ fn draw_the_shipyard(
         let (color, label) = match &state {
             PortHolderType::Free => (palette::OK, "free".to_string()),
             PortHolderType::Player => (palette::VELOCITY, "you".to_string()),
-            PortHolderType::Sale(_) => (palette::TARGET, "sale".to_string()),
             PortHolderType::Owned(_) => (palette::ZONE, "yours".to_string()),
             PortHolderType::Other(name) => (palette::ALERT, name.clone()),
         };
@@ -454,7 +471,6 @@ fn draw_the_shipyard(
         let holder = match &state {
             PortHolderType::Free => "free".to_string(),
             PortHolderType::Player => "you".to_string(),
-            PortHolderType::Sale(name) => format!("for sale, {name}"),
             PortHolderType::Owned(name) => format!("yours, {name}"),
             PortHolderType::Other(name) => name.clone(),
         };
@@ -470,16 +486,19 @@ fn draw_the_shipyard(
         })
         .count();
     panel.line(format!(
-        "ports {ports}: {sales} for sale, {} owned, {} free",
+        "ports {ports}: {} owned, {} free; {sales} for sale",
         parked.len() - sales,
         ports.saturating_sub(held),
     ));
     panel.detail(format!(
-        "parked {} of ports less {STATION_FREE_PORTS} ({}), connections held {held}",
-        parked.len(),
-        ports.saturating_sub(STATION_FREE_PORTS),
+        "for sale {sales} of ports less {STATION_PORT_SURPLUS} ({}), connections held {held}",
+        ports.saturating_sub(STATION_PORT_SURPLUS),
     ));
 
+    let Ok((_, station_at, station_com, ..)) = q_ships.get(station) else {
+        return;
+    };
+    let station_centre = anchor(station_at, station_com);
     for hull in &parked {
         let Ok((name, at, com, radius, terms, design, hold, source, _, docked)) =
             q_ships.get(*hull)
@@ -491,11 +510,9 @@ fn draw_the_shipyard(
             Some(ParkedHullType::Owned) => palette::ZONE,
             _ => palette::TARGET,
         };
-        let color = if docked.is_some() {
-            color
-        } else {
-            palette::ALERT
-        };
+        // An owned ship docks; a hull for sale waits at its spot.
+        let in_place = docked.is_some() == (terms == Some(&ParkedHullType::Owned));
+        let color = if in_place { color } else { palette::ALERT };
         let up = at.rotation() * Vec3::Y;
         diagnostics::ring(&mut gizmos, centre, up, radius.map_or(2.0, |r| r.0), color);
         let price = design.map_or(0, |design| {
@@ -511,7 +528,6 @@ fn draw_the_shipyard(
                 .clone(),
             None => "no design".to_string(),
         };
-        let docked = if docked.is_some() { "" } else { ", NOT DOCKED" };
         match terms {
             Some(ParkedHullType::Owned) => {
                 let cargo: Vec<String> = hold
@@ -521,6 +537,7 @@ fn draw_the_shipyard(
                             .collect()
                     })
                     .unwrap_or_default();
+                let docked = if docked.is_some() { "" } else { ", NOT DOCKED" };
                 panel.detail(format!(
                     "yours {name}: board free, hold [{}]{docked}",
                     cargo.join(", ")
@@ -529,17 +546,18 @@ fn draw_the_shipyard(
                 panel.label_tinted(centre, "yours, board free", color);
             }
             _ => {
-                panel.detail(format!("for sale {name}: {price} cr{docked}"));
+                let docked = if docked.is_some() { ", DOCKED" } else { "" };
+                let away = Meters3::from_engine(centre)
+                    .distance(Meters3::from_engine(station_centre))
+                    .get();
+                gizmos.line(station_centre, centre, palette::MUTED);
+                panel.detail(format!("for sale {name}: {price} cr, {away:.0} m{docked}"));
                 panel.detail(format!("    keys: {bindings}"));
-                panel.label_tinted(centre, format!("{price} cr"), color);
+                panel.label_tinted(centre, format!("{price} cr, {away:.0} m"), color);
             }
         }
     }
 
-    let Ok((_, station_at, station_com, ..)) = q_ships.get(station) else {
-        return;
-    };
-    let station_centre = anchor(station_at, station_com);
     for hull in &hires {
         let Ok((name, at, com, radius, _, design, _, _, _, docked)) = q_ships.get(*hull) else {
             continue;
@@ -903,7 +921,8 @@ mod smoke {
     }
 
     /// The board swapped the hulls: the player flies the old ship, docked
-    /// through a new connection, and every parked hull is docked.
+    /// through a new connection, every owned ship is docked and no hull for
+    /// sale is.
     fn boarded(world: &World) -> bool {
         let Some(before) = world.get_resource::<BeforeBoard>() else {
             return false;
@@ -915,7 +934,7 @@ mod smoke {
             && world
                 .get::<DockedShip>(player)
                 .is_some_and(|docked| docked.connection != before.released)
-            && all_parked_docked(world, station)
+            && hulls_in_place(world, station)
     }
 
     /// The board was free: neither balance moved, no buy was reported, the
@@ -1078,9 +1097,10 @@ mod smoke {
             .is_some_and(|sandbox| sandbox.phase == SandboxPhaseType::Ready)
     }
 
-    /// The buy charged the full price, the station parks one hull per port
-    /// but one, every one docked, the old ship among them, owned, with its
-    /// hold, and escorts for hire coast beside it, none docked.
+    /// The buy charged the full price, the station holds one hull for sale
+    /// per port but [`STATION_PORT_SURPLUS`], less the one bought, each
+    /// undocked at its spot, the old ship docked, owned, with its hold, and
+    /// escorts for hire coast beside it, none docked.
     fn assert_the_shipyard(world: &mut World) {
         let player = the_player(world).expect("shipyard sandbox: one player ship");
         let station = chosen_station(world).expect("shipyard sandbox: the station stands");
@@ -1104,14 +1124,25 @@ mod smoke {
             .filter(|section| world.get::<DockingSectionMarker>(*section).is_some())
             .count();
         let parked = parked_hulls(world, station);
+        let sales: Vec<Entity> = parked
+            .iter()
+            .copied()
+            .filter(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Sale))
+            .collect();
         assert_eq!(
-            parked.len(),
-            ports - STATION_FREE_PORTS,
-            "shipyard sandbox: one parked hull per port but the free ones"
+            sales.len() + 1,
+            ports - STATION_PORT_SURPLUS,
+            "shipyard sandbox: one hull for sale per port but the surplus, less the one bought"
         );
         assert!(
-            all_parked_docked(world, station),
-            "shipyard sandbox: every parked hull is docked"
+            sales
+                .iter()
+                .all(|hull| world.get::<SaleSpot>(*hull).is_some()),
+            "shipyard sandbox: every hull for sale has a spot"
+        );
+        assert!(
+            hulls_in_place(world, station),
+            "shipyard sandbox: every owned ship is docked and no hull for sale is"
         );
         let old: Vec<Entity> = parked
             .iter()
@@ -1144,9 +1175,9 @@ mod smoke {
             "shipyard sandbox: no escort for hire is docked"
         );
         info!(
-            "shipyard sandbox: PASS {ports} ports, {} parked, the old ship among them, {} \
-             escorts for hire coasting",
-            parked.len(),
+            "shipyard sandbox: PASS {ports} ports, {} for sale at their spots, the old ship \
+             docked, {} escorts for hire coasting",
+            sales.len(),
             hires.len()
         );
     }
@@ -1155,7 +1186,7 @@ mod smoke {
     /// diagnostics up is shot.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let script = AutopilotPlugin::<GameStates>::new()
-            .step("shipyard sandbox: dock, buy a parked hull and redock")
+            .step("shipyard sandbox: dock, buy a hull at its spot and dock it")
             .until(Arc::new(ready))
             .diagnose(|world| format!("{:?}", world.get_resource::<Sandbox>()))
             .deadline(SETUP_SECS)

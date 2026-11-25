@@ -468,47 +468,59 @@ saved.
 A generated living station sells whole inline designs that `station_hulls`
 (`nova_world_base/src/station_hulls.rs`) lays out for its civilization from
 the world seed and the station id: one per docking port but
-`STATION_FREE_PORTS` (two, `hull_buy.rs`), the count the station's generated
-layout carries, so two ports stay free for a visitor and the player. Roles
+`STATION_PORT_SURPLUS` (two, `hull_buy.rs`), the count the station's
+generated layout carries. A hull for sale takes no port, so every port stays
+free for visitors and the player. Roles
 cycle from a seeded start through the roles the civilization's advancement
 can build, and each hull is `generate_ship` at
 that advancement, so the size ceiling tiers the list: a first-ring station
 sells small hulls only. They ride `SectorStation.hulls` in the manifest
 (checked by `check_ship_design`, refused on a dead station).
-`spawn_sector_station` hands every offer to `PendingParkedHulls`, and
+`spawn_sector_station` hands every offer to `PendingParkedHulls`, and its
+largest visitor (`station_visitor`) to `StationVisitorHull`;
 `park_pending_hulls` (`nova_scenario/src/objects/parked_hulls.rs`) spawns each
-as a real ship once the station's sections are live, in list order: a hull
-for sale while more than `STATION_FREE_PORTS` ports are free, docked by
-`dock_parked_hulls`. A hull takes
-the first free port in design order where one of its own ports, tried in
-design order, lets it stand clear: `parked_hull_clear_pose`
-(`nova_ship/src/sections/hull_buy.rs`) poses it by `parked_hull_pose`, the
-hull's port facing the station's, and rolls it a quarter turn at a time about
-the port axis until its envelope overlaps no box of the station's envelope,
-of a hull parked before it or of the three-cell approach lane of another free
-port (`section_colliders_overlap`). A design's envelope (`design_envelope`) is
+offer as a real ship once the station's sections are live, in list order.
+Each hull for sale waits at a sale spot beside the station: `sale_spots`
+(`nova_ship/src/sections/hull_buy.rs`) puts the hulls in two rows along the
+station's X axis, even hulls above every DOCK corridor and the station, odd
+hulls below, each row alternating +X and -X with `STATION_OFFER_CLEARANCE`
+(100 m) between hulls and between a hull's reach and the highest corridor rim
+or station corner. It then checks each spot on the berth geometry the live
+approach plans with: every box of the hull against each port's DOCK corridor
+for the visitor (`DesignPort::corridor`) and against every box of the
+station. A spot the check refuses (`SaleSpotFailure`), or new hulls for sale
+at a station with no `StationVisitorHull`, panics: generated stations open
+their ports level, so a refusal is a generator fault, never a hull quietly
+left out. The station generator's port sweep (`generated_stations.rs`) runs
+the same check over every archetype and advancement. The hull carries
+`SaleSpot`, its pose in the station root's frame, and `hold_sale_spots`
+writes it there each fixed tick before avian's step, with the station's
+velocity, the station's spin carrying it about the station, and that spin,
+so it follows an orbiting or rammed station and a contact that moves it off
+its spot is taken up the next tick. It docks nowhere.
+A design's envelope (`design_envelope`) is
 its section colliders plus, when it wears the derived skin (`ShipSkin`), the
 collider box of each plate `derive_skin` lays: a plate stands in the empty
 cell beside its section, so two clad hulls whose sections only touch clad
-into each other. The hull's port face stands one cell off the station port's
-(`BERTH_GAP`, `nova_ship/src/sections/docking_section/port.rs`): the reach
-two sleeves bridge and the `capture_distance` the dock is graded against, so
-the pair needs no exemption and a plate beside either port keeps its cell.
-The gap gate allows `GAP_SLACK` (0.0625 units, 0.625 m) over
+into each other. A docked hull's port face stands one cell off the station
+port's (`BERTH_GAP`, `nova_ship/src/sections/docking_section/port.rs`): the
+reach two sleeves bridge and the `capture_distance` the dock is graded
+against, so the pair needs no exemption and a plate beside either port keeps
+its cell. The gap gate allows `GAP_SLACK` (0.0625 units, 0.625 m) over
 `capture_distance` for the f32 noise of absolute world positions, so a berth
 posed at exactly one cell holds out to the advancement saturation radius; a
 player's `DOCK` gets the same 0.625 m past the authored 10 m, and a berth a
-half cell or a cell off still fails. A hull that fits nowhere, or only where
-it leaves the station's visitors no port (see "The kept port" below), is not
-parked, logged at info, so a station sells at most its ports less two. At the session's
-starting station the fresh player ship berths first: `outward_berth`
-(`hull_buy.rs`) picks its berth, the most outward port first, with nothing
-parked; the parking keeps that port as one of the free ones and parks the sales round
-the ship's envelope. `berth_at_station` (`nova_world_base/src/start.rs`)
-then berths the ship that carries `StationBerth` by the same rule, clear of
-the parked hulls (`parked_envelopes`). At the start (`StationBerthType::Start`)
-a berth that differs from the reserved one is logged as an error, and a ship
-that fits at no free port is logged as an error and stays undocked where it
+half cell or a cell off still fails. At the session's starting station the
+fresh player ship berths at the port the station keeps for the player
+(`StationKeptPort`): `outward_berth` (`hull_buy.rs`) picks its berth, the
+most outward port first, and `berth_at_station`
+(`nova_world_base/src/start.rs`) berths the ship that carries `StationBerth`
+there, clear of the owned hulls docked at the station (`parked_envelopes`).
+A berth pose comes from `parked_hull_clear_pose`: `parked_hull_pose` puts
+the ship's port facing the station's, and the ship rolls a quarter turn at a
+time about the port axis until its envelope overlaps no box of the station's
+envelope or of an owned hull (`section_colliders_overlap`). A ship that fits
+at no free port is logged as an error and stays undocked where it
 spawned. Both use only the ship's free, working ports: `outward_berth`
 skips the ship ports in `ship_taken` (`DockedPort` or
 `SectionInactiveMarker`). An answered SOS call (`StationBerthType::Rescue`)
@@ -523,8 +535,9 @@ lootable, no credits. It carries `ParkedHull(station)` and `ParkedHullType`
 station's `ParkedHulls` despawns them with it. A parked hull is no persistent
 body of its own: `freeze_station` records each in `FrozenStation.parked`
 (`FrozenParkedHull`: name, listing, pose relative to the station, ship), and a
-thaw parks them again where they froze. A station whose only docks are its
-own parked hulls retires.
+thaw parks them again where they froze: a hull for sale at the spot it froze
+with, an owned hull docked again. A station whose only docks are its own
+parked hulls retires.
 
 The Station pane's "Your ships" and "Ships for sale" lists
 (`nova_interface/src/station/shipyard.rs`) show every hull parked at the
@@ -563,32 +576,38 @@ the start-role bindings for the new hull (`start_role_bindings`, each
 section's `section_default_bindings`: turrets LMB and RT, railguns R and View,
 torpedoes F and LB, the first emitter V and RT and each later one the next
 `MINING_KEYS` key; no old binding carries over), and parks the old
-ship where it stood as `Owned` with `OwnedShipMarker`.
+ship where it stood as `Owned` with `OwnedShipMarker`, docked again at the
+port it held by `dock_parked_hulls`.
 The old ship keeps its hold; the Inventory pane lists the hold of a docked
 `OwnedShipMarker` ship as storage. `OwnedShipMarker` (`nova_gameplay`) is
 the one record that a ship is the player's: an `Owned` parked hull carries
 it, and `PlayerFleetMarker` requires it, so an escort does too; a neutralized escort
 loses both. The root takes the bought hull's name. The old port's despawn
-releases the dock, and `redock_bought_hull` docks the new hull with the
-station, giving up with a warning after `REDOCK_FRAMES`. A docked ship
-that is neither the station's own parked hull nor a plain AI hull with an id,
-which freezes inside the station's record, keeps the station from retiring,
-so the player undocks the bought hull normally.
+releases the dock. A hull bought at its sale spot flies from there,
+undocked, with the spot's velocity and spin; the chase cameras shift with
+the root (`shift_chase_cameras`), so the view does not sweep across the
+gap. The buy has no port to fit, so it cannot fail for want of one. A
+board takes an `Owned` hull at its port, and `redock_bought_hull` docks it
+with the station, giving up with a warning after `REDOCK_FRAMES`. A docked
+ship that is neither the station's own parked hull nor a plain AI hull with
+an id, which freezes inside the station's record, keeps the station from
+retiring, so the player undocks a boarded hull normally.
 
 After its hulls for sale the station lists one to three escorts for hire
 (`HullOfferType::Hire { slot }`), each parked as `ParkedHullType::Hire` but
 not docked: it coasts beside the station, inert like a hull for sale. The
 escorts stand on a line through the station, alternately ahead and behind,
 `hire_offer_offsets` (`nova_ship/src/sections/hull_buy.rs`) spacing each past
-the station's reach and the one before it plus `HIRE_OFFER_CLEARANCE`
-(100 m); a reach is the farthest section's centre plus its collider's
-half-diagonal (`design_reach`). In a gravity well that holds the station,
+the station's reach, or its outermost sale spot's reach where that is
+further, and the one before it plus `STATION_OFFER_CLEARANCE` (100 m); a
+reach is the farthest section's centre plus its collider's half-diagonal
+(`design_reach`). In a gravity well that holds the station,
 `hire_offer_place` rotates the station's pose and velocity about the orbit
 pole by the offset over the orbit radius, so an escort shares the station's
 orbit a little ahead or behind and does not drift; in flat space it stands
 along the station's +Y with the station's velocity and spin. A generated
 station opens its ports level: no port's DOCK corridor runs along Y, and each
-escort keeps `HIRE_OFFER_CLEARANCE` off every corridor axis. Each parked
+escort keeps `STATION_OFFER_CLEARANCE` off every corridor axis. Each parked
 record keeps the hull's pose and motion relative to the station; a thaw, in
 flat space or in a well, puts each escort back at that pose with the
 station's velocity, its spin about the station and the saved relative
@@ -1047,15 +1066,11 @@ for a hull whose port is its foremost point: the measured hulls reach 0.5 to
 5.5 u past their own port, and no port clears that, since past 0.75 u the
 hull meets plating flush with the port face and past 1.75 u the port's own
 backing block. The live corridor refuses those hulls too.
-Parked sale hulls never take the kept port and never park where, docked by
-the port they use, their own hull would stand in its corridor; the start
-ship berths at the kept port, and the sales park round that berth. A sale
-also parks only where one more free port, not the kept one, keeps its DOCK
-corridor clear of every hull parked for sale for the band's largest visitor
-(`StationVisitorHull`, from `station_visitor`, checked by
-`DesignPort::leaves_one_open`). A sale that fits nowhere is not parked and not
-offered, logged at info, so a station may sell fewer hulls than its ports
-less `STATION_FREE_PORTS`.
+Hulls for sale take no port: they wait at sale spots off every port's DOCK
+corridor for the band's largest visitor (`StationVisitorHull`, from
+`station_visitor`, checked by `sale_spots`), so every port, the kept one
+too, stays open to the hulls that dock there. The start ship berths at the
+kept port; an owned hull the player left docks where it stood.
 
 **A station is a hub.** A ship holds one connection (`DockedShip`); the port
 search names no pair for a ship that already has one. A station holds one
@@ -2166,8 +2181,10 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_scenario/src/objects/spaceship.rs`; the pane:
   `crates/nova_interface/src/ship/delete.rs`; proof: its tests and
   `examples/playable/station_docked_sandbox.rs`.
-- Hull buy: `ParkedHullType`, `hull_price_cr`, `plan_hull_buy`, `bought_hull_pose`,
-  `HullBuyRequest` - `crates/nova_ship/src/sections/hull_buy.rs`; the
+- Hull buy: `ParkedHullType`, `SaleSpot`, `sale_spots`, `hull_price_cr`,
+  `plan_hull_buy`, `bought_hull_pose`, `HullBuyRequest` -
+  `crates/nova_ship/src/sections/hull_buy.rs`; the spots' hold,
+  `hold_sale_spots` - `crates/nova_scenario/src/objects/parked_hulls.rs`; the
   catalogue, `buy_station_hull` and `redock_bought_hull` -
   `crates/nova_scenario/src/objects/station_hulls.rs`; the generator:
   `crates/nova_world_base/src/station_hulls.rs`; the Station pane:
