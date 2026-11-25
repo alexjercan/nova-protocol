@@ -23,8 +23,8 @@ use nova_scenario::prelude::{
 };
 use nova_ship::prelude::{
     design_envelope, sale_spots, section_swap_family, DesignPort, DesignSection, GameSections,
-    GameStyles, HullOfferType, PlacedSectionCollider, BASIC_CONTROLLER_SECTION_ID,
-    DOCKING_PORT_SECTION_ID, RAILGUN_LANCE_SECTION_ID, TORPEDO_SECTION_ID,
+    GameStyles, PlacedSectionCollider, BASIC_CONTROLLER_SECTION_ID, DOCKING_PORT_SECTION_ID,
+    RAILGUN_LANCE_SECTION_ID, TORPEDO_SECTION_ID,
 };
 use nova_world_base::prelude::{
     generate_station, generated_station, station_ceiling, station_hulls, station_visitor,
@@ -631,7 +631,6 @@ fn sale_hull_envelopes(
     let offers = station_hulls(parts, 0, &station, &civilization, ports)?;
     Ok(offers
         .iter()
-        .filter(|offer| offer.terms == HullOfferType::Sale)
         .map(|offer| {
             let (resolved, errors) = resolve_ship_design(
                 &ShipDesignSource::Inline(offer.design.clone()),

@@ -1,20 +1,24 @@
-//! An escort hired from a station's catalogue into the player's fleet.
+//! A station's worker hired into the player's fleet.
 //!
-//! A living generated station hires out a few crewed hulls beside the ones it
-//! sells ([`HullOfferType::Hire`]). Each coasts beside the station, inert,
-//! until hired ([`ParkedHullType::Hire`]). A hire at a docked station that
-//! offers Refit and is allied with the player ([`EscortHirePartner::allied`])
-//! charges [`escort_price_cr`] and, while the fleet has a free slot
-//! ([`FLEET_SIDES`]), raises an [`EscortHireRequest`]: the scenario crate
-//! makes the hull the player's escort where it coasts, following the
-//! player. The escort's id is [`escort_id`], derived from the station's id
-//! and the offer's roster slot, so it is the same whenever it is hired.
+//! A living generated station hires out its own workers
+//! (`nova_gameplay::station_fleet`): a worker of the station that stands by
+//! it, docked there or flying no order close by, may be hired. A hire at a
+//! docked station that offers Refit and is allied with the player
+//! ([`EscortHirePartner::allied`]) charges [`escort_price_cr`] and, while
+//! the fleet has a free slot ([`FLEET_SIDES`]), raises an
+//! [`EscortHireRequest`]: the scenario crate takes the worker off its
+//! station's roster and makes it the player's escort where it stands,
+//! following the player, under its own id and name.
 
-use bevy::prelude::*;
-use nova_events::prelude::GeneratedBodyId;
-use nova_gameplay::prelude::GameItems;
+use bevy::{ecs::system::SystemParam, prelude::*};
+use nova_events::prelude::{GeneratedBodyId, Meters};
+use nova_gameplay::prelude::{
+    DerelictShipMarker, GameItems, NeutralizedMarker, OwnedShipMarker, PlayerFleetMarker,
+    ShipCredits, ShipInventory, StationAssignment, StationMarker,
+};
 
 use super::{hull_buy::hull_price_cr, prelude::*};
+use crate::prelude::{AISpaceshipMarker, ShipHelmOrder};
 
 /// The hire factor, the price over every section's recipe at ask, as a
 /// fraction (3/2): a hire pays for the crew and the guns on top of the hull.
@@ -44,38 +48,105 @@ pub fn fleet_side_label(side: Vec3) -> &'static str {
 /// The offers' terms, the price rule, the plan and the hire request.
 pub mod prelude {
     pub use super::{
-        escort_id, escort_price_cr, fleet_side_label, plan_escort_hire, EscortHirePartner,
-        EscortHirePlan, EscortHireRefusalType, EscortHireRequest, ESCORT_HIRE_FACTOR, FLEET_SIDES,
+        escort_price_cr, fleet_side_label, plan_escort_hire, EscortHirePartner, EscortHirePlan,
+        EscortHireRefusalType, EscortHireRequest, StationWorkersForHire, ESCORT_HIRE_FACTOR,
+        FLEET_SIDES, HIRE_REACH,
     };
 }
 
-/// Asks to hire the escort for hire `hull` of the station `station` into the
-/// fleet of the ship `entity`, on side `side`. Raised by a Station pane hire
-/// after the hire rule moved the credits; the scenario crate observes it.
+/// Asks to hire the worker `worker` of the station `station` into the fleet
+/// of the ship `entity`, on side `side`. Raised by a Station pane hire after
+/// the hire rule moved the credits; the scenario crate observes it.
 #[derive(EntityEvent, Clone, Debug)]
 pub struct EscortHireRequest {
     /// The hiring ship root, which the escort follows.
     pub entity: Entity,
-    /// The station root that hires the escort out.
+    /// The station root that hires the worker out.
     pub station: Entity,
-    /// The escort for hire: a [`ParkedHull`] of the station listed
-    /// [`ParkedHullType::Hire`].
-    pub hull: Entity,
-    /// The escort's scenario id, see [`escort_id`].
-    pub escort: GeneratedBodyId,
+    /// The worker's ship root.
+    pub worker: Entity,
     /// The fleet slot the escort takes, one of [`FLEET_SIDES`].
     pub side: Vec3,
 }
 
-/// The id of the escort in roster slot `slot` of the station `station`: in
-/// the station's cell, its stem the station's stem and index then `escort`,
-/// its index the slot.
-pub fn escort_id(station: &GeneratedBodyId, slot: u32) -> GeneratedBodyId {
-    GeneratedBodyId::new(
-        station.origin,
-        format!("{}_{}_escort", station.stem, station.index),
-        slot,
-    )
+/// How far from its station's root a worker that flies no order may stand
+/// and still be hired: a patrol on its loop round the station or a trader
+/// waiting beside it, never a worker out on a leg of its run.
+pub const HIRE_REACH: Meters = Meters(8_000.0);
+
+/// The workers a station may hire out.
+///
+/// A worker is for hire at its own station (its [`StationAssignment`]
+/// names the station's [`GeneratedBodyId`]) while it is an intact AI ship
+/// that is not the player's, carries an empty hold and no credits (what it
+/// carries is its station's), and stands by: docked at the station, or
+/// flying no order within [`HIRE_REACH`] of it.
+#[derive(SystemParam)]
+pub struct StationWorkersForHire<'w, 's> {
+    stations:
+        Query<'w, 's, (&'static GeneratedBodyId, &'static GlobalTransform), With<StationMarker>>,
+    #[expect(
+        clippy::type_complexity,
+        reason = "the worker's run, pose, order, dock, hold, balance and markers"
+    )]
+    workers: Query<
+        'w,
+        's,
+        (
+            Entity,
+            &'static GeneratedBodyId,
+            &'static StationAssignment,
+            &'static GlobalTransform,
+            Option<&'static ShipHelmOrder>,
+            Option<&'static DockedShip>,
+            Option<&'static ShipInventory>,
+            Option<&'static ShipCredits>,
+        ),
+        (
+            With<AISpaceshipMarker>,
+            Without<StationMarker>,
+            Without<NeutralizedMarker>,
+            Without<DerelictShipMarker>,
+            Without<PlayerFleetMarker>,
+            Without<OwnedShipMarker>,
+        ),
+    >,
+    connections: Query<'w, 's, &'static DockingConnection>,
+}
+
+impl StationWorkersForHire<'_, '_> {
+    /// The workers `station` may hire out, in id order.
+    pub fn of(&self, station: Entity) -> Vec<Entity> {
+        let Ok((station_id, station_at)) = self.stations.get(station) else {
+            return Vec::new();
+        };
+        let reach = HIRE_REACH.to_engine();
+        let mut workers: Vec<(&GeneratedBodyId, Entity)> = self
+            .workers
+            .iter()
+            .filter(|(_, _, assignment, ..)| assignment.station == *station_id)
+            .filter(|(.., hold, credits)| {
+                hold.is_none_or(ShipInventory::is_empty) && credits.is_none_or(|cr| cr.0 == 0)
+            })
+            .filter(|(worker, _, _, at, order, docked, ..)| match docked {
+                Some(docked) => self
+                    .connections
+                    .get(docked.connection)
+                    .is_ok_and(|connection| connection.joins(station) && connection.joins(*worker)),
+                None => {
+                    order.is_none() && at.translation().distance(station_at.translation()) <= reach
+                }
+            })
+            .map(|(worker, id, ..)| (id, worker))
+            .collect();
+        workers.sort();
+        workers.into_iter().map(|(_, worker)| worker).collect()
+    }
+
+    /// Whether `station` may hire out `worker`.
+    pub fn includes(&self, station: Entity, worker: Entity) -> bool {
+        self.of(station).contains(&worker)
+    }
 }
 
 /// An escort's hire price: every section's recipe at ask
@@ -111,7 +182,7 @@ pub enum EscortHireRefusalType {
     /// The partner is not a living station that offers Refit.
     NoRefitService,
     /// The partner's civilization is not an Ally of the player: only an
-    /// allied station hires out its escorts.
+    /// allied station hires out its workers.
     NotAllied,
     /// Every fleet slot holds an escort.
     FleetFull {

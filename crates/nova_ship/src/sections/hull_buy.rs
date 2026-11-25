@@ -13,11 +13,6 @@
 //! into it for free, docked at its port. [`plan_hull_buy`] checks the
 //! station and the balance, and a [`HullBuyRequest`] asks the scenario crate
 //! to do the swap.
-//!
-//! A station's escorts for hire are its hulls too: each coasts beside it,
-//! undocked, listed [`ParkedHullType::Hire`], where [`hire_offer_offsets`]
-//! puts it past the station and its sale spots
-//! (`crate::sections::escort_hire`).
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::{BuildRecipe, GameItems, SectionClass};
@@ -31,11 +26,11 @@ use super::{
 /// and the buy request.
 pub mod prelude {
     pub use super::{
-        bought_hull_pose, design_envelope, design_reach, hire_offer_offsets, hull_price_cr,
-        outward_berth, parked_hull_clear_pose, parked_hull_pose, plan_hull_buy, sale_spots,
-        HullBuyPartner, HullBuyPlan, HullBuyRefusalType, HullBuyRequest, HullOfferType, ParkedHull,
-        ParkedHullType, ParkedHulls, SaleSpot, SaleSpotFailure, StationVisitorHull,
-        STATION_OFFER_CLEARANCE, STATION_PORT_SURPLUS,
+        bought_hull_pose, design_envelope, design_reach, hull_price_cr, outward_berth,
+        parked_hull_clear_pose, parked_hull_pose, plan_hull_buy, sale_spots, HullBuyPartner,
+        HullBuyPlan, HullBuyRefusalType, HullBuyRequest, ParkedHull, ParkedHullType, ParkedHulls,
+        SaleSpot, SaleSpotFailure, StationVisitorHull, STATION_OFFER_CLEARANCE,
+        STATION_PORT_SURPLUS,
     };
 }
 
@@ -60,26 +55,6 @@ pub struct StationVisitorHull(pub PortExtent);
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub struct SaleSpot(pub Transform);
 
-/// The terms a station offers one catalogue hull on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub enum HullOfferType {
-    /// The player buys the hull: it spawns at a sale spot beside the
-    /// station ([`ParkedHull`], [`SaleSpot`]) and a buy swaps it for the
-    /// player's own.
-    Sale,
-    /// The player hires the hull, crewed, as an escort that joins the fleet
-    /// (`crate::sections::escort_hire`). It coasts beside the station until
-    /// then ([`ParkedHullType::Hire`]).
-    Hire {
-        /// The escort's slot in the station's roster: the index of its
-        /// generated id, so a hired escort keeps one id whatever was hired
-        /// before it.
-        slot: u32,
-    },
-}
-
 /// How a parked hull is listed: a component of every [`ParkedHull`].
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -92,24 +67,17 @@ pub enum ParkedHullType {
     /// buy or a board: a board swaps the player into it for free. It carries
     /// [`OwnedShipMarker`].
     Owned,
-    /// An escort for hire, coasting beside the station, not docked.
-    Hire {
-        /// The escort's roster slot, see [`HullOfferType::Hire`].
-        slot: u32,
-    },
 }
 
 /// A ship root the station it names holds, listed by its
 /// [`ParkedHullType`]: for sale, held at its [`SaleSpot`] beside the
-/// station; the player's own, docked at one of its ports; or for hire,
-/// coasting beside it.
+/// station, or the player's own, docked at one of its ports.
 ///
 /// A parked hull is inert: nobody drives it, it is Neutral, every
 /// capability is off, and it is neither lootable nor a body of any cell. It
 /// freezes and thaws inside the station's record, and it despawns with the
 /// station ([`ParkedHulls`]). A buy or a board swaps one for sale or owned
-/// with the player's hull ([`HullBuyRequest`]); a hire makes one for hire
-/// the player's escort.
+/// with the player's hull ([`HullBuyRequest`]).
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 #[relationship(relationship_target = ParkedHulls)]
 pub struct ParkedHull(pub Entity);
@@ -431,10 +399,9 @@ pub fn design_envelope(
     envelope
 }
 
-/// The daylight (world units, 100 m) a station's offers keep: an escort for
-/// hire to the station's reach, past its sale spots, and to the escort
-/// before it on its side of the line; a hull for sale to every port's DOCK
-/// corridor, to the station and to the hull before it in its row.
+/// The daylight (world units, 100 m) a station's hulls for sale keep: to
+/// every port's DOCK corridor, to the station and to the hull before it in
+/// its row.
 pub const STATION_OFFER_CLEARANCE: f32 = 10.0;
 
 /// The reach (world units) of a design from its root: the furthest corner of
@@ -453,19 +420,6 @@ pub fn design_reach(sections: &[DesignSection]) -> f32 {
                     .length()
         })
         .fold(0.0, f32::max)
-}
-
-/// Where each escort for hire coasts beside its station, as a signed
-/// distance (world units) from the station root along one line: the first
-/// ahead, the second behind, the third ahead past the first, and so on.
-///
-/// `past` is how far out from the station root the escorts start: the
-/// station's [`design_reach`], or its outermost sale spot's reach where that
-/// is further ([`sale_spots`]). `reaches` are each escort's, in list order.
-/// Each keeps [`STATION_OFFER_CLEARANCE`] between its reach and `past`, and
-/// between its reach and the escort's before it on its side.
-pub fn hire_offer_offsets(past: f32, reaches: &[f32]) -> Vec<f32> {
-    line_offsets([past; 2], reaches)
 }
 
 /// Signed offsets along one line for hulls of `reaches`, in list order,
@@ -702,19 +656,6 @@ pub(crate) mod tests {
                 recipe(50, 2),
             ),
         ]
-    }
-
-    /// Escorts for hire alternate ahead and behind, each clear of the
-    /// station's reach and of the escort before it on its side.
-    #[test]
-    fn escorts_for_hire_coast_on_both_sides_clear_of_the_station_and_each_other() {
-        let reaches = [2.0, 3.0, 2.0];
-        let offsets = hire_offer_offsets(10.0, &reaches);
-        assert_eq!(offsets, vec![22.0, -23.0, 36.0]);
-        for (offset, reach) in offsets.iter().zip(reaches) {
-            assert!(offset.abs() - reach >= 10.0 + STATION_OFFER_CLEARANCE);
-        }
-        assert!(offsets[2] - reaches[2] - (offsets[0] + reaches[0]) >= STATION_OFFER_CLEARANCE);
     }
 
     /// The price is every recipe at ask.

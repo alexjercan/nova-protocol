@@ -194,8 +194,8 @@ pub struct StationCandidate<'a> {
     pub allegiance: Option<&'a Allegiance>,
     /// It sells hulls, or is about to.
     pub sells_hulls: bool,
-    /// It has escorts for hire coasting beside it, or is about to.
-    pub hires_escorts: bool,
+    /// It keeps live workers, which it hires out as escorts.
+    pub keeps_workers: bool,
 }
 
 impl StationCandidate<'_> {
@@ -221,39 +221,22 @@ pub struct ChosenStation {
     pub position: Meters3,
 }
 
-/// Whether `station` holds, or is about to hold, a hull for sale and an
-/// escort for hire.
-pub fn station_hull_terms(world: &World, station: Entity) -> (bool, bool) {
-    let mut terms = (false, false);
-    let mut take = |sale: bool| {
-        if sale {
-            terms.0 = true;
-        } else {
-            terms.1 = true;
-        }
-    };
-    if let Some(parked) = world.get::<ParkedHulls>(station) {
-        for hull in parked.iter() {
-            match world.get::<ParkedHullType>(hull) {
-                Some(ParkedHullType::Sale) => take(true),
-                Some(ParkedHullType::Hire { .. }) => take(false),
-                Some(ParkedHullType::Owned) | None => {}
-            }
-        }
-    }
-    if let Some(pending) = world.get::<PendingParkedHulls>(station) {
-        for hull in &pending.0 {
-            match hull {
-                PendingParkedHull::Offer(offer) => take(offer.terms == HullOfferType::Sale),
-                PendingParkedHull::Frozen(frozen) => match frozen.terms() {
-                    ParkedHullType::Sale => take(true),
-                    ParkedHullType::Hire { .. } => take(false),
-                    ParkedHullType::Owned => {}
-                },
-            }
-        }
-    }
-    terms
+/// Whether `station` holds, or is about to hold, a hull for sale.
+pub fn station_sells_hulls(world: &World, station: Entity) -> bool {
+    let parked = world.get::<ParkedHulls>(station).is_some_and(|parked| {
+        parked
+            .iter()
+            .any(|hull| world.get::<ParkedHullType>(hull) == Some(&ParkedHullType::Sale))
+    });
+    let pending = world
+        .get::<PendingParkedHulls>(station)
+        .is_some_and(|pending| {
+            pending.0.iter().any(|hull| match hull {
+                PendingParkedHull::Offer(_) => true,
+                PendingParkedHull::Frozen(frozen) => frozen.terms() == ParkedHullType::Sale,
+            })
+        });
+    parked || pending
 }
 
 /// The player's cell, once the player stands in an armed world.
@@ -276,6 +259,11 @@ pub fn nearest_station(
     let start = world
         .get_resource::<OpenWorldSession>()
         .map(|session| session.start.id.clone());
+    let workers: Vec<GeneratedBodyId> = world
+        .query::<&StationAssignment>()
+        .iter(world)
+        .map(|assignment| assignment.station.clone())
+        .collect();
     let mut q_stations = world.query_filtered::<(
         Entity,
         &GeneratedBodyId,
@@ -288,15 +276,14 @@ pub fn nearest_station(
     let mut stations: Vec<(f32, GeneratedBodyId, Vec3)> = q_stations
         .iter(world)
         .filter(|(station, id, position, services, derelict, allegiance)| {
-            let (sells_hulls, hires_escorts) = station_hull_terms(world, *station);
             accept(&StationCandidate {
                 id,
                 position: position.0,
                 services: *services,
                 derelict: *derelict,
                 allegiance: *allegiance,
-                sells_hulls,
-                hires_escorts,
+                sells_hulls: station_sells_hulls(world, *station),
+                keeps_workers: workers.contains(id),
             }) && SectorCoord::containing(Meters3::from_engine(position.0), edge) != home
                 && start.as_ref() != Some(*id)
         })

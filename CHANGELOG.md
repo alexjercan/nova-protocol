@@ -45,6 +45,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Generated stations have 2 more docking ports, 4 in the first ring and up to 10 far out, none set inward. One is kept for you: no AI ship docks there or blocks it, and a new game starts docked at it.
 - Hulls for sale now wait beside a station, clear of its ports, and a bought hull flies from its spot. Before, a Refit station parked a hull for sale at each port but one.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
+- A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
+- Escorts for hire are a station's own free workers: docked there, or near with an empty hold. A hire takes one off its roster. Before, separate escorts coasted beside the station.
 
 ### Combat & Weapons
 
@@ -88,6 +90,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A UiTheme's `segmented` border colour is no longer painted: the options draw the control's only line. A box takes its corner from the theme's `radius` or `panel_radius`.
 - New content kind `MusicTrack` adds an `.ogg` song to a situation's playlist with its licence. Actions `PlayMusic` and `StopMusic` play a scenario's own song.
 - A scenario planet with a blank `name` is a lint error and refuses the load: the target inset and the Map show that name.
+- **(breaking)** A `PriceTable` needs `stations: (patrol_shift_seconds)`, the play seconds a patrol flies before it docks home; lint refuses a value that is not finite and above 0.
 
 ### Interface & HUD
 

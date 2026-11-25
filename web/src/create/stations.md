@@ -321,30 +321,28 @@ after a save and a Load.
 ## Hire an escort
 
 After its hulls for sale, a living station that a generated world places
-hires out one to three armed escorts: scavenger and armored hulls its
-civilization can build, laid out from the world seed and the station's id. A
-civilization that builds no armed role hires none, and a station a scenario
-places hires none. Each escort waits outside the station, undocked and
-Neutral, coasting on the station's course a little ahead or behind it, clear
-of the station and of each other. The Station pane lists them under
-**Escorts for hire**, on the same cards as the hulls for sale, with a Hire
-button greyed the same way, under a header with the fleet's slots. The
-escorts stay with
-the station when its sector unloads, and in the world save.
+hires out its own workers: the miners, traders and patrols on its roster
+that are free right now. A worker is free while its station is its own, its
+hold and balance are empty, and it is docked at the station or flies no
+order within 8 km of it. A miner at its rock or a trader with a load is
+not free. A station a scenario places keeps no workers and hires none. The
+Station pane lists them under **Escorts for hire**, on the same cards as the
+hulls for sale, with a Hire button greyed the same way, under a header with
+the fleet's slots.
 
 | rule | what happens |
 |---|---|
-| the gate | docked to a living station whose `services` list `Refit`, that hires out escorts, and that flies your side: an Ally civilization's station or one you own, see [Civilization stances](#civilization-stances) |
+| the gate | docked to a living station whose `services` list `Refit`, that has a free worker, and that flies your side: an Ally civilization's station or one you own, see [Civilization stances](#civilization-stances) |
 | the price | half again the hull's price: every section's [build recipe](../sections/#build-recipe) at ask, times 3/2 |
 | the fleet | two slots, starboard then port. A third hire is refused |
 | the credits | the ship pays the price and the station takes it |
 | refusals | in this order: not docked, no `Refit` service, not an ally, a full fleet, too few credits, a station balance that would overflow |
-| the result | the escort leaves the station's list and joins your fleet where it waited, with an empty hold. It flies on its own drive to its place off your side and behind your travel, matches your speed, holds where it is while you stop, and fights what attacks you |
+| the result | the worker leaves the station's roster for good and joins your fleet where it stood, under its own name and id. It flies on its own drive to its place off your side and behind your travel, matches your speed, holds where it is while you stop, and fights what attacks you |
 | sectors and saves | an escort flies with you across sectors and the world save keeps it in your fleet. A neutralized escort leaves the fleet and stays in its sector as a wreck |
 | events | `OnEscortHired` and one `OnCreditsChanged` per party with `cause: EscortHire`, see [Hold events](../events/#hold-events) |
 
-The proof is `system_station_hire`: on a New Game, the player hires an escort
-through the pane, crosses sectors with it, sees it fly formation through a
+The proof is `system_station_hire`: on a New Game, the player hires two of a
+station's workers through the pane, crosses sectors with it, sees it fly formation through a
 turn and finds it beside the ship after a save and a Load; a killed escort is gone from the fleet after the next save
 and Load.
 

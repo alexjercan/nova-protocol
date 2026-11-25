@@ -7,7 +7,7 @@
 
 use nova_gameplay::prelude::{
     ClusterPriceRule, ClusterType, ItemCategoryType, JobOfferRule, PriceClamp, PriceFactor,
-    PriceTable, RestockRule, RolePriceRule, ScarcityRule, ShipRoleType,
+    PriceTable, RestockRule, RolePriceRule, ScarcityRule, ShipRoleType, StationEconomyRule,
 };
 
 /// The lowest total factor: no trader sells below a quarter of reference.
@@ -42,6 +42,9 @@ const JOB_OFFER_SECONDS: f32 = 1_200.0;
 /// The play seconds an unheld escort offer stands: an hour to refit a weapon
 /// and accept before its posting retires. Acceptance pins the slot.
 const JOB_ESCORT_OFFER_SECONDS: f32 = 3_600.0;
+/// The play seconds one patrol shift of a station worker lasts: an hour, the
+/// owned-stations design's provisional shift.
+const PATROL_SHIFT_SECONDS: f32 = 3_600.0;
 
 /// Raw material in an asteroid-rich cluster: ore is everywhere.
 const ASTEROID_RICH_RAW: f32 = 0.6;
@@ -86,6 +89,9 @@ pub(crate) fn price_table() -> PriceTable {
         jobs: JobOfferRule {
             offer_seconds: JOB_OFFER_SECONDS,
             escort_offer_seconds: JOB_ESCORT_OFFER_SECONDS,
+        },
+        stations: StationEconomyRule {
+            patrol_shift_seconds: PATROL_SHIFT_SECONDS,
         },
         clusters: vec![
             cluster(

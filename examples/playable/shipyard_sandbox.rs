@@ -5,8 +5,8 @@
 //! Boots the shipped app and starts New Game on a pinned seed as the
 //! scavenger, as the Create World modal does, but without a save folder. When
 //! the origin's window has streamed in, it picks the nearest generated
-//! station that is living, not on the Enemy side, offers Refit, sells hulls
-//! and has escorts for hire, waits for its hulls to park, and berths the
+//! station that is living, not on the Enemy side, offers Refit and sells
+//! hulls, waits for its hulls to park, and berths the
 //! player at a free port until the dock takes. Then the fixture lands, once:
 //!
 //! - the player holds [`PLAYER_CREDITS`] and [`HELD_COUNT`] more
@@ -33,9 +33,9 @@
 //!    the hull you flew stays docked, still yours; or Board the old ship for
 //!    free: you take its helm at its port and the hull you flew parks at
 //!    yours;
-//! 4. Station tab, **Escorts for hire**: a card per escort, the same way;
-//!    each escort coasts beside the station, undocked and Neutral; Hire one
-//!    and it joins your fleet and follows you;
+//! 4. Station tab, **Escorts for hire**: a card per station worker docked
+//!    here or flying no order near; Hire one and it leaves the station's
+//!    roster, joins your fleet and follows you;
 //! 5. Info on any card: the hull in the Ship view, read-only; right-drag
 //!    turns it, the wheel zooms, a click selects a section; Close goes back
 //!    to the Station tab;
@@ -51,18 +51,17 @@
 //! player owns (violet), anything else (red). A line runs from each held port
 //! to the hull on it, and a ring marks each owned ship. Each hull for sale
 //! gets a yellow ring at its spot (red if it docked) and a line from the
-//! station, labelled with its price and distance; each escort for hire a
+//! station, labelled with its price and distance; each worker for hire a
 //! green ring (red if it docked), the same way. The panel counts the ports,
 //! the owned and free ones, the hulls for sale against the sale count, and
-//! the escorts for hire and hired. `Shift+F3` lists each port's holder, each
-//! hull's price, default keys and hold, each escort's price, distance,
-//! coasting or DOCKED and side, and the hired escorts.
+//! the workers for hire and the hired escorts. `Shift+F3` lists each port's
+//! holder, each hull's price, default keys and hold, each worker's price,
+//! distance, flying or DOCKED and side, and the hired escorts.
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the fixture,
 //! checks the buy charged the full price, the station holds one hull for
 //! sale per port but [`STATION_PORT_SURPLUS`], less the one bought, each
-//! undocked at its spot, the old ship docked, owned, and escorts for hire
-//! coast undocked, and shoots
+//! undocked at its spot, and the old ship docked, owned, and shoots
 //! `shipyard-sandbox.png` and the Station tab's cards as
 //! `shipyard-sandbox-cards.png`, then again as
 //! `shipyard-sandbox-cards-turned.png` once the hulls have turned. It then
@@ -134,7 +133,7 @@ fn main() -> bevy::app::AppExit {
     });
     app.init_resource::<Sandbox>();
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "A shipyard station: hulls for sale wait beside it, escorts for hire coast beside it.",
+        "A shipyard station: hulls for sale wait beside it, its workers hire out as escorts.",
     ));
     app.add_systems(
         Update,
@@ -194,27 +193,12 @@ fn chosen_station(world: &mut World) -> Option<Entity> {
     open_world_stage::body_by_id(world, &chosen.id)
 }
 
-/// The hulls `station` lists of terms `hire` or not, in park order: the
-/// escorts for hire coasting beside it, or the hulls for sale at their spots
-/// and the player's own ships docked at its ports.
-fn listed_hulls(world: &World, station: Entity, hire: bool) -> Vec<Entity> {
-    world
-        .get::<ParkedHulls>(station)
-        .map_or_else(Vec::new, |parked| parked.iter().collect())
-        .into_iter()
-        .filter(|hull| {
-            matches!(
-                world.get::<ParkedHullType>(*hull),
-                Some(ParkedHullType::Hire { .. })
-            ) == hire
-        })
-        .collect()
-}
-
 /// The hulls of `station` for sale or owned, in park order: the Station
 /// tab's hull cards, in card order.
 fn parked_hulls(world: &World, station: Entity) -> Vec<Entity> {
-    listed_hulls(world, station, false)
+    world
+        .get::<ParkedHulls>(station)
+        .map_or_else(Vec::new, |parked| parked.iter().collect())
 }
 
 /// Every ship the player owns at `station` is docked, and no hull for sale
@@ -235,12 +219,11 @@ fn drive_the_sandbox(world: &mut World) {
             let docked = advance_station_dock(
                 world,
                 &mut dock,
-                "living, non-Enemy station with Refit that sells hulls and hires escorts",
+                "living, non-Enemy station with Refit that sells hulls",
                 |station| {
                     station.offers_service(StationServiceType::Refit)
                         && station.not_enemy()
                         && station.sells_hulls
-                        && station.hires_escorts
                 },
             );
             world.resource_mut::<Sandbox>().dock = dock;
@@ -404,6 +387,7 @@ fn draw_the_shipyard(
     q_sides: Query<Option<&Allegiance>>,
     q_fleet: Query<&Name, With<PlayerFleetMarker>>,
     q_player: Query<Has<DockedShip>, With<PlayerSpaceshipMarker>>,
+    for_hire: StationWorkersForHire,
 ) {
     if sandbox.phase != SandboxPhaseType::Ready {
         panel.line(format!("setup: {:?}", sandbox.phase));
@@ -416,13 +400,9 @@ fn draw_the_shipyard(
     else {
         return;
     };
-    let listed: Vec<Entity> = parked.map_or_else(Vec::new, |parked| parked.iter().collect());
-    keys.retain(|hull, _| listed.contains(hull));
-    let (hires, parked): (Vec<Entity>, Vec<Entity>) = listed.into_iter().partition(|hull| {
-        q_ships.get(*hull).is_ok_and(|(.., terms, _, _, _, _, _)| {
-            matches!(terms, Some(ParkedHullType::Hire { .. }))
-        })
-    });
+    let parked: Vec<Entity> = parked.map_or_else(Vec::new, |parked| parked.iter().collect());
+    keys.retain(|hull, _| parked.contains(hull));
+    let hires = for_hire.of(station);
 
     let mut ports = 0usize;
     let mut held = 0;
@@ -563,11 +543,7 @@ fn draw_the_shipyard(
             continue;
         };
         let centre = anchor(at, com);
-        let state = if docked.is_some() {
-            "DOCKED"
-        } else {
-            "coasting"
-        };
+        let state = if docked.is_some() { "DOCKED" } else { "flying" };
         let side = match q_sides.get(*hull) {
             Ok(Some(side)) => format!("{side:?}"),
             _ => "no side".to_string(),
@@ -1099,8 +1075,7 @@ mod smoke {
 
     /// The buy charged the full price, the station holds one hull for sale
     /// per port but [`STATION_PORT_SURPLUS`], less the one bought, each
-    /// undocked at its spot, the old ship docked, owned, with its hold, and
-    /// escorts for hire coast beside it, none docked.
+    /// undocked at its spot, and the old ship docked, owned, with its hold.
     fn assert_the_shipyard(world: &mut World) {
         let player = the_player(world).expect("shipyard sandbox: one player ship");
         let station = chosen_station(world).expect("shipyard sandbox: the station stands");
@@ -1163,22 +1138,10 @@ mod smoke {
                 .any(|(item, count)| item.as_str() == HELD_ITEM && count >= HELD_COUNT),
             "shipyard sandbox: the old ship keeps the hold"
         );
-        let hires = listed_hulls(world, station, true);
-        assert!(
-            !hires.is_empty(),
-            "shipyard sandbox: escorts for hire coast"
-        );
-        assert!(
-            hires
-                .iter()
-                .all(|hull| world.get::<DockedShip>(*hull).is_none()),
-            "shipyard sandbox: no escort for hire is docked"
-        );
         info!(
             "shipyard sandbox: PASS {ports} ports, {} for sale at their spots, the old ship \
-             docked, {} escorts for hire coasting",
+             docked",
             sales.len(),
-            hires.len()
         );
     }
 

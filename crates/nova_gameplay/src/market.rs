@@ -50,8 +50,8 @@ pub mod prelude {
         delta_percent, market_summary, price, price_table_faults, refusal, restock_gap,
         restocked_count, restocked_credits, ClusterPriceRule, GamePriceTable, ItemPrice,
         JobOfferRule, MarketLead, MarketSummary, PriceClamp, PriceFactor, PriceQuote, PriceTable,
-        Refusal, RestockGap, RestockRule, RolePriceRule, ScarcityRule, ShipRoleType, TraderMarket,
-        MARKET_LEADS,
+        Refusal, RestockGap, RestockRule, RolePriceRule, ScarcityRule, ShipRoleType,
+        StationEconomyRule, TraderMarket, MARKET_LEADS,
     };
 }
 
@@ -199,6 +199,16 @@ pub struct JobOfferRule {
     pub escort_offer_seconds: f32,
 }
 
+/// The rules a living station's workers run by (`crate::station_fleet`).
+#[derive(Clone, Copy, Debug, PartialEq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct StationEconomyRule {
+    /// The play seconds one patrol shift lasts: a patrol worker flies its
+    /// patrol that long, then docks home. Finite, above zero.
+    pub patrol_shift_seconds: f32,
+}
+
 /// The factor a trader in a cluster of one type deals one category at.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -242,6 +252,8 @@ pub struct PriceTable {
     pub restock: RestockRule,
     /// The job offer windows.
     pub jobs: JobOfferRule,
+    /// The station worker rules.
+    pub stations: StationEconomyRule,
     /// The cluster-type rules, at most one per cluster type and category.
     pub clusters: Vec<ClusterPriceRule>,
     /// The role rules, at most one per role and category.
@@ -691,8 +703,8 @@ pub fn refusal(
 /// finite, inside the clamp, and bid at most ask, so no rule can push a bid
 /// above its ask. A starved factor may not lower a price and a glut factor
 /// may not raise one. The glut share must be above one. The restock
-/// recovery and the refusal window must be finite seconds above zero. A
-/// cluster type or a role may name a category once.
+/// recovery, both job offer windows and the patrol shift must be finite
+/// seconds above zero. A cluster type or a role may name a category once.
 pub fn price_table_faults(table: &PriceTable) -> Vec<String> {
     let mut faults = Vec::new();
     let PriceClamp { min, max } = table.clamp;
@@ -770,6 +782,12 @@ pub fn price_table_faults(table: &PriceTable) -> Vec<String> {
             "the escort job offer window of {escort_offer} s must be finite and above 0"
         ));
     }
+    let shift = table.stations.patrol_shift_seconds;
+    if !(shift.is_finite() && shift > 0.0) {
+        faults.push(format!(
+            "the patrol shift of {shift} s must be finite and above 0"
+        ));
+    }
     for (index, rule) in table.clusters.iter().enumerate() {
         if table.clusters[..index]
             .iter()
@@ -831,6 +849,9 @@ mod tests {
             jobs: JobOfferRule {
                 offer_seconds: 1_200.0,
                 escort_offer_seconds: 3_600.0,
+            },
+            stations: StationEconomyRule {
+                patrol_shift_seconds: 3_600.0,
             },
             clusters: vec![
                 ClusterPriceRule {

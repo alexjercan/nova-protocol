@@ -28,9 +28,10 @@
 //! hold its hull sections give, a wreck's toward half that share of what its
 //! remaining hull holds, drawn apart from the intact ship's. Its balance
 //! rises with advancement whatever its role or hold; a wreck keeps a seeded
-//! share of an intact balance, at least one credit. What was taken stays
-//! taken for the session: a retired cell freezes its ships' holds and
-//! balances as they were.
+//! share of an intact balance, at least one credit. A station's miner and
+//! trader start with neither: what they carry is their station's. What was
+//! taken stays taken for the session: a retired cell freezes its ships'
+//! holds and balances as they were.
 //!
 //! FAIL LOUD. A layout or wreck that fails for the selected civilization and
 //! role fails the sector; only a cell's spatial checks may skip a planned
@@ -70,7 +71,7 @@ use crate::{
 const SECONDARY_CIVILIZATION_CHANCE: f32 = 0.1;
 
 /// How far each waypoint of a generated patrol loop stands from its ship.
-const PATROL_RADIUS: Meters = Meters(1_500.0);
+pub(crate) const PATROL_RADIUS: Meters = Meters(1_500.0);
 
 /// How many waypoints a generated patrol loop tries, evenly around its ship.
 const PATROL_WAYPOINTS: usize = 4;
@@ -355,16 +356,28 @@ pub fn plan_ship(
             ),
         )
     })?;
-    // A miner starts empty: its hold is for the ore it cuts.
-    let stock = match hull.role {
-        HullRoleType::Worker(StationWorkerType::Miner) => ShipInventoryStock::default(),
-        HullRoleType::Drawn | HullRoleType::Worker(_) => stock,
-    };
-    let credits = ship_credits(
-        civilization.advancement,
-        condition,
-        key(b"sector_ship_credits"),
+    // A miner and a trader start empty and broke: a miner's hold is for the
+    // ore it cuts, and a trader's hold and balance carry its station's goods
+    // and their price, so anything they started with would reach the
+    // station as goods and credits from nothing.
+    let carrier = matches!(
+        hull.role,
+        HullRoleType::Worker(StationWorkerType::Miner | StationWorkerType::Trader)
     );
+    let stock = if carrier {
+        ShipInventoryStock::default()
+    } else {
+        stock
+    };
+    let credits = if carrier {
+        0
+    } else {
+        ship_credits(
+            civilization.advancement,
+            condition,
+            key(b"sector_ship_credits"),
+        )
+    };
 
     let rotation = match condition {
         SectorShipConditionType::Intact => {
@@ -393,9 +406,12 @@ pub fn plan_ship(
                 patrol_stops: Vec::new(),
                 leash: Some(CREW_LEASH),
                 engage_delay: Some(ENGAGE_DELAY),
-                // A miner flies its run and never fights: it runs home
-                // when shot, and it skips the sensor pass.
-                non_combatant: hull.role == HullRoleType::Worker(StationWorkerType::Miner),
+                // A miner or a trader flies its run and never fights: it
+                // runs home when shot, and it skips the sensor pass.
+                non_combatant: matches!(
+                    hull.role,
+                    HullRoleType::Worker(StationWorkerType::Miner | StationWorkerType::Trader)
+                ),
                 ..AIControllerConfig::default()
             }),
             civilization.stance.side(),
@@ -484,10 +500,11 @@ fn ship_key(seed: u32, aspect: &[u8], node: [i32; 3], slot: usize) -> u32 {
 }
 
 /// The patrol loop and its holds for the placed ship in `slot` of the cluster
-/// at `node`, standing at `position` turned by `rotation`.
+/// at `node`, round `position` turned by `rotation`: where the ship stands,
+/// or a patrol worker's station.
 ///
-/// [`PATROL_WAYPOINTS`] waypoints at [`PATROL_RADIUS`], evenly around the
-/// ship in its own level plane from a seeded phase, each with a seeded hold
+/// [`PATROL_WAYPOINTS`] waypoints at `radius` ([`PATROL_RADIUS`] round a
+/// ship), evenly around `position` in its level plane from a seeded phase, each with a seeded hold
 /// in [`PATROL_STOP`]. A waypoint is kept only where `fits` accepts it: the
 /// cell checks the ship's whole clearance there against every body it
 /// placed. Fewer than [`PATROL_WAYPOINTS_MIN`] that fit give an empty loop.
@@ -498,6 +515,7 @@ pub(crate) fn plan_patrol(
     slot: usize,
     position: Meters3,
     rotation: Quat,
+    radius: Meters,
     fits: impl Fn(Meters3) -> bool,
 ) -> (Vec<Meters3>, Vec<f32>) {
     let mut stream = SeedStream::new(ship_key(seed, b"sector_ship_patrol", node, slot));
@@ -511,7 +529,7 @@ pub(crate) fn plan_patrol(
         .map(|(index, hold)| {
             let angle = phase + step * index as f32;
             let offset = rotation * Vec3::new(angle.cos(), 0.0, angle.sin());
-            (Meters3(position.get() + offset * PATROL_RADIUS.get()), hold)
+            (Meters3(position.get() + offset * radius.get()), hold)
         })
         .filter(|(waypoint, _)| fits(*waypoint))
         .unzip();

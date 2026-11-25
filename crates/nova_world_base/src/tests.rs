@@ -401,7 +401,15 @@ fn an_intact_scavenger_alone_may_carry_one_unit_of_contraband() {
 #[test]
 fn a_patrol_needs_two_fitting_waypoints() {
     let plan = |fits: &dyn Fn(Meters3) -> bool| {
-        crate::sector_ships::plan_patrol(7, [1, 0, -1], 2, Meters3::ZERO, Quat::IDENTITY, fits)
+        crate::sector_ships::plan_patrol(
+            7,
+            [1, 0, -1],
+            2,
+            Meters3::ZERO,
+            Quat::IDENTITY,
+            crate::sector_ships::PATROL_RADIUS,
+            fits,
+        )
     };
     let (all, all_stops) = plan(&|_| true);
     assert_eq!((all.len(), all_stops.len()), (4, 4));

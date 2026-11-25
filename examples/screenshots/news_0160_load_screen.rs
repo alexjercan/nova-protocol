@@ -21,7 +21,7 @@
 //! - warms the starting station's civilization to Ally by merits, the way a
 //!   player who hands in its jobs would, and grants [`HIRE_GRANT_CR`], since
 //!   the hire gate needs an Ally and the start kit cannot pay;
-//! - hires the station's first escort through [`EscortHireCommand`], the
+//! - hires the station's first worker through [`EscortHireCommand`], the
 //!   message the Station tab's Hire button writes;
 //! - accepts the board's first Procure through [`JobAcceptCommand`], the
 //!   message the Jobs pane's Accept button writes, so a held job stands
@@ -50,7 +50,7 @@ mod open_world_stage;
 #[path = "shared/ui_walk.rs"]
 mod ui_walk;
 
-use bevy::prelude::*;
+use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use clap::Parser;
 use nova_protocol::{
     nova_interface::{jobs::prelude::JobAcceptCommand, station::EscortHireCommand},
@@ -293,14 +293,13 @@ fn fleet_len(world: &World) -> usize {
         .map_or(0, |mut fleet| fleet.iter(world).count())
 }
 
-/// The first escort for hire coasting beside `station`.
-fn hire_offer(world: &World, station: Entity) -> Option<Entity> {
-    world.get::<ParkedHulls>(station)?.iter().find(|hull| {
-        matches!(
-            world.get::<ParkedHullType>(*hull),
-            Some(ParkedHullType::Hire { .. })
-        )
-    })
+/// The first worker `station` hires out, as the Station tab lists them.
+fn hire_offer(world: &mut World, station: Entity) -> Option<Entity> {
+    world
+        .run_system_once(move |workers: StationWorkersForHire| workers.of(station))
+        .expect("load screen: the hire list reads the world")
+        .first()
+        .copied()
 }
 
 /// The window is in, the player is docked and the starting station has
@@ -335,13 +334,13 @@ fn assert_started(world: &mut World, spec: &WorldSpec) {
 ///
 /// # Panics
 ///
-/// When the starting station hires out no escort: the seed no longer gives
+/// When the starting station hires out no worker: the seed no longer gives
 /// the figure its FLEET line.
 fn warm_the_start(world: &mut World, seed: u32) {
     let station = start_station(world).expect("load screen: the starting station stands");
     assert!(
         hire_offer(world, station).is_some(),
-        "load screen: seed {seed}'s starting station hires out no escort"
+        "load screen: seed {seed}'s starting station hires out no worker"
     );
     warm_to_ally(world, station, "load screen");
     let player = the_player(world).expect("load screen: exactly one player ship");
@@ -352,13 +351,13 @@ fn warm_the_start(world: &mut World, seed: u32) {
     info!("load screen: granted {HIRE_GRANT_CR} cr");
 }
 
-/// Ask for the starting station's first escort, once its side is the
-/// player's: a hire before that is refused as not allied.
+/// Ask for the starting station's first worker as an escort, once its side
+/// is the player's: a hire before that is refused as not allied.
 fn hire_the_escort(world: &mut World) {
     let station = start_station(world).expect("load screen: the starting station stands");
-    let hull = hire_offer(world, station).expect("load screen: the escort for hire stands");
-    info!("load screen: hiring the escort {hull:?}");
-    world.write_message(EscortHireCommand { hull });
+    let worker = hire_offer(world, station).expect("load screen: the worker for hire stands");
+    info!("load screen: hiring the worker {worker:?}");
+    world.write_message(EscortHireCommand { worker });
 }
 
 /// Accept the starting station's first Procure as the Accept button does.

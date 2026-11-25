@@ -26,6 +26,9 @@
             offer_seconds: 1200.0,
             escort_offer_seconds: 3600.0,
         ),
+        stations: (
+            patrol_shift_seconds: 3600.0,
+        ),
         clusters: [
             (
                 cluster: AsteroidRich,

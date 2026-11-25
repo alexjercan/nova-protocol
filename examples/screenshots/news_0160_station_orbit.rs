@@ -370,7 +370,6 @@ fn setup_stage(
             .zip(tenders)
             .map(|(role, tender)| StationHullOffer {
                 name: format!("{civilization_name} {} Mk 1", role.label()),
-                terms: HullOfferType::Sale,
                 design: tender.design,
             })
             .collect(),

@@ -758,7 +758,8 @@ mod tests {
     use nova_gameplay::prelude::{
         Allegiance, CivilizationId, ClusterType, ItemDesignId, ItemRoleType, ItemTradeType,
         JobOfferRule, LawfulStationMarker, PriceClamp, PriceFactor, PriceTable, RestockRule,
-        ScarcityRule, StationVisit, TradeIntent, TradeProfileDesign, TradeProfileDesignId,
+        ScarcityRule, StationEconomyRule, StationVisit, TradeIntent, TradeProfileDesign,
+        TradeProfileDesignId,
     };
     use nova_ship::prelude::{DockedHelmType, DockingSectionMarker};
 
@@ -847,6 +848,9 @@ mod tests {
             jobs: JobOfferRule {
                 offer_seconds: 1_200.0,
                 escort_offer_seconds: 3_600.0,
+            },
+            stations: StationEconomyRule {
+                patrol_shift_seconds: 3_600.0,
             },
             clusters: Vec::new(),
             roles: Vec::new(),

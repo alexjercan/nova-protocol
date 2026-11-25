@@ -390,8 +390,7 @@ fn require_resolved(id: &GeneratedBodyId, design: &ShipDesignSource, sections: &
 /// Spawn one generated station under `root`, where and as its manifest
 /// entry says: the entry's `spawn` and `hulls` are the whole station, and
 /// this adds only the pose, the identity and a living station's market. The
-/// hulls for sale wait at sale spots beside it and the escorts for hire
-/// coast beside it ([`PendingParkedHulls`]). A dead station is the same
+/// hulls for sale wait at sale spots beside it ([`PendingParkedHulls`]). A dead station is the same
 /// design spawned `derelict`: the factory marks it, so its hull spawns
 /// inactive and lootable, and no service is offered on it.
 fn spawn_sector_station(commands: &mut Commands, root: Entity, station: SectorStation) {

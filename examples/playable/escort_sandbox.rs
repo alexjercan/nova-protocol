@@ -4,15 +4,16 @@
 //! Boots the shipped app and starts New Game on a pinned seed as the bounty
 //! hunter, as the Create World modal does, but without a save folder. When
 //! the origin's window has streamed in, it picks the nearest generated
-//! station that is living, not on the Enemy side, offers Refit and hires out
-//! escorts, and berths the player at it until the dock takes. Then the
+//! station that is living, not on the Enemy side, offers Refit and keeps
+//! workers, and berths the player at it until the dock takes. Then the
 //! fixture lands, once:
 //!
 //! - the station's civilization is warmed to Ally by merits, the way a player
 //!   who hands in its jobs would, since the hire gate needs an Ally;
 //! - the player holds [`PLAYER_CREDITS`], enough for two hires;
-//! - two escorts are hired through [`EscortHireCommand`], the message the
-//!   Station tab's Hire button writes, one at a time, each only once the
+//! - two of the station's workers are hired as escorts through
+//!   [`EscortHireCommand`], the message the Station tab's Hire button
+//!   writes, one at a time, each once a worker is for hire and the
 //!   Station tab, opened for the hires, shows that Hire ready: a disabled or
 //!   tagged Hire stops the run with the gate;
 //! - the interface closes, the player undocks, and the player and both
@@ -52,7 +53,7 @@
 mod open_world_stage;
 
 use avian3d::prelude::{AngularVelocity, ComputedCenterOfMass, LinearVelocity, Position};
-use bevy::prelude::*;
+use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use clap::Parser;
 use diagnostics::{palette, DiagnosticsGizmos, DiagnosticsPanel, DiagnosticsSystems};
 use nova_protocol::{
@@ -174,14 +175,13 @@ fn fleet(world: &mut World) -> Vec<Entity> {
     fleet
 }
 
-/// The first escort for hire coasting beside `station`.
-fn hire_offer(world: &World, station: Entity) -> Option<Entity> {
-    world.get::<ParkedHulls>(station)?.iter().find(|hull| {
-        matches!(
-            world.get::<ParkedHullType>(*hull),
-            Some(ParkedHullType::Hire { .. })
-        )
-    })
+/// The first worker `station` hires out, as the Station tab lists them.
+fn hire_offer(world: &mut World, station: Entity) -> Option<Entity> {
+    world
+        .run_system_once(move |workers: StationWorkersForHire| workers.of(station))
+        .expect("the hire list reads the world")
+        .first()
+        .copied()
 }
 
 /// Whether the interface is open on the Station tab.
@@ -209,11 +209,11 @@ fn drive_the_sandbox(world: &mut World) {
             let docked = advance_station_dock(
                 world,
                 &mut dock,
-                "living, non-Enemy station with Refit that hires out escorts",
+                "living, non-Enemy station with Refit that keeps workers",
                 |station: &StationCandidate<'_>| {
                     station.offers_service(StationServiceType::Refit)
                         && station.not_enemy()
-                        && station.hires_escorts
+                        && station.keeps_workers
                 },
             );
             let phase = dock.phase;
@@ -265,13 +265,15 @@ fn drive_the_sandbox(world: &mut World) {
                 return;
             }
             // One hire at a time, each once the last escort stands: a hire
-            // before the last escort spawns plans the same fleet slot.
+            // before the last escort spawns plans the same fleet slot. A
+            // worker is for hire only while it is docked here or flies no
+            // order near, so the hire waits for one.
             if hired == world.resource::<Sandbox>().asked {
-                let Some(hull) = hire_offer(world, station) else {
+                let Some(worker) = hire_offer(world, station) else {
                     return;
                 };
                 // Each hire answers the Station tab's own gate on it: the
-                // first Hire button is the first escort for hire.
+                // first Hire button is the first worker for hire.
                 if !the_station_tab_shows(world) {
                     *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Station;
                     world
@@ -283,7 +285,7 @@ fn drive_the_sandbox(world: &mut World) {
                     // The list has not drawn this escort yet.
                     None => {}
                     Some(VerbGate::Ready) => {
-                        world.write_message(EscortHireCommand { hull });
+                        world.write_message(EscortHireCommand { worker });
                         world.resource_mut::<Sandbox>().asked += 1;
                     }
                     Some(gate) => {

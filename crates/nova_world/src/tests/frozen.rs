@@ -30,9 +30,9 @@ use nova_scenario::prelude::{
 use nova_ship::prelude::{
     cargo_canister, docking_section, thruster_section, AINonCombatant, BaseSectionConfig,
     BodyRadius, DockedHelmType, DockedShip, DockingConnection, DockingConnectionRequest,
-    DockingHelmRequest, DockingSectionConfig, FlightIntent, GameSections, HullOfferType,
-    NovaFlightPlugin, PDControllerPlugin, ParkedHull, SaleSpot, SavedJointFrame, SectionAnimations,
-    SectionConfig, SectionKind, ShipCapabilities, SpaceshipSectionPlugin, ThrusterSectionConfig,
+    DockingHelmRequest, DockingSectionConfig, FlightIntent, GameSections, NovaFlightPlugin,
+    PDControllerPlugin, ParkedHull, SaleSpot, SavedJointFrame, SectionAnimations, SectionConfig,
+    SectionKind, ShipCapabilities, SpaceshipSectionPlugin, ThrusterSectionConfig,
     TurretSectionConfig, UndockSeparation,
 };
 
@@ -2269,7 +2269,6 @@ fn parked_and_visitor_home(input: SectorGenerationInput) -> SectorManifest {
     spare.rotation = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
     dock.hulls.push(StationHullOffer {
         name: "parked hull".into(),
-        terms: HullOfferType::Sale,
         design: ShipDesign {
             sections: vec![SpaceshipSectionConfig {
                 id: "fore".into(),

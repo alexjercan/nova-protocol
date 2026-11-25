@@ -2,8 +2,8 @@
 //! ship from sector to sector.
 //!
 //! [`hire_station_escort`] answers an [`EscortHireRequest`] once the hire
-//! rule moved the credits: the escort for hire coasting beside the station
-//! leaves it and spawns again where it coasted as the player's, with
+//! rule moved the credits: the station's worker leaves its roster and spawns
+//! again where it stood as the player's, under its own id and name, with
 //! [`PlayerFleetMarker`] and an [`AIFollow`] order on the player.
 //!
 //! A fleet escort belongs to no sector. The streaming layer never adopts or
@@ -160,8 +160,8 @@ pub fn thaw_fleet_escort(commands: &mut Commands, escort: FleetEscort, leader: E
     ));
 }
 
-/// Hire an escort for hire of a station into the player's fleet, as a
-/// Station pane hire asks once the hire rule moved the credits. The hire
+/// Hire a station's worker into the player's fleet, as a Station pane hire
+/// asks once the hire rule moved the credits. The hire
 /// needs the whole world, so it runs as a queued command
 /// ([`make_hired_escort`]).
 fn hire_station_escort(hire: On<EscortHireRequest>, mut commands: Commands) {
@@ -171,36 +171,37 @@ fn hire_station_escort(hire: On<EscortHireRequest>, mut commands: Commands) {
 
 /// The hire an [`EscortHireRequest`] asks for.
 ///
-/// The escort for hire freezes and despawns, and its record spawns again
-/// where it coasted, at its velocity, under the escort's id and name:
-/// Player-sided, every capability on, an AI with an [`ESCORT_LEASH`] leash,
-/// its hold and damage as they were.
+/// The worker freezes and despawns, and its record spawns again where it
+/// stood, at its velocity, under its own id and name, off its station's
+/// roster ([`FrozenShip::hired`]): Player-sided, every capability on, an AI
+/// with an [`ESCORT_LEASH`] leash, its hold and damage as they were. A dock
+/// it held is let go with the despawned port.
 ///
 /// # Panics
 ///
-/// On a hull that is not an escort for hire of the station, an escort id
-/// that is not its roster slot, or a hull mid-process: the Station pane
-/// raises the request for a hull it lists for hire that frame.
+/// On a worker that is not assigned to the station, carries no generated id,
+/// or is mid-process: the Station pane raises the request for a worker it
+/// lists for hire that frame.
 fn make_hired_escort(world: &mut World, hire: EscortHireRequest) {
     let EscortHireRequest {
         entity: leader,
         station,
-        hull,
-        escort,
+        worker: hull,
         side,
     } = hire;
-    assert_eq!(
-        world.get::<ParkedHull>(hull).map(|parked| parked.0),
-        Some(station),
-        "hire_station_escort: {hull:?} is not held by station {station:?}"
+    let station_id = world.get::<GeneratedBodyId>(station).cloned();
+    assert!(
+        station_id.is_some()
+            && world
+                .get::<StationAssignment>(hull)
+                .map(|assignment| &assignment.station)
+                == station_id.as_ref(),
+        "hire_station_escort: {hull:?} is no worker of station {station:?}"
     );
-    let Some(&ParkedHullType::Hire { slot }) = world.get::<ParkedHullType>(hull) else {
-        panic!("hire_station_escort: {hull:?} of station {station:?} is not for hire");
-    };
-    assert_eq!(
-        escort.index, slot,
-        "hire_station_escort: escort '{escort}' is not roster slot {slot}"
-    );
+    let escort = world
+        .get::<GeneratedBodyId>(hull)
+        .cloned()
+        .unwrap_or_else(|| panic!("hire_station_escort: worker {hull:?} has no generated id"));
     let body = world.entity(hull);
     let name = body
         .get::<Name>()

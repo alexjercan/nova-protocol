@@ -159,8 +159,8 @@ pub struct SectorShip {
     /// The station it works for and the run it flies, `None` on a ship that
     /// is no station's worker. The spawn puts it on the root.
     /// [`validate_manifest`] refuses one on a derelict, one whose station is
-    /// not a living station of the same manifest, and a mining run whose site
-    /// is not a rock of it.
+    /// not a living station of the same manifest, a mining run whose site is
+    /// not a rock of it, and a patrol that does not circle its station.
     pub assignment: Option<StationAssignment>,
 }
 
@@ -469,8 +469,8 @@ impl SectorDescription {
             canonical_sections(&mut out, &design.hull);
             for hull in &station.hulls {
                 out.push_str(&format!(
-                    "  hull '{}' terms {:?} integrity {:?} presentation {:?}\n",
-                    hull.name, hull.terms, hull.design.integrity, hull.design.presentation,
+                    "  hull '{}' integrity {:?} presentation {:?}\n",
+                    hull.name, hull.design.integrity, hull.design.presentation,
                 ));
                 canonical_sections(&mut out, &hull.design);
             }
@@ -976,8 +976,9 @@ pub fn validate_manifest(
 }
 
 /// Why a ship's station assignment is wrong: a derelict works for nobody,
-/// its station must be a living station of `manifest`, and a mining run's
-/// site must be one of its rocks.
+/// its station must be a living station of `manifest`, a mining run's site
+/// must be one of its rocks, and a patrol circles its own station at a
+/// finite radius above zero.
 fn check_assignment(
     manifest: &SectorManifest,
     condition: SectorShipConditionType,
@@ -1008,11 +1009,19 @@ fn check_assignment(
                 "a mining run at '{site}', which the manifest lacks"
             ))
         }
-        WorkerRunType::Mine { .. } | WorkerRunType::Idle => Ok(()),
-        WorkerRunType::Trade { .. } | WorkerRunType::Patrol { .. } => Err(format!(
-            "the {:?} run, which no generated worker flies yet",
-            assignment.run
+        WorkerRunType::Patrol { around, .. } if *around != assignment.station => Err(format!(
+            "a patrol round '{around}', not its station '{}'",
+            assignment.station
         )),
+        WorkerRunType::Patrol { radius, .. }
+            if !(radius.get().is_finite() && radius.get() > 0.0) =>
+        {
+            Err(format!("a patrol radius of {} m", radius.get()))
+        }
+        WorkerRunType::Mine { .. }
+        | WorkerRunType::Trade
+        | WorkerRunType::Patrol { .. }
+        | WorkerRunType::Idle => Ok(()),
     }
 }
 

@@ -170,12 +170,9 @@ fn drive_the_stage(world: &mut World) {
                 world.get::<Position>(station).is_some()
                     && world.get::<PendingParkedHulls>(station).is_none()
                     && world.get::<ParkedHulls>(station).is_none_or(|parked| {
-                        parked.iter().all(|hull| {
-                            matches!(
-                                world.get::<ParkedHullType>(hull),
-                                Some(ParkedHullType::Hire { .. })
-                            ) || world.get::<DockedShip>(hull).is_some()
-                        })
+                        parked
+                            .iter()
+                            .all(|hull| world.get::<DockedShip>(hull).is_some())
                     })
             });
             if window_is(world, chosen.cell) && stands {

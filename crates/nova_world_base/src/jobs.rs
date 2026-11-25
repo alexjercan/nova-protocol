@@ -3525,6 +3525,7 @@ mod tests {
     fn board_app() -> App {
         use nova_gameplay::prelude::{
             GameTradeProfiles, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
+            StationEconomyRule,
         };
         use nova_world::prelude::{SectorClusterTypes, SectorRoot};
 
@@ -3563,6 +3564,9 @@ mod tests {
             jobs: JobOfferRule {
                 offer_seconds: 1_000.0,
                 escort_offer_seconds: 1_000.0,
+            },
+            stations: StationEconomyRule {
+                patrol_shift_seconds: 3_600.0,
             },
             clusters: Vec::new(),
             roles: Vec::new(),

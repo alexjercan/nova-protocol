@@ -925,10 +925,12 @@ fn check_saved_visits(state: &WorldSaveState) -> Result<(), String> {
     Ok(())
 }
 
-/// Every saved station worker works for a saved station: a worker and its
-/// station stand in one cell, so they freeze and save together. A worker
-/// whose station is in no record is a save this build cannot drive, so the
-/// Load refuses it rather than fly the worker home to nothing.
+/// Every saved station worker works for a saved station. A trader may
+/// freeze in its market's cell, away from its station's, but a station's
+/// cell, once generated, is always in the save, and a lost station strips
+/// its workers' assignments. A worker whose station is in no record is a
+/// save this build cannot drive, so the Load refuses it rather than fly the
+/// worker home to nothing.
 pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), String> {
     let mut stations = BTreeSet::new();
     let mut workers = Vec::new();
@@ -1048,13 +1050,12 @@ fn check_saved_start(state: &WorldSaveState) -> Result<(), String> {
 /// zero), every ledger body froze at or before it, every frozen trader
 /// prices by role preferences `price` accepts (each finite and at least
 /// zero, their sum above zero:
-/// [`TraderMarket::validate`](nova_gameplay::prelude::TraderMarket::validate)),
-/// and every parked hull's motion relative to its station is finite. Runs before the stamp checks that read the clock.
+/// [`TraderMarket::validate`](nova_gameplay::prelude::TraderMarket::validate)).
+/// Runs before the stamp checks that read the clock.
 /// Load checks on open: a thaw asserts its stamp against the clock
-/// (`WorldClock::elapsed_since`), the first trade asserts the preference
-/// sum (`nova_gameplay::market::price`) and a thawed escort for hire takes
-/// its saved motion. A hand-edited save must refuse here rather than panic
-/// or fly a non-finite body there. The game's own writer stamps from the
+/// (`WorldClock::elapsed_since`) and the first trade asserts the preference
+/// sum (`nova_gameplay::market::price`). A hand-edited save must refuse here
+/// rather than panic there. The game's own writer stamps from the
 /// live clock and freezes the market the generator drew, so it never
 /// produces one.
 fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
@@ -1102,13 +1103,6 @@ fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
                     for parked in station.parked() {
                         let name = parked.name();
                         check_market(parked.ship(), &format!("'{name}' parked at {owner}"))?;
-                        let (linear, angular) = parked.motion();
-                        if !linear.is_finite() || !angular.is_finite() {
-                            return Err(format!(
-                                "'{name}' parked at {owner} moves at {linear} turning \
-                                 {angular}, which no session wrote"
-                            ));
-                        }
                     }
                 }
                 FrozenBodyType::Asteroid(_)

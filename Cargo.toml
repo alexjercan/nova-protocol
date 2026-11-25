@@ -197,6 +197,15 @@ name = "station_fleet_sandbox"
 path = "examples/playable/station_fleet_sandbox.rs"
 required-features = ["debug"]
 
+# A station's trader at work: New Game on a pinned seed, the nearest
+# trader's station given a surplus a market in reach buys, the trader jumped
+# onto each long leg. Nothing ends it; under NOVA_AUTOPILOT a smoke walk
+# waits for the load, the sale and the hand-in and checks what each moved.
+[[example]]
+name = "station_trade_sandbox"
+path = "examples/playable/station_trade_sandbox.rs"
+required-features = ["debug"]
+
 # Computed prices by hand: New Game on a pinned seed, docked at a living
 # generated station of one cluster type with iron ore in the hold and the
 # Inventory tab open. Nothing ends it; under NOVA_AUTOPILOT a smoke walk sells

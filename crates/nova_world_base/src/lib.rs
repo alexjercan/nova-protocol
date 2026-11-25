@@ -113,6 +113,7 @@ pub use crate::{
         LAWFUL_SHARE, STANCE_ALLY_SHARE, STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS,
     },
     clusters::{generated_planet_name, sector_clusters, ClusterSummary, SectorClusters},
+    sector_stations::station_count,
     encounters::{EncounterPlugin, EncounterSystems, HAIL_CHIP, SIGNAL_CHIP},
     environment::{Environment, EnvironmentFieldType, EnvironmentFields},
     goal::{goal_progress, GoalFacts},
@@ -144,6 +145,7 @@ pub use crate::{
         StationArchetypeType, StationLayout, StationLayoutConstraintType, StationLayoutFailure,
         StationLayoutRequest, CRAFT_ADVANCEMENT,
     },
+    station_fleet::TRADE_REACH,
     station_hulls::station_hulls,
     waypoint::{waypoint_mark, WaypointFault, WaypointPlugin, WaypointSystems},
 };
@@ -160,6 +162,7 @@ pub mod prelude {
         plan_ship, post_station_boards, record_merit, retire_dropped_job_bodies, role_style_id,
         sector_clusters, seeded_lawful, seeded_stance, settle, ship_ceiling, ship_stock, standing,
         start_preview, start_session, starting_station, station_archetype, station_ceiling,
+        station_count,
         station_hulls, station_visitor, waypoint_mark, BuildDoctrine, Civilization,
         CivilizationField, CivilizationReach, CivilizationStatusType, ClusterSummary,
         CubePatternType, EncounterPlugin, EncounterSystems, Environment, EnvironmentFieldType,
@@ -176,6 +179,7 @@ pub mod prelude {
         OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID, OPEN_WORLD_SECTOR_EDGE,
         PATROL_STYLE_ID, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP, STANCE_ALLY_SHARE,
         STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS, START_PREVIEW_REACH, STATION_STYLE_ID,
+        TRADE_REACH,
     };
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::{

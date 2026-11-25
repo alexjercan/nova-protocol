@@ -369,7 +369,9 @@ mod tests {
         chart::prelude::ClusterType,
         civilization::prelude::CivilizationId,
         inventory::prelude::ItemRoleType,
-        market::prelude::{JobOfferRule, PriceClamp, PriceFactor, RestockRule, ScarcityRule},
+        market::prelude::{
+            JobOfferRule, PriceClamp, PriceFactor, RestockRule, ScarcityRule, StationEconomyRule,
+        },
     };
 
     fn table() -> PriceTable {
@@ -391,6 +393,9 @@ mod tests {
             jobs: JobOfferRule {
                 offer_seconds: 1_200.0,
                 escort_offer_seconds: 3_600.0,
+            },
+            stations: StationEconomyRule {
+                patrol_shift_seconds: 3_600.0,
             },
             clusters: Vec::new(),
             roles: Vec::new(),

@@ -10,16 +10,22 @@
 //! docked start: stations are a civilization apart, so the station it wants
 //! never streams in round the start. Once the window stands round the origin
 //! it picks the nearest generated station that is living, not on the Enemy
-//! side, offers Refit, and hires out two escorts or more, and stands outside
-//! the origin's cell. The walk then warms the station's civilization to Ally
+//! side, offers Refit, keeps two workers or more, and stands outside the
+//! origin's cell. The walk then warms the station's civilization to Ally
 //! by merits, the way a player who hands in its jobs would, since the hire
 //! gate needs an Ally. The player jumps beside it and is put on
 //! a berth at its collar each frame until the dock takes; the walk never
-//! flies the approach (`system_station_docking` does). It hires two escorts,
-//! one per fleet slot, through the same button.
+//! flies the approach (`system_station_docking` does). It turns each miner
+//! of the station into a trader with an empty hold, which waits beside the
+//! station with no market in reach, then waits, docked, for two of the
+//! station's workers to be for hire (docked there, or flying no order near,
+//! with an empty hold and balance), and hires them as escorts, one per
+//! fleet slot, through the same button.
 //!
 //! DISCLOSED FIXTURE STATE: once docked, the player holds 1,000,000 cr, so
-//! the escort is affordable. The hire goes through the Station pane's Hire
+//! the escort is affordable, and the station's miners are traders: a miner
+//! out on its run is not for hire, and the station on this seed keeps one
+//! miner and one trader. The hire goes through the Station pane's Hire
 //! button, the code path a player clicks. After the undock the player JUMPS
 //! two kilometres straight out from the station, at rest, as a pilot who
 //! flies off would stand; the berth points the mouse rig where it points the
@@ -37,15 +43,17 @@
 //! 50 m/s along its nose and turns its travel a right angle to starboard,
 //! and the escort flies formation through both: a trace of every physics
 //! step checks that only its own velocity moved it. The kill is exact damage
-//! on every flight computer of the escort, which neutralizes an armed hull
-//! through the production damage entry point.
+//! on every flight computer and thruster of the escort, through the
+//! production damage entry point: a lost computer neutralizes an armed
+//! hull, and a lost last thruster an unarmed one, as a hired miner or
+//! trader is.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 0 | `outcome: escorts for hire coast beside the station` | before the hire, every escort for hire the station holds is undocked, Neutral and driven by nobody, and its hull keeps daylight to the station and to every other escort for hire |
-//! | 1 | `outcome: an escort is hired from a station's catalogue` | the first escort stands with the offer's name and the id its roster slot gives, Player-sided, in the fleet and following the player on the starboard slot, owned by no cell, and the second on the port slot; both hired hulls left the station's escorts for hire; the player paid both prices and the station took them, all as `EscortHire`; `OnEscortHired` fired once per escort with the escort, the hull and the price |
-//! | 1b | `outcome: hired escorts spawn where their offers coasted, clear of every hull` | each escort spawned within 10 m of where its offer coasted, in the station's frame, and at that pose its hull keeps daylight to the other escort, the player and the station, every hull measured by its `HullRadius` about its centre of mass |
-//! | 2 | `outcome: an escort crosses sectors beside the player` | after the jump the station's cell is frozen, no frozen record holds the escort, the station's record holds the escorts for hire it kept, and the escort is live, owned by no cell, and back in formation after the player jumps on |
+//! | 0 | `outcome: the station hires out its workers` | before the hire, every worker the station hires out works for it, flies on its AI, carries an empty hold and balance, and is docked at the station or flies no order within `HIRE_REACH` of it; an undocked one keeps daylight to the station |
+//! | 1 | `outcome: an escort is hired from a station's workers` | the first escort stands with the worker's name and generated id, Player-sided, in the fleet and following the player on the starboard slot, owned by no cell, with no station assignment, and the second on the port slot; both hired workers left the station's roster and no other did; the player paid both prices and the station took them, all as `EscortHire`; `OnEscortHired` fired once per escort with the escort, the hull and the price |
+//! | 1b | `outcome: hired escorts spawn where their workers stood, clear of every hull` | each escort spawned within 10 m of where its worker stood, in the station's frame, and at that pose its hull keeps daylight to the other escort and the player, and an undocked worker's to the station, every hull measured by its `HullRadius` about its centre of mass |
+//! | 2 | `outcome: an escort crosses sectors beside the player` | after the jump the station's cell is frozen, no frozen record holds the escort, the frozen cells hold only workers the station kept, neither hired one, and the escort is live, owned by no cell, and back in formation after the player jumps on |
 //! | 2b | `outcome: escorts follow a start from rest on their own drive` | from the player at rest to the fleet back in formation on the coasting player, no physics step changed an escort's velocity by more than its own drive impulse over its mass plus its RCS push and its well's pull, its RCS delivered under 0.5 m/s while the player's drive was on and under a tenth of what its drive delivered in all, no escort moved before its drive fired, and no escort flew faster than the player by more than `AI_FOLLOW_CLOSING_SPEED` plus 5 m/s |
 //! | 3 | `outcome: an escort flies formation through a turn` | while the player burns to 50 m/s and turns its travel a right angle, the escort ends in formation behind and beside the new travel, matching the player's velocity; its drive took it from rest to the cruise; no physics step moved it more than 0.5 m past its own velocity; it never came within 50 m of the player's hull |
 //! | 4 | `outcome: the leave save holds the escort in the player's fleet` | the saved player's fleet is the two escorts, on the starboard and port slots, and no saved sector holds either |
@@ -76,8 +84,8 @@ use clap::Parser;
 #[command(name = "system_station_hire")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "New Game on a pinned seed: dock at a living generated station that hires out \
-             escorts, warm its civilization to Ally by merits, hire one from the Station pane, \
+    about = "New Game on a pinned seed: dock at a living generated station that keeps \
+             workers, warm its civilization to Ally by merits, hire two from the Station pane, \
              cross sectors with it, check it through a save and a Load, then kill it and check it \
              is gone from the fleet. Autopilot-only correctness range",
     long_about = None
@@ -143,7 +151,8 @@ mod walk {
     };
     use nova_ui::{prelude::VerbGate, widget::TextFieldValue};
     use nova_world::prelude::{
-        desired_sectors, FrozenBodyType, FrozenSectors, SectorRoot, WorldClock, WorldConfig,
+        desired_sectors, FrozenBody, FrozenBodyType, FrozenDockedShip, FrozenSectors, SectorRoot,
+        WorldClock, WorldConfig,
     };
 
     use super::*;
@@ -168,11 +177,16 @@ mod walk {
     const LOAD_BUTTON: &str = "Load Button";
     const LOAD_WORLD_BUTTON: &str = "Load World Button";
 
-    /// The escort for hire the walk hires, twice: the first the station
-    /// holds, which the second takes the place of once hired.
+    /// The worker for hire the walk hires, twice: the first the station
+    /// lists, which the second takes the place of once hired.
     const HIRE_OFFER: usize = 0;
     const HIRE_BUTTON: &str = "EscortHire-0";
-    /// Where a hired escort may spawn from where its offer coasted, in the
+    /// Workers for hire the walk waits for: the two it hires. A worker left
+    /// over has its Hire greyed by the full fleet. The station near the
+    /// origin on this seed keeps a miner and a trader: its civilization
+    /// builds no patrol hull yet.
+    const HIRES_WANTED: usize = 2;
+    /// Where a hired escort may spawn from where its worker stood, in the
     /// station's frame, engine units (10 m).
     const SPAWN_SLIP: f32 = 1.0;
     /// The Station pane's panel, which scrolls under the wheel.
@@ -229,10 +243,11 @@ mod walk {
         price_cr: u32,
         name: String,
         escort: GeneratedBodyId,
-        /// The names of the escorts for hire the station held.
-        hires: Vec<String>,
-        /// Where the offer coasted, in the station's frame.
-        offer: Vec3,
+        /// The station's live workers, by id.
+        roster: Vec<GeneratedBodyId>,
+        /// Where the worker stood, in the station's frame, and whether it
+        /// was docked.
+        stood: (Vec3, bool),
     }
 
     /// What the run saw and recorded between beats.
@@ -250,11 +265,14 @@ mod walk {
         before: Option<BeforeHire>,
         /// The cell the crossing landed in.
         crossed: Option<SectorCoord>,
-        /// The second escort's id, price and where its offer coasted, in
-        /// the station's frame.
-        second: Option<(GeneratedBodyId, u32, Vec3)>,
+        /// The second escort's id, price, and where its worker stood in the
+        /// station's frame and whether it was docked.
+        second: Option<(GeneratedBodyId, u32, (Vec3, bool))>,
         /// Each hired escort's spawn, in hire order.
         spawns: Vec<EscortSpawn>,
+        /// The workers the chosen station hires out, as the Station pane
+        /// lists them, read each frame ([`track_the_hires`]).
+        for_hire: Vec<Entity>,
     }
 
     /// The pose a hired escort spawned in, and the player's and the
@@ -293,7 +311,7 @@ mod walk {
             app.add_systems(FixedUpdate, trace_the_follow);
             app.add_systems(FixedLast, trace_the_start);
             app.add_observer(record_the_spawn);
-            app.add_systems(Update, hold_the_walk_clock);
+            app.add_systems(Update, (hold_the_walk_clock, track_the_hires));
             app.add_observer(|event: On<GameEvent>, mut watch: ResMut<HireWatch>| {
                 let name = event.name();
                 if !matches!(name, "onescorthired" | "oncreditschanged") {
@@ -303,6 +321,23 @@ mod walk {
                 info!("station hire: {name} {data}");
                 watch.events.push((name.to_string(), data));
             });
+        }
+    }
+
+    /// Read the workers the chosen station hires out, the list the Station
+    /// pane shows, for the walk's predicates, which see the world only.
+    fn track_the_hires(
+        mut watch: ResMut<HireWatch>,
+        for_hire: StationWorkersForHire,
+        q_stations: Query<(Entity, &GeneratedBodyId), With<StationMarker>>,
+    ) {
+        let listed = watch
+            .id
+            .as_ref()
+            .and_then(|id| q_stations.iter().find(|(_, worn)| *worn == id))
+            .map_or_else(Vec::new, |(station, _)| for_hire.of(station));
+        if watch.for_hire != listed {
+            watch.for_hire = listed;
         }
     }
 
@@ -425,49 +460,52 @@ mod walk {
             .0
     }
 
-    /// The escorts for hire `station` holds, in the order the list shows
-    /// them.
-    fn hire_hulls(world: &World, station: Entity) -> Vec<Entity> {
-        world
-            .get::<ParkedHulls>(station)
-            .map_or_else(Vec::new, |parked| {
-                parked
-                    .iter()
-                    .filter(|hull| {
-                        matches!(
-                            world.get::<ParkedHullType>(*hull),
-                            Some(ParkedHullType::Hire { .. })
-                        )
-                    })
-                    .collect()
-            })
+    /// The workers the chosen station hires out, in the order the list
+    /// shows them.
+    /// Turn each miner of the station into a trader with an empty hold. A
+    /// miner flies a Mine order or carries ore, so it is for hire only for
+    /// its short dwell at home; a trader with no market in reach, as this
+    /// station has, waits beside it with no order and stays for hire. The
+    /// hire rule under test does not change: the run is the fixture.
+    fn stand_the_miners_by(world: &mut World) {
+        let id = station_id(world);
+        let mut q_workers =
+            world.query::<(&GeneratedBodyId, &mut StationAssignment, &mut ShipInventory)>();
+        for (worker, mut assignment, mut hold) in q_workers.iter_mut(world) {
+            if assignment.station != id || !matches!(assignment.run, WorkerRunType::Mine { .. }) {
+                continue;
+            }
+            info!("station hire: the miner '{worker}' stands by as a trader");
+            assignment.run = WorkerRunType::Trade;
+            *hold = ShipInventory::default();
+        }
     }
 
-    /// The names of the escorts for hire `station` holds.
-    fn hire_names(world: &World, station: Entity) -> Vec<String> {
-        hire_hulls(world, station)
-            .into_iter()
-            .filter_map(|hull| world.get::<Name>(hull).map(ToString::to_string))
-            .collect()
+    fn hire_hulls(world: &World) -> Vec<Entity> {
+        world.resource::<HireWatch>().for_hire.clone()
     }
 
-    /// How many escorts for hire `station` holds or is about to.
-    fn hires_offered(world: &World, station: Entity) -> usize {
-        let pending = world
-            .get::<PendingParkedHulls>(station)
-            .map_or(0, |pending| {
-                pending
-                    .0
-                    .iter()
-                    .filter(|hull| match hull {
-                        PendingParkedHull::Offer(offer) => offer.terms != HullOfferType::Sale,
-                        PendingParkedHull::Frozen(frozen) => {
-                            matches!(frozen.terms(), ParkedHullType::Hire { .. })
-                        }
-                    })
-                    .count()
-            });
-        pending + hire_hulls(world, station).len()
+    /// The live workers of the station `id`, by id.
+    fn roster_of(world: &World, id: &GeneratedBodyId) -> Vec<GeneratedBodyId> {
+        let Some(mut query) = world.try_query::<(&GeneratedBodyId, &StationAssignment)>() else {
+            return Vec::new();
+        };
+        let mut roster: Vec<GeneratedBodyId> = query
+            .iter(world)
+            .filter(|(_, assignment)| assignment.station == *id)
+            .map(|(worker, _)| worker.clone())
+            .collect();
+        roster.sort();
+        roster
+    }
+
+    /// Where `worker` stands in the station's frame, and whether it is
+    /// docked.
+    fn where_it_stood(world: &World, station: Entity, worker: Entity) -> (Vec3, bool) {
+        (
+            in_station_frame(world, station, worker),
+            world.get::<DockedShip>(worker).is_some(),
+        )
     }
 
     /// Where `body` stands in the station's frame.
@@ -546,7 +584,6 @@ mod walk {
             station_root(world).is_some_and(|station| {
                 world.get::<Position>(station).is_some()
                     && world.get::<PendingParkedHulls>(station).is_none()
-                    && !hire_hulls(world, station).is_empty()
             })
         })
     }
@@ -901,8 +938,8 @@ mod walk {
     }
 
     /// Pick the nearest station that is living, not on the Enemy side,
-    /// offers Refit, hires out two escorts or more, and stands outside the
-    /// origin's cell, where the walk stands after its jump.
+    /// offers Refit, keeps [`HIRES_WANTED`] live workers or more, and stands
+    /// outside the origin's cell, where the walk stands after its jump.
     fn choose_the_station(world: &mut World) {
         let (edge, _) = world_shape(world);
         let mut q_stations = world.query_filtered::<(
@@ -916,9 +953,9 @@ mod walk {
         let view: &World = world;
         let mut stations: Vec<(f32, GeneratedBodyId, Entity, Vec3)> = q_stations
             .iter(view)
-            .filter(|(station, _, position, services, derelict, allegiance)| {
+            .filter(|(_, id, position, services, derelict, allegiance)| {
                 station_offers(*services, *derelict, StationServiceType::Refit)
-                    && hires_offered(view, *station) >= 2
+                    && roster_of(view, id).len() >= HIRES_WANTED
                     && *allegiance != Some(&Allegiance::Enemy)
                     && SectorCoord::containing(Meters3::from_engine(position.0), edge)
                         != SectorCoord::ORIGIN
@@ -935,18 +972,29 @@ mod walk {
             })
             .collect();
         stations.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-        let Some((distance, id, entity, at)) = stations.into_iter().next() else {
+        let Some((distance, id, _, at)) = stations.into_iter().next() else {
+            let seen: Vec<String> = q_stations
+                .iter(world)
+                .map(|(_, id, position, services, derelict, allegiance)| {
+                    format!(
+                        "'{id}' in {} derelict {derelict} side {allegiance:?} services \
+                         {services:?} workers {}",
+                        SectorCoord::containing(Meters3::from_engine(position.0), edge),
+                        roster_of(world, id).len()
+                    )
+                })
+                .collect();
             panic!(
                 "station hire: the window on seed {STATION_SEED} holds no living, non-Enemy \
-                 station with Refit and two escorts for hire outside the origin's cell"
+                 station with Refit and {HIRES_WANTED} workers outside the origin's cell: {}",
+                seen.join("; ")
             );
         };
         let position = Meters3::from_engine(at);
         let cell = SectorCoord::containing(position, edge);
         info!(
-            "station hire: chose '{id}' in cell {cell}, {distance:.0} m out, hiring out {} \
-             escorts",
-            hires_offered(world, entity)
+            "station hire: chose '{id}' in cell {cell}, {distance:.0} m out, keeping {} workers",
+            roster_of(world, &id).len()
         );
         let mut watch = world.resource_mut::<HireWatch>();
         watch.id = Some(id);
@@ -982,25 +1030,25 @@ mod walk {
     }
 
     /// Disclosed fixture state: the player's balance set to
-    /// [`FIXTURE_CREDITS`]. Then record both balances, the offer, its price,
-    /// where it coasts and the id the escort will wear.
+    /// [`FIXTURE_CREDITS`]. Then record both balances, the worker, its
+    /// price, where it stands, its id and the station's roster.
     fn record_before_hire(world: &mut World) {
         let player = player(world);
         let station = station(world);
         world.get_mut::<ShipCredits>(player).expect("a balance").0 = FIXTURE_CREDITS;
         info!("station hire: fixture sets the player's balance to {FIXTURE_CREDITS} cr");
-        let (hull, slot, price_cr) = hire_offer(world, station);
+        let (hull, escort, price_cr) = hire_offer(world);
         let before = BeforeHire {
             player_cr: credits(world, player),
             station_cr: credits(world, station),
             price_cr: u32::try_from(price_cr).expect("the price fits"),
             name: world
                 .get::<Name>(hull)
-                .expect("an escort for hire is named")
+                .expect("a worker for hire is named")
                 .to_string(),
-            escort: escort_id(&station_id(world), slot),
-            hires: hire_names(world, station),
-            offer: in_station_frame(world, station, hull),
+            escort,
+            roster: roster_of(world, &station_id(world)),
+            stood: where_it_stood(world, station, hull),
         };
         info!(
             "station hire: '{}' hires for {} cr as '{}'",
@@ -1009,28 +1057,30 @@ mod walk {
         world.resource_mut::<HireWatch>().before = Some(before);
     }
 
-    /// The escort for hire at [`HIRE_OFFER`] of `station`: the hull, its
-    /// roster slot and its price.
-    fn hire_offer(world: &World, station: Entity) -> (Entity, u32, u64) {
-        let hull = *hire_hulls(world, station)
+    /// The worker for hire at [`HIRE_OFFER`] of the station: the hull, its
+    /// generated id and its price.
+    fn hire_offer(world: &World) -> (Entity, GeneratedBodyId, u64) {
+        let hull = *hire_hulls(world)
             .get(HIRE_OFFER)
-            .expect("station hire: the station holds an escort for hire");
-        let Some(&ParkedHullType::Hire { slot }) = world.get::<ParkedHullType>(hull) else {
-            panic!("station hire: {hull:?} is not for hire");
-        };
+            .expect("station hire: the station hires out a worker");
+        let id = world
+            .get::<GeneratedBodyId>(hull)
+            .expect("station hire: a worker wears its generated id")
+            .clone();
         let design = world
             .get::<ShipDesignSections>(hull)
-            .expect("an escort for hire has its design");
+            .expect("a worker for hire has its design");
         let price = escort_price_cr(world.resource::<GameItems>(), &design.0);
-        (hull, slot, price)
+        (hull, id, price)
     }
 
-    /// Claim 0: every escort for hire coasts beside the station, undocked,
-    /// Neutral and driven by nobody, its hull clear of the station's and of
-    /// every other's.
+    /// Claim 0: every worker the station hires out works for it, flies on
+    /// its AI with an empty hold and balance, and is docked at the station
+    /// or flies no order near it; an undocked one is clear of the station.
     fn assert_the_offers(world: &mut World) {
         let station = station(world);
-        let hulls = hire_hulls(world, station);
+        let station_id = station_id(world);
+        let hulls = hire_hulls(world);
         // The centre of mass and arm of `root`, where it stands.
         let hull = |root: Entity| {
             let at = world.get::<Position>(root).expect("a body stands").0;
@@ -1043,86 +1093,88 @@ mod walk {
         };
         let daylight =
             |(a, arm_a): (Vec3, f32), (b, arm_b): (Vec3, f32)| a.distance(b) - arm_a - arm_b;
+        let station_at = world.get::<Position>(station).expect("a station stands").0;
+        let mut docked = 0;
         let mut gaps = Vec::new();
-        for (index, &offer) in hulls.iter().enumerate() {
-            let name = world.get::<Name>(offer).map_or("", Name::as_str);
-            assert!(
-                world.get::<DockedShip>(offer).is_none(),
-                "station hire: '{name}' for hire is not docked"
-            );
+        for &worker in &hulls {
+            let name = world.get::<Name>(worker).map_or("", Name::as_str);
             assert_eq!(
-                world.get::<Allegiance>(offer),
-                Some(&Allegiance::Neutral),
-                "station hire: '{name}' for hire is Neutral"
+                world
+                    .get::<StationAssignment>(worker)
+                    .map(|assignment| &assignment.station),
+                Some(&station_id),
+                "station hire: '{name}' for hire works for the station"
             );
             assert!(
-                world.get::<AISpaceshipMarker>(offer).is_none()
-                    && world.get::<PlayerSpaceshipMarker>(offer).is_none(),
-                "station hire: nobody drives '{name}' for hire"
+                world.get::<AISpaceshipMarker>(worker).is_some()
+                    && world.get::<PlayerFleetMarker>(worker).is_none(),
+                "station hire: '{name}' for hire flies on its own AI"
             );
-            gaps.push(("offer to station", daylight(hull(offer), hull(station))));
-            for &other in &hulls[index + 1..] {
-                gaps.push(("offer to offer", daylight(hull(offer), hull(other))));
+            assert!(
+                world
+                    .get::<ShipInventory>(worker)
+                    .is_none_or(|hold| hold.stacks().next().is_none())
+                    && world.get::<ShipCredits>(worker).is_none_or(|cr| cr.0 == 0),
+                "station hire: '{name}' for hire carries no goods and no credits"
+            );
+            if world.get::<DockedShip>(worker).is_some() {
+                docked += 1;
+                continue;
             }
+            let at = world.get::<Position>(worker).expect("a body stands").0;
+            assert!(
+                world.get::<ShipHelmOrder>(worker).is_none()
+                    && Meters::from_engine(at.distance(station_at)).get() <= HIRE_REACH.get(),
+                "station hire: '{name}' for hire flies no order within {HIRE_REACH:?}"
+            );
+            gaps.push(daylight(hull(worker), hull(station)));
         }
-        let worst = gaps
-            .iter()
-            .copied()
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .expect("station hire: the station holds escorts for hire");
+        let least = gaps.iter().copied().reduce(f32::min);
         info!(
-            "station hire: {} escorts for hire coast, least daylight {} {:.0} m",
+            "station hire: {} workers for hire, {docked} docked, least daylight to the \
+             station {:?} m",
             hulls.len(),
-            worst.0,
-            Meters::from_engine(worst.1).get()
+            least.map(|gap| Meters::from_engine(gap).get())
         );
         assert!(
-            worst.1 > 0.0,
-            "station hire: an escort for hire overlaps a hull ({}: {:.0} m)",
-            worst.0,
-            Meters::from_engine(worst.1).get()
+            least.is_none_or(|gap| gap > 0.0),
+            "station hire: an undocked worker for hire overlaps the station"
         );
         nova_probe::probe_marker(
             world,
-            "outcome: escorts for hire coast beside the station",
+            "outcome: the station hires out its workers",
             serde_json::json!({
                 "offers": hulls.len(),
-                "least_m": Meters::from_engine(worst.1).get(),
+                "docked": docked,
+                "least_m": least.map(|gap| Meters::from_engine(gap).get()),
             }),
         );
     }
 
-    /// The next escort stands at [`HIRE_OFFER`] once the first left the
+    /// The next worker stands at [`HIRE_OFFER`] once the first left the
     /// station, and its Hire button is in view.
     fn next_escort_offered() -> Arc<Predicate> {
         when(|world| {
-            let Some(station) = station_root(world) else {
-                return false;
-            };
             let first = &world.resource::<HireWatch>().before().escort;
-            hire_hulls(world, station)
+            hire_hulls(world)
                 .get(HIRE_OFFER)
-                .and_then(|hull| world.get::<ParkedHullType>(*hull))
-                .is_some_and(|terms| match terms {
-                    ParkedHullType::Hire { slot } => escort_id(&station_id(world), *slot) != *first,
-                    _ => false,
-                })
+                .and_then(|hull| world.get::<GeneratedBodyId>(*hull))
+                .is_some_and(|id| id != first)
                 && hire_button_in_view(world)
         })
     }
 
-    /// Record the second escort's id, price and where its offer coasts.
+    /// Record the second escort's id, price and where its worker stands.
     fn record_second_hire(world: &mut World) {
         let station = station(world);
-        let (hull, slot, price) = hire_offer(world, station);
-        let id = escort_id(&station_id(world), slot);
+        let (hull, id, price) = hire_offer(world);
         let price = u32::try_from(price).expect("the price fits");
         info!(
-            "station hire: second escort '{}' hires for {price} cr as '{id}'",
+            "station hire: second worker '{}' hires for {price} cr as '{id}'",
             world.get::<Name>(hull).map_or("", Name::as_str)
         );
-        let offer = in_station_frame(world, station, hull);
-        world.resource_mut::<HireWatch>().second = Some((id, price, offer));
+        let stood = where_it_stood(world, station, hull);
+        world.resource_mut::<HireWatch>().second = Some((id, price, stood));
     }
 
     /// With the fleet full, the list's header names each escort in its slot
@@ -1165,10 +1217,12 @@ mod walk {
             .filter(|(name, ..)| name.as_str().starts_with("EscortHire-"))
             .map(|(name, disabled, gate)| (name.to_string(), disabled, gate.cloned()))
             .collect();
-        assert!(
-            !hires.is_empty(),
-            "station hire: the station still lists an escort for hire after both hires"
-        );
+        if hires.is_empty() {
+            assert!(
+                roster_of(world, &station_id(world)).is_empty(),
+                "station hire: the station lists no worker for hire while it keeps workers"
+            );
+        }
         for (name, disabled, gate) in &hires {
             assert!(
                 *disabled,
@@ -1186,8 +1240,9 @@ mod walk {
         );
     }
 
-    /// Claim 1b: each escort spawned where its offer coasted, clear of the
-    /// other escort, the player and the station.
+    /// Claim 1b: each escort spawned where its worker stood, clear of the
+    /// other escort and the player, and an undocked worker's clear of the
+    /// station.
     fn assert_the_spawns(world: &mut World) {
         let watch = world.resource::<HireWatch>();
         assert_eq!(
@@ -1196,8 +1251,8 @@ mod walk {
             "station hire: two escort spawns recorded"
         );
         let spawns = [watch.spawns[0], watch.spawns[1]];
-        let offers = [
-            watch.before().offer,
+        let stood = [
+            watch.before().stood,
             watch
                 .second
                 .as_ref()
@@ -1205,16 +1260,16 @@ mod walk {
                 .2,
         ];
         let mut slips = Vec::new();
-        for (spawn, offer) in spawns.iter().zip(offers) {
+        for (spawn, (offer, _)) in spawns.iter().zip(stood) {
             let (at, turn) = spawn.station;
             let slip = (turn.inverse() * (spawn.pose.0 - at)).distance(offer);
             info!(
-                "station hire: an escort spawned {:.1} m from where its offer coasted",
+                "station hire: an escort spawned {:.1} m from where its worker stood",
                 Meters::from_engine(slip).get()
             );
             assert!(
                 slip < SPAWN_SLIP,
-                "station hire: an escort spawned {:.1} m from where its offer coasted",
+                "station hire: an escort spawned {:.1} m from where its worker stood",
                 Meters::from_engine(slip).get()
             );
             slips.push(Meters::from_engine(slip).get());
@@ -1234,16 +1289,21 @@ mod walk {
         let first = hull(spawns[0].escort, spawns[0].pose);
         let second = hull(spawns[1].escort, spawns[1].pose);
         let mut gaps = vec![("escort to escort", daylight(first, second))];
-        for spawn in spawns {
+        // A docked worker spawns at its berth, held clear of the station
+        // by the dock's own geometry, which a sphere about the station's
+        // centre of mass does not see.
+        for (spawn, (_, docked)) in spawns.into_iter().zip(stood) {
             let own = hull(spawn.escort, spawn.pose);
             gaps.push((
                 "escort to player",
                 daylight(own, hull(player, spawn.player)),
             ));
-            gaps.push((
-                "escort to station",
-                daylight(own, hull(station, spawn.station)),
-            ));
+            if !docked {
+                gaps.push((
+                    "escort to station",
+                    daylight(own, hull(station, spawn.station)),
+                ));
+            }
         }
         for (pair, gap) in &gaps {
             info!(
@@ -1264,9 +1324,10 @@ mod walk {
         );
         nova_probe::probe_marker(
             world,
-            "outcome: hired escorts spawn where their offers coasted, clear of every hull",
+            "outcome: hired escorts spawn where their workers stood, clear of every hull",
             serde_json::json!({
                 "slip_m": slips,
+                "docked": stood.map(|(_, docked)| docked),
                 "escort_to_escort_m": Meters::from_engine(gaps[0].1).get(),
                 "least_m": Meters::from_engine(worst.1).get(),
             }),
@@ -1284,12 +1345,12 @@ mod walk {
         assert_eq!(
             world.get::<Name>(escort).map(Name::as_str),
             Some(before.name.as_str()),
-            "station hire: the escort carries the offer's name"
+            "station hire: the escort carries the worker's name"
         );
         assert_eq!(
             world.get::<EntityId>(escort).map(|id| id.0.clone()),
             Some(before.escort.to_string()),
-            "station hire: the escort wears its roster slot's id"
+            "station hire: the escort wears the worker's id"
         );
         assert_eq!(
             world.get::<Allegiance>(escort),
@@ -1311,6 +1372,10 @@ mod walk {
             world.get::<ChildOf>(escort).is_none(),
             "station hire: no cell owns the escort"
         );
+        assert!(
+            world.get::<StationAssignment>(escort).is_none(),
+            "station hire: the escort works for no station"
+        );
         let second = second(world);
         assert_eq!(
             world
@@ -1319,18 +1384,25 @@ mod walk {
             Some((player, FLEET_SIDES[1])),
             "station hire: the second escort follows the player on the port slot"
         );
-        let second_price = watch
+        let (second_id, second_price, _) = watch
             .second
-            .as_ref()
-            .expect("station hire: the second hire is recorded")
-            .1;
-        let mut hires = before.hires.clone();
-        hires.remove(HIRE_OFFER);
-        hires.remove(HIRE_OFFER);
+            .clone()
+            .expect("station hire: the second hire is recorded");
+        let kept: Vec<GeneratedBodyId> = before
+            .roster
+            .iter()
+            .filter(|id| **id != before.escort && **id != second_id)
+            .cloned()
+            .collect();
         assert_eq!(
-            hire_names(world, station),
-            hires,
-            "station hire: both hired hulls left the station's escorts for hire"
+            kept.len() + 2,
+            before.roster.len(),
+            "station hire: both hired workers were on the station's roster"
+        );
+        assert_eq!(
+            roster_of(world, &station_id(world)),
+            kept,
+            "station hire: both hired workers left the station's roster, and no other did"
         );
         assert_eq!(
             credits(world, player),
@@ -1359,7 +1431,7 @@ mod walk {
         assert_eq!(event["price_cr"], before.price_cr);
         nova_probe::probe_marker(
             world,
-            "outcome: an escort is hired from a station's catalogue",
+            "outcome: an escort is hired from a station's workers",
             serde_json::json!({
                 "station": station_id(world).to_string(),
                 "escort": before.escort.to_string(),
@@ -1500,26 +1572,37 @@ mod walk {
         })
     }
 
-    /// The names of the escorts for hire the frozen station `id` holds.
-    fn frozen_hires(sectors: &FrozenSectors, id: &str) -> Option<Vec<String>> {
-        sectors.iter().find_map(|(_, record)| {
-            record.bodies().iter().find_map(|body| match body.body() {
-                FrozenBodyType::Station(station, _) if body.id() == Some(id) => Some(
-                    station
-                        .parked()
-                        .iter()
-                        .filter(|hull| matches!(hull.terms(), ParkedHullType::Hire { .. }))
-                        .map(|hull| hull.name().to_string())
-                        .collect(),
-                ),
-                _ => None,
+    /// The ids of the workers of the station `id` the frozen cells hold,
+    /// flying or docked at a station.
+    fn frozen_workers(sectors: &FrozenSectors, id: &GeneratedBodyId) -> Vec<String> {
+        let works_here = |body: &FrozenBody| match body.body() {
+            FrozenBodyType::Ship(ship) => ship
+                .assignment()
+                .is_some_and(|assignment| assignment.station == *id),
+            _ => false,
+        };
+        let mut workers: Vec<String> = sectors
+            .iter()
+            .flat_map(|(_, record)| record.bodies().iter())
+            .flat_map(|body| {
+                let docked: Vec<&FrozenBody> = match body.body() {
+                    FrozenBodyType::Station(_, docked) => {
+                        docked.iter().map(FrozenDockedShip::body).collect()
+                    }
+                    _ => Vec::new(),
+                };
+                std::iter::once(body).chain(docked)
             })
-        })
+            .filter(|body| works_here(body))
+            .filter_map(|body| body.id().map(str::to_string))
+            .collect();
+        workers.sort();
+        workers
     }
 
-    /// Claim 2, first half: the station's cell froze without the escort and
-    /// with the escorts for hire it kept, and the escort is live and owned
-    /// by no cell.
+    /// Claim 2, first half: the station's cell froze without either escort
+    /// and with no hired worker, and the escort is live and owned by
+    /// no cell.
     fn assert_the_crossing(world: &mut World) {
         let escort = escort(world);
         let id = escort_name(world);
@@ -1527,14 +1610,29 @@ mod walk {
             !frozen_holds(world.resource::<FrozenSectors>(), &id),
             "station hire: no frozen record holds the escort"
         );
-        let mut kept = world.resource::<HireWatch>().before().hires.clone();
-        kept.remove(HIRE_OFFER);
-        kept.remove(HIRE_OFFER);
-        let station_id = station_id(world).to_string();
-        assert_eq!(
-            frozen_hires(world.resource::<FrozenSectors>(), &station_id),
-            Some(kept),
-            "station hire: the station's record holds the escorts for hire it kept"
+        let watch = world.resource::<HireWatch>();
+        let hired = [
+            watch.before().escort.to_string(),
+            watch
+                .second
+                .as_ref()
+                .expect("station hire: the second hire is recorded")
+                .0
+                .to_string(),
+        ];
+        let workers = frozen_workers(world.resource::<FrozenSectors>(), &station_id(world));
+        let kept: Vec<String> = watch
+            .before()
+            .roster
+            .iter()
+            .map(ToString::to_string)
+            .filter(|id| !hired.contains(id))
+            .collect();
+        info!("station hire: the frozen cells hold the station's workers {workers:?} of {kept:?}");
+        assert!(
+            workers.iter().all(|id| kept.contains(id)),
+            "station hire: the frozen cells hold only workers the station kept, {kept:?}, and \
+             neither hired one, {hired:?}: {workers:?}"
         );
         assert!(
             world.get::<PlayerFleetMarker>(escort).is_some()
@@ -2300,8 +2398,9 @@ mod walk {
         info!("station hire: the loaded escort flew back into formation");
     }
 
-    /// Exact damage on every live flight computer of the escort: an armed
-    /// hull with no computer left is neutralized.
+    /// Exact damage on every live flight computer and thruster of each
+    /// escort: an armed hull with no computer left, or an unarmed one with
+    /// no thruster left, is neutralized.
     fn kill_the_escorts(world: &mut World) {
         for escort in escorts(world) {
             kill_the_escort(world, escort);
@@ -2311,7 +2410,7 @@ mod walk {
     fn kill_the_escort(world: &mut World, escort: Entity) {
         let computers: Vec<(Entity, f32)> = world
             .query_filtered::<(Entity, &ChildOf, &Health), (
-                With<ControllerSectionMarker>,
+                Or<(With<ControllerSectionMarker>, With<ThrusterSectionMarker>)>,
                 Without<SectionInactiveMarker>,
             )>()
             .iter(world)
@@ -2320,10 +2419,10 @@ mod walk {
             .collect();
         assert!(
             !computers.is_empty(),
-            "station hire: the escort carries a flight computer to lose"
+            "station hire: the escort carries a flight computer or thruster to lose"
         );
         info!(
-            "station hire: {} flight computers of the escort take exact damage",
+            "station hire: {} flight computers and thrusters of the escort take exact damage",
             computers.len()
         );
         for (section, amount) in computers {
@@ -2551,7 +2650,15 @@ mod walk {
             .until(player_docked())
             .deadline(SESSION_SECS)
             .add()
-            .step("station hire: assert the escorts for hire")
+            .step("station hire: stand the station's miners by")
+            .on_enter(stand_the_miners_by)
+            .until(frames(1))
+            .add()
+            .step("station hire: wait for the station's workers to be for hire")
+            .until(when(|world| hire_hulls(world).len() >= HIRES_WANTED))
+            .deadline(SESSION_SECS)
+            .add()
+            .step("station hire: assert the workers for hire")
             .on_enter(assert_the_offers)
             .add()
             .step("station hire: set the fixture and record the balances")

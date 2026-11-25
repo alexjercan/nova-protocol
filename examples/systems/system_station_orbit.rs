@@ -239,7 +239,6 @@ fn offer_the_tenders(add: On<Add<StationMarker>>, mut commands: Commands) {
         .map(|n| {
             PendingParkedHull::Offer(Box::new(StationHullOffer {
                 name: format!("Tender {n}"),
-                terms: HullOfferType::Sale,
                 design: docking_pair::tender(),
             }))
         })

@@ -358,6 +358,7 @@ mod tests {
     use nova_gameplay::{
         prelude::{
             AssetRef, JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
+            StationEconomyRule,
         },
         test_support::test_items,
     };
@@ -404,6 +405,9 @@ mod tests {
             jobs: JobOfferRule {
                 offer_seconds: 1_200.0,
                 escort_offer_seconds: 3_600.0,
+            },
+            stations: StationEconomyRule {
+                patrol_shift_seconds: 3_600.0,
             },
             clusters: vec![],
             roles: vec![],

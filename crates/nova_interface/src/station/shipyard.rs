@@ -232,7 +232,6 @@ pub(crate) fn update_station_hull_list(
                     let (name, terms, design) = q_hulls.get(hull).ok()?;
                     Some((hull, name, *terms, design))
                 })
-                .filter(|(_, _, terms, _)| !matches!(terms, ParkedHullType::Hire { .. }))
                 .enumerate()
                 .map(|(index, (hull, name, terms, design))| {
                     let length = hull_length_text(&design.0);
@@ -267,7 +266,6 @@ pub(crate) fn update_station_hull_list(
                             label: "Board",
                             gate: VerbGate::Ready,
                         },
-                        ParkedHullType::Hire { .. } => unreachable!("hires are filtered out above"),
                     }
                 })
                 .collect();
@@ -419,7 +417,6 @@ pub(crate) fn apply_station_hull_buy_commands(
             });
         }
         ParkedHullType::Owned => {}
-        ParkedHullType::Hire { .. } => panic!("buy: {name} is an escort for hire, not for sale"),
     }
     commands.trigger(HullBuyRequest {
         entity: resolved.player,

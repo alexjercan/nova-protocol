@@ -30,11 +30,11 @@
 //! | - | - | - |
 //! | 1 | `outcome: a station holds its hulls for sale at sale spots` | the station holds one hull for sale per docking port but two, each undocked at its own sale spot in the station's frame and inert: no driver, Neutral, not lootable; every port stays free |
 //! | 2 | `outcome: a buy hands the player the hull at its spot and leaves the old one docked` | the player's design is the bought hull's, every section live, its hold empty, undocked within a cell of the hull's spot; the old ship is parked as the player's own (`Owned`, `OwnedShipMarker`), docked, with its design and the hold it had; the player paid the full price and the station took it, both as `ShipBuy`; `OnShipBought` fired once; storage did not change and nothing was stored |
-//! | 3 | `outcome: the retired record holds the parked hulls` | the cell is not live and the station's record lists every parked hull and escort for hire by name and listing, each hull for sale at its spot, the old ship with its sections and its hold |
-//! | 4 | `outcome: the thawed station parks the same hulls` | the thawed station lists the same hulls and escorts for hire in the same order, each hull for sale undocked at the same spot, the owned one docked, only the owned ones the player's, the old ship with its hold |
+//! | 3 | `outcome: the retired record holds the parked hulls` | the cell is not live and the station's record lists every parked hull by name and listing, each hull for sale at its spot, the old ship with its sections and its hold |
+//! | 4 | `outcome: the thawed station parks the same hulls` | the thawed station lists the same hulls in the same order, each hull for sale undocked at the same spot, the owned one docked, only the owned ones the player's, the old ship with its hold |
 //! | 5 | `outcome: a board hands the player the old ship back for free` | the Station pane lists the old ship with Board; after the board the player's design and hold are the old ship's, docked with the station through a new connection, the hull it flew is parked as the player's own, neither balance moved and no buy was reported |
-//! | 6 | `outcome: the leave save holds the player's hull and the parked hulls` | the saved player carries the old ship's sections and none the bought hull adds; the saved station lists the same parked hulls, each hull for sale at its spot, and escorts for hire |
-//! | 7 | `outcome: a loaded world gives back the player's hull and the parked hulls` | after Load the player's live sections and hold are the old ship's, and the station lists the same parked hulls, each hull for sale at its spot, and escorts for hire |
+//! | 6 | `outcome: the leave save holds the player's hull and the parked hulls` | the saved player carries the old ship's sections and none the bought hull adds; the saved station lists the same parked hulls, each hull for sale at its spot |
+//! | 7 | `outcome: a loaded world gives back the player's hull and the parked hulls` | after Load the player's live sections and hold are the old ship's, and the station lists the same parked hulls, each hull for sale at its spot |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -111,8 +111,8 @@ mod walk {
     };
 
     use avian3d::prelude::{
-        AngularVelocity, Collider, ColliderTransform, LinearVelocity, Position, RigidBodyColliders,
-        Rotation, Sensor, SpatialQuery, SpatialQueryFilter,
+        AngularVelocity, Collider, ColliderOf, ColliderTransform, LinearVelocity, Position,
+        RigidBodyColliders, Rotation, Sensor, SpatialQuery, SpatialQueryFilter,
     };
     use bevy::ecs::system::SystemState;
     use nova_protocol::{
@@ -382,36 +382,12 @@ mod walk {
             })
     }
 
-    /// Every hull `station` lists, in park order: the docked hulls and the
-    /// escorts for hire coasting beside it.
-    fn listed_hulls(world: &World, station: Entity) -> Vec<Entity> {
-        world
-            .get::<ParkedHulls>(station)
-            .map_or_else(Vec::new, |parked| parked.iter().collect())
-    }
-
     /// The hulls of `station` for sale or owned, in park order: the Station
     /// pane's hull rows.
     fn parked_hulls(world: &World, station: Entity) -> Vec<Entity> {
-        listed_hulls(world, station)
-            .into_iter()
-            .filter(|hull| {
-                !matches!(
-                    world.get::<ParkedHullType>(*hull),
-                    Some(ParkedHullType::Hire { .. })
-                )
-            })
-            .collect()
-    }
-
-    /// The names of the escorts for hire coasting beside `station`.
-    fn hire_names(world: &World, station: Entity) -> Vec<String> {
-        listed_hulls(world, station)
-            .into_iter()
-            .map(|hull| parked_view(world, hull))
-            .filter(|view| matches!(view.terms, ParkedHullType::Hire { .. }))
-            .map(|view| view.name)
-            .collect()
+        world
+            .get::<ParkedHulls>(station)
+            .map_or_else(Vec::new, |parked| parked.iter().collect())
     }
 
     fn parked_view(world: &World, hull: Entity) -> ParkedView {
@@ -429,10 +405,9 @@ mod walk {
         }
     }
 
-    /// Every hull `station` lists, escorts for hire included, as the walk
-    /// compares them.
+    /// Every hull `station` lists, as the walk compares them.
     fn parked_views(world: &World, station: Entity) -> Vec<ParkedView> {
-        listed_hulls(world, station)
+        parked_hulls(world, station)
             .into_iter()
             .map(|hull| parked_view(world, hull))
             .collect()
@@ -801,7 +776,16 @@ mod walk {
                 );
                 return (at, turn);
             }
-            refused.push((port, hits.len()));
+            let bodies: Vec<String> = hits
+                .iter()
+                .map(|hit| {
+                    let body = world.get::<ColliderOf>(*hit).map_or(*hit, |of| of.body);
+                    world
+                        .get::<Name>(body)
+                        .map_or_else(|| format!("{body:?}"), |name| format!("{name} ({body:?})"))
+                })
+                .collect();
+            refused.push((port, bodies));
         }
         panic!("station buy: every free port's berth meets another body: {refused:?}");
     }
@@ -1009,7 +993,6 @@ mod walk {
             .filter_map(|hull| parked_view(world, *hull).spot)
             .map(|spot| (spot * 10.0).to_array())
             .collect();
-        let hires = hire_names(world, station);
         world.resource_mut::<BuyWatch>().ports = ports;
         nova_probe::probe_marker(
             world,
@@ -1019,13 +1002,9 @@ mod walk {
                 "ports": ports,
                 "parked": names,
                 "spots_m": spots,
-                "hires": hires,
             }),
         );
-        info!(
-            "station buy: {ports} ports, {free} free, for sale {names:?} at spots {spots:?} m, \
-             escorts for hire {hires:?}"
-        );
+        info!("station buy: {ports} ports, {free} free, for sale {names:?} at spots {spots:?} m");
     }
 
     /// The facts before buying or boarding the parked hull `hull`, and aim
@@ -1046,9 +1025,6 @@ mod walk {
                 .expect("the price fits")
             }
             ParkedHullType::Owned => 0,
-            ParkedHullType::Hire { .. } => {
-                panic!("station buy: '{}' is for hire, not for sale", view.name)
-            }
         };
         let action = if view.terms == ParkedHullType::Owned {
             "Board"

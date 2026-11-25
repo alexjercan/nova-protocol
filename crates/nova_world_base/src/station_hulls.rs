@@ -12,17 +12,14 @@
 //! so the generator's size ceiling tiers the catalogue: a station near the
 //! origin sells small hulls only.
 //!
-//! After the hulls for sale come [`STATION_ESCORTS`] escorts for hire, a
-//! seeded count: each is a fighting role the advancement can build
-//! (scavenger, armored), cycled from a seeded start. A civilization that
-//! builds no fighting role hires none. Each escort keeps its roster slot, so
-//! its id does not move when an earlier one is hired.
+//! A station hires out no hull of its own: its escorts for hire are its
+//! workers (`crate::station_fleet`).
 //!
 //! FAIL LOUD. A layout that fails fails the sector, as a planned hull's does.
 
 use nova_gameplay::prelude::{Fnv32, SeedStream, ShipRoleType, ShipSizeType};
 use nova_scenario::prelude::StationHullOffer;
-use nova_ship::prelude::{HullOfferType, STATION_PORT_SURPLUS};
+use nova_ship::prelude::STATION_PORT_SURPLUS;
 
 use crate::{
     civilizations::Civilization,
@@ -32,10 +29,6 @@ use crate::{
     },
     ship_parts::ShipPartSnapshot,
 };
-
-/// The fewest and the most escorts one station hires out, both included,
-/// when its civilization builds a fighting role.
-pub(crate) const STATION_ESCORTS: (usize, usize) = (1, 3);
 
 /// The seed of one `aspect` of slot `slot` of the station `station`.
 fn hull_key(seed: u32, station: &str, aspect: &[u8], slot: usize) -> u32 {
@@ -48,13 +41,12 @@ fn hull_key(seed: u32, station: &str, aspect: &[u8], slot: usize) -> u32 {
         .finish()
 }
 
-/// One catalogue entry as laid out: its name, terms, role and layout.
-pub(crate) type StationHullLayout = (String, HullOfferType, ShipRoleType, ShipLayout);
+/// One catalogue entry as laid out: its name, role and layout.
+pub(crate) type StationHullLayout = (String, ShipRoleType, ShipLayout);
 
 /// Lay out the catalogue of the living station `station` (its scenario id)
 /// that `civilization` keeps, in the world of `seed`, `sales` hulls for
-/// sale: each hull's name, terms and layout, in list order, the hulls for
-/// sale first.
+/// sale: each hull's name, role and layout, in list order.
 ///
 /// # Errors
 ///
@@ -89,31 +81,12 @@ pub(crate) fn station_hull_layouts(
             let mark = slot / roles.len() + 1;
             Ok((
                 format!("{civilization_name} {} Mk {mark}", role.label()),
-                HullOfferType::Sale,
                 role,
                 layout(b"hull", slot, role)?,
             ))
         },
     );
-    let armed: Vec<ShipRoleType> = roles
-        .iter()
-        .copied()
-        .filter(|role| matches!(role, ShipRoleType::Scavenger | ShipRoleType::Armored))
-        .collect();
-    let escorts = seeded_roster(
-        hull_key(seed, station, b"escort_plan", 0),
-        STATION_ESCORTS,
-        &armed,
-    )
-    .map(|(slot, role)| {
-        Ok((
-            format!("{civilization_name} {} escort {}", role.label(), slot + 1),
-            HullOfferType::Hire { slot: slot as u32 },
-            role,
-            layout(b"escort", slot, role)?,
-        ))
-    });
-    sales.chain(escorts).collect()
+    sales.collect()
 }
 
 /// The slots of a roster drawn from `key`: a count in `bounds` and a start in
@@ -161,9 +134,8 @@ pub fn station_hulls(
     Ok(
         station_hull_layouts(parts, seed, station, civilization, sales)?
             .into_iter()
-            .map(|(name, terms, _, layout)| StationHullOffer {
+            .map(|(name, _, layout)| StationHullOffer {
                 name,
-                terms,
                 design: layout.design,
             })
             .collect(),
@@ -214,16 +186,13 @@ mod tests {
                             PORTS - STATION_PORT_SURPLUS,
                         )
                         .unwrap_or_else(|failure| panic!("seed {seed}: {failure}"));
-                        let sales = hulls
-                            .iter()
-                            .filter(|(_, terms, _, _)| *terms == HullOfferType::Sale)
-                            .count();
                         assert_eq!(
-                            sales,
+                            hulls.len(),
                             PORTS - STATION_PORT_SURPLUS,
-                            "seed {seed}: {sales} hulls for sale"
+                            "seed {seed}: {} hulls for sale",
+                            hulls.len()
                         );
-                        for (name, _, _, layout) in &hulls {
+                        for (name, _, layout) in &hulls {
                             assert!(
                                 layout.clearance < medium,
                                 "seed {seed}: '{name}' at advancement {:.3} reaches {:?}, past \
@@ -250,7 +219,7 @@ mod tests {
                                 .collect::<Vec<_>>(),
                             hulls
                                 .iter()
-                                .map(|(name, _, _, _)| name.as_str())
+                                .map(|(name, _, _)| name.as_str())
                                 .collect::<Vec<_>>()
                         );
                     }
@@ -260,86 +229,6 @@ mod tests {
         assert!(
             stations >= 4,
             "the sweep saw {stations} first-ring stations"
-        );
-    }
-
-    /// A living station's escorts for hire follow its hulls for sale: one to
-    /// three fighting roles in roster-slot order, none where the civilization
-    /// builds no fighting role, and the same roster for the same seed and
-    /// station.
-    #[test]
-    fn a_station_hires_out_armed_escorts_after_its_sales_and_the_same_roster_for_a_seed() {
-        let parts = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
-        let mut hiring = 0;
-        for seed in 0..4 {
-            let field = CivilizationField::new(seed);
-            for x in -2..=2 {
-                for y in -1..=1 {
-                    for z in -1..=1 {
-                        let civilization = field.civilization([x, y, z]);
-                        if civilization.status != CivilizationStatusType::Living {
-                            continue;
-                        }
-                        let station = format!("sweep_{x}_{y}_{z}_station");
-                        let hulls = station_hull_layouts(
-                            &parts,
-                            seed,
-                            &station,
-                            &civilization,
-                            PORTS - STATION_PORT_SURPLUS,
-                        )
-                        .unwrap_or_else(|failure| panic!("seed {seed}: {failure}"));
-                        let first_hire = hulls
-                            .iter()
-                            .position(|(_, terms, _, _)| *terms != HullOfferType::Sale)
-                            .unwrap_or(hulls.len());
-                        let escorts = &hulls[first_hire..];
-                        let armed = parts
-                            .eligible_roles(civilization.id, civilization.advancement)
-                            .into_iter()
-                            .any(|role| {
-                                matches!(role, ShipRoleType::Scavenger | ShipRoleType::Armored)
-                            });
-                        if armed {
-                            hiring += 1;
-                            assert!(
-                                (STATION_ESCORTS.0..=STATION_ESCORTS.1).contains(&escorts.len()),
-                                "seed {seed}: '{station}' hires out {} escorts",
-                                escorts.len()
-                            );
-                        } else {
-                            assert!(escorts.is_empty(), "seed {seed}: '{station}' unarmed");
-                        }
-                        for (slot, (name, terms, role, _)) in escorts.iter().enumerate() {
-                            assert_eq!(
-                                *terms,
-                                HullOfferType::Hire { slot: slot as u32 },
-                                "seed {seed}: '{name}' is out of slot order"
-                            );
-                            assert!(
-                                matches!(role, ShipRoleType::Scavenger | ShipRoleType::Armored),
-                                "seed {seed}: escort '{name}' is a {role:?}"
-                            );
-                        }
-                        assert_eq!(
-                            format!(
-                                "{:?}",
-                                station_hulls(&parts, seed, &station, &civilization, PORTS)
-                            ),
-                            format!(
-                                "{:?}",
-                                station_hulls(&parts, seed, &station, &civilization, PORTS)
-                            ),
-                            "seed {seed}: the roster of '{station}' moved"
-                        );
-                    }
-                }
-            }
-        }
-        assert!(
-            hiring >= 4,
-            "the sweep saw {hiring} stations hiring escorts"
         );
     }
 }

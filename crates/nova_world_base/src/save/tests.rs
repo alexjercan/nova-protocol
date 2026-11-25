@@ -47,9 +47,9 @@ use nova_ship::prelude::{
     CombatLock, ComponentLock, ComponentLockMode, DamageSparkMarker, DamageSparks,
     DamageSparksPlugin, DestroySound, DockedHelmType, DockedPort, DockedShip, DockingConnection,
     DockingSectionConfig, FrozenRound, FrozenTorpedo, HullSectionConfig, LockFocus, LockSignature,
-    NeutralizedBrakeType, OrbitPlan, ParkedHull, ParkedHullType, RcsBudget, RoundSourceType,
-    SavedJointFrame, SavedTorpedoTarget, SectionAnimations, SectionBuildConfig, SectionConfig,
-    SectionKind, SectionReload, SectionReloadConfig, SensorContacts, ShipWreckFragmentMarker,
+    NeutralizedBrakeType, OrbitPlan, RcsBudget, RoundSourceType, SavedJointFrame,
+    SavedTorpedoTarget, SectionAnimations, SectionBuildConfig, SectionConfig, SectionKind,
+    SectionReload, SectionReloadConfig, SensorContacts, ShipWreckFragmentMarker,
     SpaceshipCameraController, SpaceshipCameraInputMarker, SpaceshipCameraNormalInputMarker,
     SpaceshipTargetingPlugin, SpaceshipTargetingSystems, StationPdcReserve, StationPost,
     SuspendedSectionAmmo, TorpedoArming, TorpedoControllerMarker, TorpedoSectionConfig,
@@ -6077,116 +6077,6 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
         .collect();
     assert_eq!(reserves, [depleted], "the reserve opens as it froze");
     drop(lock);
-}
-
-/// A thawed escort for hire takes its saved `motion`, so a non-finite one
-/// in a generated station's parked record is a reading no session wrote. The
-/// record is frozen by the production `freeze_station`; the clean save opens,
-/// and the same save with the escort's linear motion edited to NaN is
-/// refused on open, naming the escort and its station, and leaves the folder
-/// as it was.
-#[test]
-fn a_world_whose_parked_escort_moves_non_finite_is_refused_on_open() {
-    let root = tempfile::tempdir().unwrap();
-    let (folder, lock) = create_world(root.path(), "Escorts").unwrap();
-    drop(lock);
-    let east = SectorCoord::new(1, 0, 0);
-    let id = GeneratedBodyId::new(east, "cluster_1_0_0_station", 0).to_string();
-    let mut world = World::new();
-    let ship_parts = || {
-        (
-            spaceship_scenario_object(SpaceshipConfig::default()),
-            ShipInventory::default(),
-            DamageMarks::default(),
-            RcsBudget::default(),
-        )
-    };
-    let station = world
-        .spawn((
-            ship_parts(),
-            StationMarker,
-            StationPost::Fixed {
-                position: Vec3::ZERO,
-            },
-            StationServices(Vec::new()),
-            StationBuilds(Vec::new()),
-            StationAdvancement(0.0),
-            StationKeptPort("port".to_string()),
-            StationStorage::new(0),
-            StationPdcReserve::full(),
-        ))
-        .id();
-    world.spawn((
-        ship_parts(),
-        Name::new("Escort A"),
-        Transform::from_xyz(0.0, 12.0, 0.0),
-        ParkedHull(station),
-        ParkedHullType::Hire { slot: 1 },
-    ));
-    let frozen = freeze_station(&world, station).expect("a parked escort is settled");
-    let [escort] = frozen.parked() else {
-        panic!("the station froze one parked hull: {:?}", frozen.parked());
-    };
-    assert_eq!(escort.terms(), ParkedHullType::Hire { slot: 1 });
-    assert_eq!(escort.motion(), (Vec3::ZERO, Vec3::ZERO));
-    let saved = |generation: u64| WorldSaveState {
-        sectors: ledger_holding(
-            east,
-            Some(&id),
-            &FrozenBodyType::Station(Box::new(frozen.clone()), Vec::new()),
-        ),
-        ..state(generation, 750)
-    };
-    let open = || {
-        open_world(
-            root.path(),
-            "escorts",
-            &catalog(7),
-            &roles(),
-            &items(),
-            &scenarios(),
-            &designs(),
-            &profiles(),
-            &recipes(),
-            &GameConsumables::default(),
-            &GameEncounters::default(),
-        )
-        .map(|_| ())
-    };
-
-    write_world(&folder, &header("Escorts", 1), &saved(1)).unwrap();
-    assert_eq!(open(), Ok(()), "the escort's frozen motion opens");
-
-    write_world(&folder, &header("Escorts", 2), &saved(2)).unwrap();
-    let path = root.path().join("escorts/state.2.ron");
-    let text = std::fs::read_to_string(&path).unwrap();
-    let motion = |linear: Vec3| ron::to_string(&(linear, Vec3::ZERO)).unwrap();
-    let record = |linear: Vec3| format!("motion:{},terms:Hire(slot:1)", motion(linear));
-    assert_eq!(
-        text.matches(&record(Vec3::ZERO)).count(),
-        1,
-        "the escort's motion is written once"
-    );
-    let edited = text.replace(&record(Vec3::ZERO), &record(Vec3::new(f32::NAN, 0.0, 0.0)));
-    std::fs::write(&path, edited).unwrap();
-    let bytes = || -> Vec<(String, Vec<u8>)> {
-        let folder = root.path().join("escorts");
-        files(&folder)
-            .into_iter()
-            .map(|name| {
-                let bytes = std::fs::read(folder.join(&name)).unwrap();
-                (name, bytes)
-            })
-            .collect()
-    };
-    let before = bytes();
-    let refusal = Err(WorldRefusal::Unreadable(format!(
-        "state.2.ron: 'Escort A' parked at '{id}' moves at [NaN, 0, 0] turning [0, 0, 0], which \
-         no session wrote"
-    )));
-    assert_eq!(open(), refusal, "a non-finite escort motion");
-    assert_eq!(bytes(), before, "the refused open changed no save file");
-    assert_eq!(open(), refusal, "the refused open released the folder");
 }
 
 /// A saved repair job or rescue call that names a section the ship's

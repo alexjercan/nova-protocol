@@ -95,7 +95,7 @@ pub(crate) fn sync_hull_previews(
     let listed: Vec<Entity> = q_hull_rows
         .iter()
         .flat_map(StationHullRows::hulls)
-        .chain(q_escort_rows.iter().flat_map(StationEscortRows::hulls))
+        .chain(q_escort_rows.iter().flat_map(StationEscortRows::workers))
         .collect();
     let before = previews.0.len();
     previews.0.retain(|preview| {

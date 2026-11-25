@@ -41,7 +41,7 @@ mod open_world_stage;
 
 use std::sync::Arc;
 
-use bevy::prelude::*;
+use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use clap::Parser;
 use nova_protocol::{
     nova_debug::harness::{AutopilotPlugin, Predicate},
@@ -76,7 +76,7 @@ const ROLE: &str = "industrial";
 /// Hulls for sale the station must park: the figure shows one card.
 const SALES: usize = 1;
 
-/// Escorts for hire the station must offer: the hire takes the first, and
+/// Workers for hire the station must offer: the hire takes the first, and
 /// the list only shows while one is left.
 const HIRES: usize = 2;
 
@@ -186,21 +186,25 @@ fn set_the_balance(world: &mut World) {
     info!("station pane: fixture sets the balance to {FIXTURE_CREDITS} cr");
 }
 
-/// The parked hulls of `station` on `terms`, in the order the station
-/// parks them, which is the order the Station pane lists them in.
-fn parked_of(world: &World, station: Entity, sale: bool) -> Vec<Entity> {
+/// The hulls for sale `station` parks, in the order the Station pane lists
+/// them.
+fn for_sale(world: &World, station: Entity) -> Vec<Entity> {
     world
         .get::<ParkedHulls>(station)
         .map_or_else(Vec::new, |parked| {
             parked
                 .iter()
-                .filter(|hull| match world.get::<ParkedHullType>(*hull) {
-                    Some(ParkedHullType::Sale) => sale,
-                    Some(ParkedHullType::Hire { .. }) => !sale,
-                    Some(ParkedHullType::Owned) | None => false,
-                })
+                .filter(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Sale))
                 .collect()
         })
+}
+
+/// The workers `station` hires out, in the order the Station pane lists
+/// them.
+fn for_hire(world: &mut World, station: Entity) -> Vec<Entity> {
+    world
+        .run_system_once(move |workers: StationWorkersForHire| workers.of(station))
+        .expect("station pane: the hire list reads the world")
 }
 
 /// Assert the docked station is the figure's subject before the hire, and
@@ -225,8 +229,8 @@ fn assert_the_station(world: &mut World) {
         "station pane: the player moved '{}' before the shot",
         civ.name()
     );
-    let sale = parked_of(world, station, true);
-    let hires = parked_of(world, station, false);
+    let sale = for_sale(world, station);
+    let hires = for_hire(world, station);
     assert_eq!(
         sale.len(),
         SALES,
@@ -235,15 +239,15 @@ fn assert_the_station(world: &mut World) {
     );
     assert!(
         hires.len() >= HIRES,
-        "station pane: {} escort(s) for hire, not {HIRES}",
+        "station pane: {} worker(s) for hire, not {HIRES}",
         hires.len()
     );
     let name = world
         .get::<Name>(hires[0])
-        .expect("station pane: an escort for hire is named")
+        .expect("station pane: a worker for hire is named")
         .to_string();
     info!(
-        "station pane: '{}' of seeded Ally '{}', {} hull(s) for sale, {} escort(s) for hire; \
+        "station pane: '{}' of seeded Ally '{}', {} hull(s) for sale, {} worker(s) for hire; \
          hiring '{name}'",
         world
             .get::<Name>(station)

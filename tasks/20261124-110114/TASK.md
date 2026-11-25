@@ -139,3 +139,103 @@ directions. Pairs with the owned station task `20261124-110113`.
   not this change; owner is the berth search against the parked hulls.
 - Open problem: the `SANDBOX_SEED` doc comment in `station_fleet_sandbox`
   still says seed 10 overran; seed 10 now passes.
+
+## Slice 2b build (2026-11-25)
+- Trade: `drive_worker_runs`
+  (`crates/nova_world_base/src/station_fleet.rs:196`) flies one trip per
+  run. Docked home: hand in the balance (`hand_in`, :569), then load the
+  station's surplus that the best market in reach takes (`plan_trip`,
+  :654). Undocked with cargo: Dock at that market. Docked there: sell into
+  `market_demand` at its price, once a stay (`sell`, :720). Then home.
+  Empty and broke with no trip: no order, the crew flies its own patrol
+  beside the station, and it looks again after `WORKER_RETRY`.
+- KEEP shortfall seam: `TODO(20261124-110114)` at the end of `sell`
+  (:775). Slice 3 buys the home station's shortfall there.
+- Repeat seam: `next_run_starts` (:110) returns true for every run. Slice 3
+  gates it on the job fee and the station's Repeat.
+- `TRADE_REACH` is 100 km (:104). A civilization's stations stand on
+  nearby 50 km lattice nodes with up to 10 km jitter per axis: an axis
+  neighbour is 30-70 km off, a face diagonal up to about 101 km. 75 km
+  missed a real 77 km pair. Civilizations stand at least 160 km apart, so
+  a market is always a station of the trader's own civilization.
+- Station geography: a living civilization keeps 1 + floor(2a) stations
+  (`station_count`, `crates/nova_world_base/src/sector_stations.rs:116`),
+  and advancement reaches 0.5 only about 1,750 km out. Near the start
+  every civilization keeps one station, so traders near the start find no
+  trip and wait. Seed 10: one station within +-176 km; the nearest
+  two-station civilization is [1, 8, 2], 1,749 km out.
+- Demand: `market_demand` (`crates/nova_gameplay/src/station_fleet.rs:240`)
+  is a stock cap, floor(target x glut_share) - stock, not a rate. The
+  design's 200 units/h per market maps to how fast the market's stock falls
+  back under that cap: visitor and player buys, and restock drift only at
+  thaw. Live stock does not drift, so a market a trader filled buys again
+  only after it sells stock.
+- Patrol: undocked, no order, so the crew flies the planned loop round the
+  station. The shift counts from the first undocked frame; after
+  `patrol_shift_seconds` of play (base 3600) it docks home (:493), and
+  after the dwell a new shift starts. `PriceTable.stations` is required;
+  lint refuses a value that is not finite and above 0.
+- Hire migration: escort slots are gone (`station_hulls.rs`,
+  `parked_hulls.rs`, `clusters.rs`). Workers for hire are a station's own
+  workers that stand by: docked there, or flying no order within
+  `HIRE_REACH` (8 km), with an empty hold and balance
+  (`StationWorkersForHire`, `crates/nova_ship/src/sections/escort_hire.rs:85`).
+  The price is 3/2 of the hull price (`ESCORT_HIRE_FACTOR`, :25). A hire
+  freezes the worker and spawns it again where it stood, off the roster,
+  under its own id (`crates/nova_scenario/src/objects/fleet.rs:185`). No
+  escort coasts beside the station, so none crosses a port corridor.
+- B0001: `apply_station_escort_hire_commands` read worker balances and
+  wrote the payment in two queries. They are one `ParamSet`
+  (`crates/nova_interface/src/station/escorts.rs`); the test
+  `the_escort_hire_handler_reads_the_hire_list_and_pays_without_a_conflict`
+  initializes the system.
+- Freeze, thaw, save: only the assignment, hold and balance persist. A
+  thawed or loaded worker derives its leg again from them. A trader may
+  freeze in its market's cell (`check_saved_assignments`,
+  `crates/nova_world_base/src/save/mod.rs:934`).
+- Tests: `a_trader_loads_its_station_surplus_and_sells_it_at_a_market`,
+  `a_trader_with_no_surplus_takes_no_order`,
+  `a_patrol_shift_ends_after_the_patrol_shift_seconds_and_a_new_one_starts`
+  (`station_fleet.rs`),
+  `a_hire_takes_a_station_worker_into_the_fleet_and_off_its_roster`
+  (`crates/nova_scenario/src/tests/station_hires.rs`). Filtered runs pass:
+  `nova_world_base` station_fleet+save (76), `nova_scenario`
+  station_hires+station_sales+fleet (2), `nova_interface` station (23),
+  `nova_ship` escort_hire+hull_buy (14), `nova_world` frozen (16). Content
+  lint: 0 errors, 0 warnings.
+- Live, lavapipe, `NOVA_AUTOPILOT=1`, sandboxed XDG:
+  - `system_station_hire` PASS (462 s, cycle complete). The walk now
+    wants 2 workers; the seed 10 station near the origin keeps a miner and
+    a trader (its civilization builds no patrol hull yet). The walk turns
+    the miner into a trader with an empty hold first (disclosed fixture):
+    a miner out on its run is never for hire. The kill damages every
+    flight computer and thruster: a lost computer neutralizes only an
+    armed hull, and hired miners and traders are unarmed.
+  - `system_station_buy` PASS (219 s), both berths found. The HEAD failure
+    at `berth and dock again` is not reproduced in this tree. Likely
+    cause: the escorts for hire that coasted beside the station, which
+    this slice deletes. Not verified at HEAD (no worktree).
+  - `station_trade_sandbox`: FAIL, no `frames/trader.jpg`. Two runs jumped
+    1,749 km to civilization [1, 8, 2] and landed the fixture (4020
+    PdcRound, keeping 4000; the market buys 8000). In both, a station
+    visitor armed its DOCK approach to the home station first (594 u out)
+    and never docked; the trader held about 1 km off at 0 m/s with its
+    Dock order live, behind the station's turn. Both runs log repeated
+    contacts between hulls at the station (up to 8,483 damage in one
+    tick; a docking port and a parked hull for sale lost in the second
+    run). The second run ran to the 2400 s harness deadline.
+- Open problem: positions far from the origin. At 1,749 km a position is
+  near 190,000 engine units, one f32 step about 0.016 units. Unproven
+  cause of the stall and the contacts above: a slow DOCK close and resting
+  contacts cannot resolve at that step. A world origin that moves with the
+  player, or two-station civilizations nearer the origin, would unblock
+  the live trade proof.
+- Pre-existing failure: `nova_probe_cli` test `catalog_drift`
+  (`systems_ranges_assert_their_invariant_roster`) wants a roster for
+  `system_catalogue_keys`, which has none. Not this slice.
+- Done when: mining runs change station stock (2a, live). Trade runs
+  change stock in the ECS test only; no live proof. A bought station
+  handing its ships over is not built. `station_fleet_sandbox` shows a
+  miner at work. The task stays open.
+- Seams for slice 3: KEEP shortfall buy in `sell`; Repeat and job fee in
+  `next_run_starts`; trade only flies inside the window.

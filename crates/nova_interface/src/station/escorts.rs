@@ -1,8 +1,8 @@
 //! The Station pane's "Escorts for hire" list and the Hire action.
 //!
-//! While the ship is docked at a living station that offers Refit and hires
-//! out escorts (hulls it holds listed [`ParkedHullType::Hire`], coasting
-//! beside it), the pane lists them under the hulls for sale. The block's
+//! While the ship is docked at a living station that offers Refit and has
+//! workers standing by ([`StationWorkersForHire`]: docked there, or flying
+//! no order close by), the pane lists them under the hulls for sale. The block's
 //! first row shows the fleet's slots, one box per [`FLEET_SIDES`] entry with
 //! the escort that holds it. Each escort is a card: its own model turning
 //! (`hull_preview`), its name, its length, its price and a Hire button,
@@ -17,7 +17,7 @@
 //! Touch this module when changing what the list shows or what Hire moves.
 
 use bevy::{prelude::*, ui_widgets::Activate};
-use nova_events::prelude::{CreditChangeCauseType, GeneratedBodyId};
+use nova_events::prelude::{CreditChangeCauseType, EntityId};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 use nova_ui::{
@@ -36,17 +36,16 @@ use crate::{
     ship::{ResolvedSite, StationSite},
 };
 
-/// A request to hire the docked station's escort for hire `hull`, raised by
-/// an "Escorts for hire" Hire button.
+/// A request to hire the docked station's worker `worker`, raised by an
+/// "Escorts for hire" Hire button.
 #[derive(Message, Clone, Debug)]
 pub struct EscortHireCommand {
-    /// The escort for hire: a [`ParkedHull`] of the docked station listed
-    /// [`ParkedHullType::Hire`].
-    pub hull: Entity,
+    /// The worker's ship root.
+    pub worker: Entity,
 }
 
 /// The escort list container, hidden while the refit gate does not hold or
-/// the docked station hires out no escort.
+/// the docked station has no worker for hire.
 #[derive(Component)]
 pub(crate) struct StationEscortList;
 
@@ -60,16 +59,16 @@ pub(crate) struct StationEscortRows {
 }
 
 impl StationEscortRows {
-    /// The escorts for hire the rows list, in list order.
-    pub(crate) fn hulls(&self) -> impl Iterator<Item = Entity> + '_ {
-        self.rows.iter().map(|row| row.hull)
+    /// The workers for hire the rows list, in list order.
+    pub(crate) fn workers(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.rows.iter().map(|row| row.worker)
     }
 }
 
-/// One escort for hire as the list shows it.
+/// One worker for hire as the list shows it.
 #[derive(Clone, Debug, PartialEq)]
 struct EscortRow {
-    hull: Entity,
+    worker: Entity,
     name: String,
     length: String,
     price_cr: u64,
@@ -97,18 +96,8 @@ fn escort_gate(refusal: Option<&EscortHireRefusalType>) -> VerbGate {
     }
 }
 
-/// The hulls the escort list reads: each hull a station holds, its name, how
-/// it is listed and its design.
-type HireQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static Name,
-        &'static ParkedHullType,
-        &'static ShipDesignSections,
-    ),
-    With<ParkedHull>,
->;
+/// The workers the escort list reads: each one's name and design.
+type HireQuery<'w, 's> = Query<'w, 's, (&'static Name, &'static ShipDesignSections)>;
 
 /// Each fleet slot in [`FLEET_SIDES`] order with the name of the escort of
 /// `player` that holds it.
@@ -230,7 +219,7 @@ fn spawn_fleet_row(list: &mut ChildSpawnerCommands, slots: &[Option<String>]) {
 }
 
 /// Show the escort list while the refit gate holds and the docked station
-/// hires out escorts, and respawn its rows when an offer, a price or a
+/// has workers for hire, and respawn its rows when an offer, a price or a
 /// refusal changes.
 #[expect(
     clippy::too_many_arguments,
@@ -240,7 +229,7 @@ pub(crate) fn update_station_escort_list(
     mut commands: Commands,
     items: Option<Res<GameItems>>,
     site: StationSite,
-    q_parked: Query<&ParkedHulls>,
+    for_hire: StationWorkersForHire,
     q_hires: HireQuery,
     q_credits: Query<&ShipCredits>,
     q_sides: Query<&Allegiance>,
@@ -264,23 +253,18 @@ pub(crate) fn update_station_escort_list(
     let mut rows = Vec::new();
     if let (Some(resolved), Some(items)) = (resolved, items) {
         slots = held_slots(resolved.player, &q_fleet);
-        let parked = resolved
-            .partner
-            .and_then(|(partner, ..)| q_parked.get(partner).ok());
-        if let Some(parked) = parked {
+        if let Some((partner, ..)) = resolved.partner {
             let held = held_sides(&slots);
-            rows = parked
-                .iter()
-                .filter_map(|hull| {
-                    let (name, terms, design) = q_hires.get(hull).ok()?;
-                    if !matches!(terms, ParkedHullType::Hire { .. }) {
-                        return None;
-                    }
+            rows = for_hire
+                .of(partner)
+                .into_iter()
+                .filter_map(|worker| {
+                    let (name, design) = q_hires.get(worker).ok()?;
                     let price_cr = escort_price_cr(&items, &design.0);
                     let refusal =
                         plan_offer(&resolved, price_cr, &held, &q_credits, &q_sides).err();
                     Some(EscortRow {
-                        hull,
+                        worker,
                         name: name.to_string(),
                         length: hull_length_text(&design.0),
                         price_cr,
@@ -311,12 +295,12 @@ pub(crate) fn update_station_escort_list(
         parent.spawn(offer_rows()).with_children(|cards| {
             for (index, row) in rows.iter().enumerate() {
                 cards.spawn(offer_cell()).with_children(|cell| {
-                    spawn_hull_card_head(cell, row.hull, &row.name, &row.length);
+                    spawn_hull_card_head(cell, row.worker, &row.name, &row.length);
                     spawn_card_foot(cell, &icons, Some((row.price_cr, row.short)), |verbs| {
                         spawn_hull_info_button(
                             verbs,
                             format!("EscortInfo-{index}"),
-                            row.hull,
+                            row.worker,
                             format!("{}  {}, {}", row.name, row.length, cr_text(row.price_cr)),
                         );
                         gated_verb(
@@ -325,7 +309,7 @@ pub(crate) fn update_station_escort_list(
                             ButtonSpec::control("Hire"),
                             row.gate.clone(),
                         )
-                        .observe(on_escort_hire_button(row.hull));
+                        .observe(on_escort_hire_button(row.worker));
                     });
                 });
             }
@@ -335,28 +319,27 @@ pub(crate) fn update_station_escort_list(
     shown.rows = rows;
 }
 
-/// Raise an [`EscortHireCommand`] for the escort for hire `hull` when its
-/// Hire button is clicked. The press is silent: the outcome plays the one
-/// cue.
+/// Raise an [`EscortHireCommand`] for the worker `worker` when its Hire
+/// button is clicked. The press is silent: the outcome plays the one cue.
 fn on_escort_hire_button(
-    hull: Entity,
+    worker: Entity,
 ) -> impl FnMut(On<Activate>, MessageWriter<EscortHireCommand>) {
     move |_activate, mut hires| {
-        hires.write(EscortHireCommand { hull });
+        hires.write(EscortHireCommand { worker });
     }
 }
 
 /// Apply [`EscortHireCommand`]s by the [`plan_escort_hire`] rule: charge the
 /// price with `EscortHire` credit changes on both sides, queue one
 /// `EscortHired` report, and raise the [`EscortHireRequest`] that spawns the
-/// escort. A refusal changes nothing and plays the deny cue.
+/// escort. A refusal changes nothing and plays the deny cue, and so does a
+/// worker the station no longer hires out: it left on its run since the
+/// list was built.
 ///
 /// # Panics
 ///
-/// On a hull that is not an escort for hire of the docked station, or a
-/// station with no generated id: the list only shows a Hire button for an
-/// escort for hire of a generated station. On an escort whose side is not
-/// one of [`FLEET_SIDES`].
+/// On a worker with no name or design: a generated ship carries both. On an
+/// escort whose side is not one of [`FLEET_SIDES`].
 #[expect(
     clippy::too_many_arguments,
     reason = "one system reading the hulls, the site, the fleet, the ids, the sides and both balances"
@@ -371,11 +354,14 @@ pub(crate) fn apply_station_escort_hire_commands(
     mut commands: Commands,
     items: Option<Res<GameItems>>,
     site: StationSite,
-    q_hires: Query<(&ParkedHull, &Name, &ParkedHullType, &ShipDesignSections)>,
-    q_ids: Query<&GeneratedBodyId>,
+    q_hires: HireQuery,
+    q_ids: Query<&EntityId>,
     q_sides: Query<&Allegiance>,
     q_fleet: Query<(&AIFollow, &Name), With<PlayerFleetMarker>>,
+    // The hire list reads a worker's balance; the payment writes the
+    // player's and the station's.
     mut q_credits: ParamSet<(
+        StationWorkersForHire,
         Query<&ShipCredits>,
         Query<(&mut ShipCredits, &mut ShipInventoryReports)>,
     )>,
@@ -396,22 +382,26 @@ pub(crate) fn apply_station_escort_hire_commands(
         runtime.cue.raise(ActionOutcomeType::Refused);
         return;
     };
-    let station_id = q_ids
-        .get(station)
-        .unwrap_or_else(|_| panic!("hire: docked station {station:?} has no generated id"));
-    let Ok((parked, name, &ParkedHullType::Hire { slot }, design)) = q_hires.get(command.hull)
-    else {
-        panic!("hire: {:?} is no escort for hire", command.hull);
-    };
-    assert_eq!(
-        parked.0, station,
-        "hire: escort {:?} is not held by the docked station {station:?}",
-        command.hull
-    );
+    if !q_credits.p0().includes(station, command.worker) {
+        debug!(
+            "nova_interface: refused: {:?} is no longer for hire",
+            command.worker
+        );
+        runtime.cue.raise(ActionOutcomeType::Refused);
+        return;
+    }
+    let (name, design) = q_hires
+        .get(command.worker)
+        .unwrap_or_else(|_| panic!("hire: worker {:?} has no name or design", command.worker));
     let name = name.to_string();
+    let escort = q_ids
+        .get(command.worker)
+        .unwrap_or_else(|_| panic!("hire: worker {:?} has no scenario id", command.worker))
+        .0
+        .clone();
     let held = held_sides(&held_slots(resolved.player, &q_fleet));
     let price = escort_price_cr(&items, &design.0);
-    let plan = match plan_offer(&resolved, price, &held, &q_credits.p0(), &q_sides) {
+    let plan = match plan_offer(&resolved, price, &held, &q_credits.p1(), &q_sides) {
         Ok(plan) => plan,
         Err(refusal) => {
             debug!("nova_interface: refused: {refusal:?}");
@@ -419,8 +409,7 @@ pub(crate) fn apply_station_escort_hire_commands(
             return;
         }
     };
-    let escort = escort_id(station_id, slot);
-    let mut q_credits = q_credits.p1();
+    let mut q_credits = q_credits.p2();
     let Ok([(mut own_cr, mut own_reports), (mut station_cr, mut station_reports)]) =
         q_credits.get_many_mut([resolved.player, station])
     else {
@@ -433,7 +422,7 @@ pub(crate) fn apply_station_escort_hire_commands(
         CreditChangeCauseType::EscortHire,
     );
     own_reports.0.push(ShipInventoryReport::EscortHired {
-        escort: escort.to_string(),
+        escort,
         hull: name.clone(),
         price_cr: plan.price_cr,
     });
@@ -441,8 +430,7 @@ pub(crate) fn apply_station_escort_hire_commands(
     commands.trigger(EscortHireRequest {
         entity: resolved.player,
         station,
-        hull: command.hull,
-        escort,
+        worker: command.worker,
         side: plan.side,
     });
 }

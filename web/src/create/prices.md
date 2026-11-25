@@ -85,6 +85,7 @@ for the full posting and renewal rule.
         ),
         restock: (recovery_seconds: 1800.0),
         jobs: (offer_seconds: 1200.0, escort_offer_seconds: 3600.0),
+        stations: (patrol_shift_seconds: 3600.0),
         clusters: [
             (cluster: AsteroidRich, category: Raw, factor: (ask: 0.6, bid: 0.6)),
         ],
@@ -103,6 +104,7 @@ Every field is required.
 | `scarcity` | scarcity rule | the stock curve, see below |
 | `restock` | `(recovery_seconds)` | the play seconds a thawed trader's stock takes to return to its target from none, see [How a trader restocks](#how-a-trader-restocks) |
 | `jobs` | `(offer_seconds, escort_offer_seconds)` | play seconds an unheld non-escort or escort offer stands before its slot posts a new one, see [How a job offer expires](#how-a-job-offer-expires) |
+| `stations` | `(patrol_shift_seconds)` | the play seconds a station's patrol flies its loop before it docks home, see [Ships](../../wiki/ships/) |
 | `clusters` | list of cluster rules | demand by cluster type: `cluster` is `AsteroidRich`, `RockOnly`, `PlanetHeavy` or `DerelictField`; `category` is an item category; `factor` is `(ask, bid)` |
 | `roles` | list of role rules | demand by civilization role: `role` is `Civilian`, `Industrial`, `Scavenger` or `Armored`; `category` and `factor` as above |
 
@@ -131,8 +133,9 @@ pack that:
   ask;
 - states a `starved` side below 1, a `glut` side above 1, or a `glut_share`
   of 1 or less;
-- states a `restock.recovery_seconds`, `jobs.offer_seconds` or
-  `jobs.escort_offer_seconds` that is not a finite number above 0;
+- states a `restock.recovery_seconds`, `jobs.offer_seconds`,
+  `jobs.escort_offer_seconds` or `stations.patrol_shift_seconds` that is not
+  a finite number above 0;
 - names one cluster type or one role with one category twice.
 
 With every factor's bid at most its ask, a trader's bid is never above its
@@ -149,6 +152,7 @@ ask.
 | restock recovery | 1800 s (30 min of play) |
 | non-escort offer window | 1200 s (20 min of play) |
 | escort offer window | 3600 s (60 min of play) |
+| patrol shift | 3600 s (60 min of play) |
 | `AsteroidRich` `Raw` | 0.6 |
 | `RockOnly` `Raw` | 0.8 |
 | `PlanetHeavy` `Raw` | 1.5 |

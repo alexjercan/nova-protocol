@@ -1,6 +1,6 @@
 //! The hulls a station holds: every hull it sells, waiting at a sale spot
-//! beside it; every ship the player owns and left there, docked at its
-//! ports; and every escort it hires out, coasting beside it.
+//! beside it, and every ship the player owns and left there, docked at its
+//! ports.
 //!
 //! A parked hull is a ship root of its own and inert: nobody drives it, it
 //! is Neutral, every capability is off and it is not lootable
@@ -15,20 +15,10 @@
 //! DOCK corridor for the largest hull that visits ([`StationVisitorHull`])
 //! and clear of the station; a thawed hull for sale at the spot it froze
 //! with; a thawed owned hull where it froze relative to the station, moving
-//! as the station moves; every new escort for hire on a line through the
-//! station past the sale spots ([`hire_offer_offsets`]) and every thawed one
-//! where it froze, moving as it froze relative to the station.
+//! as the station moves.
 //! [`hold_sale_spots`] keeps each hull for sale at its [`SaleSpot`] in the
 //! station root's frame every fixed tick, so it follows an orbiting station,
 //! and [`dock_parked_hulls`] docks each owned hull with the port it lies on.
-//!
-//! An escort for hire coasts: in a gravity well the line is the station's
-//! orbit, each escort on it ahead or behind with the station's speed, so it
-//! keeps its distance; in flat space the line is the station's +Y, which no
-//! generated station port faces (`generate_station` opens ports level). A
-//! thawed escort, in flat space or in a well, takes the pose and motion it
-//! froze with relative to the station, so a hire never moves the escorts it
-//! leaves.
 //!
 //! A hull for sale whose spot the check refuses ([`SaleSpotFailure`]), with
 //! no docking port, or whose design does not resolve, is a generator bug
@@ -47,7 +37,6 @@ use crate::objects::{
         prelude::{FrozenShip, SpaceshipConfig, SpaceshipController},
         spaceship_scenario_object, thaw_ship,
     },
-    station::station_well,
     station_hulls::prelude::StationHullOffer,
 };
 
@@ -64,21 +53,16 @@ pub mod prelude {
 /// pass them by waiting.
 const BERTH_FRAMES: u32 = 30;
 
-/// A parked hull frozen with its station: its name, where it lay and how it
-/// moved in the station root's frame (a hull for sale: its [`SaleSpot`], at
-/// rest in that frame), how it is listed and its ship record, already
-/// parked ([`FrozenShip::parked`]).
+/// A parked hull frozen with its station: its name, where it lay in the
+/// station root's frame (a hull for sale: its [`SaleSpot`]), how it is
+/// listed and its ship record, already parked ([`FrozenShip::parked`]). It
+/// moves with the station, so it keeps no motion of its own.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct FrozenParkedHull {
     name: String,
     pose: Transform,
-    /// Linear velocity net of the station's velocity and of its spin
-    /// carrying the hull about it, and angular velocity net of the station's
-    /// spin, both in the station root's frame, engine units. A thawed escort
-    /// for hire takes it back; a docked hull moves with the station.
-    motion: (Vec3, Vec3),
     terms: ParkedHullType,
     ship: FrozenShip,
 }
@@ -95,12 +79,6 @@ impl FrozenParkedHull {
         self.pose
     }
 
-    /// How the hull moved in the station root's frame: linear and angular
-    /// velocity net of the station's motion, engine units.
-    pub fn motion(&self) -> (Vec3, Vec3) {
-        self.motion
-    }
-
     /// How the hull is listed.
     pub fn terms(&self) -> ParkedHullType {
         self.terms
@@ -115,13 +93,11 @@ impl FrozenParkedHull {
 /// One hull a station has yet to park.
 #[derive(Clone, Debug)]
 pub enum PendingParkedHull {
-    /// A new offer: a hull for sale, at its sale spot ([`sale_spots`]), or
-    /// an escort for hire, coasting beside the station.
+    /// A new hull for sale, at its sale spot ([`sale_spots`]).
     Offer(Box<StationHullOffer>),
     /// A hull thawed with its station, where it froze relative to the
     /// station: a hull for sale held at that spot and an owned one docked,
-    /// each moving with the station, an escort for hire moving as it froze
-    /// relative to it.
+    /// each moving with the station.
     Frozen(Box<FrozenParkedHull>),
 }
 
@@ -143,9 +119,6 @@ pub struct ParkedHullsPlugin;
 
 impl Plugin for ParkedHullsPlugin {
     fn build(&self, app: &mut App) {
-        // The well match reads the gravity tunables; the gravity plugin owns
-        // the same resource and init_resource is idempotent.
-        app.init_resource::<GravitySettings>();
         app.add_systems(Update, (park_pending_hulls, dock_parked_hulls).chain());
         // In FixedUpdate, so avian's step in FixedPostUpdate carries each
         // hull for sale from its spot with its station.
@@ -168,18 +141,8 @@ fn body_pose(world: &World, entity: Entity) -> (Vec3, Quat) {
     }
 }
 
-/// A body's linear and angular velocity, zero before avian has seen it.
-fn body_motion(world: &World, entity: Entity) -> (Vec3, Vec3) {
-    let body = world.entity(entity);
-    (
-        body.get::<LinearVelocity>().copied().unwrap_or_default().0,
-        body.get::<AngularVelocity>().copied().unwrap_or_default().0,
-    )
-}
-
-/// Freeze every hull parked at `station`, each where it lies and how it
-/// moves in the station root's frame; a hull for sale at its [`SaleSpot`],
-/// at rest in that frame.
+/// Freeze every hull parked at `station`, each where it lies in the station
+/// root's frame; a hull for sale at its [`SaleSpot`].
 ///
 /// # Errors
 ///
@@ -205,7 +168,6 @@ pub fn freeze_parked_hulls(
     };
     let (at, turn) = body_pose(world, station);
     let inverse = turn.inverse();
-    let (velocity, spin) = body_motion(world, station);
     hulls
         .iter()
         .map(|hull| {
@@ -213,23 +175,15 @@ pub fn freeze_parked_hulls(
             let terms = *body.get::<ParkedHullType>().unwrap_or_else(|| {
                 panic!("freeze_parked_hulls: hull {hull} has no ParkedHullType")
             });
-            let (pose, motion) = if terms == ParkedHullType::Sale {
+            let pose = if terms == ParkedHullType::Sale {
                 let SaleSpot(spot) = *body.get::<SaleSpot>().unwrap_or_else(|| {
                     panic!("freeze_parked_hulls: hull for sale {hull} has no SaleSpot")
                 });
-                (spot, (Vec3::ZERO, Vec3::ZERO))
+                spot
             } else {
                 let (position, rotation) = body_pose(world, hull);
-                let (hull_velocity, hull_spin) = body_motion(world, hull);
-                let arm = position - at;
-                (
-                    Transform::from_translation(inverse * arm)
-                        .with_rotation((inverse * rotation).normalize()),
-                    (
-                        inverse * (hull_velocity - (velocity + spin.cross(arm))),
-                        inverse * (hull_spin - spin),
-                    ),
-                )
+                Transform::from_translation(inverse * (position - at))
+                    .with_rotation((inverse * rotation).normalize())
             };
             Ok(FrozenParkedHull {
                 name: body
@@ -237,7 +191,6 @@ pub fn freeze_parked_hulls(
                     .unwrap_or_else(|| panic!("freeze_parked_hulls: hull {hull} has no name"))
                     .to_string(),
                 pose,
-                motion,
                 terms,
                 ship: freeze_ship(world, hull)?.parked(),
             })
@@ -348,10 +301,7 @@ fn resolve_hull(
 /// hull for sale at its spot ([`sale_spots`], in catalogue order) and every
 /// thawed one at the spot it froze with, each held there by
 /// [`hold_sale_spots`]; a thawed owned hull where it froze relative to the
-/// station, moving as the station moves, to dock there. A thawed escort for
-/// hire coasts where it froze relative to the station, moving as it froze
-/// relative to it; a new escort for hire coasts where [`hire_offer_place`]
-/// puts it, past the station and its sale spots.
+/// station, moving as the station moves, to dock there.
 ///
 /// The station's pose is its `Transform`: a station spawned this frame has
 /// no avian pose yet, and the spawn and the thaw both set the `Transform`.
@@ -380,15 +330,7 @@ fn park_pending_hulls(
         Option<&ShipSkin>,
         Option<&StationVisitorHull>,
     )>,
-    q_wells: Query<(&Transform, &GravityWell)>,
-    gravity: Res<GravitySettings>,
 ) {
-    // The well a station is held by, by the rule its post uses, so a hull
-    // parked beside it rides the same orbit.
-    let wells: Vec<(Vec3, GravityWell)> = q_wells
-        .iter()
-        .map(|(transform, well)| (transform.translation, well.clone()))
-        .collect();
     for (station, pending, transform, velocity, spin, design, skin, visitor) in &q_stations {
         // The section spawn has yet to run.
         let Some(design) = design else {
@@ -415,10 +357,8 @@ fn park_pending_hulls(
             .0
             .iter()
             .filter_map(|hull| match hull {
-                PendingParkedHull::Offer(offer) if offer.terms == HullOfferType::Sale => {
-                    Some(offer.as_ref())
-                }
-                _ => None,
+                PendingParkedHull::Offer(offer) => Some(offer.as_ref()),
+                PendingParkedHull::Frozen(_) => None,
             })
             .collect();
         let spots: Vec<(Vec3, f32)> = if sales.is_empty() {
@@ -460,56 +400,26 @@ fn park_pending_hulls(
                 })
                 .collect()
         };
-        // New escorts coast past the station and every sale spot.
-        let past = spots
-            .iter()
-            .map(|&(_, reach)| reach)
-            .fold(design_reach(&design.0), f32::max);
-        let mut places = hire_places(
-            pending,
-            transform,
-            velocity.0,
-            spin.0,
-            station_well(transform.translation, &wells, &gravity).map(|(centre, _)| centre),
-            past,
-            (&game_designs, &game_sections),
-        )
-        .into_iter();
         let mut spots = spots.into_iter();
         for hull in &pending.0 {
             match hull {
-                PendingParkedHull::Offer(offer) => match offer.terms {
-                    HullOfferType::Sale => {
-                        let (spot, _) = spots.next().expect("one spot per hull for sale");
-                        debug!(
-                            "park_pending_hulls: station {station:?} holds '{}' for sale at \
-                             {spot}",
-                            offer.name
-                        );
-                        spawn_sale_hull(
-                            &mut commands,
-                            station,
-                            (transform, velocity.0, spin.0),
-                            &offer.name,
-                            Transform::from_translation(spot),
-                            |hull| {
-                                hull.insert(offer_hull(offer));
-                            },
-                        );
-                    }
-                    HullOfferType::Hire { slot } => {
-                        let (pose, motion) = places.next().expect("one place per escort for hire");
-                        spawn_parked_hull(
-                            &mut commands,
-                            station,
-                            &offer.name,
-                            ParkedHullType::Hire { slot },
-                            pose,
-                        )
-                        .insert(offer_hull(offer))
-                        .insert((LinearVelocity(motion), AngularVelocity::ZERO));
-                    }
-                },
+                PendingParkedHull::Offer(offer) => {
+                    let (spot, _) = spots.next().expect("one spot per hull for sale");
+                    debug!(
+                        "park_pending_hulls: station {station:?} holds '{}' for sale at {spot}",
+                        offer.name
+                    );
+                    spawn_sale_hull(
+                        &mut commands,
+                        station,
+                        (transform, velocity.0, spin.0),
+                        &offer.name,
+                        Transform::from_translation(spot),
+                        |hull| {
+                            hull.insert(offer_hull(offer));
+                        },
+                    );
+                }
                 PendingParkedHull::Frozen(frozen) => match frozen.terms {
                     ParkedHullType::Sale => spawn_sale_hull(
                         &mut commands,
@@ -519,25 +429,6 @@ fn park_pending_hulls(
                         frozen.pose,
                         |hull| thaw_ship(hull, frozen.ship.clone()),
                     ),
-                    ParkedHullType::Hire { .. } => {
-                        let pose = *transform * frozen.pose;
-                        let arm = pose.translation - transform.translation;
-                        let (linear, angular) = frozen.motion;
-                        let mut hull = spawn_parked_hull(
-                            &mut commands,
-                            station,
-                            &frozen.name,
-                            frozen.terms,
-                            pose,
-                        );
-                        thaw_ship(&mut hull, frozen.ship.clone());
-                        hull.insert((
-                            LinearVelocity(
-                                velocity.0 + spin.0.cross(arm) + transform.rotation * linear,
-                            ),
-                            AngularVelocity(spin.0 + transform.rotation * angular),
-                        ));
-                    }
                     ParkedHullType::Owned => {
                         let pose = *transform * frozen.pose;
                         let mut hull = spawn_parked_hull(
@@ -595,8 +486,7 @@ fn hold_sale_spots(
 /// The envelope ([`design_envelope`]) of every hull docked at a port of
 /// `station`, the player's owned hulls, in the station root's frame: what a
 /// ship berthed at a free port must stand clear of. A hull for sale waits
-/// at its spot off every port's DOCK corridor and an escort for hire coasts
-/// away from the ports; both are left out.
+/// at its spot off every port's DOCK corridor and is left out.
 ///
 /// # Panics
 ///
@@ -632,80 +522,6 @@ pub fn parked_envelopes(world: &World, station: Entity) -> Vec<PlacedSectionColl
             )
         })
         .collect()
-}
-
-/// Where each new escort for hire of `pending` coasts, in list order, and
-/// its velocity: the station at `station` moving at `velocity` and `spin`,
-/// in the well centred on `well` if any, the escorts starting `past` out
-/// from it. Each stands at its [`hire_offer_offsets`] place on the line
-/// ([`hire_offer_place`]).
-fn hire_places(
-    pending: &PendingParkedHulls,
-    station: &Transform,
-    velocity: Vec3,
-    spin: Vec3,
-    well: Option<Vec3>,
-    past: f32,
-    (game_designs, game_sections): (&GameShipDesigns, &GameSections),
-) -> Vec<(Transform, Vec3)> {
-    let reaches: Vec<f32> = pending
-        .0
-        .iter()
-        .filter_map(|hull| match hull {
-            PendingParkedHull::Offer(offer) if offer.terms != HullOfferType::Sale => {
-                Some((ShipDesignSource::Inline(offer.design.clone()), &offer.name))
-            }
-            _ => None,
-        })
-        .map(|(source, name)| {
-            design_reach(&resolve_hull(&source, name, game_designs, game_sections).0)
-        })
-        .collect();
-    hire_offer_offsets(past, &reaches)
-        .into_iter()
-        .map(|offset| hire_offer_place(station, velocity, spin, well, offset))
-        .collect()
-}
-
-/// Where an escort for hire `offset` world units along its station's line
-/// coasts, and its velocity.
-///
-/// In the well centred on `well`, the station's orbit turned about its pole
-/// by the angle `offset` spans on it carries the station's pose and
-/// velocity to the escort's: the escort flies the station's orbit, shifted
-/// along it, and keeps its distance. In flat space, or for a station at rest
-/// in the well, the escort stands `offset` along the station's +Y, at the
-/// station's velocity plus its spin about the station.
-fn hire_offer_place(
-    station: &Transform,
-    velocity: Vec3,
-    spin: Vec3,
-    well: Option<Vec3>,
-    offset: f32,
-) -> (Transform, Vec3) {
-    let orbit = well.and_then(|centre| {
-        let radius = station.translation - centre;
-        let pole = radius.cross(velocity).try_normalize()?;
-        Some((centre, radius, pole))
-    });
-    match orbit {
-        Some((centre, radius, pole)) => {
-            let turn = Quat::from_axis_angle(pole, offset / radius.length());
-            (
-                Transform::from_translation(centre + turn * radius)
-                    .with_rotation((turn * station.rotation).normalize()),
-                turn * velocity,
-            )
-        }
-        None => {
-            let arm = station.rotation * Vec3::Y * offset;
-            (
-                Transform::from_translation(station.translation + arm)
-                    .with_rotation(station.rotation),
-                velocity + spin.cross(arm),
-            )
-        }
-    }
 }
 
 /// Dock every owned parked hull that has yet to with its station, once its
@@ -754,46 +570,5 @@ fn dock_parked_hulls(
             entity: hull,
             target: parked.0,
         });
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_escort_for_hire_shares_the_station_orbit_a_phase_ahead() {
-        let centre = Vec3::new(5.0, -3.0, 2.0);
-        let station = Transform::from_translation(centre + Vec3::new(400.0, 0.0, 0.0))
-            .with_rotation(Quat::from_rotation_y(0.3));
-        let velocity = Vec3::new(0.0, 0.0, -2.0);
-        let (pose, motion) = hire_offer_place(&station, velocity, Vec3::ZERO, Some(centre), 40.0);
-        let radius = pose.translation - centre;
-        assert!((radius.length() - 400.0).abs() < 1e-3, "same orbit radius");
-        assert!((motion.length() - 2.0).abs() < 1e-5, "same orbit speed");
-        assert!(radius.dot(motion).abs() < 1e-3, "still a circular orbit");
-        let arc = (station.translation - centre).angle_between(radius) * 400.0;
-        assert!(
-            (arc - 40.0).abs() < 1e-2,
-            "40 units along the orbit, got {arc}"
-        );
-        assert!(
-            (pose.translation - station.translation).dot(velocity) > 0.0,
-            "a positive offset stands ahead of the station"
-        );
-    }
-
-    #[test]
-    fn an_escort_for_hire_in_flat_space_stands_on_the_station_y_axis_and_turns_with_it() {
-        let station = Transform::from_translation(Vec3::new(1.0, 2.0, 3.0))
-            .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2));
-        let velocity = Vec3::new(1.0, 0.0, 0.0);
-        let spin = Vec3::new(0.0, 0.0, 0.1);
-        let (pose, motion) = hire_offer_place(&station, velocity, spin, None, -20.0);
-        assert!(pose
-            .translation
-            .abs_diff_eq(Vec3::new(21.0, 2.0, 3.0), 1e-4));
-        assert_eq!(pose.rotation, station.rotation);
-        assert!(motion.abs_diff_eq(Vec3::new(1.0, 2.0, 0.0), 1e-4));
     }
 }

@@ -23,6 +23,7 @@ use nova_assets::prelude::*;
 use nova_gameplay::{
     prelude::{
         GameStates, JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
+        StationEconomyRule,
     },
     test_support::test_items,
 };
@@ -55,6 +56,9 @@ fn price_table() -> Content {
         jobs: JobOfferRule {
             offer_seconds: 1_200.0,
             escort_offer_seconds: 3_600.0,
+        },
+        stations: StationEconomyRule {
+            patrol_shift_seconds: 3_600.0,
         },
         clusters: vec![],
         roles: vec![],

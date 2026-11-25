@@ -2,10 +2,10 @@
 //! the station holds.
 //!
 //! A generated living station's offers are [`StationHullOffer`]s: the hulls
-//! for sale and the escorts for hire the world generator laid out for its
-//! civilization, as whole inline designs. Its first spawn hands them to
-//! `crate::objects::parked_hulls`, which holds each hull for sale at a sale
-//! spot beside the station and lets each escort for hire coast beside it.
+//! for sale the world generator laid out for its civilization, as whole
+//! inline designs. Its first spawn hands them to
+//! `crate::objects::parked_hulls`, which holds each at a sale spot beside
+//! the station.
 //!
 //! [`buy_station_hull`] answers a [`HullBuyRequest`] once the buy rule moved
 //! the credits, by a swap ([`swap_parked_hull`]). The ship root stays, so
@@ -41,19 +41,16 @@ pub mod prelude {
 /// pass them by waiting.
 const REDOCK_FRAMES: u32 = 30;
 
-/// One hull a generated station offers: the name its list shows, its terms
-/// and the whole design, inline, every section a prototype of the loaded
-/// catalog. The station's first spawn holds a hull for sale at a sale spot
-/// and lets an escort for hire coast beside it.
+/// One hull a generated station sells: the name its list shows and the
+/// whole design, inline, every section a prototype of the loaded catalog.
+/// The station's first spawn holds it at a sale spot.
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct StationHullOffer {
     /// The name the list shows (`Vel civilian Mk 1`).
     pub name: String,
-    /// Whether the player buys it or hires it as an escort.
-    pub terms: HullOfferType,
-    /// The hull a buy or a hire spawns.
+    /// The hull a buy spawns.
     pub design: ShipDesign,
 }
 
@@ -103,7 +100,7 @@ fn buy_station_hull(request: On<HullBuyRequest>, mut commands: Commands) {
 /// # Panics
 ///
 /// On a ship that is not docked with the station, on a hull that is not
-/// parked there or is for hire, and on either hull mid-process: the pane
+/// parked there, and on either hull mid-process: the pane
 /// raises a buy only for the docked player, with a hull the station it is
 /// docked with holds.
 fn swap_parked_hull(world: &mut World, request: HullBuyRequest) {
@@ -120,7 +117,7 @@ fn swap_parked_hull(world: &mut World, request: HullBuyRequest) {
     let sale = match world.get::<ParkedHullType>(hull) {
         Some(ParkedHullType::Sale) => true,
         Some(ParkedHullType::Owned) => false,
-        terms => panic!("swap_parked_hull: {hull:?} is {terms:?}, not for sale or owned"),
+        None => panic!("swap_parked_hull: {hull:?} is not listed"),
     };
     let Some(docked) = world.get::<DockedShip>(ship).copied() else {
         panic!("swap_parked_hull: ship {ship:?} is not docked");

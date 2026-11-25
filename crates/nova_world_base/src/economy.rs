@@ -9,7 +9,8 @@
 //! section spawn, which puts its hold on the root once, so the restock keys
 //! on the hold landing. A neutralized or derelict hull keeps its
 //! [`TraderMarket`] for the stance graph (`stance`) but trades no more, so
-//! what the player looted stays looted: the restock skips it.
+//! what the player looted stays looted: the restock skips it. A station
+//! worker's hold is its station's cargo, so the restock skips it as well.
 //!
 //! A generated station's credits catch up the same way:
 //! [`refill_thawed_station_credits`] moves a living one's balance up toward
@@ -25,7 +26,7 @@ use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     restocked_count, restocked_credits, DerelictShipMarker, GameItems, GamePriceTable,
     NeutralizedMarker, OwnedStationMarker, ShipCredits, ShipInventory, StationAdvancement,
-    StationMarker, TraderMarket,
+    StationAssignment, StationMarker, TraderMarket,
 };
 use nova_world::prelude::ThawedAfter;
 
@@ -36,7 +37,8 @@ use crate::station_layout::station_start_credits;
 /// what the hold has room for: a hold the player filled with sold goods
 /// restocks what fits. A neutralized or derelict hull is skipped: nobody
 /// aboard trades, and a looted hold that refilled on every thaw would be
-/// unlimited loot.
+/// unlimited loot. A station worker is skipped too: its hold carries its
+/// station's goods, and a refill would hand the station goods from nothing.
 pub(crate) fn restock_thawed_traders(
     items: Res<GameItems>,
     table: Res<GamePriceTable>,
@@ -52,6 +54,7 @@ pub(crate) fn restock_thawed_traders(
             Added<ShipInventory>,
             Without<NeutralizedMarker>,
             Without<DerelictShipMarker>,
+            Without<StationAssignment>,
         ),
     >,
 ) {
@@ -138,6 +141,7 @@ mod tests {
     use nova_gameplay::prelude::{
         CivilizationId, ClusterType, DerelictShipMarker, ItemDesignId, ItemRoleType, JobOfferRule,
         NeutralizedMarker, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
+        StationEconomyRule,
     };
 
     use super::*;
@@ -167,6 +171,9 @@ mod tests {
             jobs: JobOfferRule {
                 offer_seconds: 1_200.0,
                 escort_offer_seconds: 3_600.0,
+            },
+            stations: StationEconomyRule {
+                patrol_shift_seconds: 3_600.0,
             },
             clusters: Vec::new(),
             roles: Vec::new(),

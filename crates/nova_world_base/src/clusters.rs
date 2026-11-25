@@ -64,8 +64,12 @@
 //! Miner `k` of a station mines the `k`-th nearest rock of the station's own
 //! cluster that the cell placed, wrapping round when the miners outnumber the
 //! rocks; every generated rock kind yields ore. A miner in a cell that placed
-//! no rock of its cluster, and every trader and patrol, flies
-//! [`WorkerRunType::Idle`]: the trade and patrol runs are not flown yet.
+//! no rock of its cluster flies [`WorkerRunType::Idle`]. Every trader flies
+//! [`WorkerRunType::Trade`]: its market is picked per trip, live. Every patrol
+//! flies [`WorkerRunType::Patrol`] round its station, and its crew's patrol
+//! loop is planned round the station, in the station's level plane, the
+//! patrol radius past the station's clearance, instead of round where the
+//! patrol stands.
 //!
 //! # Every hull is a generated ship
 //!
@@ -105,7 +109,7 @@ use crate::{
     environment::{Environment, EnvironmentFields},
     sector_ships::{
         plan_patrol, plan_ship, trader_market, worker_buildable, HullLineageType, HullRoleType,
-        HullSlot, PlannedShip,
+        HullSlot, PlannedShip, PATROL_RADIUS,
     },
     sector_stations::StationClaims,
     ship_parts::ShipPartSnapshot,
@@ -2153,6 +2157,40 @@ fn plan_sector_with(
     Ok(plan)
 }
 
+/// A placed station of the cell, as its workers read it.
+struct PlacedStation {
+    node: [i32; 3],
+    id: GeneratedBodyId,
+    position: Meters3,
+    rotation: Quat,
+    clearance: Meters,
+}
+
+/// Every placed station of `bodies`.
+fn placed_stations(bodies: &[PlannedBody]) -> Vec<PlacedStation> {
+    bodies
+        .iter()
+        .filter(|body| body.skipped.is_none())
+        .filter_map(|body| match (body.source, &body.body) {
+            (BodySource::Station(node), ClusterBody::Station(station)) => Some(PlacedStation {
+                node,
+                id: body.id.clone(),
+                position: body.position,
+                rotation: station.rotation,
+                clearance: station.clearance,
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
+/// How far from its station a patrol worker's loop stands: today's patrol
+/// radius past the station's own clearance, so the loop clears the hull
+/// whatever its size.
+fn station_patrol_radius(station_clearance: Meters) -> Meters {
+    Meters(station_clearance.get() + PATROL_RADIUS.get())
+}
+
 /// Give every placed station worker its [`StationAssignment`], now that every
 /// body of the cell stands. See the module docs for the rule.
 ///
@@ -2163,14 +2201,7 @@ fn plan_sector_with(
 /// stands where its workers do.
 fn assign_workers(bodies: &mut [PlannedBody]) {
     let placed = |body: &&PlannedBody| body.skipped.is_none();
-    let stations: Vec<([i32; 3], GeneratedBodyId, Meters3)> = bodies
-        .iter()
-        .filter(placed)
-        .filter_map(|body| match body.source {
-            BodySource::Station(node) => Some((node, body.id.clone(), body.position)),
-            _ => None,
-        })
-        .collect();
+    let stations = placed_stations(bodies);
     let rocks: Vec<([i32; 3], GeneratedBodyId, Meters3)> = bodies
         .iter()
         .filter(placed)
@@ -2186,7 +2217,7 @@ fn assign_workers(bodies: &mut [PlannedBody]) {
         let ClusterBody::Ship(ship) = &mut body.body else {
             unreachable!("a cell lays out every worker it plans");
         };
-        let Some((_, station, at)) = stations.iter().find(|(own, ..)| *own == node) else {
+        let Some(station) = stations.iter().find(|station| station.node == node) else {
             panic!(
                 "nova_world_base: worker '{}' stands in a cell with no placed station of its \
                  cluster",
@@ -2198,9 +2229,9 @@ fn assign_workers(bodies: &mut [PlannedBody]) {
                 let mut sites: Vec<&(_, GeneratedBodyId, Meters3)> =
                     rocks.iter().filter(|(own, ..)| *own == node).collect();
                 sites.sort_by(|a, b| {
-                    a.2.distance(*at)
+                    a.2.distance(station.position)
                         .get()
-                        .total_cmp(&b.2.distance(*at).get())
+                        .total_cmp(&b.2.distance(station.position).get())
                         .then_with(|| a.1.cmp(&b.1))
                 });
                 // Miners come first in a roster, so a miner's roster index is
@@ -2210,10 +2241,14 @@ fn assign_workers(bodies: &mut [PlannedBody]) {
                     None => WorkerRunType::Idle,
                 }
             }
-            StationWorkerType::Trader | StationWorkerType::Patrol => WorkerRunType::Idle,
+            StationWorkerType::Trader => WorkerRunType::Trade,
+            StationWorkerType::Patrol => WorkerRunType::Patrol {
+                around: station.id.clone(),
+                radius: station_patrol_radius(station.clearance),
+            },
         };
         ship.assignment = Some(StationAssignment {
-            station: station.clone(),
+            station: station.id.clone(),
             run,
         });
     }
@@ -2229,6 +2264,7 @@ fn plan_patrols(input: SectorGenerationInput, bodies: &mut [PlannedBody]) {
         .filter(|(_, body)| body.skipped.is_none())
         .map(|(index, body)| (index, body.position, body.body.clearance()))
         .collect();
+    let stations = placed_stations(bodies);
     for (index, body) in bodies.iter_mut().enumerate() {
         let (None, Some((node, slot)), ClusterBody::Ship(ship)) =
             (body.skipped, body.source.ship_slot(), &mut body.body)
@@ -2236,7 +2272,28 @@ fn plan_patrols(input: SectorGenerationInput, bodies: &mut [PlannedBody]) {
             continue;
         };
         let clearance = ship.clearance;
-        let rotation = ship.rotation;
+        // A patrol worker's loop circles its station, in the station's level
+        // plane; every other ship's circles where it stands.
+        let (centre, rotation, radius) = match body.source {
+            BodySource::StationWorker(node, _, StationWorkerType::Patrol) => {
+                let station = stations
+                    .iter()
+                    .find(|station| station.node == node)
+                    .unwrap_or_else(|| {
+                        panic!(
+                            "nova_world_base: patrol '{}' stands in a cell with no placed \
+                             station of its cluster",
+                            body.id
+                        )
+                    });
+                (
+                    station.position,
+                    station.rotation,
+                    station_patrol_radius(station.clearance),
+                )
+            }
+            _ => (body.position, ship.rotation, PATROL_RADIUS),
+        };
         let SpaceshipController::AI(crew) = &mut ship.spawn.controller else {
             continue;
         };
@@ -2249,8 +2306,9 @@ fn plan_patrols(input: SectorGenerationInput, bodies: &mut [PlannedBody]) {
             input.seed,
             node,
             slot,
-            body.position,
+            centre,
             rotation,
+            radius,
             |waypoint| fits(input, &others, waypoint, clearance).is_none(),
         );
     }
@@ -2691,9 +2749,10 @@ mod tests {
     /// The cell of a start station plans its roster 2 to 4 km from the
     /// station as intact ships of the station's own civilization, each laid
     /// out for its worker type's role and assigned to the station: a miner
-    /// mines a placed rock of the station's cluster, a trader and a patrol
-    /// fly no run. Planning them moves no other body: the plan without
-    /// workers holds the same other bodies at the same places.
+    /// mines a placed rock of the station's cluster, a trader trades, and a
+    /// patrol flies a loop round the station at its run's radius. Planning
+    /// them moves no other body: the plan without workers holds the same
+    /// other bodies at the same places.
     #[test]
     fn a_living_station_cell_plans_its_roster_and_moves_no_other_body() {
         let world = crate::tests::fixture_world();
@@ -2787,10 +2846,22 @@ mod tests {
                     (StationWorkerType::Miner, WorkerRunType::Idle) => {
                         assert!(site_rocks.is_empty(), "{seed} {}", body.id);
                     }
-                    (
-                        StationWorkerType::Trader | StationWorkerType::Patrol,
-                        WorkerRunType::Idle,
-                    ) => {}
+                    (StationWorkerType::Trader, WorkerRunType::Trade) => {}
+                    (StationWorkerType::Patrol, WorkerRunType::Patrol { around, radius }) => {
+                        assert_eq!(*around, start.id, "{seed} {}", body.id);
+                        let SpaceshipController::AI(crew) = &ship.spawn.controller else {
+                            panic!("{seed} {}: a patrol is flown by an AI", body.id);
+                        };
+                        for waypoint in &crew.patrol {
+                            let off = waypoint.distance(start.position).get();
+                            assert!(
+                                (off - radius.get()).abs() < 1.0,
+                                "{seed} {}: a waypoint {off} m from the station, not {}",
+                                body.id,
+                                radius.get()
+                            );
+                        }
+                    }
                     (worker, run) => panic!("{seed} {}: a {worker:?} flies {run:?}", body.id),
                 }
                 let distance = body.position.distance(start.position).get();

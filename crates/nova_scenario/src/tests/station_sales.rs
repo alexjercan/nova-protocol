@@ -102,7 +102,6 @@ fn ship_design() -> ShipDesign {
 fn sale(name: &str) -> PendingParkedHull {
     PendingParkedHull::Offer(Box::new(StationHullOffer {
         name: name.to_string(),
-        terms: HullOfferType::Sale,
         design: ship_design(),
     }))
 }

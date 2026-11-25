@@ -1088,9 +1088,9 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
     (
         "system_station_hire",
         &[
-            "escorts for hire coast beside the station",
-            "an escort is hired from a station's catalogue",
-            "hired escorts spawn where their offers coasted, clear of every hull",
+            "the station hires out its workers",
+            "an escort is hired from a station's workers",
+            "hired escorts spawn where their workers stood, clear of every hull",
             "an escort crosses sectors beside the player",
             "escorts follow a start from rest on their own drive",
             "an escort flies formation through a turn",
