@@ -25,7 +25,8 @@ use nova_gameplay::{
     prelude::{
         Allegiance, AssetRef, CivilizationId, ClusterType, DerelictShipMarker, GravityAffected,
         GravityWell, IntegrityEnvelope, ItemDesignId, ItemRoleType, LootableShipMarker,
-        ShipCredits, ShipInventory, ShipInventoryStock, ShipRoleType, TraderMarket,
+        ShipCredits, ShipInventory, ShipInventoryStock, ShipRoleType, StationAssignment,
+        TraderMarket, WorkerRunType,
     },
     test_support::test_items,
 };
@@ -189,6 +190,7 @@ fn ship(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorShip {
             credits: 120,
         },
         market: Some(market()),
+        assignment: None,
     }
 }
 
@@ -354,7 +356,7 @@ fn a_malformed_generator_answer_is_refused_before_preparation() {
         &str,
         fn(SectorGenerationInput) -> SectorManifest,
         fn(&SectorFault) -> bool,
-    ); 31] = [
+    ); 33] = [
         (
             "the wrong cell",
             |input| empty(input.coord.offset(1, 0, 0), Vec::new()),
@@ -744,6 +746,54 @@ fn a_malformed_generator_answer_is_refused_before_preparation() {
                     fault,
                     SectorFault::Manifest {
                         field: "controller",
+                        ..
+                    }
+                )
+            },
+        ),
+        (
+            "a worker of a station the manifest lacks",
+            |input| {
+                let mut manifest = one_ship(input);
+                manifest.ships[0].assignment = Some(StationAssignment {
+                    station: sector_id(input.coord, "station", 0),
+                    run: WorkerRunType::Idle,
+                });
+                manifest
+            },
+            |fault| {
+                matches!(
+                    fault,
+                    SectorFault::Manifest {
+                        field: "assignment",
+                        ..
+                    }
+                )
+            },
+        ),
+        (
+            "a miner whose site the manifest lacks",
+            |input| {
+                let mut manifest = one_ship(input);
+                let station = station(
+                    sector_id(input.coord, "station", 0),
+                    input.coord.centre(input.geometry.sector_edge) + Meters3::new(0.0, 0.0, 900.0),
+                    TEST_HULL_SECTION_ID,
+                );
+                manifest.ships[0].assignment = Some(StationAssignment {
+                    station: station.id.clone(),
+                    run: WorkerRunType::Mine {
+                        site: sector_id(input.coord, "body", 0),
+                    },
+                });
+                manifest.stations.push(station);
+                manifest
+            },
+            |fault| {
+                matches!(
+                    fault,
+                    SectorFault::Manifest {
+                        field: "assignment",
                         ..
                     }
                 )

@@ -76,6 +76,7 @@ pub mod saved_refs;
 pub mod settings;
 pub mod shake;
 pub mod soft_dot;
+pub mod station_fleet;
 pub mod station_visits;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
@@ -142,10 +143,10 @@ pub mod prelude {
         open_objectives::prelude::*, plugin::prelude::*, projectile_hooks::prelude::*,
         relations::prelude::*, render_target::prelude::*, rescue::prelude::*,
         role_icon::prelude::*, rounds::prelude::*, saved_refs::prelude::*, settings::prelude::*,
-        shake::prelude::*, soft_dot::prelude::*, station_visits::prelude::*,
-        trade_profile::prelude::*, transform::prelude::*, transient_light::prelude::*,
-        waypoint::prelude::*, EscapeOwner, GameMode, GameStates, GuardedLeave, PauseStates,
-        UnsavedWork,
+        shake::prelude::*, soft_dot::prelude::*, station_fleet::prelude::*,
+        station_visits::prelude::*, trade_profile::prelude::*, transform::prelude::*,
+        transient_light::prelude::*, waypoint::prelude::*, EscapeOwner, GameMode, GameStates,
+        GuardedLeave, PauseStates, UnsavedWork,
     };
 }
 

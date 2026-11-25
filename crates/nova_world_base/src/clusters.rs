@@ -47,15 +47,25 @@
 //! escort and its paired hull together. It preserves the same-cell companion
 //! rule and their authored separation, or fails with a named sector fault.
 //!
-//! # A living station has traffic
+//! # A living station has workers
 //!
-//! The cell that owns a living station also plans [`STATION_TRAFFIC_HULLS`]
-//! hulls 2 to 4 km from it, whatever the station's cluster drew. They resolve
-//! after every other body, so no existing body moves. A cell skips a traffic
-//! hull like any hull, and also skips one that stands past its cluster's
-//! extent. A traffic hull needs no companion: its station already has one in
-//! the cell. It belongs to its station's civilization, has no escorts and
-//! takes the same patrol as any intact ship.
+//! The cell that owns a living station also plans the station's roster
+//! ([`station_roster`]) 2 to 4 km from it, whatever the station's cluster
+//! drew: miners, traders and patrols, one hull each, laid out for the
+//! worker's role. A worker whose hull its civilization cannot build
+//! ([`worker_buildable`]) is not planned and leaves a gap in the ids, like a
+//! skipped hull. Workers resolve after every other body, so no existing body
+//! moves. A cell skips a worker like any hull, and also skips one that stands
+//! past its cluster's extent. A worker needs no companion: its station
+//! already has one in the cell. It belongs to its station's civilization, has
+//! no escorts and takes the same patrol as any intact ship.
+//!
+//! Once every body stands, each placed worker gets its [`StationAssignment`].
+//! Miner `k` of a station mines the `k`-th nearest rock of the station's own
+//! cluster that the cell placed, wrapping round when the miners outnumber the
+//! rocks; every generated rock kind yields ore. A miner in a cell that placed
+//! no rock of its cluster, and every trader and patrol, flies
+//! [`WorkerRunType::Idle`]: the trade and patrol runs are not flown yet.
 //!
 //! # Every hull is a generated ship
 //!
@@ -79,9 +89,9 @@ use bevy::prelude::{Quat, Vec3};
 use nova_assets::prelude::ASTEROID_TEXTURE_PATH;
 use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, MetersPerSecondSquared};
 use nova_gameplay::prelude::{
-    circular_orbit_speed, seeded_name, unit_sphere_point, Allegiance, AssetRef, CivilizationId,
-    ClusterType, Fnv32, GameConsumables, GameItems, GravitySettings, GravityWell, SeedStream,
-    TraderMarket,
+    circular_orbit_speed, seeded_name, station_roster, unit_sphere_point, Allegiance, AssetRef,
+    CivilizationId, ClusterType, Fnv32, GameConsumables, GameItems, GravitySettings, GravityWell,
+    SeedStream, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
     asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetType,
@@ -93,7 +103,10 @@ use nova_world::prelude::*;
 use crate::{
     civilizations::{CivilizationField, CivilizationStatusType},
     environment::{Environment, EnvironmentFields},
-    sector_ships::{plan_patrol, plan_ship, trader_market, HullLineageType, HullSlot, PlannedShip},
+    sector_ships::{
+        plan_patrol, plan_ship, trader_market, worker_buildable, HullLineageType, HullRoleType,
+        HullSlot, PlannedShip,
+    },
     sector_stations::StationClaims,
     ship_parts::ShipPartSnapshot,
     station_hulls::station_hulls,
@@ -274,20 +287,14 @@ const HULL_ESCORTS: usize = 3;
 /// pair within this authored band.
 const ESCORT_DISTANCE: (Meters, Meters) = (Meters(1_650.0), Meters(2_200.0));
 
-/// How many traffic hulls a living station plans beside itself, whatever
-/// its cluster type drew. A bounded count, so the station always has
-/// visitors. A 125-cell window holds about one station, so this adds at most
-/// this many hulls per window.
-const STATION_TRAFFIC_HULLS: usize = 2;
+/// The first ship slot of a station's workers. It stands above every
+/// cluster hull slot, so a worker's `ship_key` streams never meet a cluster
+/// hull's. A roster holds at most ten workers, so the slots stay apart.
+const STATION_WORKER_SLOT0: usize = 64;
+const _: () = assert!(DERELICT_FIELD_HULLS.1 < STATION_WORKER_SLOT0);
 
-/// The first ship slot of a station's traffic hulls. It stands above every
-/// cluster hull slot, so a traffic hull's `ship_key` streams never meet a
-/// cluster hull's.
-const STATION_TRAFFIC_SLOT0: usize = 64;
-const _: () = assert!(DERELICT_FIELD_HULLS.1 < STATION_TRAFFIC_SLOT0);
-
-/// How far from its station a traffic hull stands, centre to centre.
-const STATION_TRAFFIC_DISTANCE: (Meters, Meters) = (Meters(2_000.0), Meters(4_000.0));
+/// How far from its station a worker stands, centre to centre.
+const STATION_WORKER_DISTANCE: (Meters, Meters) = (Meters(2_000.0), Meters(4_000.0));
 
 /// The highest chance an asteroid-rich cluster places its one hull, at full
 /// traffic.
@@ -638,8 +645,9 @@ enum BodySource {
     Escort([i32; 3], usize, usize),
     /// The cluster's one station.
     Station([i32; 3]),
-    /// A traffic hull of the cluster's living station, and its own index.
-    StationTraffic([i32; 3], usize),
+    /// A worker of the cluster's living station: its index in the roster
+    /// and its type.
+    StationWorker([i32; 3], usize, StationWorkerType),
     Background,
 }
 
@@ -651,7 +659,7 @@ impl BodySource {
             | Self::Hull(node, _)
             | Self::Escort(node, ..)
             | Self::Station(node)
-            | Self::StationTraffic(node, _) => Some(node),
+            | Self::StationWorker(node, ..) => Some(node),
             Self::Background => None,
         }
     }
@@ -660,7 +668,7 @@ impl BodySource {
     fn ship_slot(self) -> Option<([i32; 3], usize)> {
         match self {
             Self::Hull(node, slot) => Some((node, slot)),
-            Self::StationTraffic(node, index) => Some((node, STATION_TRAFFIC_SLOT0 + index)),
+            Self::StationWorker(node, index, _) => Some((node, STATION_WORKER_SLOT0 + index)),
             _ => None,
         }
     }
@@ -670,7 +678,7 @@ impl BodySource {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SkipType {
     /// Its clearance sphere crosses a face of the cell its centre is in, or a
-    /// station's traffic hull stands past its cluster's extent.
+    /// station's worker stands past its cluster's extent.
     Face,
     /// It comes within [`CLEARANCE_MARGIN`] of a body placed before it.
     Clearance,
@@ -1112,6 +1120,7 @@ impl SectorPlan {
                     civilization: ship.civilization,
                     role: ship.role,
                     market: ship.market.clone(),
+                    assignment: ship.assignment.clone(),
                     spawn: SpaceshipConfig {
                         initial_velocity: generated_initial_velocity(
                             &planned.id.to_string(),
@@ -1857,19 +1866,29 @@ pub(crate) fn plan_sector(
         items,
         consumables,
         input,
-        STATION_TRAFFIC_HULLS,
+        StationWorkersType::Roster,
     )
 }
 
-/// [`plan_sector`] with `traffic_hulls` traffic hulls per living station.
-/// Only the tests pass a count other than [`STATION_TRAFFIC_HULLS`].
+/// Whether a cell plans its living stations' workers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StationWorkersType {
+    /// Every station's [`station_roster`].
+    Roster,
+    /// None. Only the tests plan a cell without them, to prove the workers
+    /// move no other body.
+    #[cfg(test)]
+    Without,
+}
+
+/// [`plan_sector`] with or without the living stations' `workers`.
 fn plan_sector_with(
     fields: &EnvironmentFields,
     parts: &ShipPartSnapshot,
     items: &GameItems,
     consumables: &GameConsumables,
     input: SectorGenerationInput,
-    traffic_hulls: usize,
+    workers: StationWorkersType,
 ) -> Result<SectorPlan, SectorFault> {
     let coord = input.coord;
     let edge = input.geometry.sector_edge;
@@ -1884,7 +1903,7 @@ fn plan_sector_with(
     let mut rocks = Vec::new();
     let mut hulls = Vec::new();
     let mut stations_owned = Vec::new();
-    let mut traffic = Vec::new();
+    let mut roster = Vec::new();
     for node in halo_nodes(coord, edge) {
         let Some(cluster) = cluster_at(fields, input.seed, edge, node)? else {
             continue;
@@ -1950,6 +1969,7 @@ fn plan_sector_with(
                     position: hull.hull.position,
                     yaw,
                     lineage: HullLineageType::Cluster(lineage),
+                    role: HullRoleType::Drawn,
                 },
             )?;
             planned.body = ClusterBody::Ship(Box::new(ship));
@@ -2013,12 +2033,24 @@ fn plan_sector_with(
                     escorts: Vec::new(),
                     skipped: None,
                 });
+                let workforce = match workers {
+                    StationWorkersType::Roster => station_roster(civilization.advancement),
+                    #[cfg(test)]
+                    StationWorkersType::Without => nova_gameplay::prelude::StationRoster {
+                        miners: 0,
+                        traders: 0,
+                        patrols: 0,
+                    },
+                };
                 if !dead {
-                    for index in 0..traffic_hulls {
+                    for (index, worker) in workforce.workers().enumerate() {
+                        if !worker_buildable(parts, &civilization, worker) {
+                            continue;
+                        }
                         let mut stream = SeedStream::new(
                             Fnv32::new()
                                 .write(&input.seed.to_le_bytes())
-                                .write(b"station_traffic")
+                                .write(b"station_worker")
                                 .write(&node[0].to_le_bytes())
                                 .write(&node[1].to_le_bytes())
                                 .write(&node[2].to_le_bytes())
@@ -2026,33 +2058,34 @@ fn plan_sector_with(
                                 .finish(),
                         );
                         let direction = unit_sphere_point(stream.next_u32());
-                        let distance = across(STATION_TRAFFIC_DISTANCE, stream.unit());
+                        let distance = across(STATION_WORKER_DISTANCE, stream.unit());
                         let yaw = stream.unit() * std::f32::consts::TAU;
                         let position = Meters3(pose.position.get() + direction * distance.get());
-                        let traffic_id = sector_id(coord, &format!("{stem}_traffic"), index);
+                        let worker_id = sector_id(coord, &format!("{stem}_station_worker"), index);
                         let ship = plan_ship(
                             parts,
                             items,
                             &civilizations,
                             input.seed,
                             HullSlot {
-                                id: &traffic_id.to_string(),
+                                id: &worker_id.to_string(),
                                 node,
                                 cluster: cluster.cluster_type,
-                                slot: STATION_TRAFFIC_SLOT0 + index,
+                                slot: STATION_WORKER_SLOT0 + index,
                                 anchor: cluster.anchor,
                                 environment: cluster.environment,
                                 planetoids: &planetoids,
                                 position,
                                 yaw,
                                 lineage: HullLineageType::Station(civilization),
+                                role: HullRoleType::Worker(worker),
                             },
                         )?;
                         let reach = extent(cluster.cluster_type).get() - ship.clearance.get();
                         let past_extent = position.distance(cluster.anchor).get() > reach;
-                        traffic.push(Candidate {
-                            id: traffic_id,
-                            source: BodySource::StationTraffic(node, index),
+                        roster.push(Candidate {
+                            id: worker_id,
+                            source: BodySource::StationWorker(node, index, worker),
                             body: ClusterBody::Ship(Box::new(ship)),
                             position,
                             escorts: Vec::new(),
@@ -2104,7 +2137,7 @@ fn plan_sector_with(
         .chain(rocks)
         .chain(hulls)
         .chain(stations_owned)
-        .chain(traffic)
+        .chain(roster)
         .chain(background);
     let mut plan = SectorPlan {
         seed: input.seed,
@@ -2116,7 +2149,74 @@ fn plan_sector_with(
     };
     plan.reposition_overlaps(input.seed)?;
     plan_patrols(input, &mut plan.bodies);
+    assign_workers(&mut plan.bodies);
     Ok(plan)
+}
+
+/// Give every placed station worker its [`StationAssignment`], now that every
+/// body of the cell stands. See the module docs for the rule.
+///
+/// # Panics
+///
+/// When a placed worker has no placed station of its cluster in the cell: a
+/// station that would be skipped refuses the cell, so the station always
+/// stands where its workers do.
+fn assign_workers(bodies: &mut [PlannedBody]) {
+    let placed = |body: &&PlannedBody| body.skipped.is_none();
+    let stations: Vec<([i32; 3], GeneratedBodyId, Meters3)> = bodies
+        .iter()
+        .filter(placed)
+        .filter_map(|body| match body.source {
+            BodySource::Station(node) => Some((node, body.id.clone(), body.position)),
+            _ => None,
+        })
+        .collect();
+    let rocks: Vec<([i32; 3], GeneratedBodyId, Meters3)> = bodies
+        .iter()
+        .filter(placed)
+        .filter_map(|body| match body.source {
+            BodySource::Rock(node, _) => Some((node, body.id.clone(), body.position)),
+            _ => None,
+        })
+        .collect();
+    for body in bodies.iter_mut().filter(|body| body.skipped.is_none()) {
+        let BodySource::StationWorker(node, index, worker) = body.source else {
+            continue;
+        };
+        let ClusterBody::Ship(ship) = &mut body.body else {
+            unreachable!("a cell lays out every worker it plans");
+        };
+        let Some((_, station, at)) = stations.iter().find(|(own, ..)| *own == node) else {
+            panic!(
+                "nova_world_base: worker '{}' stands in a cell with no placed station of its \
+                 cluster",
+                body.id
+            );
+        };
+        let run = match worker {
+            StationWorkerType::Miner => {
+                let mut sites: Vec<&(_, GeneratedBodyId, Meters3)> =
+                    rocks.iter().filter(|(own, ..)| *own == node).collect();
+                sites.sort_by(|a, b| {
+                    a.2.distance(*at)
+                        .get()
+                        .total_cmp(&b.2.distance(*at).get())
+                        .then_with(|| a.1.cmp(&b.1))
+                });
+                // Miners come first in a roster, so a miner's roster index is
+                // its ordinal among the station's miners.
+                match sites.get(index % sites.len().max(1)) {
+                    Some((_, site, _)) => WorkerRunType::Mine { site: site.clone() },
+                    None => WorkerRunType::Idle,
+                }
+            }
+            StationWorkerType::Trader | StationWorkerType::Patrol => WorkerRunType::Idle,
+        };
+        ship.assignment = Some(StationAssignment {
+            station: station.clone(),
+            run,
+        });
+    }
 }
 
 /// Give every placed intact ship its patrol loop, now that every body of the
@@ -2588,16 +2688,18 @@ mod tests {
         );
     }
 
-    /// The cell of a start station plans its traffic hulls 2 to 4 km from the
-    /// station as intact ships of the station's own civilization, and
-    /// planning them moves no other body: the plan with traffic
-    /// removed (`plan_sector_with` and zero hulls) holds the same other bodies
-    /// at the same places.
+    /// The cell of a start station plans its roster 2 to 4 km from the
+    /// station as intact ships of the station's own civilization, each laid
+    /// out for its worker type's role and assigned to the station: a miner
+    /// mines a placed rock of the station's cluster, a trader and a patrol
+    /// fly no run. Planning them moves no other body: the plan without
+    /// workers holds the same other bodies at the same places.
     #[test]
-    fn a_living_station_cell_plans_two_own_traffic_hulls_and_moves_no_other_body() {
+    fn a_living_station_cell_plans_its_roster_and_moves_no_other_body() {
         let world = crate::tests::fixture_world();
         let edge = Meters(32_000.0);
         let mut checked = 0;
+        let mut mining = 0;
         for seed in [SEED, 20_260_923, 1, 7, 11] {
             let Ok(start) = crate::start::starting_station(seed, &world) else {
                 continue;
@@ -2610,49 +2712,90 @@ mod tests {
                 generator: crate::tests::fixture_world(),
             };
             let fields = EnvironmentFields::new(seed);
-            let plan = |traffic: usize| {
+            let plan = |workers: StationWorkersType| {
                 plan_sector_with(
                     &fields,
                     config.generator.parts(),
                     config.generator.items(),
                     config.generator.consumables(),
                     config.input(coord),
-                    traffic,
+                    workers,
                 )
                 .unwrap_or_else(|fault| panic!("{seed} {coord}: {fault}"))
             };
-            let (with, without) = (plan(STATION_TRAFFIC_HULLS), plan(0));
-            let is_traffic =
-                |body: &&PlannedBody| matches!(body.source, BodySource::StationTraffic(..));
-            let traffic: Vec<&PlannedBody> = with.bodies.iter().filter(is_traffic).collect();
-            assert_eq!(traffic.len(), STATION_TRAFFIC_HULLS, "{seed} {coord}");
-            assert_eq!(without.bodies.iter().filter(is_traffic).count(), 0);
-            let keeper = with
+            let (with, without) = (
+                plan(StationWorkersType::Roster),
+                plan(StationWorkersType::Without),
+            );
+            let is_worker =
+                |body: &&PlannedBody| matches!(body.source, BodySource::StationWorker(..));
+            let workers: Vec<&PlannedBody> = with.bodies.iter().filter(is_worker).collect();
+            assert_eq!(without.bodies.iter().filter(is_worker).count(), 0);
+            let (station_node, keeper, advancement) = with
                 .bodies
                 .iter()
-                .find_map(|body| match &body.body {
-                    ClusterBody::Station(station) if body.id == start.id => {
-                        Some(station.civilization)
+                .find_map(|body| match (&body.body, body.source) {
+                    (ClusterBody::Station(station), BodySource::Station(node))
+                        if body.id == start.id =>
+                    {
+                        Some((node, station.civilization, station.design.advancement))
                     }
                     _ => None,
                 })
                 .unwrap_or_else(|| panic!("{seed} {coord}: the start station is planned"));
-            for body in &traffic {
-                let ClusterBody::Ship(ship) = &body.body else {
-                    panic!("{seed} {}: a traffic hull plans a ship", body.id);
+            assert!(
+                workers.len() <= station_roster(advancement).total() as usize,
+                "{seed} {coord}: {} workers",
+                workers.len()
+            );
+            let site_rocks: BTreeSet<&GeneratedBodyId> = with
+                .bodies
+                .iter()
+                .filter(|body| body.skipped.is_none())
+                .filter(
+                    |body| matches!(body.source, BodySource::Rock(node, _) if node == station_node),
+                )
+                .map(|body| &body.id)
+                .collect();
+            for body in &workers {
+                let (ClusterBody::Ship(ship), BodySource::StationWorker(_, _, worker)) =
+                    (&body.body, body.source)
+                else {
+                    panic!("{seed} {}: a worker plans a ship", body.id);
                 };
                 assert_eq!(ship.civilization, keeper, "{seed} {}", body.id);
+                assert_eq!(ship.role, worker.role(), "{seed} {}", body.id);
                 assert_eq!(
                     ship.condition,
                     SectorShipConditionType::Intact,
                     "{seed} {}",
                     body.id
                 );
-            }
-            for body in traffic.iter().filter(|body| body.skipped.is_none()) {
+                if body.skipped.is_some() {
+                    continue;
+                }
+                let assignment = ship
+                    .assignment
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("{seed} {}: a placed worker is assigned", body.id));
+                assert_eq!(assignment.station, start.id, "{seed} {}", body.id);
+                match (worker, &assignment.run) {
+                    (StationWorkerType::Miner, WorkerRunType::Mine { site }) => {
+                        assert!(site_rocks.contains(site), "{seed} {}: {site}", body.id);
+                        mining += 1;
+                    }
+                    (StationWorkerType::Miner, WorkerRunType::Idle) => {
+                        assert!(site_rocks.is_empty(), "{seed} {}", body.id);
+                    }
+                    (
+                        StationWorkerType::Trader | StationWorkerType::Patrol,
+                        WorkerRunType::Idle,
+                    ) => {}
+                    (worker, run) => panic!("{seed} {}: a {worker:?} flies {run:?}", body.id),
+                }
                 let distance = body.position.distance(start.position).get();
                 assert!(
-                    (STATION_TRAFFIC_DISTANCE.0.get()..=STATION_TRAFFIC_DISTANCE.1.get())
+                    (STATION_WORKER_DISTANCE.0.get()..=STATION_WORKER_DISTANCE.1.get())
                         .contains(&distance),
                     "{seed} {}: {distance} m from the station",
                     body.id
@@ -2663,13 +2806,14 @@ mod tests {
             let others = |plan: &SectorPlan| {
                 plan.bodies
                     .iter()
-                    .filter(|body| !is_traffic(body))
+                    .filter(|body| !is_worker(body))
                     .map(|body| (body.id.clone(), body.position, body.skipped))
                     .collect::<Vec<_>>()
             };
             assert_eq!(others(&with), others(&without), "{seed} {coord}");
         }
-        assert!(checked > 0, "no seed placed a traffic hull");
+        assert!(checked > 0, "no seed placed a worker");
+        assert!(mining > 0, "no seed placed a miner with a site");
     }
 
     /// A 40 m rock candidate on the z axis of the origin cell.

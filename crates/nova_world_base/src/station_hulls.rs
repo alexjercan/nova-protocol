@@ -27,7 +27,8 @@ use nova_ship::prelude::{HullOfferType, STATION_PORT_SURPLUS};
 use crate::{
     civilizations::Civilization,
     ship_layout::{
-        generate_ship, ShipLayout, ShipLayoutFailure, ShipLayoutRequest, ShipSpareDriveType,
+        generate_ship, ShipLayout, ShipLayoutFailure, ShipLayoutRequest, ShipMiningType,
+        ShipSpareDriveType,
     },
     ship_parts::ShipPartSnapshot,
 };
@@ -76,6 +77,7 @@ pub(crate) fn station_hull_layouts(
                 advancement: civilization.advancement,
                 size: ShipSizeType::Advancement,
                 spare_drive: ShipSpareDriveType::Without,
+                mining: ShipMiningType::Drawn,
             },
         )
     };

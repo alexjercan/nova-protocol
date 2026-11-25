@@ -99,6 +99,13 @@ impl AIThreat {
         !self.damage_memory.ready()
     }
 
+    /// Whether the ship is under fire: a hostile hit landed within the memory
+    /// window. The threat check a non-combatant flies by, since it scans
+    /// nothing.
+    pub fn under_fire(&self) -> bool {
+        self.recently_damaged()
+    }
+
     /// The remembered attacker, while the memory window is open.
     pub(crate) fn recent_attacker(&self) -> Option<Entity> {
         self.recently_damaged().then_some(self.attacker).flatten()

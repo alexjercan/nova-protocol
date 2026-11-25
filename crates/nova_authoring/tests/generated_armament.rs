@@ -16,7 +16,8 @@ use nova_gameplay::prelude::{
 use nova_ship::prelude::SectionKind;
 use nova_world::prelude::SectorShipConditionType;
 use nova_world_base::prelude::{
-    generate_ship, ship_stock, ShipLayoutRequest, ShipPartSnapshot, ShipSpareDriveType,
+    generate_ship, ship_stock, ShipLayoutRequest, ShipMiningType, ShipPartSnapshot,
+    ShipSpareDriveType,
 };
 
 /// Weapon sections mounted across eight civilizations, `seeds` seeds and
@@ -41,6 +42,7 @@ fn census(snapshot: &ShipPartSnapshot, advancement: f32, seeds: u32) -> (usize, 
                     advancement,
                     size: ShipSizeType::Advancement,
                     spare_drive: ShipSpareDriveType::Without,
+                    mining: ShipMiningType::Drawn,
                 };
                 let ship = generate_ship(snapshot, request).unwrap_or_else(|failure| {
                     panic!("{civilization:?}, seed {seed}, {role:?}: {failure}")
@@ -125,6 +127,7 @@ fn a_generated_hold_carries_only_the_ammunition_its_weapons_reload_from() {
                         advancement,
                         size: ShipSizeType::Advancement,
                         spare_drive: ShipSpareDriveType::Without,
+                        mining: ShipMiningType::Drawn,
                     };
                     let ship = generate_ship(&snapshot, request)
                         .unwrap_or_else(|failure| panic!("{context}: {failure}"));
@@ -211,6 +214,7 @@ fn an_escort_raider_below_advancement_a_quarter_stays_within_the_small_budget_wi
                     advancement,
                     size,
                     spare_drive: ShipSpareDriveType::Without,
+                    mining: ShipMiningType::Drawn,
                 };
                 let ship = generate_ship(&snapshot, request)
                     .unwrap_or_else(|failure| panic!("{context}: {failure}"));

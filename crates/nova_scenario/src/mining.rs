@@ -33,6 +33,11 @@
 //! the field seeds or while a remesh is in flight, so no pulse writes a field
 //! that a finished remesh would replace.
 //!
+//! An AI ship's beam cuts straight into its own hold: each corner it flips
+//! adds one ore item to the ship's [`ShipInventory`] while the hold has room,
+//! and drops no canister. A corner past the hold's room is owed to the rock
+//! like a player's.
+//!
 //! Owed ore stays on the rock node as [`MinedOre`] until
 //! [`AsteroidRemeshed`] says the carve is drawn and collided with. Then it
 //! becomes whole canisters of at most `CARGO_CANISTER_MAX_MASS_G`, queued
@@ -482,6 +487,10 @@ fn pulse_mining_beams(
     q_rocks: RockQuery,
     mut q_nodes: RockNodeQuery,
     q_ids: Query<(&EntityId, &EntityTypeName)>,
+    mut q_holds: Query<
+        &mut ShipInventory,
+        (With<AISpaceshipMarker>, Without<PlayerSpaceshipMarker>),
+    >,
     items: Res<GameItems>,
 ) {
     for section in &q_inactive {
@@ -548,6 +557,7 @@ fn pulse_mining_beams(
                 &items,
                 &mut commands,
                 &mut q_nodes,
+                q_holds.get_mut(ship).ok().as_deref_mut(),
                 &mut owed,
             )
         });
@@ -668,7 +678,12 @@ fn fire_on_mined(
 /// Carve one pulse into the rock `aim` meets: ask for a field if it has none,
 /// wait out a seed or a remesh, else march a sphere of `radius_cells` along
 /// the beam `direction` until it flips solid corners. Returns the corners
-/// flipped and owes them in `owed`.
+/// flipped. An AI ship's `hold` takes as many of them as it has room for; the
+/// rest are owed in `owed`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the pulse, the rock, the cutting ship's hold and the ore owed"
+)]
 fn carve(
     aim: &BeamAim,
     direction: Vec3,
@@ -676,6 +691,7 @@ fn carve(
     items: &GameItems,
     commands: &mut Commands,
     q_nodes: &mut RockNodeQuery,
+    hold: Option<&mut ShipInventory>,
     owed: &mut HashMap<Entity, MinedOre>,
 ) -> u32 {
     let (_, frame, field, mined, remeshing, seeding) = q_nodes
@@ -713,21 +729,32 @@ fn carve(
     if corners == 0 {
         return 0;
     }
-    let pulse = MinedOre {
-        item: items.role(aim.item).id.clone(),
-        corners,
-        at,
-        normal: local_normal,
-    };
-    match owed.get_mut(&aim.node) {
-        Some(pending) => pending.absorb(pulse),
-        None => {
-            let mut total = mined.cloned().unwrap_or(MinedOre {
-                corners: 0,
-                ..pulse.clone()
-            });
-            total.absorb(pulse);
-            owed.insert(aim.node, total);
+    let ore = items.role(aim.item);
+    let held = hold.map_or(0, |hold| {
+        let room = hold.free_g(items) / ore.mass_g.max(1);
+        let held = corners.min(room);
+        if held > 0 {
+            hold.add(items, &ore.id, held);
+        }
+        held
+    });
+    if corners > held {
+        let pulse = MinedOre {
+            item: ore.id.clone(),
+            corners: corners - held,
+            at,
+            normal: local_normal,
+        };
+        match owed.get_mut(&aim.node) {
+            Some(pending) => pending.absorb(pulse),
+            None => {
+                let mut total = mined.cloned().unwrap_or(MinedOre {
+                    corners: 0,
+                    ..pulse.clone()
+                });
+                total.absorb(pulse);
+                owed.insert(aim.node, total);
+            }
         }
     }
     commands.trigger(CarveSpew {
@@ -1608,6 +1635,55 @@ mod tests {
             );
             assert!(world.get::<ScenarioScopedMarker>(canister).is_some());
         }
+    }
+
+    /// An AI ship's held beam cuts its ore straight into its own hold, and
+    /// only the corners past the hold's room are owed to the rock. The hold
+    /// has room for one unit and the first cut flips more corners than that:
+    /// at every frame the hold and the ore the world holds together equal
+    /// what the pulses reported, no canister exists while the hold has room,
+    /// and the hold stops at one.
+    #[test]
+    fn an_ai_ships_beam_cuts_ore_into_its_hold_until_the_hold_is_full() {
+        let mut app = mining_app();
+        let (_, node) = spawn_rock(&mut app, KIND_ROCK);
+        let ship = spawn_player(&mut app, node, 5.0);
+        let ore = ItemDesignId::from(ItemRoleType::StoneOre);
+        let items = test_items();
+        let room = 1;
+        let hold = ShipInventory::new(&items, items.design(&ore).mass_g * room, []);
+        app.world_mut()
+            .entity_mut(ship)
+            .remove::<PlayerSpaceshipMarker>()
+            .insert((AISpaceshipMarker, hold));
+        let emitter = spawn_emitter(&mut app, ship, Vec3::ZERO, 0.0, 1.0);
+        app.world_mut()
+            .entity_mut(emitter)
+            .insert(MiningSectionHeld(true));
+
+        let held = |world: &World| world.get::<ShipInventory>(ship).unwrap().count(&ore);
+        for _ in 0..FRAME_CAP {
+            app.update();
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            let paid = app.world().resource::<Pulses>().paid();
+            let in_hold = held(app.world());
+            let world = app.world_mut();
+            assert_eq!(in_hold + ore_in_world(world, &ore), paid);
+            if in_hold < room {
+                assert!(
+                    canisters(world).is_empty(),
+                    "a canister was born while the hold had room"
+                );
+            }
+            if paid > room {
+                break;
+            }
+        }
+        assert_eq!(held(app.world()), room, "the hold fills to its room");
+        assert!(
+            app.world().resource::<Pulses>().paid() > room,
+            "the beam kept cutting past the hold's room"
+        );
     }
 
     /// Three emitters on one held ship: one aimed at the rock, one turned

@@ -251,6 +251,7 @@ fn generated_hull() -> ShipDesign {
         advancement,
         size: ShipSizeType::Advancement,
         spare_drive: ShipSpareDriveType::Without,
+        mining: ShipMiningType::Drawn,
     };
     generate_ship(&snapshot, request)
         .unwrap_or_else(|failure| panic!("station add: {failure}"))

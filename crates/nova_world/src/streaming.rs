@@ -499,7 +499,8 @@ pub(crate) fn rename_dead_generated_station(
 
 /// Spawn one generated ship under `root`, where and as its manifest entry
 /// says: the entry's `spawn` config is the whole ship, and this adds only
-/// the pose, the identity, an intact ship's market and, for a derelict,
+/// the pose, the identity, an intact ship's market, a worker's station
+/// assignment and, for a derelict,
 /// [`DerelictShipMarker`] in the same bundle as the root, so the section
 /// spawn sees it and every section but hull and docking port spawns
 /// inactive.
@@ -514,6 +515,7 @@ fn spawn_sector_ship(commands: &mut Commands, root: Entity, ship: SectorShip) {
         role,
         spawn,
         market,
+        assignment,
     } = ship;
     let name = match condition {
         SectorShipConditionType::Intact => format!("{} {}", civilization.name(), role.label()),
@@ -538,6 +540,9 @@ fn spawn_sector_ship(commands: &mut Commands, root: Entity, ship: SectorShip) {
     };
     if let Some(market) = market {
         entity.insert(market);
+    }
+    if let Some(assignment) = assignment {
+        entity.insert(assignment);
     }
 }
 

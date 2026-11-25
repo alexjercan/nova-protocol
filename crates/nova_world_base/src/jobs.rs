@@ -98,7 +98,9 @@ use nova_world::prelude::{
 use crate::{
     civilizations::{Civilization, CivilizationField},
     sector_ships::ship_stock,
-    ship_layout::{generate_ship, generate_wreck, ShipLayoutRequest, ShipSpareDriveType},
+    ship_layout::{
+        generate_ship, generate_wreck, ShipLayoutRequest, ShipMiningType, ShipSpareDriveType,
+    },
     ship_parts::ShipPartSnapshot,
     NovaLayeredWorld,
 };
@@ -1144,6 +1146,7 @@ pub(crate) fn derelict_hull(
         advancement: civilization.advancement,
         size: ShipSizeType::Advancement,
         spare_drive: ShipSpareDriveType::Without,
+        mining: ShipMiningType::Drawn,
     };
     let layout = generate_wreck(parts, request).map_err(|failure| failure.to_string())?;
     let stock = ship_stock(
@@ -1189,6 +1192,7 @@ pub(crate) fn job_hull(
         advancement: civilization.advancement,
         size,
         spare_drive,
+        mining: ShipMiningType::Drawn,
     };
     let layout = generate_ship(parts, request).map_err(|failure| failure.to_string())?;
     let stock = ship_stock(

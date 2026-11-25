@@ -291,6 +291,7 @@ fn first_hull_layout(
             advancement,
             size: ShipSizeType::Advancement,
             spare_drive: ShipSpareDriveType::Without,
+            mining: ShipMiningType::Drawn,
         };
         match generate_ship(snapshot, request) {
             Ok(layout) => return (request, layout),

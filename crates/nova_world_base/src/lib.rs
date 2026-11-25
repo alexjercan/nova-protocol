@@ -84,6 +84,7 @@ mod ship_layout;
 mod ship_parts;
 mod stance;
 mod start;
+mod station_fleet;
 mod station_hulls;
 mod station_layout;
 mod station_visits;
@@ -120,11 +121,14 @@ pub use crate::{
     },
     layered::{NovaLayeredWorld, CLEARANCE_MARGIN},
     rescue::{find_rescue_station, RescueStation},
-    sector_ships::{plan_ship, ship_stock, HullLineageType, HullSlot, PlannedShip},
+    sector_ships::{
+        plan_ship, ship_stock, worker_buildable, HullLineageType, HullRoleType, HullSlot,
+        PlannedShip,
+    },
     ship_layout::{
         generate_ship, generate_wreck, ship_ceiling, ShipDriveLayoutType, ShipLayout,
-        ShipLayoutConstraintType, ShipLayoutFailure, ShipLayoutRequest, ShipSpareDriveType,
-        MAX_SHIP_SECTIONS,
+        ShipLayoutConstraintType, ShipLayoutFailure, ShipLayoutRequest, ShipMiningType,
+        ShipSpareDriveType, MAX_SHIP_SECTIONS,
     },
     ship_parts::{
         ShipPart, ShipPartExclusionType, ShipPartFamilyType, ShipPartFault, ShipPartPack,
@@ -156,15 +160,15 @@ pub mod prelude {
         plan_ship, post_station_boards, record_merit, retire_dropped_job_bodies, role_style_id,
         sector_clusters, seeded_lawful, seeded_stance, settle, ship_ceiling, ship_stock, standing,
         start_preview, start_session, starting_station, station_archetype, station_ceiling,
-        station_hulls, station_visitor,
-        waypoint_mark, BuildDoctrine, Civilization, CivilizationField, CivilizationReach,
-        CivilizationStatusType, ClusterSummary, CubePatternType, EncounterPlugin, EncounterSystems,
-        Environment, EnvironmentFieldType, EnvironmentFields, FieldBodies, GoalFacts,
-        HullLineageType, HullSlot, NovaLayeredWorld, NovaWorldBasePlugin, NovaWorldBaseSystems,
-        PlannedShip, PlayerHull, RescueStation, SectorClusters, ShipDriveLayoutType, ShipLayout,
-        ShipLayoutConstraintType, ShipLayoutFailure, ShipLayoutRequest, ShipPart,
-        ShipPartExclusionType, ShipPartFamilyType, ShipPartFault, ShipPartPack, ShipPartSnapshot,
-        ShipSpareDriveType, StanceStanding, StartPreview, StationArchetypeType, StationLayout,
+        station_hulls, station_visitor, waypoint_mark, BuildDoctrine, Civilization,
+        CivilizationField, CivilizationReach, CivilizationStatusType, ClusterSummary,
+        CubePatternType, EncounterPlugin, EncounterSystems, Environment, EnvironmentFieldType,
+        EnvironmentFields, FieldBodies, GoalFacts, HullLineageType, HullRoleType, HullSlot,
+        NovaLayeredWorld, NovaWorldBasePlugin, NovaWorldBaseSystems, PlannedShip, PlayerHull,
+        RescueStation, SectorClusters, ShipDriveLayoutType, ShipLayout, ShipLayoutConstraintType,
+        ShipLayoutFailure, ShipLayoutRequest, ShipMiningType, ShipPart, ShipPartExclusionType,
+        ShipPartFamilyType, ShipPartFault, ShipPartPack, ShipPartSnapshot, ShipSpareDriveType,
+        StanceStanding, StartPreview, StationArchetypeType, StationLayout,
         StationLayoutConstraintType, StationLayoutFailure, StationLayoutRequest, WaypointFault,
         WaypointPlugin, WaypointSystems, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID,
         CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, CRAFT_ADVANCEMENT, FINE_CR, HAIL_CHIP, HAULER_CRUISE,
@@ -297,6 +301,7 @@ impl Plugin for NovaWorldBasePlugin {
         app.add_observer(jobs::drop_on_loss);
         app.add_observer(jobs::retire_dropped_job_bodies);
         app.add_observer(station_visits::end_visits_on_loss);
+        app.add_observer(station_fleet::unassign_workers_on_loss);
         // In `Update`, not `PreUpdate`: a menu entry swaps the scenario in
         // `StateTransition`, and a ship destroyed in `FixedUpdate` leaves the
         // world. Both land after `PreUpdate`, and the streaming stages would
@@ -370,6 +375,9 @@ impl Plugin for NovaWorldBasePlugin {
                     // their stances; before the boards, so a visit's posted
                     // jobs are on this frame's board.
                     station_visits::drive_station_visits,
+                    // After the visits, so a worker the visits leave alone
+                    // takes its run's order in the same frame.
+                    station_fleet::drive_worker_runs,
                     jobs::post_station_boards,
                     // After the boards, so a renewal's despawns land first.
                     jobs::mark_held_job_targets,

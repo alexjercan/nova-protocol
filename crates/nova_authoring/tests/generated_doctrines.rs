@@ -16,8 +16,8 @@ use nova_events::prelude::Meters;
 use nova_gameplay::prelude::{escort_raider_size, CivilizationId, ShipRoleType, ShipSizeType};
 use nova_ship::prelude::{hull_mass_properties, structural_arm, AttitudeEnvelope};
 use nova_world_base::prelude::{
-    generate_ship, generate_wreck, ShipLayout, ShipLayoutRequest, ShipPart, ShipPartSnapshot,
-    ShipSpareDriveType, MAX_SHIP_SECTIONS,
+    generate_ship, generate_wreck, ShipLayout, ShipLayoutRequest, ShipMiningType, ShipPart,
+    ShipPartSnapshot, ShipSpareDriveType, MAX_SHIP_SECTIONS,
 };
 
 /// The world seeds the civilizations come from.
@@ -261,6 +261,7 @@ fn every_civilization_builds_every_role_and_its_wrecks_within_the_section_budget
                         advancement,
                         size: ShipSizeType::Advancement,
                         spare_drive: ShipSpareDriveType::Without,
+                        mining: ShipMiningType::Drawn,
                     };
                     cell.record(
                         parts,
@@ -323,6 +324,7 @@ fn every_civilization_builds_its_escort_raiders_in_every_band() {
                         advancement,
                         size,
                         spare_drive: ShipSpareDriveType::Without,
+                        mining: ShipMiningType::Drawn,
                     };
                     cell.record(
                         parts,

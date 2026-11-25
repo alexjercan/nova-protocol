@@ -13,10 +13,12 @@
 //! is the primary's; each later hull has a [`SECONDARY_CIVILIZATION_CHANCE`]
 //! of belonging to another civilization in reach of the hull, weighted by its
 //! influence there, and stays the primary's when no other is in reach. A
-//! station's traffic hull ([`HullLineageType::Station`]) is its station's
+//! station's worker ([`HullLineageType::Station`]) is its station's
 //! civilization's instead, so it flies its station's colours. The
 //! civilization's role weights at the cluster's environment pick the role,
-//! among the roles its advancement can build. A living civilization's hull is
+//! among the roles its advancement can build; a worker's type fixes its role
+//! instead ([`HullRoleType::Worker`]), and a miner's hull carries mining beams
+//! out of its bow. A living civilization's hull is
 //! an intact ship, level in its local frame with the cluster's seeded yaw; an
 //! extinct one's is a wreck at a seeded 3D orientation.
 //!
@@ -44,7 +46,7 @@ use nova_events::prelude::{GeneratedBodyId, Meters, Meters3, MetersPerSecond3};
 use nova_gameplay::prelude::{
     Allegiance, CivilizationId, ClusterType, Fnv32, GameItems, GameTradeProfiles, ItemCategoryType,
     ItemDesign, ItemDesignId, ItemRoleType, SeedStream, ShipInventoryStock, ShipRoleType,
-    ShipSizeType, TradeProfileDesignId, TraderMarket,
+    ShipSizeType, StationAssignment, StationWorkerType, TradeProfileDesignId, TraderMarket,
 };
 use nova_scenario::prelude::{
     AIControllerConfig, ShipDesign, ShipDesignSource, SpaceshipConfig, SpaceshipController,
@@ -57,8 +59,10 @@ use crate::{
     civilizations::{Civilization, CivilizationField, CivilizationStatusType},
     clusters::pick,
     environment::Environment,
-    ship_layout::{generate_ship, generate_wreck, ShipLayoutRequest, ShipSpareDriveType},
-    ship_parts::ShipPartSnapshot,
+    ship_layout::{
+        generate_ship, generate_wreck, ShipLayoutRequest, ShipMiningType, ShipSpareDriveType,
+    },
+    ship_parts::{ShipPartFamilyType, ShipPartSnapshot},
 };
 
 /// The chance that a cluster's hull after its first belongs to another
@@ -136,6 +140,43 @@ pub struct HullSlot<'a> {
     pub yaw: f32,
     /// Which civilization builds it.
     pub lineage: HullLineageType,
+    /// How its role is chosen.
+    pub role: HullRoleType,
+}
+
+/// How a hull's role is chosen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HullRoleType {
+    /// The civilization's role weights at the cluster's environment pick it,
+    /// among the roles its advancement can build.
+    Drawn,
+    /// A station worker's: [`StationWorkerType::role`]. A miner's hull also
+    /// carries [`ShipMiningType::Required`] beams. The caller checks that the
+    /// civilization can build it ([`worker_buildable`]).
+    Worker(StationWorkerType),
+}
+
+/// Whether `civilization` can build the hull a station `worker` flies: its
+/// advancement builds the worker's role, and a miner's hull has a mining beam
+/// to carry.
+pub fn worker_buildable(
+    parts: &ShipPartSnapshot,
+    civilization: &Civilization,
+    worker: StationWorkerType,
+) -> bool {
+    let role = worker.role();
+    parts
+        .eligible_roles(civilization.id, civilization.advancement)
+        .contains(&role)
+        && (worker != StationWorkerType::Miner
+            || !parts
+                .eligible(
+                    civilization.id,
+                    role,
+                    ShipPartFamilyType::Mining,
+                    civilization.advancement,
+                )
+                .is_empty())
 }
 
 /// Which civilization builds a hull.
@@ -145,7 +186,7 @@ pub enum HullLineageType {
     /// `[0, 1)`, falls under [`SECONDARY_CIVILIZATION_CHANCE`] belongs to
     /// another civilization in reach of the hull.
     Cluster(f32),
-    /// The civilization of the living station the hull is traffic of.
+    /// The civilization of the living station the hull works for.
     Station(Civilization),
 }
 
@@ -174,6 +215,10 @@ pub struct PlannedShip {
     /// What an intact ship prices its trades by, from [`trader_market`];
     /// `None` on a derelict.
     pub market: Option<TraderMarket>,
+    /// The station a worker works for and its run; `None` on every hull that
+    /// is no station's worker. The cell sets it once it knows which rocks it
+    /// placed.
+    pub assignment: Option<StationAssignment>,
 }
 
 /// Lay out the ship `hull` stands for.
@@ -243,7 +288,29 @@ pub fn plan_ship(
             ),
         ));
     }
-    let role = pick(&roles, role_draw);
+    let (role, mining) = match hull.role {
+        HullRoleType::Drawn => (pick(&roles, role_draw), ShipMiningType::Drawn),
+        HullRoleType::Worker(worker) => {
+            let role = worker.role();
+            if !buildable.contains(&role) {
+                return Err(refuse(
+                    "role",
+                    format!(
+                        "{} builds no {} hull for its station's {} at advancement {:.2}",
+                        civilization.id,
+                        role.label(),
+                        worker.label(),
+                        civilization.advancement
+                    ),
+                ));
+            }
+            let mining = match worker {
+                StationWorkerType::Miner => ShipMiningType::Required,
+                StationWorkerType::Trader | StationWorkerType::Patrol => ShipMiningType::Drawn,
+            };
+            (role, mining)
+        }
+    };
 
     let request = ShipLayoutRequest {
         seed: key(b"sector_ship_hull"),
@@ -252,6 +319,7 @@ pub fn plan_ship(
         advancement: civilization.advancement,
         size: ShipSizeType::Advancement,
         spare_drive: ShipSpareDriveType::Without,
+        mining,
     };
     let (layout, condition) = match civilization.status {
         CivilizationStatusType::Living => (
@@ -287,6 +355,11 @@ pub fn plan_ship(
             ),
         )
     })?;
+    // A miner starts empty: its hold is for the ore it cuts.
+    let stock = match hull.role {
+        HullRoleType::Worker(StationWorkerType::Miner) => ShipInventoryStock::default(),
+        HullRoleType::Drawn | HullRoleType::Worker(_) => stock,
+    };
     let credits = ship_credits(
         civilization.advancement,
         condition,
@@ -320,6 +393,9 @@ pub fn plan_ship(
                 patrol_stops: Vec::new(),
                 leash: Some(CREW_LEASH),
                 engage_delay: Some(ENGAGE_DELAY),
+                // A miner flies its run and never fights: it runs home
+                // when shot, and it skips the sensor pass.
+                non_combatant: hull.role == HullRoleType::Worker(StationWorkerType::Miner),
                 ..AIControllerConfig::default()
             }),
             civilization.stance.side(),
@@ -337,6 +413,7 @@ pub fn plan_ship(
         civilization: civilization.id,
         role,
         market,
+        assignment: None,
         spawn: SpaceshipConfig {
             design: ShipDesignSource::Inline(layout.design),
             controller,

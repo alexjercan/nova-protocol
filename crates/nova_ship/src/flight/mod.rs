@@ -45,6 +45,7 @@ mod dock_corridor;
 mod dock_forecast;
 mod guidance;
 mod manual;
+mod mine;
 mod navigation;
 mod neutralized_brake;
 mod order;
@@ -66,6 +67,7 @@ pub use self::{
     authority::prelude::FlightAuthority,
     dock_corridor::DockCorridors,
     guidance::orbit_radius_band,
+    mine::{ShipMining, ShipMiningPhaseType},
     navigation::prelude::{plan_leg, DetourPolicy, LegPlan},
     order::{
         cancel_ship_order, interrupt_ship_order, resume_ship_order, retire_ship_order_execution,
@@ -88,6 +90,7 @@ use self::{
     authority::publish_flight_authority,
     autopilot::{autopilot_system, on_autopilot_removed_cool_engines},
     manual::{decay_player_rcs_intent, manual_burn_system, rcs_burn_system},
+    mine::drive_mine_orders,
     neutralized_brake::{neutralized_brake_system, on_neutralized_engage_brake},
     order::{drive_scripted_align, drive_ship_orders},
     prediction::predict_flight_path,
@@ -120,9 +123,9 @@ pub mod prelude {
         ManeuverTelemetry, MatchRefusal, MatchRefusalType, NeutralizedBrakeType, NovaFlightPlugin,
         NovaFlightSystems, OrbitPlan, PlayerAutopilotCompleted, RcsActive, RcsBudget, RcsIntent,
         RcsPuffMarker, RcsPuffPlugin, ScriptedAlign, ScriptedAlignSettled, ShipHelmOrder,
-        ShipOrderDirective, ShipOrderEngaged, ShipOrderHelmAuthority, ShipOrderOutcome,
-        ShipOrderReport, ShipOrderReported, ShipOrderReports, StationPost,
-        SuspendedArrivalStandoff, WellTargetType,
+        ShipMining, ShipMiningPhaseType, ShipOrderDirective, ShipOrderEngaged,
+        ShipOrderHelmAuthority, ShipOrderOutcome, ShipOrderReport, ShipOrderReported,
+        ShipOrderReports, StationPost, SuspendedArrivalStandoff, WellTargetType,
     };
 }
 
@@ -222,6 +225,9 @@ impl Plugin for NovaFlightPlugin {
                 // that lagged the physics by a frame would put every beat
                 // sequenced off it a frame behind too.
                 drive_ship_orders,
+                // After the order layer engages the GOTO leg and before the
+                // autopilot, so the hold's MATCH flies the tick it is written.
+                drive_mine_orders,
                 autopilot_system,
                 // A rotation-authority writer like the autopilot, and after
                 // it: the two never coexist (one mutually exclusive helm

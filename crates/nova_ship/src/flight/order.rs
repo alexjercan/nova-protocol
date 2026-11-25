@@ -25,14 +25,16 @@ use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 
 use super::{
-    dock_corridor::DockCorridors, ship_turn_rate, slew_rotation, Autopilot, AutopilotAction,
-    AutopilotPhase, FlightArrivalStandoff, FlightSettings, LiveWells, NeutralizedBrakeType,
+    dock_corridor::DockCorridors,
+    mine::{release_mining_beams, ShipMining, ShipMiningPhaseType, MINE_APPROACH_STANDOFF},
+    ship_turn_rate, slew_rotation, Autopilot, AutopilotAction, AutopilotPhase,
+    FlightArrivalStandoff, FlightSettings, LiveWells, NeutralizedBrakeType,
 };
 use crate::prelude::*;
 
 /// The one live HELM order on a ship root.
 ///
-/// Move, align, stop, patrol, orbit and dock are a mutually exclusive family,
+/// Move, align, stop, patrol, orbit, dock and mine are a mutually exclusive family,
 /// and this component IS that exclusion: installing an order retires whatever
 /// was here first, so a ship can never be flying two authored marks at once. It
 /// outlives its own completion on purpose - an alignment holds its facing
@@ -128,6 +130,26 @@ pub enum ShipOrderDirective {
         /// and whoever installs it derives it again after a thaw or a load.
         station: Entity,
     },
+    /// Fly beside a rock, turn a live mining beam onto it and hold the beam
+    /// there, moving with the rock; `drive_mine_orders` flies it.
+    ///
+    /// Two legs. A GOTO to the rock parks the hull [`MINE_APPROACH_STANDOFF`]
+    /// off its envelope. Then the hull holds the rock's velocity on the RCS,
+    /// turns so its first live beam points at the rock's centre, and closes or
+    /// backs off along that line until the beam meets the rock at half its
+    /// reach. The beam is held while it points at the rock inside its reach.
+    ///
+    /// The first frame the beam is held is the completion, and the order
+    /// holds afterwards: it never decides the hold is full, so whoever
+    /// installed it owns cancelling it, which releases the beam. The order
+    /// fails when the rock is gone or the ship has no live beam, flight
+    /// computer or engine; after its completion that retires it without a
+    /// second terminal event.
+    Mine {
+        /// The rock. A live entity: the order is never saved or frozen, and
+        /// whoever installs it derives it again after a thaw or a load.
+        rock: Entity,
+    },
 }
 
 impl ShipOrderDirective {
@@ -140,15 +162,17 @@ impl ShipOrderDirective {
             ShipOrderDirective::Patrol { .. } => ShipOrderKind::Patrol,
             ShipOrderDirective::Orbit { .. } => ShipOrderKind::Orbit,
             ShipOrderDirective::Dock { .. } => ShipOrderKind::Dock,
+            ShipOrderDirective::Mine { .. } => ShipOrderKind::Mine,
         }
     }
 
     /// Whether reaching this directive's condition leaves something still
     /// running that the helm must keep owning.
     ///
-    /// Align, orbit and dock are HOLDS: completion reports that the bearing
-    /// was settled, the ring established or the dock captured, and the ship
-    /// keeps holding it until a scenario says otherwise. The other three end
+    /// Align, orbit, dock and mine are HOLDS: completion reports that the
+    /// bearing was settled, the ring established, the dock captured or the
+    /// beam put on the rock, and the ship keeps holding it until a scenario
+    /// says otherwise. The other three end
     /// with the ship at rest and nothing left to do, so their completion
     /// hands the helm back - which on an AI ship is what lets it return to
     /// its own routine.
@@ -158,6 +182,7 @@ impl ShipOrderDirective {
             ShipOrderDirective::Align { .. }
                 | ShipOrderDirective::Orbit { .. }
                 | ShipOrderDirective::Dock { .. }
+                | ShipOrderDirective::Mine { .. }
         )
     }
 }
@@ -765,6 +790,9 @@ pub(super) fn drive_ship_orders(
                     });
                 }
             }
+            // `drive_mine_orders` flies and judges both legs: it reads the
+            // rock, the beams and the ray this driver does not hold.
+            ShipOrderKind::Mine => {}
             ShipOrderKind::Patrol => {
                 if autopilot.is_some() {
                     continue;
@@ -904,6 +932,21 @@ fn engage_leg(
                 }));
             Ok(())
         }
+        ShipOrderDirective::Mine { rock } => {
+            // Order-scoped like a cinematic move's: the GOTO parks the hull
+            // close enough for the hold to close the rest on the RCS.
+            let previous = q_standoff.get(ship).ok().map(|standoff| **standoff);
+            commands.entity(ship).insert((
+                SuspendedArrivalStandoff(previous),
+                FlightArrivalStandoff(MINE_APPROACH_STANDOFF),
+                ShipMining {
+                    rock: *rock,
+                    phase: ShipMiningPhaseType::Approach,
+                },
+                Autopilot::engage(AutopilotAction::Goto { target: *rock }),
+            ));
+            Ok(())
+        }
         ShipOrderDirective::Dock { station } => {
             commands
                 .entity(ship)
@@ -922,7 +965,7 @@ fn engage_leg(
 
 /// Retire a completed hold that has nothing left to hold, without a second
 /// terminal event.
-fn retire_completed_order(commands: &mut Commands, ship: Entity) {
+pub(super) fn retire_completed_order(commands: &mut Commands, ship: Entity) {
     commands.queue(move |world: &mut World| {
         // An order installed after this tick's read carries no terminal
         // latch, and is not this order.
@@ -944,7 +987,7 @@ fn retire_completed_order(commands: &mut Commands, ship: Entity) {
 /// alignment is still holding its bearing and a completed orbit is still flying
 /// its ring, so tearing those down here would undo the thing that just
 /// succeeded.
-fn complete(
+pub(super) fn complete(
     commands: &mut Commands,
     ship: Entity,
     order: &ShipHelmOrder,
@@ -996,7 +1039,7 @@ fn restore_arrival_standoff(ship: &mut EntityWorldMut) {
 /// cannot run would strand it. `reported` guards the one case a terminal
 /// outcome can be reached twice - an order that failed on its engage tick and
 /// is evaluated again before anything drains the queue.
-fn fail(
+pub(super) fn fail(
     commands: &mut Commands,
     ship: Entity,
     order: &ShipHelmOrder,
@@ -1022,12 +1065,16 @@ pub fn retire_ship_order_execution(world: &mut World, ship: Entity) {
         return;
     };
     restore_arrival_standoff(&mut entity);
+    let mining = entity.take::<ShipMining>().is_some();
     entity.remove::<(
         ShipOrderEngaged,
         ScriptedAlign,
         ScriptedAlignSettled,
         Autopilot,
     )>();
+    if mining {
+        release_mining_beams(world, ship);
+    }
 }
 
 /// Retire a ship's order for good, reporting the cancellation.

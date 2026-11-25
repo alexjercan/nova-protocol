@@ -2077,7 +2077,10 @@ mod tests {
 
         use crate::{
             role_style_id,
-            ship_layout::{generate_ship, generate_wreck, ShipLayoutRequest, ShipSpareDriveType},
+            ship_layout::{
+                generate_ship, generate_wreck, ShipLayoutRequest, ShipMiningType,
+                ShipSpareDriveType,
+            },
         };
 
         let parts = snapshot();
@@ -2100,6 +2103,7 @@ mod tests {
                     advancement: 1.0,
                     size: ShipSizeType::Advancement,
                     spare_drive: ShipSpareDriveType::Without,
+                    mining: ShipMiningType::Drawn,
                 };
                 let intact = generate_ship(&parts, request).expect("the ship generates");
                 let wreck = generate_wreck(&parts, request).expect("the wreck generates");

@@ -600,6 +600,8 @@ pub struct FrozenShip {
     /// Absent on a ship that prices nothing: every ship but a generated
     /// trader.
     market: Option<TraderMarket>,
+    /// Absent on a ship that is no station's worker.
+    assignment: Option<StationAssignment>,
     state: FrozenShipState,
 }
 
@@ -613,6 +615,12 @@ impl FrozenShip {
     /// other ship.
     pub fn market(&self) -> Option<&TraderMarket> {
         self.market.as_ref()
+    }
+
+    /// The station the ship works for and its run, for a station worker;
+    /// `None` on every other ship.
+    pub fn assignment(&self) -> Option<&StationAssignment> {
+        self.assignment.as_ref()
     }
 
     /// Delta-v spent in the RCS magazine the ship froze with, engine units
@@ -1038,6 +1046,7 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
             .unwrap_or_else(|| required("ShipCredits"))
             .0,
         market: root.get::<TraderMarket>().cloned(),
+        assignment: root.get::<StationAssignment>().cloned(),
         state: FrozenShipState {
             sections,
             inventory: root
@@ -1219,10 +1228,14 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
         lootable,
         credits,
         market,
+        assignment,
         state,
     } = frozen;
     if let Some(market) = market {
         entity.insert(market);
+    }
+    if let Some(assignment) = assignment {
+        entity.insert(assignment);
     }
     // Before the root marker: the section spawn reads it to spawn a
     // derelict's systems inactive.

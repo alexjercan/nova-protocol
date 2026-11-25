@@ -52,7 +52,9 @@
 //! 1, drawn once per request, never per attempt: one beam on the centreline
 //! below [`MINING_PAIR_ADVANCEMENT`], a mirrored pair from it. A request with
 //! no eligible mining beam carries none. A drawn count that no attempt can
-//! mount with clear lanes fails the request; nothing mounts fewer.
+//! mount with clear lanes fails the request; nothing mounts fewer. A request
+//! with [`ShipMiningType::Required`] always carries the count, every beam out
+//! of the bow, and fails when no beam is eligible.
 //!
 //! WRECKS. [`generate_wreck`] ruins the intact ship of the same request: it
 //! keeps the role, style, source, advancement, fittings and cell bounds, and
@@ -238,6 +240,23 @@ pub struct ShipLayoutRequest {
     /// Whether the ship carries a spare drive pair beside its primary flight
     /// computer.
     pub spare_drive: ShipSpareDriveType,
+    /// Whether the ship's mining beams are drawn or required.
+    pub mining: ShipMiningType,
+}
+
+/// Whether a generated ship carries mining beams.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ShipMiningType {
+    /// An industrial request draws its beams with [`MINING_CHANCE`]; every
+    /// other role carries none.
+    Drawn,
+    /// The ship must carry beams, all of them firing out of the bow, so the
+    /// ship cuts the rock its nose points at: one below
+    /// [`MINING_PAIR_ADVANCEMENT`], a mirrored pair from it. A station's miner
+    /// asks for this. A request with no eligible mining beam fails with
+    /// [`ShipLayoutConstraintType::NoEligiblePart`], and a layout that cannot
+    /// mount the beams forward fails like any unplaced part.
+    Required,
 }
 
 /// Whether a generated ship carries a spare drive pair beside its primary
@@ -513,11 +532,12 @@ impl fmt::Display for ShipLayoutFailure {
             advancement,
             size: _,
             spare_drive,
+            mining,
         } = self.request;
         write!(
             f,
             "ship seed {seed} of {civilization} ({}, advancement {advancement:.2}, spare drive \
-             {spare_drive:?}) failed after {} layout attempts: {}",
+             {spare_drive:?}, mining {mining:?}) failed after {} layout attempts: {}",
             role.label(),
             self.attempts,
             self.constraint
@@ -572,7 +592,18 @@ pub fn generate_ship(
             request.advancement,
         )
         .is_empty();
-    let beams = match (eligible && mining.unit() < chance, advancement) {
+    if request.mining == ShipMiningType::Required && !eligible {
+        return Err(fail(
+            0,
+            ShipLayoutConstraintType::NoEligiblePart(ShipPartFamilyType::Mining),
+        ));
+    }
+    let drawn = mining.unit() < chance;
+    let carries = match request.mining {
+        ShipMiningType::Drawn => eligible && drawn,
+        ShipMiningType::Required => true,
+    };
+    let beams = match (carries, advancement) {
         (false, _) => 0,
         (true, advancement) if advancement < MINING_PAIR_ADVANCEMENT => 1,
         (true, _) => 2,
@@ -1315,6 +1346,12 @@ fn mining_aim(_: &SectionKind, aims: Option<usize>) -> Option<u32> {
     }
 }
 
+/// How a required mining beam may point: out of the bow only, see
+/// [`ShipMiningType::Required`].
+fn bow_mining_aim(_: &SectionKind, aims: Option<usize>) -> Option<u32> {
+    (aims? == FORWARD).then_some(1)
+}
+
 impl From<ShipMeasureShortfallType> for ShipLayoutConstraintType {
     fn from(shortfall: ShipMeasureShortfallType) -> Self {
         match shortfall {
@@ -1919,14 +1956,11 @@ impl<'a> Draw<'a> {
                 2 => MountType::Paired,
                 beams => unreachable!("a request draws 0, 1 or 2 mining beams, not {beams}"),
             };
-            if !self.fit(
-                &mut grid,
-                &beams,
-                "mining",
-                mining_aim,
-                mount,
-                b"mining_slot",
-            ) {
+            let aim = match request.mining {
+                ShipMiningType::Drawn => mining_aim,
+                ShipMiningType::Required => bow_mining_aim,
+            };
+            if !self.fit(&mut grid, &beams, "mining", aim, mount, b"mining_slot") {
                 return Err(ShipLayoutConstraintType::Unplaced(
                     ShipPartFamilyType::Mining,
                 ));
@@ -3199,6 +3233,7 @@ pub(crate) mod tests {
             advancement,
             size: ShipSizeType::Advancement,
             spare_drive: ShipSpareDriveType::Without,
+            mining: ShipMiningType::Drawn,
         }
     }
 
@@ -3253,6 +3288,7 @@ pub(crate) mod tests {
             for seed in 0..24 {
                 let request = ShipLayoutRequest {
                     spare_drive: ShipSpareDriveType::BesidePrimaryComputer,
+                    mining: ShipMiningType::Drawn,
                     ..request(seed, ShipRoleType::Industrial, advancement)
                 };
                 let context = format!("seed {seed}, advancement {advancement}");
@@ -4273,6 +4309,7 @@ pub(crate) mod tests {
             advancement: 0.2,
             size: ShipSizeType::Advancement,
             spare_drive: ShipSpareDriveType::Without,
+            mining: ShipMiningType::Drawn,
         };
         let intact = generate_ship(&snapshot, request).expect("the ship generates");
         let (cells, cubes) = filled_cells(&snapshot, &intact.design);

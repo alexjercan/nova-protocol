@@ -39,7 +39,10 @@ use std::{collections::BTreeSet, sync::Arc};
 
 use bevy::{log::info_span, math::Quat};
 use nova_events::prelude::{GeneratedBodyId, Meters, Meters3};
-use nova_gameplay::prelude::{AssetRef, CivilizationId, ClusterType, ShipRoleType, TraderMarket};
+use nova_gameplay::prelude::{
+    AssetRef, CivilizationId, ClusterType, ShipRoleType, StationAssignment, TraderMarket,
+    WorkerRunType,
+};
 use nova_scenario::prelude::{
     is_asteroid_kind, patrol_stops_fault, prepare_asteroid_geometry, prepare_planet,
     AIControllerConfig, AsteroidConfig, PlanetConfig, PreparedAsteroid, PreparedPlanet,
@@ -153,6 +156,12 @@ pub struct SectorShip {
     /// What it prices its trades by, `None` on a derelict, which does not
     /// trade. The spawn puts it on the root.
     pub market: Option<TraderMarket>,
+    /// The station it works for and the run it flies, `None` on a ship that
+    /// is no station's worker. The spawn puts it on the root.
+    /// [`validate_manifest`] refuses one on a derelict, one whose station is
+    /// not a living station of the same manifest, and a mining run whose site
+    /// is not a rock of it.
+    pub assignment: Option<StationAssignment>,
 }
 
 impl SectorShip {
@@ -428,6 +437,12 @@ impl SectorDescription {
                     }
                 }
             }
+            if let Some(assignment) = &ship.assignment {
+                out.push_str(&format!(
+                    "  works for {} run {:?}\n",
+                    assignment.station, assignment.run
+                ));
+            }
             canonical_sections(&mut out, design);
         }
         for station in &self.stations {
@@ -667,8 +682,8 @@ pub fn sector_id(coord: SectorCoord, name: &str, index: usize) -> GeneratedBodyI
 /// has no sections, a repeated section id, an inline section, a non-finite
 /// section pose or a presentation sound that is a runtime handle, a ship with
 /// no side, flown by a player, a derelict flown by an AI, or an AI route the
-/// controller could not fly, and a trader with no market or a body that does
-/// not trade with one;
+/// controller could not fly, a trader with no market or a body that does
+/// not trade with one, and a station assignment `check_assignment` refuses;
 /// [`SectorFault::InvalidGeometry`] for non-finite geometry, a ship rotation
 /// that is not a unit quaternion and a ship clearance that is not positive;
 /// [`SectorFault::DuplicateId`] and [`SectorFault::UnknownKind`].
@@ -936,6 +951,12 @@ pub fn validate_manifest(
             station.clearance,
         )?;
     }
+    for ship in &manifest.ships {
+        if let Some(assignment) = &ship.assignment {
+            check_assignment(&manifest, ship.condition, assignment)
+                .map_err(|value| refuse(&ship.id, "assignment", value))?;
+        }
+    }
     let SectorManifest {
         coord,
         cluster_types,
@@ -952,6 +973,47 @@ pub fn validate_manifest(
         ships,
         stations,
     })
+}
+
+/// Why a ship's station assignment is wrong: a derelict works for nobody,
+/// its station must be a living station of `manifest`, and a mining run's
+/// site must be one of its rocks.
+fn check_assignment(
+    manifest: &SectorManifest,
+    condition: SectorShipConditionType,
+    assignment: &StationAssignment,
+) -> Result<(), String> {
+    if condition != SectorShipConditionType::Intact {
+        return Err(format!("a derelict working for '{}'", assignment.station));
+    }
+    match manifest
+        .stations
+        .iter()
+        .find(|station| station.id == assignment.station)
+    {
+        None => {
+            return Err(format!(
+                "the station '{}', which the manifest lacks",
+                assignment.station
+            ))
+        }
+        Some(station) if station.is_dead() => {
+            return Err(format!("the dead station '{}'", assignment.station))
+        }
+        Some(_) => {}
+    }
+    match &assignment.run {
+        WorkerRunType::Mine { site } if !manifest.asteroids.iter().any(|rock| rock.id == *site) => {
+            Err(format!(
+                "a mining run at '{site}', which the manifest lacks"
+            ))
+        }
+        WorkerRunType::Mine { .. } | WorkerRunType::Idle => Ok(()),
+        WorkerRunType::Trade { .. } | WorkerRunType::Patrol { .. } => Err(format!(
+            "the {:?} run, which no generated worker flies yet",
+            assignment.run
+        )),
+    }
 }
 
 /// Why a generated body's market is wrong: a trader states one and a body

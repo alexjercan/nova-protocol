@@ -27,7 +27,7 @@ use nova_scenario::prelude::{resolve_ship_design, GameShipDesigns, ShipDesign, S
 use nova_ship::prelude::GameSections;
 use nova_world_base::prelude::{
     generate_station, generated_station, plan_ship, Civilization, CivilizationField,
-    CivilizationStatusType, Environment, HullLineageType, HullSlot, ShipPartSnapshot,
+    CivilizationStatusType, Environment, HullLineageType, HullRoleType, HullSlot, ShipPartSnapshot,
     StationArchetypeType, StationLayoutRequest,
 };
 
@@ -152,6 +152,7 @@ fn sell_at_a_generated_station(
                     position: Meters3::ZERO,
                     yaw: 0.0,
                     lineage: HullLineageType::Station(civilization),
+                    role: HullRoleType::Drawn,
                 },
             )
             .ok()

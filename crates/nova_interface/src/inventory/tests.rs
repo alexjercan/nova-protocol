@@ -2488,8 +2488,8 @@ mod generated_wreck {
     };
     use nova_world::{materialize_sector, prelude::*, ObserverBody};
     use nova_world_base::prelude::{
-        generate_wreck, ship_stock, ShipLayoutRequest, ShipPartFamilyType, ShipPartPack,
-        ShipPartSnapshot, ShipSpareDriveType,
+        generate_wreck, ship_stock, ShipLayoutRequest, ShipMiningType, ShipPartFamilyType,
+        ShipPartPack, ShipPartSnapshot, ShipSpareDriveType,
     };
     use serde::Deserialize;
 
@@ -2619,6 +2619,7 @@ mod generated_wreck {
             advancement: 0.5,
             size: ShipSizeType::Advancement,
             spare_drive: ShipSpareDriveType::Without,
+            mining: ShipMiningType::Drawn,
         };
         let wreck =
             generate_wreck(&snapshot, request).unwrap_or_else(|failure| panic!("{failure}"));
@@ -2678,6 +2679,7 @@ mod generated_wreck {
                     credits: 0,
                 },
                 market: None,
+                assignment: None,
             }),
         };
         let prepared =

@@ -37,8 +37,9 @@ use nova_world::prelude::{
 };
 
 use super::{
-    check_saved_controls, check_saved_encounters, check_saved_fleet, check_saved_ids,
-    check_saved_items, check_saved_markets, check_saved_rcs, check_saved_stock, check_saved_visits,
+    check_saved_assignments, check_saved_controls, check_saved_encounters, check_saved_fleet,
+    check_saved_ids, check_saved_items, check_saved_markets, check_saved_rcs, check_saved_stock,
+    check_saved_visits,
     controls::freeze_controls,
     transients::{freeze_transients, hold_resumed_transients},
     write_world, SavedChart, SavedFleet, SavedIdFault, SavedObjective, SavedObjectiveLine,
@@ -698,6 +699,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| state.postings.validate(state.clock.play_seconds))
                 .and_then(|()| state.station_visits.validate(state.clock.play_seconds))
                 .and_then(|()| check_saved_visits(&state))
+                .and_then(|()| check_saved_assignments(&state))
                 .and_then(|()| state.stances.validate(state.clock.play_seconds))
                 .and_then(|()| state.goal.validate(goal_steps, state.clock.play_seconds))
                 .and_then(|()| {

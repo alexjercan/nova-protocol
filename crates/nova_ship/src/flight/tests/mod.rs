@@ -18,6 +18,7 @@ mod goto;
 mod manual;
 mod match_target;
 mod match_velocity;
+mod mine;
 mod neutralized_brake;
 mod orbit;
 mod piloted_rcs;

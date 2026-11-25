@@ -188,6 +188,15 @@ name = "station_own_sandbox"
 path = "examples/playable/station_own_sandbox.rs"
 required-features = ["debug"]
 
+# A station's miner at work: New Game on a pinned seed, the nearest miner's
+# hold cut to six units and the miner jumped beside its rock, the player
+# watching. Nothing ends it; under NOVA_AUTOPILOT a smoke walk waits for a
+# delivery and checks the station's stock rose.
+[[example]]
+name = "station_fleet_sandbox"
+path = "examples/playable/station_fleet_sandbox.rs"
+required-features = ["debug"]
+
 # Computed prices by hand: New Game on a pinned seed, docked at a living
 # generated station of one cluster type with iron ore in the hold and the
 # Inventory tab open. Nothing ends it; under NOVA_AUTOPILOT a smoke walk sells

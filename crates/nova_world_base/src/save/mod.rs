@@ -683,6 +683,7 @@ fn read_state(
         .station_visits
         .validate(state.clock.play_seconds)
         .and_then(|()| check_saved_visits(&state))
+        .and_then(|()| check_saved_assignments(&state))
         .and_then(|()| check_saved_markets(&state, profiles))
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     state
@@ -918,6 +919,43 @@ fn check_saved_visits(state: &WorldSaveState) -> Result<(), String> {
             return Err(format!(
                 "the station visit '{}' is pending at '{}', which is no saved station",
                 visit.id, visit.station
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Every saved station worker works for a saved station: a worker and its
+/// station stand in one cell, so they freeze and save together. A worker
+/// whose station is in no record is a save this build cannot drive, so the
+/// Load refuses it rather than fly the worker home to nothing.
+pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), String> {
+    let mut stations = BTreeSet::new();
+    let mut workers = Vec::new();
+    for body in state
+        .sectors
+        .iter()
+        .flat_map(|(_, record)| record.each_body())
+    {
+        match body.body() {
+            FrozenBodyType::Station(..) | FrozenBodyType::PendingStation { .. } => {
+                if let Some(id) = body.id() {
+                    stations.insert(id.to_string());
+                }
+            }
+            FrozenBodyType::Ship(ship) => {
+                if let Some(assignment) = ship.assignment() {
+                    workers.push((body.id().unwrap_or_default(), assignment));
+                }
+            }
+            _ => {}
+        }
+    }
+    for (worker, assignment) in workers {
+        if !stations.contains(&assignment.station.to_string()) {
+            return Err(format!(
+                "the worker '{worker}' works for '{}', which is no saved station",
+                assignment.station
             ));
         }
     }

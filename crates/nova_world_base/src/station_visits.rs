@@ -5,8 +5,9 @@
 //! [`StationVisits`](nova_gameplay::prelude::StationVisits). Every frame it
 //! walks the pending visits of live ships, then binds new ones:
 //!
-//! - an intact AI generated ship with a profile, no helm order, no dock and
-//!   no pending visit, whose wait has passed, binds the nearest live living
+//! - an intact AI generated ship with a profile, no helm order, no dock, no
+//!   pending visit and no station run (an Idle station worker counts as free
+//!   traffic), whose wait has passed, binds the nearest live living
 //!   station within [`VISIT_RANGE`] that offers Trade or Jobs, is not the
 //!   player's, admits it (an AI ship is admitted only while two ports are
 //!   free: the last one stays the player's) and has no other visitor, and
@@ -65,9 +66,9 @@ use nova_gameplay::prelude::{
     GamePriceTable, GameTradeProfiles, Job, JobId, JobPostings, JobReward, JobSourceType, JobType,
     Jobs, LawfulStationMarker, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker,
     PlayerFleetMarker, PlayerSpaceshipMarker, SeedStream, ShipCredits, ShipInventory,
-    SpaceshipRootMarker, StationMarker, StationServiceType, StationServices, StationVisit,
-    StationVisitId, StationVisitPhaseType, StationVisitReceipt, StationVisits, TraderMarket,
-    VisitJobType, WorldClock, VISIT_EXTRAS_MAX,
+    SpaceshipRootMarker, StationAssignment, StationMarker, StationServiceType, StationServices,
+    StationVisit, StationVisitId, StationVisitPhaseType, StationVisitReceipt, StationVisits,
+    TraderMarket, VisitJobType, WorkerRunType, WorldClock, VISIT_EXTRAS_MAX,
 };
 use nova_ship::prelude::{
     cancel_ship_order, AISpaceshipMarker, DockAdmission, DockedShip, DockingConnection,
@@ -261,7 +262,7 @@ pub(crate) fn drive_station_visits(
         With<StationMarker>,
     >,
     connections: Query<&DockingConnection>,
-    envelopes: Query<&HullEnvelopeRadius>,
+    (envelopes, assignments): (Query<&HullEnvelopeRadius>, Query<&StationAssignment>),
     mut holds: Query<(&mut ShipInventory, &mut ShipCredits)>,
 ) {
     let now = clock.play_seconds;
@@ -514,7 +515,14 @@ pub(crate) fn drive_station_visits(
         .collect();
     let mut ordered: Vec<_> = ships
         .iter()
-        .filter(|((.., settled), _, flags)| *settled && free_traffic(*flags))
+        .filter(|((ship, .., settled), _, flags)| {
+            // A station worker on a run flies it; an Idle worker visits like
+            // any other ship.
+            let on_run = assignments
+                .get(*ship)
+                .is_ok_and(|assignment| assignment.run != WorkerRunType::Idle);
+            *settled && free_traffic(*flags) && !on_run
+        })
         .collect();
     ordered.sort_by(|a, b| a.0 .1.cmp(b.0 .1));
     for ((ship, id, at, market, _), (order, _, docked, has_reports), _) in ordered {

@@ -565,6 +565,9 @@ pub enum ShipOrderKind {
     /// A dock order: the ship flew a free port onto a station's free port and
     /// the station captured it.
     Dock,
+    /// A mine order: the ship flew beside a rock and holds a mining beam on
+    /// it.
+    Mine,
 }
 
 impl ShipOrderKind {
@@ -581,6 +584,7 @@ impl ShipOrderKind {
             ShipOrderKind::Patrol => "Patrol",
             ShipOrderKind::Orbit => "Orbit",
             ShipOrderKind::Dock => "Dock",
+            ShipOrderKind::Mine => "Mine",
         }
     }
 }
@@ -837,6 +841,7 @@ mod ship_order_tests {
             ShipOrderKind::Patrol,
             ShipOrderKind::Orbit,
             ShipOrderKind::Dock,
+            ShipOrderKind::Mine,
         ] {
             let serialized = serde_json::to_value(kind).expect("a unit variant serializes");
             assert_eq!(

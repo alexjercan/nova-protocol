@@ -500,6 +500,7 @@ impl CellPlan {
                     role: ship.role,
                     spawn: ship.spawn.clone(),
                     market: ship.market.clone(),
+                    assignment: None,
                 }),
                 ClusterBody::Hull { .. } => {
                     unreachable!("a cell lays out every hull it owns before it resolves them")
@@ -977,6 +978,7 @@ pub fn plan_cell(
                         position: member.position,
                         yaw,
                         lineage: HullLineageType::Cluster(lineage),
+                        role: HullRoleType::Drawn,
                     },
                 )?;
                 member.body = ClusterBody::Ship(Box::new(ship));

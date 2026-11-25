@@ -585,6 +585,7 @@ fn generate_row(
             advancement,
             size: ShipSizeType::Advancement,
             spare_drive: ShipSpareDriveType::Without,
+            mining: ShipMiningType::Drawn,
         };
         let layout = match controls.condition {
             ConditionType::Intact => generate_ship(snapshot, request),

@@ -194,6 +194,7 @@ type ObserverQuery<'w, 's> = Query<
         Option<&'static TravelLock>,
         Option<&'static CombatLock>,
         Option<&'static RadarState>,
+        (Has<AISpaceshipMarker>, Has<AINonCombatant>),
     ),
     With<SpaceshipRootMarker>,
 >;
@@ -250,8 +251,22 @@ pub(crate) fn update_sensor_contacts(
         travel,
         combat,
         radar,
+        (ai, non_combatant),
     ) in &mut q_observers
     {
+        // A non-combatant AI scans nothing: it picks no target
+        // (`update_ai_target` and the point-defense picker skip it), and
+        // nothing else reads an AI ship's contacts. Its threat check is the
+        // damage memory (`AIThreat`), which no scan feeds. Skipping the pass
+        // is the cost that matters: a station's miners and traders are most
+        // of the AI hulls a window holds.
+        if ai && non_combatant {
+            if !contacts.entries.is_empty() || !contacts.floors.is_empty() {
+                contacts.entries.clear();
+                contacts.floors.clear();
+            }
+            continue;
+        }
         // The anchor on the live structure, not the root origin, so the
         // scanner agrees with the COM-anchored crosshair after losing
         // sections.
@@ -393,6 +408,58 @@ mod tests {
         assert!(
             (near - settings.signature_range_per_unit * 72.0).abs() < 1e-3,
             "and the range is the sensitivity times the signature, got {near}"
+        );
+    }
+
+    /// A non-combatant AI ship publishes no contacts, even with a hostile in
+    /// reach; an armed AI ship beside it still sees the hostile.
+    #[test]
+    fn a_non_combatant_ai_ship_skips_the_sensor_pass() {
+        let mut world = crate::input::ai::ai_test_world();
+        world.insert_resource(settings());
+        let hostile = world
+            .spawn((
+                Transform::from_xyz(0.0, 0.0, -100.0),
+                RigidBody::Dynamic,
+                SpaceshipRootMarker,
+                Allegiance::Enemy,
+                HullRadius(20.0),
+            ))
+            .id();
+        let observer = |world: &mut World, non_combatant: bool| {
+            let mut ship = world.spawn((
+                Transform::default(),
+                RigidBody::Dynamic,
+                SpaceshipRootMarker,
+                AISpaceshipMarker,
+                Allegiance::Player,
+                SensorRange(AI_SENSOR_RANGE),
+                SensorContacts::default(),
+            ));
+            if non_combatant {
+                ship.insert(AINonCombatant);
+            }
+            ship.id()
+        };
+        let miner = observer(&mut world, true);
+        let guard = observer(&mut world, false);
+
+        world
+            .run_system_once(crate::sections::signature::publish_ship_signatures)
+            .expect("the signature pass runs");
+        world
+            .run_system_once(update_sensor_contacts)
+            .expect("the sensing pass runs");
+
+        let contacts = |ship| world.get::<SensorContacts>(ship).expect("published");
+        assert!(
+            contacts(guard).get(hostile).is_some(),
+            "an armed AI ship sees the hostile in reach"
+        );
+        assert_eq!(
+            contacts(miner).iter().count(),
+            0,
+            "a non-combatant AI ship scans nothing"
         );
     }
 
