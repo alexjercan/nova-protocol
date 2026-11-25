@@ -1081,6 +1081,20 @@ name = "system_station_buy"
 path = "examples/systems/system_station_buy.rs"
 required-features = ["debug"]
 
+# A station's trader with an empty hold docks at its home station in a void
+# and loads the surplus a market in reach buys.
+[[example]]
+name = "system_station_trade_dock"
+path = "examples/systems/system_station_trade_dock.rs"
+required-features = ["debug"]
+
+# A loaded station trader flies to a market 1.5 km off in a void, sells there,
+# docks home again and hands the price in, every unit and credit conserved.
+[[example]]
+name = "system_station_trade_trip"
+path = "examples/systems/system_station_trade_trip.rs"
+required-features = ["debug"]
+
 # An escort hired at a living generated station through the Ship pane: it
 # follows the player across a retired cell, through a save and a Load, and a
 # killed escort leaves the fleet for good and its wreck stays in its cell.

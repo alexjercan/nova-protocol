@@ -1086,6 +1086,23 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "system_station_trade_dock",
+        &[
+            "an empty trader takes a dock order home",
+            "a trader docked home loads the surplus its market buys",
+            "the trade dock is recorded",
+        ],
+    ),
+    (
+        "system_station_trade_trip",
+        &[
+            "a loaded trader takes a dock order at its market",
+            "a trader sells its cargo at the market",
+            "a trader hands the sale price in at home",
+            "the trade trip is recorded",
+        ],
+    ),
+    (
         "system_station_hire",
         &[
             "the station hires out its workers",
@@ -1331,7 +1348,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 663;
+const SYSTEMS_INVARIANTS: usize = 670;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

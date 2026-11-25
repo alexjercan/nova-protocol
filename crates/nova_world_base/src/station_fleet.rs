@@ -81,9 +81,8 @@ use nova_ship::prelude::{
     DockingReleaseRequest, ShipHelmOrder, ShipOrderDirective, ShipOrderHelmAuthority,
     ShipOrderReported, ShipOrderReports,
 };
-use nova_world::prelude::WorldConfig;
 
-use crate::{jobs::event_subject, NovaLayeredWorld};
+use crate::jobs::event_subject;
 
 /// The play seconds a worker stays docked at home, after it handed in, or
 /// at a market, after it sold, before it leaves.
@@ -182,6 +181,34 @@ enum LegType {
     Free,
     /// Its mining site is gone: its run turns Idle.
     TurnIdle,
+}
+
+/// The station fleet's `Update` systems: the run driver
+/// ([`drive_worker_runs`]). They run while any worker stands live.
+/// `NovaWorldBasePlugin` orders them after the station visits and before
+/// the job boards.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct StationFleetSystems;
+
+/// Flies the runs of every live station worker and unassigns the workers of
+/// a destroyed station.
+///
+/// Workers live in the open world, so `NovaWorldBasePlugin` adds this
+/// plugin. It does not need a streamed world: a range adds it alone to fly
+/// a station's workers in a void. The app supplies the [`WorldClock`] that
+/// times each dwell and retry. `nova_world` advances it while a world
+/// streams; with no world, the app advances it itself.
+pub struct StationFleetPlugin;
+
+impl Plugin for StationFleetPlugin {
+    fn build(&self, app: &mut App) {
+        app.configure_sets(
+            Update,
+            StationFleetSystems.run_if(any_with_component::<StationAssignment>),
+        );
+        app.add_systems(Update, drive_worker_runs.in_set(StationFleetSystems));
+        app.add_observer(unassign_workers_on_loss);
+    }
 }
 
 /// Fly every live worker's run. See the module docs for the rules.
@@ -826,7 +853,6 @@ fn unload(
 pub(crate) fn unassign_workers_on_loss(
     event: On<GameEvent>,
     mut commands: Commands,
-    config: Option<Res<WorldConfig<NovaLayeredWorld>>>,
     workers: Query<(
         Entity,
         &GeneratedBodyId,
@@ -834,8 +860,7 @@ pub(crate) fn unassign_workers_on_loss(
         Option<&ShipHelmOrder>,
     )>,
 ) {
-    // Without a world no worker was ever assigned.
-    if config.is_none() || event.name() != OnDestroyedEvent::name() {
+    if event.name() != OnDestroyedEvent::name() {
         return;
     }
     let Some(subject) = event_subject(&event) else {

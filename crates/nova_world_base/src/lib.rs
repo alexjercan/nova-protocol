@@ -145,7 +145,7 @@ pub use crate::{
         StationArchetypeType, StationLayout, StationLayoutConstraintType, StationLayoutFailure,
         StationLayoutRequest, CRAFT_ADVANCEMENT,
     },
-    station_fleet::TRADE_REACH,
+    station_fleet::{StationFleetPlugin, StationFleetSystems, TRADE_REACH},
     station_hulls::station_hulls,
     waypoint::{waypoint_mark, WaypointFault, WaypointPlugin, WaypointSystems},
 };
@@ -171,7 +171,8 @@ pub mod prelude {
         RescueStation, SectorClusters, ShipDriveLayoutType, ShipLayout, ShipLayoutConstraintType,
         ShipLayoutFailure, ShipLayoutRequest, ShipMiningType, ShipPart, ShipPartExclusionType,
         ShipPartFamilyType, ShipPartFault, ShipPartPack, ShipPartSnapshot, ShipSpareDriveType,
-        StanceStanding, StartPreview, StationArchetypeType, StationLayout,
+        StanceStanding, StartPreview, StationArchetypeType, StationFleetPlugin,
+        StationFleetSystems, StationLayout,
         StationLayoutConstraintType, StationLayoutFailure, StationLayoutRequest, WaypointFault,
         WaypointPlugin, WaypointSystems, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID,
         CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, CRAFT_ADVANCEMENT, FINE_CR, HAIL_CHIP, HAULER_CRUISE,
@@ -274,6 +275,15 @@ impl Plugin for NovaWorldBasePlugin {
         app.add_plugins(NovaWorldPlugin::<NovaLayeredWorld>::default());
         app.add_plugins(EncounterPlugin);
         app.add_plugins(WaypointPlugin);
+        app.add_plugins(StationFleetPlugin);
+        // After the visits, so a worker the visits leave alone takes its
+        // run's order in the same frame; before the boards, as the visits.
+        app.configure_sets(
+            Update,
+            StationFleetSystems
+                .after(station_visits::drive_station_visits)
+                .before(jobs::post_station_boards),
+        );
         // After the boards and before the held jobs mark their bodies: the
         // `HAIL` chip is off a caller before its accepted job's chip goes on.
         app.configure_sets(
@@ -305,7 +315,6 @@ impl Plugin for NovaWorldBasePlugin {
         app.add_observer(jobs::drop_on_loss);
         app.add_observer(jobs::retire_dropped_job_bodies);
         app.add_observer(station_visits::end_visits_on_loss);
-        app.add_observer(station_fleet::unassign_workers_on_loss);
         // In `Update`, not `PreUpdate`: a menu entry swaps the scenario in
         // `StateTransition`, and a ship destroyed in `FixedUpdate` leaves the
         // world. Both land after `PreUpdate`, and the streaming stages would
@@ -379,9 +388,6 @@ impl Plugin for NovaWorldBasePlugin {
                     // their stances; before the boards, so a visit's posted
                     // jobs are on this frame's board.
                     station_visits::drive_station_visits,
-                    // After the visits, so a worker the visits leave alone
-                    // takes its run's order in the same frame.
-                    station_fleet::drive_worker_runs,
                     jobs::post_station_boards,
                     // After the boards, so a renewal's despawns land first.
                     jobs::mark_held_job_targets,

@@ -282,3 +282,52 @@ directions. Pairs with the owned station task `20261124-110113`.
   playable examples, not systems ranges). The drift came from
   `system_catalogue_keys` (2d0bbd800), c86311920 and 9ac2029b5. Rosters
   updated, `SYSTEMS_INVARIANTS` 663; the test passes.
+
+## Trade proof (2026-11-25)
+
+No full-game run. Causes read from the earlier sandbox log
+(`scratchpad/trader/runs/diag1/run.log`); proof is two void ranges.
+
+- Sale price, not a bug: the log line `trader ... sells 20 'PdcRound' for
+  1 cr` is the lot price. PdcRound is priced per lot of 100 (bid 7 cr), and
+  `ItemPrice::sell_cr` (`crates/nova_gameplay/src/market.rs:381`) pays
+  count x bid / lot, rounded down: 20 x 7 / 100 = 1.4, so 1 cr. The test
+  `a_market_factor_prices_the_whole_lot` (`market.rs:1054`) already holds
+  the rule. The fixture moved only 20 rounds (stock 4,020, keeps 4,000).
+  The 10 Rations for 60 cr are 6 cr each, the reference bid.
+- Home dock in 68 min, not a code bug: one DOCK approach per station at a
+  time (`dock_turns`, `crates/nova_ship/src/flight/autopilot.rs:1121`;
+  test `a_second_dock_approach_to_a_station_waits_until_the_first_ends`,
+  `crates/nova_ship/src/flight/tests/dock.rs:525`). A visitor armed its
+  approach 594.9 u out at 13:40:29 and docked at 14:21:24; the trader held
+  about 1 km off for its turn, then 68.7 s for a clear corridor (body
+  20939v1 and the docked visitor), then flew its own 99 u approach and
+  loaded at 14:51:04. That is about 512 s of play: about 288 s behind the
+  visitor, 66 s corridor hold and 158 s own approach. The world ran at
+  about 0.126 of real time, so 512 s of play took 68 min. Design option
+  for the owner, not built: a turn taken only near the corridor entry, so
+  a far-armed approach at 20 m/s does not hold the station's turn for its
+  whole leg.
+- Change: `StationFleetPlugin` and `StationFleetSystems`
+  (`crates/nova_world_base/src/station_fleet.rs:191,201`) own
+  `drive_worker_runs` and `unassign_workers_on_loss`, run while any
+  `StationAssignment` is live, and no longer need a `WorldConfig`.
+  `NovaWorldBasePlugin` adds the plugin and orders the set after
+  `drive_station_visits` and before `post_station_boards`
+  (`crates/nova_world_base/src/lib.rs:278`). No behavior changes in the
+  game.
+- `system_station_trade_dock`: an empty trader 400 m off its home collar
+  docks and loads the surplus a market 3 km off buys. Live run under
+  Xvfb + lavapipe: 43 s wall.
+  `PASS the empty trader docks home (400 m out)`,
+  `PASS the trader loaded 6 'SalvagedParts' at home, 37.1 s of play after its order 400 m out`.
+- `system_station_trade_trip`: a trader loaded with 6 SalvagedParts flies
+  to a market 1.5 km off, sells, docks home and hands the price in. Live
+  run: 244 s wall (302 s at 2 km, so the market moved in).
+  `PASS the loaded trader docks at its market`,
+  `PASS the trader sold 6 'SalvagedParts' at its market for 678 cr`,
+  `PASS the trader handed 678 cr in at home: 112.2 s of play out to the sale, 125.2 s back to the hand-in`.
+  Frame: `frames/trader.jpg` (the freighter berthed on the market's
+  collar).
+- Both ranges remove `StationKeptPort` from their stations (disclosed): the
+  waystation's one collar is the kept port, and an AI never takes it.
