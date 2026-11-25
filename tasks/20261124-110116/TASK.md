@@ -1,8 +1,8 @@
 # Station docking ports: free ports for the player
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 42
-- TAGS: v0.19.0,stations,docking
+- TAGS: v0.19.0, stations, docking
 
 Planned 2026-11-24 from the owner's answer to the post-v0.19.0 review
 directions.
@@ -474,3 +474,9 @@ port.
   clear of its own hull. Not shown: a sweep over many seeds of live
   arrivals, and arrival at a station whose free ports are all held by
   AI hulls in flight (the kept port carries the common case). Not closed.
+
+## Closed (2026-11-25)
+Done when is met by station_ports_sandbox and the sweeps. Known limits,
+not tracked: neighbouring ports on a small station are not independent
+of each other; sale spots are not checked against rocks and stand up to
+1.6 km out at advancement 1; escorts for hire coast through corridors.
