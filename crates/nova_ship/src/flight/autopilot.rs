@@ -21,7 +21,8 @@ use super::{
     capability::{ship_capabilities, LiveFlightComputers, ShipCapabilityQuery},
     dock_corridor::{DockBlocker, DockCorridors},
     dock_forecast::{
-        station_frame_sweep, swept_exit, DockForecast, FieldBody, DOCK_FORECAST_REFRESH,
+        station_frame_sweep, swept_exit, DockForecast, FieldBody, ForecastPath,
+        DOCK_FORECAST_REFRESH,
     },
     guidance::{
         arrival_eta, flip_lead, goto_desired_velocity, goto_flip_point, orbit_band_floor,
@@ -386,6 +387,7 @@ pub(super) type ObstacleQuery<'w, 's> = Query<
             Has<GravityAffected>,
             Has<GravityWell>,
         ),
+        (Option<&'static Rotation>, Option<&'static AngularVelocity>),
     ),
     (
         Without<BeaconMarker>,
@@ -422,15 +424,26 @@ pub(super) fn obstacle_field(
     q_obstacles
         .iter()
         .map(
-            |(entity, position, transform, radius, (body, velocity, affected, well))| FieldBody {
+            |(
                 entity,
-                center: position.map_or_else(|| transform.translation(), |p| p.0),
-                radius: **radius,
-                velocity: velocity
-                    .filter(|_| !body.is_some_and(RigidBody::is_static))
-                    .map(|velocity| velocity.0),
-                // The physics pulls an affected body that is no well itself.
-                feels_wells: affected && !well,
+                position,
+                transform,
+                radius,
+                (body, velocity, affected, well),
+                (rotation, spin),
+            )| {
+                let moves = !body.is_some_and(RigidBody::is_static);
+                FieldBody {
+                    entity,
+                    center: position.map_or_else(|| transform.translation(), |p| p.0),
+                    radius: **radius,
+                    velocity: velocity.filter(|_| moves).map(|velocity| velocity.0),
+                    // The physics pulls an affected body that is no well
+                    // itself.
+                    feels_wells: affected && !well,
+                    rotation: rotation.map_or_else(|| transform.rotation(), |r| r.0),
+                    spin: spin.filter(|_| moves).map_or(Vec3::ZERO, |spin| spin.0),
+                }
             },
         )
         .collect()
@@ -874,9 +887,9 @@ pub(super) fn arrival_target(
 /// dropped on a refresh; with only such pairs clear the approach waits as on
 /// held ports, and the wait never counts toward the bound. `clearance` is the
 /// leg's clearance outside the station's bubble, the hull's arm plus its
-/// detour margin. `forecast` is the field's paths
-/// relative to the station; a corridor they come within `clearance` of is
-/// refused like a cast one.
+/// detour margin. `forecast` is the field's paths relative to the station, as
+/// the spheres leg A routes round and as the paths a corridor is refused on
+/// where a body moved along its path meets it, like a cast one.
 ///
 /// One approach per station flies at a time ([`dock_turns`]): without the
 /// `turn`, the approach waits as it does on held ports, before any selection.
@@ -893,7 +906,12 @@ fn dock_approach_target<'a>(
     ship: Entity,
     autopilot: &mut Mut<Autopilot>,
     corridors: &DockCorridors,
-    (clearance, forecast, refreshed, station_spin): (f32, &'a [(Entity, Vec3, f32)], bool, Vec3),
+    (clearance, (forecast, paths), refreshed, station_spin): (
+        f32,
+        (&'a [(Entity, Vec3, f32)], &[ForecastPath]),
+        bool,
+        Vec3,
+    ),
     (turn, dt): (bool, f32),
 ) -> Result<Option<DockTarget<'a>>, DisengageType> {
     let AutopilotAction::DockApproach {
@@ -964,7 +982,7 @@ fn dock_approach_target<'a>(
     let held_ports =
         selected.and_then(|plan| ports.pair(ship, plan.own_port, station, plan.station_port));
     let held = match held_ports {
-        Some(pair) if refreshed => match corridors.plan(ship, &pair, clearance, forecast) {
+        Some(pair) if refreshed => match corridors.plan(ship, &pair, clearance, paths) {
             Ok(_) if corridors.may_take(&pair) => Some(pair),
             Ok(_) => {
                 debug!(
@@ -1010,7 +1028,7 @@ fn dock_approach_target<'a>(
     // where its berth would block the kept port.
     let mut kept = None;
     for pair in ports.ranked_pairs(ship, station) {
-        match corridors.plan(ship, &pair, clearance, forecast) {
+        match corridors.plan(ship, &pair, clearance, paths) {
             Ok(plan) if corridors.may_take(&pair) => {
                 chosen = Some((pair, plan));
                 break;
@@ -1094,30 +1112,39 @@ fn dock_approach_target<'a>(
 /// driving hull's action. Two hulls flown into one station's approach space at
 /// once foul each other's corridor and attitude: both overran in a live run.
 /// An approach whose deadline is armed is already flying and keeps its turn;
-/// otherwise the longest engaged takes it, then the lowest entity bits, so a
-/// hull ordered later never takes the turn from one already waiting. The rest
-/// wait at the station's velocity with their deadlines held, as on held
-/// ports, and take a turn when it ends.
+/// otherwise an approach that is not holding for a clear corridor goes before
+/// one that is, then the longest engaged takes it, then the lowest entity
+/// bits, so a hull ordered later never takes the turn from one already
+/// waiting to fly. The rest wait at the station's velocity with their
+/// deadlines and holds paused, as on held ports, and take a turn when it
+/// ends. A holding approach that kept the turn starved every other: two
+/// visitors held 300 s each, one after the other, while the player's port
+/// stood clear (`station_ports_sandbox`, seed 13).
 pub(super) fn dock_turns(
     approaches: impl Iterator<Item = (Entity, AutopilotAction)>,
 ) -> EntityHashMap<Entity> {
-    let mut turns: EntityHashMap<(bool, f32, Entity)> = EntityHashMap::default();
+    let mut turns: EntityHashMap<(bool, bool, f32, Entity)> = EntityHashMap::default();
     for (ship, action) in approaches {
         let AutopilotAction::DockApproach {
             station,
+            plan,
             deadline,
             engaged_s,
+            blocked_s,
             ..
         } = action
         else {
             continue;
         };
-        // Armed sorts first, then the longest engaged, then the lower bits.
-        let rank = (deadline.is_none(), engaged_s, ship);
-        let before = |a: &(bool, f32, Entity), b: &(bool, f32, Entity)| {
+        // Armed sorts first, then not holding, then the longest engaged, then
+        // the lower bits.
+        let holding = plan.is_none() && blocked_s.is_some();
+        let rank = (deadline.is_none(), holding, engaged_s, ship);
+        let before = |a: &(bool, bool, f32, Entity), b: &(bool, bool, f32, Entity)| {
             a.0.cmp(&b.0)
-                .then(b.1.total_cmp(&a.1))
-                .then(a.2.to_bits().cmp(&b.2.to_bits()))
+                .then(a.1.cmp(&b.1))
+                .then(b.2.total_cmp(&a.2))
+                .then(a.3.to_bits().cmp(&b.3.to_bits()))
                 .is_lt()
         };
         turns
@@ -1131,12 +1158,13 @@ pub(super) fn dock_turns(
     }
     turns
         .into_iter()
-        .map(|(station, (_, _, ship))| (station, ship))
+        .map(|(station, (_, _, _, ship))| (station, ship))
         .collect()
 }
 
 /// The field forecast a DOCK approach by `ship` to `station` reads at `now`,
-/// as (body, centre, radius) in this tick's world frame: the held one while it
+/// in this tick's world frame, as (body, centre, radius) spheres for leg A
+/// and as each body's path for the corridor: the held one while it
 /// is for the same station and younger than [`DOCK_FORECAST_REFRESH`], a new
 /// one stepped from `field` and `wells` otherwise. A body whose path stays
 /// `margin` past the station's bubble, or past the hull where the hull stands
@@ -1153,14 +1181,14 @@ fn dock_forecast(
     (field, wells, gravity): (&[FieldBody], &[WellSample], &GravitySettings),
     center_of_mass: Vec3,
     margin: f32,
-) -> (Vec<(Entity, Vec3, f32)>, bool, Vec3) {
+) -> ((Vec<(Entity, Vec3, f32)>, Vec<ForecastPath>), bool, Vec3) {
     let (Some((station_center, bubble_radius)), Some(station_velocity), Some((_, rotation))) = (
         corridors.bubble(station),
         corridors.ports.body_velocity(station),
         corridors.ports.body_pose(station),
     ) else {
         held.remove(&ship);
-        return (Vec::new(), false, Vec3::ZERO);
+        return ((Vec::new(), Vec::new()), false, Vec3::ZERO);
     };
     let fresh = held.get(&ship).is_some_and(|forecast| {
         forecast.station == station && now - forecast.made_at < DOCK_FORECAST_REFRESH
@@ -1184,7 +1212,7 @@ fn dock_forecast(
                 made_at: now,
                 rotation,
                 spin,
-                spheres: station_frame_sweep(
+                paths: station_frame_sweep(
                     station_center,
                     station_velocity,
                     field,
@@ -1196,7 +1224,14 @@ fn dock_forecast(
         );
     }
     let forecast = &held[&ship];
-    (forecast.world(station_center), !fresh, forecast.spin)
+    (
+        (
+            forecast.world_spheres(station_center),
+            forecast.world_paths(station_center),
+        ),
+        !fresh,
+        forecast.spin,
+    )
 }
 
 /// Flies every engaged autopilot one fixed tick: gathers each driving ship's
@@ -1408,13 +1443,13 @@ pub(super) fn autopilot_system(
                 body.center_of_mass,
                 // The corridor entry stands within the bubble plus the
                 // clearance, the hysteresis and the hull's arm, and the
-                // refusal reads the clearance and the arm again; a corner
-                // rounds a body by its clear clearance plus its arrival
-                // window. A path that stays farther out meets neither.
+                // corridor runs one hull past it; a corner rounds a body by
+                // its clear clearance plus its arrival window. A path that
+                // stays farther out meets neither.
                 2.0 * (2.0 * body.mover_radius + avoid_margin + DETOUR_HYSTERESIS)
                     + arrival_standoff,
             ),
-            _ => (Vec::new(), false, Vec3::ZERO),
+            _ => ((Vec::new(), Vec::new()), false, Vec3::ZERO),
         };
         let dock = match dock_approach_target(
             ship,
@@ -1422,7 +1457,7 @@ pub(super) fn autopilot_system(
             &dock_corridors,
             (
                 body.mover_radius + avoid_margin,
-                &forecast,
+                (&forecast.0, &forecast.1),
                 refreshed,
                 station_spin,
             ),

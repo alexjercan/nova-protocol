@@ -119,23 +119,24 @@ const SHRINK: (f32, u32) = (0.9, 24);
 /// docking port of every hull `generate_ship` builds from the base parts for
 /// every role open at that advancement, twelve civilizations by six seeds,
 /// covered into one [`PortExtent`] and rounded outward to 0.01 u (swept
-/// radius 14.5 u at 0 to 60.4 u at 1). Generated ships open their ports
-/// sideways, so a visitor docks broadside and reaches about half its length
-/// off the port axis. Measure again when ship layouts or the base parts
-/// change.
+/// radius 14.5 u at 0 to 66.4 u at 1). Generated ships open their ports
+/// sideways and proud of their own hull, so a visitor docks broadside,
+/// reaches about half its length off the port axis and nothing of it stands
+/// past its port (`front` 0). Measure again when ship layouts or the base
+/// parts change.
 const STATION_VISITORS: [(f32, PortExtent); 12] = [
-    (0.0, visitor(12.02, -1.44, 7.01, 12.38)),
-    (0.05, visitor(13.04, -1.44, 7.51, 13.64)),
-    (0.1, visitor(15.01, -1.44, 7.44, 15.53)),
-    (0.15, visitor(15.01, -0.51, 7.44, 15.53)),
-    (0.2, visitor(18.07, -1.44, 7.51, 18.50)),
-    (0.25, visitor(19.06, -2.44, 11.01, 19.48)),
-    (0.34, visitor(21.99, -3.44, 11.44, 22.80)),
-    (0.5, visitor(30.57, -4.44, 17.01, 31.01)),
-    (0.67, visitor(37.01, -4.50, 17.00, 37.49)),
-    (0.75, visitor(36.09, -4.44, 15.00, 36.97)),
-    (0.84, visitor(42.03, -5.50, 17.44, 42.80)),
-    (1.0, visitor(51.03, -5.51, 17.00, 51.50)),
+    (0.0, visitor(12.02, 0.0, 7.01, 12.38)),
+    (0.05, visitor(14.09, 0.0, 9.01, 14.40)),
+    (0.1, visitor(15.01, 0.0, 9.01, 15.82)),
+    (0.15, visitor(17.07, 0.0, 9.01, 17.53)),
+    (0.2, visitor(19.53, 0.0, 9.01, 20.01)),
+    (0.25, visitor(21.06, 0.0, 11.01, 21.90)),
+    (0.34, visitor(26.05, 0.0, 15.01, 26.73)),
+    (0.5, visitor(33.56, 0.0, 15.01, 34.15)),
+    (0.67, visitor(41.08, 0.0, 17.01, 42.06)),
+    (0.75, visitor(45.23, 0.0, 17.01, 46.12)),
+    (0.84, visitor(50.54, 0.0, 17.01, 51.40)),
+    (1.0, visitor(56.11, 0.0, 17.01, 56.83)),
 ];
 
 /// One row of [`STATION_VISITORS`].
@@ -491,31 +492,19 @@ fn station_ports(advancement: f32) -> usize {
 
 /// The largest hull that visits a station at `advancement`, measured about
 /// its docking port: the cover of every [`STATION_VISITORS`] row up to the
-/// first at or past `advancement`, its port its foremost point. A station's
-/// band sends hulls of its own advancement and below; the next measured row
-/// up bounds a band between two rows.
+/// first at or past `advancement`. A station's band sends hulls of its own
+/// advancement and below; the next measured row up bounds a band between two
+/// rows.
 pub fn station_visitor(advancement: f32) -> PortExtent {
     let (_, first) = STATION_VISITORS[0];
-    let covered = STATION_VISITORS
+    STATION_VISITORS
         .iter()
         .scan(false, |past, &(row, extent)| {
             let take = !*past;
             *past |= row >= advancement;
             take.then_some(extent)
         })
-        .fold(first, PortExtent::covering);
-    // TODO(20261124-110116): the covered hulls reach 0.5 to 5.5 u past their
-    // own port (`front` below 0). A hull reaching past its port by more than
-    // the berth gap less the corridor skin (0.75 u) meets plating flush with
-    // the port face, and past 1.75 u the port's own backing block, so no
-    // layout clears a band's largest hull at any port, and the live corridor
-    // refuses it the same way. The station plans for a hull whose port is its
-    // foremost point. Remove the clamp once generated ships open their ports
-    // proud of their hull, and measure the table again.
-    PortExtent {
-        front: covered.front.max(0.0),
-        ..covered
-    }
+        .fold(first, PortExtent::covering)
 }
 
 /// The turrets a station carries at `advancement`: `4 + floor(12a)`.

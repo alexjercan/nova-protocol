@@ -14,7 +14,11 @@
 //! Engine units throughout, in whatever frame the caller gives every input.
 
 use avian3d::{
-    parry::{math::Pose, query::ShapeCastOptions},
+    parry::{
+        math::Pose,
+        query::{cast_shapes_nonlinear, NonlinearRigidMotion, ShapeCastOptions},
+        shape::{Cylinder, RoundCylinder},
+    },
     prelude::*,
 };
 use bevy::prelude::*;
@@ -254,6 +258,76 @@ impl CorridorSweep {
         )
         .expect("CorridorSweep::meets: parry casts a cylinder against a cylinder or a cuboid")
         .is_some()
+    }
+
+    /// Where the sweep first meets `collider` as it moves, in the frame the
+    /// sweep stands in: from `start` (position, rotation) for `duration`
+    /// seconds at `motion` (linear velocity, angular velocity, and the
+    /// point it turns about, that frame at the start). `None` while it stays
+    /// clear.
+    ///
+    /// The sweep reads as the one volume its cast passes through: the swept
+    /// hull's cylinder from the entry to the berth gap, grown by
+    /// [`DOCK_CORRIDOR_SKIN`], so a collider standing still meets it exactly
+    /// where [`Self::meets`] and avian's cast of the sweep do.
+    ///
+    /// # Panics
+    ///
+    /// When parry cannot cast a moving `collider`'s shape: support-mapped
+    /// shapes, compounds and meshes it can.
+    pub fn first_contact(
+        &self,
+        collider: &Collider,
+        start: (Vec3, Quat),
+        motion: (Vec3, Vec3, Vec3),
+        duration: f32,
+    ) -> Option<Vec3> {
+        let (volume, volume_pose) = self.volume();
+        let (velocity, spin, pivot) = motion;
+        let (position, rotation) = start;
+        let pose = Pose::from_parts(position, rotation);
+        let hit = cast_shapes_nonlinear(
+            &NonlinearRigidMotion::constant_position(volume_pose),
+            &volume,
+            &NonlinearRigidMotion::new(pose, pose.inverse_transform_point(pivot), velocity, spin),
+            collider.shape_scaled().as_ref(),
+            0.0,
+            duration,
+            true,
+        )
+        .expect("CorridorSweep::first_contact: parry casts the body's shape against a cylinder")?;
+        Some(volume_pose.transform_point(hit.witness1))
+    }
+
+    /// A bound on the volume [`Self::first_contact`] reads: the two ends of
+    /// its axis and the distance from that axis segment past which nothing
+    /// meets it.
+    pub fn bound(&self) -> (Vec3, Vec3, f32) {
+        let (volume, pose) = self.volume();
+        let half = pose.rotation * Vec3::Y * volume.inner_shape.half_height;
+        (
+            pose.translation - half,
+            pose.translation + half,
+            volume.inner_shape.radius + volume.border_radius,
+        )
+    }
+
+    /// The one volume the sweep's cast passes through, and its pose: the
+    /// swept hull's cylinder run from the entry to the berth gap, grown by
+    /// the cast's skin.
+    fn volume(&self) -> (RoundCylinder, Pose) {
+        let swept = self.shape.shape_scaled();
+        let swept = swept
+            .as_cylinder()
+            .expect("CorridorSweep::volume: a corridor sweep is a cylinder");
+        let half_run = self.config.max_distance * 0.5;
+        (
+            RoundCylinder {
+                inner_shape: Cylinder::new(swept.half_height + half_run, swept.radius),
+                border_radius: self.config.target_distance,
+            },
+            Pose::from_parts(self.start + self.direction * half_run, self.rotation),
+        )
     }
 }
 

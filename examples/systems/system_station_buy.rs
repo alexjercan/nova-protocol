@@ -110,7 +110,11 @@ mod walk {
         sync::Arc,
     };
 
-    use avian3d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
+    use avian3d::prelude::{
+        AngularVelocity, Collider, ColliderTransform, LinearVelocity, Position, RigidBodyColliders,
+        Rotation, Sensor, SpatialQuery, SpatialQueryFilter,
+    };
+    use bevy::ecs::system::SystemState;
     use nova_protocol::{
         nova_debug::harness::{
             press_action, release_action, shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
@@ -723,46 +727,101 @@ mod walk {
             .unwrap_or_else(|| panic!("station buy: {root:?} has no free docking port"))
     }
 
-    /// The free port of `target` that faces most squarely away from its
-    /// root, so the berth sets the player outside the hull. Which port is
-    /// lowest changes with entity ids, and a station's lowest port can face
-    /// into its own structure, where a berth crushes both hulls.
-    fn outward_port(world: &mut World, target: Entity) -> Entity {
-        free_ports(world, target)
+    /// The solid colliders of `root`, each with its pose in `root`'s frame.
+    fn solid_colliders(world: &World, root: Entity) -> Vec<(Entity, Collider, Vec3, Quat)> {
+        world
+            .get::<RigidBodyColliders>(root)
             .into_iter()
-            .map(|port| {
-                let (at, rotation) = local_pose(world, port, target);
-                let facing = (rotation * Vec3::NEG_Z).dot(at.normalize_or_zero());
-                (port, facing)
+            .flat_map(|colliders| colliders.iter())
+            .filter(|collider| world.get::<Sensor>(*collider).is_none())
+            .filter_map(|collider| {
+                let shape = world.get::<Collider>(collider)?.clone();
+                let local = world.get::<ColliderTransform>(collider)?;
+                Some((collider, shape, local.translation, local.rotation))
             })
-            .max_by(|a, b| a.1.total_cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
-            .map(|(port, _)| port)
-            .unwrap_or_else(|| panic!("station buy: {target:?} has no free docking port"))
+            .collect()
     }
 
-    /// Put the player on the berth at the station's free port, moving and
-    /// turning with the station, then ask to dock. Every frame until the dock
-    /// takes, as `system_station_round_trip` does.
+    /// The berth at the free port of `station` that sets `player` clear of
+    /// every other body, the port that faces most squarely away from the
+    /// station's root first: the port, and the player's pose there. A berth
+    /// is a teleport, and at a port beside a docked hull a wide hull lands
+    /// inside it and the contact breaks both. The DOCK flight refuses such a
+    /// pair; the walk must too.
+    fn clear_berth(world: &mut World, station: Entity, player: Entity) -> (Vec3, Quat) {
+        let player_port = free_port(world, player);
+        let position = world.get::<Position>(station).expect("a station stands").0;
+        let rotation = world.get::<Rotation>(station).expect("a station stands").0;
+        let (own_at, own_rot) = local_pose(world, player_port, player);
+        let mut ports: Vec<(Entity, f32)> = free_ports(world, station)
+            .into_iter()
+            .map(|port| {
+                let (at, rotation) = local_pose(world, port, station);
+                (port, (rotation * Vec3::NEG_Z).dot(at.normalize_or_zero()))
+            })
+            .collect();
+        ports.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        let shapes = solid_colliders(world, player);
+        let excluded: Vec<Entity> = shapes
+            .iter()
+            .map(|(collider, ..)| *collider)
+            .chain(
+                world
+                    .get::<RigidBodyColliders>(station)
+                    .into_iter()
+                    .flat_map(|c| c.iter()),
+            )
+            .collect();
+        let berths: Vec<(Entity, Vec3, Quat)> = ports
+            .iter()
+            .map(|(port, _)| {
+                let (port_at, port_rot) = local_pose(world, *port, station);
+                let (at, turn) =
+                    parked_hull_pose((position, rotation), (port_at, port_rot), (own_at, own_rot));
+                (*port, at, turn)
+            })
+            .collect();
+        let mut state = SystemState::<SpatialQuery>::new(world);
+        let query = state
+            .get(world)
+            .expect("station buy: the spatial query is readable");
+        let filter = SpatialQueryFilter::default().with_excluded_entities(excluded);
+        let mut refused = Vec::new();
+        for (port, at, turn) in berths {
+            let hits: Vec<Entity> = shapes
+                .iter()
+                .flat_map(|(_, shape, offset, local)| {
+                    query.shape_intersections(shape, at + turn * *offset, turn * *local, &filter)
+                })
+                .filter(|hit| world.get::<Sensor>(*hit).is_none())
+                .collect();
+            if hits.is_empty() {
+                info!(
+                    "station buy: berth at port {port:?}, clear of every other body; refused {refused:?}"
+                );
+                return (at, turn);
+            }
+            refused.push((port, hits.len()));
+        }
+        panic!("station buy: every free port's berth meets another body: {refused:?}");
+    }
+
+    /// Put the player on a clear berth at the station's free port, moving
+    /// and turning with the station, then ask to dock. Every frame until the
+    /// dock takes, as `system_station_round_trip` does.
     fn berth_and_dock(world: &mut World) {
         let player = player(world);
         if world.get::<DockedShip>(player).is_some() {
             return;
         }
         let station = station(world);
-        let station_port = outward_port(world, station);
-        let player_port = free_port(world, player);
-        let position = world.get::<Position>(station).expect("a station stands").0;
-        let rotation = world.get::<Rotation>(station).expect("a station stands").0;
         let velocity = world
             .get::<LinearVelocity>(station)
             .map_or(Vec3::ZERO, |v| v.0);
         let spin = world
             .get::<AngularVelocity>(station)
             .map_or(Vec3::ZERO, |w| w.0);
-        let (port_at, port_rot) = local_pose(world, station_port, station);
-        let (own_at, own_rot) = local_pose(world, player_port, player);
-        let (at, turn) =
-            parked_hull_pose((position, rotation), (port_at, port_rot), (own_at, own_rot));
+        let (at, turn) = clear_berth(world, station, player);
         world.entity_mut(player).insert((
             Position(at),
             Rotation(turn),

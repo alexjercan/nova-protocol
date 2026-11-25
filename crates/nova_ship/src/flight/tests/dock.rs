@@ -15,13 +15,16 @@ use super::{
     super::{
         autopilot::dock_turns,
         dock_corridor::{forecast_blocker, DockCorridors},
-        dock_forecast::{station_frame_sweep, DockForecast, FieldBody},
+        dock_forecast::{station_frame_sweep, DockForecast, FieldBody, ForecastPath},
         spin_settle::settle_dead_hull_spin,
         state::DOCK_BLOCKED_SECS,
     },
     support::*,
 };
-use crate::prelude::*;
+use crate::{
+    prelude::*,
+    sections::docking_section::{CorridorSweep, PortExtent},
+};
 
 /// The station's drift, engine units per second (5 m/s along +X).
 const STATION_VELOCITY: Vec3 = Vec3::new(0.5, 0.0, 0.0);
@@ -1119,9 +1122,10 @@ fn a_stations_mean_spin_keeps_a_steady_spin_and_drops_a_jitter_that_returns() {
 }
 
 /// A station on a 72 s orbit 148 u out about an 88.5 u planet sees the planet
-/// circle it in its own frame. The forecast keeps that ring: a corridor 70 u
+/// circle it in its own frame. The forecast keeps that ring: a corridor 71 u
 /// out along the orbit's track is refused on the planet, though the planet
-/// stands 164 u from it now, and a corridor along the orbit's normal is not.
+/// stands 148 u from the station now, and a corridor along the orbit's normal
+/// is not.
 #[test]
 fn a_planet_an_orbiting_station_circles_refuses_a_corridor_its_path_crosses() {
     const RADIUS: f32 = 88.5;
@@ -1140,19 +1144,42 @@ fn a_planet_an_orbiting_station_circles_refuses_a_corridor_its_path_crosses() {
         radius: RADIUS,
         velocity: None,
         feels_wells: false,
+        rotation: Quat::IDENTITY,
+        spin: Vec3::ZERO,
     }];
     let station = Vec3::new(ORBIT, 0.0, 0.0);
     let velocity = Vec3::Z * nova_gameplay::gravity::circular_orbit_speed(MU, ORBIT);
-    let forecast: Vec<_> = station_frame_sweep(station, velocity, &field, &wells, &gravity, 80.0)
-        .into_iter()
-        .map(|sphere| (sphere.body, station + sphere.offset, sphere.radius))
-        .collect();
-    let corridor = |axis: Vec3, field: &[(Entity, Vec3, f32)]| {
-        forecast_blocker(station + axis * 70.0, station + axis * 5.0, 0.0, field)
+    let forecast: Vec<ForecastPath> =
+        station_frame_sweep(station, velocity, &field, &wells, &gravity, 80.0)
+            .iter()
+            .map(|path| path.moved(station))
+            .collect();
+    let now = [ForecastPath {
+        body: planet,
+        offsets: vec![Vec3::ZERO; 2],
+        rotation: Quat::IDENTITY,
+        spin: Vec3::ZERO,
+        spheres: Vec::new(),
+    }];
+    let hull = PortExtent {
+        radius: 1.0,
+        front: 0.0,
+        back: 1.0,
+        reach: 1.0,
+    };
+    let corridor = |axis: Vec3, paths: &[ForecastPath]| {
+        let port = PortPose {
+            face: station + axis * 4.0,
+            axis,
+        };
+        let sweep = CorridorSweep::new(port, &hull, 1.0, 66.0).expect("the port has an axis");
+        forecast_blocker(&sweep, port, paths, |_| {
+            vec![(Collider::sphere(RADIUS), Vec3::ZERO, Quat::IDENTITY)]
+        })
     };
 
     assert_eq!(
-        corridor(Vec3::Z, &[(planet, Vec3::ZERO, RADIUS)]),
+        corridor(Vec3::Z, &now),
         None,
         "the planet where it stands now is clear of the corridor along the orbit's track"
     );
@@ -1228,6 +1255,104 @@ fn a_dock_order_whose_only_corridor_stays_blocked_holds_unmoved_then_fails_and_n
     assert!(
         held >= DOCK_BLOCKED_SECS - 0.1,
         "the approach held {held} s, short of its {DOCK_BLOCKED_SECS} s bound"
+    );
+}
+
+/// A rock that drifts with the station beside its only corridor, clear of the
+/// swept hull by about 3 u but inside the rock's radius plus the leg's
+/// clearance of the corridor's axis, holds no approach: the hull docks and
+/// never touches the rock. Refused on that grown sphere, a station whose
+/// corridors its cast found clear held its visitor 300 s and failed the
+/// order (`station_ports_sandbox`, seed 13: a 44 u rock 58 u past the
+/// corridor's end).
+#[test]
+fn a_rock_beside_a_clear_corridor_holds_no_dock_approach_and_the_hull_docks_clear_of_it() {
+    const ROCK: f32 = 4.0;
+    let mut app = dock_flight_app();
+    let (station, station_port) = slab_station(&mut app, false, Vec3::ZERO);
+    let (ship, port) = placed_visitor(&mut app, station, Vec3::new(0.0, -9.0, 0.0), Quat::IDENTITY);
+    let (entry, clearance) = app
+        .world_mut()
+        .run_system_once(
+            move |corridors: DockCorridors, settings: Res<FlightSettings>| {
+                let pair = corridors.ports.ranked_pairs(ship, station)[0];
+                let plan = corridors
+                    .plan(ship, &pair, 0.0, &[])
+                    .expect("the corridor is clear before the rock");
+                (plan.entry, settings.avoid_margin)
+            },
+        )
+        .expect("the sweep runs");
+    // Beside the corridor's middle, 10 u off its axis: the swept hull is
+    // under 3 u wide about it, the leg's clearance 20 u and more.
+    let off_axis = ROCK + 6.0;
+    assert!(
+        off_axis < ROCK + clearance,
+        "the rock stands inside its radius plus the leg's clearance of the axis"
+    );
+    let rock_at = position_of(&app, station) + Vec3::new(off_axis, entry * 0.5, 0.0);
+    let rock = app
+        .world_mut()
+        .spawn((
+            Name::new("rock"),
+            RigidBody::Dynamic,
+            Transform::from_translation(rock_at),
+            LinearVelocity(STATION_VELOCITY),
+            BodyRadius(ROCK),
+        ))
+        .id();
+    app.world_mut().spawn((
+        ChildOf(rock),
+        Transform::default(),
+        Collider::sphere(ROCK),
+        ColliderDensity(1.0),
+    ));
+    settle(&mut app);
+    app.world_mut().entity_mut(rock).insert((
+        Transform::from_translation(rock_at),
+        Position(rock_at),
+        LinearVelocity(STATION_VELOCITY),
+    ));
+    let start = position_of(&app, station) + Vec3::new(0.0, -9.0, 0.0);
+    app.world_mut().entity_mut(ship).insert((
+        Position(start),
+        LinearVelocity(STATION_VELOCITY),
+        AngularVelocity::ZERO,
+    ));
+    order_dock(&mut app, ship, station);
+
+    let mut frames = 0;
+    while app.world().get::<ShipOrderReported>(ship).is_none() && frames < APPROACH_FRAMES {
+        app.update();
+        frames += 1;
+        let contacts = touching(&app, ship, rock);
+        assert!(
+            contacts.is_empty(),
+            "the hull touches the rock at tick {frames}: {contacts:?}"
+        );
+        let contacts = touching(&app, ship, station);
+        assert!(
+            contacts.is_empty(),
+            "the hull touches the station at tick {frames}: {contacts:?}"
+        );
+    }
+    assert_eq!(
+        report_outcomes(&app, ship),
+        vec![ShipOrderOutcome::Complete],
+        "the order completes once, after {frames} ticks"
+    );
+    let docked = *app
+        .world()
+        .get::<DockedShip>(ship)
+        .expect("the captured ship is docked");
+    let connection = *app
+        .world()
+        .get::<DockingConnection>(docked.connection)
+        .expect("the dock names its connection");
+    assert_eq!(
+        (connection.first_section, connection.second_section),
+        (port, station_port),
+        "the capture joins the hull's port to the slab's"
     );
 }
 
@@ -1469,6 +1594,43 @@ fn a_later_dock_approach_never_takes_a_stations_turn_from_one_already_waiting() 
             "an armed approach keeps the turn"
         );
     }
+}
+
+/// An approach holding for a clear corridor yields the station's turn to one
+/// that is not, however long it has been engaged, and takes it back when that
+/// one holds too: one visitor held on a blocked corridor never starves the
+/// player's approach to a clear port.
+#[test]
+fn a_dock_approach_holding_for_a_clear_corridor_yields_the_stations_turn() {
+    let station = Entity::from_raw_u32(1).expect("a valid index");
+    let approach = |engaged_s: f32, blocked_s: Option<f32>| AutopilotAction::DockApproach {
+        station,
+        plan: None,
+        deadline: None,
+        settled: false,
+        engaged_s,
+        blocked_s,
+    };
+    let holder = Entity::from_raw_u32(2).expect("a valid index");
+    let player = Entity::from_raw_u32(90).expect("a valid index");
+    let yielded = [
+        (holder, approach(300.0, Some(120.0))),
+        (player, approach(4.0, None)),
+    ];
+    assert_eq!(
+        dock_turns(yielded.into_iter()).get(&station),
+        Some(&player),
+        "the approach that is not holding takes the turn"
+    );
+    let both = [
+        (holder, approach(300.0, Some(120.0))),
+        (player, approach(4.0, Some(0.5))),
+    ];
+    assert_eq!(
+        dock_turns(both.into_iter()).get(&station),
+        Some(&holder),
+        "with both holding, the longest engaged takes the turn back"
+    );
 }
 
 /// The containment radius of [`walled_station`] about its centre of mass,

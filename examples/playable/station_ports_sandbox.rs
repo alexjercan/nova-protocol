@@ -10,7 +10,8 @@
 //! ([`StationKeptPort`]). The sandbox then:
 //!
 //! 1. undocks the player and holds it at rest well off the station, on the
-//!    side no port faces, so it blocks no approach;
+//!    side no port faces, so it blocks no approach, and clear of the hulls
+//!    for sale;
 //! 2. sends the nearest AI ships in, one at a time: each is put at rest off
 //!    a free port that is not the kept one and given the Dock order a
 //!    station visit gives, so the AI helm flies the corridor and docks,
@@ -334,9 +335,33 @@ fn portless_side(world: &mut World, station: Entity) -> Vec3 {
     .expect("six axes")
 }
 
-/// A station's hull radius, engine units.
-fn reach(world: &World, station: Entity) -> f32 {
-    world.get::<HullRadius>(station).map_or(0.0, |r| r.0)
+/// A hull's radius, engine units.
+fn reach(world: &World, hull: Entity) -> f32 {
+    world.get::<HullRadius>(hull).map_or(0.0, |r| r.0)
+}
+
+/// Where the player waits off `station` along `side`: [`WAIT_OFF`] past the
+/// station's hull radius, pushed further out until the player's hull sphere
+/// clears every hull the station parks by [`WAIT_OFF`]. Sale spots stand on
+/// the portless axes too, and a jump into a parked hull breaks both hulls.
+fn wait_spot(world: &mut World, station: Entity, player: Entity, side: Vec3) -> Vec3 {
+    let station_at = position(world, station);
+    let player_reach = reach(world, player);
+    let parked: Vec<(Vec3, f32)> = world
+        .get::<ParkedHulls>(station)
+        .into_iter()
+        .flat_map(|parked| parked.iter())
+        .map(|hull| (position(world, hull), reach(world, hull)))
+        .collect();
+    let mut off = reach(world, station) + WAIT_OFF;
+    while let Some(push) = parked.iter().find_map(|(at, radius)| {
+        let keep = radius + player_reach + WAIT_OFF;
+        let gap = (station_at + side * off).distance(*at);
+        (gap < keep).then_some(keep - gap)
+    }) {
+        off += push.max(1.0);
+    }
+    station_at + side * off
 }
 
 /// Advance the setup one phase at a time, and dock the player once the walk
@@ -383,7 +408,7 @@ fn drive_the_sandbox(world: &mut World) {
                 return;
             }
             let side = portless_side(world, station);
-            let wait = position(world, station) + side * (reach(world, station) + WAIT_OFF);
+            let wait = wait_spot(world, station, player, side);
             jump_facing(world, player, Meters3::from_engine(wait), -side);
             let ports = station_ports(world, station).len();
             let free = free_ports(world, station).len();

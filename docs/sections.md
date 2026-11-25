@@ -1046,8 +1046,10 @@ only a pair it may take and drops a held pair that turns false; with none,
 and no other pair refused by its corridor cast or forecast, it waits off the
 station without counting toward the `NoSafeDockPath` bound. Where a pair it
 may take is blocked, it holds as on any blocked corridor and fails at the
-bound, though the kept port is clear. An approach kept off every free pair (`keeps_off_every_pair`) takes no
-dock turn, so it never starves the player's approach. The order layer
+bound, though the kept port is clear. An approach kept off every free pair
+(`keeps_off_every_pair`) takes no dock turn, and one holding for a clear
+corridor yields the turn to any approach that is not (`dock_turns`), so
+neither starves the player's approach. The order layer
 (`drive_ship_orders`) gates the one AI station request on the same answer.
 
 A generated station opens its kept port first, on a level face, and every
@@ -1061,11 +1063,11 @@ meets nothing of the station itself, sections and skin plates
 (`DesignPort::meets_own_hull`, the live planner's cast on design data): a
 port in a recess, or with a rim or deck standing proud of its face, is one
 some ships cannot dock at. Turrets never stand in a port's corridor. The
-`check` refuses such a layout (`PortIntoOwnHull`). `station_visitor` plans
-for a hull whose port is its foremost point: the measured hulls reach 0.5 to
-5.5 u past their own port, and no port clears that, since past 0.75 u the
-hull meets plating flush with the port face and past 1.75 u the port's own
-backing block. The live corridor refuses those hulls too.
+`check` refuses such a layout (`PortIntoOwnHull`). A generated ship opens
+its ports proud of its own hull: no section, skin plate or decoration
+stands past a port's face, so the port is the hull's foremost point along
+its axis (`ShipLayoutConstraintType::PortBehindHull`), and the measured
+table `station_visitor` reads holds no hull past its own port.
 Hulls for sale take no port: they wait at sale spots off every port's DOCK
 corridor for the band's largest visitor (`StationVisitorHull`, from
 `station_visitor`, checked by `sale_spots`), so every port, the kept one

@@ -517,8 +517,8 @@ pub enum AutopilotAction {
     /// Never self-completes and never docks: the helm order that engaged it
     /// asks for the capture. While every pair is held, or while another
     /// hull's approach to the same station has the turn (one flies at a time:
-    /// an armed approach, else the longest engaged), it holds the station's
-    /// velocity and waits. Only `ShipOrderDirective::Dock` engages it.
+    /// an armed approach, else one not holding for a clear corridor, else the
+    /// longest engaged), it holds the station's velocity and waits. Only `ShipOrderDirective::Dock` engages it.
     DockApproach {
         /// The station to dock with.
         station: Entity,

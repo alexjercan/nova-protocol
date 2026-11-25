@@ -449,7 +449,7 @@ fn a_pinned_window_generates_the_recorded_bodies() {
         .collect();
     assert_eq!(
         Fnv64::new().write(canonical.as_bytes()).finish(),
-        0x7946_5545_b5fa_3f62,
+        0xe866_9075_c924_b2c0,
         "the pinned window's bodies changed"
     );
 }

@@ -11,11 +11,13 @@
 //! The forecast steps the station and every field body for
 //! [`DOCK_FORECAST_HORIZON`] under the dominant-well pull the physics applies
 //! ([`dominant_well_acceleration`]) and keeps each body's path relative to the
-//! station as a row of spheres. That set does not move in the station's frame,
-//! so leg A plans around it with a corner that moves with the station, and the
-//! corridor is refused where the set comes within the leg's clearance. A
-//! planet, which is static, comes out as the arc (or ring) of its orbit about
-//! the station.
+//! station ([`ForecastPath`]). That path does not move in the station's frame.
+//! Leg A plans around its row of spheres with a corner that moves with the
+//! station. The corridor is refused only where the body's own colliders,
+//! moved along the path, meet the corridor's swept hull
+//! (`DockCorridors::plan`): the same geometry the corridor's cast reads now.
+//! A planet, which is static, comes out as the arc (or ring) of its orbit
+//! about the station.
 //!
 //! Engine units throughout.
 
@@ -30,7 +32,7 @@ pub(super) const DOCK_FORECAST_HORIZON: f32 = 90.0;
 
 /// The forecast's integration step, seconds. Semi-implicit Euler at 1 s turns
 /// a 73 s circular orbit through 0.086 rad a step and stays on it.
-const DOCK_FORECAST_STEP: f32 = 1.0;
+pub(super) const DOCK_FORECAST_STEP: f32 = 1.0;
 
 /// How often a DOCK approach steps its forecast again, seconds. The set is
 /// held in the station's frame, so a held set lags the field by at most this
@@ -55,18 +57,57 @@ pub(super) struct FieldBody {
     pub(super) velocity: Option<Vec3>,
     /// Whether the wells pull it.
     pub(super) feels_wells: bool,
+    /// Its rotation, world frame.
+    pub(super) rotation: Quat,
+    /// Its angular velocity, radians per second; zero for a body that does
+    /// not move.
+    pub(super) spin: Vec3,
 }
 
-/// One sphere of a body's forecast path: its body, its centre relative to the
-/// station's centre of mass when the forecast was made, and its radius.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct ForecastSphere {
+/// One field body's forecast path. Its origin's position at every
+/// [`DOCK_FORECAST_STEP`] from when the forecast was made, relative to the
+/// station's centre of mass then; held so, the path stands still in the
+/// station's frame. The body keeps the spin it had and turns about its
+/// origin, as the step moves its origin as a point.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct ForecastPath {
     /// The body whose path this is.
     pub(super) body: Entity,
-    /// The centre, relative to the station's centre of mass.
-    pub(super) offset: Vec3,
-    /// The radius: the body's own, grown to cover the gap to its neighbours.
-    pub(super) radius: f32,
+    /// The origin's position at each step, first when the forecast was made.
+    pub(super) offsets: Vec<Vec3>,
+    /// The body's rotation at the first step.
+    pub(super) rotation: Quat,
+    /// The body's angular velocity, radians per second.
+    pub(super) spin: Vec3,
+    /// The path as leg A routes round it: (centre, radius) spheres, a
+    /// quarter of the body's radius apart or wider, each grown to cover the
+    /// gap to its neighbours ([`station_frame_sweep`]).
+    pub(super) spheres: Vec<(Vec3, f32)>,
+}
+
+impl ForecastPath {
+    /// The same path with every position moved by `by`: the frame a caller
+    /// reads it in.
+    pub(super) fn moved(&self, by: Vec3) -> Self {
+        Self {
+            offsets: self.offsets.iter().map(|offset| *offset + by).collect(),
+            spheres: self
+                .spheres
+                .iter()
+                .map(|(centre, radius)| (*centre + by, *radius))
+                .collect(),
+            ..self.clone()
+        }
+    }
+
+    /// The body's pose at each step, from the first: its origin's position
+    /// and its rotation turned by its spin.
+    pub(super) fn poses(&self) -> impl Iterator<Item = (Vec3, Quat)> + '_ {
+        self.offsets.iter().enumerate().map(|(step, offset)| {
+            let turn = Quat::from_scaled_axis(self.spin * (step as f32 * DOCK_FORECAST_STEP));
+            (*offset, turn * self.rotation)
+        })
+    }
 }
 
 /// A DOCK approach's held forecast.
@@ -86,8 +127,9 @@ pub(super) struct DockForecast {
     /// the frame 0.6 u/s at 40 u and the RCS chases that until the
     /// magazine is empty. A steady spin keeps its full lead.
     pub(super) spin: Vec3,
-    /// Every path sphere that can reach the approach.
-    pub(super) spheres: Vec<ForecastSphere>,
+    /// Every body path that can reach the approach, relative to the
+    /// station's centre of mass when the forecast was made.
+    pub(super) paths: Vec<ForecastPath>,
 }
 
 impl DockForecast {
@@ -103,12 +145,26 @@ impl DockForecast {
         turn.to_scaled_axis() / elapsed
     }
 
-    /// The spheres in the world frame of this tick: each offset from the
-    /// station's centre of mass `station_center` now.
-    pub(super) fn world(&self, station_center: Vec3) -> Vec<(Entity, Vec3, f32)> {
-        self.spheres
+    /// Every path's spheres in the world frame of this tick, as (body,
+    /// centre, radius): each offset from the station's centre of mass
+    /// `station_center` now.
+    pub(super) fn world_spheres(&self, station_center: Vec3) -> Vec<(Entity, Vec3, f32)> {
+        self.paths
             .iter()
-            .map(|sphere| (sphere.body, station_center + sphere.offset, sphere.radius))
+            .flat_map(|path| {
+                path.spheres
+                    .iter()
+                    .map(move |(offset, radius)| (path.body, station_center + *offset, *radius))
+            })
+            .collect()
+    }
+
+    /// Every path in the world frame of this tick: each offset from the
+    /// station's centre of mass `station_center` now.
+    pub(super) fn world_paths(&self, station_center: Vec3) -> Vec<ForecastPath> {
+        self.paths
+            .iter()
+            .map(|path| path.moved(station_center))
             .collect()
     }
 }
@@ -144,15 +200,15 @@ impl Stepper {
 }
 
 /// Every field body's path relative to the station over
-/// [`DOCK_FORECAST_HORIZON`], as spheres offset from the station's centre of
-/// mass `station` now, which moves at `station_velocity` and falls in
-/// `wells`. A body whose path never comes within `reach` of the station,
-/// plus its sphere radius, is left out.
+/// [`DOCK_FORECAST_HORIZON`], offset from the station's centre of mass
+/// `station` now, which moves at `station_velocity` and falls in `wells`. A
+/// body whose path never comes within `reach` of the station, plus its
+/// sphere radius, is left out.
 ///
-/// Kept spheres stand a quarter of the body's radius apart, or wider where
-/// the path would need more than [`DOCK_FORECAST_SPHERES_MAX`]. Each takes the
-/// radius `sqrt(r^2 + (gap / 2)^2)` of the widest gap, so two neighbours
-/// cover the tube of the body's own radius `r` between them.
+/// A path's spheres stand a quarter of the body's radius apart, or wider
+/// where the path would need more than [`DOCK_FORECAST_SPHERES_MAX`]. Each
+/// takes the radius `sqrt(r^2 + (gap / 2)^2)` of the widest gap, so two
+/// neighbours cover the tube of the body's own radius `r` between them.
 pub(super) fn station_frame_sweep(
     station: Vec3,
     station_velocity: Vec3,
@@ -160,7 +216,7 @@ pub(super) fn station_frame_sweep(
     wells: &[(Entity, Vec3, GravityWell)],
     gravity: &GravitySettings,
     reach: f32,
-) -> Vec<ForecastSphere> {
+) -> Vec<ForecastPath> {
     let steps = (DOCK_FORECAST_HORIZON / DOCK_FORECAST_STEP).round() as usize;
     let mut scratch = (Vec::new(), Vec::new());
     let mut hull = Stepper {
@@ -176,10 +232,9 @@ pub(super) fn station_frame_sweep(
         moved.push(hull.position - station);
     }
 
-    let mut spheres = Vec::new();
-    let mut path = Vec::with_capacity(steps + 1);
+    let mut paths = Vec::new();
     for body in bodies {
-        path.clear();
+        let mut path = Vec::with_capacity(steps + 1);
         let mut stepper = Stepper {
             position: body.center,
             velocity: body.velocity.unwrap_or(Vec3::ZERO),
@@ -196,14 +251,23 @@ pub(super) fn station_frame_sweep(
                 }
             }
         }
-        sample_path(body, &path, reach, &mut spheres);
+        let Some(spheres) = sample_path(body, &path, reach) else {
+            continue;
+        };
+        paths.push(ForecastPath {
+            body: body.entity,
+            offsets: path,
+            rotation: body.rotation,
+            spin: body.spin,
+            spheres,
+        });
     }
-    spheres
+    paths
 }
 
-/// Keep `path`'s spheres for `body` in `spheres`, when any of them comes
-/// within `reach` of the station.
-fn sample_path(body: &FieldBody, path: &[Vec3], reach: f32, spheres: &mut Vec<ForecastSphere>) {
+/// `path`'s spheres for `body`, `None` when none of them comes within
+/// `reach` of the station.
+fn sample_path(body: &FieldBody, path: &[Vec3], reach: f32) -> Option<Vec<(Vec3, f32)>> {
     let length: f32 = path.windows(2).map(|pair| pair[0].distance(pair[1])).sum();
     let spacing = (body.radius * 0.25).max(length / DOCK_FORECAST_SPHERES_MAX as f32);
     let mut kept = Vec::new();
@@ -220,13 +284,9 @@ fn sample_path(body: &FieldBody, path: &[Vec3], reach: f32, spheres: &mut Vec<Fo
     }
     let radius = (body.radius * body.radius + widest * widest * 0.25).sqrt();
     if kept.iter().all(|offset| offset.length() > reach + radius) {
-        return;
+        return None;
     }
-    spheres.extend(kept.into_iter().map(|offset| ForecastSphere {
-        body: body.entity,
-        offset,
-        radius,
-    }));
+    Some(kept.into_iter().map(|offset| (offset, radius)).collect())
 }
 
 /// How many steps [`swept_exit`] takes at most.

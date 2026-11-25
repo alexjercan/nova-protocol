@@ -85,11 +85,12 @@ use nova_scenario::prelude::{
     SectionSource, ShipDesign, ShipPresentationConfig, SpaceshipSectionConfig,
 };
 use nova_ship::prelude::{
-    blocked_exits, cube_rotations, derive_link_point_graph, exit_normal, intake_in_dock_approach,
-    mirror_face, mirror_rotation, oriented_part, placement_blocks_an_exit, read_structure,
-    ship_exits, LinkPointGraphError, OrientedPart, PlacedPart, PlacedSectionLinkPoints,
-    RefitPlacedSection, SectionConfig, SectionFootprint, SectionKind, ShipMeasure,
-    ShipMeasureShortfallType, ShipPaletteConfig, GRID_EPSILON,
+    blocked_exits, box_corners, cube_rotations, derive_link_point_graph, design_envelope,
+    exit_normal, intake_in_dock_approach, mirror_face, mirror_rotation, oriented_part,
+    placement_blocks_an_exit, read_structure, ship_exits, DesignSection, LinkPointGraphError,
+    OrientedPart, PlacedPart, PlacedSectionLinkPoints, PortExtent, PortPose, RefitPlacedSection,
+    SectionConfig, SectionFootprint, SectionKind, ShipMeasure, ShipMeasureShortfallType,
+    ShipPaletteConfig, GRID_EPSILON,
 };
 use nova_world::prelude::SECTOR_SHIP_CLEARANCE_MAX;
 
@@ -351,6 +352,11 @@ pub enum ShipLayoutConstraintType {
     /// A docking port does not open sideways with a structural cube behind
     /// every cell of its back.
     UnbackedDock(String),
+    /// A section or skin plate of the hull stands past a docking port's
+    /// face: a berthed hull would meet it before the ports mate, and a
+    /// station's corridors are measured for hulls whose port is their
+    /// foremost point.
+    PortBehindHull(String),
     /// The drives push less than the ship's mass needs.
     Underpowered {
         /// The drives' summed thrust.
@@ -448,6 +454,10 @@ impl fmt::Display for ShipLayoutConstraintType {
             Self::UnbackedDock(id) => write!(
                 f,
                 "docking port '{id}' does not open sideways with structural cubes across its back"
+            ),
+            Self::PortBehindHull(id) => write!(
+                f,
+                "the hull stands past the face of docking port '{id}'"
             ),
             Self::Underpowered { thrust, needed } => write!(
                 f,
@@ -1074,6 +1084,10 @@ pub(crate) struct Filled {
 pub(crate) struct Grid<'a> {
     pub(crate) filled: HashMap<IVec3, Filled>,
     pub(crate) placements: Vec<Placement<'a>>,
+    /// Each mounted docking port's face plane, as its exit step and the
+    /// outermost cell index along it: no later part stands in or past it,
+    /// so the port stays the hull's foremost point along its own axis.
+    port_planes: Vec<(IVec3, i32)>,
 }
 
 impl<'a> Grid<'a> {
@@ -1087,6 +1101,13 @@ impl<'a> Grid<'a> {
             .map(|cell| anchor + cell.cell.as_ivec3())
             .collect();
         if own.iter().any(|cell| self.filled.contains_key(cell)) {
+            return false;
+        }
+        if own.iter().any(|cell| {
+            self.port_planes
+                .iter()
+                .any(|(step, plane)| cell.dot(*step) >= *plane)
+        }) {
             return false;
         }
         let mut mates = 0;
@@ -1817,6 +1838,20 @@ impl<'a> Draw<'a> {
             }
         }
 
+        // Every ship docks: a mirrored pair of flank ports where one fits,
+        // else one port alone, each with its lane clear, cubes across its
+        // back and no hull past its face. Mounted before the role equipment,
+        // which would otherwise take the outermost flank cells, and every
+        // later part stays inside the ports' face planes.
+        let docked = [MountType::BackedMirrored, MountType::BackedLone]
+            .into_iter()
+            .any(|mount| self.fit_dock(&mut grid, &docks, mount));
+        if !docked {
+            return Err(ShipLayoutConstraintType::Unplaced(
+                ShipPartFamilyType::Docking,
+            ));
+        }
+
         // Role equipment. Each weapon slot tries the hull's source first on a
         // coherent role, then the parts no earlier slot mounted, in the
         // weighted draw's order.
@@ -1870,18 +1905,6 @@ impl<'a> Draw<'a> {
         ) {
             return Err(ShipLayoutConstraintType::Unplaced(
                 ShipPartFamilyType::CargoIntake,
-            ));
-        }
-
-        // Every ship docks: a mirrored pair of flank ports where one fits,
-        // else one port alone, each with its lane clear and cubes across its
-        // back.
-        let docked = [MountType::BackedMirrored, MountType::BackedLone]
-            .into_iter()
-            .any(|mount| self.fit(&mut grid, &docks, "dock", flank_aim, mount, b"dock_slot"));
-        if !docked {
-            return Err(ShipLayoutConstraintType::Unplaced(
-                ShipPartFamilyType::Docking,
             ));
         }
 
@@ -2206,6 +2229,66 @@ impl Draw<'_> {
         false
     }
 
+    /// Mount the first of `docks` that fits on the hull's surface as `mount`
+    /// allows, like [`Self::fit`], at a place where every port it mounts
+    /// stands proud of the hull: no section or skin plate past its face
+    /// ([`port_behind_hull`]). The ports' face planes then close the grid
+    /// to every later part ([`Grid::fits`]), so a mining beam or a spare
+    /// drive arm never grows past them. Returns whether a port was mounted.
+    fn fit_dock<'a>(&self, grid: &mut Grid<'a>, docks: &[&'a ShipPart], mount: MountType) -> bool {
+        let surface = grid.surface();
+        for part in docks {
+            let candidates = candidates(grid, &surface, part, flank_aim, mount);
+            let mut stream = self.stream(b"dock_slot");
+            let mut candidates = shuffled(candidates, &mut stream);
+            candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.score));
+            for candidate in candidates {
+                let Some(exit) = candidate.oriented.aims else {
+                    continue;
+                };
+                let step = STEPS[exit];
+                let plane = candidate
+                    .oriented
+                    .cells
+                    .iter()
+                    .map(|cell| (candidate.anchor + cell.cell.as_ivec3()).dot(step))
+                    .max()
+                    .expect("a part fills a cell");
+                // No filled cell in or past the port's plane: a flank part
+                // there is clad outward past the face. A cheap bound before
+                // the skin is derived.
+                if grid.filled.keys().any(|cell| cell.dot(step) >= plane) {
+                    continue;
+                }
+                let before = grid.placements.len();
+                if !place(grid, part, "dock", vec![candidate], mount) {
+                    continue;
+                }
+                if port_behind_hull(&grid_sections(grid), true, before..grid.placements.len())
+                    .is_none()
+                {
+                    for placement in &grid.placements[before..] {
+                        let exit = placement.oriented.aims.expect("a docking port aims");
+                        let step = STEPS[exit];
+                        let plane = placement
+                            .oriented
+                            .cells
+                            .iter()
+                            .map(|cell| (placement.anchor + cell.cell.as_ivec3()).dot(step))
+                            .max()
+                            .expect("a part fills a cell");
+                        grid.port_planes.push((step, plane));
+                    }
+                    return true;
+                }
+                while grid.placements.len() > before {
+                    grid.pop();
+                }
+            }
+        }
+        false
+    }
+
     /// Mount a mirrored pair of `drive`, turned to fire aft, as near the
     /// primary flight computer along the hull as a clear lane allows: the
     /// piece a structural split keeps then still has a drive. A drive bolts
@@ -2398,6 +2481,42 @@ fn candidates(
     candidates
 }
 
+/// The sections of `grid` as a design places them.
+fn grid_sections(grid: &Grid<'_>) -> Vec<DesignSection> {
+    grid.placements
+        .iter()
+        .map(|placement| DesignSection {
+            id: placement.id.clone(),
+            position: placement.position(),
+            rotation: placement.oriented.rotation,
+            config: placement.part.config.clone(),
+        })
+        .collect()
+}
+
+/// The first of the docking ports `ports` (indices into `sections`) the hull
+/// stands past, skin plates included where `skin` says the design wears
+/// them: the port is not the hull's foremost point along its own axis
+/// ([`PortExtent::front`] below zero). `None` when every port stands proud.
+fn port_behind_hull(
+    sections: &[DesignSection],
+    skin: bool,
+    ports: impl IntoIterator<Item = usize>,
+) -> Option<usize> {
+    let corners: Vec<Vec3> = design_envelope(sections, skin, (Vec3::ZERO, Quat::IDENTITY))
+        .into_iter()
+        .flat_map(box_corners)
+        .collect();
+    ports.into_iter().find(|&port| {
+        let section = &sections[port];
+        PortExtent::measure(
+            PortPose::of_section(section.position, section.rotation),
+            corners.iter().copied(),
+        )
+        .is_none_or(|extent| extent.front < -GRID_EPSILON)
+    })
+}
+
 /// Mount `part` at the first of `candidates` whose lanes stay clear, with
 /// its mirrored twin for a starboard anchor unless `mount` is lone. Returns
 /// whether it was mounted.
@@ -2502,6 +2621,25 @@ fn check(
         if part.family == ShipPartFamilyType::Docking && !side_backed(&cubes, part, section) {
             return Err(Constraint::UnbackedDock(section.id.clone()));
         }
+    }
+    let sections: Vec<DesignSection> = design
+        .sections
+        .iter()
+        .zip(&resolved)
+        .map(|(section, part)| DesignSection {
+            id: section.id.clone(),
+            position: section.position,
+            rotation: section.rotation,
+            config: part.config.clone(),
+        })
+        .collect();
+    let ports = resolved
+        .iter()
+        .enumerate()
+        .filter(|(_, part)| part.family == ShipPartFamilyType::Docking)
+        .map(|(index, _)| index);
+    if let Some(port) = port_behind_hull(&sections, design.presentation.skin, ports) {
+        return Err(Constraint::PortBehindHull(sections[port].id.clone()));
     }
 
     let placed: Vec<RefitPlacedSection<'_>> = design
@@ -3994,6 +4132,94 @@ pub(crate) mod tests {
         assert!(bared > 0, "no hull's port backs stood clear of its intakes");
     }
 
+    /// Every generated ship opens its docking ports proud of its own hull:
+    /// no section or skin plate stands past a port's face, so a station
+    /// plans its corridors for a hull whose port is its foremost point. A
+    /// design with a mirrored pair of cubes past a port's face is refused.
+    #[test]
+    fn every_generated_ship_opens_its_ports_proud_and_check_refuses_a_hull_past_one() {
+        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
+            .expect("the packs build");
+        let parts: HashMap<&str, &ShipPart> = snapshot
+            .parts()
+            .iter()
+            .map(|part| (part.id(), part))
+            .collect();
+        let mut refused = 0;
+        for advancement in [0.0, 0.5, 1.0] {
+            for seed in 0..8 {
+                for role in ShipRoleType::ALL {
+                    let request = request(seed, role, advancement);
+                    let context = format!("seed {seed}, {role:?}, advancement {advancement}");
+                    let layout = generate_ship(&snapshot, request).expect("the ship generates");
+                    let sections: Vec<DesignSection> = layout
+                        .design
+                        .sections
+                        .iter()
+                        .map(|section| DesignSection {
+                            id: section.id.clone(),
+                            position: section.position,
+                            rotation: section.rotation,
+                            config: parts[prototype_of(section).expect("a prototype")]
+                                .config
+                                .clone(),
+                        })
+                        .collect();
+                    let docks = docks(&parts, &layout.design);
+                    for (index, dock) in &docks {
+                        let extent = PortExtent::of_design(
+                            &sections,
+                            layout.design.presentation.skin,
+                            *index,
+                        )
+                        .expect("the hull has boxes");
+                        assert!(
+                            extent.front >= -GRID_EPSILON,
+                            "{context}: the hull stands {:.2} past {}",
+                            -extent.front,
+                            dock.id
+                        );
+                    }
+
+                    // A mirrored pair of cubes one cell past the starboard
+                    // port's face, beside its lane.
+                    if seed != 0 {
+                        continue;
+                    }
+                    let (_, starboard) = docks[0];
+                    let axis = (starboard.rotation * Vec3::NEG_Z).round();
+                    let cube = layout
+                        .design
+                        .sections
+                        .iter()
+                        .find(|section| section.id.starts_with("hull_"))
+                        .expect("a structural cube");
+                    let past = starboard.position + axis + Vec3::Z * 2.0;
+                    let mut design = layout.design.clone();
+                    for (side, position) in [
+                        ("starboard", past),
+                        ("port", past * Vec3::new(-1.0, 1.0, 1.0)),
+                    ] {
+                        design.sections.push(SpaceshipSectionConfig {
+                            id: format!("past_face_{side}"),
+                            position,
+                            ..cube.clone()
+                        });
+                    }
+                    assert_eq!(
+                        check(&snapshot, request, &design),
+                        Err(ShipLayoutConstraintType::PortBehindHull(
+                            "dock_starboard".to_string()
+                        )),
+                        "{context}"
+                    );
+                    refused += 1;
+                }
+            }
+        }
+        assert!(refused > 0, "no hull was checked with a cube past its port");
+    }
+
     #[test]
     fn a_docking_port_with_no_mirrored_twin_mounts_alone() {
         // Sockets on the back and one side only: no rotation reflects the
@@ -4038,7 +4264,7 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
             .expect("the packs build");
         let request = ShipLayoutRequest {
-            seed: 2_915_367_602,
+            seed: 1_078_648_573,
             civilization: CivilizationId {
                 world_seed: 1,
                 node: [0, 0, 0],

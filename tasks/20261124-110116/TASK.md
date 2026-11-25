@@ -393,3 +393,84 @@ port.
   a spot is not checked against rocks or other bodies; a held hull pushes
   what it meets. A held hull a ship strikes is back at its spot next tick.
   Escorts for hire in a well still coast through port corridors.
+
+## Rock forecast (2026-11-25, uncommitted on master)
+- Cause: the corridor forecast refused a pair when a forecast sphere came
+  within `radius + clearance + com_radius` of the centre-of-mass line. The
+  leg clearance (26.73 u) is an entry distance, not a corridor width. Seed
+  13: `rock_0` (radius 44.05 u) stood 68.8 to 69.7 u off the line, inside
+  that keep (72.99 u), and refused all 6 non-kept pairs; the live shape cast
+  found every one clear. The earlier PASS had a smaller first visitor (85
+  plates); which visitor goes first is the nearest AI ship, so the run is
+  timing-dependent.
+- Fix: `forecast_blocker` (`flight/dock_corridor.rs:104`) casts each field
+  body's own solid colliders, moved along its forecast path (offset,
+  rotation, spin), against the same swept corridor volume and skin as the
+  live cast (`CorridorSweep::first_contact`, `berth_room.rs:278`, parry
+  `cast_shapes_nonlinear`, one 1 s step per call; a cheap bound skips steps
+  far from the corridor). `clearance` now sets only the entry.
+- Turn starvation (seen in the first live run after the fix): a visitor
+  holding for a blocked corridor kept the station's dock turn, two AI
+  holders ran 300 s each and the player waited 600 s. `dock_turns`
+  (`autopilot.rs:1123`) now ranks armed first, then not holding, then
+  longest engaged. The earlier "Open" item is fixed.
+- Proof: `a_rock_beside_a_clear_corridor_holds_no_dock_approach_and_the_hull_docks_clear_of_it`
+  (no dock in 12000 ticks on the old rule; passes now) and
+  `a_dock_approach_holding_for_a_clear_corridor_yields_the_stations_turn`
+  (`flight/tests/dock.rs:1269`, `:1604`).
+
+## Proud ports (2026-11-25, uncommitted on master)
+- Rule (option A): a generated ship opens its docking ports proud of its own
+  hull. Docks mount right after the controllers, before weapons and the
+  intake (`Draw::fit_dock`, `ship_layout.rs:2238`): a candidate with a
+  filled cell on or past the port plane is skipped, then the exact gate
+  reads the design envelope with skin (`port_behind_hull`, `:2501`). The
+  mounted face planes go into `Grid.port_planes` and `Grid::fits` refuses a
+  later cell on or past them. `check` refuses a design with hull past a port
+  face (`PortBehindHull`, `:2642`); the generator redraws.
+- Removed: the `station_visitor` front clamp and its TODO. `STATION_VISITORS`
+  is re-measured (front 0.0 in every row; swept radius 14.5 to 66.4 u).
+- Census (12 civilizations x 6 seeds x every role, 576 ports per band):
+  ports past their own face before 146 to 472 per band (worst front -0.50 u
+  at a 0, -5.50 u at a 1); after 0. Redrawn after: a 0 1, a 0.05 5, other
+  bands 0.
+- Doctrine sweep (128000 hulls, 32000 wrecks): before 0 fails, redrawn
+  11.7 %, most sections 2000; after 0 fails, redrawn 0.1 % (Armored a 1
+  0.2 %, Scavenger a 0 1.2 %, all else 0.0), most sections 1999, 0 wreck
+  fails. Docks first also removed most redraws.
+- Station sweep (6912 layouts, full visitor): 0 failed, 0 ports into their
+  own hull; redraws 0 except ring a 0.5, 7 of 192 (3.6 %), as before. Sale
+  spots all placed; the furthest spot moved out with the wider visitor
+  (a 0 364 m, a 0.5 1029 m, a 1 1598 m; before 364, 979, 1549 m).
+- Proof: `every_generated_ship_opens_its_ports_proud_and_check_refuses_a_hull_past_one`
+  (`ship_layout.rs:4140`). `a_wreck_whose_seeded_plans_all_fall_short_is_its_cumulative_pass`
+  re-pinned to seed 1,078,648,573 (the old seed's plans no longer all fall
+  short). `a_pinned_window_generates_the_recorded_bodies` digest re-recorded
+  (generator output moved, not the canonical text).
+- Frame `frames/proud-ports.jpg`: `faction_doctrines` civilizations 0 (top)
+  and 12 (bottom), before (left, `tasks/20261123-093539/frames`) and after
+  (right). Civilian and industrial hulls are unchanged; scavenger and
+  armored hulls moved their ports and some fittings.
+- Harness fixes found by the live runs (examples only):
+  `station_ports_sandbox` jumped the player onto a sale spot (both on the
+  portless axis; the hulls broke and the player lost its port):
+  `wait_spot` (`station_ports_sandbox.rs:347`) pushes the wait out clear of
+  every parked hull. `system_station_buy` berthed the player by teleport at
+  the most outward free port, inside the docked old hull beside it (296
+  contacts, the old hull lost its intake and beam, the board step stalled):
+  `clear_berth` (`system_station_buy.rs:751`) takes the first free port
+  whose berth meets no other body, and panics if none.
+- Live (lavapipe): `station_ports_sandbox` seed 13 PASS (an 81-plate visitor
+  docked at a non-kept port, the next one kept off, the player armed 0.5 s
+  after its order and docked at the kept port). `system_station_buy` PASS.
+  `system_encounters` PASS (dock with a generated caller). `faction_doctrines`
+  walk 0, 7, 12, 18: 4 PASS.
+
+## Done when check (2026-11-25)
+- "A player arriving at any station finds a free port in the common case,
+  shown in a playable example": `station_ports_sandbox` shows it on seed 13
+  (kept port free with a visitor docked and another kept off), and the
+  sweeps show every generated station keeps a kept port and corridors
+  clear of its own hull. Not shown: a sweep over many seeds of live
+  arrivals, and arrival at a station whose free ports are all held by
+  AI hulls in flight (the kept port carries the common case). Not closed.

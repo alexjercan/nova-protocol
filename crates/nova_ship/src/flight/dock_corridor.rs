@@ -14,6 +14,7 @@ use nova_gameplay::prelude::*;
 
 use super::{
     autopilot::DETOUR_HYSTERESIS,
+    dock_forecast::{ForecastPath, DOCK_FORECAST_STEP},
     state::{resolved_avoid_margin, FlightAvoidMargin, FlightSettings},
 };
 use crate::{
@@ -89,31 +90,79 @@ pub(super) fn dock_entry(
     (com_along - hull.com_depth).max(berth_gap)
 }
 
-/// The forecast sphere, (body, centre, radius), nearest `entry` along the
-/// segment `entry -> berth` that comes within its radius plus `clearance` of
-/// it: its body and how far from `entry` the segment passes nearest it.
+/// The first body of `paths` whose solid colliders, moved along its path,
+/// meet `sweep` into `station_port`: its body and how far from the entry
+/// along the corridor it meets it, nearest the entry first. `shapes` gives a
+/// body's colliders as (shape, position and rotation in the body's frame); a
+/// body with none meets nothing, as the cast finds nothing of it.
+///
+/// Each step of a path is one rigid motion, the body's origin from one
+/// position to the next and its spin about that origin, cast against the
+/// sweep's volume ([`CorridorSweep::first_contact`]). A step whose bound,
+/// the body's reach about its origin swept over the step, stays off the
+/// volume's own bound is not cast; a body standing still is cast once.
 pub(super) fn forecast_blocker(
-    entry: Vec3,
-    berth: Vec3,
-    clearance: f32,
-    forecast: &[(Entity, Vec3, f32)],
+    sweep: &CorridorSweep,
+    station_port: PortPose,
+    paths: &[ForecastPath],
+    shapes: impl Fn(Entity) -> Vec<(Collider, Vec3, Quat)>,
 ) -> Option<(Entity, f32)> {
-    let leg = berth - entry;
-    let len_sq = leg.length_squared();
-    forecast
+    let (axis_start, axis_end, keep) = sweep.bound();
+    paths
         .iter()
-        .filter_map(|&(body, center, radius)| {
-            let t = if len_sq > f32::EPSILON {
-                ((center - entry).dot(leg) / len_sq).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let closest = entry + leg * t;
-            let keep = radius + clearance;
-            (closest.distance_squared(center) < keep * keep)
-                .then(|| (body, closest.distance(entry)))
+        .filter_map(|path| {
+            let shapes = shapes(path.body);
+            let reach = shapes
+                .iter()
+                .map(|(shape, position, rotation)| {
+                    let local = shape.aabb(*position, *rotation, 0.0);
+                    local.min.abs().max(local.max.abs()).length()
+                })
+                .fold(0.0, f32::max);
+            let poses: Vec<(Vec3, Quat)> = path.poses().collect();
+            let still = path.spin == Vec3::ZERO;
+            poses.windows(2).enumerate().find_map(|(step, pair)| {
+                let [(from, turned), (to, _)] = [pair[0], pair[1]];
+                if still && step > 0 && from == to {
+                    return None;
+                }
+                let half = from.distance(to) * 0.5;
+                let mid = (from + to) * 0.5;
+                if segment_distance(mid, axis_start, axis_end) > reach + half + keep {
+                    return None;
+                }
+                let velocity = (to - from) / DOCK_FORECAST_STEP;
+                shapes
+                    .iter()
+                    .filter_map(|(shape, position, rotation)| {
+                        sweep.first_contact(
+                            shape,
+                            (from + turned * *position, turned * *rotation),
+                            (velocity, path.spin, from),
+                            DOCK_FORECAST_STEP,
+                        )
+                    })
+                    .map(|point| {
+                        let along = (point - station_port.face).dot(station_port.axis);
+                        (sweep.entry - along).max(0.0)
+                    })
+                    .min_by(f32::total_cmp)
+                    .map(|distance| (path.body, distance))
+            })
         })
         .min_by(|(_, a), (_, b)| a.total_cmp(b))
+}
+
+/// The distance from `point` to the segment `start -> end`.
+fn segment_distance(point: Vec3, start: Vec3, end: Vec3) -> f32 {
+    let run = end - start;
+    let len_sq = run.length_squared();
+    let t = if len_sq > f32::EPSILON {
+        ((point - start).dot(run) / len_sq).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    point.distance(start + run * t)
 }
 
 /// The sweep of `hull` into `station_port` to `berth_gap`, from the entry
@@ -216,6 +265,21 @@ impl DockCorridors<'_, '_> {
         Some((position + rotation * center_of_mass.0, **radius))
     }
 
+    /// `body`'s solid colliders, each as its shape and its pose in the body's
+    /// frame. Empty for a body with none.
+    fn solid_shapes(&self, body: Entity) -> Vec<(Collider, Vec3, Quat)> {
+        self.body_colliders
+            .get(body)
+            .map(|colliders| {
+                colliders
+                    .iter()
+                    .filter_map(|collider| self.colliders.get(collider).ok())
+                    .map(|(collider, pose)| (collider.clone(), pose.translation, pose.rotation))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// `ship` measured about its port at `port`, in the world frame of this
     /// tick's pose. `None` when the hull has no solid collider.
     fn port_envelope(&self, ship: Entity, port: PortPose) -> Option<PortEnvelope> {
@@ -275,11 +339,16 @@ impl DockCorridors<'_, '_> {
     /// beside the port, a turret, a docked hull, a rock.
     ///
     /// The cast sees the field where it stands now. A body that moves past the
-    /// station comes back through `forecast`, its path relative to the station
-    /// as (body, centre, radius) spheres: the pair is refused where the hull's
-    /// centre of mass, anywhere from the entry to the berth, would come within
-    /// a sphere's radius plus `clearance`. A planet the station orbits closely
-    /// sweeps every port near its orbit plane once per orbit.
+    /// station comes back through `forecast`, its path in this tick's world
+    /// frame: the pair is refused where the body's own colliders, moved along
+    /// that path, meet the same swept hull ([`forecast_blocker`]). A planet
+    /// the station orbits closely sweeps every port near its orbit plane once
+    /// per orbit. `clearance` sets only where the corridor starts
+    /// ([`dock_entry`]): the corridor, cast or forecast, keeps the skin the
+    /// cast keeps, never the leg's clearance. A rock's bounding sphere grown by
+    /// that clearance refused every free port of a station whose corridors
+    /// the cast found clear, the rock 58 u past the corridor's end
+    /// (`station_ports_sandbox`, seed 13).
     ///
     /// # Errors
     ///
@@ -290,7 +359,7 @@ impl DockCorridors<'_, '_> {
         ship: Entity,
         pair: &DockingPair,
         clearance: f32,
-        forecast: &[(Entity, Vec3, f32)],
+        forecast: &[ForecastPath],
     ) -> Result<DockPlan, Option<DockBlocker>> {
         let bubble = self.bubble(pair.second_ship).ok_or(None)?;
         let hull = self.port_envelope(ship, pair.first).ok_or(None)?;
@@ -303,14 +372,9 @@ impl DockCorridors<'_, '_> {
                 hit.distance,
             )));
         }
-        // The centre of mass rides `com_depth` behind the port face and up to
-        // `com_radius` off the axis, at any roll.
-        let axis = pair.second.axis;
-        let com_entry = pair.second.face + axis * (sweep.entry + hull.com_depth);
-        let com_berth = pair.second.face + axis * (berth_gap + hull.com_depth);
-        if let Some((body, distance)) =
-            forecast_blocker(com_entry, com_berth, clearance + hull.com_radius, forecast)
-        {
+        if let Some((body, distance)) = forecast_blocker(&sweep, pair.second, forecast, |body| {
+            self.solid_shapes(body)
+        }) {
             return Err(Some(self.blocker(body, Some(body), distance)));
         }
         Ok(DockPlan {

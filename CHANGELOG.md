@@ -62,6 +62,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Each civilization paints its generated ships, wrecks and stations in one of 15 palettes, reds included; the role sets the tone. Neighbours never share one. A bought hull keeps the seller's colours.
 - A civilization's palette also sets how many greebles its hulls carry and adds its own accent pieces. Civilian stripes, fins and doors now match their hull.
 - Each civilization builds its generated ships its own way: longer or stouter hulls, a waist or a shoulder, a pointed or a blunt bow, its own plating pattern. Smaller escort raiders keep their shape.
+- Generated ships open their docking ports on the outermost flank, so no part of the hull stands past a port. Before, up to 55 m of a hull stood past its port, toward what it docked at.
 
 ### Modding & Mod Portal
 
@@ -157,6 +158,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The RCS magazine now refills while you hold Shift with your hand resting on the mouse. Before, each one-count tick of a resting mouse pushed the ship and restarted the 2 s refill delay.
 - Generated ships stay inside the 2,000-section limit. Before, a few large armored and industrial hulls at high advancement carried more.
 - Escort raiders stay inside their band's section budget. Before, a few raiders from advancement 0.5 carried up to 110 sections against a budget of 108.
+- A ship on a dock order no longer holds and gives up when a rock only passes near its approach. Only a body whose own shape will cross the approach holds it.
+- A ship holding at a station for a blocked approach no longer makes other ships wait: one with a clear port flies in first. Before, each hold could stall them for 5 minutes.
 - Three or more hulls docked at one station no longer shake apart. Before, about a second after the third dock the ports broke and the station and nearby ships were thrown up to 57 km.
 
 ## [0.18.0] - 2026-11-15
