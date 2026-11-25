@@ -724,6 +724,23 @@ fn a_dock_order_far_from_the_origin_still_closes_to_capture() {
     docks_from_behind_the_slab(Vec3::new(25000.0, 25000.0, 0.0));
 }
 
+/// The same approach at the far market of `station_trade_sandbox`, 1,900 km
+/// out, where the f32 position quantum is 0.0156 u. The final close commands
+/// 0.2 u/s, 0.0031 u per tick, under half a quantum: before
+/// `PositionCarryPlugin` the hull stood 4 u over the slab for 9,494 ticks
+/// with that velocity and never captured.
+#[test]
+fn a_dock_order_at_a_far_market_closes_to_capture() {
+    docks_from_behind_the_slab(Vec3::new(25816.0, 189_759.0, 44939.0));
+}
+
+/// The same approach at the 400,000 u advancement saturation radius, the
+/// farthest a generated station stands, where the quantum is 0.031 u.
+#[test]
+fn a_dock_order_at_the_advancement_edge_closes_to_capture() {
+    docks_from_behind_the_slab(Vec3::new(25816.0, 400_000.0, 44939.0));
+}
+
 /// Order a hull under a slab centred `at` to dock, and assert it captures on
 /// the slab's port with no contact on any tick.
 fn docks_from_behind_the_slab(at: Vec3) {

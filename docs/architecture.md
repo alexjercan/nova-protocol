@@ -321,6 +321,8 @@ rather than draw a second bar.
 `NovaGameplayPlugin` pulls in avian3d `PhysicsPlugins` (zero gravity, projectile
 collision hooks) and `ContactModelPlugin` (speculative contacts on every body,
 no swept CCD, no contact recycling; ram damage is tuned on that model),
+`PositionCarryPlugin` (keeps the part of each step's motion that f32 rounding
+drops far from the origin, so a slow close still moves a hull there),
 `bevy_rand`, `bevy_hanabi` particles (on wasm via the WebGPU
 backend), `NovaUiPlugin` (render-gated), the transform/lifetime/mesh rigs, and
 the shared gameplay sub-plugins: integrity, damage, gravity, relations, audio,

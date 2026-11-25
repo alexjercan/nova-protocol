@@ -166,6 +166,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A ship holding at a station for a blocked approach no longer makes other ships wait: one with a clear port flies in first. Before, each hold could stall them for 5 minutes.
 - Three or more hulls docked at one station no longer shake apart. Before, about a second after the third dock the ports broke and the station and nearby ships were thrown up to 57 km.
 - A ship on a dock order keeps its port on at the approach entry. Before, a hull with its port far from its centre turned it away there to burn, flew out and back, and could fail every try.
+- Ships far from the start now make slow moves. Before, past about 650 km a move under 2.5 m/s (10 m/s at 4,000 km) was lost to rounding, so a DOCK hung short of the port and never captured.
 
 ## [0.18.0] - 2026-11-15
 

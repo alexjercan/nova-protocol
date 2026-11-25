@@ -54,6 +54,7 @@ pub fn unfinished_integrity_physics_app_with(physics: impl PluginGroup) -> App {
     ));
     app.add_plugins(physics);
     app.add_plugins(crate::contact_model::ContactModelPlugin);
+    app.add_plugins(crate::position_carry::PositionCarryPlugin);
     // NovaIntegrityPlugin brings the health store with it.
     app.add_plugins(NovaIntegrityPlugin);
     app.insert_resource(Gravity(Vec3::ZERO));

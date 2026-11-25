@@ -239,3 +239,46 @@ directions. Pairs with the owned station task `20261124-110113`.
   miner at work. The task stays open.
 - Seams for slice 3: KEEP shortfall buy in `sell`; Repeat and job fee in
   `next_run_starts`; trade only flies inside the window.
+
+## Far-out docking (2026-11-25)
+- Cause of the live stall: f32 rounding in avian's write-back. avian3d 0.8
+  `writeback_solver_bodies` adds the step's delta to `Position` once per
+  step; a delta under half the position quantum is lost. At the trader's
+  station (25816, 189759, 44939) u the quantum is 0.015625 u, and the DOCK
+  final close at 0.2 u/s is 0.0031 u a 64 Hz tick: the hull did not move
+  for 9,494 ticks and never captured in 12,000. Every velocity under
+  0.5 u/s (5 m/s) was lost there; 1 u/s at the 400,000 u edge.
+- Fix: `PositionCarryPlugin`
+  (`crates/nova_gameplay/src/position_carry.rs:35`). Each step keeps the
+  motion the write-back rounded away (`carry_out_of_the_step`, :115) and
+  adds it to the solver body's delta the next step (`carry_into_the_step`,
+  :78), so contacts and joints see it. A pose write drops the carry; a
+  remainder past one quantum on an axis is no rounding and is dropped.
+- Farthest distance: proven at the 400,000 u advancement saturation
+  (`ADVANCEMENT_SATURATION`, 4,000 km). Temporary runs of the same slab
+  test also captured at 1M, 2M, 4M, 8M and 16M u. A floating origin is not
+  built; it is the next step only if f32 render or collider error shows
+  past 400,000 u.
+- Tests: `a_dock_order_at_a_far_market_closes_to_capture` and
+  `a_dock_order_at_the_advancement_edge_closes_to_capture`
+  (`crates/nova_ship/src/flight/tests/dock.rs:733,740`) fail without the
+  plugin and pass with it; `a_slow_body_far_from_the_origin_moves_as_its_velocity_says`
+  (`position_carry.rs:175`) moved 0.0 of 2.0 u before.
+- Station damage, cause 1: the market's own patrol rammed its station at
+  12.46 u/s (impulse 6,395) and threw it to 8-10 u/s. `plan_patrol` drops
+  waypoints that do not fit, and a loop of three closed across the
+  station's centre; a GOTO leg does not route round a station. Fix:
+  `station_patrol_route` (`crates/nova_world_base/src/clusters.rs:2339`)
+  flies the longest clear run out and back. Test
+  `a_station_patrol_that_lost_a_waypoint_flies_its_arc_out_and_back`.
+- Station damage, cause 2: `hold_sale_spots` wrote each sale hull's pose
+  every tick, so a spinning station swung the hulls into a rock (6 u deep,
+  impulses up to 4,733), and the contacts broke ports. The hold is now a
+  bounded velocity hold (1 u/s, 0.1 rad/s return; 10 u/s^2, 1 rad/s^2)
+  that never writes the pose (`crates/nova_scenario/src/objects/parked_hulls.rs:490`).
+  Test `a_hull_for_sale_carried_into_a_body_rests_against_it_and_never_sinks_in`:
+  sank 1.488 u before, under 0.25 u after.
+- `catalog_drift`: none of the station sandboxes caused it (they are
+  playable examples, not systems ranges). The drift came from
+  `system_catalogue_keys` (2d0bbd800), c86311920 and 9ac2029b5. Rosters
+  updated, `SYSTEMS_INVARIANTS` 663; the test passes.

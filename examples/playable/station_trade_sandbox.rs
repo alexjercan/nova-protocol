@@ -46,15 +46,12 @@
 //! The station labels read their stock of the item and their balance. The
 //! panel lists each trade step; detail (`Shift+F3`) lists the assignment.
 //!
-//! Known stall (2026-11-25): that far out a position is near 190,000
-//! engine units, where one f32 step is about 0.016 units. In both live
-//! runs a station visitor armed its DOCK approach to the trader's station
-//! first, 594 units out, and never docked; the station's turn stays with
-//! the longest engaged approach, so the trader held about 1 km off at
-//! 0 m/s with its Dock order live. Why the visitor never docks is not
-//! proven; the f32 step is the likely cause. The run waits on a world
-//! origin that moves with the player, or on stations with a market nearer
-//! the origin.
+//! That far out a position is near 190,000 engine units, where one f32
+//! step is about 0.016 units, and a DOCK's last close at 0.2 u/s moves
+//! 0.003 units a tick: `PositionCarryPlugin` keeps the part each physics
+//! step rounds away, or the close never moves the hull. A station visitor
+//! that armed its DOCK first holds the station's turn, and the trader waits
+//! behind it.
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the fixture, the load
 //! (it shoots `station-trade-sandbox-loaded.png`), the sale and the
@@ -750,8 +747,12 @@ mod smoke {
     /// Seconds the world gets to start, stream and land the fixture on a
     /// software GPU.
     const SETUP_SECS: f32 = 600.0;
-    /// Seconds each leg gets: a dock from [`STANDOFF`] and a dwell.
-    const LEG_SECS: f32 = 2_400.0;
+    /// Seconds each leg gets: a dock from [`STANDOFF`] and a dwell, after
+    /// any visitor that holds the station's turn. On lavapipe the world runs
+    /// at about 0.2 of real time, and a visitor armed 594 u out closes at
+    /// 2 u/s: the 2,400 s that once stood here ran out with the trader
+    /// still queued behind one.
+    const LEG_SECS: f32 = 6_000.0;
     /// Frames the scene gets to settle before a shot.
     const SETTLE_FRAMES: u32 = 3;
     /// The frame of the trader loaded at home.

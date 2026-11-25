@@ -171,7 +171,11 @@ fn assert_at_their_spots(world: &World, station: Entity, context: &str) {
             at.distance(want) < 1e-2,
             "{context}: {hull:?} stands at {at}, its spot at {want}"
         );
-        assert!(turn.angle_between(station_turn * spot.rotation) < 1e-3);
+        let off = turn.angle_between(station_turn * spot.rotation);
+        assert!(
+            off < 1e-3,
+            "{context}: {hull:?} turned {off} rad off its spot"
+        );
         assert!(
             world.get::<DockedShip>(hull).is_none(),
             "{context}: a hull for sale docks nowhere"
@@ -337,5 +341,103 @@ fn a_hull_bought_at_its_sale_spot_flies_from_there_and_the_old_hull_stays_docked
         world.get::<DockedShip>(ship).is_none(),
         "the bought hull does not redock"
     );
-    assert_at_their_spots(world, station, "after the buy");
+    // The buy shoves the station; the hold steers the other hull back to
+    // its spot over a second.
+    for _ in 0..64 {
+        app.update();
+    }
+    assert_at_their_spots(app.world(), station, "after the buy");
+}
+
+/// A station carries a hull for sale at 2 u/s into a fixed body in the
+/// hull's way. The hold steers the hull's motion, so the body stops it and
+/// it rests against it. A pose written each tick moved the hull through the
+/// body by the station's whole motion, and the solver pushed it out with an
+/// impulse no hull survives (8,483 damage in one tick, live).
+#[test]
+fn a_hull_for_sale_carried_into_a_body_rests_against_it_and_never_sinks_in() {
+    use bevy::ecs::system::RunSystemOnce;
+
+    let mut app = app();
+    let station = {
+        let mut commands = app.world_mut().commands();
+        let mut entity = commands.spawn((Transform::default(), EntityId::new("yard")));
+        station_scenario_object(
+            &mut entity,
+            &station_design(),
+            &StationConfig {
+                design: StationDesignSource::Inline(station_design()),
+                allegiance: Allegiance::Neutral,
+                derelict: false,
+                initial_velocity: MetersPerSecond3::ZERO,
+            },
+        );
+        entity.insert(StationVisitorHull(PortExtent {
+            radius: 1.5,
+            front: 0.0,
+            back: 3.0,
+            reach: 1.5,
+        }));
+        entity.id()
+    };
+    app.world_mut().flush();
+    settle(&mut app);
+    app.world_mut()
+        .entity_mut(station)
+        .insert(PendingParkedHulls(vec![sale("Sale A"), sale("Sale B")]));
+    let mut frames = 0;
+    while app.world().entity(station).contains::<PendingParkedHulls>() {
+        assert!(frames < FRAME_CAP, "the station never parked its hulls");
+        app.update();
+        frames += 1;
+    }
+    settle(&mut app);
+
+    let hull = hulls(app.world(), station, ParkedHullType::Sale)[0];
+    let (station_at, _) = pose(app.world(), station);
+    let (hull_at, _) = pose(app.world(), hull);
+    let arm = hull_at - station_at;
+    let heading = arm.cross(Vec3::Y).normalize();
+    let rock = app
+        .world_mut()
+        .spawn((
+            RigidBody::Static,
+            Collider::cuboid(2.0, 2.0, 2.0),
+            Transform::from_translation(hull_at + heading * 6.0),
+        ))
+        .id();
+    settle(&mut app);
+    app.world_mut()
+        .entity_mut(station)
+        .insert(LinearVelocity(heading * 2.0));
+
+    let mut deepest: f32 = 0.0;
+    let mut touched = false;
+    for _ in 0..256 {
+        app.update();
+        let depth = app
+            .world_mut()
+            .run_system_once(move |collisions: Collisions| {
+                collisions
+                    .iter()
+                    .filter(|pair| pair.body1 == Some(rock) || pair.body2 == Some(rock))
+                    .flat_map(|pair| pair.manifolds.iter().flat_map(|m| m.points.iter()))
+                    .map(|point| point.penetration)
+                    .fold(f32::MIN, f32::max)
+            })
+            .unwrap();
+        touched |= depth > f32::MIN;
+        deepest = deepest.max(depth);
+    }
+    let (station_end, _) = pose(app.world(), station);
+    assert!(
+        station_end.distance(station_at) > 6.0,
+        "the station moved past the body: {}",
+        station_end.distance(station_at)
+    );
+    assert!(touched, "the hull met the body");
+    assert!(
+        deepest < 0.25,
+        "the hull sank {deepest} u into the body in its way"
+    );
 }

@@ -2273,7 +2273,9 @@ fn plan_patrols(input: SectorGenerationInput, bodies: &mut [PlannedBody]) {
         };
         let clearance = ship.clearance;
         // A patrol worker's loop circles its station, in the station's level
-        // plane; every other ship's circles where it stands.
+        // plane, and no leg may cross the station; every other ship's
+        // circles where it stands.
+        let mut keep_out = None;
         let (centre, rotation, radius) = match body.source {
             BodySource::StationWorker(node, _, StationWorkerType::Patrol) => {
                 let station = stations
@@ -2286,6 +2288,10 @@ fn plan_patrols(input: SectorGenerationInput, bodies: &mut [PlannedBody]) {
                             body.id
                         )
                     });
+                keep_out = Some((
+                    station.position,
+                    Meters(station.clearance.get() + clearance.get()),
+                ));
                 (
                     station.position,
                     station.rotation,
@@ -2302,7 +2308,7 @@ fn plan_patrols(input: SectorGenerationInput, bodies: &mut [PlannedBody]) {
             .filter(|(other, ..)| *other != index)
             .map(|&(_, position, clearance)| (position, clearance))
             .collect();
-        (crew.patrol, crew.patrol_stops) = plan_patrol(
+        let (patrol, stops) = plan_patrol(
             input.seed,
             node,
             slot,
@@ -2311,7 +2317,77 @@ fn plan_patrols(input: SectorGenerationInput, bodies: &mut [PlannedBody]) {
             radius,
             |waypoint| fits(input, &others, waypoint, clearance).is_none(),
         );
+        (crew.patrol, crew.patrol_stops) = match keep_out {
+            Some((station, keep_out)) => {
+                station_patrol_route(patrol, stops, body.position, station, keep_out)
+            }
+            None => (patrol, stops),
+        };
     }
+}
+
+/// A station patrol's route from its planned loop: no leg passes nearer
+/// the station's centre than `keep_out`, and it starts at the waypoint
+/// nearest where the patrol stands. A GOTO leg does not route round a
+/// station, so a leg across one flies into it: a loop of four that lost a
+/// waypoint to a body in the way closed across the station's centre, and a
+/// patrol flew into its station at 125 m/s (live, 1,750 km out).
+///
+/// A loop with a leg that passes too near keeps its longest run of
+/// waypoints joined by clear legs and flies it out and back. A run of fewer
+/// than two waypoints gives an empty route.
+fn station_patrol_route(
+    patrol: Vec<Meters3>,
+    stops: Vec<f32>,
+    from: Meters3,
+    station: Meters3,
+    keep_out: Meters,
+) -> (Vec<Meters3>, Vec<f32>) {
+    let count = patrol.len();
+    let clear = |from: usize, to: usize| {
+        let (a, b) = (patrol[from].get(), patrol[to].get());
+        let leg = b - a;
+        let along = (station.get() - a).dot(leg) / leg.length_squared().max(f32::EPSILON);
+        let nearest = a + leg * along.clamp(0.0, 1.0);
+        nearest.distance(station.get()) >= keep_out.get()
+    };
+    let order: Vec<usize> = match (0..count).find(|&at| !clear(at, (at + 1) % count)) {
+        None => (0..count).collect(),
+        Some(blocked) => {
+            // Walk the loop from the waypoint after a blocked leg, so every
+            // run of clear legs is contiguous, and keep the longest run.
+            let mut best: Vec<usize> = Vec::new();
+            let mut run: Vec<usize> = Vec::new();
+            for step in 1..=count {
+                let at = (blocked + step) % count;
+                run.push(at);
+                if !clear(at, (at + 1) % count) {
+                    if run.len() > best.len() {
+                        best = std::mem::take(&mut run);
+                    }
+                    run.clear();
+                }
+            }
+            if best.len() < 2 {
+                return (Vec::new(), Vec::new());
+            }
+            let back = best[1..best.len() - 1].iter().rev().copied();
+            best.iter().copied().chain(back).collect()
+        }
+    };
+    let start = (0..order.len())
+        .min_by(|&a, &b| {
+            let near = |at: usize| patrol[order[at]].distance(from).get();
+            near(a).total_cmp(&near(b))
+        })
+        .unwrap_or(0);
+    order
+        .iter()
+        .cycle()
+        .skip(start)
+        .take(order.len())
+        .map(|&at| (patrol[at], stops[at]))
+        .unzip()
 }
 
 /// One body a cell owns, before it is resolved.
@@ -2744,6 +2820,53 @@ mod tests {
             ),
             "got {fault:?}"
         );
+    }
+
+    /// A station patrol's loop of four that lost a waypoint to a body in
+    /// the way closed across the station's centre, and the patrol flew into
+    /// its station. The route flies the three left out and back, every leg
+    /// clear of the station, from the waypoint nearest the patrol.
+    #[test]
+    fn a_station_patrol_that_lost_a_waypoint_flies_its_arc_out_and_back() {
+        let station = Meters3(Vec3::new(800.0, 19_500.0, 5_760.0));
+        let radius = 1_600.0;
+        let at =
+            |angle: f32| Meters3(station.get() + Vec3::new(angle.cos(), 0.0, angle.sin()) * radius);
+        let quarter = std::f32::consts::FRAC_PI_2;
+        let patrol = vec![at(0.0), at(quarter), at(2.0 * quarter)];
+        let stops = vec![10.0, 20.0, 30.0];
+        let keep_out = Meters(400.0);
+        let from = at(2.0 * quarter + 0.1);
+        let (route, held) = station_patrol_route(patrol.clone(), stops, from, station, keep_out);
+        assert_eq!(route, vec![patrol[2], patrol[1], patrol[0], patrol[1]]);
+        assert_eq!(held, vec![30.0, 20.0, 10.0, 20.0]);
+        for (index, a) in route.iter().enumerate() {
+            let b = route[(index + 1) % route.len()];
+            let leg = b.get() - a.get();
+            let along = (station.get() - a.get()).dot(leg) / leg.length_squared();
+            let nearest = a.get() + leg * along.clamp(0.0, 1.0);
+            assert!(
+                nearest.distance(station.get()) >= keep_out.get(),
+                "leg {index} passes {} m from the station",
+                nearest.distance(station.get())
+            );
+        }
+        let (whole, _) = station_patrol_route(
+            vec![at(0.0), at(quarter), at(2.0 * quarter), at(3.0 * quarter)],
+            vec![1.0; 4],
+            at(0.0),
+            station,
+            keep_out,
+        );
+        assert_eq!(whole.len(), 4, "a whole loop of four is kept");
+        let (opposite, _) = station_patrol_route(
+            vec![at(0.0), at(2.0 * quarter)],
+            vec![1.0; 2],
+            at(0.0),
+            station,
+            keep_out,
+        );
+        assert!(opposite.is_empty(), "no leg between opposite waypoints");
     }
 
     /// The cell of a start station plans its roster 2 to 4 km from the

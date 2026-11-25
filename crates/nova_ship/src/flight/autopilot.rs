@@ -294,12 +294,10 @@ fn dock_closing_velocity(offset: Vec3) -> Vec3 {
 
 /// The velocity, relative to the station, that closes `offset` to the berth
 /// once the gates pass: [`DOCK_NEAR_CAP`] inside [`DOCK_CLOSING_SWITCH`], so
-/// it never decays to zero. A proportional close stalls far from the origin:
-/// at 250 km the f32 position quantum is 0.002 u, and once the commanded step
-/// per 64 Hz tick falls under half of it, `Position` never moves while
-/// `LinearVelocity` reads the command. A 0.2 u/s step is 0.003 u, enough out
-/// to 65536 u; at the berth it chatters by one step and capture fires on the
-/// way in.
+/// it never decays to zero. A 0.2 u/s step is 0.003 u per 64 Hz tick; at the
+/// berth it chatters by one step and capture fires on the way in. Past
+/// 65,536 u that step is under half the f32 position quantum, and
+/// `PositionCarryPlugin` keeps the part each step rounds away.
 fn dock_final_close_velocity(offset: Vec3) -> Vec3 {
     if offset.length() > DOCK_CLOSING_SWITCH {
         dock_closing_velocity(offset)

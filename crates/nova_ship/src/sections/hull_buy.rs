@@ -49,9 +49,10 @@ pub const STATION_PORT_SURPLUS: usize = 2;
 pub struct StationVisitorHull(pub PortExtent);
 
 /// Where a hull for sale waits: its pose in its station root's frame. The
-/// scenario crate holds the hull there each fixed tick, moving as the
-/// station moves, so it follows an orbiting or rammed station; a freeze
-/// records it as the hull's pose.
+/// scenario crate steers the hull there each fixed tick with a bounded
+/// force, moving as the station moves, so it follows an orbiting or rammed
+/// station and a contact pushes it as it pushes any body; a freeze records
+/// it as the hull's pose.
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub struct SaleSpot(pub Transform);
 

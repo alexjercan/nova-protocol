@@ -16,7 +16,7 @@
 //! and clear of the station; a thawed hull for sale at the spot it froze
 //! with; a thawed owned hull where it froze relative to the station, moving
 //! as the station moves.
-//! [`hold_sale_spots`] keeps each hull for sale at its [`SaleSpot`] in the
+//! [`hold_sale_spots`] steers each hull for sale to its [`SaleSpot`] in the
 //! station root's frame every fixed tick, so it follows an orbiting station,
 //! and [`dock_parked_hulls`] docks each owned hull with the port it lies on.
 //!
@@ -448,38 +448,79 @@ fn park_pending_hulls(
     }
 }
 
+/// How fast the hold closes a hull for sale's offset from its spot, per
+/// second: a 0.5 u offset closes at 1 u/s, a 0.05 rad one at 0.1 rad/s.
+const SALE_HOLD_GAIN: f32 = 2.0;
+
+/// The fastest the hold moves a hull for sale back to its spot relative to
+/// the spot, engine units per second: the 10 m/s safe contact speed, so a
+/// hull pushed off its spot never comes back hard enough to damage what it
+/// meets.
+const SALE_HOLD_RETURN_SPEED: f32 = 1.0;
+
+/// The fastest the hold turns a hull for sale back to its spot's facing
+/// relative to the spot, radians per second.
+const SALE_HOLD_RETURN_TURN: f32 = 0.1;
+
+/// The most the hold changes a hull for sale's velocity in one second,
+/// engine units per second squared (10 g). A station that a hit throws to
+/// 10 u/s takes its hulls along in a second, and a body in the way of a
+/// hull meets this force, not a pose written through it.
+const SALE_HOLD_ACCEL: f32 = 10.0;
+
+/// The most the hold changes a hull for sale's spin in one second, radians
+/// per second squared.
+const SALE_HOLD_TURN_ACCEL: f32 = 1.0;
+
 /// Hold every hull for sale at its [`SaleSpot`] in its station root's
-/// frame: the station's pose carries the spot, and the hull takes the
-/// station's velocity, its spin carrying the hull about it, and its spin.
-/// Runs each fixed tick before avian's step, so the step moves hull and
-/// station alike, and what gravity or a contact moved the hull off its spot
-/// in that step is taken up the next tick. A hull whose station has no body
-/// yet waits.
+/// frame. The hold steers the hull's motion, never its pose: it wants the
+/// spot's velocity (the station's, and its spin carrying the hull about it)
+/// and spin, plus a return to the spot at up to [`SALE_HOLD_RETURN_SPEED`],
+/// and changes the hull's motion by at most [`SALE_HOLD_ACCEL`] a second.
+/// A contact moves a hull off its spot as it moves any body. A pose written
+/// each tick moved the hull through a body in its way by the station's whole
+/// motion; the solver then pushed it out with an impulse no hull survives
+/// (8,483 damage in one tick on a hull swung into a rock, live). Runs each
+/// fixed tick before avian's step. A hull whose station has no body yet
+/// waits.
 #[expect(
     clippy::type_complexity,
     reason = "the hull's station, spot, pose and motion"
 )]
 fn hold_sale_spots(
+    time: Res<Time>,
     q_stations: Query<(&Position, &Rotation, &LinearVelocity, &AngularVelocity), Without<SaleSpot>>,
     mut q_hulls: Query<(
         &ParkedHull,
         &SaleSpot,
-        &mut Position,
-        &mut Rotation,
+        &Position,
+        &Rotation,
         &mut LinearVelocity,
         &mut AngularVelocity,
     )>,
 ) {
-    for (parked, SaleSpot(spot), mut position, mut rotation, mut velocity, mut spin) in &mut q_hulls
-    {
+    let dt = time.delta_secs();
+    for (parked, SaleSpot(spot), position, rotation, mut velocity, mut spin) in &mut q_hulls {
         let Ok((at, turn, station_velocity, station_spin)) = q_stations.get(parked.0) else {
             continue;
         };
         let arm = turn.0 * spot.translation;
-        position.0 = at.0 + arm;
-        rotation.0 = (turn.0 * spot.rotation).normalize();
-        velocity.0 = station_velocity.0 + station_spin.0.cross(arm);
-        spin.0 = station_spin.0;
+        let off = at.0 + arm - position.0;
+        let want = station_velocity.0
+            + station_spin.0.cross(position.0 - at.0)
+            + (off * SALE_HOLD_GAIN).clamp_length_max(SALE_HOLD_RETURN_SPEED);
+        let change = (want - velocity.0).clamp_length_max(SALE_HOLD_ACCEL * dt);
+        velocity.0 += change;
+        let (axis, angle) = ((turn.0 * spot.rotation) * rotation.0.inverse()).to_axis_angle();
+        let angle = if angle > std::f32::consts::PI {
+            angle - std::f32::consts::TAU
+        } else {
+            angle
+        };
+        let want_spin = station_spin.0
+            + (axis * angle * SALE_HOLD_GAIN).clamp_length_max(SALE_HOLD_RETURN_TURN);
+        let change = (want_spin - spin.0).clamp_length_max(SALE_HOLD_TURN_ACCEL * dt);
+        spin.0 += change;
     }
 }
 

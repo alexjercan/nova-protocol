@@ -1076,8 +1076,8 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
     (
         "system_station_buy",
         &[
-            "a station parks its hulls for sale at its ports",
-            "a buy hands the player the parked hull and parks the old one",
+            "a station holds its hulls for sale at sale spots",
+            "a buy hands the player the hull at its spot and leaves the old one docked",
             "the retired record holds the parked hulls",
             "the thawed station parks the same hulls",
             "a board hands the player the old ship back for free",
@@ -1177,12 +1177,12 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "a docked station's summary reaches the chart",
             "the player starts docked at the allied starting station",
             "the chart's objectives list what the player has to do",
+            "the Jobs pane shows the goal's steps in flight",
             "the chart records the three entered cells",
             "the map's chart view reads the station by its code",
             "the discovery log lists the station",
             "the leave save holds the chart and the start",
             "a loaded world restores the chart",
-            "the Jobs pane shows the next unmet milestone in flight",
         ],
     ),
     (
@@ -1213,12 +1213,14 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
     (
         "system_role_goals",
         &[
-            "the charter opens standing with its lines at zero",
-            "three neutralize hand-ins stand the kill list at the station line",
-            "buying a station meets the kill list and stamps the record once",
+            "the charter opens standing with its steps at zero",
+            "three neutralize hand-ins ready goal step 1",
+            "the goal step 1 hand-in pays 3,000 cr in flight",
+            "buying a station readies goal step 2",
+            "the goal step 2 hand-in meets the charter",
             "the map's chart view shows the charter met",
-            "the leave save keeps the met charter",
-            "a load restores the met charter",
+            "the leave save keeps both paid steps",
+            "a load restores both paid steps",
         ],
     ),
     (
@@ -1316,10 +1318,20 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "station holds its orbit",
         ],
     ),
+    (
+        "system_catalogue_keys",
+        &[
+            "the catalogue keys are named",
+            "tab opens and the wheel pages the catalogue",
+            "tab returns to the catalogue as it was left",
+            "escape steps back one layer per press",
+            "tab elsewhere closes only the interface",
+        ],
+    ),
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 656;
+const SYSTEMS_INVARIANTS: usize = 663;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

@@ -494,10 +494,13 @@ their ports level, so a refusal is a generator fault, never a hull quietly
 left out. The station generator's port sweep (`generated_stations.rs`) runs
 the same check over every archetype and advancement. The hull carries
 `SaleSpot`, its pose in the station root's frame, and `hold_sale_spots`
-writes it there each fixed tick before avian's step, with the station's
-velocity, the station's spin carrying it about the station, and that spin,
-so it follows an orbiting or rammed station and a contact that moves it off
-its spot is taken up the next tick. It docks nowhere.
+steers it there each fixed tick before avian's step. It never writes the
+pose: it wants the spot's motion (the station's velocity, the station's spin
+carrying it about the station, and that spin) plus a return to the spot at
+up to 1 u/s and 0.1 rad/s, and changes the hull's motion by at most
+10 u/s^2 and 1 rad/s^2. So the hull follows an orbiting or rammed station,
+and a body in its way meets that bounded force, not a pose written through
+it. It docks nowhere.
 A design's envelope (`design_envelope`) is
 its section colliders plus, when it wears the derived skin (`ShipSkin`), the
 collider box of each plate `derive_skin` lays: a plate stands in the empty
