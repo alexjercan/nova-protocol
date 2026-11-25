@@ -20,12 +20,16 @@
 //!   hands its whole balance to the station, then loads one trip: the
 //!   station's surplus ([`station_surplus`]) that the best market in reach
 //!   takes ([`trade_load`]). A market is a live, settled, living station
-//!   other than its own that trades, stands within [`TRADE_REACH`] of its
-//!   own and does not turn it away; the best one takes the most units.
+//!   other than its own that trades, the player does not own, stands within
+//!   [`TRADE_REACH`] of its own and does not turn it away; the best one
+//!   takes the most units.
 //!   Undocked with cargo, it takes a Dock order at the market that takes
 //!   the most of it. Docked there, it sells each item into the market's
 //!   demand ([`market_demand`]) at the market's price, once a stay, and the
-//!   price goes into its own balance. Undocked after a sale, with credits
+//!   price goes into its own balance. A trader of a station the player owns
+//!   then buys the station's KEEP shortfall there, less what it carries,
+//!   at the market's ask from the station's balance. Undocked after a sale,
+//!   with credits
 //!   aboard, under fire with anything aboard, or with cargo no market
 //!   takes, it flies home. Each load, sale and payment triggers
 //!   [`WorkerTraded`]. Empty and broke with no trip to fly, it takes no
@@ -36,6 +40,14 @@
 //!   fights what it meets. Its shift counts from its first undocked frame;
 //!   after [`StationEconomyRule::patrol_shift_seconds`] of play it takes a
 //!   Dock order home.
+//!
+//! A worker of a station the player owns runs on its station's books
+//! ([`StationLedgers`]): its station keeps what its ledger keeps, and each
+//! run starts at the gate [`start_run`] keeps, which takes the job fee
+//! ([`job_fee_cr`] of its hull price) from the station's balance. With
+//! Repeat off after a run, or a balance short of the fee, the worker waits
+//! docked home and tries again each frame. A trader with no trip pays
+//! nothing. A worker the books do not name drops its assignment.
 //!
 //! An order home is never cancelled for another leg: a worker that turns
 //! for home docks there. A worker never takes the station's kept port: an
@@ -48,8 +60,9 @@
 //! derives its leg again: a full miner flies home and an empty one to its
 //! site; a trader with cargo flies to a market, with credits home; a patrol
 //! starts a fresh shift; a restored dock hands in or sells, then departs.
-//! A frozen worker flies nothing: no run is simulated off the window, and
-//! a trip whose market the window does not hold is not flown.
+//! A frozen worker flies nothing, and a trip whose market the window does
+//! not hold is not flown. Only an owned station's runs go on off the
+//! window, on its books (`station_ledger`).
 //!
 //! A site the window holds no rock for while its station is live is gone
 //! (cut out, or destroyed): the worker brings home what it carries, then its
@@ -66,23 +79,29 @@ use nova_events::prelude::{
     EventKind, GameEvent, GeneratedBodyId, Meters, Meters3, OnDestroyedEvent,
 };
 use nova_gameplay::prelude::{
-    apply_visit_trades, market_demand, station_offers, trade_load, DerelictShipMarker, GameItems,
-    GamePriceTable, ItemDesignId, ItemTradeType, LawfulStationMarker, NeutralizedMarker,
-    OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable,
-    ShipCredits, ShipInventory, SpaceshipRootMarker, StationAssignment, StationDelivered,
-    StationMarker, StationServiceType, StationServices, TradeIntent, TraderMarket, WorkerRunType,
-    WorkerTradeType, WorkerTraded, WorldClock,
+    apply_visit_trades, job_fee_cr, keep_shortfall, market_demand, station_offers, trade_load,
+    DerelictShipMarker, GameItems, GamePriceTable, ItemDesignId, ItemTradeType,
+    LawfulStationMarker, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
+    PlayerSpaceshipMarker, PriceTable, ShipCredits, ShipInventory, SpaceshipRootMarker,
+    StationAssignment, StationDelivered, StationMarker, StationServiceType, StationServices,
+    TradeIntent, TraderMarket, WorkerRunType, WorkerTradeType, WorkerTraded, WorldClock,
 };
 #[cfg(doc)]
 use nova_gameplay::prelude::{station_surplus, StationEconomyRule};
 use nova_scenario::prelude::{ore_for_asteroid_kind, AsteroidKind, AsteroidMarker};
 use nova_ship::prelude::{
-    cancel_ship_order, AISpaceshipMarker, AIThreat, DockAdmission, DockedShip, DockingConnection,
-    DockingReleaseRequest, ShipHelmOrder, ShipOrderDirective, ShipOrderHelmAuthority,
-    ShipOrderReported, ShipOrderReports,
+    cancel_ship_order, hull_price_cr, AISpaceshipMarker, AIThreat, DockAdmission, DockedShip,
+    DockingConnection, DockingReleaseRequest, ShipDesignSections, ShipHelmOrder,
+    ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReported, ShipOrderReports,
 };
 
-use crate::jobs::event_subject;
+use crate::{
+    jobs::event_subject,
+    station_ledger::{
+        mine_run, patrol_run, start_run, trade_run, AbstractRun, MarketMemory, RunStartType,
+        StationLedger, StationLedgers,
+    },
+};
 
 /// The play seconds a worker stays docked at home, after it handed in, or
 /// at a market, after it sold, before it leaves.
@@ -101,14 +120,6 @@ pub const WORKER_RETRY: f64 = 30.0;
 /// a market is always a station of the trader's own civilization. The
 /// window must hold both stations for a trip to fly.
 pub const TRADE_REACH: Meters = Meters(100_000.0);
-
-/// Whether a worker docked at home, its last run handed in, starts its next
-/// run. Every run repeats for now.
-// TODO(20261124-110114): slice 3 gates this on the job fee and the
-// station's Repeat; remove this comment when that gate lands here.
-fn next_run_starts(_assignment: &StationAssignment) -> bool {
-    true
-}
 
 /// The helm order key a worker's Mine order is reported under.
 fn mine_key(worker: &GeneratedBodyId) -> String {
@@ -150,6 +161,9 @@ pub(crate) struct WorkerMemory {
     logged_idle: bool,
     /// When a patrol's shift began, in play seconds.
     shift_from: Option<f64>,
+    /// An owned station's gate that held the worker home is already logged
+    /// for this stay.
+    logged_gate: bool,
 }
 
 /// One live station a worker may work for or trade at.
@@ -158,8 +172,11 @@ struct LiveStation<'a> {
     at: Meters3,
     /// Carries its hold: a thawed station gets it when it settles.
     settled: bool,
-    /// Intact, not derelict and not the player's.
+    /// Intact and not derelict.
     living: bool,
+    /// The player owns it: its workers run on its books, and it is no
+    /// worker's market.
+    owned: bool,
     /// It offers trade.
     trades: bool,
     /// Its market does not deal in contraband.
@@ -208,6 +225,11 @@ impl Plugin for StationFleetPlugin {
         );
         app.add_systems(Update, drive_worker_runs.in_set(StationFleetSystems));
         app.add_observer(unassign_workers_on_loss);
+        crate::station_ledger::build(app);
+        app.configure_sets(
+            Update,
+            crate::station_ledger::StationLedgerSystems.before(StationFleetSystems),
+        );
     }
 }
 
@@ -234,6 +256,7 @@ pub(crate) fn drive_worker_runs(
                 &mut StationAssignment,
                 Has<ShipInventory>,
                 Option<&AIThreat>,
+                Option<&ShipDesignSections>,
             ),
             (
                 Option<&ShipHelmOrder>,
@@ -272,10 +295,11 @@ pub(crate) fn drive_worker_runs(
         ),
         With<StationMarker>,
     >,
-    rocks: Query<(Entity, &GeneratedBodyId, &AsteroidKind), With<AsteroidMarker>>,
+    rocks: Query<(Entity, &GeneratedBodyId, &AsteroidKind, &GlobalTransform), With<AsteroidMarker>>,
     connections: Query<&DockingConnection>,
     mut holds: Query<&mut ShipInventory>,
     mut balances: Query<&mut ShipCredits>,
+    mut ledgers: ResMut<StationLedgers>,
     mut memory: Local<HashMap<Entity, WorkerMemory>>,
 ) {
     let now = clock.play_seconds;
@@ -293,7 +317,8 @@ pub(crate) fn drive_worker_runs(
                         entity,
                         at: Meters3::from_engine(at.translation()),
                         settled,
-                        living: !(derelict || neutralized || owned),
+                        living: !(derelict || neutralized),
+                        owned,
                         trades: station_offers(services, false, StationServiceType::Trade),
                         lawful,
                         market,
@@ -302,14 +327,14 @@ pub(crate) fn drive_worker_runs(
             },
         )
         .collect();
-    let live_rocks: HashMap<&GeneratedBodyId, (Entity, &AsteroidKind)> = rocks
+    let live_rocks: HashMap<&GeneratedBodyId, (Entity, &AsteroidKind, Meters3)> = rocks
         .iter()
-        .map(|(entity, id, kind)| (id, (entity, kind)))
+        .map(|(entity, id, kind, at)| (id, (entity, kind, Meters3::from_engine(at.translation()))))
         .collect();
     memory.retain(|worker, _| workers.contains(*worker));
 
     for (
-        (worker, id, mut assignment, settled, threat),
+        (worker, id, mut assignment, settled, threat, sections),
         (order, reported, authority, docked, has_reports),
         (ai, neutralized, derelict, player, fleet, owned),
     ) in &mut workers
@@ -342,10 +367,35 @@ pub(crate) fn drive_worker_runs(
             }
             continue;
         }
+        if station.owned
+            && ledgers
+                .get(&assignment.station)
+                .is_none_or(|ledger| !ledger.workers.contains_key(id))
+        {
+            warn!(
+                "nova_world_base: worker '{id}' drops its assignment: the player owns '{}' and \
+                 its books do not name the worker",
+                assignment.station
+            );
+            commands.entity(worker).remove::<StationAssignment>();
+            if ours {
+                commands.queue(move |world: &mut World| cancel_ship_order(world, worker));
+            }
+            continue;
+        }
         if order.is_some() && !ours {
             // A script ordered the worker elsewhere: the run gives way.
             continue;
         }
+        // What the station keeps: its books when owned, else its market's
+        // target; a living station that prices by no market plans no trip.
+        let keep: Option<BTreeMap<ItemDesignId, u32>> = if station.owned {
+            ledgers
+                .get(&assignment.station)
+                .map(|ledger| ledger.keep.clone())
+        } else {
+            station.market.map(|market| market.target.clone())
+        };
         let state = memory.entry(worker).or_default();
         let markets: Vec<(&GeneratedBodyId, &LiveStation)> = match assignment.run {
             WorkerRunType::Trade => live_stations
@@ -354,6 +404,7 @@ pub(crate) fn drive_worker_runs(
                     market.entity != station.entity
                         && market.settled
                         && market.living
+                        && !market.owned
                         && market.trades
                         && market.market.is_some()
                         && market.at.distance(station.at).get() <= TRADE_REACH.get()
@@ -392,13 +443,30 @@ pub(crate) fn drive_worker_runs(
             }
             if state.dwell_from.is_none() {
                 let done = if at_home {
+                    let room_g = holds.get(worker).map_or(0, |hold| hold.capacity_g());
+                    let gate = station
+                        .owned
+                        .then(|| ledgers.get_mut(&assignment.station))
+                        .flatten()
+                        .map(|ledger| OwnedGate {
+                            fee_cr: worker_fee_cr(&items, table, id, sections),
+                            run: own_run(
+                                table,
+                                &items,
+                                &assignment.run,
+                                station,
+                                &live_rocks,
+                                room_g,
+                            ),
+                            ledger,
+                        });
                     hand_in(
                         &mut commands,
                         &items,
                         table,
                         (&mut holds, &mut balances),
                         (worker, id, &assignment, &mut *state),
-                        station,
+                        (station, keep.as_ref(), gate),
                         &markets,
                     )
                 } else {
@@ -407,6 +475,11 @@ pub(crate) fn drive_worker_runs(
                         .find(|market| market.entity == host)
                         .filter(|market| market.living && market.trades && market.settled);
                     if let Some(market) = market {
+                        let keep_buy = station
+                            .owned
+                            .then_some(keep.as_ref())
+                            .flatten()
+                            .map(|keep| (station.entity, keep));
                         sell(
                             &mut commands,
                             &items,
@@ -414,6 +487,7 @@ pub(crate) fn drive_worker_runs(
                             (&mut holds, &mut balances),
                             (worker, id),
                             market,
+                            keep_buy,
                         );
                     }
                     state.sold = true;
@@ -467,7 +541,7 @@ pub(crate) fn drive_worker_runs(
             WorkerRunType::Mine { site } => {
                 // A rock of a kind that yields no ore is no site: the planner
                 // never picks one, and the run treats it as gone.
-                let site_rock = live_rocks.get(site).and_then(|&(rock, kind)| {
+                let site_rock = live_rocks.get(site).and_then(|&(rock, kind, _)| {
                     ore_for_asteroid_kind(&kind.0).map(|ore| (rock, ore))
                 });
                 let free_g = hold.free_g(&items);
@@ -490,15 +564,19 @@ pub(crate) fn drive_worker_runs(
                         .map_or(LegType::Home, LegType::Market)
                 } else if under_fire || state.retry_at.is_some_and(|retry| now < retry) {
                     LegType::Free
-                } else if plan_trip(
-                    &items,
-                    table,
-                    &holds,
-                    station,
-                    &markets,
-                    hold.free_g(&items),
-                )
-                .is_some()
+                } else if keep
+                    .as_ref()
+                    .and_then(|keep| {
+                        plan_trip(
+                            &items,
+                            table,
+                            &holds,
+                            (station, keep),
+                            &markets,
+                            hold.free_g(&items),
+                        )
+                    })
+                    .is_some()
                 {
                     state.logged_idle = false;
                     LegType::Home
@@ -584,11 +662,70 @@ pub(crate) fn drive_worker_runs(
     }
 }
 
+/// The run gate of a worker docked at a station the player owns: the
+/// station's books, the fee one run costs and the timetable of a mining
+/// run or a patrol shift, as the window shows them.
+struct OwnedGate<'a> {
+    ledger: &'a mut StationLedger,
+    fee_cr: u32,
+    run: Option<AbstractRun>,
+}
+
+/// The job fee of one run of worker `id`: [`job_fee_cr`] of its hull price.
+///
+/// # Panics
+///
+/// When the worker carries no [`ShipDesignSections`]: every spawned and
+/// thawed ship root carries them.
+fn worker_fee_cr(
+    items: &GameItems,
+    table: &PriceTable,
+    id: &GeneratedBodyId,
+    sections: Option<&ShipDesignSections>,
+) -> u32 {
+    let sections = sections.unwrap_or_else(|| {
+        panic!("drive_worker_runs: worker '{id}' of an owned station carries no design sections")
+    });
+    job_fee_cr(
+        &table.stations,
+        hull_price_cr(
+            items,
+            sections.0.iter().map(|section| &section.config.base.build),
+        ),
+    )
+}
+
+/// The timetable a frozen station counts `run` by, from what the window
+/// shows: a mining run to its live rock with a full hold of `room_g`, or a
+/// patrol shift. `None` for a trade run, timed by its trip, and for a site
+/// the window does not hold.
+fn own_run(
+    table: &PriceTable,
+    items: &GameItems,
+    run: &WorkerRunType,
+    station: &LiveStation,
+    rocks: &HashMap<&GeneratedBodyId, (Entity, &AsteroidKind, Meters3)>,
+    room_g: u32,
+) -> Option<AbstractRun> {
+    match run {
+        WorkerRunType::Mine { site } => {
+            let &(_, kind, at) = rocks.get(site)?;
+            let ore = ore_for_asteroid_kind(&kind.0)?;
+            let load = room_g / items.role(ore).mass_g.max(1);
+            Some(mine_run(&table.stations, station.at, at, ore.into(), load))
+        }
+        WorkerRunType::Patrol { .. } => Some(patrol_run(&table.stations)),
+        WorkerRunType::Trade | WorkerRunType::Idle => None,
+    }
+}
+
 /// What a worker docked at home hands in, by its run, and whether its next
-/// run may start ([`next_run_starts`]): a miner's ore, a trader's unsold
-/// cargo and its whole balance. A trader then loads its next trip
-/// ([`plan_trip`]). `false` keeps the worker docked, without a dwell: the
-/// station has no room for all of it, or the next run may not start.
+/// run starts: a miner's ore, a trader's unsold cargo and its whole
+/// balance. A trader then loads its next trip ([`plan_trip`] by `keep`, what
+/// the station keeps). At a station the player owns (`gate`) the next run
+/// starts at [`start_run`]: a trader with no trip pays nothing and leaves
+/// empty. `false` keeps the worker docked, without a dwell: the station has
+/// no room for all of it, or the gate holds the next run.
 #[expect(
     clippy::too_many_arguments,
     reason = "both holds, both balances and the markets, changed as one hand-in"
@@ -604,7 +741,11 @@ fn hand_in(
         &StationAssignment,
         &mut WorkerMemory,
     ),
-    station: &LiveStation,
+    (station, keep, gate): (
+        &LiveStation,
+        Option<&BTreeMap<ItemDesignId, u32>>,
+        Option<OwnedGate>,
+    ),
     markets: &[(&GeneratedBodyId, &LiveStation)],
 ) -> bool {
     let moved = unload(commands, items, holds, worker, station.entity);
@@ -646,47 +787,112 @@ fn hand_in(
         }
         state.sold = false;
     }
-    if !next_run_starts(assignment) {
-        return false;
-    }
-    if assignment.run == WorkerRunType::Trade {
+    let trip = if assignment.run == WorkerRunType::Trade {
         let room_g = holds.get(worker).map_or(0, |hold| hold.free_g(items));
-        if let Some((market, load)) = plan_trip(items, table, holds, station, markets, room_g) {
-            let Ok([mut from, mut into]) = holds.get_many_mut([station.entity, worker]) else {
-                unreachable!("plan_trip read both holds");
-            };
-            for (item, count) in load {
-                from.remove(&item, count);
-                into.add(items, &item, count);
-                info!(
-                    "nova_world_base: trader '{id}' loads {count} '{item}' from '{}' for \
-                     '{market}'",
-                    assignment.station
+        keep.and_then(|keep| plan_trip(items, table, holds, (station, keep), markets, room_g))
+    } else {
+        None
+    };
+    if let Some(gate) = gate {
+        if assignment.run == WorkerRunType::Trade && trip.is_none() {
+            return true;
+        }
+        let run = match &trip {
+            Some((market_id, _)) => {
+                let (_, market) = markets
+                    .iter()
+                    .find(|(each, _)| each == market_id)
+                    .expect("plan_trip picks one of the markets");
+                let (Some(keeps), Ok(stock)) = (market.market, holds.get(market.entity)) else {
+                    unreachable!("plan_trip read the market's target and hold");
+                };
+                gate.ledger.markets.insert(
+                    (*market_id).clone(),
+                    MarketMemory {
+                        market: keeps.clone(),
+                        lawful: market.lawful,
+                        stock: stock
+                            .stacks()
+                            .map(|(item, count)| (item.clone(), count))
+                            .collect(),
+                    },
                 );
-                commands.trigger(WorkerTraded {
-                    worker,
-                    station: station.entity,
-                    trade: WorkerTradeType::Loaded { item, count },
-                });
+                let room_g = holds.get(worker).map_or(0, |hold| hold.capacity_g());
+                Some(trade_run(
+                    &table.stations,
+                    station.at,
+                    ((*market_id).clone(), market.at),
+                    room_g,
+                ))
             }
+            None => gate.run,
+        };
+        let record = gate.ledger.workers.get_mut(id).unwrap_or_else(|| {
+            panic!("hand_in: the driver checked that the books name worker '{id}'")
+        });
+        record.fee_cr = gate.fee_cr;
+        if run.is_some() {
+            record.run = run;
+        }
+        let Ok(mut home) = balances.get_mut(station.entity) else {
+            panic!("hand_in: station '{}' has no balance", assignment.station);
+        };
+        match start_run(record, &mut home.0) {
+            RunStartType::Started { fee_cr } => {
+                info!(
+                    "nova_world_base: worker '{id}' starts a run for '{}': fee {fee_cr} cr, \
+                     {} cr left",
+                    assignment.station, home.0
+                );
+                state.logged_gate = false;
+            }
+            held => {
+                if !state.logged_gate {
+                    info!(
+                        "nova_world_base: worker '{id}' waits docked at '{}': {held:?} ({} cr, \
+                         fee {} cr)",
+                        assignment.station, home.0, record.fee_cr
+                    );
+                    state.logged_gate = true;
+                }
+                return false;
+            }
+        }
+    }
+    if let Some((market, load)) = trip {
+        let Ok([mut from, mut into]) = holds.get_many_mut([station.entity, worker]) else {
+            unreachable!("plan_trip read both holds");
+        };
+        for (item, count) in load {
+            from.remove(&item, count);
+            into.add(items, &item, count);
+            info!(
+                "nova_world_base: trader '{id}' loads {count} '{item}' from '{}' for \
+                 '{market}'",
+                assignment.station
+            );
+            commands.trigger(WorkerTraded {
+                worker,
+                station: station.entity,
+                trade: WorkerTradeType::Loaded { item, count },
+            });
         }
     }
     true
 }
 
-/// The trip a trader with `room_g` of room loads at `home`: the market of
-/// `markets` that takes the most units of the station's surplus
-/// ([`trade_load`]), first by id on a tie, and the load. `None` when no
-/// market takes any, or the station prices by no market.
+/// The trip a trader with `room_g` of room loads at `home`, which keeps
+/// `keep`: the market of `markets` that takes the most units of the
+/// station's surplus ([`trade_load`]), first by id on a tie, and the load.
+/// `None` when no market takes any.
 fn plan_trip<'a>(
     items: &GameItems,
     table: &PriceTable,
     holds: &Query<&mut ShipInventory>,
-    home: &LiveStation,
+    (home, keep): (&LiveStation, &BTreeMap<ItemDesignId, u32>),
     markets: &[(&'a GeneratedBodyId, &LiveStation)],
     room_g: u32,
 ) -> Option<(&'a GeneratedBodyId, Vec<(ItemDesignId, u32)>)> {
-    let home_market = home.market?;
     let home_hold = holds.get(home.entity).ok()?;
     let mut best: Option<(&GeneratedBodyId, Vec<(ItemDesignId, u32)>, u32)> = None;
     for (market_id, market) in markets {
@@ -696,7 +902,7 @@ fn plan_trip<'a>(
         let load = trade_load(
             items,
             table,
-            (home_hold, home_market),
+            (home_hold, keep),
             (market_hold, keeps),
             room_g,
         );
@@ -737,13 +943,16 @@ fn market_for_cargo(
 /// Sell each item of `worker`'s hold into `market`'s demand
 /// ([`market_demand`]) at the market's price ([`apply_visit_trades`]), the
 /// price into the worker's balance, and trigger [`WorkerTraded`] per item
-/// sold.
+/// sold. For a station the player owns (`keep_buy`: the station and what
+/// it keeps), then buy its KEEP shortfall ([`keep_shortfall`]) less what
+/// the worker still carries, into the worker's hold at the market's ask,
+/// paid from the station's balance, and trigger [`WorkerTraded`] per item
+/// bought.
 ///
 /// # Panics
 ///
-/// When the market prices by no market, or either root has no hold or no
-/// balance: a settled trader and a settled trading station carry all of
-/// them.
+/// When the market prices by no market, or a root has no hold or no
+/// balance: a settled trader and a settled station carry all of them.
 fn sell(
     commands: &mut Commands,
     items: &GameItems,
@@ -751,6 +960,7 @@ fn sell(
     (holds, balances): (&mut Query<&mut ShipInventory>, &mut Query<&mut ShipCredits>),
     (worker, id): (Entity, &GeneratedBodyId),
     market: &LiveStation,
+    keep_buy: Option<(Entity, &BTreeMap<ItemDesignId, u32>)>,
 ) {
     let keeps = market
         .market
@@ -799,9 +1009,62 @@ fn sell(
             },
         });
     }
-    // TODO(20261124-110114): the home station's KEEP shortfall is not bought
-    // here yet; slice 3 buys it at the market's ask with the station's
-    // credits as `Buy` intents. Remove this comment when that buy lands.
+    let Some((home, keep)) = keep_buy else {
+        return;
+    };
+    let buys: Vec<TradeIntent> = {
+        let Ok(home_hold) = holds.get(home) else {
+            panic!("sell: trader '{id}''s owned station has no hold");
+        };
+        let carried = holds.get(worker).expect("sell read the trader's hold");
+        keep_shortfall(home_hold, keep)
+            .into_iter()
+            .filter_map(|(item, short)| {
+                let quantity = short.saturating_sub(carried.count(&item));
+                (quantity > 0).then_some(TradeIntent {
+                    item,
+                    side: ItemTradeType::Buy,
+                    quantity,
+                    limit_cr: u32::MAX,
+                })
+            })
+            .collect()
+    };
+    if buys.is_empty() {
+        return;
+    }
+    let Ok([mut own, mut theirs]) = holds.get_many_mut([worker, market.entity]) else {
+        panic!("sell: trader '{id}' or its market has no hold");
+    };
+    let Ok([mut home_cr, mut their_cr]) = balances.get_many_mut([home, market.entity]) else {
+        panic!("sell: trader '{id}''s owned station or its market has no balance");
+    };
+    let lines = apply_visit_trades(
+        items,
+        table,
+        keeps,
+        market.lawful,
+        &buys,
+        &mut own,
+        &mut home_cr.0,
+        &mut theirs,
+        &mut their_cr.0,
+    );
+    for line in lines.into_iter().filter(|line| line.count > 0) {
+        info!(
+            "nova_world_base: trader '{id}' buys {} '{}' for {} cr of its station's",
+            line.count, line.item, line.price_cr
+        );
+        commands.trigger(WorkerTraded {
+            worker,
+            station: market.entity,
+            trade: WorkerTradeType::Bought {
+                item: line.item,
+                count: line.count,
+                price_cr: line.price_cr,
+            },
+        });
+    }
 }
 
 /// Move every stack of `worker`'s hold that `station`'s hold has room for,
@@ -918,7 +1181,13 @@ mod tests {
                 escort_offer_seconds: 3_600.0,
             },
             stations: StationEconomyRule {
+                fee_share_per_run: 0.02,
                 patrol_shift_seconds: SHIFT as f32,
+                settle_step_seconds: 60.0,
+                mine_seconds: 600.0,
+                unload_seconds: 60.0,
+                worker_cruise_mps: 100.0,
+                unkept_target: 1_000_000,
             },
             clusters: Vec::new(),
             roles: Vec::new(),
@@ -952,6 +1221,7 @@ mod tests {
         app.insert_resource(WorldClock::default())
             .insert_resource(items.clone())
             .insert_resource(price_table())
+            .init_resource::<StationLedgers>()
             .add_systems(Update, drive_worker_runs);
         app
     }
@@ -1326,6 +1596,7 @@ mod tests {
                 .insert_resource(items.clone())
                 .insert_resource(price_table())
                 .init_resource::<Delivered>()
+                .init_resource::<StationLedgers>()
                 .add_systems(Update, drive_worker_runs)
                 .add_observer(|event: On<StationDelivered>, mut log: ResMut<Delivered>| {
                     log.0.push(event.event().clone());
@@ -1348,6 +1619,7 @@ mod tests {
                     AsteroidMarker,
                     rock_id.clone(),
                     AsteroidKind(KIND_ROCK.into()),
+                    GlobalTransform::default(),
                 ))
                 .id();
             let hold = ShipInventory::new(&items, items.design(&ore()).mass_g * HOLD_UNITS, []);
@@ -1448,6 +1720,214 @@ mod tests {
         fn undock(&mut self) {
             undock_from(&mut self.app, self.miner);
         }
+    }
+
+    /// A hull whose one section is worth `credits_cr` to build: its run fee
+    /// in [`price_table`] is 2% of that.
+    fn hull_worth(credits_cr: u32) -> ShipDesignSections {
+        use nova_gameplay::prelude::BuildRecipe;
+        use nova_ship::prelude::{
+            BaseSectionConfig, DesignSection, HullSectionConfig, SectionConfig, SectionKind,
+        };
+        ShipDesignSections(vec![DesignSection {
+            id: "plate".to_string(),
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            config: SectionConfig {
+                base: BaseSectionConfig {
+                    id: "plate".to_string(),
+                    build: BuildRecipe {
+                        credits: credits_cr,
+                        parts: BTreeMap::new(),
+                        strip_yield: 0.5,
+                    },
+                    ..default()
+                },
+                kind: SectionKind::Hull(HullSectionConfig::default()),
+            },
+        }])
+    }
+
+    /// A trader of a station the player owns takes no load while the
+    /// station's balance is short of its run fee. A top-up starts the run:
+    /// the fee leaves the balance once and the trader loads the surplus over
+    /// the station's KEEP. At the market it sells the load and buys what the
+    /// station keeps short of with the station's credits, and brings it home.
+    #[test]
+    fn an_owned_trader_waits_on_a_short_balance_then_pays_one_fee_and_buys_the_keep_shortfall() {
+        let items = nova_gameplay::test_support::test_items();
+        let rations = rations_id();
+        let iron = ItemDesignId::from(ItemRoleType::IronOre);
+        let unit_g = items
+            .design(&rations)
+            .mass_g
+            .max(items.design(&iron).mass_g);
+        let coord = SectorCoord::new(0, 0, 0);
+        let (home_id, market_id) = (
+            GeneratedBodyId::new(coord, "home", 0),
+            GeneratedBodyId::new(coord, "market", 0),
+        );
+        let trader_id = GeneratedBodyId::new(coord, "trader", 0);
+        let mut app = driver_app(&items);
+        app.init_resource::<Traded>().add_observer(
+            |event: On<WorkerTraded>, mut log: ResMut<Traded>| {
+                log.0.push(event.event().trade.clone());
+            },
+        );
+        // Home keeps 10 rations and 5 iron, holds 30 rations and no iron,
+        // and has 50 cr: short of the 100 cr fee of a 5000 cr hull.
+        let home = spawn_station(
+            &mut app,
+            &home_id,
+            0.0,
+            (
+                ShipInventory::new(&items, unit_g * 1_000, [(rations.clone(), 30)]),
+                50,
+                keeps_rations(10),
+            ),
+        );
+        app.world_mut().entity_mut(home).insert(OwnedStationMarker);
+        let market = spawn_station(
+            &mut app,
+            &market_id,
+            TRADE_REACH.to_engine() * 0.5,
+            (
+                ShipInventory::new(&items, unit_g * 1_000, [(iron.clone(), 40)]),
+                10_000,
+                keeps_rations(10),
+            ),
+        );
+        {
+            let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
+            ledgers.open(
+                home_id.clone(),
+                StationLedger::open(
+                    0.0,
+                    BTreeMap::from([(rations.clone(), 10), (iron.clone(), 5)]),
+                ),
+            );
+            assert!(ledgers.enlist(&home_id, trader_id.clone()));
+        }
+        let trader = app
+            .world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                AISpaceshipMarker,
+                trader_id.clone(),
+                StationAssignment {
+                    station: home_id.clone(),
+                    run: WorkerRunType::Trade,
+                },
+                ShipInventory::new(&items, unit_g * 50, []),
+                ShipCredits(0),
+                hull_worth(5_000),
+            ))
+            .id();
+        let count = |app: &App, root: Entity, item: &ItemDesignId| {
+            app.world().get::<ShipInventory>(root).unwrap().count(item)
+        };
+        let credits = |app: &App, root: Entity| app.world().get::<ShipCredits>(root).unwrap().0;
+        let record = |app: &App| {
+            app.world()
+                .resource::<StationLedgers>()
+                .get(&home_id)
+                .unwrap()
+                .workers[&trader_id]
+                .clone()
+        };
+
+        clock_at(&mut app, 0.0);
+        capture_at(&mut app, trader, home);
+        clock_at(&mut app, 1.0);
+        clock_at(&mut app, 2.0);
+        assert_eq!(
+            (
+                count(&app, home, &rations),
+                count(&app, trader, &rations),
+                credits(&app, home)
+            ),
+            (30, 0, 50),
+            "a short balance holds the run: nothing loads and nothing is paid"
+        );
+        let short = record(&app);
+        assert!(short.short && !short.ran, "the books mark the worker short");
+        assert_eq!(short.fee_cr, 100, "the fee is 2% of the 5000 cr hull");
+
+        app.world_mut().get_mut::<ShipCredits>(home).unwrap().0 = 1_000;
+        clock_at(&mut app, 3.0);
+        assert_eq!(
+            (
+                count(&app, home, &rations),
+                count(&app, trader, &rations),
+                credits(&app, home)
+            ),
+            (10, 20, 900),
+            "the top-up starts the run: one fee paid, the surplus over the KEEP loaded"
+        );
+        clock_at(&mut app, 4.0);
+        assert_eq!(credits(&app, home), 900, "a started run pays its fee once");
+        let started = record(&app);
+        assert!(started.ran && !started.short);
+
+        clock_at(&mut app, 3.0 + WORKER_DWELL);
+        undock_from(&mut app, trader);
+        clock_at(&mut app, 4.0 + WORKER_DWELL);
+        assert_eq!(
+            order_of(&app, trader),
+            Some((
+                trade_key(&trader_id),
+                ShipOrderDirective::Dock { station: market }
+            )),
+            "loaded, it flies to the market"
+        );
+        capture_at(&mut app, trader, market);
+        clock_at(&mut app, 5.0 + WORKER_DWELL);
+        let earned = credits(&app, trader);
+        assert!(earned > 0, "the market pays for the rations");
+        assert_eq!(
+            (count(&app, trader, &rations), count(&app, trader, &iron)),
+            (0, 5),
+            "it sells the load and buys the 5 iron the station keeps short of"
+        );
+        let Traded(log) = app.world().resource::<Traded>();
+        let Some(WorkerTradeType::Bought { price_cr, .. }) = log
+            .iter()
+            .find(|trade| matches!(trade, WorkerTradeType::Bought { .. }))
+        else {
+            panic!("no buy in {log:?}");
+        };
+        let price_cr = *price_cr;
+        assert!(price_cr > 0, "the iron costs something");
+        assert_eq!(
+            credits(&app, home),
+            900 - price_cr,
+            "the station's balance pays for the KEEP buy"
+        );
+        assert_eq!(count(&app, market, &iron), 35);
+
+        clock_at(&mut app, 5.0 + 2.0 * WORKER_DWELL);
+        undock_from(&mut app, trader);
+        clock_at(&mut app, 6.0 + 2.0 * WORKER_DWELL);
+        assert_eq!(
+            order_of(&app, trader),
+            Some((
+                home_key(&trader_id),
+                ShipOrderDirective::Dock { station: home }
+            )),
+            "with credits and the buy aboard it flies home"
+        );
+        capture_at(&mut app, trader, home);
+        clock_at(&mut app, 7.0 + 2.0 * WORKER_DWELL);
+        assert_eq!(
+            count(&app, home, &iron),
+            5,
+            "the KEEP buy reaches the station"
+        );
+        assert_eq!(
+            credits(&app, home),
+            900 - price_cr + earned,
+            "the sale lands in the station's balance"
+        );
     }
 
     /// One full run: the miner takes a Mine order at its site, a full hold

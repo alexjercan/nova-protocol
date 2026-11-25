@@ -29,12 +29,13 @@ every item but the PDC round, prices each item.
 | factor | from |
 |---|---|
 | reference | the item's `ask_cr` and `bid_cr` per `price_lot`, see [Content files](../mod-files/#content-files) |
-| scarcity | the trader's stock of the item against its target, the stock it spawned with. At no stock the factor is `starved`, at the target 1, at `glut_share` times the target and above `glut`, and linear between. An item the trader spawned without uses `unkept` |
+| scarcity | the trader's stock of the item against its target, the stock it spawned with. At no stock the factor is `starved`, at the target 1, at `glut_share` times the target and above `glut`, and linear between. An item the trader spawned without uses `unkept` up to `stations.unkept_target` units, then falls the same way to `glut` at `glut_share` times that count |
 | cluster | the `clusters` rule for the cluster type the trader stands in and the item's category, or 1 when no rule names the pair |
 | civilization | the `roles` rules for the item's category, each weighed by the civilization's preference for that role, a missing rule counting as 1 |
 
 An authored [station](../stations/) or ship has no market. It deals at the
-reference price. A Buy at a station the player owns pays the bid.
+reference price. A trade at a station the player owns is free on both
+sides: the stock is the player's.
 
 <div class="widget" data-widget="price-factors">
 <p>With the base table, a trader at its target stock in a rock-only cluster of a civilian civilization sells a hull plate at its 40 cr reference and buys one at 30 cr. At no stock it asks 1.5 and pays 1.25 times reference; at three times its target or more, 0.9 and 0.6. At its target stock, iron ore pays 14 cr at an industrial trader among planets and 6 cr at one in an asteroid-rich cluster. With one role at full weight the base table never reaches the 0.25 to 3.0 clamp.</p>
@@ -46,14 +47,16 @@ A generated trader's stock stands still while its cell stands frozen. On the
 thaw it drifts toward its target stock by the play time it stood frozen: a
 starved trader buys back up, a glutted one sells back down, each by
 `target * elapsed / recovery_seconds` whole units, never past the target.
-An item the trader's target does not name is untouched - what you sold it
-stays sold. A reload alone restocks nothing: the clock stops while the game
+At a station, an item its target does not name drifts out by
+`stations.unkept_target * elapsed / recovery_seconds` whole units, down to
+none: what you sold it is resold. A ship trader keeps what you sold it. A reload alone restocks nothing: the clock stops while the game
 is paused, so no play time passes.
 
 A living generated station's credits follow the same clock, upward only: a
 balance under its [spawn credits](../stations/#generated-world-stations) gains
 `spawn credits * elapsed / recovery_seconds`, never past them. A station the
-player owns gains none.
+player owns gains none and does not restock: its stock and balance move only
+by its own books.
 
 Neutralizing a civilization's generated hull or station is an offence
 against it, not a price rule: see
@@ -85,7 +88,15 @@ for the full posting and renewal rule.
         ),
         restock: (recovery_seconds: 1800.0),
         jobs: (offer_seconds: 1200.0, escort_offer_seconds: 3600.0),
-        stations: (patrol_shift_seconds: 3600.0),
+        stations: (
+            fee_share_per_run: 0.02,
+            patrol_shift_seconds: 3600.0,
+            settle_step_seconds: 60.0,
+            mine_seconds: 1500.0,
+            unload_seconds: 60.0,
+            worker_cruise_mps: 100.0,
+            unkept_target: 50,
+        ),
         clusters: [
             (cluster: AsteroidRich, category: Raw, factor: (ask: 0.6, bid: 0.6)),
         ],
@@ -104,7 +115,7 @@ Every field is required.
 | `scarcity` | scarcity rule | the stock curve, see below |
 | `restock` | `(recovery_seconds)` | the play seconds a thawed trader's stock takes to return to its target from none, see [How a trader restocks](#how-a-trader-restocks) |
 | `jobs` | `(offer_seconds, escort_offer_seconds)` | play seconds an unheld non-escort or escort offer stands before its slot posts a new one, see [How a job offer expires](#how-a-job-offer-expires) |
-| `stations` | `(patrol_shift_seconds)` | the play seconds a station's patrol flies its loop before it docks home, see [Ships](../../wiki/ships/) |
+| `stations` | station economy rule | the owned-station books and the worker timetable, see below |
 | `clusters` | list of cluster rules | demand by cluster type: `cluster` is `AsteroidRich`, `RockOnly`, `PlanetHeavy` or `DerelictField`; `category` is an item category; `factor` is `(ask, bid)` |
 | `roles` | list of role rules | demand by civilization role: `role` is `Civilian`, `Industrial`, `Scavenger` or `Armored`; `category` and `factor` as above |
 
@@ -115,7 +126,19 @@ A scarcity rule has four fields:
 | `starved` | `(ask, bid)` | the factor at no stock. Each side at least 1 |
 | `glut` | `(ask, bid)` | the factor at `glut_share` times the target and above. Each side at most 1 |
 | `glut_share` | number | the stock, as a multiple of the target, where `glut` applies in full. Above 1 |
-| `unkept` | `(ask, bid)` | the factor for an item the trader spawned without |
+| `unkept` | `(ask, bid)` | the factor for an item the trader spawned without, up to `stations.unkept_target` units. Each side at least `glut` |
+
+A station economy rule has seven fields:
+
+| field | type | meaning |
+|---|---|---|
+| `fee_share_per_run` | number | the share of a worker's hull price that one run costs the station the player owns. Above 0, at most 1 |
+| `patrol_shift_seconds` | number | the play seconds a station's patrol flies its loop before it docks home, see [Ships](../../wiki/ships/) |
+| `settle_step_seconds` | number | the play seconds of one step of an owned station's books: its line and its frozen workers move in whole steps |
+| `mine_seconds` | number | the play seconds a frozen owned station's miner cuts one load |
+| `unload_seconds` | number | the play seconds a frozen owned station's worker stays docked at each end of a run |
+| `worker_cruise_mps` | number | the speed in m/s a frozen owned station's worker flies its legs at |
+| `unkept_target` | whole number | the nominal target of an item a market keeps none of: it bounds what a market buys of it and how far its price falls. Above 0 |
 
 ## Overlay and lint
 
@@ -133,9 +156,14 @@ pack that:
   ask;
 - states a `starved` side below 1, a `glut` side above 1, or a `glut_share`
   of 1 or less;
+- states an `unkept` side below the same `glut` side;
 - states a `restock.recovery_seconds`, `jobs.offer_seconds`,
-  `jobs.escort_offer_seconds` or `stations.patrol_shift_seconds` that is not
-  a finite number above 0;
+  `jobs.escort_offer_seconds`, `stations.patrol_shift_seconds`,
+  `stations.settle_step_seconds`, `stations.mine_seconds`,
+  `stations.unload_seconds` or `stations.worker_cruise_mps` that is not a
+  finite number above 0;
+- states a `stations.fee_share_per_run` that is not above 0 and at most 1,
+  or a `stations.unkept_target` of 0;
 - names one cluster type or one role with one category twice.
 
 With every factor's bid at most its ask, a trader's bid is never above its
@@ -153,6 +181,10 @@ ask.
 | non-escort offer window | 1200 s (20 min of play) |
 | escort offer window | 3600 s (60 min of play) |
 | patrol shift | 3600 s (60 min of play) |
+| run fee | 2% of the worker's hull price |
+| books step | 60 s |
+| frozen mining load | 1500 s, 60 s docked at each end, legs at 100 m/s |
+| unkept target | 50 units |
 | `AsteroidRich` `Raw` | 0.6 |
 | `RockOnly` `Raw` | 0.8 |
 | `PlanetHeavy` `Raw` | 1.5 |

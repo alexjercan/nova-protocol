@@ -1904,18 +1904,16 @@ impl InventoryShips<'_, '_> {
         let prices = self.prices(pair, item)?;
         let reference = self.items.design(item).reference_price();
         let (cr, reference_cr, trade) = match (side, prices) {
-            (
-                InventorySideType::Own,
-                TradePriceType::Market(price) | TradePriceType::Owned(price),
-            ) => (price.bid_cr, reference.bid_cr, ItemTradeType::Sell),
+            (InventorySideType::Own, TradePriceType::Market(price)) => {
+                (price.bid_cr, reference.bid_cr, ItemTradeType::Sell)
+            }
             (InventorySideType::Partner, TradePriceType::Market(price)) => {
                 (price.ask_cr, reference.ask_cr, ItemTradeType::Buy)
             }
-            // A Buy at an owned station pays its bid.
-            (InventorySideType::Partner, TradePriceType::Owned(price)) => {
-                (price.bid_cr, reference.bid_cr, ItemTradeType::Buy)
-            }
-            (InventorySideType::Storage | InventorySideType::Hold(_), _) => return None,
+            // An owned station's stock moves for nothing: a row shows no
+            // price.
+            (_, TradePriceType::Owned)
+            | (InventorySideType::Storage | InventorySideType::Hold(_), _) => return None,
         };
         Some(RowPrice {
             cr,
@@ -1926,8 +1924,8 @@ impl InventoryShips<'_, '_> {
     }
 
     /// What [`plan_item_trade`] deals `item` at with the docked partner, or
-    /// `None` while it does not trade. A station the player owns sells at its
-    /// bid.
+    /// `None` while it does not trade. A station the player owns moves its
+    /// stock for nothing.
     pub(crate) fn prices(
         &self,
         pair: InventoryPair,
@@ -1936,7 +1934,7 @@ impl InventoryShips<'_, '_> {
         let quote = self.quote(pair, item)?;
         let owned = self.partner_terms(pair).is_some_and(|terms| terms.owned);
         Some(if owned {
-            TradePriceType::Owned(quote.price)
+            TradePriceType::Owned
         } else {
             TradePriceType::Market(quote.price)
         })
@@ -3320,23 +3318,19 @@ pub(crate) fn update_inventory_panel(
                 None => continue,
             },
             (InventoryInspectorField::PricePays, ..) => match &priced {
-                Some((reference, quote, ..)) => (
+                Some((reference, quote, TradePriceType::Market(_), _)) => (
                     priced_text(quote.price.bid_cr, reference.bid_cr, reference.lot),
                     UiColorType::Text,
                 ),
-                None => continue,
+                Some((_, _, TradePriceType::Owned, _)) | None => continue,
             },
             (InventoryInspectorField::PriceAsks, ..) => match &priced {
                 Some((reference, _, TradePriceType::Market(price), _)) => (
                     priced_text(price.ask_cr, reference.ask_cr, reference.lot),
                     UiColorType::Text,
                 ),
-                // An owned station sells its stock at its bid.
-                Some((_, _, TradePriceType::Owned(price), _)) => (
-                    format!("{} bid", lot_cr_text(price.bid_cr, price.lot)),
-                    UiColorType::Text,
-                ),
-                None => continue,
+                // An owned station's stock moves for nothing.
+                Some((_, _, TradePriceType::Owned, _)) | None => continue,
             },
             (InventoryInspectorField::PriceScarcity, ..) => match &priced {
                 Some((_, quote, ..)) => (factor_text(quote.scarcity), UiColorType::TextBody),

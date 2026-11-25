@@ -45,6 +45,26 @@ const JOB_ESCORT_OFFER_SECONDS: f32 = 3_600.0;
 /// The play seconds one patrol shift of a station worker lasts: an hour, the
 /// owned-stations design's provisional shift.
 const PATROL_SHIFT_SECONDS: f32 = 3_600.0;
+/// The share of a worker's hull price one run costs an owned station: 2 %,
+/// the owned-stations design's provisional fee (120 cr a run for a 6,000 cr
+/// miner).
+const FEE_SHARE_PER_RUN: f32 = 0.02;
+/// The play seconds of one ledger settle step: a minute.
+const SETTLE_STEP_SECONDS: f32 = 60.0;
+/// The play seconds a frozen station's miner cuts one load: 25 minutes, so
+/// a load and its two legs make about two runs an hour, the design's
+/// provisional rate.
+const MINE_SECONDS: f32 = 1_500.0;
+/// The play seconds a frozen station's worker stays docked between runs.
+const UNLOAD_SECONDS: f32 = 60.0;
+/// The speed a frozen station's worker flies its legs at: the hauler's
+/// cruise.
+const WORKER_CRUISE_MPS: f32 = 100.0;
+/// The nominal target of an item a trader keeps none of. A market prices it
+/// at the unkept factor up to 50 units, gluts past it and buys at most
+/// [`GLUT_SHARE`] times it, so a trade run of ore no market keeps is
+/// bounded like any other.
+const UNKEPT_TARGET: u32 = 50;
 
 /// Raw material in an asteroid-rich cluster: ore is everywhere.
 const ASTEROID_RICH_RAW: f32 = 0.6;
@@ -91,7 +111,13 @@ pub(crate) fn price_table() -> PriceTable {
             escort_offer_seconds: JOB_ESCORT_OFFER_SECONDS,
         },
         stations: StationEconomyRule {
+            fee_share_per_run: FEE_SHARE_PER_RUN,
             patrol_shift_seconds: PATROL_SHIFT_SECONDS,
+            settle_step_seconds: SETTLE_STEP_SECONDS,
+            mine_seconds: MINE_SECONDS,
+            unload_seconds: UNLOAD_SECONDS,
+            worker_cruise_mps: WORKER_CRUISE_MPS,
+            unkept_target: UNKEPT_TARGET,
         },
         clusters: vec![
             cluster(

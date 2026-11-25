@@ -8,7 +8,8 @@
 //! docked at a living station that offers
 //! [`StationServiceType::Craft`](crate::markers::StationServiceType::Craft)
 //! and whose [`StationAdvancement`](crate::markers::StationAdvancement)
-//! reaches the recipe's floor, which takes the recipe's fee per batch. The
+//! reaches the recipe's floor, which takes the recipe's fee per batch, none
+//! at a station the player owns ([`CraftStationAt::owned`]). The
 //! mod merge publishes the effective recipes as [`GameRecipes`];
 //! [`recipe_faults`] and [`recipe_floor_fault`] are the rules the merge and
 //! content lint share.
@@ -30,7 +31,8 @@ pub mod prelude {
     pub use super::{
         craft_batches_max, plan_craft_batch, plan_craft_start, recipe_faults, recipe_floor_fault,
         recipe_shape_faults, recipe_value_faults, CraftBatch, CraftRefusalType, CraftSiteType,
-        CraftStationSite, GameRecipes, RecipeDesign, RecipeDesignId, CRAFT_BATCHES_MAX,
+        CraftStationAt, CraftStationSite, GameRecipes, RecipeDesign, RecipeDesignId,
+        CRAFT_BATCHES_MAX,
     };
 }
 
@@ -92,6 +94,17 @@ impl CraftSiteType {
         match self {
             Self::Ship => 0,
             Self::Station { fee_cr, .. } => fee_cr,
+        }
+    }
+
+    /// The fee one batch pays at a station the player owns when `owned`:
+    /// nothing, the station's stock and work are the owner's. Otherwise
+    /// [`Self::fee_cr`].
+    pub fn fee_at(self, owned: bool) -> u32 {
+        if owned {
+            0
+        } else {
+            self.fee_cr()
         }
     }
 
@@ -421,17 +434,26 @@ fn short_input(
     })
 }
 
+/// The living station that offers Craft a ship is docked at, as a start
+/// reads it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CraftStationAt {
+    /// Its [`StationAdvancement`](crate::markers::StationAdvancement).
+    pub advancement: f32,
+    /// The player owns it: its recipes take no fee.
+    pub owned: bool,
+}
+
 /// Check a start of `batches` batches of `recipe`. `running` is whether the
-/// ship already runs a craft job, `station` the advancement of the living
-/// station that offers Craft the ship is docked at (`None` when it is docked
-/// at none), `hold` the hold less what running repair jobs hold back and
-/// `own_cr` its balance. Checks run in [`CraftRefusalType`] order; a start
-/// takes nothing.
+/// ship already runs a craft job, `station` the living station that offers
+/// Craft the ship is docked at (`None` when it is docked at none), `hold`
+/// the hold less what running repair jobs hold back and `own_cr` its
+/// balance. Checks run in [`CraftRefusalType`] order; a start takes nothing.
 pub fn plan_craft_start(
     recipe: &RecipeDesign,
     batches: u32,
     running: bool,
-    station: Option<f32>,
+    station: Option<CraftStationAt>,
     hold: &ShipInventory,
     own_cr: u32,
 ) -> Result<(), CraftRefusalType> {
@@ -441,13 +463,14 @@ pub fn plan_craft_start(
     if batches == 0 || batches > CRAFT_BATCHES_MAX {
         return Err(CraftRefusalType::BadBatches);
     }
-    if !recipe.site.runs_at(station) {
+    if !recipe.site.runs_at(station.map(|at| at.advancement)) {
         return Err(CraftRefusalType::NotAtCraftStation);
     }
     if let Some(short) = short_input(recipe, batches, hold) {
         return Err(short);
     }
-    let fee = u64::from(recipe.site.fee_cr()) * u64::from(batches);
+    let owned = station.is_some_and(|at| at.owned);
+    let fee = u64::from(recipe.site.fee_at(owned)) * u64::from(batches);
     if fee > u64::from(own_cr) {
         return Err(CraftRefusalType::ShortCredits {
             need: fee,
@@ -458,16 +481,21 @@ pub fn plan_craft_start(
 }
 
 /// The whole batches of `recipe` the hold `hold` and the balance `own_cr`
-/// cover, at most [`CRAFT_BATCHES_MAX`]. Zero when one input or the fee is
-/// short.
-pub fn craft_batches_max(recipe: &RecipeDesign, hold: &ShipInventory, own_cr: u32) -> u32 {
+/// cover, at most [`CRAFT_BATCHES_MAX`], with no fee at a station the player
+/// owns (`owned`). Zero when one input or the fee is short.
+pub fn craft_batches_max(
+    recipe: &RecipeDesign,
+    owned: bool,
+    hold: &ShipInventory,
+    own_cr: u32,
+) -> u32 {
     let by_inputs = recipe
         .inputs
         .iter()
         .map(|(item, count)| hold.count(item) / (*count).max(1))
         .min()
         .unwrap_or(0);
-    let by_fee = match recipe.site.fee_cr() {
+    let by_fee = match recipe.site.fee_at(owned) {
         0 => u32::MAX,
         fee => own_cr / fee,
     };
@@ -498,6 +526,8 @@ pub struct CraftBatch {
 pub struct CraftStationSite {
     /// Its [`StationAdvancement`](crate::markers::StationAdvancement).
     pub advancement: f32,
+    /// The player owns it: its recipes take no fee.
+    pub owned: bool,
     /// Its balance.
     pub credits: u32,
 }
@@ -516,6 +546,7 @@ pub fn plan_craft_batch(
     if !recipe.site.runs_at(station.map(|site| site.advancement)) {
         return Err(CraftRefusalType::NotAtCraftStation);
     }
+    let fee_cr = recipe.site.fee_at(station.is_some_and(|site| site.owned));
     let station = match recipe.site {
         CraftSiteType::Ship => None,
         CraftSiteType::Station { .. } => station.map(|site| site.credits),
@@ -523,7 +554,6 @@ pub fn plan_craft_batch(
     if let Some(short) = short_input(recipe, 1, hold) {
         return Err(short);
     }
-    let fee_cr = recipe.site.fee_cr();
     if fee_cr > own_cr {
         return Err(CraftRefusalType::ShortCredits {
             need: u64::from(fee_cr),
@@ -616,8 +646,49 @@ mod tests {
     fn station(credits: u32) -> Option<CraftStationSite> {
         Some(CraftStationSite {
             advancement: 0.25,
+            owned: false,
             credits,
         })
+    }
+
+    /// A living Craft station of `advancement` the player does not own, as a
+    /// start reads it.
+    fn at_station(advancement: f32) -> CraftStationAt {
+        CraftStationAt {
+            advancement,
+            owned: false,
+        }
+    }
+
+    /// At a station the player owns a station recipe takes no fee: a start
+    /// with no credits passes, the max batches are what the hold covers, and
+    /// a batch end moves no credits either way.
+    #[test]
+    fn an_owned_station_crafts_station_recipes_for_no_fee() {
+        let ore = hold(&[("IronOre", 7), ("StoneOre", 5), ("CarbonOre", 9)]);
+        let owned = CraftStationAt {
+            advancement: 0.25,
+            owned: true,
+        };
+        assert_eq!(
+            plan_craft_start(&alloy(), 3, false, Some(owned), &ore, 0),
+            Ok(())
+        );
+        assert_eq!(craft_batches_max(&alloy(), true, &ore, 0), 3);
+        let batch = plan_craft_batch(
+            &alloy(),
+            Some(CraftStationSite {
+                advancement: 0.25,
+                owned: true,
+                credits: 40,
+            }),
+            &ore,
+            0,
+        )
+        .expect("an owned station crafts with no credits aboard");
+        assert_eq!(batch.fee_cr, 0);
+        assert_eq!(batch.own_cr, 0);
+        assert_eq!(batch.station_cr, Some(40));
     }
 
     fn hold(stacks: &[(&str, u32)]) -> ShipInventory {
@@ -751,15 +822,22 @@ mod tests {
         use CraftRefusalType::*;
         let ore = hold(&[("IronOre", 4), ("StoneOre", 2), ("CarbonOre", 1)]);
         assert_eq!(
-            plan_craft_start(&pdc(), 1, true, Some(0.25), &ore, 0),
+            plan_craft_start(&pdc(), 1, true, Some(at_station(0.25)), &ore, 0),
             Err(Running)
         );
         assert_eq!(
-            plan_craft_start(&pdc(), 0, false, Some(0.25), &ore, 0),
+            plan_craft_start(&pdc(), 0, false, Some(at_station(0.25)), &ore, 0),
             Err(BadBatches)
         );
         assert_eq!(
-            plan_craft_start(&pdc(), CRAFT_BATCHES_MAX + 1, false, Some(0.25), &ore, 0),
+            plan_craft_start(
+                &pdc(),
+                CRAFT_BATCHES_MAX + 1,
+                false,
+                Some(at_station(0.25)),
+                &ore,
+                0
+            ),
             Err(BadBatches)
         );
         assert_eq!(
@@ -776,7 +854,7 @@ mod tests {
         );
         assert_eq!(plan_craft_start(&pdc(), 2, false, None, &ore, 0), Ok(()));
         assert_eq!(
-            plan_craft_start(&alloy(), 2, false, Some(0.25), &ore, 1_000),
+            plan_craft_start(&alloy(), 2, false, Some(at_station(0.25)), &ore, 1_000),
             Err(ShortInput {
                 item: ItemDesignId::from("CarbonOre"),
                 need: 2,
@@ -784,11 +862,11 @@ mod tests {
             })
         );
         assert_eq!(
-            plan_craft_start(&alloy(), 1, false, Some(0.25), &ore, 29),
+            plan_craft_start(&alloy(), 1, false, Some(at_station(0.25)), &ore, 29),
             Err(ShortCredits { need: 30, have: 29 })
         );
         assert_eq!(
-            plan_craft_start(&alloy(), 1, false, Some(0.25), &ore, 30),
+            plan_craft_start(&alloy(), 1, false, Some(at_station(0.25)), &ore, 30),
             Ok(())
         );
     }
@@ -796,10 +874,13 @@ mod tests {
     #[test]
     fn the_max_batches_are_what_the_hold_and_the_balance_cover() {
         let ore = hold(&[("IronOre", 7), ("StoneOre", 5), ("CarbonOre", 9)]);
-        assert_eq!(craft_batches_max(&pdc(), &ore, 0), 5);
-        assert_eq!(craft_batches_max(&alloy(), &ore, 1_000), 3);
-        assert_eq!(craft_batches_max(&alloy(), &ore, 59), 1);
-        assert_eq!(craft_batches_max(&pdc(), &hold(&[("IronOre", 7)]), 0), 0);
+        assert_eq!(craft_batches_max(&pdc(), false, &ore, 0), 5);
+        assert_eq!(craft_batches_max(&alloy(), false, &ore, 1_000), 3);
+        assert_eq!(craft_batches_max(&alloy(), false, &ore, 59), 1);
+        assert_eq!(
+            craft_batches_max(&pdc(), false, &hold(&[("IronOre", 7)]), 0),
+            0
+        );
     }
 
     /// A batch end takes one batch of inputs and the fee and makes the
@@ -859,10 +940,11 @@ mod tests {
         let ore = hold(&[("IronOre", 4)]);
         let at = |advancement| CraftStationSite {
             advancement,
+            owned: false,
             credits: 0,
         };
         assert_eq!(
-            plan_craft_start(&slug(), 1, false, Some(0.49), &ore, 100),
+            plan_craft_start(&slug(), 1, false, Some(at_station(0.49)), &ore, 100),
             Err(NotAtCraftStation)
         );
         assert_eq!(
@@ -870,13 +952,13 @@ mod tests {
             Err(NotAtCraftStation)
         );
         assert_eq!(
-            plan_craft_start(&slug(), 1, false, Some(0.5), &ore, 100),
+            plan_craft_start(&slug(), 1, false, Some(at_station(0.5)), &ore, 100),
             Ok(())
         );
         assert!(plan_craft_batch(&slug(), Some(at(0.5)), &ore, 100).is_ok());
         let rounds = hold(&[("IronOre", 1), ("StoneOre", 1)]);
         assert_eq!(
-            plan_craft_start(&pdc(), 1, false, Some(0.0), &rounds, 0),
+            plan_craft_start(&pdc(), 1, false, Some(at_station(0.0)), &rounds, 0),
             Ok(())
         );
     }

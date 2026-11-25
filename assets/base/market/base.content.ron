@@ -27,7 +27,13 @@
             escort_offer_seconds: 3600.0,
         ),
         stations: (
+            fee_share_per_run: 0.02,
             patrol_shift_seconds: 3600.0,
+            settle_step_seconds: 60.0,
+            mine_seconds: 1500.0,
+            unload_seconds: 60.0,
+            worker_cruise_mps: 100.0,
+            unkept_target: 50,
         ),
         clusters: [
             (

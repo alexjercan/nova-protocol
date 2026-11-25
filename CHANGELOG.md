@@ -47,6 +47,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
 - Escorts for hire are a station's own free workers: docked there, or near with an empty hold. A hire takes one off its roster. Before, separate escorts coasted beside the station.
+- A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance holds the worker docked.
+- An owned station's MAKE line crafts station recipes from its hold for free, and its traders sell stock over KEEP and buy the KEEP shortfall. Its frozen workers keep running on the books.
+- Trade at a station you own is free both ways, and its station recipes charge no fee. Before, its hold sold to you at bid.
+- A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
 
 ### Combat & Weapons
 
@@ -90,7 +94,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A UiTheme's `segmented` border colour is no longer painted: the options draw the control's only line. A box takes its corner from the theme's `radius` or `panel_radius`.
 - New content kind `MusicTrack` adds an `.ogg` song to a situation's playlist with its licence. Actions `PlayMusic` and `StopMusic` play a scenario's own song.
 - A scenario planet with a blank `name` is a lint error and refuses the load: the target inset and the Map show that name.
-- **(breaking)** A `PriceTable` needs `stations: (patrol_shift_seconds)`, the play seconds a patrol flies before it docks home; lint refuses a value that is not finite and above 0.
+- **(breaking)** A `PriceTable` needs `stations` with `fee_share_per_run`, `patrol_shift_seconds`, `settle_step_seconds`, `mine_seconds`, `unload_seconds`, `worker_cruise_mps` and `unkept_target`.
+- Lint refuses a station number that is not finite and above 0, a fee share over 1, and an `unkept` factor under `glut`.
 
 ### Interface & HUD
 

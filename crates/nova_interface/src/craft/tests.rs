@@ -39,10 +39,13 @@ fn station_slug() -> RecipeDesign {
 fn a_station_recipe_the_docked_station_cannot_craft_is_hidden() {
     let items = test_items();
     let recipes = GameRecipes::new([ship_rounds(), station_slug()]);
-    let site = |station| CraftSite {
+    let site = |station: Option<f32>| CraftSite {
         hold: ShipInventory::new(&items, 400_000, []),
         own_cr: 100,
-        station,
+        station: station.map(|advancement| CraftStationAt {
+            advancement,
+            owned: false,
+        }),
         running: false,
     };
     let ids = |site: &CraftSite| -> Vec<RecipeDesignId> {

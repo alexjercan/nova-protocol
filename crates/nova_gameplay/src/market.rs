@@ -8,7 +8,8 @@
 //!
 //! - scarcity reads the trader's stock of the item over its target stock:
 //!   a starved trader asks and bids more, a glutted one less, and one that
-//!   keeps none of the item deals at the table's unkept factor;
+//!   keeps none of the item deals at the table's unkept factor up to the
+//!   nominal [`StationEconomyRule::unkept_target`] and gluts past it;
 //! - demand is the factor of the trader's cluster type for the item's
 //!   category, times the factor of its civilization's role preference: each
 //!   role's rule for the category, weighted by that role's share of the
@@ -47,10 +48,10 @@ use crate::{
 /// Glob-import surface: `use nova_gameplay::market::prelude::*`.
 pub mod prelude {
     pub use super::{
-        delta_percent, market_summary, price, price_table_faults, refusal, restock_gap,
-        restocked_count, restocked_credits, ClusterPriceRule, GamePriceTable, ItemPrice,
-        JobOfferRule, MarketLead, MarketSummary, PriceClamp, PriceFactor, PriceQuote, PriceTable,
-        Refusal, RestockGap, RestockRule, RolePriceRule, ScarcityRule, ShipRoleType,
+        delta_percent, job_fee_cr, market_summary, price, price_table_faults, refusal, restock_gap,
+        restocked_count, restocked_credits, unkept_drift_count, ClusterPriceRule, GamePriceTable,
+        ItemPrice, JobOfferRule, MarketLead, MarketSummary, PriceClamp, PriceFactor, PriceQuote,
+        PriceTable, Refusal, RestockGap, RestockRule, RolePriceRule, ScarcityRule, ShipRoleType,
         StationEconomyRule, TraderMarket, MARKET_LEADS,
     };
 }
@@ -152,8 +153,9 @@ pub struct PriceClamp {
 ///
 /// At no stock the factor is `starved`; at the target it is one; at
 /// `glut_share` times the target and past it, `glut`; linear between. A
-/// trader whose target holds none of the item deals at `unkept` whatever
-/// it holds.
+/// trader whose target holds none of the item deals at `unkept` up to the
+/// nominal [`StationEconomyRule::unkept_target`], then gluts as a kept item
+/// does over that nominal target: `glut` at `glut_share` times it.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -199,14 +201,41 @@ pub struct JobOfferRule {
     pub escort_offer_seconds: f32,
 }
 
-/// The rules a living station's workers run by (`crate::station_fleet`).
+/// The rules a living station's workers run by (`crate::station_fleet`)
+/// and an owned station's ledger settles by (`nova_world_base`). Every
+/// field is required.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct StationEconomyRule {
+    /// The share of a worker's hull price one run of an owned station's
+    /// worker costs its station: the job fee, paid from the station's
+    /// balance when the run starts ([`job_fee_cr`]). Finite, above zero, at
+    /// most one.
+    pub fee_share_per_run: f32,
     /// The play seconds one patrol shift lasts: a patrol worker flies its
     /// patrol that long, then docks home. Finite, above zero.
     pub patrol_shift_seconds: f32,
+    /// The play seconds of one ledger settle step: production and the runs
+    /// of a frozen owned station's workers advance by whole steps. Finite,
+    /// above zero.
+    pub settle_step_seconds: f32,
+    /// The play seconds a frozen station's miner spends cutting one load at
+    /// its rock. Finite, above zero.
+    pub mine_seconds: f32,
+    /// The play seconds a frozen station's worker spends docked between
+    /// runs, unloading and loading. Finite, above zero.
+    pub unload_seconds: f32,
+    /// The speed a frozen station's worker is taken to fly its legs at, in
+    /// metres per second. Finite, above zero.
+    pub worker_cruise_mps: f32,
+    /// The nominal target of an item a trader keeps none of: it prices at
+    /// the unkept factor up to this stock and gluts past it
+    /// ([`ScarcityRule`]), a market buys it up to `glut_share` times this
+    /// ([`market_demand`](crate::station_fleet::prelude::market_demand)), and
+    /// a thawed trader's stock of it drifts out at this rate
+    /// ([`unkept_drift_count`]). Above zero.
+    pub unkept_target: u32,
 }
 
 /// The factor a trader in a cluster of one type deals one category at.
@@ -278,7 +307,13 @@ impl PriceTable {
     fn scarcity_factor(&self, stock: u32, target: u32) -> PriceFactor {
         let rule = &self.scarcity;
         if target == 0 {
-            return rule.unkept;
+            let nominal = self.stations.unkept_target as f32;
+            let share = stock as f32 / nominal;
+            if share <= 1.0 {
+                return rule.unkept;
+            }
+            let t = ((share - 1.0) / (rule.glut_share - 1.0)).min(1.0);
+            return rule.unkept.lerp(rule.glut, t);
         }
         let share = stock as f32 / target as f32;
         if share <= 1.0 {
@@ -514,6 +549,38 @@ pub fn restocked_count(stock: u32, target: u32, elapsed_seconds: f64, rule: Rest
     }
 }
 
+/// The stock of an item a trader keeps none of after it stood frozen
+/// `elapsed_seconds` of play with `stock` of it: the stock drifts out, down
+/// toward none by `unkept_target * elapsed / recovery` whole units, so what
+/// a market bought of an unkept item it resells and buys again.
+pub fn unkept_drift_count(
+    stock: u32,
+    unkept_target: u32,
+    elapsed_seconds: f64,
+    rule: RestockRule,
+) -> u32 {
+    let drift =
+        (f64::from(unkept_target) * elapsed_seconds / f64::from(rule.recovery_seconds)).floor();
+    if drift >= f64::from(stock) {
+        0
+    } else {
+        stock - drift as u32
+    }
+}
+
+/// The job fee of one run of a worker whose hull is worth `hull_cr`: its
+/// hull price times [`StationEconomyRule::fee_share_per_run`], rounded to
+/// the nearest credit, at most `u32::MAX`. The share is an `f32`: 0.02 of
+/// 5000 cr reads 99.99 cr, and a floor would charge 99.
+pub fn job_fee_cr(rule: &StationEconomyRule, hull_cr: u64) -> u32 {
+    let fee = (hull_cr as f64 * f64::from(rule.fee_share_per_run)).round();
+    if fee >= f64::from(u32::MAX) {
+        u32::MAX
+    } else {
+        fee as u32
+    }
+}
+
 /// The balance of a station after it stood frozen `elapsed_seconds` of play
 /// with `balance` credits and a start balance of `start`: a balance under
 /// the start moves up to it by the stock rule ([`restocked_count`]), so a
@@ -702,9 +769,12 @@ pub fn refusal(
 /// A clamp must hold one, with a minimum above zero. Every factor must be
 /// finite, inside the clamp, and bid at most ask, so no rule can push a bid
 /// above its ask. A starved factor may not lower a price and a glut factor
-/// may not raise one. The glut share must be above one. The restock
-/// recovery, both job offer windows and the patrol shift must be finite
-/// seconds above zero. A cluster type or a role may name a category once.
+/// may not raise one, and the unkept factor may not sit under the glut one
+/// on either side. The glut share must be above one. The restock recovery,
+/// both job offer windows and every station economy time and speed must be
+/// finite and above zero; the job fee share must be above zero and at most
+/// one, and the unkept target above zero. A cluster type or a role may
+/// name a category once.
 pub fn price_table_faults(table: &PriceTable) -> Vec<String> {
     let mut faults = Vec::new();
     let PriceClamp { min, max } = table.clamp;
@@ -782,11 +852,40 @@ pub fn price_table_faults(table: &PriceTable) -> Vec<String> {
             "the escort job offer window of {escort_offer} s must be finite and above 0"
         ));
     }
-    let shift = table.stations.patrol_shift_seconds;
-    if !(shift.is_finite() && shift > 0.0) {
+    if scarcity.unkept.ask < scarcity.glut.ask || scarcity.unkept.bid < scarcity.glut.bid {
         faults.push(format!(
-            "the patrol shift of {shift} s must be finite and above 0"
+            "the unkept factor {:?} sits under the glut factor {:?}: an unkept item would \
+             price higher as its stock grows",
+            scarcity.unkept, scarcity.glut
         ));
+    }
+    let stations = table.stations;
+    let share = stations.fee_share_per_run;
+    if !(share.is_finite() && share > 0.0 && share <= 1.0) {
+        faults.push(format!(
+            "the job fee share of {share} per run must be finite, above 0 and at most 1"
+        ));
+    }
+    for (what, value) in [
+        ("patrol shift", stations.patrol_shift_seconds),
+        ("settle step", stations.settle_step_seconds),
+        ("mine time", stations.mine_seconds),
+        ("unload time", stations.unload_seconds),
+    ] {
+        if !(value.is_finite() && value > 0.0) {
+            faults.push(format!(
+                "the {what} of {value} s must be finite and above 0"
+            ));
+        }
+    }
+    let cruise = stations.worker_cruise_mps;
+    if !(cruise.is_finite() && cruise > 0.0) {
+        faults.push(format!(
+            "the worker cruise of {cruise} m/s must be finite and above 0"
+        ));
+    }
+    if stations.unkept_target == 0 {
+        faults.push("the unkept target must be above 0".to_string());
     }
     for (index, rule) in table.clusters.iter().enumerate() {
         if table.clusters[..index]
@@ -851,7 +950,13 @@ mod tests {
                 escort_offer_seconds: 3_600.0,
             },
             stations: StationEconomyRule {
+                fee_share_per_run: 0.02,
                 patrol_shift_seconds: 3_600.0,
+                settle_step_seconds: 60.0,
+                mine_seconds: 600.0,
+                unload_seconds: 60.0,
+                worker_cruise_mps: 100.0,
+                unkept_target: 1_000_000,
             },
             clusters: vec![
                 ClusterPriceRule {
@@ -974,6 +1079,37 @@ mod tests {
                 }
             );
         }
+    }
+
+    /// An item the trader keeps none of holds the unkept factor up to the
+    /// nominal unkept target, then falls toward the glut factor and reaches
+    /// it at the glut share of that target: a market cannot be sold an
+    /// unkept item without end at one price.
+    #[test]
+    fn an_unkept_item_past_the_nominal_target_falls_to_the_glut_factor() {
+        let mut table = table();
+        table.stations.unkept_target = 10;
+        let item = design("food", ItemCategoryType::Food, 100, 80);
+        let at = |stock| price(&table, &item, &market(ClusterType::RockOnly, &[]), stock);
+        assert_near(at(10).scarcity, factor(1.0, 0.8));
+        assert_near(at(20).scarcity, factor(0.95, 0.65));
+        assert_near(at(30).scarcity, factor(0.9, 0.5));
+        assert_near(at(3_000).scarcity, factor(0.9, 0.5));
+    }
+
+    /// A market takes an item it keeps up to the glut share of its target,
+    /// and an item it keeps none of up to the glut share of the nominal
+    /// unkept target, less what it holds.
+    #[test]
+    fn a_market_takes_an_unkept_item_up_to_the_glut_share_of_the_unkept_target() {
+        use crate::station_fleet::market_demand;
+        let mut table = table();
+        table.stations.unkept_target = 10;
+        let keeps = market(ClusterType::RockOnly, &[("food", 4)]);
+        assert_eq!(market_demand(&table, &keeps, &"food".into(), 5), 7);
+        assert_eq!(market_demand(&table, &keeps, &"ore".into(), 0), 30);
+        assert_eq!(market_demand(&table, &keeps, &"ore".into(), 25), 5);
+        assert_eq!(market_demand(&table, &keeps, &"ore".into(), 40), 0);
     }
 
     #[test]
@@ -1186,6 +1322,77 @@ mod tests {
             10,
             "a met target is unchanged"
         );
+    }
+
+    /// A frozen market's stock of an item it keeps none of drifts out at
+    /// the unkept target per recovery, in whole units, and stops at none.
+    #[test]
+    fn an_unkept_stock_drifts_out_by_the_unkept_target_per_recovery() {
+        let rule = RestockRule {
+            recovery_seconds: 1_000.0,
+        };
+        assert_eq!(unkept_drift_count(40, 50, 500.0, rule), 15);
+        assert_eq!(
+            unkept_drift_count(40, 50, 0.0, rule),
+            40,
+            "no time, no drift"
+        );
+        assert_eq!(
+            unkept_drift_count(40, 50, 10.0, rule),
+            40,
+            "whole units only"
+        );
+        assert_eq!(
+            unkept_drift_count(40, 50, 5_000.0, rule),
+            0,
+            "never below none"
+        );
+    }
+
+    /// A run fee is the fee share of the hull price, to the nearest credit,
+    /// and saturates at the most credits a balance holds.
+    #[test]
+    fn a_job_fee_is_the_fee_share_of_the_hull_price_to_the_nearest_credit() {
+        let rule = table().stations;
+        assert_eq!(
+            job_fee_cr(&rule, 5_000),
+            100,
+            "an f32 share of 0.02 reads 99.99"
+        );
+        assert_eq!(job_fee_cr(&rule, 149), 3);
+        assert_eq!(job_fee_cr(&rule, 0), 0);
+        assert_eq!(job_fee_cr(&rule, u64::MAX), u32::MAX);
+    }
+
+    /// Every station economy number is a fault the lint and the merge name
+    /// when it is out of range, and an unkept factor under the glut factor
+    /// is one too.
+    #[test]
+    fn an_out_of_range_station_rule_and_an_unkept_factor_under_glut_are_refused() {
+        let mut table = table();
+        table.scarcity.unkept = factor(0.85, 0.8);
+        table.stations.fee_share_per_run = 1.5;
+        table.stations.patrol_shift_seconds = 0.0;
+        table.stations.settle_step_seconds = -1.0;
+        table.stations.mine_seconds = f32::NAN;
+        table.stations.unload_seconds = f32::INFINITY;
+        table.stations.worker_cruise_mps = 0.0;
+        table.stations.unkept_target = 0;
+        let faults = price_table_faults(&table);
+        let expected = [
+            "sits under the glut factor",
+            "job fee share",
+            "patrol shift",
+            "settle step",
+            "mine time",
+            "unload time",
+            "worker cruise",
+            "unkept target",
+        ];
+        assert_eq!(faults.len(), expected.len(), "{faults:?}");
+        for (fault, words) in faults.iter().zip(expected) {
+            assert!(fault.contains(words), "{fault} does not name {words}");
+        }
     }
 
     /// A recovery or either offer window of zero, below zero or not a number

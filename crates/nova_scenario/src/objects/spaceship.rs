@@ -743,6 +743,18 @@ impl FrozenShip {
         &self.state.inventory
     }
 
+    /// The hold and the balance the ship froze with, to change: an owned
+    /// station's ledger settles them while the station stands frozen.
+    pub fn books_mut(&mut self) -> (&mut ShipInventory, &mut u32) {
+        (&mut self.state.inventory, &mut self.credits)
+    }
+
+    /// The balance the ship froze with.
+    #[must_use]
+    pub fn credits(&self) -> u32 {
+        self.credits
+    }
+
     /// The design the ship froze with.
     #[must_use]
     pub fn design(&self) -> &ShipDesignSource {

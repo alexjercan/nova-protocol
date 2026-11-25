@@ -251,7 +251,9 @@ fn record_the_trade(
         panic!("station trade sandbox: a trade step names a settled station");
     };
     let stock_delta = match &event.trade {
-        WorkerTradeType::Loaded { item, .. } | WorkerTradeType::Sold { item, .. } => {
+        WorkerTradeType::Loaded { item, .. }
+        | WorkerTradeType::Sold { item, .. }
+        | WorkerTradeType::Bought { item, .. } => {
             i64::from(hold.count(item)) - i64::from(was_hold.count(item))
         }
         WorkerTradeType::Paid { .. } => 0,
@@ -722,6 +724,11 @@ fn draw_the_trader(
                 count,
                 price_cr,
             } => format!("sold {count} {item} for {price_cr} cr"),
+            WorkerTradeType::Bought {
+                item,
+                count,
+                price_cr,
+            } => format!("bought {count} {item} for {price_cr} cr"),
             WorkerTradeType::Paid { credits_cr } => format!("paid {credits_cr} cr home"),
         };
         panel.line(step);
@@ -804,6 +811,9 @@ mod smoke {
                     );
                     sold += count;
                     earned += price_cr;
+                }
+                WorkerTradeType::Bought { .. } => {
+                    panic!("a living station's trader buys nothing: {seen:?}")
                 }
                 WorkerTradeType::Paid { credits_cr } => {
                     assert_eq!(seen.station, watched.home, "a hand-in is at home: {seen:?}");

@@ -690,11 +690,13 @@ relation model, the HUD and the Map read it as the player's side, and its
 name no longer carries the civilization's. The price goes to the
 civilization, so the station keeps its balance, stock and services. An owned
 station admits the player whatever the player's side (see "Who lets a dock
-in"), and sells its hold to the player at bid (`TradePriceType::Owned` in
-`plan_item_trade`); storage
-withdraw was already free. Its services still price at ask, its credits are
-its trading float (Take does not reach them), and it earns nothing: no
-income rule exists. Ownership has one source of truth: the live marker, and `FrozenStation.owned`
+in"), and its hold is the player's: a trade with it is free on both sides
+(`TradePriceType::Owned` in `plan_item_trade`) and a station recipe crafted
+there pays no fee (`CraftStationAt::owned`); storage withdraw was already
+free. Its other services still price at ask. Its credits and its line are
+the station's books (`StationLedgers` in `nova_world_base::station_ledger`):
+the player moves credits in and out with `StationLedgerCommand::Transfer`,
+and its workers' run fees come out of them. Ownership has one source of truth: the live marker, and `FrozenStation.owned`
 in the frozen record a retire or a save writes and a thaw reads back. The side
 and the name freeze with the hull (`FrozenShip`) and the body (`FrozenBody`)
 as every ship's do; the side alone cannot mark ownership, since a generated

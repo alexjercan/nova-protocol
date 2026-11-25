@@ -361,8 +361,8 @@ scenario places and a derelict are not for sale.
 | the price | twice what the station is worth at ask: every live section's [build recipe](../sections/#build-recipe), every stack of its hold at the item's ask, rounded up per lot, and its credits. Your storage there is already yours and is not priced |
 | the credits | the ship pays the price to the civilization. The station keeps its own credits, stock and services |
 | refusals | in this order: not docked, not for sale, already yours, not an ally, too few credits |
-| what becomes yours | the station leaves its civilization: it takes the Player side, so its guns fire on your foes, and it is named `Owned station`. It admits you whatever your side. Its hold sells to you at the item's bid, rounded up per lot; storage withdraw stays free. Its services still price at ask, and Take does not reach its credits |
-| what stays | the station keeps its stock, credits, services and the hulls it sells. It earns no income yet, and you cannot set its stock targets yet |
+| what becomes yours | the station leaves its civilization: it takes the Player side, so its guns fire on your foes, and it is named `Owned station`. It admits you whatever your side. Its hold is yours: a trade with it is free on both sides, and a station recipe crafted there pays no fee. Storage withdraw stays free. Its other services still price at ask. Its credits move only by a transfer, see [Owned station books](#owned-station-books) |
+| what stays | the station keeps its stock, credits, services and the hulls it sells. It opens its books with its market's target as its KEEP list |
 | the Map | the chart holds it as yours: the chart view shows `OWNED STATION` in the ally colour |
 | sectors and saves | the station stays yours, on your side and under its new name, when its sector retires and thaws, and the world save keeps it so |
 | events | `OnStationBought` and one `OnCreditsChanged` for your ship with `cause: StationBuy`, see [Hold events](../events/#hold-events) |
@@ -372,6 +372,29 @@ Ally civilization's generated station, buys it through the pane and sees it take
 Player side and the owned name, leaves its sector and comes back, saves and
 Loads, and finds it still the player's, on the chart and the Map too. An
 Enemy-flagged ship, which its Player side would refuse, is admitted.
+
+## Owned station books
+
+A station you own keeps books: a ledger saved with the world. Nothing on the
+books ticks per frame. The books settle when they are read, when the
+station's sector thaws, and once per `stations.settle_step_seconds` of play
+while the station is live, in whole steps; a part step waits for the next
+settle. See [Prices](../prices/#the-pricetable-item) for every number below.
+
+| rule | what happens |
+|---|---|
+| opening | the books open when the station turns yours, at the play clock, with its market's target as KEEP, no MAKE line and no worker |
+| stock | the station does not restock and gains no credits on a thaw. Its stock and balance move only by its line, its workers and you |
+| MAKE | a list of station recipes run one batch at a time, in turn, from the hold, for free. A recipe whose inputs or output room the hold lacks is passed over; idle time is not banked |
+| KEEP | a count per item. A trader loads what the hold holds over KEEP and, at its market, buys the KEEP shortfall with the station's credits |
+| workers | only a worker the books name flies for an owned station. Each run costs `fee_share_per_run` times the worker's hull price, paid from the station's balance when the run starts. A short balance holds the worker docked until the balance covers the fee. With Repeat off a worker stops after one run. There are no wages and no debt |
+| frozen | while the sector is frozen, the books count each worker's runs by a timetable: a miner's two legs at `worker_cruise_mps`, `mine_seconds` and `unload_seconds`, a trader's two legs and a stay at each end, a patrol's shift. A miner brings each load home; a trader sells the surplus at the market it last used and buys the KEEP shortfall there |
+| thaw | a run still in flight at the thaw ends at once with its yield, and the worker flies live from there |
+| transfer | you move credits between your ship and the station from anywhere, in either direction. A transfer larger than the paying balance is refused whole |
+| loss | a destroyed station closes its books; a destroyed worker leaves them |
+
+The proofs are `system_station_ledger_fee`, `system_station_ledger_keep` and
+the playable `owned_station_ledger_sandbox`.
 
 ## Spawning one
 

@@ -45,7 +45,11 @@
 //! their offers as posted, whose item ids pass the same check, the
 //! [`StationVisits`]: each ship's next visit ordinal and pending visit,
 //! refused when it names no saved ship or station or is stamped ahead of the
-//! clock, the [`WorldClock`], the play time every frozen body's stamp and every
+//! clock, the [`StationLedgers`]: the books of each station the player owns,
+//! refused when a ledger names no saved owned station, an owned station has
+//! none, a worker on the books is no saved ship assigned there, an item or a
+//! recipe is not in the catalog, or a stamp is ahead of the clock, the
+//! [`WorldClock`], the play time every frozen body's stamp and every
 //! posting reads against, the player's [`CivilizationStances`], refused when
 //! a stamp is ahead of that clock, and the role goal's [`GoalRecord`],
 //! refused when it pays more steps than the role's goal has or a step is
@@ -77,6 +81,8 @@ use nova_ship::prelude::{
 };
 use nova_world::prelude::{FrozenBody, FrozenBodyType, FrozenSectors, SectorCoord, WorldClock};
 use serde::{Deserialize, Serialize};
+
+use crate::station_ledger::StationLedgers;
 
 mod controls;
 mod session;
@@ -322,6 +328,8 @@ pub struct WorldSaveState {
     pub postings: JobPostings,
     /// Every ship's next station-visit ordinal and its pending visit.
     pub station_visits: StationVisits,
+    /// The books of every station the player owns.
+    pub ledgers: StationLedgers,
     /// The play-time clock: the seconds of unpaused, armed play the world
     /// has seen. Every frozen body's `frozen_at`, every posting's stamp and
     /// every visit's bind reads against it.
@@ -684,6 +692,8 @@ fn read_state(
         .validate(state.clock.play_seconds)
         .and_then(|()| check_saved_visits(&state))
         .and_then(|()| check_saved_assignments(&state))
+        .and_then(|()| check_saved_ledgers(&state))
+        .and_then(|()| check_saved_ledger_catalogs(&state, items, recipes))
         .and_then(|()| check_saved_markets(&state, profiles))
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     state
@@ -958,6 +968,109 @@ pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), Stri
             return Err(format!(
                 "the worker '{worker}' works for '{}', which is no saved station",
                 assignment.station
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Every saved ledger books a saved owned station and every saved owned
+/// station has one; every worker on a ledger is a saved ship assigned to
+/// that station; no ledger stamp is ahead of the clock or past finite.
+pub(crate) fn check_saved_ledgers(state: &WorldSaveState) -> Result<(), String> {
+    let mut owned = BTreeSet::new();
+    let mut assigned = BTreeMap::new();
+    for body in state
+        .sectors
+        .iter()
+        .flat_map(|(_, record)| record.each_body())
+    {
+        match body.body() {
+            FrozenBodyType::Station(station, _) if station.owned() => {
+                owned.extend(body.id().map(str::to_string));
+            }
+            FrozenBodyType::Ship(ship) => {
+                if let (Some(id), Some(assignment)) = (body.id(), ship.assignment()) {
+                    assigned.insert(id.to_string(), assignment.station.to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    let now = state.clock.play_seconds;
+    for (station, ledger) in state.ledgers.iter() {
+        let station = station.to_string();
+        if !owned.remove(&station) {
+            return Err(format!(
+                "the ledger of '{station}' books no saved station the player owns"
+            ));
+        }
+        if !(ledger.settled_at.is_finite() && ledger.settled_at <= now) {
+            return Err(format!(
+                "the ledger of '{station}' is settled to {} s, past the clock's {now} s",
+                ledger.settled_at
+            ));
+        }
+        for (worker, record) in &ledger.workers {
+            if assigned.get(&worker.to_string()) != Some(&station) {
+                return Err(format!(
+                    "the ledger of '{station}' books the worker '{worker}', which is no saved \
+                     ship assigned to it"
+                ));
+            }
+            if record.busy_until.is_some_and(|until| !until.is_finite())
+                || record
+                    .run
+                    .as_ref()
+                    .is_some_and(|run| !(run.seconds.is_finite() && run.seconds >= 0.0))
+            {
+                return Err(format!(
+                    "the ledger of '{station}' times the worker '{worker}' by no finite clock"
+                ));
+            }
+        }
+    }
+    if let Some(station) = owned.into_iter().next() {
+        return Err(format!(
+            "the station '{station}' is the player's but has no ledger"
+        ));
+    }
+    Ok(())
+}
+
+/// Every item a saved ledger keeps or remembers a market by, and every
+/// recipe its line makes, is in the loaded catalogs.
+fn check_saved_ledger_catalogs(
+    state: &WorldSaveState,
+    items: &GameItems,
+    recipes: &GameRecipes,
+) -> Result<(), String> {
+    for (station, ledger) in state.ledgers.iter() {
+        let remembered = ledger
+            .markets
+            .values()
+            .flat_map(|memory| memory.stock.keys().chain(memory.market.target.keys()));
+        let mined = ledger.workers.values().filter_map(|record| {
+            match record.run.as_ref().map(|run| &run.work) {
+                Some(crate::station_ledger::AbstractWorkType::Mine { ore, .. }) => Some(ore),
+                _ => None,
+            }
+        });
+        if let Some(item) = ledger
+            .keep
+            .keys()
+            .chain(remembered)
+            .chain(mined)
+            .find(|item| items.get(item).is_none())
+        {
+            return Err(format!(
+                "the ledger of '{station}' names the item '{item}', which is not in the catalog"
+            ));
+        }
+        if let Some(recipe) = ledger.make.iter().find(|id| recipes.get(id).is_none()) {
+            return Err(format!(
+                "the ledger of '{station}' makes the recipe '{recipe}', which is not in the \
+                 catalog"
             ));
         }
     }

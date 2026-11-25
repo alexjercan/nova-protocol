@@ -226,11 +226,19 @@ pub(crate) struct CraftSite {
     hold: ShipInventory,
     /// The ship's balance.
     own_cr: u32,
-    /// The advancement of the living station that offers Craft the ship is
-    /// docked at; `None` when it is docked at none.
-    station: Option<f32>,
+    /// The living station that offers Craft the ship is docked at; `None`
+    /// when it is docked at none.
+    station: Option<CraftStationAt>,
     /// A craft job runs.
     running: bool,
+}
+
+impl CraftSite {
+    /// The ship is docked at a station the player owns: its recipes take no
+    /// fee.
+    fn owned(&self) -> bool {
+        self.station.is_some_and(|at| at.owned)
+    }
 }
 
 /// One tile as drawn.
@@ -282,7 +290,7 @@ pub(crate) struct CraftBatchView {
 /// recipe the docked Craft station is below the advancement of, which is
 /// hidden. Undocked, a station recipe shows muted.
 fn shown_at(recipe: &RecipeDesign, site: &CraftSite) -> bool {
-    site.station.is_none() || recipe.site.runs_at(site.station)
+    site.station.is_none() || recipe.site.runs_at(site.station.map(|at| at.advancement))
 }
 
 /// The categories, in filter order, the outputs of the `recipes` shown at
@@ -373,7 +381,7 @@ fn card_view(
             }
         })
         .collect();
-    let fee_cr = u64::from(recipe.site.fee_cr()) * times;
+    let fee_cr = u64::from(recipe.site.fee_at(site.owned())) * times;
     if fee_cr > 0 {
         rows.push(CraftCardRow {
             name: "Fee".to_string(),
@@ -442,9 +450,7 @@ fn player_site(
         CraftSite {
             hold: repairs.map_or_else(|| hold.clone(), |repairs| repairs.free_hold(hold)),
             own_cr: credits.0,
-            station: stations
-                .docked_at(ship, docked)
-                .map(|(_, advancement)| advancement),
+            station: stations.docked_at(ship, docked).map(|(_, at)| at),
             running: craft.is_some(),
         },
     ))
@@ -792,7 +798,7 @@ pub(crate) fn update_craft_view(
         .as_ref()
         .map(|selected| recipes.design(selected));
     runtime.max_batches = picked.map_or(1, |recipe| {
-        craft_batches_max(recipe, &site.hold, site.own_cr).max(1)
+        craft_batches_max(recipe, site.owned(), &site.hold, site.own_cr).max(1)
     });
     runtime.batches = runtime.batches.clamp(1, runtime.max_batches);
 

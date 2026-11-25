@@ -37,10 +37,11 @@
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
-    plan_craft_batch, station_offers, CraftRefusalType, CraftSiteType, CraftStationSite,
-    CreditChangeCauseType, DerelictShipMarker, GameItems, GameRecipes, RecipeDesign,
-    RecipeDesignId, ShipCredits, ShipInventory, ShipInventoryReports, SpaceshipRootMarker,
-    StationAdvancement, StationMarker, StationServiceType, StationServices,
+    plan_craft_batch, station_offers, CraftRefusalType, CraftSiteType, CraftStationAt,
+    CraftStationSite, CreditChangeCauseType, DerelictShipMarker, GameItems, GameRecipes,
+    OwnedStationMarker, RecipeDesign, RecipeDesignId, ShipCredits, ShipInventory,
+    ShipInventoryReports, SpaceshipRootMarker, StationAdvancement, StationMarker,
+    StationServiceType, StationServices,
 };
 
 use super::prelude::{DockedShip, DockingConnection, ShipRepairJobs};
@@ -106,30 +107,41 @@ pub struct CraftStations<'w, 's> {
             &'static StationServices,
             Option<&'static StationAdvancement>,
             Has<DerelictShipMarker>,
+            Has<OwnedStationMarker>,
         ),
         With<StationMarker>,
     >,
 }
 
 impl CraftStations<'_, '_> {
-    /// The station `ship` is docked at, with its advancement, when it is a
-    /// living station that offers Craft. `docked` is the ship's
+    /// The station `ship` is docked at, with its advancement and whether the
+    /// player owns it, when it is a living station that offers Craft. `docked` is the ship's
     /// [`DockedShip`].
     ///
     /// # Panics
     ///
     /// When that station carries no [`StationAdvancement`]: every station
     /// root spawns and thaws with one.
-    pub fn docked_at(&self, ship: Entity, docked: Option<&DockedShip>) -> Option<(Entity, f32)> {
+    pub fn docked_at(
+        &self,
+        ship: Entity,
+        docked: Option<&DockedShip>,
+    ) -> Option<(Entity, CraftStationAt)> {
         let partner = self.partner(ship, docked?)?;
-        let (services, advancement, derelict) = self.stations.get(partner).ok()?;
+        let (services, advancement, derelict, owned) = self.stations.get(partner).ok()?;
         if !station_offers(Some(services), derelict, StationServiceType::Craft) {
             return None;
         }
         let Some(advancement) = advancement else {
             panic!("station {partner:?} offers Craft but carries no StationAdvancement");
         };
-        Some((partner, advancement.0))
+        Some((
+            partner,
+            CraftStationAt {
+                advancement: advancement.0,
+                owned,
+            },
+        ))
     }
 
     /// Whether `ship` is docked at a station that does not offer Craft now:
@@ -140,7 +152,7 @@ impl CraftStations<'_, '_> {
         docked
             .and_then(|docked| self.partner(ship, docked))
             .and_then(|partner| self.stations.get(partner).ok())
-            .is_some_and(|(services, _, derelict)| {
+            .is_some_and(|(services, _, derelict, _)| {
                 !station_offers(Some(services), derelict, StationServiceType::Craft)
             })
     }
@@ -271,9 +283,10 @@ pub fn advance_ship_craft_jobs(
                 Some(repairs) => repairs.free_hold(&hold),
                 None => hold.clone(),
             };
-            let site = station.and_then(|(station, advancement)| {
+            let site = station.and_then(|(station, at)| {
                 q_station.get(station).ok().map(|(cr, _)| CraftStationSite {
-                    advancement,
+                    advancement: at.advancement,
+                    owned: at.owned,
                     credits: cr.0,
                 })
             });

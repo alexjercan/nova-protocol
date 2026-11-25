@@ -10,7 +10,13 @@
 //! on the hold landing. A neutralized or derelict hull keeps its
 //! [`TraderMarket`] for the stance graph (`stance`) but trades no more, so
 //! what the player looted stays looted: the restock skips it. A station
-//! worker's hold is its station's cargo, so the restock skips it as well.
+//! worker's hold is its station's cargo, so the restock skips it as well. A
+//! station the player owns restocks only through its workers and its
+//! ledger (`station_ledger`), so the restock skips it too. A living
+//! station's stock of an item it keeps none of drifts out at the rate
+//! [`StationEconomyRule::unkept_target`] gives
+//! (`nova_gameplay::market::unkept_drift_count`), so the ore a trade run
+//! sold there sells on and the market buys again.
 //!
 //! A generated station's credits catch up the same way:
 //! [`refill_thawed_station_credits`] moves a living one's balance up toward
@@ -23,10 +29,12 @@
 
 use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
+#[cfg(doc)]
+use nova_gameplay::prelude::StationEconomyRule;
 use nova_gameplay::prelude::{
-    restocked_count, restocked_credits, DerelictShipMarker, GameItems, GamePriceTable,
-    NeutralizedMarker, OwnedStationMarker, ShipCredits, ShipInventory, StationAdvancement,
-    StationAssignment, StationMarker, TraderMarket,
+    restocked_count, restocked_credits, unkept_drift_count, DerelictShipMarker, GameItems,
+    GamePriceTable, ItemDesignId, NeutralizedMarker, OwnedStationMarker, ShipCredits,
+    ShipInventory, StationAdvancement, StationAssignment, StationMarker, TraderMarket,
 };
 use nova_world::prelude::ThawedAfter;
 
@@ -39,6 +47,8 @@ use crate::station_layout::station_start_credits;
 /// aboard trades, and a looted hold that refilled on every thaw would be
 /// unlimited loot. A station worker is skipped too: its hold carries its
 /// station's goods, and a refill would hand the station goods from nothing.
+/// So is a station the player owns: its workers restock it. A station's
+/// stock of each item its target keeps none of drifts out toward none.
 pub(crate) fn restock_thawed_traders(
     items: Res<GameItems>,
     table: Res<GamePriceTable>,
@@ -49,16 +59,18 @@ pub(crate) fn restock_thawed_traders(
             &ThawedAfter,
             &TraderMarket,
             &mut ShipInventory,
+            Has<StationMarker>,
         ),
         (
             Added<ShipInventory>,
             Without<NeutralizedMarker>,
             Without<DerelictShipMarker>,
             Without<StationAssignment>,
+            Without<OwnedStationMarker>,
         ),
     >,
 ) {
-    for (entity, name, thawed, market, mut hold) in &mut traders {
+    for (entity, name, thawed, market, mut hold, station) in &mut traders {
         let elapsed = thawed.play_seconds;
         let label = name.map_or_else(|| format!("{entity:?}"), |name| name.to_string());
         for (item, target) in &market.target {
@@ -79,6 +91,28 @@ pub(crate) fn restock_thawed_traders(
                 hold.remove(item, held - wanted);
                 info!(
                     "restock: '{label}' stood frozen {elapsed:.1} s, {item} {held} -> {wanted} of {target}"
+                );
+            }
+        }
+        if !station {
+            continue;
+        }
+        let unkept: Vec<(ItemDesignId, u32)> = hold
+            .stacks()
+            .filter(|(item, _)| market.target.get(*item).is_none_or(|target| *target == 0))
+            .map(|(item, held)| (item.clone(), held))
+            .collect();
+        for (item, held) in unkept {
+            let left = unkept_drift_count(
+                held,
+                table.0.stations.unkept_target,
+                elapsed,
+                table.0.restock,
+            );
+            if left < held {
+                hold.remove(&item, held - left);
+                info!(
+                    "restock: '{label}' stood frozen {elapsed:.1} s, unkept {item} {held} -> {left}"
                 );
             }
         }
@@ -173,7 +207,13 @@ mod tests {
                 escort_offer_seconds: 3_600.0,
             },
             stations: StationEconomyRule {
+                fee_share_per_run: 0.02,
                 patrol_shift_seconds: 3_600.0,
+                settle_step_seconds: 60.0,
+                mine_seconds: 600.0,
+                unload_seconds: 60.0,
+                worker_cruise_mps: 100.0,
+                unkept_target: 1_000_000,
             },
             clusters: Vec::new(),
             roles: Vec::new(),
@@ -229,6 +269,55 @@ mod tests {
             "a neutralized hull stays looted"
         );
         assert_eq!(count(&world, derelict), 0, "a derelict hull stays looted");
+    }
+
+    /// A station the player owns gets no free restock across a thaw; a
+    /// living station's unkept stock drifts out at the unkept target's rate
+    /// while its kept stock recovers, and a trader ship keeps its unkept
+    /// cargo.
+    #[test]
+    fn a_thaw_restocks_no_owned_station_and_drifts_a_living_stations_unkept_stock_out() {
+        let ore = ItemDesignId::from(ItemRoleType::IronOre);
+        let stone = ItemDesignId::from(ItemRoleType::StoneOre);
+        let mut world = world();
+        world
+            .resource_mut::<GamePriceTable>()
+            .0
+            .stations
+            .unkept_target = 50;
+        let items = world.resource::<GameItems>().clone();
+        let stocked = |world: &mut World, station: bool| {
+            let trader = looted_trader(world, &ore);
+            world.entity_mut(trader).insert((
+                ThawedAfter {
+                    play_seconds: f64::from(RECOVERY_SECONDS) * 0.5,
+                },
+                ShipInventory::new(&items, 1_000_000, [(stone.clone(), 40)]),
+            ));
+            if station {
+                world.entity_mut(trader).insert(StationMarker);
+            }
+            trader
+        };
+        let living = stocked(&mut world, true);
+        let owned = stocked(&mut world, true);
+        world.entity_mut(owned).insert(OwnedStationMarker);
+        let ship = stocked(&mut world, false);
+
+        world.run_system_once(restock_thawed_traders).unwrap();
+
+        let count = |trader: Entity, item: &ItemDesignId| {
+            world.get::<ShipInventory>(trader).unwrap().count(item)
+        };
+        assert_eq!(count(living, &ore), 5, "half a recovery, half the target");
+        assert_eq!(
+            count(living, &stone),
+            15,
+            "half a recovery drifts out half the unkept target: 40 - 25"
+        );
+        assert_eq!(count(owned, &ore), 0, "an owned station gets no free ore");
+        assert_eq!(count(owned, &stone), 40, "nor loses its own stock");
+        assert_eq!(count(ship, &stone), 40, "a trader ship keeps its cargo");
     }
 
     /// A generated station at advancement 0 with `balance` credits, thawed

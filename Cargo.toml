@@ -206,6 +206,15 @@ name = "station_trade_sandbox"
 path = "examples/playable/station_trade_sandbox.rs"
 required-features = ["debug"]
 
+# An owned station's books by hand, in a void: its trader waits docked on a
+# short balance, a transfer from the player ship starts the run for one fee,
+# and the trader buys the station's KEEP shortfall at the market. Nothing
+# ends it; under NOVA_AUTOPILOT a smoke walk checks the start.
+[[example]]
+name = "owned_station_ledger_sandbox"
+path = "examples/playable/owned_station_ledger_sandbox.rs"
+required-features = ["debug"]
+
 # Computed prices by hand: New Game on a pinned seed, docked at a living
 # generated station of one cluster type with iron ore in the hold and the
 # Inventory tab open. Nothing ends it; under NOVA_AUTOPILOT a smoke walk sells
@@ -1093,6 +1102,20 @@ required-features = ["debug"]
 [[example]]
 name = "system_station_trade_trip"
 path = "examples/systems/system_station_trade_trip.rs"
+required-features = ["debug"]
+
+# An owned station's trader waits docked while the balance is short of its
+# run fee; a transfer from the player ship 3 km off starts the run for one fee.
+[[example]]
+name = "system_station_ledger_fee"
+path = "examples/systems/system_station_ledger_fee.rs"
+required-features = ["debug"]
+
+# An owned station's loaded trader sells at a market, buys the station's KEEP
+# shortfall there with the station's credits and brings it home.
+[[example]]
+name = "system_station_ledger_keep"
+path = "examples/systems/system_station_ledger_keep.rs"
 required-features = ["debug"]
 
 # An escort hired at a living generated station through the Ship pane: it

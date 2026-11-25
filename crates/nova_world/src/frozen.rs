@@ -205,6 +205,27 @@ impl FrozenSectors {
         retired
     }
 
+    /// The station whose id is `id`, to change, as an owned station's
+    /// ledger settles it while it stands frozen. `None` when no record holds
+    /// it, and when its cell's record is shared: a cell job or a save still
+    /// holds that record, so a change would be lost to the thaw or the save
+    /// it feeds. The caller tries again on a later read.
+    pub fn station_mut(&mut self, id: &str) -> Option<&mut FrozenStation> {
+        let record = self
+            .0
+            .values_mut()
+            .find(|record| record.bodies().iter().any(|body| body.id() == Some(id)))?;
+        let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
+            Arc::get_mut(record)?;
+        bodies
+            .iter_mut()
+            .find(|body| body.id() == Some(id))
+            .and_then(|body| match &mut body.body {
+                FrozenBodyType::Station(station, _) => Some(station.as_mut()),
+                _ => None,
+            })
+    }
+
     /// Drop every record. Returns how many cells held one.
     pub(crate) fn clear(&mut self) -> usize {
         let cells = self.0.len();

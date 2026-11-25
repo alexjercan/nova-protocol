@@ -25,12 +25,12 @@ use nova_gameplay::prelude::{
     GoalLine, GoalProgress, GoalRecord, GoalStep, Health, ImpactSparkMarker, ImpactSparkPlugin,
     ImpactSparks, IntegrityDestroyMarker, ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType,
     Job, JobField, JobId, JobMixType, JobPostings, JobSpawns, JobType, Jobs, NeutralizedMarker,
-    PlayerFleetMarker, PlayerSpaceshipMarker, PointRotationOutput, ProjectileDamage,
-    ProjectileOwner, RailgunSlugProjectileMarker, RoundRake, SavedBodyRef, SavedLifetime,
-    SavedOwner, SavedSectionRef, SavedTargetRef, SectionMarker, ShipCredits, ShipInventory,
-    SpaceshipRootMarker, StanceType, StationServiceType, StationSummary, StationVisits, TempEntity,
-    TorpedoProjectileMarker, TradeProfileDesign, TraderMarket, TurretBulletProjectileMarker,
-    Waypoint, WaypointTargetType,
+    OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PointRotationOutput,
+    ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker, RoundRake, SavedBodyRef,
+    SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef, SectionMarker, ShipCredits,
+    ShipInventory, SpaceshipRootMarker, StanceType, StationServiceType, StationSummary,
+    StationVisits, TempEntity, TorpedoProjectileMarker, TradeProfileDesign, TraderMarket,
+    TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
     freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station,
@@ -270,6 +270,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         jobs: Jobs::default(),
         postings: JobPostings::default(),
         station_visits: StationVisits::default(),
+        ledgers: crate::StationLedgers::default(),
         clock: WorldClock::default(),
         stances: CivilizationStances::default(),
         goal: GoalRecord::default(),
@@ -5509,6 +5510,143 @@ fn a_save_over_a_physics_transient_with_no_record_fails_and_keeps_the_last_save(
 /// A saved world whose player hold weighs more than its capacity, or whose
 /// ledger holds a canister over the canister cap, is refused on open with
 /// the holder and both masses; the same holds within their caps open.
+/// The books of a station the player owns are written with the world and
+/// come back on a Load. A ledger whose station the save lacks, an owned
+/// station without a ledger, a ledger that keeps an item the catalog lacks
+/// and one settled ahead of the clock are saves the Load refuses.
+#[test]
+fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is_refused() {
+    use crate::{StationLedger, StationLedgers};
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Books").unwrap();
+    drop(lock);
+    let east = SectorCoord::new(1, 0, 0);
+    let station_id = GeneratedBodyId::new(east, "cluster_1_0_0_station", 0);
+    let owned_station = |owned: bool| {
+        let mut world = World::new();
+        let station = world
+            .spawn((
+                spaceship_scenario_object(SpaceshipConfig::default()),
+                ShipInventory::new(&items(), 10_000, []),
+                DamageMarks::default(),
+                RcsBudget::default(),
+                StationMarker,
+                StationPost::Fixed {
+                    position: Vec3::ZERO,
+                },
+                StationServices(vec![StationServiceType::Storage]),
+                StationBuilds(Vec::new()),
+                StationAdvancement(0.0),
+                StationKeptPort("port".to_string()),
+                StationPdcReserve::full(),
+                StationStorage::default(),
+            ))
+            .id();
+        if owned {
+            world.entity_mut(station).insert(OwnedStationMarker);
+        }
+        let frozen = freeze_station(&world, station).expect("a bare station is settled");
+        ledger_holding(
+            east,
+            Some(&station_id.to_string()),
+            &FrozenBodyType::Station(Box::new(frozen), Vec::new()),
+        )
+    };
+    let books = |item: ItemDesignId, settled_at: f64| {
+        let mut ledgers = StationLedgers::default();
+        let mut ledger = StationLedger::open(settled_at, BTreeMap::from([(item, 3)]));
+        ledger.make = vec![FIXTURE_RECIPE.into()];
+        ledgers.open(station_id.clone(), ledger);
+        ledgers
+    };
+    let saved = |generation: u64, sectors: FrozenSectors, ledgers: StationLedgers| WorldSaveState {
+        sectors,
+        ledgers,
+        clock: WorldClock {
+            play_seconds: 100.0,
+        },
+        ..state(generation, 750)
+    };
+    let open = || {
+        open_world(
+            root.path(),
+            "books",
+            &catalog(7),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &profiles(),
+            &recipes(),
+            &GameConsumables::default(),
+            &GameEncounters::default(),
+        )
+        .map(|_| ())
+    };
+    let iron = ItemDesignId::from(ItemRoleType::IronOre);
+
+    let kept = books(iron.clone(), 40.0);
+    write_world(
+        &folder,
+        &header("Books", 1),
+        &saved(1, owned_station(true), kept.clone()),
+    )
+    .unwrap();
+    let (_, lock, _, state) = open_world(
+        root.path(),
+        "books",
+        &catalog(7),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+    )
+    .expect("an owned station with its books opens");
+    drop(lock);
+    assert_eq!(state.ledgers, kept, "the books come back as written");
+
+    let cases = [
+        (
+            saved(2, FrozenSectors::default(), kept.clone()),
+            format!("the ledger of '{station_id}' books no saved station the player owns"),
+        ),
+        (
+            saved(3, owned_station(false), kept.clone()),
+            format!("the ledger of '{station_id}' books no saved station the player owns"),
+        ),
+        (
+            saved(4, owned_station(true), StationLedgers::default()),
+            format!("the station '{station_id}' is the player's but has no ledger"),
+        ),
+        (
+            saved(5, owned_station(true), books("lost_item".into(), 40.0)),
+            format!(
+                "the ledger of '{station_id}' names the item 'lost_item', which is not in the \
+                 catalog"
+            ),
+        ),
+        (
+            saved(6, owned_station(true), books(iron.clone(), 150.0)),
+            format!("the ledger of '{station_id}' is settled to 150 s, past the clock's 100 s"),
+        ),
+    ];
+    for (state, expected) in cases {
+        let generation = state.generation;
+        write_world(&folder, &header("Books", generation), &state).unwrap();
+        assert_eq!(
+            open(),
+            Err(WorldRefusal::Unreadable(format!(
+                "state.{generation}.ron: {expected}"
+            ))),
+            "case at generation {generation}"
+        );
+    }
+}
+
 #[test]
 fn a_world_whose_saved_stock_is_over_its_hold_canister_or_storage_cap_is_refused_on_open() {
     let root = tempfile::tempdir().unwrap();

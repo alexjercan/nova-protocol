@@ -951,7 +951,8 @@ pub enum ItemTradeRefusalType {
     /// A quantity of zero.
     ZeroQuantity,
     /// A Sell of a quantity whose share of a price lot earns no credit,
-    /// see [`ItemPrice::sell_cr`]: the items never move for nothing.
+    /// see [`ItemPrice::sell_cr`]: the items never move for nothing, except
+    /// into a station the player owns ([`TradePriceType::Owned`]).
     ZeroCredits,
     /// The seller carries fewer than the quantity.
     Short {
@@ -979,27 +980,21 @@ pub enum TradePriceType {
     /// the bid. The reference price ([`ItemDesign::reference_price`]), or a
     /// generated trader's computed one ([`price`](crate::market::price)).
     Market(ItemPrice),
-    /// A station the player owns: its stock is the player's, so a Buy pays
-    /// the bid as a Sell earns it, and no spread is taken from the owner.
-    Owned(ItemPrice),
+    /// A station the player owns: its stock is the player's, so a Buy takes
+    /// it and a Sell stores it for no credits either way.
+    Owned,
 }
 
 /// The credits a `trade` of `quantity` moves at `prices`: a Buy pays the
-/// ask, or the bid at a station the player owns ([`TradePriceType::Owned`]),
-/// rounded up by [`ItemPrice::buy_cr`]; a Sell earns the bid, rounded down by
-/// [`ItemPrice::sell_cr`]. [`plan_item_trade`] charges it, and a form shows
-/// it before the plan passes.
+/// ask, rounded up by [`ItemPrice::buy_cr`]; a Sell earns the bid, rounded
+/// down by [`ItemPrice::sell_cr`]. Nothing either way at a station the
+/// player owns ([`TradePriceType::Owned`]). [`plan_item_trade`] charges it,
+/// and a form shows it before the plan passes.
 pub fn trade_price_cr(trade: ItemTradeType, prices: TradePriceType, quantity: u32) -> u64 {
     match (trade, prices) {
         (ItemTradeType::Buy, TradePriceType::Market(price)) => price.buy_cr(quantity),
-        (ItemTradeType::Buy, TradePriceType::Owned(price)) => ItemPrice {
-            ask_cr: price.bid_cr,
-            ..price
-        }
-        .buy_cr(quantity),
-        (ItemTradeType::Sell, TradePriceType::Market(price) | TradePriceType::Owned(price)) => {
-            price.sell_cr(quantity)
-        }
+        (ItemTradeType::Sell, TradePriceType::Market(price)) => price.sell_cr(quantity),
+        (_, TradePriceType::Owned) => 0,
     }
 }
 
@@ -1010,10 +1005,10 @@ pub fn trade_price_cr(trade: ItemTradeType, prices: TradePriceType, quantity: u3
 /// carries [`LootableShipMarker`], or it is a station that offers no Trade.
 /// `lawful` is true while the partner is a lawful station: it trades no
 /// contraband item either way ([`market_deals_in`]), whatever the quantity.
-/// A Buy moves items from the partner to the player at the ask, or at the
-/// bid from a station the player owns ([`TradePriceType::Owned`]), rounded
-/// up by [`ItemPrice::buy_cr`]; a Sell moves them from the player to the
-/// partner at the bid, rounded down by [`ItemPrice::sell_cr`]. The whole
+/// A Buy moves items from the partner to the player at the ask, rounded up
+/// by [`ItemPrice::buy_cr`]; a Sell moves them from the player to the
+/// partner at the bid, rounded down by [`ItemPrice::sell_cr`]. Either moves
+/// for no credits at a station the player owns ([`TradePriceType::Owned`]). The whole
 /// quantity trades at the one lot price. Checks run in
 /// [`ItemTradeRefusalType`] order, and a refusal changes nothing. `item`
 /// resolves in `items`.
@@ -1047,7 +1042,7 @@ pub fn plan_item_trade(
         ItemTradeType::Buy => (partner, own, own_cr, partner_cr),
         ItemTradeType::Sell => (own, partner, partner_cr, own_cr),
     };
-    if trade == ItemTradeType::Sell && price == 0 {
+    if trade == ItemTradeType::Sell && price == 0 && prices != TradePriceType::Owned {
         return Err(ItemTradeRefusalType::ZeroCredits);
     }
     let held = seller.count(item);
@@ -2542,16 +2537,17 @@ mod transfer_tests {
         };
         let traded = |trade, prices, quantity| plan(trade, prices, quantity).map(|t| t.price_cr);
         let market = TradePriceType::Market(price);
-        let owned = TradePriceType::Owned(price);
+        let owned = TradePriceType::Owned;
 
         assert_eq!(traded(Buy, market, 1), Ok(1));
         assert_eq!(traded(Buy, market, 100), Ok(10));
         assert_eq!(traded(Buy, market, 2_000), Ok(200));
-        assert_eq!(traded(Buy, owned, 1), Ok(1));
-        assert_eq!(traded(Buy, owned, 150), Ok(11));
         assert_eq!(traded(Sell, market, 15), Ok(1));
         assert_eq!(traded(Sell, market, 150), Ok(10));
-        assert_eq!(traded(Sell, owned, 100), Ok(7));
+        // A station the player owns moves its stock both ways for nothing.
+        assert_eq!(traded(Buy, owned, 150), Ok(0));
+        assert_eq!(traded(Sell, owned, 15), Ok(0));
+        assert_eq!(traded(Sell, owned, 100), Ok(0));
     }
 
     /// A Sell whose share of the lot price rounds down to no credit is
@@ -2642,23 +2638,24 @@ mod transfer_tests {
                 price_cr: 30
             })
         );
-        // A station the player owns sells its stock at bid, not ask.
+        // The owner takes an owned station's stock for nothing, with no
+        // credits aboard.
         assert_eq!(
             plan_item_trade(
                 &items,
                 Buy,
-                Some(TradePriceType::Owned(stone_price)),
+                Some(TradePriceType::Owned),
                 false,
                 &ItemDesignId::from(ItemRoleType::StoneOre),
                 Some(5),
                 &own,
-                100,
+                0,
                 &partner,
                 0,
             ),
             Ok(ItemTrade {
                 count: 5,
-                price_cr: 15
+                price_cr: 0
             })
         );
         // Exact funds and exact room are valid; both balances may reach zero.

@@ -87,6 +87,7 @@ mod start;
 mod station_fleet;
 mod station_hulls;
 mod station_layout;
+mod station_ledger;
 mod station_visits;
 mod waypoint;
 
@@ -146,6 +147,12 @@ pub use crate::{
         StationLayoutRequest, CRAFT_ADVANCEMENT,
     },
     station_fleet::{StationFleetPlugin, StationFleetSystems, TRADE_REACH},
+    station_ledger::{
+        finish_frozen_runs, mine_run, patrol_run, settle_ledger, start_run, trade_run,
+        transfer_credits, AbstractRun, AbstractWorkType, MarketMemory, RunStartType,
+        SettleModeType, SettleReport, SettleWorld, StationLedger, StationLedgerCommand,
+        StationLedgerSystems, StationLedgers, WorkerRecord,
+    },
     station_hulls::station_hulls,
     waypoint::{waypoint_mark, WaypointFault, WaypointPlugin, WaypointSystems},
 };
@@ -172,7 +179,8 @@ pub mod prelude {
         ShipLayoutFailure, ShipLayoutRequest, ShipMiningType, ShipPart, ShipPartExclusionType,
         ShipPartFamilyType, ShipPartFault, ShipPartPack, ShipPartSnapshot, ShipSpareDriveType,
         StanceStanding, StartPreview, StationArchetypeType, StationFleetPlugin,
-        StationFleetSystems, StationLayout,
+        StationFleetSystems, StationLayout, StationLedger, StationLedgerCommand,
+        StationLedgerSystems, StationLedgers, WorkerRecord,
         StationLayoutConstraintType, StationLayoutFailure, StationLayoutRequest, WaypointFault,
         WaypointPlugin, WaypointSystems, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID,
         CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, CRAFT_ADVANCEMENT, FINE_CR, HAIL_CHIP, HAULER_CRUISE,
@@ -284,6 +292,13 @@ impl Plugin for NovaWorldBasePlugin {
                 .after(station_visits::drive_station_visits)
                 .before(jobs::post_station_boards),
         );
+        // After `Retire`, so a station thawed this frame settles on the
+        // frame it lands, and before the fleet, as `StationFleetPlugin`
+        // orders it.
+        app.configure_sets(
+            Update,
+            StationLedgerSystems.after(NovaWorldSystems::Retire),
+        );
         // After the boards and before the held jobs mark their bodies: the
         // `HAIL` chip is off a caller before its accepted job's chip goes on.
         app.configure_sets(
@@ -340,6 +355,7 @@ impl Plugin for NovaWorldBasePlugin {
             Update,
             (
                 chart::clear_chart.in_set(NovaWorldSystems::Cleanup),
+                station_ledger::clear_station_ledgers.in_set(NovaWorldSystems::Cleanup),
                 (
                     (
                         chart::chart_visited_cell.run_if(resource_exists::<CurrentSector>),
@@ -431,7 +447,10 @@ impl Plugin for NovaWorldBasePlugin {
                     .after(goal::track_role_goal)
                     // A save on the frame an encounter fires holds its
                     // bodies beside the record that names them.
-                    .after(EncounterSystems),
+                    .after(EncounterSystems)
+                    // A save on the frame a station turns owned holds the
+                    // books that open for it.
+                    .after(StationLedgerSystems),
             ),
         );
     }

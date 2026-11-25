@@ -598,6 +598,12 @@ impl FrozenStation {
         &self.ship
     }
 
+    /// The hull record, to change: an owned station's ledger settles its
+    /// hold and balance while it stands frozen.
+    pub fn ship_mut(&mut self) -> &mut FrozenShip {
+        &mut self.ship
+    }
+
     /// The store the station froze with.
     pub fn storage(&self) -> &StationStorage {
         &self.storage

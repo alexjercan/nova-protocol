@@ -11,7 +11,9 @@
 //! and stock. The player's storage there was already the player's and is not
 //! priced.
 //!
-//! An owned station earns nothing: no income rule exists.
+//! The station's books open when it turns owned:
+//! `nova_world_base::station_ledger` owns its line, its workers' run fees and
+//! the credit transfers.
 
 use bevy::prelude::Name;
 use nova_gameplay::prelude::{

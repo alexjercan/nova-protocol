@@ -277,7 +277,9 @@ fn record_the_trade(
         panic!("station trade trip: a trade step names a settled station");
     };
     let stock_delta = match &event.trade {
-        WorkerTradeType::Loaded { item, .. } | WorkerTradeType::Sold { item, .. } => {
+        WorkerTradeType::Loaded { item, .. }
+        | WorkerTradeType::Sold { item, .. }
+        | WorkerTradeType::Bought { item, .. } => {
             i64::from(hold.count(item)) - i64::from(was_hold.count(item))
         }
         WorkerTradeType::Paid { .. } => 0,
@@ -292,7 +294,7 @@ fn record_the_trade(
     match seen.trade {
         WorkerTradeType::Sold { .. } => log.sold_at = log.sold_at.or(Some(clock.play_seconds)),
         WorkerTradeType::Paid { .. } => log.paid_at = log.paid_at.or(Some(clock.play_seconds)),
-        WorkerTradeType::Loaded { .. } => {}
+        WorkerTradeType::Loaded { .. } | WorkerTradeType::Bought { .. } => {}
     }
     log.trades.push(seen);
 }

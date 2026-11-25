@@ -2830,7 +2830,13 @@ fn market_table() -> PriceTable {
             escort_offer_seconds: 3_600.0,
         },
         stations: StationEconomyRule {
+            fee_share_per_run: 0.02,
             patrol_shift_seconds: 3_600.0,
+            settle_step_seconds: 60.0,
+            mine_seconds: 600.0,
+            unload_seconds: 60.0,
+            worker_cruise_mps: 100.0,
+            unkept_target: 1_000_000,
         },
         clusters: vec![ClusterPriceRule {
             cluster: ClusterType::PlanetHeavy,

@@ -38,15 +38,15 @@ use nova_world::prelude::{
 
 use super::{
     check_saved_assignments, check_saved_controls, check_saved_encounters, check_saved_fleet,
-    check_saved_ids, check_saved_items, check_saved_markets, check_saved_rcs, check_saved_stock,
-    check_saved_visits,
+    check_saved_ids, check_saved_items, check_saved_ledgers, check_saved_markets, check_saved_rcs,
+    check_saved_stock, check_saved_visits,
     controls::freeze_controls,
     transients::{freeze_transients, hold_resumed_transients},
     write_world, SavedChart, SavedFleet, SavedIdFault, SavedObjective, SavedObjectiveLine,
     SavedObjectiveType, SavedPlayer, WorldFolder, WorldLock, WorldSaveHeader, WorldSaveState,
     WORLD_SAVE_VERSION,
 };
-use crate::NovaLayeredWorld;
+use crate::{station_ledger::StationLedgers, NovaLayeredWorld};
 
 /// How many frames on which virtual time advanced a wanted save waits for
 /// its bodies to settle before it fails. The bound `nova_world` gives a
@@ -257,6 +257,8 @@ pub struct ResumedWorld {
     pub postings: JobPostings,
     /// The ships' station visits the save holds.
     pub station_visits: StationVisits,
+    /// The owned stations' books the save holds.
+    pub ledgers: StationLedgers,
     /// The play-time clock the save holds.
     pub clock: WorldClock,
     /// The player's table of civilization stances the save holds.
@@ -293,6 +295,7 @@ pub fn resume_world(
         jobs,
         postings,
         station_visits,
+        ledgers,
         clock,
         stances,
         goal,
@@ -307,6 +310,7 @@ pub fn resume_world(
         jobs,
         postings,
         station_visits,
+        ledgers,
         clock,
         stances,
         goal,
@@ -367,6 +371,7 @@ pub(crate) fn restore_resumed_world(world: &mut World) {
         jobs,
         postings,
         station_visits,
+        ledgers,
         clock,
         stances,
         goal,
@@ -379,6 +384,7 @@ pub(crate) fn restore_resumed_world(world: &mut World) {
     *world.resource_mut::<Jobs>() = jobs;
     *world.resource_mut::<JobPostings>() = postings;
     *world.resource_mut::<StationVisits>() = station_visits;
+    world.resource_mut::<StationLedgers>().restore(ledgers);
     *world.resource_mut::<WorldClock>() = clock;
     *world.resource_mut::<CivilizationStances>() = stances;
     *world.resource_mut::<GoalRecord>() = goal;
@@ -580,6 +586,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
     let jobs = world.resource::<Jobs>().clone();
     let postings = world.resource::<JobPostings>().clone();
     let station_visits = world.resource::<StationVisits>().clone();
+    let ledgers = world.resource::<StationLedgers>().clone();
     let clock = *world.resource::<WorldClock>();
     let stances = world.resource::<CivilizationStances>().clone();
     let goal = world.resource::<GoalRecord>().clone();
@@ -678,6 +685,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         jobs,
         postings,
         station_visits,
+        ledgers,
         clock,
         stances,
         goal,
@@ -700,6 +708,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| state.station_visits.validate(state.clock.play_seconds))
                 .and_then(|()| check_saved_visits(&state))
                 .and_then(|()| check_saved_assignments(&state))
+                .and_then(|()| check_saved_ledgers(&state))
                 .and_then(|()| state.stances.validate(state.clock.play_seconds))
                 .and_then(|()| state.goal.validate(goal_steps, state.clock.play_seconds))
                 .and_then(|()| {
