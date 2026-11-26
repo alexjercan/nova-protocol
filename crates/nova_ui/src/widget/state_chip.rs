@@ -8,16 +8,12 @@
 use bevy::{platform::collections::HashSet, prelude::*};
 
 use super::{metrics::TEXT, UiText};
-use crate::theme::{ActiveUiTheme, UiColorType};
+use crate::theme::{ActiveUiTheme, ResolvedChipState, ResolvedStateChip};
 
 /// The side of a chip's square pip.
 const PIP_PX: f32 = 6.0;
 /// The gap between the pip and the word.
 const PIP_GAP: f32 = 6.0;
-/// The blur of the glow round a working pip.
-const PIP_GLOW_BLUR: f32 = 4.0;
-/// The alpha of the glow round a working pip.
-const PIP_GLOW_ALPHA: f32 = 0.45;
 
 /// What a [`state_chip`] reports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,22 +31,14 @@ pub enum StateChipType {
 }
 
 impl StateChipType {
-    /// The pip's colour.
-    fn pip(self) -> UiColorType {
+    /// This state's paint in the theme's chip role.
+    fn paint(self, role: &ResolvedStateChip) -> &ResolvedChipState {
         match self {
-            Self::Working => UiColorType::Text,
-            Self::Waiting => UiColorType::Accent,
-            Self::Fault => UiColorType::Danger,
-            Self::Nav => UiColorType::Nav,
-            Self::Off => UiColorType::TextMuted,
-        }
-    }
-
-    /// The word's colour.
-    fn word(self) -> UiColorType {
-        match self {
-            Self::Off => UiColorType::TextSecondary,
-            _ => UiColorType::TextBody,
+            Self::Working => &role.working,
+            Self::Waiting => &role.waiting,
+            Self::Fault => &role.fault,
+            Self::Nav => &role.nav,
+            Self::Off => &role.off,
         }
     }
 }
@@ -107,13 +95,13 @@ pub fn state_chip(word: &str, state: StateChipType) -> impl Bundle {
 }
 
 /// Paint chips on a theme change and whenever their state is written: the
-/// pip's colour and, on a working pip, its glow; the word's colour.
+/// pip's colour, corner and glow, and the word's colour.
 pub(super) fn reconcile_state_chips(
     theme: Res<ActiveUiTheme>,
     mut commands: Commands,
     q_chip: Query<(Entity, &StateChip, &Children)>,
     changed: Query<Entity, Changed<StateChip>>,
-    mut q_pip: Query<&mut BackgroundColor, With<StateChipPip>>,
+    mut q_pip: Query<(&mut BackgroundColor, &mut Node), With<StateChipPip>>,
     mut q_word: Query<&mut TextColor, With<StateChipLabel>>,
 ) {
     let restyle_all = theme.is_changed();
@@ -125,25 +113,16 @@ pub(super) fn reconcile_state_chips(
         if !restyle_all && !dirty.contains(&entity) {
             continue;
         }
-        let state = chip.0;
+        let role = theme.state_chip();
+        let paint = chip.0.paint(role);
         for &child in children {
-            if let Ok(mut fill) = q_pip.get_mut(child) {
-                *fill = theme.color(state.pip()).into();
-                // `try_`: a chip can go with its screen in the same flush.
-                if state == StateChipType::Working {
-                    commands.entity(child).try_insert(BoxShadow::new(
-                        theme.color_alpha(UiColorType::Text, PIP_GLOW_ALPHA),
-                        Val::ZERO,
-                        Val::ZERO,
-                        Val::ZERO,
-                        px(PIP_GLOW_BLUR),
-                    ));
-                } else {
-                    commands.entity(child).try_remove::<BoxShadow>();
-                }
+            if let Ok((mut fill, mut node)) = q_pip.get_mut(child) {
+                *fill = paint.pip.into();
+                node.border_radius = BorderRadius::all(px(role.pip_radius));
+                super::chrome::set_decor(&mut commands, child, None, paint.pip_shadow.as_ref());
             }
             if let Ok(mut color) = q_word.get_mut(child) {
-                *color = TextColor(theme.color(state.word()));
+                *color = TextColor(paint.word);
             }
         }
     }

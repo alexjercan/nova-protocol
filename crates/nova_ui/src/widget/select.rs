@@ -12,9 +12,9 @@ use bevy::{
 
 use super::{
     metrics::{CONTROL_H, ROW_H, TEXT},
-    popup_row, spawn_popup, ThemedBorder, ThemedFill, ThemedRadius, ThemedText, UiText,
+    popup_row, spawn_popup, ThemedRadius, ThemedText, UiText,
 };
-use crate::theme::{UiColorType, BORDER_W};
+use crate::theme::{ActiveUiTheme, FieldState, UiColorType, BORDER_W};
 
 /// The state of a [`select`].
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
@@ -105,17 +105,40 @@ fn select_sized(options: Vec<String>, chosen: usize, z: i32, height: f32) -> imp
             ..default()
         },
         // The face of an idle text field: a select is a field whose value
-        // comes from a list.
+        // comes from a list. `paint_selects` paints it from the field role.
         ThemedRadius::control(),
         BorderColor::all(Color::NONE),
-        ThemedBorder::alpha(UiColorType::Text, 0.32),
         BackgroundColor(Color::NONE),
-        ThemedFill::alpha(UiColorType::Text, 0.035),
         children![
             (SelectLabel, text(label, UiColorType::Text)),
             text("v".to_string(), UiColorType::TextSecondary),
         ],
     )
+}
+
+/// Paint selects as text fields: the idle field's face, and its hover frame
+/// under the pointer. On a theme change, on spawn and on hover.
+#[expect(
+    clippy::type_complexity,
+    reason = "a select's hover against its two paint targets"
+)]
+pub(super) fn paint_selects(
+    theme: Res<ActiveUiTheme>,
+    mut q: Query<(Entity, &Hovered, &mut BackgroundColor, &mut BorderColor), With<Select>>,
+    changed: Query<Entity, (With<Select>, Or<(Added<Select>, Changed<Hovered>)>)>,
+) {
+    let restyle_all = theme.is_changed();
+    if !restyle_all && changed.is_empty() {
+        return;
+    }
+    for (entity, hovered, mut bg, mut border) in &mut q {
+        if !restyle_all && !changed.contains(entity) {
+            continue;
+        }
+        let paint = theme.text_field(FieldState::resolve(false, false, hovered.get()));
+        *bg = paint.fill.base.into();
+        border.set_all(paint.border);
+    }
 }
 
 /// Drop the list under the select that was pressed.

@@ -469,7 +469,7 @@ pub(crate) fn reconcile_pause_overlay(
                 justify_content: JustifyContent::Center,
                 ..window_root()
             },
-            BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6)),
+            nova_ui::widget::scrim(),
             // Above the HUD chrome.
             GlobalZIndex(PAUSE_Z),
         ))
@@ -549,7 +549,7 @@ pub(crate) fn reconcile_pause_overlay(
                 justify_content: JustifyContent::Center,
                 ..window_root()
             },
-            BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6)),
+            nova_ui::widget::scrim(),
             GlobalZIndex(PAUSE_SETTINGS_Z),
         ))
         .with_children(|parent| {

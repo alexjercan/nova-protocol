@@ -13,11 +13,14 @@
 //! keep in step.
 
 use bevy::{
-    ecs::relationship::RelatedSpawner, platform::collections::HashSet, prelude::*, text::TextColor,
+    ecs::relationship::RelatedSpawner, picking::hover::Hovered, platform::collections::HashSet,
+    prelude::*, text::TextColor,
 };
 
 use super::{metrics::GAP, UiText};
-use crate::theme::{ActiveUiTheme, OnOff, UiColorType, UiMetric, BORDER_W};
+use crate::theme::{
+    ActiveUiTheme, CheckMark, OnOff, ResolvedCheckbox, UiColorType, UiMetric, BORDER_W,
+};
 
 /// Marks a text span whose colour is a theme colour, so it re-tints live.
 ///
@@ -275,6 +278,173 @@ pub(super) fn reconcile_themed_nodes(
     }
 }
 
+/// A whole theme surface a hand-built box wears: its face, frame, glow and
+/// corner come from one theme role, so a look that moulds a card or lights a
+/// tile reaches it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiSurfaceType {
+    /// An inspector or editor card.
+    Card,
+    /// The square that frames a selection's icon.
+    Preview,
+    /// The recipe card's well.
+    RecipeCard,
+    /// A need the player has.
+    RecipeNeed,
+    /// A need the player is short of.
+    RecipeNeedShort,
+    /// What a recipe makes.
+    RecipeOut,
+}
+
+/// Marks a node painted as a [`UiSurfaceType`]. Pair it with
+/// `BackgroundColor` and `BorderColor`; the node's border WIDTH stays the
+/// caller's.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThemedSurface(pub UiSurfaceType);
+
+/// A single theme colour a role names for one job: a rule, a line, a wash.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiPaintType {
+    /// The rule under a table head.
+    TableHeadRule,
+    /// The rule over a block.
+    BlockRule,
+    /// The rule between panel groups.
+    Divider,
+    /// The recipe arrow's line.
+    RecipeArrow,
+    /// The recipe arrow's run fill, and its head while it runs.
+    RecipeArrowRun,
+    /// The recipe arrow's head while it waits.
+    RecipeArrowHead,
+    /// A gain bar's track.
+    GainTrack,
+    /// The share of a gain bar a part has.
+    GainBase,
+    /// The share of a gain bar a repair adds.
+    GainAdd,
+    /// The wash behind an overlay.
+    Scrim,
+}
+
+impl UiPaintType {
+    /// This job's colour in `theme`.
+    pub fn color(self, theme: &ActiveUiTheme) -> Color {
+        let recipe = theme.recipe();
+        match self {
+            Self::TableHeadRule => theme.rules().table_head,
+            Self::BlockRule => theme.rules().block,
+            Self::Divider => theme.rules().divider,
+            Self::RecipeArrow => recipe.arrow,
+            Self::RecipeArrowRun => recipe.arrow_run,
+            Self::RecipeArrowHead => recipe.arrow_head,
+            Self::GainTrack => recipe.gain_track,
+            Self::GainBase => recipe.gain_base,
+            Self::GainAdd => recipe.gain_add,
+            Self::Scrim => theme.scrim(),
+        }
+    }
+}
+
+/// Marks a node whose BACKGROUND is a [`UiPaintType`].
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThemedRoleFill(pub UiPaintType);
+
+/// Marks a node whose BORDER is a [`UiPaintType`].
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThemedRoleBorder(pub UiPaintType);
+
+/// The theme's wash behind a modal or overlay: what it covers dims, the same
+/// on every screen.
+pub fn scrim() -> impl Bundle {
+    (
+        BackgroundColor(Color::NONE),
+        ThemedRoleFill(UiPaintType::Scrim),
+    )
+}
+
+/// Marks a bar's empty track: its measured colour at the theme's meter track
+/// alpha.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThemedMeterTrack(pub UiColorType);
+
+/// Paint [`ThemedSurface`], [`ThemedRoleFill`], [`ThemedRoleBorder`] and
+/// [`ThemedMeterTrack`] nodes on a theme change and whenever their marker is
+/// written.
+#[expect(
+    clippy::type_complexity,
+    reason = "three optional role markers against their paint targets"
+)]
+pub(super) fn reconcile_role_paint(
+    theme: Res<ActiveUiTheme>,
+    mut commands: Commands,
+    mut q: Query<(
+        Entity,
+        Option<&ThemedSurface>,
+        Option<&ThemedRoleFill>,
+        Option<&ThemedRoleBorder>,
+        Option<&ThemedMeterTrack>,
+        &mut Node,
+        &mut BackgroundColor,
+        Option<&mut BorderColor>,
+    )>,
+    changed: Query<
+        Entity,
+        Or<(
+            Changed<ThemedSurface>,
+            Changed<ThemedRoleFill>,
+            Changed<ThemedRoleBorder>,
+            Changed<ThemedMeterTrack>,
+        )>,
+    >,
+) {
+    let restyle_all = theme.is_changed();
+    let dirty: HashSet<Entity> = changed.iter().collect();
+    if !restyle_all && dirty.is_empty() {
+        return;
+    }
+    for (entity, surface, fill, border, track, mut node, mut bg, border_color) in &mut q {
+        if surface.is_none() && fill.is_none() && border.is_none() && track.is_none() {
+            continue;
+        }
+        if !restyle_all && !dirty.contains(&entity) {
+            continue;
+        }
+        if let Some(surface) = surface {
+            let paint = match surface.0 {
+                UiSurfaceType::Card => theme.card(),
+                UiSurfaceType::Preview => theme.preview(),
+                UiSurfaceType::RecipeCard => &theme.recipe().card,
+                UiSurfaceType::RecipeNeed => &theme.recipe().need,
+                UiSurfaceType::RecipeNeedShort => &theme.recipe().need_short,
+                UiSurfaceType::RecipeOut => &theme.recipe().out,
+            };
+            *bg = paint.fill.base.into();
+            if let Some(mut border_color) = border_color {
+                border_color.set_all(paint.border);
+            }
+            node.border_radius = BorderRadius::all(px(paint.radius));
+            set_decor(
+                &mut commands,
+                entity,
+                paint.fill.gradient.as_ref(),
+                paint.shadow.as_ref(),
+            );
+            continue;
+        }
+        if let Some(fill) = fill {
+            *bg = fill.0.color(&theme).into();
+        }
+        if let Some(track) = track {
+            *bg = theme.color_alpha(track.0, theme.meter_track_alpha()).into();
+        }
+        if let (Some(border), Some(mut border_color)) = (border, border_color) {
+            border_color.set_all(border.0.color(&theme));
+        }
+    }
+}
+
 /// A small uppercase section header (e.g. "COMPONENTS"). No TextShadow: a hard
 /// drop shadow makes the header feel floaty; a header should read as imprinted
 /// on the surface, not hovering over it.
@@ -373,38 +543,35 @@ pub(super) fn reconcile_separators(
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ThemedCheckbox(pub bool);
 
-/// Marks the square inside a checkbox that lights when it is checked.
+/// Marks the mark inside a checkbox: a square or a glyph, as the theme's
+/// [`CheckMark`](crate::theme::CheckMark) says.
 #[derive(Component)]
 pub(super) struct CheckboxMark;
 
-/// The side of a [`checkbox`].
-const CHECKBOX_PX: f32 = 14.0;
-/// The ring between a checkbox's frame and its lit mark.
-const CHECKBOX_INSET: f32 = 2.0;
-
-/// A 14px checkbox. Off: a framed well. On: the frame lights and a square
-/// inside it fills, two px off the frame. Put its label beside it,
-/// [`GAP_S`](super::metrics::GAP_S) plus two px away, in a row.
+/// A checkbox. Its whole look is the theme's checkbox role: the box's side,
+/// frame, corners, the shape of its mark and the paint of each state. Put its
+/// label beside it, [`GAP_S`](super::metrics::GAP_S) plus two px away, in a
+/// row. Add `Hovered` to light the hover state: a box a pointer can click
+/// wears it already, with its `Button`.
 pub fn checkbox(on: bool) -> impl Bundle {
     (
         ThemedCheckbox(on),
         Node {
-            width: px(CHECKBOX_PX),
-            height: px(CHECKBOX_PX),
             flex_shrink: 0.0,
-            padding: UiRect::all(px(CHECKBOX_INSET)),
-            border: UiRect::all(px(BORDER_W)),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
             ..default()
         },
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
         children![(
             CheckboxMark,
-            Node {
-                width: percent(100),
-                height: percent(100),
-                ..default()
-            },
+            UiText,
+            Text::new(""),
+            TextLayout::new(Justify::Center, LineBreak::NoWrap),
+            TextFont::default(),
+            TextColor(Color::NONE),
+            Node::default(),
             BackgroundColor(Color::NONE),
             Pickable::IGNORE,
         )],
@@ -422,21 +589,83 @@ pub fn checkbox_glyph(on: bool) -> &'static str {
     }
 }
 
-/// Paint checkboxes on a theme change and whenever their state is written:
-/// the well takes the off face, the frame the state's line, and the mark the
-/// on face while checked.
+/// Put `gradient` and `shadow` on `entity`, or take them off. `try_`: a
+/// control can go with its screen in the same flush.
+pub(super) fn set_decor(
+    commands: &mut Commands,
+    entity: Entity,
+    gradient: Option<&BackgroundGradient>,
+    shadow: Option<&BoxShadow>,
+) {
+    let mut ent = commands.entity(entity);
+    match gradient {
+        Some(gradient) => {
+            ent.try_insert(gradient.clone());
+        }
+        None => {
+            ent.try_remove::<BackgroundGradient>();
+        }
+    }
+    match shadow {
+        Some(shadow) => {
+            ent.try_insert(shadow.clone());
+        }
+        None => {
+            ent.try_remove::<BoxShadow>();
+        }
+    }
+}
+
+/// The mark node of a checkbox in `paint`'s shape.
+fn checkbox_mark_node(paint: &ResolvedCheckbox) -> Node {
+    match (&paint.mark, paint.square_side()) {
+        (CheckMark::Square { radius, .. }, Some(side)) => Node {
+            width: px(side),
+            height: px(side),
+            border_radius: BorderRadius::all(px(*radius)),
+            ..default()
+        },
+        _ => Node::default(),
+    }
+}
+
+/// Paint checkboxes on a theme change, when their state is written, and
+/// when the pointer comes or goes: the box's shape and face, the frame, and
+/// the mark in the theme's shape.
+#[expect(
+    clippy::type_complexity,
+    reason = "a box and its mark, each with paint and shape"
+)]
 pub(super) fn reconcile_checkboxes(
     theme: Res<ActiveUiTheme>,
+    mut commands: Commands,
     mut q: Query<(
         Entity,
         &ThemedCheckbox,
+        Option<&Hovered>,
         &mut Node,
         &mut BackgroundColor,
         &mut BorderColor,
         &Children,
     )>,
-    changed: Query<Entity, Changed<ThemedCheckbox>>,
-    mut q_mark: Query<&mut BackgroundColor, (With<CheckboxMark>, Without<ThemedCheckbox>)>,
+    changed: Query<
+        Entity,
+        Or<(
+            Changed<ThemedCheckbox>,
+            (Changed<Hovered>, With<ThemedCheckbox>),
+        )>,
+    >,
+    mut q_mark: Query<
+        (
+            Entity,
+            &mut Node,
+            &mut BackgroundColor,
+            &mut Text,
+            &mut TextFont,
+            &mut TextColor,
+        ),
+        (With<CheckboxMark>, Without<ThemedCheckbox>),
+    >,
 ) {
     let restyle_all = theme.is_changed();
     let dirty: HashSet<Entity> = changed.iter().collect();
@@ -444,23 +673,46 @@ pub(super) fn reconcile_checkboxes(
         return;
     }
     let paint = theme.checkbox();
-    for (entity, checkbox, mut node, mut bg, mut border, children) in &mut q {
+    for (entity, checkbox, hovered, mut node, mut bg, mut border, children) in &mut q {
         if !restyle_all && !dirty.contains(&entity) {
             continue;
         }
-        let state = paint.state(OnOff::from(checkbox.0));
+        let state = paint.state(OnOff::from(checkbox.0), hovered.is_some_and(Hovered::get));
+        node.width = px(paint.size);
+        node.height = px(paint.size);
+        node.border = UiRect::all(px(paint.border_width));
         node.border_radius = BorderRadius::all(px(paint.radius));
-        *bg = paint.state(OnOff::Off).fill.base.into();
+        *bg = state.face.base.into();
         border.set_all(state.border);
-        let mark = if checkbox.0 {
-            state.fill.base
-        } else {
-            Color::NONE
-        };
+        set_decor(
+            &mut commands,
+            entity,
+            state.face.gradient.as_ref(),
+            state.shadow.as_ref(),
+        );
         for &child in children {
-            if let Ok(mut fill) = q_mark.get_mut(child) {
-                *fill = mark.into();
+            let Ok((mark, mut mark_node, mut fill, mut text, mut font, mut ink)) =
+                q_mark.get_mut(child)
+            else {
+                continue;
+            };
+            *mark_node = checkbox_mark_node(paint);
+            match &paint.mark {
+                CheckMark::Square { .. } => {
+                    *fill = state.mark.into();
+                    text.0.clear();
+                    *ink = TextColor(Color::NONE);
+                }
+                CheckMark::Glyph { glyph, size } => {
+                    *fill = Color::NONE.into();
+                    if text.0 != *glyph {
+                        text.0.clone_from(glyph);
+                    }
+                    font.font_size = FontSize::Px(*size);
+                    *ink = TextColor(state.mark);
+                }
             }
+            set_decor(&mut commands, mark, None, state.mark_shadow.as_ref());
         }
     }
 }
@@ -502,7 +754,9 @@ pub(super) fn reconcile_swatches(
     if !restyle_all && just_added.is_empty() {
         return;
     }
-    let border = theme.color_alpha(UiColorType::Text, 0.4);
+    // A swatch is a well that shows a value, as a field is: it wears the idle
+    // field's frame.
+    let border = theme.text_field(crate::theme::FieldState::Normal).border;
     let radius = theme.metric(UiMetric::Radius);
     for (entity, mut node, mut border_color) in &mut q {
         if !restyle_all && !just_added.contains(&entity) {
@@ -637,7 +891,11 @@ mod tests {
         let mut app = themed_app(PHOSPHOR_THEME_ID);
         let box_e = app.world_mut().spawn(checkbox(false)).id();
         app.update();
-        assert_eq!(mark_of(&mut app, box_e), Color::NONE);
+        assert_eq!(
+            mark_of(&mut app, box_e).alpha(),
+            0.0,
+            "an unchecked phosphor box draws no mark"
+        );
 
         *app.world_mut()
             .entity_mut(box_e)
@@ -646,13 +904,13 @@ mod tests {
         app.update();
         assert_eq!(
             mark_of(&mut app, box_e),
-            phosphor().checkbox().state(OnOff::On).fill.base,
+            phosphor().checkbox().state(OnOff::On, false).mark,
             "the mark filled"
         );
         assert_eq!(
             bg(&app, box_e),
-            phosphor().checkbox().state(OnOff::Off).fill.base,
-            "and the well kept its face"
+            phosphor().checkbox().state(OnOff::On, false).face.base,
+            "and the box took the checked face"
         );
     }
 

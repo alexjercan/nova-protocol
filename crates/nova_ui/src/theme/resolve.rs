@@ -21,9 +21,10 @@
 use bevy::prelude::*;
 
 use super::config::{
-    BadgeRole, ButtonRole, CheckboxRole, ColorValue, Effect, Fill, HeadPaint, RadialAnchor,
-    RowPaint, SliderMeter, SliderRole, StatePaint, SurfacePaint, ThemeColor, ToggleRole,
-    UiColorType, UiMetrics, UiThemeConfig,
+    BadgeRole, ButtonRole, CheckMark, CheckboxPaint, CheckboxRole, ChipStatePaint, ColorValue,
+    Effect, Fill, HeadPaint, RadialAnchor, RecipeRole, RowPaint, SliderMeter, SliderRole,
+    StateChipRole, StatePaint, SurfacePaint, ThemeColor, ToggleRole, UiColorType, UiMetrics,
+    UiThemeConfig,
 };
 
 /// A shared metric the screens ask for by meaning.
@@ -141,6 +142,8 @@ pub struct ResolvedHead {
     pub rule: Color,
     /// The trailing tag chip's text.
     pub tag: Color,
+    /// The trailing tag chip's frame.
+    pub tag_border: Color,
 }
 
 /// A resolved list-row state.
@@ -183,6 +186,112 @@ pub struct ResolvedBar {
     pub thumb: Color,
 }
 
+/// One resolved checkbox state: the box and its mark.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedCheckState {
+    /// The box's face.
+    pub face: ResolvedFill,
+    /// The box's frame.
+    pub border: Color,
+    /// What the box casts, or `None`.
+    pub shadow: Option<BoxShadow>,
+    /// The mark; alpha 0 draws none.
+    pub mark: Color,
+    /// What the mark casts, or `None`.
+    pub mark_shadow: Option<BoxShadow>,
+}
+
+/// One resolved state-chip state.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedChipState {
+    /// The pip.
+    pub pip: Color,
+    /// What the pip casts, or `None`.
+    pub pip_shadow: Option<BoxShadow>,
+    /// The word.
+    pub word: Color,
+}
+
+/// A resolved state chip.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedStateChip {
+    /// The pip's corner radius.
+    pub pip_radius: f32,
+    /// It works.
+    pub working: ResolvedChipState,
+    /// It waits.
+    pub waiting: ResolvedChipState,
+    /// It cannot go on.
+    pub fault: ResolvedChipState,
+    /// It follows something the player owns.
+    pub nav: ResolvedChipState,
+    /// It does nothing.
+    pub off: ResolvedChipState,
+}
+
+/// A resolved icon button.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedIconButton {
+    /// The glyph at rest.
+    pub rest: Color,
+    /// The glyph of a dead button.
+    pub disabled: Color,
+    /// The authored alpha of the lit colour under the pointer; pass it to
+    /// [`ActiveUiTheme::color_alpha`].
+    pub hover_fill_alpha: f32,
+    /// The authored alpha of the lit colour while held.
+    pub press_fill_alpha: f32,
+    /// The corner radius.
+    pub radius: f32,
+}
+
+/// A resolved plain-button ring.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedRing {
+    /// Under the pointer.
+    pub hover: Color,
+    /// While held.
+    pub press: Color,
+}
+
+/// A resolved recipe card.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedRecipe {
+    /// The card's well.
+    pub card: ResolvedSurface,
+    /// A need the player has.
+    pub need: ResolvedSurface,
+    /// A need the player is short of.
+    pub need_short: ResolvedSurface,
+    /// An out tile.
+    pub out: ResolvedSurface,
+    /// The waiting arrow line.
+    pub arrow: Color,
+    /// The run fill, and the head while running.
+    pub arrow_run: Color,
+    /// What the run fill casts, or `None`.
+    pub arrow_run_shadow: Option<BoxShadow>,
+    /// The waiting arrow head.
+    pub arrow_head: Color,
+    /// The gain bar's track.
+    pub gain_track: Color,
+    /// The share a part has.
+    pub gain_base: Color,
+    /// The share a repair adds.
+    pub gain_add: Color,
+}
+
+/// The resolved pane rules.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedRules {
+    /// Under a table head.
+    pub table_head: Color,
+    /// Over a block.
+    pub block: Color,
+    /// Between panel groups.
+    pub divider: Color,
+}
+
 /// The live theme: a fully resolved, complete paint table.
 ///
 /// Every accessor returns a value, never an `Option`, because a theme that
@@ -209,6 +318,15 @@ pub struct ActiveUiTheme {
     scroll_bar: ResolvedBar,
     key_chip: ResolvedState,
     separator: Color,
+    state_chip: ResolvedStateChip,
+    icon_button: ResolvedIconButton,
+    ring: ResolvedRing,
+    recipe: ResolvedRecipe,
+    rules: ResolvedRules,
+    card: ResolvedSurface,
+    preview: ResolvedSurface,
+    meter_track_alpha: f32,
+    scrim: Color,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -232,23 +350,43 @@ struct ResolvedField {
     hovered: ResolvedState,
     focused: ResolvedState,
     error: ResolvedState,
+    placeholder: Color,
 }
 
-/// A resolved checkbox: the corner it is cut to, and its two states.
+/// A resolved checkbox: the box's shape, its mark, and its four states.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedCheckbox {
-    /// The box's corner radius, already defaulted.
+    /// The box's side.
+    pub size: f32,
+    /// The frame's width.
+    pub border_width: f32,
+    /// The box's corner radius.
     pub radius: f32,
-    off: ResolvedState,
-    on: ResolvedState,
+    /// What draws inside the box.
+    pub mark: CheckMark,
+    off: ResolvedCheckState,
+    off_hovered: ResolvedCheckState,
+    on: ResolvedCheckState,
+    on_hovered: ResolvedCheckState,
 }
 
 impl ResolvedCheckbox {
     /// One state's paint.
-    pub fn state(&self, state: OnOff) -> &ResolvedState {
-        match state {
-            OnOff::Off => &self.off,
-            OnOff::On => &self.on,
+    pub fn state(&self, state: OnOff, hovered: bool) -> &ResolvedCheckState {
+        match (state, hovered) {
+            (OnOff::Off, false) => &self.off,
+            (OnOff::Off, true) => &self.off_hovered,
+            (OnOff::On, false) => &self.on,
+            (OnOff::On, true) => &self.on_hovered,
+        }
+    }
+
+    /// The side of a [`CheckMark::Square`] mark: the box less its frame and
+    /// the inset on both sides. `None` for a glyph mark.
+    pub fn square_side(&self) -> Option<f32> {
+        match self.mark {
+            CheckMark::Square { inset, .. } => Some(self.size - 2.0 * (self.border_width + inset)),
+            CheckMark::Glyph { .. } => None,
         }
     }
 }
@@ -455,6 +593,56 @@ impl ActiveUiTheme {
     pub fn separator(&self) -> Color {
         self.separator
     }
+
+    /// The hint an empty text field shows.
+    pub fn text_field_placeholder(&self) -> Color {
+        self.text_field.placeholder
+    }
+
+    /// The state chip.
+    pub fn state_chip(&self) -> &ResolvedStateChip {
+        &self.state_chip
+    }
+
+    /// The glyph-only icon button.
+    pub fn icon_button(&self) -> &ResolvedIconButton {
+        &self.icon_button
+    }
+
+    /// The ring on a plain button.
+    pub fn ring(&self) -> &ResolvedRing {
+        &self.ring
+    }
+
+    /// The recipe card.
+    pub fn recipe(&self) -> &ResolvedRecipe {
+        &self.recipe
+    }
+
+    /// The rules that split a pane.
+    pub fn rules(&self) -> &ResolvedRules {
+        &self.rules
+    }
+
+    /// An inspector or editor card.
+    pub fn card(&self) -> &ResolvedSurface {
+        &self.card
+    }
+
+    /// The square that frames a selection's icon.
+    pub fn preview(&self) -> &ResolvedSurface {
+        &self.preview
+    }
+
+    /// The alpha of a bar's measured colour on its empty track.
+    pub fn meter_track_alpha(&self) -> f32 {
+        self.meter_track_alpha
+    }
+
+    /// The wash behind an overlay.
+    pub fn scrim(&self) -> Color {
+        self.scrim
+    }
 }
 
 impl Default for ActiveUiTheme {
@@ -616,6 +804,7 @@ pub fn resolve_theme(id: &str, themes: &[UiThemeConfig]) -> Result<ActiveUiTheme
                 hovered: ctx.state(&field.hovered)?,
                 focused: ctx.state(&field.focused)?,
                 error: ctx.state(&field.error)?,
+                placeholder: ctx.color(&field.placeholder)?,
             }
         },
         checkbox: ctx.checkbox(role!(checkbox))?,
@@ -630,6 +819,37 @@ pub fn resolve_theme(id: &str, themes: &[UiThemeConfig]) -> Result<ActiveUiTheme
         },
         key_chip: ctx.state(role!(key_chip))?,
         separator: ctx.color(role!(separator))?,
+        state_chip: ctx.state_chip(role!(state_chip))?,
+        icon_button: {
+            let role = role!(icon_button);
+            ResolvedIconButton {
+                rest: ctx.color(&role.rest)?,
+                disabled: ctx.color(&role.disabled)?,
+                hover_fill_alpha: role.hover_fill_alpha,
+                press_fill_alpha: role.press_fill_alpha,
+                radius: role.radius,
+            }
+        },
+        ring: {
+            let role = role!(ring);
+            ResolvedRing {
+                hover: ctx.color(&role.hover)?,
+                press: ctx.color(&role.press)?,
+            }
+        },
+        recipe: ctx.recipe(role!(recipe))?,
+        rules: {
+            let role = role!(rules);
+            ResolvedRules {
+                table_head: ctx.color(&role.table_head)?,
+                block: ctx.color(&role.block)?,
+                divider: ctx.color(&role.divider)?,
+            }
+        },
+        card: ctx.surface(&role!(card).card, metrics.radius)?,
+        preview: ctx.surface(&role!(card).preview, metrics.radius)?,
+        meter_track_alpha: role!(meter).track_alpha,
+        scrim: ctx.color(role!(scrim))?,
     };
     Ok(theme)
 }
@@ -681,7 +901,45 @@ fn disabled_issues(theme: &ActiveUiTheme) -> Vec<ThemeIssue> {
     .collect()
 }
 
-/// The resolved palette + metrics one theme resolves its colours against.
+/// The smallest side a square check mark may have, in logical px: below it the
+/// mark is a speck that reads as dirt on the box, not as checked.
+const MIN_CHECK_MARK: f32 = 2.0;
+
+/// Why a checkbox's shape cannot draw, or `None`. A box with no room for its
+/// mark, or a corner wider than half the box, is an authoring error that
+/// would otherwise paint as a blank or a blob.
+fn checkbox_shape_issue(role: &CheckboxRole) -> Option<String> {
+    let finite = [role.size, role.border_width, role.radius]
+        .into_iter()
+        .all(f32::is_finite);
+    if !finite || role.size <= 0.0 || role.border_width < 0.0 || role.radius < 0.0 {
+        return Some("size must be above 0, border_width and radius at least 0".to_string());
+    }
+    if role.radius > role.size / 2.0 {
+        return Some(format!(
+            "radius {} is more than half the box ({})",
+            role.radius, role.size
+        ));
+    }
+    match &role.mark {
+        CheckMark::Square { inset, radius } => {
+            let side = role.size - 2.0 * (role.border_width + inset);
+            if !inset.is_finite() || *inset < 0.0 || !radius.is_finite() || *radius < 0.0 {
+                return Some("the square mark's inset and radius must be at least 0".to_string());
+            }
+            (side < MIN_CHECK_MARK).then(|| {
+                format!(
+                    "the square mark is {side} px: the frame and inset leave less than \
+                     {MIN_CHECK_MARK} px of a {} px box",
+                    role.size
+                )
+            })
+        }
+        CheckMark::Glyph { glyph, size } => (glyph.is_empty() || !size.is_finite() || *size <= 0.0)
+            .then(|| "the glyph mark needs a character and a size above 0".to_string()),
+    }
+}
+
 /// Converts an authored alpha to the alpha Bevy UI must draw with.
 ///
 /// Theme alphas are CSS coverage: the design page blends in sRGB, and the
@@ -696,6 +954,18 @@ pub fn css_alpha(alpha: f32) -> f32 {
     bevy::color::Srgba::gamma_function(alpha)
 }
 
+/// Converts an authored blur to the blur Bevy UI must draw with.
+///
+/// Theme blurs are CSS `box-shadow` blur radii, as the design page writes
+/// them. CSS draws a blur radius `b` as a Gaussian of standard deviation
+/// `b / 2`; Bevy's `BoxShadow` takes the standard deviation itself. Passing
+/// the CSS number through drew every glow and drop shadow twice as wide as
+/// the page, a halo that read as bloom round lit buttons and their neighbours.
+pub fn css_blur(blur: f32) -> f32 {
+    blur / 2.0
+}
+
+/// The resolved palette + metrics one theme resolves its colours against.
 struct Ctx<'a> {
     id: &'a str,
     colors: &'a [Color],
@@ -779,7 +1049,7 @@ impl Ctx<'_> {
                     Val::ZERO,
                     Val::Px(e.offset_y),
                     Val::ZERO,
-                    Val::Px(e.blur),
+                    Val::Px(css_blur(e.blur)),
                 ))
             })
             .transpose()
@@ -826,6 +1096,7 @@ impl Ctx<'_> {
             title: self.color(&paint.title)?,
             rule: self.color(&paint.rule)?,
             tag: self.color(&paint.tag)?,
+            tag_border: self.color(&paint.tag_border)?,
         })
     }
 
@@ -846,10 +1117,79 @@ impl Ctx<'_> {
     }
 
     fn checkbox(&self, role: &CheckboxRole) -> Result<ResolvedCheckbox, ThemeIssue> {
-        Ok(ResolvedCheckbox {
-            radius: role.radius.unwrap_or(self.metrics.radius),
-            off: self.state(&role.off)?,
-            on: self.state(&role.on)?,
+        checkbox_shape_issue(role).map_or(Ok(()), |message| {
+            Err(issue(self.id, format!("role 'checkbox': {message}")))
+        })?;
+        let resolved = ResolvedCheckbox {
+            size: role.size,
+            border_width: role.border_width,
+            radius: role.radius,
+            mark: role.mark.clone(),
+            off: self.check_state(&role.off)?,
+            off_hovered: self.check_state(&role.off_hovered)?,
+            on: self.check_state(&role.on)?,
+            on_hovered: self.check_state(&role.on_hovered)?,
+        };
+        for (on, off, name) in [
+            (&resolved.on, &resolved.off, "on"),
+            (&resolved.on_hovered, &resolved.off_hovered, "on_hovered"),
+        ] {
+            if on.mark.alpha() <= 0.0 || on.mark == off.mark {
+                return Err(issue(
+                    self.id,
+                    format!(
+                        "role 'checkbox': the '{name}' mark must be visible and differ from \
+                         the unchecked mark, or a checked box reads unchecked"
+                    ),
+                ));
+            }
+        }
+        Ok(resolved)
+    }
+
+    fn check_state(&self, paint: &CheckboxPaint) -> Result<ResolvedCheckState, ThemeIssue> {
+        Ok(ResolvedCheckState {
+            face: self.fill(&paint.face)?,
+            border: self.color(&paint.border)?,
+            shadow: self.shadow(paint.effect.as_ref())?,
+            mark: self.color(&paint.mark)?,
+            mark_shadow: self.shadow(paint.mark_effect.as_ref())?,
+        })
+    }
+
+    fn chip_state(&self, paint: &ChipStatePaint) -> Result<ResolvedChipState, ThemeIssue> {
+        Ok(ResolvedChipState {
+            pip: self.color(&paint.pip)?,
+            pip_shadow: self.shadow(paint.pip_effect.as_ref())?,
+            word: self.color(&paint.word)?,
+        })
+    }
+
+    fn state_chip(&self, role: &StateChipRole) -> Result<ResolvedStateChip, ThemeIssue> {
+        Ok(ResolvedStateChip {
+            pip_radius: role.pip_radius,
+            working: self.chip_state(&role.working)?,
+            waiting: self.chip_state(&role.waiting)?,
+            fault: self.chip_state(&role.fault)?,
+            nav: self.chip_state(&role.nav)?,
+            off: self.chip_state(&role.off)?,
+        })
+    }
+
+    fn recipe(&self, role: &RecipeRole) -> Result<ResolvedRecipe, ThemeIssue> {
+        let radius = self.metrics.radius;
+        Ok(ResolvedRecipe {
+            card: self.surface(&role.card, radius)?,
+            need: self.surface(&role.need, radius)?,
+            need_short: self.surface(&role.need_short, radius)?,
+            out: self.surface(&role.out, radius)?,
+            arrow: self.color(&role.arrow)?,
+            arrow_run: self.color(&role.arrow_run)?,
+            arrow_run_shadow: self.shadow(role.arrow_run_effect.as_ref())?,
+            arrow_head: self.color(&role.arrow_head)?,
+            gain_track: self.color(&role.gain_track)?,
+            gain_base: self.color(&role.gain_base)?,
+            gain_add: self.color(&role.gain_add)?,
         })
     }
 

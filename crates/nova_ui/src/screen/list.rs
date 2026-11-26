@@ -10,16 +10,12 @@ use crate::{
     theme::BORDER_W,
     widget::{
         metrics::{GAP_L, GAP_S, GAP_XL},
-        ring_clip_margin, ThemedSeparator,
+        ring_clip_margin, scrim, ThemedSeparator,
     },
 };
 
 /// Width of the list pane, as a share of the screen card.
 const LIST_PANE_PERCENT: f32 = 40.0;
-
-/// How dark the scrim behind a menu screen is. Matches the pause Settings
-/// modal, so a screen dims what it covers the same in both places.
-const OVERLAY_SCRIM_ALPHA: f32 = 0.6;
 
 /// The node of an in-flow UI root that fills its window. Spread it into the
 /// root's [`Node`]: `Node { flex_direction: ..., ..window_root() }`.
@@ -63,7 +59,8 @@ pub fn overlay_root() -> impl Bundle {
             justify_content: JustifyContent::Center,
             ..window_root()
         },
-        BackgroundColor(Color::BLACK.with_alpha(OVERLAY_SCRIM_ALPHA)),
+        // The theme's scrim, as the pause and report modals wear it.
+        scrim(),
         GlobalZIndex(MENU_PANEL_Z),
     )
 }

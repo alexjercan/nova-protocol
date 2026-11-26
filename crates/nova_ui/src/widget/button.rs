@@ -266,6 +266,8 @@ pub(super) fn plain_button_on_interaction<P: EventPattern<Event: EntityEvent>>(
             // wash; a table head lights its label only.
             Without<super::ListRow>,
             Without<super::TableHeadCell>,
+            // A checkbox paints its own hover, the theme's checkbox role.
+            Without<super::ThemedCheckbox>,
         ),
     >,
 ) {
@@ -276,19 +278,18 @@ pub(super) fn plain_button_on_interaction<P: EventPattern<Event: EntityEvent>>(
     let pressed = pressed && !P::is::<Remove<Pressed>>();
     let disabled = disabled && !P::is::<Remove<InteractionDisabled>>();
 
+    let paint = theme.ring();
     let ring = match (disabled, pressed, hovered.get()) {
         (true, _, _) | (false, false, false) => None,
-        (false, true, _) => Some((PRESS_RING_PX, UiColorType::Text)),
-        (false, false, true) => Some((HOVER_RING_PX, UiColorType::Accent)),
+        (false, true, _) => Some((PRESS_RING_PX, paint.press)),
+        (false, false, true) => Some((HOVER_RING_PX, paint.hover)),
     };
     // `try_`: the press that despawns a button lands in the same flush.
     match ring {
         Some((width, color)) => {
-            commands.entity(entity).try_insert(Outline::new(
-                px(width),
-                Val::ZERO,
-                theme.color(color),
-            ));
+            commands
+                .entity(entity)
+                .try_insert(Outline::new(px(width), Val::ZERO, color));
         }
         None => {
             commands.entity(entity).try_remove::<Outline>();

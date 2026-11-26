@@ -34,34 +34,37 @@ pub mod prelude {
     pub use super::{
         action_row, amount_row, bar, block, block_header, button, button_on_setting, button_stack,
         card, cascade_item, cell, cell_icon, cell_text, checkbox, checkbox_glyph, chip, chip_bar,
-        close_popups, control_row, data_table, detail_head, detail_panel, detail_sub, detail_verbs, dim_line,
-        divider, group_stack, head_label, icon_button, icon_verb, key_chip, list_add, list_count,
-        list_editor, list_entry_row, list_picker, list_remove, list_row, list_row_colors, list_row_figures, list_row_lines, list_row_title, metrics, page_panel, page_split, spawn_block_header, stat, stat_row, ListRowTags, LIST_PANEL_W,
-        panel, panel_head, panel_head_fixed, panel_head_tag, panel_header, panel_node, panel_paint,
-        panel_radius, popup_row, preview_frame, recipe_card, ring_clip_margin, search_cascade,
-        segmented, segmented_container, segmented_container_wrapping, segmented_option,
-        segmented_option_fit, select, select_row, separator, slider_meter_color, slider_track,
-        spawn_block, spawn_cascade, spawn_kv, spawn_kv_slot, spawn_popup, state_chip, swatch, tab,
-        tab_strip, table_cell, table_row, tag, text, text_field, text_toned, toggle, tool_list_row,
-        tree_keep, tree_row, unit_span, value_unit, value_unit_toned, verb_row, Amount,
-        AmountChanged, AmountConfirm, AmountField, AmountMax, AmountSlider, AmountSpec, AmountTop,
-        Bar, BarFill, BlockCount, BlockHead, BlockTitle, ButtonCueMute, ButtonCueType, ButtonLabel,
-        ButtonSizeType, ButtonSpec, ButtonValue, ButtonVariant, CascadeEntry, CascadeItem,
-        CascadeMenu, CascadeNav, CascadeRow, CascadeRowBundle, CascadeSearch, CellInkType,
-        ColumnAlignType, ColumnWidthType, DataTable, DetailName, DetailSub, DoubleClick, GateTagOf,
-        IconButtonArmed, IconButtonGlyph, IconButtonType, KeyChip, KeyChipLabel, ListChoice,
-        ListEditor, ListEntryAdded, ListEntryCounted, ListEntryPicked, ListEntryRemoved, ListRow,
-        PanelHeadTag, PanelHeadTitle, PanelHeadType, PopupPanel, PopupRoot, PopupRow, RecipeArrow,
+        close_popups, control_row, data_table, detail_head, detail_panel, detail_sub, detail_verbs,
+        dim_line, divider, group_stack, head_label, icon_button, icon_verb, key_chip, list_add,
+        list_count, list_editor, list_entry_row, list_picker, list_remove, list_row,
+        list_row_colors, list_row_figures, list_row_lines, list_row_title, metrics, page_panel,
+        page_split, panel, panel_head, panel_head_fixed, panel_head_tag, panel_header, panel_node,
+        panel_paint, panel_radius, popup_row, preview_frame, recipe_card, ring_clip_margin,
+        search_cascade, segmented, segmented_container, segmented_container_wrapping,
+        segmented_option, segmented_option_fit, select, select_row, separator, slider_meter_color,
+        slider_track, spawn_block, spawn_block_header, spawn_cascade, spawn_kv, spawn_kv_slot,
+        spawn_popup, stat, stat_row, state_chip, swatch, tab, tab_strip, table_cell, table_row,
+        tag, text, text_field, text_toned, toggle, tool_list_row, tree_keep, tree_row, unit_span,
+        value_unit, value_unit_toned, verb_row, Amount, AmountChanged, AmountConfirm, AmountField,
+        AmountMax, AmountSlider, AmountSpec, AmountTop, Bar, BarFill, BlockCount, BlockHead,
+        BlockTitle, ButtonCueMute, ButtonCueType, ButtonLabel, ButtonSizeType, ButtonSpec,
+        ButtonValue, ButtonVariant, CascadeEntry, CascadeItem, CascadeMenu, CascadeNav, CascadeRow,
+        CascadeRowBundle, CascadeSearch, CellInkType, ColumnAlignType, ColumnWidthType, DataTable,
+        DetailName, DetailSub, DoubleClick, GateTagOf, IconButtonArmed, IconButtonGlyph,
+        IconButtonType, KeyChip, KeyChipLabel, ListChoice, ListEditor, ListEntryAdded,
+        ListEntryCounted, ListEntryPicked, ListEntryRemoved, ListRow, ListRowTags, PanelHeadTag,
+        PanelHeadTitle, PanelHeadType, PopupPanel, PopupRoot, PopupRow, RecipeArrow,
         RecipeArrowOver, RecipeArrowUnder, RecipeNeed, RecipeNeedTile, RecipeOut, RecipeOutTile,
         RecipeSpec, RowAlign, SegmentedSkin, Select, SelectChanged, SelectLabel, Selected, Short,
         SliderBlock, SliderFill, SliderTrack, StateChip, StateChipLabel, StateChipType, TabLabel,
         TableColumn, TableHead, TableHeadCell, TableRow, TableSort, TableSortChanged, TextField,
         TextFieldError, TextFieldFocused, TextFieldSpec, TextFieldSubmitted, TextFieldSystems,
         TextFieldValue, TextRole, ThemedBorder, ThemedButton, ThemedCheckbox, ThemedFill,
-        ThemedImageTint, ThemedPanel, ThemedPanelHead, ThemedRadius, ThemedSeparator, ThemedSwatch,
-        ThemedTag, ThemedText, ThemedTextShadow, ThemedToggle, Tooltip, TooltipPanel, TreeCaret,
-        TreeRowSpec, UiText, VerbGate, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX,
-        TABLE_ICON_PX,
+        ThemedImageTint, ThemedMeterTrack, ThemedPanel, ThemedPanelHead, ThemedRadius,
+        ThemedRoleBorder, ThemedRoleFill, ThemedSeparator, ThemedSurface, ThemedSwatch, ThemedTag,
+        ThemedText, ThemedTextShadow, ThemedToggle, Tooltip, TooltipPanel, TreeCaret, TreeRowSpec,
+        UiPaintType, UiSurfaceType, UiText, VerbGate, CLOSE_GLYPH, DOUBLE_CLICK_SECS,
+        ICON_BUTTON_PX, LIST_PANEL_W, TABLE_ICON_PX,
     };
 }
 
@@ -131,9 +134,9 @@ use self::{
         place_cascade_columns, sync_cascade_search, sync_cascades,
     },
     chrome::{
-        reconcile_checkboxes, reconcile_separators, reconcile_swatches, reconcile_themed_images,
-        reconcile_themed_nodes, reconcile_themed_text, reconcile_themed_text_shadows,
-        reconcile_toggles,
+        reconcile_checkboxes, reconcile_role_paint, reconcile_separators, reconcile_swatches,
+        reconcile_themed_images, reconcile_themed_nodes, reconcile_themed_text,
+        reconcile_themed_text_shadows, reconcile_toggles,
     },
     icon_button::paint_icon_buttons,
     layout::{
@@ -146,7 +149,7 @@ use self::{
     popup::{close_popup_on_press, close_popup_on_row, place_popups},
     recipe::sync_recipe_arrows,
     segmented::reconcile_segmented_themes,
-    select::{open_select, pick_select_option},
+    select::{open_select, paint_selects, pick_select_option},
     slider::{reconcile_slider_track_themes, sync_slider_tracks},
     state_chip::reconcile_state_chips,
     table::{sync_table_heads, sync_table_row_ink, table_head_pressed},
@@ -305,7 +308,10 @@ pub(crate) fn build(app: &mut App) {
             .before(reconcile_themed_nodes),
     );
     // Beside the reconcilers' tuple, which is at the tuple size limit.
-    app.add_systems(Update, reconcile_state_chips.after(UiThemeSystems));
+    app.add_systems(
+        Update,
+        (reconcile_state_chips, reconcile_role_paint, paint_selects).after(UiThemeSystems),
+    );
     // Every frame and outside the reconcilers' tuple: hover, press and focus
     // move it as well as the theme, and it writes only what changed.
     app.add_systems(Update, paint_icon_buttons.after(UiThemeSystems));

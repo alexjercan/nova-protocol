@@ -31,10 +31,11 @@
 //! point, and the round-trip tests pin it.
 
 use super::config::{
-    BadgeRole, BarRole, ButtonRole, CheckboxRole, Effect, FieldRole, Fill, HeadPaint, RadialAnchor,
-    RowPaint, RowRole, SliderMeter, SliderRole, StatePaint, Stop, SurfacePaint, ThemeColor,
-    ToggleRole, UiColorType as C, UiMetrics, UiPalette, UiRoles, UiThemeConfig, HARDWARE_THEME_ID,
-    PHOSPHOR_THEME_ID,
+    BadgeRole, BarRole, ButtonRole, CardRole, CheckMark, CheckboxPaint, CheckboxRole,
+    ChipStatePaint, Effect, FieldRole, Fill, HeadPaint, IconButtonRole, MeterRole, RadialAnchor,
+    RecipeRole, RingRole, RowPaint, RowRole, RulesRole, SliderMeter, SliderRole, StateChipRole,
+    StatePaint, Stop, SurfacePaint, ThemeColor, ToggleRole, UiColorType as C, UiMetrics, UiPalette,
+    UiRoles, UiThemeConfig, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID,
 };
 
 /// Both shipped themes, in the order the generated content file carries them -
@@ -247,6 +248,7 @@ pub fn phosphor_theme() -> UiThemeConfig {
                 title: var(C::Text),
                 rule: va(C::TextMuted, 0.6),
                 tag: var(C::Text),
+                tag_border: va(C::Text, 0.4),
             }),
             // An unselected row draws its bottom rule only (`list_row`), so
             // the border here is the faint line between two rows.
@@ -286,16 +288,7 @@ pub fn phosphor_theme() -> UiThemeConfig {
                 unlit: va(C::Text, 0.16),
             }),
             text_field: Some(washed_field(0.035, 0.32, 0.65, 0.08)),
-            checkbox: Some(CheckboxRole {
-                radius: None,
-                off: state(
-                    solid(va(C::Text, 0.035)),
-                    va(C::Text, 0.4),
-                    var(C::Text),
-                    None,
-                ),
-                on: state(solid(var(C::Text)), var(C::Text), var(C::TextInverse), None),
-            }),
+            checkbox: Some(phosphor_checkbox()),
             toggle: Some(ToggleRole {
                 radius: None,
                 knob_radius: 0.0,
@@ -326,6 +319,63 @@ pub fn phosphor_theme() -> UiThemeConfig {
             }),
             key_chip: Some(key_chip()),
             separator: Some(va(C::TextMuted, 0.5)),
+            state_chip: Some(StateChipRole {
+                // A square pip: a character cell, lit or dark.
+                pip_radius: 0.0,
+                working: chip(
+                    var(C::Text),
+                    Some(soft_glow(C::Text, 0.45, 4.0)),
+                    C::TextBody,
+                ),
+                waiting: chip(var(C::Accent), None, C::TextBody),
+                fault: chip(var(C::Danger), None, C::TextBody),
+                nav: chip(var(C::Nav), None, C::TextBody),
+                off: chip(var(C::TextMuted), None, C::TextSecondary),
+            }),
+            icon_button: Some(IconButtonRole {
+                rest: var(C::TextMuted),
+                disabled: va(C::TextMuted, 0.4),
+                hover_fill_alpha: 0.12,
+                press_fill_alpha: 0.24,
+                radius: 0.0,
+            }),
+            ring: Some(RingRole {
+                hover: var(C::Accent),
+                press: var(C::Text),
+            }),
+            recipe: Some(RecipeRole {
+                card: surface(solid(va(C::Shadow, 0.28)), va(C::Text, 0.16), None),
+                need: surface(solid(va(C::Text, 0.05)), va(C::Text, 0.25), None),
+                need_short: surface(solid(va(C::Danger, 0.06)), va(C::Danger, 0.6), None),
+                out: surface(
+                    solid(va(C::Text, 0.12)),
+                    var(C::Text),
+                    Some(soft_glow(C::Text, 0.25, 6.0)),
+                ),
+                arrow: va(C::Text, 0.25),
+                arrow_run: var(C::Text),
+                arrow_run_effect: Some(soft_glow(C::Text, 0.45, 4.0)),
+                arrow_head: va(C::Text, 0.4),
+                gain_track: va(C::Text, 0.16),
+                gain_base: var(C::TextSecondary),
+                gain_add: var(C::Text),
+            }),
+            rules: Some(RulesRole {
+                table_head: va(C::Text, 0.16),
+                block: va(C::TextMuted, 0.6),
+                divider: va(C::TextSecondary, 0.35),
+            }),
+            card: Some(CardRole {
+                card: surface(
+                    solid(va(C::TextSecondary, 0.08)),
+                    var(C::TextSecondary),
+                    None,
+                ),
+                preview: surface(solid(va(C::Surface, 0.6)), var(C::TextSecondary), None),
+            }),
+            meter: Some(MeterRole { track_alpha: 0.18 }),
+            // CSS 0.8 draws what the old linear 0.6 black drew.
+            scrim: Some(va(C::Shadow, 0.8)),
         },
     }
 }
@@ -404,10 +454,153 @@ fn phosphor_primary_button() -> ButtonRole {
 fn washed_field(wash: f32, frame: f32, hover_frame: f32, focus_wash: f32) -> FieldRole {
     let ink = C::Text;
     FieldRole {
+        placeholder: va(ink, 0.42),
         normal: state(solid(va(ink, wash)), va(ink, frame), var(ink), None),
         hovered: state(solid(va(ink, wash)), va(ink, hover_frame), var(ink), None),
         focused: state(solid(va(ink, focus_wash)), var(C::Accent), var(ink), None),
         error: state(solid(va(ink, focus_wash)), var(C::Danger), var(ink), None),
+    }
+}
+
+/// A glow of `blur` px round its element, `alpha` of `color`.
+fn soft_glow(color: C, alpha: f32, blur: f32) -> Effect {
+    Effect {
+        color: va(color, alpha),
+        offset_y: 0.0,
+        blur,
+    }
+}
+
+/// A surface at the theme's control radius.
+fn surface(fill: Fill, border: ThemeColor, effect: Option<Effect>) -> SurfacePaint {
+    SurfacePaint {
+        fill,
+        border,
+        effect,
+        radius: None,
+    }
+}
+
+/// One state chip state.
+fn chip(pip: ThemeColor, pip_effect: Option<Effect>, word: C) -> ChipStatePaint {
+    ChipStatePaint {
+        pip,
+        pip_effect,
+        word: var(word),
+    }
+}
+
+/// One checkbox state.
+fn check(
+    face: Fill,
+    border: ThemeColor,
+    effect: Option<Effect>,
+    mark: ThemeColor,
+    mark_effect: Option<Effect>,
+) -> CheckboxPaint {
+    CheckboxPaint {
+        face,
+        border,
+        effect,
+        mark,
+        mark_effect,
+    }
+}
+
+/// The page's `.g-chk`: a 14 px terminal box with a 1 px frame. Unchecked it
+/// is a faint wash; checked it fills with ink inside a 2 px ring of the
+/// screen's own surface.
+fn phosphor_checkbox() -> CheckboxRole {
+    let mark = CheckMark::Square {
+        inset: 2.0,
+        radius: 0.0,
+    };
+    CheckboxRole {
+        size: 14.0,
+        border_width: 1.0,
+        radius: 0.0,
+        mark,
+        off: check(
+            solid(va(C::Text, 0.035)),
+            va(C::Text, 0.4),
+            None,
+            va(C::Text, 0.0),
+            None,
+        ),
+        off_hovered: check(
+            solid(va(C::Text, 0.08)),
+            va(C::Text, 0.65),
+            None,
+            va(C::Text, 0.0),
+            None,
+        ),
+        on: check(
+            solid(var(C::Surface)),
+            var(C::Text),
+            None,
+            var(C::Text),
+            None,
+        ),
+        on_hovered: check(
+            solid(var(C::Surface)),
+            var(C::TextHover),
+            None,
+            var(C::TextHover),
+            None,
+        ),
+    }
+}
+
+/// A moulded key with a lamp in it: a 16 px bevelled face on its drop shadow,
+/// 2 px corners, and an 8 px lamp that is dark unchecked and glows green
+/// checked. Hover lifts the face as a hardware button's does.
+fn hardware_checkbox() -> CheckboxRole {
+    let face = || bevel3(C::Surface, C::SurfaceLit, C::Surface, C::SurfaceSunken);
+    let hover_face = || {
+        bevel3(
+            C::SurfaceHover,
+            C::SurfaceHoverLight,
+            C::SurfaceHover,
+            C::SurfaceHoverDark,
+        )
+    };
+    let lamp = || Some(soft_glow(C::Nominal, 0.7, 5.0));
+    CheckboxRole {
+        size: 16.0,
+        border_width: 1.0,
+        radius: 2.0,
+        mark: CheckMark::Square {
+            inset: 3.0,
+            radius: 1.0,
+        },
+        off: check(
+            face(),
+            var(C::Border),
+            Some(drop_shadow()),
+            va(C::Shadow, 0.74),
+            None,
+        ),
+        off_hovered: check(
+            hover_face(),
+            var(C::Border),
+            Some(drop_shadow()),
+            va(C::Shadow, 0.74),
+            None,
+        ),
+        on: check(
+            face(),
+            var(C::Border),
+            Some(drop_shadow()),
+            var(C::Nominal),
+            lamp(),
+        ),
+        on_hovered: check(
+            hover_face(),
+            var(C::Border),
+            Some(drop_shadow()),
+            var(C::NominalLight),
+            lamp(),
+        ),
     }
 }
 
@@ -568,6 +761,7 @@ pub fn hardware_theme() -> UiThemeConfig {
                 title: var(C::Highlight),
                 rule: var(C::SurfaceLit),
                 tag: va(C::Highlight, 0.85),
+                tag_border: va(C::Highlight, 0.4),
             }),
             list_row: Some(RowRole {
                 normal: RowPaint {
@@ -604,23 +798,7 @@ pub fn hardware_theme() -> UiThemeConfig {
                 unlit: va(C::Shadow, 0.0),
             }),
             text_field: Some(washed_field(0.21, 0.6, 0.83, 0.31)),
-            checkbox: Some(CheckboxRole {
-                radius: None,
-                off: state(
-                    solid(var(C::SurfaceSunken)),
-                    var(C::Border),
-                    var(C::Nominal),
-                    None,
-                ),
-                // Checked is the same lit square in both looks: a checkbox
-                // reads as ON or it does not.
-                on: state(
-                    solid(var(C::Nominal)),
-                    var(C::Nominal),
-                    var(C::TextInverse),
-                    None,
-                ),
-            }),
+            checkbox: Some(hardware_checkbox()),
             toggle: Some(ToggleRole {
                 radius: None,
                 knob_radius: 2.0,
@@ -647,6 +825,81 @@ pub fn hardware_theme() -> UiThemeConfig {
             }),
             key_chip: Some(key_chip()),
             separator: Some(va(C::TextMuted, 0.74)),
+            state_chip: Some(StateChipRole {
+                // A round pip: a panel LED. A lit LED glows in its own colour;
+                // a dark one is a dead lamp.
+                pip_radius: 3.0,
+                working: chip(
+                    var(C::Nominal),
+                    Some(soft_glow(C::Nominal, 0.6, 4.0)),
+                    C::TextBody,
+                ),
+                waiting: chip(
+                    var(C::Accent),
+                    Some(soft_glow(C::Accent, 0.6, 4.0)),
+                    C::TextBody,
+                ),
+                fault: chip(
+                    var(C::Danger),
+                    Some(soft_glow(C::Danger, 0.6, 4.0)),
+                    C::TextBody,
+                ),
+                nav: chip(var(C::Nav), Some(soft_glow(C::Nav, 0.6, 4.0)), C::TextBody),
+                off: chip(var(C::ControlOff), None, C::TextSecondary),
+            }),
+            icon_button: Some(IconButtonRole {
+                rest: var(C::TextSecondary),
+                disabled: va(C::TextMuted, 0.4),
+                hover_fill_alpha: 0.18,
+                press_fill_alpha: 0.32,
+                radius: 2.0,
+            }),
+            ring: Some(RingRole {
+                hover: va(C::Accent, 0.74),
+                press: var(C::Accent),
+            }),
+            recipe: Some(RecipeRole {
+                // A sunken well holding moulded tiles; what the recipe makes
+                // sits on a lit tile under a green lamp glow.
+                card: surface(solid(va(C::Shadow, 0.67)), var(C::Border), None),
+                need: surface(
+                    bevel2(C::Surface, C::SurfaceRaised, C::Surface),
+                    var(C::Border),
+                    Some(drop_shadow()),
+                ),
+                need_short: surface(
+                    bevel2(C::DangerFaceDark, C::DangerFace, C::DangerFaceDark),
+                    va(C::Danger, 0.74),
+                    Some(drop_shadow()),
+                ),
+                out: surface(
+                    bevel2(C::SurfaceRaised, C::SurfaceLit, C::Surface),
+                    va(C::Nominal, 0.74),
+                    Some(soft_glow(C::Nominal, 0.41, 6.0)),
+                ),
+                arrow: va(C::Text, 0.35),
+                arrow_run: var(C::NominalDark),
+                arrow_run_effect: Some(soft_glow(C::Nominal, 0.5, 4.0)),
+                arrow_head: va(C::Text, 0.5),
+                gain_track: va(C::Shadow, 0.77),
+                gain_base: var(C::TextSecondary),
+                gain_add: var(C::NominalDark),
+            }),
+            rules: Some(RulesRole {
+                table_head: var(C::SurfaceLit),
+                block: va(C::TextMuted, 0.74),
+                divider: va(C::Highlight, 0.15),
+            }),
+            card: Some(CardRole {
+                card: surface(
+                    bevel2(C::Surface, C::SurfaceRaised, C::Surface),
+                    var(C::Border),
+                    Some(drop_shadow()),
+                ),
+                preview: surface(solid(var(C::SurfaceSunken)), var(C::Border), None),
+            }),
+            meter: Some(MeterRole { track_alpha: 0.3 }),
+            scrim: Some(va(C::Shadow, 0.85)),
         },
     }
 }

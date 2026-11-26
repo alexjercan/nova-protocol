@@ -14,8 +14,8 @@
 use bevy::prelude::*;
 
 use super::{
-    metrics::TEXT_LABEL, text, TextRole, ThemedBorder, ThemedFill, ThemedImageTint, ThemedText,
-    UiText,
+    metrics::TEXT_LABEL, text, TextRole, ThemedImageTint, ThemedRoleFill, ThemedSurface,
+    ThemedText, UiPaintType, UiSurfaceType, UiText,
 };
 use crate::theme::{UiColorType, BORDER_W};
 
@@ -165,8 +165,7 @@ pub fn recipe_card(spec: RecipeSpec) -> impl Bundle {
         },
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
-        ThemedBorder::alpha(UiColorType::Text, 0.16),
-        ThemedFill::alpha(UiColorType::Shadow, 0.28),
+        ThemedSurface(UiSurfaceType::RecipeCard),
         Children::spawn(Spawn((
             Node {
                 flex_direction: FlexDirection::Row,
@@ -297,17 +296,11 @@ fn need_tile(need: RecipeNeed) -> impl Bundle {
     } else {
         UiColorType::TextBody
     };
-    let (border, fill) = if short {
-        (
-            ThemedBorder::alpha(UiColorType::Danger, 0.6),
-            ThemedFill::alpha(UiColorType::Danger, 0.06),
-        )
+    let surface = ThemedSurface(if short {
+        UiSurfaceType::RecipeNeedShort
     } else {
-        (
-            ThemedBorder::alpha(UiColorType::Text, 0.25),
-            ThemedFill::alpha(UiColorType::Text, 0.05),
-        )
-    };
+        UiSurfaceType::RecipeNeed
+    });
     let line = vec![
         ("need ".to_string(), UiColorType::TextSecondary),
         (need.need.to_string(), UiColorType::TextBody),
@@ -319,8 +312,7 @@ fn need_tile(need: RecipeNeed) -> impl Bundle {
         tile_node(),
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
-        border,
-        fill,
+        surface,
         Pickable::IGNORE,
         Children::spawn((
             Spawn(tile_icon(need.icon, need.tone)),
@@ -350,10 +342,7 @@ fn out_tile(out: RecipeOut) -> impl Bundle {
         tile_node(),
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
-        ThemedBorder::new(UiColorType::Text),
-        ThemedFill::alpha(UiColorType::Text, 0.12),
-        BoxShadow::new(Color::NONE, Val::ZERO, Val::ZERO, Val::ZERO, px(6)),
-        OutGlow,
+        ThemedSurface(UiSurfaceType::RecipeOut),
         Pickable::IGNORE,
         Children::spawn((
             Spawn(tile_icon(out.icon, out.tone)),
@@ -362,10 +351,6 @@ fn out_tile(out: RecipeOut) -> impl Bundle {
         )),
     )
 }
-
-/// Marks an out tile's glow, painted by [`sync_recipe_arrows`].
-#[derive(Component)]
-pub(super) struct OutGlow;
 
 /// A repair's gain bar across the whole tile: the share the part has dim,
 /// the share the repair adds lit.
@@ -381,7 +366,7 @@ fn gain_bar((base, add): (f32, f32)) -> impl Bundle {
             ..default()
         },
         BackgroundColor(Color::NONE),
-        ThemedFill::alpha(UiColorType::Text, 0.16),
+        ThemedRoleFill(UiPaintType::GainTrack),
         Pickable::IGNORE,
         children![
             (
@@ -391,7 +376,7 @@ fn gain_bar((base, add): (f32, f32)) -> impl Bundle {
                     ..default()
                 },
                 BackgroundColor(Color::NONE),
-                ThemedFill::new(UiColorType::TextSecondary),
+                ThemedRoleFill(UiPaintType::GainBase),
             ),
             (
                 Node {
@@ -400,7 +385,7 @@ fn gain_bar((base, add): (f32, f32)) -> impl Bundle {
                     ..default()
                 },
                 BackgroundColor(Color::NONE),
-                ThemedFill::new(UiColorType::Text),
+                ThemedRoleFill(UiPaintType::GainAdd),
             ),
         ],
     )
@@ -450,7 +435,7 @@ fn arrow(over: String, under: String, progress: Option<f32>) -> impl Bundle {
                             ..default()
                         },
                         BackgroundColor(Color::NONE),
-                        ThemedFill::alpha(UiColorType::Text, 0.25),
+                        ThemedRoleFill(UiPaintType::RecipeArrow),
                         children![(
                             RecipeArrowFill,
                             Node {
@@ -462,8 +447,7 @@ fn arrow(over: String, under: String, progress: Option<f32>) -> impl Bundle {
                                 ..default()
                             },
                             BackgroundColor(Color::NONE),
-                            ThemedFill::new(UiColorType::Text),
-                            BoxShadow::new(Color::NONE, Val::ZERO, Val::ZERO, Val::ZERO, px(4)),
+                            ThemedRoleFill(UiPaintType::RecipeArrowRun),
                         )],
                     )),
                     SpawnIter(ARROW_HEAD.into_iter().map(|h| {
@@ -476,7 +460,7 @@ fn arrow(over: String, under: String, progress: Option<f32>) -> impl Bundle {
                                 ..default()
                             },
                             BackgroundColor(Color::NONE),
-                            ThemedFill::alpha(UiColorType::Text, 0.4),
+                            ThemedRoleFill(UiPaintType::RecipeArrowHead),
                         )
                     })),
                 )),
@@ -503,43 +487,41 @@ fn fill_width(progress: Option<f32>) -> Val {
 }
 
 /// Move each arrow whose run moved: the fill's width, and the head lit
-/// while it runs. Hide an empty under line. Light out-tile and fill glows on
-/// a theme change.
+/// while it runs. Hide an empty under line. Put the theme's glow on run fills
+/// on a theme change.
+#[expect(clippy::type_complexity, reason = "one query per part of the arrow")]
 pub(super) fn sync_recipe_arrows(
     theme: Res<crate::theme::ActiveUiTheme>,
+    mut commands: Commands,
     q_arrow: Query<(Entity, Ref<RecipeArrow>)>,
     q_children: Query<&Children>,
     mut q_fill: Query<&mut Node, With<RecipeArrowFill>>,
-    mut q_head: Query<&mut ThemedFill, With<RecipeArrowHead>>,
+    mut q_head: Query<&mut ThemedRoleFill, With<RecipeArrowHead>>,
     mut q_under: Query<(&Text, &mut Node), (With<RecipeArrowUnder>, Without<RecipeArrowFill>)>,
-    mut q_glow: Query<(&mut BoxShadow, Has<OutGlow>), Or<(With<OutGlow>, With<RecipeArrowFill>)>>,
-    added_glow: Query<(), Or<(Added<OutGlow>, Added<RecipeArrowFill>)>>,
+    q_glow: Query<Entity, With<RecipeArrowFill>>,
+    added_glow: Query<(), Added<RecipeArrowFill>>,
 ) {
     if theme.is_changed() || !added_glow.is_empty() {
-        for (mut shadow, out) in &mut q_glow {
-            let alpha = if out { 0.25 } else { 0.45 };
-            if let Some(first) = shadow.0.first_mut() {
-                first.color = theme.color_alpha(UiColorType::Text, alpha);
-            }
+        let glow = theme.recipe().arrow_run_shadow.as_ref();
+        for fill in &q_glow {
+            super::chrome::set_decor(&mut commands, fill, None, glow);
         }
     }
     for (entity, arrow) in &q_arrow {
         if !arrow.is_changed() {
             continue;
         }
-        let head = if arrow.progress.is_some() {
-            ThemedFill::new(UiColorType::Text)
+        let head = ThemedRoleFill(if arrow.progress.is_some() {
+            UiPaintType::RecipeArrowRun
         } else {
-            ThemedFill::alpha(UiColorType::Text, 0.4)
-        };
+            UiPaintType::RecipeArrowHead
+        });
         for node in q_children.iter_descendants(entity) {
             if let Ok(mut fill) = q_fill.get_mut(node) {
                 fill.width = fill_width(arrow.progress);
             }
             if let Ok(mut fill) = q_head.get_mut(node) {
-                if fill.color != head.color || fill.alpha != head.alpha {
-                    *fill = head;
-                }
+                fill.set_if_neq(head);
             }
             if let Ok((text, mut under)) = q_under.get_mut(node) {
                 let display = if text.0.is_empty() {

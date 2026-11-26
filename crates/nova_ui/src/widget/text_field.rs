@@ -12,9 +12,7 @@ use bevy::{
 };
 
 use super::{metrics::MENU_H, UiText};
-use crate::theme::{
-    css_alpha, density, ActiveUiTheme, FieldState, UiColorType, UiMetric, BORDER_W,
-};
+use crate::theme::{density, ActiveUiTheme, FieldState, UiColorType, UiMetric, BORDER_W};
 
 const FONT_SIZE: f32 = 14.0;
 const CHARACTER_WIDTH: f32 = 8.4;
@@ -560,6 +558,7 @@ pub(super) fn paint_text_fields(
 ) {
     let radius = theme.metric(UiMetric::Radius);
     let error_ink = theme.color(UiColorType::Danger);
+    let placeholder = theme.text_field_placeholder();
     for (
         entity,
         value,
@@ -608,7 +607,7 @@ pub(super) fn paint_text_fields(
             }
             visibility.set_if_neq(Visibility::Inherited);
             let shown = if value.0.is_empty() && focus.is_none() {
-                color.set_if_neq(TextColor(ink.with_alpha(ink.alpha() * css_alpha(0.42))));
+                color.set_if_neq(TextColor(placeholder));
                 config.placeholder.clone()
             } else if config.amount {
                 color.set_if_neq(TextColor(ink));

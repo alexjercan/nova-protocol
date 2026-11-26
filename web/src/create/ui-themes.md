@@ -15,18 +15,21 @@ such as double parentheses, `Some(...)`, and asset schemes, see
 
 ## What a theme can and cannot change
 
-A theme owns PAINT and one shape:
+A theme owns PAINT and two shapes:
 
 - foreground, background and border colour;
 - corner radius;
 - solid, linear and radial fills;
 - glows and drop shadows;
-- whether a slider meters in blocks or in one continuous fill.
+- whether a slider meters in blocks or in one continuous fill;
+- the whole checkbox: its side, frame width, corners and the shape of its
+  mark.
 
-A theme owns NO layout. It cannot set a position, a size, a border width,
-padding, a gap, a flex or grid rule, a z order, visibility, pointer behaviour
-or a font size. Every control has the same height and alignment in every
-theme.
+Apart from the checkbox, a theme owns NO layout. It cannot set a position, a
+size, a border width, padding, a gap, a flex or grid rule, a z order,
+visibility, pointer behaviour or a font size. Every control has the same
+height and alignment in every theme; a row that holds a checkbox keeps its
+own height whatever side the box has.
 Those are the screen's, and a theme that could move them could make a screen
 unusable rather than ugly.
 
@@ -231,9 +234,12 @@ effect: Some((
 One type serves both. A drop shadow is an offset dark blur, and a glow an
 un-offset coloured one.
 
+`blur` is a CSS `box-shadow` blur radius in px, so a value copied from a web
+page draws the same width in the game.
+
 ## Roles
 
-Sixteen roles name every control the interface paints. Each is an `Option`:
+Twenty-four roles name every control the interface paints. Each is an `Option`:
 `None` INHERITS that role whole from the parent, and a root theme must fill
 every one.
 
@@ -244,17 +250,25 @@ every one.
 | `button_danger` | The destructive button. | the same six |
 | `button_ghost` | The border-only button. | the same six |
 | `panel` | A bordered panel surface. | one surface |
-| `panel_head` | A panel's header band: `border`, `title`, `rule`, `tag`. | one band |
+| `panel_head` | A panel's header band: `border`, `title`, `rule`, `tag`, `tag_border`. | one band |
 | `list_row` | A list row. | `normal`, `hovered`, `selected` |
 | `segmented` | A segmented control's recessed container: its fill and its corner. Its `border` is not painted; the options carry the control's only line. | one surface |
 | `slider_track` | A slider track - see [Shape](#shape). | one track |
-| `text_field` | A text field. | `normal`, `hovered`, `focused`, `error` |
-| `checkbox` | A checkbox, plus its own `radius`. | `off`, `on` |
+| `text_field` | A text field, plus the `placeholder` colour of an empty one. A select and a colour swatch wear its idle and hover frames. | `normal`, `hovered`, `focused`, `error` |
+| `checkbox` | A checkbox: its whole box - see [Shape](#shape). | `off`, `off_hovered`, `on`, `on_hovered` |
 | `toggle` | A toggle track and its knob, plus `radius` and `knob_radius`. | `off`, `on` |
 | `badge` | A status tag - see [Shape](#shape). | two alphas |
 | `scroll_bar` | A scrollbar: `track` and `thumb`. | two colours |
 | `key_chip` | A keycap chip. | one state |
 | `separator` | A rule between sections. | one colour |
+| `state_chip` | A state chip's pip and word, plus `pip_radius` (`0.0` square, half of 6 px round). Each state is `pip`, `pip_effect`, `word`. | `working`, `waiting`, `fault`, `nav`, `off` |
+| `icon_button` | A glyph-only close or delete: `rest` and `disabled` glyph colours, the `hover_fill_alpha` and `press_fill_alpha` of its lit colour, and `radius`. | one table |
+| `ring` | The outline on a plain clickable box: `hover`, `press`. | two colours |
+| `recipe` | The recipe card: `card`, `need`, `need_short` and `out` surfaces; the arrow's `arrow`, `arrow_run`, `arrow_run_effect`, `arrow_head`; the gain bar's `gain_track`, `gain_base`, `gain_add`. | four surfaces, seven colours |
+| `rules` | The thin lines in a pane: `table_head`, `block`, `divider`. | three colours |
+| `card` | An inspector `card` and the `preview` frame round a selection's icon. | two surfaces |
+| `meter` | A progress bar: `track_alpha`, the alpha of the measured colour on the empty track. | one alpha |
+| `scrim` | The wash behind a modal or overlay. | one colour |
 
 A control state is a fill, a border, a text colour and an optional effect:
 
@@ -273,8 +287,10 @@ its six states would carry a dead state nobody noticed.
 
 A `panel`, a `segmented` and a slider's well carry `radius: Option<f32>` -
 `None` takes the metric, and a number overrides it for that surface alone. A
-panel's `None` takes `panel_radius`; every other surface takes `radius`. The
-`checkbox` and the `toggle` track carry the same `radius: Option<f32>`.
+panel's `None` takes `panel_radius`; every other surface takes `radius`, and
+so do the `recipe` and `card` surfaces. The `toggle` track carries the same
+`radius: Option<f32>`. The `checkbox` and the `icon_button` carry a required
+`radius: f32`: they have no metric to fall back to.
 
 Both base themes leave every one of these `None`, so each control takes the
 theme's control corner. A toggle is a square box with a square knob on
@@ -320,6 +336,40 @@ badge: Some((
 A tag's HUE comes from what it reports: a nominal tag reads `nominal`, a
 warning `accent`, a fault `danger`. The theme sets those colours in its
 palette, so the role carries only the alphas of the chip's border and fill.
+
+A checkbox is the theme's whole: the box's `size`, its `border_width`, its
+`radius`, and its `mark`, which is a lit square `inset` inside the frame or a
+glyph:
+
+```ron
+checkbox: Some((
+    size: 14.0,
+    border_width: 1.0,
+    radius: 0.0,
+    mark: Square(inset: 2.0, radius: 0.0),
+    off: (
+        face: Solid((value: Variable(text), alpha: 0.035)),
+        border: (value: Variable(text), alpha: 0.4),
+        effect: None,
+        mark: (value: Variable(text), alpha: 0.0),
+        mark_effect: None,
+    ),
+    off_hovered: ( ... ),
+    on: ( ... ),
+    on_hovered: ( ... ),
+)),
+```
+
+`mark: Glyph(glyph: "x", size: 12.0)` draws a character instead of a square.
+Each state paints the box (`face`, `border`, `effect`) and the mark (`mark`,
+`mark_effect`); a mark at alpha `0.0` draws nothing. Phosphor draws the
+page's terminal box: a faint wash, and when checked an ink square in a 2 px
+ring of the screen. Hardware draws a moulded key with a lamp in it: dark when
+off, green with a glow when on.
+
+The lint refuses a checkbox that cannot draw: a frame and inset that leave a
+square mark under 2 px, a corner wider than half the box, an empty glyph, or a
+checked mark that is clear or the same as the unchecked one.
 
 ## Inheritance
 

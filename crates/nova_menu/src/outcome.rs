@@ -139,7 +139,7 @@ pub(crate) fn sync_outcome_overlay(
                 justify_content: JustifyContent::Center,
                 ..window_root()
             },
-            BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6)),
+            nova_ui::widget::scrim(),
             // Below the pause overlay as a defensive ordering, though the two no
             // longer coexist: a shown outcome holds its own pause and the panel is
             // reconciled away, so neither can stack over the other.
@@ -347,7 +347,7 @@ pub(crate) fn sync_start_failure_overlay(
                 justify_content: JustifyContent::Center,
                 ..window_root()
             },
-            BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6)),
+            nova_ui::widget::scrim(),
             // Same layer as the outcome overlay (which a refusal clears).
             GlobalZIndex(REPORT_Z),
         ))

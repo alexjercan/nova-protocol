@@ -491,6 +491,10 @@
                     value: Variable(text),
                     alpha: 1.0,
                 ),
+                tag_border: (
+                    value: Variable(text),
+                    alpha: 0.4,
+                ),
             )),
             list_row: Some((
                 normal: (
@@ -623,11 +627,21 @@
                     ),
                     effect: None,
                 ),
+                placeholder: (
+                    value: Variable(text),
+                    alpha: 0.42,
+                ),
             )),
             checkbox: Some((
-                radius: None,
+                size: 14.0,
+                border_width: 1.0,
+                radius: 0.0,
+                mark: Square(
+                    inset: 2.0,
+                    radius: 0.0,
+                ),
                 off: (
-                    fill: Solid((
+                    face: Solid((
                         value: Variable(text),
                         alpha: 0.035,
                     )),
@@ -635,26 +649,60 @@
                         value: Variable(text),
                         alpha: 0.4,
                     ),
-                    text: (
+                    effect: None,
+                    mark: (
                         value: Variable(text),
-                        alpha: 1.0,
+                        alpha: 0.0,
+                    ),
+                    mark_effect: None,
+                ),
+                off_hovered: (
+                    face: Solid((
+                        value: Variable(text),
+                        alpha: 0.08,
+                    )),
+                    border: (
+                        value: Variable(text),
+                        alpha: 0.65,
                     ),
                     effect: None,
+                    mark: (
+                        value: Variable(text),
+                        alpha: 0.0,
+                    ),
+                    mark_effect: None,
                 ),
                 on: (
-                    fill: Solid((
-                        value: Variable(text),
+                    face: Solid((
+                        value: Variable(surface),
                         alpha: 1.0,
                     )),
                     border: (
                         value: Variable(text),
                         alpha: 1.0,
                     ),
-                    text: (
-                        value: Variable(text_inverse),
+                    effect: None,
+                    mark: (
+                        value: Variable(text),
+                        alpha: 1.0,
+                    ),
+                    mark_effect: None,
+                ),
+                on_hovered: (
+                    face: Solid((
+                        value: Variable(surface),
+                        alpha: 1.0,
+                    )),
+                    border: (
+                        value: Variable(text_hover),
                         alpha: 1.0,
                     ),
                     effect: None,
+                    mark: (
+                        value: Variable(text_hover),
+                        alpha: 1.0,
+                    ),
+                    mark_effect: None,
                 ),
             )),
             toggle: Some((
@@ -730,6 +778,230 @@
             separator: Some((
                 value: Variable(text_muted),
                 alpha: 0.5,
+            )),
+            state_chip: Some((
+                pip_radius: 0.0,
+                working: (
+                    pip: (
+                        value: Variable(text),
+                        alpha: 1.0,
+                    ),
+                    pip_effect: Some((
+                        color: (
+                            value: Variable(text),
+                            alpha: 0.45,
+                        ),
+                        offset_y: 0.0,
+                        blur: 4.0,
+                    )),
+                    word: (
+                        value: Variable(text_body),
+                        alpha: 1.0,
+                    ),
+                ),
+                waiting: (
+                    pip: (
+                        value: Variable(accent),
+                        alpha: 1.0,
+                    ),
+                    pip_effect: None,
+                    word: (
+                        value: Variable(text_body),
+                        alpha: 1.0,
+                    ),
+                ),
+                fault: (
+                    pip: (
+                        value: Variable(danger),
+                        alpha: 1.0,
+                    ),
+                    pip_effect: None,
+                    word: (
+                        value: Variable(text_body),
+                        alpha: 1.0,
+                    ),
+                ),
+                nav: (
+                    pip: (
+                        value: Variable(nav),
+                        alpha: 1.0,
+                    ),
+                    pip_effect: None,
+                    word: (
+                        value: Variable(text_body),
+                        alpha: 1.0,
+                    ),
+                ),
+                off: (
+                    pip: (
+                        value: Variable(text_muted),
+                        alpha: 1.0,
+                    ),
+                    pip_effect: None,
+                    word: (
+                        value: Variable(text_secondary),
+                        alpha: 1.0,
+                    ),
+                ),
+            )),
+            icon_button: Some((
+                rest: (
+                    value: Variable(text_muted),
+                    alpha: 1.0,
+                ),
+                disabled: (
+                    value: Variable(text_muted),
+                    alpha: 0.4,
+                ),
+                hover_fill_alpha: 0.12,
+                press_fill_alpha: 0.24,
+                radius: 0.0,
+            )),
+            ring: Some((
+                hover: (
+                    value: Variable(accent),
+                    alpha: 1.0,
+                ),
+                press: (
+                    value: Variable(text),
+                    alpha: 1.0,
+                ),
+            )),
+            recipe: Some((
+                card: (
+                    fill: Solid((
+                        value: Variable(shadow),
+                        alpha: 0.28,
+                    )),
+                    border: (
+                        value: Variable(text),
+                        alpha: 0.16,
+                    ),
+                    effect: None,
+                    radius: None,
+                ),
+                need: (
+                    fill: Solid((
+                        value: Variable(text),
+                        alpha: 0.05,
+                    )),
+                    border: (
+                        value: Variable(text),
+                        alpha: 0.25,
+                    ),
+                    effect: None,
+                    radius: None,
+                ),
+                need_short: (
+                    fill: Solid((
+                        value: Variable(danger),
+                        alpha: 0.06,
+                    )),
+                    border: (
+                        value: Variable(danger),
+                        alpha: 0.6,
+                    ),
+                    effect: None,
+                    radius: None,
+                ),
+                out: (
+                    fill: Solid((
+                        value: Variable(text),
+                        alpha: 0.12,
+                    )),
+                    border: (
+                        value: Variable(text),
+                        alpha: 1.0,
+                    ),
+                    effect: Some((
+                        color: (
+                            value: Variable(text),
+                            alpha: 0.25,
+                        ),
+                        offset_y: 0.0,
+                        blur: 6.0,
+                    )),
+                    radius: None,
+                ),
+                arrow: (
+                    value: Variable(text),
+                    alpha: 0.25,
+                ),
+                arrow_run: (
+                    value: Variable(text),
+                    alpha: 1.0,
+                ),
+                arrow_run_effect: Some((
+                    color: (
+                        value: Variable(text),
+                        alpha: 0.45,
+                    ),
+                    offset_y: 0.0,
+                    blur: 4.0,
+                )),
+                arrow_head: (
+                    value: Variable(text),
+                    alpha: 0.4,
+                ),
+                gain_track: (
+                    value: Variable(text),
+                    alpha: 0.16,
+                ),
+                gain_base: (
+                    value: Variable(text_secondary),
+                    alpha: 1.0,
+                ),
+                gain_add: (
+                    value: Variable(text),
+                    alpha: 1.0,
+                ),
+            )),
+            rules: Some((
+                table_head: (
+                    value: Variable(text),
+                    alpha: 0.16,
+                ),
+                block: (
+                    value: Variable(text_muted),
+                    alpha: 0.6,
+                ),
+                divider: (
+                    value: Variable(text_secondary),
+                    alpha: 0.35,
+                ),
+            )),
+            card: Some((
+                card: (
+                    fill: Solid((
+                        value: Variable(text_secondary),
+                        alpha: 0.08,
+                    )),
+                    border: (
+                        value: Variable(text_secondary),
+                        alpha: 1.0,
+                    ),
+                    effect: None,
+                    radius: None,
+                ),
+                preview: (
+                    fill: Solid((
+                        value: Variable(surface),
+                        alpha: 0.6,
+                    )),
+                    border: (
+                        value: Variable(text_secondary),
+                        alpha: 1.0,
+                    ),
+                    effect: None,
+                    radius: None,
+                ),
+            )),
+            meter: Some((
+                track_alpha: 0.18,
+            )),
+            scrim: Some((
+                value: Variable(shadow),
+                alpha: 0.8,
             )),
         ),
     )),
@@ -1688,6 +1960,10 @@
                     value: Variable(highlight),
                     alpha: 0.85,
                 ),
+                tag_border: (
+                    value: Variable(highlight),
+                    alpha: 0.4,
+                ),
             )),
             list_row: Some((
                 normal: (
@@ -1817,38 +2093,228 @@
                     ),
                     effect: None,
                 ),
+                placeholder: (
+                    value: Variable(text),
+                    alpha: 0.42,
+                ),
             )),
             checkbox: Some((
-                radius: None,
+                size: 16.0,
+                border_width: 1.0,
+                radius: 2.0,
+                mark: Square(
+                    inset: 3.0,
+                    radius: 1.0,
+                ),
                 off: (
-                    fill: Solid((
-                        value: Variable(surface_sunken),
-                        alpha: 1.0,
-                    )),
+                    face: Linear(
+                        base: (
+                            value: Variable(surface),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(surface_lit),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(surface),
+                                    alpha: 1.0,
+                                ),
+                                percent: 55.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(surface_sunken),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
                     border: (
                         value: Variable(border),
                         alpha: 1.0,
                     ),
-                    text: (
-                        value: Variable(nominal),
+                    effect: Some((
+                        color: (
+                            value: Variable(shadow),
+                            alpha: 0.77,
+                        ),
+                        offset_y: 2.0,
+                        blur: 8.0,
+                    )),
+                    mark: (
+                        value: Variable(shadow),
+                        alpha: 0.74,
+                    ),
+                    mark_effect: None,
+                ),
+                off_hovered: (
+                    face: Linear(
+                        base: (
+                            value: Variable(surface_hover),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(surface_hover_light),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(surface_hover),
+                                    alpha: 1.0,
+                                ),
+                                percent: 55.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(surface_hover_dark),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
+                    border: (
+                        value: Variable(border),
                         alpha: 1.0,
                     ),
-                    effect: None,
+                    effect: Some((
+                        color: (
+                            value: Variable(shadow),
+                            alpha: 0.77,
+                        ),
+                        offset_y: 2.0,
+                        blur: 8.0,
+                    )),
+                    mark: (
+                        value: Variable(shadow),
+                        alpha: 0.74,
+                    ),
+                    mark_effect: None,
                 ),
                 on: (
-                    fill: Solid((
-                        value: Variable(nominal),
-                        alpha: 1.0,
-                    )),
+                    face: Linear(
+                        base: (
+                            value: Variable(surface),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(surface_lit),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(surface),
+                                    alpha: 1.0,
+                                ),
+                                percent: 55.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(surface_sunken),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
                     border: (
+                        value: Variable(border),
+                        alpha: 1.0,
+                    ),
+                    effect: Some((
+                        color: (
+                            value: Variable(shadow),
+                            alpha: 0.77,
+                        ),
+                        offset_y: 2.0,
+                        blur: 8.0,
+                    )),
+                    mark: (
                         value: Variable(nominal),
                         alpha: 1.0,
                     ),
-                    text: (
-                        value: Variable(text_inverse),
+                    mark_effect: Some((
+                        color: (
+                            value: Variable(nominal),
+                            alpha: 0.7,
+                        ),
+                        offset_y: 0.0,
+                        blur: 5.0,
+                    )),
+                ),
+                on_hovered: (
+                    face: Linear(
+                        base: (
+                            value: Variable(surface_hover),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(surface_hover_light),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(surface_hover),
+                                    alpha: 1.0,
+                                ),
+                                percent: 55.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(surface_hover_dark),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
+                    border: (
+                        value: Variable(border),
                         alpha: 1.0,
                     ),
-                    effect: None,
+                    effect: Some((
+                        color: (
+                            value: Variable(shadow),
+                            alpha: 0.77,
+                        ),
+                        offset_y: 2.0,
+                        blur: 8.0,
+                    )),
+                    mark: (
+                        value: Variable(nominal_light),
+                        alpha: 1.0,
+                    ),
+                    mark_effect: Some((
+                        color: (
+                            value: Variable(nominal),
+                            alpha: 0.7,
+                        ),
+                        offset_y: 0.0,
+                        blur: 5.0,
+                    )),
                 ),
             )),
             toggle: Some((
@@ -1917,6 +2383,348 @@
             separator: Some((
                 value: Variable(text_muted),
                 alpha: 0.74,
+            )),
+            state_chip: Some((
+                pip_radius: 3.0,
+                working: (
+                    pip: (
+                        value: Variable(nominal),
+                        alpha: 1.0,
+                    ),
+                    pip_effect: Some((
+                        color: (
+                            value: Variable(nominal),
+                            alpha: 0.6,
+                        ),
+                        offset_y: 0.0,
+                        blur: 4.0,
+                    )),
+                    word: (
+                        value: Variable(text_body),
+                        alpha: 1.0,
+                    ),
+                ),
+                waiting: (
+                    pip: (
+                        value: Variable(accent),
+                        alpha: 1.0,
+                    ),
+                    pip_effect: Some((
+                        color: (
+                            value: Variable(accent),
+                            alpha: 0.6,
+                        ),
+                        offset_y: 0.0,
+                        blur: 4.0,
+                    )),
+                    word: (
+                        value: Variable(text_body),
+                        alpha: 1.0,
+                    ),
+                ),
+                fault: (
+                    pip: (
+                        value: Variable(danger),
+                        alpha: 1.0,
+                    ),
+                    pip_effect: Some((
+                        color: (
+                            value: Variable(danger),
+                            alpha: 0.6,
+                        ),
+                        offset_y: 0.0,
+                        blur: 4.0,
+                    )),
+                    word: (
+                        value: Variable(text_body),
+                        alpha: 1.0,
+                    ),
+                ),
+                nav: (
+                    pip: (
+                        value: Variable(nav),
+                        alpha: 1.0,
+                    ),
+                    pip_effect: Some((
+                        color: (
+                            value: Variable(nav),
+                            alpha: 0.6,
+                        ),
+                        offset_y: 0.0,
+                        blur: 4.0,
+                    )),
+                    word: (
+                        value: Variable(text_body),
+                        alpha: 1.0,
+                    ),
+                ),
+                off: (
+                    pip: (
+                        value: Variable(control_off),
+                        alpha: 1.0,
+                    ),
+                    pip_effect: None,
+                    word: (
+                        value: Variable(text_secondary),
+                        alpha: 1.0,
+                    ),
+                ),
+            )),
+            icon_button: Some((
+                rest: (
+                    value: Variable(text_secondary),
+                    alpha: 1.0,
+                ),
+                disabled: (
+                    value: Variable(text_muted),
+                    alpha: 0.4,
+                ),
+                hover_fill_alpha: 0.18,
+                press_fill_alpha: 0.32,
+                radius: 2.0,
+            )),
+            ring: Some((
+                hover: (
+                    value: Variable(accent),
+                    alpha: 0.74,
+                ),
+                press: (
+                    value: Variable(accent),
+                    alpha: 1.0,
+                ),
+            )),
+            recipe: Some((
+                card: (
+                    fill: Solid((
+                        value: Variable(shadow),
+                        alpha: 0.67,
+                    )),
+                    border: (
+                        value: Variable(border),
+                        alpha: 1.0,
+                    ),
+                    effect: None,
+                    radius: None,
+                ),
+                need: (
+                    fill: Linear(
+                        base: (
+                            value: Variable(surface),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(surface_raised),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(surface),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
+                    border: (
+                        value: Variable(border),
+                        alpha: 1.0,
+                    ),
+                    effect: Some((
+                        color: (
+                            value: Variable(shadow),
+                            alpha: 0.77,
+                        ),
+                        offset_y: 2.0,
+                        blur: 8.0,
+                    )),
+                    radius: None,
+                ),
+                need_short: (
+                    fill: Linear(
+                        base: (
+                            value: Variable(danger_face_dark),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(danger_face),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(danger_face_dark),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
+                    border: (
+                        value: Variable(danger),
+                        alpha: 0.74,
+                    ),
+                    effect: Some((
+                        color: (
+                            value: Variable(shadow),
+                            alpha: 0.77,
+                        ),
+                        offset_y: 2.0,
+                        blur: 8.0,
+                    )),
+                    radius: None,
+                ),
+                out: (
+                    fill: Linear(
+                        base: (
+                            value: Variable(surface_raised),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(surface_lit),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(surface),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
+                    border: (
+                        value: Variable(nominal),
+                        alpha: 0.74,
+                    ),
+                    effect: Some((
+                        color: (
+                            value: Variable(nominal),
+                            alpha: 0.41,
+                        ),
+                        offset_y: 0.0,
+                        blur: 6.0,
+                    )),
+                    radius: None,
+                ),
+                arrow: (
+                    value: Variable(text),
+                    alpha: 0.35,
+                ),
+                arrow_run: (
+                    value: Variable(nominal_dark),
+                    alpha: 1.0,
+                ),
+                arrow_run_effect: Some((
+                    color: (
+                        value: Variable(nominal),
+                        alpha: 0.5,
+                    ),
+                    offset_y: 0.0,
+                    blur: 4.0,
+                )),
+                arrow_head: (
+                    value: Variable(text),
+                    alpha: 0.5,
+                ),
+                gain_track: (
+                    value: Variable(shadow),
+                    alpha: 0.77,
+                ),
+                gain_base: (
+                    value: Variable(text_secondary),
+                    alpha: 1.0,
+                ),
+                gain_add: (
+                    value: Variable(nominal_dark),
+                    alpha: 1.0,
+                ),
+            )),
+            rules: Some((
+                table_head: (
+                    value: Variable(surface_lit),
+                    alpha: 1.0,
+                ),
+                block: (
+                    value: Variable(text_muted),
+                    alpha: 0.74,
+                ),
+                divider: (
+                    value: Variable(highlight),
+                    alpha: 0.15,
+                ),
+            )),
+            card: Some((
+                card: (
+                    fill: Linear(
+                        base: (
+                            value: Variable(surface),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(surface_raised),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(surface),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
+                    border: (
+                        value: Variable(border),
+                        alpha: 1.0,
+                    ),
+                    effect: Some((
+                        color: (
+                            value: Variable(shadow),
+                            alpha: 0.77,
+                        ),
+                        offset_y: 2.0,
+                        blur: 8.0,
+                    )),
+                    radius: None,
+                ),
+                preview: (
+                    fill: Solid((
+                        value: Variable(surface_sunken),
+                        alpha: 1.0,
+                    )),
+                    border: (
+                        value: Variable(border),
+                        alpha: 1.0,
+                    ),
+                    effect: None,
+                    radius: None,
+                ),
+            )),
+            meter: Some((
+                track_alpha: 0.3,
+            )),
+            scrim: Some((
+                value: Variable(shadow),
+                alpha: 0.85,
             )),
         ),
     )),

@@ -11,15 +11,18 @@
 //!
 //! Foreground, background and border colour; corner radius; solid and
 //! gradient fills; glow and drop shadows; and the paint of every interaction
-//! state a role requires. One role additionally carries SHAPE inside its own
-//! box, because the shipped looks differ there and the difference is the look:
-//! [`SliderRole::meter`] picks the block meter or the solid fill.
+//! state a role requires. Some roles additionally carry SHAPE, because the
+//! shipped looks differ there and the difference is the look:
+//! [`SliderRole::meter`] picks the block meter or the solid fill, and
+//! [`CheckboxRole`] owns the whole box - its side, frame width, corners and
+//! the shape of its mark.
 //!
-//! A theme may NOT say where anything goes or how big it is: no position,
-//! size, padding, border width, gap, flex/grid, z order, visibility, pointer
-//! behaviour or font size. Those are structure, and structure is the screen's
+//! Otherwise a theme may NOT say where anything goes or how big it is: no
+//! position, padding, gap, flex/grid, z order, visibility, pointer behaviour
+//! or font size. Those are structure, and structure is the screen's
 //! (`crate::widget::metrics`), so two themes lay a screen out to the same
-//! rects.
+//! rects. A checkbox is the one control whose box a theme sizes; a row lays it
+//! out by its own height, not by the box's.
 //!
 //! # The palette
 //!
@@ -482,6 +485,8 @@ pub struct HeadPaint {
     pub rule: ThemeColor,
     /// The trailing tag chip's text.
     pub tag: ThemeColor,
+    /// The trailing tag chip's frame.
+    pub tag_border: ThemeColor,
 }
 
 /// A list row's three states. Selection outranks hover, so there is no
@@ -567,18 +572,72 @@ pub struct FieldRole {
     pub focused: StatePaint,
     /// Holding an invalid value.
     pub error: StatePaint,
+    /// The hint an empty, unfocused field shows.
+    pub placeholder: ThemeColor,
 }
 
-/// A checkbox: a small square that inverts when checked.
+/// The mark inside a checkbox, and so the checkbox's look as much as its
+/// colours: a lit square, a full fill, a lamp, or a glyph.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum CheckMark {
+    /// A square `inset` logical px inside the frame, cut to `radius`. An
+    /// inset of `0.0` fills the whole box.
+    Square {
+        /// The ring between the frame and the mark.
+        inset: f32,
+        /// The mark's corner radius.
+        radius: f32,
+    },
+    /// A glyph centred in the box, at `size` logical px.
+    Glyph {
+        /// The character drawn, such as `x`.
+        glyph: String,
+        /// The glyph's font size.
+        size: f32,
+    },
+}
+
+/// One checkbox state: the box and its mark.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CheckboxPaint {
+    /// The box's face.
+    pub face: Fill,
+    /// The box's frame.
+    pub border: ThemeColor,
+    /// What the box casts, or `None`.
+    pub effect: Option<Effect>,
+    /// The mark. Alpha `0.0` draws no mark: an unchecked terminal box is an
+    /// empty well, an unchecked lamp is a dark lamp.
+    pub mark: ThemeColor,
+    /// What the mark casts, or `None`: a lamp's glow.
+    pub mark_effect: Option<Effect>,
+}
+
+/// A checkbox: the whole box is the theme's, not only its colours.
+///
+/// Every field is required. The box's side and frame width are shape, and
+/// the theme owns them: a terminal box and a moulded switch are different
+/// sizes. The row that holds a checkbox keeps its own height.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CheckboxRole {
-    /// The box's corner radius, or `None` to take [`UiMetrics::radius`].
-    pub radius: Option<f32>,
-    /// Unchecked. Its `text` is the (absent) glyph's colour.
-    pub off: StatePaint,
-    /// Checked. Its `text` is the glyph.
-    pub on: StatePaint,
+    /// The box's side, in logical px.
+    pub size: f32,
+    /// The frame's width, in logical px.
+    pub border_width: f32,
+    /// The box's corner radius.
+    pub radius: f32,
+    /// What draws inside the box.
+    pub mark: CheckMark,
+    /// Unchecked.
+    pub off: CheckboxPaint,
+    /// Unchecked, pointer over it.
+    pub off_hovered: CheckboxPaint,
+    /// Checked.
+    pub on: CheckboxPaint,
+    /// Checked, pointer over it.
+    pub on_hovered: CheckboxPaint,
 }
 
 /// A pill toggle: a track with a knob that slides across it.
@@ -610,6 +669,127 @@ pub struct BadgeRole {
     pub border_alpha: f32,
     /// Alpha applied to the badge family's colour for its fill.
     pub fill_alpha: f32,
+}
+
+/// One state of a [`state_chip`](crate::widget::state_chip): the pip, its
+/// glow and the word beside it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChipStatePaint {
+    /// The pip.
+    pub pip: ThemeColor,
+    /// What the pip casts, or `None`.
+    pub pip_effect: Option<Effect>,
+    /// The word.
+    pub word: ThemeColor,
+}
+
+/// A state chip: a pip and a word for what a thing does now.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StateChipRole {
+    /// The pip's corner radius: `0.0` is a square, half its side a lamp.
+    pub pip_radius: f32,
+    /// It works: mining, selling, running.
+    pub working: ChipStatePaint,
+    /// It waits on something that will come.
+    pub waiting: ChipStatePaint,
+    /// It cannot go on.
+    pub fault: ChipStatePaint,
+    /// It moves with or toward something the player owns.
+    pub nav: ChipStatePaint,
+    /// It does nothing, or is gone.
+    pub off: ChipStatePaint,
+}
+
+/// A glyph-only icon button (a close, a delete). Its lit colour is what the
+/// button does - the theme's `text` for a dismiss, `danger` for a delete - so
+/// the role carries the alphas of that colour and the two colours that are not
+/// lit.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IconButtonRole {
+    /// The glyph at rest.
+    pub rest: ThemeColor,
+    /// The glyph of a dead button.
+    pub disabled: ThemeColor,
+    /// The alpha of the lit colour behind the glyph under the pointer.
+    pub hover_fill_alpha: f32,
+    /// The alpha of the lit colour behind the glyph while held.
+    pub press_fill_alpha: f32,
+    /// The button's corner radius.
+    pub radius: f32,
+}
+
+/// The ring a plain button (a pane's own clickable box, which no button table
+/// paints) wears under the pointer and while held. The widths are layout: a
+/// scroll viewport's clip margin is sized to the wider one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RingRole {
+    /// The ring under the pointer.
+    pub hover: ThemeColor,
+    /// The ring while held.
+    pub press: ThemeColor,
+}
+
+/// The recipe card: a well holding need tiles, an arrow, and out tiles.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecipeRole {
+    /// The card's well.
+    pub card: SurfacePaint,
+    /// A need the player has enough of.
+    pub need: SurfacePaint,
+    /// A need the player is short of.
+    pub need_short: SurfacePaint,
+    /// What the recipe makes or gives.
+    pub out: SurfacePaint,
+    /// The arrow's line while the recipe waits.
+    pub arrow: ThemeColor,
+    /// The arrow's run fill, and its head while it runs.
+    pub arrow_run: ThemeColor,
+    /// What the run fill casts, or `None`.
+    pub arrow_run_effect: Option<Effect>,
+    /// The arrow's head while the recipe waits.
+    pub arrow_head: ThemeColor,
+    /// The track of a repair's gain bar.
+    pub gain_track: ThemeColor,
+    /// The share of a gain bar the part already has.
+    pub gain_base: ThemeColor,
+    /// The share of a gain bar the repair adds.
+    pub gain_add: ThemeColor,
+}
+
+/// The thin rules that split a pane: lines, not surfaces.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RulesRole {
+    /// The rule under a data table's head row.
+    pub table_head: ThemeColor,
+    /// The rule over a block, above its header.
+    pub block: ThemeColor,
+    /// The rule between groups of a panel.
+    pub divider: ThemeColor,
+}
+
+/// A small framed card: an inspector card, a preview frame.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CardRole {
+    /// An inspector or editor card.
+    pub card: SurfacePaint,
+    /// The square that frames a selection's icon.
+    pub preview: SurfacePaint,
+}
+
+/// A progress or condition bar. Its colour is what it measures; the theme
+/// sets how much of that colour the empty track shows.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MeterRole {
+    /// The alpha of the measured colour on the empty track.
+    pub track_alpha: f32,
 }
 
 /// A scrollbar: the track it runs in and the thumb that rides it.
@@ -665,4 +845,20 @@ pub struct UiRoles {
     pub key_chip: Option<StatePaint>,
     /// A horizontal rule between sections.
     pub separator: Option<ThemeColor>,
+    /// A state chip's pip and word.
+    pub state_chip: Option<StateChipRole>,
+    /// A glyph-only icon button.
+    pub icon_button: Option<IconButtonRole>,
+    /// The ring on a plain button.
+    pub ring: Option<RingRole>,
+    /// The recipe card.
+    pub recipe: Option<RecipeRole>,
+    /// The rules that split a pane.
+    pub rules: Option<RulesRole>,
+    /// Inspector cards and preview frames.
+    pub card: Option<CardRole>,
+    /// A progress or condition bar.
+    pub meter: Option<MeterRole>,
+    /// The dark wash behind an overlay.
+    pub scrim: Option<ThemeColor>,
 }

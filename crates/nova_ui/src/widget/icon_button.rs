@@ -33,15 +33,6 @@ const GLYPH_PX: f32 = 16.0;
 /// The hit target's side, in px: the smallest a pointer finds without aiming.
 pub const ICON_BUTTON_PX: f32 = 22.0;
 
-/// The fill alpha a lit button takes behind its glyph.
-const LIT_FILL: f32 = 0.12;
-
-/// The fill alpha of a press.
-const PRESS_FILL: f32 = 0.24;
-
-/// The glyph alpha of a disabled button.
-const DISABLED_GLYPH: f32 = 0.4;
-
 /// What an icon button does, which picks its lit colour.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IconButtonType {
@@ -120,9 +111,10 @@ struct IconPaint {
 
 /// The paint of a `kind` button in `state`.
 fn icon_paint(theme: &ActiveUiTheme, kind: IconButtonType, state: IconState) -> IconPaint {
+    let role = theme.icon_button();
     if state.disabled {
         return IconPaint {
-            glyph: theme.color_alpha(UiColorType::TextMuted, DISABLED_GLYPH),
+            glyph: role.disabled,
             fill: Color::NONE,
             ring: Color::NONE,
         };
@@ -132,9 +124,9 @@ fn icon_paint(theme: &ActiveUiTheme, kind: IconButtonType, state: IconState) -> 
         IconButtonType::Delete => UiColorType::Danger,
     };
     let fill = if state.pressed {
-        theme.color_alpha(lit, PRESS_FILL)
+        theme.color_alpha(lit, role.press_fill_alpha)
     } else if state.hovered {
-        theme.color_alpha(lit, LIT_FILL)
+        theme.color_alpha(lit, role.hover_fill_alpha)
     } else {
         Color::NONE
     };
@@ -142,7 +134,7 @@ fn icon_paint(theme: &ActiveUiTheme, kind: IconButtonType, state: IconState) -> 
         glyph: if state.hovered || state.pressed || state.focused || state.armed {
             theme.color(lit)
         } else {
-            theme.color(UiColorType::TextMuted)
+            role.rest
         },
         fill,
         ring: if state.focused {
@@ -172,13 +164,28 @@ pub(super) fn paint_icon_buttons(
         &Children,
         &mut BackgroundColor,
         &mut Outline,
+        &mut Node,
     )>,
     mut glyphs: Query<&mut TextColor, With<IconButtonGlyph>>,
 ) {
     let focused = focus.and_then(|focus| focus.get());
-    for (entity, kind, hovered, pressed, armed, disabled, children, mut fill, mut outline) in
-        &mut buttons
+    let radius = BorderRadius::all(px(theme.icon_button().radius));
+    for (
+        entity,
+        kind,
+        hovered,
+        pressed,
+        armed,
+        disabled,
+        children,
+        mut fill,
+        mut outline,
+        mut node,
+    ) in &mut buttons
     {
+        if node.border_radius != radius {
+            node.border_radius = radius;
+        }
         let state = IconState {
             hovered: hovered.get(),
             pressed,

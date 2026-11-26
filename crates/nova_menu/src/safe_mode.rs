@@ -75,7 +75,7 @@ pub(crate) fn sync_mod_report_overlay(
                 justify_content: JustifyContent::Center,
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6)),
+            nova_ui::widget::scrim(),
             // The menu's modal layer, shared with the in-play reports.
             GlobalZIndex(REPORT_Z),
         ))

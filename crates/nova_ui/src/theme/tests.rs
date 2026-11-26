@@ -9,10 +9,11 @@
 use bevy::prelude::*;
 
 use super::{
-    base::base_ui_themes,
+    base::{base_ui_themes, phosphor_theme},
     config::{
-        BadgeRole, ColorValue, Fill, RowPaint, RowRole, SliderMeter, ThemeColor, UiColorType,
-        UiMetrics, UiPalette, UiRoles, UiThemeConfig, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID,
+        BadgeRole, CheckMark, CheckboxRole, ColorValue, Fill, RowPaint, RowRole, SliderMeter,
+        ThemeColor, UiColorType, UiMetrics, UiPalette, UiRoles, UiThemeConfig, HARDWARE_THEME_ID,
+        PHOSPHOR_THEME_ID,
     },
     registry::{GameUiThemes, SelectedUiTheme, UiThemeDiagnostic},
     resolve::{lint_theme, resolve_theme, RowState, UiMetric},
@@ -420,7 +421,7 @@ fn the_hardware_theme_rounds_every_box_corner_by_one_small_radius() {
 }
 
 /// Every box corner a theme authors, by role.
-fn box_corners(theme: &ActiveUiTheme) -> [(&'static str, f32); 8] {
+fn box_corners(theme: &ActiveUiTheme) -> [(&'static str, f32); 9] {
     [
         ("control", theme.metric(UiMetric::Radius)),
         ("panel", theme.metric(UiMetric::PanelRadius)),
@@ -430,6 +431,7 @@ fn box_corners(theme: &ActiveUiTheme) -> [(&'static str, f32); 8] {
         ("checkbox", theme.checkbox().radius),
         ("toggle track", theme.toggle().radius),
         ("toggle knob", theme.toggle().knob_radius),
+        ("icon button", theme.icon_button().radius),
     ]
 }
 
@@ -458,6 +460,119 @@ fn the_two_base_themes_differ_in_shape() {
     assert!(
         hardware.badge().border_alpha > 0.0,
         "the casing draws a chip"
+    );
+    let (terminal_box, casing_box) = (phosphor.checkbox(), hardware.checkbox());
+    assert_ne!(
+        (terminal_box.size, &terminal_box.mark),
+        (casing_box.size, &casing_box.mark),
+        "the two checkboxes are one shape"
+    );
+    assert!(
+        casing_box
+            .state(super::OnOff::On, false)
+            .mark_shadow
+            .is_some()
+            && terminal_box
+                .state(super::OnOff::On, false)
+                .mark_shadow
+                .is_none(),
+        "the casing's checked lamp glows; the terminal's square does not"
+    );
+}
+
+/// The phosphor checkbox role, for a test to break one rule of.
+fn phosphor_checkbox() -> CheckboxRole {
+    phosphor_theme()
+        .roles
+        .checkbox
+        .expect("phosphor declares a checkbox")
+}
+
+/// The lint's finding for a derived theme that redeclares only its checkbox.
+fn checkbox_findings(checkbox: CheckboxRole) -> Vec<String> {
+    let child = derived(
+        "test/box",
+        UiRoles {
+            checkbox: Some(checkbox),
+            ..UiRoles::default()
+        },
+    );
+    let themes = vec![phosphor_theme(), child.clone()];
+    lint_theme(&child, &themes)
+        .into_iter()
+        .map(|issue| issue.to_string())
+        .collect()
+}
+
+/// A checkbox's shape is the theme's, so the theme can get it wrong: a frame
+/// and inset that leave no room for the mark, or a corner wider than half the
+/// box, would paint a blank or a blob. The lint refuses both by name.
+#[test]
+fn a_checkbox_with_no_room_for_its_mark_is_refused() {
+    let cramped = CheckboxRole {
+        size: 6.0,
+        border_width: 1.0,
+        mark: CheckMark::Square {
+            inset: 2.0,
+            radius: 0.0,
+        },
+        ..phosphor_checkbox()
+    };
+    let findings = checkbox_findings(cramped);
+    assert!(
+        findings
+            .iter()
+            .any(|f| f.contains("checkbox") && f.contains("square mark")),
+        "a 0 px mark passed: {findings:?}"
+    );
+
+    let blob = CheckboxRole {
+        radius: 8.0,
+        ..phosphor_checkbox()
+    };
+    let findings = checkbox_findings(blob);
+    assert!(
+        findings
+            .iter()
+            .any(|f| f.contains("checkbox") && f.contains("radius")),
+        "a corner wider than half the box passed: {findings:?}"
+    );
+    assert!(checkbox_findings(phosphor_checkbox()).is_empty());
+}
+
+/// A checked box must show a mark that the unchecked box does not: a theme
+/// whose checked mark is clear, or the same as the unchecked one, would draw
+/// every box unchecked.
+#[test]
+fn a_checkbox_whose_checked_mark_does_not_show_is_refused() {
+    let mut dark = phosphor_checkbox();
+    dark.on.mark = ThemeColor::var_alpha(UiColorType::Text, 0.0);
+    let findings = checkbox_findings(dark);
+    assert!(
+        findings.iter().any(|f| f.contains("'on' mark")),
+        "a clear checked mark passed: {findings:?}"
+    );
+
+    let mut same = phosphor_checkbox();
+    same.on_hovered.mark = same.off_hovered.mark.clone();
+    let findings = checkbox_findings(same);
+    assert!(
+        findings.iter().any(|f| f.contains("'on_hovered' mark")),
+        "a checked mark equal to the unchecked one passed: {findings:?}"
+    );
+}
+
+/// Every checkbox field is required: a role that leaves out its size does not
+/// decode, so the content lint refuses the file before anything draws.
+#[test]
+fn a_checkbox_without_its_size_does_not_decode() {
+    let authored = ron::to_string(&phosphor_checkbox()).expect("the role encodes");
+    assert!(ron::from_str::<CheckboxRole>(&authored).is_ok());
+    let sizeless = authored.replacen("size:14.0,", "", 1);
+    assert_ne!(sizeless, authored, "the encoded role names its size");
+    assert!(
+        ron::from_str::<CheckboxRole>(&sizeless).is_err(),
+        "a checkbox without a size decoded"
     );
 }
 
@@ -650,4 +765,19 @@ fn the_lit_tone_is_not_the_ink_on_a_look_whose_ink_is_not_green() {
         phosphor.color(UiColorType::Text),
         "on a phosphor screen they are the same green, and that is the trap"
     );
+}
+
+/// Theme blurs are CSS blur radii. Bevy's shadow takes the Gaussian's standard
+/// deviation, half the CSS radius, so the page's 7 px glow draws at 3.5.
+#[test]
+fn a_theme_blur_draws_at_half_its_css_radius() {
+    use super::resolve::{ButtonState, ThemeButton};
+    let themes = base_ui_themes();
+    let phosphor = resolve_theme(PHOSPHOR_THEME_ID, &themes).expect("phosphor resolves");
+    let glow = phosphor
+        .button(ThemeButton::Primary, ButtonState::Normal)
+        .shadow
+        .clone()
+        .expect("the phosphor primary glows");
+    assert_eq!(glow.0[0].blur_radius, Val::Px(3.5));
 }

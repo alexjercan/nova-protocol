@@ -58,14 +58,16 @@ pub mod prelude {
 }
 
 pub use config::{
-    SliderMeter, UiColorType, UiPalette, UiThemeConfig, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID,
+    CheckMark, SliderMeter, UiColorType, UiPalette, UiThemeConfig, HARDWARE_THEME_ID,
+    PHOSPHOR_THEME_ID,
 };
 pub use registry::{GameUiThemes, SelectedUiTheme, UiThemeDiagnostic, UiThemeSystems};
 pub use resolve::{
     css_alpha, lint_theme, resolve_theme, ActiveUiTheme, ButtonState, FieldState, OnOff,
-    ResolvedBadge, ResolvedBar, ResolvedCheckbox, ResolvedFill, ResolvedHead, ResolvedRow,
-    ResolvedSlider, ResolvedState, ResolvedSurface, ResolvedToggle, RowState, ThemeButton,
-    ThemeIssue, UiMetric,
+    ResolvedBadge, ResolvedBar, ResolvedCheckState, ResolvedCheckbox, ResolvedChipState,
+    ResolvedFill, ResolvedHead, ResolvedIconButton, ResolvedRecipe, ResolvedRing, ResolvedRow,
+    ResolvedRules, ResolvedSlider, ResolvedState, ResolvedStateChip, ResolvedSurface,
+    ResolvedToggle, RowState, ThemeButton, ThemeIssue, UiMetric,
 };
 
 /// Placeholder/thumbnail icon size (the wiki `.wiki-child__icon` is 44x44).

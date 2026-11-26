@@ -13,7 +13,7 @@ use super::{
     metrics::{GAP, GAP_L, GAP_S, TAG_H, TEXT_LABEL, TEXT_TITLE},
     ThemedRadius, UiText,
 };
-use crate::theme::{css_alpha, ActiveUiTheme, UiMetric, BORDER_W};
+use crate::theme::{ActiveUiTheme, UiMetric, BORDER_W};
 
 /// Marks a panel surface, so the reconciler paints it and repaints it live on a
 /// theme change.
@@ -270,7 +270,7 @@ pub(super) fn reconcile_panel_head_themes(
         >,
          q_title: &mut Query<&mut TextColor, With<PanelHeadTitle>>| {
             if let Ok((mut tag_border, tag_children)) = q_tag.get_mut(tag) {
-                tag_border.set_all(paint.tag.with_alpha(css_alpha(0.4)));
+                tag_border.set_all(paint.tag_border);
                 for &legend in tag_children {
                     if let Ok(mut color) = q_title.get_mut(legend) {
                         *color = TextColor(paint.tag);

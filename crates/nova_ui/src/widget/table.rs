@@ -23,7 +23,7 @@ use bevy::{
 
 use super::{
     metrics::{LIST_ROW_H, PAD_X, ROW_H, TEXT, TEXT_LABEL},
-    ListRow, Selected, ThemedBorder, ThemedImageTint, ThemedText, UiText,
+    ListRow, Selected, ThemedImageTint, ThemedRoleBorder, ThemedText, UiPaintType, UiText,
 };
 use crate::theme::{UiColorType, BORDER_W};
 
@@ -221,7 +221,7 @@ pub fn data_table(columns: &'static [TableColumn], sort: Option<TableSort>) -> i
                 ..default()
             },
             BorderColor::all(Color::NONE),
-            ThemedBorder::alpha(UiColorType::Text, 0.16),
+            ThemedRoleBorder(UiPaintType::TableHeadRule),
             Children::spawn(SpawnIter(
                 columns
                     .iter()

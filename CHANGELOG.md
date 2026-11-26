@@ -159,6 +159,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Open World lessons for jobs, the role goal, Ships, buying, the fleet, stance, SOS, crafting, stripping and docking: a card shows the first time you meet each, and it completes when you use it.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
 - **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.
+- **(breaking)** UiTheme `checkbox` owns its size, frame, corner, mark shape and hover. New roles paint state chips, recipe cards, cards, rules, icon buttons, rings, bars and scrims.
+- UiTheme glows and shadows draw at the width a web page draws the same `blur`; they drew twice as wide, a halo round lit buttons.
 
 ### Audio & Visuals
 

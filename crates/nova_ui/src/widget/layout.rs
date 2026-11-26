@@ -29,7 +29,8 @@ use bevy::{
 
 use super::{
     button, slider_track, text_field, text_field::group_thousands, ButtonSpec, TextFieldFocused,
-    TextFieldSpec, TextFieldValue, ThemedBorder, ThemedFill, ThemedRadius, ThemedText, UiText,
+    TextFieldSpec, TextFieldValue, ThemedFill, ThemedMeterTrack, ThemedRadius, ThemedRoleBorder,
+    ThemedRoleFill, ThemedSurface, ThemedText, UiPaintType, UiSurfaceType, UiText,
 };
 use crate::theme::{css_alpha, ActiveUiTheme, UiColorType, UiMetric, BORDER_W};
 
@@ -494,7 +495,7 @@ pub struct BlockTitle;
 /// hidden block takes its rule with it. A block that rebuilds its rows whole,
 /// header included, wears this and spawns its header with [`block_header`];
 /// a block with a fixed title uses [`spawn_block`].
-pub fn block() -> (Node, BorderColor, ThemedBorder) {
+pub fn block() -> (Node, BorderColor, ThemedRoleBorder) {
     (
         Node {
             flex_direction: FlexDirection::Column,
@@ -505,7 +506,7 @@ pub fn block() -> (Node, BorderColor, ThemedBorder) {
             ..default()
         },
         BorderColor::all(Color::NONE),
-        ThemedBorder::alpha(UiColorType::TextMuted, 0.6),
+        ThemedRoleBorder(UiPaintType::BlockRule),
     )
 }
 
@@ -743,13 +744,13 @@ pub fn chip(label: &str, icon: Option<Handle<Image>>) -> impl Bundle {
 
 // -- surfaces ----------------------------------------------------------------------
 
-/// The fill and border of an inspector or card.
+/// The face, frame, glow and corner of an inspector or card: the theme's
+/// card surface.
 pub fn panel_paint() -> impl Bundle {
     (
         BackgroundColor(Color::NONE),
-        ThemedFill::alpha(UiColorType::TextSecondary, 0.08),
         BorderColor::all(Color::NONE),
-        ThemedBorder::new(UiColorType::TextSecondary),
+        ThemedSurface(UiSurfaceType::Card),
     )
 }
 
@@ -764,7 +765,6 @@ pub fn card() -> impl Bundle {
             ..default()
         },
         panel_paint(),
-        ThemedRadius::control(),
     )
 }
 
@@ -782,10 +782,8 @@ pub fn preview_frame() -> impl Bundle {
             ..default()
         },
         BackgroundColor(Color::NONE),
-        ThemedFill::alpha(UiColorType::Surface, 0.6),
         BorderColor::all(Color::NONE),
-        ThemedBorder::new(UiColorType::TextSecondary),
-        ThemedRadius::control(),
+        ThemedSurface(UiSurfaceType::Preview),
     )
 }
 
@@ -814,7 +812,7 @@ pub fn divider() -> impl Bundle {
             ..default()
         },
         BackgroundColor(Color::NONE),
-        ThemedFill::alpha(UiColorType::TextSecondary, 0.35),
+        ThemedRoleFill(UiPaintType::Divider),
     )
 }
 
@@ -839,7 +837,7 @@ pub fn bar(fraction: f32, tone: UiColorType) -> impl Bundle {
             ..default()
         },
         BackgroundColor(Color::NONE),
-        ThemedFill::alpha(tone, 0.18),
+        ThemedMeterTrack(tone),
         ThemedRadius::control(),
         children![(
             BarFill,
