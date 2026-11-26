@@ -946,13 +946,18 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         </div>
         <div class="g-panel">
           <div class="g-dh"><span class="name">HOME</span><span class="g-tag nav">Owned</span><span class="sub">Sector 4, -2, 0</span><span class="sub">4.1 km</span></div>
-          <div class="g-stats"><div><span class="k">Credits</span><span class="v">50,000 <span class="u">cr</span></span></div><div><span class="k">Hold</span><span class="v">1.4 <span class="u">/ 1.6 t</span></span></div><div><span class="k">Ships</span><span class="v">4</span></div><div><span class="k">Line</span><span class="v">Alloy plate</span></div><div><span class="k">Last hour</span><span class="v">+6,120 <span class="u">cr</span></span></div></div>
+          <div class="g-stats"><div><span class="k">Credits</span><span class="v">50,000 <span class="u">cr</span></span></div><div><span class="k">Hold</span><span class="v">1.4 <span class="u">/ 1.6 t</span></span></div><div><span class="k">Ships</span><span class="v">4</span></div><div><span class="k">Production</span><span class="v">1 <span class="u">/ 3 running</span></span></div><div><span class="k">Last hour</span><span class="v">+6,120 <span class="u">cr</span></span></div></div>
           <div class="g-cols">
             <div class="g-stack">
               <div class="g-sec rule"><div class="g-sh"><span class="t">Credits</span><span class="r"><span class="lbl">Station</span><span style="color:var(--g-ink)">50,000 <span class="u">cr</span></span><span class="lbl">You</span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span></span></div>
                 <div class="g-amt"><span class="g-fld focus" style="width:96px">12,500</span><span class="g-meter" data-lit="6"></span><span class="g-btn sm">Max</span><span class="g-btn">In</span><span class="g-btn">Out</span></div></div>
-              <div class="g-sec rule"><div class="g-sh"><span class="t">Production</span><span class="r"><span class="g-st">Running</span></span></div>
-                <div class="g-rc">
+              <div class="g-sec rule"><div class="g-sh"><span class="t">Production</span><span class="n">3 / 4 slots</span></div>
+                <table class="g-tb"><colgroup><col style="width:22px"><col><col style="width:96px"><col style="width:124px"></colgroup><tbody>
+                  <tr class="sel"><td class="dim">1</td><td><span class="g-ic c-part"></span>Alloy plate</td><td><div class="g-barrow"><span class="g-bar"><i style="width:60%"></i></span></div></td><td><span class="g-st">Running</span></td></tr>
+                  <tr><td class="dim">2</td><td><span class="g-ic c-amm"></span>Rail slug</td><td><div class="g-barrow"><span class="g-bar"><i style="width:0%"></i></span></div></td><td><span class="g-st wait">Waiting</span></td></tr>
+                  <tr><td class="dim">3</td><td class="dim">Empty</td><td></td><td class="act"><span class="g-sel sm">Pick recipe</span></td></tr>
+                  <tr><td class="dim">4</td><td class="dim">Locked</td><td></td><td class="act"><span class="g-btn sm">Buy 25,000 cr</span></td></tr></tbody></table>
+                <div class="g-rc" style="margin-top:8px">
                   <div class="hd"><span class="g-ic c-part"></span><span class="name">Alloy plate</span><span class="r"><span class="g-tag dim">Station</span></span></div>
                   <div class="g-rf">
                     <div class="side"><span class="lbl">Needs, each</span>
@@ -962,7 +967,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
                     <div class="side"><span class="lbl">Makes, each</span>
                       <div class="g-it out"><span class="ic c-part"></span><span class="nm">Alloy plate</span><span class="ct">make <b>1</b></span></div></div>
                   </div>
-                  <div class="g-btns"><span class="g-sel" style="margin-right:auto">Change recipe</span><span class="g-btn">Stop</span></div>
+                  <div class="g-btns"><span class="dim" style="margin-right:auto;font-size:11px">Slot 1</span><span class="g-sel">Change recipe</span><span class="g-btn">Stop</span></div>
                 </div></div>
             </div>
             <div class="g-stack">
@@ -988,7 +993,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
           </div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Stations, owned.</b> Plain inventory: Item, Have, Weight. Credits with one amount picker and In / Out. Production is the recipe card. Ships is a short list; jobs and trade targets are set on the Ships page. Trade, Board and Buy show only when docked here.</span><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Stations, owned.</b> Plain inventory: Item, Have, Weight. Credits with one amount picker and In / Out. Production is a list of slots, each running its own repeating recipe from the station stock; the picked slot shows the recipe card. A locked slot shows Buy with its price; Waiting means the stock is short of one batch. Production never touches your Craft queue. Ships is a short list; jobs and trade targets are set on the Ships page. Trade, Board and Buy show only when docked here.</span><button type="button" data-native>1:1</button></figcaption></figure>
 
     <h3>Stations: the docked station, not owned</h3>
     <figure class="mfig"><div class="shot fit"><div class="scr">
@@ -1117,6 +1122,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li><span class="q">Docked station sale lists</span><ul class="opts"><li><b>A kit tables with Info</b>: Info shows the hull in the Ship page view, read-only.</li><li><b>B keep the card grid</b> with a 3D view per card.</li></ul><span class="rec"><b>Rec</b>A. Same reason as the Catalogue; one look for every list.</span></li>
       <li><span class="q">Colour roles</span><ul class="opts"><li><b>A red only for short, hostile and damaged</b>; Ammo moves to info blue; owned assets in cyan.</li><li><b>B keep the category tones</b>.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
       <li><span class="q">Which stations does the Stations list show?</span><ul class="opts"><li><b>A Docked and Owned, plus a Known switch</b>: Known lists every found station with its Prices seen and standing, so a Map link to any station has a target.</li><li><b>B Docked and Owned only</b>: a Map link to a station you do not own has no target, so the link shows only for those two.</li></ul><span class="rec"><b>Rec</b>A. It follows from decision 8: Prices seen needs a home off the Map.</span></li>
+      <li><span class="q">Station production slots</span><ul class="opts"><li><b>A Bought slots</b>: an owned station starts with 1 slot and buys more up to 4, each at a rising price; each slot runs its own recipe from the station stock. Craft stays the ship's own queue and never uses a slot.</li><li><b>B Slots plus upgrades</b>: A, and each slot also buys a speed tier.</li><li><b>C One line</b>: today's single line (<code>StationLedger.make</code>).</li></ul><span class="rec"><b>Rec</b>A. Slot count is one clear axis; speed tiers can follow if slots alone feel flat. Save break: <code>make</code> and <code>line_seconds</code> become a list of slots.</span></li>
       <li><span class="q">Detail panel width</span><ul class="opts"><li><b>A 360 px</b> on every page (<code>SIDE_PANEL_W</code> 300 -> 360).</li><li><b>B 300 px</b>: the recipe card and Trade targets wrap.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
     </ol>
   </div>
