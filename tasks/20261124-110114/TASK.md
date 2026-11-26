@@ -1,8 +1,8 @@
 # Station fleets: assigned ships that mine, trade and patrol
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 44
-- TAGS: v0.19.0,stations,ai,world
+- TAGS: v0.19.0, stations, ai, world
 
 Planned 2026-11-24 from the owner's answer to the post-v0.19.0 review
 directions. Pairs with the owned station task `20261124-110113`.
