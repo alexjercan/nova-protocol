@@ -1,6 +1,6 @@
 # Fleet overview: manage owned ships and stations from anywhere
 
-- STATUS: CLOSED
+- STATUS: OPEN
 - PRIORITY: 43
 - TAGS: v0.19.0, interface, fleet
 
@@ -178,3 +178,13 @@ need a peer on that run; no income or expense rate; a trader sells a
 production input over its keep target (keep 0 sells all), shown as the
 Sell count; the Fleet block sits under the selected section's blocks, so
 a long selection pushes it down the panel.
+
+## Interface overhaul (2026-11-26, owner feedback)
+- Reopened. The owner found the panes inconsistent and clunky and asked
+  for a design page for a new interface across all pages before more
+  pane work: `DESIGN-ui-overhaul.html` in this folder.
+- Owner facts: keep the top tab row; Ships as a full-page table with
+  filters and actions; the Ship page shows only the flown ship (the
+  Fleet block goes); credits move by slider or typed amount; one
+  crafting look in Inventory and station production; plain names
+  (Sectors, not Chart).
