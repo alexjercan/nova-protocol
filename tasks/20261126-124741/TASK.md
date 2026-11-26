@@ -22,6 +22,8 @@ version 27).
   Switches, or Switches to an owned ship docked at the same station.
 - 2026-11-26, owner: an owned ship has no Sell or Buy in the Inventory
   tab, only Give.
+- 2026-11-26, owner: an owned station keeps its job board, unchanged
+  (paid reset as before).
 - Earlier owner rules still apply: UI implies state with no prose; plain
   labels; theme corners; dense layout, no big buttons.
 
