@@ -17,11 +17,11 @@
 //! Goals are the roles' finite chains of steps over saved facts. Every
 //! role's chain opens with its own count and closes with the same step,
 //! one owned station. Each count is three: three hand-ins of the kinds the
-//! role's board mix draws most, or for the pirate three trading hulls it
-//! neutralized, which no board posts. Each step's hand-in pays the same on
-//! every role ([`FIRST_STEP_REWARD_CR`], [`STATION_STEP_REWARD_CR`]), so
-//! the roles stay level with each other. A charter is a milestone, not an
-//! ending: the world plays on past it.
+//! role's board mix draws most, or for the pirate three ships it raided:
+//! any ship it neutralized, a board's own raider as well as a trader. Each
+//! step's hand-in pays the same on every role ([`FIRST_STEP_REWARD_CR`],
+//! [`STATION_STEP_REWARD_CR`]), so the roles stay level with each other. A
+//! charter is a milestone, not an ending: the world plays on past it.
 
 use nova_gameplay::prelude::{
     ItemDesignId, ItemRoleType, JobMixType, RoleIconType, ShipInventoryStock,

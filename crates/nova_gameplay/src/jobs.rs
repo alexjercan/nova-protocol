@@ -1102,7 +1102,7 @@ impl JobMixType {
             JobMixType::Trade => [3, 1, 1, 2, 0, 5],
             JobMixType::Bounty => [2, 2, 2, 2, 4, 0],
             JobMixType::Patrol => [2, 0, 4, 1, 3, 2],
-            JobMixType::Raid => [1, 4, 0, 1, 5, 1],
+            JobMixType::Raid => [1, 5, 0, 1, 4, 1],
         }
     }
 
@@ -3828,7 +3828,7 @@ mod tests {
                 [3, 1, 1, 2, 0, 5],
                 [2, 2, 2, 2, 4, 0],
                 [2, 0, 4, 1, 3, 2],
-                [1, 4, 0, 1, 5, 1],
+                [1, 5, 0, 1, 4, 1],
             ],
             "Mining, Salvage, Trade, Bounty, Patrol, Raid over Procure, Recover, Escort, \
              Distress, Neutralize, Supply"

@@ -1083,6 +1083,16 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "system_pirate_raids",
+        &[
+            "the pirate's goal opens at no raid",
+            "a neutral trader the player neutralizes counts one raid",
+            "an enemy raider with no market counts one raid",
+            "a friendly ship counts one raid and meets the step",
+            "the raids are recorded",
+        ],
+    ),
+    (
         "system_station_buy",
         &[
             "a station holds its hulls for sale at sale spots",
@@ -1393,7 +1403,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 690;
+const SYSTEMS_INVARIANTS: usize = 695;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

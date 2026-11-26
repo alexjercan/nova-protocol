@@ -228,8 +228,9 @@ struct SeedWorld {
     /// Per ore, the metres from the start station to the nearest rock of
     /// its cell that yields it, less the rock's authored radius.
     rocks: BTreeMap<ItemDesignId, f64>,
-    /// Every intact ship of the window that trades: the hulls the Outlaw
-    /// goal counts when the player neutralizes them.
+    /// Every intact ship of the window that trades: the traders a raider
+    /// could take off the board, which the Outlaw goal counts as it counts
+    /// every ship the player neutralizes.
     prey: Vec<Prey>,
     /// Where the start station stands, in metres.
     station_at: Vec3,
@@ -268,12 +269,6 @@ struct Hunt {
     kept_taken: u32,
     /// The paper seconds at that run's third hull, however late.
     kept_three_s: Option<f64>,
-    /// The paper seconds when that run is back off the start station with
-    /// two hulls taken.
-    two_back_s: Option<f64>,
-    /// The credits gained and the jobs handed in by the split run: two
-    /// hulls first, then the greedy run on what is left of the horizon.
-    split: Option<(f64, f64)>,
 }
 
 /// The start station as every role of one seed finds it.
@@ -1163,11 +1158,20 @@ fn goal_count(catalog: &Catalog, role: usize, completed: &[Job], hulls_taken: u6
     (own.have, own.need)
 }
 
-/// Whether neutralizing the hull of `job` takes a trading hull: a Neutralize
-/// of a hull that stood in the field. Every field hostile is an intact
-/// generated ship, which carries a market; a job's own raider carries none.
-fn takes_trading_hull(job: &Job) -> bool {
-    matches!(job.kind, JobType::Neutralize { .. }) && !job.spawns_target()
+/// The ships the player raids doing `job`: every hull it neutralizes,
+/// whatever its side and whether it carries a market. A Neutralize takes
+/// its one hull, a field hostile or the job's own raider; an Escort takes
+/// each of its raiders, as the paper time charges a fight for each; the
+/// other kinds take none.
+fn ships_raided(job: &Job) -> u64 {
+    match &job.kind {
+        JobType::Neutralize { .. } => 1,
+        JobType::Escort { raiders, .. } => u64::from(*raiders),
+        JobType::Procure { .. }
+        | JobType::Recover { .. }
+        | JobType::Distress { .. }
+        | JobType::Supply { .. } => 0,
+    }
 }
 
 /// One hunt-only chain of `hull` over the trading hulls of `world`: the
@@ -1179,11 +1183,11 @@ fn hunt_chain(
     hull: &RoleHull,
     world: &SeedWorld,
     home_spare: Option<u32>,
-) -> (u32, u32, Option<f64>, Option<f64>, Option<f64>) {
+) -> (u32, u32, Option<f64>, Option<f64>) {
     let mut left: Vec<Prey> = world.prey.clone();
     let mut at = world.station_at;
     let (mut clock, mut home, mut taken, mut taken_home) = (0.0, 0, 0, 0);
-    let (mut nearest_m, mut three_s, mut two_back_s) = (None, None, None);
+    let (mut nearest_m, mut three_s) = (None, None);
     for step in 0..3 {
         left.retain(|prey| !prey.home || home_spare.is_none_or(|spare| home < spare));
         let Some((next, off)) = left
@@ -1205,22 +1209,17 @@ fn hunt_chain(
             taken += 1;
             taken_home += u32::from(prey.home);
         }
-        if step == 1 {
-            let back_m = f64::from((at - world.station_at).length());
-            two_back_s = Some(clock + hull.burn_over_s(back_m));
-        }
         if step == 2 {
             three_s = Some(clock);
         }
     }
-    (taken, taken_home, nearest_m, three_s, two_back_s)
+    (taken, taken_home, nearest_m, three_s)
 }
 
 /// The hunt-only paper runs of `hull` over the trading hulls of `world`.
 fn hunt(hull: &RoleHull, world: &SeedWorld) -> Hunt {
-    let (taken, taken_home, nearest_m, three_s, _) = hunt_chain(hull, world, None);
-    let (kept_taken, _, _, kept_three_s, two_back_s) =
-        hunt_chain(hull, world, Some(world.home_spare));
+    let (taken, taken_home, nearest_m, three_s) = hunt_chain(hull, world, None);
+    let (kept_taken, _, _, kept_three_s) = hunt_chain(hull, world, Some(world.home_spare));
     Hunt {
         prey: world.prey.len(),
         prey_home: world.prey.iter().filter(|prey| prey.home).count(),
@@ -1230,8 +1229,6 @@ fn hunt(hull: &RoleHull, world: &SeedWorld) -> Hunt {
         three_s,
         kept_taken,
         kept_three_s,
-        two_back_s,
-        split: None,
     }
 }
 
@@ -1360,13 +1357,7 @@ fn judge(
         spawned: job.spawns_target(),
         redrawn: kind_of(job) != drawn,
         fits: plan_job_hull_fit(job, items, fit).is_ok(),
-        goal: goal_count(
-            catalog,
-            role,
-            std::slice::from_ref(job),
-            u64::from(takes_trading_hull(job)),
-        )
-        .0 > 0,
+        goal: goal_count(catalog, role, std::slice::from_ref(job), ships_raided(job)).0 > 0,
         goods,
         cost_cr,
         kept_cr,
@@ -1493,21 +1484,14 @@ fn target_standing(mirror: &Mirror, job: &Job) -> bool {
 }
 
 /// The greedy model of one role on one seed.
-fn greedy(
-    catalog: &Catalog,
-    world: &SeedWorld,
-    role: usize,
-    advancement: f32,
-    head_s: f64,
-) -> Greedy {
+fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -> Greedy {
     let (mut mirror, ..) = stream(catalog, world, role);
     let fit = hull_fit(&mut mirror.app);
     let (mut purse, mut counter) = opening(catalog, world, role);
     let items = &catalog.items;
     let mix = catalog.roles[role].jobs;
-    // The player spawns off the station and docks once before any accept,
-    // `head_s` after the start.
-    let mut clock = head_s + DOCK_ALLOWANCE_S;
+    // The player spawns off the station and docks once before any accept.
+    let mut clock = DOCK_ALLOWANCE_S;
     let mut done: Vec<Done> = Vec::new();
     let mut sales_cr = 0;
     let mut first_payout_s = None;
@@ -1621,22 +1605,16 @@ fn greedy(
             JobType::Neutralize { hull, .. } => {
                 if !job.spawns_target() {
                     let hull = mirror.bodies[hull];
-                    assert!(
-                        mirror.app.world().get::<TraderMarket>(hull).is_some(),
-                        "seed {}: the field hostile of '{}' trades",
-                        world.seed,
-                        job.id
-                    );
                     mirror
                         .app
                         .world_mut()
                         .entity_mut(hull)
                         .insert(NeutralizedMarker);
                 }
-                hulls_taken += u64::from(takes_trading_hull(job));
             }
             JobType::Escort { .. } | JobType::Distress { .. } => {}
         }
+        hulls_taken += ships_raided(job);
         let mut jobs = mirror.app.world_mut().resource_mut::<Jobs>();
         if !matches!(job.kind, JobType::Procure { .. }) {
             jobs.mark_done(&job.id);
@@ -1748,9 +1726,9 @@ fn measure_seed(catalog: &Catalog, seed: u32) -> Result<SeedMeasure, String> {
                     catalog,
                     role,
                     &fitting,
-                    fitting.iter().filter(|job| takes_trading_hull(job)).count() as u64,
+                    fitting.iter().map(ships_raided).sum(),
                 ),
-                greedy: greedy(catalog, &world, role, start.advancement, 0.0),
+                greedy: greedy(catalog, &world, role, start.advancement),
                 rows,
                 titles,
             }
@@ -1766,21 +1744,7 @@ fn measure_seed(catalog: &Catalog, seed: u32) -> Result<SeedMeasure, String> {
                 .first()
                 .is_some_and(|step| matches!(step.kind, RoleGoalType::Outlaw { .. }))
         })
-        .map(|(role, _)| {
-            let hull = &catalog.hulls[role];
-            let mut hunt = hunt(hull, &world);
-            hunt.split = hunt
-                .two_back_s
-                .filter(|head_s| head_s + DOCK_ALLOWANCE_S < HORIZON_S)
-                .map(|head_s| {
-                    let run = greedy(catalog, &world, role, start.advancement, head_s);
-                    (
-                        f64::from(run.end_cr) - f64::from(hull.credits),
-                        run.done.len() as f64,
-                    )
-                });
-            (role, hunt)
-        })
+        .map(|(role, _)| (role, hunt(&catalog.hulls[role], &world)))
         .collect();
     Ok(SeedMeasure {
         seed,
@@ -2028,23 +1992,21 @@ fn report_header(out: &mut String, catalog: &Catalog, measured: usize, refused: 
          - Visit postings, scenario postings, hails and encounters do not exist here. No \
          stance changes. No restock.\n\
          - Goal: a row counts when `goal_progress` over that one job alone moves the role's \
-         own line, the first. Stations owned is 0. For a goal that reads hulls taken, a \
-         Neutralize of a hull that stood in the field counts as one hull taken: every field \
-         hostile is an intact generated ship and carries a market. A job's own raider carries \
-         none and does not count. The cross-role goal count of such a role is a hunt-only \
-         paper run: from the start station to the nearest trading hull of the window \
-         (an intact ship with a market, at its manifest position), then the nearest left, one \
-         flip and burn and one fight each, no dock, no job. The run that counts keeps its \
-         dock: {OFFENCE_STEP} hulls of one civilization inside the offence window step it one \
-         stance down and an Enemy station refuses the dock, so that run passes over a hull of \
-         the start station's civilization once the next one would step it to Enemy from its \
-         seeded stance. The free run, which takes the nearest hull whatever its side, is \
-         listed beside it. A hunt earns nothing, so it is an upper bound beside the greedy \
-         run, not a part of it. The split run joins the two: the first two hulls of the run \
-         that keeps its dock, one flip and burn back to the start station, then the greedy \
-         run on what is left of the horizon; its goal count is 2. Traffic moves after the manifest, the steps a kill passes to \
-         a neighbour civilization are not applied, and a trading hull's own weapons and \
-         escorts are not read.\n",
+         own line, the first. Stations owned is 0. For a goal that reads hulls taken, every \
+         ship a job neutralizes counts as one raid, whatever its side and whether it carries \
+         a market: a Neutralize takes its one hull, a field hostile or the job's own raider, \
+         and an Escort each of its raiders. The greedy run measures such a goal as it \
+         measures every other. Beside it, the hunt-only paper run: from the start station to \
+         the nearest trading hull of the window (an intact ship with a market, at its \
+         manifest position), then the nearest left, one flip and burn and one fight each, no \
+         dock, no job. The run that keeps its dock: {OFFENCE_STEP} hulls of one civilization \
+         inside the offence window step it one stance down and an Enemy station refuses the \
+         dock, so that run passes over a hull of the start station's civilization once the \
+         next one would step it to Enemy from its seeded stance. The free run takes the \
+         nearest hull whatever its side. A hunt earns nothing, so it is an upper bound \
+         beside the greedy run, not a part of it. Traffic moves after the manifest, the steps \
+         a kill passes to a neighbour civilization are not applied, and a trading hull's own \
+         weapons and escorts are not read.\n",
         rule.offer_seconds.max(rule.escort_offer_seconds) + 1.0,
         rule.offer_seconds,
         rule.escort_offer_seconds,
@@ -2624,8 +2586,9 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
             .join(", "),
     );
 
-    // A goal that counts hulls taken is measured by the hunt-only run: the
-    // board posts no row for it unless a hostile stands in the field.
+    // A goal that counts hulls taken also reads the hunt-only run, beside
+    // the greedy run that measures it: the trading hulls a raider could
+    // take off the board.
     let hunted: Vec<Hunt> = seeds
         .iter()
         .flat_map(|seed| &seed.hunts)
@@ -2650,12 +2613,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
              | hulls taken inside {HORIZON_S} s by a run that keeps its dock, quartiles | {} |\n\
              | that run: seeds with 0 / 1 / 2 / 3 hulls taken | {} |\n\
              | that run: paper s at the third hull, quartiles | {} |\n\
-             | that run: seeds with no third hull to take | {} |\n\
-             | split run, two hulls then the board: paper s back at the station, quartiles | {} |\n\
-             | split run: gain cr at 15 min, quartiles | {} |\n\
-             | split run: jobs handed in, quartiles | {} |\n\
-             | split run: seeds with no second hull to take | {} |\n\
-             | board goal count at 15 min in the greedy run, quartiles | {} |\n",
+             | that run: seeds with no third hull to take | {} |\n",
             quartiles(of(&|hunt| Some(hunt.prey as f64))),
             quartiles(of(&|hunt| Some(hunt.prey_home as f64))),
             quartiles(of(&|hunt| hunt.nearest_m)),
@@ -2686,21 +2644,9 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
                     .count(),
                 n
             ),
-            quartiles(of(&|hunt| hunt.two_back_s)),
-            quartiles(of(&|hunt| hunt.split.map(|(gain, _)| gain))),
-            quartiles(of(&|hunt| hunt.split.map(|(_, jobs)| jobs))),
-            share(hunted.iter().filter(|hunt| hunt.split.is_none()).count(), n),
-            quartiles(runs.iter().map(|run| run.goal.0 as f64).collect()),
         );
     }
-    let goal_runs: Vec<f64> = if hunted.is_empty() {
-        runs.iter().map(|run| run.goal.0 as f64).collect()
-    } else {
-        hunted
-            .iter()
-            .map(|hunt| f64::from(hunt.kept_taken))
-            .collect()
-    };
+    let goal_runs: Vec<f64> = runs.iter().map(|run| run.goal.0 as f64).collect();
     let first_payout: Vec<f64> = quickest
         .iter()
         .filter_map(|row| row.paper_s)

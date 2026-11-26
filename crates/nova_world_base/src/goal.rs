@@ -4,8 +4,8 @@
 //! A role's goal (`RoleGoal`, content on the `StartRole`) is a chain of
 //! steps, each a predicate over facts the world save carries: the jobs the
 //! player handed in ([`Jobs::completed`]), read by kind, by the item they
-//! brought ([`GameItems`] category) and by the hull they named; the trading
-//! hulls the player took out ([`GoalRecord::hulls_taken`], counted by
+//! brought ([`GameItems`] category) and by the hull they named; the ships
+//! the player raided ([`GoalRecord::hulls_taken`], counted by
 //! [`count_hull_taken`]); and the stations the player owns, read live
 //! ([`OwnedStationMarker`]) and off the frozen ledger
 //! (`FrozenStation::owned`), so a bought station still counts while its
@@ -22,14 +22,16 @@
 use std::collections::BTreeSet;
 
 use bevy::prelude::*;
+use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     GameItems, GoalLine, GoalProgress, GoalRecord, GoalStep, GoalStepDone, ItemCategoryType, Job,
-    JobType, Jobs, NeutralizedMarker, OwnedStationMarker, StationMarker, TraderMarket,
+    JobType, Jobs, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
+    PlayerSpaceshipMarker, SpaceshipRootMarker, StationAssignment, StationMarker,
 };
 use nova_scenario::prelude::{GameStartRoles, OpenWorldSession, RoleGoal, RoleGoalType};
 use nova_world::prelude::{FrozenBodyType, FrozenSectors};
 
-use crate::stance::PlayerTakedown;
+use crate::{stance::PlayerTakedown, station_ledger::StationLedgers};
 
 /// The saved facts one evaluation of a goal reads. Public so a start-role
 /// census counts a hand-in toward a goal by this rule, not by a copy of it.
@@ -40,8 +42,7 @@ pub struct GoalFacts<'a> {
     pub owned_stations: u64,
     /// The item catalog, for the category of a Procure job's item.
     pub items: &'a GameItems,
-    /// How many trading hulls the player took out
-    /// ([`GoalRecord::hulls_taken`]).
+    /// How many ships the player raided ([`GoalRecord::hulls_taken`]).
     pub hulls_taken: u64,
 }
 
@@ -51,7 +52,7 @@ pub struct GoalFacts<'a> {
 /// An ore delivery is a Procure whose item is in the `Raw` category; a
 /// recovery is a Recover; a cargo run is a Procure, a Supply or an Escort; a
 /// bounty is a distinct hull named by a Neutralize; a patrol is a Distress,
-/// a Supply or an Escort; a hull taken is one the record counted; a station
+/// a Supply or an Escort; a hull taken is a raid the record counted; a station
 /// owned is one the player owns now. A Procure for an item the catalog
 /// lacks counts no delivery: the save check refuses such a job before a
 /// Load.
@@ -150,21 +151,42 @@ fn step_line(kind: &RoleGoalType, facts: &GoalFacts<'_>) -> GoalLine {
     }
 }
 
-/// Count a trading hull the player just neutralized: a ship hull, never a
-/// station, that carries a [`TraderMarket`] (every intact generated ship
-/// does) and that the player's ship or a fleet escort took out
+/// Count a raid: a ship the player's ship or a fleet escort just took out
 /// ([`PlayerTakedown::took_out`], the rule an offence is recorded by,
-/// `stance::record_offence`), whatever the civilization's stance: a hostile
-/// patrol with a market is a hull taken too. A hull the player hit once and
-/// left, a hull thawed already neutralized and a hull a job put in the
-/// world, which carries no market, count nothing.
+/// `stance::record_offence`), whatever its side, its civilization and its
+/// stance, market or none: a trader, a patrol, a job's own raider, an
+/// authored ship. Taken out is neutralized: the hull is beaten and stays,
+/// the moment its [`NeutralizedMarker`] lands. Not a raid: a station (the
+/// goal owns stations, it does not raid them); a ship that is the player's,
+/// the player's ship, a fleet escort, an owned ship or a worker on the
+/// books of a station the player owns ([`StationLedgers`]); a hull the
+/// player hit once and left; a hull thawed already neutralized, which
+/// carries no attacker.
 pub(crate) fn count_hull_taken(
     add: On<Add<NeutralizedMarker>>,
-    hulls: Query<(), (With<TraderMarket>, Without<StationMarker>)>,
+    hulls: Query<
+        Option<(&GeneratedBodyId, &StationAssignment)>,
+        (
+            With<SpaceshipRootMarker>,
+            Without<StationMarker>,
+            Without<PlayerSpaceshipMarker>,
+            Without<PlayerFleetMarker>,
+            Without<OwnedShipMarker>,
+        ),
+    >,
+    ledgers: Res<StationLedgers>,
     takedown: PlayerTakedown,
     mut record: ResMut<GoalRecord>,
 ) {
-    if hulls.contains(add.entity) && takedown.took_out(add.entity) {
+    let Ok(worker) = hulls.get(add.entity) else {
+        return;
+    };
+    let owned_worker = worker.is_some_and(|(id, assignment)| {
+        ledgers
+            .get(&assignment.station)
+            .is_some_and(|ledger| ledger.workers.contains_key(id))
+    });
+    if !owned_worker && takedown.took_out(add.entity) {
         record.hulls_taken = record.hulls_taken.saturating_add(1);
     }
 }
@@ -268,10 +290,9 @@ pub(crate) fn track_role_goal(
 mod tests {
     use std::collections::BTreeMap;
 
-    use nova_events::prelude::{GeneratedBodyId, SectorCoord};
+    use nova_events::prelude::SectorCoord;
     use nova_gameplay::prelude::{
-        CivilizationId, ClusterType, ItemDesign, JobId, JobReward, PlayerFleetMarker,
-        PlayerSpaceshipMarker,
+        CivilizationId, ClusterType, ItemDesign, JobId, JobReward, TraderMarket,
     };
     use nova_scenario::prelude::RoleGoalStep;
 
@@ -551,20 +572,38 @@ mod tests {
         assert_eq!(line(&goal, &taken(3)), (3, 3));
     }
 
-    /// A trading hull the player's ship or a fleet escort neutralizes counts
-    /// one hull taken with no stance asked of its civilization. A station,
-    /// a hull another ship took out, a hull with no market, a hull thawed
-    /// already neutralized and a hull the player hit and left, neutralized
-    /// after the attribution window, count none.
+    /// A raid is any ship the player's ship or a fleet escort neutralizes:
+    /// a Neutral trader, an Enemy raider with no market, an Ally ship on the
+    /// player's side each count one, as does a hull a fleet escort takes
+    /// out. A station, a ship of the player's own (a fleet escort, an owned
+    /// ship, a worker on an owned station's books), a hull another ship took
+    /// out, a hull thawed already neutralized and a hull the player hit and
+    /// left, neutralized after the attribution window, count none. A worker
+    /// of a station the player does not own counts.
     #[test]
-    fn a_trading_hull_the_player_neutralizes_counts_one_hull_taken() {
+    fn any_ship_the_player_neutralizes_counts_one_raid() {
         use std::time::Duration;
 
+        use nova_gameplay::prelude::{Allegiance, WorkerRunType};
         use nova_ship::prelude::{LastAttacker, LAST_ATTACKER_WINDOW};
+
+        use crate::station_ledger::StationLedger;
+
+        let owned_station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_station", 0);
+        let other_station = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_station", 0);
+        let booked = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_ship", 0);
+        let unbooked = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_ship", 0);
+        let mut ledgers = StationLedgers::default();
+        ledgers.open(
+            owned_station.clone(),
+            StationLedger::open(0.0, BTreeMap::new()),
+        );
+        ledgers.enlist(&owned_station, booked.clone());
 
         let mut app = App::new();
         app.init_resource::<GoalRecord>();
         app.init_resource::<Time<Virtual>>();
+        app.insert_resource(ledgers);
         app.add_observer(count_hull_taken);
         let market = || TraderMarket {
             cluster: ClusterType::RockOnly,
@@ -576,54 +615,124 @@ mod tests {
             target: BTreeMap::new(),
             profile: None,
         };
+        let worker = |station: &GeneratedBodyId| StationAssignment {
+            station: station.clone(),
+            run: WorkerRunType::Idle,
+        };
         let world = app.world_mut();
         let player = world.spawn(PlayerSpaceshipMarker).id();
         let escort = world.spawn(PlayerFleetMarker).id();
-        let stranger = world.spawn_empty().id();
+        let stranger = world.spawn(SpaceshipRootMarker).id();
         let taken = |world: &World| world.resource::<GoalRecord>().hulls_taken;
         let hit_by = |world: &World, attacker: Entity| LastAttacker {
             attacker,
             at: world.resource::<Time<Virtual>>().elapsed(),
         };
 
-        world.spawn((market(), hit_by(world, player), NeutralizedMarker));
-        assert_eq!(taken(world), 1, "the player's own kill");
-        world.spawn((market(), hit_by(world, escort), NeutralizedMarker));
-        assert_eq!(taken(world), 2, "a fleet escort's kill");
         world.spawn((
+            SpaceshipRootMarker,
+            market(),
+            Allegiance::Neutral,
+            hit_by(world, player),
+            NeutralizedMarker,
+        ));
+        assert_eq!(taken(world), 1, "a Neutral trader");
+        world.spawn((
+            SpaceshipRootMarker,
+            Allegiance::Enemy,
+            hit_by(world, player),
+            NeutralizedMarker,
+        ));
+        assert_eq!(taken(world), 2, "an Enemy raider with no market");
+        world.spawn((
+            SpaceshipRootMarker,
+            market(),
+            Allegiance::Player,
+            hit_by(world, player),
+            NeutralizedMarker,
+        ));
+        assert_eq!(taken(world), 3, "an Ally ship on the player's side");
+        world.spawn((
+            SpaceshipRootMarker,
+            hit_by(world, escort),
+            NeutralizedMarker,
+        ));
+        assert_eq!(taken(world), 4, "a fleet escort's kill");
+        world.spawn((
+            SpaceshipRootMarker,
+            unbooked,
+            worker(&other_station),
+            market(),
+            hit_by(world, player),
+            NeutralizedMarker,
+        ));
+        assert_eq!(
+            taken(world),
+            5,
+            "a worker of a station the player does not own"
+        );
+
+        world.spawn((
+            SpaceshipRootMarker,
             StationMarker,
             market(),
             hit_by(world, player),
             NeutralizedMarker,
         ));
-        assert_eq!(taken(world), 2, "a station is no hull taken");
-        world.spawn((market(), hit_by(world, stranger), NeutralizedMarker));
-        world.spawn((hit_by(world, player), NeutralizedMarker));
-        world.spawn((market(), NeutralizedMarker));
+        world.spawn((PlayerFleetMarker, hit_by(world, player), NeutralizedMarker));
+        world.spawn((
+            SpaceshipRootMarker,
+            OwnedShipMarker,
+            hit_by(world, player),
+            NeutralizedMarker,
+        ));
+        world.spawn((
+            SpaceshipRootMarker,
+            booked,
+            worker(&owned_station),
+            hit_by(world, player),
+            NeutralizedMarker,
+        ));
         assert_eq!(
             taken(world),
-            2,
-            "another ship's kill, a hull with no market and a thawed wreck count none"
+            5,
+            "a station, a fleet escort, an owned ship and an owned station's worker are no raid"
+        );
+        world.spawn((
+            SpaceshipRootMarker,
+            market(),
+            hit_by(world, stranger),
+            NeutralizedMarker,
+        ));
+        world.spawn((SpaceshipRootMarker, market(), NeutralizedMarker));
+        assert_eq!(
+            taken(world),
+            5,
+            "another ship's kill and a thawed wreck count none"
         );
 
-        // The player hits a trader once and leaves; something nobody owns
+        // The player hits a ship once and leaves; something nobody owns
         // takes it out after the window.
-        let left = world.spawn((market(), hit_by(world, player))).id();
+        let left = world
+            .spawn((SpaceshipRootMarker, hit_by(world, player)))
+            .id();
         world
             .resource_mut::<Time<Virtual>>()
             .advance_by(LAST_ATTACKER_WINDOW + Duration::from_secs(1));
         world.entity_mut(left).insert(NeutralizedMarker);
         assert_eq!(
             taken(world),
-            2,
-            "a hull neutralized after the window is not the player's"
+            5,
+            "a ship neutralized after the window is not the player's"
         );
-        let fresh = world.spawn((market(), hit_by(world, player))).id();
+        let fresh = world
+            .spawn((SpaceshipRootMarker, hit_by(world, player)))
+            .id();
         world
             .resource_mut::<Time<Virtual>>()
             .advance_by(LAST_ATTACKER_WINDOW);
         world.entity_mut(fresh).insert(NeutralizedMarker);
-        assert_eq!(taken(world), 3, "a hull neutralized inside the window is");
+        assert_eq!(taken(world), 6, "a ship neutralized inside the window is");
     }
 
     /// Every [`GoalStepDone`] raised, in order.

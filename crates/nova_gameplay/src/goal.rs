@@ -4,8 +4,8 @@
 //!
 //! A start role's goal is content (`RoleGoal` in `nova_scenario`): a finite
 //! chain of steps, each a predicate over facts the world save carries (the
-//! jobs the player handed in, the stations the player owns and the trading
-//! hulls the player took out, the one fact the record itself counts) and a
+//! jobs the player handed in, the stations the player owns and the ships the
+//! player raided, the one fact the record itself counts) and a
 //! reward. The open world crate derives the progress every frame and raises
 //! [`GoalStepDone`] when the current step turns met; the Jobs pane hands the
 //! step in from anywhere, pays its reward and stamps the record. The step
@@ -27,7 +27,7 @@ pub mod prelude {
 }
 
 /// The saved facts of the role goal: the play-time stamp of each paid step,
-/// and the trading hulls the player took out.
+/// and the ships the player raided.
 ///
 /// The Jobs pane pushes one stamp per step hand-in, with the world clock's
 /// reading, and nothing takes one back while the world stands: a hand-in
@@ -42,8 +42,9 @@ pub struct GoalRecord {
     /// Play seconds on the world clock when each step was handed in, in
     /// step order: its length is the number of steps paid.
     pub paid_at: Vec<f64>,
-    /// Trading hulls the player neutralized, of any civilization on any
-    /// stance: the count an outlaw step reads. Counted for every role, so
+    /// Ships the player or a fleet escort neutralized, on any side, of any
+    /// civilization or none, but never a station or a ship of the player's
+    /// own: the count an outlaw step reads. Counted for every role, so
     /// the record means the same whichever goal reads it.
     pub hulls_taken: u32,
 }

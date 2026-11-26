@@ -250,8 +250,8 @@ pub struct RoleGoalStep {
 
 /// The predicates a goal step may be. Closed: a step picks one and sets its
 /// count. Every predicate reads facts the world save carries: the jobs the
-/// player handed in, the trading hulls the player took out and the stations
-/// the player owns.
+/// player handed in, the ships the player raided and the stations the
+/// player owns.
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -282,9 +282,10 @@ pub enum RoleGoalType {
         /// How many patrols to hand in, above zero.
         jobs: u32,
     },
-    /// Neutralize `hulls` trading hulls, of any civilization on any stance.
+    /// Raid `hulls` ships: neutralize them, on any side, of any civilization
+    /// or none. A station and a ship of the player's own are no raid.
     Outlaw {
-        /// How many trading hulls to neutralize, above zero.
+        /// How many ships to raid, above zero.
         hulls: u32,
     },
     /// Own `stations` stations at once, live or frozen.

@@ -433,6 +433,15 @@ name = "civilization_fights_sandbox"
 path = "examples/playable/civilization_fights_sandbox.rs"
 required-features = ["debug"]
 
+# The pirate start role's raider in a void with a Neutral trader, an Enemy
+# raider with no market and a friendly ship: the panel's goal line counts each
+# ship you neutralize. Nothing ends it; under NOVA_AUTOPILOT a smoke walk
+# checks the line opens at 0 / 3 and shoots.
+[[example]]
+name = "pirate_goal_sandbox"
+path = "examples/playable/pirate_goal_sandbox.rs"
+required-features = ["debug"]
+
 # Five marked Enemy raiders: the gold objective chip shows for the notice
 # dwell, settles to a diamond in view, stays full at the screen edge, and
 # opens again on a label change or a return to view. Nothing ends it.
@@ -1112,6 +1121,14 @@ required-features = ["debug"]
 [[example]]
 name = "system_civilization_fights"
 path = "examples/systems/system_civilization_fights.rs"
+required-features = ["debug"]
+
+# The pirate's goal counts a raid on any ship the player neutralizes: a Neutral
+# trader, an Enemy raider with no market and a Player-side ship each count one,
+# and three meet step 1. No streamed world.
+[[example]]
+name = "system_pirate_raids"
+path = "examples/systems/system_pirate_raids.rs"
 required-features = ["debug"]
 
 # A whole hull bought from a living generated station's catalogue through the
