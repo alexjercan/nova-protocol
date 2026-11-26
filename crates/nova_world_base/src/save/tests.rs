@@ -5555,7 +5555,7 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
     let books = |item: ItemDesignId, settled_at: f64| {
         let mut ledgers = StationLedgers::default();
         let mut ledger = StationLedger::open(settled_at, BTreeMap::from([(item, 3)]));
-        ledger.make = vec![FIXTURE_RECIPE.into()];
+        ledger.make = Some(FIXTURE_RECIPE.into());
         ledgers.open(station_id.clone(), ledger);
         ledgers
     };

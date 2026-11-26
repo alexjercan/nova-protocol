@@ -1,14 +1,14 @@
-//! The TAB interface's Management pane: the player's stations and ships,
-//! from anywhere, and what the docked station sells.
+//! The TAB interface's Management pane: the player's stations, from
+//! anywhere, and what the docked station sells.
 //!
-//! The tab always shows, after Jobs. The body splits into a list and the
-//! detail of its picked row (`detail`): the docked station first with a
-//! `DOCKED` tag, owned or not, then the stations the player owns, then the
-//! player's ships on no station's roster. An owned station's detail keeps
-//! its books from anywhere: balance with In and Out, hold, MAKE, KEEP and
-//! the roster with each worker's Repeat. A fleet escort's detail gives it
-//! Follow, Hold and Dock, a hired one's Repeat and Dismiss, and the runs an
-//! owned station assigns it to.
+//! The tab always shows, after Jobs. The body splits into a station list
+//! and the detail of its picked row (`detail`): the docked station first
+//! with a `DOCKED` tag, owned or not, then the other stations the player
+//! owns. An owned station's detail keeps its books from anywhere: Credits
+//! with In and Out by a picked step, a Ships table with each ship's job,
+//! state, cargo, fee and Repeat, Production with its one recipe, and a Stock
+//! table with keep targets and what traders sell and buy. The player's
+//! fleet takes its orders in the Ship pane (`crate::ship`).
 //!
 //! While the picked row is the docked station, its blocks follow the
 //! detail, each under its own rule:
@@ -72,7 +72,9 @@ use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
-    prelude::{card, control_row, metrics, text, verb_row, RowAlign, TextRole},
+    prelude::{
+        card, close_popups, control_row, metrics, text, verb_row, PopupRoot, RowAlign, TextRole,
+    },
     screen::drive_wheel_scroll,
     theme::UiColorType,
 };
@@ -82,9 +84,10 @@ pub(crate) use self::{
 };
 pub use self::{
     detail::{
-        ManagementPickType, MANAGEMENT_ASSIGN_PREFIX, MANAGEMENT_DOCK_PREFIX, MANAGEMENT_FOLLOW,
-        MANAGEMENT_HOLD, MANAGEMENT_REPEAT_PREFIX, MANAGEMENT_ROW_PREFIX, MANAGEMENT_TRADE,
-        MANAGEMENT_TRANSFER_IN, MANAGEMENT_TRANSFER_OUT,
+        ManagementPickType, KEEP_ADD_LABEL, MAKE_NONE, MANAGEMENT_KEEP_ADD,
+        MANAGEMENT_KEEP_LESS_PREFIX, MANAGEMENT_KEEP_MORE_PREFIX, MANAGEMENT_LINE_BAR,
+        MANAGEMENT_MAKE, MANAGEMENT_REPEAT_PREFIX, MANAGEMENT_ROW_PREFIX, MANAGEMENT_STEP_PREFIX,
+        MANAGEMENT_TRADE, MANAGEMENT_TRANSFER_IN, MANAGEMENT_TRANSFER_OUT,
     },
     escorts::WorkerDealCommand,
     hull_info::HULL_INFO_CLOSE,
@@ -102,9 +105,11 @@ pub mod prelude {
     // Named by module path, as in `ship::prelude`.
     pub use super::{
         detail::{
-            ManagementPickType, MANAGEMENT_ASSIGN_PREFIX, MANAGEMENT_DOCK_PREFIX,
-            MANAGEMENT_FOLLOW, MANAGEMENT_HOLD, MANAGEMENT_REPEAT_PREFIX, MANAGEMENT_ROW_PREFIX,
-            MANAGEMENT_TRADE, MANAGEMENT_TRANSFER_IN, MANAGEMENT_TRANSFER_OUT,
+            ManagementPickType, KEEP_ADD_LABEL, MAKE_NONE, MANAGEMENT_KEEP_ADD,
+            MANAGEMENT_KEEP_LESS_PREFIX, MANAGEMENT_KEEP_MORE_PREFIX, MANAGEMENT_LINE_BAR,
+            MANAGEMENT_MAKE, MANAGEMENT_REPEAT_PREFIX, MANAGEMENT_ROW_PREFIX,
+            MANAGEMENT_STEP_PREFIX, MANAGEMENT_TRADE, MANAGEMENT_TRANSFER_IN,
+            MANAGEMENT_TRANSFER_OUT,
         },
         escorts::WorkerDealCommand,
         hull_info::HULL_INFO_CLOSE,
@@ -119,12 +124,15 @@ pub mod prelude {
 pub const MANAGEMENT_PANEL: &str = "ManagementPanel";
 
 /// The Management pane's state that outlives its body: the result cue, the
-/// armed station buy, the picked row and the view last built.
+/// armed station buy, the picked row, the Credits step and the view last
+/// built.
 #[derive(Resource, Default, Debug)]
 pub struct ManagementRuntime {
     /// The picked list row. `None`, or a row no longer listed, picks the
     /// first row.
     pub picked: Option<ManagementPickType>,
+    /// The picked Credits step, an index into the step amounts.
+    pub transfer_step: usize,
     /// The list and detail last built.
     pub(crate) view: ManagementView,
     /// The last Buy, Board or Hire result's cue.
@@ -300,6 +308,24 @@ pub(crate) fn scroll_management_pane(
     drive_wheel_scroll(wheel, q_panel);
 }
 
+/// Close the open option lists when the Management pane leaves the screen:
+/// a list is its own root, so the pane's despawn does not take it.
+pub(crate) fn close_management_popups(
+    mut commands: Commands,
+    pause: Res<State<PauseStates>>,
+    close: Res<crate::terminal::NovaOsCloseTransition>,
+    pane: Res<crate::pane::InterfacePaneType>,
+    roots: Query<Entity, With<PopupRoot>>,
+    mut was_open: Local<bool>,
+) {
+    let open = crate::pane::interface_shown(&pause, &close)
+        && *pane == crate::pane::InterfacePaneType::Management;
+    if *was_open && !open {
+        close_popups(&mut commands, &roots);
+    }
+    *was_open = open;
+}
+
 /// Play the cue a result queued.
 pub(crate) fn play_management_cue(
     mut runtime: ResMut<ManagementRuntime>,
@@ -335,6 +361,7 @@ impl Plugin for ManagementPanePlugin {
                 apply_station_settle_commands,
                 scroll_management_pane,
                 update_management_view,
+                close_management_popups,
                 update_station_sale_block,
                 update_station_hull_list,
                 update_station_escort_list,

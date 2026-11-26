@@ -48,10 +48,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
 - A station's free workers are on offer: Buy one at its hull price, or Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance holds the worker docked.
-- An owned station's MAKE line crafts station recipes from its hold for free, and its traders sell stock over KEEP and buy the KEEP shortfall. Its frozen workers keep running on the books.
+- An owned station's line crafts one station recipe from its hold for free, and its traders sell stock over its keep targets and buy the shortfall. Its frozen workers keep running on the books.
 - Trade at a station you own is free both ways, and its station recipes charge no fee. Before, its hold sold to you at bid.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no job board, no merit or offence there. A worker you hired from it is yours.
-- Order an owned escort from anywhere: Follow, Hold, or Dock at a station you own. Assign puts it on an owned station's roster for one run's fee from the station's balance.
+- The Ship pane's Fleet block orders your escorts from anywhere: Follow, Hold, Dock at an owned station, Assign to its runs for one fee, and a hired escort's Repeat and Dismiss.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
 
 ### Combat & Weapons
@@ -148,8 +148,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map panel keeps the GOTO destination and the GOTO and Cancel buttons at its foot; a long station stock list scrolls above them.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map contact panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
-- **(breaking)** The Station tab is now Management, always shown after Jobs: the docked station, your stations and your ships. The channel context `viewer:station` is `viewer:management`.
-- Management runs an owned station from anywhere: credits In and Out, hold, MAKE, KEEP and the roster with Repeat. Escort Repeat and Dismiss move here from the hire list.
+- **(breaking)** The Station tab is now Management, always shown after Jobs: the docked station, then your stations. The channel context `viewer:station` is `viewer:management`.
+- Management runs an owned station from anywhere: credits In/Out by a step, a Ships table with state, cargo, fee and Repeat, one Production recipe, and Stock with keep targets.
 
 ### Audio & Visuals
 

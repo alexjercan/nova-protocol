@@ -57,7 +57,10 @@
 //! nearest it, with its price or refusal tag beside it, and a click on a valid
 //! ghost raises a `SectionAddCommand`. While the part is in hand the panel
 //! shows it in a Placing block in place of the selection. With no part in
-//! hand, a click on a block selects its section. What the station sells as a whole (ships,
+//! hand, a click on a block selects its section. The panel ends with the
+//! Fleet block (`fleet`): each ship in the player's fleet with Follow, Hold,
+//! a Dock list of the owned stations, and an Assign list for the player's own
+//! ship or Repeat and Dismiss for a hired escort. What the station sells as a whole (ships,
 //! escorts and the station itself) is in the Management pane (`crate::management`);
 //! stripping a docked wreck is in the Inventory pane (`crate::inventory`).
 //! The panel scrolls with the wheel while the pointer is over it.
@@ -73,6 +76,7 @@
 //! | `rescue` | The Distress block: the SOS call a stranded ship places, its bar and Cancel. |
 //! | `refit` | The Swap and Add action handlers and their refusal tags. |
 //! | `delete` | The Delete action: its rule, handler and gate. |
+//! | `fleet` | The Fleet block: the player's fleet with its orders, and the owned hulls parked at stations. |
 //! | `catalogue` | The station catalogue: the gallery host, its listing and Swap. |
 //! | `ghost` | The placement ghost, its callout, and the view's pointer and click. |
 //! | `held` | The panel's Placing block for the part in hand. |
@@ -81,6 +85,7 @@
 mod app;
 mod catalogue;
 mod delete;
+mod fleet;
 mod ghost;
 mod held;
 mod rebind;
@@ -98,17 +103,24 @@ mod sections;
 mod tests;
 
 use bevy::prelude::*;
+use nova_gameplay::prelude::HireContractCommand;
 use nova_ship::prelude::{PartsGalleryPlugin, PartsGallerySystems};
+use nova_world_base::prelude::{FleetOrderCommand, StationLedgerCommand};
 use nova_ui::input_mode::prelude::{in_input_mode, InputMode};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use self::rescue::*;
 pub(crate) use self::{
-    app::*, catalogue::*, delete::*, ghost::*, held::*, rebind::*, rebuild::*, refit::*,
+    app::*, catalogue::*, delete::*, fleet::*, ghost::*, held::*, rebind::*, rebuild::*, refit::*,
     repair_jobs::*, scene::*, sections::*,
 };
 pub use self::{
     delete::{delete_yield_lines, SectionDeleteCommand},
+    fleet::{
+        FLEET_ASSIGN_LABEL, FLEET_DOCK_LABEL, SHIP_FLEET, SHIP_FLEET_ASSIGN_PREFIX,
+        SHIP_FLEET_DISMISS_PREFIX, SHIP_FLEET_DOCK_PREFIX, SHIP_FLEET_FOLLOW_PREFIX,
+        SHIP_FLEET_HOLD_PREFIX, SHIP_FLEET_REPEAT_PREFIX,
+    },
     ghost::{
         ship_ghost_aim, ship_hovered_section, ship_placement, ship_view_window_px,
         socket_lane_open, ShipPlacement, SHIP_GHOST_CALLOUT,
@@ -126,6 +138,11 @@ pub mod prelude {
     // ambiguous import visibility through `super::`.
     pub use super::{
         delete::{delete_yield_lines, SectionDeleteCommand},
+        fleet::{
+            FLEET_ASSIGN_LABEL, FLEET_DOCK_LABEL, SHIP_FLEET, SHIP_FLEET_ASSIGN_PREFIX,
+            SHIP_FLEET_DISMISS_PREFIX, SHIP_FLEET_DOCK_PREFIX, SHIP_FLEET_FOLLOW_PREFIX,
+            SHIP_FLEET_HOLD_PREFIX, SHIP_FLEET_REPEAT_PREFIX,
+        },
         ghost::{
             ship_ghost_aim, ship_hovered_section, ship_placement, ship_view_window_px,
             socket_lane_open, ShipPlacement, SHIP_GHOST_CALLOUT,
@@ -234,6 +251,15 @@ impl Plugin for ShipPanePlugin {
                 .after(update_ship_panel)
                 .in_set(ShipPaneSystems)
                 .before(PartsGallerySystems),
+        );
+        app.add_message::<FleetOrderCommand>();
+        app.add_message::<HireContractCommand>();
+        app.add_message::<StationLedgerCommand>();
+        app.add_systems(
+            Update,
+            update_ship_fleet
+                .after(update_ship_panel)
+                .in_set(ShipPaneSystems),
         );
     }
 }

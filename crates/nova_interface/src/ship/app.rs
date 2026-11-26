@@ -32,6 +32,7 @@ use nova_ui::{
 use super::rescue::spawn_ship_rescue;
 use super::{
     delete::on_ship_delete_button,
+    fleet::spawn_ship_fleet,
     held::{spawn_ship_held_block, ShipSelectionBlock},
     rebuild::spawn_ship_rebuild_list,
     repair_jobs::spawn_ship_repair_jobs,
@@ -65,7 +66,8 @@ pub(crate) fn scroll_ship_panel(
 /// selection can do, each with its verbs at its bottom right. Control holds
 /// the binding and Rebind; Repair the amount row, the summary and Repair;
 /// then the Repairs block with the running jobs, the Distress block, the
-/// lost sections, and Salvage with what Delete gives back over Delete. While
+/// lost sections, and Salvage with what Delete gives back over Delete. The
+/// Fleet block (`super::fleet`) ends the panel, outside the selection. While
 /// a part is in hand the Placing block (`super::held`) stands in place of all
 /// of it. The parts a station builds are in the gallery the footer's
 /// Catalogue button opens (`super::catalogue`). [`update_ship_panel`] fills
@@ -181,6 +183,7 @@ pub(crate) fn spawn_ship_panel(parent: &mut ChildSpawnerCommands, icons: &Interf
                     });
                 });
             });
+            spawn_ship_fleet(root);
         });
 }
 

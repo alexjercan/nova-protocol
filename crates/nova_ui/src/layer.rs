@@ -37,6 +37,10 @@ pub const HUD_FRONT_Z: i32 = 1;
 /// card they are opened from and under everything that covers the menu itself.
 pub const MENU_PANEL_Z: i32 = 1;
 
+/// The option list a select drops over a menu panel or the TAB interface:
+/// over the panel it opens from, and under the editor ceiling.
+pub const MENU_POPUP_Z: i32 = 2;
+
 /// The highest rung the editor's ladder may claim.
 ///
 /// Not a layer - a CEILING, pinned by a test in `nova_editor`. The editor's
@@ -89,7 +93,8 @@ pub const FATAL_Z: i32 = 200;
 /// Glob-import surface for the layer table.
 pub mod prelude {
     pub use super::{
-        EDITOR_CEILING_Z, FATAL_Z, HUD_FRONT_Z, HUD_Z, LOADING_Z, MENU_PANEL_Z, NOVA_OS_BACKDROP_Z,
+        EDITOR_CEILING_Z, FATAL_Z, HUD_FRONT_Z, HUD_Z, LOADING_Z, MENU_PANEL_Z, MENU_POPUP_Z,
+        NOVA_OS_BACKDROP_Z,
         NOVA_OS_EXEMPT_Z, NOVA_OS_Z, PAUSE_SETTINGS_Z, PAUSE_Z, REPORT_Z, TOOLTIP_Z,
     };
 }
@@ -106,6 +111,7 @@ mod tests {
         let table = [
             ("HUD", HUD_Z),
             ("menu panel", MENU_PANEL_Z),
+            ("menu popup", MENU_POPUP_Z),
             ("editor ceiling", EDITOR_CEILING_Z),
             ("report", REPORT_Z),
             ("pause", PAUSE_Z),

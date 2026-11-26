@@ -8,7 +8,6 @@ use nova_events::prelude::{EntityId, GeneratedBodyId, SectorCoord};
 use nova_gameplay::{prelude::*, test_support::test_items};
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
-use nova_ui::prelude::VerbGate;
 
 use super::*;
 use crate::{
@@ -397,12 +396,13 @@ fn press(app: &mut App, name: &str) {
 }
 
 /// Docked at a station the player does not own, the list pins it first
-/// with DOCKED, then the owned station, then the fleet escort. The docked
-/// row's detail is its name and Trade with the docked blocks shown; an
-/// owned station's detail keeps its books with the docked blocks hidden,
-/// and settles them on read; an escort's detail gives it orders and the
-/// runs an owned station can assign. Buying the docked station turns the
-/// same row into the owned station's detail in place.
+/// with DOCKED, then the owned station with its ships at work over its
+/// ships; the fleet escort is not listed. The docked row's detail is its
+/// name and Trade with the docked blocks shown; an owned station's detail
+/// keeps its books with the docked blocks hidden, hides Trade away from it,
+/// and settles them on read; In moves the picked step; a Stock row raises
+/// its keep target. Buying the docked station turns the same row into the
+/// owned station's detail in place.
 #[test]
 fn the_list_pins_the_docked_station_and_a_bought_one_turns_owned_in_place() {
     use std::collections::BTreeMap;
@@ -410,6 +410,175 @@ fn the_list_pins_the_docked_station_and_a_bought_one_turns_owned_in_place() {
     use nova_world_base::prelude::{StationLedger, StationLedgerCommand, StationLedgers};
 
     let mut app = management_app();
+    let items = test_items();
+    let player = dock_at_station(app.world_mut(), Allegiance::Player);
+    let yard = GeneratedBodyId::new(SectorCoord::new(2, 0, 0), "cluster_2_0_0_station", 0);
+    let miner = GeneratedBodyId::new(SectorCoord::new(2, 0, 0), "station_worker", 3);
+    let site = GeneratedBodyId::new(SectorCoord::new(2, 0, 0), "rock", 1);
+    let iron = ItemDesignId::from(ItemRoleType::IronOre.id());
+    app.world_mut().spawn((
+        StationMarker,
+        OwnedStationMarker,
+        Name::new("Kestrel Yard"),
+        yard.clone(),
+        ShipCredits(5_000),
+        ShipInventory::new(&items, 1_000_000, [(iron.clone(), 40)]),
+    ));
+    app.world_mut().spawn((
+        SpaceshipRootMarker,
+        Name::new("Mule-3"),
+        miner.clone(),
+        StationAssignment {
+            station: yard.clone(),
+            run: WorkerRunType::Mine { site },
+        },
+    ));
+    app.world_mut().spawn((
+        PlayerFleetMarker,
+        OwnedShipMarker,
+        Name::new("Lark"),
+        AIFollow {
+            leader: player,
+            side: FLEET_SIDES[0],
+        },
+        ShipDesignSections(Vec::new()),
+    ));
+    {
+        let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
+        ledgers.open(
+            yard.clone(),
+            StationLedger::open(0.0, BTreeMap::from([(iron.clone(), 30)])),
+        );
+        ledgers.enlist(&yard, miner.clone());
+    }
+    app.update();
+    app.update();
+
+    let row = |app: &mut App, index: usize| {
+        texts_under(app.world_mut(), &format!("{MANAGEMENT_ROW_PREFIX}{index}"))
+    };
+    let shown = |app: &mut App, name: &str| named(app.world_mut(), name).is_some();
+    let docked_blocks = |app: &mut App| {
+        let world = app.world_mut();
+        world
+            .query_filtered::<&Node, With<ManagementDockedBlocks>>()
+            .single(world)
+            .expect("one docked container")
+            .display
+    };
+    let row0 = row(&mut app, 0);
+    assert!(row0.contains(&"STATION".to_string()), "{row0:?}");
+    assert!(row0.contains(&"DOCKED".to_string()), "{row0:?}");
+    let row1 = row(&mut app, 1);
+    for word in ["Kestrel Yard", "0/1", "ships", "40%", "hold"] {
+        assert!(row1.contains(&word.to_string()), "{word} in {row1:?}");
+    }
+    assert!(
+        !shown(&mut app, &format!("{MANAGEMENT_ROW_PREFIX}2")),
+        "the list holds stations only"
+    );
+    assert!(shown(&mut app, MANAGEMENT_TRADE));
+    assert!(!shown(&mut app, MANAGEMENT_TRANSFER_IN), "no books unowned");
+    assert_eq!(docked_blocks(&mut app), Display::Flex);
+    let settle = StationLedgerCommand::Settle {
+        station: yard.clone(),
+    };
+    assert_eq!(
+        app.world().resource::<Raised>().0,
+        vec![settle.clone()],
+        "the open settles every ledger once"
+    );
+
+    press(&mut app, &format!("{MANAGEMENT_ROW_PREFIX}1"));
+    assert_eq!(docked_blocks(&mut app), Display::None);
+    assert!(!shown(&mut app, MANAGEMENT_TRADE), "Trade needs the dock");
+    let detail = texts_under(app.world_mut(), "ManagementDetail");
+    for word in [
+        "Kestrel Yard",
+        "OWNED",
+        "SHIPS",
+        "Mule-3",
+        "Mine",
+        "PRODUCTION",
+        MAKE_NONE,
+        "STOCK",
+        "Iron ore",
+        "Keep",
+        "Sell",
+    ] {
+        assert!(detail.contains(&word.to_string()), "{word} in {detail:?}");
+    }
+    press(&mut app, &format!("{MANAGEMENT_STEP_PREFIX}1"));
+    assert_eq!(app.world().resource::<ManagementRuntime>().transfer_step, 1);
+    press(&mut app, MANAGEMENT_TRANSFER_IN);
+    press(&mut app, &format!("{MANAGEMENT_KEEP_MORE_PREFIX}{iron}"));
+    assert_eq!(
+        app.world().resource::<Raised>().0,
+        vec![
+            settle.clone(),
+            settle.clone(),
+            StationLedgerCommand::Transfer {
+                station: yard.clone(),
+                credits_cr: 100,
+            },
+            StationLedgerCommand::Keep {
+                station: yard.clone(),
+                item: iron,
+                count: 40,
+            },
+        ],
+        "the pick settles again; In moves what the player holds, short of the \
+         step; + raises the keep target a step"
+    );
+
+    press(&mut app, &format!("{MANAGEMENT_ROW_PREFIX}0"));
+    app.world_mut().write_message(StationBuyCommand);
+    app.update();
+    app.update();
+    let row0 = row(&mut app, 0);
+    assert!(row0.contains(&"DOCKED".to_string()), "{row0:?}");
+    assert!(
+        shown(&mut app, MANAGEMENT_TRANSFER_IN),
+        "the bought station's row shows its books in place"
+    );
+    assert!(shown(&mut app, MANAGEMENT_TRADE), "docked, Trade shows");
+    assert_eq!(docked_blocks(&mut app), Display::Flex);
+}
+
+/// The Ship pane's Fleet block lists the fleet escort the Management list
+/// leaves out: its state, Follow and Hold, a Dock list of the live owned
+/// stations, and an Assign list of the runs the station's roster can copy,
+/// each raising its command. A Patrol needs a patrol peer, so it is not
+/// offered.
+#[test]
+fn the_ship_pane_fleet_block_orders_and_assigns_a_fleet_escort() {
+    use std::collections::BTreeMap;
+
+    use nova_world_base::prelude::{
+        FleetOrderCommand, FleetOrderType, StationLedger, StationLedgerCommand, StationLedgers,
+    };
+
+    use crate::ship::{spawn_ship_fleet, update_ship_fleet, ShipViewSubject};
+
+    #[derive(Resource, Default)]
+    struct Orders(Vec<FleetOrderCommand>);
+
+    let mut app = management_app();
+    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<Orders>();
+    app.add_systems(
+        Update,
+        (
+            update_ship_fleet,
+            |mut read: MessageReader<FleetOrderCommand>, mut orders: ResMut<Orders>| {
+                orders.0.extend(read.read().cloned());
+            },
+        ),
+    );
+    app.world_mut()
+        .commands()
+        .spawn(Node::default())
+        .with_children(spawn_ship_fleet);
     let items = test_items();
     let player = dock_at_station(app.world_mut(), Allegiance::Player);
     let yard = GeneratedBodyId::new(SectorCoord::new(2, 0, 0), "cluster_2_0_0_station", 0);
@@ -448,100 +617,64 @@ fn the_list_pins_the_docked_station_and_a_bought_one_turns_owned_in_place() {
     {
         let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
         ledgers.open(yard.clone(), StationLedger::open(0.0, BTreeMap::new()));
-        ledgers.enlist(&yard, miner.clone());
+        ledgers.enlist(&yard, miner);
     }
     app.update();
     app.update();
 
-    let row = |app: &mut App, index: usize| {
-        texts_under(app.world_mut(), &format!("{MANAGEMENT_ROW_PREFIX}{index}"))
-    };
-    let shown = |app: &mut App, name: &str| named(app.world_mut(), name).is_some();
-    let docked_blocks = |app: &mut App| {
-        let world = app.world_mut();
-        world
-            .query_filtered::<&Node, With<ManagementDockedBlocks>>()
-            .single(world)
-            .expect("one docked container")
-            .display
-    };
-    let row0 = row(&mut app, 0);
-    assert!(row0.contains(&"STATION".to_string()), "{row0:?}");
-    assert!(row0.contains(&"DOCKED".to_string()), "{row0:?}");
-    assert!(row(&mut app, 1).contains(&"Kestrel Yard".to_string()));
-    let row2 = row(&mut app, 2);
-    assert!(
-        row2.contains(&"Lark".to_string()) && row2.contains(&"FOLLOW".to_string()),
-        "{row2:?}"
-    );
-    assert!(!shown(&mut app, &format!("{MANAGEMENT_ROW_PREFIX}3")));
-    assert!(shown(&mut app, MANAGEMENT_TRADE));
-    assert!(!shown(&mut app, MANAGEMENT_TRANSFER_IN), "no books unowned");
-    assert_eq!(docked_blocks(&mut app), Display::Flex);
-    let settle = StationLedgerCommand::Settle {
-        station: yard.clone(),
-    };
+    let block = named(app.world_mut(), crate::ship::SHIP_FLEET).expect("the Fleet block");
     assert_eq!(
-        app.world().resource::<Raised>().0,
-        vec![settle.clone()],
-        "the open settles every ledger once"
+        app.world().get::<Node>(block).map(|node| node.display),
+        Some(Display::Flex)
     );
-
-    press(&mut app, &format!("{MANAGEMENT_ROW_PREFIX}1"));
-    assert_eq!(docked_blocks(&mut app), Display::None);
-    let detail = texts_under(app.world_mut(), "ManagementDetail");
-    for word in ["Kestrel Yard", "OWNED", "Mule-3", "MINE"] {
-        assert!(detail.contains(&word.to_string()), "{word} in {detail:?}");
+    let texts = texts_under(app.world_mut(), crate::ship::SHIP_FLEET);
+    for word in ["Lark", "FOLLOW", "Follow", "Hold"] {
+        assert!(texts.contains(&word.to_string()), "{word} in {texts:?}");
     }
-    press(&mut app, MANAGEMENT_TRANSFER_IN);
-    assert_eq!(
-        app.world().resource::<Raised>().0,
-        vec![
-            settle.clone(),
-            settle.clone(),
-            StationLedgerCommand::Transfer {
-                station: yard.clone(),
-                credits_cr: 100,
-            },
-        ],
-        "the pick settles again; In moves what the player holds, short of a step"
-    );
-
-    press(&mut app, &format!("{MANAGEMENT_ROW_PREFIX}2"));
-    for name in [MANAGEMENT_FOLLOW, MANAGEMENT_HOLD] {
-        assert!(shown(&mut app, name), "{name}");
-    }
-    let gate = |app: &mut App, name: &str| {
+    let options = |app: &mut App, name: &str| {
         let entity = named(app.world_mut(), name).unwrap_or_else(|| panic!("{name}"));
-        app.world().get::<VerbGate>(entity).cloned()
+        let select = app
+            .world()
+            .get::<nova_ui::prelude::Select>(entity)
+            .expect("a select");
+        (entity, select.options.clone())
     };
-    let assign = |word: &str| format!("{MANAGEMENT_ASSIGN_PREFIX}0-{word}");
-    assert_eq!(gate(&mut app, &assign("Mine")), Some(VerbGate::Ready));
-    assert_eq!(gate(&mut app, &assign("Trade")), Some(VerbGate::Ready));
-    assert_eq!(
-        gate(&mut app, &assign("Patrol")),
-        Some(VerbGate::Disabled),
-        "no roster peer flies a patrol to copy"
+    let (_, docks) = options(
+        &mut app,
+        &format!("{}0", crate::ship::SHIP_FLEET_DOCK_PREFIX),
     );
-    press(&mut app, &assign("Mine"));
+    assert_eq!(docks, ["Dock at", "Kestrel Yard"]);
+    let (assign, runs) = options(
+        &mut app,
+        &format!("{}0", crate::ship::SHIP_FLEET_ASSIGN_PREFIX),
+    );
+    assert_eq!(
+        runs,
+        ["Assign to", "Kestrel Yard Mine", "Kestrel Yard Trade"]
+    );
+
+    press(
+        &mut app,
+        &format!("{}0", crate::ship::SHIP_FLEET_HOLD_PREFIX),
+    );
+    assert_eq!(
+        app.world().resource::<Orders>().0,
+        vec![FleetOrderCommand {
+            ship: lark,
+            order: FleetOrderType::Hold,
+        }]
+    );
+    app.world_mut().trigger(nova_ui::prelude::SelectChanged {
+        entity: assign,
+        chosen: 1,
+    });
+    app.update();
     assert_eq!(
         app.world().resource::<Raised>().0.last(),
         Some(&StationLedgerCommand::Assign {
-            station: yard.clone(),
+            station: yard,
             ship: lark,
             run: WorkerRunType::Mine { site },
         })
     );
-
-    press(&mut app, &format!("{MANAGEMENT_ROW_PREFIX}0"));
-    app.world_mut().write_message(StationBuyCommand);
-    app.update();
-    app.update();
-    let row0 = row(&mut app, 0);
-    assert!(row0.contains(&"DOCKED".to_string()), "{row0:?}");
-    assert!(
-        shown(&mut app, MANAGEMENT_TRANSFER_IN),
-        "the bought station's row shows its books in place"
-    );
-    assert_eq!(docked_blocks(&mut app), Display::Flex);
 }

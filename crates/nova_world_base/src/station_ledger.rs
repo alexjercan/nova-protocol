@@ -5,7 +5,7 @@
 //! [`ShipInventory`] and [`ShipCredits`], frozen inside its record off the
 //! window. Its [`StationLedger`] adds what those do not hold: the workers
 //! it pays ([`WorkerRecord`]: Repeat, the job fee, the run's timetable), its
-//! production line (MAKE), its KEEP targets, the markets its traders sold
+//! production line (`make`), its keep targets (`keep`), the markets its traders sold
 //! at and the settle clock. [`StationLedgers`] holds one per owned station,
 //! and a saved world holds them.
 //!
@@ -14,10 +14,9 @@
 //! [`StationEconomyRule::settle_step_seconds`], over pure arithmetic keyed
 //! only by the clock:
 //!
-//! - Production: the line runs one batch at a time over the MAKE recipes in
-//!   turn, from the station's own hold, for no fee. A recipe whose inputs
-//!   are short or whose output finds no room is passed over; a line with
-//!   nothing to run banks no time.
+//! - Production: the line runs its one recipe (`make`) a batch at a time, from
+//!   the station's own hold, for no fee. While the recipe's inputs are short
+//!   or its output finds no room, the line banks no time.
 //! - Runs, only while the station stands frozen ([`SettleModeType::Frozen`]):
 //!   each worker with a timetable starts its run again when Repeat lets it
 //!   and the run has work, paying its job fee from the balance, and the run
@@ -141,33 +140,53 @@ pub struct StationLedger {
     pub settled_at: f64,
     /// The workers the station pays, by worker id.
     pub workers: BTreeMap<GeneratedBodyId, WorkerRecord>,
-    /// The recipes the production line runs, in turn.
-    pub make: Vec<RecipeDesignId>,
+    /// The recipe the production line runs; `None` stops the line.
+    pub make: Option<RecipeDesignId>,
     /// The stock the station keeps of each item: its traders sell what is
     /// over it and buy what is short of it.
     pub keep: BTreeMap<ItemDesignId, u32>,
     /// Play seconds the line banked toward its next batch.
     pub line_seconds: f64,
-    /// The MAKE recipe the line tries first next.
-    pub line_next: usize,
     /// The markets the station's traders sold at, by market id, as they
     /// last saw them: a frozen trader's run trades here.
     pub markets: BTreeMap<GeneratedBodyId, MarketMemory>,
 }
 
 impl StationLedger {
-    /// A ledger opened at `now` with no worker, no MAKE recipe and `keep` as
-    /// its KEEP targets.
+    /// A ledger opened at `now` with no worker, no recipe on its line and
+    /// `keep` as its keep targets.
     pub fn open(now: f64, keep: BTreeMap<ItemDesignId, u32>) -> Self {
         Self {
             settled_at: now,
             workers: BTreeMap::new(),
-            make: Vec::new(),
+            make: None,
             keep,
             line_seconds: 0.0,
-            line_next: 0,
             markets: BTreeMap::new(),
         }
+    }
+
+    /// How far the line is through its batch at play second `now`, 0 to 1:
+    /// the banked time plus the time since the last settle, over the
+    /// recipe's duration. 0 while the line runs nothing or the station's
+    /// hold (`hold`) lacks a batch's inputs or its output's room. The
+    /// Management tab reads it between settles, so its bar moves each frame.
+    pub fn line_progress(
+        &self,
+        hold: &ShipInventory,
+        now: f64,
+        recipes: &GameRecipes,
+        items: &GameItems,
+    ) -> f32 {
+        let Some(recipe) = self.make.as_ref().and_then(|id| recipes.get(id)) else {
+            return 0.0;
+        };
+        if !batch_fits(recipe, hold, items) {
+            return 0.0;
+        }
+        let banked = self.line_seconds + (now - self.settled_at).max(0.0);
+        let duration = f64::from(recipe.duration_secs).max(f64::EPSILON);
+        (banked / duration).fract() as f32
     }
 }
 
@@ -444,8 +463,8 @@ pub fn finish_frozen_runs(
     report
 }
 
-/// Run the line for `dt` seconds: bank the time, then make each batch the
-/// banked time covers, the MAKE recipes in turn.
+/// Run the line for `dt` seconds: bank the time, then make each batch of
+/// the MAKE recipe the banked time covers.
 fn produce(
     ledger: &mut StationLedger,
     hold: &mut ShipInventory,
@@ -453,25 +472,19 @@ fn produce(
     world: SettleWorld<'_>,
     report: &mut SettleReport,
 ) {
-    let count = ledger.make.len();
-    if count == 0 {
+    let Some(id) = &ledger.make else {
         ledger.line_seconds = 0.0;
         return;
-    }
+    };
+    let recipe = world.recipes.design(id);
+    let duration = f64::from(recipe.duration_secs);
     ledger.line_seconds += dt;
     loop {
-        let next = (0..count)
-            .map(|offset| (ledger.line_next + offset) % count)
-            .find(|&index| {
-                batch_fits(world.recipes.design(&ledger.make[index]), hold, world.items)
-            });
-        let Some(index) = next else {
+        if !batch_fits(recipe, hold, world.items) {
             // Nothing to run: the line banks no time while it waits.
             ledger.line_seconds = 0.0;
             return;
-        };
-        let recipe = world.recipes.design(&ledger.make[index]);
-        let duration = f64::from(recipe.duration_secs);
+        }
         if ledger.line_seconds < duration {
             return;
         }
@@ -480,7 +493,6 @@ fn produce(
             hold.remove(item, *count);
         }
         hold.add(world.items, &recipe.output.0, recipe.output.1);
-        ledger.line_next = (index + 1) % count;
         report.batches += 1;
     }
 }
@@ -739,13 +751,13 @@ pub enum StationLedgerCommand {
         /// The stock to keep.
         count: u32,
     },
-    /// Run `recipes` on the production line, in turn; none stops it.
+    /// Run `recipe` on the production line; `None` stops it.
     Make {
         /// The station.
         station: GeneratedBodyId,
-        /// Known recipes the station runs: a station recipe needs the
+        /// A known recipe the station runs: a station recipe needs the
         /// station's advancement.
-        recipes: Vec<RecipeDesignId>,
+        recipe: Option<RecipeDesignId>,
     },
     /// Settle the books and change nothing: the Management tab reads a
     /// station this way when it opens or picks it.
@@ -1137,12 +1149,17 @@ pub(crate) fn apply_station_ledger_commands(
                 }
             }
             StationLedgerCommand::Make {
-                recipes: wanted, ..
-            } => match make_fault(recipes, wanted, advancement) {
+                recipe: wanted, ..
+            } => match wanted
+                .as_ref()
+                .and_then(|id| make_fault(recipes, id, advancement))
+            {
                 Some(fault) => warn!("station ledger: {command:?} refused: {fault}"),
                 None => {
-                    ledger.make = wanted.clone();
-                    ledger.line_next = 0;
+                    if ledger.make != *wanted {
+                        ledger.make.clone_from(wanted);
+                        ledger.line_seconds = 0.0;
+                    }
                 }
             },
             StationLedgerCommand::Settle { .. } => {}
@@ -1309,21 +1326,21 @@ pub fn transfer_credits(
     Ok(())
 }
 
-/// Why `wanted` may not run on a line at a station of `advancement`, if it
-/// may not: an unknown recipe, or a station recipe whose floor the station
-/// does not reach.
+/// Why `id` may not run on a line at a station of `advancement`, if it may
+/// not: an unknown recipe, or a station recipe whose floor the station does
+/// not reach.
 fn make_fault(
     recipes: &GameRecipes,
-    wanted: &[RecipeDesignId],
+    id: &RecipeDesignId,
     advancement: Option<f32>,
 ) -> Option<String> {
-    wanted.iter().find_map(|id| match recipes.get(id) {
+    match recipes.get(id) {
         None => Some(format!("no recipe '{id}'")),
         Some(recipe) if !recipe.site.runs_at(advancement) => Some(format!(
             "the station's advancement does not reach recipe '{id}'"
         )),
         Some(_) => None,
-    })
+    }
 }
 
 /// Close the ledger of a destroyed station, and take a destroyed worker

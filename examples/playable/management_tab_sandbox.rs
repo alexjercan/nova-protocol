@@ -1,23 +1,27 @@
 //! management_tab_sandbox: the Management tab by hand, docked at a station
-//! you do not own, with a station and a ship you own 4 km off.
+//! you do not own, with a station you own 4 km off and a ship in your fleet.
 //!
 //! The void is `shared/management_void.rs`'s, whose module doc lists the
 //! DISCLOSED FIXTURE STATE: SHOP, a living station you dock at and do not
-//! own; HOME, a station you own 4 km off, with two workers on its books and
-//! a hold; and the Escort, your own ship in your fleet on no roster.
+//! own; HOME, a station you own 4 km off, with a trader and a patrol on its
+//! books, a line making Alloy plate and keep targets over and under its
+//! hold; and the Escort, your own ship in your fleet on no roster.
 //!
 //! What to try:
 //!
-//! 1. `Tab`, then the Management tab: SHOP leads the list tagged DOCKED,
-//!    with what it sells, its Workers and Buy station; HOME and the Escort
-//!    follow;
-//! 2. pick HOME: its Credits with In and Out, its Hold, MAKE, KEEP and the
-//!    roster with each worker's run and Repeat. Trade, Buy, Hire and Board
-//!    are disabled: you are not docked there;
-//! 3. pick the Escort: Hold stops it where it is, Follow brings it back,
-//!    Dock sends it to HOME; Assign puts it on HOME's roster for one fee from
-//!    HOME's balance;
-//! 4. pick SHOP and Buy station: the same row turns into SHOP's books;
+//! 1. `Tab`, then the Management tab: SHOP leads the station list tagged
+//!    DOCKED, with what it sells, its Workers and Buy station; HOME follows
+//!    with its ships at work, its hold fill and its balance;
+//! 2. pick HOME: Credits with a step and In and Out; Ships with each ship's
+//!    job, state, cargo, fee and Repeat; Production with its recipe list,
+//!    its bar and its inputs against the hold; Stock with each item's keep
+//!    target, `-` and `+`, what the trader sells and buys, and Add item.
+//!    Trade, Buy, Hire and Board do not show: you are not docked there;
+//! 3. the Ship pane's Fleet block: Hold stops the Escort where it is, Follow
+//!    brings it back, Dock at sends it to HOME; Assign to puts it on HOME's
+//!    books for its fee from HOME's balance;
+//! 4. back in Management, pick SHOP and Buy station: the same row turns into
+//!    SHOP's books;
 //! 5. undock (the docking key) and open the tab again: the owned stations
 //!    lead the list.
 //!
@@ -67,7 +71,7 @@ fn main() -> bevy::app::AppExit {
         .with_game_plugins(management_void::plugin)
         .build();
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "Tab, Management: SHOP docked, HOME and the Escort yours from afar.",
+        "Tab, Management: SHOP docked, HOME yours from afar. Ship pane: your fleet.",
     ));
     app.add_systems(
         PostUpdate,
@@ -185,7 +189,7 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Management);
             })
-            .until(ui_node_present(format!("{MANAGEMENT_ROW_PREFIX}2")))
+            .until(ui_node_present(format!("{MANAGEMENT_ROW_PREFIX}1")))
             .deadline(BEAT_SECS)
             .add()
             .step("management tab sandbox: settle the list")

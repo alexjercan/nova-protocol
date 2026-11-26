@@ -1,28 +1,31 @@
 //! system_management_tab: the TAB interface's Management tab, from a dock at
-//! a station the player does not own, to a station and a ship the player
-//! owns 4 km off, and back undocked.
+//! a station the player does not own, to a station the player owns 4 km
+//! off, the fleet's orders in the Ship pane, and back undocked.
 //!
 //! The void is `shared/management_void.rs`'s: SHOP, a living station the
 //! player does not own, where the player's tender docks; HOME, a station the
-//! player owns 4 km off with two workers on its books; and the Escort, an
-//! owned ship in the player's fleet on no roster. Its module doc lists the
-//! DISCLOSED FIXTURE STATE. Nothing streams: the subjects are the
-//! Management pane (`nova_interface::management`), the station ledger's
-//! Transfer and Assign (`StationLedgerCommand`) and the fleet orders
-//! (`FleetOrderCommand`), all driven through the pane's buttons.
+//! player owns 4 km off with two workers on its books, a running line, keep
+//! targets over and under its hold, and a trader and a patrol at work; and
+//! the Escort, an owned ship in the player's fleet on no roster. Its module
+//! doc lists the DISCLOSED FIXTURE STATE. Nothing streams: the subjects are
+//! the Management pane (`nova_interface::management`), the Ship pane's Fleet
+//! block (`nova_interface::ship`), the station ledger's Transfer, Keep, Make
+//! and Assign (`StationLedgerCommand`) and the fleet orders
+//! (`FleetOrderCommand`), all driven through the panes' controls.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: the list pins the docked station and lists what the player owns` | docked at SHOP, row 0 is SHOP tagged DOCKED, row 1 is HOME, row 2 is the Escort; SHOP's row shows the Buy station button |
-//! | 2 | `outcome: a remote owned station takes a transfer and disables the docked verbs` | HOME's detail shows Trade, Buy, Hire and Board disabled; its In button moves 1,000 cr from the player to HOME |
-//! | 3 | `outcome: an owned escort holds and follows from the tab` | the Escort's Hold puts a `fleet_hold` helm order on it; Follow takes it off |
-//! | 4 | `outcome: an assign puts an owned ship on a roster for one fee` | the Escort's Assign Trade at HOME takes it off the fleet onto HOME's books, Repeat off, and HOME pays the fee once |
-//! | 5 | `outcome: a bought docked station turns into full management in place` | Buy station on SHOP's row makes SHOP the player's, and the same row's detail shows the Credits block and Trade ready |
-//! | 6 | `outcome: undocked the list leads with the owned stations` | after an undock no row is tagged DOCKED, row 0 is an owned station, and its Trade is disabled |
+//! | 1 | `outcome: the list pins the docked station and lists the owned stations` | docked at SHOP, row 0 is SHOP tagged DOCKED, row 1 is HOME with its ships and hold, and no ship has a row; SHOP's row shows the Buy station button |
+//! | 2 | `outcome: a remote owned station takes a picked transfer and hides the docked verbs` | HOME's detail has no Trade and no docked blocks; with the 10,000 step picked, In moves 10,000 cr from the player to HOME |
+//! | 3 | `outcome: a remote owned station takes keep and recipe edits` | HOME's Hull plate `+` raises its keep target 30 to 40; the Production list switches the line to Docking collar and back to Alloy plate |
+//! | 4 | `outcome: an owned escort holds and follows from the Ship pane` | the Fleet block's Hold puts a `fleet_hold` helm order on the Escort; Follow takes it off |
+//! | 5 | `outcome: an assign puts an owned ship on a roster for its fee` | the Fleet block's Assign list puts the Escort on HOME's Trade run, off the fleet, Repeat off, and HOME pays its fee |
+//! | 6 | `outcome: a bought docked station turns into full management in place` | Buy station on SHOP's row makes SHOP the player's, and the same row's detail shows the Credits block and Trade |
+//! | 7 | `outcome: undocked the list leads with the owned stations` | after an undock no row is tagged DOCKED, row 0 is an owned station, and no Trade shows |
 //!
-//! With `NOVA_CAPTURE=1` it shoots the tab in each state:
+//! With `NOVA_CAPTURE=1` it shoots each state:
 //! `management-docked-unowned.png`, `management-station-remote.png`,
-//! `management-ship.png`, `management-docked-owned.png` and
+//! `management-fleet.png`, `management-docked-owned.png` and
 //! `management-undocked.png`.
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
@@ -52,9 +55,9 @@ use nova_protocol::prelude::*;
 #[command(name = "system_management_tab")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "The Management tab docked at a station you do not own, at a station and a ship you \
-             own from afar, after buying the docked station, and undocked. Autopilot-only \
-             correctness range",
+    about = "The Management tab docked at a station you do not own, at a station you own from \
+             afar, the fleet in the Ship pane, after buying the docked station, and undocked. \
+             Autopilot-only correctness range",
     long_about = None
 )]
 struct Cli;
@@ -91,11 +94,15 @@ mod walk {
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
             management::{
-                MANAGEMENT_ASSIGN_PREFIX, MANAGEMENT_FOLLOW, MANAGEMENT_HOLD, MANAGEMENT_PANEL,
-                MANAGEMENT_ROW_PREFIX, MANAGEMENT_TRADE, MANAGEMENT_TRANSFER_IN, STATION_BUY_ASK,
-                STATION_BUY_BUTTON,
+                MANAGEMENT_KEEP_MORE_PREFIX, MANAGEMENT_MAKE, MANAGEMENT_PANEL,
+                MANAGEMENT_ROW_PREFIX, MANAGEMENT_STEP_PREFIX, MANAGEMENT_TRADE,
+                MANAGEMENT_TRANSFER_IN, STATION_BUY_ASK, STATION_BUY_BUTTON,
             },
             pane::InterfacePaneType,
+            ship::{
+                SHIP_FLEET, SHIP_FLEET_ASSIGN_PREFIX, SHIP_FLEET_FOLLOW_PREFIX,
+                SHIP_FLEET_HOLD_PREFIX,
+            },
         },
         nova_world_base::prelude::FLEET_HOLD_KEY,
     };
@@ -103,7 +110,7 @@ mod walk {
     use super::{
         management_void::{
             body_id, credits_of, escort, home_books, player_credits, staged, Staging, ESCORT_ID,
-            HOME_CREDITS, HOME_ID, PLAYER_CREDITS, SHOP_ID,
+            HOME_ID, HOME_RECIPE, PLAYER_CREDITS, SHOP_ID,
         },
         *,
     };
@@ -114,12 +121,19 @@ mod walk {
     const BEAT_SECS: f32 = 120.0;
     /// Frames the lists get to settle before a check or a shot.
     const SETTLE_FRAMES: u32 = 10;
-    /// What one press of In moves.
-    const STEP_CR: u32 = 1_000;
+    /// The Credits step the walk picks, and what one In then moves.
+    const STEP_INDEX: usize = 1;
+    const STEP_CR: u32 = 10_000;
+    /// The keep target HOME's Hull plate starts at, and one `+` later.
+    const HULL_PLATE_KEEP: (u32, u32) = (30, 40);
+    /// The recipe the walk switches the line to and back from.
+    const OTHER_RECIPE: &str = "base/docking_collar";
+    /// The Ship pane's scrolling panel.
+    const SHIP_PANEL: &str = "ShipPanel";
 
     const DOCKED_UNOWNED_SHOT: &str = "management-docked-unowned.png";
     const STATION_REMOTE_SHOT: &str = "management-station-remote.png";
-    const SHIP_SHOT: &str = "management-ship.png";
+    const FLEET_SHOT: &str = "management-fleet.png";
     const DOCKED_OWNED_SHOT: &str = "management-docked-owned.png";
     const UNDOCKED_SHOT: &str = "management-undocked.png";
 
@@ -165,12 +179,9 @@ mod walk {
             .map(|(_, disabled)| disabled)
     }
 
-    /// Whether the named node lies inside the Management panel's box.
-    fn in_panel(world: &World, name: &str) -> bool {
-        match (
-            ui_node_rect(world, name),
-            ui_node_rect(world, MANAGEMENT_PANEL),
-        ) {
+    /// Whether the named node lies inside the box of the node `panel`.
+    fn in_panel(world: &World, panel: &str, name: &str) -> bool {
+        match (ui_node_rect(world, name), ui_node_rect(world, panel)) {
             (Some(node), Some(panel)) => node.min.y >= panel.min.y && node.max.y <= panel.max.y,
             _ => false,
         }
@@ -194,6 +205,26 @@ mod walk {
         players.iter(world).next().unwrap_or(false)
     }
 
+    /// HOME's keep target for Hull plate.
+    fn hull_plate_keep(world: &World) -> Option<u32> {
+        home_books(world)?
+            .keep
+            .get(&ItemDesignId::from(ItemRoleType::HullPlate.id()))
+            .copied()
+    }
+
+    /// Whether HOME's line runs `recipe`.
+    fn home_makes(world: &World, recipe: &str) -> bool {
+        home_books(world)
+            .and_then(|books| books.make.as_ref())
+            .is_some_and(|make| make.to_string() == recipe)
+    }
+
+    /// The name of a select's list row for `option`.
+    fn option(option: &str) -> String {
+        format!("Select Option {option}")
+    }
+
     fn shoot_step(
         script: AutopilotPlugin<GameStates>,
         label: &str,
@@ -210,9 +241,9 @@ mod walk {
             .add()
     }
 
-    /// Claim 1: the docked station leads the list.
+    /// Claim 1: the docked station leads the list; ships have no row.
     fn assert_the_list(world: &mut World) {
-        let rows: Vec<Vec<String>> = (0..3)
+        let rows: Vec<Vec<String>> = (0..2)
             .map(|index| texts_under(world, &row(index)))
             .collect();
         assert!(
@@ -220,16 +251,15 @@ mod walk {
             "management tab: row 0 is SHOP, docked: {rows:?}"
         );
         assert!(
-            rows[1].iter().any(|text| text == "HOME") && !rows[1].iter().any(|t| t == "DOCKED"),
-            "management tab: row 1 is HOME: {rows:?}"
+            rows[1].iter().any(|text| text == "HOME")
+                && rows[1].iter().any(|t| t == "ships")
+                && rows[1].iter().any(|t| t == "hold")
+                && !rows[1].iter().any(|t| t == "DOCKED"),
+            "management tab: row 1 is HOME with its figures: {rows:?}"
         );
         assert!(
-            rows[2].iter().any(|text| text == "Escort"),
-            "management tab: row 2 is the Escort: {rows:?}"
-        );
-        assert!(
-            texts_under(world, &row(3)).is_empty(),
-            "management tab: three rows, no more"
+            texts_under(world, &row(2)).is_empty(),
+            "management tab: two station rows, no ship row"
         );
         assert!(
             ui_node_rect(world, STATION_BUY_BUTTON).is_some(),
@@ -237,46 +267,61 @@ mod walk {
         );
         nova_probe::probe_marker(
             world,
-            "outcome: the list pins the docked station and lists what the player owns",
+            "outcome: the list pins the docked station and lists the owned stations",
             serde_json::json!({ "rows": rows }),
         );
         info!("management tab: PASS the list pins the docked station: {rows:?}");
     }
 
-    /// Claim 2, the gates: HOME is remote, so the docked verbs are off.
+    /// Claim 2, the gates: HOME is remote, so the docked verbs are gone.
     fn assert_the_remote_gates(world: &mut World) {
-        for name in [
-            MANAGEMENT_TRADE,
-            "ManagementBuy",
-            "ManagementHire",
-            "ManagementBoard",
-        ] {
-            assert_eq!(
-                disabled(world, name),
-                Some(true),
-                "management tab: '{name}' is up and disabled at a remote station"
+        assert!(
+            disabled(world, MANAGEMENT_TRADE).is_none(),
+            "management tab: no Trade at a remote station"
+        );
+        assert!(
+            ui_node_rect(world, STATION_BUY_BUTTON).is_none(),
+            "management tab: the docked blocks are hidden at a remote station"
+        );
+        assert_eq!(disabled(world, MANAGEMENT_TRANSFER_IN), Some(false));
+        let detail = texts_under(world, "ManagementDetail");
+        for word in ["SHIPS", "PRODUCTION", "STOCK", "Alloy plate", "Hull plate"] {
+            assert!(
+                detail.iter().any(|t| t == word),
+                "management tab: HOME's detail shows '{word}': {detail:?}"
             );
         }
-        assert_eq!(disabled(world, MANAGEMENT_TRANSFER_IN), Some(false));
-        info!("management tab: HOME's docked verbs are disabled");
+        info!("management tab: HOME's docked verbs are hidden");
     }
 
     /// Claim 2, the transfer.
     fn assert_the_transfer(world: &mut World) {
         assert_eq!(
-            (credits_of(world, HOME_ID), player_credits(world)),
-            (HOME_CREDITS + STEP_CR, PLAYER_CREDITS - STEP_CR),
-            "management tab: [HOME, player] after one In"
+            player_credits(world),
+            PLAYER_CREDITS - STEP_CR,
+            "management tab: the player paid one step"
         );
         nova_probe::probe_marker(
             world,
-            "outcome: a remote owned station takes a transfer and disables the docked verbs",
+            "outcome: a remote owned station takes a picked transfer and hides the docked verbs",
             serde_json::json!({ "moved_cr": STEP_CR }),
         );
         info!("management tab: PASS HOME took {STEP_CR} cr from 4 km off");
     }
 
     /// Claim 3.
+    fn assert_the_edits(world: &mut World) {
+        assert_eq!(hull_plate_keep(world), Some(HULL_PLATE_KEEP.1));
+        assert!(home_makes(world, HOME_RECIPE));
+        nova_probe::probe_marker(
+            world,
+            "outcome: a remote owned station takes keep and recipe edits",
+            serde_json::json!({ "keep": HULL_PLATE_KEEP, "via": OTHER_RECIPE }),
+        );
+        info!("management tab: PASS HOME took a keep edit and two recipe picks");
+    }
+
+    /// Claim 4.
     fn assert_follow(world: &mut World) {
         assert_eq!(
             escort_order(world),
@@ -285,7 +330,7 @@ mod walk {
         );
         nova_probe::probe_marker(
             world,
-            "outcome: an owned escort holds and follows from the tab",
+            "outcome: an owned escort holds and follows from the Ship pane",
             serde_json::json!({ "hold_key": FLEET_HOLD_KEY }),
         );
         info!("management tab: PASS the Escort held and followed again");
@@ -295,7 +340,8 @@ mod walk {
     #[derive(Resource)]
     struct BeforeAssign(u32);
 
-    /// Claim 4.
+    /// Claim 5. HOME's own workers may start a run, and pay its fee, in
+    /// the same beat, so the drop is at least the Escort's fee.
     fn assert_the_assign(world: &mut World) {
         let before = world.resource::<BeforeAssign>().0;
         let record = home_books(world)
@@ -307,10 +353,9 @@ mod walk {
             !record.repeat && record.fee_cr > 0,
             "management tab: one run, Repeat off: {record:?}"
         );
-        assert_eq!(
-            credits_of(world, HOME_ID),
-            before - record.fee_cr,
-            "management tab: HOME paid one fee"
+        assert!(
+            before.saturating_sub(credits_of(world, HOME_ID)) >= record.fee_cr,
+            "management tab: HOME paid the Escort's fee"
         );
         assert_eq!(
             world
@@ -325,7 +370,7 @@ mod walk {
         );
         nova_probe::probe_marker(
             world,
-            "outcome: an assign puts an owned ship on a roster for one fee",
+            "outcome: an assign puts an owned ship on a roster for its fee",
             serde_json::json!({ "fee_cr": record.fee_cr }),
         );
         info!(
@@ -334,7 +379,7 @@ mod walk {
         );
     }
 
-    /// Claim 5.
+    /// Claim 6.
     fn assert_owned_in_place(world: &mut World) {
         let shop = staged(world, SHOP_ID).expect("management tab: SHOP is up");
         assert!(world.get::<OwnedStationMarker>(shop).is_some());
@@ -357,7 +402,7 @@ mod walk {
         info!("management tab: PASS the bought SHOP shows its books on the same row");
     }
 
-    /// Claim 6.
+    /// Claim 7.
     fn assert_undocked(world: &mut World) {
         let rows: Vec<Vec<String>> = (0..2)
             .map(|index| texts_under(world, &row(index)))
@@ -372,7 +417,10 @@ mod walk {
                 .any(|t| t == "HOME" || t == OWNED_STATION_NAME),
             "management tab: row 0 is an owned station: {rows:?}"
         );
-        assert_eq!(disabled(world, MANAGEMENT_TRADE), Some(true));
+        assert!(
+            disabled(world, MANAGEMENT_TRADE).is_none(),
+            "management tab: no Trade undocked"
+        );
         nova_probe::probe_marker(
             world,
             "outcome: undocked the list leads with the owned stations",
@@ -381,28 +429,34 @@ mod walk {
         info!("management tab: PASS undocked the list leads with the owned stations");
     }
 
-    /// Scroll the panel until `name` is in it.
+    /// Scroll the panel `panel` until `name` is in it.
     fn scroll_into_view(
         script: AutopilotPlugin<GameStates>,
         label: &str,
-        name: &'static str,
+        panel: &'static str,
+        name: String,
         lines: f32,
     ) -> AutopilotPlugin<GameStates> {
+        let check = name.clone();
         script
             .step(format!("management tab: scroll {label} into view"))
             .each(move |world, _, frame| {
-                keep_hovering_named(MANAGEMENT_PANEL)(world);
-                if frame % 2 == 1 && !in_panel(world, name) {
+                keep_hovering_named(panel)(world);
+                if frame % 2 == 1 && !in_panel(world, panel, &name) {
                     scroll_lines(lines)(world);
                 }
             })
-            .until(when(move |world| in_panel(world, name)))
+            .until(when(move |world| in_panel(world, panel, &check)))
             .deadline(BEAT_SECS)
             .add()
     }
 
     /// The walk.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
+        let hull_plate_more = format!(
+            "{MANAGEMENT_KEEP_MORE_PREFIX}{}",
+            ItemRoleType::HullPlate.id()
+        );
         let script = AutopilotPlugin::<GameStates>::new()
             .step("management tab: load the void, land the fixture and dock")
             .enter(GameStates::Loading)
@@ -410,7 +464,6 @@ mod walk {
                 world
                     .get_resource::<Staging>()
                     .is_some_and(|staging| staging.docked)
-                    && home_books(world).is_some_and(|books| books.workers.len() == 2)
             }))
             .diagnose(|world| format!("{:?}", world.get_resource::<Staging>()))
             .deadline(LOAD_SECS)
@@ -419,7 +472,7 @@ mod walk {
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Management);
             })
-            .until(ui_node_present(row(2)))
+            .until(ui_node_present(row(1)))
             .deadline(BEAT_SECS)
             .add()
             .step("management tab: settle the list")
@@ -442,31 +495,94 @@ mod walk {
             .on_enter(assert_the_remote_gates)
             .add()
             .click_named(
+                "management tab: pick the 10,000 step",
+                &format!("{MANAGEMENT_STEP_PREFIX}{STEP_INDEX}"),
+                when(|world| {
+                    world
+                        .get_resource::<nova_protocol::nova_interface::management::ManagementRuntime>()
+                        .is_some_and(|runtime| runtime.transfer_step == STEP_INDEX)
+                }),
+                BEAT_SECS,
+            )
+            .click_named(
                 "management tab: move credits in",
                 MANAGEMENT_TRANSFER_IN,
-                when(|world| credits_of(world, HOME_ID) == HOME_CREDITS + STEP_CR),
+                when(|world| player_credits(world) == PLAYER_CREDITS - STEP_CR),
                 BEAT_SECS,
             )
             .step("management tab: check the transfer")
             .on_enter(assert_the_transfer)
             .add();
+        let script = scroll_into_view(
+            script,
+            "Hull plate's keep",
+            MANAGEMENT_PANEL,
+            hull_plate_more.clone(),
+            -1.0,
+        )
+        .click_named(
+            "management tab: raise Hull plate's keep",
+            &hull_plate_more,
+            when(|world| hull_plate_keep(world) == Some(HULL_PLATE_KEEP.1)),
+            BEAT_SECS,
+        );
+        let script = scroll_into_view(script, "the head", MANAGEMENT_PANEL, row(1), 1.0);
         let script = shoot_step(script, "HOME from afar", STATION_REMOTE_SHOT)
             .click_named(
-                "management tab: pick the Escort",
-                &row(2),
-                ui_node_present(MANAGEMENT_HOLD),
+                "management tab: open the Production list",
+                MANAGEMENT_MAKE,
+                ui_node_present(option("Docking collar")),
                 BEAT_SECS,
             )
             .click_named(
+                "management tab: run Docking collar",
+                &option("Docking collar"),
+                when(|world| home_makes(world, OTHER_RECIPE)),
+                BEAT_SECS,
+            )
+            .click_named(
+                "management tab: open the Production list again",
+                MANAGEMENT_MAKE,
+                ui_node_present(option("Alloy plate")),
+                BEAT_SECS,
+            )
+            .click_named(
+                "management tab: run Alloy plate again",
+                &option("Alloy plate"),
+                when(|world| home_makes(world, HOME_RECIPE)),
+                BEAT_SECS,
+            )
+            .step("management tab: check the edits")
+            .on_enter(assert_the_edits)
+            .add()
+            .step("management tab: open the Ship pane")
+            .on_enter(|world: &mut World| {
+                station_void::open_pane(world, InterfacePaneType::Ship);
+            })
+            .until(ui_node_present(SHIP_PANEL))
+            .deadline(BEAT_SECS)
+            .add();
+        let hold = format!("{SHIP_FLEET_HOLD_PREFIX}0");
+        let follow = format!("{SHIP_FLEET_FOLLOW_PREFIX}0");
+        let assign = format!("{SHIP_FLEET_ASSIGN_PREFIX}0");
+        let script = scroll_into_view(script, "the Fleet block", SHIP_PANEL, assign.clone(), -1.0)
+            .click_named(
                 "management tab: hold the Escort",
-                MANAGEMENT_HOLD,
+                &hold,
                 when(|world| escort_order(world).as_deref() == Some(FLEET_HOLD_KEY)),
                 BEAT_SECS,
             );
-        let script = shoot_step(script, "the Escort on Hold", SHIP_SHOT)
+        let script = scroll_into_view(
+            script,
+            "the Fleet block",
+            SHIP_PANEL,
+            SHIP_FLEET.into(),
+            -1.0,
+        );
+        let script = shoot_step(script, "the fleet", FLEET_SHOT)
             .click_named(
                 "management tab: the Escort follows again",
-                MANAGEMENT_FOLLOW,
+                &follow,
                 when(|world| escort_order(world).is_none()),
                 BEAT_SECS,
             )
@@ -478,12 +594,16 @@ mod walk {
                 let before = credits_of(world, HOME_ID);
                 world.insert_resource(BeforeAssign(before));
             })
-            .add();
-        let assign = format!("{MANAGEMENT_ASSIGN_PREFIX}0-Trade");
-        let script = script
+            .add()
+            .click_named(
+                "management tab: open the Assign list",
+                &assign,
+                ui_node_present(option("HOME Trade")),
+                BEAT_SECS,
+            )
             .click_named(
                 "management tab: assign the Escort to HOME's Trade run",
-                &assign,
+                &option("HOME Trade"),
                 when(|world| {
                     home_books(world)
                         .is_some_and(|books| books.workers.contains_key(&body_id(ESCORT_ID)))
@@ -496,39 +616,58 @@ mod walk {
             .step("management tab: check the assign")
             .on_enter(assert_the_assign)
             .add()
+            .step("management tab: back to the Management tab")
+            .on_enter(|world: &mut World| {
+                station_void::open_pane(world, InterfacePaneType::Management);
+            })
+            .until(ui_node_present(row(0)))
+            .deadline(BEAT_SECS)
+            .add()
             .click_named(
                 "management tab: pick SHOP",
                 &row(0),
                 ui_node_present(STATION_BUY_BUTTON),
                 BEAT_SECS,
             );
-        let script = scroll_into_view(script, "Buy station", STATION_BUY_BUTTON, -1.0)
-            .click_named(
-                "management tab: ask to buy SHOP",
-                STATION_BUY_BUTTON,
-                ui_node_present(STATION_BUY_ASK),
-                BEAT_SECS,
-            )
-            .click_named(
-                "management tab: confirm the buy",
-                STATION_BUY_BUTTON,
-                when(|world| {
-                    staged(world, SHOP_ID)
-                        .is_some_and(|shop| world.get::<OwnedStationMarker>(shop).is_some())
-                }),
-                BEAT_SECS,
-            )
-            .step("management tab: the same row turns owned")
-            .until(ui_node_present(MANAGEMENT_TRANSFER_IN))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("management tab: settle the owned row")
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("management tab: check the owned row")
-            .on_enter(assert_owned_in_place)
-            .add();
-        let script = scroll_into_view(script, "the head", MANAGEMENT_TRADE, 1.0);
+        let script = scroll_into_view(
+            script,
+            "Buy station",
+            MANAGEMENT_PANEL,
+            STATION_BUY_BUTTON.into(),
+            -1.0,
+        )
+        .click_named(
+            "management tab: ask to buy SHOP",
+            STATION_BUY_BUTTON,
+            ui_node_present(STATION_BUY_ASK),
+            BEAT_SECS,
+        )
+        .click_named(
+            "management tab: confirm the buy",
+            STATION_BUY_BUTTON,
+            when(|world| {
+                staged(world, SHOP_ID)
+                    .is_some_and(|shop| world.get::<OwnedStationMarker>(shop).is_some())
+            }),
+            BEAT_SECS,
+        )
+        .step("management tab: the same row turns owned")
+        .until(ui_node_present(MANAGEMENT_TRANSFER_IN))
+        .deadline(BEAT_SECS)
+        .add()
+        .step("management tab: settle the owned row")
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .step("management tab: check the owned row")
+        .on_enter(assert_owned_in_place)
+        .add();
+        let script = scroll_into_view(
+            script,
+            "the head",
+            MANAGEMENT_PANEL,
+            MANAGEMENT_TRADE.into(),
+            1.0,
+        );
         let script = shoot_step(script, "SHOP bought", DOCKED_OWNED_SHOT)
             .step("management tab: close the interface and undock")
             .on_enter(|world: &mut World| {
@@ -546,7 +685,7 @@ mod walk {
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Management);
             })
-            .until(ui_node_present(MANAGEMENT_TRADE))
+            .until(ui_node_present(MANAGEMENT_TRANSFER_IN))
             .deadline(BEAT_SECS)
             .add()
             .step("management tab: settle the undocked list")

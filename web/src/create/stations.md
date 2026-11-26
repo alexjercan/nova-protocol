@@ -390,21 +390,22 @@ settle. See [Prices](../prices/#the-pricetable-item) for every number below.
 
 | rule | what happens |
 |---|---|
-| opening | the books open when the station turns yours, at the play clock, with its market's target as KEEP, no MAKE line and every worker it kept, Repeat on |
+| opening | the books open when the station turns yours, at the play clock, with its market's target as its keep targets, no recipe on its line and every worker it kept, Repeat on |
 | stock | the station does not restock and gains no credits on a thaw. Its stock and balance move only by its line, its workers and you |
-| MAKE | a list of station recipes run one batch at a time, in turn, from the hold, for free. A recipe whose inputs or output room the hold lacks is passed over; idle time is not banked |
-| KEEP | a count per item. A trader loads what the hold holds over KEEP and, at its market, buys the KEEP shortfall with the station's credits |
+| production | one station recipe, or none, run one batch at a time from the hold, for free, picked in the Management tab's **Production** list. While the hold lacks the inputs or the output room the line waits; idle time is not banked. A new pick starts its batch from zero |
+| keep | a target count per item, set in the Management tab's **Stock** table. A trader loads what the hold holds over the target and, at its market, buys the shortfall under it with the station's credits. An item with no target counts as a target of 0 |
 | workers | only a worker the books name flies for an owned station. Each run costs `fee_share_per_run` times the worker's hull price, paid from the station's balance when the run starts. A short balance holds the worker docked until the balance covers the fee. With Repeat off a worker stops after one run. There are no wages and no debt |
-| frozen | while the sector is frozen, the books count each worker's runs by a timetable: a miner's two legs at `worker_cruise_mps`, `mine_seconds` and `unload_seconds`, a trader's two legs and a stay at each end, a patrol's shift. A miner brings each load home; a trader sells the surplus at the market it last used and buys the KEEP shortfall there |
+| frozen | while the sector is frozen, the books count each worker's runs by a timetable: a miner's two legs at `worker_cruise_mps`, `mine_seconds` and `unload_seconds`, a trader's two legs and a stay at each end, a patrol's shift. A miner brings each load home; a trader sells the surplus at the market it last used and buys the keep shortfall there |
 | thaw | a run still in flight at the thaw ends at once with its yield, and the worker flies live from there |
-| transfer | you move credits between your ship and the station from anywhere, in either direction, with the Management tab's **In** and **Out**. A transfer larger than the paying balance is refused whole |
-| assign | an owned ship in your fleet joins the station's books from the Management tab, on a Mine, Trade or Patrol run with Repeat off. The station pays one run's fee at once; a short balance refuses it. A Mine or Patrol run copies its route from a worker already on that run |
+| transfer | you move credits between your ship and the station from anywhere, in either direction, with the Management tab's **In** and **Out**, by a picked step of 1,000, 10,000 or 100,000 cr. A transfer larger than the paying balance is refused whole |
+| assign | an owned ship in your fleet joins the station's books from the Ship pane's **Fleet** block, on a Mine, Trade or Patrol run with Repeat off. The station pays one run's fee at once; a short balance refuses it. A Mine or Patrol run copies its route from a worker already on that run |
 | reading | opening the Management tab, or picking another row in it, settles every owned station's books, frozen ones too |
 | loss | a destroyed station closes its books; a destroyed worker leaves them |
 
 The proofs are `system_station_ledger_fee`, `system_station_ledger_keep`,
 `system_station_workers` for the opening, `system_management_tab` for the
-transfer and the assign from the tab, and the playable
+transfer, keep and production edits from the tab and the assign from the
+Ship pane, and the playable
 `owned_station_ledger_sandbox` and `management_tab_sandbox`.
 
 ## Spawning one
@@ -568,7 +569,7 @@ read the side alone.
 | decay | a civilization your deeds made `Enemy` returns to `Neutral` after 7200 s of play with no new offence; a seeded `Enemy` never decays |
 | merchandise | a station you own, an escort in your fleet and a neutralized hull keep their side: a bought station flies yours, a dead hull is loot |
 | arrival | a generated crew holds fire for 8 s after its cell streams in, whatever its side, so a civilization you turned `Enemy` arrives with the grace a seeded `Enemy` gets; a `Neutral` or `Ally` crew provoked inside that window answers once it passes |
-| the charter | the base `pirate` role's goal counts every trading ship you neutralize, the ship kills an offence is recorded for, at any stance; a station is an offence and no hull taken, see [Start roles](../start-roles/#the-goal) |
+| the charter | the base `pirate` role's goal counts every ship you neutralize, on any side; only a civilization's generated hull is also an offence, so a raider a job put in the world counts and moves no stance; a station is an offence and no hull taken, see [Start roles](../start-roles/#the-goal) |
 | sectors and saves | the stances live on your save, not the station: an offence counts across a retire, a thaw and a Load, and a Load restores the table on its arming frame. A table stamped ahead of the saved play clock refuses the Load |
 | events | a settlement fires one `OnCreditsChanged` per party with `cause: Settle`, see [Hold events](../events/#hold-events) |
 
@@ -651,7 +652,7 @@ Each slot draws its kind by the start role's `jobs` mix (see
 | `Trade` | transport; no session | 3 | 1 | 1 | 2 | 0 | 5 |
 | `Bounty` | bounty hunter | 2 | 2 | 2 | 2 | 4 | 0 |
 | `Patrol` | military | 2 | 0 | 4 | 1 | 3 | 2 |
-| `Raid` | pirate | 1 | 4 | 0 | 1 | 5 | 1 |
+| `Raid` | pirate | 1 | 5 | 0 | 1 | 4 | 1 |
 
 A weight of 0 never draws its kind.
 

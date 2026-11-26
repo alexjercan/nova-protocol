@@ -20,7 +20,13 @@
 //! - then HOME takes `OwnedStationMarker` and the Player side, as a station
 //!   buy leaves it: its books open with its two workers, Repeat on
 //!   (`open_owned_ledgers`). HOME holds [`HOME_CREDITS`] and SHOP
-//!   [`SHOP_CREDITS`].
+//!   [`SHOP_CREDITS`];
+//! - once its books are open, HOME's line runs [`HOME_RECIPE`] and keeps
+//!   [`HOME_KEEP`]: Iron ore over its target, Hull plate under it, Salvaged
+//!   parts on it. The Home Hauler takes a Trade run with Iron ore aboard and
+//!   SHOP takes a civilization's market, so the hauler flies to SHOP to sell;
+//!   the Home Lighter takes a Patrol run round HOME. Both stations stand at
+//!   full advancement, so every station recipe runs there.
 //!
 //! The player's tender spawns on SHOP's berth and docks.
 
@@ -64,7 +70,25 @@ pub const HOME_CREDITS: u32 = 40_000;
 pub const SHOP_CREDITS: u32 = 5_000;
 
 /// HOME's hold.
-const HOME_STOCK: [(&str, u32); 2] = [("SalvagedParts", 20), ("IronOre", 40)];
+const HOME_STOCK: [(&str, u32); 5] = [
+    ("IronOre", 60),
+    ("CarbonOre", 20),
+    ("AlloyPlate", 3),
+    ("SalvagedParts", 20),
+    ("HullPlate", 4),
+];
+
+/// The recipe HOME's line runs.
+pub const HOME_RECIPE: &str = "base/alloy_plate";
+
+/// HOME's keep targets: over, under and on what it holds.
+pub const HOME_KEEP: [(&str, u32); 3] = [("IronOre", 40), ("HullPlate", 30), ("SalvagedParts", 20)];
+
+/// What the Home Hauler carries to sell.
+const HAULER_CARGO: (&str, u32) = ("IronOre", 10);
+
+/// How far the Home Lighter's patrol stands from HOME.
+const PATROL_RADIUS: Meters = Meters(800.0);
 
 /// The staging's progress.
 #[derive(Resource, Default, Debug)]
@@ -77,6 +101,8 @@ pub struct Staging {
     pub joined: bool,
     /// HOME is the player's and its books are open.
     pub owned: bool,
+    /// HOME's line, keep targets and worker runs are set.
+    pub booked: bool,
     /// The player docked at SHOP once.
     pub docked: bool,
 }
@@ -95,6 +121,7 @@ pub fn plugin(app: &mut App) {
             land_the_fixture,
             join_the_escort,
             own_home,
+            book_home,
             dock_at_shop,
         )
             .chain()
@@ -111,6 +138,7 @@ fn waystation(stations: &GameStationDesigns, stock: &[(&str, u32)], credits: u32
         .clone();
     design.stock = station_void::stock(stock);
     design.credits = credits;
+    design.advancement = 1.0;
     design
 }
 
@@ -320,10 +348,63 @@ fn own_home(world: &mut World) {
     info!("management void: HOME is yours");
 }
 
+/// Once HOME's books are open: its line and keep targets through the
+/// ledger's own commands, SHOP's market, and the Trade and Patrol runs with
+/// the hauler's cargo.
+fn book_home(world: &mut World) {
+    let staging = world.resource::<Staging>();
+    if !staging.owned || staging.booked {
+        return;
+    }
+    if home_books(world).is_none_or(|books| books.workers.len() != 2) {
+        return;
+    }
+    let (Some(shop), Some(hauler), Some(lighter)) = (
+        staged(world, SHOP_ID),
+        staged(world, HOME_WORKER_IDS[0]),
+        staged(world, HOME_WORKER_IDS[1]),
+    ) else {
+        return;
+    };
+    let home = body_id(HOME_ID);
+    world.write_message(StationLedgerCommand::Make {
+        station: home.clone(),
+        recipe: Some(HOME_RECIPE.into()),
+    });
+    for (item, count) in HOME_KEEP {
+        world.write_message(StationLedgerCommand::Keep {
+            station: home.clone(),
+            item: item.into(),
+            count,
+        });
+    }
+    world.entity_mut(shop).insert(market());
+    let items = world.resource::<GameItems>().clone();
+    if let Some(mut hold) = world.get_mut::<ShipInventory>(hauler) {
+        hold.add(&items, &HAULER_CARGO.0.into(), HAULER_CARGO.1);
+    }
+    for (worker, run) in [
+        (hauler, WorkerRunType::Trade),
+        (
+            lighter,
+            WorkerRunType::Patrol {
+                around: body_id(HOME_ID),
+                radius: PATROL_RADIUS,
+            },
+        ),
+    ] {
+        if let Some(mut assignment) = world.get_mut::<StationAssignment>(worker) {
+            assignment.run = run;
+        }
+    }
+    world.resource_mut::<Staging>().booked = true;
+    info!("management void: HOME's line, keep targets and runs are set");
+}
+
 /// Dock the player at SHOP once, after the fixture.
 fn dock_at_shop(world: &mut World) {
     let staging = world.resource::<Staging>();
-    if !staging.owned || staging.docked {
+    if !staging.booked || staging.docked {
         return;
     }
     if station_void::berth_and_dock_at(world, SHOP_ID) {

@@ -1086,7 +1086,7 @@ fn check_saved_ledger_catalogs(
                 "the ledger of '{station}' names the item '{item}', which is not in the catalog"
             ));
         }
-        if let Some(recipe) = ledger.make.iter().find(|id| recipes.get(id).is_none()) {
+        if let Some(recipe) = ledger.make.as_ref().filter(|id| recipes.get(id).is_none()) {
             return Err(format!(
                 "the ledger of '{station}' makes the recipe '{recipe}', which is not in the \
                  catalog"

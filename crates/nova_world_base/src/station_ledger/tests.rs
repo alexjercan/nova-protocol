@@ -220,7 +220,7 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
         table: &table,
     };
     let mut ledger = StationLedger::open(0.0, BTreeMap::new());
-    ledger.make = vec![rounds_recipe().id];
+    ledger.make = Some(rounds_recipe().id);
     let mut station = hold(1_000_000, &[(iron(), 3), (stone(), 3)]);
     let mut credits = 0;
 
@@ -503,12 +503,12 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
         },
         StationLedgerCommand::Make {
             station: station_id(),
-            recipes: vec![rounds_recipe().id],
+            recipe: Some(rounds_recipe().id),
         },
         // Refused: no such recipe; the line keeps its MAKE.
         StationLedgerCommand::Make {
             station: station_id(),
-            recipes: vec![RecipeDesignId::from("test/none")],
+            recipe: Some(RecipeDesignId::from("test/none")),
         },
         StationLedgerCommand::Repeat {
             station: station_id(),
@@ -529,7 +529,7 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
         .get(&station_id())
         .unwrap();
     assert_eq!(ledger.keep, BTreeMap::from([(stone(), 4)]));
-    assert_eq!(ledger.make, vec![rounds_recipe().id]);
+    assert_eq!(ledger.make, Some(rounds_recipe().id));
     assert!(!ledger.workers[&worker_id(0)].repeat);
 }
 

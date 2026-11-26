@@ -102,3 +102,79 @@ ship leaves the owned-ships count. The void fixture waits 30 frames
 before the Escort join: a join in the AI's first frames panics on its
 queued `CombatLock` insert (`crates/nova_ship/src/input/ai/acquisition.rs:71`);
 a real Buy never hits it. Next proof: a nova-bench walk of the tab.
+
+## Rework (2026-11-26, owner feedback)
+
+Owner: "on the left tab we should only show stations, not ships; ... the
+MAKE is really ugly, KEEP what does it even do ... ROSTER maybe use a
+different name ... like ships?? stop role playing, and make it more useful
+and more UI/UX friendly".
+
+End state:
+- List: stations only. The docked station first (`DOCKED`), then owned
+  stations, each with ships at work / ships, hold fill % and balance
+  (`crates/nova_interface/src/management/detail.rs:865`).
+- Owned station detail, two columns (`detail.rs:1156`):
+  - Credits: balance, step picker 1,000 / 10,000 / 100,000, In, Out
+    (`detail.rs:1195`; step in `ManagementRuntime::transfer_step`,
+    `management/mod.rs:135`).
+  - Ships table: ship, job, live state, cargo, fee, Repeat
+    (`detail.rs:1277`). State words: Docked, Flying out, Mining, Selling,
+    Returning, Patrolling, Waiting; frozen ships read On run or Docked.
+  - Production: one recipe select or None, batch time, a progress bar
+    moved in place each frame, inputs (batch vs held) and output
+    (`detail.rs:1371`; `StationLedger::line_progress`,
+    `crates/nova_world_base/src/station_ledger.rs:174`).
+  - Stock: load / hold in t, held, keep with - and +, sell and buy counts
+    dim at 0, Add item select (`detail.rs:1499`).
+- Docked-only verbs (Trade, Buy, Hire, Board) hide away from the dock.
+- Fleet orders move to a Fleet block at the foot of the Ship pane
+  (`crates/nova_interface/src/ship/fleet.rs:310`, `:329`, row `:386`):
+  Follow, Hold, Dock at select, Assign to select with the fee, hired
+  escort Repeat and Dismiss, parked hulls with their station.
+
+Decisions:
+- `StationLedger::make` is one `Option<RecipeDesignId>`, not a list
+  (`station_ledger.rs:144`; command `:755`). The format is unshipped, so
+  no migration. One line, one recipe: the list read as a mystery toggle
+  wall.
+- KEEP is named in the Stock table as the keep target beside the sell and
+  buy counts it drives, so the rule reads from the numbers.
+- Fleet goes to the Ship pane: there are no HUD fleet slots, Inventory
+  shows own ships only while docked together, and the Map contacts file
+  belongs to task 110117.
+- Docked verbs hide, not disable: the Ship pane rule is that a verb that
+  cannot work here hides.
+- Selects open popups on a new `MENU_POPUP_Z` layer
+  (`crates/nova_ui/src/layer.rs:42`); the pane closes them on the edge
+  where it hides (`management/mod.rs:313`).
+- Assign lists only runs `roster_run` allows and omits a station short of
+  the fee, so no dead option shows.
+- No income or expense counter: it needs new ledger state at four seams.
+- A live worker with no active leg reads Waiting, not Flying.
+- The fixture books HOME with a recipe, keep targets, a loaded Trade
+  hauler and a Patrol lighter, so the frames show real data
+  (`examples/playable/shared/management_void.rs:354`).
+
+Tests: nova_interface lib `management` + `ship` filters 77 passed, incl.
+the rewritten live-tree test
+`the_list_pins_the_docked_station_and_a_bought_one_turns_owned_in_place`
+(`crates/nova_interface/src/management/tests.rs:407`) and the new
+`the_ship_pane_fleet_block_orders_and_assigns_a_fleet_escort` (`:554`);
+nova_world_base station_ledger + save 87; nova_ui layer order 1.
+
+Examples (lavapipe, Xvfb, sandboxed XDG, wall time):
+- `system_management_tab`: 90 s, 7 PASS (list pins docked; HOME took
+  10000 cr from 4 km; a keep edit and two recipe picks; Escort held and
+  followed; Escort joined HOME's roster for 152 cr; bought SHOP shows its
+  books on the same row; undocked list leads with owned stations).
+- `management_tab_sandbox` smoke: 19 s, PASS SHOP leads the list, docked.
+- Frames replaced: `frames/management-{docked-unowned,station-remote,
+  fleet,docked-owned,undocked}.jpg`, `frames/management-tab-sandbox.jpg`;
+  `management-ship.jpg` removed (the fleet frame replaces it).
+
+Open limits: fleet orders are still not saved; Mine and Patrol Assign
+need a peer on that run; no income or expense rate; a trader sells a
+production input over its keep target (keep 0 sells all), shown as the
+Sell count; the Fleet block sits under the selected section's blocks, so
+a long selection pushes it down the panel.
