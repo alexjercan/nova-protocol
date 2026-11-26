@@ -42,8 +42,9 @@ version 27).
   owned ship, under the same fleet cap. Board dies; Switch replaces it.
   Switch shows in the Ships detail of an owned ship that is docked to
   the player's ship, or docked at the same station. The old ship stays
-  owned, docked where it was, on the Ships table. Agent reading (not
-  owner-stated): a hired ship is never a Switch target.
+  owned, docked where it was, on the Ships table. Owner, 2026-11-26:
+  "any ship you *own* should be switchable to as long as you dock to it";
+  a hired ship is not owned, so it is never a Switch target.
 - Inventory with an owned partner (own ship, owned station): Give and
   Take only, never Sell or Buy; Store and Withdraw fold into Give and
   Take. Sell and Buy show only with a partner the player does not own.

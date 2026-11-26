@@ -145,3 +145,7 @@ Open limits:
   both lesson examples are deleted. The twelve Open World lessons stay in
   the handbook, read only: no practice range and no `proven_by`, so
   nothing completes them. The frames above show the removed card.
+- Owner, 2026-11-26, on the open-world "Take a job" objective chip: show
+  it "as a notification to press Tab but it should disappear after you go
+  into Tab the first time". The chip names the Tab key and leaves on the
+  first interface open of that game; a resumed save does not bring it back.
