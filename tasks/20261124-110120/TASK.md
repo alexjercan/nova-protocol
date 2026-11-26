@@ -1,8 +1,8 @@
 # Review fixes after the v0.19.0 features
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 38
-- TAGS: v0.19.0,fixes
+- TAGS: v0.19.0, fixes
 
 Planned 2026-11-24. The owner approved fixing the findings of the
 post-v0.19.0 review in one task.
@@ -88,3 +88,10 @@ post-v0.19.0 review in one task.
    passes. README rows for 17 examples. `src/main.rs` uses a
    `cfg_attr(..., expect(unused_variables, reason))`; native and wasm32
    checks pass with no unfulfilled expectation. Store tasks untouched.
+
+## Closed (2026-11-26)
+- Items 1-6 and the 8 cleanups landed in d8534a79b.
+- Item 7, `station_layout.rs:126`: the boost cells and flares text is
+  gone; the station ports work rewrote that doc (`STATION_VISITORS`).
+- Item 8, the three open v0.14.0 store tasks: left as they are. Closing
+  or retagging them is the owner's call.
