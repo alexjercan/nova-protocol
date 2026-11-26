@@ -16,6 +16,10 @@ version 27).
 - The draft's squares and symbols stand in for game art. Use the game's
   own icons and images (item icons, hull art, map marks) and keep them as
   they are in the game. Change the design and structure, not the art.
+- 2026-11-26, owner: buying and hiring a ship are the same thing. A
+  bought ship joins the fleet the way a hired ship does; Buy never swaps
+  the player into it. To fly another ship the player docks with it and
+  Switches, or Switches to an owned ship docked at the same station.
 - Earlier owner rules still apply: UI implies state with no prose; plain
   labels; theme corners; dense layout, no big buttons.
 
@@ -30,6 +34,12 @@ version 27).
   the amount row under it; a Production slot puts the recipe select and
   Stop above it.
 - Credit transfer stays wireless, from the Stations tab.
+- Buy = Hire without the shift fee: the bought ship joins the fleet as an
+  owned ship, under the same fleet cap. Board dies; Switch replaces it.
+  Switch shows in the Ships detail of an owned ship that is docked to
+  the player's ship, or docked at the same station. The old ship stays
+  owned, docked where it was, on the Ships table. Agent reading (not
+  owner-stated): a hired ship is never a Switch target.
 
 ## Delivery
 Slices, in order, from section 8 of the design page:
