@@ -17,7 +17,7 @@ use bevy::{
     prelude::*, text::TextColor,
 };
 
-use super::{metrics::GAP, UiText};
+use super::{metrics::GAP, CellInkType, UiText};
 use crate::theme::{
     ActiveUiTheme, CheckMark, OnOff, ResolvedCheckbox, UiColorType, UiMetric, BORDER_W,
 };
@@ -47,10 +47,11 @@ impl ThemedText {
     }
 }
 
-/// Re-tint [`ThemedText`] spans on a theme change and on spawn.
+/// Re-tint [`ThemedText`] spans on a theme change and on spawn. A table cell
+/// text ([`CellInkType`]) is skipped: its table paints it.
 pub(super) fn reconcile_themed_text(
     theme: Res<ActiveUiTheme>,
-    mut q: Query<(Entity, &ThemedText, &mut TextColor)>,
+    mut q: Query<(Entity, &ThemedText, &mut TextColor), Without<CellInkType>>,
     changed: Query<Entity, Changed<ThemedText>>,
 ) {
     let restyle_all = theme.is_changed();

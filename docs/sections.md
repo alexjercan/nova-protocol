@@ -638,12 +638,15 @@ overridden. Fleet orders are not saved: a Load flies every escort on Follow
 again. `StationLedgerCommand::Assign` puts an owned fleet ship
 (`AssignableShips`) on an owned station's books with Repeat off and one fee
 paid from the station's balance; the ship leaves the fleet with a
-`StationAssignment` whose Mine or Patrol run copies a roster peer's
-(`roster_run`). `StationLedgerCommand::Release` is the reverse: a live
-worker leaves the books for the fleet on the first free side, as the
-player's own ship. `Job` puts a worker on another run (Idle waits docked
-home for free) and `Move` takes it free to another owned station's books,
-its run fitted there.
+`StationAssignment` whose run data comes from the station (`StationSites`):
+Mine cuts the station's nearest ore rock within `STATION_ROCK_REACH`, and
+Patrol flies a loop fitted round the station (`fit_station_patrol`).
+`StationLedgerCommand::Release` is the reverse: a live worker leaves the
+books for the fleet on the first free side, as the player's own ship. `Job`
+puts a worker on another run (Idle waits docked home for free) and `Move`
+takes it free to another owned station's books, its run fitted there. Both
+mark the record `due`: the worker flies home first and its first run pays
+its fee at the home gate like every later run.
 `update_follow_flight` (`nova_ship/src/input/ai/follow.rs`) flies the escort
 as the combat pilot flies: a held `MatchVelocity` of the leader's heading at
 a lagged speed plus a closing speed the hull can brake from (`ai_radial_speed`,
@@ -1053,11 +1056,14 @@ chip draws dim. A ship's refusal stays the dark chip.
 
 **The kept port.** Every station design names one docking section as
 `kept_port` (lint refuses a name that is no Docking section); the spawn and
-the thaw put it on the root as `StationKeptPort`. No AI ship that is not a
-hull parked there takes it: `DockAdmission` leaves it out of the free count,
+the thaw put it on the root as `StationKeptPort`. While the player's ship is
+not docked at the station, no AI ship that is not a hull parked there takes
+it: `DockAdmission` leaves it out of the free count,
 and the request (`on_docking_connection_request`) refuses an AI ship whose
 pair is the kept port. A kept port section that is lost or switched off keeps
-nothing. `DockCorridors::may_take` (`flight/dock_corridor.rs`) adds the
+nothing, and so does a station the player is docked at: a player berth at
+another port can stand in every other port's corridor but the kept one's,
+so the kept port is then the port an AI ship docks at. `DockCorridors::may_take` (`flight/dock_corridor.rs`) adds the
 corridor rule: such a ship also never docks where its berth volume (its swept
 hull cylinder from the port face back to the capture distance) meets the
 kept port's DOCK corridor for the player's hull, the same `CorridorSweep` as
@@ -1080,6 +1086,8 @@ band sends (`station_visitor`, a measured table in `station_layout.rs`)
 docked there stands clear of the kept port's corridor
 (`DesignPort::blocked_by`, design data only). The layout `check` refuses a
 layout that breaks this (`BlockedKeptPort`), and the generator redraws.
+A berth at a non-kept port blocks its neighbours' corridors by design, which
+is why the kept port is released while the player is docked.
 Every port, the kept one too, opens only where that hull's DOCK corridor
 meets nothing of the station itself, sections and skin plates
 (`DesignPort::meets_own_hull`, the live planner's cast on design data): a

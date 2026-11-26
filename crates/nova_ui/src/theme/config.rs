@@ -779,6 +779,17 @@ pub struct RulesRole {
     pub divider: ThemeColor,
 }
 
+/// A data table's cell inks that no palette colour names. Body and full ink
+/// cells take the palette's `text_body` and `text`; a picked row lights to
+/// `text_hover` and a muted row dims to `text_muted`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TableRole {
+    /// An empty or placeholder cell, such as "-": dimmer than body text, and
+    /// brighter than a muted row so a gone row still reads as gone.
+    pub dim: ThemeColor,
+}
+
 /// A small framed card: an inspector card, a preview frame.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -861,6 +872,8 @@ pub struct UiRoles {
     pub recipe: Option<RecipeRole>,
     /// The rules that split a pane.
     pub rules: Option<RulesRole>,
+    /// A data table's cell inks.
+    pub table: Option<TableRole>,
     /// Inspector cards and preview frames.
     pub card: Option<CardRole>,
     /// A progress or condition bar.

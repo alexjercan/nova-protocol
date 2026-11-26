@@ -749,19 +749,29 @@ fn assign_pays_one_fee_from_the_station_and_moves_the_ship_from_the_fleet_to_the
     );
 }
 
-/// A run for an assigned ship copies its roster peers' route: a miner the
-/// site a peer miner cuts at, a patrol a peer's loop; a trader needs none.
+/// A station's miner cuts at the nearest ore-bearing rock in reach, first
+/// by id on a tie; a station with no rock in reach has no site.
 #[test]
-fn an_assigned_run_copies_a_roster_peers_route() {
-    let site = worker_id(9);
-    let mine = WorkerRunType::Mine { site: site.clone() };
-    let peers = [WorkerRunType::Trade, mine.clone()];
-    assert_eq!(roster_run(StationWorkerType::Miner, &peers), Some(mine));
+fn a_miner_s_site_is_the_station_s_nearest_rock_in_reach() {
+    let rock = |index: u32| GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", index);
+    let at = |x: f32| Meters3::new(x, 0.0, 0.0);
+    let reach = crate::clusters::STATION_ROCK_REACH.get();
+    let rocks = [
+        (rock(3), at(-2_000.0)),
+        (rock(1), at(900.0)),
+        (rock(2), at(-900.0)),
+    ];
+    assert_eq!(mine_site(at(0.0), rocks.clone()), Some(rock(1)));
     assert_eq!(
-        roster_run(StationWorkerType::Trader, &[]),
-        Some(WorkerRunType::Trade)
+        mine_site(at(-1_500.0), rocks),
+        Some(rock(3)),
+        "the nearest wins"
     );
-    assert_eq!(roster_run(StationWorkerType::Patrol, &peers), None);
+    assert_eq!(
+        mine_site(at(0.0), [(rock(4), at(reach + 1.0))]),
+        None,
+        "a rock out of reach is no site"
+    );
 }
 
 /// Another owned station of the tests: `index` 0 is [`station_id`].
@@ -781,6 +791,7 @@ fn spawn_owned_station(app: &mut App, id: GeneratedBodyId, credits: u32) -> Enti
             hold(1_000_000, &[]),
             ShipCredits(credits),
             OwnedStationMarker,
+            GlobalTransform::IDENTITY,
         ))
         .id()
 }
@@ -984,7 +995,7 @@ fn record_short(run: AbstractRun) -> WorkerRecord {
 
 /// Job Idle on a frozen worker yields its run in flight into the frozen
 /// station at once and ends its timetable: the frozen station pays no fee
-/// for it after. A patrol round another station is refused.
+/// for it after.
 #[test]
 fn job_idle_on_a_frozen_worker_yields_its_run_and_pays_no_fee_after() {
     let frozen_station = other_station_id(7);
@@ -1016,15 +1027,6 @@ fn job_idle_on_a_frozen_worker_yields_its_run_and_pays_no_fee_after() {
     send(
         &mut app,
         [
-            // Refused: a patrol of this station circles it.
-            StationLedgerCommand::Job {
-                station: frozen_station.clone(),
-                worker: worker_id(0),
-                run: WorkerRunType::Patrol {
-                    around: station_id(),
-                    radius: nova_events::prelude::Meters(1_000.0),
-                },
-            },
             // The settle starts the run at 60 s; the Job yields it at once.
             StationLedgerCommand::Job {
                 station: frozen_station.clone(),
@@ -1060,26 +1062,34 @@ fn job_idle_on_a_frozen_worker_yields_its_run_and_pays_no_fee_after() {
 }
 
 /// Move takes a worker's record to another owned station's books, free,
-/// with its Repeat and fee and no run started, and fits its run there: a
-/// trade stays a trade, a patrol circles the new station, a miner cuts at
-/// a miner's site of the new station or turns Idle. An unknown station or
-/// its own station is refused.
+/// with its Repeat and fee and no run started, and fits its run there from
+/// the new station alone: a trade stays a trade, a patrol is refitted round
+/// the new station, a miner cuts at the new station's own rock or turns
+/// Idle. An unknown station or its own station is refused.
 #[test]
 fn move_puts_a_worker_on_another_station_s_books_with_its_run_fitted_there() {
     let (home, there, bare) = (station_id(), other_station_id(1), other_station_id(2));
     let mut app = ledger_app(0.0);
     let home_entity = spawn_owned_station(&mut app, home.clone(), 500);
     spawn_owned_station(&mut app, there.clone(), 500);
-    spawn_owned_station(&mut app, bare.clone(), 500);
-    let patrol_run = WorkerRunType::Patrol {
-        around: home.clone(),
-        radius: nova_events::prelude::Meters(1_700.0),
-    };
+    let bare_entity = spawn_owned_station(&mut app, bare.clone(), 500);
+    let patrol_run = WorkerRunType::Patrol;
     let trader = spawn_worker(&mut app, worker_id(0), home.clone(), WorkerRunType::Trade);
     let patrol = spawn_worker(&mut app, worker_id(1), home.clone(), patrol_run);
     let miner = spawn_worker(&mut app, worker_id(2), home.clone(), mine_at(0));
     let lone = spawn_worker(&mut app, worker_id(3), home.clone(), mine_at(0));
-    spawn_worker(&mut app, worker_id(4), there.clone(), mine_at(5));
+    // `there` has a rock of its own in reach, `bare` none: no other miner
+    // works for either.
+    let far = Meters3::new(crate::clusters::STATION_ROCK_REACH.get() * 3.0, 0.0, 0.0);
+    app.world_mut()
+        .entity_mut(bare_entity)
+        .insert(GlobalTransform::from_translation(far.to_engine()));
+    app.world_mut().spawn((
+        GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", 5),
+        AsteroidMarker,
+        AsteroidKind(nova_scenario::prelude::KIND_METAL.into()),
+        GlobalTransform::from_translation(Meters3::new(2_000.0, 0.0, 0.0).to_engine()),
+    ));
     app.update();
     {
         let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
@@ -1119,9 +1129,18 @@ fn move_puts_a_worker_on_another_station_s_books_with_its_run_fitted_there() {
         WorkerRecord {
             repeat: false,
             fee_cr: FEE,
+            due: true,
             ..WorkerRecord::new()
         },
-        "the record keeps its Repeat and fee and starts no run"
+        "the record keeps its Repeat and fee and starts no run: its next starts at the gate"
+    );
+    assert!(
+        moved[&worker_id(1)].refit_patrol,
+        "the patrol flies a loop fitted round its new station"
+    );
+    assert!(
+        !books(&app, &bare).workers[&worker_id(3)].due,
+        "an Idle worker starts nothing"
     );
     assert!(books(&app, &bare).workers.contains_key(&worker_id(3)));
     let fitted = |worker: Entity| assignment_of(&app, worker).unwrap();
@@ -1132,21 +1151,15 @@ fn move_puts_a_worker_on_another_station_s_books_with_its_run_fitted_there() {
             run: WorkerRunType::Trade
         }
     );
-    assert_eq!(
-        fitted(patrol).run,
-        WorkerRunType::Patrol {
-            around: there.clone(),
-            radius: nova_events::prelude::Meters(1_700.0),
-        }
-    );
-    assert_eq!(fitted(miner).run, mine_at(5), "a peer miner's site");
+    assert_eq!(fitted(patrol).run, WorkerRunType::Patrol);
+    assert_eq!(fitted(miner).run, mine_at(5), "the new station's own rock");
     assert_eq!(
         fitted(lone),
         StationAssignment {
             station: bare,
             run: WorkerRunType::Idle
         },
-        "no miner there: it turns Idle"
+        "no rock in reach there: it turns Idle"
     );
     assert_eq!(
         app.world().get::<ShipCredits>(home_entity).unwrap().0,

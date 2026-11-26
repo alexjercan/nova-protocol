@@ -49,6 +49,14 @@ pub(crate) enum NextRunType {
 }
 
 impl NextRunType {
+    /// The Next run cell's ink: a run that leaves the item reads dim.
+    pub(crate) fn ink(self) -> CellInkType {
+        match self {
+            Self::Sell(_) | Self::Buy(_) => CellInkType::Body,
+            Self::Hold => CellInkType::Dim,
+        }
+    }
+
     /// The Next run cell: `Sell 3`, `Buy 36`, `-`.
     pub(crate) fn text(self) -> String {
         match self {
@@ -193,7 +201,7 @@ pub(crate) fn spawn_targets(
                         ));
                         cells
                             .spawn(table_cell(&cols[3]))
-                            .with_child(cell_text(row.next.text(), CellInkType::Body));
+                            .with_child(cell_text(row.next.text(), row.next.ink()));
                     });
                 }
             });

@@ -499,9 +499,25 @@ fn ship_key(seed: u32, aspect: &[u8], node: [i32; 3], slot: usize) -> u32 {
         .finish()
 }
 
-/// The patrol loop and its holds for the placed ship in `slot` of the cluster
-/// at `node`, round `position` turned by `rotation`: where the ship stands,
-/// or a patrol worker's station.
+/// The seed of the generated patrol loop of the hull in `slot` of the cluster
+/// at `node`.
+pub(crate) fn patrol_key(seed: u32, node: [i32; 3], slot: usize) -> u32 {
+    ship_key(seed, b"sector_ship_patrol", node, slot)
+}
+
+/// The seed of the patrol loop a station fits round itself for worker
+/// `worker`, a ship put on a patrol or moved to the station: keyed by the
+/// worker alone, so the same worker at the same station flies the same loop.
+pub(crate) fn worker_patrol_key(worker: &GeneratedBodyId) -> u32 {
+    Fnv32::new()
+        .write(b"station_worker_patrol")
+        .write(worker.to_string().as_bytes())
+        .finish()
+}
+
+/// The patrol loop and its holds drawn from `key` ([`patrol_key`],
+/// [`worker_patrol_key`]), round `position` turned by `rotation`: where the
+/// ship stands, or a patrol worker's station.
 ///
 /// [`PATROL_WAYPOINTS`] waypoints at `radius` ([`PATROL_RADIUS`] round a
 /// ship), evenly around `position` in its level plane from a seeded phase, each with a seeded hold
@@ -510,15 +526,13 @@ fn ship_key(seed: u32, aspect: &[u8], node: [i32; 3], slot: usize) -> u32 {
 /// placed. Fewer than [`PATROL_WAYPOINTS_MIN`] that fit give an empty loop.
 /// A fixed number of draws, so a refused waypoint never shifts a later hold.
 pub(crate) fn plan_patrol(
-    seed: u32,
-    node: [i32; 3],
-    slot: usize,
+    key: u32,
     position: Meters3,
     rotation: Quat,
     radius: Meters,
     fits: impl Fn(Meters3) -> bool,
 ) -> (Vec<Meters3>, Vec<f32>) {
-    let mut stream = SeedStream::new(ship_key(seed, b"sector_ship_patrol", node, slot));
+    let mut stream = SeedStream::new(key);
     let phase = stream.unit() * std::f32::consts::TAU;
     let holds: [f32; PATROL_WAYPOINTS] =
         std::array::from_fn(|_| PATROL_STOP.0 + (PATROL_STOP.1 - PATROL_STOP.0) * stream.unit());

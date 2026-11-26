@@ -18,8 +18,11 @@
 //!    Guard: Repeat and Dismiss. HOME's Hauler: Job, Repeat, the Station
 //!    list with Move and Release, and HOME's Trade targets: type a Target or
 //!    Add item, and Next run reads what its next run sells or buys. The Home
-//!    Lighter's Job: Idle sends it home to wait. It was HOME's only
-//!    patrol, so Patrol is then off: no peer flies a loop to copy;
+//!    Lighter's Job: Idle sends it home to wait. Patrol stays on though it
+//!    was HOME's only patrol: a patrol flies a loop round its station. Mine
+//!    is off: no rock stands near HOME. Patrol again flies it home first to
+//!    start the run and pay its fee; Move to OUTPOST flies it a loop round
+//!    OUTPOST;
 //! 2. the Job filter's For hire: only SHOP's offers. The Escort and the
 //!    Guard hold both fleet sides, so Hire and Buy read FLEET FULL; Dismiss
 //!    the Guard and they turn live: Hire with its fee per shift and Repeat,
@@ -44,7 +47,8 @@
 //! walk waits for the full cast, checks each pane's rows and shoots
 //! `ships-game.png`, `ships-forhire-game.png`, `stations-owned-game.png`,
 //! `stations-docked-game.png`, `ships-trader-game.png` and
-//! `ships-idle-game.png` with `NOVA_CAPTURE=1`, and exits.
+//! `ships-idle-game.png` with `NOVA_CAPTURE=1`, puts the Home Lighter back
+//! on Patrol and Moves it to OUTPOST, and exits.
 //! `system_ships_stations` walks every verb.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -147,7 +151,8 @@ mod smoke {
         },
     };
     use ships_stations_void::{
-        body_id, staged, Staging, HOME_KEEP, HOME_WORKER_IDS, SALE_HULLS, SHOP_WORKER_ID,
+        body_id, staged, Staging, HOME_AT, HOME_KEEP, HOME_WORKER_IDS, OUTPOST_AT, SALE_HULLS,
+        SHOP_WORKER_ID,
     };
 
     use super::*;
@@ -158,6 +163,9 @@ mod smoke {
     const BEAT_SECS: f32 = 120.0;
     /// The amount the walk types into HOME's Credits field.
     const CREDITS_TYPED: u32 = 12_500;
+    /// How far from a station a loop fitted round it may stand, metres: the
+    /// patrol radius past the void station's clearance, with room to spare.
+    const LOOP_REACH: f32 = 3_000.0;
     /// Frames a pane gets to settle before its check and its shot.
     const SETTLE_FRAMES: u32 = 20;
     /// The frames the walk shoots.
@@ -472,15 +480,20 @@ mod smoke {
             .add()
             .step("ships stations sandbox: check and shoot Idle")
             .on_enter(|world: &mut World| {
-                // Trade needs no peer. Patrol copies a peer's loop, and the
-                // Lighter was HOME's only patrol, so it is off.
+                // A run's data comes from the station: Trade and Patrol need
+                // nothing more, though the Lighter was HOME's only patrol.
+                // Mine needs a rock near HOME, and the void has none.
                 assert!(
                     live(world, &format!("{SHIPS_WORKER_JOB_PREFIX}Trade")),
                     "ships_stations_sandbox: an Idle worker can take a Trade run"
                 );
                 assert!(
-                    !live(world, &format!("{SHIPS_WORKER_JOB_PREFIX}Patrol")),
-                    "ships_stations_sandbox: Patrol is off with no peer on a patrol"
+                    live(world, &format!("{SHIPS_WORKER_JOB_PREFIX}Patrol")),
+                    "ships_stations_sandbox: Patrol is live with no other patrol at HOME"
+                );
+                assert!(
+                    !live(world, &format!("{SHIPS_WORKER_JOB_PREFIX}Mine")),
+                    "ships_stations_sandbox: Mine is off with no rock near HOME"
                 );
                 assert!(
                     !live(world, SHIPS_MOVE),
@@ -492,5 +505,93 @@ mod smoke {
             .until(shot_written(IDLE_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
+            .step("ships stations sandbox: put the Home Lighter back on Patrol")
+            .on_enter(|world: &mut World| {
+                world.write_message(StationLedgerCommand::Job {
+                    station: body_id(HOME_ID),
+                    worker: body_id(HOME_WORKER_IDS[1]),
+                    run: WorkerRunType::Patrol,
+                });
+            })
+            .until(when(|world| lighter_loop_round(world, HOME_ID, HOME_AT)))
+            .diagnose(lighter_diagnosis)
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: Move the Home Lighter to OUTPOST")
+            .on_enter(|world: &mut World| {
+                info!(
+                    "ships_stations_sandbox: PASS Patrol fits the Home Lighter's loop round \
+                     HOME; its run starts at HOME's gate"
+                );
+                world.write_message(StationLedgerCommand::Move {
+                    station: body_id(HOME_ID),
+                    worker: body_id(HOME_WORKER_IDS[1]),
+                    to: body_id(OUTPOST_ID),
+                });
+            })
+            .until(when(|world| {
+                lighter_loop_round(world, OUTPOST_ID, OUTPOST_AT)
+            }))
+            .diagnose(lighter_diagnosis)
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: the moved patrol works for OUTPOST")
+            .on_enter(|_: &mut World| {
+                info!(
+                    "ships_stations_sandbox: PASS Move fits the Home Lighter's loop round \
+                     OUTPOST; its run starts at OUTPOST's gate"
+                );
+            })
+            .until(frames(1))
+            .add()
+    }
+
+    /// The Home Lighter is on `station`'s books on a Patrol that started at
+    /// the gate or waits for it, and its crew's loop circles `at`: every waypoint
+    /// within the patrol radius past the station's clearance, the leash
+    /// centred on the loop.
+    fn lighter_loop_round(world: &World, station: &str, at: Meters3) -> bool {
+        let Some(lighter) = staged(world, HOME_WORKER_IDS[1]) else {
+            return false;
+        };
+        let Some(record) =
+            books(world, station).and_then(|books| books.workers.get(&body_id(HOME_WORKER_IDS[1])))
+        else {
+            return false;
+        };
+        let Some(route) = world.get::<AIPatrolRoute>(lighter) else {
+            return false;
+        };
+        let centre = at.to_engine();
+        let reach = Meters(LOOP_REACH).to_engine();
+        // Due, or past the gate: the Patrol job landed, not the Idle before.
+        lighter_run(world) == Some(WorkerRunType::Patrol)
+            && (record.due || record.ran)
+            && !record.refit_patrol
+            && route.waypoints.len() >= 2
+            && route
+                .waypoints
+                .iter()
+                .all(|waypoint| waypoint.distance(centre) <= reach)
+            && world
+                .get::<AILeash>(lighter)
+                .is_none_or(|leash| leash.center.distance(centre) <= reach)
+    }
+
+    /// Where the Home Lighter's run and loop stand.
+    fn lighter_diagnosis(world: &World) -> String {
+        let lighter = staged(world, HOME_WORKER_IDS[1]);
+        let route = lighter.and_then(|lighter| world.get::<AIPatrolRoute>(lighter));
+        let worker = body_id(HOME_WORKER_IDS[1]);
+        let record = [HOME_ID, OUTPOST_ID].into_iter().find_map(|id| {
+            books(world, id)
+                .and_then(|books| books.workers.get(&worker))
+                .map(|record| (id, record.due, record.refit_patrol))
+        });
+        format!(
+            "the Home Lighter flies {:?}, books (station, due, refit) {record:?}, loop {:?}",
+            lighter_run(world),
+            route.map(|route| &route.waypoints)
+        )
     }
 }

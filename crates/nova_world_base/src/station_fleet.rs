@@ -37,9 +37,11 @@
 //!   again after [`WORKER_RETRY`] of play.
 //! - [`WorkerRunType::Patrol`]: undocked, it takes no order, so its crew
 //!   flies the patrol loop the generator planned round the station and
-//!   fights what it meets. Its shift counts from its first undocked frame;
-//!   after [`StationEconomyRule::patrol_shift_seconds`] of play it takes a
-//!   Dock order home.
+//!   fights what it meets. A ship an owned station put on a patrol, or a
+//!   patrol it moved, flies a loop fitted round its station instead
+//!   ([`WorkerRecord::refit_patrol`]). Its shift counts from its first
+//!   undocked frame; after [`StationEconomyRule::patrol_shift_seconds`] of
+//!   play it takes a Dock order home.
 //!
 //! A worker of a station the player owns runs on its station's books
 //! ([`StationLedgers`]): its station keeps what its ledger keeps, and each
@@ -47,7 +49,9 @@
 //! ([`job_fee_cr`] of its hull price) from the station's balance. With
 //! Repeat off after a run, or a balance short of the fee, the worker waits
 //! docked home and tries again each frame. A trader with no trip pays
-//! nothing. A worker the books do not name drops its assignment. An Idle
+//! nothing. A new job or station ([`WorkerRecord::due`]) starts at the same
+//! gate: a miner or a patrol flies home first, and a worker already docked
+//! home passes the gate again before it leaves. A worker the books do not name drops its assignment. An Idle
 //! worker of an owned station ([`StationLedgerCommand::Job`], or a lost
 //! site) flies home on a Dock order, hands in what it carries and stays
 //! docked under that order: it starts no run and pays nothing.
@@ -96,17 +100,23 @@ use nova_gameplay::prelude::{
 };
 #[cfg(doc)]
 use nova_gameplay::prelude::{station_surplus, StationEconomyRule};
-use nova_scenario::prelude::{ore_for_asteroid_kind, AsteroidKind, AsteroidMarker};
+use nova_scenario::prelude::{
+    ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, SpaceshipController,
+};
 use nova_ship::prelude::{
-    cancel_ship_order, hull_price_cr, AISpaceshipMarker, AIThreat, DockAdmission, DockedShip,
-    DockingConnection, DockingReleaseRequest, ShipDesignSections, ShipHelmOrder,
-    ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReported, ShipOrderReports,
+    cancel_ship_order, hull_price_cr, AILeash, AIPatrolRoute, AISpaceshipMarker, AIThreat,
+    BodyRadius, DockAdmission, DockedShip, DockingConnection, DockingReleaseRequest,
+    HullEnvelopeRadius, ShipDesignSections, ShipHelmOrder, ShipOrderDirective,
+    ShipOrderHelmAuthority, ShipOrderReported, ShipOrderReports,
 };
 
 #[cfg(doc)]
-use crate::station_ledger::StationLedgerCommand;
+use crate::station_ledger::{StationLedgerCommand, WorkerRecord};
 use crate::{
+    clusters::{station_patrol_radius, station_patrol_route},
     jobs::event_subject,
+    layered::CLEARANCE_MARGIN,
+    sector_ships::{plan_patrol, worker_patrol_key},
     station_ledger::{
         mine_run, patrol_run, start_run, trade_run, AbstractRun, MarketMemory, RunStartType,
         StationLedger, StationLedgers,
@@ -412,6 +422,22 @@ pub(crate) fn drive_worker_runs(
             // A script ordered the worker elsewhere: the run gives way.
             continue;
         }
+        let record = station
+            .owned
+            .then(|| ledgers.get(&assignment.station))
+            .flatten()
+            .and_then(|ledger| ledger.workers.get(id));
+        // A new job or station starts its first run at the home gate.
+        let due = record.is_some_and(|record| record.due);
+        if assignment.run == WorkerRunType::Patrol
+            && record.is_some_and(|record| record.refit_patrol)
+        {
+            let (id, home) = (id.clone(), assignment.station.clone());
+            let at = station.entity;
+            commands.queue(move |world: &mut World| {
+                fit_station_patrol(world, (worker, &id), (at, &home))
+            });
+        }
         // What the station keeps: its books when owned, else its market's
         // target; a living station that prices by no market plans no trip.
         let keep: Option<BTreeMap<ItemDesignId, u32>> = if station.owned {
@@ -503,6 +529,11 @@ pub(crate) fn drive_worker_runs(
                     );
                 }
                 continue;
+            }
+            if at_home && due {
+                // A new job came while the worker stayed home after its
+                // hand-in: its run starts at the gate before it leaves.
+                state.dwell_from = None;
             }
             if state.dwell_from.is_none() {
                 let done = if at_home {
@@ -659,7 +690,7 @@ pub(crate) fn drive_worker_runs(
                     LegType::Free
                 }
             }
-            WorkerRunType::Patrol { .. } => {
+            WorkerRunType::Patrol => {
                 let from = *state.shift_from.get_or_insert(now);
                 if now - from >= f64::from(table.stations.patrol_shift_seconds) {
                     LegType::Home
@@ -670,6 +701,17 @@ pub(crate) fn drive_worker_runs(
             // Only an owned station's Idle worker gets here: it waits docked
             // home.
             WorkerRunType::Idle => LegType::Home,
+        };
+        // A miner or a patrol on a new job or station flies home to start
+        // it at the gate; a trader's every trip starts there already.
+        let leg = if due
+            && matches!(
+                assignment.run,
+                WorkerRunType::Mine { .. } | WorkerRunType::Patrol
+            ) {
+            LegType::Home
+        } else {
+            leg
         };
 
         if ours && reported && !authority {
@@ -771,6 +813,101 @@ fn worker_fee_cr(
     )
 }
 
+/// Fit a patrol loop round the live station `home` (`at`) for the live
+/// worker `worker` (`id`), a ship put on a patrol or moved with one
+/// ([`WorkerRecord::refit_patrol`]), and clear the record's flag.
+///
+/// The loop is the generator's station patrol, drawn from the worker's id
+/// ([`worker_patrol_key`]): waypoints the patrol radius past the
+/// station's clearance in its level plane, each clear of every live
+/// station and solid body by the ship's clearance and
+/// [`CLEARANCE_MARGIN`], and no leg nearer the station than both
+/// clearances. It replaces the crew's route, the leash centre that follows
+/// the route, and the route its controller authors, so it freezes, saves
+/// and thaws with the crew. It checks no cell face: a loop may cross into
+/// a neighbouring cell. A station or worker not yet sized waits for a later
+/// frame.
+fn fit_station_patrol(
+    world: &mut World,
+    (worker, id): (Entity, &GeneratedBodyId),
+    (at, home): (Entity, &GeneratedBodyId),
+) {
+    let size = |world: &World, entity: Entity| {
+        world
+            .get::<HullEnvelopeRadius>(entity)
+            .map(|radius| Meters::from_engine(radius.0))
+    };
+    let (Some(station_clearance), Some(clearance), Some(station), Some(from)) = (
+        size(world, at),
+        size(world, worker),
+        world.get::<GlobalTransform>(at).copied(),
+        world.get::<GlobalTransform>(worker).copied(),
+    ) else {
+        return;
+    };
+    let centre = Meters3::from_engine(station.translation());
+    let mut bodies =
+        world.query_filtered::<(&GlobalTransform, &HullEnvelopeRadius), With<StationMarker>>();
+    let mut solids = world.query::<(&GlobalTransform, &BodyRadius)>();
+    let standing: Vec<(Meters3, Meters)> = bodies
+        .iter(world)
+        .map(|(at, radius)| (at.translation(), radius.0))
+        .chain(
+            solids
+                .iter(world)
+                .map(|(at, radius)| (at.translation(), radius.0)),
+        )
+        .map(|(at, radius)| (Meters3::from_engine(at), Meters::from_engine(radius)))
+        .collect();
+    let fits = |waypoint: Meters3| {
+        standing.iter().all(|&(other, radius)| {
+            waypoint.distance(other).get()
+                >= radius.get() + clearance.get() + CLEARANCE_MARGIN.get()
+        })
+    };
+    let (patrol, stops) = plan_patrol(
+        worker_patrol_key(id),
+        centre,
+        station.rotation(),
+        station_patrol_radius(station_clearance),
+        fits,
+    );
+    let (patrol, stops) = station_patrol_route(
+        patrol,
+        stops,
+        Meters3::from_engine(from.translation()),
+        centre,
+        Meters(station_clearance.get() + clearance.get()),
+    );
+    let waypoints: Vec<Vec3> = patrol.iter().map(|point| point.to_engine()).collect();
+    if let Some(mut leash) = world.get_mut::<AILeash>(worker) {
+        if !waypoints.is_empty() {
+            leash.center = waypoints.iter().sum::<Vec3>() / waypoints.len() as f32;
+        }
+    }
+    if let Some(mut controller) = world.get_mut::<SpaceshipController>(worker) {
+        if let SpaceshipController::AI(config) = &mut *controller {
+            config.patrol.clone_from(&patrol);
+            config.patrol_stops.clone_from(&stops);
+        }
+    }
+    world.entity_mut(worker).insert(AIPatrolRoute {
+        stops,
+        ..AIPatrolRoute::new(waypoints)
+    });
+    if let Some(record) = world
+        .resource_mut::<StationLedgers>()
+        .get_mut(home)
+        .and_then(|ledger| ledger.workers.get_mut(id))
+    {
+        record.refit_patrol = false;
+    }
+    info!(
+        "nova_world_base: worker '{id}' flies a patrol of {} waypoint(s) round '{home}'",
+        patrol.len()
+    );
+}
+
 /// The timetable a frozen station counts `run` by, from what the window
 /// shows: a mining run to its live rock with a full hold of `room_g`, or a
 /// patrol shift. `None` for a trade run, timed by its trip, and for a site
@@ -790,7 +927,7 @@ fn own_run(
             let load = room_g / items.role(ore).mass_g.max(1);
             Some(mine_run(&table.stations, station.at, at, ore.into(), load))
         }
-        WorkerRunType::Patrol { .. } => Some(patrol_run(&table.stations)),
+        WorkerRunType::Patrol => Some(patrol_run(&table.stations)),
         WorkerRunType::Trade | WorkerRunType::Idle => None,
     }
 }
@@ -871,6 +1008,11 @@ fn hand_in(
     };
     if let Some(gate) = gate {
         if assignment.run == WorkerRunType::Trade && trip.is_none() {
+            // No trip starts, so none pays: the trader's next trip starts
+            // here like any other.
+            if let Some(record) = gate.ledger.workers.get_mut(id) {
+                record.due = false;
+            }
             return true;
         }
         let run = match &trip {
@@ -1262,6 +1404,7 @@ mod tests {
     use nova_ship::prelude::{DockedHelmType, DockingSectionMarker};
 
     use super::*;
+    use crate::station_ledger::WorkerRecord;
 
     /// A flat price table: every factor one, a market buys up to three times
     /// its target, and a patrol shift lasts [`SHIFT`] seconds.
@@ -1628,10 +1771,7 @@ mod tests {
                 patrol_id.clone(),
                 StationAssignment {
                     station: home_id.clone(),
-                    run: WorkerRunType::Patrol {
-                        around: home_id,
-                        radius: Meters(1_700.0),
-                    },
+                    run: WorkerRunType::Patrol,
                 },
                 ShipInventory::new(&items, 1_000, []),
             ))
@@ -2287,6 +2427,188 @@ mod tests {
                 .map(|assignment| assignment.run.clone()),
             Some(WorkerRunType::Idle),
             "a miner with no site flies no run"
+        );
+    }
+
+    /// An owned station's patrol worker and its books, the worker on a hull
+    /// whose run fee is 100 cr, the station at the origin with 1,000 cr.
+    fn owned_patrol(app: &mut App, items: &GameItems) -> (Entity, Entity, GeneratedBodyId) {
+        let coord = SectorCoord::new(0, 0, 0);
+        let (home_id, worker_id) = (home_id(), GeneratedBodyId::new(coord, "worker", 0));
+        let home = spawn_station(
+            app,
+            &home_id,
+            0.0,
+            (
+                ShipInventory::new(items, 1_000_000, []),
+                1_000,
+                keeps_rations(0),
+            ),
+        );
+        app.world_mut().entity_mut(home).insert(OwnedStationMarker);
+        {
+            let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
+            ledgers.open(home_id.clone(), StationLedger::open(0.0, BTreeMap::new()));
+            assert!(ledgers.enlist(&home_id, worker_id.clone()));
+        }
+        let worker = app
+            .world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                AISpaceshipMarker,
+                worker_id.clone(),
+                StationAssignment {
+                    station: home_id,
+                    run: WorkerRunType::Patrol,
+                },
+                ShipInventory::new(items, 1_000_000, []),
+                ShipCredits(0),
+                hull_worth(5_000),
+            ))
+            .id();
+        (home, worker, worker_id)
+    }
+
+    /// The id of [`owned_patrol`]'s station.
+    fn home_id() -> GeneratedBodyId {
+        GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "home", 0)
+    }
+
+    /// The books' record of the worker `id` of [`home_id`], to change.
+    fn worker_record<'a>(app: &'a mut App, id: &GeneratedBodyId) -> Mut<'a, WorkerRecord> {
+        app.world_mut()
+            .resource_mut::<StationLedgers>()
+            .map_unchanged(|ledgers| {
+                ledgers
+                    .get_mut(&home_id())
+                    .and_then(|ledger| ledger.workers.get_mut(id))
+                    .expect("the books name the worker")
+            })
+    }
+
+    /// Set the record the way a Job or a Move leaves it: a new run of the
+    /// job, not started yet.
+    fn new_job(app: &mut App, id: &GeneratedBodyId) {
+        let mut record = worker_record(app, id);
+        record.ran = false;
+        record.run = None;
+        record.due = true;
+    }
+
+    /// A new job's first run starts at the home gate and pays its fee like
+    /// every run: a worker docked home after its hand-in pays again before
+    /// it leaves, and one out on its patrol flies home first and pays
+    /// there.
+    #[test]
+    fn a_new_job_s_first_run_pays_its_fee_at_the_home_gate() {
+        let items = nova_gameplay::test_support::test_items();
+        let mut app = driver_app(&items);
+        let (home, worker, worker_id) = owned_patrol(&mut app, &items);
+        let credits = |app: &App| app.world().get::<ShipCredits>(home).unwrap().0;
+
+        clock_at(&mut app, 0.0);
+        capture_at(&mut app, worker, home);
+        clock_at(&mut app, 1.0);
+        assert_eq!(credits(&app), 900, "the first run pays its fee");
+
+        new_job(&mut app, &worker_id);
+        clock_at(&mut app, 2.0);
+        assert_eq!(
+            credits(&app),
+            800,
+            "a job given during the dwell starts at the gate before it leaves"
+        );
+        clock_at(&mut app, 2.0 + WORKER_DWELL);
+        undock_from(&mut app, worker);
+        clock_at(&mut app, 3.0 + WORKER_DWELL);
+        assert_eq!(
+            order_of(&app, worker),
+            None,
+            "out on its patrol, it flies free"
+        );
+
+        new_job(&mut app, &worker_id);
+        clock_at(&mut app, 4.0 + WORKER_DWELL);
+        assert_eq!(
+            order_of(&app, worker),
+            Some((
+                home_key(&worker_id),
+                ShipOrderDirective::Dock { station: home }
+            )),
+            "a job given out on a patrol flies home first"
+        );
+        assert_eq!(credits(&app), 800, "nothing is paid on the way");
+        capture_at(&mut app, worker, home);
+        clock_at(&mut app, 5.0 + WORKER_DWELL);
+        assert_eq!(credits(&app), 700, "the run starts at the gate and pays");
+        let record = worker_record(&mut app, &worker_id);
+        assert!(record.ran && !record.due);
+    }
+
+    /// A patrol put on a station flies a loop fitted round that station:
+    /// every waypoint the patrol radius past the station's clearance, the
+    /// leash centred on the loop and the crew's authored route replaced, so
+    /// the loop freezes with the crew. The fit runs once.
+    #[test]
+    fn a_patrol_put_on_a_station_flies_a_loop_fitted_round_it() {
+        use nova_scenario::prelude::AIControllerConfig;
+
+        let items = nova_gameplay::test_support::test_items();
+        let mut app = driver_app(&items);
+        let (home, worker, worker_id) = owned_patrol(&mut app, &items);
+        let away = Meters3::new(50_000.0, 0.0, 0.0).to_engine();
+        let station_clearance = Meters(200.0);
+        app.world_mut()
+            .entity_mut(home)
+            .insert(HullEnvelopeRadius(station_clearance.to_engine()));
+        app.world_mut().entity_mut(worker).insert((
+            HullEnvelopeRadius(Meters(30.0).to_engine()),
+            GlobalTransform::from_translation(away),
+            AIPatrolRoute::new(vec![away, away + Vec3::X * 100.0]),
+            AILeash {
+                center: away,
+                radius: 500.0,
+            },
+            SpaceshipController::AI(AIControllerConfig::default()),
+        ));
+        worker_record(&mut app, &worker_id).refit_patrol = true;
+
+        clock_at(&mut app, 0.0);
+        let route = app.world().get::<AIPatrolRoute>(worker).unwrap().clone();
+        assert_eq!(
+            route.waypoints.len(),
+            4,
+            "a clear ring keeps every waypoint"
+        );
+        let radius = station_patrol_radius(station_clearance).to_engine();
+        for waypoint in &route.waypoints {
+            assert!(
+                (waypoint.length() - radius).abs() < 1e-2,
+                "{waypoint} stands off the {radius} ring round the station"
+            );
+        }
+        let leash = app.world().get::<AILeash>(worker).unwrap();
+        assert!(
+            leash.center.length() < radius,
+            "the leash follows the loop home"
+        );
+        let SpaceshipController::AI(config) =
+            app.world().get::<SpaceshipController>(worker).unwrap()
+        else {
+            panic!("an AI crew");
+        };
+        assert_eq!(
+            config
+                .patrol
+                .iter()
+                .map(|point| point.to_engine())
+                .collect::<Vec<_>>(),
+            route.waypoints,
+            "the authored route is the fitted loop"
+        );
+        assert!(
+            !worker_record(&mut app, &worker_id).refit_patrol,
+            "the fit runs once"
         );
     }
 }

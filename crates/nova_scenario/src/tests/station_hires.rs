@@ -153,10 +153,7 @@ fn stage(app: &mut App) -> Stage {
             worker_id.clone(),
             StationAssignment {
                 station: station_id.clone(),
-                run: WorkerRunType::Patrol {
-                    around: station_id.clone(),
-                    radius: Meters(1_700.0),
-                },
+                run: WorkerRunType::Patrol,
             },
         ))
         .id();

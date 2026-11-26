@@ -498,6 +498,11 @@ impl FrozenAsteroid {
     pub fn radius(&self) -> Meters {
         self.radius
     }
+
+    /// Its kind, which names the ore it yields.
+    pub fn kind(&self) -> &AsteroidKindId {
+        &self.kind
+    }
 }
 
 /// The carved field a frozen rock's node held, and whether its last remesh

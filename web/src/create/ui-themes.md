@@ -239,7 +239,7 @@ page draws the same width in the game.
 
 ## Roles
 
-Twenty-four roles name every control the interface paints. Each is an `Option`:
+Twenty-five roles name every control the interface paints. Each is an `Option`:
 `None` INHERITS that role whole from the parent, and a root theme must fill
 every one.
 
@@ -266,6 +266,7 @@ every one.
 | `ring` | The outline on a plain clickable box: `hover`, `press`. | two colours |
 | `recipe` | The recipe card: `card`, `need`, `need_short` and `out` surfaces; the arrow's `arrow`, `arrow_run`, `arrow_run_effect`, `arrow_head`; the gain bar's `gain_track`, `gain_base`, `gain_add`. | four surfaces, seven colours |
 | `rules` | The thin lines in a pane: `table_head`, `block`, `divider`. | three colours |
+| `table` | A data table's cell inks: `dim`, the ink of an empty or placeholder cell such as `-`. A picked row lights it and a muted row dims it like any other cell. | one colour |
 | `card` | An inspector `card` and the `preview` frame round a selection's icon. | two surfaces |
 | `meter` | A progress bar: `track_alpha`, the alpha of the measured colour on the empty track. | one alpha |
 | `scrim` | The wash behind a modal or overlay. | one colour |
@@ -376,9 +377,9 @@ checked mark that is clear or the same as the unchecked one.
 
 ## Inheritance
 
-`inherit: None` marks a ROOT theme. A root theme must define every one of the
-sixteen roles, every palette colour, and its metrics. Nothing stands behind
-it.
+`inherit: None` marks a ROOT theme. A root theme must define every one of
+the [roles](#roles), every palette colour, and its metrics. Nothing stands
+behind it.
 
 `inherit: Some("base/phosphor")` marks a DERIVED theme. Every role it omits
 comes from its parent, and so does every palette colour it does not set. This

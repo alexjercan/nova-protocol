@@ -108,8 +108,8 @@ use crate::{
     civilizations::{CivilizationField, CivilizationStatusType},
     environment::{Environment, EnvironmentFields},
     sector_ships::{
-        plan_patrol, plan_ship, trader_market, worker_buildable, HullLineageType, HullRoleType,
-        HullSlot, PlannedShip, PATROL_RADIUS,
+        patrol_key, plan_patrol, plan_ship, trader_market, worker_buildable, HullLineageType,
+        HullRoleType, HullSlot, PlannedShip, PATROL_RADIUS,
     },
     sector_stations::StationClaims,
     ship_parts::ShipPartSnapshot,
@@ -186,6 +186,13 @@ const CLUSTER_JITTER: f32 = 0.4;
 /// own bands derive a wider cluster, so retuning a band cannot quietly grow
 /// clusters into each other.
 const CLUSTER_EXTENT_MAX: Meters = Meters(8_000.0);
+
+/// How far from a station a rock its miners cut at may stand: across its
+/// whole cluster, since every body of one stands within
+/// [`CLUSTER_EXTENT_MAX`] of the anchor. A station's own rocks are nearer
+/// than any other cluster's in nearly every draw, and a miner cuts at the
+/// nearest (`station_ledger::mine_site`).
+pub(crate) const STATION_ROCK_REACH: Meters = Meters(2.0 * CLUSTER_EXTENT_MAX.get());
 
 /// The nominal radius band a rock is drawn from. The meshed rock reaches up to
 /// [`ASTEROID_GEOMETRIC_FACTOR_MAX`] times past it, which is the clearance it
@@ -2187,7 +2194,7 @@ fn placed_stations(bodies: &[PlannedBody]) -> Vec<PlacedStation> {
 /// How far from its station a patrol worker's loop stands: today's patrol
 /// radius past the station's own clearance, so the loop clears the hull
 /// whatever its size.
-fn station_patrol_radius(station_clearance: Meters) -> Meters {
+pub(crate) fn station_patrol_radius(station_clearance: Meters) -> Meters {
     Meters(station_clearance.get() + PATROL_RADIUS.get())
 }
 
@@ -2242,10 +2249,7 @@ fn assign_workers(bodies: &mut [PlannedBody]) {
                 }
             }
             StationWorkerType::Trader => WorkerRunType::Trade,
-            StationWorkerType::Patrol => WorkerRunType::Patrol {
-                around: station.id.clone(),
-                radius: station_patrol_radius(station.clearance),
-            },
+            StationWorkerType::Patrol => WorkerRunType::Patrol,
         };
         ship.assignment = Some(StationAssignment {
             station: station.id.clone(),
@@ -2309,9 +2313,7 @@ fn plan_patrols(input: SectorGenerationInput, bodies: &mut [PlannedBody]) {
             .map(|&(_, position, clearance)| (position, clearance))
             .collect();
         let (patrol, stops) = plan_patrol(
-            input.seed,
-            node,
-            slot,
+            patrol_key(input.seed, node, slot),
             centre,
             rotation,
             radius,
@@ -2336,7 +2338,7 @@ fn plan_patrols(input: SectorGenerationInput, bodies: &mut [PlannedBody]) {
 /// A loop with a leg that passes too near keeps its longest run of
 /// waypoints joined by clear legs and flies it out and back. A run of fewer
 /// than two waypoints gives an empty route.
-fn station_patrol_route(
+pub(crate) fn station_patrol_route(
     patrol: Vec<Meters3>,
     stops: Vec<f32>,
     from: Meters3,
@@ -2913,14 +2915,19 @@ mod tests {
                 |body: &&PlannedBody| matches!(body.source, BodySource::StationWorker(..));
             let workers: Vec<&PlannedBody> = with.bodies.iter().filter(is_worker).collect();
             assert_eq!(without.bodies.iter().filter(is_worker).count(), 0);
-            let (station_node, keeper, advancement) = with
+            let (station_node, keeper, advancement, radius) = with
                 .bodies
                 .iter()
                 .find_map(|body| match (&body.body, body.source) {
                     (ClusterBody::Station(station), BodySource::Station(node))
                         if body.id == start.id =>
                     {
-                        Some((node, station.civilization, station.design.advancement))
+                        Some((
+                            node,
+                            station.civilization,
+                            station.design.advancement,
+                            station_patrol_radius(station.clearance),
+                        ))
                     }
                     _ => None,
                 })
@@ -2970,8 +2977,7 @@ mod tests {
                         assert!(site_rocks.is_empty(), "{seed} {}", body.id);
                     }
                     (StationWorkerType::Trader, WorkerRunType::Trade) => {}
-                    (StationWorkerType::Patrol, WorkerRunType::Patrol { around, radius }) => {
-                        assert_eq!(*around, start.id, "{seed} {}", body.id);
+                    (StationWorkerType::Patrol, WorkerRunType::Patrol) => {
                         let SpaceshipController::AI(crew) = &ship.spawn.controller else {
                             panic!("{seed} {}: a patrol is flown by an AI", body.id);
                         };

@@ -135,9 +135,6 @@ pub const HOME_KEEP: [(&str, u32); 3] = [("IronOre", 40), ("HullPlate", 30), ("S
 /// What the Home Hauler carries to sell.
 const HAULER_CARGO: (&str, u32) = ("IronOre", 10);
 
-/// How far the Home Lighter's patrol stands from HOME.
-const PATROL_RADIUS: Meters = Meters(800.0);
-
 /// The staging's progress.
 #[derive(Resource, Default, Debug)]
 pub struct Staging {
@@ -539,22 +536,10 @@ fn book_home(world: &mut World) {
     }
     let mut runs = vec![
         (hauler, WorkerRunType::Trade),
-        (
-            lighter,
-            WorkerRunType::Patrol {
-                around: body_id(HOME_ID),
-                radius: PATROL_RADIUS,
-            },
-        ),
+        (lighter, WorkerRunType::Patrol),
     ];
     if let Some(picket) = outpost {
-        runs.push((
-            picket,
-            WorkerRunType::Patrol {
-                around: body_id(OUTPOST_ID),
-                radius: PATROL_RADIUS,
-            },
-        ));
+        runs.push((picket, WorkerRunType::Patrol));
     }
     for (worker, run) in runs {
         if let Some(mut assignment) = world.get_mut::<StationAssignment>(worker) {

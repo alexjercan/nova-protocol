@@ -52,16 +52,22 @@
 //!
 //! - [`StationLedgerCommand::Job`] puts it on another run. Idle is no run:
 //!   the worker waits docked home, starts nothing and pays no fee. Any other
-//!   run starts once at the gate even with Repeat off; a frozen worker
-//!   starts it after its station thaws.
+//!   run starts once at the gate even with Repeat off: a miner or a patrol
+//!   flies home first, so every run pays its fee at the same gate. A frozen
+//!   worker starts it after its station thaws.
 //! - [`StationLedgerCommand::Move`] takes its record, free, to another owned
 //!   station's books, its run fitted there.
+//!
+//! A run's data comes from its station, never from another worker
+//! ([`StationSites`]): a miner cuts at the station's nearest ore-bearing
+//! rock, a trader picks its market per trip, and a patrol flies a loop the
+//! live driver fits round the station ([`WorkerRecord::refit_patrol`]).
 //! - [`StationLedgerCommand::Release`] takes a live worker off the books into
 //!   the player's fleet as the player's own ship.
 
 use std::collections::BTreeMap;
 
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent};
 use nova_gameplay::prelude::{
     apply_visit_trades, job_fee_cr, keep_shortfall, trade_load, Allegiance, GameItems,
@@ -71,6 +77,7 @@ use nova_gameplay::prelude::{
     StationAssignment, StationEconomyRule, StationMarker, StationWorkerType, TradeIntent,
     TraderMarket, WorkerRunType, WorldClock,
 };
+use nova_scenario::prelude::{ore_for_asteroid_kind, AsteroidKind, AsteroidMarker};
 use nova_ship::prelude::{
     cancel_ship_order, hull_price_cr, AIFollow, AISpaceshipMarker, DockedShip,
     DockingReleaseRequest, ShipDesignSections, ShipHelmOrder, FLEET_SIDES,
@@ -78,8 +85,9 @@ use nova_ship::prelude::{
 use nova_world::prelude::{FrozenBodyType, FrozenSectors, ThawedAfter};
 
 use crate::{
+    clusters::STATION_ROCK_REACH,
     jobs::event_subject,
-    station_fleet::{mine_key, run_owns, trade_key},
+    station_fleet::{run_owns, trade_key},
 };
 
 /// The credits the abstract market of a frozen trader's run holds: enough
@@ -228,6 +236,15 @@ pub struct WorkerRecord {
     /// A run started while the station stood frozen ends then, in play
     /// seconds.
     pub busy_until: Option<f64>,
+    /// Its job or station changed ([`StationLedgerCommand::Job`],
+    /// [`StationLedgerCommand::Move`]) and no run of the new one started
+    /// yet: a miner or a patrol flies home first, so the run starts at the
+    /// gate there and pays its fee like every other run.
+    pub due: bool,
+    /// It was put on a patrol, or moved with one, and its crew's patrol
+    /// loop still circles where it was: the live driver fits a loop round
+    /// its station.
+    pub refit_patrol: bool,
 }
 
 impl WorkerRecord {
@@ -251,6 +268,8 @@ impl WorkerRecord {
             fee_cr: 0,
             run: None,
             busy_until: None,
+            due: false,
+            refit_patrol: false,
         }
     }
 }
@@ -359,8 +378,8 @@ pub enum RunStartType {
 
 /// The gate a run of `record` passes to start: Repeat on or no run of the
 /// job yet, and a balance (`credits`) that covers the fee. A start takes
-/// the fee off the balance; a short balance marks the record short and
-/// moves nothing.
+/// the fee off the balance and clears [`WorkerRecord::due`]; a short
+/// balance marks the record short and moves nothing.
 pub fn start_run(record: &mut WorkerRecord, credits: &mut u32) -> RunStartType {
     if record.ran && !record.repeat {
         return RunStartType::Off;
@@ -372,6 +391,7 @@ pub fn start_run(record: &mut WorkerRecord, credits: &mut u32) -> RunStartType {
     *credits -= record.fee_cr;
     record.ran = true;
     record.short = false;
+    record.due = false;
     RunStartType::Started {
         fee_cr: record.fee_cr,
     }
@@ -798,8 +818,9 @@ pub enum StationLedgerCommand {
         station: GeneratedBodyId,
     },
     /// Put the player's own fleet ship `ship` on the station's roster with
-    /// `run`, Repeat off, and pay one run's job fee from the station's
-    /// balance now. The ship leaves the fleet and flies the run for the
+    /// `run` ([`StationSites::run`]), Repeat off, and pay one run's job fee
+    /// from the station's balance now; a patrol flies a loop fitted round
+    /// the station. The ship leaves the fleet and flies the run for the
     /// station; with Repeat off it docks home and idles after it.
     Assign {
         /// The station.
@@ -809,12 +830,15 @@ pub enum StationLedgerCommand {
         /// The run it flies, for this station.
         run: WorkerRunType,
     },
-    /// Put worker `worker` of `station` on `run`. [`WorkerRunType::Idle`]
-    /// is no run: the worker waits docked at its station, starts nothing
-    /// and pays no fee. Any other run starts once at the gate
-    /// ([`start_run`]) even with Repeat off; a patrol circles `station`.
-    /// The old run's order is cancelled, and a frozen run in flight yields
-    /// at once. A frozen worker starts its new job after its station thaws.
+    /// Put worker `worker` of `station` on `run`, a run of the station's own
+    /// ([`StationSites::run`]). [`WorkerRunType::Idle`] is no run: the
+    /// worker waits docked at its station, starts nothing and pays no fee.
+    /// Any other run starts once at the gate ([`start_run`]) even with
+    /// Repeat off, so a miner or a patrol flies home first
+    /// ([`WorkerRecord::due`]); a patrol flies a loop fitted round
+    /// `station`. The old run's order is cancelled, and a frozen run in
+    /// flight yields at once. A frozen worker starts its new job after its
+    /// station thaws.
     Job {
         /// The station.
         station: GeneratedBodyId,
@@ -825,10 +849,12 @@ pub enum StationLedgerCommand {
     },
     /// Move worker `worker` from `station` to the owned station `to`, free.
     /// Its record moves books with its Repeat and fee and no run started,
-    /// and its run fits `to`: a trade stays a trade, a patrol circles `to`,
-    /// a miner cuts at the site of a miner on `to`'s books or turns Idle.
-    /// A live worker out on a leg with a load finishes it and hands in at
-    /// `to`; a frozen one moves on the books.
+    /// and its run fits `to`: a trade stays a trade, a patrol flies a loop
+    /// fitted round `to`, a miner cuts at `to`'s own site
+    /// ([`StationSites::mine_site`]) or turns Idle when it has none. A
+    /// miner or a patrol flies home to `to` first and starts there at the
+    /// gate. A live trader out to a market with a load finishes its trip
+    /// and hands in at `to`; a frozen worker moves on the books.
     Move {
         /// The station.
         station: GeneratedBodyId,
@@ -1146,6 +1172,7 @@ pub(crate) fn apply_station_ledger_commands(
     >,
     fleet: AssignableShips,
     mut workers: LedgerWorkers,
+    sites: StationSites,
 ) {
     let recipes = &*recipes;
     let world = SettleWorld {
@@ -1240,9 +1267,13 @@ pub(crate) fn apply_station_ledger_commands(
                     continue;
                 }
                 *balance -= fee_cr;
-                ledger
-                    .workers
-                    .insert(worker.clone(), WorkerRecord::assigned(fee_cr));
+                ledger.workers.insert(
+                    worker.clone(),
+                    WorkerRecord {
+                        refit_patrol: *run == WorkerRunType::Patrol,
+                        ..WorkerRecord::assigned(fee_cr)
+                    },
+                );
                 let ship = *ship;
                 commands.queue(move |world: &mut World| cancel_ship_order(world, ship));
                 commands
@@ -1276,7 +1307,7 @@ pub(crate) fn apply_station_ledger_commands(
                 if let Err(reason) = move_worker(
                     &mut commands,
                     (&mut ledgers, &mut stations, frozen.as_deref_mut()),
-                    &mut workers,
+                    (&mut workers, &sites),
                     (id, worker, to),
                     (now, world),
                 ) {
@@ -1514,13 +1545,6 @@ fn job_worker(
     (station, worker, run): (&GeneratedBodyId, &GeneratedBodyId, &WorkerRunType),
     world: SettleWorld<'_>,
 ) -> Result<(), String> {
-    if let WorkerRunType::Patrol { around, .. } = run {
-        if around != station {
-            return Err(format!(
-                "a patrol round '{around}' is not round its station"
-            ));
-        }
-    }
     on_books(ledgers, station, worker)?;
     let at = locate_worker(workers, frozen.as_deref_mut(), worker)?;
     finish_worker_run(
@@ -1538,6 +1562,8 @@ fn job_worker(
     record.run = None;
     record.ran = false;
     record.short = false;
+    record.due = *run != WorkerRunType::Idle;
+    record.refit_patrol = *run == WorkerRunType::Patrol;
     match at {
         WorkerAtType::Live(entity) => {
             let (_, id, mut assignment, order, ..) = workers
@@ -1559,7 +1585,7 @@ fn job_worker(
 fn move_worker(
     commands: &mut Commands,
     (ledgers, stations, mut frozen): LedgerBooks,
-    workers: &mut LedgerWorkers,
+    (workers, sites): (&mut LedgerWorkers, &StationSites),
     (station, worker, to): (&GeneratedBodyId, &GeneratedBodyId, &GeneratedBodyId),
     (now, world): (f64, SettleWorld<'_>),
 ) -> Result<(), String> {
@@ -1590,21 +1616,12 @@ fn move_worker(
         }
         WorkerAtType::Frozen => frozen_assignment(frozen.as_deref_mut(), worker).run.clone(),
     };
+    // A miner cuts at the new station's own site; with none there it idles.
     let fitted = match current {
-        WorkerRunType::Trade => WorkerRunType::Trade,
-        WorkerRunType::Idle => WorkerRunType::Idle,
-        WorkerRunType::Patrol { radius, .. } => WorkerRunType::Patrol {
-            around: to.clone(),
-            radius,
-        },
-        WorkerRunType::Mine { .. } => {
-            let peers = peer_runs(
-                ledgers.get(to).expect("checked above"),
-                workers,
-                frozen.as_deref(),
-            );
-            roster_run(StationWorkerType::Miner, &peers).unwrap_or(WorkerRunType::Idle)
-        }
+        WorkerRunType::Mine { .. } => sites
+            .run(to, StationWorkerType::Miner, frozen.as_deref())
+            .unwrap_or(WorkerRunType::Idle),
+        run => run,
     };
     finish_worker_run(
         (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
@@ -1620,6 +1637,8 @@ fn move_worker(
     record.short = false;
     record.run = None;
     record.busy_until = None;
+    record.due = fitted != WorkerRunType::Idle;
+    record.refit_patrol = fitted == WorkerRunType::Patrol;
     ledgers
         .get_mut(to)
         .expect("checked above")
@@ -1633,15 +1652,14 @@ fn move_worker(
                 .expect("locate_worker found it live");
             assignment.station = to.clone();
             assignment.run = fitted.clone();
-            // A load out on a leg finishes it and comes home to `to`; an
-            // order home, or a leg with nothing aboard, is flown again from
-            // the new station. A worker docked at its old station lets go
-            // there (`drive_worker_runs`).
+            // A trader's load out to a market finishes its trip and comes
+            // home to `to`. Any other run order is flown again from the new
+            // station: a miner, `due`, flies home to it first. A worker
+            // docked at its old station lets go there (`drive_worker_runs`).
             let carrying = hold.is_some_and(|hold| !hold.is_empty())
                 || credits.is_some_and(|credits| credits.0 > 0);
-            let on_leg =
-                order.is_some_and(|order| order.key == mine_key(id) || order.key == trade_key(id));
-            if order.is_some_and(|order| run_owns(id, &order.key)) && !(on_leg && carrying) {
+            let to_market = order.is_some_and(|order| order.key == trade_key(id));
+            if order.is_some_and(|order| run_owns(id, &order.key)) && !(to_market && carrying) {
                 commands.queue(move |world: &mut World| cancel_ship_order(world, entity));
             }
         }
@@ -1653,29 +1671,6 @@ fn move_worker(
     }
     info!("station ledger: '{worker}' moves from '{station}' to '{to}' on {fitted:?}");
     Ok(())
-}
-
-/// The runs the workers on `ledger`'s books fly, live or frozen.
-fn peer_runs(
-    ledger: &StationLedger,
-    workers: &LedgerWorkers,
-    frozen: Option<&FrozenSectors>,
-) -> Vec<WorkerRunType> {
-    ledger
-        .workers
-        .keys()
-        .filter_map(|peer| {
-            workers
-                .workers
-                .iter()
-                .find(|(_, id, ..)| *id == peer)
-                .map(|(_, _, assignment, ..)| assignment.run.clone())
-                .or_else(|| {
-                    let (_, ship) = frozen?.ship(&peer.to_string())?;
-                    ship.assignment().map(|assignment| assignment.run.clone())
-                })
-        })
-        .collect()
 }
 
 /// [`StationLedgerCommand::Release`].
@@ -1748,25 +1743,98 @@ fn release_worker(
     Ok(())
 }
 
-/// The run a ship assigned to station `station` as a `worker` flies, from
-/// the runs its roster peers fly (`peers`): a miner cuts at a peer miner's
-/// site and a patrol flies a peer patrol's loop; a trader needs no peer.
-/// `None` when no peer flies a run of that kind.
-pub fn roster_run<'a>(
-    worker: StationWorkerType,
-    peers: impl IntoIterator<Item = &'a WorkerRunType>,
-) -> Option<WorkerRunType> {
-    match worker {
-        StationWorkerType::Trader => Some(WorkerRunType::Trade),
-        StationWorkerType::Miner => peers
-            .into_iter()
-            .find(|run| matches!(run, WorkerRunType::Mine { .. }))
-            .cloned(),
-        StationWorkerType::Patrol => peers
-            .into_iter()
-            .find(|run| matches!(run, WorkerRunType::Patrol { .. }))
-            .cloned(),
+/// What a station's jobs need from the world: the rock its miners cut at.
+/// A trader picks its market per trip and a patrol flies a loop fitted
+/// round its station, so neither needs more than the station.
+#[derive(SystemParam)]
+pub struct StationSites<'w, 's> {
+    stations:
+        Query<'w, 's, (&'static GeneratedBodyId, &'static GlobalTransform), With<StationMarker>>,
+    rocks: Query<
+        'w,
+        's,
+        (
+            &'static GeneratedBodyId,
+            &'static AsteroidKind,
+            &'static GlobalTransform,
+        ),
+        With<AsteroidMarker>,
+    >,
+}
+
+impl StationSites<'_, '_> {
+    /// The run a `worker` of station `station` flies: a miner cuts at
+    /// [`Self::mine_site`], a trader trades and a patrol patrols. `None` for
+    /// a miner when the station has no site.
+    pub fn run(
+        &self,
+        station: &GeneratedBodyId,
+        worker: StationWorkerType,
+        frozen: Option<&FrozenSectors>,
+    ) -> Option<WorkerRunType> {
+        match worker {
+            StationWorkerType::Miner => self
+                .mine_site(station, frozen)
+                .map(|site| WorkerRunType::Mine { site }),
+            StationWorkerType::Trader => Some(WorkerRunType::Trade),
+            StationWorkerType::Patrol => Some(WorkerRunType::Patrol),
+        }
     }
+
+    /// The rock a miner of station `station` cuts at ([`mine_site`]): from
+    /// the live rocks while the station is live, else from the rocks frozen
+    /// in its cell's record. `None` when neither holds the station.
+    pub fn mine_site(
+        &self,
+        station: &GeneratedBodyId,
+        frozen: Option<&FrozenSectors>,
+    ) -> Option<GeneratedBodyId> {
+        if let Some((_, at)) = self.stations.iter().find(|(id, _)| *id == station) {
+            let at = Meters3::from_engine(at.translation());
+            return mine_site(
+                at,
+                self.rocks
+                    .iter()
+                    .filter(|(_, kind, _)| ore_for_asteroid_kind(&kind.0).is_some())
+                    .map(|(id, _, rock)| (id.clone(), Meters3::from_engine(rock.translation()))),
+            );
+        }
+        let name = station.to_string();
+        let (_, sector) = frozen?
+            .iter()
+            .find(|(_, sector)| sector.bodies().iter().any(|body| body.id() == Some(&name)))?;
+        let at = sector
+            .bodies()
+            .iter()
+            .find(|body| body.id() == Some(&name))
+            .map(|body| Meters3::from_engine(body.transform().translation))?;
+        mine_site(
+            at,
+            sector.bodies().iter().filter_map(|body| {
+                let FrozenBodyType::Asteroid(rock) = body.body() else {
+                    return None;
+                };
+                ore_for_asteroid_kind(rock.kind())?;
+                let id = body.id()?.parse::<GeneratedBodyId>().ok()?;
+                Some((id, Meters3::from_engine(body.transform().translation)))
+            }),
+        )
+    }
+}
+
+/// The rock a miner of a station at `at` cuts at: the nearest of the
+/// ore-bearing `rocks` within [`STATION_ROCK_REACH`] of it, first by id on a
+/// tie. `None` when no rock stands that near: the station has no site.
+pub fn mine_site(
+    at: Meters3,
+    rocks: impl IntoIterator<Item = (GeneratedBodyId, Meters3)>,
+) -> Option<GeneratedBodyId> {
+    rocks
+        .into_iter()
+        .map(|(id, rock)| (rock.distance(at).get(), id))
+        .filter(|(distance, _)| *distance <= STATION_ROCK_REACH.get())
+        .min_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)))
+        .map(|(_, id)| id)
 }
 
 /// An owned station's hold, balance and advancement, live or in its frozen

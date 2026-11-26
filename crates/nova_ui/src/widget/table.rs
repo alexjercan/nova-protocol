@@ -25,7 +25,7 @@ use super::{
     metrics::{LIST_ROW_H, PAD_X, ROW_H, TEXT, TEXT_LABEL},
     ListRow, Selected, ThemedImageTint, ThemedRoleBorder, ThemedText, UiPaintType, UiText,
 };
-use crate::theme::{UiColorType, BORDER_W};
+use crate::theme::{ActiveUiTheme, UiColorType, BORDER_W};
 
 /// The side of an icon in a table cell.
 pub const TABLE_ICON_PX: f32 = 12.0;
@@ -181,21 +181,42 @@ pub struct TableRow {
 
 /// Which ink a [`cell_text`] takes while its row is neither picked nor
 /// muted.
+///
+/// The table owns the `TextColor` of every span that carries this: a
+/// [`ThemedText`] on the same span is not painted.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CellInkType {
     /// Body ink: most cells.
     Body,
     /// Full ink: the cell that names the row's thing, when it is a code.
     Bright,
+    /// Dim ink: an empty or placeholder cell, such as "-".
+    Dim,
 }
 
 impl CellInkType {
-    fn tone(self) -> UiColorType {
-        match self {
-            Self::Body => UiColorType::TextBody,
-            Self::Bright => UiColorType::Text,
+    /// This ink in `theme`, in a row in `state`.
+    fn color(self, theme: &ActiveUiTheme, state: CellRowState) -> Color {
+        match (state, self) {
+            (CellRowState::Picked, _) => theme.color(UiColorType::TextHover),
+            (CellRowState::Muted, _) => theme.color(UiColorType::TextMuted),
+            (CellRowState::Plain, Self::Body) => theme.color(UiColorType::TextBody),
+            (CellRowState::Plain, Self::Bright) => theme.color(UiColorType::Text),
+            (CellRowState::Plain, Self::Dim) => theme.table().dim,
         }
     }
+}
+
+/// The state of the row a cell text sits in, as its ink sees it. A cell
+/// text outside any [`TableRow`] is [`Plain`](Self::Plain).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CellRowState {
+    /// Neither picked nor muted.
+    Plain,
+    /// The row carries [`Selected`].
+    Picked,
+    /// The row is [`TableRow::muted`].
+    Muted,
 }
 
 /// A table: a column the width of its parent, the head row first. Spawn
@@ -332,7 +353,6 @@ pub fn cell_text(value: impl Into<String>, ink: CellInkType) -> impl Bundle {
             ..default()
         },
         TextColor(Color::NONE),
-        ThemedText::new(ink.tone()),
         Pickable::IGNORE,
     )
 }
@@ -443,50 +463,51 @@ pub(super) fn sync_table_heads(
 const CELL_TEXT_DEPTH: usize = 3;
 
 /// Write the ink of every cell text in a row whose pick or mute moved, and
-/// of every new cell text: lit in a picked row, muted in a muted row, its
-/// own ink otherwise.
+/// of every new or re-inked cell text: lit in a picked row, muted in a muted
+/// row, its own ink otherwise. A theme change repaints every cell text.
 pub(super) fn sync_table_row_ink(
+    theme: Res<ActiveUiTheme>,
     q_row: Query<(Entity, Ref<TableRow>, Has<Selected>)>,
     added_selected: Query<Entity, (Added<Selected>, With<TableRow>)>,
     mut removed_selected: RemovedComponents<Selected>,
-    added_text: Query<Entity, Added<CellInkType>>,
+    changed_text: Query<Entity, Changed<CellInkType>>,
+    q_ink: Query<Entity, With<CellInkType>>,
     q_parent: Query<&ChildOf>,
     q_children: Query<&Children>,
-    mut q_text: Query<(&CellInkType, &mut ThemedText)>,
+    mut q_text: Query<(&CellInkType, &mut TextColor)>,
 ) {
-    let mut dirty: HashSet<Entity> = added_selected.iter().collect();
-    dirty.extend(removed_selected.read().filter(|row| q_row.contains(*row)));
-    dirty.extend(
+    let mut rows: HashSet<Entity> = added_selected.iter().collect();
+    rows.extend(removed_selected.read().filter(|row| q_row.contains(*row)));
+    rows.extend(
         q_row
             .iter()
             .filter(|(_, row, _)| row.is_changed())
             .map(|(entity, _, _)| entity),
     );
-    for text in &added_text {
+    let mut texts: HashSet<Entity> = if theme.is_changed() {
+        q_ink.iter().collect()
+    } else {
+        changed_text.iter().collect()
+    };
+    for row in rows {
+        texts.extend(
+            q_children
+                .iter_descendants(row)
+                .filter(|node| q_text.contains(*node)),
+        );
+    }
+    for text in texts {
         let row = q_parent
             .iter_ancestors(text)
             .take(CELL_TEXT_DEPTH)
-            .find(|ancestor| q_row.contains(*ancestor));
-        dirty.extend(row);
-    }
-    for row in dirty {
-        let Ok((_, state, selected)) = q_row.get(row) else {
-            continue;
+            .find_map(|ancestor| q_row.get(ancestor).ok());
+        let state = match row {
+            Some((_, _, true)) => CellRowState::Picked,
+            Some((_, row, false)) if row.muted => CellRowState::Muted,
+            _ => CellRowState::Plain,
         };
-        for node in q_children.iter_descendants(row) {
-            let Ok((ink, mut themed)) = q_text.get_mut(node) else {
-                continue;
-            };
-            let tone = if selected {
-                UiColorType::TextHover
-            } else if state.muted {
-                UiColorType::TextMuted
-            } else {
-                ink.tone()
-            };
-            if themed.color != tone {
-                themed.color = tone;
-            }
+        if let Ok((ink, mut color)) = q_text.get_mut(text) {
+            color.set_if_neq(TextColor(ink.color(&theme, state)));
         }
     }
 }

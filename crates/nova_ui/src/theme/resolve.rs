@@ -292,6 +292,13 @@ pub struct ResolvedRules {
     pub divider: Color,
 }
 
+/// The resolved data table cell inks.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedTable {
+    /// An empty or placeholder cell.
+    pub dim: Color,
+}
+
 /// The live theme: a fully resolved, complete paint table.
 ///
 /// Every accessor returns a value, never an `Option`, because a theme that
@@ -323,6 +330,7 @@ pub struct ActiveUiTheme {
     ring: ResolvedRing,
     recipe: ResolvedRecipe,
     rules: ResolvedRules,
+    table: ResolvedTable,
     card: ResolvedSurface,
     preview: ResolvedSurface,
     meter_track_alpha: f32,
@@ -624,6 +632,11 @@ impl ActiveUiTheme {
         &self.rules
     }
 
+    /// A data table's cell inks.
+    pub fn table(&self) -> &ResolvedTable {
+        &self.table
+    }
+
     /// An inspector or editor card.
     pub fn card(&self) -> &ResolvedSurface {
         &self.card
@@ -845,6 +858,9 @@ pub fn resolve_theme(id: &str, themes: &[UiThemeConfig]) -> Result<ActiveUiTheme
                 block: ctx.color(&role.block)?,
                 divider: ctx.color(&role.divider)?,
             }
+        },
+        table: ResolvedTable {
+            dim: ctx.color(&role!(table).dim)?,
         },
         card: ctx.surface(&role!(card).card, metrics.radius)?,
         preview: ctx.surface(&role!(card).preview, metrics.radius)?,

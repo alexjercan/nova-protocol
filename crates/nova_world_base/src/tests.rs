@@ -402,9 +402,7 @@ fn an_intact_scavenger_alone_may_carry_one_unit_of_contraband() {
 fn a_patrol_needs_two_fitting_waypoints() {
     let plan = |fits: &dyn Fn(Meters3) -> bool| {
         crate::sector_ships::plan_patrol(
-            7,
-            [1, 0, -1],
-            2,
+            crate::sector_ships::patrol_key(7, [1, 0, -1], 2),
             Meters3::ZERO,
             Quat::IDENTITY,
             crate::sector_ships::PATROL_RADIUS,

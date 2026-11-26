@@ -970,6 +970,12 @@
                     alpha: 0.35,
                 ),
             )),
+            table: Some((
+                dim: (
+                    value: Variable(text_secondary),
+                    alpha: 1.0,
+                ),
+            )),
             card: Some((
                 card: (
                     fill: Solid((
@@ -2667,6 +2673,12 @@
                 divider: (
                     value: Variable(highlight),
                     alpha: 0.15,
+                ),
+            )),
+            table: Some((
+                dim: (
+                    value: Variable(text_secondary),
+                    alpha: 1.0,
                 ),
             )),
             card: Some((

@@ -34,8 +34,8 @@ use super::config::{
     BadgeRole, BarRole, ButtonRole, CardRole, CheckMark, CheckboxPaint, CheckboxRole,
     ChipStatePaint, Effect, FieldRole, Fill, HeadPaint, IconButtonRole, MeterRole, RadialAnchor,
     RecipeRole, RingRole, RowPaint, RowRole, RulesRole, SliderMeter, SliderRole, StateChipRole,
-    StatePaint, Stop, SurfacePaint, ThemeColor, ToggleRole, UiColorType as C, UiMetrics, UiPalette,
-    UiRoles, UiThemeConfig, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID,
+    StatePaint, Stop, SurfacePaint, TableRole, ThemeColor, ToggleRole, UiColorType as C, UiMetrics,
+    UiPalette, UiRoles, UiThemeConfig, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID,
 };
 
 /// Both shipped themes, in the order the generated content file carries them -
@@ -364,6 +364,9 @@ pub fn phosphor_theme() -> UiThemeConfig {
                 table_head: va(C::Text, 0.16),
                 block: va(C::TextMuted, 0.6),
                 divider: va(C::TextSecondary, 0.35),
+            }),
+            table: Some(TableRole {
+                dim: var(C::TextSecondary),
             }),
             card: Some(CardRole {
                 card: surface(
@@ -889,6 +892,9 @@ pub fn hardware_theme() -> UiThemeConfig {
                 table_head: var(C::SurfaceLit),
                 block: va(C::TextMuted, 0.74),
                 divider: va(C::Highlight, 0.15),
+            }),
+            table: Some(TableRole {
+                dim: var(C::TextSecondary),
             }),
             card: Some(CardRole {
                 card: surface(

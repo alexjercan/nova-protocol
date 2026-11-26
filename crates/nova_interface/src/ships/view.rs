@@ -10,7 +10,7 @@ use nova_ship::prelude::*;
 use nova_ui::prelude::{StateChipType, TableSort, VerbGate};
 use nova_world::prelude::{FrozenBodyType, FrozenSectors};
 use nova_world_base::prelude::{
-    roster_run, FleetOrderType, StationLedger, StationLedgers, FLEET_DOCK_KEY, FLEET_HOLD_KEY,
+    FleetOrderType, StationLedger, StationLedgers, StationSites, FLEET_DOCK_KEY, FLEET_HOLD_KEY,
 };
 
 use super::targets::{targets_view, TargetsView};
@@ -105,7 +105,7 @@ impl ShipJobType {
         match run {
             WorkerRunType::Mine { .. } => Self::Mine,
             WorkerRunType::Trade => Self::Trade,
-            WorkerRunType::Patrol { .. } => Self::Patrol,
+            WorkerRunType::Patrol => Self::Patrol,
             WorkerRunType::Idle => Self::Idle,
         }
     }
@@ -528,6 +528,7 @@ pub(crate) struct ShipsReads<'w, 's> {
     station_holds: Query<'w, 's, &'static ShipInventory, With<StationMarker>>,
     offers: OfferReads<'w, 's>,
     switch: SwitchTargets<'w, 's>,
+    sites: StationSites<'w, 's>,
 }
 
 /// What the docked station's offers read.
@@ -708,7 +709,7 @@ impl ShipsReads<'_, '_> {
                 owned: Some(station_id.clone()),
             };
             let credits = self.station_credits(station_id);
-            let jobs = self.job_options(ledger);
+            let jobs = self.job_options(station_id);
             for (worker_id, record) in &ledger.workers {
                 let busy = record
                     .busy_until
@@ -761,28 +762,15 @@ impl ShipsReads<'_, '_> {
         }
     }
 
-    /// The runs Job can put a worker of the station `ledger` keeps on: what
-    /// its roster flies, the worker's own run among them, decides Mine and
-    /// Patrol.
-    fn job_options(&self, ledger: &StationLedger) -> Vec<(ShipJobType, Option<WorkerRunType>)> {
-        let peers: Vec<WorkerRunType> = ledger
-            .workers
-            .keys()
-            .filter_map(|peer| self.worker_run(peer))
-            .collect();
+    /// The runs Job can put a worker of the owned station `station` on, each
+    /// from the station's own data ([`StationSites::run`]): Mine is off
+    /// only while the station has no site.
+    fn job_options(&self, station: &GeneratedBodyId) -> Vec<(ShipJobType, Option<WorkerRunType>)> {
+        let run = |worker| self.sites.run(station, worker, self.sectors.as_deref());
         vec![
-            (
-                ShipJobType::Mine,
-                roster_run(StationWorkerType::Miner, &peers),
-            ),
-            (
-                ShipJobType::Trade,
-                roster_run(StationWorkerType::Trader, &peers),
-            ),
-            (
-                ShipJobType::Patrol,
-                roster_run(StationWorkerType::Patrol, &peers),
-            ),
+            (ShipJobType::Mine, run(StationWorkerType::Miner)),
+            (ShipJobType::Trade, run(StationWorkerType::Trader)),
+            (ShipJobType::Patrol, run(StationWorkerType::Patrol)),
             (ShipJobType::Idle, Some(WorkerRunType::Idle)),
         ]
     }
@@ -838,7 +826,7 @@ impl ShipsReads<'_, '_> {
             (None, Some(ShipOrderDirective::Dock { .. })) => "Flying out",
             (None, Some(ShipOrderDirective::Mine { .. })) => "Mining",
             (None, _) => match assignment.run {
-                WorkerRunType::Patrol { .. } => "Patrolling",
+                WorkerRunType::Patrol => "Patrolling",
                 _ => "Waiting",
             },
         };
@@ -940,20 +928,16 @@ impl ShipsReads<'_, '_> {
         docks
     }
 
-    /// Every run an owned station's roster can put a ship on, with whether
-    /// the station's balance covers `fee_cr`.
+    /// Every run an owned station can put a ship on, from its own data
+    /// ([`StationSites::run`]), with whether the station's balance covers
+    /// `fee_cr`.
     fn assign_options(&self, fee_cr: u32) -> Vec<AssignOption> {
         let mut options = Vec::new();
-        for (id, ledger) in self.ledgers() {
-            let peers: Vec<WorkerRunType> = ledger
-                .workers
-                .keys()
-                .filter_map(|worker| self.worker_run(worker))
-                .collect();
+        for (id, _) in self.ledgers() {
             let station = self.station_id_name(id);
             let paid = self.station_credits(id) >= fee_cr;
             for worker in StationWorkerType::ALL {
-                if let Some(run) = roster_run(worker, &peers) {
+                if let Some(run) = self.sites.run(id, worker, self.sectors.as_deref()) {
                     options.push(AssignOption {
                         label: format!("{station} {}", ShipJobType::of_run(&run).word()),
                         station: id.clone(),

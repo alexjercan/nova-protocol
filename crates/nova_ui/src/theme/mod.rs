@@ -67,7 +67,7 @@ pub use resolve::{
     ResolvedBadge, ResolvedBar, ResolvedCheckState, ResolvedCheckbox, ResolvedChipState,
     ResolvedFill, ResolvedHead, ResolvedIconButton, ResolvedRecipe, ResolvedRing, ResolvedRow,
     ResolvedRules, ResolvedSlider, ResolvedState, ResolvedStateChip, ResolvedSurface,
-    ResolvedToggle, RowState, ThemeButton, ThemeIssue, UiMetric,
+    ResolvedTable, ResolvedToggle, RowState, ThemeButton, ThemeIssue, UiMetric,
 };
 
 /// Placeholder/thumbnail icon size (the wiki `.wiki-child__icon` is 44x44).

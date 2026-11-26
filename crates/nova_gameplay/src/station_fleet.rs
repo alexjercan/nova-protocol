@@ -25,7 +25,7 @@
 use std::collections::BTreeMap;
 
 use bevy::prelude::*;
-use nova_events::prelude::{GeneratedBodyId, Meters};
+use nova_events::prelude::GeneratedBodyId;
 
 #[cfg(doc)]
 use crate::market::prelude::StationEconomyRule;
@@ -144,16 +144,11 @@ pub enum WorkerRunType {
     /// live stations in reach, so no market id is kept: a trip the window
     /// cannot see is a trip not flown.
     Trade,
-    /// Fly the crew's own patrol loop, `radius` around `around`, for one
-    /// shift, then dock home, then go again. The generator plans the loop
-    /// round the body with the ship (`AIControllerConfig::patrol`); the run
-    /// names what it was planned round.
-    Patrol {
-        /// The body the loop circles: the worker's station.
-        around: GeneratedBodyId,
-        /// How far from it the loop's waypoints stand.
-        radius: Meters,
-    },
+    /// Fly the crew's patrol loop round the station for one shift, then dock
+    /// home, then go again. The generator plans the loop with the ship
+    /// (`AIControllerConfig::patrol`); a ship put on the run or moved to
+    /// another station flies a loop fitted round its new station.
+    Patrol,
     /// No run. A worker of a station the player owns waits docked home for
     /// free; any other behaves like any other generated ship of its role.
     Idle,

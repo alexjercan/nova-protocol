@@ -976,9 +976,8 @@ pub fn validate_manifest(
 }
 
 /// Why a ship's station assignment is wrong: a derelict works for nobody,
-/// its station must be a living station of `manifest`, a mining run's site
-/// must be one of its rocks, and a patrol circles its own station at a
-/// finite radius above zero.
+/// its station must be a living station of `manifest`, and a mining run's
+/// site must be one of its rocks.
 fn check_assignment(
     manifest: &SectorManifest,
     condition: SectorShipConditionType,
@@ -1009,18 +1008,9 @@ fn check_assignment(
                 "a mining run at '{site}', which the manifest lacks"
             ))
         }
-        WorkerRunType::Patrol { around, .. } if *around != assignment.station => Err(format!(
-            "a patrol round '{around}', not its station '{}'",
-            assignment.station
-        )),
-        WorkerRunType::Patrol { radius, .. }
-            if !(radius.get().is_finite() && radius.get() > 0.0) =>
-        {
-            Err(format!("a patrol radius of {} m", radius.get()))
-        }
         WorkerRunType::Mine { .. }
         | WorkerRunType::Trade
-        | WorkerRunType::Patrol { .. }
+        | WorkerRunType::Patrol
         | WorkerRunType::Idle => Ok(()),
     }
 }
