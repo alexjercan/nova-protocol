@@ -258,7 +258,8 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
 .kc .g-panel { overflow: visible; }
 
 /* Sector grid (Map mockup). */
-.sgrid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; gap: 0; }
+/* The chart is a 3D scene with an orbit camera today (map/chart.rs); the mockup tilts the grid the same way and billboards the marks. */
+.sgrid { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; transform: translate(-50%, -46%) perspective(1600px) rotateX(52deg) rotateZ(-28deg); display: grid; gap: 0; }
 .sc { width: 62px; height: 62px; border: 1px dashed rgba(54,255,121,.12); position: relative; }
 .sc.v { border: 1px solid rgba(54,255,121,.20); background: rgba(54,255,121,.03); }
 .sc.r { border: 1px solid rgba(54,255,121,.26); background: rgba(54,255,121,.12); }
@@ -266,7 +267,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
 .sc.p { border: 1px solid rgba(255,184,74,.35); background: rgba(255,184,74,.12); }
 .sc.sel { outline: 2px solid var(--g-ink); outline-offset: -2px; z-index: 2; box-shadow: 0 0 12px var(--g-glow); }
 .sc.you { outline: 1px solid var(--g-nav); outline-offset: -1px; }
-.mk { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 11px; color: var(--g-body); transform: translate(-6px, -6px); z-index: 3; }
+.mk { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 11px; color: var(--g-body); transform-origin: 6px 6px; transform: translate(-6px, -6px) rotateZ(28deg) rotateX(-52deg) translateZ(6px); z-index: 3; }
 .mk i { width: 10px; height: 10px; border: 1px solid currentColor; display: inline-block; flex: none; }
 .mk.stn { color: var(--g-ink); } .mk.stn i { background: rgba(54,255,121,.35); }
 .mk.own { color: var(--g-nav); } .mk.own i { background: rgba(77,230,255,.35); }
@@ -551,7 +552,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
             <span class="mk wrk" style="position:static;transform:none"><i></i>Wreck</span>
             <span class="mk job" style="position:static;transform:none"><i></i>Job</span>
           </div></div>
-          <div class="ovl" style="right:12px;bottom:12px"><div class="g-hint"><span><span class="g-key">G</span> Go to</span><span><span class="g-key">C</span> Local</span><span><b>Wheel</b> zoom</span><span><b>Right-drag</b> pan</span></div></div>
+          <div class="ovl" style="right:12px;bottom:12px"><div class="g-hint"><span><span class="g-key">G</span> Go to</span><span><span class="g-key">C</span> Local</span><span><b>Wheel</b> zoom</span><span><b>Right-drag</b> orbit</span></div></div>
         </div>
         <div class="g-panel">
           <div class="g-dh"><span class="name">STN-1</span><span class="sub">Halcor Yard</span><span class="g-tag">Station</span><span class="g-st">Living</span></div>
@@ -564,7 +565,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
           <div class="g-btns" style="margin-top:auto"><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Map.</b> Sectors view. Flat cell fills, one tone per type; marks are a glyph and a code. The detail panel is short: head, four key values, then Open in rows that jump to the owning page with this thing already picked (Stations, Jobs filtered to this board, Ships filtered to here), then Go to. Same panel in the Local view. With nothing picked it shows Objectives and Standing.</span><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Map.</b> Sectors view. Stays a 3D scene like Local, with the same orbit camera and the Layer select for the focused Y layer. Flat cell fills, one tone per type; marks are a glyph and a code that face the camera. The detail panel is short: head, four key values, then Open in rows that jump to the owning page with this thing already picked (Stations, Jobs filtered to this board, Ships filtered to here), then Go to. Same panel in the Local view. With nothing picked it shows Objectives and Standing.</span><button type="button" data-native>1:1</button></figcaption></figure>
 
     <!-- SHIP -->
     <h3>Ship: Sections view</h3>
@@ -1064,7 +1065,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li><span class="q">Ships page selection</span><ul class="opts"><li><b>A one row at a time</b>, all verbs in the detail panel.</li><li><b>B check boxes for bulk</b> Job and Move.</li></ul><span class="rec"><b>Rec</b>A. Bulk later only if fleets grow past about 15 ships.</span></li>
       <li><span class="q">New ship verbs: Idle job, Move to another station, Release</span><ul class="opts"><li><b>A add all three</b>: Idle = docked at its station, no run, no fee. Move = the ship flies to the new station after its run (live) or moves on the books (frozen); free. Release = off the station, into your fleet.</li><li><b>B Idle only</b>: Repeat Off already stops runs; no move between stations.</li></ul><span class="rec"><b>Rec</b>A. The owner asked for assign, transfer and ships with no station; these three close that set. Each is a new <code>StationLedgerCommand</code> and fails loud on an unknown station id.</span></li>
       <li><span class="q">Map detail panel content</span><ul class="opts"><li><b>A short, links out</b> (owner comment 2026-11-26): head, key values (Sector, Distance, Route, Standing), Open in rows (Stations, Jobs, Ships, each with a count), Go to. Same in Local and Sectors. Nothing picked: Objectives, then Standing. Discovery log, Contents, Prices seen and Jobs here tables removed from Map.</li><li><b>B full panel</b>: Contents, Prices seen and Jobs here tables on the Map.</li></ul><span class="rec"><b>Rec</b>A. The owning page shows the data with the thing picked; the Map stays a map.</span></li>
-      <li><span class="q">Sectors grid style</span><ul class="opts"><li><b>A flat fills</b>, one tone per cluster type; marks are a glyph and a code.</li><li><b>B keep the textured tiles</b> (<code>ChartTileTextures</code>), restyle the frame only.</li></ul><span class="rec"><b>Rec</b>A. Textures die with their assets; the legend reads at a glance.</span></li>
+      <li><span class="q">Sectors grid style</span><ul class="opts"><li><b>A flat fills</b>, one tone per cluster type; marks are a glyph and a code. The view stays 3D with the orbit camera (owner comment 2026-11-26).</li><li><b>B keep the textured tiles</b> (<code>ChartTileTextures</code>), restyle the frame only.</li></ul><span class="rec"><b>Rec</b>A. Only the tile paint changes; the 3D scene and camera stay. Textures die with their assets; the legend reads at a glance.</span></li>
       <li><span class="q">Catalogue</span><ul class="opts"><li><b>A kit table + one 3D preview</b> in the detail panel.</li><li><b>B keep the tile gallery render</b>, reframed in kit borders.</li></ul><span class="rec"><b>Rec</b>A. One camera instead of a grid of renders; sort and filter for free from the table.</span></li>
       <li><span class="q">Credit transfer</span><ul class="opts"><li><b>A one amount picker, In and Out</b>: field, slider, Max; Max fills to the larger side; a side that cannot pay turns red and its verb disables.</li><li><b>B two pickers</b>, one per direction.</li></ul><span class="rec"><b>Rec</b>A, as the owner described.</span></li>
       <li><span class="q">Docked station sale lists</span><ul class="opts"><li><b>A kit tables with Info</b>: Info shows the hull in the Ship page view, read-only.</li><li><b>B keep the card grid</b> with a 3D view per card.</li></ul><span class="rec"><b>Rec</b>A. Same reason as the Catalogue; one look for every list.</span></li>
@@ -1135,8 +1136,8 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
     marks.forEach(function (m) {
       var e = document.createElement('div');
       e.className = 'mk ' + m[2];
-      e.style.left = (m[0] * 62 + 14) + 'px';
-      e.style.top = (m[1] * 62 + (m[4] ? 44 : 22)) + 'px';
+      e.style.left = (m[0] * 62 + (m[4] ? 40 : 14)) + 'px';
+      e.style.top = (m[1] * 62 + (m[4] ? 50 : 22)) + 'px';
       e.innerHTML = '<i></i><span class="lbl">' + m[3] + '</span>';
       g.appendChild(e);
     });
