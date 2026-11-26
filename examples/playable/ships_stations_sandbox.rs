@@ -16,8 +16,10 @@
 //!    SHOP's offers muted at its end. Pick a row: its verbs are in the
 //!    detail panel. The Escort: Follow, Hold, Dock at, Assign. The Shop
 //!    Guard: Repeat and Dismiss. HOME's Hauler: Repeat;
-//! 2. the Job filter's For hire: only SHOP's offers. Pick one: Hire with its
-//!    fee per shift and Repeat, Buy with its price and Info;
+//! 2. the Job filter's For hire: only SHOP's offers. The Escort and the
+//!    Guard hold both fleet sides, so Hire and Buy read FLEET FULL; Dismiss
+//!    the Guard and they turn live: Hire with its fee per shift and Repeat,
+//!    Buy with its price and Info;
 //! 3. the Station and State selects narrow the table; the columns stay;
 //! 4. the Stations tab: SHOP leads, Docked, with Buy station and Open in.
 //!    Pick HOME: Credits with an amount, Max, In and Out from anywhere; type
@@ -225,13 +227,30 @@ mod smoke {
             .chain(SALE_HULLS.iter().map(|(_, name)| (*name).to_string()))
             .collect();
         want.sort();
-        let mut have = rows.clone();
+        // The dismissed Guard is back on offer only while it waits within
+        // SHOP's reach, so its row may or may not show.
+        let mut have: Vec<String> = rows.into_iter().filter(|row| row != "Shop Guard").collect();
         have.sort();
         assert_eq!(
             have, want,
             "ships_stations_sandbox: For hire lists SHOP's offers only"
         );
         info!("ships_stations_sandbox: PASS For hire lists SHOP's offers only");
+    }
+
+    /// With a fleet side free, the Hire verb is live.
+    fn assert_hire_live(world: &mut World) {
+        let mut buttons = world.query::<(&Name, Has<bevy::ui::InteractionDisabled>)>();
+        let disabled = buttons
+            .iter(world)
+            .find(|(name, _)| name.as_str() == SHIPS_HIRE)
+            .map(|(_, disabled)| disabled);
+        assert_eq!(
+            disabled,
+            Some(false),
+            "ships_stations_sandbox: Hire is live with a fleet side free"
+        );
+        info!("ships_stations_sandbox: PASS Hire is live with a fleet side free");
     }
 
     /// The Stations list leads with SHOP, then HOME and OUTPOST.
@@ -292,6 +311,24 @@ mod smoke {
             .until(shot_written(SHIPS_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
+            .step("ships stations sandbox: dismiss the Shop Guard")
+            .on_enter(|world: &mut World| {
+                // The Escort and the Guard hold both fleet sides; dismissing
+                // the Guard frees one, so Hire is live in the For hire frame.
+                // The full-fleet tag is system_station_hire's claim.
+                let guard = ships_stations_void::joined(world, ships_stations_void::GUARD_ID)
+                    .expect("the Shop Guard joined");
+                world.write_message(HireContractCommand {
+                    escort: guard,
+                    order: HireOrderType::Dismiss,
+                });
+            })
+            .until(when(|world| {
+                ships_stations_void::joined(world, ships_stations_void::GUARD_ID)
+                    .is_none_or(|guard| world.get::<PlayerFleetMarker>(guard).is_none())
+            }))
+            .deadline(BEAT_SECS)
+            .add()
             .step("ships stations sandbox: filter For hire")
             .on_enter(|world: &mut World| {
                 open_ships(world, ShipJobFilterType::ForHire);
@@ -308,6 +345,7 @@ mod smoke {
             .step("ships stations sandbox: check and shoot For hire")
             .on_enter(|world: &mut World| {
                 assert_for_hire_rows(world);
+                assert_hire_live(world);
                 shoot(world, FOR_HIRE_SHOT);
             })
             .until(shot_written(FOR_HIRE_SHOT))

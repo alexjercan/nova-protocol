@@ -1,7 +1,7 @@
-//! Staging shared by `ships_stations_sandbox`, `system_ships_stations` and
-//! the open-world lesson examples: a void with SHOP, a station the player
-//! does not own and docks at, and HOME, a station the player owns 4 km off,
-//! with its workers and one owned ship off any roster.
+//! Staging shared by `ships_stations_sandbox` and `system_ships_stations`: a
+//! void with SHOP, a station the player does not own and docks at, and HOME,
+//! a station the player owns 4 km off, with its workers and one owned ship
+//! off any roster.
 //!
 //! Include it with
 //! `#[path = "shared/ships_stations_void.rs"] mod ships_stations_void;`
@@ -16,7 +16,7 @@
 //! - HOME's two workers stand 500 m off HOME on Idle runs, with their
 //!   civilization's market;
 //! - a third HOME worker, the Escort, stands 500 m off SHOP and, 30 frames
-//!   later, joins the player's fleet as a bought ship (`WorkerJoinRequest`,
+//!   later, joins the player's fleet as a bought ship (`FleetJoinRequest`,
 //!   no contract), as a Ships pane Buy leaves it;
 //! - then HOME takes `OwnedStationMarker` and the Player side, as a station
 //!   buy leaves it: its books open with its two workers, Repeat on
@@ -460,10 +460,10 @@ fn join_the_escort(world: &mut World) {
     ) else {
         return;
     };
-    world.trigger(WorkerJoinRequest {
+    world.trigger(FleetJoinRequest {
         entity: player,
         station: home,
-        worker: escort,
+        ship: escort,
         side: FLEET_SIDES[0],
         contract: None,
     });

@@ -1,23 +1,24 @@
 //! shipyard_sandbox: dock at a station whose hulls for sale wait at sale spots
-//! beside it, with the ship you flew before a buy docked at its port, still
-//! yours.
+//! beside it, with a hull you bought there docked at another port, in your
+//! fleet, to Switch to.
 //!
 //! Boots the shipped app and starts New Game on a pinned seed as the
 //! scavenger, as the Create World modal does, but without a save folder. When
 //! the origin's window has streamed in, it picks the nearest generated
 //! station that is living, not on the Enemy side, offers Refit and sells
-//! hulls, waits for its hulls to park, and berths the
-//! player at a free port until the dock takes. Then the fixture lands, once:
+//! hulls, waits for its hulls to park, and berths the player at the port the
+//! station keeps for it until the dock takes. Then the fixture lands, once:
 //!
 //! - the player holds [`PLAYER_CREDITS`] and [`HELD_COUNT`] more
 //!   [`HELD_ITEM`] in its hold;
 //! - the first hull for sale is bought through [`HullBuyCommand`], the
 //!   message the Ships tab's Buy button writes;
-//! - the player flies the bought hull from its sale spot, undocked, and the
-//!   old ship stays docked at the port the player held, still the player's,
-//!   with the hold it had;
-//! - the bought hull is berthed and docked at a free port, as the player
-//!   flying back would dock it.
+//! - the bought hull joins the player's fleet at its sale spot, as the
+//!   player's own, and the player stays docked in the ship it flies, with
+//!   the hold it had;
+//! - the bought hull is berthed and docked at a free port whose berth is
+//!   clear of every other body, as a fleet Dock order at an owned station
+//!   would dock it.
 //!
 //! From there it is yours. Nothing ends the run.
 //!
@@ -25,14 +26,14 @@
 //!
 //! 1. open the interface (`TAB`), Ships tab: each parked hull for sale is a
 //!    For sale row at the end of the table; pick one for its price, Info
-//!    and Buy. After a buy the old ship lists above the offers as your own
-//!    parked hull, with Board and no price;
-//! 2. Inventory tab: the old ship's hold lists as storage while you are
-//!    docked;
-//! 3. buy another hull at its full price: you fly it from its sale spot and
-//!    the hull you flew stays docked, still yours; or Board the old ship for
-//!    free: you take its helm at its port and the hull you flew parks at
-//!    yours;
+//!    and Buy. The bought hull lists above the offers as a fleet ship, with
+//!    Switch, since it is docked at your station;
+//! 2. Switch to it: you take its helm at its port, and the hull you flew
+//!    parks at yours, still yours, with its hold; its row shows Switch to
+//!    go back;
+//! 3. buy another hull at its full price: it joins your fleet where it
+//!    waits and follows you; you stay in the ship you fly. With both fleet
+//!    sides held, Buy reads FLEET FULL;
 //! 4. Ships tab, **For hire**: a row per station worker docked here or
 //!    flying no order near; Buy one at its hull price and it leaves the
 //!    station's roster as your own ship, or Hire it for a shift's job fee;
@@ -62,7 +63,8 @@
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the fixture,
 //! checks the buy charged the full price, the station holds one hull for
 //! sale per port but [`STATION_PORT_SURPLUS`], less the one bought, each
-//! undocked at its spot, and the old ship docked, owned, and shoots
+//! undocked at its spot, the bought hull a fleet ship of the player's,
+//! docked, and the player still in its ship, and shoots
 //! `shipyard-sandbox.png` and the Ships tab as `shipyard-sandbox-ships.png`.
 //! It then opens Info on the first offer (a hull still for sale, else a
 //! worker for hire: Info shows only on offers; it stops the run when the
@@ -71,11 +73,12 @@
 //! `shipyard-sandbox-info-section.png` and
 //! `shipyard-sandbox-info-closed.png`, and checks the Ship tab shows the
 //! player ship with its Catalogue again (`shipyard-sandbox-ship-after-info.png`).
-//! Last it picks the old ship's row and Boards it: the credits do not move,
-//! the player flies the old ship again and the bought hull parks, owned. It
-//! shoots the old ship's row before (`shipyard-sandbox-board-before.png`)
-//! and the bought hull's row after (`shipyard-sandbox-board-after.png`),
-//! all with `NOVA_CAPTURE=1`. The old pane's turning hull cards are gone, so
+//! Last it picks the bought ship's row and Switches to it: the credits do
+//! not move, the player flies the bought hull docked at its port, and the
+//! old ship parks there, owned, with its hold. It shoots the bought ship's
+//! row before (`shipyard-sandbox-switch-before.png`) and the old ship's
+//! row after (`shipyard-sandbox-switch-after.png`), all with
+//! `NOVA_CAPTURE=1`. The old pane's turning hull cards are gone, so
 //! the walk no longer shoots them turned.
 //! Unset, no walk and no deadline run.
 
@@ -96,8 +99,8 @@ use nova_protocol::{
         pane::InterfacePaneType,
         ship::{ShipRuntime, ShipViewSubject},
         ships::prelude::{
-            ShipKeyType, ShipsRuntime, HULL_INFO_CLOSE, SHIPS_BOARD, SHIPS_DETAIL, SHIPS_INFO,
-            SHIPS_ROW_PREFIX,
+            ShipKeyType, ShipsRuntime, HULL_INFO_CLOSE, SHIPS_DETAIL, SHIPS_INFO, SHIPS_ROW_PREFIX,
+            SHIPS_SWITCH,
         },
     },
     prelude::*,
@@ -108,8 +111,8 @@ use open_world_stage::{advance_station_dock, the_player, OpenWorldStartPlugin, S
 #[command(name = "shipyard_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Dock at a generated station whose hulls for sale wait beside it, with your old ship \
-             docked at its port to board for free",
+    about = "Dock at a generated station whose hulls for sale wait beside it, with a hull you \
+             bought docked at another port to Switch to",
     long_about = None
 )]
 struct Cli;
@@ -121,7 +124,8 @@ const SANDBOX_SEED: u32 = 10;
 const SANDBOX_ROLE: &str = "scavenger";
 /// The player's balance once docked: past any hull's price.
 const PLAYER_CREDITS: u32 = 1_000_000;
-/// The cargo the fixture adds to the hold, so the old ship parks with some.
+/// The cargo the fixture adds to the hold, so the old ship parks with some
+/// after a Switch.
 const HELD_ITEM: &str = "SectionPanel";
 const HELD_COUNT: u32 = 2;
 /// The radius of a port's marker, world units.
@@ -136,7 +140,14 @@ fn main() -> bevy::app::AppExit {
         seed: SANDBOX_SEED,
         role: SANDBOX_ROLE.into(),
     });
-    app.init_resource::<Sandbox>();
+    // The player takes the kept port, leaving the others for the bought hull.
+    app.insert_resource(Sandbox {
+        dock: StationDock {
+            kept_berth: true,
+            ..default()
+        },
+        ..default()
+    });
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
         "A shipyard station: hulls for sale wait beside it, its workers sell or hire out as escorts.",
     ));
@@ -175,11 +186,12 @@ enum SandboxPhaseType {
     Docking,
     /// Docked; the buy is asked for.
     Buying,
-    /// The player takes the bought hull at its spot and the old ship docks.
+    /// The bought hull joins the fleet at its spot.
     Bought,
     /// The bought hull is berthed and docked at a free port.
-    Returning,
-    /// The player is docked in the bought hull. The run is the player's.
+    Berthing,
+    /// The bought hull is docked beside the player. The run is the
+    /// player's.
     Ready,
 }
 
@@ -190,6 +202,11 @@ struct Sandbox {
     dock: StationDock,
     /// The bought hull's price, as the buy plans it.
     price_cr: Option<u32>,
+    /// The bought hull's name, and its root once it joined the fleet.
+    bought_name: Option<String>,
+    bought: Option<Entity>,
+    /// The name of the ship the player flies at the buy.
+    flown: Option<String>,
 }
 
 /// The chosen station, once it stands.
@@ -272,40 +289,43 @@ fn drive_the_sandbox(world: &mut World) {
                 world.get::<Name>(hull).map_or("?", Name::as_str)
             );
             world.write_message(HullBuyCommand { hull });
+            let bought_name = world.get::<Name>(hull).map(ToString::to_string);
+            let flown = world.get::<Name>(player).map(ToString::to_string);
             let mut sandbox = world.resource_mut::<Sandbox>();
             sandbox.price_cr = price_cr;
+            sandbox.bought_name = bought_name;
+            sandbox.flown = flown;
             sandbox.phase = SandboxPhaseType::Bought;
         }
         SandboxPhaseType::Bought => {
-            let (Some(player), Some(station)) = (the_player(world), chosen_station(world)) else {
-                return;
-            };
-            let parked_old = parked_hulls(world, station)
-                .iter()
-                .any(|hull| world.get::<OwnedShipMarker>(*hull).is_some());
-            if world.get::<DockedShip>(player).is_none()
-                && parked_old
-                && hulls_in_place(world, station)
-            {
+            let name = world.resource::<Sandbox>().bought_name.clone();
+            let joined = world
+                .query_filtered::<(Entity, &Name), (With<PlayerFleetMarker>, With<OwnedShipMarker>)>()
+                .iter(world)
+                .find(|(_, found)| Some(found.as_str()) == name.as_deref())
+                .map(|(entity, _)| entity);
+            if let Some(bought) = joined {
                 info!(
-                    "shipyard sandbox: the player flies the bought hull from its spot, the old \
-                     ship docked; docking it at a free port"
+                    "shipyard sandbox: '{}' joined the fleet at its spot; docking it at a free \
+                     port",
+                    name.unwrap_or_default()
                 );
-                world.resource_mut::<Sandbox>().phase = SandboxPhaseType::Returning;
+                let mut sandbox = world.resource_mut::<Sandbox>();
+                sandbox.bought = Some(bought);
+                sandbox.phase = SandboxPhaseType::Berthing;
             }
         }
-        SandboxPhaseType::Returning => {
-            let (Some(player), Some(station)) = (the_player(world), chosen_station(world)) else {
+        SandboxPhaseType::Berthing => {
+            let (Some(bought), Some(station)) =
+                (world.resource::<Sandbox>().bought, chosen_station(world))
+            else {
                 return;
             };
-            if world.get::<DockedShip>(player).is_some() {
+            if world.get::<DockedShip>(bought).is_some() {
                 world.resource_mut::<Sandbox>().phase = SandboxPhaseType::Ready;
-                info!(
-                    "shipyard sandbox: the bought hull is docked and the old ship parked; the run \
-                     is yours"
-                );
+                info!("shipyard sandbox: the bought hull is docked beside you; the run is yours");
             } else {
-                open_world_stage::berth_and_dock(world, player, station);
+                open_world_stage::berth_and_dock_clear(world, bought, station);
             }
         }
         SandboxPhaseType::Ready => {}
@@ -437,6 +457,7 @@ fn draw_the_shipyard(
                         match (player, terms) {
                             (true, _) => PortHolderType::Player,
                             (false, Some(ParkedHullType::Owned)) => PortHolderType::Owned(name),
+                            (false, _) if q_fleet.contains(ship) => PortHolderType::Owned(name),
                             (false, _) => PortHolderType::Other(name),
                         }
                     }
@@ -523,11 +544,11 @@ fn draw_the_shipyard(
                     .unwrap_or_default();
                 let docked = if docked.is_some() { "" } else { ", NOT DOCKED" };
                 panel.detail(format!(
-                    "yours {name}: board free, hold [{}]{docked}",
+                    "yours {name}: Switch free, hold [{}]{docked}",
                     cargo.join(", ")
                 ));
                 panel.detail(format!("    keys on board: {bindings}"));
-                panel.label_tinted(centre, "yours, board free", color);
+                panel.label_tinted(centre, "yours, Switch free", color);
             }
             _ => {
                 let docked = if docked.is_some() { ", DOCKED" } else { "" };
@@ -577,7 +598,7 @@ fn draw_the_shipyard(
     ));
     panel.detail(format!("fleet: {fleet:?}"));
     if q_player.iter().any(|docked| docked) {
-        panel.hint("TAB", "buy, board, buy or hire a worker");
+        panel.hint("TAB", "buy a hull, Switch, buy or hire a worker");
         panel.hint("D", "undock");
     }
 }
@@ -602,10 +623,10 @@ mod smoke {
     /// The PNG of the Ships tab: the fleet, the old ship parked and the
     /// station's offers.
     const SHIPS_SHOT: &str = "shipyard-sandbox-ships.png";
-    /// The PNGs of the Ships tab with an owned parked hull picked: the old
-    /// ship's before the board, the bought hull's after it.
-    const BOARD_BEFORE_SHOT: &str = "shipyard-sandbox-board-before.png";
-    const BOARD_AFTER_SHOT: &str = "shipyard-sandbox-board-after.png";
+    /// The PNGs of the Ships tab with an owned ship picked: the bought
+    /// ship's before the Switch, the old ship's after it.
+    const SWITCH_BEFORE_SHOT: &str = "shipyard-sandbox-switch-before.png";
+    const SWITCH_AFTER_SHOT: &str = "shipyard-sandbox-switch-after.png";
     /// The Ships table's panel, which scrolls under the wheel.
     const TABLE_PANEL: &str = "ShipsTablePanel";
     /// The PNGs of Info on the first offer: as it opens, with another
@@ -818,17 +839,17 @@ mod smoke {
         );
     }
 
-    /// The facts a board must keep or change.
+    /// The facts a Switch must keep or change.
     #[derive(Resource, Clone, Debug)]
-    struct BeforeBoard {
+    struct BeforeSwitch {
         /// The player's and the station's balances.
         player_cr: u32,
         station_cr: u32,
-        /// The owned hull boarded, its name and design.
-        hull: Entity,
+        /// The owned ship switched to, its name and design.
+        target: Entity,
         name: String,
         design: Vec<String>,
-        /// The name of the hull the player flew: the hull bought.
+        /// The name of the hull the player flew.
         flown: String,
         /// The connection the player held.
         released: Entity,
@@ -858,6 +879,19 @@ mod smoke {
             .next()
     }
 
+    /// The owned ship the walk picks: the bought fleet ship before the
+    /// Switch, the first owned hull parked at the station after it.
+    #[derive(Resource, Clone, Copy, Debug)]
+    struct OwnedPick(Entity);
+
+    /// The bought fleet ship.
+    fn bought_ship(world: &World) -> Entity {
+        world
+            .resource::<Sandbox>()
+            .bought
+            .expect("shipyard sandbox: the bought hull joined the fleet")
+    }
+
     /// The first owned hull parked at the station, in park order.
     fn owned_hull(world: &World) -> Entity {
         let station = station_of(world).expect("shipyard sandbox: the station stands");
@@ -883,18 +917,25 @@ mod smoke {
         }
     }
 
-    /// The Ships tab has the first owned hull picked and drew its Board.
-    fn owned_hull_picked(world: &World) -> bool {
-        let hull = owned_hull(world);
-        world.resource::<ShipsRuntime>().picked == Some(ShipKeyType::Ship(hull))
-            && ui_node_rect(world, SHIPS_BOARD).is_some()
+    /// The picked owned ship.
+    fn owned_pick(world: &World) -> Entity {
+        world
+            .get_resource::<OwnedPick>()
+            .expect("shipyard sandbox: the walk picked an owned ship")
+            .0
     }
 
-    /// Whether the first owned hull's row lies inside the table panel and
-    /// its Board inside the detail, where a shot shows them.
-    fn board_in_view(world: &World) -> bool {
-        let row = ship_row(world, owned_hull(world));
-        in_panel(world, &row, TABLE_PANEL) && in_panel(world, SHIPS_BOARD, SHIPS_DETAIL)
+    /// The Ships tab has the owned ship picked and drew its Switch.
+    fn owned_ship_picked(world: &World) -> bool {
+        world.resource::<ShipsRuntime>().picked == Some(ShipKeyType::Ship(owned_pick(world)))
+            && ui_node_rect(world, SHIPS_SWITCH).is_some()
+    }
+
+    /// Whether the owned ship's row lies inside the table panel and its
+    /// Switch inside the detail, where a shot shows them.
+    fn switch_in_view(world: &World) -> bool {
+        let row = ship_row(world, owned_pick(world));
+        in_panel(world, &row, TABLE_PANEL) && in_panel(world, SHIPS_SWITCH, SHIPS_DETAIL)
     }
 
     /// The design ids of `ship`, sorted.
@@ -910,15 +951,12 @@ mod smoke {
         ids
     }
 
-    /// Record the facts before the board, then click Board on the old
+    /// Record the facts before the Switch, then click Switch on the bought
     /// ship's row, picked.
-    fn board_the_old_ship(world: &mut World) {
+    fn switch_to_the_bought_ship(world: &mut World) {
         let player = the_player(world).expect("shipyard sandbox: one player ship");
         let station = chosen_station(world).expect("shipyard sandbox: the station stands");
-        let hull = parked_hulls(world, station)
-            .into_iter()
-            .find(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Owned))
-            .expect("shipyard sandbox: an owned ship is parked");
+        let target = bought_ship(world);
         let credits = |world: &World, ship: Entity| {
             world
                 .get::<ShipCredits>(ship)
@@ -931,12 +969,12 @@ mod smoke {
                 .expect("shipyard sandbox: a named ship")
                 .to_string()
         };
-        let before = BeforeBoard {
+        let before = BeforeSwitch {
             player_cr: credits(world, player),
             station_cr: credits(world, station),
-            hull,
-            name: name(world, hull),
-            design: design_ids(world, hull),
+            target,
+            name: name(world, target),
+            design: design_ids(world, target),
             flown: name(world, player),
             released: world
                 .get::<DockedShip>(player)
@@ -944,23 +982,23 @@ mod smoke {
                 .connection,
         };
         info!(
-            "shipyard sandbox: boarding '{}' with {} cr, flying '{}'",
+            "shipyard sandbox: switching to '{}' with {} cr, flying '{}'",
             before.name, before.player_cr, before.flown
         );
         assert_eq!(
             world.resource::<ShipsRuntime>().picked,
-            Some(ShipKeyType::Ship(hull)),
-            "shipyard sandbox: the old ship's row is picked"
+            Some(ShipKeyType::Ship(target)),
+            "shipyard sandbox: the bought ship's row is picked"
         );
         world.insert_resource(before);
-        click(world, SHIPS_BOARD);
+        click(world, SHIPS_SWITCH);
     }
 
-    /// The board swapped the hulls: the player flies the old ship, docked
-    /// through a new connection, every owned ship is docked and no hull for
-    /// sale is.
-    fn boarded(world: &World) -> bool {
-        let Some(before) = world.get_resource::<BeforeBoard>() else {
+    /// The Switch swapped the hulls: the player flies the bought hull,
+    /// docked through a new connection, every owned ship parked at the
+    /// station is docked and no hull for sale is.
+    fn switched(world: &World) -> bool {
+        let Some(before) = world.get_resource::<BeforeSwitch>() else {
             return false;
         };
         let (Some(player), Some(station)) = (player_of(world), station_of(world)) else {
@@ -971,41 +1009,45 @@ mod smoke {
                 .get::<DockedShip>(player)
                 .is_some_and(|docked| docked.connection != before.released)
             && hulls_in_place(world, station)
+            && parked_hulls(world, station)
+                .iter()
+                .any(|hull| world.get::<OwnedShipMarker>(*hull).is_some())
     }
 
-    /// The board was free: neither balance moved, no buy was reported, the
-    /// player flies the old ship with its hold, and the hull bought parks in
-    /// its place, owned.
-    fn assert_the_board(world: &mut World) {
-        let before = world.resource::<BeforeBoard>().clone();
+    /// The Switch was free: neither balance moved, no buy was reported, the
+    /// player flies the bought hull, it left the fleet, and the old ship
+    /// parks in its place with its hold, owned.
+    fn assert_the_switch(world: &mut World) {
+        let before = world.resource::<BeforeSwitch>().clone();
         let player = the_player(world).expect("shipyard sandbox: one player ship");
         let station = chosen_station(world).expect("shipyard sandbox: the station stands");
         assert_eq!(
             world.get::<ShipCredits>(player).map(|credits| credits.0),
             Some(before.player_cr),
-            "shipyard sandbox: the board cost the player nothing"
+            "shipyard sandbox: the Switch cost the player nothing"
         );
         assert_eq!(
             world.get::<ShipCredits>(station).map(|credits| credits.0),
             Some(before.station_cr),
-            "shipyard sandbox: the board paid the station nothing"
+            "shipyard sandbox: the Switch paid the station nothing"
         );
         assert_eq!(
             design_ids(world, player),
             before.design,
-            "shipyard sandbox: the player flies the old ship again"
+            "shipyard sandbox: the player flies the bought hull"
         );
         assert!(
-            world.get_entity(before.hull).is_err(),
-            "shipyard sandbox: the boarded hull is no longer parked"
+            world.get_entity(before.target).is_err(),
+            "shipyard sandbox: the bought ship's root is gone from the fleet"
         );
-        let hold = world
-            .get::<ShipInventory>(player)
-            .expect("shipyard sandbox: the player has a hold");
-        assert!(
-            hold.stacks()
-                .any(|(item, count)| item.as_str() == HELD_ITEM && count >= HELD_COUNT),
-            "shipyard sandbox: the old ship's hold comes with it"
+        let fleet = world
+            .query_filtered::<&Name, With<PlayerFleetMarker>>()
+            .iter(world)
+            .filter(|name| name.as_str() == before.name)
+            .count();
+        assert_eq!(
+            fleet, 0,
+            "shipyard sandbox: the fleet no longer lists the bought ship"
         );
         let left: Vec<Entity> = parked_hulls(world, station)
             .into_iter()
@@ -1013,35 +1055,43 @@ mod smoke {
                 world.get::<Name>(*hull).map(Name::as_str) == Some(before.flown.as_str())
             })
             .collect();
+        let [old] = left[..] else {
+            panic!(
+                "shipyard sandbox: the old ship parks once, as '{}': {left:?}",
+                before.flown
+            );
+        };
         assert_eq!(
-            left.len(),
-            1,
-            "shipyard sandbox: the hull bought parks once, as '{}'",
-            before.flown
-        );
-        assert_eq!(
-            world.get::<ParkedHullType>(left[0]),
+            world.get::<ParkedHullType>(old),
             Some(&ParkedHullType::Owned),
-            "shipyard sandbox: the hull bought parks as the player's own"
+            "shipyard sandbox: the old ship parks as the player's own"
         );
         assert!(
-            world.get::<OwnedShipMarker>(left[0]).is_some(),
-            "shipyard sandbox: the hull bought is the player's own"
+            world.get::<OwnedShipMarker>(old).is_some() && world.get::<DockedShip>(old).is_some(),
+            "shipyard sandbox: the old ship is the player's own, docked"
+        );
+        let hold = world
+            .get::<ShipInventory>(old)
+            .expect("shipyard sandbox: the old ship has a hold");
+        assert!(
+            hold.stacks()
+                .any(|(item, count)| item.as_str() == HELD_ITEM && count >= HELD_COUNT),
+            "shipyard sandbox: the old ship keeps its hold"
         );
         info!(
-            "shipyard sandbox: PASS boarded '{}' for 0 cr ({} cr before and after); '{}' parked, \
-             owned",
+            "shipyard sandbox: PASS switched to '{}' for 0 cr ({} cr before and after); '{}' \
+             parked, owned, docked, with its hold",
             before.name, before.player_cr, before.flown
         );
     }
 
-    /// Assert the owned hull's row is laid out, and what the station's sale
+    /// Assert the owned ship's row is laid out, and what the station's sale
     /// rows allow: with hulls still for sale, the owned row sits above every
     /// For sale row (the offers list at the table's end); with none left, as
     /// at a two-port station whose one sale hull the fixture bought, no For
     /// sale row shows. Only the first branch proves the order.
     fn assert_owned_above_sale(world: &mut World) {
-        let owned = ship_row(world, owned_hull(world));
+        let owned = ship_row(world, owned_pick(world));
         let owned_rect =
             ui_node_rect(world, &owned).expect("shipyard sandbox: the owned row is laid out");
         let station = chosen_station(world).expect("shipyard sandbox: the station stands");
@@ -1065,23 +1115,26 @@ mod smoke {
         info!("PASS {owned} lists above {} For sale rows", sales.len());
     }
 
-    /// Open the Ships tab with the first owned hull picked, scroll its row
-    /// into view, check it lists above the For sale rows, then shoot `shot`.
+    /// Open the Ships tab with the owned ship `pick` names picked, scroll
+    /// its row into view, check it lists above the For sale rows and shows
+    /// Switch, then shoot `shot`.
     fn shoot_the_owned_row(
         script: AutopilotPlugin<GameStates>,
         label: &str,
+        pick: fn(&World) -> Entity,
         shot: &'static str,
     ) -> AutopilotPlugin<GameStates> {
         script
             .step(format!(
-                "shipyard sandbox: pick the owned hull on the Ships tab ({label})"
+                "shipyard sandbox: pick the owned ship on the Ships tab ({label})"
             ))
-            .on_enter(|world: &mut World| {
-                let hull = owned_hull(world);
-                world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(hull));
+            .on_enter(move |world: &mut World| {
+                let ship = pick(world);
+                world.insert_resource(OwnedPick(ship));
+                world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(ship));
                 *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Ships;
             })
-            .until(Arc::new(owned_hull_picked))
+            .until(Arc::new(owned_ship_picked))
             .deadline(SHOT_SECS)
             .add()
             .step(format!("shipyard sandbox: settle the Ships tab ({label})"))
@@ -1094,11 +1147,11 @@ mod smoke {
             ))
             .each(|world, _, frame| {
                 keep_hovering_named(TABLE_PANEL)(world);
-                if frame % 2 == 1 && !board_in_view(world) {
+                if frame % 2 == 1 && !switch_in_view(world) {
                     scroll_lines(-1.0)(world);
                 }
             })
-            .until(Arc::new(board_in_view))
+            .until(Arc::new(switch_in_view))
             .deadline(SHOT_SECS)
             .add()
             .step(format!("shipyard sandbox: settle the scroll ({label})"))
@@ -1124,7 +1177,8 @@ mod smoke {
 
     /// The buy charged the full price, the station holds one hull for sale
     /// per port but [`STATION_PORT_SURPLUS`], less the one bought, each
-    /// undocked at its spot, and the old ship docked, owned, with its hold.
+    /// undocked at its spot, the bought hull flies in the fleet as the
+    /// player's own, and the player still flies its ship with its hold.
     fn assert_the_shipyard(world: &mut World) {
         let player = the_player(world).expect("shipyard sandbox: one player ship");
         let station = chosen_station(world).expect("shipyard sandbox: the station stands");
@@ -1166,31 +1220,45 @@ mod smoke {
         );
         assert!(
             hulls_in_place(world, station),
-            "shipyard sandbox: every owned ship is docked and no hull for sale is"
+            "shipyard sandbox: no hull for sale is docked"
         );
-        let old: Vec<Entity> = parked
-            .iter()
-            .copied()
-            .filter(|hull| world.get::<OwnedShipMarker>(*hull).is_some())
-            .collect();
-        assert_eq!(old.len(), 1, "shipyard sandbox: one old ship parked");
+        assert!(
+            parked
+                .iter()
+                .all(|hull| world.get::<OwnedShipMarker>(*hull).is_none()),
+            "shipyard sandbox: a buy parks no ship of the player's"
+        );
+        let sandbox = world.resource::<Sandbox>();
+        let (bought, flown) = (
+            sandbox
+                .bought
+                .expect("shipyard sandbox: the bought hull joined"),
+            sandbox.flown.clone(),
+        );
+        assert!(
+            world.get::<PlayerFleetMarker>(bought).is_some()
+                && world.get::<OwnedShipMarker>(bought).is_some()
+                && world.get::<HireContract>(bought).is_none(),
+            "shipyard sandbox: the bought hull is a fleet ship of the player's own"
+        );
         assert_eq!(
-            world.get::<ParkedHullType>(old[0]),
-            Some(&ParkedHullType::Owned),
-            "shipyard sandbox: the old ship is listed as the player's own"
+            world.get::<Name>(player).map(ToString::to_string),
+            flown,
+            "shipyard sandbox: the player stays in the ship it flies"
         );
         let hold = world
-            .get::<ShipInventory>(old[0])
-            .expect("shipyard sandbox: the old ship has a hold");
+            .get::<ShipInventory>(player)
+            .expect("shipyard sandbox: the player has a hold");
         assert!(
             hold.stacks()
                 .any(|(item, count)| item.as_str() == HELD_ITEM && count >= HELD_COUNT),
-            "shipyard sandbox: the old ship keeps the hold"
+            "shipyard sandbox: the player keeps its hold"
         );
         info!(
-            "shipyard sandbox: PASS {ports} ports, {} for sale at their spots, the old ship \
-             docked",
+            "shipyard sandbox: PASS {ports} ports, {} for sale at their spots, the bought hull in \
+             the fleet, the player still in '{}'",
             sales.len(),
+            flown.unwrap_or_default()
         );
     }
 
@@ -1198,7 +1266,7 @@ mod smoke {
     /// diagnostics up is shot.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let script = AutopilotPlugin::<GameStates>::new()
-            .step("shipyard sandbox: dock, buy a hull at its spot and dock it")
+            .step("shipyard sandbox: dock, buy a hull at its spot and dock it beside")
             .until(Arc::new(ready))
             .diagnose(|world| format!("{:?}", world.get_resource::<Sandbox>()))
             .deadline(SETUP_SECS)
@@ -1286,15 +1354,16 @@ mod smoke {
             .until(shot_written(SHIP_AFTER_INFO_SHOT))
             .deadline(SHOT_SECS)
             .add();
-        let script = shoot_the_owned_row(script, "before the board", BOARD_BEFORE_SHOT)
-            .step("shipyard sandbox: board the old ship")
-            .on_enter(board_the_old_ship)
-            .until(Arc::new(boarded))
-            .deadline(SETUP_SECS)
-            .add()
-            .step("shipyard sandbox: check the board")
-            .on_enter(assert_the_board)
-            .add();
-        shoot_the_owned_row(script, "after the board", BOARD_AFTER_SHOT)
+        let script =
+            shoot_the_owned_row(script, "before the Switch", bought_ship, SWITCH_BEFORE_SHOT)
+                .step("shipyard sandbox: switch to the bought ship")
+                .on_enter(switch_to_the_bought_ship)
+                .until(Arc::new(switched))
+                .deadline(SETUP_SECS)
+                .add()
+                .step("shipyard sandbox: check the Switch")
+                .on_enter(assert_the_switch)
+                .add();
+        shoot_the_owned_row(script, "after the Switch", owned_hull, SWITCH_AFTER_SHOT)
     }
 }

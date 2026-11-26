@@ -28,9 +28,7 @@
 //! `order` is explicit and spaced by ten, so a lesson can be slipped between
 //! two others (or by a mod) without renumbering the file.
 
-use nova_training::prelude::{
-    Lesson, LessonCategory, LessonCue, LessonMedia, LessonSignalType, TUTORIAL_SCENARIO_ID,
-};
+use nova_training::prelude::{Lesson, LessonCategory, LessonMedia, TUTORIAL_SCENARIO_ID};
 
 use super::scenarios::drills::{
     DRILL_AUTOPILOT_ID, DRILL_GUNNERY_ID, DRILL_MOMENTUM_ID, DRILL_STOP_ID,
@@ -119,15 +117,13 @@ fn lesson(
         wiki_path: wiki_path.to_string(),
         practice: practice.map(str::to_string),
         proven_by: proven_by.iter().map(|id| (*id).to_string()).collect(),
-        cue: None,
         field_notes: field_notes.iter().map(|n| (*n).to_string()).collect(),
     }
 }
 
-/// One open-world lesson: a [`lesson`] the game cues in play. It shows the
-/// first time `shown_on` fires in a run and completes on `done_on` (see
-/// [`LessonCue`]). It has no practice range and no proving scenario: the
-/// open world is where it is practised and proven.
+/// One open-world lesson: a [`lesson`] in the Open World category, read in
+/// the handbook only. It has no practice range and no proving scenario: no
+/// focused range stages the open world's verbs.
 #[expect(
     clippy::too_many_arguments,
     reason = "one argument per authored field, the same table as `lesson`"
@@ -140,31 +136,25 @@ fn world_lesson(
     body: &str,
     actions: &[&str],
     wiki_path: &str,
-    (shown_on, done_on): (LessonSignalType, LessonSignalType),
     field_notes: &[&str],
 ) -> Lesson {
-    Lesson {
-        cue: Some(LessonCue { shown_on, done_on }),
-        ..lesson(
-            id,
-            LessonCategory::OpenWorld,
-            order,
-            title,
-            media,
-            body,
-            actions,
-            wiki_path,
-            None,
-            &[],
-            field_notes,
-        )
-    }
+    lesson(
+        id,
+        LessonCategory::OpenWorld,
+        order,
+        title,
+        media,
+        body,
+        actions,
+        wiki_path,
+        None,
+        &[],
+        field_notes,
+    )
 }
 
-/// The base game's open-world lessons: one per verb the open world adds,
-/// each cued the first time the player meets it.
+/// The base game's open-world lessons: one per verb the open world adds.
 fn open_world_lessons() -> Vec<Lesson> {
-    use LessonSignalType::*;
     vec![
         world_lesson(
             "world_dock_station",
@@ -179,7 +169,6 @@ fn open_world_lessons() -> Vec<Lesson> {
              holds it. Every station keeps one port free for you. Press DOCK when the chip lights.",
             &["radar_hold", "dock"],
             "wiki/sections/docking#who-lets-you-dock",
-            (StationLocked, StationDocked),
             &["Every station keeps one docking port free for you."],
         ),
         world_lesson(
@@ -195,7 +184,6 @@ fn open_world_lessons() -> Vec<Lesson> {
              read its reward and its mark, then press Accept. It moves to Your jobs.",
             &["interface_toggle", "interface_next_tab"],
             "wiki/interface#jobs",
-            (JobBoardDocked, JobAccepted),
             &["Docked at a station, take a job from the Jobs pane."],
         ),
         world_lesson(
@@ -210,7 +198,6 @@ fn open_world_lessons() -> Vec<Lesson> {
              fly there. In flight, a gold chip marks where the job sends you.",
             &["map_goto"],
             "wiki/interface#jobs",
-            (JobAccepted, JobDone),
             &["Show on Map opens the chart on a held job's mark."],
         ),
         world_lesson(
@@ -225,7 +212,6 @@ fn open_world_lessons() -> Vec<Lesson> {
              HAND IN HERE. Press Hand in to take the reward.",
             &["dock", "interface_toggle"],
             "wiki/interface#jobs",
-            (JobDone, JobHandedIn),
             &["A done job pays when you hand it in where it was posted."],
         ),
         world_lesson(
@@ -240,7 +226,6 @@ fn open_world_lessons() -> Vec<Lesson> {
              shows Hand in. Press it from anywhere to take its reward.",
             &["interface_toggle"],
             "wiki/interface#jobs",
-            (GoalStepMet, GoalStepHandedIn),
             &["A met goal step pays from anywhere: press Hand in in the Jobs pane."],
         ),
         world_lesson(
@@ -252,12 +237,11 @@ fn open_world_lessons() -> Vec<Lesson> {
                 "the Ships pane docked at a station: the station's ships for sale and for hire \
                  at the end of the table, one picked with its Hire and Buy",
             ),
-            "Docked at a station, the Ships pane lists its ships for sale and for hire after \
-             your own. Buy a ship to fly it. Buy or Hire a worker to add it to your fleet. The \
-             Stations pane sells the station itself.",
+            "Docked at a station, the Ships pane lists its ships for sale and for hire. Buy or \
+             Hire one to add it to your fleet. Switch flies an owned ship docked to you or at \
+             your station. The Stations pane sells the station.",
             &["interface_toggle", "interface_next_tab"],
             "wiki/interface#ships",
-            (ShipsOpened, StationDeal),
             &["Stations sell ships and workers in the Ships pane, and themselves in the Stations pane."],
         ),
         world_lesson(
@@ -273,7 +257,6 @@ fn open_world_lessons() -> Vec<Lesson> {
              Production runs one recipe. In the Ships pane, Repeat keeps a ship on its run.",
             &["interface_toggle"],
             "wiki/interface#stations",
-            (StationOwned, StationBooksChanged),
             &["Run a station you own from the Stations pane, from anywhere."],
         ),
         world_lesson(
@@ -289,7 +272,6 @@ fn open_world_lessons() -> Vec<Lesson> {
              Assign puts a ship on a station's run. A hired ship has Repeat and Dismiss.",
             &["interface_toggle"],
             "wiki/interface#ships",
-            (FleetJoined, FleetOrdered),
             &["Give your fleet orders in the Ships pane."],
         ),
         world_lesson(
@@ -307,7 +289,6 @@ fn open_world_lessons() -> Vec<Lesson> {
              Rival civilizations fight each other.",
             &["interface_toggle"],
             "wiki/interface#the-map",
-            (StanceDropped, StanceRaised),
             &["Jobs handed in at a civilization's stations raise its stance."],
         ),
         world_lesson(
@@ -324,7 +305,6 @@ fn open_world_lessons() -> Vec<Lesson> {
              fee.",
             &["interface_toggle"],
             "wiki/interface#the-ship",
-            (Stranded, RescueCalled),
             &["Stranded? Call SOS in the Ship pane and a station rebuilds you."],
         ),
         world_lesson(
@@ -341,7 +321,6 @@ fn open_world_lessons() -> Vec<Lesson> {
              recipes need a dock.",
             &["interface_toggle", "interface_next_tab"],
             "wiki/interface#crafting",
-            (InventoryOpened, CraftStarted),
             &["Craft in the Inventory pane turns your hold into ammunition."],
         ),
         world_lesson(
@@ -357,7 +336,6 @@ fn open_world_lessons() -> Vec<Lesson> {
              then cuts its sections into parts one at a time while you fly.",
             &["dock", "interface_toggle"],
             "wiki/interface#stripping-a-wreck",
-            (WreckDocked, StripStarted),
             &["Strip a docked wreck in the Inventory pane to cut it into parts."],
         ),
     ]

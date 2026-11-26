@@ -21,6 +21,8 @@
 //!   opens the Inventory pane while docked there.
 //! - Ships: how many work and idle; Show in Ships opens the Ships pane with
 //!   the station picked.
+//! - Jobs, docked there: how many jobs its board offers; Show in Jobs opens
+//!   the Jobs pane.
 //!
 //! The docked station the player does not own shows its civilization and
 //! services, Buy station while a civilization sells it, and Open in: its
@@ -69,7 +71,7 @@ pub mod prelude {
         detail::{
             STATIONS_CREDITS, STATIONS_IN, STATIONS_MAKE, STATIONS_OPEN_FOR_HIRE,
             STATIONS_OPEN_JOBS, STATIONS_OPEN_MARKET, STATIONS_OPEN_YOURS, STATIONS_OUT,
-            STATIONS_SHOW_INVENTORY, STATIONS_SHOW_SHIPS,
+            STATIONS_SHOW_INVENTORY, STATIONS_SHOW_JOBS, STATIONS_SHOW_SHIPS,
         },
         view::StationPickType,
         StationsRuntime, STATIONS_DETAIL, STATIONS_PANE, STATIONS_ROW_PREFIX,

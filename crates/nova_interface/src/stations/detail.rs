@@ -30,6 +30,8 @@ pub const STATIONS_MAKE: &str = "StationsMake";
 pub const STATIONS_SHOW_INVENTORY: &str = "StationsShowInventory";
 /// The name of the Ships block's Show in Ships.
 pub const STATIONS_SHOW_SHIPS: &str = "StationsShowShips";
+/// The name of the Jobs block's Show in Jobs.
+pub const STATIONS_SHOW_JOBS: &str = "StationsShowJobs";
 /// The name of the Open in Market row's verb.
 pub const STATIONS_OPEN_MARKET: &str = "StationsOpenMarket";
 /// The name of the Open in Jobs here row's verb.
@@ -117,7 +119,7 @@ fn open_pane(pane: InterfacePaneType) -> impl FnMut(On<Activate>, ResMut<Interfa
 }
 
 /// An owned station's hub: the head, the stats, then Credits, Production,
-/// Inventory and Ships.
+/// Inventory, Ships and, docked there, Jobs.
 fn spawn_owned(
     panel: &mut ChildSpawnerCommands,
     view: &OwnedView,
@@ -163,6 +165,29 @@ fn spawn_owned(
     spawn_production(panel, view, icons);
     spawn_inventory(panel, view, icons);
     spawn_ships(panel, view);
+    if let Some(jobs) = view.jobs {
+        spawn_jobs(panel, jobs);
+    }
+}
+
+/// Jobs: how many jobs the docked board offers, and Show in Jobs.
+fn spawn_jobs(panel: &mut ChildSpawnerCommands, jobs: usize) {
+    panel.spawn(block()).with_children(|block| {
+        spawn_block_header(block, "Jobs", jobs.to_string(), |slot| {
+            let gate = if jobs == 0 {
+                VerbGate::Disabled
+            } else {
+                VerbGate::Ready
+            };
+            gated_verb(
+                slot,
+                STATIONS_SHOW_JOBS.to_string(),
+                ButtonSpec::row("Show in Jobs"),
+                gate,
+            )
+            .observe(open_pane(InterfacePaneType::Jobs));
+        });
+    });
 }
 
 /// Credits: both balances in the head, the amount row, In and Out.

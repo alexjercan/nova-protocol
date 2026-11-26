@@ -15,9 +15,12 @@
 //!   assignment and flies with the player under a [`HireContract`], one
 //!   shift at a time.
 //!
-//! Either deal raises a [`WorkerJoinRequest`]: the scenario crate makes the
+//! Either deal raises a [`FleetJoinRequest`]: the scenario crate makes the
 //! worker the player's escort where it stands, following the player, under
-//! its own id and name.
+//! its own id and name. A hull for sale bought at the same station joins
+//! the same way ([`plan_hull_buy`]): a ship is got by joining the fleet,
+//! and the player flies another ship only by a Switch
+//! ([`ShipSwitchRequest`]).
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{GeneratedBodyId, Meters};
@@ -54,24 +57,26 @@ pub fn fleet_side_label(side: Vec3) -> &'static str {
 /// The offers, the prices, the plan and the join request.
 pub mod prelude {
     pub use super::{
-        fleet_side_label, plan_worker_deal, worker_hire_fee_cr, worker_hull_cr,
+        fleet_side_label, plan_worker_deal, worker_hire_fee_cr, worker_hull_cr, FleetJoinRequest,
         StationWorkersOnOffer, WorkerDealPartner, WorkerDealPlan, WorkerDealRefusalType,
-        WorkerDealType, WorkerJoinRequest, FLEET_SIDES, OFFER_REACH,
+        WorkerDealType, FLEET_SIDES, OFFER_REACH,
     };
 }
 
-/// Asks to take the worker `worker` of the station `station` into the fleet
-/// of the ship `entity`, on side `side`: bought with no `contract`, hired
-/// under `contract`. Raised by a Ships pane deal after the deal rule moved
-/// the credits; the scenario crate observes it.
+/// Asks to take the ship `ship` of the station `station` into the fleet of
+/// the ship `entity`, on side `side`: bought with no `contract`, hired
+/// under `contract`. The ship is one of the station's workers, or one of
+/// its hulls for sale ([`ParkedHullType::Sale`]), which only a buy takes.
+/// Raised by a Ships pane Buy or Hire after the deal rule moved the
+/// credits; the scenario crate observes it.
 #[derive(EntityEvent, Clone, Debug)]
-pub struct WorkerJoinRequest {
+pub struct FleetJoinRequest {
     /// The ship root the escort follows.
     pub entity: Entity,
-    /// The station root the worker works for.
+    /// The station root the ship works for or is parked at.
     pub station: Entity,
-    /// The worker's ship root.
-    pub worker: Entity,
+    /// The joining ship's root.
+    pub ship: Entity,
     /// The fleet slot the escort takes, one of [`FLEET_SIDES`].
     pub side: Vec3,
     /// The hire's first shift, or `None` for a buy: the escort is then the

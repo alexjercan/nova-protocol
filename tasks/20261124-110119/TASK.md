@@ -140,3 +140,8 @@ Open limits:
   sense". The lesson cue card (`crates/nova_menu/src/lesson_cue/card.rs`)
   leaves gameplay, in flight and over the interface. Delivered in the
   hint-removal lane; what remains of open-world lessons is decided there.
+- Delivered 2026-11-26: the card, its detectors, the cue queue, the
+  `cue` field with `LessonCue` and `LessonSignalType`, `LESSON_CUE_Z` and
+  both lesson examples are deleted. The twelve Open World lessons stay in
+  the handbook, read only: no practice range and no `proven_by`, so
+  nothing completes them. The frames above show the removed card.

@@ -15,8 +15,11 @@
     reason = "each example uses part of the shared staging, and an include compiles it per example"
 )]
 
-use avian3d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
-use bevy::prelude::*;
+use avian3d::prelude::{
+    AngularVelocity, Collider, ColliderOf, ColliderTransform, LinearVelocity, Position,
+    RigidBodyColliders, Rotation, Sensor, SpatialQuery, SpatialQueryFilter,
+};
+use bevy::{ecs::system::SystemState, prelude::*};
 use nova_protocol::prelude::*;
 use nova_world::prelude::{desired_sectors, SectorRoot, WorldClock, WorldConfig};
 
@@ -406,6 +409,15 @@ pub fn free_ports(world: &mut World, root: Entity) -> Vec<Entity> {
     ports
 }
 
+/// The free port `station` keeps for the player ([`StationKeptPort`]), if
+/// it has one.
+pub fn kept_port(world: &mut World, station: Entity) -> Option<Entity> {
+    let kept = world.get::<StationKeptPort>(station)?.0.clone();
+    free_ports(world, station)
+        .into_iter()
+        .find(|port| world.get::<EntityId>(*port).is_some_and(|id| id.0 == kept))
+}
+
 /// The free port of `target` that faces most squarely away from its root, so
 /// a berth sets the ship outside the hull. The lowest port can face into the
 /// station, where a berth crushes both hulls.
@@ -435,10 +447,111 @@ pub fn outward_port(world: &mut World, target: Entity) -> Option<Entity> {
 ///
 /// On a target or a ship with no free docking port.
 pub fn berth(world: &mut World, ship: Entity, target: Entity) -> bool {
-    let (Some(target_port), Some(own_port)) = (
-        outward_port(world, target),
-        free_ports(world, ship).into_iter().next(),
-    ) else {
+    let target_port = outward_port(world, target);
+    berth_at(world, ship, target, target_port)
+}
+
+/// [`berth_and_dock`] at the free port of `target` whose berth sets `ship`
+/// clear of every other body, the port that faces most squarely away from
+/// `target`'s root first. A berth is a teleport: at a port beside a docked
+/// hull a wide hull lands inside it and the contact breaks both docks. A
+/// station's kept port is left out for a ship that is not the player's, as
+/// the station refuses it there. Call it each frame until the dock takes.
+///
+/// # Panics
+///
+/// On a ship with no free docking port, or when every free port's berth
+/// meets another body.
+pub fn berth_and_dock_clear(world: &mut World, ship: Entity, target: Entity) {
+    let own_port = free_ports(world, ship)
+        .into_iter()
+        .next()
+        .expect("open world stage: the ship has a free docking port");
+    let position = world.get::<Position>(target).expect("a target stands").0;
+    let rotation = world.get::<Rotation>(target).expect("a target stands").0;
+    let (own_at, own_rot) = local_pose(world, own_port, ship);
+    let kept = world
+        .get::<StationKeptPort>(target)
+        .filter(|_| world.get::<PlayerSpaceshipMarker>(ship).is_none())
+        .map(|kept| kept.0.clone());
+    let mut ports: Vec<(Entity, f32)> = free_ports(world, target)
+        .into_iter()
+        .filter(|port| {
+            kept.is_none() || world.get::<EntityId>(*port).map(|id| &id.0) != kept.as_ref()
+        })
+        .map(|port| {
+            let (at, turn) = local_pose(world, port, target);
+            (port, (turn * Vec3::NEG_Z).dot(at.normalize_or_zero()))
+        })
+        .collect();
+    ports.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let shapes: Vec<(Entity, Collider, Vec3, Quat)> = world
+        .get::<RigidBodyColliders>(ship)
+        .into_iter()
+        .flat_map(|colliders| colliders.iter())
+        .filter(|collider| world.get::<Sensor>(*collider).is_none())
+        .filter_map(|collider| {
+            let shape = world.get::<Collider>(collider)?.clone();
+            let local = world.get::<ColliderTransform>(collider)?;
+            Some((collider, shape, local.translation, local.rotation))
+        })
+        .collect();
+    let excluded: Vec<Entity> = shapes
+        .iter()
+        .map(|(collider, ..)| *collider)
+        .chain(
+            world
+                .get::<RigidBodyColliders>(target)
+                .into_iter()
+                .flat_map(|colliders| colliders.iter()),
+        )
+        .collect();
+    let berths: Vec<(Entity, Vec3, Quat)> = ports
+        .iter()
+        .map(|(port, _)| {
+            let (port_at, port_rot) = local_pose(world, *port, target);
+            let (at, turn) =
+                parked_hull_pose((position, rotation), (port_at, port_rot), (own_at, own_rot));
+            (*port, at, turn)
+        })
+        .collect();
+    let mut state = SystemState::<SpatialQuery>::new(world);
+    let query = state
+        .get(world)
+        .expect("open world stage: the spatial query is readable");
+    let filter = SpatialQueryFilter::default().with_excluded_entities(excluded);
+    let mut refused = Vec::new();
+    let mut clear = None;
+    for (port, at, turn) in berths {
+        let hits: Vec<Entity> = shapes
+            .iter()
+            .flat_map(|(_, shape, offset, local)| {
+                query.shape_intersections(shape, at + turn * *offset, turn * *local, &filter)
+            })
+            .filter(|hit| world.get::<Sensor>(*hit).is_none())
+            .map(|hit| world.get::<ColliderOf>(hit).map_or(hit, |of| of.body))
+            .collect();
+        if hits.is_empty() {
+            clear = Some(port);
+            break;
+        }
+        refused.push((port, hits));
+    }
+    let Some(port) = clear else {
+        panic!("open world stage: every free port's berth meets another body: {refused:?}");
+    };
+    berth_at(world, ship, target, Some(port));
+    world.trigger(DockingConnectionRequest {
+        entity: ship,
+        target,
+    });
+}
+
+/// [`berth`] at `target_port` of `target`.
+fn berth_at(world: &mut World, ship: Entity, target: Entity, target_port: Option<Entity>) -> bool {
+    let (Some(target_port), Some(own_port)) =
+        (target_port, free_ports(world, ship).into_iter().next())
+    else {
         panic!("open world stage: the target or the ship has no free docking port");
     };
     let position = world.get::<Position>(target).expect("a target stands").0;
@@ -470,11 +583,16 @@ pub fn berth(world: &mut World, ship: Entity, target: Entity) -> bool {
         AngularVelocity(spin),
     ));
     // Left on the spawn heading, the rig turns the hull back through the
-    // station the moment it undocks.
-    let rigs: Vec<Entity> = world
-        .query_filtered::<Entity, With<PointRotationOutput>>()
-        .iter(world)
-        .collect();
+    // station the moment it undocks. The rig is the player's: another
+    // ship's berth leaves it.
+    let rigs: Vec<Entity> = if world.get::<PlayerSpaceshipMarker>(ship).is_some() {
+        world
+            .query_filtered::<Entity, With<PointRotationOutput>>()
+            .iter(world)
+            .collect()
+    } else {
+        Vec::new()
+    };
     for rig in rigs {
         world.entity_mut(rig).insert((
             PointRotation {
@@ -531,6 +649,10 @@ pub struct StationDock {
     pub phase: StationDockPhaseType,
     /// The chosen station.
     pub station: Option<ChosenStation>,
+    /// Berth the player at the station's kept port when it is free, as a
+    /// new game starts docked at it, so the other ports stay free for an AI
+    /// ship. Off, the player takes the outward port.
+    pub kept_berth: bool,
 }
 
 /// How far from the station the player parks before the berth.
@@ -615,7 +737,16 @@ pub fn advance_station_dock(
                 dock.phase = StationDockPhaseType::Docked;
                 Some((player, station))
             } else {
-                berth_and_dock(world, player, station);
+                match dock.kept_berth.then(|| kept_port(world, station)).flatten() {
+                    Some(port) => {
+                        berth_at(world, player, station, Some(port));
+                        world.trigger(DockingConnectionRequest {
+                            entity: player,
+                            target: station,
+                        });
+                    }
+                    None => berth_and_dock(world, player, station),
+                }
                 None
             }
         }

@@ -1,7 +1,7 @@
 //! system_station_buy: a station holds its hulls for sale at sale spots
-//! beside it, a buy hands the player one of them at its spot at its full
-//! price and leaves the old ship docked as the player's own, and a free
-//! board hands the old ship back.
+//! beside it, a buy takes one into the player's fleet at its full price
+//! while the player stays in its ship, and a free Switch at the station
+//! moves the player between the ships it owns there.
 //!
 //! Boots the shipped app (via [`editor_app`]), starts New Game on a pinned
 //! seed the way the Create World modal does, and lets the window stream in
@@ -17,24 +17,30 @@
 //!
 //! THE HOLD AND BOTH BALANCES ARE DISCLOSED FIXTURE STATE: once docked, the
 //! hold is set to two section panels, and the player and the station each
-//! hold 1,000,000 cr, so every hull is affordable. The buy and the board go
-//! through the Ships pane's Buy and Board buttons, the code path a player
-//! clicks; the walk picks the hull's row through `ShipsRuntime::picked`. The buy leaves the player undocked in the bought hull at its spot.
-//! Between the buy and the board the player jumps away until the station's
-//! cell retires, and jumps back until it thaws. Then the
+//! hold 1,000,000 cr, so every hull is affordable. The buy and both
+//! Switches go through the Ships pane's Buy and Switch buttons, the code
+//! path a player clicks; the walk picks the ship's row through
+//! `ShipsRuntime::picked`. THE BOUGHT SHIP'S BERTH IS ALSO FIXTURE STATE:
+//! after the buy the walk puts the bought fleet ship on a berth at a free
+//! port until it docks, as a fleet Dock order at an owned station would.
+//! The first Switch moves the player into it and parks the old ship. Then
+//! the player undocks and jumps away until the station's cell retires, and
+//! jumps back until it thaws, docks, and Switches back into the old ship.
+//! Then the
 //! player leaves to the main menu, the leave save is read back off disk
 //! through [`open_world`], and the world is loaded again in this process
 //! through the Load screen.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a station holds its hulls for sale at sale spots` | the station holds one hull for sale per docking port but two, each undocked at its own sale spot in the station's frame and inert: no driver, Neutral, not lootable; every port stays free |
-//! | 2 | `outcome: a buy hands the player the hull at its spot and leaves the old one docked` | the player's design is the bought hull's, every section live, its hold empty, undocked within a cell of the hull's spot; the old ship is parked as the player's own (`Owned`, `OwnedShipMarker`), docked, with its design and the hold it had; the player paid the full price and the station took it, both as `ShipBuy`; `OnShipBought` fired once; storage did not change and nothing was stored |
-//! | 3 | `outcome: the retired record holds the parked hulls` | the cell is not live and the station's record lists every parked hull by name and listing, each hull for sale at its spot, the old ship with its sections and its hold |
-//! | 4 | `outcome: the thawed station parks the same hulls` | the thawed station lists the same hulls in the same order, each hull for sale undocked at the same spot, the owned one docked, only the owned ones the player's, the old ship with its hold |
-//! | 5 | `outcome: a board hands the player the old ship back for free` | the Ships pane lists the old ship's row once, and its detail shows Board; after the board the player's design and hold are the old ship's, docked with the station through a new connection, the hull it flew is parked as the player's own, neither balance moved and no buy was reported |
-//! | 6 | `outcome: the leave save holds the player's hull and the parked hulls` | the saved player carries the old ship's sections and none the bought hull adds; the saved station lists the same parked hulls, each hull for sale at its spot |
-//! | 7 | `outcome: a loaded world gives back the player's hull and the parked hulls` | after Load the player's live sections and hold are the old ship's, and the station lists the same parked hulls, each hull for sale at its spot |
+//! | 1 | `outcome: a station holds its hulls for sale at sale spots` | the station holds one hull for sale per docking port but two, each undocked at its own sale spot in the station's frame and inert: no driver, Neutral, not lootable |
+//! | 2 | `outcome: a buy adds the hull to the fleet and the player stays in its ship` | a fleet ship of the player's own (`PlayerFleetMarker`, `OwnedShipMarker`, no contract) carries the bought hull's name and design within a cell of its spot; the player's design, hold and dock did not change; no ship of the player's is parked; the player paid the full price and the station took it, both as `ShipBuy`; `OnShipBought` fired once; storage did not change and nothing was stored |
+//! | 3 | `outcome: a switch at the station hands the player the docked fleet ship` | the Ships pane lists the bought ship's row once, and its detail shows Switch; after the Switch the player's design and hold are the bought ship's, docked with the station through a new connection, the bought ship left the fleet, the old ship is parked as the player's own (`Owned`, `OwnedShipMarker`), docked, with its design and hold, neither balance moved and no buy was reported |
+//! | 4 | `outcome: the retired record holds the parked hulls` | the cell is not live and the station's record lists every parked hull by name and listing, each hull for sale at its spot, the old ship with its sections and its hold |
+//! | 5 | `outcome: the thawed station parks the same hulls` | the thawed station lists the same hulls in the same order, each hull for sale undocked at the same spot, the owned one docked, only the owned ones the player's, the old ship with its hold |
+//! | 6 | `outcome: a switch hands the player the parked old ship back for free` | the Ships pane lists the old ship's row once, with Switch; after the Switch the player's design and hold are the old ship's, docked through a new connection, the bought hull is parked as the player's own, neither balance moved and no buy was reported |
+//! | 7 | `outcome: the leave save holds the player's hull and the parked hulls` | the saved player carries the old ship's sections and none the bought hull adds; the saved station lists the same parked hulls, each hull for sale at its spot |
+//! | 8 | `outcome: a loaded world gives back the player's hull and the parked hulls` | after Load the player's live sections and hold are the old ship's, and the station lists the same parked hulls, each hull for sale at its spot |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -45,9 +51,10 @@
 //! ```
 //! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the hulls for sale at
 //! their spots as `station-buy-parked.png`, the Ships pane with the hull for
-//! sale picked as `station-buy-offer.png`, the bought hull at its spot as
-//! `station-buy-spot.png` and the old ship's Board detail as
-//! `station-buy-board.png`.
+//! sale picked as `station-buy-offer.png`, the bought ship in the fleet as
+//! `station-buy-joined.png`, the bought ship's Switch detail as
+//! `station-buy-switch.png` and the old ship's as
+//! `station-buy-switch-back.png`.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -57,8 +64,8 @@ use clap::Parser;
 #[command(version = "1.0.0")]
 #[command(
     about = "New Game on a pinned seed: dock at a living generated station that sells hulls, buy \
-             one at its sale spot, retire and thaw the station, board the old ship, then check \
-             both through a save and a Load. Autopilot-only correctness range",
+             one into the fleet, Switch to it, retire and thaw the station, Switch back, then \
+             check both through a save and a Load. Autopilot-only correctness range",
     long_about = None
 )]
 struct Cli;
@@ -123,7 +130,7 @@ mod walk {
         nova_interface::{
             pane::InterfacePaneType,
             ships::prelude::{
-                ShipKeyType, ShipsRuntime, SHIPS_BOARD, SHIPS_BUY, SHIPS_DETAIL, SHIPS_ROW_PREFIX,
+                ShipKeyType, ShipsRuntime, SHIPS_BUY, SHIPS_DETAIL, SHIPS_ROW_PREFIX, SHIPS_SWITCH,
             },
         },
         prelude::*,
@@ -168,8 +175,9 @@ mod walk {
     /// The PNGs the capture path shoots.
     const PARKED_SHOT: &str = "station-buy-parked.png";
     const OFFER_SHOT: &str = "station-buy-offer.png";
-    const SPOT_SHOT: &str = "station-buy-spot.png";
-    const BOARD_SHOT: &str = "station-buy-board.png";
+    const JOINED_SHOT: &str = "station-buy-joined.png";
+    const SWITCH_SHOT: &str = "station-buy-switch.png";
+    const BACK_SHOT: &str = "station-buy-switch-back.png";
 
     /// How far from the station the player parks before the berth.
     const PARK_DISTANCE: Meters = Meters(2_000.0);
@@ -195,18 +203,20 @@ mod walk {
         spot: Option<Vec3>,
     }
 
-    /// What the walk recorded right before a buy or a board.
+    /// What the walk recorded right before a buy or a Switch.
     #[derive(Clone, Debug)]
     struct BeforeBuy {
         player_cr: u32,
         station_cr: u32,
         hold: BTreeMap<String, u32>,
         storage: BTreeMap<String, u32>,
-        /// The hull bought or boarded, and its price: none for a board.
+        /// The hull bought or switched to, its price (none for a Switch),
+        /// name, design and hold.
         hull: Entity,
         price_cr: u32,
         name: String,
         offered: BTreeSet<String>,
+        offered_hold: BTreeMap<String, u32>,
         /// The player's design and name before the buy.
         old: BTreeSet<String>,
         flown: String,
@@ -233,20 +243,24 @@ mod walk {
         ports: usize,
         /// The facts right before the buy.
         buy: Option<BeforeBuy>,
+        /// The bought ship in the fleet.
+        joined: Option<Entity>,
+        /// The facts right before the Switch to the bought ship.
+        switch: Option<BeforeBuy>,
         /// The station's parked hulls as the player left it.
         left: Option<Vec<ParkedView>>,
         /// The entity that wore the station's id before the retire.
         retired: Option<Entity>,
-        /// The facts right before the board.
-        board: Option<BeforeBuy>,
-        /// The station's parked hulls after the board.
+        /// The facts right before the Switch back to the old ship.
+        back: Option<BeforeBuy>,
+        /// The station's parked hulls after the Switch back.
         after: Option<Vec<ParkedView>>,
-        /// The Buy or Board button the next click aims at.
+        /// The Buy or Switch button the next click aims at.
         button: Option<String>,
-        /// The parked hull whose Ships row the walk picks.
+        /// The ship whose Ships row the walk picks.
         aimed: Option<Entity>,
-        /// The Ships table's rows of the old ship, seen before the board.
-        board_rows: Vec<String>,
+        /// The Ships table's rows of the aimed ship, seen before a Switch.
+        rows: Vec<String>,
     }
 
     impl BuyWatch {
@@ -264,10 +278,16 @@ mod walk {
                 .expect("station buy: the facts before the buy are recorded")
         }
 
-        fn board(&self) -> &BeforeBuy {
-            self.board
+        fn switch(&self) -> &BeforeBuy {
+            self.switch
                 .as_ref()
-                .expect("station buy: the facts before the board are recorded")
+                .expect("station buy: the facts before the Switch are recorded")
+        }
+
+        fn back(&self) -> &BeforeBuy {
+            self.back
+                .as_ref()
+                .expect("station buy: the facts before the Switch back are recorded")
         }
     }
 
@@ -557,10 +577,42 @@ mod walk {
         })
     }
 
-    /// The swap reported, the player undocked at the bought hull's spot or,
-    /// for a board, docked through a new connection, and the old hull parked
-    /// and docked with the station.
-    fn swapped(pick: fn(&BuyWatch) -> Option<&BeforeBuy>) -> Arc<Predicate> {
+    /// The player's own fleet ship named `name`, if one flies.
+    fn fleet_ship(world: &World, name: &str) -> Option<Entity> {
+        world
+            .try_query_filtered::<(Entity, &Name), (
+                With<PlayerFleetMarker>,
+                With<OwnedShipMarker>,
+                Without<HireContract>,
+            )>()?
+            .iter(world)
+            .find(|(_, found)| found.as_str() == name)
+            .map(|(entity, _)| entity)
+    }
+
+    /// The buy reported and the bought hull flies in the fleet, while the
+    /// player stays docked in its ship.
+    fn joined() -> Arc<Predicate> {
+        when(|world| {
+            let watch = world.resource::<BuyWatch>();
+            let Some(before) = watch.buy.as_ref() else {
+                return false;
+            };
+            let Some(player) = the_player(world) else {
+                return false;
+            };
+            !watch.named("onshipbought").is_empty()
+                && fleet_ship(world, &before.name).is_some()
+                && world
+                    .get::<DockedShip>(player)
+                    .is_some_and(|docked| docked.connection == before.connection)
+        })
+    }
+
+    /// The Switch `pick` reads: the player flies the target, docked with
+    /// the station through a new connection, and the old ship parked there,
+    /// docked.
+    fn switched(pick: fn(&BuyWatch) -> Option<&BeforeBuy>) -> Arc<Predicate> {
         when(move |world| {
             let watch = world.resource::<BuyWatch>();
             let Some(before) = pick(watch) else {
@@ -569,18 +621,15 @@ mod walk {
             let (Some(player), Some(station)) = (the_player(world), station_root(world)) else {
                 return false;
             };
-            // A board reports no buy, so the buy's report stands for both.
-            let docked = world.get::<DockedShip>(player);
-            let placed = match before.spot {
-                Some(_) => docked.is_none(),
-                None => docked.is_some_and(|docked| docked.connection != before.connection),
-            };
-            !watch.named("onshipbought").is_empty()
-                && live_ids(world, player) == before.offered
-                && placed
-                && parked_hulls(world, station)
-                    .iter()
-                    .any(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Owned))
+            live_ids(world, player) == before.offered
+                && docked_with(world, player, station)
+                && world
+                    .get::<DockedShip>(player)
+                    .is_some_and(|docked| docked.connection != before.connection)
+                && parked_hulls(world, station).iter().any(|hull| {
+                    world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Owned)
+                        && world.get::<Name>(*hull).map(Name::as_str) == Some(&before.flown)
+                })
                 && hulls_in_place(world, station)
         })
     }
@@ -609,10 +658,10 @@ mod walk {
             .resource::<BuyWatch>()
             .button
             .clone()
-            .expect("station buy: a Buy or Board button is aimed at")
+            .expect("station buy: a Buy or Switch button is aimed at")
     }
 
-    /// Whether the aimed Buy or Board button lies inside the Ships detail
+    /// Whether the aimed Buy or Switch button lies inside the Ships detail
     /// panel's box, where a click lands on it.
     fn buy_button_in_view(world: &World) -> bool {
         match (
@@ -626,12 +675,14 @@ mod walk {
         }
     }
 
-    /// The Ships table's rows named for the ship the board aims at.
-    fn board_rows(world: &World) -> Vec<String> {
-        let row = format!(
-            "{SHIPS_ROW_PREFIX}{}",
-            world.resource::<BuyWatch>().board().name
-        );
+    /// The Ships table's rows named for the ship the Switch aims at.
+    fn aimed_rows(world: &World) -> Vec<String> {
+        let watch = world.resource::<BuyWatch>();
+        let name = watch
+            .aimed
+            .and_then(|aimed| world.get::<Name>(aimed))
+            .map_or_else(String::new, ToString::to_string);
+        let row = format!("{SHIPS_ROW_PREFIX}{name}");
         world
             .try_query::<&Name>()
             .map(|mut names| {
@@ -799,9 +850,17 @@ mod walk {
     /// dock takes, as `system_station_round_trip` does.
     fn berth_and_dock(world: &mut World) {
         let player = player(world);
-        if world.get::<DockedShip>(player).is_some() {
+        berth_and_dock_ship(world, player);
+    }
+
+    /// Put `ship` on a clear berth at the station's free port and ask to
+    /// dock, as [`berth_and_dock`] does for the player.
+    fn berth_and_dock_ship(world: &mut World, ship: Entity) {
+        if world.get::<DockedShip>(ship).is_some() {
             return;
         }
+        let player = ship;
+        let is_player = world.get::<PlayerSpaceshipMarker>(ship).is_some();
         let station = station(world);
         let velocity = world
             .get::<LinearVelocity>(station)
@@ -817,12 +876,16 @@ mod walk {
             AngularVelocity(spin),
         ));
         // Point the mouse rig where the berth points the hull. Left on the
-        // spawn heading, it turns the hull off the berth once the buy lets
+        // spawn heading, it turns the hull off the berth once a Switch lets
         // the old dock go, and the new hull finds no port pair to redock.
-        let rigs: Vec<Entity> = world
-            .query_filtered::<Entity, With<PointRotationOutput>>()
-            .iter(world)
-            .collect();
+        let rigs: Vec<Entity> = if is_player {
+            world
+                .query_filtered::<Entity, With<PointRotationOutput>>()
+                .iter(world)
+                .collect()
+        } else {
+            Vec::new()
+        };
         for rig in rigs {
             world.entity_mut(rig).insert((
                 PointRotation {
@@ -932,7 +995,8 @@ mod walk {
 
     /// Claim 1: the station holds one hull for sale per port but
     /// [`STATION_PORT_SURPLUS`], each undocked and inert at its own spot in
-    /// the station's frame, and every port stays free.
+    /// the station's frame, so no hull for sale holds a port. A world ship
+    /// may hold one: traffic docks at its own pace.
     fn assert_the_parked(world: &mut World) {
         let station = station(world);
         let ports = ports_of(world, station).len();
@@ -947,7 +1011,6 @@ mod walk {
             ports - STATION_PORT_SURPLUS,
             "station buy: one hull for sale per port but the surplus"
         );
-        assert_eq!(free, ports, "station buy: every port stays free");
         let station_at = world.get::<Position>(station).expect("a station stands").0;
         let station_turn = world.get::<Rotation>(station).expect("a station stands").0;
         for hull in &parked {
@@ -1011,30 +1074,26 @@ mod walk {
         info!("station buy: {ports} ports, {free} free, for sale {names:?} at spots {spots:?} m");
     }
 
-    /// The facts before buying or boarding the parked hull `hull`, and aim
-    /// the next click at its Buy or Board button.
+    /// The facts before buying the hull for sale `hull` or switching to the
+    /// owned ship `hull`, and aim the next click at its Buy or Switch
+    /// button.
     fn record_before(world: &mut World, hull: Entity) -> BeforeBuy {
         let player = player(world);
         let station = station(world);
-        let view = parked_view(world, hull);
-        let price_cr = match view.terms {
-            ParkedHullType::Sale => {
-                let design = world
-                    .get::<ShipDesignSections>(hull)
-                    .expect("station buy: a parked hull has a design");
-                u32::try_from(hull_price_cr(
-                    world.resource::<GameItems>(),
-                    design.0.iter().map(|section| &section.config.base.build),
-                ))
-                .expect("the price fits")
-            }
-            ParkedHullType::Owned => 0,
-        };
-        let button = if view.terms == ParkedHullType::Owned {
-            SHIPS_BOARD
+        let sale = world.get::<ParkedHullType>(hull) == Some(&ParkedHullType::Sale);
+        let price_cr = if sale {
+            let design = world
+                .get::<ShipDesignSections>(hull)
+                .expect("station buy: a hull for sale has a design");
+            u32::try_from(hull_price_cr(
+                world.resource::<GameItems>(),
+                design.0.iter().map(|section| &section.config.base.build),
+            ))
+            .expect("the price fits")
         } else {
-            SHIPS_BUY
+            0
         };
+        let button = if sale { SHIPS_BUY } else { SHIPS_SWITCH };
         let mut watch = world.resource_mut::<BuyWatch>();
         watch.button = Some(button.to_string());
         watch.aimed = Some(hull);
@@ -1045,14 +1104,18 @@ mod walk {
             storage: storage_map(world, station),
             hull,
             price_cr,
-            name: view.name,
-            offered: view.sections,
+            name: world
+                .get::<Name>(hull)
+                .expect("station buy: the ship is named")
+                .to_string(),
+            offered: design_ids(world, hull),
+            offered_hold: hold_of(world, hull),
             old: design_ids(world, player),
             flown: world
                 .get::<Name>(player)
                 .expect("station buy: the player's ship has a name")
                 .to_string(),
-            spot: view.spot,
+            spot: world.get::<SaleSpot>(hull).map(|spot| spot.0.translation),
             parked: parked_views(world, station),
             connection: world
                 .get::<DockedShip>(player)
@@ -1096,52 +1159,106 @@ mod walk {
         world.resource_mut::<BuyWatch>().buy = Some(before);
     }
 
-    /// Check the swap `before` led to: the player flies the hull bought or
-    /// boarded, undocked from a hull for sale's spot or docked through a new
-    /// connection from an owned hull's port, the hull it flew is parked as
-    /// the player's own with the hold it had, the balances moved by the price
-    /// (none for a board), and one `OnShipBought` report stands, the buy's.
-    /// Returns the station's parked hulls.
-    fn assert_the_swap(world: &World, before: &BeforeBuy, buy: &BeforeBuy) -> Vec<ParkedView> {
+    /// The money and the reports after the buy: both balances moved by the
+    /// price as `ShipBuy` once, one `OnShipBought` stands, the buy's, and
+    /// storage did not change.
+    fn assert_the_money(world: &World, before: &BeforeBuy, buy: &BeforeBuy) {
         let player = player(world);
         let station = station(world);
         let watch = world.resource::<BuyWatch>();
         assert_eq!(
+            storage_map(world, station),
+            before.storage,
+            "station buy: storage did not change"
+        );
+        assert!(
+            watch.named("onstored").is_empty(),
+            "station buy: nothing was stored"
+        );
+        assert_eq!(
+            credits(world, player),
+            before.player_cr - before.price_cr,
+            "station buy: the player paid the full price on a buy and nothing on a Switch"
+        );
+        assert_eq!(
+            credits(world, station),
+            before.station_cr + before.price_cr,
+            "station buy: the station took the full price on a buy and nothing on a Switch"
+        );
+        let causes = watch
+            .named("oncreditschanged")
+            .into_iter()
+            .filter(|data| data["cause"] == "ShipBuy")
+            .count();
+        assert_eq!(
+            causes, 2,
+            "station buy: both balances moved as ShipBuy on the buy, and not on a Switch"
+        );
+        let reports = watch.named("onshipbought");
+        assert_eq!(
+            reports.len(),
+            1,
+            "station buy: one OnShipBought, the buy's; a Switch reports none"
+        );
+        let event = reports[0].clone();
+        assert_eq!(event["hull"], buy.name.as_str());
+        assert_eq!(event["price_cr"], buy.price_cr);
+        assert!(
+            event.get("trade_in_cr").is_none(),
+            "station buy: OnShipBought carries no trade-in"
+        );
+    }
+
+    /// Check the Switch `before` led to: the player flies the target with
+    /// its hold, docked with the station through a new connection, the
+    /// target's root is gone, and the hull the player flew is parked as the
+    /// player's own, docked, with its design and hold, under the name it was
+    /// flown as. Returns the station's parked hulls.
+    fn assert_the_switch_of(world: &World, before: &BeforeBuy, buy: &BeforeBuy) -> Vec<ParkedView> {
+        let player = player(world);
+        let station = station(world);
+        assert_eq!(before.price_cr, 0, "station buy: a Switch is free");
+        assert_eq!(
             design_ids(world, player),
             before.offered,
-            "station buy: the player's design is the bought hull's"
+            "station buy: the player's design is the target's"
         );
         assert_eq!(
             live_ids(world, player),
             before.offered,
-            "station buy: every bought section is live"
+            "station buy: every section of the target is live"
         );
-        assert!(
-            world.get_entity(before.hull).is_err(),
-            "station buy: the bought hull is no longer parked"
-        );
-        let parked = parked_views(world, station);
         assert_eq!(
-            parked.len(),
-            before.parked.len(),
-            "station buy: the station parks as many hulls as before"
+            hold_of(world, player),
+            before.offered_hold,
+            "station buy: the player has the target's hold"
         );
-        let mut want = before.parked.clone();
-        want.retain(|view| view.name != before.name || view.sections != before.offered);
-        let old_ship = parked_hulls(world, station)
-            .into_iter()
-            .find(|hull| !want.iter().any(|view| *view == parked_view(world, *hull)))
-            .expect("station buy: the old ship is parked");
-        let old = parked_view(world, old_ship);
         assert_eq!(
             world.get::<Name>(player).map(Name::as_str),
             Some(before.name.as_str()),
-            "station buy: the player's ship takes the bought hull's name"
+            "station buy: the player's ship takes the target's name"
         );
-        assert_eq!(
-            old.name, before.flown,
-            "station buy: the old ship parks under the name it was flown as"
+        assert!(
+            world.get_entity(before.hull).is_err(),
+            "station buy: the target's root is gone"
         );
+        assert!(
+            docked_with(world, player, station),
+            "station buy: the player docked with the station"
+        );
+        assert_ne!(
+            world
+                .get::<DockedShip>(player)
+                .expect("station buy: the player is docked")
+                .connection,
+            before.connection,
+            "station buy: the player docked through a new connection"
+        );
+        let old_ship = parked_hulls(world, station)
+            .into_iter()
+            .find(|hull| world.get::<Name>(*hull).map(Name::as_str) == Some(&before.flown))
+            .expect("station buy: the old ship is parked");
+        let old = parked_view(world, old_ship);
         assert_eq!(
             old.terms,
             ParkedHullType::Owned,
@@ -1170,116 +1287,138 @@ mod walk {
             ),
             "station buy: the old ship has no driver"
         );
-        assert_eq!(
-            storage_map(world, station),
-            before.storage,
-            "station buy: storage did not change"
-        );
-        assert!(
-            watch.named("onstored").is_empty(),
-            "station buy: nothing was stored"
-        );
-        assert_eq!(
-            credits(world, player),
-            before.player_cr - before.price_cr,
-            "station buy: the player paid the full price, nothing for the old ship"
-        );
-        assert_eq!(
-            credits(world, station),
-            before.station_cr + before.price_cr,
-            "station buy: the station took the full price"
-        );
-        let causes = watch
-            .named("oncreditschanged")
-            .into_iter()
-            .filter(|data| data["cause"] == "ShipBuy")
-            .count();
-        assert_eq!(
-            causes, 2,
-            "station buy: both balances moved as ShipBuy on the buy, and not on the board"
-        );
-        let reports = watch.named("onshipbought");
-        assert_eq!(
-            reports.len(),
-            1,
-            "station buy: one OnShipBought, the buy's; a board reports none"
-        );
-        let event = reports[0].clone();
-        assert_eq!(event["hull"], buy.name.as_str());
-        assert_eq!(event["price_cr"], buy.price_cr);
-        assert!(
-            event.get("trade_in_cr").is_none(),
-            "station buy: OnShipBought carries no trade-in"
-        );
-        if let Some(spot) = before.spot {
-            assert!(
-                world.get::<DockedShip>(player).is_none(),
-                "station buy: the bought hull flies from its spot, undocked"
-            );
-            let station_at = world.get::<Position>(station).expect("a station stands").0;
-            let station_turn = world.get::<Rotation>(station).expect("a station stands").0;
-            let at = world.get::<Position>(player).expect("the player stands").0;
-            let found = station_turn.inverse() * (at - station_at);
-            assert!(
-                found.distance(spot) < 1.0,
-                "station buy: the bought hull stands within a cell of its spot {spot}, found at \
-                 {found}"
-            );
-        } else {
-            assert!(
-                docked_with(world, player, station),
-                "station buy: the player docked with the station"
-            );
-            assert_ne!(
-                world
-                    .get::<DockedShip>(player)
-                    .expect("station buy: the player is docked")
-                    .connection,
-                before.connection,
-                "station buy: the player docked through a new connection"
-            );
-        }
-        parked
+        assert_the_money(world, before, buy);
+        parked_views(world, station)
     }
 
-    /// Claim 2: the buy, which leaves the player undocked at the hull's
-    /// spot.
+    /// Claim 2: the buy adds the hull to the fleet at its spot and the
+    /// player stays in its ship.
     fn assert_the_buy(world: &mut World) {
         let before = world.resource::<BuyWatch>().buy().clone();
         let player = player(world);
-        assert!(
-            world
-                .get::<ShipInventory>(player)
-                .is_some_and(ShipInventory::is_empty),
-            "station buy: the bought hull's hold opens empty"
+        let station = station(world);
+        let joined = fleet_ship(world, &before.name).expect("station buy: the bought ship flies");
+        assert_eq!(
+            design_ids(world, joined),
+            before.offered,
+            "station buy: the fleet ship is the bought hull"
         );
-        let parked = assert_the_swap(world, &before, &before);
-        let old = parked
-            .iter()
-            .find(|view| view.terms == ParkedHullType::Owned)
-            .expect("station buy: the old ship is parked")
-            .clone();
+        let spot = before
+            .spot
+            .expect("station buy: a hull for sale has a spot");
+        let station_at = world.get::<Position>(station).expect("a station stands").0;
+        let station_turn = world.get::<Rotation>(station).expect("a station stands").0;
+        let at = world
+            .get::<Position>(joined)
+            .expect("the fleet ship stands")
+            .0;
+        let found = station_turn.inverse() * (at - station_at);
+        assert!(
+            found.distance(spot) < 1.0,
+            "station buy: the bought ship joins within a cell of its spot {spot}, found at \
+             {found}"
+        );
+        assert!(
+            world.get_entity(before.hull).is_err(),
+            "station buy: the hull for sale is no longer parked"
+        );
+        assert_eq!(
+            design_ids(world, player),
+            before.old,
+            "station buy: the player stays in its ship"
+        );
+        assert_eq!(
+            hold_of(world, player),
+            before.hold,
+            "station buy: the player keeps its hold"
+        );
+        assert_eq!(
+            world
+                .get::<DockedShip>(player)
+                .map(|docked| docked.connection),
+            Some(before.connection),
+            "station buy: the player stays docked through the same connection"
+        );
+        assert!(
+            parked_hulls(world, station)
+                .iter()
+                .all(|hull| world.get::<OwnedShipMarker>(*hull).is_none()),
+            "station buy: a buy parks no ship of the player's"
+        );
+        assert_eq!(
+            parked_hulls(world, station).len() + 1,
+            before.parked.len(),
+            "station buy: the station parks one hull fewer"
+        );
+        assert_the_money(world, &before, &before);
+        world.resource_mut::<BuyWatch>().joined = Some(joined);
         nova_probe::probe_marker(
             world,
-            "outcome: a buy hands the player the hull at its spot and leaves the old one docked",
+            "outcome: a buy adds the hull to the fleet and the player stays in its ship",
             serde_json::json!({
                 "station": station_id(world).to_string(),
                 "hull": before.name,
                 "sections": before.offered.len(),
                 "price_cr": before.price_cr,
-                "old": old.name,
-                "old_hold": old.hold,
+                "flown": before.flown,
             }),
         );
         info!(
-            "station buy: bought '{}' ({} sections) for {} cr at its spot; '{}' docked as the \
-             player's own holding {:?}",
+            "station buy: bought '{}' ({} sections) for {} cr into the fleet at its spot; the \
+             player stays in '{}'",
             before.name,
             before.offered.len(),
             before.price_cr,
-            old.name,
-            old.hold
+            before.flown
         );
+    }
+
+    /// Record the facts the Switch to the bought ship must change.
+    fn record_before_switch(world: &mut World) {
+        let joined = world
+            .resource::<BuyWatch>()
+            .joined
+            .expect("station buy: the bought ship joined");
+        let before = record_before(world, joined);
+        info!("station buy: switching to '{}'", before.name);
+        world.resource_mut::<BuyWatch>().switch = Some(before);
+    }
+
+    /// Claim 3: the Switch hands the player the bought ship docked at the
+    /// station and parks the old one; then undock.
+    fn assert_the_switch(world: &mut World) {
+        let watch = world.resource::<BuyWatch>();
+        let buy = watch.buy().clone();
+        let before = watch.switch().clone();
+        let rows = watch.rows.clone();
+        assert_eq!(
+            rows.len(),
+            1,
+            "station buy: the Ships table shows the bought ship's row once: {rows:?}"
+        );
+        let parked = assert_the_switch_of(world, &before, &buy);
+        assert!(
+            fleet_ship(world, &before.name).is_none(),
+            "station buy: the bought ship left the fleet"
+        );
+        let names: Vec<&str> = parked.iter().map(|view| view.name.as_str()).collect();
+        nova_probe::probe_marker(
+            world,
+            "outcome: a switch at the station hands the player the docked fleet ship",
+            serde_json::json!({
+                "station": station_id(world).to_string(),
+                "hull": before.name,
+                "player_cr": before.player_cr,
+                "row": rows,
+                "parked": names,
+            }),
+        );
+        info!(
+            "station buy: switched to '{}' for 0 cr; the station parks {names:?}",
+            before.name
+        );
+        let player = player(world);
+        world.trigger(DockingReleaseRequest { entity: player });
     }
 
     /// The station's parked hulls as the player leaves it for the retire.
@@ -1333,7 +1472,7 @@ mod walk {
             .collect()
     }
 
-    /// Claim 3: the retired record lists the parked hulls as left.
+    /// Claim 4: the retired record lists the parked hulls as left.
     fn assert_the_retire(world: &mut World) {
         let id = station_id(world).to_string();
         let watch = world.resource::<BuyWatch>();
@@ -1363,7 +1502,7 @@ mod walk {
         info!("station buy: sector {cell} retired with '{id}' parking {names:?}");
     }
 
-    /// Claim 4: the thawed station parks the same hulls, each hull for sale
+    /// Claim 5: the thawed station parks the same hulls, each hull for sale
     /// at its spot and the owned one docked.
     fn assert_the_thaw(world: &mut World) {
         let watch = world.resource::<BuyWatch>();
@@ -1393,46 +1532,41 @@ mod walk {
         info!("station buy: the thawed station parks {names:?}, each in place");
     }
 
-    /// Record the facts the board must change.
-    fn record_before_board(world: &mut World) {
+    /// Record the facts the Switch back to the old ship must change.
+    fn record_before_back(world: &mut World) {
         let station = station(world);
         let hull = hull_of(world, station, |terms| terms == ParkedHullType::Owned);
         let before = record_before(world, hull);
-        info!(
-            "station buy: '{}' boards for {} cr",
-            before.name, before.price_cr
-        );
-        world.resource_mut::<BuyWatch>().board = Some(before);
+        info!("station buy: switching back to '{}'", before.name);
+        world.resource_mut::<BuyWatch>().back = Some(before);
     }
 
-    /// Claim 5: the board hands the old ship back for free; then undock.
-    fn assert_the_board(world: &mut World) {
+    /// Claim 6: the Switch back hands the player the old ship for free;
+    /// then undock.
+    fn assert_the_back(world: &mut World) {
         let watch = world.resource::<BuyWatch>();
         let buy = watch.buy().clone();
-        let before = watch.board().clone();
-        let rows = watch.board_rows.clone();
+        let before = watch.back().clone();
+        let rows = watch.rows.clone();
         assert_eq!(
             rows.len(),
             1,
             "station buy: the Ships table shows the old ship's row once: {rows:?}"
         );
-        assert_eq!(before.price_cr, 0, "station buy: a board is free");
-        let player = player(world);
         assert_eq!(
             before.offered, buy.old,
-            "station buy: the hull boarded is the old ship"
+            "station buy: the ship switched back to is the old ship"
         );
         assert_eq!(
-            hold_of(world, player),
-            buy.hold,
-            "station buy: the player has the old ship's hold back"
+            before.offered_hold, buy.hold,
+            "station buy: the old ship still holds its hold"
         );
-        let parked = assert_the_swap(world, &before, &buy);
+        let parked = assert_the_switch_of(world, &before, &buy);
         world.resource_mut::<BuyWatch>().after = Some(parked.clone());
         let names: Vec<&str> = parked.iter().map(|view| view.name.as_str()).collect();
         nova_probe::probe_marker(
             world,
-            "outcome: a board hands the player the old ship back for free",
+            "outcome: a switch hands the player the parked old ship back for free",
             serde_json::json!({
                 "station": station_id(world).to_string(),
                 "hull": before.name,
@@ -1442,20 +1576,21 @@ mod walk {
             }),
         );
         info!(
-            "station buy: boarded '{}' for 0 cr, {} cr before and after; the station parks \
-             {names:?}",
+            "station buy: switched back to '{}' for 0 cr, {} cr before and after; the station \
+             parks {names:?}",
             before.name, before.player_cr
         );
+        let player = player(world);
         world.trigger(DockingReleaseRequest { entity: player });
     }
 
-    /// Claim 6: the leave save holds the old ship and the parked hulls.
+    /// Claim 7: the leave save holds the old ship and the parked hulls.
     fn assert_the_save(world: &mut World) {
         let id = station_id(world).to_string();
         let watch = world.resource::<BuyWatch>();
         let cell = watch.cell.expect("chosen");
         let buy = watch.buy().clone();
-        let after = watch.after.clone().expect("boarded");
+        let after = watch.after.clone().expect("switched back");
         let root = nova_assets::storage::worlds_root()
             .expect("station buy: the sandboxed CONFIG_ROOT gives a worlds root");
         let slug = world_slug(WORLD_NAME).expect("the world name has a slug");
@@ -1506,12 +1641,12 @@ mod walk {
         );
     }
 
-    /// Claim 7: the loaded world gives back the old ship and the parked
+    /// Claim 8: the loaded world gives back the old ship and the parked
     /// hulls.
     fn assert_the_load(world: &mut World) {
         let watch = world.resource::<BuyWatch>();
         let buy = watch.buy().clone();
-        let after = watch.after.clone().expect("boarded");
+        let after = watch.after.clone().expect("switched back");
         let player = player(world);
         let station = station(world);
         assert_eq!(
@@ -1545,7 +1680,7 @@ mod walk {
         );
     }
 
-    /// Click the Buy or Board button [`BuyWatch::button`] names, the beats
+    /// Click the Buy or Switch button [`BuyWatch::button`] names, the beats
     /// `click_named` appends with the name read at run time: which row a
     /// hull takes is known only once it is parked.
     fn click_the_button(
@@ -1578,8 +1713,8 @@ mod walk {
             .add()
     }
 
-    /// Open the interface on the Ships pane, pick the aimed hull's row and
-    /// scroll its Buy or Board button into view.
+    /// Open the interface on the Ships pane, pick the aimed ship's row and
+    /// scroll its Buy or Switch button into view.
     fn open_the_hull_list(
         script: AutopilotPlugin<GameStates>,
         label: &str,
@@ -1734,13 +1869,20 @@ mod walk {
         let script = click_the_button(
             script,
             "station buy: buy the first hull for sale",
-            flies(|watch| &watch.buy().offered),
+            // The hull for sale's root goes as it joins the fleet.
+            when(|world| {
+                world
+                    .resource::<BuyWatch>()
+                    .buy
+                    .as_ref()
+                    .is_some_and(|buy| world.get_entity(buy.hull).is_err())
+            }),
         );
         // The pane pushed its reports under the interface pause; the tracker
         // drains them once the clock runs again.
         let script = tap(script, "the interface key", "interface_toggle", unpaused())
-            .step("station buy: the buy reports and the player takes the hull at its spot")
-            .until(swapped(|watch| watch.buy.as_ref()))
+            .step("station buy: the buy reports and the hull joins the fleet")
+            .until(joined())
             .deadline(SESSION_SECS)
             .add()
             .step("station buy: assert the buy")
@@ -1749,10 +1891,71 @@ mod walk {
             .step("station buy: settle the view")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("station buy: shoot the bought hull at its spot")
-            .on_enter(|world: &mut World| shoot(world, SPOT_SHOT))
-            .until(shot_written(SPOT_SHOT))
+            .step("station buy: shoot the bought ship in the fleet")
+            .on_enter(|world: &mut World| shoot(world, JOINED_SHOT))
+            .until(shot_written(JOINED_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("station buy: berth and dock the bought ship at a free port")
+            .each(|world, _, _| {
+                let joined = world.resource::<BuyWatch>().joined.expect("joined");
+                berth_and_dock_ship(world, joined);
+            })
+            .until(when(|world| {
+                world
+                    .resource::<BuyWatch>()
+                    .joined
+                    .is_some_and(|joined| docked_with(world, joined, station(world)))
+            }))
+            .deadline(SESSION_SECS)
+            .add()
+            .step("station buy: record the Switch")
+            .on_enter(record_before_switch)
+            .until(frames(1))
+            .add();
+        let script = open_the_hull_list(script, "switch")
+            .step("station buy: the Ships table shows the bought ship to switch to")
+            .until(when(|world| !aimed_rows(world).is_empty()))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("station buy: record the bought ship's row")
+            .on_enter(|world: &mut World| {
+                let rows = aimed_rows(world);
+                info!("station buy: the Ships table shows {rows:?}");
+                world.resource_mut::<BuyWatch>().rows = rows;
+            })
+            .add()
+            .step("station buy: shoot the Switch row")
+            .on_enter(|world: &mut World| shoot(world, SWITCH_SHOT))
+            .until(shot_written(SWITCH_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add();
+        let script = click_the_button(
+            script,
+            "station buy: switch to the bought ship",
+            flies(|watch| &watch.switch().offered),
+        );
+        // The Switch swaps the root's ports, so for a frame the player docks
+        // nowhere; docked again at a refit station, the interface key there
+        // opens the catalogue. Escape closes the interface from any pane.
+        let script = script
+            .step("station buy: the bought ship docks")
+            .until(switched(|watch| watch.switch.as_ref()))
+            .deadline(SESSION_SECS)
+            .add()
+            .step("station buy: press escape")
+            .on_enter(press_key(KeyCode::Escape))
+            .until(frames(1))
+            .add()
+            .step("station buy: let escape go, the interface closed")
+            .on_enter(release_key(KeyCode::Escape))
+            .until(unpaused())
+            .deadline(BEAT_SECS)
+            .add()
+            .step("station buy: assert the Switch, and undock")
+            .on_enter(assert_the_switch)
+            .until(player_free())
+            .deadline(SESSION_SECS)
             .add()
             .step("station buy: record the station as left")
             .on_enter(record_the_station_as_left)
@@ -1785,51 +1988,48 @@ mod walk {
             .until(player_docked())
             .deadline(SESSION_SECS)
             .add()
-            .step("station buy: record the board")
-            .on_enter(record_before_board)
+            .step("station buy: record the Switch back")
+            .on_enter(record_before_back)
             .until(frames(1))
             .add();
-        let script = open_the_hull_list(script, "board")
-            .step("station buy: the Ships table shows the old ship to board")
-            .until(when(|world| !board_rows(world).is_empty()))
+        let script = open_the_hull_list(script, "switch back")
+            .step("station buy: the Ships table shows the old ship to switch to")
+            .until(when(|world| !aimed_rows(world).is_empty()))
             .deadline(BEAT_SECS)
             .add()
-            .step("station buy: record the board row")
+            .step("station buy: record the old ship's row")
             .on_enter(|world: &mut World| {
-                let rows = board_rows(world);
+                let rows = aimed_rows(world);
                 info!("station buy: the Ships table shows {rows:?}");
-                world.resource_mut::<BuyWatch>().board_rows = rows;
+                world.resource_mut::<BuyWatch>().rows = rows;
             })
             .add()
-            .step("station buy: shoot the board row")
-            .on_enter(|world: &mut World| shoot(world, BOARD_SHOT))
-            .until(shot_written(BOARD_SHOT))
+            .step("station buy: shoot the Switch back row")
+            .on_enter(|world: &mut World| shoot(world, BACK_SHOT))
+            .until(shot_written(BACK_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add();
         let script = click_the_button(
             script,
-            "station buy: board the old ship",
-            flies(|watch| &watch.board().offered),
+            "station buy: switch back to the old ship",
+            flies(|watch| &watch.back().offered),
         );
-        // The board swaps the root's ports, so for a frame the player docks
-        // nowhere; docked again at a refit station, the interface key there
-        // opens the catalogue. Escape closes the interface from any pane.
         script
             .step("station buy: the old ship docks")
-            .until(swapped(|watch| watch.board.as_ref()))
+            .until(switched(|watch| watch.back.as_ref()))
             .deadline(SESSION_SECS)
             .add()
-            .step("station buy: press escape")
+            .step("station buy: press escape again")
             .on_enter(press_key(KeyCode::Escape))
             .until(frames(1))
             .add()
-            .step("station buy: let escape go, the interface closed")
+            .step("station buy: let escape go again, the interface closed")
             .on_enter(release_key(KeyCode::Escape))
             .until(unpaused())
             .deadline(BEAT_SECS)
             .add()
-            .step("station buy: assert the board, and undock")
-            .on_enter(assert_the_board)
+            .step("station buy: assert the Switch back, and undock")
+            .on_enter(assert_the_back)
             .until(player_free())
             .deadline(SESSION_SECS)
             .add()
@@ -1877,7 +2077,7 @@ mod walk {
             .step("station buy: the loaded window streams the station back")
             .until(and(
                 window_is(|world| world.resource::<BuyWatch>().cell),
-                and(the_station_stands(), flies(|watch| &watch.board().offered)),
+                and(the_station_stands(), flies(|watch| &watch.back().offered)),
             ))
             .deadline(SESSION_SECS)
             .add()

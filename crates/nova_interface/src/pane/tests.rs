@@ -682,11 +682,7 @@ fn the_card_head_keeps_every_control_inside_it_at_853_logical_px() {
     let world = rig.app.world_mut();
     let head = card_ids(world).head;
     let head = rect_of(world, head);
-    for name in [
-        "InterfaceClose",
-        "InterfaceTabMap",
-        "InterfaceTabStations",
-    ] {
+    for name in ["InterfaceClose", "InterfaceTabMap", "InterfaceTabStations"] {
         let rect = rect_named(world, name);
         if rect.width() > 0.0 {
             assert!(inside(rect, head), "{name} {rect:?} in the head {head:?}");
@@ -992,14 +988,21 @@ fn the_title_row_clock_reads_the_play_time_only_while_a_world_is_armed() {
     use nova_gameplay::prelude::{Chart, ClusterType, WorldClock};
 
     let mut rig = card_rig();
-    // The clock's slot stands always, so the head never shifts; off, it
-    // reads nothing.
+    // Off, the clock reads nothing and its slot takes no room.
     let clock_of = |world: &mut World| {
-        world
+        let text = world
             .query_filtered::<&Text, With<InterfacePaneClock>>()
             .single(world)
             .map(|text| text.0.clone())
-            .expect("the title row has one clock")
+            .expect("the title row has one clock");
+        let shown = world
+            .query_filtered::<&Node, With<InterfacePaneClockSlot>>()
+            .single(world)
+            .expect("the title row has one clock slot")
+            .display
+            != Display::None;
+        assert_eq!(shown, !text.is_empty(), "the clock slot shows only a clock");
+        text
     };
 
     // No clock and no chart: empty.
@@ -1192,15 +1195,10 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_while_docked() {
             "the mode tags {tags:?} stop left of the balance {balance:?} at {width} px"
         );
         let gain = rect_named(world, INTERFACE_PANE_GAIN);
-        let close = rect_named(world, "InterfaceClose");
         assert!(
-            gain.width() > 0.0 && balance.max.x <= gain.min.x + 0.5 && gain.max.x <= close.min.x,
-            "the gain {gain:?} stands between the balance {balance:?} and Close {close:?} at \
-             {width} px"
-        );
-        assert!(
-            gain.width() <= GAIN_SLOT_PX + 0.5,
-            "the gain {gain:?} fits its {GAIN_SLOT_PX} px slot at {width} px"
+            gain.width() > 0.0 && tags.min.x <= gain.min.x && gain.max.x <= balance.min.x,
+            "the gain {gain:?} stands over the mode tags {tags:?}, left of the balance \
+             {balance:?}, at {width} px"
         );
         for word in ["DOCKED", "KESTREL EXCHANGE"] {
             let tag = world
@@ -1245,6 +1243,16 @@ fn gain_of(world: &mut World) -> String {
         .single(world)
         .map(|text| text.0.clone())
         .expect("the title row has one gain slot")
+}
+
+/// The visibility of the rule and the mode tags, which a shown gain stands
+/// over.
+fn under_gain(world: &mut World) -> Vec<Visibility> {
+    world
+        .query_filtered::<&Visibility, Or<(With<InterfaceHeadRule>, With<InterfaceModeTags>)>>()
+        .iter(world)
+        .copied()
+        .collect()
 }
 
 /// One frame of the count, in seconds: 60 a second.
@@ -1497,15 +1505,15 @@ fn a_gain_shows_beside_the_balance_moves_nothing_and_ends_with_the_title_row() {
         "the balance keeps its right edge"
     );
     let gain = rect_named(world, INTERFACE_PANE_GAIN);
-    let clock = world
-        .query_filtered::<&ChildOf, With<InterfacePaneClock>>()
-        .single(world)
-        .map(ChildOf::parent)
-        .expect("the clock sits in its slot");
-    let clock = rect_of(world, clock);
+    let tabs_end = rect_named(world, "InterfaceTabStations").max.x;
     assert!(
-        gain.width() > 0.0 && gain.min.x >= balance.max.x && gain.max.x <= clock.min.x,
-        "the gain {gain:?} stands between the balance {balance:?} and the clock slot {clock:?}"
+        gain.width() > 0.0 && gain.min.x >= tabs_end && gain.max.x <= balance.min.x,
+        "the gain {gain:?} stands between the tabs and the balance {balance:?}"
+    );
+    assert_eq!(
+        under_gain(world),
+        vec![Visibility::Hidden; 2],
+        "the gain hides the rule and the mode tags it stands over"
     );
 
     // Through the count and the dwell.
@@ -1516,6 +1524,11 @@ fn a_gain_shows_beside_the_balance_moves_nothing_and_ends_with_the_title_row() {
     assert_eq!(balance_of(world), "3,460");
     assert_eq!(gain_of(world), "");
     assert_eq!(head_layout(world), before, "a gain that went moves nothing");
+    assert_eq!(
+        under_gain(world),
+        vec![Visibility::Inherited; 2],
+        "a gain that went gives the rule and the mode tags back"
+    );
 
     // The card shut during a count, then open again.
     pay(rig.app.world_mut(), 540);

@@ -1323,10 +1323,6 @@
             "dock",
         ],
         wiki_path: "wiki/sections/docking#who-lets-you-dock",
-        cue: Some((
-            shown_on: StationLocked,
-            done_on: StationDocked,
-        )),
         field_notes: [
             "Every station keeps one docking port free for you.",
         ],
@@ -1346,10 +1342,6 @@
             "interface_next_tab",
         ],
         wiki_path: "wiki/interface#jobs",
-        cue: Some((
-            shown_on: JobBoardDocked,
-            done_on: JobAccepted,
-        )),
         field_notes: [
             "Docked at a station, take a job from the Jobs pane.",
         ],
@@ -1368,10 +1360,6 @@
             "map_goto",
         ],
         wiki_path: "wiki/interface#jobs",
-        cue: Some((
-            shown_on: JobAccepted,
-            done_on: JobDone,
-        )),
         field_notes: [
             "Show on Map opens the chart on a held job\'s mark.",
         ],
@@ -1391,10 +1379,6 @@
             "interface_toggle",
         ],
         wiki_path: "wiki/interface#jobs",
-        cue: Some((
-            shown_on: JobDone,
-            done_on: JobHandedIn,
-        )),
         field_notes: [
             "A done job pays when you hand it in where it was posted.",
         ],
@@ -1413,10 +1397,6 @@
             "interface_toggle",
         ],
         wiki_path: "wiki/interface#jobs",
-        cue: Some((
-            shown_on: GoalStepMet,
-            done_on: GoalStepHandedIn,
-        )),
         field_notes: [
             "A met goal step pays from anywhere: press Hand in in the Jobs pane.",
         ],
@@ -1430,16 +1410,12 @@
             image: "self://training/world_station_deals.webp",
             alt: "the Ships pane docked at a station: the station\'s ships for sale and for hire at the end of the table, one picked with its Hire and Buy",
         ),
-        body: "Docked at a station, the Ships pane lists its ships for sale and for hire after your own. Buy a ship to fly it. Buy or Hire a worker to add it to your fleet. The Stations pane sells the station itself.",
+        body: "Docked at a station, the Ships pane lists its ships for sale and for hire. Buy or Hire one to add it to your fleet. Switch flies an owned ship docked to you or at your station. The Stations pane sells the station.",
         actions: [
             "interface_toggle",
             "interface_next_tab",
         ],
         wiki_path: "wiki/interface#ships",
-        cue: Some((
-            shown_on: ShipsOpened,
-            done_on: StationDeal,
-        )),
         field_notes: [
             "Stations sell ships and workers in the Ships pane, and themselves in the Stations pane.",
         ],
@@ -1458,10 +1434,6 @@
             "interface_toggle",
         ],
         wiki_path: "wiki/interface#stations",
-        cue: Some((
-            shown_on: StationOwned,
-            done_on: StationBooksChanged,
-        )),
         field_notes: [
             "Run a station you own from the Stations pane, from anywhere.",
         ],
@@ -1480,10 +1452,6 @@
             "interface_toggle",
         ],
         wiki_path: "wiki/interface#ships",
-        cue: Some((
-            shown_on: FleetJoined,
-            done_on: FleetOrdered,
-        )),
         field_notes: [
             "Give your fleet orders in the Ships pane.",
         ],
@@ -1502,10 +1470,6 @@
             "interface_toggle",
         ],
         wiki_path: "wiki/interface#the-map",
-        cue: Some((
-            shown_on: StanceDropped,
-            done_on: StanceRaised,
-        )),
         field_notes: [
             "Jobs handed in at a civilization\'s stations raise its stance.",
         ],
@@ -1524,10 +1488,6 @@
             "interface_toggle",
         ],
         wiki_path: "wiki/interface#the-ship",
-        cue: Some((
-            shown_on: Stranded,
-            done_on: RescueCalled,
-        )),
         field_notes: [
             "Stranded? Call SOS in the Ship pane and a station rebuilds you.",
         ],
@@ -1547,10 +1507,6 @@
             "interface_next_tab",
         ],
         wiki_path: "wiki/interface#crafting",
-        cue: Some((
-            shown_on: InventoryOpened,
-            done_on: CraftStarted,
-        )),
         field_notes: [
             "Craft in the Inventory pane turns your hold into ammunition.",
         ],
@@ -1570,10 +1526,6 @@
             "interface_toggle",
         ],
         wiki_path: "wiki/interface#stripping-a-wreck",
-        cue: Some((
-            shown_on: WreckDocked,
-            done_on: StripStarted,
-        )),
         field_notes: [
             "Strip a docked wreck in the Inventory pane to cut it into parts.",
         ],

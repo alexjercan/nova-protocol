@@ -45,6 +45,7 @@ pub mod section_strip;
 pub mod shell_shape;
 pub mod shell_skin;
 pub mod ship_measure;
+pub mod ship_switch;
 pub mod signature;
 pub mod skin_decor;
 pub mod skin_reading;
@@ -74,6 +75,7 @@ pub mod prelude {
         repair_jobs::prelude::*, rescue_call::prelude::*, section_add::prelude::*,
         section_animation::prelude::*, section_preview::prelude::*, section_strip::prelude::*,
         shell_shape::prelude::*, shell_skin::prelude::*, ship_measure::prelude::*,
+        ship_switch::prelude::*,
         signature::prelude::*, skin_decor::prelude::*, skin_reading::prelude::*,
         skin_report::prelude::*, skin_style::prelude::*, skin_surface::prelude::*,
         station_buy::prelude::*, thruster_section::prelude::*, torpedo_section::prelude::*,

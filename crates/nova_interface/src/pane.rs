@@ -328,15 +328,13 @@ pub(crate) fn spawn_interface_root(
 #[cfg(test)]
 mod tests;
 
-/// Widest the interface grows, in logical px.
-const INTERFACE_MAX_PX: f32 = 1520.0;
-
 /// The interface's top row, over the card: the pane tabs, a rule, the mode
-/// tags, the player balance, the gain it counts up to, the play clock, the
-/// next-pane hint and Close. The tabs stand at the left end, so they never
-/// move; the gain, the clock and Close sit in fixed slots, so a gain that
-/// comes and goes moves nothing. A narrow row takes its room from the rule,
-/// then from the mode tags.
+/// tags, the player balance in `cr`, the play clock, the next-pane hint and
+/// Close. The tabs stand at the left end, so they never move; Close sits in
+/// a fixed slot. The gain a balance counts up to stands left of it, over the
+/// rule's end and the mode tags, which hide while it shows, so a gain that
+/// comes and goes moves nothing. A narrow row takes its room from the rule, then from the mode
+/// tags.
 #[derive(Component)]
 pub(crate) struct InterfacePaneHead;
 
@@ -345,9 +343,10 @@ pub(crate) struct InterfacePaneHead;
 #[derive(Component)]
 pub(crate) struct InterfacePaneBody;
 
-/// The play clock at the end of the title row, `h:mm:ss` of armed play.
-/// Empty until the world arms, which is when the [`Chart`] first holds the
-/// start cell; a scenario with no streamed world never shows it.
+/// The play clock right of the balance, `h:mm:ss` of armed play. Empty
+/// until the world arms, which is when the [`Chart`] first holds the start
+/// cell; a scenario with no streamed world never shows it, and its slot
+/// takes no room while it is empty.
 #[derive(Component)]
 pub(crate) struct InterfacePaneClock;
 
@@ -365,6 +364,14 @@ pub(crate) struct InterfaceNextHint;
 #[derive(Component)]
 pub(crate) struct InterfaceNextKey;
 
+/// The title row's clock slot: [`InterfacePaneClock`] and its leading gap.
+#[derive(Component)]
+pub(crate) struct InterfacePaneClockSlot;
+
+/// The title row's rule between the tabs and the mode tags.
+#[derive(Component)]
+pub(crate) struct InterfaceHeadRule;
+
 /// The narrowest UI, in logical px, that shows the next-pane hint. Under it
 /// the six tabs, the docked tags of a long station name, the balance and
 /// Close fill the row, and the hint gives way first: a 1024 px window
@@ -376,20 +383,11 @@ const NEXT_HINT_MIN_PX: f32 = 1120.0;
 const CLOSE_SLOT_PX: f32 = 120.0;
 
 /// The space between the top row's groups: the mode tags, the balance, the
-/// next-pane hint and Close.
+/// clock, the next-pane hint and Close.
 const HEAD_GROUP_GAP: f32 = 12.0;
 
 /// The space between the rule and what stands beside it.
 const HEAD_RULE_MARGIN: f32 = 8.0;
-
-/// Width of the gain slot in the title row, in logical px: `+999,999` in the
-/// UI font. A wider gain overhangs the slot's right side, toward the clock;
-/// it never moves the balance. Every px here comes off the mode tags of a
-/// 1024 px window.
-const GAIN_SLOT_PX: f32 = 52.0;
-
-/// Width of the play clock slot in the title row, in logical px: `hhh:mm:ss`.
-const CLOCK_SLOT_PX: f32 = 64.0;
 
 /// A fixed-width title-row slot that holds its content at its right edge.
 fn fixed_slot(width: f32) -> Node {
@@ -402,19 +400,11 @@ fn fixed_slot(width: f32) -> Node {
     }
 }
 
-/// A [`fixed_slot`] that holds its content at its left edge, against the
-/// slot before it.
-fn fixed_slot_leading(width: f32) -> Node {
-    Node {
-        justify_content: JustifyContent::FlexStart,
-        ..fixed_slot(width)
-    }
-}
-
 /// The top row's rule: it takes the room the row has left, between the tabs
 /// and the mode tags, in the head rule tone.
 fn head_rule() -> impl Bundle {
     (
+        InterfaceHeadRule,
         Node {
             flex_grow: 1.0,
             min_width: px(0),
@@ -611,15 +601,17 @@ pub(crate) fn ui_width(window: &Window, scale: &UiScale) -> f32 {
 pub const INTERFACE_PANE_CLOCK: &str = "InterfacePaneClock";
 
 /// Write the play clock into the title row while the world is armed, and
-/// empty it otherwise; its slot keeps its width either way. Runs with the pane
-/// shut too, at the cost of one text compare per frame, so the clock is right
-/// on the frame the card opens.
+/// empty it otherwise; an empty clock's slot takes no room. The clock's
+/// digits are monospaced, so its ticks move nothing. Runs with the pane shut
+/// too, at the cost of one text compare per frame, so the clock is right on
+/// the frame the card opens.
 pub(crate) fn show_pane_clock(
     clock: Option<Res<WorldClock>>,
     chart: Option<Res<Chart>>,
     mut q_clock: Query<&mut Text, With<InterfacePaneClock>>,
+    mut q_slot: Query<&mut Node, With<InterfacePaneClockSlot>>,
 ) {
-    let Ok(mut text) = q_clock.single_mut() else {
+    let (Ok(mut text), Ok(mut slot)) = (q_clock.single_mut(), q_slot.single_mut()) else {
         return;
     };
     let armed = chart.is_some_and(|chart| !chart.is_empty());
@@ -627,6 +619,14 @@ pub(crate) fn show_pane_clock(
         .filter(|_| armed)
         .map(|clock| play_time_text(clock.play_seconds))
         .unwrap_or_default();
+    let display = if shown.is_empty() {
+        Display::None
+    } else {
+        Display::Flex
+    };
+    if slot.display != display {
+        slot.display = display;
+    }
     if text.0 != shown {
         text.0 = shown;
     }
@@ -687,15 +687,17 @@ pub(crate) fn spawn_credit_figure(
         });
 }
 
-/// The digits of the player balance in the title row, left of the play clock.
+/// The digits of the player balance in the title row, with a dim ` cr`
+/// span, left of the play clock.
 #[derive(Component)]
 pub(crate) struct InterfacePaneBalance;
 
 /// The `Name` of the title row's player balance, for tests and captures.
 pub const INTERFACE_PANE_BALANCE: &str = "InterfacePaneBalance";
 
-/// The gain the title row's balance counts up to, `+1,460`, right of the
-/// balance. Empty while no count runs; its slot keeps its width either way.
+/// The gain the title row's balance counts up to, `+1,460`, left of the
+/// balance. It stands out of the row's flow, over the rule's end and the
+/// mode tags, which hide while it shows. Empty while no count runs.
 #[derive(Component)]
 pub(crate) struct InterfacePaneGain;
 
@@ -838,8 +840,9 @@ impl BalanceCountUp {
 
 /// Write the player ship's [`ShipCredits`] into the title row, or the figure
 /// a [`BalanceCountUp`] count stands at with its gain beside it, and hide the
-/// balance figure while there is not exactly one player ship root. Runs with
-/// the pane shut too, as [`show_pane_clock`] does.
+/// balance figure while there is not exactly one player ship root. A shown
+/// gain hides the rule and the mode tags it stands over. Runs with the pane
+/// shut too, as [`show_pane_clock`] does.
 pub(crate) fn show_pane_balance(
     time: Res<Time<Real>>,
     mut count_up: ResMut<BalanceCountUp>,
@@ -847,6 +850,10 @@ pub(crate) fn show_pane_balance(
     mut q_balance: Query<(&mut Text, &ChildOf), With<InterfacePaneBalance>>,
     mut q_gain: Query<&mut Text, (With<InterfacePaneGain>, Without<InterfacePaneBalance>)>,
     mut q_row: Query<&mut Node>,
+    mut q_under_gain: Query<
+        &mut Visibility,
+        Or<(With<InterfaceHeadRule>, With<InterfaceModeTags>)>,
+    >,
 ) {
     let Ok((mut text, child_of)) = q_balance.single_mut() else {
         // The title row is gone: its count ends with it, and a gain raised
@@ -880,9 +887,17 @@ pub(crate) fn show_pane_balance(
         .and_then(|figures| figures.gain_cr)
         .map(|gain_cr| format!("+{}", cr_digits(gain_cr)))
         .unwrap_or_default();
+    let under = if gain.is_empty() {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    for mut visibility in &mut q_under_gain {
+        visibility.set_if_neq(under);
+    }
     let mut gain_text = q_gain
         .single_mut()
-        .expect("the title row with a balance has its gain slot");
+        .expect("the title row with a balance has its gain");
     if gain_text.0 != gain {
         gain_text.0 = gain;
     }
@@ -949,7 +964,6 @@ fn spawn_interface_card(
             Name::new("InterfacePaneHead"),
             Node {
                 width: percent(100),
-                max_width: px(INTERFACE_MAX_PX),
                 height: px(metrics::CONTROL_H),
                 flex_shrink: 0.0,
                 flex_direction: FlexDirection::Row,
@@ -957,14 +971,17 @@ fn spawn_interface_card(
                 column_gap: px(metrics::GAP_S),
                 ..default()
             },
+            // The theme's screen background, so the frozen world never
+            // shows behind the tabs and the balance.
+            BackgroundColor(Color::NONE),
+            ThemedFill::new(UiColorType::Background),
         ))
-        .with_children(|head| spawn_head_row(head, pane, icons));
+        .with_children(|head| spawn_head_row(head, pane));
         root.spawn((
             Node {
                 flex_grow: 1.0,
                 min_height: px(0),
                 width: percent(100),
-                max_width: px(INTERFACE_MAX_PX),
                 ..panel_node()
             },
             panel(),
@@ -987,13 +1004,9 @@ fn spawn_interface_card(
 }
 
 /// The top row's parts, left to right: the pane tabs, the rule, the mode
-/// tags, the balance, the gain and clock slots, the next-pane hint and
-/// Close.
-fn spawn_head_row(
-    head: &mut ChildSpawnerCommands,
-    pane: InterfacePaneType,
-    icons: &InterfaceIcons,
-) {
+/// tags, the balance with the gain before it, the clock, the next-pane hint
+/// and Close.
+fn spawn_head_row(head: &mut ChildSpawnerCommands, pane: InterfacePaneType) {
     head.spawn(tab_strip()).with_children(|strip| {
         for (value, label) in InterfacePaneType::ALL {
             let mut option = strip.spawn((
@@ -1029,24 +1042,35 @@ fn spawn_head_row(
         },
     ));
     head.spawn(head_gap());
-    head.spawn(Node {
-        flex_shrink: 0.0,
-        align_items: AlignItems::Center,
-        ..default()
-    })
+    head.spawn((
+        Node {
+            flex_shrink: 0.0,
+            align_items: AlignItems::Center,
+            ..default()
+        },
+        Pickable::IGNORE,
+    ))
     .with_children(|slot| {
-        spawn_credit_figure(
-            slot,
-            icons,
-            0,
-            TextRole::Value,
-            UiColorType::Text,
-            (InterfacePaneBalance, Name::new(INTERFACE_PANE_BALANCE)),
-        );
-    });
-    head.spawn(fixed_slot_leading(GAIN_SLOT_PX))
-        .with_children(|slot| {
-            slot.spawn((
+        slot.spawn((
+            value_unit(cr_digits(0), "cr"),
+            InterfacePaneBalance,
+            Name::new(INTERFACE_PANE_BALANCE),
+            Pickable::IGNORE,
+        ));
+        slot.spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                right: percent(100),
+                top: px(0),
+                bottom: px(0),
+                margin: UiRect::right(px(HEAD_GROUP_GAP)),
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            Pickable::IGNORE,
+        ))
+        .with_children(|anchor| {
+            anchor.spawn((
                 InterfacePaneGain,
                 Name::new(INTERFACE_PANE_GAIN),
                 text_toned("", TextRole::Value, UiColorType::Nominal),
@@ -1054,7 +1078,18 @@ fn spawn_head_row(
                 Pickable::IGNORE,
             ));
         });
-    head.spawn(fixed_slot(CLOCK_SLOT_PX)).with_children(|slot| {
+    });
+    head.spawn((
+        InterfacePaneClockSlot,
+        Node {
+            display: Display::None,
+            flex_shrink: 0.0,
+            align_items: AlignItems::Center,
+            margin: UiRect::left(px(HEAD_GROUP_GAP)),
+            ..default()
+        },
+    ))
+    .with_children(|slot| {
         slot.spawn((
             InterfacePaneClock,
             Name::new(INTERFACE_PANE_CLOCK),

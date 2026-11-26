@@ -547,9 +547,10 @@ docked station as a table row (`ShipsReads` in `ships/view.rs`): a hull for
 sale (`ParkedHullType::Sale`) muted at the end of All and alone under the For hire filter,
 with Job `For sale` and its price under Fee; a ship the player owns
 (`Owned`) with no price. The picked row's detail (`ships/detail.rs`) holds
-Buy (`SHIPS_BUY`) with Info (`SHIPS_INFO`) for an offer, or Board
-(`SHIPS_BOARD`) for an owned hull. Buy and Board raise `HullBuyCommand`,
-which `deals/hull_buy.rs` applies. Info (`ships/hull_info.rs`) sets
+Buy (`SHIPS_BUY`) with Info (`SHIPS_INFO`) for an offer, and Switch
+(`SHIPS_SWITCH`) for an owned ship the player may fly. Buy raises
+`HullBuyCommand` and Switch `ShipSwitchCommand`, which `deals/hull_buy.rs`
+applies. Info (`ships/hull_info.rs`) sets
 `ShipViewSubject` to the row's hull and opens the Ship pane: `ShipSections`
 lists that hull's sections, `assign_section_codes` codes them, and the view
 turns, zooms and selects as for the player ship. Every edit is off while the
@@ -557,36 +558,43 @@ subject is set: Catalogue and the part in hand, Delete, Rebind, Repair, the
 rebuild list and the station outlines. A header over the Ship panel holds the
 hull's line and Close, back to the Ships pane; leaving the Ship pane any
 other way clears the subject too.
-`plan_hull_buy` checks, in order: docked, `Refit`, and the player's balance
-against the price. A hull for sale costs `hull_price_cr`, every section's
-recipe at ask, in full: the station pays nothing for the old ship, which
-stays the player's. A confirmed buy moves both balances (cause `ShipBuy`),
-pushes `ShipInventoryReport::ShipBought` (`OnShipBought`), and triggers
-`HullBuyRequest`. Board triggers the same request for an `Owned` hull and
-moves no credit and reports no buy. `swap_parked_hull`
+`plan_hull_buy` checks, in order: docked, `Refit`, a free fleet side
+(`FLEET_SIDES`), and the player's balance against the price. A hull for sale
+costs `hull_price_cr`, every section's recipe at ask, in full. A confirmed
+buy moves both balances (cause `ShipBuy`), pushes
+`ShipInventoryReport::ShipBought` (`OnShipBought`), and triggers
+`FleetJoinRequest`, the request a hired or bought worker joins by:
+`make_joined_escort` (`nova_scenario/src/objects/fleet.rs`) freezes the hull,
+despawns it and spawns it again as an owned fleet escort at its spot, with
+no contract, under the id `<station stem>_bought_<n>` in the station's
+sector. The player stays in its ship.
+
+`plan_switch` (`nova_ship/src/sections/ship_switch.rs`) is the one rule for
+which ship the player may fly: an owned, unhired ship docked to the player's
+ship (`SwitchPlaceType::DockedPair`), or docked at the station the player's
+ship is docked at (`SwitchPlaceType::Station`). `SwitchTargets` reads it off
+the world. A Switch moves no credit and reports no buy; it triggers
+`ShipSwitchRequest`, and `swap_hulls`
 (`nova_scenario/src/objects/station_hulls.rs`) keeps the player's ship root,
 so the HUD, the camera and the scenario id keep their owner: it freezes both
-hulls, rebuilds the root as the parked hull (`rehull_ship`) at its pose with
+hulls, rebuilds the root as the target (`rehull_ship`) at its pose with
 the start-role bindings for the new hull (`start_role_bindings`, each
 section's `section_default_bindings`: turrets LMB and RT, railguns R and View,
 torpedoes F and LB, the first emitter V and RT and each later one the next
-`MINING_KEYS` key; no old binding carries over), and parks the old
-ship where it stood as `Owned` with `OwnedShipMarker`, docked again at the
-port it held by `dock_parked_hulls`.
+`MINING_KEYS` key; no old binding carries over), and leaves the old ship
+where it stood, the player's with its hold. At a station it parks there as
+`Owned` with `OwnedShipMarker`, docked again by `dock_parked_hulls`; on a
+docked pair it takes the target's fleet id and side and stays docked to the
+player. `redock_switched_hull` docks the player's root with the partner,
+giving up with a warning after `REDOCK_FRAMES`.
 The old ship keeps its hold; the Inventory pane lists the hold of a docked
 `OwnedShipMarker` ship as storage. `OwnedShipMarker` (`nova_gameplay`) is
 the one record that a ship is the player's: an `Owned` parked hull carries
 it, and `PlayerFleetMarker` requires it, so an escort does too; a neutralized escort
-loses both. The root takes the bought hull's name. The old port's despawn
-releases the dock. A hull bought at its sale spot flies from there,
-undocked, with the spot's velocity and spin; the chase cameras shift with
-the root (`shift_chase_cameras`), so the view does not sweep across the
-gap. The buy has no port to fit, so it cannot fail for want of one. A
-board takes an `Owned` hull at its port, and `redock_bought_hull` docks it
-with the station, giving up with a warning after `REDOCK_FRAMES`. A docked
-ship that is neither the station's own parked hull nor a plain AI hull with
-an id, which freezes inside the station's record, keeps the station from
-retiring, so the player undocks a boarded hull normally.
+loses both. The root takes the target's name. A docked ship that is neither
+the station's own parked hull nor a plain AI hull with an id, which freezes
+inside the station's record, keeps the station from retiring, so the player
+undocks a switched-to hull normally.
 
 The Ships pane lists the docked station's own workers on offer as rows with
 Job `For hire` (`nova_interface/src/ships/view.rs`; the deal is
@@ -604,8 +612,8 @@ slot (`FLEET_SIDES`, starboard then port, so the cap is two), the player's
 balance and, for a buy, the station's balance plus the price. A confirmed
 deal moves the balances (cause `EscortBuy` on both sides, or `EscortHire` on
 the player's), pushes `ShipInventoryReport::EscortBought` (`OnEscortBought`)
-or `EscortHired` (`OnEscortHired`) and triggers `WorkerJoinRequest`.
-`join_station_worker` (`nova_scenario/src/objects/fleet.rs`) freezes the
+or `EscortHired` (`OnEscortHired`) and triggers `FleetJoinRequest`.
+`join_station_ship` (`nova_scenario/src/objects/fleet.rs`) freezes the
 worker, despawns it and thaws the record under its own id and name, where it
 stood and at its velocity: an AI driver leashed at `ESCORT_LEASH`,
 Player-sided, every capability on, with `PlayerFleetMarker` and `AIFollow`.
@@ -2194,18 +2202,21 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_interface/src/ship/delete.rs`; proof: its tests and
   `examples/playable/station_docked_sandbox.rs`.
 - Hull buy: `ParkedHullType`, `SaleSpot`, `sale_spots`, `hull_price_cr`,
-  `plan_hull_buy`, `bought_hull_pose`, `HullBuyRequest` -
-  `crates/nova_ship/src/sections/hull_buy.rs`; the spots' hold,
-  `hold_sale_spots` - `crates/nova_scenario/src/objects/parked_hulls.rs`; the
-  catalogue, `buy_station_hull` and `redock_bought_hull` -
-  `crates/nova_scenario/src/objects/station_hulls.rs`; the generator:
+  `plan_hull_buy` - `crates/nova_ship/src/sections/hull_buy.rs`; the join,
+  `make_joined_escort` - `crates/nova_scenario/src/objects/fleet.rs`; the
+  spots' hold, `hold_sale_spots` -
+  `crates/nova_scenario/src/objects/parked_hulls.rs`; the catalogue,
+  `swap_hulls` and `redock_switched_hull` -
+  `crates/nova_scenario/src/objects/station_hulls.rs`; the Switch rule,
+  `plan_switch`, `SwitchTargets`, `ShipSwitchRequest` -
+  `crates/nova_ship/src/sections/ship_switch.rs`; the generator:
   `crates/nova_world_base/src/station_hulls.rs`; the Ships pane:
   `crates/nova_interface/src/ships/view.rs` and
   `crates/nova_interface/src/deals/hull_buy.rs`; proof:
   `examples/systems/system_station_buy.rs`.
 - Worker buy and hire: `StationWorkersOnOffer`, `OFFER_REACH`,
   `worker_hull_cr`, `worker_hire_fee_cr`, `plan_worker_deal`, `FLEET_SIDES`,
-  `WorkerJoinRequest` - `crates/nova_ship/src/sections/escort_hire.rs`;
+  `FleetJoinRequest` - `crates/nova_ship/src/sections/escort_hire.rs`;
   `HireContract`, `HireContractCommand` -
   `crates/nova_gameplay/src/station_fleet.rs`; `run_hire_shifts` -
   `crates/nova_world_base/src/hire_shifts.rs`; `AIFollow` -

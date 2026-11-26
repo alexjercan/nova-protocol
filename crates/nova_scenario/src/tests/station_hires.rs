@@ -179,10 +179,10 @@ fn stage(app: &mut App) -> Stage {
 fn join(app: &mut App, stage: &Stage, contract: Option<HireContract>) -> Entity {
     assert_eq!(on_offer(app, stage.station), [stage.worker]);
     assert_eq!(roster(app, &stage.station_id), 1);
-    app.world_mut().trigger(WorkerJoinRequest {
+    app.world_mut().trigger(FleetJoinRequest {
         entity: stage.player,
         station: stage.station,
-        worker: stage.worker,
+        ship: stage.worker,
         side: FLEET_SIDES[1],
         contract,
     });

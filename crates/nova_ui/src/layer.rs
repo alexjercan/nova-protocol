@@ -9,10 +9,11 @@
 //! habit.
 //!
 //! Read bottom to top, the order is: the HUD and the screens, the menu's own
-//! panels, the lesson cue card, a select's option list, the editor's ladder, the report frames, the pause menu, its Settings
-//! panel, an open NOVA OS, the diagnostics exempt from the NOVA OS dim, a hover
-//! hint, the scenario loading screen, and the fatal asset report. Add a surface by naming
-//! it here, not by picking a number at the spawn site.
+//! panels, a select's option list, the editor's ladder, the report frames, the
+//! pause menu, its Settings panel, an open NOVA OS, the diagnostics exempt from
+//! the NOVA OS dim, a hover hint, the scenario loading screen, and the fatal
+//! asset report. Add a surface by naming it here, not by picking a number at
+//! the spawn site.
 //!
 //! One band is not numbered here. The editor stacks six modules of its own
 //! chrome - stage labels, rail, foot, gallery, dropdowns, windows, tooltips -
@@ -37,14 +38,9 @@ pub const HUD_FRONT_Z: i32 = 1;
 /// card they are opened from and under everything that covers the menu itself.
 pub const MENU_PANEL_Z: i32 = 1;
 
-/// The open-world lesson cue card: over the TAB interface, since a cue
-/// teaches the pane the player has open, and under the option list a select
-/// drops, which the player is using.
-pub const LESSON_CUE_Z: i32 = 2;
-
 /// The option list a select drops over a menu panel or the TAB interface:
 /// over the panel it opens from, and under the editor ceiling.
-pub const MENU_POPUP_Z: i32 = 3;
+pub const MENU_POPUP_Z: i32 = 2;
 
 /// The highest rung the editor's ladder may claim.
 ///
@@ -98,9 +94,9 @@ pub const FATAL_Z: i32 = 200;
 /// Glob-import surface for the layer table.
 pub mod prelude {
     pub use super::{
-        EDITOR_CEILING_Z, FATAL_Z, HUD_FRONT_Z, HUD_Z, LESSON_CUE_Z, LOADING_Z, MENU_PANEL_Z,
-        MENU_POPUP_Z, NOVA_OS_BACKDROP_Z, NOVA_OS_EXEMPT_Z, NOVA_OS_Z, PAUSE_SETTINGS_Z, PAUSE_Z,
-        REPORT_Z, TOOLTIP_Z,
+        EDITOR_CEILING_Z, FATAL_Z, HUD_FRONT_Z, HUD_Z, LOADING_Z, MENU_PANEL_Z, MENU_POPUP_Z,
+        NOVA_OS_BACKDROP_Z, NOVA_OS_EXEMPT_Z, NOVA_OS_Z, PAUSE_SETTINGS_Z, PAUSE_Z, REPORT_Z,
+        TOOLTIP_Z,
     };
 }
 
@@ -116,7 +112,6 @@ mod tests {
         let table = [
             ("HUD", HUD_Z),
             ("menu panel", MENU_PANEL_Z),
-            ("lesson cue", LESSON_CUE_Z),
             ("menu popup", MENU_POPUP_Z),
             ("editor ceiling", EDITOR_CEILING_Z),
             ("report", REPORT_Z),

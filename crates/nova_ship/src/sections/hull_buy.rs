@@ -1,18 +1,20 @@
-//! A whole hull bought from a station, the old hull kept and parked.
+//! A whole hull bought from a station, and the hulls a station keeps.
 //!
 //! A living generated station holds every hull it sells at a sale spot
 //! beside it ([`sale_spots`]), off every port: each is a [`ParkedHull`] of
 //! the station, inert, undocked, held at its [`SaleSpot`] in the station
 //! root's frame and listed in the station's [`ParkedHulls`]. A buy at a
-//! docked station that offers Refit swaps the player's hull with a hull for
-//! sale for its full price, every section's recipe at ask
-//! ([`hull_price_cr`]): the player takes the new hull where it waits, at
-//! its spot, undocked. The old hull stays the player's: it stays docked
-//! where it was as an owned parked hull ([`ParkedHullType::Owned`],
-//! [`OwnedShipMarker`]), its hold whole, and a board swaps the player back
-//! into it for free, docked at its port. [`plan_hull_buy`] checks the
-//! station and the balance, and a [`HullBuyRequest`] asks the scenario crate
-//! to do the swap.
+//! docked station that offers Refit pays the hull's full price, every
+//! section's recipe at ask ([`hull_price_cr`]), and the hull joins the
+//! player's fleet as the player's own ship, the way a bought worker does
+//! ([`FleetJoinRequest`]), under the same fleet cap ([`FLEET_SIDES`]). The
+//! player stays in the ship it flies. [`plan_hull_buy`] checks the station,
+//! the fleet and the balance.
+//!
+//! A ship the player leaves by a Switch at a station
+//! ([`ShipSwitchRequest`]) parks there as the player's own
+//! ([`ParkedHullType::Owned`], [`OwnedShipMarker`]), docked at the port it
+//! held, its hold whole.
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::{BuildRecipe, GameItems, SectionClass};
@@ -26,11 +28,10 @@ use super::{
 /// and the buy request.
 pub mod prelude {
     pub use super::{
-        bought_hull_pose, design_envelope, design_reach, hull_price_cr, outward_berth,
-        parked_hull_clear_pose, parked_hull_pose, plan_hull_buy, sale_spots, HullBuyPartner,
-        HullBuyPlan, HullBuyRefusalType, HullBuyRequest, ParkedHull, ParkedHullType, ParkedHulls,
-        SaleSpot, SaleSpotFailure, StationVisitorHull, STATION_OFFER_CLEARANCE,
-        STATION_PORT_SURPLUS,
+        design_envelope, design_reach, hull_price_cr, outward_berth, parked_hull_clear_pose,
+        parked_hull_pose, plan_hull_buy, sale_spots, HullBuyPartner, HullBuyPlan,
+        HullBuyRefusalType, ParkedHull, ParkedHullType, ParkedHulls, SaleSpot, SaleSpotFailure,
+        StationVisitorHull, STATION_OFFER_CLEARANCE, STATION_PORT_SURPLUS,
     };
 }
 
@@ -64,9 +65,9 @@ pub enum ParkedHullType {
     /// A new hull for sale at its recipes' price ([`hull_price_cr`]),
     /// waiting at its [`SaleSpot`], not docked.
     Sale,
-    /// The player's own ship, docked at the port it was left at after a
-    /// buy or a board: a board swaps the player into it for free. It carries
-    /// [`OwnedShipMarker`].
+    /// The player's own ship, docked at the port it was left at by a
+    /// Switch: a Switch from a ship docked at the same station takes the
+    /// player back into it. It carries [`OwnedShipMarker`].
     Owned,
 }
 
@@ -77,8 +78,9 @@ pub enum ParkedHullType {
 /// A parked hull is inert: nobody drives it, it is Neutral, every
 /// capability is off, and it is neither lootable nor a body of any cell. It
 /// freezes and thaws inside the station's record, and it despawns with the
-/// station ([`ParkedHulls`]). A buy or a board swaps one for sale or owned
-/// with the player's hull ([`HullBuyRequest`]).
+/// station ([`ParkedHulls`]). A buy takes one for sale into the fleet
+/// ([`FleetJoinRequest`]); a Switch swaps an owned one with the player's
+/// hull ([`ShipSwitchRequest`]).
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 #[relationship(relationship_target = ParkedHulls)]
 pub struct ParkedHull(pub Entity);
@@ -88,23 +90,6 @@ pub struct ParkedHull(pub Entity);
 #[derive(Component, Debug, Default, Reflect)]
 #[relationship_target(relationship = ParkedHull, linked_spawn)]
 pub struct ParkedHulls(Vec<Entity>);
-
-/// Asks to swap ship `entity`'s hull with the parked hull `hull` of
-/// `station`: the ship root takes the parked hull's design, state and
-/// place, undocked at the sale spot of a hull for sale, docked at the port
-/// of an owned one, and the old hull stays docked where it was as the
-/// player's own ([`ParkedHullType::Owned`]). Raised by a Ships pane buy
-/// after the buy rule moved the credits, or by a board, which moves none;
-/// the scenario crate observes it.
-#[derive(EntityEvent, Clone, Debug)]
-pub struct HullBuyRequest {
-    /// The ship root.
-    pub entity: Entity,
-    /// The station root the hull is parked at.
-    pub station: Entity,
-    /// The parked hull bought or boarded.
-    pub hull: Entity,
-}
 
 /// A hull's price: every section's recipe at ask
 /// ([`BuildRecipe::value_cr`]).
@@ -135,6 +120,11 @@ pub enum HullBuyRefusalType {
     NotDocked,
     /// The partner is not a living station that offers Refit.
     NoRefitService,
+    /// Every fleet slot holds an escort.
+    FleetFull {
+        /// How many escorts the fleet holds at most.
+        cap: usize,
+    },
     /// The ship's balance does not cover the price.
     InsufficientCredits {
         /// The price.
@@ -147,7 +137,7 @@ pub enum HullBuyRefusalType {
 }
 
 /// What an allowed buy does: the price and the balances after.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HullBuyPlan {
     /// The new hull's price, see [`hull_price_cr`].
     pub price_cr: u32,
@@ -155,24 +145,33 @@ pub struct HullBuyPlan {
     pub own_cr: u32,
     /// The station's balance after the buy: before, plus the price.
     pub station_cr: u32,
+    /// The fleet slot the bought ship takes: the first of [`FLEET_SIDES`]
+    /// no escort holds.
+    pub side: Vec3,
 }
 
 /// Plan buying a hull for sale at `price` ([`hull_price_cr`]) while docked
-/// with `partner`. The old hull stays the player's, so nothing is paid for
-/// it.
+/// with `partner`, with escorts already on the sides `held`. The bought
+/// hull joins the fleet on the first free side.
 ///
-/// `partner` is `None` while the ship is not docked. The old hold stays in
-/// the old hull. Checks run in [`HullBuyRefusalType`] order. A refusal
-/// changes nothing.
+/// `partner` is `None` while the ship is not docked. Checks run in
+/// [`HullBuyRefusalType`] order. A refusal changes nothing.
 pub fn plan_hull_buy(
     price: u64,
     partner: Option<HullBuyPartner>,
+    held: &[Vec3],
     own_cr: u32,
 ) -> Result<HullBuyPlan, HullBuyRefusalType> {
     let partner = partner.ok_or(HullBuyRefusalType::NotDocked)?;
     if !partner.offers {
         return Err(HullBuyRefusalType::NoRefitService);
     }
+    let side = FLEET_SIDES
+        .into_iter()
+        .find(|side| !held.contains(side))
+        .ok_or(HullBuyRefusalType::FleetFull {
+            cap: FLEET_SIDES.len(),
+        })?;
     let Some(own_after) = u64::from(own_cr).checked_sub(price) else {
         return Err(HullBuyRefusalType::InsufficientCredits {
             need: price,
@@ -184,30 +183,8 @@ pub fn plan_hull_buy(
         price_cr: fit(price)?,
         own_cr: fit(own_after)?,
         station_cr: fit(u64::from(partner.credits_cr) + price)?,
+        side,
     })
-}
-
-/// Where a bought hull's root stands so its port lies where the old port
-/// was: the new port's retracted face on the old one's, facing the same
-/// way.
-///
-/// `root` is the old root's world position and rotation. `old_port` and
-/// `new_port` are each port's position and rotation in its own root's frame.
-/// The rotation is the old root's turned by the shortest arc that lines the
-/// new port's outward axis up with the old one's.
-pub fn bought_hull_pose(
-    root: (Vec3, Quat),
-    old_port: (Vec3, Quat),
-    new_port: (Vec3, Quat),
-) -> (Vec3, Quat) {
-    let (position, rotation) = root;
-    let old_turn = rotation * old_port.1;
-    let face = position + rotation * old_port.0 + old_turn * PORT_FACE;
-    let axis = old_turn * Vec3::NEG_Z;
-    let arc = Quat::from_rotation_arc((rotation * new_port.1 * Vec3::NEG_Z).normalize(), axis);
-    let turned = (arc * rotation).normalize();
-    let reach = turned * (new_port.0 + new_port.1 * PORT_FACE);
-    (face - reach, turned)
 }
 
 /// Where a parked hull's root stands so its port lies at a station port:
@@ -679,27 +656,44 @@ pub(crate) mod tests {
             offers: true,
             credits_cr: 1_000,
         };
-        let plan = plan_hull_buy(210, Some(partner), 500).expect("the buy is allowed");
+        let plan = plan_hull_buy(210, Some(partner), &[], 500).expect("the buy is allowed");
         assert_eq!(plan.price_cr, 210);
         assert_eq!(plan.own_cr, 500 - 210);
         assert_eq!(plan.station_cr, 1_000 + 210);
+        assert_eq!(
+            plan.side, FLEET_SIDES[0],
+            "the bought ship takes the first side"
+        );
+        let plan =
+            plan_hull_buy(210, Some(partner), &[FLEET_SIDES[0]], 500).expect("one side is free");
+        assert_eq!(
+            plan.side, FLEET_SIDES[1],
+            "the bought ship takes the free side"
+        );
     }
 
-    /// A buy is refused, in order, off a station, at one without Refit, and
-    /// when the balance falls short of the price.
+    /// A buy is refused, in order, off a station, at one without Refit,
+    /// with every fleet side held, and when the balance falls short of the
+    /// price.
     #[test]
-    fn a_buy_is_refused_for_the_station_or_the_credits() {
+    fn a_buy_is_refused_for_the_station_the_fleet_or_the_credits() {
         let at = |offers, credits_cr| Some(HullBuyPartner { offers, credits_cr });
         assert_eq!(
-            plan_hull_buy(210, None, 500),
+            plan_hull_buy(210, None, &[], 500),
             Err(HullBuyRefusalType::NotDocked)
         );
         assert_eq!(
-            plan_hull_buy(210, at(false, 0), 500),
+            plan_hull_buy(210, at(false, 0), &[], 500),
             Err(HullBuyRefusalType::NoRefitService)
         );
         assert_eq!(
-            plan_hull_buy(210, at(true, 0), 209),
+            plan_hull_buy(210, at(true, 0), &FLEET_SIDES, 500),
+            Err(HullBuyRefusalType::FleetFull {
+                cap: FLEET_SIDES.len()
+            })
+        );
+        assert_eq!(
+            plan_hull_buy(210, at(true, 0), &[], 209),
             Err(HullBuyRefusalType::InsufficientCredits {
                 need: 210,
                 have: 209
@@ -738,38 +732,6 @@ pub(crate) mod tests {
         assert!(
             hull_axis.abs_diff_eq(-station_axis, 1e-4),
             "{hull_axis} vs {station_axis}"
-        );
-    }
-
-    /// The new port's face lands on the old port's face, facing the same
-    /// way, whatever the two ports' places in their hulls.
-    #[test]
-    fn a_bought_hull_is_posed_with_its_port_face_on_the_old_one() {
-        let root = (
-            Vec3::new(10.0, -4.0, 2.0),
-            Quat::from_rotation_y(0.7) * Quat::from_rotation_x(0.2),
-        );
-        let old_port = (Vec3::new(0.0, 0.0, -3.0), Quat::IDENTITY);
-        let new_port = (
-            Vec3::new(2.0, 1.0, 0.0),
-            Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
-        );
-        let (position, rotation) = bought_hull_pose(root, old_port, new_port);
-        let face = |(p, r): (Vec3, Quat), (at, turn): (Vec3, Quat)| {
-            (
-                p + r * at + r * turn * PORT_FACE,
-                (r * turn * Vec3::NEG_Z).normalize(),
-            )
-        };
-        let (old_face, old_axis) = face(root, old_port);
-        let (new_face, new_axis) = face((position, rotation), new_port);
-        assert!(
-            new_face.abs_diff_eq(old_face, 1e-4),
-            "{new_face} vs {old_face}"
-        );
-        assert!(
-            new_axis.abs_diff_eq(old_axis, 1e-4),
-            "{new_axis} vs {old_axis}"
         );
     }
 

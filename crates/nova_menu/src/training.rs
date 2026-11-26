@@ -1396,7 +1396,7 @@ pub(crate) fn advance_lesson_loops(
 ///
 /// The label and the keys both come from [`InputBindings`], so a rebind moves
 /// them and no lesson has ever written a key down.
-pub(crate) fn spawn_binding_row(
+fn spawn_binding_row(
     body: &mut ChildSpawnerCommands,
     action: &str,
     bindings: Option<&InputBindings>,

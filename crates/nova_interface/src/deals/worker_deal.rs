@@ -8,7 +8,7 @@
 //! player's (its civilization no Ally) refuses every deal: both are disabled
 //! beside an `ALLIES ONLY` tag. A click raises a [`WorkerDealCommand`];
 //! [`apply_station_worker_deal_commands`] plans it with [`plan_worker_deal`],
-//! moves the credits, and raises the [`WorkerJoinRequest`] the scenario
+//! moves the credits, and raises the [`FleetJoinRequest`] the scenario
 //! crate makes the escort from.
 //!
 //! Touch this module when changing what a deal moves.
@@ -125,7 +125,7 @@ pub(crate) fn plan_worker_offer(
 /// one `EscortHired` report, and starts the [`HireContract`]'s first shift
 /// ([`StationEconomyRule::patrol_shift_seconds`] long) now, with the
 /// command's Repeat. Either raises
-/// the [`WorkerJoinRequest`] that makes the escort. A refusal changes
+/// the [`FleetJoinRequest`] that makes the escort. A refusal changes
 /// nothing and plays the deny cue, and so does a worker the station no
 /// longer offers: it left on its run since the block was built.
 ///
@@ -260,10 +260,10 @@ pub(crate) fn apply_station_worker_deal_commands(
         }
     };
     runtime.cue.raise(ActionOutcomeType::Done);
-    commands.trigger(WorkerJoinRequest {
+    commands.trigger(FleetJoinRequest {
         entity: resolved.player,
         station,
-        worker: command.worker,
+        ship: command.worker,
         side: plan.side,
         contract,
     });

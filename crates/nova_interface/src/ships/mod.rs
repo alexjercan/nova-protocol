@@ -17,9 +17,9 @@
 //! select. One row is picked at a time ([`ShipsRuntime::picked`]); a row no
 //! longer shown hands the pick to the first. Every verb is in the detail
 //! panel (`detail`): Follow, Hold and Dock at for a fleet ship, Assign with
-//! its fee for an owned one, Repeat and Dismiss for a hired one, Board for
-//! an owned parked hull, Hire and Buy for an offer, with Info
-//! (`hull_info`).
+//! its fee for an owned one, Repeat and Dismiss for a hired one, Switch for
+//! an owned ship docked to the player's or at the player's station, Hire
+//! and Buy for an offer, with Info (`hull_info`).
 //!
 //! Each frame [`update_ships_view`] reads the world into rows and rebuilds
 //! the head, the table or the detail only where its part changed.
@@ -64,8 +64,8 @@ use crate::{
 pub mod prelude {
     pub use super::{
         detail::{
-            SHIPS_ASSIGN, SHIPS_ASSIGN_PICK, SHIPS_BOARD, SHIPS_BUY, SHIPS_DISMISS, SHIPS_DOCK,
-            SHIPS_FOLLOW, SHIPS_HIRE, SHIPS_HIRE_REPEAT, SHIPS_HOLD, SHIPS_INFO, SHIPS_REPEAT,
+            SHIPS_ASSIGN, SHIPS_ASSIGN_PICK, SHIPS_BUY, SHIPS_DISMISS, SHIPS_DOCK, SHIPS_FOLLOW,
+            SHIPS_HIRE, SHIPS_HIRE_REPEAT, SHIPS_HOLD, SHIPS_INFO, SHIPS_REPEAT, SHIPS_SWITCH,
         },
         hull_info::HULL_INFO_CLOSE,
         view::{ShipJobFilterType, ShipKeyType},
@@ -544,7 +544,7 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
         });
         cells
             .spawn(table_cell(&cols[1]))
-            .with_child(cell_text(dash(&row.hull), CellInkType::Body));
+            .with_child(cell_text(dash(&row.hull.class), CellInkType::Body));
         cells
             .spawn(table_cell(&cols[2]))
             .with_children(|cell| match &row.station {

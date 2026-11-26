@@ -40,7 +40,7 @@ pub enum LessonCategory {
     /// The TAB interface panes and the `;` command modal.
     Interface,
     /// The open world's verbs: jobs, stations, the fleet, stances, rescue,
-    /// craft and strip. Each base lesson here carries a [`LessonCue`].
+    /// craft and strip.
     OpenWorld,
     /// Everything that needs the rest first.
     Advanced,
@@ -145,81 +145,6 @@ impl LessonMedia {
     }
 }
 
-/// A fact of play a lesson cue waits for.
-///
-/// A CLOSED set: each variant is one thing the game detects for itself
-/// (`nova_menu`'s `LessonCuePlugin` owns the detectors), so a mod can cue a
-/// lesson on any of them and cannot name one the game never raises. Every
-/// signal is the player's own: a ship or station of anyone else raises none.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum LessonSignalType {
-    /// A travel or combat lock settled on a living station.
-    StationLocked,
-    /// A DOCK clamped the player ship to a living station. A docked start
-    /// and a Load restore their dock without one.
-    StationDocked,
-    /// The player ship is docked at a station that posts a job board: each
-    /// time that station changes, a docked start and a Load included.
-    JobBoardDocked,
-    /// The player accepted a job on the Jobs pane.
-    JobAccepted,
-    /// A held job's work is done and it waits for its hand-in.
-    JobDone,
-    /// The player handed a job in.
-    JobHandedIn,
-    /// The current step of the role goal turned met.
-    GoalStepMet,
-    /// The player handed a goal step in.
-    GoalStepHandedIn,
-    /// The Ships pane opened.
-    ShipsOpened,
-    /// The player bought a hull, a worker or a station, or hired a worker.
-    StationDeal,
-    /// A station became the player's.
-    StationOwned,
-    /// The player changed an owned station's books: credits, Repeat,
-    /// production, a keep target or an assigned run.
-    StationBooksChanged,
-    /// A ship joined the player's fleet.
-    FleetJoined,
-    /// The player gave a fleet ship an order: Follow, Hold, Dock at, Assign
-    /// to, or a hire's Repeat or Dismiss.
-    FleetOrdered,
-    /// A civilization's stance toward the player dropped a step.
-    StanceDropped,
-    /// A civilization's stance toward the player rose a step.
-    StanceRaised,
-    /// The undocked player ship has no working drive, flight computer or
-    /// free docking port.
-    Stranded,
-    /// The player called SOS.
-    RescueCalled,
-    /// The Inventory pane opened.
-    InventoryOpened,
-    /// The player started a craft job.
-    CraftStarted,
-    /// The player ship is docked to a derelict or a neutralized ship.
-    WreckDocked,
-    /// The player started a strip.
-    StripStarted,
-}
-
-/// When a lesson shows itself in play, and what completes it there.
-///
-/// The card shows the lesson the first time [`Self::shown_on`] fires in a
-/// run, unless the lesson is completed already; [`Self::done_on`] completes
-/// it once its card was cued in that run. A lesson without a cue is read in
-/// the handbook only.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct LessonCue {
-    /// The signal that shows the lesson: the first time the player meets
-    /// the verb.
-    pub shown_on: LessonSignalType,
-    /// The signal that completes it: the player used the verb.
-    pub done_on: LessonSignalType,
-}
-
 /// The most words a lesson body may carry.
 ///
 /// Not a style preference: it is what the text box holds at the 640x600 floor
@@ -282,9 +207,8 @@ pub struct Lesson {
     /// different actions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub practice: Option<String>,
-    /// The scenarios whose Victory PROVES this lesson. With [`Self::cue`]'s
-    /// `done_on`, the only thing that may mark it
-    /// [`Completed`](crate::progress::LessonStatus::Completed).
+    /// The scenarios whose Victory PROVES this lesson, which is the only thing
+    /// that may mark it [`Completed`](crate::progress::LessonStatus::Completed).
     ///
     /// Separate from [`Self::practice`], which is a BUTTON. The two usually
     /// name the same range, but they answer different questions and a lesson
@@ -297,10 +221,6 @@ pub struct Lesson {
     /// lint Error, the same walk [`Self::practice`] goes through.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub proven_by: Vec<String>,
-    /// When the lesson shows itself in play and what completes it there. See
-    /// [`LessonCue`]. `None` keeps it in the handbook only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cue: Option<LessonCue>,
     /// The field notes this lesson contributes, each at most two short lines.
     ///
     /// The menu and the post-boot loading screens draw from the lesson
@@ -393,7 +313,6 @@ mod tests {
             wiki_path: "wiki/".to_string(),
             practice: None,
             proven_by: vec![],
-            cue: None,
             field_notes: vec![],
         }
     }

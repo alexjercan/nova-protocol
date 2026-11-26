@@ -5,6 +5,7 @@
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{GeneratedBodyId, Meters};
 use nova_gameplay::prelude::*;
+use nova_scenario::prelude::{FrozenShip, ShipDesignSource};
 use nova_ship::prelude::*;
 use nova_ui::prelude::{StateChipType, TableSort, VerbGate};
 use nova_world::prelude::{FrozenBodyType, FrozenSectors};
@@ -164,12 +165,14 @@ pub(crate) enum ShipRowKindType {
         /// The run fee and the runs an owned station can put it on; `None`
         /// for a hired escort.
         assign: Option<(u32, Vec<AssignOption>)>,
+        /// Shown while the player may switch to it ([`SwitchTargets`]).
+        switch: VerbGate,
     },
-    /// An owned hull parked at a station: its live root, if any, and how
-    /// Board answers.
+    /// An owned hull parked at a station: its live root, if any, and
+    /// whether Switch shows ([`SwitchTargets`]).
     Parked {
         hull: Option<Entity>,
-        board: VerbGate,
+        switch: VerbGate,
     },
     /// A hull the docked station sells.
     Sale {
@@ -191,13 +194,33 @@ pub(crate) enum ShipRowKindType {
     },
 }
 
+/// A hull as a row reads it: its class, the name of the look its skin
+/// wears (`Civilian`, `Industrial`), and its length (`38 m`). Each is
+/// empty when its data is not on hand.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct HullText {
+    pub(crate) class: String,
+    pub(crate) length: String,
+}
+
+impl HullText {
+    /// `Civilian, 38 m`, or whichever part is known.
+    pub(crate) fn full(&self) -> String {
+        [self.class.as_str(), self.length.as_str()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
 /// One row of the Ships table.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ShipRow {
     pub(crate) key: ShipKeyType,
     pub(crate) name: String,
-    /// The hull's length, `38 m`; empty when no design is on hand.
-    pub(crate) hull: String,
+    /// The hull's class and length.
+    pub(crate) hull: HullText,
     pub(crate) station: Option<StationTag>,
     pub(crate) job: ShipJobType,
     pub(crate) hired: bool,
@@ -206,6 +229,9 @@ pub(crate) struct ShipRow {
     /// Where it is: a place's name and how far from it, empty when at it.
     pub(crate) place: String,
     pub(crate) range: String,
+    /// How far the live ship is from the player's ship; empty for a frozen
+    /// one, the player's own, or with no player ship.
+    pub(crate) from_you: String,
     pub(crate) cargo_g: u64,
     pub(crate) capacity_g: u64,
     /// Its hull's health over its built maximum; `None` while frozen.
@@ -297,7 +323,7 @@ pub(crate) fn picked_row(shown: &[&ShipRow], picked: Option<&ShipKeyType>) -> Op
 /// otherwise.
 fn sort_key(row: &ShipRow, column: usize) -> (u64, String) {
     match column {
-        1 => (0, row.hull.clone()),
+        1 => (0, row.hull.class.clone()),
         2 => (
             0,
             row.station
@@ -394,6 +420,7 @@ type LiveShip<'a> = (
     Option<&'a ShipDesignSections>,
     Option<&'a Health>,
     &'a GlobalTransform,
+    Option<&'a ShipStyle>,
 );
 
 /// The live ship roots the rows read: what a row shows of any ship.
@@ -411,6 +438,7 @@ pub(crate) struct ShipHulls<'w, 's> {
             Option<&'static ShipDesignSections>,
             Option<&'static Health>,
             &'static GlobalTransform,
+            Option<&'static ShipStyle>,
         ),
         (With<SpaceshipRootMarker>, Without<StationMarker>),
     >,
@@ -437,6 +465,7 @@ impl ShipHulls<'_, '_> {
 #[derive(SystemParam)]
 pub(crate) struct ShipsReads<'w, 's> {
     items: Option<Res<'w, GameItems>>,
+    styles: Option<Res<'w, GameStyles>>,
     table: Option<Res<'w, GamePriceTable>>,
     ledgers: Option<Res<'w, StationLedgers>>,
     sectors: Option<Res<'w, FrozenSectors>>,
@@ -485,6 +514,7 @@ pub(crate) struct ShipsReads<'w, 's> {
         With<StationMarker>,
     >,
     offers: OfferReads<'w, 's>,
+    switch: SwitchTargets<'w, 's>,
 }
 
 /// What the docked station's offers read.
@@ -572,6 +602,16 @@ impl ShipsReads<'_, '_> {
             .collect()
     }
 
+    /// Switch shows on the owned ship `target` while the player may move
+    /// to it: docked to the player's ship, or at the station the player is
+    /// docked at. A hired ship never shows it.
+    fn switch_gate(&self, target: Entity) -> VerbGate {
+        match self.player.single() {
+            Ok((player, _)) if self.switch.plan(player, target).is_ok() => VerbGate::Ready,
+            _ => VerbGate::Hidden,
+        }
+    }
+
     /// Every row: the player's ships, then the docked station's offers.
     pub(crate) fn rows(&self) -> Vec<ShipRow> {
         let mut rows = Vec::new();
@@ -579,12 +619,44 @@ impl ShipsReads<'_, '_> {
         self.fleet_rows(&mut rows);
         self.parked_rows(&mut rows);
         self.offer_rows(&mut rows);
+        if let Ok((player, player_at)) = self.player.single() {
+            for row in &mut rows {
+                let ShipKeyType::Ship(ship) = row.key else {
+                    continue;
+                };
+                if ship == player {
+                    continue;
+                }
+                if let Some(ship) = self.hulls.get(ship) {
+                    row.from_you = range_of(ship.7.translation().distance(player_at.translation()));
+                }
+            }
+        }
         rows
     }
 
+    /// The name of the look `style` names, the hull's class; empty for no
+    /// style or one the catalog lacks.
+    fn class_of(&self, style: Option<&str>) -> String {
+        style
+            .and_then(|id| self.styles.as_deref()?.get_style(id))
+            .map_or_else(String::new, |style| style.name.clone())
+    }
+
+    /// A frozen ship's hull text, read off its design.
+    fn frozen_hull(&self, ship: &FrozenShip) -> HullText {
+        match ship.design() {
+            ShipDesignSource::Inline(design) => HullText {
+                class: self.class_of(design.presentation.style.as_deref()),
+                length: String::new(),
+            },
+            ShipDesignSource::Prototype { .. } => HullText::default(),
+        }
+    }
+
     /// A live ship's hull, cargo and condition.
-    fn hull_of(&self, ship: &LiveShip<'_>) -> (String, u64, u64, Option<f32>) {
-        let (_, _, _, _, hold, design, health, _) = ship;
+    fn hull_of(&self, ship: &LiveShip<'_>) -> (HullText, u64, u64, Option<f32>) {
+        let (_, _, _, _, hold, design, health, _, style) = ship;
         let (cargo_g, capacity_g) = match (hold, self.items.as_deref()) {
             (Some(hold), Some(items)) => {
                 (u64::from(hold.used_g(items)), u64::from(hold.capacity_g()))
@@ -593,7 +665,10 @@ impl ShipsReads<'_, '_> {
             _ => (0, 0),
         };
         (
-            design.map_or_else(String::new, |design| hull_length_text(&design.0)),
+            HullText {
+                class: self.class_of(style.and_then(|style| style.style.as_deref())),
+                length: design.map_or_else(String::new, |design| hull_length_text(&design.0)),
+            },
             cargo_g,
             capacity_g,
             health
@@ -658,7 +733,7 @@ impl ShipsReads<'_, '_> {
         assignment: &StationAssignment,
         home: Option<Entity>,
     ) -> ShipRow {
-        let (worker, name, dock, helm, _, _, _, at) = *ship;
+        let (worker, name, dock, helm, _, _, _, at, _) = *ship;
         let docked_at = self.hulls.docked_at(worker, dock);
         let state = match (docked_at, helm.map(|helm| &helm.directive)) {
             (Some(at), _) if Some(at) == home => "Docked",
@@ -693,6 +768,7 @@ impl ShipsReads<'_, '_> {
             chip: worker_chip(state),
             place,
             range,
+            from_you: String::new(),
             cargo_g,
             capacity_g,
             condition,
@@ -700,7 +776,7 @@ impl ShipsReads<'_, '_> {
             repeat: None,
             kind: ShipRowKindType::Parked {
                 hull: None,
-                board: VerbGate::Hidden,
+                switch: VerbGate::Hidden,
             },
         }
     }
@@ -721,6 +797,7 @@ impl ShipsReads<'_, '_> {
             .sectors
             .as_deref()
             .and_then(|sectors| sectors.ship(&id.to_string()));
+        let hull = frozen.map_or_else(HullText::default, |(_, ship)| self.frozen_hull(ship));
         let (name, run, cargo_g, capacity_g, state) = match frozen {
             Some((body, ship)) => (
                 body.name().map_or_else(|| id.to_string(), str::to_string),
@@ -736,7 +813,7 @@ impl ShipsReads<'_, '_> {
         ShipRow {
             key: ShipKeyType::Body(id.clone()),
             name,
-            hull: String::new(),
+            hull,
             station: None,
             job: run.as_ref().map_or(ShipJobType::Idle, ShipJobType::of_run),
             hired: false,
@@ -744,6 +821,7 @@ impl ShipsReads<'_, '_> {
             chip: worker_chip(state),
             place: home.to_string(),
             range: String::new(),
+            from_you: String::new(),
             cargo_g,
             capacity_g,
             condition: None,
@@ -751,7 +829,7 @@ impl ShipsReads<'_, '_> {
             repeat: None,
             kind: ShipRowKindType::Parked {
                 hull: None,
-                board: VerbGate::Hidden,
+                switch: VerbGate::Hidden,
             },
         }
     }
@@ -806,10 +884,13 @@ impl ShipsReads<'_, '_> {
             let Some(ship) = self.hulls.get(entity) else {
                 continue;
             };
-            let (_, name, dock, helm, _, design, _, at) = ship;
+            let (_, name, dock, helm, _, design, _, at, _) = ship;
             let docked_at = self.hulls.docked_at(entity, dock);
             let (state, chip) = fleet_state(helm, docked_at.is_some());
             let (place, range) = match (docked_at, player) {
+                (Some(partner), Some((player, _))) if partner == player => {
+                    ("You".to_string(), String::new())
+                }
                 (Some(partner), _) => (self.station_name(partner), String::new()),
                 (None, Some((_, player_at))) => (
                     "You".to_string(),
@@ -856,6 +937,7 @@ impl ShipsReads<'_, '_> {
                 chip,
                 place,
                 range,
+                from_you: String::new(),
                 cargo_g,
                 capacity_g,
                 condition,
@@ -867,6 +949,7 @@ impl ShipsReads<'_, '_> {
                     hire,
                     docks: docks.clone(),
                     assign,
+                    switch: self.switch_gate(entity),
                 },
             });
         }
@@ -874,18 +957,12 @@ impl ShipsReads<'_, '_> {
 
     /// One row per owned hull parked at a station, live or frozen.
     fn parked_rows(&self, rows: &mut Vec<ShipRow>) {
-        let refit = self.offers.refit_partner();
         for (entity, parked) in &self.parked {
             let Some(ship) = self.hulls.get(entity) else {
                 continue;
             };
             let station = parked.map(|parked| parked.0);
             let (hull, cargo_g, capacity_g, condition) = self.hull_of(&ship);
-            let board = if station.is_some() && station == refit {
-                VerbGate::Ready
-            } else {
-                VerbGate::Hidden
-            };
             rows.push(ShipRow {
                 key: ShipKeyType::Ship(entity),
                 name: ship
@@ -899,6 +976,7 @@ impl ShipsReads<'_, '_> {
                 chip: StateChipType::Off,
                 place: station.map_or_else(String::new, |station| self.station_name(station)),
                 range: String::new(),
+                from_you: String::new(),
                 cargo_g,
                 capacity_g,
                 condition,
@@ -906,7 +984,7 @@ impl ShipsReads<'_, '_> {
                 repeat: None,
                 kind: ShipRowKindType::Parked {
                     hull: Some(entity),
-                    board,
+                    switch: self.switch_gate(entity),
                 },
             });
         }
@@ -929,7 +1007,7 @@ impl ShipsReads<'_, '_> {
                         name: hull.name().to_string(),
                     },
                     name: hull.name().to_string(),
-                    hull: String::new(),
+                    hull: HullText::default(),
                     station: None,
                     job: ShipJobType::Fleet,
                     hired: false,
@@ -937,6 +1015,7 @@ impl ShipsReads<'_, '_> {
                     chip: StateChipType::Off,
                     place: station_name.clone(),
                     range: String::new(),
+                    from_you: String::new(),
                     cargo_g: 0,
                     capacity_g: 0,
                     condition: None,
@@ -944,7 +1023,7 @@ impl ShipsReads<'_, '_> {
                     repeat: None,
                     kind: ShipRowKindType::Parked {
                         hull: None,
-                        board: VerbGate::Hidden,
+                        switch: VerbGate::Hidden,
                     },
                 });
             }
@@ -990,6 +1069,7 @@ impl ShipsReads<'_, '_> {
                 chip: StateChipType::Off,
                 place: shop.name.clone(),
                 range: String::new(),
+                from_you: String::new(),
                 cargo_g: capacity_g,
                 capacity_g,
                 condition,
@@ -998,13 +1078,14 @@ impl ShipsReads<'_, '_> {
                 kind,
             })
         };
+        let held = held_sides(resolved.player, &offers.q_fleet);
         if let Ok(parked) = offers.q_parked.get(partner) {
             for hull in parked.iter() {
                 let Ok((ParkedHullType::Sale, design)) = offers.q_sale.get(hull) else {
                     continue;
                 };
                 let price_cr = parked_price_cr(items, design);
-                let refusal = plan_hull_offer(&resolved, price_cr, &offers.q_credits).err();
+                let refusal = plan_hull_offer(&resolved, price_cr, &held, &offers.q_credits).err();
                 let short = matches!(
                     refusal,
                     Some(HullBuyRefusalType::InsufficientCredits { .. })
@@ -1020,7 +1101,6 @@ impl ShipsReads<'_, '_> {
                 }
             }
         }
-        let held = held_sides(resolved.player, &offers.q_fleet);
         for worker in offers.on_offer.of(partner) {
             let Ok((_, design)) = offers.q_workers.get(worker) else {
                 continue;
@@ -1079,10 +1159,5 @@ impl OfferReads<'_, '_> {
             return None;
         }
         self.site.resolve(StationServiceType::Refit)
-    }
-
-    /// The living station that refits the player ship is docked at.
-    fn refit_partner(&self) -> Option<Entity> {
-        self.resolved()?.partner.map(|(partner, ..)| partner)
     }
 }

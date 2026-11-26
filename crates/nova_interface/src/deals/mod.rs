@@ -1,12 +1,13 @@
-//! The docked station's deals: buy the station, buy a hull for sale, board
-//! a ship the player owns, buy or hire a worker, and the one cue each result
-//! plays.
+//! The docked station's deals: buy the station, buy a hull for sale, buy or
+//! hire a worker, Switch to a ship the player owns, and the one cue each
+//! result plays.
 //!
-//! The Ships pane (`crate::ships`) raises [`HullBuyCommand`] and
-//! [`WorkerDealCommand`] from an offer's detail; the Stations pane
+//! The Ships pane (`crate::ships`) raises [`HullBuyCommand`],
+//! [`WorkerDealCommand`] and [`ShipSwitchCommand`] from a row's detail; the
+//! Stations pane
 //! (`crate::stations`) raises [`StationBuyCommand`]. The handlers here plan
 //! each deal with its rule, move the credits and raise the request the
-//! scenario crate acts on. Every result (bought, boarded, hired or refused)
+//! scenario crate acts on. Every result (bought, hired, switched or refused)
 //! plays one cue: the interface click for a result, the deny buzz for a
 //! refusal ([`ActionCue`]); the deal buttons do not click on press.
 //!
@@ -15,7 +16,7 @@
 //! | Module | Concern |
 //! | --- | --- |
 //! | `station_buy` | Buy station: its two-press confirm and its handler. |
-//! | `hull_buy` | Buy a hull for sale or board an owned ship, and the handler. |
+//! | `hull_buy` | Buy a hull for sale, Switch to an owned ship, and their handlers. |
 //! | `worker_deal` | Buy or hire a worker on offer, and the handler. |
 
 mod hull_buy;
@@ -27,19 +28,19 @@ use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 
+pub(crate) use self::{hull_buy::*, station_buy::*, worker_deal::*};
 pub use self::{
-    hull_buy::HullBuyCommand,
+    hull_buy::{HullBuyCommand, ShipSwitchCommand},
     station_buy::{StationBuyCommand, STATION_BUY_ASK, STATION_BUY_BUTTON},
     worker_deal::WorkerDealCommand,
 };
-pub(crate) use self::{hull_buy::*, station_buy::*, worker_deal::*};
 use crate::pane::ActionCue;
 
 /// Glob-import surface: `use nova_interface::deals::prelude::*`.
 pub mod prelude {
     pub use super::{
-        DealsRuntime, HullBuyCommand, StationBuyCommand, StationDealSystems, WorkerDealCommand,
-        STATION_BUY_ASK, STATION_BUY_BUTTON,
+        DealsRuntime, HullBuyCommand, ShipSwitchCommand, StationBuyCommand, StationDealSystems,
+        WorkerDealCommand, STATION_BUY_ASK, STATION_BUY_BUTTON,
     };
 }
 
@@ -95,6 +96,7 @@ impl Plugin for StationDealsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<DealsRuntime>();
         app.add_message::<HullBuyCommand>();
+        app.add_message::<ShipSwitchCommand>();
         app.add_message::<WorkerDealCommand>();
         app.add_message::<HireContractCommand>();
         app.add_message::<StationBuyCommand>();
@@ -106,6 +108,7 @@ impl Plugin for StationDealsPlugin {
                 apply_station_buy_commands,
                 apply_station_hull_buy_commands,
                 apply_station_worker_deal_commands,
+                apply_ship_switch_commands,
                 play_deal_cue,
             )
                 .chain()
@@ -115,7 +118,7 @@ impl Plugin for StationDealsPlugin {
 }
 
 /// System set for the deal handlers. It runs before `ShipPaneSystems`: a
-/// hull buy clears the Ship pane's selection, so the Ship pane does not read
+/// Switch clears the Ship pane's selection, so the Ship pane does not read
 /// it back the same frame from sections queued to go.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct StationDealSystems;

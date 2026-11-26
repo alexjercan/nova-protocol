@@ -9,8 +9,9 @@
 //!   disabled with the fee red while the station is short of it.
 //! - A hired ship: From, Shift left, Next shift; Orders; Hire with Repeat
 //!   and Dismiss ([`HireContractCommand`]).
-//! - An owned hull parked at a station: Board while docked there
-//!   ([`HullBuyCommand`]).
+//! - An owned ship docked to the player's ship or at the station the
+//!   player is docked at, a fleet ship or a hull parked there: Switch
+//!   ([`ShipSwitchCommand`]). A hired ship never shows it.
 //! - A hull for sale: its price, Info and Buy ([`HullBuyCommand`]).
 //! - A worker for hire: Hire with the fee per shift, the shift length and
 //!   Repeat, and Buy with the hull price ([`WorkerDealCommand`]), and Info.
@@ -28,7 +29,7 @@ use super::{
     ShipRowKindType, ShipsRuntime, HULL_SHORT,
 };
 use crate::{
-    deals::{HullBuyCommand, WorkerDealCommand},
+    deals::{HullBuyCommand, ShipSwitchCommand, WorkerDealCommand},
     pane::gated_verb,
 };
 
@@ -52,10 +53,27 @@ pub const SHIPS_HIRE_REPEAT: &str = "ShipsHireRepeat";
 pub const SHIPS_HIRE: &str = "ShipsHire";
 /// The name of an offer's Buy.
 pub const SHIPS_BUY: &str = "ShipsBuy";
-/// The name of an owned parked hull's Board.
-pub const SHIPS_BOARD: &str = "ShipsBoard";
+/// The name of an owned ship's Switch.
+pub const SHIPS_SWITCH: &str = "ShipsSwitch";
 /// The name of an offer's Info.
 pub const SHIPS_INFO: &str = "ShipsInfo";
+
+/// The Switch to the owned ship `target`, while the rule allows it: no
+/// verb row at all while it is hidden.
+fn spawn_switch(panel: &mut ChildSpawnerCommands, target: Entity, switch: &VerbGate) {
+    if matches!(switch, VerbGate::Hidden) {
+        return;
+    }
+    panel.spawn(detail_verbs()).with_children(|verbs| {
+        gated_verb(
+            verbs,
+            SHIPS_SWITCH.to_string(),
+            ButtonSpec::control("Switch").primary(),
+            switch.clone(),
+        )
+        .observe(raise(ShipSwitchCommand { target }));
+    });
+}
 
 /// The Dock at list's first option, shown while nothing is picked.
 const DOCK_LABEL: &str = "Dock at";
@@ -103,6 +121,7 @@ pub(crate) fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &DetailView) 
             hire,
             docks,
             assign,
+            switch,
         } => {
             panel.spawn(kv_list()).with_children(|kv| match hire {
                 Some(hire) => {
@@ -128,23 +147,16 @@ pub(crate) fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &DetailView) 
                 }
                 (None, None) => {}
             }
+            spawn_switch(panel, *ship, switch);
         }
-        ShipRowKindType::Parked { hull, board } => {
+        ShipRowKindType::Parked { hull, switch } => {
             panel.spawn(kv_list()).with_children(|kv| {
                 spawn_hull_kv(kv, row);
                 spawn_where_kv(kv, row);
                 spawn_cargo_kv(kv, row);
             });
             if let Some(hull) = *hull {
-                panel.spawn(detail_verbs()).with_children(|verbs| {
-                    gated_verb(
-                        verbs,
-                        SHIPS_BOARD.to_string(),
-                        ButtonSpec::control("Board").primary(),
-                        board.clone(),
-                    )
-                    .observe(raise(HullBuyCommand { hull }));
-                });
+                spawn_switch(panel, hull, switch);
             }
         }
         ShipRowKindType::Sale {
@@ -232,17 +244,23 @@ fn kv_list() -> Node {
     }
 }
 
-/// Hull: the hull's length.
+/// Hull: the hull's class and length, `Civilian, 38 m`.
 fn spawn_hull_kv(kv: &mut ChildSpawnerCommands, row: &ShipRow) {
-    spawn_kv(kv, "Hull", text(dash(&row.hull), TextRole::Value));
+    spawn_kv(kv, "Hull", text(dash(&row.hull.full()), TextRole::Value));
 }
 
-/// Where: the place and how far from it.
+/// Where: the place and how far from it, or, at the place, how far it is
+/// from you.
 fn spawn_where_kv(kv: &mut ChildSpawnerCommands, row: &ShipRow) {
-    if row.range.is_empty() {
+    let range = if row.range.is_empty() {
+        &row.from_you
+    } else {
+        &row.range
+    };
+    if range.is_empty() {
         spawn_kv(kv, "Where", text(dash(&row.place), TextRole::Value));
     } else {
-        spawn_kv(kv, "Where", value_unit(row.place.clone(), &row.range));
+        spawn_kv(kv, "Where", value_unit(row.place.clone(), range));
     }
 }
 
@@ -568,7 +586,7 @@ fn spawn_buy<M>(
                 line,
                 SHIPS_INFO.to_string(),
                 hull,
-                format!("{} {}", row.name, dash(&row.hull)),
+                format!("{} {}", row.name, dash(&row.hull.full())),
             );
             line.spawn(Node {
                 flex_grow: 1.0,

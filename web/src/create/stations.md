@@ -296,24 +296,26 @@ Job `For sale` and the price under Fee. A picked one shows **Buy** with its
 price and an **Info** button that shows the hull in the Ship pane, read-only.
 Buy is hidden where it cannot work and greyed with the price red while the
 balance is short. A ship the player owns, parked there, is a row of its own
-with a **Board** button and no price.
+with a **Switch** button and no price.
 
 | rule | what happens |
 |---|---|
 | the gate | docked to a living station whose `services` list `Refit`, with a hull parked |
 | the price | every section's [build recipe](../sections/#build-recipe) at ask: its `credits` plus its parts at the item's ask, rounded up per lot. The station pays nothing for the old ship |
-| the swap | the player takes the controls of the hull for sale at its spot and flies from there, undocked. The old ship stays docked at its port, still the player's |
-| the board | Board on a ship the player owns swaps the player into it at its port, for free, and docks it there. The ship left parks where it stood, still the player's |
-| the hold | the old hold stays in the old ship. While docked at that station, its hold lists as the player's storage. The new hold opens empty |
-| the credits | the ship pays the price and the station takes it. A board moves no credits |
+| the join | the hull joins the player's fleet at its spot on a free side, owned and unhired, the same as a bought worker. The player stays in its ship, docked |
+| the switch | Switch moves the player into an owned, unhired ship docked to the player's ship or docked at the same station, for free. A hired ship is never a target. The ship left stays the player's where it stood: parked and docked at the station, or in the fleet docked to the player |
+| the hold | each ship keeps its own hold. While docked at that station, a parked ship's hold lists as the player's storage. A bought hull's hold opens empty |
+| the credits | the ship pays the price and the station takes it. A Switch moves no credits |
 | the binding | the start-role keys for the new hull: turrets the trigger, railguns `R`, torpedoes `F`, mining emitters `V` then `B`, `N`, `C`. No old binding carries over |
-| refusals | in this order: not docked, no `Refit` service, too few credits |
-| the result | a bought hull flies from its spot at full health. The ship, the hulls for sale at their spots and the owned hulls keep across a retire, a save and a Load |
-| events | a buy fires `OnShipBought` and one `OnCreditsChanged` per party with `cause: ShipBuy`, see [Hold events](../events/#hold-events). A board fires neither |
+| refusals | in this order: not docked, no `Refit` service, a full fleet, too few credits |
+| the result | a bought hull flies in the fleet from its spot at full health. The fleet, the hulls for sale at their spots and the owned hulls keep across a retire, a save and a Load |
+| events | a buy fires `OnShipBought` and one `OnCreditsChanged` per party with `cause: ShipBuy`, see [Hold events](../events/#hold-events). A Switch fires neither |
 
 The proof is `system_station_buy`: on a New Game, the station holds its hulls
-for sale at their spots; the player buys one through the pane and flies it
-from its spot, the old ship stays docked as the player's own, the station's cell retires and thaws, the player boards the
+for sale at their spots; the player buys one through the pane and it joins
+the fleet while the player stays in its ship; the bought ship docks at the
+station and the player switches to it, the old ship parks as the player's
+own, the station's cell retires and thaws, the player switches back to the
 old ship for free, and the player's hull and the parked hulls come back
 after a save and a Load.
 

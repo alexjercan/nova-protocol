@@ -84,6 +84,9 @@ pub(crate) struct OwnedView {
     /// The recipes its line can run, by output name.
     pub(crate) recipes: Vec<(RecipeDesignId, String)>,
     pub(crate) line: Option<LineView>,
+    /// The jobs its board offers the player while docked there; none
+    /// while undocked, as the Jobs pane lists only the docked board.
+    pub(crate) jobs: Option<usize>,
 }
 
 /// The docked station the player does not own.
@@ -233,6 +236,31 @@ impl StationsReads<'_, '_> {
             .filter(|id| self.owned.iter().any(|(_, owned, ..)| owned == *id))
             .cloned();
         Some((station, owned))
+    }
+
+    /// The jobs `board` offers the player: posted now, not held, completed
+    /// or dropped.
+    fn open_jobs(&self, board: Option<&JobBoard>) -> usize {
+        let now = self
+            .clock
+            .as_deref()
+            .map_or(0.0, |clock| clock.play_seconds);
+        match (
+            board,
+            self.jobs.as_deref(),
+            self.postings.as_deref(),
+            self.table.as_deref(),
+        ) {
+            (Some(board), Some(jobs), Some(postings), Some(table)) => board
+                .0
+                .iter()
+                .filter(|job| {
+                    !jobs.holds(&job.id) && !jobs.is_completed(&job.id) && !jobs.is_dropped(&job.id)
+                })
+                .filter(|job| postings.offers(&job.id, table.0.jobs, now))
+                .count(),
+            _ => 0,
+        }
     }
 
     /// The owned station `id`'s rows on the Ships table: its workers.
@@ -453,14 +481,19 @@ impl StationsReads<'_, '_> {
             ),
             Err(_) => (String::new(), 0),
         };
+        let docked = self
+            .docked()
+            .filter(|(_, owned)| owned.as_ref() == Some(id))
+            .map(|(station, _)| station);
+        let jobs = docked.map(|station| {
+            self.open_jobs(self.facts.get(station).ok().and_then(|(.., board)| board))
+        });
         Some(OwnedView {
             id: id.clone(),
             name: station.name,
             sector: sector_text(id),
             range,
-            docked: self
-                .docked()
-                .is_some_and(|(_, owned)| owned.as_ref() == Some(id)),
+            docked: docked.is_some(),
             credits_cr: station.credits_cr,
             player_cr,
             hold_g: (
@@ -478,6 +511,7 @@ impl StationsReads<'_, '_> {
                 .sum(),
             recipes,
             line,
+            jobs,
         })
     }
 
@@ -523,22 +557,7 @@ impl StationsReads<'_, '_> {
             },
             None => (None, VerbGate::Hidden, false),
         };
-        let jobs = match (
-            board,
-            self.jobs.as_deref(),
-            self.postings.as_deref(),
-            self.table.as_deref(),
-        ) {
-            (Some(board), Some(jobs), Some(postings), Some(table)) => board
-                .0
-                .iter()
-                .filter(|job| {
-                    !jobs.holds(&job.id) && !jobs.is_completed(&job.id) && !jobs.is_dropped(&job.id)
-                })
-                .filter(|job| postings.offers(&job.id, table.0.jobs, now))
-                .count(),
-            _ => 0,
-        };
+        let jobs = self.open_jobs(board);
         let yours = ships
             .iter()
             .filter(|row| {

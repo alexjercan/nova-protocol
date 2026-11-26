@@ -48,10 +48,6 @@ pub mod prelude {
             load_settings, save_settings, GraphicsPresetSetting, PersistedSettings,
             SettingsStoreAccess, SettingsStorePlugin, SettingsStoreRoot,
         },
-        lesson_cue::{
-            LessonCueCard, LessonCuePlugin, LessonCueSystems, LessonSignal, LESSON_CUE_CARD_NAME,
-            LESSON_CUE_DONE_NAME,
-        },
         training_store::{
             allow_training_saves, load_training, save_training, PersistedTraining,
             TrainingProgressPlugin, TrainingStoreAccess,
@@ -65,7 +61,6 @@ mod ambience;
 mod back_out;
 #[cfg(not(target_arch = "wasm32"))]
 mod leave;
-mod lesson_cue;
 #[cfg(not(target_arch = "wasm32"))]
 mod load_screen;
 mod menu_ui;
@@ -141,7 +136,6 @@ use training::{
     sync_lesson_rows, sync_menu_aside, training_details_dirty, training_list_dirty,
     PendingLessonMedia, SelectedTrainingEntry,
 };
-use lesson_cue::LessonCuePlugin;
 use training_store::TrainingProgressPlugin;
 use widgets::refresh_back_keys;
 
@@ -237,10 +231,6 @@ impl Plugin for NovaMenuPlugin {
         // reading progress store into a writing one - the same bargain the
         // settings panel strikes with `allow_settings_saves`.
         training_store::allow_training_saves(app);
-        // The open world's lesson cues write the same record.
-        if !app.is_plugin_added::<LessonCuePlugin>() {
-            app.add_plugins(LessonCuePlugin);
-        }
         app.init_resource::<SelectedTrainingEntry>();
         app.init_resource::<PendingLessonMedia>();
         app.init_resource::<UpdateRequested>();

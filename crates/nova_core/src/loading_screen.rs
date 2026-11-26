@@ -1272,7 +1272,6 @@ mod tests {
             wiki_path: "wiki/docking".to_string(),
             practice: practice.map(ToString::to_string),
             proven_by: vec![],
-            cue: None,
             field_notes: vec![note.to_string()],
         }
     }

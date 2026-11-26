@@ -1096,10 +1096,11 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         "system_station_buy",
         &[
             "a station holds its hulls for sale at sale spots",
-            "a buy hands the player the hull at its spot and leaves the old one docked",
+            "a buy adds the hull to the fleet and the player stays in its ship",
+            "a switch at the station hands the player the docked fleet ship",
             "the retired record holds the parked hulls",
             "the thawed station parks the same hulls",
-            "a board hands the player the old ship back for free",
+            "a switch hands the player the parked old ship back for free",
             "the leave save holds the player's hull and the parked hulls",
             "a loaded world gives back the player's hull and the parked hulls",
         ],
@@ -1156,15 +1157,6 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "an assign puts an owned ship on a roster for its fee",
             "a bought docked station turns into its books in place",
             "undocked the stations list leads with the owned stations",
-        ],
-    ),
-    (
-        "system_open_world_lessons",
-        &[
-            "opening Ships shows the deals lesson and a worker buy completes it",
-            "a bought worker shows the fleet lesson and a fleet order completes it",
-            "a bought station shows the books lesson and a transfer completes it",
-            "a station lock shows the dock lesson and a DOCK completes it",
         ],
     ),
     (
@@ -1413,7 +1405,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 700;
+const SYSTEMS_INVARIANTS: usize = 697;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

@@ -43,7 +43,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A ship with no live flight computer, undocked, now settles its tumble: the spin halves every 8 s, under the 5 deg/s dock limit in about 30 s. Its drift stays. Before, a wreck kept its spin.
 - The 5 m/s dock limit is now measured between the two port faces, spin included. Before, it compared the hull centres, so a port a turning hull swung could dock too fast.
 - Generated stations have 2 more docking ports, 4 in the first ring and up to 10 far out, none set inward. One is kept for you: no AI ship docks there or blocks it, and a new game starts docked at it.
-- Hulls for sale now wait beside a station, clear of its ports, and a bought hull flies from its spot. Before, a Refit station parked a hull for sale at each port but one.
+- Hulls for sale wait beside a station, clear of its ports. A bought hull joins your fleet; Switch flies an owned ship docked to you or at your station. Before, Buy and Board swapped ships.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
 - A station's free workers are on offer: Buy one at its hull price, or Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
@@ -122,7 +122,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Objective, beacon and waypoint chips are tighter. A gold objective chip in view settles to its diamond after 4 s; a new label or 1 s off screen shows it again. Off screen it replaces a red arrow.
 - Cargo canister tags are smaller, and three or more close on screen share one list tag: a row per item with the summed count, five rows at most, the last `+3` for the kinds left.
 - The keybind dock is a tighter row: half the side padding and chip gap, and the mouse keycap no longer stands taller than the row. Keycaps and words keep their size.
-- Every Tab pane and editor control is one height in both themes. The pane head holds its tabs, mode tags, balance, clock and Close in fixed slots, so a growing balance moves nothing.
+- Every Tab pane and editor control is one height in both themes. The pane head holds its tabs, mode tags, balance in cr, clock and Close; a growing balance moves nothing.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
 - Ship, Inventory and Craft blocks share one layout: heading, rows, verbs at the bottom right. Repair, a trade and craft batches are one amount row with Max. Delete hides away from a refit dock.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
@@ -133,7 +133,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
 - The Jobs board gains Range and Threat columns, and the job inspector lists each part of the reward that pays: Base, Goods or Cargo, Range with the km, Threat with the weapon count.
 - The Jobs pane always shows two lists, Available over Your jobs. Available holds the docked station's jobs and a standing hail offer; empty, it keeps its column heads.
-- A job hand-in plays its own payout sound, counts the pane head balance up with `+1,460` beside it, and posts a silent `JOB-1 PAID 1,460 CR` HUD notice.
+- A job hand-in plays its own payout sound, counts the pane head balance up with `+1,460` over the docked tags, and posts a silent `JOB-1 PAID 1,460 CR` HUD notice.
 - Phosphor draws every box square: buttons, fields, panels, windows, HUD chips and toggles. Hardware draws one 2 px corner on every box, down from 5 to 11 px, and its toggle is no longer a pill.
 - One spacing scale of 4, 8, 12, 16 and 20 px runs through menus, Tab panes, HUD and editor: buttons 8 px apart, groups 12 px, windows pad 20 px, HUD blocks sit 16 px from the screen edge.
 - A menu window (Settings, Lessons, Load, Scenarios, Mods, New Game) hides the menu card and the corner cards, so no window lies half over them. Subtitles that only explained a screen are gone.
@@ -156,7 +156,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** The Station tab is now Ships and Stations, both always shown after Jobs. The channel context `viewer:station` is `viewer:ships` or `viewer:stations`.
 - Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for sale and for hire end the list; the detail holds the verbs.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, runs one recipe and sums its stock and ships. Buy station when docked.
-- Open World lessons for jobs, the role goal, Ships, buying, the fleet, stance, SOS, crafting, stripping and docking: a card shows the first time you meet each, and it completes when you use it.
+- The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, buying, the fleet, stance, SOS, crafting, stripping and docking.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
 - **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.
 - **(breaking)** UiTheme `checkbox` owns its size, frame, corner, mark shape and hover. New roles paint state chips, recipe cards, cards, rules, icon buttons, rings, bars and scrims.

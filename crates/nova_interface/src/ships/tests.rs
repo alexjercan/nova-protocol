@@ -13,7 +13,7 @@ fn row(name: &str, job: ShipJobType, index: u32) -> ShipRow {
     ShipRow {
         key: ShipKeyType::Ship(Entity::from_raw_u32(index).expect("a valid index")),
         name: name.to_string(),
-        hull: String::new(),
+        hull: HullText::default(),
         station: None,
         job,
         hired: false,
@@ -21,6 +21,7 @@ fn row(name: &str, job: ShipJobType, index: u32) -> ShipRow {
         chip: StateChipType::Off,
         place: String::new(),
         range: String::new(),
+        from_you: String::new(),
         cargo_g: 0,
         capacity_g: 0,
         condition: None,
@@ -28,7 +29,7 @@ fn row(name: &str, job: ShipJobType, index: u32) -> ShipRow {
         repeat: None,
         kind: ShipRowKindType::Parked {
             hull: None,
-            board: VerbGate::Hidden,
+            switch: VerbGate::Hidden,
         },
     }
 }
