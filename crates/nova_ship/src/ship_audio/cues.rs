@@ -337,34 +337,36 @@ pub(super) fn play_threat_lock_cue(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     q_player_sounds: PlayerShipSounds,
-    q_player: Query<(Entity, Option<&Allegiance>), With<PlayerSpaceshipMarker>>,
-    q_lockers: Query<(
-        Entity,
-        &CombatLock,
-        Option<&Allegiance>,
-        Option<&RetaliationTarget>,
-    )>,
+    q_player: Query<
+        (Entity, Option<&Allegiance>, Option<&CivilizationHostility>),
+        With<PlayerSpaceshipMarker>,
+    >,
+    q_lockers: Query<(Entity, &CombatLock, Option<&Allegiance>, RelationTerms)>,
     mut latched: Local<bool>,
 ) {
-    let Some((player, mine)) = q_player.iter().next() else {
+    let Some((player, mine, our_civilization)) = q_player.iter().next() else {
         // No player: forget the edge, or re-entering a scenario already under
         // fire would open on a stale latch and never sound the alarm.
         *latched = false;
         return;
     };
-    let locked = q_lockers.iter().any(|(locker, lock, theirs, answering)| {
-        let them = RelationParty {
-            entity: locker,
-            allegiance: theirs,
-            retaliation: answering,
-        };
-        let us = RelationParty {
-            entity: player,
-            allegiance: mine,
-            retaliation: None,
-        };
-        lock.is_hostile_on(them, us)
-    });
+    let locked = q_lockers
+        .iter()
+        .any(|(locker, lock, theirs, (answering, their_civilization))| {
+            let them = RelationParty {
+                entity: locker,
+                allegiance: theirs,
+                retaliation: answering,
+                civilization: their_civilization,
+            };
+            let us = RelationParty {
+                entity: player,
+                allegiance: mine,
+                retaliation: None,
+                civilization: our_civilization,
+            };
+            lock.is_hostile_on(them, us)
+        });
     let was = std::mem::replace(&mut *latched, locked);
     if !locked || was {
         return;

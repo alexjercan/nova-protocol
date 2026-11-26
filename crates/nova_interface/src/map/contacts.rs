@@ -109,10 +109,13 @@ impl MapContactKind {
 /// ship's kind. A Neutral ship answering the `player`'s fire is Hostile while
 /// it does; `player` is a placeholder when no player ship exists.
 pub(crate) fn ship_contact_kind(player: Entity, ship: RelationParty<'_>) -> MapContactKind {
+    // The player's ship flies no civilization, so a civilization edge never
+    // decides a pair with it.
     let viewer = RelationParty {
         entity: player,
         allegiance: Some(&Allegiance::Player),
         retaliation: None,
+        civilization: None,
     };
     match ship_relation(viewer, ship) {
         Relation::Hostile => MapContactKind::Hostile,
@@ -319,6 +322,7 @@ impl MapContacts<'_, '_> {
                         entity,
                         allegiance,
                         retaliation,
+                        civilization: None,
                     },
                 )
             };
@@ -412,6 +416,7 @@ impl MapContacts<'_, '_> {
                         entity,
                         allegiance,
                         retaliation,
+                        civilization: None,
                     },
                 )
             };

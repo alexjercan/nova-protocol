@@ -307,7 +307,7 @@ pub(super) fn update_point_defense_target(
         ),
         (With<TorpedoProjectileMarker>, With<TorpedoTargetChosen>),
     >,
-    q_retaliation: Query<&RetaliationTarget>,
+    q_terms: Query<RelationTerms>,
     mut q_spaceship: Query<
         (
             Entity,
@@ -331,14 +331,10 @@ pub(super) fn update_point_defense_target(
             continue;
         }
         let own_anchor = live_structure_anchor(transform, com);
-        let own = RelationParty {
-            entity: ship,
-            allegiance: Some(own_allegiance),
-            retaliation: q_retaliation.get(ship).ok(),
-        };
+        let own = ship_party(ship, Some(own_allegiance), &q_terms);
         let candidates = q_torpedoes.iter().filter_map(
             |(entity, t_transform, allegiance, owner, torpedo_target)| {
-                let threat = projectile_party(entity, allegiance, owner, &q_retaliation);
+                let threat = projectile_party(entity, allegiance, owner, &q_terms);
                 if ship_relation(own, threat) != Relation::Hostile {
                     return None;
                 }

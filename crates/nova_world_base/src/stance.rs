@@ -24,6 +24,14 @@
 //! the side they have: a bought station flies the player's, an escort the
 //! player's, and a dead hull is merchandise.
 //!
+//! [`sync_civilization_hostility`] writes the seed's Enemy edges on the same
+//! bodies as a [`CivilizationHostility`] ([`civilization_hostility`]), so
+//! two ships of civilizations that are Enemy with each other fight on
+//! contact whatever their sides toward the player, and a friendly or neutral
+//! pair does not. The edges never move: the player's events step only the
+//! stance toward the player. The player's ship, a station the player owns,
+//! an escort in the player's fleet and a neutralized hull carry none.
+//!
 //! [`sync_lawful_stations`] marks every living generated station of a lawful
 //! civilization ([`Civilization::lawful`](crate::Civilization::lawful)) with
 //! [`LawfulStationMarker`], which a trade reads: such a station's market
@@ -40,10 +48,10 @@ use std::collections::BTreeMap;
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
-    Allegiance, CivilizationId, CivilizationStances, DerelictShipMarker, LawfulStationMarker,
-    NeutralizedMarker, OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker,
-    SetStanceRequest, StanceChanged, StanceStep, StanceType, StationMarker, TraderMarket,
-    ENEMY_DECAY_SECONDS, OFFENCE_WINDOW_SECONDS, PROVOKED_WINDOW_SECONDS,
+    Allegiance, CivilizationHostility, CivilizationId, CivilizationStances, DerelictShipMarker,
+    LawfulStationMarker, NeutralizedMarker, OwnedStationMarker, PlayerFleetMarker,
+    PlayerSpaceshipMarker, SetStanceRequest, StanceChanged, StanceStep, StanceType, StationMarker,
+    TraderMarket, ENEMY_DECAY_SECONDS, OFFENCE_WINDOW_SECONDS, PROVOKED_WINDOW_SECONDS,
 };
 use nova_ship::prelude::{LastAttacker, ShipProvoked};
 use nova_world::prelude::WorldClock;
@@ -68,6 +76,24 @@ pub fn seeded_lawful(civilization: &CivilizationId) -> bool {
     CivilizationField::new(civilization.world_seed)
         .civilization(civilization.node)
         .lawful
+}
+
+/// The [`CivilizationHostility`] a live body of `civilization` carries: its
+/// living neighbours whose seeded edge with it is Enemy
+/// ([`CivilizationField::edge`]), in node order.
+pub fn civilization_hostility(civilization: CivilizationId) -> CivilizationHostility {
+    let field = CivilizationField::new(civilization.world_seed);
+    CivilizationHostility {
+        civilization,
+        enemies: field
+            .neighbours(civilization.node)
+            .into_iter()
+            .filter(|neighbour| {
+                field.edge(civilization.node, neighbour.id.node) == Some(StanceType::Enemy)
+            })
+            .map(|neighbour| neighbour.id)
+            .collect(),
+    }
 }
 
 /// The fine a station takes to settle the player with `civilization`:
@@ -355,6 +381,57 @@ pub(crate) fn sync_civilization_sides(
     }
 }
 
+/// Keep [`CivilizationHostility`] on exactly the bodies whose side
+/// [`sync_civilization_sides`] writes from their civilization: a body with a
+/// [`TraderMarket`] that is not the player's ship, a station the player
+/// owns, an escort in the player's fleet or neutralized. A body that leaves
+/// that set loses it, and one that joins it again (a hire whose shift ends)
+/// takes it back. The hostility of each civilization met is cached: it is
+/// pure in the id.
+///
+/// Public so a range that stages generated bodies without a streamed world
+/// runs the world layer's own writer.
+#[expect(
+    clippy::type_complexity,
+    reason = "the body query reads each marker that takes a body out of its civilization"
+)]
+pub fn sync_civilization_hostility(
+    mut commands: Commands,
+    bodies: Query<
+        (
+            Entity,
+            Option<&TraderMarket>,
+            Option<&CivilizationHostility>,
+            Has<PlayerSpaceshipMarker>,
+            Has<OwnedStationMarker>,
+            Has<PlayerFleetMarker>,
+            Has<NeutralizedMarker>,
+        ),
+        Or<(With<TraderMarket>, With<CivilizationHostility>)>,
+    >,
+    mut seeded: Local<BTreeMap<CivilizationId, CivilizationHostility>>,
+) {
+    for (body, market, carried, player, owned, fleet, neutralized) in &bodies {
+        let wanted = market
+            .filter(|_| !(player || owned || fleet || neutralized))
+            .map(|market| {
+                seeded
+                    .entry(market.civilization)
+                    .or_insert_with(|| civilization_hostility(market.civilization))
+            });
+        match (wanted, carried) {
+            (Some(wanted), Some(carried)) if wanted == carried => {}
+            (Some(wanted), _) => {
+                commands.entity(body).insert(wanted.clone());
+            }
+            (None, Some(_)) => {
+                commands.entity(body).remove::<CivilizationHostility>();
+            }
+            (None, None) => {}
+        }
+    }
+}
+
 /// Keep [`LawfulStationMarker`] on exactly the living generated stations of
 /// a lawful civilization: a station the player bought, a derelict and a
 /// neutralized station lose it. The draw of each civilization met is cached:
@@ -404,7 +481,7 @@ fn log_step(step: &StanceStep, now: f64) {
 mod tests {
     use std::collections::BTreeSet;
 
-    use nova_gameplay::prelude::OFFENCE_STEP;
+    use nova_gameplay::prelude::{ship_relation, Relation, RelationParty, OFFENCE_STEP};
 
     use super::*;
     use crate::civilizations::{
@@ -494,6 +571,91 @@ mod tests {
         assert!(
             !marked(&app, lawful),
             "a derelict station is a hull to loot"
+        );
+    }
+
+    /// A civilization with one Enemy neighbour and one neighbour that is not
+    /// Enemy, over the sweep: `(civilization, enemy, other)`.
+    fn a_civilization_with_an_enemy_and_a_friend(
+    ) -> (CivilizationId, CivilizationId, CivilizationId) {
+        SWEEP_SEEDS
+            .into_iter()
+            .find_map(|seed| {
+                let field = CivilizationField::new(seed);
+                sweep_nodes().find_map(|node| {
+                    let neighbours = field.neighbours(node);
+                    let with = |enemy: bool| {
+                        neighbours.iter().find(|other| {
+                            (field.edge(node, other.id.node) == Some(StanceType::Enemy)) == enemy
+                        })
+                    };
+                    Some((field.civilization(node).id, with(true)?.id, with(false)?.id))
+                })
+            })
+            .expect("the sweep holds a civilization with an Enemy and a calm neighbour")
+    }
+
+    /// Bodies of two civilizations that are Enemy with each other carry it
+    /// and read hostile on the same side; a neighbour that is not Enemy
+    /// keeps the sides' relation; a body that leaves its civilization (the
+    /// player's fleet) loses it and takes it back when it returns.
+    #[test]
+    fn bodies_of_enemy_civilizations_read_hostile_and_lose_it_outside_their_civilization() {
+        let (civilization, enemy, friend) = a_civilization_with_an_enemy_and_a_friend();
+        let mut app = App::new();
+        app.add_systems(Update, sync_civilization_hostility);
+        let [ours, theirs, calm] = [civilization, enemy, friend].map(|civilization| {
+            let body = station_of(&mut app, civilization);
+            app.world_mut().entity_mut(body).insert(Allegiance::Enemy);
+            body
+        });
+        let unmarked = app.world_mut().spawn(Allegiance::Enemy).id();
+        app.update();
+
+        let relation = |app: &App, a: Entity, b: Entity| {
+            let party = |entity| RelationParty {
+                entity,
+                allegiance: app.world().get::<Allegiance>(entity),
+                retaliation: None,
+                civilization: app.world().get::<CivilizationHostility>(entity),
+            };
+            ship_relation(party(a), party(b))
+        };
+        assert_eq!(
+            app.world().get::<CivilizationHostility>(ours),
+            Some(&civilization_hostility(civilization))
+        );
+        assert_eq!(relation(&app, ours, theirs), Relation::Hostile);
+        assert_eq!(relation(&app, theirs, ours), Relation::Hostile);
+        assert_eq!(
+            relation(&app, ours, calm),
+            Relation::Own,
+            "a calm edge keeps the sides"
+        );
+        assert_eq!(
+            relation(&app, ours, unmarked),
+            Relation::Own,
+            "a body without a civilization relates by its side"
+        );
+        assert!(app.world().get::<CivilizationHostility>(unmarked).is_none());
+
+        app.world_mut().entity_mut(theirs).insert(PlayerFleetMarker);
+        app.update();
+        assert!(app.world().get::<CivilizationHostility>(theirs).is_none());
+        assert_eq!(
+            relation(&app, ours, theirs),
+            Relation::Own,
+            "the fleet flies its side"
+        );
+
+        app.world_mut()
+            .entity_mut(theirs)
+            .remove::<PlayerFleetMarker>();
+        app.update();
+        assert_eq!(
+            relation(&app, ours, theirs),
+            Relation::Hostile,
+            "derived again"
         );
     }
 

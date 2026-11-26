@@ -1074,6 +1074,15 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "system_civilization_fights",
+        &[
+            "two ships of hostile civilizations target each other",
+            "a hit lands between the hostile pair",
+            "the friendly and the neutral pairs hold their fire",
+            "the civilization fight is recorded",
+        ],
+    ),
+    (
         "system_station_buy",
         &[
             "a station holds its hulls for sale at sale spots",
@@ -1384,7 +1393,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 686;
+const SYSTEMS_INVARIANTS: usize = 690;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

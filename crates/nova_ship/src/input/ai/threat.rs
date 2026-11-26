@@ -432,6 +432,7 @@ pub(super) fn on_damage_track_threat(
     >,
     q_connections: Query<&DockingConnection>,
     mut q_retaliation: Query<&mut RetaliationTarget>,
+    q_civilization: Query<&CivilizationHostility>,
     q_owner: Query<&ProjectileOwner>,
     q_allegiance: Query<&Allegiance>,
     q_parent: Query<&ChildOf>,
@@ -492,11 +493,13 @@ pub(super) fn on_damage_track_threat(
         entity: ship,
         allegiance: Some(own_allegiance),
         retaliation: q_retaliation.get(ship).ok(),
+        civilization: q_civilization.get(ship).ok(),
     };
     let other = RelationParty {
         entity: attacker.unwrap_or(Entity::PLACEHOLDER),
         allegiance: attacker_allegiance.as_ref(),
         retaliation: attacker.and_then(|attacker| q_retaliation.get(attacker).ok()),
+        civilization: attacker.and_then(|attacker| q_civilization.get(attacker).ok()),
     };
     let hostile = ship_relation(own, other) == Relation::Hostile;
     if hostile {

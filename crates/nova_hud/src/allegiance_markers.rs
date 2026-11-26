@@ -360,17 +360,21 @@ fn recolor_allegiance_markers(
     >,
 ) {
     // The tint is the player's view. With no player in the scene it is the
-    // view from the player's side, which is the side colours alone.
+    // view from the player's side, which is the side colours alone. The
+    // player's ship flies no civilization, so a civilization edge never
+    // decides a pair with it.
     let viewer = RelationParty {
         entity: q_player.iter().next().unwrap_or(Entity::PLACEHOLDER),
         allegiance: Some(&Allegiance::Player),
         retaliation: None,
+        civilization: None,
     };
     for (ship, allegiance, retaliation) in &q_ships {
         let contact = RelationParty {
             entity: ship,
             allegiance: Some(allegiance),
             retaliation,
+            civilization: None,
         };
         let color = match ship_relation(viewer, contact) {
             Relation::Hostile => THREAT_RED,

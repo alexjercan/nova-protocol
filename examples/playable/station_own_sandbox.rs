@@ -222,7 +222,7 @@ fn draw_the_station(
         &GeneratedBodyId,
         &Name,
         Option<&Allegiance>,
-        Option<&RetaliationTarget>,
+        RelationTerms,
         Has<OwnedStationMarker>,
         Has<DerelictShipMarker>,
         &ShipCredits,
@@ -233,12 +233,7 @@ fn draw_the_station(
     q_sections: Query<&SectionBuildConfig>,
     q_player: Query<(Entity, &ShipCredits), With<PlayerSpaceshipMarker>>,
     q_ships: Query<
-        (
-            Entity,
-            &GlobalTransform,
-            Option<&Allegiance>,
-            Option<&RetaliationTarget>,
-        ),
+        (Entity, &GlobalTransform, Option<&Allegiance>, RelationTerms),
         With<SpaceshipRootMarker>,
     >,
 ) {
@@ -252,7 +247,7 @@ fn draw_the_station(
         id,
         name,
         side,
-        retaliation,
+        (retaliation, civilization),
         owned,
         derelict,
         station_cr,
@@ -269,6 +264,7 @@ fn draw_the_station(
         entity: station,
         allegiance: side,
         retaliation,
+        civilization,
     };
 
     // The ring faces the player, so it reads as a circle from the chase
@@ -284,7 +280,7 @@ fn draw_the_station(
         radius.0 * 1.1,
         side_color(side),
     );
-    for (ship, at, ship_side, ship_retaliation) in &q_ships {
+    for (ship, at, ship_side, (ship_retaliation, ship_civilization)) in &q_ships {
         let at = at.translation();
         if ship == station || at.distance(centre) > NEARBY_RANGE {
             continue;
@@ -295,6 +291,7 @@ fn draw_the_station(
                 entity: ship,
                 allegiance: ship_side,
                 retaliation: ship_retaliation,
+                civilization: ship_civilization,
             },
         );
         gizmos.line(centre, at, relation_color(relation));
@@ -329,6 +326,7 @@ fn draw_the_station(
             entity: Entity::PLACEHOLDER,
             allegiance: Some(&Allegiance::Enemy),
             retaliation: None,
+            civilization: None,
         },
     ) == Relation::Hostile;
     let enemy_flagged =

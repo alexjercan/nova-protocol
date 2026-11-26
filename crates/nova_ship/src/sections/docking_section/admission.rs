@@ -121,7 +121,7 @@ pub struct DockAdmission<'w, 's> {
         's,
         (
             Option<&'static Allegiance>,
-            Option<&'static RetaliationTarget>,
+            RelationTerms,
             Option<&'static AIBehaviorState>,
             Has<NeutralizedMarker>,
             Has<StationMarker>,
@@ -216,27 +216,34 @@ impl DockAdmission<'_, '_> {
     /// [`refusal`](Self::refusal), with a station's held ports counted only
     /// when `count_occupied`.
     fn judge(&self, ship: Entity, target: Entity, count_occupied: bool) -> Option<DockRefusalType> {
-        let Ok((allegiance, answering, state, neutralized, station, derelict, owned)) =
-            self.ships.get(target)
+        let Ok((
+            allegiance,
+            (answering, civilization),
+            state,
+            neutralized,
+            station,
+            derelict,
+            owned,
+        )) = self.ships.get(target)
         else {
             return None;
         };
-        let (own_allegiance, own_answering) = self
-            .ships
-            .get(ship)
-            .map_or((None, None), |(allegiance, answering, _, _, _, _, _)| {
-                (allegiance, answering)
-            });
+        let (own_allegiance, (own_answering, own_civilization)) = self.ships.get(ship).map_or(
+            (None, (None, None)),
+            |(allegiance, terms, _, _, _, _, _)| (allegiance, terms),
+        );
         let hostile = ship_relation(
             RelationParty {
                 entity: ship,
                 allegiance: own_allegiance,
                 retaliation: own_answering,
+                civilization: own_civilization,
             },
             RelationParty {
                 entity: target,
                 allegiance,
                 retaliation: answering,
+                civilization,
             },
         ) == Relation::Hostile;
         if station {

@@ -8,21 +8,24 @@
 //! neutral. A fuller faction system (alliances, reputation) is deliberately out
 //! of scope.
 //!
-//! One ship-local exception rides beside the allegiance: a
+//! Two ship-local exceptions ride beside the allegiance. A
 //! [`RetaliationTarget`] makes a ship and the one ship it answers hostile to
-//! each other without changing either side. [`ship_relation`] is the resolver
-//! for any pair of ships; [`relation`] stays the side-only rule it falls back
-//! to.
+//! each other without changing either side. A [`CivilizationHostility`] on
+//! both makes two generated bodies of civilizations that are Enemy with each
+//! other hostile to each other, whatever their sides toward the player.
+//! Neither exception makes a pair less hostile: the sides still decide every
+//! other pair. [`ship_relation`] is the resolver for any pair of ships;
+//! [`relation`] stays the side-only rule it falls back to.
 
 use bevy::prelude::*;
 
-use crate::projectile_hooks::ProjectileOwner;
+use crate::{civilization::CivilizationHostility, projectile_hooks::ProjectileOwner};
 
 /// `Relation`, `Allegiance`, the `relation` helper and `NovaRelationsPlugin`.
 pub mod prelude {
     pub use super::{
-        projectile_party, relation, ship_relation, Allegiance, NovaRelationsPlugin, Relation,
-        RelationParty, RetaliationTarget,
+        projectile_party, relation, ship_party, ship_relation, Allegiance, NovaRelationsPlugin,
+        Relation, RelationParty, RelationTerms, RetaliationTarget,
     };
 }
 
@@ -91,12 +94,18 @@ pub struct RelationParty<'a> {
     pub allegiance: Option<&'a Allegiance>,
     /// The ship it answers, if it is a ship that can retaliate.
     pub retaliation: Option<&'a RetaliationTarget>,
+    /// Its civilization and that civilization's enemies, if it is a live
+    /// generated body of one.
+    pub civilization: Option<&'a CivilizationHostility>,
 }
 
-/// Resolve the relation between two entities with the ship-local exception:
-/// either one retaliating against the other makes the pair
+/// Resolve the relation between two entities with the ship-local
+/// exceptions: either one retaliating against the other, or both belonging
+/// to civilizations that are Enemy with each other
+/// ([`CivilizationHostility::hostile_to`]), makes the pair
 /// [`Relation::Hostile`]; otherwise their sides decide through [`relation`].
-/// A Neutral ship answering a third ship stays Neutral to everyone else.
+/// A Neutral ship answering a third ship stays Neutral to everyone else, and
+/// a friendly or neutral pair of civilizations keeps its sides' relation.
 pub fn ship_relation(a: RelationParty<'_>, b: RelationParty<'_>) -> Relation {
     let answers = |party: RelationParty<'_>, other: Entity| {
         party
@@ -106,23 +115,48 @@ pub fn ship_relation(a: RelationParty<'_>, b: RelationParty<'_>) -> Relation {
     if answers(a, b.entity) || answers(b, a.entity) {
         return Relation::Hostile;
     }
+    if let (Some(a), Some(b)) = (a.civilization, b.civilization) {
+        if a.hostile_to(b) {
+            return Relation::Hostile;
+        }
+    }
     relation(a.allegiance, b.allegiance)
 }
 
+/// The ship-local terms of a [`RelationParty`], as a query reads them off a
+/// ship root: what it answers and its civilization.
+pub type RelationTerms = (
+    Option<&'static RetaliationTarget>,
+    Option<&'static CivilizationHostility>,
+);
+
 /// The [`RelationParty`] a projectile stands for: its owner ship, so a
-/// retaliation pair also reads each other's torpedoes and slugs as hostile.
-/// The side is the projectile's own, copied from the owner at launch.
+/// retaliation pair and two ships of hostile civilizations also read each
+/// other's torpedoes and slugs as hostile while the owner lives. The side is
+/// the projectile's own, copied from the owner at launch.
 pub fn projectile_party<'a>(
     projectile: Entity,
     allegiance: Option<&'a Allegiance>,
     owner: Option<&ProjectileOwner>,
-    retaliation: &'a Query<&RetaliationTarget>,
+    terms: &'a Query<RelationTerms>,
 ) -> RelationParty<'a> {
-    let entity = owner.map_or(projectile, |owner| owner.0);
+    ship_party(owner.map_or(projectile, |owner| owner.0), allegiance, terms)
+}
+
+/// The [`RelationParty`] of the ship `entity` on `allegiance`, with its
+/// ship-local terms read off `terms`. An entity the query does not match
+/// has none.
+pub fn ship_party<'a>(
+    entity: Entity,
+    allegiance: Option<&'a Allegiance>,
+    terms: &'a Query<RelationTerms>,
+) -> RelationParty<'a> {
+    let (retaliation, civilization) = terms.get(entity).unwrap_or((None, None));
     RelationParty {
         entity,
         allegiance,
-        retaliation: retaliation.get(entity).ok(),
+        retaliation,
+        civilization,
     }
 }
 
@@ -137,6 +171,7 @@ impl Plugin for NovaRelationsPlugin {
 
         app.register_type::<Allegiance>();
         app.register_type::<RetaliationTarget>();
+        app.register_type::<CivilizationHostility>();
     }
 }
 
@@ -175,6 +210,7 @@ mod tests {
             entity,
             allegiance,
             retaliation,
+            civilization: None,
         };
         let n = party(neutral, Some(&Allegiance::Neutral), Some(&answering));
 
@@ -191,6 +227,72 @@ mod tests {
             ship_relation(party(bystander, Some(&Allegiance::Player), None), n),
             Relation::Neutral,
             "a Neutral answering someone else stays Neutral to a third ship"
+        );
+    }
+
+    /// Two ships of civilizations that are Enemy with each other are hostile
+    /// whatever their sides, even both Enemy (which reads Own) or both
+    /// Neutral; a friendly or neutral pair keeps its sides' relation, and a
+    /// ship without a civilization relates by its side alone.
+    #[test]
+    fn hostile_civilizations_are_hostile_whatever_their_sides() {
+        use crate::civilization::CivilizationId;
+
+        let civ = |x| CivilizationId {
+            world_seed: 3,
+            node: [x, 0, 0],
+        };
+        let red = CivilizationHostility {
+            civilization: civ(0),
+            enemies: vec![civ(1)],
+        };
+        let blue = CivilizationHostility {
+            civilization: civ(1),
+            enemies: vec![civ(0)],
+        };
+        let green = CivilizationHostility {
+            civilization: civ(2),
+            enemies: vec![],
+        };
+        let party = |raw, allegiance, civilization| RelationParty {
+            entity: Entity::from_raw_u32(raw).unwrap(),
+            allegiance: Some(allegiance),
+            retaliation: None,
+            civilization,
+        };
+        use Allegiance::*;
+
+        for (a, b) in [(&Enemy, &Enemy), (&Neutral, &Neutral), (&Neutral, &Enemy)] {
+            assert_eq!(
+                ship_relation(party(1, a, Some(&red)), party(2, b, Some(&blue))),
+                Relation::Hostile,
+                "{a:?} and {b:?} of hostile civilizations fight"
+            );
+        }
+        assert_eq!(
+            ship_relation(party(1, &Enemy, Some(&red)), party(2, &Enemy, Some(&green))),
+            Relation::Own,
+            "a pair that is not Enemy keeps its sides' relation"
+        );
+        assert_eq!(
+            ship_relation(
+                party(1, &Neutral, Some(&red)),
+                party(2, &Neutral, Some(&green))
+            ),
+            Relation::Neutral
+        );
+        assert_eq!(
+            ship_relation(
+                party(1, &Player, Some(&red)),
+                party(2, &Enemy, Some(&green))
+            ),
+            Relation::Hostile,
+            "the civilization edge never calms a pair the sides make hostile"
+        );
+        assert_eq!(
+            ship_relation(party(1, &Enemy, Some(&red)), party(2, &Enemy, None)),
+            Relation::Own,
+            "a ship without a civilization relates by its side alone"
         );
     }
 }

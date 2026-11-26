@@ -425,6 +425,14 @@ name = "neutral_contact_sandbox"
 path = "examples/playable/neutral_contact_sandbox.rs"
 required-features = ["debug"]
 
+# Three pairs of armed pickets of seeded civilizations in a void, Neutral to
+# the player: the Enemy pair fights on contact, the Ally and Neutral pairs hold.
+# Nothing ends it; under NOVA_AUTOPILOT a smoke walk waits for a hit and shoots.
+[[example]]
+name = "civilization_fights_sandbox"
+path = "examples/playable/civilization_fights_sandbox.rs"
+required-features = ["debug"]
+
 # Five marked Enemy raiders: the gold objective chip shows for the notice
 # dwell, settles to a diamond in view, stays full at the screen edge, and
 # opens again on a label change or a return to view. Nothing ends it.
@@ -1096,6 +1104,14 @@ required-features = ["debug"]
 [[example]]
 name = "system_civilization_stance"
 path = "examples/systems/system_civilization_stance.rs"
+required-features = ["debug"]
+
+# Two armed ships of civilizations whose seeded edge is Enemy target each other
+# and trade a hit on the Neutral side; an Ally pair and a Neutral pair beside
+# them never target or take a hit. No streamed world.
+[[example]]
+name = "system_civilization_fights"
+path = "examples/systems/system_civilization_fights.rs"
 required-features = ["debug"]
 
 # A whole hull bought from a living generated station's catalogue through the

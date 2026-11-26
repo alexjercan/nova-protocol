@@ -204,7 +204,7 @@ pub(crate) fn update_turret_point_defense(
         ),
         (With<TorpedoProjectileMarker>, With<TorpedoTargetChosen>),
     >,
-    q_retaliation: Query<&RetaliationTarget>,
+    q_terms: Query<RelationTerms>,
     q_ship: Query<
         (
             Entity,
@@ -261,16 +261,12 @@ pub(crate) fn update_turret_point_defense(
     for (ship, transform, com, own_allegiance, pd_range) in &q_ship {
         let anchor = live_structure_anchor(transform, com);
         let range = pd_range.map_or(AI_POINT_DEFENSE_RANGE, |range| range.0);
-        let own = RelationParty {
-            entity: ship,
-            allegiance: Some(own_allegiance),
-            retaliation: q_retaliation.get(ship).ok(),
-        };
+        let own = ship_party(ship, Some(own_allegiance), &q_terms);
         let mut ship_threats: Vec<PointDefenseThreat> = q_torpedoes
             .iter()
             .filter_map(
                 |(torpedo, t_transform, velocity, allegiance, owner, torpedo_target)| {
-                    let threat = projectile_party(torpedo, allegiance, owner, &q_retaliation);
+                    let threat = projectile_party(torpedo, allegiance, owner, &q_terms);
                     if ship_relation(own, threat) != Relation::Hostile {
                         return None;
                     }

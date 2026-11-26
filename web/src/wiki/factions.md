@@ -30,6 +30,12 @@ Each ship's damage is tallied apart and drains at 10 hit points a second, so bum
 
 </details>
 
+## Rival civilizations
+
+In an Open World, every two neighbouring civilizations are seeded **Ally**, **Neutral** or **Enemy** toward each other, and that never changes. Ships and stations of two civilizations that are Enemy with each other read Hostile to each other and fight on contact with the normal combat, whatever each civilization's stance toward you: two pickets that are both Neutral to you can still be at each other's throats. An Ally or Neutral pair does not fight. A rival edge only adds a fight: two ships the sides already make Hostile stay Hostile. A station refuses the dock to a ship of a rival civilization. Your ship, your fleet, a station you bought and a neutralized hull take no part, and neither does any ship of a written scenario. There are no wars, campaigns or fronts: only the seeded edges.
+
+The `civilization_fights_sandbox` example stages one rival pair beside an Ally pair and a Neutral pair.
+
 It shows up everywhere relation is read: acquisition and sensing, the [allegiance marker](../hud/#allegiance-markers) over the Neutral's hull, the [target viewfinder](../hud/#target-viewfinder) caption, the [Map](../interface/#the-map) contact kind, and the threat-lock audio cue. The committed torpedoes either ship fires count as their owner: the other ship's [point defense](../combat-weapons/#point-defense) engages them, and one from a ship answering you gets a HUD edge arrow while it is off screen. A [dock](../sections/docking/) request reads it too - see [Docking port](../sections/docking/#who-lets-you-dock).
 
 ## What allegiance drives

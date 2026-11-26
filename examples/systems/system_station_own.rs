@@ -315,6 +315,7 @@ mod walk {
                 entity: station,
                 allegiance: world.get::<Allegiance>(station),
                 retaliation: world.get::<RetaliationTarget>(station),
+                civilization: world.get::<CivilizationHostility>(station),
             },
             other,
         )
@@ -327,6 +328,7 @@ mod walk {
             entity: Entity::PLACEHOLDER,
             allegiance: Some(&Allegiance::Enemy),
             retaliation: None,
+            civilization: None,
         }
     }
 
@@ -337,6 +339,7 @@ mod walk {
             entity: player,
             allegiance: world.get::<Allegiance>(player),
             retaliation: world.get::<RetaliationTarget>(player),
+            civilization: world.get::<CivilizationHostility>(player),
         }
     }
 

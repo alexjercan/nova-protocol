@@ -15,6 +15,12 @@
 //! with the frozen ledger, saves it with the player and writes the effective
 //! stance's side onto every live body of the civilization, so admission, the
 //! AI and the HUD keep reading `Allegiance` alone.
+//!
+//! The seed's edge between two neighbours never moves. The world layer
+//! writes it on the same bodies as a [`CivilizationHostility`]: the body's
+//! civilization and the neighbours it is Enemy with, so two ships of hostile
+//! civilizations read as hostile to each other
+//! ([`crate::relations::ship_relation`]) whatever their sides.
 
 use std::{collections::BTreeMap, fmt};
 
@@ -28,9 +34,9 @@ use crate::{
 /// Glob-import surface: `use nova_gameplay::civilization::prelude::*`.
 pub mod prelude {
     pub use super::{
-        seeded_name, CivilizationId, CivilizationStances, SetStanceRequest, StanceChanged,
-        StanceRecord, StanceStep, StanceType, ENEMY_DECAY_SECONDS, MERIT_STEP, OFFENCE_STEP,
-        OFFENCE_WINDOW_SECONDS, PROVOKED_WINDOW_SECONDS,
+        seeded_name, CivilizationHostility, CivilizationId, CivilizationStances, SetStanceRequest,
+        StanceChanged, StanceRecord, StanceStep, StanceType, ENEMY_DECAY_SECONDS, MERIT_STEP,
+        OFFENCE_STEP, OFFENCE_WINDOW_SECONDS, PROVOKED_WINDOW_SECONDS,
     };
 }
 
@@ -127,6 +133,34 @@ impl fmt::Display for CivilizationId {
             }
         }
         write!(formatter, "@{}", self.world_seed)
+    }
+}
+
+/// The civilization a live generated body fights for, and the neighbours
+/// whose seeded edge with it is Enemy.
+///
+/// The world layer writes it on the bodies whose side it writes from their
+/// civilization's stance, and removes it from a body that leaves its
+/// civilization: a station the player owns, an escort in the player's fleet,
+/// a neutralized hull. Never saved: it is derived from the civilization id
+/// every frame. Never on the player's ship, so a pair with the player
+/// relates by its sides and retaliation alone; a body without it (an
+/// authored scenario's ship) relates the same way.
+#[derive(Component, Clone, Debug, PartialEq, Eq, Reflect)]
+#[reflect(Component)]
+pub struct CivilizationHostility {
+    /// The body's civilization.
+    pub civilization: CivilizationId,
+    /// The living neighbours its civilization is Enemy with, in node order.
+    pub enemies: Vec<CivilizationId>,
+}
+
+impl CivilizationHostility {
+    /// Whether the two bodies' civilizations are Enemy with each other:
+    /// either names the other's civilization. Two bodies of one civilization
+    /// never are.
+    pub fn hostile_to(&self, other: &Self) -> bool {
+        self.enemies.contains(&other.civilization) || other.enemies.contains(&self.civilization)
     }
 }
 
@@ -845,6 +879,35 @@ mod tests {
         assert_eq!(
             table.stance(&seeded_enemy, StanceType::Enemy),
             StanceType::Enemy
+        );
+    }
+
+    /// Two bodies are hostile when either civilization names the other as
+    /// an Enemy; a friendly or neutral neighbour and the body's own
+    /// civilization are not.
+    #[test]
+    fn civilizations_are_hostile_only_across_an_enemy_edge() {
+        let body = |node, enemies: &[[i32; 3]]| CivilizationHostility {
+            civilization: civilization(node),
+            enemies: enemies.iter().copied().map(civilization).collect(),
+        };
+        let a = body([0, 0, 0], &[[1, 0, 0]]);
+        let b = body([1, 0, 0], &[[0, 0, 0]]);
+        let friend = body([0, 1, 0], &[]);
+        let one_sided = body([0, 0, 1], &[[0, 0, 0]]);
+
+        assert!(
+            a.hostile_to(&b) && b.hostile_to(&a),
+            "an Enemy edge reads both ways"
+        );
+        assert!(!a.hostile_to(&friend) && !friend.hostile_to(&a));
+        assert!(
+            !a.hostile_to(&a.clone()),
+            "a civilization is never its own enemy"
+        );
+        assert!(
+            a.hostile_to(&one_sided) && one_sided.hostile_to(&a),
+            "either body naming the other is enough"
         );
     }
 

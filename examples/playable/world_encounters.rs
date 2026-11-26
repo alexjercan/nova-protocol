@@ -763,6 +763,7 @@ fn relation_between(world: &World, a: Entity, b: Entity) -> Relation {
         entity,
         allegiance: world.get::<Allegiance>(entity),
         retaliation: world.get::<RetaliationTarget>(entity),
+        civilization: world.get::<CivilizationHostility>(entity),
     };
     ship_relation(party(a), party(b))
 }

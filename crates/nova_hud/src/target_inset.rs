@@ -1020,15 +1020,19 @@ fn drive_inset_frame_state(
             );
             match slot {
                 InsetSlotType::Combat => {
+                    // The player's ship flies no civilization, so a
+                    // civilization edge never decides a pair with it.
                     let viewer = RelationParty {
                         entity: player,
                         allegiance: player_allegiance,
                         retaliation: None,
+                        civilization: None,
                     };
                     let contact = RelationParty {
                         entity: target,
                         allegiance,
                         retaliation,
+                        civilization: None,
                     };
                     let (relation_tag, color) = match ship_relation(viewer, contact) {
                         Relation::Hostile => ("HOSTILE", FACTION_HOSTILE_COLOR),

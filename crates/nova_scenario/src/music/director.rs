@@ -647,10 +647,13 @@ impl MusicShipFacts<'_, '_> {
         let Some((player, mine, docked)) = self.q_player.iter().next() else {
             return (false, false);
         };
+        // The player's ship flies no civilization, so a civilization edge
+        // never decides a pair with it.
         let us = RelationParty {
             entity: player,
             allegiance: mine,
             retaliation: None,
+            civilization: None,
         };
         let locked = self
             .q_lockers
@@ -660,6 +663,7 @@ impl MusicShipFacts<'_, '_> {
                     entity,
                     allegiance: theirs,
                     retaliation: answering,
+                    civilization: None,
                 };
                 lock.is_hostile_on(them, us)
             });
@@ -671,6 +675,7 @@ impl MusicShipFacts<'_, '_> {
                     entity,
                     allegiance: theirs,
                     retaliation: answering,
+                    civilization: None,
                 };
                 target.0 == Some(player)
                     && state.engages()
@@ -792,7 +797,7 @@ pub fn hear_music_hits(
     q_allegiance: Query<&Allegiance>,
     q_parent: Query<&ChildOf>,
     q_ship_root: Query<(), With<SpaceshipRootMarker>>,
-    q_retaliation: Query<&RetaliationTarget>,
+    q_terms: Query<RelationTerms>,
     q_player: Query<(), With<PlayerSpaceshipMarker>>,
     mut hits: ResMut<MusicHits>,
 ) {
@@ -817,16 +822,8 @@ pub fn hear_music_hits(
     if !attacker.weapon || !(q_player.contains(victim) || q_player.contains(shooter)) {
         return;
     }
-    let them = RelationParty {
-        entity: shooter,
-        allegiance: attacker.allegiance.as_ref(),
-        retaliation: q_retaliation.get(shooter).ok(),
-    };
-    let us = RelationParty {
-        entity: victim,
-        allegiance: q_allegiance.get(victim).ok(),
-        retaliation: q_retaliation.get(victim).ok(),
-    };
+    let them = ship_party(shooter, attacker.allegiance.as_ref(), &q_terms);
+    let us = ship_party(victim, q_allegiance.get(victim).ok(), &q_terms);
     if ship_relation(them, us) == Relation::Hostile {
         hits.0 = true;
     }
