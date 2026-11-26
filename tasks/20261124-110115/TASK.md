@@ -1,8 +1,8 @@
 # Fleet overview: manage owned ships and stations from anywhere
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 43
-- TAGS: v0.19.0,interface,fleet
+- TAGS: v0.19.0, interface, fleet
 
 Planned 2026-11-24 from the owner's answer to the post-v0.19.0 review
 directions. Needs the station fleets task `20261124-110114`.

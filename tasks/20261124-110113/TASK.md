@@ -1,8 +1,8 @@
 # Owned stations: a working home port that runs on upkeep
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 45
-- TAGS: v0.19.0,stations,economy
+- TAGS: v0.19.0, stations, economy
 
 Planned 2026-11-24 from the owner's answer to the post-v0.19.0 review
 directions. Related: station fleets, fleet overview and docking port
