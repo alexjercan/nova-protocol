@@ -911,7 +911,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
             <div class="g-btns start"><span class="g-sel" style="flex:1">Add item</span></div></div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Ships.</b> Every ship you own or hire on one table; docked at a station, its offers (For sale, For hire) sit muted at the end of All and alone under the For hire filter, and picking one shows its hire terms and price with Hire, Buy and Info. Filters sit in the section head. The detail panel changes with the row: a station ship shows Job, Station and, for a trader, the station's Trade targets; a fleet ship shows Orders (Follow, Hold, Dock at) and Station; a hired ship adds Repeat and Dismiss. For hire lists the ships for sale and for hire at the docked station; it shows only while docked.</span><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Ships.</b> Every ship you own or hire on one table; docked at a station, its offers (For sale, For hire) sit muted at the end of All and alone under the For hire filter (next mockup). Filters sit in the section head. The detail panel changes with the row: a station ship shows Job, Station and, for a trader, the station's Trade targets; a fleet ship shows Orders (Follow, Hold, Dock at) and Station; a hired ship adds Repeat and Dismiss. For hire lists the ships for sale and for hire at the docked station; it shows only while docked.</span><button type="button" data-native>1:1</button></figcaption></figure>
 
     <div class="cols-2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px">
       <div class="kitbox" style="display:block"><div class="kc"><div class="cap">Ships detail: fleet ship (Escort) <span>replaces the Ship page Fleet block</span></div>
@@ -932,8 +932,25 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
           <div class="g-sec rule"><div class="g-sh"><span class="t">Hire</span></div>
             <div class="g-btns start"><span class="g-chk">Repeat</span><span class="g-btn dng" style="margin-left:auto">Dismiss</span></div></div>
         </div></div></div>
-      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">Ships detail: offer (Kestrel Yard Mine) <span>For hire rows, docked at SHOP</span></div>
-        <div class="g-panel" style="overflow:visible">
+    </div>
+
+    <h3>Ships: For hire filter</h3>
+<figure class="mfig"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab on">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
+        <div class="g-panel">
+          <div class="g-sec"><div class="g-sh"><span class="t">Ships</span><span class="n">5 at SHOP</span><span class="r"><span class="lbl">Station</span><span class="g-sel sm">All</span><span class="lbl">Job</span><span class="g-seg"><span>All</span><span>Mine</span><span>Trade</span><span>Patrol</span><span>Idle</span><span>Fleet</span><span class="on">For hire</span></span><span class="lbl">State</span><span class="g-sel sm">All</span></span></div>
+            <table class="g-tb"><colgroup><col><col style="width:84px"><col style="width:72px"><col style="width:72px"><col style="width:80px"><col style="width:96px"><col style="width:110px"><col style="width:150px"></colgroup>
+          <thead><tr><th>Ship</th><th>Offer</th><th>Job</th><th class="num">Length</th><th class="num">Cargo</th><th class="num">Shift</th><th class="num s up">Price</th><th class="act"></th></tr></thead>
+          <tbody>
+            <tr><td>Racer</td><td>Sale</td><td class="dim">-</td><td class="num">38 <span class="u">m</span></td><td class="num">400 <span class="u">kg</span></td><td class="num dim">-</td><td class="num">9,800 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Info</span> <span class="g-btn sm">Buy</span></td></tr>
+            <tr class="sel"><td>Kestrel Yard Mine</td><td>Hire</td><td>Mine</td><td class="num">51 <span class="u">m</span></td><td class="num">1.6 <span class="u">t</span></td><td class="num">120 <span class="u">cr</span></td><td class="num">8,600 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Hire</span> <span class="g-btn sm">Buy</span></td></tr>
+            <tr><td>Cargoa</td><td>Sale</td><td class="dim">-</td><td class="num">42 <span class="u">m</span></td><td class="num">600 <span class="u">kg</span></td><td class="num dim">-</td><td class="num">14,500 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Info</span> <span class="g-btn sm">Buy</span></td></tr>
+            <tr><td>Kestrel Yard Guard <span class="g-tag amb">Allies</span></td><td>Hire</td><td>Patrol</td><td class="num">42 <span class="u">m</span></td><td class="num">600 <span class="u">kg</span></td><td class="num">310 <span class="u">cr</span></td><td class="num">14,500 <span class="u">cr</span></td><td class="act"><span class="g-btn sm dis">Hire</span> <span class="g-btn sm">Buy</span></td></tr>
+            <tr><td>Digger</td><td>Sale</td><td class="dim">-</td><td class="num">51 <span class="u">m</span></td><td class="num">1.6 <span class="u">t</span></td><td class="num dim">-</td><td class="num">21,000 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Info</span> <span class="g-btn sm">Buy</span></td></tr>
+          </tbody></table></div>
+        </div>
+        <div class="g-panel">
           <div class="g-dh"><span class="name">Kestrel Yard Mine</span><span class="g-tag amb">For hire</span><span class="g-tag dim">SHOP</span></div>
           <dl class="g-kv"><dt>Hull</dt><dd>Digger, 51 m</dd><dt>Cargo</dt><dd>1.6 <span class="u">t</span></dd><dt>Job</dt><dd>Mine</dd><dt>Hull %</dt><dd>100%</dd></dl>
           <div class="g-sec rule"><div class="g-sh"><span class="t">Hire</span><span class="r"><span class="lbl">Per shift</span><span style="color:var(--g-ink)">120 <span class="u">cr</span></span></span></div>
@@ -941,21 +958,9 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
             <div class="g-btns start"><span class="g-chk">Repeat</span><span class="g-btn pri" style="margin-left:auto">Hire</span></div></div>
           <div class="g-sec rule"><div class="g-sh"><span class="t">Buy</span><span class="r"><span class="lbl">Price</span><span style="color:var(--g-ink)">8,600 <span class="u">cr</span></span></span></div>
             <div class="g-btns start"><span class="g-btn">Info</span><span class="g-btn" style="margin-left:auto">Buy</span></div></div>
-        </div></div></div>
-    </div>
-
-    <div class="kitbox" style="display:block;margin-top:16px"><div class="kc w"><div class="cap">Ships, For hire filter (docked at SHOP) <span>replaces Ships for sale and Hire on Stations</span></div>
-      <div class="g-sec"><div class="g-sh"><span class="t">For hire</span><span class="n">5</span><span class="r"><span class="lbl">Station</span><span class="g-tag">SHOP</span></span></div>
-        <table class="g-tb"><colgroup><col><col style="width:84px"><col style="width:72px"><col style="width:72px"><col style="width:80px"><col style="width:96px"><col style="width:110px"><col style="width:150px"></colgroup>
-          <thead><tr><th>Ship</th><th>Offer</th><th>Job</th><th class="num">Length</th><th class="num">Cargo</th><th class="num">Shift</th><th class="num s up">Price</th><th class="act"></th></tr></thead>
-          <tbody>
-            <tr class="sel"><td>Racer</td><td>Sale</td><td class="dim">-</td><td class="num">38 <span class="u">m</span></td><td class="num">400 <span class="u">kg</span></td><td class="num dim">-</td><td class="num">9,800 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Info</span> <span class="g-btn sm">Buy</span></td></tr>
-            <tr><td>Kestrel Yard Mine</td><td>Hire</td><td>Mine</td><td class="num">51 <span class="u">m</span></td><td class="num">1.6 <span class="u">t</span></td><td class="num">120 <span class="u">cr</span></td><td class="num">8,600 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Hire</span> <span class="g-btn sm">Buy</span></td></tr>
-            <tr><td>Cargoa</td><td>Sale</td><td class="dim">-</td><td class="num">42 <span class="u">m</span></td><td class="num">600 <span class="u">kg</span></td><td class="num dim">-</td><td class="num">14,500 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Info</span> <span class="g-btn sm">Buy</span></td></tr>
-            <tr><td>Kestrel Yard Guard <span class="g-tag amb">Allies</span></td><td>Hire</td><td>Patrol</td><td class="num">42 <span class="u">m</span></td><td class="num">600 <span class="u">kg</span></td><td class="num">310 <span class="u">cr</span></td><td class="num">14,500 <span class="u">cr</span></td><td class="act"><span class="g-btn sm dis">Hire</span> <span class="g-btn sm">Buy</span></td></tr>
-            <tr><td>Digger</td><td>Sale</td><td class="dim">-</td><td class="num">51 <span class="u">m</span></td><td class="num">1.6 <span class="u">t</span></td><td class="num dim">-</td><td class="num">21,000 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Info</span> <span class="g-btn sm">Buy</span></td></tr>
-          </tbody></table></div>
-    </div></div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Ships, For hire.</b> The same page with the Job filter on For hire (docked only): the docked station's ships for sale and for hire, alone in the table. Picking one shows the offer in the detail panel: hull, cargo, job, then Hire with its shift fee and Repeat, and Buy with its price and Info.</span><button type="button" data-native>1:1</button></figcaption></figure>
 
     <!-- STATIONS -->
     <h3>Stations: an owned station</h3>
