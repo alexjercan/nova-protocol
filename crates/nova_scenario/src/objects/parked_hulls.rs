@@ -439,7 +439,12 @@ fn park_pending_hulls(
                             pose,
                         );
                         thaw_ship(&mut hull, frozen.ship.clone());
-                        hull.insert((velocity, spin));
+                        // The hull rides the station's spin about its root,
+                        // as a hull for sale does: a port at an arm's tip
+                        // moves at `spin x arm` on top of the station's
+                        // velocity, and the dock's motion gate measures it.
+                        let arm = pose.translation - transform.translation;
+                        hull.insert((LinearVelocity(velocity.0 + spin.0.cross(arm)), spin));
                     }
                 },
             }
@@ -566,9 +571,11 @@ pub fn parked_envelopes(world: &World, station: Entity) -> Vec<PlacedSectionColl
 }
 
 /// Dock every owned parked hull that has yet to with its station, once its
-/// port is live, for at most [`BERTH_FRAMES`] frames.
+/// port is live, for at most [`BERTH_FRAMES`] frames. A hull that gives up
+/// reports the nearest port pair's measurements, the gates that refused it.
 fn dock_parked_hulls(
     mut commands: Commands,
+    ports: DockingPorts,
     mut q_hulls: Query<(
         Entity,
         &ParkedHull,
@@ -598,9 +605,18 @@ fn dock_parked_hulls(
             continue;
         }
         if berth.frames >= BERTH_FRAMES {
+            let nearest = ports.nearest_pair(hull, parked.0).map(|pair| {
+                (
+                    pair.gap,
+                    pair.opposition,
+                    pair.relative_speed,
+                    pair.relative_spin,
+                )
+            });
             warn!(
                 "dock_parked_hulls: hull {hull:?} could not dock with station {:?}; it drifts \
-                 inert",
+                 inert (nearest pair gap, opposition, relative speed, relative spin: \
+                 {nearest:?})",
                 parked.0
             );
             commands.entity(hull).remove::<ParkedHullBerth>();

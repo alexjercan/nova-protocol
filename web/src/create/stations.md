@@ -497,7 +497,8 @@ every cell.
 
 | what | at `a` 0 | at `a` 1 |
 |---|---|---|
-| clearance radius, at most | 100 m | 300 m |
+| core clearance radius, at most | 100 m | 300 m |
+| clearance radius with the port arms, at most | 166 m | 1514 m |
 | docking ports, `4 + floor(6a)` | 4 | 10 |
 | turrets, `4 + floor(12a)` | 4 | 16 |
 | storage cap | 1 t | 4 t |
@@ -505,14 +506,19 @@ every cell.
 | opening stock, share of the hold, at least | 4% | 8% |
 | parts floor | one recipe of each built part | one recipe of each built part |
 
-One port is the kept port. It opens on a level face, and every other port
-opens on another face, the far one first, where the largest hull the
-station's civilization sends, docked broadside, stands clear of the kept
-port's DOCK corridor. That hull's swept radius about its port grows from
-145 m at `a` 0 to 604 m at `a` 1. Every port also opens only where nothing
-of the station, no rim, deck, turret or hull plate, stands in that hull's
-way in: no port sits in a recess. A layout that breaks either rule is drawn
-again.
+Every port holds a ship at once: the largest hull the station's
+civilization sends, docked broadside at any port, stands clear of every
+other port's DOCK corridor. That hull's swept radius about its port grows
+from 145 m at `a` 0 to 664 m at `a` 1, wider than the core, so each port
+opens level at the tip of its own arm. A mast runs up and down through the
+core, and on each level of it up to four arms run out along the level
+axes, one each, to a block that backs the port. Each port's face stands
+past the core and 10 m past the swept radius from the mast. Levels stand
+two swept radii and 10 m apart, as few as hold the ports: one at `a` 0,
+three at `a` 1. One port is the kept port. Every port also opens only where
+nothing of the station, no rim, deck, turret or hull plate, stands in that
+hull's way in: no port sits in a recess. A layout that breaks either rule
+is drawn again.
 
 Every generated station offers Rebuild, Refit, Trade, Storage and Jobs, and
 Craft when its civilization's advancement is 0.25 or more. Its stock
@@ -662,7 +668,7 @@ A weight of 0 never draws its kind.
 |---|---|---|---|
 | `Procure` | `Bring 8 Iron ore` | bring that many units of the item to the poster | goods: the stack at the ask plus half |
 | `Recover` | `Recover 2 Hull plate from <wreck>` | take that many off the named derelict and undock with them aboard, the wreck's stack gone. The board names a derelict standing in the cube; with none left to name, the job names a wreck of its own, a derelict civilian hull of the poster's civilization that the accept spawns at the end of the job's leg, and one stack of its hold | base 100; goods: half the stack at the ask, at most 2,000 cr; range: the metres from the poster to the wreck at the posting, or the drawn leg of its own wreck |
-| `Escort` | `Escort a hauler carrying 1200 cr` | a working-hull hauler spawns 1 km off the poster on the job's leg and leaves at 100 m/s once you are undocked and within 1 km of it; see it reach its mark. Raiders lie in wait 2.5 km off the leg, 75 % along it, and engage within 3 km; they hunt the hauler and turn on a ship that shoots them for as long as it keeps shooting. The posting draws their count once from its civilization's advancement: 1 below 0.25, 1 or 2 below 0.5, 2 or 3 below 0.75, then 3. Each raider is a scavenger held to a size budget by the same bands: about 40 sections and one turret below 0.25, 68 and two turrets below 0.5, 108 and three below 0.75, with no torpedo bay or lance; then the full hull. The hauler mounts a mirrored pair of its bank's drive, firing aft, as near its primary flight computer as the hull allows, so a split keeps a drive on the piece that keeps the computer | base 200; goods: a quarter of the cargo value; range: the leg; threat: the raiders times the weapons of one raider, which is its band's turret count, or a full scavenger hull's weapon slots in the top band (3 at 0.75, 4 at 1) |
+| `Escort` | `Escort a hauler carrying 1200 cr` | a working-hull hauler spawns 2 km off the poster, clear of the largest station, on the job's leg and leaves at 100 m/s once you are undocked and within 1 km of it; see it reach its mark. Raiders lie in wait 2.5 km off the leg, 75 % along it, and engage within 3 km; they hunt the hauler and turn on a ship that shoots them for as long as it keeps shooting. The posting draws their count once from its civilization's advancement: 1 below 0.25, 1 or 2 below 0.5, 2 or 3 below 0.75, then 3. Each raider is a scavenger held to a size budget by the same bands: about 40 sections and one turret below 0.25, 68 and two turrets below 0.5, 108 and three below 0.75, with no torpedo bay or lance; then the full hull. The hauler mounts a mirrored pair of its bank's drive, firing aft, as near its primary flight computer as the hull allows, so a split keeps a drive on the piece that keeps the computer | base 200; goods: a quarter of the cargo value; range: the leg; threat: the raiders times the weapons of one raider, which is its band's turret count, or a full scavenger hull's weapon slots in the top band (3 at 0.75, 4 at 1) |
 | `Distress` | `Answer a distress call` | a neutral drifting caller spawns at the end of the job's leg: dock with the caller | base 200; range: the leg |
 | `Neutralize` | `Neutralize <hull>` | neutralize the named Enemy hull. The board names one standing in the cube; with none left to name, the job names a raider of its own, one scavenger of the escort raiders' size band that the accept spawns at the end of the job's leg, Enemy, lying in wait there and engaging within 3 km | base 300; range: the metres from the poster to the hull at the posting, or the drawn leg of its own raider; threat: the hull's live turrets, torpedo bays and railguns at the posting, or the weapons of one raider of the band |
 | `Supply` | `Rescue a stranded crew with 3 Medkit` | a neutral drifting caller spawns at the end of the job's leg, with none of the asked item aboard: dock with the caller with the whole stack in the hold. The dock takes the stack. With the hold short the dock takes nothing, the job stays open and the HUD posts `JOB-1: SHORT 2 MEDKIT` | base 200; goods: the stack at the ask plus half; range: the leg |
@@ -678,9 +684,9 @@ A reward is the sum of four terms, kept on the job as `base_cr`, `goods_cr`,
 | threat | 300 cr per weapon of the job's `threat`. Not scaled |
 
 An `Escort`, a `Distress` and a `Supply` draw their leg per posting, in steps
-of 2,000 m: a `Distress` and a `Supply` 6,000 to 16,000 m, an `Escort` 10,000
+of 2,000 m: a `Distress` and a `Supply` 6,000 to 16,000 m, an `Escort` 12,000
 to 16,000 m. A raider chases within 6,000 m of where it lay in wait, and on a
-shorter escort leg that reaches the poster and the waiting hauler. A `Recover`
+shorter escort leg that reaches the waiting hauler. A `Recover`
 and a `Neutralize` that name a body of the cube read theirs off the world at
 the posting, to 100 m; one that names its own target draws its leg like the
 others, a `Recover` 6,000 to 16,000 m and a `Neutralize` 8,000 to 16,000 m,

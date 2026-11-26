@@ -165,10 +165,11 @@ pub const RECOVER_GOODS_CAP_CR: u32 = 2_000;
 pub const JOB_LEG_M: (u32, u32) = (6_000, 16_000);
 /// The shortest and the longest leg an escort draws, in meters, both
 /// included, in steps of [`JOB_LEG_STEP_M`]. The raiders wait three quarters
-/// along the leg and chase on a 6 km tether; on a shorter leg that tether
-/// reaches the poster and the waiting hauler, and a raider follows the
-/// hauler back into the station. The longest is [`JOB_LEG_M`]'s.
-pub const ESCORT_LEG_M: (u32, u32) = (10_000, JOB_LEG_M.1);
+/// along the leg and chase on a 6 km tether, and the hauler waits 2 km out,
+/// clear of the largest station; on a shorter leg that tether reaches the
+/// waiting hauler, and a raider follows the hauler back into the station.
+/// The longest is [`JOB_LEG_M`]'s.
+pub const ESCORT_LEG_M: (u32, u32) = (12_000, JOB_LEG_M.1);
 /// The shortest and the longest leg a neutralize's own raider waits out, in
 /// meters, both included, in steps of [`JOB_LEG_STEP_M`]. The raider chases
 /// on the escort raiders' 6 km tether, so the shortest leg ends its chase
@@ -4389,7 +4390,7 @@ mod tests {
     }
 
     #[test]
-    fn a_slot_draws_an_escort_leg_of_10_to_16_km_and_any_other_of_6_to_16_km_after_every_earlier_draw(
+    fn a_slot_draws_an_escort_leg_of_12_to_16_km_and_any_other_of_6_to_16_km_after_every_earlier_draw(
     ) {
         let mut legs = BTreeSet::new();
         let mut escort_legs = BTreeSet::new();
@@ -4430,7 +4431,7 @@ mod tests {
         );
         assert_eq!(
             escort_legs,
-            BTreeSet::from([10_000, 12_000, 14_000, 16_000]),
+            BTreeSet::from([12_000, 14_000, 16_000]),
             "an escort draws every step of its range and no shorter leg"
         );
     }

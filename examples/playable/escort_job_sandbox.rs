@@ -7,7 +7,7 @@
 //! station, not on the Enemy side, whose board posts an escort, berths the
 //! player there until the dock takes, and accepts the escort with
 //! [`JobAcceptCommand`], the message the board row's Accept button writes.
-//! The open world then puts the hauler 1 km off the poster and the raiders
+//! The open world then puts the hauler 2 km off the poster and the raiders
 //! in wait down its leg.
 //!
 //! THE POSTER'S CIVILIZATION IS DISCLOSED FIXTURE STATE. A station posts and

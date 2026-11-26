@@ -105,10 +105,12 @@ use crate::{
     NovaLayeredWorld,
 };
 
-/// How far from the poster the hauler starts its leg. The mark, and the
-/// caller of a distress call or a supply job, stand the job's own leg out
+/// How far from the poster the hauler starts its leg: past the largest
+/// station's clearance and the largest hull's together, so the hauler never
+/// starts across its poster's port arms. The mark, and the caller of a
+/// distress call or a supply job, stand the job's own leg out
 /// ([`Job::leg_m`]).
-const HAULER_STANDOFF: Meters = Meters(1_000.0);
+const HAULER_STANDOFF: Meters = Meters(2_000.0);
 /// How close, undocked, the player must come to the waiting hauler before
 /// it leaves for its mark: GOTO parks 500 m off a hull, inside this.
 const ESCORT_RENDEZVOUS: Meters = Meters(1_000.0);
@@ -122,7 +124,7 @@ pub(crate) const RAIDER_SPACING: Meters = Meters(600.0);
 /// How far off the leg's line the raiders lie in wait. Under the engage
 /// range, so a raider springs as the hauler passes, about 1.7 km before it
 /// draws level. On the shortest escort leg with the most raiders the nearest
-/// one still waits 6.4 km from the hauler's start and 7.3 km from the
+/// one still waits 6.9 km from the hauler's start and 8.8 km from the
 /// station, outside the engage range and the leash ([`RAIDER_LEASH`]) of
 /// both.
 const RAIDER_LATERAL: Meters = Meters(2_500.0);
@@ -131,9 +133,9 @@ pub(crate) const RAIDER_ENGAGE_RANGE: Meters = Meters(3_000.0);
 /// How far a job body must stand from another generated body at spawn.
 pub(crate) const JOB_SPAWN_CLEARANCE: Meters = Meters(2_000.0);
 /// The hauler's minimum center separation from its poster during direction
-/// selection, in place of the general 2 km body clearance. The 1 km standoff
-/// exceeds the station and generated hull radii together (300 + 400 m;
-/// [`crate::station_layout::MAX_STATION_CLEARANCE`] and
+/// selection, in place of the general 2 km body clearance. The 2 km standoff
+/// exceeds the largest station and generated hull radii together (1514 +
+/// 400 m; [`crate::station_layout::station_ceiling`] and
 /// [`nova_world::prelude::SECTOR_SHIP_CLEARANCE_MAX`]).
 const STATION_SPAWN_CLEARANCE: Meters = Meters(500.0);
 /// How many seeded directions a spawn tries before it takes the clearest.
@@ -1984,7 +1986,7 @@ mod tests {
     use nova_world::prelude::SECTOR_SHIP_CLEARANCE_MAX;
 
     use super::*;
-    use crate::station_layout::MAX_STATION_CLEARANCE;
+    use crate::station_layout::station_ceiling;
 
     fn poster() -> GeneratedBodyId {
         GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "cluster_0_0_0_station", 0)
@@ -2677,7 +2679,7 @@ mod tests {
         );
         assert!(
             start.distance(from.get())
-                > MAX_STATION_CLEARANCE.get() + SECTOR_SHIP_CLEARANCE_MAX.get(),
+                > station_ceiling(1.0).get() + SECTOR_SHIP_CLEARANCE_MAX.get(),
             "station and generated hull maximum clearance radii do not overlap"
         );
         // The shortest and the longest leg an escort draws.
@@ -3574,6 +3576,7 @@ mod tests {
                 unload_seconds: 60.0,
                 worker_cruise_mps: 100.0,
                 unkept_target: 1_000_000,
+                slot_prices_cr: vec![10_000, 15_000, 25_000],
             },
             clusters: Vec::new(),
             roles: Vec::new(),

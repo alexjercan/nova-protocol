@@ -35,7 +35,8 @@
 //! prepares anything. It does not limit how many bodies a cell holds; the
 //! generator owns its density. A ship carries its generated design inline,
 //! with the clearance radius the generator measured, capped at
-//! [`SECTOR_SHIP_CLEARANCE_MAX`]. The section catalog is a Bevy resource, so
+//! [`SECTOR_SHIP_CLEARANCE_MAX`], a station's at
+//! [`SECTOR_STATION_CLEARANCE_MAX`]. The section catalog is a Bevy resource, so
 //! the worker checks only what needs no catalog. [`materialize_sector`]
 //! resolves every design strictly on the main thread, where a section that
 //! does not resolve is a [`SectorFault::InvalidShipDesign`] panic - loud, and
@@ -208,6 +209,7 @@ pub use crate::{
         bodies_clear, generate_sector, prepare_sector, sector_id, validate_manifest,
         PreparedSector, SectorAsteroid, SectorDescription, SectorManifest, SectorPlanet,
         SectorShip, SectorShipConditionType, SectorStation, SECTOR_SHIP_CLEARANCE_MAX,
+        SECTOR_STATION_CLEARANCE_MAX,
     },
     streaming::{
         clear_sector_work, collect_sector_jobs, desired_sectors, fire_sector_entered, live_sectors,
@@ -228,7 +230,7 @@ pub mod prelude {
         SectorCoord, SectorDescription, SectorFault, SectorGenerationInput, SectorGenerator,
         SectorManifest, SectorPlanet, SectorShip, SectorShipConditionType, SectorStation,
         WorldClock, WorldConfig, WorldGeometry, ACTIVE_WINDOW_SECTORS_MAX,
-        SECTOR_SHIP_CLEARANCE_MAX,
+        SECTOR_SHIP_CLEARANCE_MAX, SECTOR_STATION_CLEARANCE_MAX,
     };
     pub use crate::{
         frozen::{

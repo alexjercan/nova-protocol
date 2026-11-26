@@ -1065,9 +1065,7 @@ not docked at the station, no AI ship that is not a hull parked there takes
 it: `DockAdmission` leaves it out of the free count,
 and the request (`on_docking_connection_request`) refuses an AI ship whose
 pair is the kept port. A kept port section that is lost or switched off keeps
-nothing, and so does a station the player is docked at: a player berth at
-another port can stand in every other port's corridor but the kept one's,
-so the kept port is then the port an AI ship docks at. `DockCorridors::may_take` (`flight/dock_corridor.rs`) adds the
+nothing. `DockCorridors::may_take` (`flight/dock_corridor.rs`) adds the
 corridor rule: such a ship also never docks where its berth volume (its swept
 hull cylinder from the port face back to the capture distance) meets the
 kept port's DOCK corridor for the player's hull, the same `CorridorSweep` as
@@ -1084,14 +1082,18 @@ corridor yields the turn to any approach that is not (`dock_turns`), so
 neither starves the player's approach. The order layer
 (`drive_ship_orders`) gates the one AI station request on the same answer.
 
-A generated station opens its kept port first, on a level face, and every
-other port on another face, the far one first, where the largest hull its
-band sends (`station_visitor`, a measured table in `station_layout.rs`)
-docked there stands clear of the kept port's corridor
-(`DesignPort::blocked_by`, design data only). The layout `check` refuses a
-layout that breaks this (`BlockedKeptPort`), and the generator redraws.
-A berth at a non-kept port blocks its neighbours' corridors by design, which
-is why the kept port is released while the player is docked.
+Every port of a generated station holds a ship at once: the largest hull
+its band sends (`station_visitor`, a measured table in `station_layout.rs`),
+docked at any port, stands clear of every other port's DOCK corridor
+(`DesignPort::blocked_by`, design data only). That hull docks broadside and
+reaches its swept radius off its port's axis, wider than a core, so each
+port opens level at the tip of its own arm: struts run out from a mast on
+the station's Y axis to a block that backs the port, one arm at most on
+each level axis of a level, the port's face past the core and one cell past
+the swept radius. Levels of arms stand two swept radii and a cell apart on
+the mast, as few as hold the ports. The layout `check` refuses any blocked
+pair (`BlockedPort`), and the generator redraws. The first port in a seeded
+order is the kept port, `dock_kept`.
 Every port, the kept one too, opens only where that hull's DOCK corridor
 meets nothing of the station itself, sections and skin plates
 (`DesignPort::meets_own_hull`, the live planner's cast on design data): a

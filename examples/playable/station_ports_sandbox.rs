@@ -727,7 +727,8 @@ fn draw_the_ports(
 mod smoke {
     use std::sync::Arc;
 
-    use nova_protocol::nova_debug::harness::{shoot, AutopilotPlugin};
+    use avian3d::prelude::{Physics, PhysicsTime};
+    use nova_protocol::nova_debug::harness::{hide_hud, pose_camera, shoot, AutopilotPlugin};
 
     use super::*;
 
@@ -744,6 +745,11 @@ mod smoke {
     const VISITORS_SHOT: &str = "station-ports-sandbox-visitors.png";
     /// The PNG of the station with the player docked at the kept port.
     const SHOT: &str = "station-ports-sandbox.png";
+    /// The PNG of the whole station with a hull at every port.
+    const PORTS_SHOT: &str = "station-ports-sandbox-every-port.png";
+    /// How far the wide shot's lens stands from the station root, in
+    /// station clearance radii.
+    const PORTS_EYE: f32 = 3.0;
 
     fn ready(world: &World) -> bool {
         world
@@ -896,6 +902,73 @@ mod smoke {
         );
     }
 
+    /// Stop the physics, stand an AI hull at the berth of each port no ship
+    /// holds, as a dock there would stand it, and put the lens off the
+    /// station for a still of the whole station with a hull at every port.
+    /// A posed hull is not docked: the still shows where it would stand.
+    fn every_port(world: &mut World) {
+        world.resource_mut::<Time<Physics>>().pause();
+        let station = world
+            .resource::<Sandbox>()
+            .station
+            .expect("station ports sandbox: the station stands");
+        let station_pose = (
+            position(world, station),
+            world
+                .get::<Rotation>(station)
+                .expect("station ports sandbox: the station stands")
+                .0,
+        );
+        let skip: Vec<Entity> = {
+            let sandbox = world.resource::<Sandbox>();
+            sandbox
+                .visitors
+                .iter()
+                .chain(&sandbox.failed)
+                .chain(&sandbox.refused)
+                .copied()
+                .collect()
+        };
+        let free = free_ports(world, station);
+        let mut hulls = visitor_candidates(world, station, &skip).into_iter();
+        let mut posed = 0;
+        for port in &free {
+            let Some(hull) = hulls.next() else {
+                break;
+            };
+            let Some(own) = free_ports(world, hull).first().copied() else {
+                continue;
+            };
+            let (at, turn) = parked_hull_pose(
+                station_pose,
+                open_world_stage::local_pose(world, *port, station),
+                open_world_stage::local_pose(world, own, hull),
+            );
+            world.entity_mut(hull).insert((
+                Position(at),
+                Rotation(turn),
+                Transform::from_translation(at).with_rotation(turn),
+                LinearVelocity::ZERO,
+                AngularVelocity::ZERO,
+            ));
+            posed += 1;
+        }
+        let radius = reach(world, station);
+        let eye = station_pose.0 + station_pose.1 * Vec3::new(1.0, 0.8, 1.2).normalize() * radius
+            * PORTS_EYE;
+        hide_hud(world);
+        pose_camera(
+            world,
+            Meters3::from_engine(eye),
+            Meters3::from_engine(station_pose.0),
+        );
+        info!(
+            "station ports sandbox: {} port(s) free; {posed} AI hull(s) posed at their berths for \
+             the still",
+            free.len()
+        );
+    }
+
     /// The smoke walk: the visitors dock and one waits, the station is
     /// shot, the player docks at the kept port, and the station is shot
     /// again.
@@ -934,6 +1007,15 @@ mod smoke {
             .step("station ports sandbox: shoot the station")
             .on_enter(|world: &mut World| shoot(world, SHOT))
             .until(shot_written(SHOT))
+            .deadline(SHOT_SECS)
+            .add()
+            .step("station ports sandbox: a hull at every port")
+            .on_enter(every_port)
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station ports sandbox: shoot every port")
+            .on_enter(|world: &mut World| shoot(world, PORTS_SHOT))
+            .until(shot_written(PORTS_SHOT))
             .deadline(SHOT_SECS)
             .add()
     }

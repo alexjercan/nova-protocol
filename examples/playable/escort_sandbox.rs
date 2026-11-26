@@ -44,10 +44,11 @@
 //! is locked. Detail (`Shift+F3`) lists, per escort, its closing speed, its
 //! speed, its drive and RCS, and its dock-hold distance.
 //!
-//! Under `NOVA_AUTOPILOT=1` a smoke walk waits for both escorts
-//! in the fleet in open space, checks them, lets the formation settle, and
-//! shoots `escort-sandbox.png` with `NOVA_CAPTURE=1`. Unset, no walk and no
-//! deadline run.
+//! Under `NOVA_AUTOPILOT=1` a smoke walk hires both escorts through the
+//! Ships tab, the second once the station's miner is home, waits for both in
+//! the fleet in open space, checks them, lets the formation settle, and
+//! shoots `escort-sandbox.png` with `NOVA_CAPTURE=1`.
+//! Unset, no walk and no deadline run.
 
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
@@ -181,6 +182,46 @@ fn fleet(world: &mut World) -> Vec<Entity> {
     fleet
 }
 
+/// Each station worker of the chosen station: its run, its order, its dock
+/// and its hold, for a stalled hire's report.
+fn the_workers(world: &World) -> String {
+    let Some(station) = world
+        .resource::<Sandbox>()
+        .dock
+        .station
+        .as_ref()
+        .map(|chosen| chosen.id.clone())
+    else {
+        return "no station".to_string();
+    };
+    let Some(mut workers) = world.try_query::<(
+        &GeneratedBodyId,
+        &StationAssignment,
+        Option<&ShipHelmOrder>,
+        Has<DockedShip>,
+        Option<&ShipInventory>,
+        Has<PlayerFleetMarker>,
+    )>() else {
+        return "no workers".to_string();
+    };
+    let items = world.resource::<GameItems>();
+    let mut lines: Vec<String> = workers
+        .iter(world)
+        .filter(|(_, assignment, ..)| assignment.station == station)
+        .map(|(id, assignment, order, docked, hold, fleet)| {
+            format!(
+                "{}: {:?}, order {:?}, docked {docked}, hold free/room g {:?}, fleet {fleet}",
+                id.stem,
+                assignment.run,
+                order.map(|order| order.key.as_str()),
+                hold.map(|hold| (hold.free_g(items), hold.capacity_g())),
+            )
+        })
+        .collect();
+    lines.sort();
+    lines.join("; ")
+}
+
 /// The first worker `station` hires out.
 fn hire_offer(world: &mut World, station: Entity) -> Option<Entity> {
     world
@@ -276,6 +317,13 @@ fn drive_the_sandbox(world: &mut World) {
             // order near, so the hire waits for one.
             if hired == world.resource::<Sandbox>().asked {
                 let Some(worker) = hire_offer(world, station) else {
+                    // The open interface freezes the game clocks, so a worker
+                    // out on a run would never come home to stand by.
+                    if *world.resource::<State<PauseStates>>().get() != PauseStates::Unpaused {
+                        world
+                            .resource_mut::<NextState<PauseStates>>()
+                            .set(PauseStates::Unpaused);
+                    }
                     return;
                 };
                 // Each hire answers the Ships tab's own gate on it: the
@@ -619,8 +667,10 @@ mod smoke {
     use super::*;
 
     /// Seconds the world gets to start, stream, dock and hire on a software
-    /// GPU.
-    const SETUP_SECS: f32 = 900.0;
+    /// GPU. The second hire is the station's miner, which flies home from its
+    /// rock and waits its turn behind a visitor at the station's approach:
+    /// on lavapipe that alone took past 900 s.
+    const SETUP_SECS: f32 = 1_800.0;
     /// Seconds a shot gets to land.
     const SHOT_SECS: f32 = 120.0;
     /// Frames the formation gets before the shot.
@@ -664,7 +714,13 @@ mod smoke {
         AutopilotPlugin::<GameStates>::new()
             .step("escort sandbox: dock, hire two escorts and fly clear")
             .until(Arc::new(ready))
-            .diagnose(|world| format!("{:?}", world.get_resource::<Sandbox>()))
+            .diagnose(|world| {
+                format!(
+                    "{:?}; workers: {}",
+                    world.get_resource::<Sandbox>(),
+                    super::the_workers(world)
+                )
+            })
             .deadline(SETUP_SECS)
             .add()
             .step("escort sandbox: check the fleet")

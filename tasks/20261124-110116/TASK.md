@@ -494,3 +494,45 @@ of each other; sale spots are not checked against rocks and stand up to
   above: stations grow (arms carrying ports) as far as the rule needs.
 - Reopened for this change. The closing note's limit "neighbouring ports
   on a small station are not independent" is no longer accepted.
+
+### Result (2026-11-27, uncommitted on master)
+- Reading of the owner's words: ports on arms. A mast on the station Y
+  axis carries `ceil(ports / 4)` levels. Each level carries at most 4 arms,
+  one on each level axis (+X, -X, +Z, -Z). An arm is a run of struts out to
+  a block that backs a level port. The port face stands `ARM_MARGIN` (1 u)
+  past the swept radius of the largest visitor, and past the core. The
+  levels stand 2 swept radii + 1 u apart. Seats shuffle on stream
+  `kept_port`; the first is `dock_kept`.
+- `check` refuses `BlockedPort { port, berth }` on any blocked ordered
+  pair. A port that would be blocked is not placed, so the redraw loop
+  takes over.
+- Sweep (`every_base_station_lays_out_its_ports_over_a_wide_sweep`, 6912
+  layouts, 249,984 ordered port pairs): blocked pairs 178,560 before, 0
+  after. 0 failures, 0 redraws (7 before). 1820 s release.
+- Largest station clearance per band, before / after: a 0 99 / 166 m,
+  a 0.2 132 / 354 m, a 0.5 191 / 594 m, a 0.84 261 / 1380 m, a 1 291 /
+  1514 m.
+- Furthest sale spot, before / after: a 0 364 / 338 m, a 0.5 1029 /
+  1258 m, a 1 1598 / 2578 m. Every hull for sale is still placed.
+- Limits moved: station ceiling 100-300 m to 166-1514 m (core stays
+  100-300 m); station clearance max 400 m to 2000 m
+  (`SECTOR_STATION_CLEARANCE_MAX`, ships keep 400 m); cluster extent max
+  8 to 9 km; worker distance 2-4 km to 2.5-4.5 km; escort hauler standoff
+  1 to 2 km; escort leg minimum 10 to 12 km.
+- Frames: `ports-before.png` (4 ports, 1 visitor docked, 2 free ports
+  packed beside it, no room for a hull) and `ports-after.png` (4 arms, a
+  hull at every port, one station).
+- Open risk, not fixed: the furthest sale spot (2578 m at a 1, before the
+  hull's own reach) can reach past the 2.5 km worker minimum. A worker
+  that spawns straight above or below the station can meet a hull for
+  sale. Before, the gap was 1598 m against 2 km, also without a guard.
+- Live runs (lavapipe, Xvfb, sandboxed XDG): station_ports_sandbox exit 0
+  (3 visitors + the player docked, 0 of 4 ports free, 0 overlaps);
+  escort_sandbox exit 0 with no `fill_the_miners` (2 escorts follow);
+  system_new_game_live_menu exit 0 (start docks the player).
+  system_station_buy failed once: after Load, the owned parked hull was
+  refused 30 frames ("no eligible port pair") and drifted. It passed on
+  the next 2 runs, so the failure is intermittent and was not reproduced
+  with numbers. Change in `parked_hulls.rs`: a thawed owned hull now gets
+  `velocity + spin x arm`, as a hull for sale already did. The give-up
+  warning now prints the nearest pair's gap, opposition, speed and spin.

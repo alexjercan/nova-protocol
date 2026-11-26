@@ -446,16 +446,17 @@ fn generated_stations_build_second_tier_sections_that_swap_for_their_base() {
 
 /// The station layout sweep: every archetype for twelve civilizations at
 /// the ring-1 advancements and every band past them, over sixteen seeds,
-/// lays out from the base parts with its `4 + floor(6a)` ports, a kept
-/// port that the largest visitor of its band ([`station_visitor`]) docked at
-/// any other port never blocks, every port's DOCK corridor for that visitor
-/// clear of the station's own hull and skin, and a sale spot ([`sale_spots`])
-/// for each of its `2 + floor(6a)` hulls for sale, from one catalogue per
-/// civilization and band ([`sale_hull_envelopes`]). Prints the failures and
-/// the redraws (layouts that needed more than one attempt) per archetype,
-/// and the hulls for sale placed per band against that count, with the
-/// furthest spot. Heavy; run it by name when the port, turret or sale rule
-/// changes.
+/// lays out from the base parts with its `4 + floor(6a)` ports and a kept
+/// port among them, every port holding a ship at once (the largest visitor
+/// of its band, [`station_visitor`], docked at any port never blocks another
+/// port's DOCK corridor), every port's DOCK corridor for that visitor clear
+/// of the station's own hull and skin, and a sale spot ([`sale_spots`]) for
+/// each of its `2 + floor(6a)` hulls for sale, from one catalogue per
+/// civilization and band ([`sale_hull_envelopes`]). Prints the failures, the
+/// redraws (layouts that needed more than one attempt) and the blocked port
+/// pairs per archetype, the hulls for sale placed per band against that
+/// count with the furthest spot, and the largest station per band. Heavy;
+/// run it by name when the port, turret or sale rule changes.
 #[test]
 #[ignore = "heavy: about 7,000 station layouts"]
 fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
@@ -474,11 +475,15 @@ fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
     let game_sections = GameSections(build_section_catalog());
     let mut failures = Vec::new();
     // Per archetype and advancement in thousandths: layouts, failed
-    // requests, redrawn layouts, draws.
-    let mut tally: BTreeMap<(StationArchetypeType, u32), (u32, u32, u32, u32)> = BTreeMap::new();
+    // requests, redrawn layouts, draws, ordered port pairs and the pairs
+    // blocked (a visitor at the second port in the first's corridor).
+    let mut tally: BTreeMap<(StationArchetypeType, u32), (u32, u32, u32, u32, u32, u32)> =
+        BTreeMap::new();
     // Per advancement in thousandths: hulls for sale wanted, placed, and the
     // furthest spot from the station root, engine units.
     let mut sales: BTreeMap<u32, (usize, usize, f32)> = BTreeMap::new();
+    // Per advancement in thousandths: the largest clearance radius, meters.
+    let mut sizes: BTreeMap<u32, f32> = BTreeMap::new();
     // Each hull for sale is the ship generator's, the heavy part of the
     // sweep: one catalogue per civilization and advancement serves every
     // archetype and seed of that band.
@@ -507,30 +512,45 @@ fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
                             );
                             let sections = design_sections(&parts, &layout.design);
                             let ports = DesignPort::all(&sections);
-                            let kept = ports
-                                .iter()
-                                .find(|port| sections[port.index].id == layout.kept_port)
-                                .unwrap_or_else(|| {
-                                    panic!("{id}, {archetype}, {advancement}, {seed}: no kept port")
-                                });
+                            assert!(
+                                ports
+                                    .iter()
+                                    .any(|port| sections[port.index].id == layout.kept_port),
+                                "{id}, {archetype}, {advancement}, {seed}: no kept port"
+                            );
                             let visitor = station_visitor(advancement);
                             let envelope =
                                 design_envelope(&sections, true, (Vec3::ZERO, Quat::IDENTITY));
                             for berth in &ports {
                                 let other = &sections[berth.index].id;
                                 assert!(
-                                    *other == layout.kept_port || !kept.blocked_by(berth, &visitor),
-                                    "{id}, {archetype}, advancement {advancement}, seed {seed}: a \
-                                     visitor at '{other}' blocks the kept port"
-                                );
-                                assert!(
                                     !berth.meets_own_hull(&visitor, &envelope),
                                     "{id}, {archetype}, advancement {advancement}, seed {seed}: \
                                      the DOCK corridor of '{other}' meets the station"
                                 );
                             }
+                            for port in &ports {
+                                for berth in &ports {
+                                    if port.index == berth.index {
+                                        continue;
+                                    }
+                                    entry.4 += 1;
+                                    if port.blocked_by(berth, &visitor) {
+                                        entry.5 += 1;
+                                        failures.push(format!(
+                                            "{id}, {archetype}, advancement {advancement}, seed \
+                                             {seed}: a visitor at '{}' blocks '{}'",
+                                            sections[berth.index].id, sections[port.index].id
+                                        ));
+                                    }
+                                }
+                            }
                             entry.2 += u32::from(layout.attempt > 0);
                             entry.3 += layout.attempt + 1;
+                            let size = sizes
+                                .entry((advancement * 1000.0).round() as u32)
+                                .or_default();
+                            *size = size.max(layout.clearance.0);
                             let band = sales
                                 .entry((advancement * 1000.0).round() as u32)
                                 .or_default();
@@ -587,10 +607,10 @@ fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
             }
         }
     }
-    for ((archetype, advancement), (layouts, failed, redrawn, draws)) in &tally {
+    for ((archetype, advancement), (layouts, failed, redrawn, draws, pairs, blocked)) in &tally {
         println!(
             "sweep {archetype} a {:.2}: {layouts} layouts, {failed} failed, {redrawn} redrawn \
-             ({:.1} %), {draws} draws",
+             ({:.1} %), {draws} draws, {blocked} of {pairs} port pairs blocked",
             f64::from(*advancement) / 1000.0,
             100.0 * f64::from(*redrawn) / f64::from(*layouts)
         );
@@ -601,6 +621,12 @@ fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
              m",
             f64::from(*advancement) / 1000.0,
             furthest * 10.0
+        );
+    }
+    for (advancement, size) in &sizes {
+        println!(
+            "sweep size a {:.2}: largest clearance {size:.0} m",
+            f64::from(*advancement) / 1000.0
         );
     }
     println!("sweep failures: {}", failures.len());

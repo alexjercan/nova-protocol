@@ -50,7 +50,7 @@
 //! # A living station has workers
 //!
 //! The cell that owns a living station also plans the station's roster
-//! ([`station_roster`]) 2 to 4 km from it, whatever the station's cluster
+//! ([`station_roster`]) 2.5 to 4.5 km from it, whatever the station's cluster
 //! drew: miners, traders and patrols, one hull each, laid out for the
 //! worker's role. A worker whose hull its civilization cannot build
 //! ([`worker_buildable`]) is not planned and leaves a gap in the ids, like a
@@ -114,7 +114,7 @@ use crate::{
     sector_stations::StationClaims,
     ship_parts::ShipPartSnapshot,
     station_hulls::station_hulls,
-    station_layout::station_visitor,
+    station_layout::{station_ceiling, station_visitor},
     NovaLayeredWorld, CLEARANCE_MARGIN,
 };
 
@@ -185,7 +185,7 @@ const CLUSTER_JITTER: f32 = 0.4;
 /// stands within this of its anchor. `validate` refuses the generator when its
 /// own bands derive a wider cluster, so retuning a band cannot quietly grow
 /// clusters into each other.
-const CLUSTER_EXTENT_MAX: Meters = Meters(8_000.0);
+const CLUSTER_EXTENT_MAX: Meters = Meters(9_000.0);
 
 /// How far from a station a rock its miners cut at may stand: across its
 /// whole cluster, since every body of one stands within
@@ -304,8 +304,10 @@ const ESCORT_DISTANCE: (Meters, Meters) = (Meters(1_650.0), Meters(2_200.0));
 const STATION_WORKER_SLOT0: usize = 64;
 const _: () = assert!(DERELICT_FIELD_HULLS.1 < STATION_WORKER_SLOT0);
 
-/// How far from its station a worker stands, centre to centre.
-const STATION_WORKER_DISTANCE: (Meters, Meters) = (Meters(2_000.0), Meters(4_000.0));
+/// How far from its station a worker stands, centre to centre: past the
+/// largest station's clearance, the largest hull's and the margin, so a
+/// worker never starts across its own station (`validate` refuses less).
+const STATION_WORKER_DISTANCE: (Meters, Meters) = (Meters(2_500.0), Meters(4_500.0));
 
 /// The highest chance an asteroid-rich cluster places its one hull, at full
 /// traffic.
@@ -368,7 +370,7 @@ pub struct ClusterSummary {
     /// The cell the anchor is in, which owns every planetoid of the cluster.
     pub home: SectorCoord,
     /// A shared upper bound on the cluster's clearance reach from its anchor,
-    /// including repositioned mobile bodies. At most 8 km.
+    /// including repositioned mobile bodies. At most 9 km.
     pub extent: Meters,
     /// How many of its bodies this sector placed.
     pub placed: usize,
@@ -474,6 +476,17 @@ pub(crate) fn validate_cluster_geometry(geometry: WorldGeometry) -> Result<(), S
                 "{} m, under the {} m a hull and the widest rock need",
                 ESCORT_DISTANCE.0.get(),
                 escort.get()
+            ),
+        });
+    }
+    let worker = station_ceiling(1.0) + SECTOR_SHIP_CLEARANCE_MAX + CLEARANCE_MARGIN;
+    if STATION_WORKER_DISTANCE.0 < worker {
+        return Err(SectorFault::Config {
+            field: "generator.station_worker_distance",
+            value: format!(
+                "{} m, under the {} m the largest station and hull need",
+                STATION_WORKER_DISTANCE.0.get(),
+                worker.get()
             ),
         });
     }
@@ -1786,10 +1799,12 @@ fn member_reach(cluster_type: ClusterType) -> Meters {
     }
 }
 
-/// How far from its anchor any clearance sphere of a type can reach.
+/// How far from its anchor any clearance sphere of a type can reach. A
+/// station stands within the member reach too, and its clearance reaches past
+/// any member's.
 fn extent(cluster_type: ClusterType) -> Meters {
-    (member_reach(cluster_type) + member_clearance_max()).max(core_reach(cluster_type))
-        + ROUNDING_SLACK
+    let widest = member_clearance_max().max(station_ceiling(1.0));
+    (member_reach(cluster_type) + widest).max(core_reach(cluster_type)) + ROUNDING_SLACK
 }
 
 /// How far from its anchor any clearance sphere of any cluster can reach.
@@ -2720,7 +2735,7 @@ mod tests {
             }
         }
         // A cluster whose anchor stands one cell inside the window has every
-        // body inside it: no body stands 8 km from its anchor, and a cell is
+        // body inside it: no body stands 9 km from its anchor, and a cell is
         // 32 km.
         let inner = desired_sectors(SectorCoord::ORIGIN, config.active_radius - 1);
         let mut checked = 0;
@@ -3203,7 +3218,7 @@ mod tests {
     /// Each type places only the bodies it names, in the counts its bands
     /// allow, and every hull plans its escorts; every world is whole inside
     /// its anchor's cell and clear of its cluster's other worlds; no
-    /// clearance sphere reaches past the 8 km extent limit; and the scan
+    /// clearance sphere reaches past the 9 km extent limit; and the scan
     /// grows every type and every planet-heavy world count.
     #[test]
     fn each_type_places_only_its_own_bodies_inside_the_extent_limit() {

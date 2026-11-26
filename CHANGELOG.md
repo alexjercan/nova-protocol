@@ -27,7 +27,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Generated stations sell repair kits. Start kits add 3 repair kits and 6 section panels; the transport's also adds 10 hull plates.
 - Refine is replaced by Craft: alloy plates, rail slugs and torpedoes are crafted at a Craft station for a fee a batch. Stations that offered Refine now offer Craft.
 - A job reward is now a sum of base, goods, range and threat: 30 cr a km, 300 cr per weapon against you. Base and range pay up to three times as much at an advanced station.
-- Escorts draw a leg of 10 to 16 km, distress calls and supply runs 6 to 16 km, up from a fixed 10 km. An escort pays a quarter of its cargo, down from half; a recovery's goods pay at most 2,000 cr.
+- Escorts draw a leg of 12 to 16 km, distress calls and supply runs 6 to 16 km, up from a fixed 10 km. An escort pays a quarter of its cargo, down from half; a recovery's goods pay at most 2,000 cr.
 - Open World encounters: after 5 to 15 minutes of travel away from stations, a distress or supply hail, an ambush or a derelict find stands ahead. The seed fixes their order; a save keeps them.
 - A hailing hull offers a job in space: accept or decline it under Available on the Jobs pane with no dock, or dock with the caller to take it. That dock pays at once; Hand in works while it holds.
 - A living generated station that paid out regains credits while its sector is unloaded, to its start balance in 30 minutes of play. Before, a drained one never paid again. Owned stations gain none.
@@ -42,7 +42,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - RCS input with Shift held now ends a MATCH and flies at once: a wheel step or a deliberate mouse move, not a settling hand. Before, the mouse did nothing until MATCH ended or Shift + X again.
 - A ship with no live flight computer, undocked, now settles its tumble: the spin halves every 8 s, under the 5 deg/s dock limit in about 30 s. Its drift stays. Before, a wreck kept its spin.
 - The 5 m/s dock limit is now measured between the two port faces, spin included. Before, it compared the hull centres, so a port a turning hull swung could dock too fast.
-- Generated stations have 2 more docking ports, 4 in the first ring and up to 10 far out, none set inward. One is kept for you: no AI ship docks there or blocks it, and a new game starts docked at it.
+- Generated stations have 2 more docking ports, 4 to 10, each at the tip of its own arm, so every port holds a ship at once. One is kept for you; a new game starts docked at it.
+- Generated stations grow to fit their port arms, reaching up to 1.5 km from the centre at the most advanced. An escort's hauler waits 2 km off its station, up from 1 km.
 - Hulls for sale wait beside a station, clear of its ports. A bought hull joins your fleet; Switch flies an owned ship docked to you or at your station. Before, Buy and Board swapped ships.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
@@ -125,8 +126,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Cargo canister tags are smaller, and three or more close on screen share one list tag: a row per item with the summed count, five rows at most, the last `+3` for the kinds left.
 - The keybind dock is a tighter row: half the side padding and chip gap, and the mouse keycap no longer stands taller than the row. Keycaps and words keep their size.
 - Every Tab pane and editor control is one height in both themes. The pane head holds its tabs, mode tags, balance in cr, clock and Close; a growing balance moves nothing.
-- A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
 - The Tab interface fills the screen with the theme background, so the frozen world no longer shows round the card. Pane head groups stand 20 px apart; a `+N` gain keeps the head rule.
+- A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
 - Ship, Inventory and Craft blocks share one layout: heading, rows, verbs at the bottom right. Repair, a trade and craft batches are one amount row with Max. Delete hides away from a refit dock.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.

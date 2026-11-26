@@ -194,7 +194,7 @@ pub struct SectorStation {
     /// Its full orientation: a finite unit quaternion.
     pub rotation: Quat,
     /// The radius around the root that holds the whole hull in any
-    /// orientation. At most [`SECTOR_SHIP_CLEARANCE_MAX`].
+    /// orientation. At most [`SECTOR_STATION_CLEARANCE_MAX`].
     pub clearance: Meters,
     /// The civilization that keeps it, or kept it as a dead station.
     pub civilization: CivilizationId,
@@ -592,6 +592,12 @@ pub(crate) struct PreparedSectorPlanet {
 /// for each and know the actual hull fits inside.
 pub const SECTOR_SHIP_CLEARANCE_MAX: Meters = Meters(400.0);
 
+/// The largest clearance a generated station may declare; [`validate_manifest`]
+/// refuses a larger one. A station reaches past a ship: its docking ports
+/// stand at the tips of arms long enough that the largest visiting hull,
+/// docked broadside at one, clears the DOCK corridor of every other.
+pub const SECTOR_STATION_CLEARANCE_MAX: Meters = Meters(2_000.0);
+
 /// How far a ship's rotation may be from unit length and still count as a
 /// rotation. A generator composes it from a few `f32` products, so it cannot
 /// be exact.
@@ -663,10 +669,11 @@ pub fn sector_id(coord: SectorCoord, name: &str, index: usize) -> GeneratedBodyI
 /// [`SECTOR_SHIP_CLEARANCE_MAX`], and its clearance sphere is the one that
 /// must stand inside the cell. Its inline design is checked for what needs no
 /// catalog; the strict resolve against the loaded sections is main-thread
-/// work in `materialize_sector`. A station is held to the ship's pose,
-/// clearance, side and hull rules, its spawn must name the design it
-/// carries, and two stations may not share one id stem: a stem is a
-/// cluster, and a cluster holds at most one station.
+/// work in `materialize_sector`. A station is held to the ship's pose, side
+/// and hull rules, its clearance at most [`SECTOR_STATION_CLEARANCE_MAX`],
+/// its spawn must name the design it carries, and two stations may not
+/// share one id stem: a stem is a cluster, and a cluster holds at most one
+/// station.
 ///
 /// # Errors
 ///
@@ -897,13 +904,13 @@ pub fn validate_manifest(
                 id: station.id.to_string(),
             });
         }
-        if station.clearance > SECTOR_SHIP_CLEARANCE_MAX {
+        if station.clearance > SECTOR_STATION_CLEARANCE_MAX {
             return Err(refuse(
                 &station.id,
                 "clearance",
                 format!(
                     "{clearance} m, above the {} m maximum",
-                    SECTOR_SHIP_CLEARANCE_MAX.get()
+                    SECTOR_STATION_CLEARANCE_MAX.get()
                 ),
             ));
         }
