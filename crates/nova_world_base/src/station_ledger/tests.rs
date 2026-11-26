@@ -763,3 +763,536 @@ fn an_assigned_run_copies_a_roster_peers_route() {
     );
     assert_eq!(roster_run(StationWorkerType::Patrol, &peers), None);
 }
+
+/// Another owned station of the tests: `index` 0 is [`station_id`].
+fn other_station_id(index: u32) -> GeneratedBodyId {
+    GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "station", index)
+}
+
+/// Spawn a live station the player owns, `id`, with a roomy empty hold and
+/// `credits`: its books open on the next update.
+fn spawn_owned_station(app: &mut App, id: GeneratedBodyId, credits: u32) -> Entity {
+    app.world_mut()
+        .spawn((
+            id,
+            StationMarker,
+            StationAdvancement(0.0),
+            market(&[]),
+            hold(1_000_000, &[]),
+            ShipCredits(credits),
+            OwnedStationMarker,
+        ))
+        .id()
+}
+
+/// Spawn a live worker `id` of `station` on `run`: a station that opens
+/// its books takes it on them.
+fn spawn_worker(
+    app: &mut App,
+    id: GeneratedBodyId,
+    station: GeneratedBodyId,
+    run: WorkerRunType,
+) -> Entity {
+    app.world_mut()
+        .spawn((
+            id,
+            StationAssignment { station, run },
+            hold(1_000_000, &[]),
+            ShipCredits(0),
+            Allegiance::Player,
+        ))
+        .id()
+}
+
+fn books(app: &App, station: &GeneratedBodyId) -> StationLedger {
+    app.world()
+        .resource::<StationLedgers>()
+        .get(station)
+        .unwrap_or_else(|| panic!("'{station}' keeps books"))
+        .clone()
+}
+
+fn assignment_of(app: &App, worker: Entity) -> Option<StationAssignment> {
+    app.world().get::<StationAssignment>(worker).cloned()
+}
+
+fn send(app: &mut App, commands: impl IntoIterator<Item = StationLedgerCommand>) {
+    for command in commands {
+        app.world_mut().write_message(command);
+    }
+    app.update();
+}
+
+fn mine_at(index: u32) -> WorkerRunType {
+    WorkerRunType::Mine {
+        site: GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", index),
+    }
+}
+
+/// A frozen cell holding the station `station` with a roomy empty hold and
+/// `credits`, and each worker of `workers` on its assignment, frozen by the
+/// production path and read back through the record's RON form: no record
+/// has a public constructor outside `nova_world`.
+fn frozen_cell(
+    station: &GeneratedBodyId,
+    credits: u32,
+    workers: &[(GeneratedBodyId, StationAssignment)],
+) -> FrozenSectors {
+    use nova_gameplay::prelude::{
+        DamageMarks, StationBuilds, StationKeptPort, StationServices, StationStorage,
+    };
+    use nova_scenario::prelude::{
+        freeze_ship, freeze_station, spaceship_scenario_object, SpaceshipConfig,
+    };
+    use nova_ship::prelude::{RcsBudget, StationPdcReserve, StationPost};
+
+    let mut world = World::new();
+    let ship = |world: &mut World| {
+        world
+            .spawn((
+                spaceship_scenario_object(SpaceshipConfig::default()),
+                hold(1_000_000, &[]),
+                DamageMarks::default(),
+                RcsBudget::default(),
+            ))
+            .id()
+    };
+    let root = ship(&mut world);
+    world.entity_mut(root).insert((
+        ShipCredits(credits),
+        StationMarker,
+        StationPost::Fixed {
+            position: Vec3::ZERO,
+        },
+        StationServices(Vec::new()),
+        StationBuilds(Vec::new()),
+        StationAdvancement(0.0),
+        StationKeptPort("port".to_string()),
+        StationPdcReserve::full(),
+        StationStorage::new(0),
+        OwnedStationMarker,
+    ));
+    let mut bodies = vec![(
+        station.to_string(),
+        FrozenBodyType::Station(
+            Box::new(freeze_station(&world, root).expect("a bare station is settled")),
+            Vec::new(),
+        ),
+    )];
+    for (id, assignment) in workers {
+        let worker = ship(&mut world);
+        world.entity_mut(worker).insert(assignment.clone());
+        bodies.push((
+            id.to_string(),
+            FrozenBodyType::Ship(Box::new(
+                freeze_ship(&world, worker).expect("a bare worker is settled"),
+            )),
+        ));
+    }
+    let bodies: Vec<String> = bodies
+        .iter()
+        .map(|(id, body)| {
+            format!(
+                "(id: Some({}), name: None, transform: {}, visibility: None, motion: None, \
+                 body: {}, frozen_at: 0.0)",
+                ron::to_string(id).unwrap(),
+                ron::to_string(&Transform::IDENTITY).unwrap(),
+                ron::to_string(body).unwrap(),
+            )
+        })
+        .collect();
+    ron::from_str(&format!(
+        "{{{}: Visited([{}])}}",
+        ron::to_string(&SectorCoord::new(4, 0, 0)).unwrap(),
+        bodies.join(", ")
+    ))
+    .unwrap()
+}
+
+fn frozen_hold_and_credits(app: &App, station: &GeneratedBodyId) -> (u32, u32) {
+    let (_, record) = app
+        .world()
+        .resource::<FrozenSectors>()
+        .station(&station.to_string())
+        .expect("the station stands frozen");
+    (
+        record.ship().inventory().count(&iron()),
+        record.ship().credits(),
+    )
+}
+
+fn frozen_assignment_of(app: &App, worker: &GeneratedBodyId) -> Option<StationAssignment> {
+    app.world()
+        .resource::<FrozenSectors>()
+        .ship(&worker.to_string())
+        .and_then(|(_, ship)| ship.assignment().cloned())
+}
+
+/// Job Idle on a live worker drops its run order and its timetable: it
+/// starts nothing and the books mark no short balance.
+#[test]
+fn job_idle_takes_a_live_worker_off_its_run_and_its_timetable() {
+    use nova_ship::prelude::{ShipHelmOrder, ShipOrderDirective};
+
+    let mut app = ledger_app(0.0);
+    spawn_owned_station(&mut app, station_id(), 1_000);
+    let worker = spawn_worker(&mut app, worker_id(0), station_id(), mine_at(0));
+    let rock = app.world_mut().spawn_empty().id();
+    app.world_mut()
+        .entity_mut(worker)
+        .insert(ShipHelmOrder::new(
+            crate::station_fleet::mine_key(&worker_id(0)),
+            ShipOrderDirective::Mine { rock },
+        ));
+    app.update();
+    {
+        let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
+        let record = ledgers
+            .get_mut(&station_id())
+            .and_then(|ledger| ledger.workers.get_mut(&worker_id(0)))
+            .expect("the books took the worker");
+        *record = record_short(miner_run(10));
+    }
+
+    send(
+        &mut app,
+        [StationLedgerCommand::Job {
+            station: station_id(),
+            worker: worker_id(0),
+            run: WorkerRunType::Idle,
+        }],
+    );
+
+    let record = &books(&app, &station_id()).workers[&worker_id(0)];
+    assert_eq!((record.run.clone(), record.short), (None, false));
+    assert_eq!(
+        assignment_of(&app, worker).map(|assignment| assignment.run),
+        Some(WorkerRunType::Idle)
+    );
+    assert!(
+        app.world().get::<ShipHelmOrder>(worker).is_none(),
+        "the run's order is cancelled"
+    );
+}
+
+fn record_short(run: AbstractRun) -> WorkerRecord {
+    WorkerRecord {
+        short: true,
+        ..record(run)
+    }
+}
+
+/// Job Idle on a frozen worker yields its run in flight into the frozen
+/// station at once and ends its timetable: the frozen station pays no fee
+/// for it after. A patrol round another station is refused.
+#[test]
+fn job_idle_on_a_frozen_worker_yields_its_run_and_pays_no_fee_after() {
+    let frozen_station = other_station_id(7);
+    let mut app = ledger_app(120.0);
+    app.insert_resource(frozen_cell(
+        &frozen_station,
+        1_000,
+        &[(
+            worker_id(0),
+            StationAssignment {
+                station: frozen_station.clone(),
+                run: mine_at(0),
+            },
+        )],
+    ));
+    {
+        let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
+        ledgers.open(
+            frozen_station.clone(),
+            StationLedger::open(0.0, BTreeMap::new()),
+        );
+        ledgers
+            .get_mut(&frozen_station)
+            .unwrap()
+            .workers
+            .insert(worker_id(0), record(miner_run(10)));
+    }
+
+    send(
+        &mut app,
+        [
+            // Refused: a patrol of this station circles it.
+            StationLedgerCommand::Job {
+                station: frozen_station.clone(),
+                worker: worker_id(0),
+                run: WorkerRunType::Patrol {
+                    around: station_id(),
+                    radius: nova_events::prelude::Meters(1_000.0),
+                },
+            },
+            // The settle starts the run at 60 s; the Job yields it at once.
+            StationLedgerCommand::Job {
+                station: frozen_station.clone(),
+                worker: worker_id(0),
+                run: WorkerRunType::Idle,
+            },
+        ],
+    );
+    assert_eq!(
+        frozen_hold_and_credits(&app, &frozen_station),
+        (10, 1_000 - FEE),
+        "the run in flight yields its load; it paid its fee once, at its start"
+    );
+    let record = &books(&app, &frozen_station).workers[&worker_id(0)];
+    assert_eq!((record.run.clone(), record.busy_until), (None, None));
+    assert_eq!(
+        frozen_assignment_of(&app, &worker_id(0)).map(|assignment| assignment.run),
+        Some(WorkerRunType::Idle)
+    );
+
+    app.world_mut().resource_mut::<WorldClock>().play_seconds = 3_600.0;
+    send(
+        &mut app,
+        [StationLedgerCommand::Settle {
+            station: frozen_station.clone(),
+        }],
+    );
+    assert_eq!(
+        frozen_hold_and_credits(&app, &frozen_station),
+        (10, 1_000 - FEE),
+        "an Idle worker runs nothing and pays nothing"
+    );
+}
+
+/// Move takes a worker's record to another owned station's books, free,
+/// with its Repeat and fee and no run started, and fits its run there: a
+/// trade stays a trade, a patrol circles the new station, a miner cuts at
+/// a miner's site of the new station or turns Idle. An unknown station or
+/// its own station is refused.
+#[test]
+fn move_puts_a_worker_on_another_station_s_books_with_its_run_fitted_there() {
+    let (home, there, bare) = (station_id(), other_station_id(1), other_station_id(2));
+    let mut app = ledger_app(0.0);
+    let home_entity = spawn_owned_station(&mut app, home.clone(), 500);
+    spawn_owned_station(&mut app, there.clone(), 500);
+    spawn_owned_station(&mut app, bare.clone(), 500);
+    let patrol_run = WorkerRunType::Patrol {
+        around: home.clone(),
+        radius: nova_events::prelude::Meters(1_700.0),
+    };
+    let trader = spawn_worker(&mut app, worker_id(0), home.clone(), WorkerRunType::Trade);
+    let patrol = spawn_worker(&mut app, worker_id(1), home.clone(), patrol_run);
+    let miner = spawn_worker(&mut app, worker_id(2), home.clone(), mine_at(0));
+    let lone = spawn_worker(&mut app, worker_id(3), home.clone(), mine_at(0));
+    spawn_worker(&mut app, worker_id(4), there.clone(), mine_at(5));
+    app.update();
+    {
+        let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
+        let record = ledgers
+            .get_mut(&home)
+            .and_then(|ledger| ledger.workers.get_mut(&worker_id(0)))
+            .unwrap();
+        *record = WorkerRecord {
+            repeat: false,
+            ran: true,
+            ..record_short(miner_run(10))
+        };
+    }
+    let move_to = |worker: u32, to: &GeneratedBodyId| StationLedgerCommand::Move {
+        station: home.clone(),
+        worker: worker_id(worker),
+        to: to.clone(),
+    };
+
+    send(
+        &mut app,
+        [
+            // Refused: no such station; its own station.
+            move_to(0, &other_station_id(9)),
+            move_to(0, &home),
+            move_to(0, &there),
+            move_to(1, &there),
+            move_to(2, &there),
+            move_to(3, &bare),
+        ],
+    );
+
+    assert!(books(&app, &home).workers.is_empty());
+    let moved = books(&app, &there).workers;
+    assert_eq!(
+        moved[&worker_id(0)],
+        WorkerRecord {
+            repeat: false,
+            fee_cr: FEE,
+            ..WorkerRecord::new()
+        },
+        "the record keeps its Repeat and fee and starts no run"
+    );
+    assert!(books(&app, &bare).workers.contains_key(&worker_id(3)));
+    let fitted = |worker: Entity| assignment_of(&app, worker).unwrap();
+    assert_eq!(
+        fitted(trader),
+        StationAssignment {
+            station: there.clone(),
+            run: WorkerRunType::Trade
+        }
+    );
+    assert_eq!(
+        fitted(patrol).run,
+        WorkerRunType::Patrol {
+            around: there.clone(),
+            radius: nova_events::prelude::Meters(1_700.0),
+        }
+    );
+    assert_eq!(fitted(miner).run, mine_at(5), "a peer miner's site");
+    assert_eq!(
+        fitted(lone),
+        StationAssignment {
+            station: bare,
+            run: WorkerRunType::Idle
+        },
+        "no miner there: it turns Idle"
+    );
+    assert_eq!(
+        app.world().get::<ShipCredits>(home_entity).unwrap().0,
+        500,
+        "a move is free"
+    );
+}
+
+/// Move of a frozen worker of a frozen station yields its run in flight
+/// into the old station and moves the worker on the books: its frozen
+/// record names the new station.
+#[test]
+fn move_of_a_frozen_worker_yields_its_run_home_and_moves_it_on_the_books() {
+    let frozen_station = other_station_id(7);
+    let mut app = ledger_app(120.0);
+    spawn_owned_station(&mut app, station_id(), 0);
+    app.insert_resource(frozen_cell(
+        &frozen_station,
+        1_000,
+        &[(
+            worker_id(0),
+            StationAssignment {
+                station: frozen_station.clone(),
+                run: WorkerRunType::Trade,
+            },
+        )],
+    ));
+    app.update();
+    {
+        let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
+        ledgers.open(
+            frozen_station.clone(),
+            StationLedger::open(0.0, BTreeMap::new()),
+        );
+        ledgers
+            .get_mut(&frozen_station)
+            .unwrap()
+            .workers
+            .insert(worker_id(0), record(miner_run(10)));
+    }
+
+    send(
+        &mut app,
+        [StationLedgerCommand::Move {
+            station: frozen_station.clone(),
+            worker: worker_id(0),
+            to: station_id(),
+        }],
+    );
+
+    assert_eq!(
+        frozen_hold_and_credits(&app, &frozen_station),
+        (10, 1_000 - FEE),
+        "the run in flight yields into the old station"
+    );
+    assert!(books(&app, &frozen_station).workers.is_empty());
+    assert_eq!(
+        books(&app, &station_id()).workers[&worker_id(0)].busy_until,
+        None
+    );
+    assert_eq!(
+        frozen_assignment_of(&app, &worker_id(0)),
+        Some(StationAssignment {
+            station: station_id(),
+            run: WorkerRunType::Trade,
+        })
+    );
+}
+
+/// Release takes a live worker off its station's books into the player's
+/// fleet as the player's own ship, on the first free side. A full fleet,
+/// a frozen worker and an unknown station are refused.
+#[test]
+fn release_takes_a_live_worker_into_the_fleet_on_its_free_side() {
+    let frozen_station = other_station_id(7);
+    let mut app = ledger_app(0.0);
+    spawn_owned_station(&mut app, station_id(), 0);
+    let worker = spawn_worker(&mut app, worker_id(0), station_id(), WorkerRunType::Trade);
+    let second = spawn_worker(&mut app, worker_id(1), station_id(), WorkerRunType::Trade);
+    let player = app
+        .world_mut()
+        .spawn((SpaceshipRootMarker, PlayerSpaceshipMarker, ShipCredits(0)))
+        .id();
+    app.world_mut().spawn((
+        PlayerFleetMarker,
+        AIFollow {
+            leader: player,
+            side: FLEET_SIDES[0],
+        },
+    ));
+    app.insert_resource(frozen_cell(
+        &frozen_station,
+        0,
+        &[(
+            worker_id(2),
+            StationAssignment {
+                station: frozen_station.clone(),
+                run: WorkerRunType::Trade,
+            },
+        )],
+    ));
+    app.update();
+    {
+        let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
+        ledgers.open(
+            frozen_station.clone(),
+            StationLedger::open(0.0, BTreeMap::new()),
+        );
+        ledgers.enlist(&frozen_station, worker_id(2));
+    }
+    let release = |station: GeneratedBodyId, worker: u32| StationLedgerCommand::Release {
+        station,
+        worker: worker_id(worker),
+    };
+
+    send(
+        &mut app,
+        [
+            release(station_id(), 0),
+            // Refused: the first release took the last side.
+            release(station_id(), 1),
+            release(frozen_station.clone(), 2),
+            release(other_station_id(9), 0),
+        ],
+    );
+
+    let body = app.world().entity(worker);
+    assert!(body.contains::<PlayerFleetMarker>() && body.contains::<OwnedShipMarker>());
+    assert!(!body.contains::<StationAssignment>());
+    assert_eq!(body.get::<Allegiance>(), Some(&Allegiance::Player));
+    assert_eq!(
+        body.get::<AIFollow>()
+            .map(|follow| (follow.leader, follow.side)),
+        Some((player, FLEET_SIDES[1]))
+    );
+    let home = books(&app, &station_id());
+    assert_eq!(
+        home.workers.keys().cloned().collect::<Vec<_>>(),
+        vec![worker_id(1)]
+    );
+    assert!(
+        assignment_of(&app, second).is_some(),
+        "the full fleet refused it"
+    );
+    assert!(books(&app, &frozen_station)
+        .workers
+        .contains_key(&worker_id(2)));
+    assert!(frozen_assignment_of(&app, &worker_id(2)).is_some());
+}

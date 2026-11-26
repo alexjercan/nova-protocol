@@ -154,7 +154,8 @@ pub enum WorkerRunType {
         /// How far from it the loop's waypoints stand.
         radius: Meters,
     },
-    /// No run: the worker behaves like any other generated ship of its role.
+    /// No run. A worker of a station the player owns waits docked home for
+    /// free; any other behaves like any other generated ship of its role.
     Idle,
 }
 

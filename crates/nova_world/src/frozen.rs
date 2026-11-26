@@ -254,6 +254,38 @@ impl FrozenSectors {
             })
     }
 
+    /// The ship whose id is `id`, standing alone or docked at a frozen
+    /// station, to change, as an owned station's ledger moves its frozen
+    /// worker to another job or station. `None` when no record holds it, and
+    /// when its cell's record is shared, as [`Self::station_mut`] says.
+    pub fn ship_mut(&mut self, id: &str) -> Option<&mut FrozenShip> {
+        let record = self
+            .0
+            .values_mut()
+            .find(|record| record.each_body().any(|body| body.id() == Some(id)))?;
+        let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
+            Arc::get_mut(record)?;
+        for body in bodies.iter_mut() {
+            let found = if body.id() == Some(id) {
+                Some(body)
+            } else if let FrozenBodyType::Station(_, docked) = &mut body.body {
+                docked
+                    .iter_mut()
+                    .map(|docked| &mut docked.body)
+                    .find(|body| body.id() == Some(id))
+            } else {
+                None
+            };
+            if let Some(body) = found {
+                return match &mut body.body {
+                    FrozenBodyType::Ship(ship) => Some(ship.as_mut()),
+                    _ => None,
+                };
+            }
+        }
+        None
+    }
+
     /// Drop every record. Returns how many cells held one.
     pub(crate) fn clear(&mut self) -> usize {
         let cells = self.0.len();

@@ -13,6 +13,7 @@ use nova_world_base::prelude::{
     roster_run, FleetOrderType, StationLedger, StationLedgers, FLEET_DOCK_KEY, FLEET_HOLD_KEY,
 };
 
+use super::targets::{targets_view, TargetsView};
 use crate::{
     deals::{
         deal_gate, held_sides, hull_gate, hull_length_text, parked_price_cr, plan_hull_offer,
@@ -154,6 +155,17 @@ pub(crate) enum ShipRowKindType {
         worker: GeneratedBodyId,
         fee_cr: Option<u32>,
         repeat: bool,
+        /// Mine, Trade, Patrol and Idle, each with the run Job puts it on:
+        /// `None` while no peer at the station flies a run of that kind.
+        jobs: Vec<(ShipJobType, Option<WorkerRunType>)>,
+        /// The owned stations Move can send it to, by name, its own among
+        /// them.
+        stations: Vec<(GeneratedBodyId, String)>,
+        /// Release: disabled while it is frozen with its sector or the
+        /// player's fleet is full.
+        release: VerbGate,
+        /// Its station's Trade targets, while it flies a Trade run.
+        targets: Option<TargetsView>,
     },
     /// A ship in the player's fleet, own or hired.
     Fleet {
@@ -513,6 +525,7 @@ pub(crate) struct ShipsReads<'w, 's> {
         ),
         With<StationMarker>,
     >,
+    station_holds: Query<'w, 's, &'static ShipInventory, With<StationMarker>>,
     offers: OfferReads<'w, 's>,
     switch: SwitchTargets<'w, 's>,
 }
@@ -679,6 +692,15 @@ impl ShipsReads<'_, '_> {
 
     /// One row per ship on an owned station's books.
     fn worker_rows(&self, rows: &mut Vec<ShipRow>) {
+        let fleet_open = self.player.single().is_ok_and(|(player, _)| {
+            held_sides(player, &self.offers.q_fleet).len() < FLEET_SIDES.len()
+        });
+        let mut stations: Vec<(GeneratedBodyId, String)> = self
+            .ledgers()
+            .into_iter()
+            .map(|(id, _)| (id.clone(), self.station_id_name(id)))
+            .collect();
+        stations.sort_by(|a, b| a.1.cmp(&b.1));
         for (station_id, ledger) in self.ledgers() {
             let home = self.live_station(station_id);
             let station = StationTag {
@@ -686,6 +708,7 @@ impl ShipsReads<'_, '_> {
                 owned: Some(station_id.clone()),
             };
             let credits = self.station_credits(station_id);
+            let jobs = self.job_options(ledger);
             for (worker_id, record) in &ledger.workers {
                 let busy = record
                     .busy_until
@@ -715,15 +738,86 @@ impl ShipsReads<'_, '_> {
                     .map(|fee| (u64::from(fee), record.short || credits < fee));
                 row.repeat = (!idle).then_some(record.repeat);
                 row.station = Some(station.clone());
+                let release = if live.is_some() && fleet_open {
+                    VerbGate::Ready
+                } else {
+                    VerbGate::Disabled
+                };
+                let targets = (row.job == ShipJobType::Trade)
+                    .then(|| self.targets(station_id, &station.name, ledger))
+                    .flatten();
                 row.kind = ShipRowKindType::Worker {
                     station: station_id.clone(),
                     worker: worker_id.clone(),
                     fee_cr,
                     repeat: record.repeat,
+                    jobs: jobs.clone(),
+                    stations: stations.clone(),
+                    release,
+                    targets,
                 };
                 rows.push(row);
             }
         }
+    }
+
+    /// The runs Job can put a worker of the station `ledger` keeps on: what
+    /// its roster flies, the worker's own run among them, decides Mine and
+    /// Patrol.
+    fn job_options(&self, ledger: &StationLedger) -> Vec<(ShipJobType, Option<WorkerRunType>)> {
+        let peers: Vec<WorkerRunType> = ledger
+            .workers
+            .keys()
+            .filter_map(|peer| self.worker_run(peer))
+            .collect();
+        vec![
+            (
+                ShipJobType::Mine,
+                roster_run(StationWorkerType::Miner, &peers),
+            ),
+            (
+                ShipJobType::Trade,
+                roster_run(StationWorkerType::Trader, &peers),
+            ),
+            (
+                ShipJobType::Patrol,
+                roster_run(StationWorkerType::Patrol, &peers),
+            ),
+            (ShipJobType::Idle, Some(WorkerRunType::Idle)),
+        ]
+    }
+
+    /// The Trade targets of the owned station `id` named `name`: its hold,
+    /// live or frozen, against its KEEP targets. `None` while its hold or
+    /// the item catalogue is not on hand.
+    fn targets(
+        &self,
+        id: &GeneratedBodyId,
+        name: &str,
+        ledger: &StationLedger,
+    ) -> Option<TargetsView> {
+        let items = self.items.as_deref()?;
+        let hold = match self.live_station(id) {
+            Some(station) => self.station_holds.get(station).ok()?,
+            None => self
+                .sectors
+                .as_deref()?
+                .station(&id.to_string())?
+                .1
+                .ship()
+                .inventory(),
+        };
+        let traders = ledger
+            .workers
+            .keys()
+            .filter(|worker| matches!(self.worker_run(worker), Some(WorkerRunType::Trade)))
+            .count();
+        Some(targets_view(
+            (id.clone(), name.to_string(), traders),
+            hold,
+            &ledger.keep,
+            items,
+        ))
     }
 
     /// A live worker's row: its state from its dock and its helm order.

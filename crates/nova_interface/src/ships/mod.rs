@@ -16,8 +16,9 @@
 //! The section head holds the Station select, the Job filter and the State
 //! select. One row is picked at a time ([`ShipsRuntime::picked`]); a row no
 //! longer shown hands the pick to the first. Every verb is in the detail
-//! panel (`detail`): Follow, Hold and Dock at for a fleet ship, Assign with
-//! its fee for an owned one, Repeat and Dismiss for a hired one, Switch for
+//! panel (`detail`): Job, Repeat, Move and Release for a station ship, with
+//! a trader's Trade targets (`targets`), Follow, Hold and Dock at for a
+//! fleet ship, Assign with its fee for an owned one, Repeat and Dismiss for a hired one, Switch for
 //! an owned ship docked to the player's or at the player's station, Hire
 //! and Buy for an offer, with Info (`hull_info`).
 //!
@@ -30,10 +31,12 @@
 //! | --- | --- |
 //! | `view` | The rows, read live or frozen, the filter and the pick. |
 //! | `detail` | The picked row's detail panel and its verbs. |
+//! | `targets` | A trader's Trade targets: its station's KEEP targets. |
 //! | `hull_info` | An offer's Info: the hull in the Ship pane's view, read-only. |
 
 mod detail;
 mod hull_info;
+mod targets;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -50,12 +53,18 @@ use nova_sound::prelude::*;
 use nova_ui::{prelude::*, screen::drive_wheel_scroll, theme::UiColorType};
 use nova_world_base::prelude::{FleetOrderCommand, StationLedgerCommand};
 
-pub(crate) use self::{detail::*, hull_info::*, view::*};
+pub(crate) use self::{
+    detail::*,
+    hull_info::*,
+    targets::{submit_trade_targets, TypingTarget},
+    view::*,
+};
 pub use self::{
     hull_info::HULL_INFO_CLOSE,
     view::{ShipJobFilterType, ShipKeyType},
 };
 use crate::{
+    icons::InterfaceIcons,
     pane::{interface_shown, InterfacePaneType},
     terminal::NovaOsCloseTransition,
 };
@@ -65,9 +74,11 @@ pub mod prelude {
     pub use super::{
         detail::{
             SHIPS_ASSIGN, SHIPS_ASSIGN_PICK, SHIPS_BUY, SHIPS_DISMISS, SHIPS_DOCK, SHIPS_FOLLOW,
-            SHIPS_HIRE, SHIPS_HIRE_REPEAT, SHIPS_HOLD, SHIPS_INFO, SHIPS_REPEAT, SHIPS_SWITCH,
+            SHIPS_HIRE, SHIPS_HIRE_REPEAT, SHIPS_HOLD, SHIPS_INFO, SHIPS_MOVE, SHIPS_MOVE_PICK,
+            SHIPS_RELEASE, SHIPS_REPEAT, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
         },
         hull_info::HULL_INFO_CLOSE,
+        targets::{SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX},
         view::{ShipJobFilterType, ShipKeyType},
         ShipsRuntime, SHIPS_DETAIL, SHIPS_JOB_PREFIX, SHIPS_PANE, SHIPS_ROW_PREFIX,
         SHIPS_ROW_REPEAT_PREFIX, SHIPS_STATE_FILTER, SHIPS_STATION_FILTER, SHIPS_TABLE,
@@ -132,6 +143,9 @@ pub struct ShipsRuntime {
     pub(crate) hire_repeat: bool,
     /// The picked Assign option of a fleet ship's Station block.
     pub(crate) assign_pick: usize,
+    /// The station a station ship's Station list picks, the one Move sends
+    /// it to; `None` is its own. A new pick of a row clears it.
+    pub move_pick: Option<GeneratedBodyId>,
     /// The parts last built.
     pub(crate) view: ShipsView,
 }
@@ -144,6 +158,7 @@ impl Default for ShipsRuntime {
             sort: Some(TableSort::ascending(0)),
             hire_repeat: false,
             assign_pick: 0,
+            move_pick: None,
             view: ShipsView::default(),
         }
     }
@@ -263,11 +278,13 @@ pub(crate) fn update_ships_view(
     mut commands: Commands,
     reads: ShipsReads,
     mut runtime: ResMut<ShipsRuntime>,
-    (pause, close, pane): (
+    (pause, close, pane, icons): (
         Res<State<PauseStates>>,
         Res<NovaOsCloseTransition>,
         Res<InterfacePaneType>,
+        Res<InterfaceIcons>,
     ),
+    q_typing: TypingTarget,
     mut settle: MessageWriter<StationLedgerCommand>,
     mut q_parts: ParamSet<(
         Query<Entity, With<ShipsHead>>,
@@ -306,9 +323,13 @@ pub(crate) fn update_ships_view(
     }
     let shown = shown_rows(&rows, &runtime.filter, runtime.sort);
     let picked = picked_row(&shown, runtime.picked.as_ref());
-    if picked != runtime.picked {
+    // A new pick, by a row press or by the pane, starts the detail's own
+    // state afresh: the last detail drawn names the row it was for.
+    let detail_key = runtime.view.detail.as_ref().map(|detail| &detail.row.key);
+    if detail_key.is_some() && picked.as_ref() != detail_key {
         runtime.hire_repeat = false;
         runtime.assign_pick = 0;
+        runtime.move_pick = None;
     }
     runtime.picked.clone_from(&picked);
     let muted = runtime.filter.job == ShipJobFilterType::All;
@@ -319,6 +340,7 @@ pub(crate) fn update_ships_view(
             row: row.clone(),
             hire_repeat: runtime.hire_repeat,
             assign_pick: runtime.assign_pick,
+            move_pick: runtime.move_pick.clone(),
         })
     });
     if runtime.view.head.as_ref() != Some(&head_view) {
@@ -340,13 +362,14 @@ pub(crate) fn update_ships_view(
         }
         runtime.view.table = Some(table);
     }
-    if runtime.view.detail != detail {
+    // A rebuild would drop what the player is typing into a Target field.
+    if runtime.view.detail != detail && q_typing.is_empty() {
         if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
             if let Some(detail) = &detail {
                 commands
                     .entity(panel)
-                    .with_children(|panel| spawn_detail(panel, detail));
+                    .with_children(|panel| spawn_detail(panel, detail, &icons));
             }
         }
         runtime.view.detail = detail;
@@ -775,6 +798,7 @@ impl Plugin for ShipsPanePlugin {
                 end_hull_info,
                 sync_hull_info_header,
                 scroll_ships_pane,
+                submit_trade_targets,
                 update_ships_view,
                 close_pane_popups(InterfacePaneType::Ships),
             )

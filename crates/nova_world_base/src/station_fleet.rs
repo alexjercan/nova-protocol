@@ -47,10 +47,16 @@
 //! ([`job_fee_cr`] of its hull price) from the station's balance. With
 //! Repeat off after a run, or a balance short of the fee, the worker waits
 //! docked home and tries again each frame. A trader with no trip pays
-//! nothing. A worker the books do not name drops its assignment.
+//! nothing. A worker the books do not name drops its assignment. An Idle
+//! worker of an owned station ([`StationLedgerCommand::Job`], or a lost
+//! site) flies home on a Dock order, hands in what it carries and stays
+//! docked under that order: it starts no run and pays nothing.
 //!
 //! An order home is never cancelled for another leg: a worker that turns
-//! for home docks there. A worker never takes the station's kept port: an
+//! for home docks there. A worker docked at a station that is neither its
+//! home nor its market (an owned station is no market), as a
+//! [`StationLedgerCommand::Move`] or a new job leaves it, lets go and flies
+//! its run from there. A worker never takes the station's kept port: an
 //! AI Dock order never does. A failed Dock or Mine order is retried after
 //! [`WORKER_RETRY`] of play. A script order on a worker is left alone until
 //! it is gone.
@@ -69,8 +75,9 @@
 //! run turns [`WorkerRunType::Idle`] with a warning. A station that stops
 //! living, or is destroyed ([`unassign_workers_on_loss`]), loses its
 //! workers: each drops its assignment with a warning and stays in the world
-//! as an ordinary generated ship, with what it carries. An Idle worker
-//! behaves like any other generated ship, station visits included.
+//! as an ordinary generated ship, with what it carries. An Idle worker of a
+//! station the player does not own behaves like any other generated ship,
+//! station visits included.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -96,6 +103,8 @@ use nova_ship::prelude::{
     ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReported, ShipOrderReports,
 };
 
+#[cfg(doc)]
+use crate::station_ledger::StationLedgerCommand;
 use crate::{
     jobs::event_subject,
     station_ledger::{
@@ -123,22 +132,22 @@ pub const WORKER_RETRY: f64 = 30.0;
 pub const TRADE_REACH: Meters = Meters(100_000.0);
 
 /// The helm order key a worker's Mine order is reported under.
-fn mine_key(worker: &GeneratedBodyId) -> String {
+pub(crate) fn mine_key(worker: &GeneratedBodyId) -> String {
     format!("{worker}_mine")
 }
 
 /// The helm order key a worker's Dock order home is reported under.
-fn home_key(worker: &GeneratedBodyId) -> String {
+pub(crate) fn home_key(worker: &GeneratedBodyId) -> String {
     format!("{worker}_home")
 }
 
 /// The helm order key a trader's Dock order at a market is reported under.
-fn trade_key(worker: &GeneratedBodyId) -> String {
+pub(crate) fn trade_key(worker: &GeneratedBodyId) -> String {
     format!("{worker}_trade")
 }
 
 /// Whether `key` is one of the keys a worker's run orders carry.
-fn run_owns(worker: &GeneratedBodyId, key: &str) -> bool {
+pub(crate) fn run_owns(worker: &GeneratedBodyId, key: &str) -> bool {
     key == mine_key(worker) || key == home_key(worker) || key == trade_key(worker)
 }
 
@@ -353,14 +362,14 @@ pub(crate) fn drive_worker_runs(
         if !ai || neutralized || derelict || player || fleet || owned || !settled {
             continue;
         }
-        if assignment.run == WorkerRunType::Idle {
-            continue;
-        }
         // A station out of the window is frozen with its worker, or the
         // worker drifted out of its cell: either way nothing flies.
         let Some(station) = live_stations.get(&assignment.station) else {
             continue;
         };
+        if assignment.run == WorkerRunType::Idle && !station.owned {
+            continue;
+        }
         if !station.settled {
             continue;
         }
@@ -378,10 +387,15 @@ pub(crate) fn drive_worker_runs(
             }
             continue;
         }
+        // A station that turned owned since `open_owned_ledgers` last ran
+        // has no books yet: its workers wait for them.
+        if station.owned && ledgers.get(&assignment.station).is_none() {
+            continue;
+        }
         if station.owned
             && ledgers
                 .get(&assignment.station)
-                .is_none_or(|ledger| !ledger.workers.contains_key(id))
+                .is_some_and(|ledger| !ledger.workers.contains_key(id))
         {
             warn!(
                 "nova_world_base: worker '{id}' drops its assignment: the player owns '{}' and \
@@ -448,8 +462,46 @@ pub(crate) fn drive_worker_runs(
                 continue;
             }
             let at_home = host == station.entity;
-            if !at_home && assignment.run != WorkerRunType::Trade {
-                // Docked somewhere else: never by a run's own order.
+            let host_owned = live_stations
+                .values()
+                .any(|each| each.entity == host && each.owned);
+            if !at_home && (assignment.run != WorkerRunType::Trade || host_owned) {
+                // Docked somewhere else, never by a run's own order: an owned
+                // station is no market. A move to another station or a new
+                // job left it there, or it thawed there: it lets go and
+                // flies its run from where it stands.
+                // A script order returned above, so any order here is the
+                // run's own.
+                info!(
+                    "nova_world_base: worker '{id}' leaves a station that is not its home \
+                     '{}'",
+                    assignment.station
+                );
+                state.leaving = true;
+                commands.queue(move |world: &mut World| {
+                    cancel_ship_order(world, worker);
+                    world.trigger(DockingReleaseRequest { entity: worker });
+                });
+                continue;
+            }
+            if assignment.run == WorkerRunType::Idle {
+                // An Idle worker of an owned station waits docked home: it
+                // hands in what it carries and starts nothing. The order
+                // holds it so its own AI never flies the docked hull.
+                hand_in_idle(
+                    &mut commands,
+                    &items,
+                    (&mut holds, &mut balances),
+                    (worker, id),
+                    station.entity,
+                );
+                if order.is_none() {
+                    install(
+                        &mut commands,
+                        home_key(id),
+                        ShipOrderDirective::Dock { station: host },
+                    );
+                }
                 continue;
             }
             if state.dwell_from.is_none() {
@@ -543,6 +595,9 @@ pub(crate) fn drive_worker_runs(
             continue;
         }
         state.leaving = false;
+        // A stay that ended without its dwell, by a move or a release, must
+        // not count against the next one.
+        state.dwell_from = None;
 
         let Ok(hold) = holds.get(worker) else {
             continue;
@@ -612,7 +667,9 @@ pub(crate) fn drive_worker_runs(
                     LegType::Free
                 }
             }
-            WorkerRunType::Idle => unreachable!("an Idle worker is skipped above"),
+            // Only an owned station's Idle worker gets here: it waits docked
+            // home.
+            WorkerRunType::Idle => LegType::Home,
         };
 
         if ours && reported && !authority {
@@ -668,6 +725,14 @@ pub(crate) fn drive_worker_runs(
                      turns Idle"
                 );
                 assignment.run = WorkerRunType::Idle;
+                // An Idle worker has no timetable: its frozen station runs
+                // nothing for it.
+                if let Some(record) = ledgers
+                    .get_mut(&assignment.station)
+                    .and_then(|ledger| ledger.workers.get_mut(id))
+                {
+                    record.run = None;
+                }
             }
         }
     }
@@ -890,6 +955,35 @@ fn hand_in(
         }
     }
     true
+}
+
+/// What an Idle worker of an owned station docked home hands in: every
+/// stack the station's hold has room for, and its whole balance. It starts
+/// no run and pays no fee.
+fn hand_in_idle(
+    commands: &mut Commands,
+    items: &GameItems,
+    (holds, balances): (&mut Query<&mut ShipInventory>, &mut Query<&mut ShipCredits>),
+    (worker, id): (Entity, &GeneratedBodyId),
+    station: Entity,
+) {
+    let moved = unload(commands, items, holds, worker, station);
+    if moved > 0 {
+        info!("nova_world_base: idle worker '{id}' unloads {moved} item(s) at home");
+    }
+    let Ok([mut own, mut home]) = balances.get_many_mut([worker, station]) else {
+        return;
+    };
+    let credits_cr = std::mem::take(&mut own.0);
+    if credits_cr > 0 {
+        home.0 = home.0.saturating_add(credits_cr);
+        info!("nova_world_base: idle worker '{id}' hands {credits_cr} cr in at home");
+        commands.trigger(WorkerTraded {
+            worker,
+            station,
+            trade: WorkerTradeType::Paid { credits_cr },
+        });
+    }
 }
 
 /// The trip a trader with `room_g` of room loads at `home`, which keeps
@@ -1938,6 +2032,149 @@ mod tests {
             credits(&app, home),
             900 - price_cr + earned,
             "the sale lands in the station's balance"
+        );
+    }
+
+    /// An Idle worker of a station the player owns flies home, docks, hands
+    /// in what it carries and waits docked under its Dock order, a restored
+    /// dock included: it starts no run and its station pays no fee.
+    #[test]
+    fn an_owned_station_s_idle_worker_flies_home_and_waits_docked_for_free() {
+        let items = nova_gameplay::test_support::test_items();
+        let rations = rations_id();
+        let unit_g = items.design(&rations).mass_g;
+        let coord = SectorCoord::new(0, 0, 0);
+        let home_id = GeneratedBodyId::new(coord, "home", 0);
+        let worker_id = GeneratedBodyId::new(coord, "worker", 0);
+        let mut app = driver_app(&items);
+        let home = spawn_station(
+            &mut app,
+            &home_id,
+            0.0,
+            (
+                ShipInventory::new(&items, unit_g * 1_000, []),
+                1_000,
+                keeps_rations(0),
+            ),
+        );
+        app.world_mut().entity_mut(home).insert(OwnedStationMarker);
+        {
+            let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
+            ledgers.open(home_id.clone(), StationLedger::open(0.0, BTreeMap::new()));
+            assert!(ledgers.enlist(&home_id, worker_id.clone()));
+        }
+        let worker = app
+            .world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                AISpaceshipMarker,
+                worker_id.clone(),
+                StationAssignment {
+                    station: home_id.clone(),
+                    run: WorkerRunType::Idle,
+                },
+                ShipInventory::new(&items, unit_g * 50, [(rations.clone(), 5)]),
+                ShipCredits(30),
+                hull_worth(5_000),
+            ))
+            .id();
+        let home_order = Some((
+            home_key(&worker_id),
+            ShipOrderDirective::Dock { station: home },
+        ));
+
+        clock_at(&mut app, 0.0);
+        assert_eq!(
+            order_of(&app, worker),
+            home_order,
+            "an Idle worker flies home"
+        );
+        capture_at(&mut app, worker, home);
+        for second in [1.0, 2.0 + WORKER_DWELL, 3.0 + 10.0 * WORKER_DWELL] {
+            clock_at(&mut app, second);
+            assert_eq!(
+                order_of(&app, worker),
+                home_order,
+                "{second} s: it stays docked"
+            );
+        }
+        app.world_mut().entity_mut(worker).remove::<ShipHelmOrder>();
+        clock_at(&mut app, 4.0 + 10.0 * WORKER_DWELL);
+        assert_eq!(
+            order_of(&app, worker),
+            home_order,
+            "a restored dock takes its Dock order back"
+        );
+
+        let world = app.world();
+        assert_eq!(
+            world.get::<ShipInventory>(home).unwrap().count(&rations),
+            5,
+            "it hands in its cargo"
+        );
+        assert!(world.get::<ShipInventory>(worker).unwrap().is_empty());
+        assert_eq!(
+            world.get::<ShipCredits>(home).unwrap().0,
+            1_030,
+            "it hands in its balance and pays no fee"
+        );
+        let record = &world
+            .resource::<StationLedgers>()
+            .get(&home_id)
+            .unwrap()
+            .workers[&worker_id];
+        assert!(!record.ran && record.run.is_none(), "it starts no run");
+    }
+
+    /// A station turned owned before its books open keeps its workers: they
+    /// wait for the books, and only a worker the open books do not name
+    /// drops its assignment.
+    #[test]
+    fn a_newly_owned_station_s_worker_waits_for_its_books_to_open() {
+        let items = nova_gameplay::test_support::test_items();
+        let coord = SectorCoord::new(0, 0, 0);
+        let home_id = GeneratedBodyId::new(coord, "home", 0);
+        let worker_id = GeneratedBodyId::new(coord, "worker", 0);
+        let mut app = driver_app(&items);
+        let home = spawn_station(
+            &mut app,
+            &home_id,
+            0.0,
+            (
+                ShipInventory::new(&items, 1_000_000, []),
+                1_000,
+                keeps_rations(0),
+            ),
+        );
+        app.world_mut().entity_mut(home).insert(OwnedStationMarker);
+        let worker = app
+            .world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                AISpaceshipMarker,
+                worker_id.clone(),
+                StationAssignment {
+                    station: home_id.clone(),
+                    run: WorkerRunType::Idle,
+                },
+                ShipInventory::new(&items, 1_000_000, []),
+                hull_worth(5_000),
+            ))
+            .id();
+
+        clock_at(&mut app, 0.0);
+        assert!(
+            app.world().get::<StationAssignment>(worker).is_some(),
+            "no books yet: the worker keeps its assignment"
+        );
+
+        app.world_mut()
+            .resource_mut::<StationLedgers>()
+            .open(home_id.clone(), StationLedger::open(0.0, BTreeMap::new()));
+        clock_at(&mut app, 1.0);
+        assert!(
+            app.world().get::<StationAssignment>(worker).is_none(),
+            "open books that do not name it: it drops its assignment"
         );
     }
 

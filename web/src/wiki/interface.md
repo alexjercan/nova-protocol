@@ -256,12 +256,16 @@ The **Ships** pane is one table of every ship you own or hire: your fleet, the s
 | --- | --- |
 | A fleet ship | **Orders**: **Follow** flies it in formation on you, **Hold** brakes it to rest where it is, and the **Dock at** list sends it to a station you own in the live window. The lit order is the one it flies now. A ship you own also has **Station**: a list of each owned station's runs, such as `HOME Trade`, the run fee, and **Assign**. Assign puts the ship on that station's books for one run, with Repeat off, and the station pays the fee once. Mine and Patrol copy their route from a ship already on that run, so a station without one does not list them. A fee the station cannot pay reads red and Assign is disabled. |
 | A hired escort | **Hire**: **Repeat** and **Dismiss** (see [Buying or hiring a worker](#buying-or-hiring-a-worker)). |
-| A station worker | Its job and its station's run fee. Tick **Repeat** in its row to keep it on runs. |
+| A station worker | **Job**: Mine, Trade, Patrol or Idle, the lit one its job now, with the station's fee per run. Click another to put it on that job: the run starts once, Repeat keeps it on runs. Mine and Patrol copy the route of a ship of the same station on that run, so with none they are off. Idle costs nothing: the ship docks at its station, hands in what it carries and waits. **Station**: pick another station you own and **Move** sends the ship there free, on the same job; a miner with no miner there to copy turns Idle. **Release** takes the ship off the station into your fleet on a free side; it is off while the ship is out of the live window or your fleet is full. A trader also shows **Trade targets** (see below). |
 | A ship you own parked at the docked station | **Switch**. |
 
 **Switch** moves you into another ship you own: one docked to your ship, or one docked at the station you are docked at, parked there or a fleet ship. It costs nothing. A hired ship is never yours to fly, so it has no Switch. You take the ship as it stands, with its hold, and its keys are the default ones for its weapons, the same as a new game's. The ship you leave stays yours with its hold: switched at a station, it parks there, docked, and its hold shows in the Inventory pane as storage while you are docked there; switched to a ship docked to yours, the ship you leave joins your fleet in its place, still docked to you.
 
 Orders are not saved: after a Load every escort follows you again.
+
+### Trade targets
+
+A trader's detail lists its station's **Trade targets**, shared by every trader of the station: the head names the station and how many of its ships trade. Each item the station holds or keeps is a row: **Have**, the **Target** to keep, and **Next run**. Type a Target and press <kbd>Enter</kbd> to set it; an empty field keeps none. Next run reads `Sell 3` when the station has more than its target, `Buy 36` when it has less, and `-` at the target. **Add item** lists every other item: pick one to keep 10 of it.
 
 ### Buying a ship
 
@@ -290,6 +294,8 @@ Beside the ships for sale, the same station lists its own [workers](../ships/) t
      Transfer and Make: crates/nova_world_base/src/station_ledger.rs. -->
 
 The **Stations** pane lists stations on the left and shows the picked one on the right, docked or not. Docked at a living station, that station leads the list with a `Docked` tag, yours or not. Under it come the stations you own, each tagged `Owned` over its ships, how full its hold is, and its balance. **Totals** under the list sums your stations, their ships at work and their credits. Opening the pane, or picking another row, brings every owned station's books up to date first, frozen ones too.
+
+Tick **Known** in the list head to also list every other station your chart has found, by name, with its civilization, standing and distance. Pick one to see its Sector, the services you saw there and **Prices seen**: each item it held on your last dock, the count, and the Buy and Sell price at that stock. A station you never docked at shows no prices.
 
 Pick a station you own to run it from anywhere:
 

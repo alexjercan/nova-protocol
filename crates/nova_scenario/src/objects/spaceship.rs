@@ -623,6 +623,13 @@ impl FrozenShip {
         self.assignment.as_ref()
     }
 
+    /// The station worker's assignment, to change: an owned station's
+    /// ledger moves its frozen worker to another job or station. `None` on
+    /// every other ship.
+    pub fn assignment_mut(&mut self) -> Option<&mut StationAssignment> {
+        self.assignment.as_mut()
+    }
+
     /// Delta-v spent in the RCS magazine the ship froze with, engine units
     /// per second. The save checks it against the hull's own capacity.
     #[must_use]

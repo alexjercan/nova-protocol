@@ -1895,6 +1895,22 @@ fn a_ship_docked_at_a_station_freezes_and_thaws_docked() {
             .any(|body| body.id() == Some(visitor_id.to_string().as_str())),
         "the visitor is not also a top-level body in the record"
     );
+    let held = world
+        .resource::<FrozenSectors>()
+        .shared(home)
+        .expect("home froze");
+    {
+        let mut frozen = world.resource_mut::<FrozenSectors>();
+        assert!(
+            frozen.ship_mut(&visitor_id.to_string()).is_none(),
+            "a record a cell job still shares refuses a change to its docked ship"
+        );
+        drop(held);
+        assert!(
+            frozen.ship_mut(&visitor_id.to_string()).is_some(),
+            "the docked ship is found inside its station's record, to change"
+        );
+    }
 
     walk_to::<Answers>(world, home);
     materialize::<Answers>(world, home, observer);

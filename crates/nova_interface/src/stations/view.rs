@@ -22,6 +22,9 @@ pub enum StationPickType {
     Docked,
     /// A station the player owns, docked at it or not.
     Owned(GeneratedBodyId),
+    /// A station the player's chart holds that is neither docked at nor
+    /// owned: listed while the Known switch is on.
+    Known(GeneratedBodyId),
 }
 
 /// One list row.
@@ -109,6 +112,39 @@ pub(crate) struct DockedView {
     pub(crate) yours: usize,
 }
 
+/// One row of a found station's Prices seen: an item of the stock seen on
+/// the last dock there.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PriceSeenRow {
+    pub(crate) name: String,
+    pub(crate) category: ItemCategoryType,
+    /// How many the station held.
+    pub(crate) seen: u32,
+    /// The ask and bid at that stock. `None` at a station with no market:
+    /// a derelict one trades nothing.
+    pub(crate) price: Option<ItemPrice>,
+}
+
+/// A found station the player is not docked at and does not own.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct KnownView {
+    pub(crate) name: String,
+    /// Empty on a station dead when found: no civilization keeps it.
+    pub(crate) civilization: String,
+    pub(crate) stance: Option<StanceType>,
+    pub(crate) derelict: bool,
+    pub(crate) sector: String,
+    /// How far the player ship is from it; empty while it is not live.
+    pub(crate) range: String,
+    /// Its services as seen on the last dock; `None` while never docked.
+    pub(crate) services: Option<String>,
+    /// The stock seen on the last dock, by item name.
+    pub(crate) prices: Vec<PriceSeenRow>,
+    /// What the player stored there, as seen on the last dock, by item
+    /// name.
+    pub(crate) stored: Vec<StockRow>,
+}
+
 /// What the detail shows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum DetailView {
@@ -116,6 +152,7 @@ pub(crate) enum DetailView {
     Empty,
     Owned(Box<OwnedView>),
     Docked(Box<DockedView>),
+    Known(Box<KnownView>),
 }
 
 /// The heaviest stacks an Inventory summary shows.
@@ -134,6 +171,7 @@ pub(crate) struct StationsReads<'w, 's> {
     stances: Option<Res<'w, CivilizationStances>>,
     jobs: Option<Res<'w, Jobs>>,
     postings: Option<Res<'w, JobPostings>>,
+    chart: Option<Res<'w, Chart>>,
     dock: StationDock<'w, 's>,
     sale: StationSale<'w, 's>,
     player: Query<
@@ -169,6 +207,24 @@ pub(crate) struct StationsReads<'w, 's> {
         ),
         With<StationMarker>,
     >,
+    live: Query<
+        'w,
+        's,
+        (
+            &'static GeneratedBodyId,
+            Option<&'static Name>,
+            Option<&'static TraderMarket>,
+            &'static GlobalTransform,
+        ),
+        With<StationMarker>,
+    >,
+}
+
+/// A found station's name, market and place, live or frozen.
+struct KnownRead<'a> {
+    name: String,
+    market: Option<&'a TraderMarket>,
+    at: Option<Vec3>,
 }
 
 /// An owned station's books, live or frozen.
@@ -184,6 +240,24 @@ struct OwnedRead<'a> {
 fn sector_text(id: &GeneratedBodyId) -> String {
     let origin = id.origin;
     format!("Sector {}, {}, {}", origin.x, origin.y, origin.z)
+}
+
+/// A standing's word and tone, as the Map's Standing block tones it.
+pub(crate) const fn stance_tag(stance: StanceType) -> (&'static str, UiColorType) {
+    match stance {
+        StanceType::Ally => ("Ally", UiColorType::Info),
+        StanceType::Neutral => ("Neutral", UiColorType::TextSecondary),
+        StanceType::Enemy => ("Enemy", UiColorType::Danger),
+    }
+}
+
+/// Services as the detail lists them: `Trade, Refit, Jobs`.
+fn services_text(services: &[StationServiceType]) -> String {
+    services
+        .iter()
+        .map(|each| service_word(*each))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// A station service's word.
@@ -241,10 +315,7 @@ impl StationsReads<'_, '_> {
     /// The jobs `board` offers the player: posted now, not held, completed
     /// or dropped.
     fn open_jobs(&self, board: Option<&JobBoard>) -> usize {
-        let now = self
-            .clock
-            .as_deref()
-            .map_or(0.0, |clock| clock.play_seconds);
+        let now = self.now();
         match (
             board,
             self.jobs.as_deref(),
@@ -286,8 +357,9 @@ impl StationsReads<'_, '_> {
     }
 
     /// The list rows, in order: the docked station, then every other owned
-    /// one.
-    pub(crate) fn rows(&self) -> Vec<StationRowView> {
+    /// one, then, with `known`, every other station the chart holds by
+    /// name.
+    pub(crate) fn rows(&self, known: bool) -> Vec<StationRowView> {
         let mut rows = Vec::new();
         let docked = self.docked();
         if let Some((station, None)) = &docked {
@@ -367,7 +439,174 @@ impl StationsReads<'_, '_> {
             }
         }
         rows.extend(owned);
+        if known {
+            let docked_at = self.dock.station().and_then(|station| {
+                self.facts
+                    .get(station)
+                    .ok()
+                    .and_then(|(_, id, ..)| id.cloned())
+            });
+            let mut found: Vec<StationRowView> = self
+                .chart
+                .as_deref()
+                .into_iter()
+                .flat_map(Chart::stations)
+                .filter(|station| docked_at.as_ref() != Some(&station.id))
+                .filter(|station| {
+                    !rows
+                        .iter()
+                        .any(|row| row.pick == StationPickType::Owned(station.id.clone()))
+                })
+                .map(|station| self.known_row(station))
+                .collect();
+            found.sort_by(|a, b| a.name.cmp(&b.name));
+            rows.extend(found);
+        }
         rows
+    }
+
+    /// The play time now, or zero before a world clock runs.
+    fn now(&self) -> f64 {
+        self.clock
+            .as_deref()
+            .map_or(0.0, |clock| clock.play_seconds)
+    }
+
+    /// How far the player ship is from `at`, or empty while either is not
+    /// live.
+    fn range_from_player(&self, at: Option<Vec3>) -> String {
+        match (at, self.player.single()) {
+            (Some(at), Ok((_, player_at))) => range_text(
+                Meters::from_engine(at.distance(player_at.translation()))
+                    .0
+                    .max(0.0)
+                    .round() as u32,
+            ),
+            _ => String::new(),
+        }
+    }
+
+    /// The found station's name, market and place: its name as last seen
+    /// docked, else as its live or frozen body names it, else its chart
+    /// code.
+    fn known_station<'a>(&'a self, station: &ChartStation) -> KnownRead<'a> {
+        let live = self.live.iter().find(|(id, ..)| **id == station.id);
+        let frozen = self
+            .sectors
+            .as_deref()
+            .and_then(|sectors| sectors.station(&station.id.to_string()));
+        let name = station
+            .summary
+            .as_ref()
+            .map(|summary| summary.name.clone())
+            .or_else(|| live.and_then(|(_, name, ..)| name.map(ToString::to_string)))
+            .or_else(|| frozen.and_then(|(body, _)| body.name().map(str::to_string)))
+            .or_else(|| {
+                self.chart
+                    .as_deref()
+                    .and_then(|chart| chart.station_code(&station.id))
+            })
+            .unwrap_or_else(|| station.id.to_string());
+        KnownRead {
+            name,
+            market: live
+                .and_then(|(_, _, market, _)| market)
+                .or_else(|| frozen.and_then(|(_, frozen)| frozen.ship().market())),
+            at: live.map(|(.., at)| at.translation()),
+        }
+    }
+
+    /// The found station's standing with the player, while a civilization
+    /// keeps it.
+    fn known_stance(&self, station: &ChartStation) -> Option<StanceType> {
+        let civilization = station.civilization.as_ref()?;
+        Some(standing(self.stances.as_deref()?, civilization, self.now()).table)
+    }
+
+    /// The list row of the found station `station`: its civilization, its
+    /// standing and its range while live.
+    fn known_row(&self, station: &ChartStation) -> StationRowView {
+        let read = self.known_station(station);
+        let mut line = Vec::new();
+        match &station.civilization {
+            Some(civilization) => {
+                line.push(vec![(civilization.name(), UiColorType::TextSecondary)]);
+            }
+            None if station.derelict => {
+                line.push(vec![("Derelict".to_string(), UiColorType::TextSecondary)]);
+            }
+            None => {}
+        }
+        if let Some(stance) = self.known_stance(station) {
+            let (word, tone) = stance_tag(stance);
+            line.push(vec![(word.to_string(), tone)]);
+        }
+        let range = self.range_from_player(read.at);
+        if !range.is_empty() {
+            line.push(vec![(range, UiColorType::TextBody)]);
+        }
+        StationRowView {
+            pick: StationPickType::Known(station.id.clone()),
+            name: read.name,
+            docked: false,
+            line,
+        }
+    }
+
+    /// The detail of the found station `id`: what the chart holds of it,
+    /// with the prices of the stock seen on the last dock.
+    fn known_view(&self, id: &GeneratedBodyId) -> Option<KnownView> {
+        let station = self.chart.as_deref()?.station(id)?;
+        let read = self.known_station(station);
+        let items = self.items.as_deref();
+        let table = self.table.as_deref();
+        let summary = station.summary.as_ref();
+        let mut prices: Vec<PriceSeenRow> = summary
+            .into_iter()
+            .flat_map(|summary| summary.stock.iter())
+            .filter_map(|(item, count)| {
+                let design = items?.get(item)?;
+                Some(PriceSeenRow {
+                    name: design.name.clone(),
+                    category: design.category,
+                    seen: *count,
+                    price: match (read.market, table) {
+                        (Some(market), Some(table)) => Some(
+                            nova_gameplay::prelude::price(&table.0, design, market, *count).price,
+                        ),
+                        _ => None,
+                    },
+                })
+            })
+            .collect();
+        prices.sort_by(|a, b| a.name.cmp(&b.name));
+        let mut stored: Vec<StockRow> = summary
+            .into_iter()
+            .flat_map(|summary| summary.stored.iter())
+            .filter_map(|(item, count)| {
+                let design = items?.get(item)?;
+                Some(StockRow {
+                    name: design.name.clone(),
+                    category: design.category,
+                    count: *count,
+                    grams: u64::from(design.mass_g) * u64::from(*count),
+                })
+            })
+            .collect();
+        stored.sort_by(|a, b| a.name.cmp(&b.name));
+        Some(KnownView {
+            civilization: station
+                .civilization
+                .map_or_else(String::new, CivilizationId::name),
+            stance: self.known_stance(station),
+            derelict: station.derelict,
+            sector: sector_text(id),
+            range: self.range_from_player(read.at),
+            services: summary.map(|summary| services_text(&summary.services)),
+            prices,
+            stored,
+            name: read.name,
+        })
     }
 
     /// The Totals block: owned stations, their ships at work and their
@@ -407,6 +646,9 @@ impl StationsReads<'_, '_> {
             Some(StationPickType::Owned(id)) => self
                 .owned_view(id, ships)
                 .map_or(DetailView::Empty, |view| DetailView::Owned(Box::new(view))),
+            Some(StationPickType::Known(id)) => self
+                .known_view(id)
+                .map_or(DetailView::Empty, |view| DetailView::Known(Box::new(view))),
         }
     }
 
@@ -467,20 +709,8 @@ impl StationsReads<'_, '_> {
                     .iter()
                     .all(|(item, count)| station.hold.count(item) >= *count),
             });
-        let (range, player_cr) = match self.player.single() {
-            Ok((credits, player_at)) => (
-                station.at.map_or_else(String::new, |at| {
-                    range_text(
-                        Meters::from_engine(at.distance(player_at.translation()))
-                            .0
-                            .max(0.0)
-                            .round() as u32,
-                    )
-                }),
-                credits.0,
-            ),
-            Err(_) => (String::new(), 0),
-        };
+        let range = self.range_from_player(station.at);
+        let player_cr = self.player_cr();
         let docked = self
             .docked()
             .filter(|(_, owned)| owned.as_ref() == Some(id))
@@ -520,10 +750,7 @@ impl StationsReads<'_, '_> {
         let (station, _) = self.docked()?;
         let (name, _, market, services, stock, board) = self.facts.get(station).ok()?;
         let name = name.map_or_else(|| "Station".to_string(), ToString::to_string);
-        let now = self
-            .clock
-            .as_deref()
-            .map_or(0.0, |clock| clock.play_seconds);
+        let now = self.now();
         let stance = match (market, self.stances.as_deref()) {
             (Some(market), Some(stances)) => {
                 Some(standing(stances, &market.civilization, now).table)
@@ -567,14 +794,7 @@ impl StationsReads<'_, '_> {
         Some(DockedView {
             civilization: market.map_or_else(String::new, |market| market.civilization.name()),
             stance,
-            services: services.map_or_else(String::new, |services| {
-                services
-                    .0
-                    .iter()
-                    .map(|each| service_word(*each))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            }),
+            services: services.map_or_else(String::new, |services| services_text(&services.0)),
             price_cr,
             buy: buy.clone(),
             short,

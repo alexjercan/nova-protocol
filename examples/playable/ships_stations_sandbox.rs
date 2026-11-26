@@ -15,7 +15,11 @@
 //! 1. `Tab`, then the Ships tab: every ship you own or hire in one table,
 //!    SHOP's offers muted at its end. Pick a row: its verbs are in the
 //!    detail panel. The Escort: Follow, Hold, Dock at, Assign. The Shop
-//!    Guard: Repeat and Dismiss. HOME's Hauler: Repeat;
+//!    Guard: Repeat and Dismiss. HOME's Hauler: Job, Repeat, the Station
+//!    list with Move and Release, and HOME's Trade targets: type a Target or
+//!    Add item, and Next run reads what its next run sells or buys. The Home
+//!    Lighter's Job: Idle sends it home to wait. It was HOME's only
+//!    patrol, so Patrol is then off: no peer flies a loop to copy;
 //! 2. the Job filter's For hire: only SHOP's offers. The Escort and the
 //!    Guard hold both fleet sides, so Hire and Buy read FLEET FULL; Dismiss
 //!    the Guard and they turn live: Hire with its fee per shift and Repeat,
@@ -38,8 +42,9 @@
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk waits for the full cast, checks each pane's rows and shoots
-//! `ships-game.png`, `ships-forhire-game.png`, `stations-owned-game.png` and
-//! `stations-docked-game.png` with `NOVA_CAPTURE=1`, and exits.
+//! `ships-game.png`, `ships-forhire-game.png`, `stations-owned-game.png`,
+//! `stations-docked-game.png`, `ships-trader-game.png` and
+//! `ships-idle-game.png` with `NOVA_CAPTURE=1`, and exits.
 //! `system_ships_stations` walks every verb.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -133,14 +138,17 @@ mod smoke {
         nova_interface::{
             pane::InterfacePaneType,
             ships::prelude::{
-                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_HIRE, SHIPS_ROW_PREFIX,
+                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_HIRE, SHIPS_MOVE,
+                SHIPS_ROW_PREFIX, SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX, SHIPS_WORKER_JOB_PREFIX,
             },
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_CREDITS, STATIONS_ROW_PREFIX,
             },
         },
     };
-    use ships_stations_void::{body_id, staged, Staging, SALE_HULLS, SHOP_WORKER_ID};
+    use ships_stations_void::{
+        body_id, staged, Staging, HOME_KEEP, HOME_WORKER_IDS, SALE_HULLS, SHOP_WORKER_ID,
+    };
 
     use super::*;
 
@@ -157,6 +165,8 @@ mod smoke {
     const FOR_HIRE_SHOT: &str = "ships-forhire-game.png";
     const OWNED_SHOT: &str = "stations-owned-game.png";
     const DOCKED_SHOT: &str = "stations-docked-game.png";
+    const TRADER_SHOT: &str = "ships-trader-game.png";
+    const IDLE_SHOT: &str = "ships-idle-game.png";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -262,6 +272,37 @@ mod smoke {
             "ships_stations_sandbox: SHOP leads the Stations list"
         );
         info!("ships_stations_sandbox: PASS SHOP leads the Stations list");
+    }
+
+    /// The button named `name` is up and live.
+    fn live(world: &mut World, name: &str) -> bool {
+        let mut buttons = world.query::<(&Name, Has<bevy::ui::InteractionDisabled>)>();
+        buttons
+            .iter(world)
+            .any(|(each, disabled)| each.as_str() == name && !disabled)
+    }
+
+    /// The Home Hauler's detail lists a Target for each item HOME keeps,
+    /// and Move is live with OUTPOST picked.
+    fn assert_trader_detail(world: &mut World) {
+        let targets = rows_named(world, SHIPS_TARGET_PREFIX);
+        for (item, _) in HOME_KEEP {
+            assert!(
+                targets.iter().any(|target| target == item),
+                "ships_stations_sandbox: Trade targets list {item}: {targets:?}"
+            );
+        }
+        assert!(
+            live(world, SHIPS_MOVE),
+            "ships_stations_sandbox: Move is live with another station picked"
+        );
+        info!("ships_stations_sandbox: PASS the trader's detail lists HOME's targets and Move");
+    }
+
+    /// The Home Lighter's run.
+    fn lighter_run(world: &World) -> Option<WorkerRunType> {
+        let lighter = staged(world, HOME_WORKER_IDS[1])?;
+        Some(world.get::<StationAssignment>(lighter)?.run.clone())
     }
 
     /// Open `pane` with the Ships filter on `job`.
@@ -385,6 +426,70 @@ mod smoke {
             .step("ships stations sandbox: shoot SHOP")
             .on_enter(|world: &mut World| shoot(world, DOCKED_SHOT))
             .until(shot_written(DOCKED_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("ships stations sandbox: pick the Home Hauler")
+            .on_enter(|world: &mut World| {
+                open_ships(world, ShipJobFilterType::All);
+                let hauler = staged(world, HOME_WORKER_IDS[0]).expect("the Home Hauler is up");
+                world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(hauler));
+            })
+            .until(ui_node_present(SHIPS_TARGET_ADD))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: pick OUTPOST to Move to")
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<ShipsRuntime>().move_pick = Some(body_id(OUTPOST_ID));
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check and shoot the trader")
+            .on_enter(|world: &mut World| {
+                assert_trader_detail(world);
+                shoot(world, TRADER_SHOT);
+            })
+            .until(shot_written(TRADER_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("ships stations sandbox: put the Home Lighter on Idle")
+            .on_enter(|world: &mut World| {
+                let lighter = staged(world, HOME_WORKER_IDS[1]).expect("the Home Lighter is up");
+                world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(lighter));
+                world.write_message(StationLedgerCommand::Job {
+                    station: body_id(HOME_ID),
+                    worker: body_id(HOME_WORKER_IDS[1]),
+                    run: WorkerRunType::Idle,
+                });
+            })
+            .until(when(|world| {
+                lighter_run(world) == Some(WorkerRunType::Idle)
+            }))
+            .diagnose(|world| format!("the Home Lighter flies {:?}", lighter_run(world)))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: settle Idle")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check and shoot Idle")
+            .on_enter(|world: &mut World| {
+                // Trade needs no peer. Patrol copies a peer's loop, and the
+                // Lighter was HOME's only patrol, so it is off.
+                assert!(
+                    live(world, &format!("{SHIPS_WORKER_JOB_PREFIX}Trade")),
+                    "ships_stations_sandbox: an Idle worker can take a Trade run"
+                );
+                assert!(
+                    !live(world, &format!("{SHIPS_WORKER_JOB_PREFIX}Patrol")),
+                    "ships_stations_sandbox: Patrol is off with no peer on a patrol"
+                );
+                assert!(
+                    !live(world, SHIPS_MOVE),
+                    "ships_stations_sandbox: a new pick lists its own station, so Move is off"
+                );
+                info!("ships_stations_sandbox: PASS Job puts the Home Lighter on Idle");
+                shoot(world, IDLE_SHOT);
+            })
+            .until(shot_written(IDLE_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
     }

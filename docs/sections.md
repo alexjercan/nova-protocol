@@ -639,7 +639,11 @@ again. `StationLedgerCommand::Assign` puts an owned fleet ship
 (`AssignableShips`) on an owned station's books with Repeat off and one fee
 paid from the station's balance; the ship leaves the fleet with a
 `StationAssignment` whose Mine or Patrol run copies a roster peer's
-(`roster_run`).
+(`roster_run`). `StationLedgerCommand::Release` is the reverse: a live
+worker leaves the books for the fleet on the first free side, as the
+player's own ship. `Job` puts a worker on another run (Idle waits docked
+home for free) and `Move` takes it free to another owned station's books,
+its run fitted there.
 `update_follow_flight` (`nova_ship/src/input/ai/follow.rs`) flies the escort
 as the combat pilot flies: a held `MatchVelocity` of the leader's heading at
 a lagged speed plus a closing speed the hull can brake from (`ai_radial_speed`,

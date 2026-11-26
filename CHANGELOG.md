@@ -157,7 +157,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map contact panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - **(breaking)** The Station tab is now Ships and Stations, both always shown after Jobs. The channel context `viewer:station` is `viewer:ships` or `viewer:stations`.
 - Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for sale and for hire end the list; the detail holds the verbs.
+- Ships pane: a station ship's detail sets its job (Mine, Trade, Patrol, Idle), Moves it to another owned station or Releases it into your fleet. A trader's detail sets its station's Trade targets.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, runs one recipe and sums its stock and ships. Buy station when docked.
+- Stations pane: a Known switch lists every station your chart found, with its standing and distance, and the prices it quoted on your last dock there.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, buying, the fleet, stance, SOS, crafting, stripping and docking.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
 - **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.

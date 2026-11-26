@@ -44,6 +44,20 @@
 //! player's side and out of its old civilization's market, on the frame
 //! after the buy and again when a frozen one thaws. A worker's record goes
 //! when it is destroyed.
+//!
+//! Three commands change a worker on the books, live or frozen. Each yields
+//! a frozen run still in flight at once, so nothing the worker carried is
+//! lost, and a frozen worker's change writes through to its record
+//! ([`FrozenSectors::ship_mut`]) under the same shared-record rule:
+//!
+//! - [`StationLedgerCommand::Job`] puts it on another run. Idle is no run:
+//!   the worker waits docked home, starts nothing and pays no fee. Any other
+//!   run starts once at the gate even with Repeat off; a frozen worker
+//!   starts it after its station thaws.
+//! - [`StationLedgerCommand::Move`] takes its record, free, to another owned
+//!   station's books, its run fitted there.
+//! - [`StationLedgerCommand::Release`] takes a live worker off the books into
+//!   the player's fleet as the player's own ship.
 
 use std::collections::BTreeMap;
 
@@ -58,11 +72,15 @@ use nova_gameplay::prelude::{
     TraderMarket, WorkerRunType, WorldClock,
 };
 use nova_ship::prelude::{
-    cancel_ship_order, hull_price_cr, AIFollow, AISpaceshipMarker, ShipDesignSections,
+    cancel_ship_order, hull_price_cr, AIFollow, AISpaceshipMarker, DockedShip,
+    DockingReleaseRequest, ShipDesignSections, ShipHelmOrder, FLEET_SIDES,
 };
 use nova_world::prelude::{FrozenBodyType, FrozenSectors, ThawedAfter};
 
-use crate::jobs::event_subject;
+use crate::{
+    jobs::event_subject,
+    station_fleet::{mine_key, run_owns, trade_key},
+};
 
 /// The credits the abstract market of a frozen trader's run holds: enough
 /// that a remembered market never runs out within one run.
@@ -454,13 +472,27 @@ pub fn finish_frozen_runs(
         ..
     } = ledger;
     for worker in workers.values_mut() {
-        if worker.busy_until.take().is_some() {
-            if let Some(run) = &worker.run {
-                yield_run(run, keep, markets, hold, credits, world, &mut report);
-            }
-        }
+        yield_in_flight(worker, keep, markets, hold, credits, world, &mut report);
     }
     report
+}
+
+/// End `worker`'s frozen run still in flight at once, with its yield into
+/// the station's `hold` and `credits`.
+fn yield_in_flight(
+    worker: &mut WorkerRecord,
+    keep: &BTreeMap<ItemDesignId, u32>,
+    markets: &mut BTreeMap<GeneratedBodyId, MarketMemory>,
+    hold: &mut ShipInventory,
+    credits: &mut u32,
+    world: SettleWorld<'_>,
+    report: &mut SettleReport,
+) {
+    if worker.busy_until.take().is_some() {
+        if let Some(run) = &worker.run {
+            yield_run(run, keep, markets, hold, credits, world, report);
+        }
+    }
 }
 
 /// Run the line for `dt` seconds: bank the time, then make each batch of
@@ -777,6 +809,43 @@ pub enum StationLedgerCommand {
         /// The run it flies, for this station.
         run: WorkerRunType,
     },
+    /// Put worker `worker` of `station` on `run`. [`WorkerRunType::Idle`]
+    /// is no run: the worker waits docked at its station, starts nothing
+    /// and pays no fee. Any other run starts once at the gate
+    /// ([`start_run`]) even with Repeat off; a patrol circles `station`.
+    /// The old run's order is cancelled, and a frozen run in flight yields
+    /// at once. A frozen worker starts its new job after its station thaws.
+    Job {
+        /// The station.
+        station: GeneratedBodyId,
+        /// The worker on its books.
+        worker: GeneratedBodyId,
+        /// The new run, for this station.
+        run: WorkerRunType,
+    },
+    /// Move worker `worker` from `station` to the owned station `to`, free.
+    /// Its record moves books with its Repeat and fee and no run started,
+    /// and its run fits `to`: a trade stays a trade, a patrol circles `to`,
+    /// a miner cuts at the site of a miner on `to`'s books or turns Idle.
+    /// A live worker out on a leg with a load finishes it and hands in at
+    /// `to`; a frozen one moves on the books.
+    Move {
+        /// The station.
+        station: GeneratedBodyId,
+        /// The worker on its books.
+        worker: GeneratedBodyId,
+        /// Another owned station.
+        to: GeneratedBodyId,
+    },
+    /// Take worker `worker` off `station` into the player's fleet as the
+    /// player's own ship, on the first free fleet side ([`FLEET_SIDES`]).
+    /// Only a live worker joins, and only a fleet with a free side.
+    Release {
+        /// The station.
+        station: GeneratedBodyId,
+        /// The live worker on its books.
+        worker: GeneratedBodyId,
+    },
 }
 
 impl StationLedgerCommand {
@@ -788,7 +857,10 @@ impl StationLedgerCommand {
             | Self::Keep { station, .. }
             | Self::Make { station, .. }
             | Self::Settle { station }
-            | Self::Assign { station, .. } => station,
+            | Self::Assign { station, .. }
+            | Self::Job { station, .. }
+            | Self::Move { station, .. }
+            | Self::Release { station, .. } => station,
         }
     }
 }
@@ -1073,6 +1145,7 @@ pub(crate) fn apply_station_ledger_commands(
         ),
     >,
     fleet: AssignableShips,
+    mut workers: LedgerWorkers,
 ) {
     let recipes = &*recipes;
     let world = SettleWorld {
@@ -1081,40 +1154,24 @@ pub(crate) fn apply_station_ledger_commands(
         table: &table.0,
     };
     let now = clock.play_seconds;
+    // The fleet sides this frame's releases took: their follow lands with
+    // the commands.
+    let mut taken_sides = Vec::new();
     for command in commands_in.read() {
         let id = command.station();
         let Some(ledger) = ledgers.get_mut(id) else {
             warn!("station ledger: {command:?} refused: '{id}' is not an owned station");
             continue;
         };
-        let live = stations.iter_mut().find(|(station, ..)| *station == id);
-        let (mut hold, mut credits, advancement, mode) = match live {
-            Some((_, hold, credits, advancement)) => (
-                Books::Live(hold),
-                CreditsRef::Live(credits),
-                advancement.map(|advancement| advancement.0),
-                SettleModeType::Live,
-            ),
-            None => {
-                let Some(record) = frozen
-                    .as_deref_mut()
-                    .and_then(|frozen| frozen.station_mut(&id.to_string()))
-                else {
-                    warn!(
-                        "station ledger: {command:?} refused: '{id}' is neither live nor in a \
-                         frozen record it may change"
-                    );
-                    continue;
-                };
-                let advancement = record.advancement();
-                let (hold, credits) = record.ship_mut().books_mut();
-                (
-                    Books::Frozen(hold),
-                    CreditsRef::Frozen(credits),
-                    Some(advancement),
-                    SettleModeType::Frozen,
-                )
-            }
+        let Some(StationBooks {
+            mut hold,
+            mut credits,
+            advancement,
+            mode,
+        }) = station_books(&mut stations, frozen.as_deref_mut(), id)
+        else {
+            warn!("station ledger: {command:?} refused: {}", books_fault(id));
+            continue;
         };
         settle_ledger(ledger, hold.get(), credits.get(), now, world, mode);
         match command {
@@ -1148,9 +1205,7 @@ pub(crate) fn apply_station_ledger_commands(
                     ledger.keep.insert(item.clone(), *count);
                 }
             }
-            StationLedgerCommand::Make {
-                recipe: wanted, ..
-            } => match wanted
+            StationLedgerCommand::Make { recipe: wanted, .. } => match wanted
                 .as_ref()
                 .and_then(|id| make_fault(recipes, id, advancement))
             {
@@ -1206,6 +1261,39 @@ pub(crate) fn apply_station_ledger_commands(
                     *balance
                 );
             }
+            StationLedgerCommand::Job { worker, run, .. } => {
+                if let Err(reason) = job_worker(
+                    &mut commands,
+                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
+                    &mut workers,
+                    (id, worker, run),
+                    world,
+                ) {
+                    warn!("station ledger: {command:?} refused: {reason}");
+                }
+            }
+            StationLedgerCommand::Move { worker, to, .. } => {
+                if let Err(reason) = move_worker(
+                    &mut commands,
+                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
+                    &mut workers,
+                    (id, worker, to),
+                    (now, world),
+                ) {
+                    warn!("station ledger: {command:?} refused: {reason}");
+                }
+            }
+            StationLedgerCommand::Release { worker, .. } => {
+                if let Err(reason) = release_worker(
+                    &mut commands,
+                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
+                    (&mut workers, &mut taken_sides),
+                    (id, worker),
+                    world,
+                ) {
+                    warn!("station ledger: {command:?} refused: {reason}");
+                }
+            }
         }
     }
 }
@@ -1246,6 +1334,420 @@ impl AssignableShips<'_, '_> {
     }
 }
 
+/// The live station workers a [`StationLedgerCommand`] changes, and the
+/// player ship and fleet a release joins.
+#[derive(bevy::ecs::system::SystemParam)]
+pub(crate) struct LedgerWorkers<'w, 's> {
+    #[expect(
+        clippy::type_complexity,
+        reason = "the worker's id, run, order, dock, hold and balance"
+    )]
+    workers: Query<
+        'w,
+        's,
+        (
+            Entity,
+            &'static GeneratedBodyId,
+            &'static mut StationAssignment,
+            Option<&'static ShipHelmOrder>,
+            Has<DockedShip>,
+            Option<&'static ShipInventory>,
+            Option<&'static ShipCredits>,
+        ),
+        (
+            Without<StationMarker>,
+            Without<PlayerSpaceshipMarker>,
+            Without<PlayerFleetMarker>,
+        ),
+    >,
+    leader: Query<
+        'w,
+        's,
+        Entity,
+        (
+            With<PlayerSpaceshipMarker>,
+            With<SpaceshipRootMarker>,
+            Without<StationMarker>,
+        ),
+    >,
+    fleet: Query<'w, 's, &'static AIFollow, With<PlayerFleetMarker>>,
+}
+
+impl LedgerWorkers<'_, '_> {
+    /// The live worker `worker`, if the window holds it.
+    fn live(&self, worker: &GeneratedBodyId) -> Option<Entity> {
+        self.workers
+            .iter()
+            .find(|(_, id, ..)| *id == worker)
+            .map(|(entity, ..)| entity)
+    }
+}
+
+/// Where a worker a [`StationLedgerCommand`] changes stands.
+#[derive(Clone, Copy)]
+enum WorkerAtType {
+    /// In the window.
+    Live(Entity),
+    /// In a frozen record the command may change.
+    Frozen,
+}
+
+/// The books of an owned station, its ledger and its frozen record, as a
+/// worker command changes them.
+type LedgerBooks<'a, 'w, 's> = (
+    &'a mut StationLedgers,
+    &'a mut OwnedStations<'w, 's>,
+    Option<&'a mut FrozenSectors>,
+);
+
+/// Refuse a worker the books of `station` do not name.
+fn on_books(
+    ledgers: &StationLedgers,
+    station: &GeneratedBodyId,
+    worker: &GeneratedBodyId,
+) -> Result<(), String> {
+    if ledgers
+        .get(station)
+        .is_some_and(|ledger| ledger.workers.contains_key(worker))
+    {
+        Ok(())
+    } else {
+        Err(format!("'{worker}' is not on its books"))
+    }
+}
+
+/// Where worker `worker` stands: live, or in a frozen record no cell job
+/// or save shares. A shared record refuses, and the caller tries again.
+fn locate_worker(
+    workers: &LedgerWorkers,
+    frozen: Option<&mut FrozenSectors>,
+    worker: &GeneratedBodyId,
+) -> Result<WorkerAtType, String> {
+    if let Some(entity) = workers.live(worker) {
+        return Ok(WorkerAtType::Live(entity));
+    }
+    match frozen.and_then(|frozen| frozen.ship_mut(&worker.to_string())) {
+        Some(ship) if ship.assignment().is_some() => Ok(WorkerAtType::Frozen),
+        _ => Err(format!(
+            "'{worker}' is neither live nor in a frozen record it may change; try again later"
+        )),
+    }
+}
+
+/// The assignment of frozen worker `worker`, to change.
+///
+/// # Panics
+///
+/// When no record it may change holds it: [`locate_worker`] found it there
+/// this frame.
+fn frozen_assignment<'a>(
+    frozen: Option<&'a mut FrozenSectors>,
+    worker: &GeneratedBodyId,
+) -> &'a mut StationAssignment {
+    frozen
+        .and_then(|frozen| frozen.ship_mut(&worker.to_string()))
+        .and_then(|ship| ship.assignment_mut())
+        .unwrap_or_else(|| panic!("station ledger: frozen worker '{worker}' was found this frame"))
+}
+
+/// Settle the books of `station` to `now`, live or frozen.
+fn settle_station(
+    (ledgers, stations, frozen): LedgerBooks,
+    station: &GeneratedBodyId,
+    (now, world): (f64, SettleWorld<'_>),
+) -> Result<(), String> {
+    let ledger = ledgers
+        .get_mut(station)
+        .ok_or_else(|| format!("'{station}' is not an owned station"))?;
+    let mut books = station_books(stations, frozen, station).ok_or_else(|| books_fault(station))?;
+    settle_ledger(
+        ledger,
+        books.hold.get(),
+        books.credits.get(),
+        now,
+        world,
+        books.mode,
+    );
+    Ok(())
+}
+
+/// End worker `worker`'s frozen run in flight at once, with its yield into
+/// `station`'s books, before the worker leaves its job.
+fn finish_worker_run(
+    (ledgers, stations, frozen): LedgerBooks,
+    station: &GeneratedBodyId,
+    worker: &GeneratedBodyId,
+    world: SettleWorld<'_>,
+) -> Result<(), String> {
+    let StationLedger {
+        workers,
+        keep,
+        markets,
+        ..
+    } = ledgers
+        .get_mut(station)
+        .ok_or_else(|| format!("'{station}' is not an owned station"))?;
+    let Some(record) = workers.get_mut(worker) else {
+        return Err(format!("'{worker}' is not on its books"));
+    };
+    if record.busy_until.is_none() {
+        return Ok(());
+    }
+    let mut books = station_books(stations, frozen, station).ok_or_else(|| books_fault(station))?;
+    yield_in_flight(
+        record,
+        keep,
+        markets,
+        books.hold.get(),
+        books.credits.get(),
+        world,
+        &mut SettleReport::default(),
+    );
+    Ok(())
+}
+
+/// [`StationLedgerCommand::Job`].
+fn job_worker(
+    commands: &mut Commands,
+    (ledgers, stations, mut frozen): LedgerBooks,
+    workers: &mut LedgerWorkers,
+    (station, worker, run): (&GeneratedBodyId, &GeneratedBodyId, &WorkerRunType),
+    world: SettleWorld<'_>,
+) -> Result<(), String> {
+    if let WorkerRunType::Patrol { around, .. } = run {
+        if around != station {
+            return Err(format!(
+                "a patrol round '{around}' is not round its station"
+            ));
+        }
+    }
+    on_books(ledgers, station, worker)?;
+    let at = locate_worker(workers, frozen.as_deref_mut(), worker)?;
+    finish_worker_run(
+        (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
+        station,
+        worker,
+        world,
+    )?;
+    let record = ledgers
+        .get_mut(station)
+        .and_then(|ledger| ledger.workers.get_mut(worker))
+        .expect("on_books checked the record");
+    // The new job's timetable comes from its first live start; a run of it
+    // starts once at the gate even with Repeat off.
+    record.run = None;
+    record.ran = false;
+    record.short = false;
+    match at {
+        WorkerAtType::Live(entity) => {
+            let (_, id, mut assignment, order, ..) = workers
+                .workers
+                .get_mut(entity)
+                .expect("locate_worker found it live");
+            assignment.run = run.clone();
+            if order.is_some_and(|order| run_owns(id, &order.key)) {
+                commands.queue(move |world: &mut World| cancel_ship_order(world, entity));
+            }
+        }
+        WorkerAtType::Frozen => frozen_assignment(frozen, worker).run = run.clone(),
+    }
+    info!("station ledger: '{worker}' of '{station}' takes the job {run:?}");
+    Ok(())
+}
+
+/// [`StationLedgerCommand::Move`].
+fn move_worker(
+    commands: &mut Commands,
+    (ledgers, stations, mut frozen): LedgerBooks,
+    workers: &mut LedgerWorkers,
+    (station, worker, to): (&GeneratedBodyId, &GeneratedBodyId, &GeneratedBodyId),
+    (now, world): (f64, SettleWorld<'_>),
+) -> Result<(), String> {
+    if to == station {
+        return Err(format!("'{to}' is its station already"));
+    }
+    on_books(ledgers, station, worker)?;
+    match ledgers.get(to) {
+        None => return Err(format!("'{to}' is not an owned station")),
+        Some(ledger) if ledger.workers.contains_key(worker) => {
+            return Err(format!("'{worker}' is on the books of '{to}' already"))
+        }
+        Some(_) => {}
+    }
+    let at = locate_worker(workers, frozen.as_deref_mut(), worker)?;
+    settle_station(
+        (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
+        to,
+        (now, world),
+    )?;
+    let current = match at {
+        WorkerAtType::Live(entity) => {
+            let (_, _, assignment, ..) = workers
+                .workers
+                .get(entity)
+                .expect("locate_worker found it live");
+            assignment.run.clone()
+        }
+        WorkerAtType::Frozen => frozen_assignment(frozen.as_deref_mut(), worker).run.clone(),
+    };
+    let fitted = match current {
+        WorkerRunType::Trade => WorkerRunType::Trade,
+        WorkerRunType::Idle => WorkerRunType::Idle,
+        WorkerRunType::Patrol { radius, .. } => WorkerRunType::Patrol {
+            around: to.clone(),
+            radius,
+        },
+        WorkerRunType::Mine { .. } => {
+            let peers = peer_runs(
+                ledgers.get(to).expect("checked above"),
+                workers,
+                frozen.as_deref(),
+            );
+            roster_run(StationWorkerType::Miner, &peers).unwrap_or(WorkerRunType::Idle)
+        }
+    };
+    finish_worker_run(
+        (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
+        station,
+        worker,
+        world,
+    )?;
+    let mut record = ledgers
+        .get_mut(station)
+        .and_then(|ledger| ledger.workers.remove(worker))
+        .expect("on_books checked the record");
+    record.ran = false;
+    record.short = false;
+    record.run = None;
+    record.busy_until = None;
+    ledgers
+        .get_mut(to)
+        .expect("checked above")
+        .workers
+        .insert(worker.clone(), record);
+    match at {
+        WorkerAtType::Live(entity) => {
+            let (_, id, mut assignment, order, _, hold, credits) = workers
+                .workers
+                .get_mut(entity)
+                .expect("locate_worker found it live");
+            assignment.station = to.clone();
+            assignment.run = fitted.clone();
+            // A load out on a leg finishes it and comes home to `to`; an
+            // order home, or a leg with nothing aboard, is flown again from
+            // the new station. A worker docked at its old station lets go
+            // there (`drive_worker_runs`).
+            let carrying = hold.is_some_and(|hold| !hold.is_empty())
+                || credits.is_some_and(|credits| credits.0 > 0);
+            let on_leg =
+                order.is_some_and(|order| order.key == mine_key(id) || order.key == trade_key(id));
+            if order.is_some_and(|order| run_owns(id, &order.key)) && !(on_leg && carrying) {
+                commands.queue(move |world: &mut World| cancel_ship_order(world, entity));
+            }
+        }
+        WorkerAtType::Frozen => {
+            let assignment = frozen_assignment(frozen, worker);
+            assignment.station = to.clone();
+            assignment.run = fitted.clone();
+        }
+    }
+    info!("station ledger: '{worker}' moves from '{station}' to '{to}' on {fitted:?}");
+    Ok(())
+}
+
+/// The runs the workers on `ledger`'s books fly, live or frozen.
+fn peer_runs(
+    ledger: &StationLedger,
+    workers: &LedgerWorkers,
+    frozen: Option<&FrozenSectors>,
+) -> Vec<WorkerRunType> {
+    ledger
+        .workers
+        .keys()
+        .filter_map(|peer| {
+            workers
+                .workers
+                .iter()
+                .find(|(_, id, ..)| *id == peer)
+                .map(|(_, _, assignment, ..)| assignment.run.clone())
+                .or_else(|| {
+                    let (_, ship) = frozen?.ship(&peer.to_string())?;
+                    ship.assignment().map(|assignment| assignment.run.clone())
+                })
+        })
+        .collect()
+}
+
+/// [`StationLedgerCommand::Release`].
+fn release_worker(
+    commands: &mut Commands,
+    (ledgers, stations, mut frozen): LedgerBooks,
+    (workers, taken_sides): (&mut LedgerWorkers, &mut Vec<Vec3>),
+    (station, worker): (&GeneratedBodyId, &GeneratedBodyId),
+    world: SettleWorld<'_>,
+) -> Result<(), String> {
+    on_books(ledgers, station, worker)?;
+    let entity = match locate_worker(workers, frozen.as_deref_mut(), worker)? {
+        WorkerAtType::Live(entity) => entity,
+        WorkerAtType::Frozen => {
+            return Err(format!(
+                "'{worker}' cannot join the fleet from a frozen record"
+            ))
+        }
+    };
+    let Ok(leader) = workers.leader.single() else {
+        return Err("no player ship".to_string());
+    };
+    let held: Vec<Vec3> = workers
+        .fleet
+        .iter()
+        .filter(|follow| follow.leader == leader)
+        .map(|follow| follow.side)
+        .chain(taken_sides.iter().copied())
+        .collect();
+    let Some(side) = FLEET_SIDES.into_iter().find(|side| !held.contains(side)) else {
+        return Err("the fleet is full".to_string());
+    };
+    finish_worker_run(
+        (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
+        station,
+        worker,
+        world,
+    )?;
+    ledgers
+        .get_mut(station)
+        .and_then(|ledger| ledger.workers.remove(worker))
+        .expect("on_books checked the record");
+    taken_sides.push(side);
+    let (_, id, _, order, docked, ..) = workers
+        .workers
+        .get(entity)
+        .expect("locate_worker found it live");
+    let ours = order.is_some_and(|order| run_owns(id, &order.key));
+    let undock = docked && (ours || order.is_none());
+    commands
+        .entity(entity)
+        .remove::<(StationAssignment, TraderMarket, HireContract)>()
+        .insert((
+            PlayerFleetMarker,
+            OwnedShipMarker,
+            Allegiance::Player,
+            AIFollow { leader, side },
+        ));
+    if ours || undock {
+        commands.queue(move |world: &mut World| {
+            if ours {
+                cancel_ship_order(world, entity);
+            }
+            if undock {
+                world.trigger(DockingReleaseRequest { entity });
+            }
+        });
+    }
+    info!("station ledger: '{worker}' leaves '{station}' for the fleet, side {side}");
+    Ok(())
+}
+
 /// The run a ship assigned to station `station` as a `worker` flies, from
 /// the runs its roster peers fly (`peers`): a miner cuts at a peer miner's
 /// site and a patrol flies a peer patrol's loop; a trader needs no peer.
@@ -1265,6 +1767,48 @@ pub fn roster_run<'a>(
             .find(|run| matches!(run, WorkerRunType::Patrol { .. }))
             .cloned(),
     }
+}
+
+/// An owned station's hold, balance and advancement, live or in its frozen
+/// record, and how a settle treats its workers.
+struct StationBooks<'a> {
+    hold: Books<'a>,
+    credits: CreditsRef<'a>,
+    advancement: Option<f32>,
+    mode: SettleModeType,
+}
+
+/// The books of owned station `id`: live, or in a frozen record no cell job
+/// or save shares. `None` otherwise ([`books_fault`]).
+fn station_books<'a>(
+    stations: &'a mut OwnedStations<'_, '_>,
+    frozen: Option<&'a mut FrozenSectors>,
+    id: &GeneratedBodyId,
+) -> Option<StationBooks<'a>> {
+    if let Some((_, hold, credits, advancement)) =
+        stations.iter_mut().find(|(station, ..)| *station == id)
+    {
+        return Some(StationBooks {
+            hold: Books::Live(hold),
+            credits: CreditsRef::Live(credits),
+            advancement: advancement.map(|advancement| advancement.0),
+            mode: SettleModeType::Live,
+        });
+    }
+    let record = frozen?.station_mut(&id.to_string())?;
+    let advancement = record.advancement();
+    let (hold, credits) = record.ship_mut().books_mut();
+    Some(StationBooks {
+        hold: Books::Frozen(hold),
+        credits: CreditsRef::Frozen(credits),
+        advancement: Some(advancement),
+        mode: SettleModeType::Frozen,
+    })
+}
+
+/// Why [`station_books`] found no books for station `id`.
+fn books_fault(id: &GeneratedBodyId) -> String {
+    format!("'{id}' is neither live nor in a frozen record it may change")
 }
 
 /// A station's hold, live or in its frozen record.

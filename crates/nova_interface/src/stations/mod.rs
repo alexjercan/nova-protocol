@@ -1,13 +1,16 @@
 //! The TAB interface's Stations pane: the docked station and every station
-//! the player owns, from anywhere.
+//! the player owns, from anywhere, and with the Known switch every station
+//! the player's chart holds.
 //!
 //! The page splits into the list panel and the detail of its picked row.
 //! The list holds the docked station first, owned or not, with a `Docked`
 //! tag, then every other owned station with an `Owned` tag: its ships, its
-//! hold fill and its balance, red while it is short of a fee it owes. Under
-//! the list, Totals sum the owned stations. A click picks a row
-//! ([`StationsRuntime::picked`]); a row no longer listed hands the pick to
-//! the first.
+//! hold fill and its balance, red while it is short of a fee it owes. The
+//! Known box in the list's head ([`StationsRuntime::known`]) adds every
+//! other station the [`Chart`] holds, by name, each with its civilization,
+//! its standing and its range while live. Under the list, Totals sum the
+//! owned stations. A click picks a row ([`StationsRuntime::picked`]); a row
+//! no longer listed hands the pick to the first.
 //!
 //! An owned station's detail is a hub (`detail`):
 //!
@@ -29,6 +32,11 @@
 //! market, its jobs, its offers and the player's ships there, each opening
 //! the pane that owns it.
 //!
+//! A Known station shows what the chart holds of it: its standing, Sector,
+//! range, the services seen on the last dock, Prices seen (each item of the
+//! stock seen there, with the ask and bid its market quotes at that stock)
+//! and what the player stored there. It has no verbs.
+//!
 //! The books of every owned station settle on read: each time the pane
 //! opens and each time the pick changes.
 //!
@@ -42,6 +50,8 @@
 
 mod credits;
 mod detail;
+#[cfg(test)]
+mod tests;
 mod view;
 
 use bevy::{
@@ -74,7 +84,7 @@ pub mod prelude {
             STATIONS_SHOW_INVENTORY, STATIONS_SHOW_JOBS, STATIONS_SHOW_SHIPS,
         },
         view::StationPickType,
-        StationsRuntime, STATIONS_DETAIL, STATIONS_PANE, STATIONS_ROW_PREFIX,
+        StationsRuntime, STATIONS_DETAIL, STATIONS_KNOWN, STATIONS_PANE, STATIONS_ROW_PREFIX,
     };
 }
 
@@ -87,11 +97,17 @@ pub const STATIONS_DETAIL: &str = "StationsDetail";
 /// The name prefix of a list row; the station's name follows.
 pub const STATIONS_ROW_PREFIX: &str = "StationsRow-";
 
+/// The name of the list head's Known box.
+pub const STATIONS_KNOWN: &str = "StationsKnown";
+
 /// The Stations pane's state that outlives its body.
 #[derive(Resource, Default, Debug)]
 pub struct StationsRuntime {
     /// The picked row. `None`, or a row no longer listed, picks the first.
     pub picked: Option<StationPickType>,
+    /// The Known box: the list also holds every other station the chart
+    /// holds. Session state, off on a new session and never saved.
+    pub known: bool,
     /// The Credits amount.
     pub(crate) amount: u32,
     /// The parts last built.
@@ -104,7 +120,8 @@ pub(crate) struct StationsView {
     /// The body the parts were built into: a body rebuilt in one frame
     /// (a pane set again) holds none of them.
     pub(crate) body: Option<Entity>,
-    pub(crate) rows: Option<(Vec<StationRowView>, Option<StationPickType>)>,
+    /// The rows, the pick and the Known box.
+    pub(crate) rows: Option<(Vec<StationRowView>, Option<StationPickType>, bool)>,
     pub(crate) totals: Option<TotalsView>,
     pub(crate) detail: Option<DetailView>,
 }
@@ -231,7 +248,7 @@ pub(crate) fn update_stations_view(
         };
     }
     let ships = reads.ships.rows();
-    let rows = reads.rows();
+    let rows = reads.rows(runtime.known);
     let picked = runtime
         .picked
         .clone()
@@ -241,7 +258,7 @@ pub(crate) fn update_stations_view(
         .view
         .rows
         .as_ref()
-        .is_none_or(|(_, last)| *last != picked);
+        .is_none_or(|(_, last, _)| *last != picked);
     if open && (!*was_open || picked_changed) {
         for station in reads.ships.ledger_ids() {
             settle.write(StationLedgerCommand::Settle { station });
@@ -251,13 +268,14 @@ pub(crate) fn update_stations_view(
     runtime.picked.clone_from(&picked);
     let totals = reads.totals(&ships);
     let detail = reads.detail(picked.as_ref(), &ships, deals.confirm_buy);
-    let listed = (rows, picked);
+    let listed = (rows, picked, runtime.known);
     if runtime.view.rows.as_ref() != Some(&listed) {
         commands.entity(head).despawn_children();
         let count = listed.0.len().to_string();
-        commands
-            .entity(head)
-            .with_child(block_header("Stations", count));
+        let known = listed.2;
+        commands.entity(head).with_children(|head| {
+            spawn_block_header(head, "Stations", count, |slot| spawn_known(slot, known));
+        });
         if let Ok(list) = q_parts.p1().single() {
             commands.entity(list).despawn_children();
             commands.entity(list).with_children(|list| {
@@ -294,6 +312,35 @@ pub(crate) fn update_stations_view(
         }
         runtime.view.detail = Some(detail);
     }
+}
+
+/// The head's Known box and its word: a click flips
+/// [`StationsRuntime::known`].
+fn spawn_known(slot: &mut ChildSpawnerCommands, on: bool) {
+    slot.spawn(Node {
+        align_items: AlignItems::Center,
+        column_gap: px(metrics::GAP_S + 2.0),
+        ..default()
+    })
+    .with_children(|line| {
+        line.spawn((
+            Name::new(STATIONS_KNOWN),
+            checkbox(on),
+            Button,
+            Hovered::default(),
+            ButtonCueType::Owned,
+        ))
+        .observe(
+            |_activate: On<Activate>, mut runtime: ResMut<StationsRuntime>| {
+                runtime.known = !runtime.known;
+            },
+        );
+        line.spawn((
+            text("Known", TextRole::Value),
+            TextLayout::new(Justify::Left, LineBreak::NoWrap),
+            Pickable::IGNORE,
+        ));
+    });
 }
 
 /// One list row: the name and its tags, then its figures.

@@ -1,8 +1,12 @@
 //! The Ships pane's detail panel: the picked row's head, its figures and
 //! every verb the row has.
 //!
-//! - A station ship: Hull, Where, Cargo; its Job with the fee per run and
-//!   its Repeat ([`StationLedgerCommand::Repeat`]).
+//! - A station ship: Hull, Where, Cargo; its Job, Mine, Trade, Patrol or
+//!   Idle ([`StationLedgerCommand::Job`]), with the fee per run and its
+//!   Repeat ([`StationLedgerCommand::Repeat`]); its Station with Move to
+//!   another owned station ([`StationLedgerCommand::Move`]) and Release
+//!   into the player's fleet ([`StationLedgerCommand::Release`]); a
+//!   trader's Trade targets (`targets`).
 //! - A fleet ship the player owns: Hull, Where, Hull %; Orders (Follow,
 //!   Hold, Dock at: [`FleetOrderCommand`]); Station: an owned station's run
 //!   with the run fee and Assign ([`StationLedgerCommand::Assign`]),
@@ -19,17 +23,19 @@
 use bevy::{
     ecs::observer::IntoEntityObserver, picking::hover::Hovered, prelude::*, ui_widgets::Button,
 };
+use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::WorkerDealType;
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::{FleetOrderCommand, FleetOrderType, StationLedgerCommand};
 
 use super::{
-    mass_pair, observe_repeat, raise, spawn_hull_info_button, ShipJobType, ShipRow,
-    ShipRowKindType, ShipsRuntime, HULL_SHORT,
+    mass_pair, observe_repeat, raise, spawn_hull_info_button, targets::spawn_targets, ShipJobType,
+    ShipRow, ShipRowKindType, ShipsRuntime, HULL_SHORT,
 };
 use crate::{
     deals::{HullBuyCommand, ShipSwitchCommand, WorkerDealCommand},
+    icons::InterfaceIcons,
     pane::gated_verb,
 };
 
@@ -57,6 +63,14 @@ pub const SHIPS_BUY: &str = "ShipsBuy";
 pub const SHIPS_SWITCH: &str = "ShipsSwitch";
 /// The name of an offer's Info.
 pub const SHIPS_INFO: &str = "ShipsInfo";
+/// The name prefix of a station ship's Job option; its word follows.
+pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
+/// The name of a station ship's Station list.
+pub const SHIPS_MOVE_PICK: &str = "ShipsMovePick";
+/// The name of a station ship's Move.
+pub const SHIPS_MOVE: &str = "ShipsMove";
+/// The name of a station ship's Release.
+pub const SHIPS_RELEASE: &str = "ShipsRelease";
 
 /// The Switch to the owned ship `target`, while the rule allows it: no
 /// verb row at all while it is hidden.
@@ -84,10 +98,16 @@ pub(crate) struct DetailView {
     pub(crate) row: ShipRow,
     pub(crate) hire_repeat: bool,
     pub(crate) assign_pick: usize,
+    /// The station a station ship's Station list picks; `None` is its own.
+    pub(crate) move_pick: Option<GeneratedBodyId>,
 }
 
 /// Spawn the detail of `view` into the panel.
-pub(crate) fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &DetailView) {
+pub(crate) fn spawn_detail(
+    panel: &mut ChildSpawnerCommands,
+    view: &DetailView,
+    icons: &InterfaceIcons,
+) {
     let row = &view.row;
     panel
         .spawn(detail_head(&row.name, ""))
@@ -114,7 +134,9 @@ pub(crate) fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &DetailView) 
             }
         });
     match &row.kind {
-        ShipRowKindType::Worker { .. } => spawn_worker(panel, row),
+        ShipRowKindType::Worker { .. } => {
+            spawn_worker(panel, row, view.move_pick.as_ref(), icons);
+        }
         ShipRowKindType::Fleet {
             ship,
             order,
@@ -340,15 +362,31 @@ fn spawn_check<'a>(
     row.commands_mut().entity(check)
 }
 
-/// A station ship: Hull, Where, Cargo, and its Job with Repeat.
-fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow) {
+/// A station ship: Hull, Where, Cargo; its Job with the fee and Repeat;
+/// its Station with Move and Release; a trader's Trade targets.
+fn spawn_worker(
+    panel: &mut ChildSpawnerCommands,
+    row: &ShipRow,
+    move_to: Option<&GeneratedBodyId>,
+    icons: &InterfaceIcons,
+) {
     panel.spawn(kv_list()).with_children(|kv| {
         spawn_hull_kv(kv, row);
         spawn_where_kv(kv, row);
         spawn_cargo_kv(kv, row);
         spawn_condition_kv(kv, row);
     });
-    let ShipRowKindType::Worker { fee_cr, repeat, .. } = &row.kind else {
+    let ShipRowKindType::Worker {
+        station,
+        worker,
+        fee_cr,
+        repeat,
+        jobs,
+        stations,
+        release,
+        targets,
+    } = &row.kind
+    else {
         return;
     };
     panel.spawn(block()).with_children(|block| {
@@ -360,17 +398,26 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow) {
         });
         block.spawn(start_row()).with_children(|line| {
             line.spawn(segmented_container()).with_children(|seg| {
-                for job in [
-                    ShipJobType::Mine,
-                    ShipJobType::Trade,
-                    ShipJobType::Patrol,
-                    ShipJobType::Idle,
-                ] {
-                    let mut option = seg.spawn(segmented_option_fit(job.word()));
-                    if job == row.job {
-                        option.insert(Selected);
-                    } else {
-                        option.insert(bevy::ui::InteractionDisabled);
+                for (job, run) in jobs {
+                    let mut option = seg.spawn((
+                        Name::new(format!("{SHIPS_WORKER_JOB_PREFIX}{}", job.word())),
+                        segmented_option_fit(job.word()),
+                        ButtonCueType::Owned,
+                    ));
+                    match run {
+                        _ if *job == row.job => {
+                            option.insert(Selected);
+                        }
+                        Some(run) => {
+                            option.observe(raise(StationLedgerCommand::Job {
+                                station: station.clone(),
+                                worker: worker.clone(),
+                                run: run.clone(),
+                            }));
+                        }
+                        None => {
+                            option.insert(bevy::ui::InteractionDisabled);
+                        }
                     }
                 }
             });
@@ -383,6 +430,71 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow) {
             observe_repeat(&mut check, &row.kind, *repeat);
         });
     });
+    spawn_worker_station(panel, (station, worker), stations, move_to, release);
+    if let Some(targets) = targets {
+        spawn_targets(panel, targets, icons);
+    }
+}
+
+/// Station: the list of owned stations, the worker's own picked until
+/// another is, Move to the picked one and Release into the player's fleet.
+fn spawn_worker_station(
+    panel: &mut ChildSpawnerCommands,
+    (station, worker): (&GeneratedBodyId, &GeneratedBodyId),
+    stations: &[(GeneratedBodyId, String)],
+    move_to: Option<&GeneratedBodyId>,
+    release: &VerbGate,
+) {
+    let picked = move_to.unwrap_or(station);
+    let chosen = stations.iter().position(|(id, _)| id == picked);
+    panel.spawn(block()).with_children(|block| {
+        block.spawn(block_header("Station", ""));
+        block.spawn(start_row()).with_children(|line| {
+            let labels: Vec<String> = stations.iter().map(|(_, name)| name.clone()).collect();
+            let ids: Vec<GeneratedBodyId> = stations.iter().map(|(id, _)| id.clone()).collect();
+            if let Some(chosen) = chosen {
+                line.spawn((
+                    Name::new(SHIPS_MOVE_PICK),
+                    select(labels, chosen, MENU_POPUP_Z),
+                    ButtonCueType::Owned,
+                ))
+                .entry::<Node>()
+                .and_modify(|mut node| node.flex_grow = 1.0)
+                .entity()
+                .observe(
+                    move |change: On<SelectChanged>, mut runtime: ResMut<ShipsRuntime>| {
+                        runtime.move_pick = ids.get(change.chosen).cloned();
+                    },
+                );
+            }
+            let gate = if picked == station {
+                VerbGate::Disabled
+            } else {
+                VerbGate::Ready
+            };
+            gated_verb(
+                line,
+                SHIPS_MOVE.to_string(),
+                ButtonSpec::control("Move"),
+                gate,
+            )
+            .observe(raise(StationLedgerCommand::Move {
+                station: station.clone(),
+                worker: worker.clone(),
+                to: picked.clone(),
+            }));
+            gated_verb(
+                line,
+                SHIPS_RELEASE.to_string(),
+                ButtonSpec::control("Release"),
+                release.clone(),
+            )
+            .observe(raise(StationLedgerCommand::Release {
+                station: station.clone(),
+                worker: worker.clone(),
+            }));
+        });
+    });
 }
 
 /// Orders: Follow and Hold, the current one primary, and the Dock at list.
@@ -390,7 +502,7 @@ fn spawn_orders(
     panel: &mut ChildSpawnerCommands,
     ship: Entity,
     order: &FleetOrderType,
-    docks: &[(nova_events::prelude::GeneratedBodyId, String)],
+    docks: &[(GeneratedBodyId, String)],
 ) {
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Orders", ""));

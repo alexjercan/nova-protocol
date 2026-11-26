@@ -1,12 +1,15 @@
-//! The Stations pane's detail panel: an owned station's hub, or the docked
-//! station the player does not own, and their verbs.
+//! The Stations pane's detail panel: an owned station's hub, the docked
+//! station the player does not own, or a Known station, and their verbs.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
-use super::{CreditPicker, DetailView, DockedView, OwnedView, StationsRuntime};
+use super::{
+    stance_tag, CreditPicker, DetailView, DockedView, KnownView, OwnedView, PriceSeenRow,
+    StationsRuntime, StockRow,
+};
 use crate::{
     deals::{
         on_station_buy_button, BUY_BOX_PX, STATION_BUY_ASK, STATION_BUY_BUTTON,
@@ -64,6 +67,15 @@ const STOCK_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Weight", ColumnWidthType::Px(84.0)).end(),
 ];
 
+/// The Prices seen columns: the item, how many the station held, the ask a
+/// Buy paid and the bid a Sell earned at that stock.
+const PRICES_SEEN_COLUMNS: &[TableColumn] = &[
+    TableColumn::new("Item", ColumnWidthType::Share(1.0)),
+    TableColumn::new("Seen", ColumnWidthType::Px(56.0)).end(),
+    TableColumn::new("Buy", ColumnWidthType::Px(92.0)).end(),
+    TableColumn::new("Sell", ColumnWidthType::Px(92.0)).end(),
+];
+
 /// The Open in rows' columns: what, how many, the verb.
 const OPEN_COLUMNS: &[TableColumn] = &[
     TableColumn::new("", ColumnWidthType::Share(1.0)),
@@ -99,6 +111,7 @@ pub(crate) fn spawn_detail(
         DetailView::Empty => {}
         DetailView::Owned(owned) => spawn_owned(panel, owned, amount, icons),
         DetailView::Docked(docked) => spawn_docked(panel, docked),
+        DetailView::Known(known) => spawn_known(panel, known, icons),
     }
 }
 
@@ -433,28 +446,146 @@ fn spawn_inventory(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &I
                     descending: true,
                 }),
             ))
+            .with_children(|table| spawn_stock_rows(table, &view.heaviest, icons));
+    });
+}
+
+/// A stock table's rows: item, how many, their weight.
+fn spawn_stock_rows(table: &mut ChildSpawnerCommands, stock: &[StockRow], icons: &InterfaceIcons) {
+    let cols = STOCK_COLUMNS;
+    for stock in stock {
+        table.spawn(table_row()).with_children(|cells| {
+            spawn_item_cell(cells, &cols[0], &stock.name, stock.category, icons);
+            cells
+                .spawn(table_cell(&cols[1]))
+                .with_child(cell_text(stock.count.to_string(), CellInkType::Body));
+            let (value, unit) = mass_text(stock.grams);
+            cells.spawn(table_cell(&cols[2])).with_child((
+                value_unit_toned(value, unit, UiColorType::TextBody),
+                CellInkType::Body,
+            ));
+        });
+    }
+}
+
+/// An item cell: the category icon and the item's name.
+fn spawn_item_cell(
+    cells: &mut ChildSpawnerCommands,
+    col: &TableColumn,
+    name: &str,
+    category: ItemCategoryType,
+    icons: &InterfaceIcons,
+) {
+    cells.spawn(table_cell(col)).with_children(|cell| {
+        cell.spawn(cell_icon(
+            icons.category(category),
+            category_color(category),
+        ));
+        cell.spawn(cell_text(name.to_string(), CellInkType::Body));
+    });
+}
+
+/// A Known station: the head, its key values, Prices seen and Stored.
+fn spawn_known(panel: &mut ChildSpawnerCommands, view: &KnownView, icons: &InterfaceIcons) {
+    panel
+        .spawn(detail_head(&view.name, ""))
+        .with_children(|head| {
+            if view.derelict {
+                head.spawn(tag("Derelict", UiColorType::TextSecondary));
+            }
+            if let Some(stance) = view.stance {
+                let (word, tone) = stance_tag(stance);
+                head.spawn(tag(word, tone));
+            }
+            if !view.civilization.is_empty() {
+                head.spawn(detail_sub(view.civilization.clone()));
+            }
+        });
+    panel.spawn(kv_list()).with_children(|kv| {
+        spawn_kv(kv, "Sector", text(view.sector.clone(), TextRole::Value));
+        if !view.range.is_empty() {
+            spawn_kv(kv, "Distance", text(view.range.clone(), TextRole::Value));
+        }
+        if let Some(services) = &view.services {
+            spawn_kv(kv, "Services", text(services.clone(), TextRole::Value));
+        }
+    });
+    panel.spawn(block()).with_children(|block| {
+        block.spawn(block_header("Prices seen", view.prices.len().to_string()));
+        if view.prices.is_empty() {
+            return;
+        }
+        block
+            .spawn(data_table(
+                PRICES_SEEN_COLUMNS,
+                Some(TableSort {
+                    column: 0,
+                    descending: false,
+                }),
+            ))
             .with_children(|table| {
-                let cols = STOCK_COLUMNS;
-                for stock in &view.heaviest {
-                    table.spawn(table_row()).with_children(|cells| {
-                        cells.spawn(table_cell(&cols[0])).with_children(|cell| {
-                            cell.spawn(cell_icon(
-                                icons.category(stock.category),
-                                category_color(stock.category),
-                            ));
-                            cell.spawn(cell_text(stock.name.clone(), CellInkType::Body));
-                        });
-                        cells
-                            .spawn(table_cell(&cols[1]))
-                            .with_child(cell_text(stock.count.to_string(), CellInkType::Body));
-                        let (value, unit) = mass_text(stock.grams);
-                        cells.spawn(table_cell(&cols[2])).with_child((
-                            value_unit_toned(value, unit, UiColorType::TextBody),
-                            CellInkType::Body,
-                        ));
-                    });
+                for row in &view.prices {
+                    spawn_price_seen_row(table, row, icons);
                 }
             });
+    });
+    if !view.stored.is_empty() {
+        panel.spawn(block()).with_children(|block| {
+            block.spawn(block_header("Stored", view.stored.len().to_string()));
+            block
+                .spawn(data_table(
+                    STOCK_COLUMNS,
+                    Some(TableSort {
+                        column: 0,
+                        descending: false,
+                    }),
+                ))
+                .with_children(|table| spawn_stock_rows(table, &view.stored, icons));
+        });
+    }
+}
+
+/// One Prices seen row. A station with no market shows its stock in a muted
+/// row with dashes for prices.
+fn spawn_price_seen_row(
+    table: &mut ChildSpawnerCommands,
+    row: &PriceSeenRow,
+    icons: &InterfaceIcons,
+) {
+    let cols = PRICES_SEEN_COLUMNS;
+    let mut line = table.spawn(table_row());
+    if row.price.is_none() {
+        line.insert(TableRow { muted: true });
+    }
+    line.with_children(|cells| {
+        spawn_item_cell(cells, &cols[0], &row.name, row.category, icons);
+        cells
+            .spawn(table_cell(&cols[1]))
+            .with_child(cell_text(row.seen.to_string(), CellInkType::Body));
+        let unit = row.price.map_or_else(String::new, |price| {
+            if price.lot > 1 {
+                format!("cr / {}", cr_digits(price.lot.into()))
+            } else {
+                "cr".to_string()
+            }
+        });
+        for (col, cr) in [
+            (&cols[2], row.price.map(|price| price.ask_cr)),
+            (&cols[3], row.price.map(|price| price.bid_cr)),
+        ] {
+            let mut cell = cells.spawn(table_cell(col));
+            match cr {
+                Some(cr) => {
+                    cell.with_child((
+                        value_unit_toned(cr_digits(cr.into()), &unit, UiColorType::TextBody),
+                        CellInkType::Body,
+                    ));
+                }
+                None => {
+                    cell.with_child(cell_text("-", CellInkType::Body));
+                }
+            }
+        }
     });
 }
 
@@ -509,12 +640,8 @@ fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
                 head.spawn(detail_sub(view.civilization.clone()));
             }
             if let Some(stance) = view.stance {
-                let word = match stance {
-                    StanceType::Ally => "Ally",
-                    StanceType::Neutral => "Neutral",
-                    StanceType::Enemy => "Enemy",
-                };
-                head.spawn(tag(word, UiColorType::Text));
+                let (word, tone) = stance_tag(stance);
+                head.spawn(tag(word, tone));
             }
         });
     panel.spawn(stat_row()).with_children(|stats| {
