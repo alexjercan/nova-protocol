@@ -562,7 +562,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <div class="g-top"><span class="g-tab on">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
       <div class="g-two">
         <div class="g-panel view">
-          <div class="ovl" style="left:12px;top:12px"><span class="g-seg"><span>Local</span><span class="on">Sectors</span></span><span class="g-sel">Layer 0</span><span class="g-btn">Reframe</span></div>
+          <div class="ovl" style="left:12px;top:12px"><span class="g-seg"><span>Local</span><span class="on">Sectors</span></span><span class="g-btn" style="min-width:0">- <span class="g-key">Z</span></span><span class="g-fld" style="width:72px;justify-content:center">Layer 0</span><span class="g-btn" style="min-width:0">+ <span class="g-key">X</span></span><span class="g-btn">Reframe</span></div>
           <div class="sgrid" id="sgrid" style="grid-template-columns:repeat(15,62px)"></div>
           <div class="ovl" style="left:12px;bottom:12px"><div class="legend-g">
             <span><i class="sw" style="border-color:rgba(54,255,121,.4);background:rgba(54,255,121,.12)"></i>Rocks</span>
@@ -588,7 +588,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
           <div class="g-btns" style="margin-top:auto"><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Map.</b> Sectors view. Stays a 3D scene like Local, with the same orbit camera and the Layer select for the focused Y layer. Flat cell fills, one tone per type; marks are a glyph and a code that face the camera. The detail panel is short: head, four key values, then Open in rows that jump to the owning page with this thing already picked (Stations, Jobs filtered to this board, Ships filtered to here), then Go to. Same panel in the Local view. With nothing picked it shows Objectives and Standing.</span><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Map.</b> Sectors view. Stays a 3D scene like Local, with the same orbit camera. Layer - / + step the focused Y layer one at a time (Z / X, the keys today); Reframe returns to your layer. Local has no layers, so it has no stepper. Flat cell fills, one tone per type; marks are a glyph and a code that face the camera. The detail panel is short: head, four key values, then Open in rows that jump to the owning page with this thing already picked (Stations, Jobs filtered to this board, Ships filtered to here), then Go to. Same panel in the Local view. With nothing picked it shows Objectives and Standing.</span><button type="button" data-native>1:1</button></figcaption></figure>
 
     <!-- SHIP -->
     <h3>Ship: Sections view</h3>
