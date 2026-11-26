@@ -791,7 +791,7 @@ pub fn hardware_theme() -> UiThemeConfig {
                     effect: None,
                     radius: None,
                 },
-                meter: SliderMeter::Fill,
+                meter: SliderMeter::Fill { min_width: 4.0 },
                 lit: var(C::NominalDark),
                 // The solid fill draws nothing behind itself: the well IS the
                 // unlit part.

@@ -48,6 +48,17 @@ pub fn slider_meter_color(
     }
 }
 
+/// The narrowest a solid fill draws at `fraction`: the theme's `min_width` for
+/// any value above the range's start, so a small value never reads empty, the
+/// way [`slider_meter_color`] lights one block for it.
+fn fill_min_width(fraction: f32, min_width: f32) -> Val {
+    if fraction > 0.0 {
+        px(min_width)
+    } else {
+        Val::Auto
+    }
+}
+
 /// Marks a solid-fill track's single fill child, so the value-sync system can
 /// move it the way it lights the [`SliderBlock`]s. Without the marker the fill
 /// kept whatever width it was spawned with and the bar never followed a drag.
@@ -100,7 +111,7 @@ fn slider_track_node(paint: &ResolvedSlider) -> Node {
         padding: UiRect::ZERO,
         column_gap: match paint.meter {
             SliderMeter::Blocks { gap, .. } => px(gap),
-            SliderMeter::Fill => px(0),
+            SliderMeter::Fill { .. } => px(0),
         },
         ..default()
     }
@@ -128,11 +139,12 @@ fn spawn_slider_track_children(
                 ));
             }
         }
-        SliderMeter::Fill => {
+        SliderMeter::Fill { min_width } => {
             parent.spawn((
                 SliderFill,
                 Node {
                     width: percent(fraction * 100.0),
+                    min_width: fill_min_width(fraction, min_width),
                     height: percent(100.0),
                     border_radius: BorderRadius::all(px(paint.surface.radius)),
                     ..default()
@@ -210,9 +222,9 @@ pub(super) fn sync_slider_tracks(
     mut fills: Query<&mut Node, With<SliderFill>>,
 ) {
     let paint = theme.slider_track();
-    let segments = match paint.meter {
-        SliderMeter::Blocks { segments, .. } => segments,
-        SliderMeter::Fill => 0,
+    let (segments, min_width) = match paint.meter {
+        SliderMeter::Blocks { segments, .. } => (segments, 0.0),
+        SliderMeter::Fill { min_width } => (0, min_width),
     };
     for (kids, value, range, track) in &mut changed {
         let fraction = slider_fraction(value, range);
@@ -228,6 +240,7 @@ pub(super) fn sync_slider_tracks(
             }
             if let Ok(mut node) = fills.get_mut(child) {
                 node.width = percent(fraction * 100.0);
+                node.min_width = fill_min_width(fraction, min_width);
             }
         }
     }
@@ -322,7 +335,7 @@ mod tests {
     use super::*;
     use crate::{
         theme::{HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
-        widget::fixtures::{phosphor, select, themed_app},
+        widget::fixtures::{hardware, phosphor, select, themed_app},
     };
 
     fn block_colors(app: &mut App, slider: Entity) -> Vec<Color> {
@@ -346,7 +359,7 @@ mod tests {
     fn phosphor_segments() -> usize {
         match phosphor().slider_track().meter {
             SliderMeter::Blocks { segments, .. } => segments,
-            SliderMeter::Fill => panic!("base phosphor shows a block meter"),
+            SliderMeter::Fill { .. } => panic!("base phosphor shows a block meter"),
         }
     }
 
@@ -459,6 +472,48 @@ mod tests {
             fill_width(&mut app, slider),
             Some(percent(80.0)),
             "the fill moves with the dragged value"
+        );
+    }
+
+    /// Owner frame 2026-11-26: the station credits slider at 12,500 of a
+    /// 50,000,000 cr range showed no hardware fill (0.3 px) while phosphor lit
+    /// a block. A value above the start draws at least the theme's
+    /// `min_width`; the start itself draws nothing.
+    #[test]
+    fn a_small_value_keeps_the_fill_at_its_theme_minimum() {
+        let mut app = themed_app(HARDWARE_THEME_ID);
+        let SliderMeter::Fill { min_width } = hardware().slider_track().meter else {
+            panic!("base hardware shows a solid fill");
+        };
+        assert!(min_width > 0.0, "base hardware sets a visible minimum");
+        let slider = app
+            .world_mut()
+            .spawn((
+                SliderValue(12_500.0),
+                SliderRange::new(0.0, 50_000_000.0),
+                slider_track(0.0),
+            ))
+            .id();
+        app.update();
+        let fill_min = |app: &mut App| {
+            let kids: Vec<Entity> = app
+                .world()
+                .entity(slider)
+                .get::<Children>()
+                .unwrap()
+                .to_vec();
+            let mut q = app.world_mut().query_filtered::<&Node, With<SliderFill>>();
+            kids.into_iter()
+                .find_map(|c| q.get(app.world(), c).ok().map(|node| node.min_width))
+        };
+        assert_eq!(fill_min(&mut app), Some(px(min_width)));
+
+        app.world_mut().entity_mut(slider).insert(SliderValue(0.0));
+        app.update();
+        assert_eq!(
+            fill_min(&mut app),
+            Some(Val::Auto),
+            "an empty slider reads empty"
         );
     }
 

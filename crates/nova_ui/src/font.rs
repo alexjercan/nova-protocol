@@ -1,4 +1,5 @@
-//! The shared UI typeface handle.
+//! The shared UI typeface handle, and the glyph-atlas pass that keeps its
+//! small sizes crisp (`stems`).
 
 /// Glob-import surface for the shared typeface handle.
 pub mod prelude {
@@ -6,6 +7,13 @@ pub mod prelude {
 }
 
 use bevy::prelude::*;
+
+mod stems;
+
+/// Registers the font systems: the stem snap on Bevy's glyph atlas.
+pub(crate) fn build(app: &mut App) {
+    stems::build(app);
+}
 
 /// The game's shared UI typeface (Iosevka Term), loaded once at startup and
 /// read by every text-spawning site instead of a per-spawn `asset_server.load`.

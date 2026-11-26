@@ -2022,7 +2022,9 @@
                     effect: None,
                     radius: None,
                 ),
-                meter: Fill,
+                meter: Fill(
+                    min_width: 4.0,
+                ),
                 lit: (
                     value: Variable(nominal_dark),
                     alpha: 1.0,

@@ -908,6 +908,17 @@ const MIN_CHECK_MARK: f32 = 2.0;
 /// Why a checkbox's shape cannot draw, or `None`. A box with no room for its
 /// mark, or a corner wider than half the box, is an authoring error that
 /// would otherwise paint as a blank or a blob.
+/// What is wrong with a slider meter's shape, if anything: a block meter needs
+/// a block and a gap of at least 0; a fill's `min_width` must be at least 0.
+fn slider_meter_issue(meter: SliderMeter) -> Option<String> {
+    match meter {
+        SliderMeter::Blocks { segments, gap } => (segments == 0 || !gap.is_finite() || gap < 0.0)
+            .then(|| "a block meter needs at least 1 segment and a gap of at least 0".to_string()),
+        SliderMeter::Fill { min_width } => (!min_width.is_finite() || min_width < 0.0)
+            .then(|| format!("the fill's min_width {min_width} must be at least 0")),
+    }
+}
+
 fn checkbox_shape_issue(role: &CheckboxRole) -> Option<String> {
     let finite = [role.size, role.border_width, role.radius]
         .into_iter()
@@ -1108,6 +1119,9 @@ impl Ctx<'_> {
     }
 
     fn slider(&self, role: &SliderRole) -> Result<ResolvedSlider, ThemeIssue> {
+        slider_meter_issue(role.meter).map_or(Ok(()), |message| {
+            Err(issue(self.id, format!("role 'slider_track': {message}")))
+        })?;
         Ok(ResolvedSlider {
             surface: self.surface(&role.surface, self.metrics.radius)?,
             meter: role.meter,

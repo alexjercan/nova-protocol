@@ -528,7 +528,13 @@ pub enum SliderMeter {
         gap: f32,
     },
     /// One continuous bar filled to the value.
-    Fill,
+    Fill {
+        /// The narrowest the bar draws for a value above the minimum, in
+        /// logical pixels. A block meter lights one block for any such value;
+        /// a plain width drew 12,500 of a 50,000,000 cr range as 0.3 px, so
+        /// the slider read empty.
+        min_width: f32,
+    },
 }
 
 impl SliderMeter {
@@ -539,7 +545,7 @@ impl SliderMeter {
     pub fn segments(self) -> Option<usize> {
         match self {
             SliderMeter::Blocks { segments, .. } => Some(segments),
-            SliderMeter::Fill => None,
+            SliderMeter::Fill { .. } => None,
         }
     }
 }

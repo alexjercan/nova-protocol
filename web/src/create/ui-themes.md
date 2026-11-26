@@ -319,9 +319,12 @@ slider_track: Some((
 )),
 ```
 
-`meter: Fill` draws one bar filled to the value instead, which is what the
-hardware look does behind its moulded well. The track is one height in every
-theme.
+`meter: Fill(min_width: 4.0)` draws one bar filled to the value instead,
+which is what the hardware look does behind its moulded well. Any value above
+the start draws at least `min_width` pixels, as a block meter lights one block,
+so a small amount on a wide range never reads empty. Lint refuses a
+`min_width` below `0` and a block meter with no `segments`. The track is one
+height in every theme.
 
 A tag is one word, one height in every theme. With both alphas `0.0` it is the
 bare word; with either above `0.0` it is a framed chip, padded off its frame:

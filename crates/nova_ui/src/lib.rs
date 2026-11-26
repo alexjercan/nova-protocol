@@ -50,6 +50,7 @@ impl Plugin for NovaUiPlugin {
         trace!("NovaUiPlugin: build");
 
         theme::registry::build(app);
+        font::build(app);
         input_mode::build(app);
         hud::build(app);
         widget::build(app);

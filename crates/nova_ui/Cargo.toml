@@ -15,6 +15,9 @@ nova_events = { path = "../nova_events" }
 # The UI-THEME format (`theme::config`) is serde unconditionally: it is mod
 # content, so every consumer of this crate reaches a crate that must parse it.
 serde = { version = "1", features = ["derive"] }
+# The rasteriser `bevy_text` packs its glyph atlas with (same version, one copy
+# in the lock): `font::stems` re-rasterises glyphs into that atlas.
+swash = { version = "0.2.6" }
 
 [dev-dependencies]
 # The theme tests decode an AUTHORED theme file rather than a builder, because

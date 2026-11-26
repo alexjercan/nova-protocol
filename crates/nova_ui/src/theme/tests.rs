@@ -447,9 +447,8 @@ fn the_two_base_themes_differ_in_shape() {
         matches!(phosphor.slider_track().meter, SliderMeter::Blocks { .. }),
         "the terminal draws a block meter"
     );
-    assert_eq!(
-        hardware.slider_track().meter,
-        SliderMeter::Fill,
+    assert!(
+        matches!(hardware.slider_track().meter, SliderMeter::Fill { .. }),
         "the hardware look draws a solid fill"
     );
     assert_eq!(
@@ -538,6 +537,47 @@ fn a_checkbox_with_no_room_for_its_mark_is_refused() {
         "a corner wider than half the box passed: {findings:?}"
     );
     assert!(checkbox_findings(phosphor_checkbox()).is_empty());
+}
+
+/// A fill slider's `min_width` is theme shape, so the lint refuses one below 0
+/// by name, as it does a block meter with no blocks.
+#[test]
+fn a_slider_meter_with_a_negative_min_width_is_refused() {
+    let findings = |meter: SliderMeter| -> Vec<String> {
+        let mut track = phosphor_theme()
+            .roles
+            .slider_track
+            .expect("phosphor declares a slider track");
+        track.meter = meter;
+        let child = derived(
+            "test/slider",
+            UiRoles {
+                slider_track: Some(track),
+                ..UiRoles::default()
+            },
+        );
+        let themes = vec![phosphor_theme(), child.clone()];
+        lint_theme(&child, &themes)
+            .into_iter()
+            .map(|issue| issue.to_string())
+            .collect()
+    };
+    let refused = findings(SliderMeter::Fill { min_width: -1.0 });
+    assert!(
+        refused
+            .iter()
+            .any(|f| f.contains("slider_track") && f.contains("min_width")),
+        "a negative min_width passed: {refused:?}"
+    );
+    let refused = findings(SliderMeter::Blocks {
+        segments: 0,
+        gap: 2.0,
+    });
+    assert!(
+        refused.iter().any(|f| f.contains("slider_track")),
+        "a block meter with no blocks passed: {refused:?}"
+    );
+    assert!(findings(SliderMeter::Fill { min_width: 4.0 }).is_empty());
 }
 
 /// A checked box must show a mark that the unchecked box does not: a theme

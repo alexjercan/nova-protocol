@@ -142,6 +142,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Reset Defaults, mod Uninstall and Load's Delete arm a Cancel in place beside a red Confirm and no sentence; Reset's reads `Reset 3`. Hardware danger buttons are red at rest.
 - New Game: the seed field takes digits only, and a seed with no start outlines it red and greys Next. Mods: an unreachable portal reads `OFFLINE`, and Install and Update grey.
 - HUD text draws in the same UI face as the menus and panes. Before, it drew in the engine default font.
+- Small UI text keeps its stems sharp: a glyph whose stems fall across pixel edges is drawn half a pixel over. Before, the 12 px `m` of "km" and "Home" was a solid block.
+- **(breaking)** UiTheme slider `meter: Fill` is `Fill(min_width: 4.0)`: any value above the start draws at least that wide. Before, a small credit transfer showed no hardware fill.
 - Tab panes line up: the legend starts on the content edge, the footer's last button ends on the inspector edge with its whole border, and the head rule runs to the balance.
 - Mod editor: top bar buttons stand 4 px apart, list and inspector rows 4 px apart, and modals pad 12 px with their answers 8 px apart and 12 px under the content.
 - Mod editor: Play holds the centre of the top bar in every view with the stage tools right of it, choice rows fit one line, and text fields grow to show every line.
