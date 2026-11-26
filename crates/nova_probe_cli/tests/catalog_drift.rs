@@ -1109,6 +1109,13 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "system_sos_docked_station",
+        &[
+            "a rescue at a station with a ship docked docks the player at the kept port",
+            "the rescue leaves the docked ship and the player undamaged",
+        ],
+    ),
+    (
         "system_station_buy",
         &[
             "a station holds its hulls for sale at sale spots",
@@ -1421,7 +1428,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 703;
+const SYSTEMS_INVARIANTS: usize = 705;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

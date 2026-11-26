@@ -39,9 +39,9 @@ use nova_scenario::prelude::{OpenWorldSession, StartRoleDesignId, StartingStatio
 use nova_ship::prelude::GameStyles;
 #[cfg(not(target_arch = "wasm32"))]
 use nova_ship::prelude::{
-    outward_berth, shift_chase_cameras, DesignSection, DockedPort, DockedShip,
-    DockingConnectionRequest, DockingSectionMarker, ParkedHullType, ParkedHulls, RescueCallEnded,
-    RescueEndType, ShipDesignSections, ShipSkin,
+    design_envelope, design_reach, outward_berth, shift_chase_cameras, DesignSection, DockedPort,
+    DockedShip, DockingConnectionRequest, DockingSectionMarker, ParkedHullType, ParkedHulls,
+    PlacedSectionCollider, RescueCallEnded, RescueEndType, ShipDesignSections, ShipSkin, BERTH_GAP,
 };
 use nova_world::prelude::{
     sector_id, SectorFault, SectorGenerationInput, SectorGenerator, SectorManifest, WorldGeometry,
@@ -310,10 +310,12 @@ pub fn start_session(
 ///
 /// A start ship that stands clear at no free port is logged as an error and
 /// stays where it spawned, undocked: never berthed into a hull. A rescued
-/// ship gives up, undocked beside the station, when it stands clear at no
-/// free port or is not docked within its frame budget, counted only in
-/// frames the game clock runs: a full or refusing station is a runtime
-/// condition, so it is a notice ([`RescueEndType::NoBerth`]), not an error.
+/// ship that stands clear at no free port, of the station and of every hull
+/// round it, waits where the answer put it, off the station, for a port to
+/// free. It gives up there, undocked, when it is not docked within its frame
+/// budget, counted only in frames the game clock runs: a full or refusing
+/// station is a runtime condition, so it is a notice
+/// ([`RescueEndType::NoBerth`]), not an error.
 /// The answer already took the bill and rebuilt the chain, so that ship is
 /// fixed and docks by itself. A rescued ship jumps to its berth with the
 /// chase camera ([`shift_chase_cameras`]).
@@ -338,7 +340,7 @@ pub(crate) fn berth_at_station(world: &mut World) {
         }
         if let StationBerthType::Rescue { frames_left } = berth.purpose {
             if frames_left == 0 {
-                give_up_rescue_berth(world, ship, &berth.station, "is not docked in time");
+                give_up_rescue_berth(world, ship, &berth.station);
                 continue;
             }
             // TAB and the pause menu stop the game clock; a frozen frame
@@ -375,9 +377,9 @@ pub(crate) fn berth_at_station(world: &mut World) {
         }
         let free = free_ports(world, station);
         let Some((at, turn)) = clear_berth(world, station, &free, ship, &berth) else {
-            if rescue {
-                give_up_rescue_berth(world, ship, &berth.station, "stands clear at no free port");
-            } else {
+            // A rescued ship waits where the answer put it, off the station,
+            // for a port to free; its frame budget ends the wait.
+            if !rescue {
                 error!(
                     "berth_at_station: the player ship stands clear of starting station {} \
                      and its parked hulls at no free port and roll; the ship stays undocked \
@@ -441,10 +443,11 @@ pub(crate) fn point_rigs(world: &mut World, turn: Quat) {
 /// [`RescueEndType::NoBerth`]: the ship stays where it is, beside the
 /// station, and flies on.
 #[cfg(not(target_arch = "wasm32"))]
-fn give_up_rescue_berth(world: &mut World, ship: Entity, station: &GeneratedBodyId, why: &str) {
+fn give_up_rescue_berth(world: &mut World, ship: Entity, station: &GeneratedBodyId) {
     warn!(
-        "berth_at_station: the rescued ship {why} at station {station}; it stays undocked \
-         beside the station, fixed, to dock by itself"
+        "berth_at_station: the rescued ship is not docked in time at station {station}: it \
+         stood clear at no free port, the station did not stand or the dock did not take; it \
+         stays undocked beside the station, fixed, to dock by itself"
     );
     world.entity_mut(ship).remove::<StationBerth>();
     world.write_message(RescueCallEnded {
@@ -482,11 +485,14 @@ fn free_ports(world: &mut World, root: Entity) -> Vec<Entity> {
 }
 
 /// The berth `ship` takes at `station`, as `(position, rotation)` in the
-/// station root's frame: [`outward_berth`] at the station's `free` ports,
-/// clear of the owned hulls docked there ([`parked_envelopes`]), or `None`
-/// when it stands clear at none. A start takes only the port the station
-/// keeps for the player ([`StationKeptPort`]); a station that keeps none
-/// offers every free port. A rescue takes any free port.
+/// station root's frame: [`outward_berth`] at the station's `free` ports, or
+/// `None` when it stands clear at none. A start takes only the port the
+/// station keeps for the player ([`StationKeptPort`]), clear of the owned
+/// hulls docked there ([`parked_envelopes`]); a station that keeps none
+/// offers every free port. A rescue takes the kept port, and with it taken
+/// or blocked any free port, clear of every hull round the station
+/// ([`hull_envelopes_round`]): an AI ship docked at a port beside the berth
+/// fills part of it, and a berth is a teleport.
 ///
 /// # Panics
 ///
@@ -555,36 +561,103 @@ fn clear_berth(
                 .unwrap_or_else(|| panic!("berth_at_station: port {port:?} has no design section"))
         })
         .collect();
-    // A start takes the port the station keeps for the player, which no AI
-    // ship takes. A rescue takes what is free.
-    let kept = match berth.purpose {
-        StationBerthType::Start => world.get::<StationKeptPort>(station).map(|kept| {
-            station_sections
-                .iter()
-                .position(|section| section.id == kept.0)
-                .unwrap_or_else(|| {
-                    panic!(
-                        "berth_at_station: station {} keeps port '{}', which is no section of \
-                         its design",
-                        berth.station, kept.0
-                    )
-                })
-        }),
-        StationBerthType::Rescue { .. } => None,
+    // The port the station keeps for the player, which no AI ship takes.
+    let kept = world.get::<StationKeptPort>(station).map(|kept| {
+        station_sections
+            .iter()
+            .position(|section| section.id == kept.0)
+            .unwrap_or_else(|| {
+                panic!(
+                    "berth_at_station: station {} keeps port '{}', which is no section of its \
+                     design",
+                    berth.station, kept.0
+                )
+            })
+    });
+    // `only` limits the berth to that one port.
+    let at_ports = |only: Option<usize>, obstacles: &[PlacedSectionCollider]| {
+        let taken: Vec<usize> = (0..station_sections.len())
+            .filter(|index| !free.contains(index) || only.is_some_and(|only| only != *index))
+            .collect();
+        outward_berth(
+            station_sections,
+            station_skin,
+            ship_sections,
+            ship_skin,
+            &taken,
+            &ship_taken,
+            obstacles,
+        )
+        .map(|(_, _, at, turn)| (at, turn))
     };
-    let taken: Vec<usize> = (0..station_sections.len())
-        .filter(|index| !free.contains(index) || kept.is_some_and(|kept| kept != *index))
-        .collect();
-    outward_berth(
-        station_sections,
-        station_skin,
-        ship_sections,
-        ship_skin,
-        &taken,
-        &ship_taken,
-        &parked_envelopes(world, station),
-    )
-    .map(|(_, _, at, turn)| (at, turn))
+    match berth.purpose {
+        // A start takes only the kept port.
+        StationBerthType::Start => at_ports(kept, &parked_envelopes(world, station)),
+        // A rescue takes the kept port, and with it taken or blocked any
+        // free port, clear of every hull round the station: the ships
+        // docked at its other ports, not only the owned ones.
+        StationBerthType::Rescue { .. } => {
+            let obstacles = hull_envelopes_round(world, station, ship, ship_sections);
+            kept.and_then(|kept| at_ports(Some(kept), &obstacles))
+                .or_else(|| at_ports(None, &obstacles))
+        }
+    }
+}
+
+/// The reach (engine units, cells) a design's derived skin adds past its
+/// sections' boxes: a plate stands in a cell next to a section, so its
+/// corners stand within a cell's diagonal, under two.
+#[cfg(not(target_arch = "wasm32"))]
+const SKIN_REACH: f32 = 2.0;
+
+/// The envelope ([`design_envelope`]) of every hull but `station` and
+/// `ship` that a berth of `ship` (its live `ship_sections`) at a port of
+/// `station` could reach, in the station root's frame: every root with a
+/// design within the station's, the ship's twice (its port to its root and
+/// its root to its far side) and its own reach ([`design_reach`]), skins
+/// and the berth gap included.
+///
+/// # Panics
+///
+/// When the station has no pose: the caller found it standing.
+#[cfg(not(target_arch = "wasm32"))]
+fn hull_envelopes_round(
+    world: &World,
+    station: Entity,
+    ship: Entity,
+    ship_sections: &[DesignSection],
+) -> Vec<PlacedSectionCollider> {
+    let (Some(station_at), Some(station_turn), Some(station_design)) = (
+        world.get::<Position>(station),
+        world.get::<Rotation>(station),
+        world.get::<ShipDesignSections>(station),
+    ) else {
+        panic!("berth_at_station: station {station:?} has no pose or design sections");
+    };
+    let (station_at, into_station) = (station_at.0, station_turn.0.inverse());
+    let reach = design_reach(&station_design.0)
+        + 2.0 * design_reach(ship_sections)
+        + 3.0 * SKIN_REACH
+        + BERTH_GAP;
+    let Some(mut hulls) =
+        world.try_query::<(Entity, &Position, &Rotation, &ShipDesignSections, &ShipSkin)>()
+    else {
+        return Vec::new();
+    };
+    hulls
+        .iter(world)
+        .filter(|(hull, ..)| *hull != station && *hull != ship)
+        .filter(|(_, at, _, design, _)| {
+            at.0.distance(station_at) <= reach + design_reach(&design.0)
+        })
+        .flat_map(|(_, at, turn, design, &ShipSkin(skin))| {
+            design_envelope(
+                &design.0,
+                skin,
+                (into_station * (at.0 - station_at), into_station * turn.0),
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -698,5 +771,265 @@ mod tests {
             }
         }
         assert_eq!(preview.cells, cells);
+    }
+
+    /// A station fixture with four ports and the real roots `berth_at_station`
+    /// reads: two side by side on its -Z face, so a hull docked at one fills
+    /// the berth of the other, and two apart on its +Z face, the one at +X
+    /// the port it keeps. The -Z pair faces most squarely away from the
+    /// station root, so the outward-first order tries them first.
+    mod rescue_berth {
+        use nova_ship::prelude::{
+            design_envelope, section_colliders_overlap, BaseSectionConfig, DockingSectionConfig,
+            HullSectionConfig, PlacedSectionCollider, SectionCollider, SectionConfig, SectionKind,
+        };
+
+        use super::*;
+
+        /// The station's ports by id, in design order after its core.
+        const PORTS: [&str; 4] = ["near_a", "near_b", "far", "kept"];
+        /// Where the rescued ship waits for its berth, off the station.
+        const SPAWN: Vec3 = Vec3::new(0.0, 0.0, 60.0);
+
+        fn part(id: &str, position: Vec3, rotation: Quat, size: Vec3) -> DesignSection {
+            DesignSection {
+                id: id.to_string(),
+                position,
+                rotation,
+                config: SectionConfig {
+                    base: BaseSectionConfig {
+                        id: id.to_string(),
+                        collider: Some(SectionCollider::Cuboid { size }),
+                        ..default()
+                    },
+                    kind: SectionKind::Hull(HullSectionConfig::default()),
+                },
+            }
+        }
+
+        fn port(id: &str, position: Vec3, rotation: Quat) -> DesignSection {
+            let mut port = part(id, position, rotation, Vec3::ONE);
+            port.config.kind = SectionKind::Docking(DockingSectionConfig::default());
+            port
+        }
+
+        fn station_design() -> Vec<DesignSection> {
+            let back = Quat::from_rotation_y(std::f32::consts::PI);
+            vec![
+                part("core", Vec3::ZERO, Quat::IDENTITY, Vec3::new(7.0, 3.0, 3.0)),
+                port(PORTS[0], Vec3::new(-1.0, 0.0, -2.0), Quat::IDENTITY),
+                port(PORTS[1], Vec3::new(1.0, 0.0, -2.0), Quat::IDENTITY),
+                port(PORTS[2], Vec3::new(-3.0, 0.0, 2.0), back),
+                port(PORTS[3], Vec3::new(3.0, 0.0, 2.0), back),
+            ]
+        }
+
+        /// A port and a 3 by 3 by 3 hull behind it: square across its port
+        /// axis, so no roll takes it out of a neighbour's berth two cells
+        /// over.
+        fn ship_design() -> Vec<DesignSection> {
+            vec![
+                port("dock", Vec3::ZERO, Quat::IDENTITY),
+                part(
+                    "body",
+                    Vec3::new(0.0, 0.0, 2.0),
+                    Quat::IDENTITY,
+                    Vec3::splat(3.0),
+                ),
+            ]
+        }
+
+        /// The pose a ship of [`ship_design`] takes at station port `index`
+        /// alone, in the station's frame, which is the world's.
+        fn berth_pose(index: usize) -> (Vec3, Quat) {
+            let taken: Vec<usize> = (0..station_design().len())
+                .filter(|other| *other != index)
+                .collect();
+            let (_, _, at, turn) = outward_berth(
+                &station_design(),
+                false,
+                &ship_design(),
+                false,
+                &taken,
+                &[],
+                &[],
+            )
+            .unwrap_or_else(|| panic!("the ship stands clear at port {index} alone"));
+            (at, turn)
+        }
+
+        fn station_id() -> GeneratedBodyId {
+            GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "cluster_station", 0)
+        }
+
+        /// A world holding the fixture station, a hull docked at each port in
+        /// `docked` and the rescued ship waiting at [`SPAWN`] with
+        /// `frames_left` frames of berth. Returns the world, the docked hulls
+        /// and the ship.
+        fn rescue_world(docked: &[usize], frames_left: u32) -> (World, Vec<Entity>, Entity) {
+            let mut world = World::new();
+            world.insert_resource(Time::<Virtual>::default());
+            world.init_resource::<Messages<RescueCallEnded>>();
+            let station = world
+                .spawn((
+                    station_id(),
+                    Position(Vec3::ZERO),
+                    Rotation(Quat::IDENTITY),
+                    ShipDesignSections(station_design()),
+                    ShipSkin(false),
+                    StationKeptPort(PORTS[3].to_string()),
+                ))
+                .id();
+            let mut hulls = Vec::new();
+            for (offset, id) in PORTS.iter().enumerate() {
+                let index = offset + 1;
+                let port = world
+                    .spawn((
+                        DockingSectionMarker,
+                        EntityId(id.to_string()),
+                        ChildOf(station),
+                    ))
+                    .id();
+                if docked.contains(&index) {
+                    let (at, turn) = berth_pose(index);
+                    let hull = world
+                        .spawn((
+                            Position(at),
+                            Rotation(turn),
+                            ShipDesignSections(ship_design()),
+                            ShipSkin(false),
+                        ))
+                        .id();
+                    world.entity_mut(port).insert(DockedPort(hull));
+                    hulls.push(hull);
+                }
+            }
+            let ship = world
+                .spawn((
+                    Position(SPAWN),
+                    Rotation(Quat::IDENTITY),
+                    ShipDesignSections(ship_design()),
+                    ShipSkin(false),
+                    StationBerth {
+                        station: station_id(),
+                        purpose: StationBerthType::Rescue { frames_left },
+                    },
+                ))
+                .id();
+            world.spawn((
+                SectionMarker,
+                DockingSectionMarker,
+                EntityId("dock".to_string()),
+                ChildOf(ship),
+            ));
+            world.spawn((SectionMarker, EntityId("body".to_string()), ChildOf(ship)));
+            (world, hulls, ship)
+        }
+
+        /// One frame of berthing in which the game clock runs.
+        fn frame(world: &mut World) {
+            world
+                .resource_mut::<Time<Virtual>>()
+                .advance_by(std::time::Duration::from_millis(16));
+            berth_at_station(world);
+        }
+
+        fn pose(world: &World, body: Entity) -> (Vec3, Quat) {
+            (
+                world.get::<Position>(body).expect("a posed body").0,
+                world.get::<Rotation>(body).expect("a posed body").0,
+            )
+        }
+
+        fn envelope(world: &World, body: Entity) -> Vec<PlacedSectionCollider> {
+            design_envelope(&ship_design(), false, pose(world, body))
+        }
+
+        /// The docked hulls the ship's berth crushes into.
+        fn crushed(world: &World, ship: Entity, hulls: &[Entity]) -> Vec<Entity> {
+            let own = envelope(world, ship);
+            hulls
+                .iter()
+                .copied()
+                .filter(|&hull| {
+                    let other = envelope(world, hull);
+                    own.iter()
+                        .any(|&a| other.iter().any(|&b| section_colliders_overlap(a, b)))
+                })
+                .collect()
+        }
+
+        fn ended(world: &World) -> Vec<RescueEndType> {
+            let messages = world.resource::<Messages<RescueCallEnded>>();
+            let mut cursor = messages.get_cursor();
+            cursor
+                .read(messages)
+                .map(|ended| ended.end.clone())
+                .collect()
+        }
+
+        fn at_port(world: &World, ship: Entity, index: usize) -> bool {
+            let (at, turn) = pose(world, ship);
+            let (want_at, want_turn) = berth_pose(index);
+            at.distance(want_at) < 1e-3 && turn.angle_between(want_turn) < 1e-3
+        }
+
+        /// The owner's report: an SOS answered at a station with a ship
+        /// docked put the rescued hull inside it. A rescue takes the port the
+        /// station keeps for the player, which no AI ship takes, even where
+        /// the outward-first order would try a free port beside the docked
+        /// hull first.
+        #[test]
+        fn a_rescue_berth_takes_the_kept_port_clear_of_a_docked_hull() {
+            let (mut world, hulls, ship) = rescue_world(&[1], 10);
+            frame(&mut world);
+            assert_eq!(crushed(&world, ship, &hulls), Vec::<Entity>::new());
+            assert!(
+                at_port(&world, ship, 4),
+                "the rescued ship berths at the kept port, got {:?}",
+                pose(&world, ship)
+            );
+        }
+
+        /// With the kept port taken, a rescue takes the next free port whose
+        /// berth meets no docked hull, past a free port a docked neighbour
+        /// fills.
+        #[test]
+        fn a_rescue_berth_skips_a_free_port_a_docked_neighbour_fills() {
+            let (mut world, hulls, ship) = rescue_world(&[1, 4], 10);
+            frame(&mut world);
+            assert_eq!(crushed(&world, ship, &hulls), Vec::<Entity>::new());
+            assert!(
+                at_port(&world, ship, 3),
+                "the rescued ship berths at the clear far port, got {:?}",
+                pose(&world, ship)
+            );
+        }
+
+        /// With no free port clear of the docked hulls, the rescued ship
+        /// waits where it stands off the station, its berth counting down,
+        /// and gives up undocked there when the count runs out.
+        #[test]
+        fn a_rescue_berth_with_no_clear_port_waits_off_the_station_then_gives_up() {
+            let (mut world, hulls, ship) = rescue_world(&[1, 3, 4], 2);
+            frame(&mut world);
+            assert_eq!(
+                pose(&world, ship).0,
+                SPAWN,
+                "the ship waits off the station"
+            );
+            assert_eq!(crushed(&world, ship, &hulls), Vec::<Entity>::new());
+            assert_eq!(
+                world.get::<StationBerth>(ship).map(|berth| berth.purpose),
+                Some(StationBerthType::Rescue { frames_left: 1 }),
+                "the berth waits and counts the frame"
+            );
+            assert_eq!(ended(&world), Vec::new(), "the call has not ended");
+            frame(&mut world);
+            frame(&mut world);
+            assert_eq!(pose(&world, ship).0, SPAWN);
+            assert!(world.get::<StationBerth>(ship).is_none());
+            assert_eq!(ended(&world), vec![RescueEndType::NoBerth]);
+        }
     }
 }

@@ -186,8 +186,11 @@ mod answer {
     ///    ([`RescueBill::section_charges_cr`](nova_gameplay::prelude::RescueBill::section_charges_cr));
     /// 3. moves the ship to the station's spawn point at rest, and each fleet
     ///    escort that is not docked to a clear fleet slot round it;
-    /// 4. gives the ship a [`StationBerth`], which docks it. A berth that
-    ///    gives up leaves the ship paid for and fixed beside the station.
+    /// 4. gives the ship a [`StationBerth`], which docks it at the port the
+    ///    station keeps for the player, or with that one taken at a free port
+    ///    clear of every hull docked there, and with none clear waits off the
+    ///    station for one (`berth_at_station`). A berth that gives up leaves
+    ///    the ship paid for and fixed beside the station.
     ///
     /// Runs after the repair jobs and their command flush, so a field
     /// rebuild that ended this frame is a live section here and is neither

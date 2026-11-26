@@ -527,9 +527,13 @@ at no free port is logged as an error and stays undocked where it
 spawned. Both use only the ship's free, working ports: `outward_berth`
 skips the ship ports in `ship_taken` (`DockedPort` or
 `SectionInactiveMarker`). An answered SOS call (`StationBerthType::Rescue`)
-uses the same berth on its live sections; a ship that fits at no free port,
-or a station that does not stand within `RESCUE_BERTH_FRAMES` frames in which
-`Time<Virtual>` advances, ends with `RescueEndType::NoBerth` and leaves the
+uses the same berth on its live sections at the kept port, and with that one
+taken or blocked at any free port, clear of the station and of every hull
+round it (`hull_envelopes_round`): an AI ship docked at a neighbouring port
+fills part of a berth, and the berth is a teleport. A ship that fits at no
+free port waits at the answer's spawn point, off the station, for one to free.
+A rescue not docked within `RESCUE_BERTH_FRAMES` frames in which
+`Time<Virtual>` advances ends with `RescueEndType::NoBerth` and leaves the
 paid, fixed ship beside the station to dock by itself.
 A parked hull is inert: no driver, Neutral, every capability off, not
 lootable, no credits. It carries `ParkedHull(station)` and `ParkedHullType`

@@ -1168,6 +1168,14 @@ name = "system_station_buy"
 path = "examples/systems/system_station_buy.rs"
 required-features = ["debug"]
 
+# An SOS answered by a station with a worker docked: New Game on a pinned
+# seed, the worker docked at a free port, the call from 3 km off. The rescue
+# docks the player at the kept port and damages neither hull.
+[[example]]
+name = "system_sos_docked_station"
+path = "examples/systems/system_sos_docked_station.rs"
+required-features = ["debug"]
+
 # A station's trader with an empty hold docks at its home station in a void
 # and loads the surplus a market in reach buys.
 [[example]]
