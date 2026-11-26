@@ -365,7 +365,7 @@ impl ActiveUiTheme {
     /// One semantic colour at an explicit alpha - the themed replacement for
     /// the retired `theme::PHOSPHOR.with_alpha(0.4)` idiom.
     pub fn color_alpha(&self, color: UiColorType, alpha: f32) -> Color {
-        self.color(color).with_alpha(alpha)
+        self.color(color).with_alpha(css_alpha(alpha))
     }
 
     /// One shared metric.
@@ -682,6 +682,20 @@ fn disabled_issues(theme: &ActiveUiTheme) -> Vec<ThemeIssue> {
 }
 
 /// The resolved palette + metrics one theme resolves its colours against.
+/// Converts an authored alpha to the alpha Bevy UI must draw with.
+///
+/// Theme alphas are CSS coverage: the design page blends in sRGB, and the
+/// game must look like it. Bevy UI blends in linear light, so a 0.05 wash over
+/// near-black draws several times brighter than the page. Passing the alpha
+/// through the sRGB-to-linear curve puts the blended result back on the CSS
+/// value for the dark panels the themes paint on. Opaque and clear stay exact.
+pub fn css_alpha(alpha: f32) -> f32 {
+    if alpha <= 0.0 || alpha >= 1.0 {
+        return alpha;
+    }
+    bevy::color::Srgba::gamma_function(alpha)
+}
+
 struct Ctx<'a> {
     id: &'a str,
     colors: &'a [Color],
@@ -694,7 +708,7 @@ impl Ctx<'_> {
             ColorValue::Variable(color) => self.colors[*color as usize],
             ColorValue::Literal(hex) => parse_hex(self.id, "literal", hex)?,
         };
-        Ok(rgb.with_alpha(color.alpha))
+        Ok(rgb.with_alpha(css_alpha(color.alpha)))
     }
 
     fn fill(&self, fill: &Fill) -> Result<ResolvedFill, ThemeIssue> {

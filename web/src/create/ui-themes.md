@@ -176,7 +176,7 @@ text: (
 | field | meaning |
 |---|---|
 | `value` | `Variable(name)` reads a palette colour by its name, such as `Variable(text_muted)`. `Literal("#rrggbb")` writes a one-off tone. |
-| `alpha` | `0.0` to `1.0`. Omitted means opaque. It REPLACES the source colour's alpha rather than multiplying it, so the same colour at `0.12` reads the same in every theme. |
+| `alpha` | `0.0` to `1.0`. Omitted means opaque. It REPLACES the source colour's alpha rather than multiplying it, so the same colour at `0.12` reads the same in every theme. It is CSS coverage: the game blends it as a web page does, so `rgba(54,255,121,.05)` from a mockup is `alpha: 0.05` here. |
 
 Transparent paint is alpha `0.0`, never a missing colour.
 
@@ -307,7 +307,8 @@ slider_track: Some((
 hardware look does behind its moulded well. The track is one height in every
 theme.
 
-A tag is one word in a chip of one height in every theme:
+A tag is one word, one height in every theme. With both alphas `0.0` it is the
+bare word; with either above `0.0` it is a framed chip, padded off its frame:
 
 ```ron
 badge: Some((

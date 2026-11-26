@@ -12,7 +12,9 @@ use bevy::{
 };
 
 use super::{metrics::MENU_H, UiText};
-use crate::theme::{density, ActiveUiTheme, FieldState, UiColorType, UiMetric, BORDER_W};
+use crate::theme::{
+    css_alpha, density, ActiveUiTheme, FieldState, UiColorType, UiMetric, BORDER_W,
+};
 
 const FONT_SIZE: f32 = 14.0;
 const CHARACTER_WIDTH: f32 = 8.4;
@@ -91,6 +93,9 @@ pub struct TextFieldSpec {
     pub outline_only: bool,
     /// Take ASCII digits only; any other typed character is dropped.
     pub digits: bool,
+    /// A whole amount: digits only, right-aligned, shown grouped by thousands
+    /// (`12,500`). The value stays the bare digits.
+    pub amount: bool,
 }
 
 impl TextFieldSpec {
@@ -103,6 +108,7 @@ impl TextFieldSpec {
             tool: false,
             outline_only: false,
             digits: false,
+            amount: false,
         }
     }
 
@@ -137,6 +143,14 @@ impl TextFieldSpec {
         self.digits = true;
         self
     }
+
+    /// Hold a whole amount: digits only, right-aligned, grouped by thousands
+    /// on screen.
+    pub fn amount(mut self) -> Self {
+        self.digits = true;
+        self.amount = true;
+        self
+    }
 }
 
 /// Marks a themed single-line text entry root.
@@ -149,6 +163,7 @@ pub(super) struct TextFieldConfig {
     max_chars: usize,
     tool: bool,
     digits: bool,
+    amount: bool,
 }
 
 #[derive(Component)]
@@ -175,6 +190,11 @@ pub fn text_field(spec: TextFieldSpec) -> impl Bundle {
         (SIDE_PAD, FONT_SIZE)
     };
     let message = !spec.outline_only;
+    let justify = if spec.amount {
+        Justify::Right
+    } else {
+        Justify::Left
+    };
     (
         TextField,
         TextFieldValue(spec.value),
@@ -183,6 +203,7 @@ pub fn text_field(spec: TextFieldSpec) -> impl Bundle {
             max_chars: spec.max_chars,
             tool: spec.tool,
             digits: spec.digits,
+            amount: spec.amount,
         },
         Button,
         Hovered::default(),
@@ -209,6 +230,7 @@ pub fn text_field(spec: TextFieldSpec) -> impl Bundle {
                     ..default()
                 },
                 TextColor(Color::NONE),
+                TextLayout::new(justify, LineBreak::WordBoundary),
                 // Sized by the box, not by the text: a shrink-only child wrapped
                 // long text a few pixels past the right padding.
                 Node {
@@ -256,24 +278,83 @@ fn character_boundary_after(value: &str, caret: usize) -> usize {
         .map_or(value.len(), |(index, _)| caret + index)
 }
 
-fn caret_for_pointer(
-    value: &str,
-    node: &ComputedNode,
-    transform: &UiGlobalTransform,
-    x: f32,
-    tool: bool,
-) -> usize {
-    let local = transform.try_inverse().map_or(Vec2::ZERO, |inverse| {
-        inverse.transform_point2(Vec2::new(x, 0.0))
-    });
+/// `digits` grouped by thousands: `12500` reads `12,500`.
+pub(super) fn group_thousands(digits: &str) -> String {
+    grouped_with_caret(digits, None)
+}
+
+/// `digits` grouped by thousands, with the caret glyph before byte `caret`.
+fn grouped_with_caret(digits: &str, caret: Option<usize>) -> String {
+    let count = digits.chars().count();
+    let mut shown = String::with_capacity(digits.len() + count / 3 + 1);
+    for (column, (index, digit)) in digits.char_indices().enumerate() {
+        if column > 0 && (count - column).is_multiple_of(3) {
+            shown.push(',');
+        }
+        if caret == Some(index) {
+            shown.push('|');
+        }
+        shown.push(digit);
+    }
+    if caret == Some(digits.len()) {
+        shown.push('|');
+    }
+    shown
+}
+
+/// The byte index into `digits` of the caret that sits before `column` of
+/// its grouped form: a comma is not a place the caret can stop, so a press
+/// on one lands after the digit before it.
+fn caret_for_grouped_column(digits: &str, column: usize) -> usize {
+    let shown_digits = group_thousands(digits)
+        .chars()
+        .take(column)
+        .filter(|c| *c != ',')
+        .count();
+    digits
+        .char_indices()
+        .nth(shown_digits)
+        .map_or(digits.len(), |(index, _)| index)
+}
+
+/// The character column of the shown text a press lands before, from the
+/// press's x in the field's own frame (the centre is 0) and the field's
+/// width. Left-aligned text starts at the left padding; right-aligned text
+/// ends at the right padding, so its columns count back from `shown_chars`.
+fn press_column(local_x: f32, width: f32, tool: bool, shown_chars: usize, right: bool) -> usize {
     let (side_pad, character) = if tool {
         (TOOL_SIDE_PAD, TOOL_CHARACTER_WIDTH)
     } else {
         (SIDE_PAD, CHARACTER_WIDTH)
     };
-    let column = ((local.x + node.size().x * 0.5 - side_pad) / character)
-        .round()
-        .max(0.0) as usize;
+    if right {
+        let from_right = ((width * 0.5 - side_pad - local_x) / character)
+            .round()
+            .max(0.0) as usize;
+        shown_chars.saturating_sub(from_right)
+    } else {
+        ((local_x + width * 0.5 - side_pad) / character)
+            .round()
+            .max(0.0) as usize
+    }
+}
+
+fn caret_for_pointer(
+    value: &str,
+    node: &ComputedNode,
+    transform: &UiGlobalTransform,
+    x: f32,
+    config: &TextFieldConfig,
+) -> usize {
+    let local = transform.try_inverse().map_or(Vec2::ZERO, |inverse| {
+        inverse.transform_point2(Vec2::new(x, 0.0))
+    });
+    if config.amount {
+        let shown = group_thousands(value).chars().count();
+        let column = press_column(local.x, node.size().x, config.tool, shown, true);
+        return caret_for_grouped_column(value, column);
+    }
+    let column = press_column(local.x, node.size().x, config.tool, 0, false);
     value
         .char_indices()
         .map(|(index, _)| index)
@@ -331,13 +412,7 @@ pub(super) fn text_field_on_pointer(
     let Ok((value, config, node, transform)) = q_fields.get(entity) else {
         return;
     };
-    let caret = caret_for_pointer(
-        &value.0,
-        node,
-        transform,
-        press.pointer.position.x,
-        config.tool,
-    );
+    let caret = caret_for_pointer(&value.0, node, transform, press.pointer.position.x, config);
     commands.entity(entity).insert(TextFieldFocused {
         original: value.0.clone(),
         caret,
@@ -532,16 +607,20 @@ pub(super) fn paint_text_fields(
                 continue;
             }
             visibility.set_if_neq(Visibility::Inherited);
-            let mut shown = if value.0.is_empty() && focus.is_none() {
-                color.set_if_neq(TextColor(ink.with_alpha(ink.alpha() * 0.42)));
+            let shown = if value.0.is_empty() && focus.is_none() {
+                color.set_if_neq(TextColor(ink.with_alpha(ink.alpha() * css_alpha(0.42))));
                 config.placeholder.clone()
+            } else if config.amount {
+                color.set_if_neq(TextColor(ink));
+                grouped_with_caret(&value.0, focus.map(|focus| focus.caret))
             } else {
                 color.set_if_neq(TextColor(ink));
-                value.0.clone()
+                let mut shown = value.0.clone();
+                if let Some(focus) = focus {
+                    shown.insert(focus.caret, '|');
+                }
+                shown
             };
-            if let Some(focus) = focus {
-                shown.insert(focus.caret, '|');
-            }
             if text.0 != shown {
                 text.0 = shown;
             }
@@ -618,6 +697,42 @@ mod tests {
             window: Entity::PLACEHOLDER,
         });
         app.update();
+    }
+
+    #[test]
+    fn an_amount_reads_grouped_by_thousands() {
+        assert_eq!(group_thousands(""), "");
+        assert_eq!(group_thousands("1"), "1");
+        assert_eq!(group_thousands("500"), "500");
+        assert_eq!(group_thousands("12500"), "12,500");
+        assert_eq!(group_thousands("80000"), "80,000");
+        assert_eq!(group_thousands("1234567"), "1,234,567");
+    }
+
+    #[test]
+    fn the_amount_caret_sits_between_digits_never_beside_a_comma() {
+        assert_eq!(grouped_with_caret("12500", Some(0)), "|12,500");
+        assert_eq!(grouped_with_caret("12500", Some(2)), "12,|500");
+        assert_eq!(grouped_with_caret("12500", Some(5)), "12,500|");
+        assert_eq!(grouped_with_caret("", Some(0)), "|");
+    }
+
+    /// A press on a right-aligned `12,500` lands before the character under
+    /// it, counted back from the right padding, and a press on the comma
+    /// lands after the `2`.
+    #[test]
+    fn a_press_on_a_right_aligned_amount_lands_under_the_pointer() {
+        let width = 64.0;
+        let right_edge = width * 0.5 - TOOL_SIDE_PAD;
+        let column_at = |columns_from_right: f32| {
+            let x = right_edge - columns_from_right * TOOL_CHARACTER_WIDTH;
+            caret_for_grouped_column("12500", press_column(x, width, true, 6, true))
+        };
+        assert_eq!(column_at(0.0), 5, "the right edge is the end");
+        assert_eq!(column_at(3.0), 2, "before `500`, after the comma");
+        assert_eq!(column_at(4.0), 2, "on the comma: after the `2`");
+        assert_eq!(column_at(5.0), 1, "between `1` and `2`");
+        assert_eq!(column_at(9.0), 0, "left of the text: the start");
     }
 
     #[test]

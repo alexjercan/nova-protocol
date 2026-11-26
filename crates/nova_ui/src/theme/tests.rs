@@ -174,7 +174,7 @@ fn an_omitted_alpha_is_opaque_and_a_written_one_replaces_it() {
     let primary = theme.color(UiColorType::Text);
     assert_eq!(
         theme.separator(),
-        primary.with_alpha(0.25),
+        primary.with_alpha(super::css_alpha(0.25)),
         "the authored alpha replaces the variable's own"
     );
 }

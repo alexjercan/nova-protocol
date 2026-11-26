@@ -102,7 +102,7 @@
                     effect: Some((
                         color: (
                             value: Variable(text),
-                            alpha: 0.22,
+                            alpha: 0.45,
                         ),
                         offset_y: 0.0,
                         blur: 7.0,
@@ -156,7 +156,7 @@
                     effect: Some((
                         color: (
                             value: Variable(text),
-                            alpha: 0.22,
+                            alpha: 0.45,
                         ),
                         offset_y: 0.0,
                         blur: 7.0,
@@ -178,7 +178,7 @@
                     effect: Some((
                         color: (
                             value: Variable(text),
-                            alpha: 0.22,
+                            alpha: 0.45,
                         ),
                         offset_y: 0.0,
                         blur: 7.0,
@@ -215,7 +215,7 @@
                     effect: Some((
                         color: (
                             value: Variable(text),
-                            alpha: 0.22,
+                            alpha: 0.45,
                         ),
                         offset_y: 0.0,
                         blur: 7.0,
@@ -314,7 +314,7 @@
                     effect: Some((
                         color: (
                             value: Variable(text),
-                            alpha: 0.22,
+                            alpha: 0.45,
                         ),
                         offset_y: 0.0,
                         blur: 7.0,
@@ -410,14 +410,7 @@
                         value: Variable(text_inverse),
                         alpha: 1.0,
                     ),
-                    effect: Some((
-                        color: (
-                            value: Variable(text),
-                            alpha: 0.22,
-                        ),
-                        offset_y: 0.0,
-                        blur: 7.0,
-                    )),
+                    effect: None,
                 ),
                 selected_pressed: (
                     fill: Solid((
@@ -824,7 +817,7 @@
                     effect: Some((
                         color: (
                             value: Variable(shadow),
-                            alpha: 0.55,
+                            alpha: 0.77,
                         ),
                         offset_y: 2.0,
                         blur: 8.0,
@@ -872,7 +865,7 @@
                     effect: Some((
                         color: (
                             value: Variable(shadow),
-                            alpha: 0.55,
+                            alpha: 0.77,
                         ),
                         offset_y: 2.0,
                         blur: 8.0,
@@ -954,7 +947,7 @@
                     effect: Some((
                         color: (
                             value: Variable(accent),
-                            alpha: 0.22,
+                            alpha: 0.51,
                         ),
                         offset_y: 0.0,
                         blur: 7.0,
@@ -1008,11 +1001,11 @@
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.15,
+                        alpha: 0.42,
                     ),
                     text: (
                         value: Variable(text),
-                        alpha: 0.35,
+                        alpha: 0.63,
                     ),
                     effect: None,
                 ),
@@ -1060,7 +1053,7 @@
                     effect: Some((
                         color: (
                             value: Variable(nominal),
-                            alpha: 0.22,
+                            alpha: 0.51,
                         ),
                         offset_y: 0.0,
                         blur: 7.0,
@@ -1108,7 +1101,7 @@
                     effect: Some((
                         color: (
                             value: Variable(nominal),
-                            alpha: 0.22,
+                            alpha: 0.51,
                         ),
                         offset_y: 0.0,
                         blur: 7.0,
@@ -1197,7 +1190,7 @@
                     effect: Some((
                         color: (
                             value: Variable(accent),
-                            alpha: 0.22,
+                            alpha: 0.51,
                         ),
                         offset_y: 0.0,
                         blur: 7.0,
@@ -1251,11 +1244,11 @@
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.15,
+                        alpha: 0.42,
                     ),
                     text: (
                         value: Variable(text),
-                        alpha: 0.35,
+                        alpha: 0.63,
                     ),
                     effect: None,
                 ),
@@ -1296,7 +1289,7 @@
                     effect: Some((
                         color: (
                             value: Variable(shadow),
-                            alpha: 0.55,
+                            alpha: 0.77,
                         ),
                         offset_y: 2.0,
                         blur: 8.0,
@@ -1337,7 +1330,7 @@
                     effect: Some((
                         color: (
                             value: Variable(shadow),
-                            alpha: 0.55,
+                            alpha: 0.77,
                         ),
                         offset_y: 2.0,
                         blur: 8.0,
@@ -1419,7 +1412,7 @@
                     effect: Some((
                         color: (
                             value: Variable(accent),
-                            alpha: 0.22,
+                            alpha: 0.51,
                         ),
                         offset_y: 0.0,
                         blur: 7.0,
@@ -1473,11 +1466,11 @@
                     )),
                     border: (
                         value: Variable(danger),
-                        alpha: 0.5,
+                        alpha: 0.74,
                     ),
                     text: (
                         value: Variable(text),
-                        alpha: 0.35,
+                        alpha: 0.63,
                     ),
                     effect: None,
                 ),
@@ -1490,7 +1483,7 @@
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.42,
+                        alpha: 0.68,
                     ),
                     text: (
                         value: Variable(text),
@@ -1501,11 +1494,11 @@
                 hovered: (
                     fill: Solid((
                         value: Variable(highlight),
-                        alpha: 0.04,
+                        alpha: 0.22,
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.6,
+                        alpha: 0.8,
                     ),
                     text: (
                         value: Variable(text),
@@ -1516,11 +1509,11 @@
                 pressed: (
                     fill: Solid((
                         value: Variable(shadow),
-                        alpha: 0.22,
+                        alpha: 0.51,
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.7,
+                        alpha: 0.85,
                     ),
                     text: (
                         value: Variable(text),
@@ -1570,7 +1563,7 @@
                     effect: Some((
                         color: (
                             value: Variable(accent),
-                            alpha: 0.22,
+                            alpha: 0.51,
                         ),
                         offset_y: 0.0,
                         blur: 7.0,
@@ -1624,11 +1617,11 @@
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.15,
+                        alpha: 0.42,
                     ),
                     text: (
                         value: Variable(text),
-                        alpha: 0.35,
+                        alpha: 0.63,
                     ),
                     effect: None,
                 ),
@@ -1671,7 +1664,7 @@
                 effect: Some((
                     color: (
                         value: Variable(shadow),
-                        alpha: 0.55,
+                        alpha: 0.77,
                     ),
                     offset_y: 2.0,
                     blur: 8.0,
@@ -1693,28 +1686,28 @@
                 ),
                 tag: (
                     value: Variable(highlight),
-                    alpha: 0.7,
+                    alpha: 0.85,
                 ),
             )),
             list_row: Some((
                 normal: (
                     fill: Solid((
                         value: Variable(highlight),
-                        alpha: 0.02,
+                        alpha: 0.15,
                     )),
                     border: (
                         value: Variable(highlight),
-                        alpha: 0.05,
+                        alpha: 0.25,
                     ),
                 ),
                 hovered: (
                     fill: Solid((
                         value: Variable(highlight),
-                        alpha: 0.06,
+                        alpha: 0.27,
                     )),
                     border: (
                         value: Variable(highlight),
-                        alpha: 0.1,
+                        alpha: 0.35,
                     ),
                 ),
                 selected: (
@@ -1724,14 +1717,14 @@
                     )),
                     border: (
                         value: Variable(accent),
-                        alpha: 0.5,
+                        alpha: 0.74,
                     ),
                 ),
             )),
             segmented: Some((
                 fill: Solid((
                     value: Variable(shadow),
-                    alpha: 0.4,
+                    alpha: 0.67,
                 )),
                 border: (
                     value: Variable(border),
@@ -1744,7 +1737,7 @@
                 surface: (
                     fill: Solid((
                         value: Variable(shadow),
-                        alpha: 0.55,
+                        alpha: 0.77,
                     )),
                     border: (
                         value: Variable(border),
@@ -1767,11 +1760,11 @@
                 normal: (
                     fill: Solid((
                         value: Variable(text),
-                        alpha: 0.035,
+                        alpha: 0.21,
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.32,
+                        alpha: 0.6,
                     ),
                     text: (
                         value: Variable(text),
@@ -1782,11 +1775,11 @@
                 hovered: (
                     fill: Solid((
                         value: Variable(text),
-                        alpha: 0.035,
+                        alpha: 0.21,
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.65,
+                        alpha: 0.83,
                     ),
                     text: (
                         value: Variable(text),
@@ -1797,7 +1790,7 @@
                 focused: (
                     fill: Solid((
                         value: Variable(text),
-                        alpha: 0.08,
+                        alpha: 0.31,
                     )),
                     border: (
                         value: Variable(accent),
@@ -1812,7 +1805,7 @@
                 error: (
                     fill: Solid((
                         value: Variable(text),
-                        alpha: 0.08,
+                        alpha: 0.31,
                     )),
                     border: (
                         value: Variable(danger),
@@ -1864,7 +1857,7 @@
                 off: (
                     fill: Solid((
                         value: Variable(shadow),
-                        alpha: 0.5,
+                        alpha: 0.74,
                     )),
                     border: (
                         value: Variable(border),
@@ -1879,7 +1872,7 @@
                 on: (
                     fill: Solid((
                         value: Variable(nominal),
-                        alpha: 0.14,
+                        alpha: 0.41,
                     )),
                     border: (
                         value: Variable(nominal),
@@ -1893,13 +1886,13 @@
                 ),
             )),
             badge: Some((
-                border_alpha: 0.4,
-                fill_alpha: 0.06,
+                border_alpha: 0.67,
+                fill_alpha: 0.27,
             )),
             scroll_bar: Some((
                 track: (
                     value: Variable(highlight),
-                    alpha: 0.04,
+                    alpha: 0.22,
                 ),
                 thumb: (
                     value: Variable(surface_lit),
@@ -1923,7 +1916,7 @@
             )),
             separator: Some((
                 value: Variable(text_muted),
-                alpha: 0.5,
+                alpha: 0.74,
             )),
         ),
     )),

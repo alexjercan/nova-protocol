@@ -44,6 +44,11 @@ pub fn base_ui_themes() -> Vec<UiThemeConfig> {
 }
 
 // -- shared shorthand --------------------------------------------------------
+//
+// Every alpha here is CSS coverage: `resolve` passes it through
+// `css_alpha` so the game blends the way the design page does. The phosphor
+// numbers are the page's own. The hardware look has no page; its numbers are
+// the CSS alphas that draw what it drew before the conversion.
 
 fn var(color: C) -> ThemeColor {
     ThemeColor::var(color)
@@ -58,7 +63,7 @@ fn va(color: C, alpha: f32) -> ThemeColor {
 /// approximated by the face gradient instead.
 fn drop_shadow() -> Effect {
     Effect {
-        color: va(C::Shadow, 0.55),
+        color: va(C::Shadow, 0.77),
         offset_y: 2.0,
         blur: 8.0,
     }
@@ -66,9 +71,9 @@ fn drop_shadow() -> Effect {
 
 /// A coloured glow (selected and primary faces). Kept subtle so it reads as a
 /// lit element, not a halo that fights the text.
-fn glow(color: C) -> Effect {
+fn glow(color: C, alpha: f32) -> Effect {
     Effect {
-        color: va(color, 0.22),
+        color: va(color, alpha),
         offset_y: 0.0,
         blur: 7.0,
     }
@@ -202,20 +207,25 @@ pub fn phosphor_theme() -> UiThemeConfig {
                         None,
                     ),
                 ),
-                danger_disabled(),
+                danger_disabled(0.5, 0.35),
             )),
             // A live ghost's frame is near three times the disabled one's
-            // (0.15), so a ghost verb never reads as a dead one.
-            button_ghost: Some(phosphor_button(
-                state(Fill::none(), va(C::Text, 0.42), var(C::Text), None),
-                state(
-                    solid(va(C::Text, 0.06)),
-                    va(C::Text, 0.6),
-                    var(C::Text),
-                    None,
-                ),
-                state(solid(va(C::Text, 0.14)), var(C::Text), var(C::Text), None),
-            )),
+            // (0.15), so a ghost verb never reads as a dead one. A selected
+            // ghost is a segment in its well, and the well frames the choice,
+            // so it casts no glow (the page's `.g-seg span.on`).
+            button_ghost: Some(ButtonRole {
+                selected: phosphor_inverted_unlit(),
+                ..phosphor_button(
+                    state(Fill::none(), va(C::Text, 0.42), var(C::Text), None),
+                    state(
+                        solid(va(C::Text, 0.06)),
+                        va(C::Text, 0.6),
+                        var(C::Text),
+                        None,
+                    ),
+                    state(solid(va(C::Text, 0.14)), var(C::Text), var(C::Text), None),
+                )
+            }),
             panel: Some(SurfacePaint {
                 // A dark screen face under a phosphor glow blooming down from
                 // the top edge (PoC `radial-gradient(ellipse 70% 60% at 50% 0%,
@@ -275,7 +285,7 @@ pub fn phosphor_theme() -> UiThemeConfig {
                 lit: var(C::Text),
                 unlit: va(C::Text, 0.16),
             }),
-            text_field: Some(washed_field()),
+            text_field: Some(washed_field(0.035, 0.32, 0.65, 0.08)),
             checkbox: Some(CheckboxRole {
                 radius: None,
                 off: state(
@@ -327,7 +337,8 @@ pub fn phosphor_theme() -> UiThemeConfig {
 /// that is the look rather than an accident: a selected phosphor control is
 /// solid phosphor with inverted glyphs whatever it does, and a dead one is a
 /// ghost of itself. Writing them once keeps the four variants honest about
-/// where they actually differ.
+/// where they actually differ. The one exception is the ghost's selected
+/// state, which drops the glow (see `phosphor_inverted_unlit`).
 fn phosphor_button(normal: StatePaint, hovered: StatePaint, pressed: StatePaint) -> ButtonRole {
     ButtonRole {
         normal,
@@ -345,8 +356,13 @@ fn phosphor_inverted() -> StatePaint {
         solid(var(C::Text)),
         var(C::Text),
         var(C::TextInverse),
-        Some(glow(C::Text)),
+        Some(glow(C::Text, 0.45)),
     )
+}
+
+/// Selected without the glow: a segment, whose well already frames it.
+fn phosphor_inverted_unlit() -> StatePaint {
+    state(solid(var(C::Text)), var(C::Text), var(C::TextInverse), None)
 }
 
 /// Selected and held: the lit face SINKS (an inverted control is already at
@@ -385,13 +401,13 @@ fn phosphor_primary_button() -> ButtonRole {
 /// The ERROR state carries the focused fill on purpose: a field only becomes
 /// invalid because somebody typed into it, so it is focused in practice, and
 /// giving error the idle wash made a live field flicker darker as it went bad.
-fn washed_field() -> FieldRole {
+fn washed_field(wash: f32, frame: f32, hover_frame: f32, focus_wash: f32) -> FieldRole {
     let ink = C::Text;
     FieldRole {
-        normal: state(solid(va(ink, 0.035)), va(ink, 0.32), var(ink), None),
-        hovered: state(solid(va(ink, 0.035)), va(ink, 0.65), var(ink), None),
-        focused: state(solid(va(ink, 0.08)), var(C::Accent), var(ink), None),
-        error: state(solid(va(ink, 0.08)), var(C::Danger), var(ink), None),
+        normal: state(solid(va(ink, wash)), va(ink, frame), var(ink), None),
+        hovered: state(solid(va(ink, wash)), va(ink, hover_frame), var(ink), None),
+        focused: state(solid(va(ink, focus_wash)), var(C::Accent), var(ink), None),
+        error: state(solid(va(ink, focus_wash)), var(C::Danger), var(ink), None),
     }
 }
 
@@ -510,24 +526,24 @@ pub fn hardware_theme() -> UiThemeConfig {
                         None,
                     ),
                 ),
-                danger_disabled(),
+                danger_disabled(0.74, 0.63),
             )),
             // Ghost stays fill-less by contract, so its press cannot be a
             // bevel: it is a dark wash under a brightening border instead.
-            // Its frame is in the legend's ink at near three times the
-            // disabled frame's alpha: a faint highlight frame read as a dead
-            // verb beside Cancel and Max.
+            // Its frame is in the legend's ink and draws at near three times
+            // the disabled frame's alpha: a faint highlight frame read as a
+            // dead verb beside Cancel and Max.
             button_ghost: Some(hardware_button(
-                state(Fill::none(), va(C::Text, 0.42), var(C::Text), None),
+                state(Fill::none(), va(C::Text, 0.68), var(C::Text), None),
                 state(
-                    solid(va(C::Highlight, 0.04)),
-                    va(C::Text, 0.6),
+                    solid(va(C::Highlight, 0.22)),
+                    va(C::Text, 0.8),
                     var(C::Text),
                     None,
                 ),
                 state(
-                    solid(va(C::Shadow, 0.22)),
-                    va(C::Text, 0.7),
+                    solid(va(C::Shadow, 0.51)),
+                    va(C::Text, 0.85),
                     var(C::Text),
                     None,
                 ),
@@ -551,32 +567,32 @@ pub fn hardware_theme() -> UiThemeConfig {
                 border: var(C::Border),
                 title: var(C::Highlight),
                 rule: var(C::SurfaceLit),
-                tag: va(C::Highlight, 0.7),
+                tag: va(C::Highlight, 0.85),
             }),
             list_row: Some(RowRole {
                 normal: RowPaint {
-                    fill: solid(va(C::Highlight, 0.02)),
-                    border: va(C::Highlight, 0.05),
+                    fill: solid(va(C::Highlight, 0.15)),
+                    border: va(C::Highlight, 0.25),
                 },
                 hovered: RowPaint {
-                    fill: solid(va(C::Highlight, 0.06)),
-                    border: va(C::Highlight, 0.1),
+                    fill: solid(va(C::Highlight, 0.27)),
+                    border: va(C::Highlight, 0.35),
                 },
                 // Selection TINTS amber on this look rather than inverting.
                 selected: RowPaint {
                     fill: solid(var(C::SurfaceRaised)),
-                    border: va(C::Accent, 0.5),
+                    border: va(C::Accent, 0.74),
                 },
             }),
             segmented: Some(SurfacePaint {
-                fill: solid(va(C::Shadow, 0.4)),
+                fill: solid(va(C::Shadow, 0.67)),
                 border: var(C::Border),
                 effect: None,
                 radius: None,
             }),
             slider_track: Some(SliderRole {
                 surface: SurfacePaint {
-                    fill: solid(va(C::Shadow, 0.55)),
+                    fill: solid(va(C::Shadow, 0.77)),
                     border: var(C::Border),
                     effect: None,
                     radius: None,
@@ -587,7 +603,7 @@ pub fn hardware_theme() -> UiThemeConfig {
                 // unlit part.
                 unlit: va(C::Shadow, 0.0),
             }),
-            text_field: Some(washed_field()),
+            text_field: Some(washed_field(0.21, 0.6, 0.83, 0.31)),
             checkbox: Some(CheckboxRole {
                 radius: None,
                 off: state(
@@ -609,28 +625,28 @@ pub fn hardware_theme() -> UiThemeConfig {
                 radius: None,
                 knob_radius: 2.0,
                 off: state(
-                    solid(va(C::Shadow, 0.5)),
+                    solid(va(C::Shadow, 0.74)),
                     var(C::Border),
                     var(C::ControlOff),
                     None,
                 ),
                 on: state(
-                    solid(va(C::Nominal, 0.14)),
+                    solid(va(C::Nominal, 0.41)),
                     var(C::Nominal),
                     var(C::Nominal),
                     None,
                 ),
             }),
             badge: Some(BadgeRole {
-                border_alpha: 0.4,
-                fill_alpha: 0.06,
+                border_alpha: 0.67,
+                fill_alpha: 0.27,
             }),
             scroll_bar: Some(BarRole {
-                track: va(C::Highlight, 0.04),
+                track: va(C::Highlight, 0.22),
                 thumb: var(C::SurfaceLit),
             }),
             key_chip: Some(key_chip()),
-            separator: Some(va(C::TextMuted, 0.5)),
+            separator: Some(va(C::TextMuted, 0.74)),
         },
     }
 }
@@ -643,8 +659,13 @@ fn with_disabled(role: ButtonRole, disabled: StatePaint) -> ButtonRole {
 /// A dead danger control, in both looks: the disabled shape - no fill, no
 /// effect, a dim legend - round a faint DANGER frame, so a refused or failed
 /// choice reads apart from a plain dead one.
-fn danger_disabled() -> StatePaint {
-    state(Fill::none(), va(C::Danger, 0.5), va(C::Text, 0.35), None)
+fn danger_disabled(frame: f32, legend: f32) -> StatePaint {
+    state(
+        Fill::none(),
+        va(C::Danger, frame),
+        va(C::Text, legend),
+        None,
+    )
 }
 
 /// The idle moulded face: a lit top falling to a shaded bottom, standing on its
@@ -679,7 +700,7 @@ fn hardware_button(normal: StatePaint, hovered: StatePaint, pressed: StatePaint)
 /// round a dim legend, so a dead control reads apart from every moulded live
 /// one at a glance. A sunken flat face read as one more dark button.
 fn hardware_disabled() -> StatePaint {
-    state(Fill::none(), va(C::Text, 0.15), va(C::Text, 0.35), None)
+    state(Fill::none(), va(C::Text, 0.42), va(C::Text, 0.63), None)
 }
 
 fn hardware_amber() -> StatePaint {
@@ -687,7 +708,7 @@ fn hardware_amber() -> StatePaint {
         bevel3(C::Accent, C::AccentLight, C::Accent, C::AccentDark),
         var(C::Border),
         var(C::TextInverse),
-        Some(glow(C::Accent)),
+        Some(glow(C::Accent, 0.51)),
     )
 }
 
@@ -709,7 +730,7 @@ fn hardware_primary_button() -> ButtonRole {
             bevel3(C::Nominal, C::NominalLight, C::Nominal, C::NominalDark),
             var(C::Border),
             var(C::TextInverse),
-            Some(glow(C::Nominal)),
+            Some(glow(C::Nominal, 0.51)),
         )
     };
     ButtonRole {

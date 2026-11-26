@@ -157,6 +157,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Management runs an owned station from anywhere: credits In/Out by a step, a Ships table with state, cargo, fee and Repeat, one Production recipe, and Stock with keep targets.
 - Open World lessons for jobs, the role goal, Management, buying, the fleet, stance, SOS, crafting, stripping and docking: a card shows the first time you meet each, and it completes when you use it.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
+- **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.
 
 ### Audio & Visuals
 

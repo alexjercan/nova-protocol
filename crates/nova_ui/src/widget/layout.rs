@@ -28,10 +28,10 @@ use bevy::{
 };
 
 use super::{
-    button, slider_track, text_field, ButtonSpec, TextFieldFocused, TextFieldSpec, TextFieldValue,
-    ThemedBorder, ThemedFill, ThemedRadius, ThemedText, UiText,
+    button, slider_track, text_field, text_field::group_thousands, ButtonSpec, TextFieldFocused,
+    TextFieldSpec, TextFieldValue, ThemedBorder, ThemedFill, ThemedRadius, ThemedText, UiText,
 };
-use crate::theme::{ActiveUiTheme, UiColorType, UiMetric, BORDER_W};
+use crate::theme::{css_alpha, ActiveUiTheme, UiColorType, UiMetric, BORDER_W};
 
 /// The one size scale of the tool surfaces, in logical px at UI scale 1.
 ///
@@ -601,10 +601,10 @@ pub struct ThemedTag {
 #[derive(Component)]
 pub(super) struct TagLabel;
 
-/// A one-word tag: [`TAG_H`] high, [`GAP_S`] side padding, a [`BORDER_W`]
-/// border, the word upper case at [`TEXT_LABEL`]. The theme paints its border
-/// and fill from the `badge` role; a transparent border is the border-less
-/// look, at the same size.
+/// A one-word tag: [`TAG_H`] high, the word upper case at [`TEXT_LABEL`]. The
+/// theme paints its border and fill from the `badge` role. A boxed look gets a
+/// [`BORDER_W`] frame and [`GAP_S`] side padding; a box-less look is the bare
+/// word, as the design page's `.g-tag`, so it lines up with the text beside it.
 pub fn tag(word: &str, tone: UiColorType) -> impl Bundle {
     (
         ThemedTag { tone },
@@ -652,6 +652,7 @@ pub(super) fn reconcile_tags(
         return;
     }
     let paint = theme.badge();
+    let boxed = paint.border_alpha > 0.0 || paint.fill_alpha > 0.0;
     let radius = theme.metric(UiMetric::Radius);
     for (entity, tag, mut node, mut bg, mut border, children) in &mut q {
         if !restyle_all && !dirty.contains(&entity) {
@@ -659,8 +660,12 @@ pub(super) fn reconcile_tags(
         }
         let color = theme.color(tag.tone);
         node.border_radius = BorderRadius::all(px(radius));
-        border.set_all(color.with_alpha(color.alpha() * paint.border_alpha));
-        *bg = color.with_alpha(color.alpha() * paint.fill_alpha).into();
+        node.padding = UiRect::axes(px(if boxed { GAP_S } else { 0.0 }), px(0));
+        node.border = UiRect::all(px(if boxed { BORDER_W } else { 0.0 }));
+        border.set_all(color.with_alpha(color.alpha() * css_alpha(paint.border_alpha)));
+        *bg = color
+            .with_alpha(color.alpha() * css_alpha(paint.fill_alpha))
+            .into();
         for &child in children {
             if let Ok(mut text_color) = q_label.get_mut(child) {
                 *text_color = TextColor(color);
@@ -961,7 +966,7 @@ pub fn amount_row(spec: AmountSpec) -> impl Bundle {
             .with_child((
                 AmountField,
                 Name::new(format!("{name}Field")),
-                text_field(TextFieldSpec::new("1").max_chars(5).tool()),
+                text_field(TextFieldSpec::new("1").max_chars(5).tool().amount()),
             ));
             if top {
                 row.spawn((
@@ -1044,7 +1049,12 @@ pub(super) fn sync_amount_rows(
         (With<AmountField>, Without<AmountSlider>),
     >,
     q_slider: Query<
-        (Entity, Ref<SliderValue>, &SliderRange, Has<InteractionDisabled>),
+        (
+            Entity,
+            Ref<SliderValue>,
+            &SliderRange,
+            Has<InteractionDisabled>,
+        ),
         With<AmountSlider>,
     >,
     mut q_top: Query<(&mut Text, &mut Short), With<AmountTop>>,
@@ -1141,7 +1151,7 @@ pub(super) fn sync_amount_rows(
                 }
             }
             if let Ok((mut top, mut short)) = q_top.get_mut(part) {
-                let text = format!("/ {}", amount.max);
+                let text = format!("/ {}", group_thousands(&amount.max.to_string()));
                 if top.0 != text {
                     top.0 = text;
                 }

@@ -26,7 +26,7 @@ use crate::{
     widget::{
         amount_row, button, chip,
         fixtures::themed_app,
-        metrics::{CONTROL_H, ROW_H},
+        metrics::{CONTROL_H, ROW_H, TAG_H},
         tag, text_field, verb_row, Amount, AmountChanged, AmountField, AmountMax, AmountSlider,
         AmountSpec, AmountTop, ButtonSpec, GateTagOf, RowAlign, Short, TextFieldSpec,
         TextFieldValue, Tooltip, VerbGate,
@@ -178,7 +178,8 @@ fn spawn_fixture(app: &mut App) -> Fixture {
 /// Every control the kit builds is one control high (an amount row's Max is
 /// one row-size verb high), and both shipped themes
 /// lay a block out to the same rects: a theme paints, it never moves a
-/// control.
+/// control. A tag is the one part a theme sizes: a boxed tag pads its word off
+/// its frame, a box-less one is the bare word, so only its height is shared.
 #[test]
 fn every_control_is_one_control_high_in_every_theme() {
     let mut rects = Vec::new();
@@ -222,7 +223,12 @@ fn every_control_is_one_control_high_in_every_theme() {
                 .single(world)
                 .expect("the tagged verb shows one tag")
         };
-        parts.push(("gate tag".to_string(), rect(&app, gate_tag)));
+        let tag_rect = rect(&app, gate_tag);
+        assert!(
+            (tag_rect.height() - TAG_H).abs() < 0.01,
+            "{theme}: the gate tag is {} high",
+            tag_rect.height()
+        );
         rects.push(parts);
     }
     assert_eq!(

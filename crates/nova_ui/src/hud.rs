@@ -31,7 +31,7 @@ pub mod prelude {
 use bevy::{platform::collections::HashSet, prelude::*};
 
 use crate::{
-    theme::{ActiveUiTheme, UiColorType, UiMetric, UiThemeSystems, BORDER_W},
+    theme::{css_alpha, ActiveUiTheme, UiColorType, UiMetric, UiThemeSystems, BORDER_W},
     widget::metrics,
 };
 
@@ -211,7 +211,10 @@ impl ThemedChip {
     /// This chip's `(fill, border)` in `theme`.
     fn paint(self, theme: &ActiveUiTheme) -> (Color, Color) {
         if self.quiet {
-            (CHIP_FILL_QUIET, self.tone.border(theme).with_alpha(0.22))
+            (
+                CHIP_FILL_QUIET,
+                self.tone.border(theme).with_alpha(css_alpha(0.22)),
+            )
         } else {
             (self.tone.fill(), self.tone.border(theme))
         }

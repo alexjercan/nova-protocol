@@ -51,8 +51,8 @@ pub mod prelude {
         },
         registry::{GameUiThemes, SelectedUiTheme, UiThemeDiagnostic, UiThemeSystems},
         resolve::{
-            ActiveUiTheme, ButtonState, FieldState, OnOff, RowState, ThemeButton, ThemeIssue,
-            UiMetric,
+            css_alpha, ActiveUiTheme, ButtonState, FieldState, OnOff, RowState, ThemeButton,
+            ThemeIssue, UiMetric,
         },
     };
 }
@@ -62,9 +62,10 @@ pub use config::{
 };
 pub use registry::{GameUiThemes, SelectedUiTheme, UiThemeDiagnostic, UiThemeSystems};
 pub use resolve::{
-    lint_theme, resolve_theme, ActiveUiTheme, ButtonState, FieldState, OnOff, ResolvedBadge,
-    ResolvedBar, ResolvedCheckbox, ResolvedFill, ResolvedHead, ResolvedRow, ResolvedSlider,
-    ResolvedState, ResolvedSurface, ResolvedToggle, RowState, ThemeButton, ThemeIssue, UiMetric,
+    css_alpha, lint_theme, resolve_theme, ActiveUiTheme, ButtonState, FieldState, OnOff,
+    ResolvedBadge, ResolvedBar, ResolvedCheckbox, ResolvedFill, ResolvedHead, ResolvedRow,
+    ResolvedSlider, ResolvedState, ResolvedSurface, ResolvedToggle, RowState, ThemeButton,
+    ThemeIssue, UiMetric,
 };
 
 /// Placeholder/thumbnail icon size (the wiki `.wiki-child__icon` is 44x44).
