@@ -20,6 +20,8 @@ version 27).
   bought ship joins the fleet the way a hired ship does; Buy never swaps
   the player into it. To fly another ship the player docks with it and
   Switches, or Switches to an owned ship docked at the same station.
+- 2026-11-26, owner: an owned ship has no Sell or Buy in the Inventory
+  tab, only Give.
 - Earlier owner rules still apply: UI implies state with no prose; plain
   labels; theme corners; dense layout, no big buttons.
 
@@ -40,6 +42,10 @@ version 27).
   the player's ship, or docked at the same station. The old ship stays
   owned, docked where it was, on the Ships table. Agent reading (not
   owner-stated): a hired ship is never a Switch target.
+- Inventory with an owned partner (own ship, owned station): Give and
+  Take only, never Sell or Buy; Store and Withdraw fold into Give and
+  Take. Sell and Buy show only with a partner the player does not own.
+  Delivered in slice 4 (Inventory).
 
 ## Delivery
 Slices, in order, from section 8 of the design page:
