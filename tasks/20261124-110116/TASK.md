@@ -1,6 +1,6 @@
 # Station docking ports: free ports for the player
 
-- STATUS: CLOSED
+- STATUS: OPEN
 - PRIORITY: 42
 - TAGS: v0.19.0, stations, docking
 
@@ -480,3 +480,17 @@ Done when is met by station_ports_sandbox and the sweeps. Known limits,
 not tracked: neighbouring ports on a small station are not independent
 of each other; sale spots are not checked against rocks and stand up to
 1.6 km out at advancement 1; escorts for hire coast through corridors.
+
+## Owner change (2026-11-26): independent ports
+- Owner: "dock sections on a station *MUST* allow multiple ships to dock,
+  right now you place 3 next to each other which is bad (this is an
+  example of what I noticed on the starter station) - if needed make
+  stations larger to support multiple dock sections (for example can add
+  more arms to the station)".
+- Rule: every port of a station holds a ship at the same time. A hull of
+  the largest visiting size docked at any port never blocks another
+  port's DOCK corridor. `check` refuses a layout that breaks it; the
+  sweep proves 0 failures. This takes option 1 of "Independent ports"
+  above: stations grow (arms carrying ports) as far as the rule needs.
+- Reopened for this change. The closing note's limit "neighbouring ports
+  on a small station are not independent" is no longer accepted.
