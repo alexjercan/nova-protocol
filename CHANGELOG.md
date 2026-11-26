@@ -50,7 +50,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance holds the worker docked.
 - An owned station's line crafts one station recipe from its hold for free, and its traders sell stock over its keep targets and buy the shortfall. Its frozen workers keep running on the books.
 - Trade at a station you own is free both ways, and its station recipes charge no fee. Before, its hold sold to you at bid.
-- Buying a station hands you its workers on its books and your side. It leaves its civilization: no job board, no merit or offence there. A worker you hired from it is yours.
+- Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, Assign to its runs for one fee, and a hired escort's Repeat and Dismiss.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
 

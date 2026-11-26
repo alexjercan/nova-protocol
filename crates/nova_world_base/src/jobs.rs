@@ -76,11 +76,10 @@ use nova_gameplay::prelude::{
     Allegiance, DerelictShipMarker, Encounters, Fnv32, GameItems, GamePriceTable, Job, JobAccepted,
     JobBoard, JobDone, JobDropped, JobField, JobHull, JobHullFit, JobId, JobMixType, JobOfferRule,
     JobPostings, JobSpawns, JobType, JobWreck, Jobs, NeutralizedMarker, ObjectiveMarkerTarget,
-    OwnedStationMarker, PlayerSpaceshipMarker, RailgunSectionMarker, SectionInactiveMarker,
-    SectionMarker, SeedStream, ShipInventory, ShipInventoryStock, ShipRoleType, ShipSizeType,
-    SlotPosting, SpaceshipRootMarker, StarterBoardMarker, StationMarker, StationServiceType,
-    StationServices, SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker,
-    JOBS_PER_BOARD,
+    PlayerSpaceshipMarker, RailgunSectionMarker, SectionInactiveMarker, SectionMarker, SeedStream,
+    ShipInventory, ShipInventoryStock, ShipRoleType, ShipSizeType, SlotPosting,
+    SpaceshipRootMarker, StarterBoardMarker, StationMarker, StationServiceType, StationServices,
+    SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker, JOBS_PER_BOARD,
 };
 use nova_scenario::prelude::{
     base_scenario_object, spaceship_scenario_object, AIControllerConfig, BaseScenarioObjectConfig,
@@ -269,9 +268,8 @@ impl PlayerHull<'_, '_> {
 /// board posted earlier on the frame counts for the next. A station with a
 /// renewed slot, or with no board on its root yet, after a thaw or a Load,
 /// carries its saved offers as its [`JobBoard`]. A dead
-/// station posts nothing, and neither does a station the player owns: it
-/// left its civilization's boards, so its root loses its [`JobBoard`] and
-/// [`StarterBoardMarker`]. The mix is the session's start role's; a generated
+/// station posts nothing. A station the player owns posts like any other.
+/// The mix is the session's start role's; a generated
 /// scenario that runs with no session, a fixed-seed world no New Game
 /// opened, posts the trade mix. A recovery or a neutralize drawn with no
 /// wreck or no hostile hull left in the field names a target of its own,
@@ -291,7 +289,7 @@ impl PlayerHull<'_, '_> {
 )]
 #[expect(
     clippy::type_complexity,
-    reason = "the station query reads eight facts off a station root"
+    reason = "the station query reads seven facts off a station root"
 )]
 pub fn post_station_boards(
     mut commands: Commands,
@@ -312,7 +310,6 @@ pub fn post_station_boards(
             Has<DerelictShipMarker>,
             Option<&JobBoard>,
             Option<&TraderMarket>,
-            Has<OwnedStationMarker>,
         ),
         With<StationMarker>,
     >,
@@ -391,16 +388,7 @@ pub fn post_station_boards(
     // body a board later in id order takes out on the same frame.
     let mut retired: BTreeSet<GeneratedBodyId> = BTreeSet::new();
     let mut passes = Vec::new();
-    for (entity, id, parent, services, derelict, posted, market, owned) in ordered {
-        if owned {
-            if posted.is_some() {
-                info!("nova_world_base: the owned station '{id}' leaves its civilization's boards");
-                commands
-                    .entity(entity)
-                    .remove::<(JobBoard, StarterBoardMarker)>();
-            }
-            continue;
-        }
+    for (entity, id, parent, services, derelict, posted, market) in ordered {
         if !station_offers(services, derelict, StationServiceType::Jobs) {
             continue;
         }
@@ -1986,8 +1974,8 @@ mod tests {
     };
     use nova_gameplay::{
         prelude::{
-            ItemDesignId, ItemRoleType, JobReward, SupplyRefusalType, ESCORT_LEG_M,
-            ESCORT_RAIDERS_MAX, NEUTRALIZE_LEG_M,
+            ItemDesignId, ItemRoleType, JobReward, OwnedStationMarker, SupplyRefusalType,
+            ESCORT_LEG_M, ESCORT_RAIDERS_MAX, NEUTRALIZE_LEG_M,
         },
         test_support::test_items,
     };
@@ -3909,11 +3897,10 @@ mod tests {
         assert_eq!(standing(&app, &left), 0);
     }
 
-    /// A station the player owns leaves its civilization's boards: its
-    /// posted board and its starter marker come off its root, and no later
-    /// pass posts there again.
+    /// A station that becomes the player's keeps its posted board and its
+    /// starter marker, and a later pass still renews a done slot there.
     #[test]
-    fn an_owned_station_leaves_its_civilization_s_boards() {
+    fn an_owned_station_keeps_its_board_and_renews_it() {
         let mut app = board_app();
         open_session(&mut app, JobMixType::Trade, poster());
         stand_player(&mut app);
@@ -3923,22 +3910,43 @@ mod tests {
             .query_filtered::<Entity, With<StationMarker>>()
             .single(app.world())
             .unwrap();
-        let board = |app: &App| {
-            let body = app.world().entity(station);
-            (
-                body.contains::<JobBoard>(),
-                body.contains::<StarterBoardMarker>(),
-            )
+        let ids = |app: &App| -> Vec<JobId> {
+            slot_offers(app, &poster())
+                .into_iter()
+                .map(|offer| offer.id)
+                .collect()
         };
-        assert_eq!(board(&app), (true, true), "the starting station posts");
+        let posted = ids(&app);
 
         app.world_mut()
             .entity_mut(station)
             .insert(OwnedStationMarker);
         set_clock(&mut app, 1.0);
-        assert_eq!(board(&app), (false, false));
-        set_clock(&mut app, 2_000.0);
-        assert_eq!(board(&app), (false, false), "no renewal posts there");
+        let body = app.world().entity(station);
+        assert!(
+            body.contains::<JobBoard>(),
+            "the owned station keeps its board"
+        );
+        assert!(
+            body.contains::<StarterBoardMarker>(),
+            "and its starter marker"
+        );
+        assert_eq!(ids(&app), posted, "the buy renews no slot");
+
+        let done = slot_offers(&app, &poster())[0].clone();
+        let mut jobs = app.world_mut().resource_mut::<Jobs>();
+        jobs.accept(done.clone());
+        jobs.complete(&done.id);
+        set_clock(&mut app, 2.0);
+        let renewed = done.id.next_posting();
+        assert_eq!(ids(&app)[0], renewed, "a done slot renews there");
+        assert!(
+            app.world()
+                .entity(station)
+                .get::<JobBoard>()
+                .is_some_and(|board| board.0.iter().any(|offer| offer.id == renewed)),
+            "and the root's board carries the renewed offer"
+        );
     }
 
     /// Set the play clock to `now` and run one board pass.

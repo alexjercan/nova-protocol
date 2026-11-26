@@ -368,7 +368,7 @@ scenario places and a derelict are not for sale.
 | what becomes yours | the station leaves its civilization: it takes the Player side, so its guns fire on your foes, and it is named `Owned station`. It admits you whatever your side. Its hold is yours: a trade with it is free on both sides, and a station recipe crafted there pays no fee. Storage withdraw stays free. Its other services still price at ask. Its credits move only by a transfer, see [Owned station books](#owned-station-books) |
 | what stays | the station keeps its stock, credits, services and the hulls it sells. It opens its books with its market's target as its KEEP list |
 | its workers | every worker of the station joins its books with Repeat on, takes your side and leaves its civilization's market. A worker of it you hired stays in your fleet as your own ship, with no fee |
-| its civilization | the station leaves its civilization's job boards: it posts no more jobs, a job handed in there earns its old civilization no merit, and taking it out is no offence |
+| its civilization | a job handed in there earns its old civilization no merit, and taking it out is no offence. Its job board posts, renews and refreshes as any living station's does |
 | the Map | the chart holds it as yours: the chart view shows `OWNED STATION` in the ally colour |
 | sectors and saves | the station stays yours, on your side and under its new name, when its sector retires and thaws, and the world save keeps it so |
 | events | `OnStationBought` and one `OnCreditsChanged` for your ship with `cause: StationBuy`, see [Hold events](../events/#hold-events) |
