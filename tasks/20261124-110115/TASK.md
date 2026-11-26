@@ -182,7 +182,8 @@ a long selection pushes it down the panel.
 ## Interface overhaul (2026-11-26, owner feedback)
 - Reopened. The owner found the panes inconsistent and clunky and asked
   for a design page for a new interface across all pages before more
-  pane work: `DESIGN-ui-overhaul.html` in this folder.
+  pane work: `tasks/20261126-124741/DESIGN-ui-overhaul.html` (moved
+  with the build task 20261126-124741).
 - Owner facts: keep the top tab row; Ships as a full-page table with
   filters and actions; the Ship page shows only the flown ship (the
   Fleet block goes); credits move by slider or typed amount; one
