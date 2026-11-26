@@ -498,19 +498,19 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <div class="g-amt"><span class="g-fld">1</span><span class="of short">/ 0</span><span class="g-meter" data-lit="0"></span><span class="g-btn sm dis">Max</span><span class="g-btn dis">Make</span></div></div>
       </div>
 
-      <div class="kc"><div class="cap">Recipe card, running <span>same card; a Production slot puts the recipe select and Stop in the row under it</span></div>
+      <div class="kc"><div class="cap">Recipe card, running <span>same card; a Production slot puts the recipe select and Stop in the row above it</span></div>
         <div class="g-sec"><div class="g-sh"><span class="t">Recipe</span><span class="n">Slot 1</span><span class="r"><span class="g-st">Running</span></span></div>
+        <div class="g-amt"><span class="g-sel" style="flex:1">Alloy plate</span><span class="g-btn">Stop</span></div>
         <div class="g-rc">
           <div class="g-rf">
-            <div class="side"><span class="lbl">Needs, each</span>
+            <div class="side"><span class="lbl">Needs</span>
               <div class="g-it"><span class="ic c-raw"></span><span class="nm">Iron ore</span><span class="ct">need <b>2</b> have <b class="h">60</b></span></div>
               <div class="g-it"><span class="ic c-raw"></span><span class="nm">Carbon ore</span><span class="ct">need <b>1</b> have <b class="h">20</b></span></div></div>
             <div class="g-arr"><span>4 s</span><span class="ln live"><i style="width:60%"></i></span><span class="sub">of 10 s</span></div>
-            <div class="side"><span class="lbl">Makes, each</span>
+            <div class="side"><span class="lbl">Makes</span>
               <div class="g-it out"><span class="ic c-part"></span><span class="nm">Alloy plate</span><span class="ct">make <b>1</b></span></div></div>
           </div>
-        </div>
-        <div class="g-amt"><span class="g-sel" style="flex:1">Alloy plate</span><span class="g-btn">Stop</span></div></div>
+        </div></div>
       </div>
 
       <div class="kc"><div class="cap">Tags and state chips <span>tag (words), NEW state_chip (pip + word)</span></div>
@@ -1057,25 +1057,25 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
           <div class="g-dh"><span class="name">Torpedo</span><span class="g-tag nav">HOME</span><span class="sub">Slot 2</span><span class="g-st bad">Blocked</span></div>
           <dl class="g-kv"><dt>Station</dt><dd>HOME <span class="u">4.1 km</span></dd><dt>Slot</dt><dd>2 <span class="u">/ 4</span></dd><dt>Made last hour</dt><dd>0</dd></dl>
           <div class="g-sec rule"><div class="g-sh"><span class="t">Recipe</span></div>
+          <div class="g-amt"><span class="g-sel" style="flex:1">Torpedo</span><span class="g-btn">Stop</span></div>
           <div class="g-rc">
             <div class="g-rf">
-              <div class="side"><span class="lbl">Needs, each</span>
+              <div class="side"><span class="lbl">Needs</span>
                 <div class="g-it"><span class="ic c-part"></span><span class="nm">Alloy plate</span><span class="ct">need <b>2</b> have <b class="h">3</b></span></div>
                 <div class="g-it short"><span class="ic c-part"></span><span class="nm">Actuator pack</span><span class="ct">need <b>1</b> have <b class="h">0</b></span></div>
                 <div class="g-it"><span class="ic c-raw"></span><span class="nm">Carbon ore</span><span class="ct">need <b>9</b> have <b class="h">20</b></span></div></div>
-              <div class="g-arr"><span>30 s</span><span class="ln"></span><span class="sub">each</span></div>
-              <div class="side"><span class="lbl">Makes, each</span>
+              <div class="g-arr"><span>30 s</span><span class="ln"></span></div>
+              <div class="side"><span class="lbl">Makes</span>
                 <div class="g-it out"><span class="ic c-amm"></span><span class="nm">Torpedo</span><span class="ct">make <b>1</b></span></div></div>
             </div>
-          <div class="g-amt"><span class="g-sel" style="flex:1">Torpedo</span><span class="g-btn">Stop</span></div></div>
-          </div>
+          </div></div>
           <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
             <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:110px"></colgroup><tbody>
               <tr><td>Station</td><td class="num dim">-</td><td class="act"><span class="g-btn sm">Stations</span></td></tr>
               <tr><td>Stock</td><td class="num">5</td><td class="act"><span class="g-btn sm">Inventory</span></td></tr></tbody></table></div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Production.</b> Every slot of every station you own on one table; Station and State filters sit in the section head. A Blocked row names its missing input in red. An Empty row has Pick recipe. Only bought slots are listed; more slots are bought on the Stations page. The detail panel is the slot's recipe card with the recipe select and Stop in the row under it, then Open in Stations and Inventory. Production takes station stock only and never uses your Craft queue.</span><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Production.</b> Every slot of every station you own on one table; Station and State filters sit in the section head. A Blocked row names its missing input in red. An Empty row has Pick recipe. Only bought slots are listed; more slots are bought on the Stations page. The detail panel is the slot's recipe card with the recipe select and Stop in the row above it, then Open in Stations and Inventory. Production takes station stock only and never uses your Craft queue.</span><button type="button" data-native>1:1</button></figcaption></figure>
   </div>
 </section>
 
@@ -1144,7 +1144,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
     <ol class="decisions">
       <li><span class="q">Tab row and the name of the station page</span><ul class="opts"><li><b>A Map / Ship / Inventory / Jobs / Ships / Stations / Production</b>: plain nouns, one per thing you own or run. Management dies.</li><li><b>B ... / Ships / Management</b>: keeps the owner's earlier name; Management then means stations only, which the word does not say.</li><li><b>C one Management tab with Ships and Stations views</b>: five tabs, but a view switch for the two most used lists.</li></ul><span class="rec"><b>Rec</b>A. The hub keeps the name Stations: it names the list on its left. Seven tabs with no pane title (the title already drops under 1100 px, <code>pane.rs:645</code>); fit at 1280 px is not yet checked in game.</span></li>
       <li><span class="q">Where do trade targets live?</span><ul class="opts"><li><b>A Stations: Inventory with a Target column</b>: one table, but the plain inventory the owner asked for gets a control column again.</li><li><b>B Ships: in a trader's detail, per station</b>: Stations shows plain inventory. Picking any trader shows its station's targets, shared by all its traders, with a "Next run: Sell 20 / Buy 36" column. No ledger change.</li><li><b>C per trader</b>: each trader keeps its own list. Model change in the ledger, save change, and two traders of one station can fight.</li></ul><span class="rec"><b>Rec</b>B. Targets sit where the player sets up the trader; the station's stock reads as stock. A station with no trader shows no targets, and none are needed.</span></li>
-      <li><span class="q">One crafting look</span><ul class="opts"><li><b>A one recipe card</b> for Craft, station Production, Catalogue build cost and Repair. The Catalogue Build look everywhere: Needs (with have), an arrow with time, Makes or Gives. Repair and Craft add one amount row under it: field, slider, Max, and the confirm button at its right end. Production puts the recipe select and Stop in that same row; a slot repeats, so it has no amount.</li><li><b>B two cards</b>: player crafting with counts, station Production as a table.</li></ul><span class="rec"><b>Rec</b>A. A Production slot shows the card in the Production page detail panel; only the verbs around the card differ.</span></li>
+      <li><span class="q">One crafting look</span><ul class="opts"><li><b>A one recipe card</b> for Craft, station Production, Catalogue build cost and Repair. The Catalogue Build look everywhere: Needs (with have), an arrow with time, Makes or Gives. Repair and Craft add one amount row under it: field, slider, Max, and the confirm button at its right end. Production puts the recipe select and Stop in a row above the card; a slot repeats, so it has no amount.</li><li><b>B two cards</b>: player crafting with counts, station Production as a table.</li></ul><span class="rec"><b>Rec</b>A. A Production slot shows the card in the Production page detail panel; only the verbs around the card differ.</span></li>
       <li><span class="q">How do you get to Craft?</span><ul class="opts"><li><b>A Items / Craft switch</b> at the left of the Inventory head.</li><li><b>B a Craft tab</b>: eight tabs.</li><li><b>C keep the button</b>, made bigger.</li></ul><span class="rec"><b>Rec</b>A. Same switch as Map Local / Sectors and Ship Sections / Catalogue.</span></li>
       <li><span class="q">Ship page Fleet block</span><ul class="opts"><li><b>A remove</b>: fleet orders live on the Ships page only.</li><li><b>B keep a read-only fleet count</b> on the Ship page.</li></ul><span class="rec"><b>Rec</b>A, as the owner said. Ship shows the flown ship, nothing else.</span></li>
       <li><span class="q">Ships page selection</span><ul class="opts"><li><b>A one row at a time</b>, all verbs in the detail panel.</li><li><b>B check boxes for bulk</b> Job and Move.</li></ul><span class="rec"><b>Rec</b>A. Bulk later only if fleets grow past about 15 ships.</span></li>
