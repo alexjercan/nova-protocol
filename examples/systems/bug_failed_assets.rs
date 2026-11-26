@@ -413,6 +413,10 @@ fn failed_assets_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin
         })
         .until(frames(2))
         .add()
+        .step("failed_assets: click Next: the seed is drawn")
+        .until(world_seed_drawn())
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
         .click_named(
             "failed_assets: click Next",
             WORLD_NEXT_BUTTON,

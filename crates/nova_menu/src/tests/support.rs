@@ -131,6 +131,8 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     // the pool is a process-global `OnceLock` another thread's fixture may
     // already have set.
     bevy::tasks::IoTaskPool::get_or_init(bevy::tasks::TaskPool::default);
+    // The same for the New Game seed preview, drawn on the worker pool.
+    bevy::tasks::AsyncComputeTaskPool::get_or_init(bevy::tasks::TaskPool::default);
     let mut app = App::new();
     // Before `NovaMenuPlugin`, which adds `SettingsStorePlugin::from_env()`
     // only when nothing else has: this is what keeps the fixture off the

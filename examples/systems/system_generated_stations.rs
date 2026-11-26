@@ -350,6 +350,10 @@ fn station_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameS
         })
         .until(frames(2))
         .add()
+        .step("generated_stations: click Next: the seed is drawn")
+        .until(world_seed_drawn())
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
         .click_named(
             "generated_stations: click Next",
             WORLD_NEXT_BUTTON,

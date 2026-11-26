@@ -16,7 +16,10 @@ use std::collections::BTreeSet;
 
 #[cfg(not(target_arch = "wasm32"))]
 use avian3d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
-use bevy::prelude::*;
+use bevy::{
+    prelude::*,
+    tasks::{AsyncComputeTaskPool, Task},
+};
 use nova_assets::prelude::LoadedSectionPacks;
 #[cfg(not(target_arch = "wasm32"))]
 use nova_events::prelude::{EntityId, GeneratedBodyId};
@@ -41,7 +44,7 @@ use nova_ship::prelude::{
     RescueEndType, ShipDesignSections, ShipSkin,
 };
 use nova_world::prelude::{
-    sector_id, SectorFault, SectorGenerationInput, SectorGenerator, WorldGeometry,
+    sector_id, SectorFault, SectorGenerationInput, SectorGenerator, SectorManifest, WorldGeometry,
 };
 
 use crate::{
@@ -208,33 +211,57 @@ impl StartPreview {
 /// The seed preview of `seed`: the starting station and the generator's
 /// description of the cells round it, the same plan `plan_sector` streams.
 ///
+/// For a worker: New Game runs it on `AsyncComputeTaskPool`, so the menu
+/// keeps its frame while a seed is described. The start is found here, then
+/// each cell is described in a task of its own on that pool, and the cells
+/// are read back in row order, so the preview does not depend on which
+/// worker finished first. Dropping the returned future drops the cell tasks
+/// not yet run, so a superseded seed stops costing workers.
+///
 /// # Errors
 ///
 /// What [`starting_station`] refuses, and whatever the generator refuses one
 /// of the cells for.
-pub fn start_preview(seed: u32, generator: &NovaLayeredWorld) -> Result<StartPreview, SectorFault> {
-    let start = starting_station(seed, generator)?;
+///
+/// # Panics
+///
+/// When `AsyncComputeTaskPool` is not initialized.
+pub async fn start_preview(
+    seed: u32,
+    generator: NovaLayeredWorld,
+) -> Result<StartPreview, SectorFault> {
+    let start = starting_station(seed, &generator)?;
     let centre = start.id.origin;
+    let pool = AsyncComputeTaskPool::get();
+    let described: Vec<(SectorCoord, Task<Result<SectorManifest, SectorFault>>)> =
+        (-START_PREVIEW_REACH..=START_PREVIEW_REACH)
+            .flat_map(|dz| (-START_PREVIEW_REACH..=START_PREVIEW_REACH).map(move |dx| (dx, dz)))
+            .map(|(dx, dz)| {
+                let coord = SectorCoord::new(centre.x + dx, centre.y, centre.z + dz);
+                let generator = generator.clone();
+                let task = pool.spawn(async move {
+                    generator.generate(SectorGenerationInput {
+                        seed,
+                        geometry: WorldGeometry {
+                            sector_edge: OPEN_WORLD_SECTOR_EDGE,
+                        },
+                        coord,
+                    })
+                });
+                (coord, task)
+            })
+            .collect();
     let mut cells = Vec::new();
     let mut stations = Vec::new();
-    for dz in -START_PREVIEW_REACH..=START_PREVIEW_REACH {
-        for dx in -START_PREVIEW_REACH..=START_PREVIEW_REACH {
-            let coord = SectorCoord::new(centre.x + dx, centre.y, centre.z + dz);
-            let manifest = generator.generate(SectorGenerationInput {
-                seed,
-                geometry: WorldGeometry {
-                    sector_edge: OPEN_WORLD_SECTOR_EDGE,
-                },
-                coord,
-            })?;
-            cells.push((coord, manifest.cluster_types));
-            stations.extend(
-                manifest
-                    .stations
-                    .iter()
-                    .map(|station| (coord, station.spawn.derelict)),
-            );
-        }
+    for (coord, task) in described {
+        let manifest = task.await?;
+        cells.push((coord, manifest.cluster_types));
+        stations.extend(
+            manifest
+                .stations
+                .iter()
+                .map(|station| (coord, station.spawn.derelict)),
+        );
     }
     Ok(StartPreview {
         start,
@@ -609,11 +636,17 @@ mod tests {
         );
     }
 
+    /// The seed preview on the worker pool, as New Game runs it.
+    fn preview_on_the_pool(seed: u32) -> Result<StartPreview, SectorFault> {
+        let pool = AsyncComputeTaskPool::get_or_init(bevy::tasks::TaskPool::default);
+        bevy::tasks::block_on(pool.spawn(start_preview(seed, fixture_world())))
+    }
+
     /// The seed preview describes the 5 by 5 cells round the start's cell on
     /// its layer, lists the start's cell among its stations, and is seeded.
     #[test]
     fn the_seed_preview_describes_the_cells_round_the_start_and_places_its_station() {
-        let preview = start_preview(SEED, &fixture_world()).expect("the fixture seed previews");
+        let preview = preview_on_the_pool(SEED).expect("the fixture seed previews");
         let span = (2 * START_PREVIEW_REACH + 1) as usize;
         assert_eq!(preview.cells.len(), span * span);
         let centre = preview.cell();
@@ -631,8 +664,39 @@ mod tests {
             preview.stations
         );
         assert_eq!(
-            start_preview(SEED, &fixture_world()).expect("the preview is seeded"),
+            preview_on_the_pool(SEED).expect("the preview is seeded"),
             preview
         );
+    }
+
+    /// The preview's cells are described on the pool in parallel and read
+    /// back in row order: the start is the one Create's session takes, and
+    /// each cell is the one the generator describes for it alone.
+    #[test]
+    fn the_seed_preview_on_the_pool_matches_the_generator_cell_by_cell() {
+        let preview = preview_on_the_pool(SEED).expect("the fixture seed previews");
+        let generator = fixture_world();
+        assert_eq!(
+            preview.start,
+            starting_station(SEED, &generator).expect("the fixture seed starts")
+        );
+        let centre = preview.cell();
+        let mut cells = Vec::new();
+        for dz in -START_PREVIEW_REACH..=START_PREVIEW_REACH {
+            for dx in -START_PREVIEW_REACH..=START_PREVIEW_REACH {
+                let coord = SectorCoord::new(centre.x + dx, centre.y, centre.z + dz);
+                let manifest = generator
+                    .generate(SectorGenerationInput {
+                        seed: SEED,
+                        geometry: WorldGeometry {
+                            sector_edge: OPEN_WORLD_SECTOR_EDGE,
+                        },
+                        coord,
+                    })
+                    .expect("the fixture cells generate");
+                cells.push((coord, manifest.cluster_types));
+            }
+        }
+        assert_eq!(preview.cells, cells);
     }
 }

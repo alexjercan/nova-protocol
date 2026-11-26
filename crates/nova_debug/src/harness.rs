@@ -137,6 +137,7 @@ use nova_gameplay::{
 use nova_hud::prelude::{HudTier, HudVisibility};
 use nova_input::prelude::{dispatch, InputPhase};
 use nova_interface::{nova_command::prelude::CommandTerminal, prelude::nova_os_openness};
+use nova_menu::prelude::SeedStart;
 use nova_scenario::prelude::{
     NovaEventWorld, ScenarioCameraMarker, ScenarioId, ScenarioLoadGate, ScenarioLoaded,
     ScriptedCameraPose, VariableLiteral,
@@ -145,6 +146,7 @@ use nova_ship::prelude::{
     chase_rotation_through, live_structure_anchor, ChaseCamera, ChaseCameraInput,
     SpaceshipCameraController, SpaceshipCameraInputMarker, WASDCameraController,
 };
+use nova_ui::widget::TextFieldValue;
 
 /// Seconds the [`nova_autopilot()`] preset holds `Loading` before exiting. Must
 /// comfortably outlast asset loading (the loader drives `Loading -> Playing` on
@@ -654,6 +656,25 @@ pub fn scenario_camera_present() -> Arc<Predicate> {
 /// the scenario's own actions have run.
 pub fn scenario_is_built() -> Arc<Predicate> {
     resource_where::<ScenarioLoadGate>(|gate| !gate.is_held())
+}
+
+/// Advance once New Game's world step drew the seed its field holds and
+/// found the seed's start: the frame its Next button goes live.
+///
+/// The seed's chart is drawn on a worker and Next stands greyed until it
+/// lands, so a walk that clicks Next a fixed number of frames after the
+/// modal opens or a seed is typed races the draw. Hold this beat before the
+/// click instead.
+pub fn world_seed_drawn() -> Arc<Predicate> {
+    Arc::new(|world: &World| {
+        world
+            .try_query::<(&TextFieldValue, &SeedStart)>()
+            .is_some_and(|mut fields| {
+                fields.iter(world).any(|(typed, drawn)| {
+                    typed.0.trim().parse::<u32>().ok() == Some(drawn.seed) && drawn.start.is_some()
+                })
+            })
+    })
 }
 
 /// Force the primary window to the capture size and pin it there, so every

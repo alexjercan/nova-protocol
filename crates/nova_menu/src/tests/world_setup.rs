@@ -18,7 +18,9 @@ use super::support::{
 use crate::{
     preview::{MenuChartPreview, MenuHullPreview},
     scenarios::NewGameScenario,
-    world_setup::{parse_world_seed, SeedStart, WorldSeedField, WorldSetupOverlay, WorldsRoot},
+    world_setup::{
+        parse_world_seed, SeedDraw, SeedStart, WorldSeedField, WorldSetupOverlay, WorldsRoot,
+    },
 };
 
 /// A menu app entered the real way, so the menu panel is built and the
@@ -76,6 +78,35 @@ fn type_into(app: &mut App, field: &str, text: &str) {
 
 fn type_seed(app: &mut App, text: &str) {
     type_into(app, "World Seed Field", text);
+}
+
+/// What the seed field holds: the typed seed, what the preview last drew,
+/// and whether a draw is running.
+fn seed_state(app: &mut App) -> (Option<u32>, Option<SeedStart>, bool) {
+    let (typed, drawn, drawing) = app
+        .world_mut()
+        .query_filtered::<(&TextFieldValue, Option<&SeedStart>, Has<SeedDraw>), With<WorldSeedField>>()
+        .single(app.world())
+        .expect("the modal holds one seed field");
+    (parse_world_seed(&typed.0), drawn.cloned(), drawing)
+}
+
+/// The most frames [`settle_draw`] runs. A bound on a hung draw, not a
+/// timing claim: each frame also yields the thread for a millisecond.
+const DRAW_FRAMES: u32 = 20_000;
+
+/// Run frames until the typed seed's chart lands: the draw runs on the
+/// worker pool, so it lands a few frames after the seed is typed.
+fn settle_draw(app: &mut App) {
+    for _ in 0..DRAW_FRAMES {
+        let (typed, drawn, drawing) = seed_state(app);
+        if !drawing && drawn.is_some_and(|drawn| Some(drawn.seed) == typed) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        app.update();
+    }
+    panic!("the typed seed's chart never landed");
 }
 
 fn type_name(app: &mut App, text: &str) {
@@ -157,6 +188,7 @@ fn a_bad_seed_is_refused_inline_and_greys_next_until_it_is_fixed() {
 
     type_seed(&mut app, "7");
     assert!(!app.world().entity(field).contains::<TextFieldError>());
+    settle_draw(&mut app);
     assert!(!app.world().entity(next).contains::<InteractionDisabled>());
 }
 
@@ -170,25 +202,86 @@ fn a_seed_with_no_start_is_refused_inline_and_greys_next() {
     let field = named(&mut app, "World Seed Field");
     let next = named(&mut app, "World Next Button");
     type_seed(&mut app, "7");
+    settle_draw(&mut app);
     assert!(!app.world().entity(next).contains::<InteractionDisabled>());
 
     app.world_mut().entity_mut(field).insert(SeedStart {
         seed: 8,
-        found: false,
+        start: None,
     });
     app.update();
     assert!(
-        !app.world().entity(next).contains::<InteractionDisabled>(),
+        !app.world().entity(field).contains::<TextFieldError>(),
         "a stale result for another seed refuses nothing"
     );
+    settle_draw(&mut app);
+    assert!(!app.world().entity(next).contains::<InteractionDisabled>());
 
     app.world_mut().entity_mut(field).insert(SeedStart {
         seed: 7,
-        found: false,
+        start: None,
     });
     app.update();
     assert!(app.world().entity(field).contains::<TextFieldError>());
     assert!(app.world().entity(next).contains::<InteractionDisabled>());
+}
+
+/// The chart is drawn off the main thread: while the typed seed is drawn,
+/// the field is not refused and Next stands greyed, and Next opens once the
+/// chart lands.
+#[test]
+fn next_waits_greyed_while_the_typed_seed_is_drawn() {
+    let mut app = menu();
+    press(&mut app, "New Game Button");
+    settle_draw(&mut app);
+    let field = named(&mut app, "World Seed Field");
+    let next = named(&mut app, "World Next Button");
+
+    type_seed(&mut app, "7");
+    let (_, _, drawing) = seed_state(&mut app);
+    assert!(drawing, "a new seed starts a draw");
+    assert!(!app.world().entity(field).contains::<TextFieldError>());
+    assert!(app.world().entity(next).contains::<InteractionDisabled>());
+    press(&mut app, "World Next Button");
+    let role_step = named(&mut app, "Role Step");
+    assert_eq!(
+        app.world().get::<Node>(role_step).unwrap().display,
+        Display::None,
+        "a press on Next while the seed is drawn stays on the world step"
+    );
+
+    settle_draw(&mut app);
+    assert!(!app.world().entity(next).contains::<InteractionDisabled>());
+}
+
+/// A newer seed supersedes the draw of an older one: only the latest typed
+/// seed's chart and start land, and the older result never shows after it.
+#[test]
+fn a_newer_seed_drops_the_draw_of_an_older_one() {
+    let mut app = menu();
+    press(&mut app, "New Game Button");
+    settle_draw(&mut app);
+
+    type_seed(&mut app, "7");
+    type_seed(&mut app, "42");
+    settle_draw(&mut app);
+    let (_, drawn, _) = seed_state(&mut app);
+    assert_eq!(drawn.as_ref().map(|drawn| drawn.seed), Some(42));
+    let preview = named(&mut app, "Seed Preview");
+    let chart = app
+        .world()
+        .get::<MenuChartPreview>(preview)
+        .expect("the preview drew")
+        .clone();
+
+    for _ in 0..20 {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        app.update();
+    }
+    let (_, later, drawing) = seed_state(&mut app);
+    assert!(!drawing);
+    assert_eq!(later, drawn, "no older draw lands after the newer one");
+    assert_eq!(app.world().get::<MenuChartPreview>(preview), Some(&chart));
 }
 
 /// Create is the one way into the open world: the typed name becomes the
@@ -203,6 +296,7 @@ fn create_starts_the_declared_new_game_on_the_typed_seed_as_the_selected_role() 
     press(&mut app, "New Game Button");
     type_name(&mut app, "Long Haul");
     type_seed(&mut app, "12345");
+    settle_draw(&mut app);
     press(&mut app, "World Next Button");
     press(
         &mut app,
@@ -248,6 +342,7 @@ fn create_on_the_untouched_name_saves_the_world_as_new_world() {
     let mut app = menu();
     let root = worlds_at(&mut app);
     press(&mut app, "New Game Button");
+    settle_draw(&mut app);
     press(&mut app, "World Next Button");
 
     press(&mut app, "Create World Button");
@@ -278,6 +373,7 @@ fn the_new_game_head_names_the_step_it_is_on() {
     let mut app = menu();
     worlds_at(&mut app);
     press(&mut app, "New Game Button");
+    settle_draw(&mut app);
     let texts = super::support::all_text(&mut app);
     assert!(texts.iter().any(|t| t == "1/2 WORLD"), "{texts:?}");
     assert!(!texts.iter().any(|t| t == "2/2 ROLE"), "{texts:?}");
@@ -299,6 +395,7 @@ fn create_refuses_a_taken_world_name_inline_and_starts_nothing() {
     press(&mut app, "New Game Button");
     type_name(&mut app, "taken");
     type_seed(&mut app, "7");
+    settle_draw(&mut app);
     press(&mut app, "World Next Button");
 
     press(&mut app, "Create World Button");
@@ -354,6 +451,7 @@ fn new_game_previews_the_seed_s_start_and_lists_the_role_s_milestones() {
     let mut app = menu();
     press(&mut app, "New Game Button");
     type_seed(&mut app, "42");
+    settle_draw(&mut app);
     app.update();
 
     let preview = named(&mut app, "Seed Preview");
@@ -376,12 +474,13 @@ fn new_game_previews_the_seed_s_start_and_lists_the_role_s_milestones() {
     assert!(!chart.0.cells.is_empty());
     assert!(chart.0.you.is_some(), "the start sits inside its cell");
     let seed_field = named(&mut app, "World Seed Field");
-    assert_eq!(
-        app.world().get::<SeedStart>(seed_field),
-        Some(&SeedStart {
-            seed: 42,
-            found: true
-        }),
+    let drawn = app
+        .world()
+        .get::<SeedStart>(seed_field)
+        .expect("the field knows what the preview drew");
+    assert_eq!(drawn.seed, 42);
+    assert!(
+        drawn.start.is_some(),
         "the field knows the seed has a start"
     );
 

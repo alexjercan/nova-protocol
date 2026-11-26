@@ -17,6 +17,7 @@
 use bevy::{
     picking::hover::Hovered,
     prelude::*,
+    tasks::{block_on, poll_once, AsyncComputeTaskPool, Task},
     ui::InteractionDisabled,
     ui_widgets::{observe, Activate, Button},
 };
@@ -27,8 +28,8 @@ use nova_gameplay::prelude::*;
 use nova_hud::prelude::{ChartSceneCell, ChartSceneMark, ChartSceneMarkType, ChartSceneView};
 use nova_interface::prelude::{icon_node, InterfaceIcons};
 use nova_scenario::prelude::{
-    resolve_ship_design, GameShipDesigns, GameStartRoles, SectionSource, ShipDesignId,
-    ShipDesignSource, StartRoleDesignId,
+    resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, SectionSource,
+    ShipDesignId, ShipDesignSource, StartRoleDesignId, StartingStation,
 };
 use nova_ship::prelude::{
     DesignSection, GameSections, GameStyles, SectionConfig, SectionKind, ShipStyle,
@@ -50,7 +51,7 @@ use nova_ui::{
 #[cfg(not(target_arch = "wasm32"))]
 use nova_world_base::prelude::{create_world, world_slug, WorldSaveSession};
 use nova_world_base::prelude::{
-    start_preview, start_session, NovaLayeredWorld, START_PREVIEW_REACH,
+    start_preview, NovaLayeredWorld, StartPreview, START_PREVIEW_REACH,
 };
 use rand::Rng as _;
 
@@ -139,19 +140,39 @@ pub(crate) struct WorldSeedField;
 #[derive(Component)]
 pub(crate) struct SeedPreview;
 
-/// Whether the seed the preview last drew has a start, on the seed field.
+/// The start of the seed the preview last drew, on the seed field.
 ///
-/// Written by [`refresh_seed_preview`], which already runs the generator for
-/// the chart; read by [`read_world_setup`], which marks the field invalid and
-/// greys Next for a seed with no start. A value for an older seed than the
-/// one typed is stale and refuses nothing.
+/// Written by [`refresh_seed_preview`] when a draw lands, from the same
+/// generator run as the chart; read by [`read_world_setup`], which marks the
+/// field invalid for a seed with no start and greys Next until the typed
+/// seed has one, and by [`on_create_world`], whose session takes the start.
+/// A value for an older seed than the one typed is stale: it refuses
+/// nothing and starts nothing.
 /// Walks wait on it to know the chart drew the typed seed.
-#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Component, Clone, Debug, PartialEq)]
 pub struct SeedStart {
     /// The seed the preview drew.
     pub seed: u32,
-    /// Whether that seed has a starting station.
-    pub found: bool,
+    /// That seed's starting station, or `None` when it has none.
+    pub start: Option<StartingStation>,
+}
+
+impl SeedStart {
+    /// The start of `seed`, when this value is for `seed` and it has one.
+    fn start_of(&self, seed: Option<u32>) -> Option<&StartingStation> {
+        self.start.as_ref().filter(|_| Some(self.seed) == seed)
+    }
+}
+
+/// The seed the preview is being drawn for, on the seed field, while a
+/// worker describes it. [`refresh_seed_preview`] removes it when the draw
+/// lands or the field no longer holds its seed; removing it drops the task.
+#[derive(Component)]
+pub(crate) struct SeedDraw {
+    /// The seed being drawn.
+    seed: u32,
+    /// The draw: the seed's preview, or why the seed has none.
+    task: Task<Result<StartPreview, String>>,
 }
 
 /// Marker for every New Game button: the menu's, whichever face it wears.
@@ -684,20 +705,25 @@ pub(crate) fn sync_world_setup_tag(
     }
 }
 
-/// Go on to the role step when the typed seed and name are accepted.
+/// Go on to the role step when the typed seed and name are accepted and the
+/// seed's start is drawn.
 ///
-/// Next is greyed while either is refused; the check here stops a press
-/// that lands before [`read_world_setup`] greys it.
+/// Next is greyed while either is refused or the start is being drawn; the
+/// check here stops a press that lands before [`read_world_setup`] greys it.
 pub(crate) fn on_world_next(
     _activate: On<Activate>,
-    seed: Single<&TextFieldValue, With<WorldSeedField>>,
+    seed: Single<(&TextFieldValue, Option<&SeedStart>), With<WorldSeedField>>,
     #[cfg(not(target_arch = "wasm32"))] name: Single<
         &TextFieldValue,
         (With<WorldNameField>, Without<WorldSeedField>),
     >,
     mut nodes: StepNodes,
 ) {
-    if parse_world_seed(&seed.0).is_none() {
+    let (seed, start) = *seed;
+    if start
+        .and_then(|start| start.start_of(parse_world_seed(&seed.0)))
+        .is_none()
+    {
         return;
     }
     #[cfg(not(target_arch = "wasm32"))]
@@ -1021,96 +1047,153 @@ pub(crate) fn refresh_start_role_details(
 /// start is labelled, YOU: the gallery mock also labels the starting station
 /// STN-1, but a chart code is the station's place in the found order, and
 /// sensors may find another station first, so no code is known before play.
-/// Runs when the seed field changes or the preview is new; a seed that is
-/// not a number is the field's refusal and leaves the last chart standing.
-/// Whether the seed has a start goes on the field as [`SeedStart`].
+///
+/// The description takes seconds, so it runs on `AsyncComputeTaskPool` as a
+/// [`SeedDraw`] on the seed field, and the menu keeps its frame. A typed seed
+/// that is neither drawn nor being drawn starts one; a draw for a seed the
+/// field no longer holds is dropped before it is read, so only the latest
+/// seed's chart lands. A seed that is not a number is the field's refusal:
+/// it drops the draw and leaves the last chart standing. The landed result
+/// goes on the field as [`SeedStart`], with the start Create takes.
 pub(crate) fn refresh_seed_preview(
     mut commands: Commands,
-    seeds: Query<(Entity, Ref<TextFieldValue>), With<WorldSeedField>>,
-    previews: Query<(Entity, Has<MenuChartPreview>), With<SeedPreview>>,
+    mut seeds: Query<
+        (
+            Entity,
+            &TextFieldValue,
+            Option<&SeedStart>,
+            Option<&mut SeedDraw>,
+        ),
+        With<WorldSeedField>,
+    >,
+    previews: Query<Entity, With<SeedPreview>>,
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
     consumables: Res<GameConsumables>,
     profiles: Res<GameTradeProfiles>,
 ) {
-    let (Some((seed_field, seed)), Ok((preview, drawn))) = (seeds.iter().next(), previews.single())
+    let (Some((seed_field, typed, drawn, drawing)), Ok(preview)) =
+        (seeds.iter_mut().next(), previews.single())
     else {
         return;
     };
-    if drawn && !seed.is_changed() {
+    let wanted = parse_world_seed(&typed.0);
+    let mut drawing = match drawing {
+        Some(drawing) if Some(drawing.seed) != wanted => {
+            // Dropping the task drops its cell tasks not yet run.
+            commands.entity(seed_field).remove::<SeedDraw>();
+            None
+        }
+        drawing => drawing,
+    };
+    let Some(seed) = wanted else {
+        return;
+    };
+    if let Some(drawing) = drawing.as_deref_mut() {
+        let Some(described) = block_on(poll_once(&mut drawing.task)) else {
+            return;
+        };
+        let (view, start) = seed_chart(seed, described);
+        commands.entity(preview).insert(MenuChartPreview(view));
+        commands
+            .entity(seed_field)
+            .remove::<SeedDraw>()
+            .insert(SeedStart { seed, start });
         return;
     }
-    let Some(seed) = parse_world_seed(&seed.0) else {
+    if drawn.is_some_and(|drawn| drawn.seed == seed) {
         return;
-    };
-    let generator =
-        NovaLayeredWorld::from_loaded(&loaded, &styles, &items, &consumables, &profiles).map_err(
-            |faults| {
-                faults
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join("; ")
-            },
-        );
-    let described = generator
-        .and_then(|generator| start_preview(seed, &generator).map_err(|fault| fault.to_string()));
-    let found = described.is_ok();
-    let view = match described {
-        Ok(described) => ChartSceneView {
-            centre: described.cell(),
-            reach: START_PREVIEW_REACH,
-            cells: described
-                .cells
-                .iter()
-                .map(|(at, clusters)| ChartSceneCell {
-                    at: *at,
-                    clusters: clusters.clone(),
-                })
-                .collect(),
-            marks: described
-                .stations
-                .iter()
-                .map(|(at, dead)| ChartSceneMark {
-                    at: *at,
-                    kind: ChartSceneMarkType::Station {
-                        dead: *dead,
-                        owned: false,
-                        refusing: false,
-                    },
-                    code: String::new(),
-                })
-                .collect(),
-            selected: None,
-            you: Some(described.start_within_cell() * nova_hud::prelude::CHART_CELL),
-        },
-        Err(refusal) => {
-            debug!("seed {seed} has no start: {refusal}");
-            ChartSceneView {
-                centre: SectorCoord::ORIGIN,
-                reach: START_PREVIEW_REACH,
-                cells: Vec::new(),
-                marks: Vec::new(),
-                selected: None,
-                you: None,
-            }
-        }
-    };
-    commands.entity(preview).insert(MenuChartPreview(view));
-    commands
-        .entity(seed_field)
-        .insert(SeedStart { seed, found });
+    }
+    let (loaded, styles, items, consumables, profiles) = (
+        loaded.clone(),
+        styles.clone(),
+        items.clone(),
+        consumables.clone(),
+        profiles.clone(),
+    );
+    let task = AsyncComputeTaskPool::get().spawn(async move {
+        let generator =
+            NovaLayeredWorld::from_loaded(&loaded, &styles, &items, &consumables, &profiles)
+                .map_err(|faults| {
+                    faults
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                })?;
+        start_preview(seed, generator)
+            .await
+            .map_err(|fault| fault.to_string())
+    });
+    commands.entity(seed_field).insert(SeedDraw { seed, task });
 }
 
-/// Refuse a typed name or seed inline, and grey Next while either stands.
+/// The chart a landed draw of `seed` shows, and the start it found: an empty
+/// grid and no start for a seed the generator refused.
+fn seed_chart(
+    seed: u32,
+    described: Result<StartPreview, String>,
+) -> (ChartSceneView, Option<StartingStation>) {
+    match described {
+        Ok(described) => (
+            ChartSceneView {
+                centre: described.cell(),
+                reach: START_PREVIEW_REACH,
+                cells: described
+                    .cells
+                    .iter()
+                    .map(|(at, clusters)| ChartSceneCell {
+                        at: *at,
+                        clusters: clusters.clone(),
+                    })
+                    .collect(),
+                marks: described
+                    .stations
+                    .iter()
+                    .map(|(at, dead)| ChartSceneMark {
+                        at: *at,
+                        kind: ChartSceneMarkType::Station {
+                            dead: *dead,
+                            owned: false,
+                            refusing: false,
+                        },
+                        code: String::new(),
+                    })
+                    .collect(),
+                selected: None,
+                you: Some(described.start_within_cell() * nova_hud::prelude::CHART_CELL),
+            },
+            Some(described.start),
+        ),
+        Err(refusal) => {
+            debug!("seed {seed} has no start: {refusal}");
+            (
+                ChartSceneView {
+                    centre: SectorCoord::ORIGIN,
+                    reach: START_PREVIEW_REACH,
+                    cells: Vec::new(),
+                    marks: Vec::new(),
+                    selected: None,
+                    you: None,
+                },
+                None,
+            )
+        }
+    }
+}
+
+/// Refuse a typed name or seed inline, and grey Next while either stands or
+/// the typed seed's start is still being drawn.
 ///
 /// Reads the fields, not the press: a bad name or seed shows as refused while
 /// it is typed, and Next cannot look like it works on it. A seed is refused
 /// when it does not parse, and when [`SeedStart`] says the preview found no
-/// start for it. A name is checked for its form here; a taken name is refused
-/// by Create itself, which is the one check that cannot go stale. The fields
-/// draw the refusal as their invalid outline only.
+/// start for it. A seed being drawn is not refused; only Next waits on it,
+/// greyed, so the role step always opens on a seed with a start. A name is
+/// checked for its form here; a taken name is refused by Create itself,
+/// which is the one check that cannot go stale. The fields draw the refusal
+/// as their invalid outline only.
 pub(crate) fn read_world_setup(
     mut commands: Commands,
     #[cfg(not(target_arch = "wasm32"))] names: Query<
@@ -1126,7 +1209,10 @@ pub(crate) fn read_world_setup(
     let parsed = parse_world_seed(&seed.0);
     let no_start = start
         .as_ref()
-        .is_some_and(|start| Some(start.seed) == parsed && !start.found);
+        .is_some_and(|start| Some(start.seed) == parsed && start.start.is_none());
+    let drawn = start
+        .as_ref()
+        .is_some_and(|start| start.start_of(parsed).is_some());
     #[cfg_attr(
         target_arch = "wasm32",
         expect(unused_mut, reason = "only the native build adds the name check")
@@ -1168,7 +1254,7 @@ pub(crate) fn read_world_setup(
             }
         }
     }
-    let valid = checks.iter().all(|(_, _, check)| check.is_ok());
+    let valid = drawn && checks.iter().all(|(_, _, check)| check.is_ok());
     for button in &buttons {
         if valid {
             commands.entity(button).remove::<InteractionDisabled>();
@@ -1191,6 +1277,11 @@ pub(crate) fn on_randomize_seed(
 
 /// Start the open world on the typed seed as the selected start role.
 ///
+/// The seed's starting station is the one its preview drew ([`SeedStart`]):
+/// Next opens the role step only once it is drawn, so Create runs no
+/// generator and the menu keeps its frame. A press without a drawn start for
+/// the typed seed is denied and starts nothing.
+///
 /// On the desktop build the world's folder is made first, under the typed
 /// name: a taken name, an invalid one, a missing worlds folder or a folder
 /// that cannot be made is refused under the name field, the modal goes back
@@ -1203,12 +1294,7 @@ pub(crate) fn on_randomize_seed(
 pub(crate) fn on_create_world(
     _activate: On<Activate>,
     mut commands: Commands,
-    field: Single<(Entity, &TextFieldValue), With<WorldSeedField>>,
-    loaded: Res<LoadedSectionPacks>,
-    styles: Res<GameStyles>,
-    items: Res<GameItems>,
-    consumables: Res<GameConsumables>,
-    profiles: Res<GameTradeProfiles>,
+    field: Single<(&TextFieldValue, Option<&SeedStart>), With<WorldSeedField>>,
     #[cfg(not(target_arch = "wasm32"))] name_field: Single<
         (Entity, &TextFieldValue),
         (With<WorldNameField>, Without<WorldSeedField>),
@@ -1222,34 +1308,18 @@ pub(crate) fn on_create_world(
     mut pick: ResMut<NewGameScenario>,
     bank: Option<Res<SoundBank<UiSfx>>>,
 ) {
-    let (seed_entity, seed_field) = *field;
+    let (seed_field, drawn) = *field;
     let Some(seed) = parse_world_seed(&seed_field.0) else {
+        play_menu_deny(&mut commands, bank.as_deref());
+        return;
+    };
+    let Some(start) = drawn.and_then(|drawn| drawn.start_of(Some(seed))).cloned() else {
         play_menu_deny(&mut commands, bank.as_deref());
         return;
     };
     let Some(role) = selection.0.clone() else {
         play_menu_deny(&mut commands, bank.as_deref());
         return;
-    };
-    // The seed's starting station, before anything is created for it: a
-    // seed with no allied station near the origin is refused at the field.
-    let session = match start_session(
-        seed,
-        role.clone(),
-        &loaded,
-        &styles,
-        &items,
-        &consumables,
-        &profiles,
-    ) {
-        Ok(session) => session,
-        Err(refusal) => {
-            commands.entity(seed_entity).insert(TextFieldError(refusal));
-            #[cfg(not(target_arch = "wasm32"))]
-            show_step(&mut nodes, WorldSetupStepType::World);
-            play_menu_deny(&mut commands, bank.as_deref());
-            return;
-        }
     };
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -1275,7 +1345,7 @@ pub(crate) fn on_create_world(
             role.clone(),
         ));
     }
-    commands.insert_resource(session);
+    commands.insert_resource(OpenWorldSession { seed, role, start });
     pick.0 = None;
     *mode = GameMode::NewGame;
     state.set(GameStates::Playing);

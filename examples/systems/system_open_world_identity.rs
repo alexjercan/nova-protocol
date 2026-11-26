@@ -754,6 +754,10 @@ fn identity_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Game
         })
         .until(frames(2))
         .add()
+        .step("identity: click Next: the seed is drawn")
+        .until(world_seed_drawn())
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
         .click_named(
             "identity: click Next",
             WORLD_NEXT_BUTTON,

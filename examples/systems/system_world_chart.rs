@@ -1288,6 +1288,10 @@ mod walk {
             })
             .until(frames(2))
             .add()
+            .step("world chart: click Next: the seed is drawn")
+            .until(world_seed_drawn())
+            .deadline(BEAT_DEADLINE_SECS)
+            .add()
             .click_named(
                 "world chart: click Next",
                 WORLD_NEXT_BUTTON,

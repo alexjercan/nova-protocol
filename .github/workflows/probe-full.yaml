@@ -57,7 +57,7 @@ jobs:
           - shard: boot-ui
             examples: >-
               system_menu_boot system_session_loop system_scenario_picker
-              system_interface system_pause_settings
+              system_interface system_pause_settings system_new_game_live_menu
           - shard: flight
             examples: >-
               system_attitude_hold system_helm_orders system_flight_legs

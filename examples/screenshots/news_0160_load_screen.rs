@@ -429,6 +429,10 @@ fn play_world(
         }))
         .deadline(BEAT_DEADLINE_SECS)
         .add()
+        .step(format!("{name}: the seed is drawn"))
+        .until(world_seed_drawn())
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
         .click_named(
             &format!("{name}: click Next"),
             WORLD_NEXT_BUTTON,

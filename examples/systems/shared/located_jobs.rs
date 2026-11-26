@@ -2359,6 +2359,10 @@ pub fn walk_to_done(kind: LocatedKindType) -> AutopilotPlugin<GameStates> {
         })
         .until(frames(2))
         .add()
+        .step("located jobs: click Next: the seed is drawn")
+        .until(world_seed_drawn())
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
         .click_named(
             "located jobs: click Next",
             WORLD_NEXT_BUTTON,

@@ -1367,6 +1367,10 @@ mod walk {
             })
             .until(frames(2))
             .add()
+            .step("station strip: click Next: the seed is drawn")
+            .until(world_seed_drawn())
+            .deadline(BEAT_DEADLINE_SECS)
+            .add()
             .click_named(
                 "station strip: click Next",
                 WORLD_NEXT_BUTTON,

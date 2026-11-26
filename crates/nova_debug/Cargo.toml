@@ -34,6 +34,8 @@ nova_ui = { path = "../nova_ui" }
 nova_scenario = { path = "../nova_scenario" }
 # The Entities section groups rows by the streamed sector that owns them.
 nova_world = { path = "../nova_world" }
+# `world_seed_drawn` waits on the New Game seed draw before a walk clicks Next.
+nova_menu = { path = "../nova_menu" }
 
 # The screenshot hotkey's Downloads directory, and the only thing that wants it.
 # Both the module and this dependency are compiled out for wasm32, which has no
@@ -42,9 +44,6 @@ nova_world = { path = "../nova_world" }
 dirs = "6"
 
 [dev-dependencies]
-# The cursor proof stands the game's one surface cursor rule beside the debug
-# window. Nothing in the menu depends on this crate.
-nova_menu = { path = "../nova_menu" }
 # The command proofs run the game's dispatcher behind the window's prompt.
 nova_console = { path = "../nova_console" }
 

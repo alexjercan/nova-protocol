@@ -1214,6 +1214,10 @@ mod walk {
             })
             .until(frames(2))
             .add()
+            .step("station round trip: click Next: the seed is drawn")
+            .until(world_seed_drawn())
+            .deadline(BEAT_DEADLINE_SECS)
+            .add()
             .click_named(
                 "station round trip: click Next",
                 WORLD_NEXT_BUTTON,

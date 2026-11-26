@@ -359,6 +359,10 @@ fn open_world_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Ga
         })
         .until(frames(2))
         .add()
+        .step("open_world: click Next: the seed is drawn")
+        .until(world_seed_drawn())
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
         .click_named(
             "open_world: click Next",
             WORLD_NEXT_BUTTON,

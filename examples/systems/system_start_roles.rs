@@ -1086,6 +1086,10 @@ mod walk {
             })
             .until(frames(2))
             .add()
+            .step(label("the seed is drawn"))
+            .until(world_seed_drawn())
+            .deadline(BEAT_SECS)
+            .add()
             .click_named(
                 &label("click Next"),
                 WORLD_NEXT_BUTTON,

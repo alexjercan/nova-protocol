@@ -387,6 +387,10 @@ fn menu_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStat
         .until(shot_written(WORLD_SETUP_SHOT))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
+        .step("go on to the start role: the seed is drawn")
+        .until(world_seed_drawn())
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
         // The name field keeps the name it opens on: Create on it is the
         // player's untouched path.
         .click("go on to the start role", "World Next Button")

@@ -144,7 +144,7 @@ fn seed_start(world: &World) -> Option<SeedStart> {
         .try_query::<(&Name, &SeedStart)>()?
         .iter(world)
         .find(|(node, _)| node.as_str() == SEED_FIELD)
-        .map(|(_, start)| *start)
+        .map(|(_, start)| start.clone())
 }
 
 fn field_value(world: &World, name: &str) -> Option<String> {
@@ -270,11 +270,7 @@ fn wizard_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .add()
         .step("the chart draws the typed seed")
         .until(when(move |world| {
-            seed_start(world)
-                == Some(SeedStart {
-                    seed: WORLD_SEED,
-                    found: true,
-                })
+            seed_start(world).is_some_and(|start| start.seed == WORLD_SEED && start.start.is_some())
         }))
         .deadline(BEAT_DEADLINE_SECS)
         .add()
@@ -318,6 +314,10 @@ fn wizard_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .step("let the right button go")
         .on_enter(release_mouse(MouseButton::Right))
         .until(frames(AFTER_DRAG_FRAMES))
+        .add()
+        .step("click Next: the seed is drawn")
+        .until(world_seed_drawn())
+        .deadline(BEAT_DEADLINE_SECS)
         .add()
         .click_named(
             "click Next",

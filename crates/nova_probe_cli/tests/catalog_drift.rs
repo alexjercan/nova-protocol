@@ -641,6 +641,14 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "system_new_game_live_menu",
+        &[
+            "Next stands greyed while the typed seed is drawn",
+            "the menu is gone once gameplay is up",
+            "the world opens on the seed Create took",
+        ],
+    ),
+    (
         "system_session_loop",
         &[
             "the launch scenario opens once and the menu is reachable",
@@ -1405,7 +1413,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 697;
+const SYSTEMS_INVARIANTS: usize = 700;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

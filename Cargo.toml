@@ -912,6 +912,11 @@ name = "system_menu_boot"
 path = "examples/systems/system_menu_boot.rs"
 
 [[example]]
+name = "system_new_game_live_menu"
+path = "examples/systems/system_new_game_live_menu.rs"
+required-features = ["debug"]
+
+[[example]]
 name = "system_session_loop"
 path = "examples/systems/system_session_loop.rs"
 

@@ -561,6 +561,10 @@ fn world_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
         })
         .until(frames(2))
         .add()
+        .step("click Next: the seed is drawn")
+        .until(world_seed_drawn())
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
         .click_named(
             "click Next",
             WORLD_NEXT_BUTTON,
