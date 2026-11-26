@@ -49,6 +49,19 @@ version 27).
   Take only, never Sell or Buy; Store and Withdraw fold into Give and
   Take. Sell and Buy show only with a partner the player does not own.
   Delivered in slice 4 (Inventory).
+- Owner, 2026-11-26: "the known switch makes no sense you can only see
+  the owned stations + docked one". The Stations list shows the docked
+  station and owned stations only; the Known switch dies. Prices seen
+  has no Stations home; the Map links "Show in Stations" only for a
+  docked or owned station.
+- Owner, 2026-11-26, on Trade targets: "you should be able to "remove"
+  items from that list ... I want to be able to "ignore certain
+  items"". A trader keeps only the items on its station's target list;
+  an item off the list is ignored, never bought or sold. Remove takes
+  an item off; Add item puts it back.
+- Owner, 2026-11-26: the pane top bar is "still broken" after the head
+  row reorder (bf959bc58); fix it against the design head in a real
+  game window.
 
 ## Delivery
 Slices, in order, from section 8 of the design page:
