@@ -1096,6 +1096,11 @@ one event per message on the frame the cell changed. The tracker posts no
 message on the frame a `WorldConfig` is armed, so the cell a New Game, a Load
 or a Retry starts in fires nothing.
 
+`OnInterfaceOpened` is fired by `fire_interface_opened` (`loader/bridges.rs`)
+on the `PauseStates` transition from `Unpaused` to `Interface`, so a return to
+the interface from the command modal and a Load fire nothing. The open world
+completes its held `take_a_job` objective there.
+
 ## Adding new pieces
 
 - Event: event + info structs in `nova_events/src/lib.rs`, an `EventConfig`

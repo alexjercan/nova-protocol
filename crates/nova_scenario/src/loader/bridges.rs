@@ -18,6 +18,11 @@
 //!
 //! The stance event: every site that steps a civilization's table stance
 //! raises [`StanceChanged`], which fires `OnStanceChanged`.
+//!
+//! The interface event: the interface toggle moves [`PauseStates`] from
+//! flight into the interface, and that transition fires `OnInterfaceOpened`.
+//! A state change, not a gameplay event, so it is a transition system rather
+//! than an observer.
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
@@ -34,13 +39,28 @@ pub(super) fn register_bridged_events(app: &mut App) {
     app.add_observer(fire_stance_changed);
 }
 
+/// Register the `OnInterfaceOpened` transition system.
+pub(crate) fn register_interface_opened(app: &mut App) {
+    app.add_systems(
+        OnTransition {
+            exited: PauseStates::Unpaused,
+            entered: PauseStates::Interface,
+        },
+        fire_interface_opened,
+    );
+}
+
+fn fire_interface_opened(mut commands: Commands) {
+    commands.fire::<OnInterfaceOpenedEvent>(OnInterfaceOpenedEventInfo);
+}
+
 /// The payload every job event carries for `job`. `post_key` is the key a
 /// scenario's `PostJob` posted the job under, and empty for a job a board
 /// slot or a visit posted.
 ///
 /// `None` for a job hailed in space, which fires no job event: a scenario's
-/// job handlers speak for station boards (a first-delivery bonus, a
-/// take-a-job objective, a line that sends the player back to the board),
+/// job handlers speak for station boards (a first-delivery bonus, a line
+/// that sends the player back to the board),
 /// and a hail is taken, paid and lost with no station.
 fn job_event_info(job: &Job) -> Option<JobEventInfo> {
     if job.id.is_hail() {

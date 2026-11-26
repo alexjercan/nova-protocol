@@ -349,6 +349,9 @@ scenario_events! {
     /// the sector left). Once per crossing; the sector a New Game or a Load
     /// starts in fires none. Generated worlds only.
     OnSectorEntered => OnSectorEnteredEvent { label: "On Sector Entered", category: World },
+    /// The player opened the interface from flight. Once per open; a return
+    /// to the interface from a modal opened over it and a Load fire none.
+    OnInterfaceOpened => OnInterfaceOpenedEvent { label: "On Interface Opened", category: Mission },
     /// A Ship pane buy at a docked station made the station the player's
     /// (`id` = the buying ship; `station` = the station's scenario id,
     /// `price_cr` = the price). Once per buy.

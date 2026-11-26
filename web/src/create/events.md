@@ -72,6 +72,7 @@ The whole vocabulary at a glance:
 | [`OnGoalStepHandedIn`](#goal-events) | `step`, `reward_cr` | the Jobs pane hands the current goal step in and its reward is paid |
 | [`OnStanceChanged`](#onstancechanged) | `civilization`, `from`, `to` | a civilization's stance toward the player moves; a provocation and a Load fire none |
 | [`OnSectorEntered`](#onsectorentered) | `sector`, `x`, `y`, `z`, `from` | the player crosses into another sector of a generated world; a New Game and a Load fire none |
+| [`OnInterfaceOpened`](#oninterfaceopened) | - | the player opens the interface from flight; a return from a modal over it and a Load fire none |
 
 Entity payload fields are what an `Entity` filter can match: `id` /
 `type_name` name the event's SUBJECT, `other_id` / `other_type_name` its other
@@ -1041,7 +1042,7 @@ A refused accept fires nothing.
 (
     name: OnJobAccepted,
     once: true,
-    actions: [ObjectiveComplete((id: "take_a_job"))],
+    actions: [ObjectiveComplete((id: "first_contract"))],
 ),
 ```
 
@@ -1185,6 +1186,31 @@ fields with [`event.<field>`](../expressions/#event-fields).
 
 Only a generated world has sectors: on a `Void` world the event is a lint
 error.
+
+</details>
+
+## OnInterfaceOpened
+
+Fires once each time the player opens the interface from flight. It carries
+no fields.
+
+```ron
+(
+    name: OnInterfaceOpened,
+    once: true,
+    actions: [ObjectiveComplete((id: "take_a_job"))],
+),
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+Only the step from flight into the interface counts. Coming back to the
+interface from a modal opened over it fires nothing, and neither does a Load.
+
+A `once` handler here is spent in the save, so a Load after the first open
+does not run it again. That is how the open world's held **Take a job** chip
+leaves on the first open and stays gone.
 
 </details>
 

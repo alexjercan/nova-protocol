@@ -799,6 +799,13 @@ path = "examples/systems/system_wreck_lock.rs"
 name = "system_mission_hud"
 path = "examples/systems/system_mission_hud.rs"
 
+# A held objective chip names the interface key past its dwell and leaves
+# with its objective on the first interface open.
+[[example]]
+name = "system_interface_chip"
+path = "examples/systems/system_interface_chip.rs"
+required-features = ["debug"]
+
 [[example]]
 name = "system_ship_audio"
 path = "examples/systems/system_ship_audio.rs"

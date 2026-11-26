@@ -318,6 +318,14 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "system_interface_chip",
+        &[
+            "a fresh start shows the held chip with the interface key",
+            "the first interface open takes the chip and its objective",
+            "closing the interface does not bring the chip back",
+        ],
+    ),
+    (
         "system_ship_audio",
         &[
             "a burst raking a hull collapses to one report per hull",
@@ -1413,7 +1421,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 700;
+const SYSTEMS_INVARIANTS: usize = 703;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

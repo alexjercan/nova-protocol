@@ -223,8 +223,9 @@ impl EventAction<NovaEventWorld> for ObjectiveCompleteActionConfig {
 }
 
 /// Keep one objective's HUD chip up, unread, until the objective leaves: pushes
-/// `id` into the HUD's [`ObjectiveChipHolds`]. Every other chip still fades on
-/// its dwell or when the interface opens.
+/// `id` into the HUD's [`ObjectiveChipHolds`]. The held chip leads with the
+/// interface key in place of the diamond. Every other chip still fades on its
+/// dwell or when the interface opens.
 ///
 /// The hold is not saved, so a scenario that wants it across a Load runs this
 /// from `OnResume` too. That handler runs on every Load, including one after

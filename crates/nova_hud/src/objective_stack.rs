@@ -16,8 +16,10 @@
 //!
 //! A scenario can opt ONE objective out of that read model with the
 //! `ObjectiveChipHold` action: a chip named in [`ObjectiveChipHolds`] stays up,
-//! unread, until its objective leaves. The first-step cue needs it because a
-//! pilot can open the interface, close it again and still not know the step.
+//! unread, until its objective leaves, and leads with the interface key in
+//! place of the diamond. The open world's first-step chip is the one held
+//! chip: it names the key, and its scenario completes the objective on the
+//! first interface open.
 //!
 //! That read model is the owner's call: idle cruise has NO objective cue at
 //! all, on purpose. The
@@ -28,7 +30,8 @@
 //! This REPLACES the top-right status-bar hint: the count-plus-TAB block is
 //! gone from the bcs status bar,
 //! which is back to fps + version. The `TAB` affordance it owned moved here and
-//! rides the stack, leaving with it.
+//! rides the stack, leaving with it. A held chip carries its own key, so a
+//! stack of held chips draws no footer.
 //!
 //! The chip IS the posting: it spawns and pops on the
 //! frame the objective posts, arriving like a chat message. It used to wait
@@ -107,11 +110,12 @@ const CHIP_FONT_PX: f32 = 17.0;
 const TAB_GLYPH_PX: f32 = 18.0;
 const TAB_FONT_PX: f32 = 11.0;
 
+/// The keycap's HEIGHT inside a held chip, where it stands in for the
+/// diamond beside the chip's text.
+const HELD_KEY_PX: f32 = 20.0;
+
 /// The footer word under a stack of ordinary notifications.
-const TAB_LABEL_OBJECTIVES: &str = "OBJECTIVES";
-/// The footer word while a held chip is up. A held chip can name a step no
-/// Interface list carries, so the footer names what the key opens.
-const TAB_LABEL_INTERFACE: &str = "INTERFACE";
+const TAB_LABEL: &str = "OBJECTIVES";
 
 /// Marker for the top-centre stack root; spawned by [`objective_stack_hud`].
 #[derive(Component, Debug, Clone, Reflect)]
@@ -125,6 +129,10 @@ pub struct ObjectiveStackChip(pub String);
 /// The stack's `TAB` footer - one per stack, shown while any chip is.
 #[derive(Component, Debug, Clone, Reflect)]
 struct ObjectiveStackTabMarker;
+
+/// The interface key leading a held chip, in place of the diamond.
+#[derive(Component, Debug, Clone, Reflect)]
+struct ObjectiveStackKeyMarker;
 
 /// The diamond mark leading a chip. Tagged so the breath and the read-fade can
 /// drive its BORDER colour alongside the chip's text.
@@ -206,6 +214,7 @@ impl ObjectiveNotifications {
 }
 
 /// The objective ids whose chips stay up, unread, until the objective leaves.
+/// A held chip leads with the interface key.
 ///
 /// Set by the `ObjectiveChipHold` scenario action, cleared wholesale on
 /// scenario teardown, and never saved: a resumed scenario sets it again from
@@ -481,23 +490,18 @@ fn sync_objective_chips(
     let tab_cap = assets
         .as_deref()
         .and_then(|assets| assets.key_glyphs.get(&key));
-    let label = if notifications
+    let shown = notifications
         .shown
         .iter()
-        .any(|shown| holds.contains(&shown.id))
-    {
-        TAB_LABEL_INTERFACE
-    } else {
-        TAB_LABEL_OBJECTIVES
-    };
+        .map(|shown| (shown.clone(), holds.contains(&shown.id)))
+        .collect();
     commands
         .entity(stack)
         .queue_silenced(rebuild_objective_stack_children(
-            notifications.shown.clone(),
+            shown,
             theme.clone(),
             key,
             tab_cap,
-            label,
         ));
 }
 
@@ -515,11 +519,10 @@ fn sync_objective_chips(
 /// Pinned by `the_rebuild_survives_a_stack_despawned_in_the_same_frame`. This is
 /// the slider track's remedy (`nova_ui::widget::slider`), for the same race.
 fn rebuild_objective_stack_children(
-    shown: Vec<ObjectiveNotification>,
+    shown: Vec<(ObjectiveNotification, bool)>,
     theme: ActiveUiTheme,
     key: String,
     tab_cap: Option<KeyCap>,
-    label: &'static str,
 ) -> impl EntityCommand {
     move |mut entity: EntityWorldMut| {
         entity.despawn_related::<Children>();
@@ -529,12 +532,31 @@ fn rebuild_objective_stack_children(
         entity.insert(Children::spawn(SpawnWith(
             move |stack: &mut RelatedSpawner<ChildOf>| {
                 // Newest on top: the freshest posting is the one to read first.
-                for shown in shown.iter().rev() {
-                    stack.spawn(objective_chip(shown, &theme));
+                for (shown, held) in shown.iter().rev() {
+                    let alpha = shown.alpha();
+                    stack
+                        .spawn(objective_chip(shown, &theme))
+                        .with_children(|chip| {
+                            match (held, tab_cap.as_ref()) {
+                                (true, Some(cap)) => {
+                                    chip.spawn(held_key_cap(cap));
+                                }
+                                (true, None) => {
+                                    chip.spawn(held_key_text(&key, alpha, &theme));
+                                }
+                                (false, _) => {
+                                    chip.spawn(chip_diamond(alpha, &theme));
+                                }
+                            }
+                            chip.spawn(chip_label(&shown.message, alpha, &theme));
+                        });
                 }
-                // One TAB affordance for the whole stack, riding it: it
-                // leaves when the last chip does.
-                stack.spawn(tab_footer(&key, tab_cap, label));
+                // One TAB affordance for the ordinary chips, riding them: it
+                // leaves when the last one does. A held chip names the key
+                // itself.
+                if shown.iter().any(|(_, held)| !held) {
+                    stack.spawn(tab_footer(&key, tab_cap, TAB_LABEL));
+                }
             },
         )));
     }
@@ -551,7 +573,8 @@ fn novaos_key_label(bindings: Option<&InputBindings>, device: InputDeviceType) -
         .unwrap_or_else(|| "Unbound".to_string())
 }
 
-/// One objective chip: the amber demo-2 chip, diamond + the objective text.
+/// One objective chip's amber demo-2 shell. Its children are the lead mark
+/// ([`chip_diamond`], or [`held_key_cap`] on a held chip) and [`chip_label`].
 ///
 /// No `// <range>` suffix (demo 2 mocks one): an [`Objective`] carries no link
 /// to the world entity it is about - `ObjectiveMarkerTarget` has a free-form
@@ -585,37 +608,76 @@ fn objective_chip(shown: &ObjectiveNotification, theme: &ActiveUiTheme) -> impl 
             edge.with_alpha(edge.alpha() * alpha)
         }),
         Pickable::IGNORE,
-        children![
-            (
-                Name::new("ObjectiveStackDiamond"),
-                ObjectiveStackDiamondMarker,
-                Node {
-                    width: Val::Px(DIAMOND_PX),
-                    height: Val::Px(DIAMOND_PX),
-                    border: UiRect::all(Val::Px(DIAMOND_BORDER_PX)),
-                    margin: UiRect::horizontal(Val::Px(DIAMOND_OVERHANG_PX)),
-                    ..default()
-                },
-                UiTransform {
-                    rotation: Rot2::degrees(45.0),
-                    ..default()
-                },
-                BorderColor::all(chip_alpha(alpha, theme)),
-                Pickable::IGNORE,
-            ),
-            (
-                Name::new("ObjectiveStackLabel"),
-                Text::new(shown.message.to_uppercase()),
-                TextFont::from_font_size(CHIP_FONT_PX),
-                UiText,
-                TextLayout {
-                    linebreak: LineBreak::WordBoundary,
-                    ..default()
-                },
-                TextColor(chip_alpha(alpha, theme)),
-                Pickable::IGNORE,
-            ),
-        ],
+    )
+}
+
+/// The diamond that leads an ordinary chip.
+fn chip_diamond(alpha: f32, theme: &ActiveUiTheme) -> impl Bundle {
+    (
+        Name::new("ObjectiveStackDiamond"),
+        ObjectiveStackDiamondMarker,
+        Node {
+            width: Val::Px(DIAMOND_PX),
+            height: Val::Px(DIAMOND_PX),
+            border: UiRect::all(Val::Px(DIAMOND_BORDER_PX)),
+            margin: UiRect::horizontal(Val::Px(DIAMOND_OVERHANG_PX)),
+            ..default()
+        },
+        UiTransform {
+            rotation: Rot2::degrees(45.0),
+            ..default()
+        },
+        BorderColor::all(chip_alpha(alpha, theme)),
+        Pickable::IGNORE,
+    )
+}
+
+/// The interface key that leads a held chip: the dock's keycap picture.
+fn held_key_cap(cap: &KeyCap) -> impl Bundle {
+    (
+        Name::new("ObjectiveStackKey"),
+        ObjectiveStackKeyMarker,
+        cap.node(HELD_KEY_PX),
+        Pickable::IGNORE,
+    )
+}
+
+/// The interface key's NAME in the chip's text paint, for a key the pack
+/// draws no cap for (the rule `key_glyphs` states for every consumer). Text,
+/// so the breath drives it with the label.
+fn held_key_text(key: &str, alpha: f32, theme: &ActiveUiTheme) -> impl Bundle {
+    (
+        Name::new("ObjectiveStackKey"),
+        ObjectiveStackKeyMarker,
+        Text::new(key.to_string()),
+        TextFont::from_font_size(CHIP_FONT_PX),
+        UiText,
+        TextColor(chip_alpha(alpha, theme)),
+        Pickable::IGNORE,
+    )
+}
+
+/// The chip's text: the objective's message in capitals.
+fn chip_label(message: &str, alpha: f32, theme: &ActiveUiTheme) -> impl Bundle {
+    (
+        Name::new("ObjectiveStackLabel"),
+        Text::new(message.to_uppercase()),
+        TextFont::from_font_size(CHIP_FONT_PX),
+        UiText,
+        TextLayout {
+            linebreak: LineBreak::WordBoundary,
+            ..default()
+        },
+        TextColor(chip_alpha(alpha, theme)),
+        // A shrinkable label beside the keycap measured two lines tall at one
+        // line wide (85x41 px in `system_interface_chip`), so the text sat on
+        // the chip's top edge. A message past the chip's width cap now runs
+        // over the chip instead of wrapping.
+        Node {
+            flex_shrink: 0.0,
+            ..default()
+        },
+        Pickable::IGNORE,
     )
 }
 
@@ -948,6 +1010,42 @@ mod tests {
             .iter(app.world())
             .map(|chip| (**chip).clone())
             .collect()
+    }
+
+    fn node_names(app: &mut App) -> Vec<String> {
+        app.world_mut()
+            .query::<&Name>()
+            .iter(app.world())
+            .map(|name| name.as_str().to_string())
+            .collect()
+    }
+
+    /// A held chip names the interface key itself, in place of the diamond,
+    /// and outlasts its dwell. The footer stays for the ordinary chips only.
+    #[test]
+    fn a_held_chip_leads_with_the_key_and_drops_the_footer() {
+        let mut app = stack_app();
+        app.world_mut()
+            .resource_mut::<ObjectiveChipHolds>()
+            .hold("take_a_job");
+        post(&mut app, "take_a_job", "Take a job");
+        app.update();
+        advance(&mut app, OBJECTIVE_DWELL_SECS + OBJECTIVE_FADE_SECS);
+
+        let names = node_names(&mut app);
+        assert_eq!(chip_ids(&mut app), vec!["take_a_job".to_string()]);
+        assert!(names.iter().any(|name| name == "ObjectiveStackKey"));
+        assert!(!names.iter().any(|name| name == "ObjectiveStackDiamond"));
+        assert!(
+            !names.iter().any(|name| name == "ObjectiveStackTab"),
+            "a held chip carries its key, so no footer repeats it"
+        );
+
+        post(&mut app, "salvage", "Salvage the wreck");
+        app.update();
+        let names = node_names(&mut app);
+        assert!(names.iter().any(|name| name == "ObjectiveStackDiamond"));
+        assert!(names.iter().any(|name| name == "ObjectiveStackTab"));
     }
 
     /// A posting puts the objective's own TEXT on screen - not a count, which

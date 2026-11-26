@@ -18,7 +18,7 @@ never panics a scenario). All 62 at a glance:
 | [`ObjectiveMarkerDetach`](#objectivemarkerdetach) | [mission](#mission-story) | remove that marker |
 | [`NarrativeCue`](#narrativecue) | [mission](#mission-story) | speak one line into the comms stack |
 | [`HudReadout`](#hudreadout) | [mission](#mission-story) | bind a live HUD readout to a scenario variable |
-| [`ObjectiveChipHold`](#objectivechiphold) | [mission](#mission-story) | keep one objective's HUD chip up until the objective leaves |
+| [`ObjectiveChipHold`](#objectivechiphold) | [mission](#mission-story) | keep one objective's HUD chip up, led by the interface key, until the objective leaves |
 | [`HintEmphasisSet`](#hintemphasisset) | [mission](#mission-story) | pulse one keybind-dock chip gold |
 | [`HintEmphasisClear`](#hintemphasisclear) | [mission](#mission-story) | drop the gold emphasis on one chip |
 | [`PlaySound`](#playsound) | [sound](#sound) | play one authored cue, heard in the cockpit |
@@ -478,8 +478,9 @@ the banner. Cleared at teardown.
 
 ### ObjectiveChipHold
 
-Keep one objective's HUD chip up until the objective leaves - how a scenario
-holds a first-step cue on screen past its usual reading time.
+Keep one objective's HUD chip up, led by the interface key, until the
+objective leaves - how a scenario holds a first-step cue on screen past its
+usual reading time.
 
 ```ron
 ObjectiveChipHold((id: "take_a_job")),
@@ -496,8 +497,10 @@ Every objective chip is normally read after its 12 second dwell, or when the
 player opens the interface. A held chip stays up and unread past both, and
 leaves only with its objective, so the matching
 [`ObjectiveComplete`](#objectivecomplete) removes it. Every other chip is
-unaffected. While a held chip is up the stack footer reads the interface key
-plus INTERFACE, not OBJECTIVES.
+unaffected. A held chip shows the interface key in place of the diamond, and
+the stack's key-plus-OBJECTIVES footer is drawn only under the other chips.
+The open world completes its held objective from
+[`OnInterfaceOpened`](../events/#oninterfaceopened).
 
 Post the `Objective` FIRST. The hold does nothing when no objective with that
 id is active, and it does not wait for one to appear.

@@ -54,19 +54,19 @@ pub mod prelude {
         OnDefeatedEventInfo, OnDestroyedEvent, OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent,
         OnEnterEventInfo, OnEscortBoughtEvent, OnEscortHiredEvent, OnExitEvent, OnExitEventInfo,
         OnGoalStepDoneEvent, OnGoalStepHandedInEvent, OnGotoCompleteEvent, OnGotoCompleteEventInfo,
-        OnJettisonedEvent, OnJobAcceptedEvent, OnJobDoneEvent, OnJobDroppedEvent,
-        OnJobHandedInEvent, OnMinedEvent, OnNeutralizedEvent, OnNeutralizedEventInfo,
-        OnOrbitEndEvent, OnOrbitLapEvent, OnOrbitStableEvent, OnOrbitStartEvent,
-        OnOrbitUnstableEvent, OnPickedUpEvent, OnRebuiltEvent, OnRepairedEvent, OnResumeEvent,
-        OnResumeEventInfo, OnSectorEnteredEvent, OnShipBoughtEvent, OnShipOrderCanceledEvent,
-        OnShipOrderCanceledEventInfo, OnShipOrderCompleteEvent, OnShipOrderCompleteEventInfo,
-        OnShipOrderFailedEvent, OnShipOrderFailedEventInfo, OnShipOrderInterruptedEvent,
-        OnShipOrderInterruptedEventInfo, OnShipOrderResumedEvent, OnShipOrderResumedEventInfo,
-        OnStanceChangedEvent, OnStartEvent, OnStartEventInfo, OnStationBoughtEvent,
-        OnStopCompleteEvent, OnStopCompleteEventInfo, OnStoredEvent, OnStrippedEvent,
-        OnSwappedEvent, OnTimerEndEvent, OnTimerEndEventInfo, OnTradedEvent, OnTravelLockEndEvent,
-        OnTravelLockStartEvent, OnUndockedEvent, OnUpdateEvent, OnUpdateEventInfo,
-        OnWithdrawnEvent, OrbitEventInfo, RebuiltEventInfo, RepairedEventInfo,
+        OnInterfaceOpenedEvent, OnInterfaceOpenedEventInfo, OnJettisonedEvent, OnJobAcceptedEvent,
+        OnJobDoneEvent, OnJobDroppedEvent, OnJobHandedInEvent, OnMinedEvent, OnNeutralizedEvent,
+        OnNeutralizedEventInfo, OnOrbitEndEvent, OnOrbitLapEvent, OnOrbitStableEvent,
+        OnOrbitStartEvent, OnOrbitUnstableEvent, OnPickedUpEvent, OnRebuiltEvent, OnRepairedEvent,
+        OnResumeEvent, OnResumeEventInfo, OnSectorEnteredEvent, OnShipBoughtEvent,
+        OnShipOrderCanceledEvent, OnShipOrderCanceledEventInfo, OnShipOrderCompleteEvent,
+        OnShipOrderCompleteEventInfo, OnShipOrderFailedEvent, OnShipOrderFailedEventInfo,
+        OnShipOrderInterruptedEvent, OnShipOrderInterruptedEventInfo, OnShipOrderResumedEvent,
+        OnShipOrderResumedEventInfo, OnStanceChangedEvent, OnStartEvent, OnStartEventInfo,
+        OnStationBoughtEvent, OnStopCompleteEvent, OnStopCompleteEventInfo, OnStoredEvent,
+        OnStrippedEvent, OnSwappedEvent, OnTimerEndEvent, OnTimerEndEventInfo, OnTradedEvent,
+        OnTravelLockEndEvent, OnTravelLockStartEvent, OnUndockedEvent, OnUpdateEvent,
+        OnUpdateEventInfo, OnWithdrawnEvent, OrbitEventInfo, RebuiltEventInfo, RepairedEventInfo,
         ScenarioAddressableMarker, SectorEnteredEventInfo, ShipBoughtEventInfo, ShipOrderKind,
         StanceChangedEventInfo, StationBoughtEventInfo, StorageEventInfo, StrippedEventInfo,
         SwappedEventInfo, TradedEventInfo, ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME,
@@ -1726,6 +1726,21 @@ impl SectorEnteredEventInfo {
         }
     }
 }
+
+/// The player opened the interface from flight (`oninterfaceopened`).
+///
+/// One event per change from flight into the interface. A return to the
+/// interface from a modal opened over it is not an open and fires nothing,
+/// and neither does a Load.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("oninterfaceopened")]
+#[event_info(OnInterfaceOpenedEventInfo)]
+pub struct OnInterfaceOpenedEvent;
+
+/// Payload for [`OnInterfaceOpenedEvent`] - empty (an open carries no
+/// operands).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct OnInterfaceOpenedEventInfo;
 
 /// A scenario action refused to run at run time and changed nothing
 /// (`onactionrefused`).

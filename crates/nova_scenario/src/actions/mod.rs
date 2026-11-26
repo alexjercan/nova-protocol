@@ -238,7 +238,8 @@ registry::scenario_actions! {
         effect: Bookkeeping,
         inspect: Reflect,
     },
-    /// Keep one objective's HUD chip up until the objective leaves.
+    /// Keep one objective's HUD chip up, led by the interface key, until the
+    /// objective leaves.
     ObjectiveChipHold(ObjectiveChipHoldActionConfig) {
         label: "Objective Chip Hold",
         category: Mission,

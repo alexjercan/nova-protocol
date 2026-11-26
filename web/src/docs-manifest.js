@@ -887,6 +887,7 @@ const CREATE_PAGES = [
             "OnJobDropped",
             "OnStanceChanged",
             "OnSectorEntered",
+            "OnInterfaceOpened",
             "Dispatch order",
         ],
     },

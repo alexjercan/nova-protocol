@@ -8,12 +8,13 @@
 //!
 //! The player starts docked at the session's starting station, the allied
 //! station nearest the seed's origin, which `SpawnStartRole` reads from the
-//! session. A fresh world posts one objective, [`TAKE_A_JOB_OBJECTIVE`], so
-//! the HUD names the first step and the interface key; the player's first
-//! accepted job completes it. It is a cue, not a gate: nothing waits on it.
-//! A Load restores it through the saved scenario state, so only `OnStart`
-//! posts it. Its chip is held until then, and the hold is not saved, so both
-//! openings set it; on a Load after the accept there is nothing left to hold.
+//! session. A fresh world posts one objective, [`TAKE_A_JOB_OBJECTIVE`], and
+//! holds its chip, so the HUD shows the interface key beside the step until
+//! the player's first interface open completes it. It is a cue, not a gate:
+//! nothing waits on it. A Load restores it through the saved scenario state,
+//! so only `OnStart` posts it, and a save taken after the open carries
+//! neither the objective nor its spent `once` handler. The hold is not saved,
+//! so both openings set it; on a Load after the open there is nothing to hold.
 //! Station control speaks three times, once each per world: when the first
 //! job's work is done it sends the player back to the poster, on the first
 //! hand-in it pays [`FIRST_DELIVERY_BONUS_CR`] over the reward, and when the
@@ -37,6 +38,7 @@ use crate::{
 const PLAYER_ID: &str = "player";
 
 /// The first-step cue a fresh world posts, by the id its completion names.
+/// The first interface open completes it.
 const TAKE_A_JOB_OBJECTIVE: &str = "take_a_job";
 
 /// Who speaks the job lines: the station side of the comms channel.
@@ -117,10 +119,11 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
             // From here on the list only grows at its end: a save names its
             // spent `once` handlers by index, so a handler added before any
             // of these would move them.
+            // The first interface open, the key the held chip shows.
             ScenarioEventConfig {
                 label: None,
                 position: None,
-                name: EventConfig::OnJobAccepted,
+                name: EventConfig::OnInterfaceOpened,
                 once: true,
                 filters: vec![],
                 actions: vec![EventActionConfig::ObjectiveComplete(
@@ -173,5 +176,134 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
             },
         ],
         ..ScenarioConfig::new(OPEN_WORLD_SCENARIO_ID, "Open World", assets.cubemap.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use core::time::Duration;
+
+    use bevy::{prelude::*, state::app::StatesPlugin, time::TimeUpdateStrategy};
+    use nova_events::prelude::GameEventsPlugin;
+    use nova_gameplay::{prelude::GameObjectives, PauseStates};
+    use nova_hud::prelude::{ObjectiveNotifications, ObjectiveStackPlugin, OBJECTIVE_DWELL_SECS};
+    use nova_scenario::test_support::{
+        open_scenario_run, record_spent_handlers, register_interface_opened, settle_spawns,
+    };
+    use nova_ui::theme::ActiveUiTheme;
+
+    use super::*;
+
+    /// The open world with only its objective actions: the start role, the
+    /// lights, the comms and the credits need a generated world this rig has
+    /// not got. The handler list keeps its indexes, which the save names.
+    fn objective_handlers() -> ScenarioConfig {
+        let mut scenario = open_world(&BaseContentAssets::from_paths());
+        for event in &mut scenario.events {
+            event.actions.retain(|action| {
+                matches!(
+                    action,
+                    EventActionConfig::Objective(_)
+                        | EventActionConfig::ObjectiveComplete(_)
+                        | EventActionConfig::ObjectiveChipHold(_)
+                )
+            });
+        }
+        scenario
+    }
+
+    /// The scenario engine, the interface event and the HUD's chip stack,
+    /// on a manual clock.
+    fn rig() -> App {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, StatesPlugin));
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
+            0.25,
+        )));
+        app.init_state::<PauseStates>();
+        app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+        app.init_resource::<GameObjectives>();
+        app.init_resource::<GeneratedMarks>();
+        app.init_resource::<ActiveUiTheme>();
+        record_spent_handlers(&mut app);
+        register_interface_opened(&mut app);
+        app.add_plugins(ObjectiveStackPlugin);
+        app
+    }
+
+    fn open(app: &mut App, resumed: Option<SavedScenario>) {
+        open_scenario_run(app, &objective_handlers(), resumed);
+        settle_spawns(app);
+        // Past the dwell that reads an ordinary chip.
+        for _ in 0..=((OBJECTIVE_DWELL_SECS / 0.25) as usize + 4) {
+            app.update();
+        }
+    }
+
+    fn set_pause(app: &mut App, state: PauseStates) {
+        app.world_mut()
+            .resource_mut::<NextState<PauseStates>>()
+            .set(state);
+        for _ in 0..4 {
+            app.update();
+        }
+    }
+
+    fn chip_up(app: &App) -> bool {
+        app.world()
+            .resource::<ObjectiveNotifications>()
+            .is_unread(TAKE_A_JOB_OBJECTIVE)
+    }
+
+    fn save(app: &App) -> SavedScenario {
+        SavedScenario::capture(
+            &objective_handlers(),
+            app.world().resource::<NovaEventWorld>(),
+            app.world().resource::<SpentHandlers>(),
+            app.world().resource::<GeneratedMarks>(),
+        )
+    }
+
+    /// The Take a job chip stays up on a fresh world until the first
+    /// interface open, and that open is saved: a save taken before it brings
+    /// the chip back on a Load, a save taken after it does not.
+    #[test]
+    fn the_take_a_job_chip_leaves_on_the_first_interface_open_for_good() {
+        let mut app = rig();
+        open(&mut app, None);
+        assert!(chip_up(&app), "a fresh world shows the chip past its dwell");
+        let before = save(&app);
+
+        set_pause(&mut app, PauseStates::Interface);
+        assert!(!chip_up(&app), "the first interface open takes the chip");
+        assert!(
+            app.world()
+                .resource::<GameObjectives>()
+                .objectives
+                .is_empty(),
+            "and completes its objective"
+        );
+        set_pause(&mut app, PauseStates::Unpaused);
+        assert!(
+            !chip_up(&app),
+            "closing the interface does not bring it back"
+        );
+        let after = save(&app);
+
+        let mut resumed = rig();
+        open(&mut resumed, Some(after));
+        assert!(
+            !chip_up(&resumed),
+            "a save taken after the open resumes without the chip"
+        );
+
+        let mut resumed = rig();
+        open(&mut resumed, Some(before));
+        assert!(
+            chip_up(&resumed),
+            "a save taken before the open resumes with the chip"
+        );
+        set_pause(&mut resumed, PauseStates::Interface);
+        assert!(!chip_up(&resumed), "and its first open takes it");
     }
 }

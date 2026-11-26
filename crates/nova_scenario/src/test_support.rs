@@ -57,6 +57,21 @@ pub fn open_scenario_run(app: &mut App, scenario: &ScenarioConfig, resumed: Opti
     crate::loader::open_scenario_run(app.world_mut(), scenario, resumed);
 }
 
+/// Fire `OnInterfaceOpened` in a rig on the same [`PauseStates`] transition
+/// the loader fires it on. The rig inits the state itself.
+///
+/// [`PauseStates`]: nova_gameplay::PauseStates
+pub fn register_interface_opened(app: &mut App) {
+    crate::loader::register_interface_opened(app);
+}
+
+/// Record a rig's retired `once` handlers in [`SpentHandlers`], as the loader
+/// does, so [`SavedScenario::capture`] names them.
+pub fn record_spent_handlers(app: &mut App) {
+    app.init_resource::<SpentHandlers>();
+    app.add_observer(crate::resume::record_spent_handler);
+}
+
 /// Advance a rig's scenario clock by `seconds`, then run the two systems the
 /// live chain runs behind the clock: deliver every `Sequence` beat that came
 /// due, and fire every timer that ended.

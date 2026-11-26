@@ -215,7 +215,7 @@
                 ],
             ),
             (
-                name: OnJobAccepted,
+                name: OnInterfaceOpened,
                 once: true,
                 actions: [
                     ObjectiveComplete((

@@ -32,6 +32,7 @@ pub mod preload;
 pub(crate) mod trackers;
 mod wake;
 
+pub(crate) use bridges::register_interface_opened;
 use bridges::register_bridged_events;
 use camera::register_scripted_camera;
 pub use camera::{
@@ -813,6 +814,8 @@ impl Plugin for ScenarioLoaderPlugin {
         // the command flush of the system that raised the gameplay event,
         // with no ordering against it.
         register_bridged_events(app);
+        // The interface opening is a state transition: a system on it.
+        register_interface_opened(app);
 
         // The OnUpdate pulse is live-AND-Unpaused gated, unlike the
         // state-transition trackers below. It fires UNCONDITIONALLY every frame, so under a
