@@ -322,9 +322,13 @@ pub(crate) fn spawn_interface_root(
                         row_gap: px(metrics::GAP_L),
                         ..default()
                     },
-                    // Above the flight HUD, below the command modal. No fill: the
-                    // card is the surface, and the frozen world shows around it.
+                    // Above the flight HUD, below the command modal. The theme's
+                    // screen background fills the whole window, as the design
+                    // page's screen does: a fill on the top row alone showed as a
+                    // dark band over the lit frozen world.
                     GlobalZIndex(MENU_PANEL_Z),
+                    BackgroundColor(Color::NONE),
+                    ThemedFill::new(UiColorType::Background),
                 ))
                 .with_children(spawn_ship_rebind_click_guard);
         }
@@ -338,10 +342,11 @@ mod tests;
 
 /// The interface's top row, over the card: the pane tabs, a rule, the mode
 /// tags, the player balance in `cr`, the play clock, the next-pane hint and
-/// Close. The tabs stand at the left end, so they never move; Close sits in
-/// a fixed slot. The gain a balance counts up to stands left of it, over the
-/// rule's end and the mode tags, which hide while it shows, so a gain that
-/// comes and goes moves nothing. A narrow row takes its room from the rule, then from the mode
+/// Close, [`HEAD_GROUP_GAP`] apart, as the design page's head. The tabs stand
+/// at the left end, so they never move. The gain a balance counts up to
+/// stands left of it, on the screen background over the rule's end and the
+/// mode tags, which hide while it shows, so a gain that comes and goes moves
+/// nothing. A narrow row takes its room from the rule, then from the mode
 /// tags.
 #[derive(Component)]
 pub(crate) struct InterfacePaneHead;
@@ -372,23 +377,16 @@ pub(crate) struct InterfaceNextHint;
 #[derive(Component)]
 pub(crate) struct InterfaceNextKey;
 
-/// The title row's clock slot: [`InterfacePaneClock`] and its leading gap.
+/// The title row's clock slot: a [`head_gap`] and [`InterfacePaneClock`],
+/// hidden together while the clock is empty.
 #[derive(Component)]
 pub(crate) struct InterfacePaneClockSlot;
 
-/// The title row's rule between the tabs and the mode tags.
-#[derive(Component)]
-pub(crate) struct InterfaceHeadRule;
-
 /// The narrowest UI, in logical px, that shows the next-pane hint. Under it
-/// the six tabs, the docked tags of a long station name, the balance and
+/// the tabs, the docked tags of a long station name, the balance and
 /// Close fill the row, and the hint gives way first: a 1024 px window
 /// leaves the tags 22 px short of `DOCKED  KESTREL EXCHANGE` with it shown.
 const NEXT_HINT_MIN_PX: f32 = 1120.0;
-
-/// Width of the Close button's slot in the title row, in logical px: room for
-/// the word, a key chip of a short key name and the button's padding.
-const CLOSE_SLOT_PX: f32 = 120.0;
 
 /// The space between the top row's groups: the mode tags, the balance, the
 /// clock, the next-pane hint and Close.
@@ -397,22 +395,10 @@ const HEAD_GROUP_GAP: f32 = 12.0;
 /// The space between the rule and what stands beside it.
 const HEAD_RULE_MARGIN: f32 = 8.0;
 
-/// A fixed-width title-row slot that holds its content at its right edge.
-fn fixed_slot(width: f32) -> Node {
-    Node {
-        width: px(width),
-        flex_shrink: 0.0,
-        align_items: AlignItems::Center,
-        justify_content: JustifyContent::FlexEnd,
-        ..default()
-    }
-}
-
 /// The top row's rule: it takes the room the row has left, between the tabs
 /// and the mode tags, in the head rule tone.
 fn head_rule() -> impl Bundle {
     (
-        InterfaceHeadRule,
         Node {
             flex_grow: 1.0,
             min_width: px(0),
@@ -426,7 +412,9 @@ fn head_rule() -> impl Bundle {
     )
 }
 
-/// A [`HEAD_GROUP_GAP`] spacer between two groups of the top row.
+/// A [`HEAD_GROUP_GAP`] spacer between two groups of the top row. With the
+/// row's [`metrics::GAP_S`] on each side it parts the groups by the design
+/// page's 20 px.
 fn head_gap() -> Node {
     Node {
         width: px(HEAD_GROUP_GAP),
@@ -849,8 +837,9 @@ impl BalanceCountUp {
 /// Write the player ship's [`ShipCredits`] into the title row, or the figure
 /// a [`BalanceCountUp`] count stands at with its gain beside it, and hide the
 /// balance figure while there is not exactly one player ship root. A shown
-/// gain hides the rule and the mode tags it stands over. Runs with the pane
-/// shut too, as [`show_pane_clock`] does.
+/// gain hides the mode tags it stands over; the rule stays, cut short by the
+/// gain's background. Runs with the pane shut too, as [`show_pane_clock`]
+/// does.
 pub(crate) fn show_pane_balance(
     time: Res<Time<Real>>,
     mut count_up: ResMut<BalanceCountUp>,
@@ -858,10 +847,7 @@ pub(crate) fn show_pane_balance(
     mut q_balance: Query<(&mut Text, &ChildOf), With<InterfacePaneBalance>>,
     mut q_gain: Query<&mut Text, (With<InterfacePaneGain>, Without<InterfacePaneBalance>)>,
     mut q_row: Query<&mut Node>,
-    mut q_under_gain: Query<
-        &mut Visibility,
-        Or<(With<InterfaceHeadRule>, With<InterfaceModeTags>)>,
-    >,
+    mut q_under_gain: Query<&mut Visibility, With<InterfaceModeTags>>,
 ) {
     let Ok((mut text, child_of)) = q_balance.single_mut() else {
         // The title row is gone: its count ends with it, and a gain raised
@@ -979,10 +965,6 @@ fn spawn_interface_card(
                 column_gap: px(metrics::GAP_S),
                 ..default()
             },
-            // The theme's screen background, so the frozen world never
-            // shows behind the tabs and the balance.
-            BackgroundColor(Color::NONE),
-            ThemedFill::new(UiColorType::Background),
         ))
         .with_children(|head| spawn_head_row(head, pane));
         root.spawn((
@@ -1072,9 +1054,14 @@ fn spawn_head_row(head: &mut ChildSpawnerCommands, pane: InterfacePaneType) {
                 top: px(0),
                 bottom: px(0),
                 margin: UiRect::right(px(HEAD_GROUP_GAP)),
+                padding: UiRect::left(px(HEAD_RULE_MARGIN)),
                 align_items: AlignItems::Center,
                 ..default()
             },
+            // The screen background under the gain cuts the rule short of
+            // it, as the rule's margin does beside the mode tags.
+            BackgroundColor(Color::NONE),
+            ThemedFill::new(UiColorType::Background),
             Pickable::IGNORE,
         ))
         .with_children(|anchor| {
@@ -1093,11 +1080,12 @@ fn spawn_head_row(head: &mut ChildSpawnerCommands, pane: InterfacePaneType) {
             display: Display::None,
             flex_shrink: 0.0,
             align_items: AlignItems::Center,
-            margin: UiRect::left(px(HEAD_GROUP_GAP)),
+            column_gap: px(metrics::GAP_S),
             ..default()
         },
     ))
     .with_children(|slot| {
+        slot.spawn(head_gap());
         slot.spawn((
             InterfacePaneClock,
             Name::new(INTERFACE_PANE_CLOCK),
@@ -1111,29 +1099,27 @@ fn spawn_head_row(head: &mut ChildSpawnerCommands, pane: InterfacePaneType) {
         Node {
             align_items: AlignItems::Center,
             column_gap: px(metrics::GAP_S),
-            margin: UiRect::left(px(HEAD_GROUP_GAP)),
             flex_shrink: 0.0,
             ..default()
         },
     ))
     .with_children(|hint| {
+        hint.spawn(head_gap());
         hint.spawn((InterfaceNextKey, key_chip("")));
         hint.spawn((
             text("Next", TextRole::Label),
             TextLayout::new(Justify::Left, LineBreak::NoWrap),
         ));
     });
-    head.spawn((Name::new("InterfaceCloseSlot"), fixed_slot(CLOSE_SLOT_PX)))
-        .with_children(|slot| {
-            slot.spawn((
-                InterfaceCloseButton,
-                Name::new("InterfaceClose"),
-                button(ButtonSpec::control("Close").key("")),
-                // Closing plays the interface toggle's blip.
-                ButtonCueType::Owned,
-            ))
-            .observe(on_interface_close_click);
-        });
+    head.spawn(head_gap());
+    head.spawn((
+        InterfaceCloseButton,
+        Name::new("InterfaceClose"),
+        button(ButtonSpec::control("Close").key("")),
+        // Closing plays the interface toggle's blip.
+        ButtonCueType::Owned,
+    ))
+    .observe(on_interface_close_click);
 }
 
 /// The frame every card of a pane wears: the kit [`card`]'s padding, border

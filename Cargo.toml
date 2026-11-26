@@ -815,6 +815,13 @@ name = "system_interface_chip"
 path = "examples/systems/system_interface_chip.rs"
 required-features = ["debug"]
 
+# The interface's top row shows every part in order in a New Game world, at
+# three sizes, in both themes, docked and undocked, with a gain.
+[[example]]
+name = "system_interface_head"
+path = "examples/systems/system_interface_head.rs"
+required-features = ["debug"]
+
 [[example]]
 name = "system_ship_audio"
 path = "examples/systems/system_ship_audio.rs"

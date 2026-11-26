@@ -126,6 +126,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The keybind dock is a tighter row: half the side padding and chip gap, and the mouse keycap no longer stands taller than the row. Keycaps and words keep their size.
 - Every Tab pane and editor control is one height in both themes. The pane head holds its tabs, mode tags, balance in cr, clock and Close; a growing balance moves nothing.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
+- The Tab interface fills the screen with the theme background, so the frozen world no longer shows round the card. Pane head groups stand 20 px apart; a `+N` gain keeps the head rule.
 - Ship, Inventory and Craft blocks share one layout: heading, rows, verbs at the bottom right. Repair, a trade and craft batches are one amount row with Max. Delete hides away from a refit dock.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
@@ -146,7 +147,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - HUD text draws in the same UI face as the menus and panes. Before, it drew in the engine default font.
 - Small UI text keeps its stems sharp: a glyph whose stems fall across pixel edges is drawn half a pixel over. Before, the 12 px `m` of "km" and "Home" was a solid block.
 - **(breaking)** UiTheme slider `meter: Fill` is `Fill(min_width: 4.0)`: any value above the start draws at least that wide. Before, a small credit transfer showed no hardware fill.
-- Tab panes line up: the legend starts on the content edge, the footer's last button ends on the inspector edge with its whole border, and the head rule runs to the balance.
+- Tab panes line up: the legend starts on the content edge, the footer's last button ends on the inspector edge with its whole border, and the head rule runs to the docked tags or the balance.
 - Mod editor: top bar buttons stand 4 px apart, list and inspector rows 4 px apart, and modals pad 12 px with their answers 8 px apart and 12 px under the content.
 - Mod editor: Play holds the centre of the top bar in every view with the stage tools right of it, choice rows fit one line, and text fields grow to show every line.
 - Mod editor: Events blocks take the theme corner, square on phosphor and 2 px on hardware, and redraw on a theme change. Before, hats had a round top and values round ends.

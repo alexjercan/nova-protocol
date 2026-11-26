@@ -1086,8 +1086,7 @@ fn the_title_row_shows_the_player_balance_grouped_and_hides_it_without_a_player_
     assert!(!balance_of(rig.app.world_mut()).1);
 }
 
-/// The tabs stand at the row's left end and Close in a fixed slot at its
-/// right end: a balance that grows from one digit to the widest figure, and
+/// The tabs stand at the row's left end and Close at its right end: a balance that grows from one digit to the widest figure, and
 /// a pane switch, move neither, and every head control is one control high.
 #[test]
 fn the_tabs_hold_their_place_as_the_balance_grows_and_the_pane_switches() {
@@ -1250,11 +1249,10 @@ fn gain_of(world: &mut World) -> String {
         .expect("the title row has one gain slot")
 }
 
-/// The visibility of the rule and the mode tags, which a shown gain stands
-/// over.
+/// The visibility of the mode tags, which a shown gain stands over.
 fn under_gain(world: &mut World) -> Vec<Visibility> {
     world
-        .query_filtered::<&Visibility, Or<(With<InterfaceHeadRule>, With<InterfaceModeTags>)>>()
+        .query_filtered::<&Visibility, With<InterfaceModeTags>>()
         .iter(world)
         .copied()
         .collect()
@@ -1517,8 +1515,8 @@ fn a_gain_shows_beside_the_balance_moves_nothing_and_ends_with_the_title_row() {
     );
     assert_eq!(
         under_gain(world),
-        vec![Visibility::Hidden; 2],
-        "the gain hides the rule and the mode tags it stands over"
+        vec![Visibility::Hidden],
+        "the gain hides the mode tags it stands over"
     );
 
     // Through the count and the dwell.
@@ -1531,8 +1529,8 @@ fn a_gain_shows_beside_the_balance_moves_nothing_and_ends_with_the_title_row() {
     assert_eq!(head_layout(world), before, "a gain that went moves nothing");
     assert_eq!(
         under_gain(world),
-        vec![Visibility::Inherited; 2],
-        "a gain that went gives the rule and the mode tags back"
+        vec![Visibility::Inherited],
+        "a gain that went gives the mode tags back"
     );
 
     // The card shut during a count, then open again.
