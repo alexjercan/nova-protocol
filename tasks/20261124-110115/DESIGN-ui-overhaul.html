@@ -352,6 +352,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li><b>Views, not overlays.</b> A page with two views (Map: Local / Sectors; Ship: Sections / Catalogue; Inventory: Items / Craft) switches with one segmented control at the left of its first section head. No extra bars.</li>
       <li><b>Credits read one way:</b> <code>12,500 cr</code>, right-aligned, in every place.</li>
       <li><b>No empty blocks.</b> A section with no rows keeps its head and its column heads, with the count 0. A section that cannot apply here is hidden.</li>
+      <li><b>Detail panels link out.</b> A detail panel shows what a thing is and where it is, then links to the page that owns its data. The owning page shows the data, with the thing already picked. Map never copies station stock, prices or job lists.</li>
     </ol>
   </div>
 </section>
@@ -377,7 +378,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <tbody>
         <tr class="group"><td colspan="3">Map</td></tr>
         <tr><td>Chart button (Map footer)</td><td class="n">Map view switch: Local / Sectors</td><td>Same <code>map_chart</code> key.</td></tr>
-        <tr><td>Chart side panel: SECTOR, OBJECTIVES, Discovery log</td><td class="n">Map detail panel, fixed order</td><td>Discovery log dies (decision 8).</td></tr>
+        <tr><td>Chart side panel: SECTOR, OBJECTIVES, Discovery log</td><td class="n">Map detail panel: head, key values, Open in links</td><td>Discovery log dies; stock seen moves to Stations (decision 8).</td></tr>
         <tr><td>STANCES block</td><td class="n">Map detail: Standing (nothing picked); a station's Standing row</td><td>Pay fine stays docked-only.</td></tr>
         <tr class="group"><td colspan="3">Ship</td></tr>
         <tr><td>Fleet block (Follow, Hold, Dock at, Assign to)</td><td class="n">Ships page detail: Orders, Station</td><td>Ship page shows the flown ship only.</td></tr>
@@ -554,26 +555,16 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         </div>
         <div class="g-panel">
           <div class="g-dh"><span class="name">STN-1</span><span class="sub">Halcor Yard</span><span class="g-tag">Station</span><span class="g-st">Living</span></div>
-          <dl class="g-kv"><dt>Sector</dt><dd>4, -2, 0</dd><dt>Distance</dt><dd>128.4 <span class="u">km</span></dd><dt>Route</dt><dd>3 <span class="u">sectors</span></dd><dt>Found</dt><dd>2 h 14 min <span class="u">ago</span></dd><dt>Owner</dt><dd>Vel civilian</dd><dt>Standing</dt><dd><span class="g-tag">Neutral</span></dd><dt>Services</dt><dd>Trade, Refit, Jobs</dd></dl>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Contents</span><span class="n">3</span></div>
-            <table class="g-tb"><colgroup><col><col style="width:60px"></colgroup><tbody>
-              <tr><td><span class="g-ic c-raw"></span>Rock asteroids</td><td class="num">14</td></tr>
-              <tr><td><span class="g-ic c-amm"></span>Ice asteroids</td><td class="num">3</td></tr>
-              <tr><td><span class="g-ic c-rep"></span>Stations</td><td class="num">1</td></tr></tbody></table></div>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Prices seen</span><span class="n">1 h ago</span></div>
-            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:64px"></colgroup>
-              <thead><tr><th>Item</th><th class="num">Buys</th><th class="num">Sells</th></tr></thead><tbody>
-              <tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">46</td><td class="num">52</td></tr>
-              <tr><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">110</td><td class="num">128</td></tr>
-              <tr><td><span class="g-ic c-food"></span>Rations</td><td class="num">14</td><td class="num">17</td></tr></tbody></table></div>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Jobs here</span><span class="n">2</span></div>
-            <table class="g-tb"><colgroup><col style="width:56px"><col><col style="width:80px"></colgroup><tbody>
-              <tr><td class="hi">JOB-1</td><td>Hand in: Black box</td><td class="num">900 <span class="u">cr</span></td></tr>
-              <tr><td class="dim">Board</td><td>Delivery: Iron ore</td><td class="num">1,800 <span class="u">cr</span></td></tr></tbody></table></div>
-          <div class="g-btns" style="margin-top:auto"><span class="g-btn">Show jobs</span><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
+          <dl class="g-kv"><dt>Sector</dt><dd>4, -2, 0</dd><dt>Distance</dt><dd>128.4 <span class="u">km</span></dd><dt>Route</dt><dd>3 <span class="u">sectors</span></dd><dt>Standing</dt><dd><span class="g-tag">Neutral</span></dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:48px"><col style="width:96px"></colgroup><tbody>
+              <tr><td>Station</td><td class="num dim">-</td><td class="act"><span class="g-btn sm">Stations</span></td></tr>
+              <tr><td>Jobs here</td><td class="num">2</td><td class="act"><span class="g-btn sm">Jobs</span></td></tr>
+              <tr class="mut"><td>Your ships here</td><td class="num">0</td><td class="act"><span class="g-btn sm dis">Ships</span></td></tr></tbody></table></div>
+          <div class="g-btns" style="margin-top:auto"><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Map.</b> Sectors view. Flat cell fills, one tone per type; marks are a glyph and a code. The detail panel has a fixed order: head, key values, Contents, Prices seen, Jobs here, verbs. With nothing picked it shows Objectives and Standing.</span><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Map.</b> Sectors view. Flat cell fills, one tone per type; marks are a glyph and a code. The detail panel is short: head, four key values, then Open in rows that jump to the owning page with this thing already picked (Stations, Jobs filtered to this board, Ships filtered to here), then Go to. Same panel in the Local view. With nothing picked it shows Objectives and Standing.</span><button type="button" data-native>1:1</button></figcaption></figure>
 
     <!-- SHIP -->
     <h3>Ship: Sections view</h3>
@@ -1016,8 +1007,9 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr><td class="old">Chart</td><td class="new">Sectors</td><td>view switch</td></tr>
         <tr><td class="old">SECTOR (block)</td><td class="new">(head + key values)</td><td>detail panel</td></tr>
         <tr><td class="old">Entered</td><td class="new">Found / Visited</td><td>key value</td></tr>
-        <tr><td class="old">Finds</td><td class="new">Contents</td><td>section</td></tr>
-        <tr><td class="old">Stored (stock seen)</td><td class="new">Prices seen</td><td>section</td></tr>
+        <tr><td class="old">Finds</td><td class="new">(removed; the grid shows finds)</td><td>section</td></tr>
+        <tr><td class="old">Stored (stock seen)</td><td class="new">Prices seen, on Stations</td><td>section moves to the Stations page</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Open in</td><td>Map detail: link rows to Stations, Jobs, Ships</td></tr>
         <tr><td class="old">STANCES</td><td class="new">Standing</td><td>section</td></tr>
         <tr><td class="old">Discovery log</td><td class="new">(removed)</td><td>decision 8</td></tr>
         <tr><td class="old">GOTO, CANCEL</td><td class="new">Go to, Stop</td><td>buttons; the GOTO tag on the view stays a tag</td></tr>
@@ -1071,12 +1063,13 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li><span class="q">Ship page Fleet block</span><ul class="opts"><li><b>A remove</b>: fleet orders live on the Ships page only.</li><li><b>B keep a read-only fleet count</b> on the Ship page.</li></ul><span class="rec"><b>Rec</b>A, as the owner said. Ship shows the flown ship, nothing else.</span></li>
       <li><span class="q">Ships page selection</span><ul class="opts"><li><b>A one row at a time</b>, all verbs in the detail panel.</li><li><b>B check boxes for bulk</b> Job and Move.</li></ul><span class="rec"><b>Rec</b>A. Bulk later only if fleets grow past about 15 ships.</span></li>
       <li><span class="q">New ship verbs: Idle job, Move to another station, Release</span><ul class="opts"><li><b>A add all three</b>: Idle = docked at its station, no run, no fee. Move = the ship flies to the new station after its run (live) or moves on the books (frozen); free. Release = off the station, into your fleet.</li><li><b>B Idle only</b>: Repeat Off already stops runs; no move between stations.</li></ul><span class="rec"><b>Rec</b>A. The owner asked for assign, transfer and ships with no station; these three close that set. Each is a new <code>StationLedgerCommand</code> and fails loud on an unknown station id.</span></li>
-      <li><span class="q">Map detail panel content</span><ul class="opts"><li><b>A fixed order</b>: head, key values (Sector, Distance, Route, Found, Owner, Standing, Services), Contents, Prices seen, Jobs here, verbs. Nothing picked: Objectives, then Standing. Discovery log removed.</li><li><b>B as A, plus a Recent list</b> of the last 5 finds.</li></ul><span class="rec"><b>Rec</b>A. The grid already shows every find; the log duplicated it in prose rows.</span></li>
+      <li><span class="q">Map detail panel content</span><ul class="opts"><li><b>A short, links out</b> (owner comment 2026-11-26): head, key values (Sector, Distance, Route, Standing), Open in rows (Stations, Jobs, Ships, each with a count), Go to. Same in Local and Sectors. Nothing picked: Objectives, then Standing. Discovery log, Contents, Prices seen and Jobs here tables removed from Map.</li><li><b>B full panel</b>: Contents, Prices seen and Jobs here tables on the Map.</li></ul><span class="rec"><b>Rec</b>A. The owning page shows the data with the thing picked; the Map stays a map.</span></li>
       <li><span class="q">Sectors grid style</span><ul class="opts"><li><b>A flat fills</b>, one tone per cluster type; marks are a glyph and a code.</li><li><b>B keep the textured tiles</b> (<code>ChartTileTextures</code>), restyle the frame only.</li></ul><span class="rec"><b>Rec</b>A. Textures die with their assets; the legend reads at a glance.</span></li>
       <li><span class="q">Catalogue</span><ul class="opts"><li><b>A kit table + one 3D preview</b> in the detail panel.</li><li><b>B keep the tile gallery render</b>, reframed in kit borders.</li></ul><span class="rec"><b>Rec</b>A. One camera instead of a grid of renders; sort and filter for free from the table.</span></li>
       <li><span class="q">Credit transfer</span><ul class="opts"><li><b>A one amount picker, In and Out</b>: field, slider, Max; Max fills to the larger side; a side that cannot pay turns red and its verb disables.</li><li><b>B two pickers</b>, one per direction.</li></ul><span class="rec"><b>Rec</b>A, as the owner described.</span></li>
       <li><span class="q">Docked station sale lists</span><ul class="opts"><li><b>A kit tables with Info</b>: Info shows the hull in the Ship page view, read-only.</li><li><b>B keep the card grid</b> with a 3D view per card.</li></ul><span class="rec"><b>Rec</b>A. Same reason as the Catalogue; one look for every list.</span></li>
       <li><span class="q">Colour roles</span><ul class="opts"><li><b>A red only for short, hostile and damaged</b>; Ammo moves to info blue; owned assets in cyan.</li><li><b>B keep the category tones</b>.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">Which stations does the Stations list show?</span><ul class="opts"><li><b>A Docked and Owned, plus a Known switch</b>: Known lists every found station with its Prices seen and standing, so a Map link to any station has a target.</li><li><b>B Docked and Owned only</b>: a Map link to a station you do not own has no target, so the link shows only for those two.</li></ul><span class="rec"><b>Rec</b>A. It follows from decision 8: Prices seen needs a home off the Map.</span></li>
       <li><span class="q">Detail panel width</span><ul class="opts"><li><b>A 360 px</b> on every page (<code>SIDE_PANEL_W</code> 300 -> 360).</li><li><b>B 300 px</b>: the recipe card and Trade targets wrap.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
     </ol>
   </div>
@@ -1092,7 +1085,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr><td class="n">2</td><td>Ships and Stations replace Management. Ship page loses Fleet. Credits amount picker. Trade targets on a trader. Idle, Move, Release.</td><td><code>InterfacePaneType::Management</code>, <code>management/detail.rs</code> Stock and Ships tables, credit steps, <code>ship/fleet.rs</code>.</td><td>Medium. Ledger commands and saves; the docked-only rules must stay as they are.</td><td><code>management_tab_sandbox</code> becomes <code>ships_stations_sandbox</code> with frames of both pages; ledger unit tests for Idle, Move, Release.</td></tr>
         <tr><td class="n">3</td><td>Inventory Items / Craft views; recipe card in Craft and in Stations Production; market columns.</td><td>Craft overlay host and its head row, Craft button, Market strip, stacked partner sections.</td><td>Medium. Double-click trade and the craft slider must keep their behaviour.</td><td><code>craft_sandbox</code> and <code>storage_quick_loop</code> frames; the existing inventory and craft tests.</td></tr>
         <tr><td class="n">4</td><td>Ship Sections / Catalogue views; Repair as a recipe card.</td><td>Gallery tile render and its camera (<code>GALLERY_LAYER</code>), catalogue head row.</td><td>Medium. Place and Swap hand-off to the ghost; Tab key at a refit dock.</td><td><code>shipyard_sandbox</code> frames at a refit dock.</td></tr>
-        <tr><td class="n">5</td><td>Map Local / Sectors; flat sector fills; fixed detail panel.</td><td><code>ChartTileTextures</code> and the tile assets, Discovery log block, STANCES block.</td><td>Low to medium. Go to and Pay fine paths stay.</td><td>A small <code>map_sectors_sandbox</code> with a seeded chart; frames with and without a pick.</td></tr>
+        <tr><td class="n">5</td><td>Map Local / Sectors; flat sector fills; short detail panel with Open in links; Stations Known switch with Prices seen.</td><td><code>ChartTileTextures</code> and the tile assets, Discovery log block, STANCES block.</td><td>Low to medium. Go to and Pay fine paths stay.</td><td>A small <code>map_sectors_sandbox</code> with a seeded chart; frames with and without a pick.</td></tr>
         <tr><td class="n">6</td><td>Jobs restyle: three tables of one shape; detail panel.</td><td>Hand-built job rows and their inline confirm layout.</td><td>Low.</td><td><code>job_board_sandbox</code> frames.</td></tr>
         <tr><td class="n">7</td><td>Names pass (section 6) for any label the slices left, wiki interface page, changelog.</td><td>Old labels in <code>web/src/wiki/interface.md</code>.</td><td>Low.</td><td>grep for each old label; frames already taken.</td></tr>
       </tbody>
