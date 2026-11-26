@@ -699,14 +699,7 @@ pub(crate) fn spawn_management_split(
                 ManagementList,
                 super::ManagementScroll,
                 Name::new("ManagementList"),
-                Node {
-                    flex_grow: 1.0,
-                    min_height: px(0),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(metrics::GAP_S),
-                    overflow: Overflow::scroll_y(),
-                    ..default()
-                },
+                scroll_column(),
                 ScrollPosition::default(),
                 Hovered::default(),
             ));
