@@ -6,7 +6,7 @@
 //! freighters 500 m off it on the AI, at rest: [`HIRED_ID`], [`BOUGHT_ID`]
 //! and [`KEPT_ID`]. The player's tender spawns on HOME's berth and docks.
 //! Nothing streams: the subject is the worker deal (`WorkerDealCommand`,
-//! the message the Station pane's Buy and Hire buttons write), the hire's
+//! the message the Management pane's Buy and Hire buttons write), the hire's
 //! shifts (`HireContractCommand`, the message its Repeat button writes) and
 //! the handover a station buy (`StationBuyCommand`, the message its Buy
 //! station button writes) runs.
@@ -63,7 +63,7 @@ use bevy::ecs::system::RunSystemOnce;
 use bevy::prelude::*;
 use clap::Parser;
 #[cfg(feature = "debug")]
-use nova_protocol::nova_interface::station::{StationBuyCommand, WorkerDealCommand};
+use nova_protocol::nova_interface::management::{StationBuyCommand, WorkerDealCommand};
 use nova_protocol::prelude::*;
 
 #[derive(Parser)]

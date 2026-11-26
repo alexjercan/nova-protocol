@@ -1071,8 +1071,6 @@ fn gallery_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameS
             let held = count_named_prefix(world, HELD_ROW_PREFIX);
             assert_eq!(posted, 0, "no board row while undocked");
             assert_eq!(held, 4, "the held rows stay while undocked");
-            let station_tab = count_named_prefix(world, "InterfaceTabStation");
-            assert_eq!(station_tab, 0, "the Station tab hides while undocked");
             info!("gallery: undocked shows {posted} board rows and {held} held rows");
         })
         .add()

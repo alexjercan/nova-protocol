@@ -73,7 +73,7 @@ pub fn orbit_eye(radius: f32, theta: f32, phi: f32) -> Vec3 {
 /// cards' never relight each other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HullPreviewOwnerType {
-    /// The Station pane's hull cards.
+    /// The Management pane's hull cards.
     Station,
     /// The main menu's New Game role step.
     Menu,

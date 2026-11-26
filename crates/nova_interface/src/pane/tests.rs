@@ -117,12 +117,10 @@ fn card_rig() -> PanePointerRig {
     app.add_systems(
         Update,
         (
-            leave_station_pane,
             rebuild_interface_body,
             fit_pane_footer,
             fit_card_head,
             refresh_card_head_keys,
-            show_station_tab,
             refresh_pane_input_hints,
             show_pane_input_hints,
         )
@@ -708,7 +706,11 @@ fn the_card_head_keeps_every_control_inside_it_at_853_logical_px() {
     let world = rig.app.world_mut();
     let head = card_ids(world).head;
     let head = rect_of(world, head);
-    for name in ["InterfaceClose", "InterfaceTabMap", "InterfaceTabStation"] {
+    for name in [
+        "InterfaceClose",
+        "InterfaceTabMap",
+        "InterfaceTabManagement",
+    ] {
         let rect = rect_named(world, name);
         if rect.width() > 0.0 {
             assert!(inside(rect, head), "{name} {rect:?} in the head {head:?}");
@@ -784,7 +786,7 @@ fn a_focused_text_field_types_m_instead_of_switching_panes() {
     press_m(&mut app);
     assert_eq!(
         *app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Inventory.next(false),
+        InterfacePaneType::Inventory.next(),
         "with the field let go, M switches panes again"
     );
 }
@@ -924,14 +926,14 @@ fn a_tab_click_lands_while_the_ship_panel_is_scrolled_under_the_head() {
     );
 }
 
-/// The Station tab's display, and whether a click there would land.
-fn station_tab_display(world: &mut World) -> Display {
+/// The display of the tab for `pane`.
+fn tab_display(world: &mut World, pane: InterfacePaneType) -> Display {
     world
         .query::<(&ButtonValue<InterfacePaneType>, &Node)>()
         .iter(world)
-        .find(|(value, _)| value.0 == InterfacePaneType::Station)
+        .find(|(value, _)| value.0 == pane)
         .map(|(_, node)| node.display)
-        .expect("the card has a Station tab")
+        .expect("the card has the tab")
 }
 
 /// Dock a player ship with a new partner, a station when `station`, and
@@ -966,68 +968,50 @@ fn dock_the_player(world: &mut World, station: bool) -> Entity {
 }
 
 #[test]
-fn the_station_tab_shows_only_while_docked_at_a_living_station() {
-    use nova_gameplay::prelude::{DerelictShipMarker, StationMarker};
-
+fn the_management_tab_shows_docked_or_not_and_a_click_opens_it() {
     let mut rig = card_rig();
-    assert_eq!(station_tab_display(rig.app.world_mut()), Display::None);
-
-    // Not docked: the Station pane falls back to Ship before it is built.
-    *rig.app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Station;
     settle(&mut rig.app);
     assert_eq!(
-        *rig.app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Ship
+        tab_display(rig.app.world_mut(), InterfacePaneType::Management),
+        Display::Flex,
+        "undocked, the tab shows"
     );
-
-    // Docked with a ship, not a station: still hidden.
-    let ship = dock_the_player(rig.app.world_mut(), false);
-    settle(&mut rig.app);
-    assert_eq!(station_tab_display(rig.app.world_mut()), Display::None);
-    rig.app.world_mut().entity_mut(ship).insert(StationMarker);
-
-    // Docked with a living station: the tab shows and a click opens it.
-    settle(&mut rig.app);
-    assert_eq!(station_tab_display(rig.app.world_mut()), Display::Flex);
-    let station = tab_centre(rig.app.world_mut(), InterfacePaneType::Station);
-    click_at(&mut rig, station);
+    let management = tab_centre(rig.app.world_mut(), InterfacePaneType::Management);
+    click_at(&mut rig, management);
     assert_eq!(
         *rig.app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Station
+        InterfacePaneType::Management
     );
     assert_eq!(
         shown(rig.app.world_mut()),
-        ("STATION".to_string(), vec![InterfacePaneType::Station])
+        (
+            "MANAGEMENT".to_string(),
+            vec![InterfacePaneType::Management]
+        )
     );
 
-    // The station dies: the tab hides and the pane falls back to Ship.
+    // Docking and the station's death leave the pane where it is.
+    let station = dock_the_player(rig.app.world_mut(), true);
+    settle(&mut rig.app);
     rig.app
         .world_mut()
-        .entity_mut(ship)
-        .insert(DerelictShipMarker);
+        .entity_mut(station)
+        .insert(nova_gameplay::prelude::DerelictShipMarker);
     settle(&mut rig.app);
-    assert_eq!(station_tab_display(rig.app.world_mut()), Display::None);
     assert_eq!(
         *rig.app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Ship
+        InterfacePaneType::Management
     );
 }
 
 #[test]
-fn the_next_tab_key_steps_through_jobs_always_and_station_only_while_docked() {
+fn the_next_tab_key_steps_through_every_pane_with_management_after_jobs() {
+    assert_eq!(InterfacePaneType::Inventory.next(), InterfacePaneType::Jobs);
     assert_eq!(
-        InterfacePaneType::Inventory.next(false),
-        InterfacePaneType::Jobs
+        InterfacePaneType::Jobs.next(),
+        InterfacePaneType::Management
     );
-    assert_eq!(InterfacePaneType::Jobs.next(false), InterfacePaneType::Map);
-    assert_eq!(
-        InterfacePaneType::Jobs.next(true),
-        InterfacePaneType::Station
-    );
-    assert_eq!(
-        InterfacePaneType::Station.next(true),
-        InterfacePaneType::Map
-    );
+    assert_eq!(InterfacePaneType::Management.next(), InterfacePaneType::Map);
 }
 
 #[test]
@@ -1141,7 +1125,6 @@ fn the_tabs_hold_their_place_as_the_balance_grows_and_the_pane_switches() {
     let head_layout = |world: &mut World| {
         let tabs: Vec<Vec2> = InterfacePaneType::ALL
             .iter()
-            .filter(|(pane, _)| *pane != InterfacePaneType::Station)
             .map(|(pane, _)| tab_centre(world, *pane))
             .collect();
         (
@@ -1233,7 +1216,7 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_while_docked() {
             "InterfaceTabShip",
             "InterfaceTabInventory",
             "InterfaceTabJobs",
-            "InterfaceTabStation",
+            "InterfaceTabManagement",
         ] {
             let rect = rect_named(world, name);
             assert!(rect.width() > 0.0, "{name} is shown at {width} px");
@@ -1522,7 +1505,6 @@ fn a_gain_shows_beside_the_balance_moves_nothing_and_ends_with_the_title_row() {
     let head_layout = |world: &mut World| {
         let tabs: Vec<Vec2> = InterfacePaneType::ALL
             .iter()
-            .filter(|(pane, _)| *pane != InterfacePaneType::Station)
             .map(|(pane, _)| tab_centre(world, *pane))
             .collect();
         (

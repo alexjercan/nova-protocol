@@ -31,9 +31,9 @@ use crate::{
     craft::CraftRuntime,
     inventory::InventoryRuntime,
     jobs::JobsRuntime,
+    management::{close_hull_info, ManagementRuntime},
     pane::InterfacePaneType,
     ship::ShipViewSubject,
-    station::{close_hull_info, StationRuntime},
 };
 
 /// Whether either Control key is down. The prompt reads it to tell a readline
@@ -51,7 +51,7 @@ pub(crate) struct InterfaceLevels<'w> {
     subject: Option<Res<'w, ShipViewSubject>>,
     inventory: Option<ResMut<'w, InventoryRuntime>>,
     craft: Option<ResMut<'w, CraftRuntime>>,
-    station: Option<ResMut<'w, StationRuntime>>,
+    station: Option<ResMut<'w, ManagementRuntime>>,
 }
 
 impl InterfaceLevels<'_> {
@@ -89,7 +89,7 @@ impl InterfaceLevels<'_> {
                         .as_mut()
                         .is_some_and(|inventory| inventory.draft.take().is_some())
             }
-            InterfacePaneType::Station => self
+            InterfacePaneType::Management => self
                 .station
                 .as_mut()
                 .is_some_and(|station| std::mem::take(&mut station.confirm_buy)),

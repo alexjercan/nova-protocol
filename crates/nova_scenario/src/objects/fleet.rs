@@ -179,7 +179,7 @@ fn join_terms(entity: &mut EntityCommands, contract: Option<HireContract>) {
     };
 }
 
-/// Take a station's worker into the player's fleet, as a Station pane buy
+/// Take a station's worker into the player's fleet, as a Management pane buy
 /// or hire asks once the deal rule moved the credits. The join needs the
 /// whole world, so it runs as a queued command ([`make_joined_escort`]).
 fn join_station_worker(join: On<WorkerJoinRequest>, mut commands: Commands) {
@@ -200,7 +200,7 @@ fn join_station_worker(join: On<WorkerJoinRequest>, mut commands: Commands) {
 /// # Panics
 ///
 /// On a worker that is not assigned to the station, carries no generated id,
-/// or is mid-process: the Station pane raises the request for a worker it
+/// or is mid-process: the Management pane raises the request for a worker it
 /// lists on offer that frame.
 fn make_joined_escort(world: &mut World, join: WorkerJoinRequest) {
     let WorkerJoinRequest {

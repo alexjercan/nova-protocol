@@ -205,6 +205,34 @@ impl FrozenSectors {
         retired
     }
 
+    /// The station whose id is `id` and its body record, as the Management
+    /// tab reads an owned station standing frozen. `None` when no record
+    /// holds it.
+    pub fn station(&self, id: &str) -> Option<(&FrozenBody, &FrozenStation)> {
+        self.0
+            .values()
+            .flat_map(|record| record.bodies())
+            .find(|body| body.id() == Some(id))
+            .and_then(|body| match &body.body {
+                FrozenBodyType::Station(station, _) => Some((body, station.as_ref())),
+                _ => None,
+            })
+    }
+
+    /// The ship whose id is `id` and its body record, standing alone or
+    /// docked at a frozen station, as the Management tab reads an owned
+    /// station's frozen worker. `None` when no record holds it.
+    pub fn ship(&self, id: &str) -> Option<(&FrozenBody, &FrozenShip)> {
+        self.0
+            .values()
+            .flat_map(|record| record.each_body())
+            .find(|body| body.id() == Some(id))
+            .and_then(|body| match &body.body {
+                FrozenBodyType::Ship(ship) => Some((body, ship.as_ref())),
+                _ => None,
+            })
+    }
+
     /// The station whose id is `id`, to change, as an owned station's
     /// ledger settles it while it stands frozen. `None` when no record holds
     /// it, and when its cell's record is shared: a cell job or a save still
@@ -500,6 +528,11 @@ impl FrozenBody {
     /// mint one.
     pub fn id(&self) -> Option<&str> {
         self.id.as_ref().map(|id| id.0.as_str())
+    }
+
+    /// The name the body showed, if it had one.
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
     }
 
     /// Where the body stood when it froze.

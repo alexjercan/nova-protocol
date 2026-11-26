@@ -22,7 +22,7 @@
 //!   player who hands in its jobs would, and grants [`HIRE_GRANT_CR`], since
 //!   the hire gate needs an Ally and the start kit cannot pay;
 //! - hires the station's first worker through [`WorkerDealCommand`] with a
-//!   Hire deal, the message the Station tab's Hire button writes;
+//!   Hire deal, the message the Management tab's Hire button writes;
 //! - accepts the board's first Procure through [`JobAcceptCommand`], the
 //!   message the Jobs pane's Accept button writes, so a held job stands
 //!   open beside the role goal;
@@ -53,7 +53,7 @@ mod ui_walk;
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use clap::Parser;
 use nova_protocol::{
-    nova_interface::{jobs::prelude::JobAcceptCommand, station::WorkerDealCommand},
+    nova_interface::{jobs::prelude::JobAcceptCommand, management::WorkerDealCommand},
     prelude::*,
 };
 use nova_ui::widget::TextFieldValue;
@@ -293,7 +293,7 @@ fn fleet_len(world: &World) -> usize {
         .map_or(0, |mut fleet| fleet.iter(world).count())
 }
 
-/// The first worker `station` hires out, as the Station tab lists them.
+/// The first worker `station` hires out, as the Management tab lists them.
 fn hire_offer(world: &mut World, station: Entity) -> Option<Entity> {
     world
         .run_system_once(move |workers: StationWorkersOnOffer| workers.of(station))

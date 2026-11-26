@@ -191,3 +191,8 @@ waits in its cell; a released escort keeps the Player side until
 `sync_civilization_sides` runs; the frozen handover has no test; a hired
 escort docked as a partner may show as a trader; an owned station's
 `JobPostings` slots stay in the resource, unseen.
+
+## Slice 5 build (Management tab)
+2026-11-26, agent. See `tasks/20261124-110115/TASK.md` "Slice 5 build":
+the Management tab runs owned stations and ships from anywhere;
+`system_management_tab` 6 PASS in 67 s, `management_tab_sandbox` PASS.

@@ -7,7 +7,7 @@
 //! scenario load, a world resume, see [`crate::freeze`]) pauses the virtual
 //! clock, so the play-time clock stops with it by construction.
 //!
-//! It lives here, below the world crates, because the Station pane reads it
+//! It lives here, below the world crates, because the Management pane reads it
 //! to show how long an offer has left. `nova_world` owns its lifetime:
 //! `NovaWorldPlugin` advances it in its `Observe` stage, so a body frozen in
 //! `Retire` or `Adopt` is stamped with this frame's time and a save after

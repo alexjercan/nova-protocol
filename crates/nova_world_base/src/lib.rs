@@ -70,6 +70,7 @@ mod clusters;
 mod economy;
 mod encounters;
 mod environment;
+mod fleet_orders;
 mod goal;
 mod hire_shifts;
 mod jobs;
@@ -115,9 +116,9 @@ pub use crate::{
         LAWFUL_SHARE, STANCE_ALLY_SHARE, STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS,
     },
     clusters::{generated_planet_name, sector_clusters, ClusterSummary, SectorClusters},
-    sector_stations::station_count,
     encounters::{EncounterPlugin, EncounterSystems, HAIL_CHIP, SIGNAL_CHIP},
     environment::{Environment, EnvironmentFieldType, EnvironmentFields},
+    fleet_orders::{FleetOrderCommand, FleetOrderType, FLEET_DOCK_KEY, FLEET_HOLD_KEY},
     goal::{goal_progress, GoalFacts},
     jobs::{
         post_station_boards, retire_dropped_job_bodies, FieldBodies, PlayerHull, HAULER_CRUISE,
@@ -128,6 +129,7 @@ pub use crate::{
         plan_ship, ship_stock, worker_buildable, HullLineageType, HullRoleType, HullSlot,
         PlannedShip,
     },
+    sector_stations::station_count,
     ship_layout::{
         generate_ship, generate_wreck, ship_ceiling, ShipDriveLayoutType, ShipLayout,
         ShipLayoutConstraintType, ShipLayoutFailure, ShipLayoutRequest, ShipMiningType,
@@ -142,19 +144,19 @@ pub use crate::{
         settle, standing, StanceStanding, FINE_CR,
     },
     start::{start_preview, start_session, starting_station, StartPreview, START_PREVIEW_REACH},
+    station_fleet::{StationFleetPlugin, StationFleetSystems, TRADE_REACH},
+    station_hulls::station_hulls,
     station_layout::{
         generate_station, generated_station, station_archetype, station_ceiling, station_visitor,
         StationArchetypeType, StationLayout, StationLayoutConstraintType, StationLayoutFailure,
         StationLayoutRequest, CRAFT_ADVANCEMENT,
     },
-    station_fleet::{StationFleetPlugin, StationFleetSystems, TRADE_REACH},
     station_ledger::{
-        finish_frozen_runs, mine_run, patrol_run, settle_ledger, start_run, trade_run,
+        finish_frozen_runs, mine_run, patrol_run, roster_run, settle_ledger, start_run, trade_run,
         transfer_credits, AbstractRun, AbstractWorkType, MarketMemory, RunStartType,
         SettleModeType, SettleReport, SettleWorld, StationLedger, StationLedgerCommand,
         StationLedgerSystems, StationLedgers, WorkerRecord,
     },
-    station_hulls::station_hulls,
     waypoint::{waypoint_mark, WaypointFault, WaypointPlugin, WaypointSystems},
 };
 
@@ -168,28 +170,27 @@ pub mod prelude {
         apply_offence, enemy_neighbours, find_rescue_station, fine_cr, generate_ship,
         generate_station, generate_wreck, generated_planet_name, generated_station, goal_progress,
         plan_ship, post_station_boards, record_merit, retire_dropped_job_bodies, role_style_id,
-        sector_clusters, seeded_lawful, seeded_stance, settle, ship_ceiling, ship_stock, standing,
-        start_preview, start_session, starting_station, station_archetype, station_ceiling,
-        station_count,
-        station_hulls, station_visitor, waypoint_mark, BuildDoctrine, Civilization,
-        CivilizationField, CivilizationReach, CivilizationStatusType, ClusterSummary,
-        CubePatternType, EncounterPlugin, EncounterSystems, Environment, EnvironmentFieldType,
-        EnvironmentFields, FieldBodies, GoalFacts, HullLineageType, HullRoleType, HullSlot,
-        NovaLayeredWorld, NovaWorldBasePlugin, NovaWorldBaseSystems, PlannedShip, PlayerHull,
-        RescueStation, SectorClusters, ShipDriveLayoutType, ShipLayout, ShipLayoutConstraintType,
-        ShipLayoutFailure, ShipLayoutRequest, ShipMiningType, ShipPart, ShipPartExclusionType,
-        ShipPartFamilyType, ShipPartFault, ShipPartPack, ShipPartSnapshot, ShipSpareDriveType,
-        StanceStanding, StartPreview, StationArchetypeType, StationFleetPlugin,
-        StationFleetSystems, StationLayout, StationLedger, StationLedgerCommand,
-        StationLedgerSystems, StationLedgers, WorkerRecord,
-        StationLayoutConstraintType, StationLayoutFailure, StationLayoutRequest, WaypointFault,
-        WaypointPlugin, WaypointSystems, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID,
-        CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, CRAFT_ADVANCEMENT, FINE_CR, HAIL_CHIP, HAULER_CRUISE,
-        INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS,
-        OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID, OPEN_WORLD_SECTOR_EDGE,
-        PATROL_STYLE_ID, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP, STANCE_ALLY_SHARE,
-        STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS, START_PREVIEW_REACH, STATION_STYLE_ID,
-        TRADE_REACH,
+        roster_run, sector_clusters, seeded_lawful, seeded_stance, settle, ship_ceiling,
+        ship_stock, standing, start_preview, start_session, starting_station, station_archetype,
+        station_ceiling, station_count, station_hulls, station_visitor, waypoint_mark,
+        BuildDoctrine, Civilization, CivilizationField, CivilizationReach, CivilizationStatusType,
+        ClusterSummary, CubePatternType, EncounterPlugin, EncounterSystems, Environment,
+        EnvironmentFieldType, EnvironmentFields, FieldBodies, FleetOrderCommand, FleetOrderType,
+        GoalFacts, HullLineageType, HullRoleType, HullSlot, NovaLayeredWorld, NovaWorldBasePlugin,
+        NovaWorldBaseSystems, PlannedShip, PlayerHull, RescueStation, SectorClusters,
+        ShipDriveLayoutType, ShipLayout, ShipLayoutConstraintType, ShipLayoutFailure,
+        ShipLayoutRequest, ShipMiningType, ShipPart, ShipPartExclusionType, ShipPartFamilyType,
+        ShipPartFault, ShipPartPack, ShipPartSnapshot, ShipSpareDriveType, StanceStanding,
+        StartPreview, StationArchetypeType, StationFleetPlugin, StationFleetSystems, StationLayout,
+        StationLayoutConstraintType, StationLayoutFailure, StationLayoutRequest, StationLedger,
+        StationLedgerCommand, StationLedgerSystems, StationLedgers, WaypointFault, WaypointPlugin,
+        WaypointSystems, WorkerRecord, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID,
+        CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, CRAFT_ADVANCEMENT, FINE_CR, FLEET_DOCK_KEY,
+        FLEET_HOLD_KEY, HAIL_CHIP, HAULER_CRUISE, INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS,
+        OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID,
+        OPEN_WORLD_SECTOR_EDGE, PATROL_STYLE_ID, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP,
+        STANCE_ALLY_SHARE, STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS, START_PREVIEW_REACH,
+        STATION_STYLE_ID, TRADE_REACH,
     };
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::{
@@ -296,10 +297,7 @@ impl Plugin for NovaWorldBasePlugin {
         // After `Retire`, so a station thawed this frame settles on the
         // frame it lands, and before the fleet, as `StationFleetPlugin`
         // orders it.
-        app.configure_sets(
-            Update,
-            StationLedgerSystems.after(NovaWorldSystems::Retire),
-        );
+        app.configure_sets(Update, StationLedgerSystems.after(NovaWorldSystems::Retire));
         // After the boards and before the held jobs mark their bodies: the
         // `HAIL` chip is off a caller before its accepted job's chip goes on.
         app.configure_sets(

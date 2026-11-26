@@ -12,9 +12,9 @@
 //!   who hands in its jobs would, since the hire gate needs an Ally;
 //! - the player holds [`PLAYER_CREDITS`], enough for two hires;
 //! - two of the station's workers are hired as escorts through
-//!   [`WorkerDealCommand`] with a Hire deal, the message the Station tab's
+//!   [`WorkerDealCommand`] with a Hire deal, the message the Management tab's
 //!   Hire button writes, one at a time, each once a worker is for hire and the
-//!   Station tab, opened for the hires, shows that Hire ready: a disabled or
+//!   Management tab, opened for the hires, shows that Hire ready: a disabled or
 //!   tagged Hire stops the run with the gate;
 //! - the interface closes, the player undocks, and the player and both
 //!   escorts jump [`CLEAR_DISTANCE`] straight out from the station together,
@@ -58,7 +58,7 @@ use clap::Parser;
 use diagnostics::{palette, DiagnosticsGizmos, DiagnosticsPanel, DiagnosticsSystems};
 use nova_protocol::{
     nova_debug::diagnostics,
-    nova_interface::{pane::InterfacePaneType, station::WorkerDealCommand},
+    nova_interface::{management::WorkerDealCommand, pane::InterfacePaneType},
     prelude::*,
 };
 use nova_ui::prelude::VerbGate;
@@ -175,7 +175,7 @@ fn fleet(world: &mut World) -> Vec<Entity> {
     fleet
 }
 
-/// The first worker `station` hires out, as the Station tab lists them.
+/// The first worker `station` hires out, as the Management tab lists them.
 fn hire_offer(world: &mut World, station: Entity) -> Option<Entity> {
     world
         .run_system_once(move |workers: StationWorkersOnOffer| workers.of(station))
@@ -184,13 +184,13 @@ fn hire_offer(world: &mut World, station: Entity) -> Option<Entity> {
         .copied()
 }
 
-/// Whether the interface is open on the Station tab.
+/// Whether the interface is open on the Management tab.
 fn the_station_tab_shows(world: &World) -> bool {
     *world.resource::<State<PauseStates>>().get() == PauseStates::Interface
-        && *world.resource::<InterfacePaneType>() == InterfacePaneType::Station
+        && *world.resource::<InterfacePaneType>() == InterfacePaneType::Management
 }
 
-/// The gate of the Station tab's first Hire button, the one for
+/// The gate of the Management tab's first Hire button, the one for
 /// [`hire_offer`]'s escort, while the list shows it.
 fn first_hire_gate(world: &mut World) -> Option<VerbGate> {
     world
@@ -248,7 +248,7 @@ fn drive_the_sandbox(world: &mut World) {
             };
             let hired = fleet(world).len();
             if hired >= ESCORTS {
-                // The Station tab was open for the hires; the undock is
+                // The Management tab was open for the hires; the undock is
                 // flight's.
                 if *world.resource::<State<PauseStates>>().get() != PauseStates::Unpaused {
                     world
@@ -272,10 +272,10 @@ fn drive_the_sandbox(world: &mut World) {
                 let Some(worker) = hire_offer(world, station) else {
                     return;
                 };
-                // Each hire answers the Station tab's own gate on it: the
+                // Each hire answers the Management tab's own gate on it: the
                 // first Hire button is the first worker for hire.
                 if !the_station_tab_shows(world) {
-                    *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Station;
+                    *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Management;
                     world
                         .resource_mut::<NextState<PauseStates>>()
                         .set(PauseStates::Interface);
@@ -292,7 +292,7 @@ fn drive_the_sandbox(world: &mut World) {
                         world.resource_mut::<Sandbox>().asked += 1;
                     }
                     Some(gate) => {
-                        panic!("escort sandbox: the Station tab refuses hire {hired}: Hire is {gate:?}")
+                        panic!("escort sandbox: the Management tab refuses hire {hired}: Hire is {gate:?}")
                     }
                 }
             }

@@ -17,7 +17,7 @@
 //! Ally by merits the way a player does, berths and docks, sets the
 //! player's balance to 100,000,000 cr as a second piece of DISCLOSED
 //! FIXTURE STATE so the station is affordable, and buys it through the
-//! Station pane's Buy station button. Step 2 reads ready; the range hands
+//! Management pane's Buy station button. Step 2 reads ready; the range hands
 //! it in from the Jobs pane, checks the met stamp, reads the met charter in
 //! the Map's chart view, leaves to the main menu, reads the save through
 //! [`open_world`], then loads it again and checks the live progress.
@@ -111,8 +111,8 @@ mod walk {
         nova_events::engine::GameEvent,
         nova_interface::{
             jobs::prelude::GOAL_HAND_IN_PREFIX,
+            management::{STATION_BUY_ASK, STATION_BUY_BUTTON},
             pane::InterfacePaneType,
-            station::{STATION_BUY_ASK, STATION_BUY_BUTTON},
         },
     };
     use nova_ui::widget::TextFieldValue;
@@ -136,8 +136,8 @@ mod walk {
     const JOBS_TAB: &str = "InterfaceTabJobs";
     /// What each step's hand-in pays on every base role.
     const STEP_REWARDS_CR: [u32; 2] = [3_000, 10_000];
-    /// The Station pane's panel, which scrolls under the wheel.
-    const STATION_PANEL: &str = "StationPanel";
+    /// The Management pane's panel, which scrolls under the wheel.
+    const STATION_PANEL: &str = "ManagementPanel";
     /// The disclosed fixture balance the player holds once the station is
     /// bought.
     const FIXTURE_CREDITS: u32 = 100_000_000;
@@ -145,7 +145,7 @@ mod walk {
     const PARK_DISTANCE: Meters = Meters(2_000.0);
     const SESSION_SECS: f32 = 240.0;
     const BEAT_SECS: f32 = 60.0;
-    /// Frames the Station pane gets to build its panel and lists.
+    /// Frames the Management pane gets to build its panel and lists.
     const SETTLE_FRAMES: u32 = 10;
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
@@ -900,7 +900,7 @@ mod walk {
         info!("role goals: fixture sets the player's balance to {FIXTURE_CREDITS} cr");
     }
 
-    /// Whether the named node lies inside the Station panel's box, where a
+    /// Whether the named node lies inside the Management panel's box, where a
     /// click lands on it.
     fn in_panel(world: &World, name: &str) -> bool {
         match (
@@ -912,7 +912,7 @@ mod walk {
         }
     }
 
-    /// Open the Station pane and scroll its Buy station button into view.
+    /// Open the Management pane and scroll its Buy station button into view.
     fn open_the_station_pane(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         tap(
             script,
@@ -921,9 +921,9 @@ mod walk {
             the_interface_shows(None),
         )
         .click_named(
-            "role goals: open the Station pane",
-            "InterfaceTabStation",
-            the_interface_shows(Some(InterfacePaneType::Station)),
+            "role goals: open the Management pane",
+            "InterfaceTabManagement",
+            the_interface_shows(Some(InterfacePaneType::Management)),
             SESSION_SECS,
         )
         .step("role goals: settle the station lists")

@@ -18,7 +18,7 @@
 //! THE HOLD AND BOTH BALANCES ARE DISCLOSED FIXTURE STATE: once docked, the
 //! hold is set to two section panels, and the player and the station each
 //! hold 1,000,000 cr, so every hull is affordable. The buy and the board go
-//! through the Station pane's Buy and Board buttons, the code path a player
+//! through the Management pane's Buy and Board buttons, the code path a player
 //! clicks. The buy leaves the player undocked in the bought hull at its spot.
 //! Between the buy and the board the player jumps away until the station's
 //! cell retires, and jumps back until it thaws. Then the
@@ -32,7 +32,7 @@
 //! | 2 | `outcome: a buy hands the player the hull at its spot and leaves the old one docked` | the player's design is the bought hull's, every section live, its hold empty, undocked within a cell of the hull's spot; the old ship is parked as the player's own (`Owned`, `OwnedShipMarker`), docked, with its design and the hold it had; the player paid the full price and the station took it, both as `ShipBuy`; `OnShipBought` fired once; storage did not change and nothing was stored |
 //! | 3 | `outcome: the retired record holds the parked hulls` | the cell is not live and the station's record lists every parked hull by name and listing, each hull for sale at its spot, the old ship with its sections and its hold |
 //! | 4 | `outcome: the thawed station parks the same hulls` | the thawed station lists the same hulls in the same order, each hull for sale undocked at the same spot, the owned one docked, only the owned ones the player's, the old ship with its hold |
-//! | 5 | `outcome: a board hands the player the old ship back for free` | the Station pane lists the old ship with Board; after the board the player's design and hold are the old ship's, docked with the station through a new connection, the hull it flew is parked as the player's own, neither balance moved and no buy was reported |
+//! | 5 | `outcome: a board hands the player the old ship back for free` | the Management pane lists the old ship with Board; after the board the player's design and hold are the old ship's, docked with the station through a new connection, the hull it flew is parked as the player's own, neither balance moved and no buy was reported |
 //! | 6 | `outcome: the leave save holds the player's hull and the parked hulls` | the saved player carries the old ship's sections and none the bought hull adds; the saved station lists the same parked hulls, each hull for sale at its spot |
 //! | 7 | `outcome: a loaded world gives back the player's hull and the parked hulls` | after Load the player's live sections and hold are the old ship's, and the station lists the same parked hulls, each hull for sale at its spot |
 //!
@@ -151,8 +151,8 @@ mod walk {
     const LOAD_BUTTON: &str = "Load Button";
     const LOAD_WORLD_BUTTON: &str = "Load World Button";
 
-    /// The Station pane's panel, which scrolls under the wheel.
-    const STATION_PANEL: &str = "StationPanel";
+    /// The Management pane's panel, which scrolls under the wheel.
+    const STATION_PANEL: &str = "ManagementPanel";
 
     /// The disclosed fixture hold, which stays in the old ship on the buy.
     const HELD_ITEM: &str = "SectionPanel";
@@ -173,7 +173,7 @@ mod walk {
     const SESSION_SECS: f32 = 240.0;
     /// Seconds a click gets.
     const BEAT_SECS: f32 = 60.0;
-    /// Frames the Station pane gets to build its panel and lists.
+    /// Frames the Management pane gets to build its panel and lists.
     const SETTLE_FRAMES: u32 = 10;
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
@@ -611,7 +611,7 @@ mod walk {
             .expect("station buy: a Buy or Board button is aimed at")
     }
 
-    /// Whether the aimed Buy or Board button lies inside the Station panel's box,
+    /// Whether the aimed Buy or Board button lies inside the Management panel's box,
     /// where a click lands on it.
     fn buy_button_in_view(world: &World) -> bool {
         match (
@@ -1572,7 +1572,7 @@ mod walk {
             .add()
     }
 
-    /// Open the interface on the Station pane and scroll the aimed Buy or
+    /// Open the interface on the Management pane and scroll the aimed Buy or
     /// Board button into view.
     fn open_the_hull_list(
         script: AutopilotPlugin<GameStates>,
@@ -1589,9 +1589,9 @@ mod walk {
             }),
         )
         .click_named(
-            &format!("station buy: open the Station pane ({label})"),
-            "InterfaceTabStation",
-            the_interface_shows(InterfacePaneType::Station),
+            &format!("station buy: open the Management pane ({label})"),
+            "InterfaceTabManagement",
+            the_interface_shows(InterfacePaneType::Management),
             SESSION_SECS,
         )
         .step(format!("station buy: settle the lists ({label})"))
@@ -1793,10 +1793,8 @@ mod walk {
             flies(|watch| &watch.board().offered),
         );
         // The board swaps the root's ports, so for a frame the player docks
-        // nowhere and the interface leaves the Station pane for the Ship
-        // pane (`leave_station_pane`); docked again at a refit station, the
-        // interface key there opens the catalogue. Escape closes the
-        // interface from any pane.
+        // nowhere; docked again at a refit station, the interface key there
+        // opens the catalogue. Escape closes the interface from any pane.
         script
             .step("station buy: the old ship docks")
             .until(swapped(|watch| watch.board.as_ref()))

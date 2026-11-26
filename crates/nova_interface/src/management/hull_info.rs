@@ -6,7 +6,7 @@
 //! ship's: right-drag turns it, the wheel zooms, and a click selects a
 //! section to show its name and condition. The Ship pane takes no edit while
 //! the subject is set (see [`ShipViewSubject`]). A header over the Ship panel
-//! holds the card's line and Close, which goes back to the Station pane.
+//! holds the card's line and Close, which goes back to the Management pane.
 //! Leaving the Ship pane by any way clears the subject, so the Ship tab shows
 //! the player ship again.
 //!
@@ -56,10 +56,10 @@ pub(crate) fn spawn_hull_info_button(
         );
 }
 
-/// Leave the hull Info for the Station pane. The header's Close and Escape run
+/// Leave the hull Info for the Management pane. The header's Close and Escape run
 /// this; [`end_hull_info`] then clears [`ShipViewSubject`].
 pub(crate) fn close_hull_info(pane: &mut InterfacePaneType) {
-    *pane = InterfacePaneType::Station;
+    *pane = InterfacePaneType::Management;
 }
 
 /// Clear [`ShipViewSubject`] once the Ship pane is not on screen, and drop a

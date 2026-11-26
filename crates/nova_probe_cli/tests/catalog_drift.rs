@@ -1128,6 +1128,17 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "system_management_tab",
+        &[
+            "the list pins the docked station and lists what the player owns",
+            "a remote owned station takes a transfer and disables the docked verbs",
+            "an owned escort holds and follows from the tab",
+            "an assign puts an owned ship on a roster for one fee",
+            "a bought docked station turns into full management in place",
+            "undocked the list leads with the owned stations",
+        ],
+    ),
+    (
         "system_station_hire",
         &[
             "the station hires out its workers",
@@ -1162,7 +1173,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "a finished strip demolishes the wreck and releases the player",
             "a finished strip's yield is in the hold",
             "a wreck a strip demolished stays gone across a retire",
-            "a living station shows the Station tab and refuses a strip",
+            "a living station shows the Management tab and refuses a strip",
         ],
     ),
     (
@@ -1373,7 +1384,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 680;
+const SYSTEMS_INVARIANTS: usize = 686;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

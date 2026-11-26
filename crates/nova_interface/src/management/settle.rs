@@ -11,7 +11,7 @@
 //! owns keeps no civilization's book, and the docked station's own
 //! civilization cannot be Enemy, or it would not have admitted the ship.
 //! Every result, settled or refused, plays its one cue through the Map
-//! pane's [`MapRuntime`], where the button is, not the Station pane's.
+//! pane's [`MapRuntime`], where the button is, not the Management pane's.
 //!
 //! Touch this module when changing what Settle moves.
 

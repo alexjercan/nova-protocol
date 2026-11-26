@@ -291,7 +291,7 @@ Every hull for sale is a real ship held at its spot. It turns and moves with
 the station, and a knock moves it back the next tick. A parked hull is
 inert: nobody flies it, it is Neutral, it does not shoot, and
 it cannot be looted or stripped. Docked to a living station that offers
-`Refit`, the Station pane lists the parked hulls under **Ships for sale**:
+`Refit`, the Management pane lists the parked hulls under **Ships for sale**:
 each a card with the real hull turning slowly, its name, length and price,
 and a Buy button beside an Info button that shows the hull in the Ship pane,
 read-only. Buy is hidden where it cannot work and greyed with the price red
@@ -326,7 +326,7 @@ are free right now. A worker is free while it is not in your fleet, its hold
 and balance are empty, and it is docked at the station or flies no order
 within 8 km of it. A miner at its rock or a trader with a load is not free.
 A station a scenario places keeps no workers, and a station you own offers
-none: its workers are yours. The Station pane lists them under **Workers**,
+none: its workers are yours. The Management pane lists them under **Workers**,
 on the same cards as the hulls for sale, each with the hull price, a **Buy**
 and a **Hire** button greyed the same way, under a header with the fleet's
 slots.
@@ -354,7 +354,7 @@ playable `station_workers_sandbox` lets you try each deal.
 ## Buy the station
 
 A living station that a generated world places is for sale to the ship docked
-with it. The Station pane shows it under **This station**: its name, its price
+with it. The Management pane shows it under **This station**: its name, its price
 and a **Buy station** button, greyed while refused: behind an `ALLIES ONLY`
 tag for a station that sells to allies only, with the price red while the
 balance is short. A station a
@@ -397,12 +397,15 @@ settle. See [Prices](../prices/#the-pricetable-item) for every number below.
 | workers | only a worker the books name flies for an owned station. Each run costs `fee_share_per_run` times the worker's hull price, paid from the station's balance when the run starts. A short balance holds the worker docked until the balance covers the fee. With Repeat off a worker stops after one run. There are no wages and no debt |
 | frozen | while the sector is frozen, the books count each worker's runs by a timetable: a miner's two legs at `worker_cruise_mps`, `mine_seconds` and `unload_seconds`, a trader's two legs and a stay at each end, a patrol's shift. A miner brings each load home; a trader sells the surplus at the market it last used and buys the KEEP shortfall there |
 | thaw | a run still in flight at the thaw ends at once with its yield, and the worker flies live from there |
-| transfer | you move credits between your ship and the station from anywhere, in either direction. A transfer larger than the paying balance is refused whole |
+| transfer | you move credits between your ship and the station from anywhere, in either direction, with the Management tab's **In** and **Out**. A transfer larger than the paying balance is refused whole |
+| assign | an owned ship in your fleet joins the station's books from the Management tab, on a Mine, Trade or Patrol run with Repeat off. The station pays one run's fee at once; a short balance refuses it. A Mine or Patrol run copies its route from a worker already on that run |
+| reading | opening the Management tab, or picking another row in it, settles every owned station's books, frozen ones too |
 | loss | a destroyed station closes its books; a destroyed worker leaves them |
 
 The proofs are `system_station_ledger_fee`, `system_station_ledger_keep`,
-`system_station_workers` for the opening and the playable
-`owned_station_ledger_sandbox`.
+`system_station_workers` for the opening, `system_management_tab` for the
+transfer and the assign from the tab, and the playable
+`owned_station_ledger_sandbox` and `management_tab_sandbox`.
 
 ## Spawning one
 

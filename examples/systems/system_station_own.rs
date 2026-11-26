@@ -22,7 +22,7 @@
 //! the stance graph will one day set it, each time for one admission check
 //! with no frame run, and set back to Player at once: the bought station is
 //! on the Player side, and its guns would answer an Enemy-flagged ship.
-//! The buy goes through the Station pane's Buy station button, the code path a
+//! The buy goes through the Management pane's Buy station button, the code path a
 //! player clicks. After the undock the player JUMPS two kilometres straight
 //! out from the station, at rest; the berth points the mouse rig where it
 //! points the hull, so the undock does not turn the hull back through the
@@ -59,7 +59,7 @@ use clap::Parser;
 #[command(version = "1.0.0")]
 #[command(
     about = "New Game on a pinned seed: dock at a living Neutral station, warm its civilization to \
-             Ally by merits, and buy it from the Station pane; it takes the Player side and the \
+             Ally by merits, and buy it from the Management pane; it takes the Player side and the \
              owned name, the chart holds it as the player's, and it stays so across a retire, a \
              thaw, a save and a Load. Autopilot-only correctness range",
     long_about = None
@@ -118,8 +118,8 @@ mod walk {
         },
         nova_events::engine::GameEvent,
         nova_interface::{
+            management::{STATION_BUY_ASK, STATION_BUY_BUTTON},
             pane::InterfacePaneType,
-            station::{STATION_BUY_ASK, STATION_BUY_BUTTON},
         },
         nova_world_base::prelude::WorldSaveState,
         prelude::*,
@@ -150,9 +150,9 @@ mod walk {
     const LOAD_BUTTON: &str = "Load Button";
     const LOAD_WORLD_BUTTON: &str = "Load World Button";
 
-    /// The Station pane's panel, which scrolls under the wheel, and the
+    /// The Management pane's panel, which scrolls under the wheel, and the
     /// station block in it.
-    const STATION_PANEL: &str = "StationPanel";
+    const STATION_PANEL: &str = "ManagementPanel";
     const STATION_BLOCK: &str = "StationSaleBlock";
 
     /// The disclosed fixture balance of the player.
@@ -175,7 +175,7 @@ mod walk {
     const SESSION_SECS: f32 = 240.0;
     /// Seconds a click gets.
     const BEAT_SECS: f32 = 60.0;
-    /// Frames the Station pane gets to build its panel and lists.
+    /// Frames the Management pane gets to build its panel and lists.
     const SETTLE_FRAMES: u32 = 10;
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
@@ -518,7 +518,7 @@ mod walk {
         })
     }
 
-    /// Whether the named node lies inside the Station panel's box, where a
+    /// Whether the named node lies inside the Management panel's box, where a
     /// click lands on it and a shot shows it.
     fn in_panel(world: &World, name: &str) -> bool {
         match (
@@ -704,7 +704,7 @@ mod walk {
             .add()
     }
 
-    /// Open the Station pane, scroll the station block into view, settle and
+    /// Open the Management pane, scroll the station block into view, settle and
     /// shoot `shot`, waiting for `shown` before the shot.
     fn shoot_the_block(
         script: AutopilotPlugin<GameStates>,
@@ -723,9 +723,9 @@ mod walk {
             }),
         )
         .click_named(
-            &format!("station own: open the Station pane {label}"),
-            "InterfaceTabStation",
-            the_interface_shows(InterfacePaneType::Station),
+            &format!("station own: open the Management pane {label}"),
+            "InterfaceTabManagement",
+            the_interface_shows(InterfacePaneType::Management),
             SESSION_SECS,
         )
         .step(format!("station own: settle the lists {label}"))

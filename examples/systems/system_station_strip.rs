@@ -2,7 +2,7 @@
 //! docked generated derelict on the game clock, one section at a time with the berth port
 //! last, then the wreck is gone and the player is free. An undock part-way
 //! stops the strip and keeps what it took, across a retire and a thaw; a
-//! living station shows the Station tab, no strip block, and refuses a strip.
+//! living station shows the Management tab, no strip block, and refuses a strip.
 //!
 //! Boots the shipped app (via [`editor_app`]), starts New Game on a pinned
 //! seed the way the Create World modal does, and lets the window stream in
@@ -34,13 +34,13 @@
 //! | 4 | `outcome: a finished strip demolishes the wreck and releases the player` | the wreck is gone, the player has no dock and no connection names it, and no strip runs |
 //! | 5 | `outcome: a finished strip's yield is in the hold` | the hold gained the whole-hull plan's parts, the sum of every `OnStripped` |
 //! | 6 | `outcome: a wreck a strip demolished stays gone across a retire` | the retired cell's frozen record holds no wreck, and none stands when the cell streams back |
-//! | 7 | `outcome: a living station shows the Station tab and refuses a strip` | docked at a living station, the Station tab shows and the Inventory pane shows no strip block; a strip command starts no strip and moves nothing |
+//! | 7 | `outcome: a living station shows the Management tab and refuses a strip` | docked at a living station, the Management tab shows and the Inventory pane shows no strip block; a strip command starts no strip and moves nothing |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
 //! NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE=3600 \
 //!   cargo run --example system_station_strip --features debug
-//! # look for: `station strip: PASS a living station shows the Station tab`,
+//! # look for: `station strip: PASS a living station shows the Management tab`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 //! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the Inventory pane
@@ -149,7 +149,7 @@ mod walk {
 
     /// The interface tabs, named `InterfaceTab<label>`.
     const INVENTORY_TAB: &str = "InterfaceTabInventory";
-    const STATION_TAB: &str = "InterfaceTabStation";
+    const STATION_TAB: &str = "InterfaceTabManagement";
 
     /// The PNGs the capture path shoots.
     const PLAN_SHOT: &str = "strip-plan.png";
@@ -1318,12 +1318,12 @@ mod walk {
         world.write_message(HullStripCommand);
     }
 
-    /// Claim 7: the Station tab shows, the Inventory pane shows no strip
+    /// Claim 7: the Management tab shows, the Inventory pane shows no strip
     /// block, and the strip refused with nothing moved.
     fn assert_the_station_refusal(world: &mut World) {
         assert!(
             tab_shows(world, STATION_TAB),
-            "station strip: the Station tab shows at a living station"
+            "station strip: the Management tab shows at a living station"
         );
         assert!(
             !tab_shows(world, INVENTORY_STRIP_BLOCK),
@@ -1339,12 +1339,12 @@ mod walk {
         assert_eq!(world.resource::<StripWatch>().stripped.len(), count);
         nova_probe::probe_marker(
             world,
-            "outcome: a living station shows the Station tab and refuses a strip",
+            "outcome: a living station shows the Management tab and refuses a strip",
             serde_json::json!({
                 "station": station_target(world).id.to_string(),
             }),
         );
-        info!("station strip: PASS a living station shows the Station tab and refuses a strip");
+        info!("station strip: PASS a living station shows the Management tab and refuses a strip");
     }
 
     /// The walk. Every beat waits on a world value.

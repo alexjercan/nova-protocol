@@ -46,7 +46,7 @@ const CHART_LABEL_PAD_Y: f32 = 1.0;
 /// The render layer of the first preview's scene; preview slot `n` draws on
 /// `MENU_PREVIEW_LAYER + n`, so no camera sees another preview's scene.
 /// Above the interface's layers (20 to 22), the menu backdrop's (23) and
-/// the station cards' (26 up): the menu and the Station pane never share a
+/// the station cards' (26 up): the menu and the Management pane never share a
 /// screen, but a layer is cheap and a collision is silent.
 const MENU_PREVIEW_LAYER: usize = 30;
 

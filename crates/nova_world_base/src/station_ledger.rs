@@ -51,11 +51,15 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use nova_events::prelude::{EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent};
 use nova_gameplay::prelude::{
-    apply_visit_trades, keep_shortfall, trade_load, Allegiance, GameItems, GamePriceTable,
-    GameRecipes, HireContract, ItemDesignId, ItemTradeType, OwnedShipMarker, OwnedStationMarker,
-    PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, RecipeDesign, RecipeDesignId,
-    ShipCredits, ShipInventory, SpaceshipRootMarker, StationAdvancement, StationAssignment,
-    StationEconomyRule, StationMarker, TradeIntent, TraderMarket, WorldClock,
+    apply_visit_trades, job_fee_cr, keep_shortfall, trade_load, Allegiance, GameItems,
+    GamePriceTable, GameRecipes, HireContract, ItemDesignId, ItemTradeType, OwnedShipMarker,
+    OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, RecipeDesign,
+    RecipeDesignId, ShipCredits, ShipInventory, SpaceshipRootMarker, StationAdvancement,
+    StationAssignment, StationEconomyRule, StationMarker, StationWorkerType, TradeIntent,
+    TraderMarket, WorkerRunType, WorldClock,
+};
+use nova_ship::prelude::{
+    cancel_ship_order, hull_price_cr, AIFollow, AISpaceshipMarker, ShipDesignSections,
 };
 use nova_world::prelude::{FrozenBodyType, FrozenSectors, ThawedAfter};
 
@@ -190,6 +194,17 @@ pub struct WorkerRecord {
 }
 
 impl WorkerRecord {
+    /// A ship the player assigned with one run paid for, `fee_cr`, and
+    /// Repeat off: it flies that run and idles after it.
+    pub fn assigned(fee_cr: u32) -> Self {
+        Self {
+            repeat: false,
+            ran: true,
+            fee_cr,
+            ..Self::new()
+        }
+    }
+
     /// A worker new to the books: Repeat on, no run started.
     pub fn new() -> Self {
         Self {
@@ -732,6 +747,24 @@ pub enum StationLedgerCommand {
         /// station's advancement.
         recipes: Vec<RecipeDesignId>,
     },
+    /// Settle the books and change nothing: the Management tab reads a
+    /// station this way when it opens or picks it.
+    Settle {
+        /// The station.
+        station: GeneratedBodyId,
+    },
+    /// Put the player's own fleet ship `ship` on the station's roster with
+    /// `run`, Repeat off, and pay one run's job fee from the station's
+    /// balance now. The ship leaves the fleet and flies the run for the
+    /// station; with Repeat off it docks home and idles after it.
+    Assign {
+        /// The station.
+        station: GeneratedBodyId,
+        /// A live fleet escort the player owns, under a generated id.
+        ship: Entity,
+        /// The run it flies, for this station.
+        run: WorkerRunType,
+    },
 }
 
 impl StationLedgerCommand {
@@ -741,7 +774,9 @@ impl StationLedgerCommand {
             Self::Transfer { station, .. }
             | Self::Repeat { station, .. }
             | Self::Keep { station, .. }
-            | Self::Make { station, .. } => station,
+            | Self::Make { station, .. }
+            | Self::Settle { station }
+            | Self::Assign { station, .. } => station,
         }
     }
 }
@@ -1009,6 +1044,7 @@ pub(crate) fn settle_live_ledgers(
 )]
 pub(crate) fn apply_station_ledger_commands(
     mut commands_in: MessageReader<StationLedgerCommand>,
+    mut commands: Commands,
     clock: Res<WorldClock>,
     items: Res<GameItems>,
     recipes: Res<GameRecipes>,
@@ -1024,6 +1060,7 @@ pub(crate) fn apply_station_ledger_commands(
             Without<StationMarker>,
         ),
     >,
+    fleet: AssignableShips,
 ) {
     let recipes = &*recipes;
     let world = SettleWorld {
@@ -1108,7 +1145,108 @@ pub(crate) fn apply_station_ledger_commands(
                     ledger.line_next = 0;
                 }
             },
+            StationLedgerCommand::Settle { .. } => {}
+            StationLedgerCommand::Assign { ship, run, .. } => {
+                let Some((worker, fee_cr)) = fleet.assignable(*ship, &items, &table.0) else {
+                    warn!(
+                        "station ledger: {command:?} refused: {ship:?} is no live fleet ship of \
+                         the player's own under a generated id"
+                    );
+                    continue;
+                };
+                if ledger.workers.contains_key(&worker) {
+                    warn!("station ledger: {command:?} refused: '{worker}' is on its books");
+                    continue;
+                }
+                let balance = credits.get();
+                if *balance < fee_cr {
+                    warn!(
+                        "station ledger: {command:?} refused: {} cr is short of the {fee_cr} cr \
+                         fee",
+                        *balance
+                    );
+                    continue;
+                }
+                *balance -= fee_cr;
+                ledger
+                    .workers
+                    .insert(worker.clone(), WorkerRecord::assigned(fee_cr));
+                let ship = *ship;
+                commands.queue(move |world: &mut World| cancel_ship_order(world, ship));
+                commands
+                    .entity(ship)
+                    .remove::<(PlayerFleetMarker, AIFollow, OwnedShipMarker, HireContract)>()
+                    .insert((
+                        StationAssignment {
+                            station: id.clone(),
+                            run: run.clone(),
+                        },
+                        Allegiance::Player,
+                    ));
+                info!(
+                    "station ledger: '{worker}' joins the roster of '{id}' for one run, fee \
+                     {fee_cr} cr, {} cr left",
+                    *balance
+                );
+            }
         }
+    }
+}
+
+/// The player's own fleet ships a [`StationLedgerCommand::Assign`] may put
+/// on a roster.
+#[derive(bevy::ecs::system::SystemParam)]
+pub(crate) struct AssignableShips<'w, 's> {
+    ships: Query<
+        'w,
+        's,
+        (&'static GeneratedBodyId, &'static ShipDesignSections),
+        (
+            With<PlayerFleetMarker>,
+            With<OwnedShipMarker>,
+            With<AISpaceshipMarker>,
+            Without<StationAssignment>,
+            Without<StationMarker>,
+        ),
+    >,
+}
+
+impl AssignableShips<'_, '_> {
+    /// The id of `ship` and one run's job fee, when it is a live fleet ship
+    /// the player owns, flown by its AI, under a generated id.
+    fn assignable(
+        &self,
+        ship: Entity,
+        items: &GameItems,
+        table: &PriceTable,
+    ) -> Option<(GeneratedBodyId, u32)> {
+        let (id, sections) = self.ships.get(ship).ok()?;
+        let hull_cr = hull_price_cr(
+            items,
+            sections.0.iter().map(|section| &section.config.base.build),
+        );
+        Some((id.clone(), job_fee_cr(&table.stations, hull_cr)))
+    }
+}
+
+/// The run a ship assigned to station `station` as a `worker` flies, from
+/// the runs its roster peers fly (`peers`): a miner cuts at a peer miner's
+/// site and a patrol flies a peer patrol's loop; a trader needs no peer.
+/// `None` when no peer flies a run of that kind.
+pub fn roster_run<'a>(
+    worker: StationWorkerType,
+    peers: impl IntoIterator<Item = &'a WorkerRunType>,
+) -> Option<WorkerRunType> {
+    match worker {
+        StationWorkerType::Trader => Some(WorkerRunType::Trade),
+        StationWorkerType::Miner => peers
+            .into_iter()
+            .find(|run| matches!(run, WorkerRunType::Mine { .. }))
+            .cloned(),
+        StationWorkerType::Patrol => peers
+            .into_iter()
+            .find(|run| matches!(run, WorkerRunType::Patrol { .. }))
+            .cloned(),
     }
 }
 

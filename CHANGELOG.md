@@ -51,6 +51,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - An owned station's MAKE line crafts station recipes from its hold for free, and its traders sell stock over KEEP and buy the KEEP shortfall. Its frozen workers keep running on the books.
 - Trade at a station you own is free both ways, and its station recipes charge no fee. Before, its hold sold to you at bid.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no job board, no merit or offence there. A worker you hired from it is yours.
+- Order an owned escort from anywhere: Follow, Hold, or Dock at a station you own. Assign puts it on an owned station's roster for one run's fee from the station's balance.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
 
 ### Combat & Weapons
@@ -120,7 +121,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Ship, Inventory and Craft blocks share one layout: heading, rows, verbs at the bottom right. Repair, a trade and craft batches are one amount row with Max. Delete hides away from a refit dock.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
-- Jobs, Map and Station panes share that layout: Station offers are cards in an even grid, GOTO and Cancel sit side by side, and the tooltips that explained a tag or button are gone.
+- Jobs, Map and Management panes share that layout: station offers are cards in an even grid, GOTO and Cancel sit side by side, and the tooltips that explained a tag or button are gone.
 - The parts catalogue shares it too: category chips, one Available chip, key chips for the hints, no second Close, and the last tile row in full. A price you cannot pay is red and disables Place.
 - At a refit dock TAB in the Ship pane opens and closes the parts catalogue on the category, filter and page you left, and Esc closes the interface. Before, TAB shut it and dropped a held part.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
@@ -146,6 +147,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map panel keeps the GOTO destination and the GOTO and Cancel buttons at its foot; a long station stock list scrolls above them.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map contact panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
+- **(breaking)** The Station tab is now Management, always shown after Jobs: the docked station, your stations and your ships. The channel context `viewer:station` is `viewer:management`.
+- Management runs an owned station from anywhere: credits In and Out, hold, MAKE, KEEP and the roster with Repeat. Escort Repeat and Dismiss move here from the hire list.
 
 ### Audio & Visuals
 

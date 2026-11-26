@@ -1,20 +1,29 @@
-//! The TAB interface's Station pane: what the docked station sells.
+//! The TAB interface's Management pane: the player's stations and ships,
+//! from anywhere, and what the docked station sells.
 //!
-//! The pane's tab shows only while the player ship is docked at a living
-//! station (see [`StationDock`]). The pane is one scrolling column of
-//! blocks, each under its own rule:
+//! The tab always shows, after Jobs. The body splits into a list and the
+//! detail of its picked row (`detail`): the docked station first with a
+//! `DOCKED` tag, owned or not, then the stations the player owns, then the
+//! player's ships on no station's roster. An owned station's detail keeps
+//! its books from anywhere: balance with In and Out, hold, MAKE, KEEP and
+//! the roster with each worker's Repeat. A fleet escort's detail gives it
+//! Follow, Hold and Dock, a hired one's Repeat and Dismiss, and the runs an
+//! owned station assigns it to.
+//!
+//! While the picked row is the docked station, its blocks follow the
+//! detail, each under its own rule:
 //!
 //! - "This station": a card with the station's name, its price and a Buy
 //!   button that raises a `StationBuyCommand`, while a civilization keeps it.
-//!   Docked at a station the player owns, the name wears an `OWNED` tag.
+//!   Once bought the block hides and the same row turns into the owned
+//!   station's detail.
 //! - "Your ships": a card per ship the player owns parked at the station,
 //!   with its 3D view, its name and length, a Board button that raises a
 //!   `HullBuyCommand`, and Info (`hull_info`). Shown only while it has a card.
 //! - "Ships for sale": a card per hull the station sells, with its 3D view,
 //!   its name, length and price, a Buy button that raises a `HullBuyCommand`,
 //!   and Info.
-//! - "Workers": the fleet's slots, a hired escort's with Repeat and
-//!   Dismiss, then a card per worker the station offers, with its 3D view,
+//! - "Workers": a card per worker the station offers, with its 3D view,
 //!   its name, length and hull price, Buy, Hire with one shift's fee, both
 //!   raising a `WorkerDealCommand`, and Info.
 //!
@@ -29,23 +38,24 @@
 //! ([`ActionCue`]); the balance, the lists and the fleet show the change.
 //! The action buttons do not click on press: the outcome is the one sound.
 //!
-//! The empty word `Empty` shows while the station offers none of the lists
-//! and parks none of the player's ships. Refit (rebuild, swap, add) stays in
-//! the Ship pane, beside the ship it changes; the wreck strip is in the
-//! Inventory pane; the station's job board is in the Jobs pane
+//! Refit (rebuild, swap, add) stays in the Ship pane, beside the ship it
+//! changes; the wreck strip and the market are in the Inventory pane, which
+//! Trade switches to; the station's job board is in the Jobs pane
 //! (`crate::jobs`).
 //!
 //! # Module layout
 //!
 //! | Module | Concern |
 //! | --- | --- |
+//! | `detail` | The list, the picked row's detail and their verbs. |
 //! | `station_buy` | The "This station" block and the station buy action handler. |
 //! | `shipyard` | The "Your ships" and "Ships for sale" lists and the buy and board action handler. |
 //! | `hull_preview` | The 3D view of each hull on a "Ships for sale" or "Workers" card. |
-//! | `escorts` | The "Workers" block and the buy, hire, Repeat and Dismiss actions. |
+//! | `escorts` | The "Workers" block and the buy and hire actions. |
 //! | `hull_info` | A card's Info: the hull in the Ship pane's view, read-only. |
 //! | `settle` | The Settle action: the fine the Map chart's stance block pays at the docked station, its cue played by the Map pane. |
 
+mod detail;
 mod escorts;
 mod hull_info;
 mod hull_preview;
@@ -64,44 +74,59 @@ use nova_sound::prelude::*;
 use nova_ui::{
     prelude::{card, control_row, metrics, text, verb_row, RowAlign, TextRole},
     screen::drive_wheel_scroll,
-    theme::{UiColorType, BORDER_W},
+    theme::UiColorType,
 };
 
+pub(crate) use self::{
+    detail::*, escorts::*, hull_info::*, hull_preview::*, settle::*, shipyard::*, station_buy::*,
+};
 pub use self::{
+    detail::{
+        ManagementPickType, MANAGEMENT_ASSIGN_PREFIX, MANAGEMENT_DOCK_PREFIX, MANAGEMENT_FOLLOW,
+        MANAGEMENT_HOLD, MANAGEMENT_REPEAT_PREFIX, MANAGEMENT_ROW_PREFIX, MANAGEMENT_TRADE,
+        MANAGEMENT_TRANSFER_IN, MANAGEMENT_TRANSFER_OUT,
+    },
     escorts::WorkerDealCommand,
     hull_info::HULL_INFO_CLOSE,
     settle::StanceSettleCommand,
     shipyard::HullBuyCommand,
     station_buy::{StationBuyCommand, STATION_BUY_ASK, STATION_BUY_BUTTON},
 };
-pub(crate) use self::{
-    escorts::*, hull_info::*, hull_preview::*, settle::*, shipyard::*, station_buy::*,
-};
 use crate::{
     icons::InterfaceIcons,
     pane::{spawn_credit_figure, ActionCue},
 };
 
-/// Glob-import surface: `use nova_interface::station::prelude::*`.
+/// Glob-import surface: `use nova_interface::management::prelude::*`.
 pub mod prelude {
     // Named by module path, as in `ship::prelude`.
     pub use super::{
+        detail::{
+            ManagementPickType, MANAGEMENT_ASSIGN_PREFIX, MANAGEMENT_DOCK_PREFIX,
+            MANAGEMENT_FOLLOW, MANAGEMENT_HOLD, MANAGEMENT_REPEAT_PREFIX, MANAGEMENT_ROW_PREFIX,
+            MANAGEMENT_TRADE, MANAGEMENT_TRANSFER_IN, MANAGEMENT_TRANSFER_OUT,
+        },
         escorts::WorkerDealCommand,
         hull_info::HULL_INFO_CLOSE,
         settle::StanceSettleCommand,
         shipyard::HullBuyCommand,
         station_buy::{StationBuyCommand, STATION_BUY_ASK, STATION_BUY_BUTTON},
-        StationRuntime, STATION_PANEL,
+        ManagementRuntime, MANAGEMENT_PANE, MANAGEMENT_PANEL,
     };
 }
 
-/// The name of the Station pane's scrolling panel.
-pub const STATION_PANEL: &str = "StationPanel";
+/// The name of the Management pane's scrolling detail panel.
+pub const MANAGEMENT_PANEL: &str = "ManagementPanel";
 
-/// The Station pane's state that outlives its body: the result cue and the
-/// armed station buy.
+/// The Management pane's state that outlives its body: the result cue, the
+/// armed station buy, the picked row and the view last built.
 #[derive(Resource, Default, Debug)]
-pub struct StationRuntime {
+pub struct ManagementRuntime {
+    /// The picked list row. `None`, or a row no longer listed, picks the
+    /// first row.
+    pub picked: Option<ManagementPickType>,
+    /// The list and detail last built.
+    pub(crate) view: ManagementView,
     /// The last Buy, Board or Hire result's cue.
     pub cue: ActionCue,
     /// The first press of the station Buy armed it: the button reads
@@ -110,8 +135,7 @@ pub struct StationRuntime {
     pub(crate) confirm_buy: bool,
 }
 
-/// The living station the player ship is docked with, if any. The Station
-/// tab shows only while there is one.
+/// The living station the player ship is docked with, if any.
 #[derive(SystemParam)]
 pub(crate) struct StationDock<'w, 's> {
     player: Query<
@@ -125,51 +149,45 @@ pub(crate) struct StationDock<'w, 's> {
 }
 
 impl StationDock<'_, '_> {
-    /// Whether the player ship is docked with a living station.
-    pub(crate) fn docked(&self) -> bool {
-        self.player.single().ok().is_some_and(|docked| {
-            self.connections
-                .get(docked.connection)
-                .is_ok_and(|connection| {
-                    self.stations.contains(connection.first_ship)
-                        || self.stations.contains(connection.second_ship)
-                })
-        })
+    /// The living station the player ship is docked with.
+    pub(crate) fn station(&self) -> Option<Entity> {
+        let docked = self.player.single().ok()?;
+        let connection = self.connections.get(docked.connection).ok()?;
+        [connection.first_ship, connection.second_ship]
+            .into_iter()
+            .find(|ship| self.stations.contains(*ship))
     }
 }
 
-/// The Station pane's scrolling panel.
+/// The Management pane's body.
 #[derive(Component)]
-pub(crate) struct StationPanelMarker;
+pub(crate) struct ManagementPaneMarker;
 
-/// The line inside the panel shown while none of the lists is.
+/// The Management pane's scrolling detail panel.
 #[derive(Component)]
-pub(crate) struct StationEmptyLine;
+pub(crate) struct ManagementPanelMarker;
 
-/// Build the Station pane body: one scrolling column with the station block,
-/// the hull list, the escort list and the empty word. Each list is a block
-/// under its own rule; the cards carry the panel paint.
-pub(crate) fn station_body(body: &mut ChildSpawnerCommands) {
+/// A scrolling viewport of the Management pane: the list or the detail.
+#[derive(Component)]
+pub(crate) struct ManagementScroll;
+
+/// The name of the Management pane's body.
+pub const MANAGEMENT_PANE: &str = "ManagementPane";
+
+/// Build the Management pane body: the list and the detail side by side,
+/// the docked station's blocks under the detail.
+pub(crate) fn management_body(body: &mut ChildSpawnerCommands) {
     body.spawn((
-        StationPanelMarker,
-        Name::new(STATION_PANEL),
-        Node {
-            width: percent(100),
-            flex_grow: 1.0,
-            min_height: px(0),
-            flex_direction: FlexDirection::Column,
-            row_gap: px(metrics::GAP_L),
-            overflow: Overflow::scroll_y(),
-            ..default()
-        },
-        ScrollPosition::default(),
-        Hovered::default(),
+        ManagementPaneMarker,
+        Name::new(MANAGEMENT_PANE),
+        crate::pane::view_split(),
     ))
-    .with_children(|panel| {
-        spawn_station_sale_block(panel);
-        spawn_station_hull_list(panel);
-        spawn_station_escort_list(panel);
-        panel.spawn((StationEmptyLine, text("Empty", TextRole::Label)));
+    .with_children(|split| {
+        spawn_management_split(split, |docked| {
+            spawn_station_sale_block(docked);
+            spawn_station_hull_list(docked);
+            spawn_station_escort_list(docked);
+        });
     });
 }
 
@@ -264,12 +282,12 @@ pub(crate) fn spawn_card_foot(
 /// Least width of one offer card, in logical px: three fit a 1024 px window.
 const OFFER_CELL_PX: f32 = 280.0;
 
-/// Wheel-scroll the panel while the pointer is over it.
-pub(crate) fn scroll_station_panel(
+/// Wheel-scroll the list or the detail while the pointer is over it.
+pub(crate) fn scroll_management_pane(
     mut wheel: MessageReader<MouseWheel>,
     q_panel: Query<
         (&mut ScrollPosition, Option<&ComputedNode>, Option<&Hovered>),
-        With<StationPanelMarker>,
+        With<ManagementScroll>,
     >,
 ) {
     if !q_panel
@@ -282,67 +300,21 @@ pub(crate) fn scroll_station_panel(
     drive_wheel_scroll(wheel, q_panel);
 }
 
-/// Play the cue a result queued, show the empty line while no list shows,
-/// and drop the top rule of the first shown list: the pane head already
-/// draws a rule above the panel, so a second one 12 px below it is noise.
-pub(crate) fn update_station_panel(
-    mut runtime: ResMut<StationRuntime>,
+/// Play the cue a result queued.
+pub(crate) fn play_management_cue(
+    mut runtime: ResMut<ManagementRuntime>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
-    mut q_lists: Query<
-        (&mut Node, Has<StationSaleBlock>, Has<StationHullList>),
-        (
-            Or<(
-                With<StationSaleBlock>,
-                With<StationHullList>,
-                With<StationEscortList>,
-            )>,
-            Without<StationEmptyLine>,
-        ),
-    >,
-    mut q_empty: Query<&mut Node, With<StationEmptyLine>>,
 ) {
     runtime.cue.tick(bank.as_deref(), &mut commands);
-    // Panel order: the sale block, then the hull list, then the escort list.
-    let rank = |sale: bool, hull: bool| match (sale, hull) {
-        (true, _) => 0,
-        (_, true) => 1,
-        _ => 2,
-    };
-    let first = q_lists
-        .iter()
-        .filter(|(node, ..)| node.display != Display::None)
-        .map(|(_, sale, hull)| rank(sale, hull))
-        .min();
-    for (mut node, sale, hull) in &mut q_lists {
-        let (rule, pad) = if Some(rank(sale, hull)) == first {
-            (Val::ZERO, Val::ZERO)
-        } else {
-            (px(BORDER_W), px(metrics::GAP_L))
-        };
-        if node.border.top != rule || node.padding.top != pad {
-            node.border.top = rule;
-            node.padding.top = pad;
-        }
-    }
-    let display = if first.is_some() {
-        Display::None
-    } else {
-        Display::Flex
-    };
-    for mut node in &mut q_empty {
-        if node.display != display {
-            node.display = display;
-        }
-    }
 }
 
-/// Drives the Station pane's lists and actions.
-pub(crate) struct StationPanePlugin;
+/// Drives the Management pane's list, detail, docked blocks and actions.
+pub(crate) struct ManagementPanePlugin;
 
-impl Plugin for StationPanePlugin {
+impl Plugin for ManagementPanePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<StationRuntime>();
+        app.init_resource::<ManagementRuntime>();
         app.init_resource::<HullPreviews>();
         app.init_resource::<HullInfoLine>();
         app.add_message::<HullBuyCommand>();
@@ -361,22 +333,23 @@ impl Plugin for StationPanePlugin {
                 apply_station_hull_buy_commands,
                 apply_station_worker_deal_commands,
                 apply_station_settle_commands,
-                scroll_station_panel,
+                scroll_management_pane,
+                update_management_view,
                 update_station_sale_block,
                 update_station_hull_list,
                 update_station_escort_list,
                 sync_hull_previews,
                 mirror_hull_previews,
-                update_station_panel,
+                play_management_cue,
             )
                 .chain()
-                .in_set(StationPaneSystems),
+                .in_set(ManagementPaneSystems),
         );
     }
 }
 
-/// System set for the Station pane's per-frame work. It runs before
+/// System set for the Management pane's per-frame work. It runs before
 /// `ShipPaneSystems`: a hull buy clears the Ship pane's selection, so the
 /// Ship pane does not read it back the same frame from sections queued to go.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
-pub struct StationPaneSystems;
+pub struct ManagementPaneSystems;

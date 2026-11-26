@@ -542,29 +542,29 @@ thaw parks them again where they froze: a hull for sale at the spot it froze
 with, an owned hull docked again. A station whose only docks are its own
 parked hulls retires.
 
-The Station pane's "Your ships" and "Ships for sale" lists
-(`nova_interface/src/station/shipyard.rs`) show every hull parked at the
-docked station as a card (`spawn_hull_card_head` in `station/mod.rs`): a
+The Management pane's "Your ships" and "Ships for sale" lists
+(`nova_interface/src/management/shipyard.rs`) show every hull parked at the
+docked station as a card (`spawn_hull_card_head` in `management/mod.rs`): a
 view of the hull and one line with its name, length and price, then a Buy
 button, or the refusal, and an Info button. A ship the player owns
 (`Owned`) lists under "Your ships", above the hulls for sale, and says "your
 ship" in place of the price, over a Board button. Each list shows only while
 it has a card; a button is named by the hull's place among the station's
 owned and for-sale hulls (`HullBuy-{i}`, `HullBoard-{i}`, `HullInfo-{i}`).
-Info (`station/hull_info.rs`) sets `ShipViewSubject` to the card's hull and
+Info (`management/hull_info.rs`) sets `ShipViewSubject` to the card's hull and
 opens the Ship pane: `ShipSections` lists that hull's sections,
 `assign_section_codes` codes them, and the view turns, zooms and selects as
 for the player ship. Every edit is off while the
 subject is set: Catalogue and the part in hand, Delete, Rebind, Repair, the
 rebuild list and the station outlines. A header over the Ship panel holds the
-card's line and Close, back to the Station pane; leaving the Ship pane any
+card's line and Close, back to the Management pane; leaving the Ship pane any
 other way clears the subject too. The view
 (`hull_preview.rs`) mirrors the parked hull's own meshes and materials,
 posed in the hull's frame, into a scene on the card's render layer, turned
 slowly about its vertical axis and lit by a key and rim light on the card
 layers only. `mirror_hull_previews` follows the live hull, so damage and a
 changed part show; the cameras render, and the mirrors update, only while
-the Station pane is on screen.
+the Management pane is on screen.
 `plan_hull_buy` checks, in order: docked, `Refit`, and the player's balance
 against the price. A hull for sale costs `hull_price_cr`, every section's
 recipe at ask, in full: the station pays nothing for the old ship, which
@@ -596,7 +596,7 @@ ship that is neither the station's own parked hull nor a plain AI hull with
 an id, which freezes inside the station's record, keeps the station from
 retiring, so the player undocks a boarded hull normally.
 
-The Station pane's "Workers" block (`nova_interface/src/station/escorts.rs`)
+The Management pane's "Workers" block (`nova_interface/src/management/escorts.rs`)
 lists the docked station's own workers on offer (`StationWorkersOnOffer` in
 `nova_ship/src/sections/escort_hire.rs`): each live AI ship whose
 `StationAssignment` names the station, outside the fleet, with an empty hold
@@ -624,9 +624,21 @@ flag. `run_hire_shifts` (`nova_world_base/src/hire_shifts.rs`) runs the
 shifts: at a shift's end with Repeat on and the leader's balance covering
 the fee it pays the next shift (cause `EscortHire`, one more
 `OnEscortHired`); otherwise, and at once on a Dismiss, the worker leaves the
-fleet and flies its run again. The fleet row's Repeat and Dismiss buttons
-write `HireContractCommand`. The world save keeps the contract on the
-escort's `FleetEscort`.
+fleet and flies its run again. The Repeat and Dismiss buttons on the
+escort's Management detail write `HireContractCommand`, from anywhere. The
+world save keeps the contract on the escort's `FleetEscort`.
+A fleet escort also takes a `FleetOrderCommand`
+(`nova_world_base/src/fleet_orders.rs`) from its Management detail: Hold puts
+a `ShipOrderDirective::Hold` helm order under `FLEET_HOLD_KEY`, Dock a
+`ShipOrderDirective::Dock` at a live owned station under `FLEET_DOCK_KEY`,
+and Follow cancels the fleet order and releases a held dock. Follow flight
+pauses while a helm order holds the escort. A script's helm order is never
+overridden. Fleet orders are not saved: a Load flies every escort on Follow
+again. `StationLedgerCommand::Assign` puts an owned fleet ship
+(`AssignableShips`) on an owned station's books with Repeat off and one fee
+paid from the station's balance; the ship leaves the fleet with a
+`StationAssignment` whose Mine or Patrol run copies a roster peer's
+(`roster_run`).
 `update_follow_flight` (`nova_ship/src/input/ai/follow.rs`) flies the escort
 as the combat pilot flies: a held `MatchVelocity` of the leader's heading at
 a lagged speed plus a closing speed the hull can brake from (`ai_radial_speed`,
@@ -664,8 +676,8 @@ locks it, until the leader locks something else. A neutralized escort leaves
 the fleet.
 
 Docked at a living generated station (it wears a `GeneratedBodyId` and is not
-derelict), the Station pane's "This station" block
-(`nova_interface/src/station/station_buy.rs`) offers the station itself. No
+derelict), the Management pane's "This station" block
+(`nova_interface/src/management/station_buy.rs`) offers the station itself. No
 authored service gates it: every such station is
 for sale. The price is `station_price_cr`
 (`nova_ship/src/sections/station_buy.rs`): every live section's recipe at ask
@@ -2193,8 +2205,8 @@ per contact. A symmetric rule - ram damage - wants both.
   `hold_sale_spots` - `crates/nova_scenario/src/objects/parked_hulls.rs`; the
   catalogue, `buy_station_hull` and `redock_bought_hull` -
   `crates/nova_scenario/src/objects/station_hulls.rs`; the generator:
-  `crates/nova_world_base/src/station_hulls.rs`; the Station pane:
-  `crates/nova_interface/src/station/shipyard.rs`; proof:
+  `crates/nova_world_base/src/station_hulls.rs`; the Management pane:
+  `crates/nova_interface/src/management/shipyard.rs`; proof:
   `examples/systems/system_station_buy.rs`.
 - Worker buy and hire: `StationWorkersOnOffer`, `OFFER_REACH`,
   `worker_hull_cr`, `worker_hire_fee_cr`, `plan_worker_deal`, `FLEET_SIDES`,
@@ -2204,7 +2216,7 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_world_base/src/hire_shifts.rs`; `AIFollow` -
   `crates/nova_ship/src/input/ai/follow.rs`; the join, `freeze_fleet` and
   `thaw_fleet_escort` - `crates/nova_scenario/src/objects/fleet.rs`; the pane:
-  `crates/nova_interface/src/station/escorts.rs`; proof:
+  `crates/nova_interface/src/management/escorts.rs`; proof:
   `examples/systems/system_station_workers.rs` and
   `examples/systems/system_station_hire.rs`.
 - Station buy: `station_price_cr`, `STATION_OWNERSHIP_FACTOR`,
@@ -2213,7 +2225,7 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_ship/src/sections/station_buy.rs`; `OwnedStationMarker` -
   `crates/nova_gameplay/src/markers.rs`; `FrozenStation.owned` -
   `crates/nova_scenario/src/objects/station.rs`; the pane:
-  `crates/nova_interface/src/station/station_buy.rs`; proof:
+  `crates/nova_interface/src/management/station_buy.rs`; proof:
   `examples/systems/system_station_own.rs`.
 - Hull strip: `plan_hull_strip`, `plan_section_yield`, `strip_duration_secs`,
   `BuildRecipe::strip_parts_at` - `crates/nova_gameplay/src/inventory.rs`;

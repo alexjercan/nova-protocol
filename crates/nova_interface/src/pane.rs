@@ -1,13 +1,13 @@
 //! The TAB interface: one themed full-screen surface over the frozen world,
-//! with a Map pane, a Ship pane, an Inventory pane, a Jobs pane and, docked,
-//! a Station pane. The Inventory pane's Craft button opens the Craft view
+//! with a Map pane, a Ship pane, an Inventory pane, a Jobs pane and a
+//! Management pane. The Inventory pane's Craft button opens the Craft view
 //! over it (`crate::craft`).
 //!
 //! TAB opens it from flight (`Unpaused -> Interface`) and closes it again;
 //! in the Ship pane at a refit dock TAB is the catalogue's key instead
 //! ([`InterfaceToggleType`]) and Esc closes the interface.
-//! Keyboard M and gamepad Y step Map -> Ship -> Inventory -> Jobs -> Station
-//! -> Map, Station only while docked, and the buttons in the card's title
+//! Keyboard M and gamepad Y step Map -> Ship -> Inventory -> Jobs ->
+//! Management -> Map, and the buttons in the card's title
 //! row pick a pane. The first open shows Map; after that TAB reopens the
 //! last pane. The `;` command modal opens over the pane without tearing it
 //! down, so closing the modal returns to the same pane with its scene, camera
@@ -44,6 +44,7 @@ use crate::{
     icons::{icon_node, InterfaceIcons, SectionIconType},
     inventory::{category_color, inventory_body},
     jobs::jobs_body,
+    management::management_body,
     map::{
         map_chart_button, on_map_chart_button, on_map_reframe_button, spawn_map_panel,
         MapLegendMarker, MapRuntime, MapViewportMarker,
@@ -54,7 +55,6 @@ use crate::{
         spawn_ship_rebind_click_guard, spawn_ship_rebind_prompt, toggle_ship_catalogue,
         ShipCatalogueButton, ShipRuntime, ShipSplitMarker, ShipViewportMarker,
     },
-    station::{station_body, StationDock},
     terminal::NovaOsCloseTransition,
 };
 
@@ -73,9 +73,9 @@ pub enum InterfacePaneType {
     Inventory,
     /// The jobs the player holds, always, and the docked station's board.
     Jobs,
-    /// What the docked station sells: ships, escorts and the station itself.
-    /// Its tab shows only while the player ship is docked at a living station.
-    Station,
+    /// The player's stations and ships, from anywhere, and what the docked
+    /// station sells: ships, workers and the station itself.
+    Management,
 }
 
 impl InterfacePaneType {
@@ -85,7 +85,7 @@ impl InterfacePaneType {
         (Self::Ship, "Ship"),
         (Self::Inventory, "Inventory"),
         (Self::Jobs, "Jobs"),
-        (Self::Station, "Station"),
+        (Self::Management, "Management"),
     ];
 
     /// The per-pane action context id its verbs are bound under.
@@ -95,19 +95,19 @@ impl InterfacePaneType {
             Self::Ship => "ship",
             Self::Inventory => "inventory",
             Self::Jobs => "jobs",
-            Self::Station => "station",
+            Self::Management => "management",
         }
     }
 
     /// The pane `interface_next_tab` steps to: Map -> Ship -> Inventory ->
-    /// Jobs -> Station -> Map, skipping Station while `docked` is false.
-    fn next(self, docked: bool) -> Self {
+    /// Jobs -> Management -> Map.
+    fn next(self) -> Self {
         match self {
             Self::Map => Self::Ship,
             Self::Ship => Self::Inventory,
             Self::Inventory => Self::Jobs,
-            Self::Jobs if docked => Self::Station,
-            Self::Jobs | Self::Station => Self::Map,
+            Self::Jobs => Self::Management,
+            Self::Management => Self::Map,
         }
     }
 
@@ -259,7 +259,6 @@ pub(crate) fn next_interface_pane(
     current: Res<State<PauseStates>>,
     mut pane: ResMut<InterfacePaneType>,
     ship: Option<Res<ShipRuntime>>,
-    dock: StationDock,
 ) {
     if *current.get() != PauseStates::Interface {
         return;
@@ -273,35 +272,7 @@ pub(crate) fn next_interface_pane(
     if !sources.just_pressed(action) {
         return;
     }
-    *pane = pane.next(dock.docked());
-}
-
-/// Leave the Station pane for the Ship pane while the player ship is not
-/// docked at a living station. Runs before the body is built, so the card
-/// never opens on a Station pane it cannot fill.
-pub(crate) fn leave_station_pane(dock: StationDock, mut pane: ResMut<InterfacePaneType>) {
-    if *pane == InterfacePaneType::Station && !dock.docked() {
-        *pane = InterfacePaneType::Ship;
-    }
-}
-
-/// Show the Station tab only while the player ship is docked at a living
-/// station. Runs after the card is built, so a new card's tab is right on its
-/// first frame.
-pub(crate) fn show_station_tab(
-    dock: StationDock,
-    mut q_tab: Query<(&ButtonValue<InterfacePaneType>, &mut Node)>,
-) {
-    let display = if dock.docked() {
-        Display::Flex
-    } else {
-        Display::None
-    };
-    for (value, mut node) in &mut q_tab {
-        if value.0 == InterfacePaneType::Station && node.display != display {
-            node.display = display;
-        }
-    }
+    *pane = pane.next();
 }
 
 /// Whether the interface is on screen: open, or covered by the command modal
@@ -402,8 +373,8 @@ pub(crate) struct InterfaceNextKey;
 const CLOSE_SLOT_PX: f32 = 120.0;
 
 /// Width of the pane title's slot in the title row, in logical px: room for
-/// `INVENTORY`, the longest pane title, so the tabs keep their x on a switch.
-const TITLE_SLOT_PX: f32 = 80.0;
+/// `MANAGEMENT`, the longest pane title, so the tabs keep their x on a switch.
+const TITLE_SLOT_PX: f32 = 92.0;
 
 /// Width of the balance slot in the title row, in logical px: the credit mask
 /// and eleven digits with their separators.
@@ -668,24 +639,42 @@ pub(crate) fn refresh_card_head_keys(
     }
 }
 
+/// UI width ([`ui_width`]), in logical px, under which the title row drops
+/// the pane title: the selected tab names the pane, and the five tabs, the
+/// docked station's tags and Close need the room.
+const HEAD_TITLE_SPLIT_PX: f32 = 1100.0;
+
 /// Hide the next-pane hint when the card is narrower than
-/// [`PANE_FOOTER_SPLIT_PX`] logical px, so the tabs and the Close button keep
-/// their room.
+/// [`PANE_FOOTER_SPLIT_PX`] logical px, and the pane title when it is
+/// narrower than [`HEAD_TITLE_SPLIT_PX`], so the tabs, the tags and the
+/// Close button keep their room.
 pub(crate) fn fit_card_head(
     q_window: Query<&Window, With<PrimaryWindow>>,
     scale: Res<UiScale>,
     mut q_hint: Query<&mut Node, With<InterfaceNextHint>>,
+    q_head: Query<(), With<InterfacePaneHead>>,
+    mut q_title: Query<(&ChildOf, &mut Node), (With<PanelHeadTitle>, Without<InterfaceNextHint>)>,
 ) {
     let Ok(window) = q_window.single() else {
         return;
     };
-    let display = if ui_width(window, &scale) < PANE_FOOTER_SPLIT_PX {
-        Display::None
-    } else {
-        Display::Flex
+    let width = ui_width(window, &scale);
+    let shown = |split: f32| {
+        if width < split {
+            Display::None
+        } else {
+            Display::Flex
+        }
     };
+    let display = shown(PANE_FOOTER_SPLIT_PX);
     for mut node in &mut q_hint {
         if node.display != display {
+            node.display = display;
+        }
+    }
+    let display = shown(HEAD_TITLE_SPLIT_PX);
+    for (parent, mut node) in &mut q_title {
+        if q_head.contains(parent.parent()) && node.display != display {
             node.display = display;
         }
     }
@@ -1236,7 +1225,7 @@ fn pane_body(body: &mut ChildSpawnerCommands, pane: InterfacePaneType, icons: &I
         InterfacePaneType::Ship => ship_body(body, icons),
         InterfacePaneType::Inventory => inventory_body(body, icons),
         InterfacePaneType::Jobs => jobs_body(body),
-        InterfacePaneType::Station => station_body(body),
+        InterfacePaneType::Management => management_body(body),
     }
 }
 

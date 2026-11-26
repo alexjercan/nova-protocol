@@ -12,7 +12,7 @@
 //! - the player holds [`PLAYER_CREDITS`] and [`HELD_COUNT`] more
 //!   [`HELD_ITEM`] in its hold;
 //! - the first hull for sale is bought through [`HullBuyCommand`], the
-//!   message the Station tab's Buy button writes;
+//!   message the Management tab's Buy button writes;
 //! - the player flies the bought hull from its sale spot, undocked, and the
 //!   old ship stays docked at the port the player held, still the player's,
 //!   with the hold it had;
@@ -23,7 +23,7 @@
 //!
 //! What to try:
 //!
-//! 1. open the interface (`TAB`), Station tab: **Ships for sale** shows a
+//! 1. open the interface (`TAB`), Management tab: **Ships for sale** shows a
 //!    card per parked hull, each with the hull's own model turning, its name
 //!    and length, and its price beside Info and Buy; after a buy, **Your
 //!    ships** lists above it the old ship's card with Board and no price;
@@ -33,13 +33,13 @@
 //!    the hull you flew stays docked, still yours; or Board the old ship for
 //!    free: you take its helm at its port and the hull you flew parks at
 //!    yours;
-//! 4. Station tab, **Workers**: a card per station worker docked here or
+//! 4. Management tab, **Workers**: a card per station worker docked here or
 //!    flying no order near; Buy one at its hull price and it leaves the
 //!    station's roster as your own ship, or Hire it for a shift's job fee;
 //!    either way it joins your fleet and follows you;
 //! 5. Info on any card: the hull in the Ship view, read-only; right-drag
 //!    turns it, the wheel zooms, a click selects a section; Close goes back
-//!    to the Station tab;
+//!    to the Management tab;
 //! 6. undock (`D`) and fly clear: your ships stay docked and inert, the
 //!    hulls for sale wait at their spots above and below the station.
 //!
@@ -63,7 +63,7 @@
 //! checks the buy charged the full price, the station holds one hull for
 //! sale per port but [`STATION_PORT_SURPLUS`], less the one bought, each
 //! undocked at its spot, and the old ship docked, owned, and shoots
-//! `shipyard-sandbox.png` and the Station tab's cards as
+//! `shipyard-sandbox.png` and the Management tab's cards as
 //! `shipyard-sandbox-cards.png`, then again as
 //! `shipyard-sandbox-cards-turned.png` once the hulls have turned. It then
 //! opens Info on the first parked hull (the old ship, owned, after the
@@ -92,9 +92,9 @@ use nova_input::prelude::InputSource;
 use nova_protocol::{
     nova_debug::diagnostics,
     nova_interface::{
+        management::{HullBuyCommand, HULL_INFO_CLOSE},
         pane::InterfacePaneType,
         ship::{ShipRuntime, ShipViewSubject},
-        station::{HullBuyCommand, HULL_INFO_CLOSE},
     },
     prelude::*,
 };
@@ -595,20 +595,20 @@ mod smoke {
     const SETTLE_FRAMES: u32 = 20;
     /// The PNG of the station with its parked hulls and the overlay.
     const SHOT: &str = "shipyard-sandbox.png";
-    /// The PNGs of the Station tab's hull and escort cards, the second
+    /// The PNGs of the Management tab's hull and escort cards, the second
     /// [`TURN_FRAMES`] after the first, so the hulls have turned.
     const CARDS_SHOT: &str = "shipyard-sandbox-cards.png";
     const CARDS_TURNED_SHOT: &str = "shipyard-sandbox-cards-turned.png";
-    /// The PNGs of the Station tab's owned card: the old ship's before the
+    /// The PNGs of the Management tab's owned card: the old ship's before the
     /// board, the bought hull's after it.
     const BOARD_BEFORE_SHOT: &str = "shipyard-sandbox-board-before.png";
     const BOARD_AFTER_SHOT: &str = "shipyard-sandbox-board-after.png";
-    /// The Station pane's panel, which scrolls under the wheel.
-    const STATION_PANEL: &str = "StationPanel";
+    /// The Management pane's panel, which scrolls under the wheel.
+    const STATION_PANEL: &str = "ManagementPanel";
     /// Frames between the two card shots.
     const TURN_FRAMES: u32 = 30;
     /// The PNGs of Info on the first parked hull: as it opens, with another
-    /// section selected, and back on the Station tab after Close.
+    /// section selected, and back on the Management tab after Close.
     const INFO_SHOT: &str = "shipyard-sandbox-info.png";
     const INFO_SECTION_SHOT: &str = "shipyard-sandbox-info-section.png";
     const INFO_CLOSED_SHOT: &str = "shipyard-sandbox-info-closed.png";
@@ -762,13 +762,13 @@ mod smoke {
         );
     }
 
-    /// Close went back to the Station tab and the Ship view shows the player
+    /// Close went back to the Management tab and the Ship view shows the player
     /// ship again.
     fn assert_info_closed(world: &mut World) {
         assert_eq!(
             *world.resource::<InterfacePaneType>(),
-            InterfacePaneType::Station,
-            "shipyard sandbox: Close goes back to the Station tab"
+            InterfacePaneType::Management,
+            "shipyard sandbox: Close goes back to the Management tab"
         );
         assert_eq!(
             world.resource::<ShipViewSubject>().0,
@@ -976,7 +976,7 @@ mod smoke {
         );
     }
 
-    /// Open the Station tab and scroll the first owned card's Board button
+    /// Open the Management tab and scroll the first owned card's Board button
     /// into view, then shoot `shot`.
     /// Whether the "Ships for sale" header is laid out on screen.
     fn sale_header_shown(world: &mut World) -> bool {
@@ -1033,9 +1033,11 @@ mod smoke {
         shot: &'static str,
     ) -> AutopilotPlugin<GameStates> {
         script
-            .step(format!("shipyard sandbox: open the Station tab ({label})"))
+            .step(format!(
+                "shipyard sandbox: open the Management tab ({label})"
+            ))
             .on_enter(|world: &mut World| {
-                *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Station;
+                *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Management;
             })
             .until(frames(SETTLE_FRAMES))
             .add()
@@ -1166,9 +1168,9 @@ mod smoke {
             .until(shot_written(SHOT))
             .deadline(SHOT_SECS)
             .add()
-            .step("shipyard sandbox: open the Station tab")
+            .step("shipyard sandbox: open the Management tab")
             .on_enter(|world: &mut World| {
-                *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Station;
+                *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Management;
                 world
                     .resource_mut::<NextState<PauseStates>>()
                     .set(PauseStates::Interface);
@@ -1219,7 +1221,7 @@ mod smoke {
             .step("shipyard sandbox: check Info closed")
             .on_enter(assert_info_closed)
             .add()
-            .step("shipyard sandbox: shoot the Station tab after Info")
+            .step("shipyard sandbox: shoot the Management tab after Info")
             .on_enter(|world: &mut World| shoot(world, INFO_CLOSED_SHOT))
             .until(shot_written(INFO_CLOSED_SHOT))
             .deadline(SHOT_SECS)

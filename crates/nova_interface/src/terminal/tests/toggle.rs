@@ -435,7 +435,7 @@ fn escape_in_a_focused_field_keeps_the_interface_open() {
     assert_eq!(pause_state(&app), PauseStates::Unpaused);
 }
 
-/// Escape over a station hull's Info goes back to the Station pane, as the
+/// Escape over a station hull's Info goes back to the Management pane, as the
 /// header's Close does, and only the next Escape closes the interface.
 #[test]
 fn escape_closes_the_hull_info_before_the_interface() {
@@ -446,8 +446,8 @@ fn escape_closes_the_hull_info_before_the_interface() {
     press_escape(&mut app);
     assert_eq!(
         *app.world().resource::<crate::pane::InterfacePaneType>(),
-        crate::pane::InterfacePaneType::Station,
-        "Escape returns from the hull Info to the Station pane"
+        crate::pane::InterfacePaneType::Management,
+        "Escape returns from the hull Info to the Management pane"
     );
     assert_eq!(pause_state(&app), PauseStates::Interface);
 

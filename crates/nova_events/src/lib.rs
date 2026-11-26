@@ -1422,7 +1422,7 @@ pub struct ShipBoughtEventInfo {
 }
 
 /// The player paid one shift of a station worker hired as an escort
-/// (`onescorthired`): the Station pane hire, or a Repeat renewal when a
+/// (`onescorthired`): the Management pane hire, or a Repeat renewal when a
 /// shift ends.
 ///
 /// One event per paid shift; a refused hire fires nothing. The fee also
@@ -1454,7 +1454,7 @@ pub struct EscortHiredEventInfo {
     pub price_cr: u32,
 }
 
-/// A Station pane buy at a docked station took one of its workers into the
+/// A Management pane buy at a docked station took one of its workers into the
 /// player's fleet as the player's own ship (`onescortbought`).
 ///
 /// One event per buy the rule allows; a refused buy fires nothing. The

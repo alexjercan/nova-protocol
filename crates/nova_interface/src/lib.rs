@@ -1,8 +1,8 @@
 //! The TAB interface and the `;` command modal.
 //!
 //! TAB opens a themed full-screen interface with a Map pane, a Ship pane, an
-//! Inventory pane with its Craft view and a Jobs pane, plus a Station pane
-//! while docked, over the frozen world. `;` opens `NOVA COMMANDS`, a
+//! Inventory pane with its Craft view, a Jobs pane and a Management pane,
+//! over the frozen world. `;` opens `NOVA COMMANDS`, a
 //! command-only modal on the retained CRT monitor, over any surface -
 //! including the interface, which it returns to on close. The flight HUD
 //! (`nova_hud`) hides while either is open; the two share only the
@@ -25,7 +25,7 @@
 //! | `inventory` | The Inventory pane: the player and docked-ship inventories. |
 //! | `craft` | The Craft view over the Inventory pane: the recipes the player ship runs and its craft job. |
 //! | `jobs` | The Jobs pane: the held jobs and the docked station's board. |
-//! | `station` | The Station pane: what the docked station sells. |
+//! | `management` | The Management pane: owned stations and ships, and what the docked station sells. |
 //! | `sector_notice` | The `SECTOR` HUD notice on a sector crossing. |
 //! | `viewer` | The orbit camera and selection cycle both panes run on. |
 
@@ -36,11 +36,11 @@ pub mod craft;
 mod icons;
 pub mod inventory;
 pub mod jobs;
+pub mod management;
 pub mod map;
 pub mod pane;
 pub mod sector_notice;
 pub mod ship;
-pub mod station;
 pub mod terminal;
 
 /// The 3D viewer the Map and Ship panes are two framings of: the orbit
@@ -71,11 +71,11 @@ pub mod prelude {
         icons::{icon_node, init_interface_icons, InterfaceIcons},
         inventory::prelude::*,
         jobs::prelude::*,
+        management::prelude::*,
         map::prelude::*,
         pane::{add_interface_clock_hold, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
         sector_notice::{post_sector_crossing_notice, sector_notice_line, SectorNoticePlugin},
         ship::prelude::*,
-        station::prelude::*,
         terminal::prelude::*,
         viewer::{orbit_eye, zoom_radius, OrbitGesture},
         InterfacePlugin, InterfaceSystems,
@@ -97,16 +97,16 @@ use crate::{
     craft::CraftViewSystems,
     inventory::InventoryPaneSystems,
     jobs::JobsPaneSystems,
+    management::ManagementPaneSystems,
     map::MapPaneSystems,
     pane::{
-        add_interface_clock_hold, fit_card_head, fit_pane_footer, leave_station_pane,
-        next_interface_pane, paint_head_rules, play_interface_toggle, rebuild_interface_body,
-        refresh_card_head_keys, refresh_pane_input_hints, show_pane_balance, show_pane_clock,
-        show_pane_input_hints, show_pane_mode_tags, show_station_tab, spawn_interface_root,
-        sync_nova_os_contexts, toggle_interface, BalanceCountUp, InterfacePaneType,
+        add_interface_clock_hold, fit_card_head, fit_pane_footer, next_interface_pane,
+        paint_head_rules, play_interface_toggle, rebuild_interface_body, refresh_card_head_keys,
+        refresh_pane_input_hints, show_pane_balance, show_pane_clock, show_pane_input_hints,
+        show_pane_mode_tags, spawn_interface_root, sync_nova_os_contexts, toggle_interface,
+        BalanceCountUp, InterfacePaneType,
     },
     ship::ShipPaneSystems,
-    station::StationPaneSystems,
     terminal::CommandsSystems,
 };
 
@@ -157,7 +157,7 @@ impl Plugin for InterfacePlugin {
                 .before(InventoryPaneSystems)
                 .before(CraftViewSystems)
                 .before(JobsPaneSystems)
-                .before(StationPaneSystems),
+                .before(ManagementPaneSystems),
         );
         // TAB is read once, by `toggle_interface`, before the parts gallery
         // reads its keys: a TAB that opens the catalogue is seen open by the
@@ -166,8 +166,8 @@ impl Plugin for InterfacePlugin {
         // its own in the game.
         app.configure_sets(Update, InterfaceSystems.before(PartsGallerySystems));
         // A hull buy clears the Ship pane's selection before the Ship pane
-        // reads it (see `StationPaneSystems`).
-        app.configure_sets(Update, StationPaneSystems.before(ShipPaneSystems));
+        // reads it (see `ManagementPaneSystems`).
+        app.configure_sets(Update, ManagementPaneSystems.before(ShipPaneSystems));
         // The widget reconcilers paint after `UiThemeSystems`. A body or pane
         // row spawned after them shows one unpainted frame on each open and
         // pane switch.
@@ -180,7 +180,7 @@ impl Plugin for InterfacePlugin {
                 InventoryPaneSystems,
                 CraftViewSystems,
                 JobsPaneSystems,
-                StationPaneSystems,
+                ManagementPaneSystems,
             )
                 .before(UiThemeSystems),
         );
@@ -192,14 +192,12 @@ impl Plugin for InterfacePlugin {
                 // under Normal.
                 toggle_interface.run_if(in_state(GameStates::Playing)),
                 next_interface_pane.run_if(in_input_mode(InputMode::Normal)),
-                leave_station_pane,
                 spawn_interface_root,
                 rebuild_interface_body,
                 paint_head_rules,
                 fit_pane_footer,
                 fit_card_head,
                 refresh_card_head_keys,
-                show_station_tab,
                 refresh_pane_input_hints,
                 show_pane_input_hints,
                 show_pane_clock,
@@ -230,7 +228,7 @@ impl Plugin for InterfacePlugin {
         app.add_plugins(inventory::InventoryPanePlugin);
         app.add_plugins(craft::CraftViewPlugin);
         app.add_plugins(jobs::JobsPanePlugin);
-        app.add_plugins(station::StationPanePlugin);
+        app.add_plugins(management::ManagementPanePlugin);
         app.add_plugins(sector_notice::SectorNoticePlugin);
     }
 }

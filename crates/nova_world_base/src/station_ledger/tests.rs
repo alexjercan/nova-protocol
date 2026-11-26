@@ -650,3 +650,116 @@ fn a_bought_station_hands_its_workers_to_its_books_and_the_player() {
         Some(&Allegiance::Neutral)
     );
 }
+
+/// A hull whose one section is worth `credits_cr` to build: its run fee at
+/// [`rule`] is 2% of that.
+fn hull_worth(credits_cr: u32) -> ShipDesignSections {
+    use nova_ship::prelude::{
+        BaseSectionConfig, DesignSection, HullSectionConfig, SectionConfig, SectionKind,
+    };
+    ShipDesignSections(vec![DesignSection {
+        id: "plate".to_string(),
+        position: Vec3::ZERO,
+        rotation: Quat::IDENTITY,
+        config: SectionConfig {
+            base: BaseSectionConfig {
+                id: "plate".to_string(),
+                build: nova_gameplay::prelude::BuildRecipe {
+                    credits: credits_cr,
+                    parts: BTreeMap::new(),
+                    strip_yield: 0.5,
+                },
+                ..default()
+            },
+            kind: SectionKind::Hull(HullSectionConfig::default()),
+        },
+    }])
+}
+
+/// Assign puts the player's own fleet ship on an owned station's roster: one
+/// run's fee leaves the station balance once, the books name the ship with
+/// Repeat off and its one run paid, and the ship leaves the fleet for the
+/// station's run. A balance short of the fee refuses it whole.
+#[test]
+fn assign_pays_one_fee_from_the_station_and_moves_the_ship_from_the_fleet_to_the_roster() {
+    let mut app = ledger_app(0.0);
+    let station = app
+        .world_mut()
+        .spawn((
+            station_id(),
+            StationMarker,
+            StationAdvancement(0.0),
+            market(&[]),
+            hold(1_000_000, &[]),
+            ShipCredits(100),
+            OwnedStationMarker,
+        ))
+        .id();
+    let leader = app.world_mut().spawn_empty().id();
+    let ship = app
+        .world_mut()
+        .spawn((
+            worker_id(5),
+            PlayerFleetMarker,
+            OwnedShipMarker,
+            AISpaceshipMarker,
+            AIFollow {
+                leader,
+                side: Vec3::X,
+            },
+            hull_worth(10_000),
+        ))
+        .id();
+    app.update();
+    let assign = StationLedgerCommand::Assign {
+        station: station_id(),
+        ship,
+        run: WorkerRunType::Trade,
+    };
+
+    app.world_mut().write_message(assign.clone());
+    app.update();
+    assert_eq!(
+        app.world().get::<ShipCredits>(station).unwrap().0,
+        100,
+        "a 200 cr fee is short of a 100 cr balance"
+    );
+    assert!(app.world().entity(ship).contains::<PlayerFleetMarker>());
+
+    app.world_mut().get_mut::<ShipCredits>(station).unwrap().0 = 500;
+    app.world_mut().write_message(assign);
+    app.update();
+    assert_eq!(app.world().get::<ShipCredits>(station).unwrap().0, 300);
+    let ledger = app
+        .world()
+        .resource::<StationLedgers>()
+        .get(&station_id())
+        .unwrap();
+    assert_eq!(ledger.workers[&worker_id(5)], WorkerRecord::assigned(200));
+    let body = app.world().entity(ship);
+    assert!(!body.contains::<PlayerFleetMarker>());
+    assert!(!body.contains::<OwnedShipMarker>());
+    assert!(!body.contains::<AIFollow>());
+    assert_eq!(
+        body.get::<StationAssignment>(),
+        Some(&StationAssignment {
+            station: station_id(),
+            run: WorkerRunType::Trade,
+        })
+    );
+}
+
+/// A run for an assigned ship copies its roster peers' route: a miner the
+/// site a peer miner cuts at, a patrol a peer's loop; a trader needs none.
+#[test]
+fn an_assigned_run_copies_a_roster_peers_route() {
+    let site = worker_id(9);
+    let mine = WorkerRunType::Mine { site: site.clone() };
+    let peers = [WorkerRunType::Trade, mine.clone()];
+    assert_eq!(roster_run(StationWorkerType::Miner, &peers), Some(mine));
+    assert_eq!(
+        roster_run(StationWorkerType::Trader, &[]),
+        Some(WorkerRunType::Trade)
+    );
+    assert_eq!(roster_run(StationWorkerType::Patrol, &peers), None);
+}

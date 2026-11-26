@@ -235,7 +235,7 @@ impl Plugin for MapPanePlugin {
 }
 
 /// Play the cue a Map result owes once the sound bank is present. It runs
-/// whatever pane shows, like the Station pane's, so a result raised with the
+/// whatever pane shows, like the Management pane's, so a result raised with the
 /// Map closed still plays its one cue.
 pub(crate) fn play_map_cue(
     mut runtime: ResMut<MapRuntime>,

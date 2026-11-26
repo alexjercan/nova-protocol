@@ -1,4 +1,4 @@
-//! news_0160_station_pane: the v0.16.0 news still of the Station pane
+//! news_0160_station_pane: the v0.16.0 news still of the Management pane
 //! docked at the starting station of a seeded Ally civilization, just after
 //! a hire (`news-0160-station-pane.png`).
 //!
@@ -18,7 +18,7 @@
 //! [`FIXTURE_CREDITS`], as `system_station_hire` sets it, so the hire and
 //! every price on the pane are affordable.
 //!
-//! The walk opens the interface with the real key, selects the Station tab
+//! The walk opens the interface with the real key, selects the Management tab
 //! and clicks the first escort's Hire button. The shot follows the hire:
 //! This station with its Buy, Ships for sale with its card, and Workers
 //! with STBD filled and PORT free. Before the shot it asserts each of
@@ -46,8 +46,8 @@ use clap::Parser;
 use nova_protocol::{
     nova_debug::harness::{AutopilotPlugin, Predicate},
     nova_interface::{
+        management::prelude::{MANAGEMENT_PANEL, STATION_BUY_BUTTON},
         pane::InterfacePaneType,
-        station::prelude::{STATION_BUY_BUTTON, STATION_PANEL},
     },
     prelude::*,
 };
@@ -57,7 +57,7 @@ use open_world_stage::{body_by_id, the_player, window_settled};
 #[command(name = "news_0160_station_pane")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Capture the v0.16.0 Station pane at a seeded Ally Refit station, just after a hire",
+    about = "Capture the v0.16.0 Management pane at a seeded Ally Refit station, just after a hire",
     long_about = None
 )]
 struct Cli {
@@ -186,7 +186,7 @@ fn set_the_balance(world: &mut World) {
     info!("station pane: fixture sets the balance to {FIXTURE_CREDITS} cr");
 }
 
-/// The hulls for sale `station` parks, in the order the Station pane lists
+/// The hulls for sale `station` parks, in the order the Management pane lists
 /// them.
 fn for_sale(world: &World, station: Entity) -> Vec<Entity> {
     world
@@ -199,7 +199,7 @@ fn for_sale(world: &World, station: Entity) -> Vec<Entity> {
         })
 }
 
-/// The workers `station` hires out, in the order the Station pane lists
+/// The workers `station` hires out, in the order the Management pane lists
 /// them.
 fn for_hire(world: &mut World, station: Entity) -> Vec<Entity> {
     world
@@ -292,11 +292,11 @@ fn slot_texts(world: &World, label: &str) -> Option<Vec<String>> {
     )
 }
 
-/// Whether the node `name` lays out inside the Station panel.
+/// Whether the node `name` lays out inside the Management panel.
 fn in_the_panel(world: &World, name: &str) -> bool {
     match (
         ui_node_rect(world, name),
-        ui_node_rect(world, STATION_PANEL),
+        ui_node_rect(world, MANAGEMENT_PANEL),
     ) {
         (Some(node), Some(panel)) => node.min.y >= panel.min.y && node.max.y <= panel.max.y,
         _ => false,
@@ -322,7 +322,7 @@ fn the_pane_reads(world: &World) -> Result<(), String> {
     }
     for name in [STATION_BUY_BUTTON, "HullBuy-0", HIRE_BUTTON] {
         if !in_the_panel(world, name) {
-            return Err(format!("'{name}' is not inside the Station panel"));
+            return Err(format!("'{name}' is not inside the Management panel"));
         }
     }
     Ok(())
@@ -338,7 +338,7 @@ fn the_interface_shows(pane: InterfacePaneType) -> Arc<Predicate> {
     })
 }
 
-/// The walk: wait at the starting station, open the Station tab, hire and
+/// The walk: wait at the starting station, open the Management tab, hire and
 /// shoot the pane.
 fn script() -> AutopilotPlugin<GameStates> {
     AutopilotPlugin::<GameStates>::new()
@@ -370,10 +370,10 @@ fn script() -> AutopilotPlugin<GameStates> {
         .deadline(BEAT_SECS)
         .add()
         .click_named(
-            "station pane: open the Station tab",
-            "InterfaceTabStation",
+            "station pane: open the Management tab",
+            "InterfaceTabManagement",
             and(
-                the_interface_shows(InterfacePaneType::Station),
+                the_interface_shows(InterfacePaneType::Management),
                 ui_node_present(HIRE_BUTTON),
             ),
             BEAT_SECS,

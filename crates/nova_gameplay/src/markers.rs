@@ -145,7 +145,7 @@ impl std::fmt::Display for StationDesignId {
 pub struct StationMarker;
 
 /// Marks a station root the player owns: bought from its civilization with
-/// the Station pane's station buy.
+/// the Management pane's station buy.
 ///
 /// The station's frozen record carries it (`FrozenStation`'s `owned`), so
 /// ownership crosses a retire, a thaw and a Load with the body; nothing else

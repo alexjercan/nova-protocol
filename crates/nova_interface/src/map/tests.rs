@@ -26,12 +26,12 @@ use nova_world_base::prelude::{
 use super::{app::*, contacts::*, scene::*, *};
 use crate::{
     icons::{BodyIconType, InterfaceIcons},
+    management::{apply_station_settle_commands, StanceSettleCommand},
     pane::{ActionOutcomeType, InterfacePaneType},
     pointer_rig::{
         click_at, hear_ui_cues, move_cursor_to, pane_pointer_rig, settle, take_churn, take_cues,
         track_node_churn, NodeChurn, PanePointerRig, RIG_PANEL_MIN,
     },
-    station::{apply_station_settle_commands, StanceSettleCommand},
     terminal::NovaOsCloseTransition,
     viewer::cycle_index,
 };

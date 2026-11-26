@@ -34,7 +34,7 @@
 //!    thruster back to the Main Drive), and delete a selected section with Delete
 //!    (the Salvage block under it lists what goes back in the hold, or why the
 //!    disabled button is refused);
-//! 2. the Station tab: buy a hull, hire an escort, buy the station;
+//! 2. the Management tab: buy a hull, hire an escort, buy the station;
 //! 3. switch tabs after a change, and check the schematic, the plating and
 //!    the greebles follow it.
 //!
@@ -1045,7 +1045,7 @@ mod smoke {
     const FACING_EPSILON: f32 = 1e-4;
     /// The PNG of the Map tab a click opens after the add.
     const MAP_AFTER_SHOT: &str = "sandbox-map-after.png";
-    /// The Station tab, reached with two next-tab presses from Inventory,
+    /// The Management tab, reached with two next-tab presses from Inventory,
     /// through Jobs.
     const STATION_SHOT: &str = "sandbox-station.png";
     /// The close-up of the player's berth at the station's port.
@@ -4081,15 +4081,15 @@ mod smoke {
             .on_enter(press_action("interface_next_tab"))
             .until(frames(1))
             .add()
-            .step("station sandbox: let the next-tab key up on the Station tab")
+            .step("station sandbox: let the next-tab key up on the Management tab")
             .on_enter(release_action("interface_next_tab"))
-            .until(the_interface_shows(InterfacePaneType::Station))
+            .until(the_interface_shows(InterfacePaneType::Management))
             .deadline(BEAT_SECS)
             .add()
-            .step("station sandbox: settle the Station tab")
+            .step("station sandbox: settle the Management tab")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("station sandbox: shoot the Station tab")
+            .step("station sandbox: shoot the Management tab")
             .on_enter(|world: &mut World| shoot(world, STATION_SHOT))
             .until(shot_written(STATION_SHOT))
             .deadline(SHOT_SECS)

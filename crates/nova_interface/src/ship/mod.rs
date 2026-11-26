@@ -34,7 +34,7 @@
 //! amount field has the caret, these keys type into it instead. The footer
 //! names only the keys that apply now.
 //!
-//! While [`ShipViewSubject`] names a hull (the Station pane's Info), the view
+//! While [`ShipViewSubject`] names a hull (the Management pane's Info), the view
 //! draws that hull in place of the player ship, read-only: it turns, zooms
 //! and selects, and every edit above is off.
 //!
@@ -58,7 +58,7 @@
 //! ghost raises a `SectionAddCommand`. While the part is in hand the panel
 //! shows it in a Placing block in place of the selection. With no part in
 //! hand, a click on a block selects its section. What the station sells as a whole (ships,
-//! escorts and the station itself) is in the Station pane (`crate::station`);
+//! escorts and the station itself) is in the Management pane (`crate::management`);
 //! stripping a docked wreck is in the Inventory pane (`crate::inventory`).
 //! The panel scrolls with the wheel while the pointer is over it.
 //!

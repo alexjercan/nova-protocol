@@ -12,8 +12,8 @@
 //! What to try:
 //!
 //! 1. TAB opens the interface; on the Inventory pane the strip block sits
-//!    over the wreck's column (the Station tab does not show: this is no
-//!    living station). It names the sections left, the parts the whole hull
+//!    over the wreck's column (the Management list shows no docked row: this
+//!    is no living station). It names the sections left, the parts the whole hull
 //!    is expected to give and the time it takes;
 //! 2. Strip starts the strip; shut the interface and fly on docked: one
 //!    section comes off about every few seconds, the farthest from the port

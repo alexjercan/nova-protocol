@@ -12,12 +12,12 @@
 //!
 //! What to do:
 //!
-//! 1. `Tab`, then the Station tab: **Workers** lists the three, each with
+//! 1. `Tab`, then the Management tab: **Workers** lists the three, each with
 //!    its hull price, **Buy** and **Hire** with one shift's fee;
-//! 2. Hire one: it joins your fleet; its slot in the FLEET row shows
-//!    **Repeat** and **Dismiss**. With Repeat off it leaves when its shift
-//!    ends and is back on the list; light Repeat and each shift's end pays
-//!    the next fee;
+//! 2. Hire one: it joins your fleet and the Management list as a ship row;
+//!    its detail shows **Repeat** and **Dismiss**. With Repeat off it leaves
+//!    when its shift ends and is back on the list; light Repeat and each
+//!    shift's end pays the next fee;
 //! 3. Buy one: it joins your fleet as your own ship and leaves the list for
 //!    good, and HOME takes the price;
 //! 4. with one worker hired, **Buy station** under This station: HOME's
@@ -34,7 +34,7 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk opens the Station tab, clicks the first worker's Hire, checks it
+//! walk opens the Management tab, clicks the first worker's Hire, checks it
 //! joined the fleet under a contract, shoots `station-workers-sandbox.png`
 //! with `NOVA_CAPTURE=1`, and exits.
 
@@ -59,7 +59,7 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
 #[command(name = "station_workers_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Buy or hire a station's workers from the Station pane, and buy the station to take \
+    about = "Buy or hire a station's workers from the Management pane, and buy the station to take \
              over the rest",
     long_about = None
 )]
@@ -92,7 +92,7 @@ fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(sandbox_plugin).build();
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "Tab, Station: buy or hire HOME's workers, or buy HOME and take over the rest.",
+        "Tab, Management: buy or hire HOME's workers, or buy HOME and take over the rest.",
     ));
     app.add_systems(
         PostUpdate,
@@ -366,9 +366,9 @@ mod smoke {
             }))
             .deadline(LOAD_SECS)
             .add()
-            .step("station workers sandbox: open the Station tab")
+            .step("station workers sandbox: open the Management tab")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Station);
+                station_void::open_pane(world, InterfacePaneType::Management);
             })
             .until(ui_node_present(HIRE_BUTTON))
             .deadline(BEAT_SECS)
@@ -385,7 +385,7 @@ mod smoke {
             .step("station workers sandbox: check the hire")
             .on_enter(assert_the_hire)
             .add()
-            .step("station workers sandbox: settle the fleet row")
+            .step("station workers sandbox: settle the list")
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("station workers sandbox: shoot the pane")

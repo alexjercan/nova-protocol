@@ -1,12 +1,8 @@
-//! The Station pane's "Workers" block: the fleet's slots, the station's
-//! workers on offer, and the Buy, Hire, Repeat and Dismiss actions.
+//! The Management pane's "Workers" block: the docked station's workers on
+//! offer, and the Buy and Hire actions.
 //!
-//! While the ship is docked at a living station that offers Refit, the
-//! block's first row shows the fleet's slots, one box per [`FLEET_SIDES`]
-//! entry with the escort that holds it. A hired escort's box carries a
-//! Repeat toggle (primary while on) and Dismiss, which raise a
-//! [`HireContractCommand`]. Under it, while the station has workers
-//! standing by ([`StationWorkersOnOffer`]: docked there, or flying no order
+//! While the ship is docked at a living station that offers Refit and the
+//! station has workers standing by ([`StationWorkersOnOffer`]: docked there, or flying no order
 //! close by), each worker is a card: its own model turning
 //! (`hull_preview`), its name, its length, its hull price, Buy, and Hire
 //! labelled with one shift's fee. Buy and Hire are each disabled while the
@@ -18,7 +14,8 @@
 //! with [`plan_worker_deal`], moves the credits, and raises the
 //! [`WorkerJoinRequest`] the scenario crate makes the escort from.
 //!
-//! The block shows while it has a card or a filled slot.
+//! The block shows while it has a card. A hired escort's Repeat and
+//! Dismiss are on its row of the Management list (`detail`), from anywhere.
 //!
 //! Touch this module when changing what the block shows or what a deal
 //! moves.
@@ -27,15 +24,11 @@ use bevy::{prelude::*, ui_widgets::Activate};
 use nova_events::prelude::{CreditChangeCauseType, EntityId};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
-use nova_ui::{
-    prelude::{control_row, metrics, spawn_block, text, ButtonSpec, TextRole, VerbGate},
-    theme::{UiColorType, BORDER_W},
-    widget::{ThemedBorder, ThemedRadius},
-};
+use nova_ui::prelude::{metrics, spawn_block, ButtonSpec, VerbGate};
 
 use super::{
     offer_cell, offer_rows, shipyard::hull_length_text, spawn_card_foot, spawn_hull_card_head,
-    spawn_hull_info_button, StationRuntime,
+    spawn_hull_info_button, ManagementRuntime,
 };
 use crate::{
     icons::InterfaceIcons,
@@ -54,16 +47,14 @@ pub struct WorkerDealCommand {
 }
 
 /// The block container, hidden while the refit gate does not hold or it
-/// has no card and no filled slot.
+/// has no card.
 #[derive(Component)]
 pub(crate) struct StationEscortList;
 
-/// The fleet row and cards inside [`StationEscortList`], and what they were
-/// built from, so they respawn only when one changes.
+/// The cards inside [`StationEscortList`], and what they were built from,
+/// so they respawn only when one changes.
 #[derive(Component, Default)]
 pub(crate) struct StationEscortRows {
-    /// The escort in each fleet slot, in [`FLEET_SIDES`] order.
-    slots: Vec<Option<FleetSlot>>,
     rows: Vec<WorkerRow>,
 }
 
@@ -72,15 +63,6 @@ impl StationEscortRows {
     pub(crate) fn workers(&self) -> impl Iterator<Item = Entity> + '_ {
         self.rows.iter().map(|row| row.worker)
     }
-}
-
-/// One filled fleet slot as the row shows it.
-#[derive(Clone, Debug, PartialEq)]
-struct FleetSlot {
-    escort: Entity,
-    name: String,
-    /// The hired escort's Repeat, or `None` for the player's own ship.
-    repeat: Option<bool>,
 }
 
 /// One worker on offer as the block shows it.
@@ -120,56 +102,28 @@ fn deal_gate(refusal: Option<&WorkerDealRefusalType>) -> VerbGate {
 /// The workers the block reads: each one's name and design.
 type WorkerQuery<'w, 's> = Query<'w, 's, (&'static Name, &'static ShipDesignSections)>;
 
-/// The fleet the block reads: each escort's slot, name and hire.
-type FleetQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        Entity,
-        &'static AIFollow,
-        &'static Name,
-        Option<&'static HireContract>,
-    ),
-    With<PlayerFleetMarker>,
->;
+/// The fleet the block reads: each escort's slot and name.
+type FleetQuery<'w, 's> =
+    Query<'w, 's, (&'static AIFollow, &'static Name), With<PlayerFleetMarker>>;
 
-/// Each fleet slot in [`FLEET_SIDES`] order with the escort of `player` that
-/// holds it.
+/// The [`FLEET_SIDES`] entries the escorts of `player` hold, as
+/// [`plan_worker_deal`] reads them.
 ///
 /// # Panics
 ///
 /// On an escort whose side is not one of [`FLEET_SIDES`]: invalid content.
-fn held_slots(player: Entity, q_fleet: &FleetQuery) -> Vec<Option<FleetSlot>> {
-    let mut slots = vec![None; FLEET_SIDES.len()];
-    for (escort, follow, name, contract) in q_fleet
+fn held_sides(player: Entity, q_fleet: &FleetQuery) -> Vec<Vec3> {
+    q_fleet
         .iter()
-        .filter(|(_, follow, ..)| follow.leader == player)
-    {
-        let slot = FLEET_SIDES
-            .iter()
-            .position(|side| *side == follow.side)
-            .unwrap_or_else(|| {
-                panic!(
-                    "fleet: escort {name} flies side {}, not one of FLEET_SIDES",
-                    follow.side
-                )
-            });
-        slots[slot] = Some(FleetSlot {
-            escort,
-            name: name.to_string(),
-            repeat: contract.map(|contract| contract.repeat),
-        });
-    }
-    slots
-}
-
-/// The sides of the filled `slots`, as [`plan_worker_deal`] reads them.
-fn held_sides(slots: &[Option<FleetSlot>]) -> Vec<Vec3> {
-    FLEET_SIDES
-        .iter()
-        .zip(slots)
-        .filter(|(_, slot)| slot.is_some())
-        .map(|(side, _)| *side)
+        .filter(|(follow, _)| follow.leader == player)
+        .map(|(follow, name)| {
+            assert!(
+                FLEET_SIDES.contains(&follow.side),
+                "fleet: escort {name} flies side {}, not one of FLEET_SIDES",
+                follow.side
+            );
+            follow.side
+        })
         .collect()
 }
 
@@ -197,8 +151,8 @@ fn plan_offer(
     plan_worker_deal(deal, price, partner, held, own_cr)
 }
 
-/// Build the "Workers" block under the hull list: its heading and the fleet
-/// row and cards [`update_station_escort_list`] fills.
+/// Build the "Workers" block under the hull list: its heading and the cards
+/// [`update_station_escort_list`] fills.
 pub(crate) fn spawn_station_escort_list(panel: &mut ChildSpawnerCommands) {
     let mut list = spawn_block(panel, "Workers", StationEscortList);
     list.entry::<Node>()
@@ -215,70 +169,8 @@ pub(crate) fn spawn_station_escort_list(panel: &mut ChildSpawnerCommands) {
     });
 }
 
-/// `FLEET  [STBD name Repeat Dismiss] [PORT --]`: one bordered box per
-/// [`FLEET_SIDES`] entry; a hired escort's box carries its hire verbs.
-fn spawn_fleet_row(list: &mut ChildSpawnerCommands, slots: &[Option<FleetSlot>]) {
-    list.spawn(Node {
-        flex_wrap: FlexWrap::Wrap,
-        row_gap: px(metrics::GAP_S),
-        ..control_row(JustifyContent::FlexStart)
-    })
-    .with_children(|row| {
-        row.spawn(text("FLEET", TextRole::Label));
-        for (index, (side, slot)) in FLEET_SIDES.iter().zip(slots).enumerate() {
-            let border = if slot.is_some() {
-                ThemedBorder::new(UiColorType::Accent)
-            } else {
-                ThemedBorder::alpha(UiColorType::TextSecondary, 0.35)
-            };
-            row.spawn((
-                Node {
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: px(metrics::GAP),
-                    min_height: px(metrics::CONTROL_H),
-                    padding: UiRect::axes(px(metrics::PAD_X), px(0)),
-                    border: UiRect::all(px(BORDER_W)),
-                    ..default()
-                },
-                BorderColor::all(Color::NONE),
-                border,
-                ThemedRadius::control(),
-            ))
-            .with_children(|cell| {
-                cell.spawn(text(fleet_side_label(*side), TextRole::Label));
-                let Some(slot) = slot else {
-                    cell.spawn(text("--", TextRole::Label));
-                    return;
-                };
-                cell.spawn(text(&slot.name, TextRole::Value));
-                let Some(repeat) = slot.repeat else {
-                    return;
-                };
-                let toggle = ButtonSpec::control("Repeat");
-                let toggle = if repeat { toggle.primary() } else { toggle };
-                gated_verb(
-                    cell,
-                    format!("EscortRepeat-{index}"),
-                    toggle,
-                    VerbGate::Ready,
-                )
-                .observe(on_hire_order(slot.escort, HireOrderType::Repeat(!repeat)));
-                gated_verb(
-                    cell,
-                    format!("EscortDismiss-{index}"),
-                    ButtonSpec::control("Dismiss"),
-                    VerbGate::Ready,
-                )
-                .observe(on_hire_order(slot.escort, HireOrderType::Dismiss));
-            });
-        }
-    });
-}
-
-/// Show the block while the refit gate holds and it has a card or a filled
-/// slot, and respawn its rows when an offer, a price, a refusal or a slot
-/// changes.
+/// Show the block while the refit gate holds and it has a card, and respawn
+/// its rows when an offer, a price, a refusal or the fleet changes.
 #[expect(
     clippy::too_many_arguments,
     reason = "one system reading the hulls, the prices, the site, the balances, the sides, the fleet, the icons and the list"
@@ -308,12 +200,10 @@ pub(crate) fn update_station_escort_list(
     } else {
         None
     };
-    let mut slots = Vec::new();
     let mut rows = Vec::new();
     if let (Some(resolved), Some(items), Some(table)) = (resolved, items, table) {
-        slots = held_slots(resolved.player, &q_fleet);
         if let Some((partner, ..)) = resolved.partner {
-            let held = held_sides(&slots);
+            let held = held_sides(resolved.player, &q_fleet);
             rows = on_offer
                 .of(partner)
                 .into_iter()
@@ -343,7 +233,7 @@ pub(crate) fn update_station_escort_list(
                 .collect();
         }
     }
-    let display = if rows.is_empty() && slots.iter().all(Option::is_none) {
+    let display = if rows.is_empty() {
         Display::None
     } else {
         Display::Flex
@@ -351,12 +241,11 @@ pub(crate) fn update_station_escort_list(
     if list.display != display {
         list.display = display;
     }
-    if shown.slots == slots && shown.rows == rows {
+    if shown.rows == rows {
         return;
     }
     commands.entity(rows_entity).despawn_children();
     commands.entity(rows_entity).with_children(|parent| {
-        spawn_fleet_row(parent, &slots);
         parent.spawn(offer_rows()).with_children(|cards| {
             for (index, row) in rows.iter().enumerate() {
                 cards.spawn(offer_cell()).with_children(|cell| {
@@ -387,7 +276,6 @@ pub(crate) fn update_station_escort_list(
             }
         });
     });
-    shown.slots = slots;
     shown.rows = rows;
 }
 
@@ -399,17 +287,6 @@ fn on_deal_button(
 ) -> impl FnMut(On<Activate>, MessageWriter<WorkerDealCommand>) {
     move |_activate, mut deals| {
         deals.write(WorkerDealCommand { worker, deal });
-    }
-}
-
-/// Raise a [`HireContractCommand`] for the hired escort `escort` when its
-/// Repeat or Dismiss button is clicked.
-fn on_hire_order(
-    escort: Entity,
-    order: HireOrderType,
-) -> impl FnMut(On<Activate>, MessageWriter<HireContractCommand>) {
-    move |_activate, mut orders| {
-        orders.write(HireContractCommand { escort, order });
     }
 }
 
@@ -439,7 +316,7 @@ fn on_hire_order(
 )]
 pub(crate) fn apply_station_worker_deal_commands(
     mut messages: MessageReader<WorkerDealCommand>,
-    mut runtime: ResMut<StationRuntime>,
+    mut runtime: ResMut<ManagementRuntime>,
     mut commands: Commands,
     (items, table, clock): (
         Option<Res<GameItems>>,
@@ -494,7 +371,7 @@ pub(crate) fn apply_station_worker_deal_commands(
         .unwrap_or_else(|_| panic!("deal: worker {:?} has no scenario id", command.worker))
         .0
         .clone();
-    let held = held_sides(&held_slots(resolved.player, &q_fleet));
+    let held = held_sides(resolved.player, &q_fleet);
     let rule = &table.0.stations;
     let fee_cr = worker_hire_fee_cr(rule, &items, &design.0);
     let price = match command.deal {

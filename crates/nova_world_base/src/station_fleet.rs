@@ -209,8 +209,9 @@ enum LegType {
 pub struct StationFleetSystems;
 
 /// Flies the runs of every live station worker, unassigns the workers of
-/// a destroyed station, and runs the shifts of workers hired into the
-/// player's fleet (`hire_shifts`).
+/// a destroyed station, runs the shifts of workers hired into the player's
+/// fleet (`hire_shifts`), and takes the player's fleet orders
+/// (`fleet_orders`).
 ///
 /// Workers live in the open world, so `NovaWorldBasePlugin` adds this
 /// plugin. It does not need a streamed world: a range adds it alone to fly
@@ -235,6 +236,7 @@ impl Plugin for StationFleetPlugin {
         );
         app.add_observer(unassign_workers_on_loss);
         crate::station_ledger::build(app);
+        crate::fleet_orders::build(app);
         app.configure_sets(
             Update,
             crate::station_ledger::StationLedgerSystems.before(StationFleetSystems),

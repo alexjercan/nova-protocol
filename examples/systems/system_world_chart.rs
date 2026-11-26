@@ -6,7 +6,7 @@
 //! Boots the shipped app (via [`editor_app`]), starts New Game on a pinned
 //! seed the way the Create World modal does, and lets the window stream in
 //! around the start's cell: the start must dock the player at the session's
-//! starting station, an Ally one. The Station pane is opened on the dock and
+//! starting station, an Ally one. The Management pane is opened on the dock and
 //! shot. The walk accepts the starting station's first job on the
 //! Jobs pane and opens the Map's chart view: its OBJECTIVES block must list
 //! the held job with its `have / need` and the starting station's code, and
@@ -161,7 +161,7 @@ mod walk {
 
     /// The frame the capture path writes of the chart view.
     const CHART_SHOT: &str = "map-chart-view.png";
-    /// The shot of the Station pane at the starting station.
+    /// The shot of the Management pane at the starting station.
     const START_SHOT: &str = "start-docked-station.png";
     /// The shot of the chart view's OBJECTIVES block at the start.
     const OBJECTIVES_SHOT: &str = "map-objectives.png";
@@ -1327,15 +1327,15 @@ mod walk {
             the_interface_shows(None),
         )
         .click_named(
-            "world chart: open the Station pane",
-            "InterfaceTabStation",
-            the_interface_shows(Some(InterfacePaneType::Station)),
+            "world chart: open the Management pane",
+            "InterfaceTabManagement",
+            the_interface_shows(Some(InterfacePaneType::Management)),
             BEAT_SECS,
         )
-        .step("world chart: settle the Station pane")
+        .step("world chart: settle the Management pane")
         .until(frames(SETTLE_FRAMES))
         .add()
-        .step("world chart: shoot the Station pane at the start")
+        .step("world chart: shoot the Management pane at the start")
         .on_enter(|world: &mut World| shoot(world, START_SHOT))
         .until(shot_written(START_SHOT))
         .deadline(BEAT_SECS)

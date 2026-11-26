@@ -15,11 +15,11 @@
 //!
 //! What to try:
 //!
-//! 1. TAB opens the interface; the Station tab's station block names the
+//! 1. TAB opens the interface; the Management tab's station block names the
 //!    price, and Buy station buys it from its civilization;
 //! 2. the station's label then reads the owned name, the Player side and
 //!    OWNED, and the ring turns the player's colour;
-//! 3. the Inventory tab: a Buy from the bought station pays bid, not ask;
+//! 3. the Inventory tab: a Buy from the bought station moves no credits;
 //! 4. `M` steps to the Map, and `C` there draws the chart: the station's
 //!    mark reads OWNED STATION once the chart records it;
 //! 5. undock (the docking key), fly off and dock again: the station admits
@@ -39,7 +39,7 @@
 //! its first stock item pays.
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the dock,
-//! buys the station from the Station tab, checks it is owned, on the Player
+//! buys the station from the Management tab, checks it is owned, on the Player
 //! side and named as the player's, and shoots the panel after the buy as
 //! `station-own-sandbox-bought.png`. It then switches to the Hardware theme,
 //! checks Buy station is hidden for the owned station and shoots the panel as
@@ -345,7 +345,7 @@ fn draw_the_station(
     if owned {
         panel.hint("M", "the Map, then C for the chart");
     } else {
-        panel.hint("TAB", "Station tab > Buy station");
+        panel.hint("TAB", "Management tab > Buy station");
     }
     let Some(items) = items.as_deref() else {
         panel.label_tinted(
@@ -394,16 +394,12 @@ fn draw_the_station(
                 (None, _) => PriceQuote::reference(design),
             };
             let prices = if owned {
-                TradePriceType::Owned(quote.price)
+                TradePriceType::Owned
             } else {
                 TradePriceType::Market(quote.price)
             };
             let pays = match prices {
-                TradePriceType::Owned(price) => ItemPrice {
-                    ask_cr: price.bid_cr,
-                    ..price
-                }
-                .buy_cr(1),
+                TradePriceType::Owned => 0,
                 TradePriceType::Market(price) => price.buy_cr(1),
             };
             format!(
@@ -427,8 +423,8 @@ mod smoke {
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
+            management::{STATION_BUY_ASK, STATION_BUY_BUTTON},
             pane::InterfacePaneType,
-            station::{STATION_BUY_ASK, STATION_BUY_BUTTON},
         },
     };
     use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID};
@@ -441,14 +437,14 @@ mod smoke {
     const BEAT_SECS: f32 = 240.0;
     /// Frames the scene gets to settle before a scroll or the shot.
     const SETTLE_FRAMES: u32 = 10;
-    /// The Station pane's scroll panel.
-    const STATION_PANEL: &str = "StationPanel";
+    /// The Management pane's scroll panel.
+    const STATION_PANEL: &str = "ManagementPanel";
     /// The frame the walk shoots.
     const SHOT: &str = "station-own-sandbox.png";
-    /// The Station pane the frame after the buy, in the default Phosphor
+    /// The Management pane the frame after the buy, in the default Phosphor
     /// theme.
     const BOUGHT_SHOT: &str = "station-own-sandbox-bought.png";
-    /// The Station pane of the owned station, Buy station hidden, in the
+    /// The Management pane of the owned station, Buy station hidden, in the
     /// Hardware theme.
     const OWNED_SHOT: &str = "station-own-sandbox-owned-hardware.png";
     /// Frames the theme switch gets to repaint before the shot.
@@ -481,7 +477,7 @@ mod smoke {
         })
     }
 
-    /// Whether the named node lies inside the Station panel's box, where a
+    /// Whether the named node lies inside the Management panel's box, where a
     /// click lands on it.
     fn in_panel(world: &World, name: &str) -> bool {
         match (
@@ -533,7 +529,7 @@ mod smoke {
         info!("station own sandbox: PASS the bought station is the player's");
     }
 
-    /// The smoke walk: dock, buy the station from the Station tab, check it
+    /// The smoke walk: dock, buy the station from the Management tab, check it
     /// is the player's, close the interface and shoot the overlay.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let script = AutopilotPlugin::<GameStates>::new()
@@ -552,9 +548,9 @@ mod smoke {
             pause_is(PauseStates::Interface),
         )
         .click_named(
-            "station own sandbox: open the Station tab",
-            "InterfaceTabStation",
-            the_interface_shows(InterfacePaneType::Station),
+            "station own sandbox: open the Management tab",
+            "InterfaceTabManagement",
+            the_interface_shows(InterfacePaneType::Management),
             BEAT_SECS,
         )
         .step("station own sandbox: settle the lists")

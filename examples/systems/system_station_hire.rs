@@ -26,7 +26,7 @@
 //! DISCLOSED FIXTURE STATE: once docked, the player holds 1,000,000 cr, so
 //! the escort is affordable, and the station's miners are traders: a miner
 //! out on its run is not for hire, and the station on this seed keeps one
-//! miner and one trader. The hire goes through the Station pane's Hire
+//! miner and one trader. The hire goes through the Management pane's Hire
 //! button, the code path a player clicks. After the undock the player JUMPS
 //! two kilometres straight out from the station, at rest, as a pilot who
 //! flies off would stand; the berth points the mouse rig where it points the
@@ -86,7 +86,7 @@ use clap::Parser;
 #[command(version = "1.0.0")]
 #[command(
     about = "New Game on a pinned seed: dock at a living generated station that keeps \
-             workers, warm its civilization to Ally by merits, hire two from the Station pane, \
+             workers, warm its civilization to Ally by merits, hire two from the Management pane, \
              cross sectors with it, check it through a save and a Load, then kill it and check it \
              is gone from the fleet. Autopilot-only correctness range",
     long_about = None
@@ -190,8 +190,8 @@ mod walk {
     /// Where a hired escort may spawn from where its worker stood, in the
     /// station's frame, engine units (10 m).
     const SPAWN_SLIP: f32 = 1.0;
-    /// The Station pane's panel, which scrolls under the wheel.
-    const STATION_PANEL: &str = "StationPanel";
+    /// The Management pane's panel, which scrolls under the wheel.
+    const STATION_PANEL: &str = "ManagementPanel";
 
     /// The disclosed fixture balance of the player.
     const FIXTURE_CREDITS: u32 = 1_000_000;
@@ -231,7 +231,7 @@ mod walk {
     const SESSION_SECS: f32 = 240.0;
     /// Seconds a click gets.
     const BEAT_SECS: f32 = 60.0;
-    /// Frames the Station pane gets to build its panel and lists.
+    /// Frames the Management pane gets to build its panel and lists.
     const SETTLE_FRAMES: u32 = 10;
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
@@ -271,7 +271,7 @@ mod walk {
         second: Option<(GeneratedBodyId, u32, (Vec3, bool))>,
         /// Each hired escort's spawn, in hire order.
         spawns: Vec<EscortSpawn>,
-        /// The workers the chosen station hires out, as the Station pane
+        /// The workers the chosen station hires out, as the Management pane
         /// lists them, read each frame ([`track_the_hires`]).
         for_hire: Vec<Entity>,
     }
@@ -754,7 +754,7 @@ mod walk {
         })
     }
 
-    /// Whether the Hire button lies inside the Station panel's box, where a
+    /// Whether the Hire button lies inside the Management panel's box, where a
     /// click lands on it.
     fn hire_button_in_view(world: &World) -> bool {
         match (
@@ -2705,9 +2705,9 @@ mod walk {
             }),
         )
         .click_named(
-            "station hire: open the Station pane",
-            "InterfaceTabStation",
-            the_interface_shows(InterfacePaneType::Station),
+            "station hire: open the Management pane",
+            "InterfaceTabManagement",
+            the_interface_shows(InterfacePaneType::Management),
             SESSION_SECS,
         )
         .step("station hire: settle the lists")

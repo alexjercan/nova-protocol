@@ -7,7 +7,7 @@
 //! every mesh the hull draws: the same mesh and material handles posed in
 //! the hull's frame ([`mirror_hull_previews`]). The scene is made when a
 //! card first lists the hull and despawned when the hull leaves the lists.
-//! The cameras render, and the mirrors follow, only while the Station pane
+//! The cameras render, and the mirrors follow, only while the Management pane
 //! is on screen, so a closed pane costs nothing.
 
 use bevy::{
@@ -68,7 +68,7 @@ fn preview_layer(slot: usize) -> RenderLayers {
 /// Keep one view per hull the cards list: make the view of a newly listed
 /// hull in the lowest free slot, despawn the view of a hull no longer
 /// listed, keep the lights on every live slot's layer, hand each card's
-/// image node its view's image, and run the cameras only while the Station
+/// image node its view's image, and run the cameras only while the Management
 /// pane is on screen.
 #[expect(
     clippy::too_many_arguments,
@@ -106,7 +106,7 @@ pub(crate) fn sync_hull_previews(
         keep
     });
     let mut changed = previews.0.len() != before;
-    let active = interface_shown(&pause, &close) && *pane == InterfacePaneType::Station;
+    let active = interface_shown(&pause, &close) && *pane == InterfacePaneType::Management;
     for hull in listed {
         if previews.0.iter().any(|preview| preview.hull == hull) {
             continue;
@@ -187,7 +187,7 @@ type HullMeshQuery<'w, 's> = Query<
 #[derive(Component)]
 pub(crate) struct HullPreviewMirror;
 
-/// While the Station pane is on screen, keep each card's mirrors on its
+/// While the Management pane is on screen, keep each card's mirrors on its
 /// hull: a mirror per mesh the hull draws, the same mesh and material,
 /// posed where the mesh sits in the hull's frame; a mirror whose mesh is
 /// gone or hidden goes. The shared preview plugin turns the turntables.

@@ -1,4 +1,4 @@
-//! The Station pane's "Your ships" and "Ships for sale" lists, and the Buy
+//! The Management pane's "Your ships" and "Ships for sale" lists, and the Buy
 //! and Board actions.
 //!
 //! While the ship is docked at a living station that offers Refit and holds
@@ -28,7 +28,7 @@ use nova_ui::prelude::{spawn_block, ButtonSpec, VerbGate};
 
 use super::{
     offer_cell, offer_rows, spawn_card_foot, spawn_hull_card_head, spawn_hull_info_button,
-    StationRuntime,
+    ManagementRuntime,
 };
 use crate::{
     icons::InterfaceIcons,
@@ -349,7 +349,7 @@ fn on_hull_buy_button(hull: Entity) -> impl FnMut(On<Activate>, MessageWriter<Hu
 )]
 pub(crate) fn apply_station_hull_buy_commands(
     mut messages: MessageReader<HullBuyCommand>,
-    mut runtime: ResMut<StationRuntime>,
+    mut runtime: ResMut<ManagementRuntime>,
     mut ship: ResMut<ShipRuntime>,
     mut held: ResMut<HeldPart>,
     mut commands: Commands,

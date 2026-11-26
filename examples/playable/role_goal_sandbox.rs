@@ -35,7 +35,7 @@
 //! fixed tick, which the open interface holds. The clock is held while both
 //! themes are shot. It docks at the starting
 //! station again, sets the balance to 100,000,000 cr (a second piece of
-//! DISCLOSED FIXTURE STATE), buys the station through the Station pane's Buy
+//! DISCLOSED FIXTURE STATE), buys the station through the Management pane's Buy
 //! station button, waits for step 2 to read ready, shuts the interface and
 //! reads `GOAL-2 done: hand in` in the HUD notice, hands it in by name and
 //! checks the 10,000 cr and the met stamp; the done chain is shot on both
@@ -339,7 +339,7 @@ mod smoke {
         nova_events::engine::GameEvent,
         nova_interface::{
             jobs::prelude::{GOAL_HAND_IN_PREFIX, JOBS_GOAL_STEP_PREFIX},
-            station::{STATION_BUY_ASK, STATION_BUY_BUTTON},
+            management::{STATION_BUY_ASK, STATION_BUY_BUTTON},
         },
     };
     use nova_ui::theme::{ActiveUiTheme, SelectedUiTheme};
@@ -359,9 +359,9 @@ mod smoke {
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
     const JOBS_TAB: &str = "InterfaceTabJobs";
-    const STATION_TAB: &str = "InterfaceTabStation";
-    /// The Station pane's panel, which scrolls under the wheel.
-    const STATION_PANEL: &str = "StationPanel";
+    const STATION_TAB: &str = "InterfaceTabManagement";
+    /// The Management pane's panel, which scrolls under the wheel.
+    const STATION_PANEL: &str = "ManagementPanel";
     /// What each step's hand-in pays on every base role.
     const STEP_REWARDS_CR: [u32; 2] = [3_000, 10_000];
     /// The disclosed fixture balance that makes the station affordable.
@@ -856,7 +856,7 @@ mod smoke {
         info!("role goal sandbox: fixture sets the player's balance to {FIXTURE_CREDITS} cr");
     }
 
-    /// Whether the named node lies inside the Station panel's box.
+    /// Whether the named node lies inside the Management panel's box.
     fn in_panel(world: &World, name: &str) -> bool {
         match (
             ui_node_rect(world, name),
@@ -1020,9 +1020,9 @@ mod smoke {
             the_interface_shows(None),
         )
         .click_named(
-            "role goal sandbox: open the Station pane",
+            "role goal sandbox: open the Management pane",
             STATION_TAB,
-            the_interface_shows(Some(InterfacePaneType::Station)),
+            the_interface_shows(Some(InterfacePaneType::Management)),
             BEAT_SECS,
         )
         .step("role goal sandbox: settle the station lists")

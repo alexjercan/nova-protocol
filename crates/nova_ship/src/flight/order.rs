@@ -91,6 +91,12 @@ pub enum ShipOrderDirective {
     },
     /// Kill the ship's velocity.
     Stop,
+    /// Kill the ship's velocity and keep the helm at rest there: a Stop that
+    /// holds after its completion, so the ship's own AI and a fleet follow
+    /// order stay off the helm until the order is cancelled. Reports as a
+    /// [`ShipOrderKind::Stop`]. The player's Management tab gives it to a
+    /// fleet escort (`FleetOrderType::Hold` in `nova_world_base`).
+    Hold,
     /// Fly one loop of an authored route.
     ///
     /// `leg` is the progress that makes the loop resumable: it counts flown
@@ -158,7 +164,7 @@ impl ShipOrderDirective {
         match self {
             ShipOrderDirective::Move { .. } => ShipOrderKind::Move,
             ShipOrderDirective::Align { .. } => ShipOrderKind::Align,
-            ShipOrderDirective::Stop => ShipOrderKind::Stop,
+            ShipOrderDirective::Stop | ShipOrderDirective::Hold => ShipOrderKind::Stop,
             ShipOrderDirective::Patrol { .. } => ShipOrderKind::Patrol,
             ShipOrderDirective::Orbit { .. } => ShipOrderKind::Orbit,
             ShipOrderDirective::Dock { .. } => ShipOrderKind::Dock,
@@ -169,10 +175,10 @@ impl ShipOrderDirective {
     /// Whether reaching this directive's condition leaves something still
     /// running that the helm must keep owning.
     ///
-    /// Align, orbit, dock and mine are HOLDS: completion reports that the
-    /// bearing was settled, the ring established, the dock captured or the
-    /// beam put on the rock, and the ship keeps holding it until a scenario
-    /// says otherwise. The other three end
+    /// Align, hold, orbit, dock and mine are HOLDS: completion reports that
+    /// the bearing was settled, the ship at rest, the ring established, the
+    /// dock captured or the beam put on the rock, and the ship keeps holding
+    /// it until a scenario or the player says otherwise. The other three end
     /// with the ship at rest and nothing left to do, so their completion
     /// hands the helm back - which on an AI ship is what lets it return to
     /// its own routine.
@@ -180,6 +186,7 @@ impl ShipOrderDirective {
         matches!(
             self,
             ShipOrderDirective::Align { .. }
+                | ShipOrderDirective::Hold
                 | ShipOrderDirective::Orbit { .. }
                 | ShipOrderDirective::Dock { .. }
                 | ShipOrderDirective::Mine { .. }
@@ -899,7 +906,7 @@ fn engage_leg(
             });
             Ok(())
         }
-        ShipOrderDirective::Stop => {
+        ShipOrderDirective::Stop | ShipOrderDirective::Hold => {
             commands
                 .entity(ship)
                 .insert(Autopilot::engage(AutopilotAction::Stop));
@@ -1185,8 +1192,8 @@ mod tests {
         );
     }
 
-    /// Align and orbit REPORT a condition and keep holding it, so they keep
-    /// the helm after completing; the other three end at rest with nothing
+    /// Align, orbit and hold REPORT a condition and keep holding it, so they
+    /// keep the helm after completing; the other three end at rest with nothing
     /// left to run and hand it back, which is what lets an AI ship return to
     /// its own routine after a move.
     #[test]
@@ -1200,6 +1207,8 @@ mod tests {
             well: WellTargetType::NearestToShip,
         }
         .holds_after_completion());
+
+        assert!(ShipOrderDirective::Hold.holds_after_completion());
 
         assert!(!ShipOrderDirective::Stop.holds_after_completion());
         assert!(!ShipOrderDirective::Move {
@@ -1537,6 +1546,26 @@ mod tests {
             outcomes(&app, ship),
             vec![ShipOrderOutcome::Complete],
             "a finished order is not also canceled"
+        );
+    }
+
+    /// A hold reports the ship at rest as a Stop does, but keeps the helm
+    /// afterwards: the ship's own AI and a follow order stay off it.
+    #[test]
+    fn a_hold_completes_at_rest_and_keeps_the_helm() {
+        let mut app = order_app();
+        let ship = ordered_ship(&mut app, ShipOrderDirective::Hold);
+        app.update();
+        app.world_mut().entity_mut(ship).remove::<Autopilot>();
+        app.update();
+        assert_eq!(outcomes(&app, ship), vec![ShipOrderOutcome::Complete]);
+        app.update();
+        let entity = app.world().entity(ship);
+        assert!(entity.contains::<ShipOrderHelmAuthority>());
+        assert_eq!(
+            outcomes(&app, ship),
+            vec![ShipOrderOutcome::Complete],
+            "a held order completes once"
         );
     }
 

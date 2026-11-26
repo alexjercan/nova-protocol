@@ -1,4 +1,4 @@
-//! The Station pane's "This station" block and the station Buy action.
+//! The Management pane's "This station" block and the station Buy action.
 //!
 //! While the player ship is docked at a living station a civilization keeps
 //! (generated with the world, so it wears a [`GeneratedBodyId`]), the pane
@@ -9,12 +9,12 @@
 //! raises a [`StationBuyCommand`] on the second press: the first arms the
 //! buy, the button reads `Confirm` in the danger variant beside Cancel, and
 //! a line under them reads `Buy station?` (see
-//! [`StationRuntime::confirm_buy`]).
+//! [`ManagementRuntime::confirm_buy`]).
 //! [`apply_station_buy_commands`] plans it with
 //! [`plan_station_buy`], charges the price as a `StationBuy` credit change,
 //! queues one `StationBought` report and makes the station the player's
-//! ([`owned_station`]). Docked at a station the player owns, the name wears
-//! an `OWNED` tag. A ship, a dead
+//! ([`owned_station`]). A station the player owns shows no block: the same
+//! list row turns into its detail (`detail`). A ship, a dead
 //! station and a station a scenario placed by hand show no block: no
 //! civilization sells them.
 //!
@@ -25,9 +25,9 @@ use nova_events::prelude::{CreditChangeCauseType, EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
-use nova_ui::{prelude::*, theme::UiColorType};
+use nova_ui::prelude::*;
 
-use super::{offer_cell, offer_rows, spawn_card_foot, StationRuntime};
+use super::{offer_cell, offer_rows, spawn_card_foot, ManagementRuntime};
 use crate::{
     icons::InterfaceIcons,
     pane::{gated_verb, ActionOutcomeType, InterfacePaneType},
@@ -52,7 +52,7 @@ pub const STATION_BUY_ASK: &str = "StationBuyAsk";
 pub struct StationBuyCommand;
 
 /// The block's container, hidden while the player is not docked at a station
-/// a civilization keeps or the player owns.
+/// a civilization keeps.
 #[derive(Component)]
 pub(crate) struct StationSaleBlock;
 
@@ -65,8 +65,6 @@ pub(crate) struct StationSaleRows(Option<StationRow>);
 #[derive(Clone, Debug, PartialEq)]
 struct StationRow {
     name: String,
-    /// Which tag, if any, the name wears and whether Buy shows.
-    sale: StationSaleType,
     /// The price of a station for sale, or `None` while it is not for sale.
     price_cr: Option<u64>,
     /// The balance is short of the price.
@@ -189,11 +187,11 @@ pub(crate) fn spawn_station_sale_block(panel: &mut ChildSpawnerCommands) {
     });
 }
 
-/// Show the block while the player is docked at a station for sale or owned,
-/// and respawn its rows when the price, the refusal or the ownership changes.
+/// Show the block while the player is docked at a station a civilization
+/// keeps, and respawn its rows when the price or the refusal changes.
 pub(crate) fn update_station_sale_block(
     mut commands: Commands,
-    runtime: Res<StationRuntime>,
+    runtime: Res<ManagementRuntime>,
     sale: StationSale,
     q_credits: Query<&ShipCredits>,
     icons: Res<InterfaceIcons>,
@@ -207,28 +205,18 @@ pub(crate) fn update_station_sale_block(
         return;
     };
     let row = sale.docked().and_then(|docked| match docked.sale {
-        StationSaleType::NotForSale => None,
+        StationSaleType::NotForSale | StationSaleType::Owned => None,
         StationSaleType::NotAllied => Some(StationRow {
-            sale: docked.sale,
             price_cr: None,
             short: false,
             gate: station_gate(Some(&StationBuyRefusalType::NotAllied)),
             confirming: false,
             name: docked.name,
         }),
-        StationSaleType::Owned => Some(StationRow {
-            sale: docked.sale,
-            price_cr: None,
-            short: false,
-            name: docked.name,
-            gate: VerbGate::Ready,
-            confirming: false,
-        }),
         StationSaleType::ForSale => {
             let own_cr = q_credits.get(docked.player).map_or(0, |credits| credits.0);
             let refusal = plan_station_buy(docked.price_cr, Some(docked.sale), own_cr).err();
             Some(StationRow {
-                sale: docked.sale,
                 price_cr: Some(docked.price_cr),
                 short: matches!(
                     refusal,
@@ -254,16 +242,7 @@ pub(crate) fn update_station_sale_block(
     commands.entity(rows_entity).despawn_children();
     if let Some(row) = &row {
         commands.entity(rows_entity).with_children(|cell| {
-            cell.spawn(control_row(JustifyContent::FlexStart))
-                .with_children(|head| {
-                    head.spawn(text(&row.name, TextRole::Value));
-                    if row.sale == StationSaleType::Owned {
-                        head.spawn(tag("OWNED", UiColorType::Nominal));
-                    }
-                });
-            if row.sale == StationSaleType::Owned {
-                return;
-            }
+            cell.spawn(text(&row.name, TextRole::Value));
             let price = row.price_cr.map(|price_cr| (price_cr, row.short));
             spawn_card_foot(cell, &icons, price, |verbs| {
                 if row.confirming {
@@ -317,7 +296,7 @@ pub(crate) fn update_station_sale_block(
 /// buy is silent, as its outcome plays the one cue.
 fn on_station_buy_button(
     _activate: On<Activate>,
-    mut runtime: ResMut<StationRuntime>,
+    mut runtime: ResMut<ManagementRuntime>,
     mut buys: MessageWriter<StationBuyCommand>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
@@ -335,7 +314,7 @@ fn on_station_buy_button(
 pub(crate) fn disarm_station_buy_on_other_press(
     activate: On<Activate>,
     q_names: Query<&Name>,
-    mut runtime: ResMut<StationRuntime>,
+    mut runtime: ResMut<ManagementRuntime>,
 ) {
     if !runtime.confirm_buy {
         return;
@@ -348,10 +327,10 @@ pub(crate) fn disarm_station_buy_on_other_press(
     }
 }
 
-/// Disarm the buy once the Station pane is not the open pane, or the buy is
+/// Disarm the buy once the Management pane is not the open pane, or the buy is
 /// refused: not docked at a station for sale, or short of its price.
 pub(crate) fn disarm_station_buy(
-    mut runtime: ResMut<StationRuntime>,
+    mut runtime: ResMut<ManagementRuntime>,
     pause: Res<State<PauseStates>>,
     pane: Res<InterfacePaneType>,
     sale: StationSale,
@@ -360,7 +339,7 @@ pub(crate) fn disarm_station_buy(
     if !runtime.confirm_buy {
         return;
     }
-    let open = *pause.get() == PauseStates::Interface && *pane == InterfacePaneType::Station;
+    let open = *pause.get() == PauseStates::Interface && *pane == InterfacePaneType::Management;
     let allowed = sale.docked().is_some_and(|docked| {
         let own_cr = q_credits.get(docked.player).map_or(0, |credits| credits.0);
         plan_station_buy(docked.price_cr, Some(docked.sale), own_cr).is_ok()
@@ -384,7 +363,7 @@ pub(crate) fn disarm_station_buy(
 /// one.
 pub(crate) fn apply_station_buy_commands(
     mut messages: MessageReader<StationBuyCommand>,
-    mut runtime: ResMut<StationRuntime>,
+    mut runtime: ResMut<ManagementRuntime>,
     mut commands: Commands,
     sale: StationSale,
     q_ids: Query<&EntityId>,

@@ -62,7 +62,7 @@ pub mod prelude {
 
 /// Asks to take the worker `worker` of the station `station` into the fleet
 /// of the ship `entity`, on side `side`: bought with no `contract`, hired
-/// under `contract`. Raised by a Station pane deal after the deal rule moved
+/// under `contract`. Raised by a Management pane deal after the deal rule moved
 /// the credits; the scenario crate observes it.
 #[derive(EntityEvent, Clone, Debug)]
 pub struct WorkerJoinRequest {
