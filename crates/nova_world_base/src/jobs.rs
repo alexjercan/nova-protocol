@@ -76,10 +76,11 @@ use nova_gameplay::prelude::{
     Allegiance, DerelictShipMarker, Encounters, Fnv32, GameItems, GamePriceTable, Job, JobAccepted,
     JobBoard, JobDone, JobDropped, JobField, JobHull, JobHullFit, JobId, JobMixType, JobOfferRule,
     JobPostings, JobSpawns, JobType, JobWreck, Jobs, NeutralizedMarker, ObjectiveMarkerTarget,
-    PlayerSpaceshipMarker, RailgunSectionMarker, SectionInactiveMarker, SectionMarker, SeedStream,
-    ShipInventory, ShipInventoryStock, ShipRoleType, ShipSizeType, SlotPosting,
-    SpaceshipRootMarker, StarterBoardMarker, StationMarker, StationServiceType, StationServices,
-    SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker, JOBS_PER_BOARD,
+    OwnedStationMarker, PlayerSpaceshipMarker, RailgunSectionMarker, SectionInactiveMarker,
+    SectionMarker, SeedStream, ShipInventory, ShipInventoryStock, ShipRoleType, ShipSizeType,
+    SlotPosting, SpaceshipRootMarker, StarterBoardMarker, StationMarker, StationServiceType,
+    StationServices, SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker,
+    JOBS_PER_BOARD,
 };
 use nova_scenario::prelude::{
     base_scenario_object, spaceship_scenario_object, AIControllerConfig, BaseScenarioObjectConfig,
@@ -268,7 +269,9 @@ impl PlayerHull<'_, '_> {
 /// board posted earlier on the frame counts for the next. A station with a
 /// renewed slot, or with no board on its root yet, after a thaw or a Load,
 /// carries its saved offers as its [`JobBoard`]. A dead
-/// station posts nothing. The mix is the session's start role's; a generated
+/// station posts nothing, and neither does a station the player owns: it
+/// left its civilization's boards, so its root loses its [`JobBoard`] and
+/// [`StarterBoardMarker`]. The mix is the session's start role's; a generated
 /// scenario that runs with no session, a fixed-seed world no New Game
 /// opened, posts the trade mix. A recovery or a neutralize drawn with no
 /// wreck or no hostile hull left in the field names a target of its own,
@@ -288,7 +291,7 @@ impl PlayerHull<'_, '_> {
 )]
 #[expect(
     clippy::type_complexity,
-    reason = "the station query reads seven facts off a station root"
+    reason = "the station query reads eight facts off a station root"
 )]
 pub fn post_station_boards(
     mut commands: Commands,
@@ -309,6 +312,7 @@ pub fn post_station_boards(
             Has<DerelictShipMarker>,
             Option<&JobBoard>,
             Option<&TraderMarket>,
+            Has<OwnedStationMarker>,
         ),
         With<StationMarker>,
     >,
@@ -387,7 +391,16 @@ pub fn post_station_boards(
     // body a board later in id order takes out on the same frame.
     let mut retired: BTreeSet<GeneratedBodyId> = BTreeSet::new();
     let mut passes = Vec::new();
-    for (entity, id, parent, services, derelict, posted, market) in ordered {
+    for (entity, id, parent, services, derelict, posted, market, owned) in ordered {
+        if owned {
+            if posted.is_some() {
+                info!("nova_world_base: the owned station '{id}' leaves its civilization's boards");
+                commands
+                    .entity(entity)
+                    .remove::<(JobBoard, StarterBoardMarker)>();
+            }
+            continue;
+        }
         if !station_offers(services, derelict, StationServiceType::Jobs) {
             continue;
         }
@@ -3894,6 +3907,38 @@ mod tests {
             "the slot renews once the ship stands"
         );
         assert_eq!(standing(&app, &left), 0);
+    }
+
+    /// A station the player owns leaves its civilization's boards: its
+    /// posted board and its starter marker come off its root, and no later
+    /// pass posts there again.
+    #[test]
+    fn an_owned_station_leaves_its_civilization_s_boards() {
+        let mut app = board_app();
+        open_session(&mut app, JobMixType::Trade, poster());
+        stand_player(&mut app);
+        set_clock(&mut app, 0.0);
+        let station = app
+            .world_mut()
+            .query_filtered::<Entity, With<StationMarker>>()
+            .single(app.world())
+            .unwrap();
+        let board = |app: &App| {
+            let body = app.world().entity(station);
+            (
+                body.contains::<JobBoard>(),
+                body.contains::<StarterBoardMarker>(),
+            )
+        };
+        assert_eq!(board(&app), (true, true), "the starting station posts");
+
+        app.world_mut()
+            .entity_mut(station)
+            .insert(OwnedStationMarker);
+        set_clock(&mut app, 1.0);
+        assert_eq!(board(&app), (false, false));
+        set_clock(&mut app, 2_000.0);
+        assert_eq!(board(&app), (false, false), "no renewal posts there");
     }
 
     /// Set the play clock to `now` and run one board pass.

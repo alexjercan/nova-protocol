@@ -67,24 +67,26 @@ pub struct SpaceshipRootMarker;
 #[require(SpaceshipRootMarker, Allegiance = Allegiance::Player)]
 pub struct PlayerSpaceshipMarker;
 
-/// Marks a ship root in the player's fleet: a hired escort that follows the
-/// player ship from sector to sector.
+/// Marks a ship root in the player's fleet: an escort that follows the
+/// player ship from sector to sector, bought or hired from a station.
 ///
 /// The streamed world never adopts or freezes a fleet escort, as it never
 /// adopts the player ship: it travels with the player, and the world save
 /// keeps it in the player's record, not in a sector's. Removed when the
-/// escort is neutralized; the wreck is then a sector's body like any other.
-/// An escort is an owned ship ([`OwnedShipMarker`]) by requirement.
+/// escort is neutralized, or when a hired escort's hire ends; the ship is
+/// then a sector's body like any other. A bought escort is also an owned
+/// ship ([`OwnedShipMarker`]); a hired one is not, as its hold stays its
+/// station's.
 #[derive(Component, Clone, Copy, Debug, Default, Reflect)]
-#[require(SpaceshipRootMarker, OwnedShipMarker, Allegiance = Allegiance::Player)]
+#[require(SpaceshipRootMarker, Allegiance = Allegiance::Player)]
 pub struct PlayerFleetMarker;
 
-/// Marks a ship root the player owns but does not fly: a fleet escort
-/// ([`PlayerFleetMarker`] requires it) or a hull the player flew before a
-/// buy or a board, parked at a station. The one record that a ship is the
-/// player's: its hold lists as the player's storage while it is docked at
-/// the station the player is docked at. Removed with [`PlayerFleetMarker`]
-/// when an escort is neutralized.
+/// Marks a ship root the player owns but does not fly: a bought fleet
+/// escort or a hull the player flew before a buy or a board, parked at a
+/// station. The one record that a ship is the player's: its hold lists as
+/// the player's storage while it is docked at the station the player is
+/// docked at. Removed with [`PlayerFleetMarker`] when an escort is
+/// neutralized.
 #[derive(Component, Clone, Copy, Debug, Default, Reflect)]
 pub struct OwnedShipMarker;
 

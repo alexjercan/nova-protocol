@@ -17,7 +17,7 @@
 //!   `StationAssignment` to home;
 //! - home carries `OwnedStationMarker`, [`HOME_CREDITS`] and none of either
 //!   item. Its books open with KEEP [`HOME_KEEPS`] of [`KEPT_ITEM`] and the
-//!   trader enlisted, as slice 4's handover will;
+//!   trader enlisted, as a station buy's handover does;
 //! - both stations drop their `StationKeptPort`;
 //! - the range advances the `WorldClock` itself (`advance_world_clock`).
 //!

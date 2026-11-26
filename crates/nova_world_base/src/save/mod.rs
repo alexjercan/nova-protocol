@@ -788,11 +788,23 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
 }
 
 /// The saved fleet fits the fleet: at most one escort on each of
-/// [`FLEET_SIDES`], and no other side. A save checks before it writes; Load
+/// [`FLEET_SIDES`], and no other side; a hired escort's shift is timed by a
+/// finite clock and lasts a while. A save checks before it writes; Load
 /// checks on open, as a thaw would otherwise fly two escorts on one slot.
 fn check_saved_fleet(state: &WorldSaveState) -> Result<(), String> {
     let mut held: Vec<Vec3> = Vec::new();
     for escort in &state.player.fleet {
+        if let Some(contract) = &escort.contract {
+            if !(contract.ends_at.is_finite()
+                && contract.shift_seconds.is_finite()
+                && contract.shift_seconds > 0.0)
+            {
+                return Err(format!(
+                    "the escort '{}' is hired by no finite shift: {contract:?}",
+                    escort.id.0
+                ));
+            }
+        }
         if !FLEET_SIDES.contains(&escort.side) {
             return Err(format!(
                 "the escort '{}' holds the side {:?}, which is no fleet slot",
@@ -935,7 +947,8 @@ fn check_saved_visits(state: &WorldSaveState) -> Result<(), String> {
     Ok(())
 }
 
-/// Every saved station worker works for a saved station. A trader may
+/// Every saved station worker, hired escorts in the fleet included, works
+/// for a saved station. A trader may
 /// freeze in its market's cell, away from its station's, but a station's
 /// cell, once generated, is always in the save, and a lost station strips
 /// its workers' assignments. A worker whose station is in no record is a
@@ -961,6 +974,12 @@ pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), Stri
                 }
             }
             _ => {}
+        }
+    }
+    // A hired escort keeps its station's assignment in the fleet.
+    for escort in &state.player.fleet {
+        if let Some(assignment) = escort.ship.assignment() {
+            workers.push((escort.id.0.as_str(), assignment));
         }
     }
     for (worker, assignment) in workers {

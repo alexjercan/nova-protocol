@@ -13,7 +13,10 @@
 //!
 //! The station's books open when it turns owned:
 //! `nova_world_base::station_ledger` owns its line, its workers' run fees and
-//! the credit transfers.
+//! the credit transfers. Its workers come with it: they join its books on
+//! the Player side, and one the player hired from it stays in the fleet as
+//! the player's own ship. It leaves its civilization's job boards, and its
+//! hand-ins and its loss move that civilization's stance no more.
 
 use bevy::prelude::Name;
 use nova_gameplay::prelude::{
@@ -59,8 +62,8 @@ pub fn owned_station() -> (OwnedStationMarker, Allegiance, Name) {
 ///
 /// A station is more than its parts: it carries a cell's trade, it is the
 /// one place its services stand, and its civilization gives it up for good.
-/// Twice its worth puts it above an escort hire (3/2 of the hull), so a
-/// station stays a late goal, and makes buying one to strip it lose money.
+/// Twice its worth puts it above buying its hulls outright, so a station
+/// stays a late goal, and makes buying one to strip it lose money.
 pub const STATION_OWNERSHIP_FACTOR: (u64, u64) = (2, 1);
 
 /// What a station is worth at ask, times [`STATION_OWNERSHIP_FACTOR`],

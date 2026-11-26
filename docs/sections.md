@@ -533,7 +533,7 @@ or a station that does not stand within `RESCUE_BERTH_FRAMES` frames in which
 paid, fixed ship beside the station to dock by itself.
 A parked hull is inert: no driver, Neutral, every capability off, not
 lootable, no credits. It carries `ParkedHull(station)` and `ParkedHullType`
-(`Sale`, `Owned` or `Hire { slot }`,
+(`Sale` or `Owned`,
 `nova_ship/src/sections/hull_buy.rs`); the
 station's `ParkedHulls` despawns them with it. A parked hull is no persistent
 body of its own: `freeze_station` records each in `FrozenStation.parked`
@@ -596,45 +596,37 @@ ship that is neither the station's own parked hull nor a plain AI hull with
 an id, which freezes inside the station's record, keeps the station from
 retiring, so the player undocks a boarded hull normally.
 
-After its hulls for sale the station lists one to three escorts for hire
-(`HullOfferType::Hire { slot }`), each parked as `ParkedHullType::Hire` but
-not docked: it coasts beside the station, inert like a hull for sale. The
-escorts stand on a line through the station, alternately ahead and behind,
-`hire_offer_offsets` (`nova_ship/src/sections/hull_buy.rs`) spacing each past
-the station's reach, or its outermost sale spot's reach where that is
-further, and the one before it plus `STATION_OFFER_CLEARANCE` (100 m); a
-reach is the farthest section's centre plus its collider's half-diagonal
-(`design_reach`). In a gravity well that holds the station,
-`hire_offer_place` rotates the station's pose and velocity about the orbit
-pole by the offset over the orbit radius, so an escort shares the station's
-orbit a little ahead or behind and does not drift; in flat space it stands
-along the station's +Y with the station's velocity and spin. A generated
-station opens its ports level: no port's DOCK corridor runs along Y, and each
-escort keeps `STATION_OFFER_CLEARANCE` off every corridor axis. Each parked
-record keeps the hull's pose and motion relative to the station; a thaw, in
-flat space or in a well, puts each escort back at that pose with the
-station's velocity, its spin about the station and the saved relative
-motion, so a hire never moves the escorts it leaves. Load refuses a
-non-finite saved motion. Fighting roles (scavenger, armored) the
-civilization can build, cycled from a seeded start, none where it builds no
-fighting role. Each keeps its roster slot, so `escort_id` (station id, stem
-`<stem>_<index>_escort`, the slot as index) gives one escort one id however
-the earlier ones were hired. The Station pane's "Escorts for hire" list
-(`nova_interface/src/station/escorts.rs`) shows each escort coasting beside
-the docked station on the same card as a hull for sale, with a Hire button
-or the refusal. `plan_escort_hire`
-(`nova_ship/src/sections/escort_hire.rs`) checks, in order: docked, `Refit`,
-a free fleet slot (`FLEET_SIDES`, starboard then port, so the cap is two),
-the player's balance against the price, and the station's balance plus the
-price. The price is `escort_price_cr`, `hull_price_cr` times
-`ESCORT_HIRE_FACTOR` (3/2). A confirmed hire moves both balances (cause
-`EscortHire`), pushes `ShipInventoryReport::EscortHired` (`OnEscortHired`)
-and triggers `EscortHireRequest`. `hire_station_escort`
-(`nova_scenario/src/objects/fleet.rs`) freezes the offer, despawns it and
-thaws the record as the escort under `escort_id`, where the offer coasted
-and at its velocity: an AI driver leashed at `ESCORT_LEASH`, Player-sided,
-every capability on, with an empty hold and no credits, then adds
-`PlayerFleetMarker` and `AIFollow`.
+The Station pane's "Workers" block (`nova_interface/src/station/escorts.rs`)
+lists the docked station's own workers on offer (`StationWorkersOnOffer` in
+`nova_ship/src/sections/escort_hire.rs`): each live AI ship whose
+`StationAssignment` names the station, outside the fleet, with an empty hold
+and no credits, docked at the station or flying no order within
+`OFFER_REACH` (8 km). A station the player owns offers none: its workers are
+the player's already. Each card shows the hull price (`worker_hull_cr`,
+`hull_price_cr` of its sections) and two deals. Buy pays that price to the
+station; Hire pays one shift's job fee (`worker_hire_fee_cr`, `job_fee_cr`
+of the hull price) to no one. `plan_worker_deal` checks, in order: docked,
+`Refit`, an allied station (its side is `Allegiance::Player`), a free fleet
+slot (`FLEET_SIDES`, starboard then port, so the cap is two), the player's
+balance and, for a buy, the station's balance plus the price. A confirmed
+deal moves the balances (cause `EscortBuy` on both sides, or `EscortHire` on
+the player's), pushes `ShipInventoryReport::EscortBought` (`OnEscortBought`)
+or `EscortHired` (`OnEscortHired`) and triggers `WorkerJoinRequest`.
+`join_station_worker` (`nova_scenario/src/objects/fleet.rs`) freezes the
+worker, despawns it and thaws the record under its own id and name, where it
+stood and at its velocity: an AI driver leashed at `ESCORT_LEASH`,
+Player-sided, every capability on, with `PlayerFleetMarker` and `AIFollow`.
+A bought worker leaves its roster and market (`FrozenShip::bought`) and is
+an `OwnedShipMarker` ship. A hired one keeps its `StationAssignment` and
+market and carries its `HireContract`: the fee, the shift length
+(`patrol_shift_seconds`), the shift's end on the play clock and a Repeat
+flag. `run_hire_shifts` (`nova_world_base/src/hire_shifts.rs`) runs the
+shifts: at a shift's end with Repeat on and the leader's balance covering
+the fee it pays the next shift (cause `EscortHire`, one more
+`OnEscortHired`); otherwise, and at once on a Dismiss, the worker leaves the
+fleet and flies its run again. The fleet row's Repeat and Dismiss buttons
+write `HireContractCommand`. The world save keeps the contract on the
+escort's `FleetEscort`.
 `update_follow_flight` (`nova_ship/src/input/ai/follow.rs`) flies the escort
 as the combat pilot flies: a held `MatchVelocity` of the leader's heading at
 a lagged speed plus a closing speed the hull can brake from (`ai_radial_speed`,
@@ -696,7 +688,14 @@ there pays no fee (`CraftStationAt::owned`); storage withdraw was already
 free. Its other services still price at ask. Its credits and its line are
 the station's books (`StationLedgers` in `nova_world_base::station_ledger`):
 the player moves credits in and out with `StationLedgerCommand::Transfer`,
-and its workers' run fees come out of them. Ownership has one source of truth: the live marker, and `FrozenStation.owned`
+and its workers' run fees come out of them. The buy hands the station's
+workers over (`open_owned_ledgers`): each worker of it, live or frozen,
+joins its books with Repeat on, and a live one leaves its civilization's
+market for the Player side (`own_station_workers`); a worker of it hired
+into the fleet ends its hire and stays as the player's own ship. The
+station leaves its civilization's ties too: it posts no job board, taking
+it out is no offence, and a job handed in there earns its old civilization
+no merit. Ownership has one source of truth: the live marker, and `FrozenStation.owned`
 in the frozen record a retire or a save writes and a thaw reads back. The side
 and the name freeze with the hull (`FrozenShip`) and the body (`FrozenBody`)
 as every ship's do; the side alone cannot mark ownership, since a generated
@@ -2197,14 +2196,16 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_world_base/src/station_hulls.rs`; the Station pane:
   `crates/nova_interface/src/station/shipyard.rs`; proof:
   `examples/systems/system_station_buy.rs`.
-- Escort hire: `escort_id`, `escort_price_cr`, `plan_escort_hire`,
-  `FLEET_SIDES`, `EscortHireRequest` -
-  `crates/nova_ship/src/sections/escort_hire.rs`; `hire_offer_offsets` -
-  `crates/nova_ship/src/sections/hull_buy.rs`; `hire_offer_place` -
-  `crates/nova_scenario/src/objects/parked_hulls.rs`; `AIFollow` -
-  `crates/nova_ship/src/input/ai/follow.rs`; the spawn, `freeze_fleet` and
+- Worker buy and hire: `StationWorkersOnOffer`, `OFFER_REACH`,
+  `worker_hull_cr`, `worker_hire_fee_cr`, `plan_worker_deal`, `FLEET_SIDES`,
+  `WorkerJoinRequest` - `crates/nova_ship/src/sections/escort_hire.rs`;
+  `HireContract`, `HireContractCommand` -
+  `crates/nova_gameplay/src/station_fleet.rs`; `run_hire_shifts` -
+  `crates/nova_world_base/src/hire_shifts.rs`; `AIFollow` -
+  `crates/nova_ship/src/input/ai/follow.rs`; the join, `freeze_fleet` and
   `thaw_fleet_escort` - `crates/nova_scenario/src/objects/fleet.rs`; the pane:
   `crates/nova_interface/src/station/escorts.rs`; proof:
+  `examples/systems/system_station_workers.rs` and
   `examples/systems/system_station_hire.rs`.
 - Station buy: `station_price_cr`, `STATION_OWNERSHIP_FACTOR`,
   `plan_station_buy`, `StationSaleType`, `owned_station`,

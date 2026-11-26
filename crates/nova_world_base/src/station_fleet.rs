@@ -80,11 +80,12 @@ use nova_events::prelude::{
 };
 use nova_gameplay::prelude::{
     apply_visit_trades, job_fee_cr, keep_shortfall, market_demand, station_offers, trade_load,
-    DerelictShipMarker, GameItems, GamePriceTable, ItemDesignId, ItemTradeType,
-    LawfulStationMarker, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
-    PlayerSpaceshipMarker, PriceTable, ShipCredits, ShipInventory, SpaceshipRootMarker,
-    StationAssignment, StationDelivered, StationMarker, StationServiceType, StationServices,
-    TradeIntent, TraderMarket, WorkerRunType, WorkerTradeType, WorkerTraded, WorldClock,
+    DerelictShipMarker, GameItems, GamePriceTable, HireContract, HireContractCommand, ItemDesignId,
+    ItemTradeType, LawfulStationMarker, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker,
+    PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, ShipCredits, ShipInventory,
+    SpaceshipRootMarker, StationAssignment, StationDelivered, StationMarker, StationServiceType,
+    StationServices, TradeIntent, TraderMarket, WorkerRunType, WorkerTradeType, WorkerTraded,
+    WorldClock,
 };
 #[cfg(doc)]
 use nova_gameplay::prelude::{station_surplus, StationEconomyRule};
@@ -207,8 +208,9 @@ enum LegType {
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct StationFleetSystems;
 
-/// Flies the runs of every live station worker and unassigns the workers of
-/// a destroyed station.
+/// Flies the runs of every live station worker, unassigns the workers of
+/// a destroyed station, and runs the shifts of workers hired into the
+/// player's fleet (`hire_shifts`).
 ///
 /// Workers live in the open world, so `NovaWorldBasePlugin` adds this
 /// plugin. It does not need a streamed world: a range adds it alone to fly
@@ -224,6 +226,13 @@ impl Plugin for StationFleetPlugin {
             StationFleetSystems.run_if(any_with_component::<StationAssignment>),
         );
         app.add_systems(Update, drive_worker_runs.in_set(StationFleetSystems));
+        app.add_message::<HireContractCommand>();
+        app.add_systems(
+            Update,
+            crate::hire_shifts::run_hire_shifts
+                .run_if(any_with_component::<HireContract>)
+                .before(StationFleetSystems),
+        );
         app.add_observer(unassign_workers_on_loss);
         crate::station_ledger::build(app);
         app.configure_sets(

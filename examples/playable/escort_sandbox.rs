@@ -12,8 +12,8 @@
 //!   who hands in its jobs would, since the hire gate needs an Ally;
 //! - the player holds [`PLAYER_CREDITS`], enough for two hires;
 //! - two of the station's workers are hired as escorts through
-//!   [`EscortHireCommand`], the message the Station tab's Hire button
-//!   writes, one at a time, each once a worker is for hire and the
+//!   [`WorkerDealCommand`] with a Hire deal, the message the Station tab's
+//!   Hire button writes, one at a time, each once a worker is for hire and the
 //!   Station tab, opened for the hires, shows that Hire ready: a disabled or
 //!   tagged Hire stops the run with the gate;
 //! - the interface closes, the player undocks, and the player and both
@@ -58,7 +58,7 @@ use clap::Parser;
 use diagnostics::{palette, DiagnosticsGizmos, DiagnosticsPanel, DiagnosticsSystems};
 use nova_protocol::{
     nova_debug::diagnostics,
-    nova_interface::{pane::InterfacePaneType, station::EscortHireCommand},
+    nova_interface::{pane::InterfacePaneType, station::WorkerDealCommand},
     prelude::*,
 };
 use nova_ui::prelude::VerbGate;
@@ -178,7 +178,7 @@ fn fleet(world: &mut World) -> Vec<Entity> {
 /// The first worker `station` hires out, as the Station tab lists them.
 fn hire_offer(world: &mut World, station: Entity) -> Option<Entity> {
     world
-        .run_system_once(move |workers: StationWorkersForHire| workers.of(station))
+        .run_system_once(move |workers: StationWorkersOnOffer| workers.of(station))
         .expect("the hire list reads the world")
         .first()
         .copied()
@@ -285,7 +285,10 @@ fn drive_the_sandbox(world: &mut World) {
                     // The list has not drawn this escort yet.
                     None => {}
                     Some(VerbGate::Ready) => {
-                        world.write_message(EscortHireCommand { worker });
+                        world.write_message(WorkerDealCommand {
+                            worker,
+                            deal: WorkerDealType::Hire,
+                        });
                         world.resource_mut::<Sandbox>().asked += 1;
                     }
                     Some(gate) => {

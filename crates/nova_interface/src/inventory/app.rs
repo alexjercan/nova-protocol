@@ -1764,8 +1764,9 @@ impl InventoryShips<'_, '_> {
     /// ship docked at the same station. Empty while undocked or docked with
     /// any other ship.
     ///
-    /// An own ship is one marked [`OwnedShipMarker`]: a fleet escort or a
-    /// hull the player flew before a buy or a board, parked at a station.
+    /// An own ship is one marked [`OwnedShipMarker`]: a bought fleet escort
+    /// or a hull the player flew before a buy or a board, parked at a
+    /// station.
     pub(crate) fn own_holds(&self, pair: InventoryPair) -> Vec<Entity> {
         let Some(partner) = pair.partner else {
             return Vec::new();

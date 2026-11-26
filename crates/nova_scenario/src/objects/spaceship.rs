@@ -817,19 +817,29 @@ impl FrozenShip {
         }
     }
 
-    /// This station worker's record as a hired escort keeps it: driven by
+    /// This station worker's record as a bought escort keeps it: driven by
     /// `controller`, on the player's side, every capability on, off its
     /// station's roster (no assignment) and pricing nothing (no market).
     /// Its sections, hold, balance, damage and outcome markers stay; its AI
     /// progress goes with the old driver.
+    #[must_use]
+    pub(crate) fn bought(self, controller: SpaceshipController) -> Self {
+        Self {
+            market: None,
+            assignment: None,
+            ..self.hired(controller)
+        }
+    }
+
+    /// This station worker's record as a hired escort keeps it: as
+    /// [`FrozenShip::bought`], but still on its station's roster and its
+    /// civilization's market, so it flies its run again when the hire ends.
     #[must_use]
     pub(crate) fn hired(self, controller: SpaceshipController) -> Self {
         Self {
             controller,
             capabilities: ShipCapabilities::default(),
             allegiance: Some(Allegiance::Player),
-            market: None,
-            assignment: None,
             state: FrozenShipState {
                 ai: None,
                 ..self.state

@@ -138,3 +138,56 @@ has unlimited credits; a frozen write is refused while its record is
 shared; a run in flight at thaw yields at once and the pose does not
 snap; owned stations get no visitors; transfers have no player UI (command
 and sandbox keys only); recipes read an optional `GameRecipes`.
+
+## Slice 4 build (hire, buy, transfer)
+2026-11-26, agent. Unstaged on master. Statuses unchanged.
+
+Claims:
+- A station's free workers are on offer (`StationWorkersOnOffer`,
+  `crates/nova_ship/src/sections/escort_hire.rs:97`): not an owned station,
+  an AI worker of it, not in the fleet, with an empty hold and 0 cr,
+  docked there or within 8 km with no helm order. The Station pane **Workers** block shows
+  Buy at the hull price (`worker_hull_cr`, `:170`) and Hire for one shift's
+  job fee (`worker_hire_fee_cr`, `:179`). `apply_station_worker_deal_commands`
+  (`crates/nova_interface/src/station/escorts.rs:440`) runs either deal. The
+  3/2 hull hire price and its path are gone.
+- A buy pays the station; the worker joins the fleet as `OwnedShipMarker`
+  with no assignment. A hire pays the fee to no one; the worker keeps its
+  assignment and carries `HireContract`
+  (`crates/nova_gameplay/src/station_fleet.rs:185`).
+- `run_hire_shifts` (`crates/nova_world_base/src/hire_shifts.rs:26`) ends a
+  shift at `patrol_shift_seconds`; Repeat pays the next fee while the
+  balance covers it; Dismiss ends it at once
+  (`HireContractCommand`, `station_fleet.rs:221`). The released worker goes
+  back to its run.
+- Buying a station opens its books with its workers and turns them to the
+  Player side; one the player hired from it stays as an owned ship with no
+  contract (`crates/nova_world_base/src/station_ledger.rs:819`, `:897`).
+- An owned station leaves its civilization: no job board
+  (`crates/nova_world_base/src/jobs.rs:315`), no merit or offence
+  (`crates/nova_world_base/src/stance.rs:236`, `:265`, `:340`).
+- `GameRecipes` is a required resource of the ledger systems.
+- Save break: `FleetEscort.contract` (checked finite,
+  `crates/nova_world_base/src/save/mod.rs:797`). Event break:
+  `OnEscortHired` per paid shift with the fee; new `OnEscortBought` and
+  cause `EscortBuy`.
+
+Tests: nova_world_base hire_shifts/station_ledger 14, save/stance/owned/
+station_fleet 86; nova_ship escort_hire 2; nova_events 1; nova_scenario
+station_hires/fleet 2; nova_interface own_ship/station 7.
+
+Examples (lavapipe, Xvfb, sandboxed XDG, wall time):
+- `system_station_workers`: 31 s, 5 PASS (hire 152 cr, Repeat paid,
+  shift ended, buy 7580 cr, handover).
+- `station_workers_sandbox` smoke: 12 s, PASS the Hire button took a
+  worker for 152 cr a shift; frame shows the Workers block and the FLEET
+  slot with Repeat and Dismiss.
+- `system_station_hire`, `system_station_buy`, `escort_sandbox`,
+  `shipyard_sandbox`, `news_0160_*`: compile only (full game).
+
+Open limits: no slot refill after a buy; Repeat and Dismiss only from the
+Station pane at a Refit station; a released worker far from a live home
+waits in its cell; a released escort keeps the Player side until
+`sync_civilization_sides` runs; the frozen handover has no test; a hired
+escort docked as a partner may show as a trader; an owned station's
+`JobPostings` slots stay in the resource, unseen.

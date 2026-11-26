@@ -2,7 +2,7 @@ use nova_events::prelude::{OnDestroyedEventInfo, SectorCoord};
 use nova_gameplay::{
     prelude::{
         CivilizationId, ClusterType, CraftSiteType, ItemRoleType, JobOfferRule, PriceClamp,
-        PriceFactor, RestockRule, ScarcityRule,
+        PriceFactor, RestockRule, ScarcityRule, WorkerRunType,
     },
     test_support::test_items,
 };
@@ -565,4 +565,88 @@ fn a_destroyed_station_closes_its_books_and_a_destroyed_worker_leaves_them() {
 
     app.world_mut().trigger(destroyed(&station_id()));
     assert!(app.world().resource::<StationLedgers>().is_empty());
+}
+
+/// A station that turns owned hands its workers over: a live worker of it
+/// joins its books with Repeat on and turns to the player's side, out of
+/// its civilization's market; a worker the player hired from it ends its
+/// hire and stays in the fleet as the player's own ship; another station's
+/// worker stays as it was.
+#[test]
+fn a_bought_station_hands_its_workers_to_its_books_and_the_player() {
+    let mut app = ledger_app(0.0);
+    let station = app
+        .world_mut()
+        .spawn((
+            station_id(),
+            StationMarker,
+            StationAdvancement(0.0),
+            market(&[]),
+            hold(1_000_000, &[]),
+            ShipCredits(0),
+        ))
+        .id();
+    let assigned = |station: GeneratedBodyId| StationAssignment {
+        station,
+        run: WorkerRunType::Idle,
+    };
+    let worker = app
+        .world_mut()
+        .spawn((
+            worker_id(0),
+            assigned(station_id()),
+            market(&[]),
+            Allegiance::Neutral,
+        ))
+        .id();
+    let hired = app
+        .world_mut()
+        .spawn((
+            worker_id(1),
+            assigned(station_id()),
+            market(&[]),
+            PlayerFleetMarker,
+            HireContract::first_shift(10, 60.0, 0.0),
+        ))
+        .id();
+    let stranger = app
+        .world_mut()
+        .spawn((
+            worker_id(2),
+            assigned(market_id()),
+            market(&[]),
+            Allegiance::Neutral,
+        ))
+        .id();
+    app.world_mut()
+        .entity_mut(station)
+        .insert(OwnedStationMarker);
+    app.update();
+
+    let ledger = app
+        .world()
+        .resource::<StationLedgers>()
+        .get(&station_id())
+        .expect("the books opened");
+    assert_eq!(
+        ledger.workers.keys().cloned().collect::<Vec<_>>(),
+        vec![worker_id(0)],
+        "only the station's own worker outside the fleet joins its books"
+    );
+    assert!(ledger.workers[&worker_id(0)].repeat);
+    let world = app.world();
+    assert!(!world.entity(worker).contains::<TraderMarket>());
+    assert_eq!(world.get::<Allegiance>(worker), Some(&Allegiance::Player));
+    let hired = world.entity(hired);
+    assert!(hired.contains::<PlayerFleetMarker>() && hired.contains::<OwnedShipMarker>());
+    assert!(
+        !hired.contains::<HireContract>()
+            && !hired.contains::<StationAssignment>()
+            && !hired.contains::<TraderMarket>()
+    );
+    assert!(world.entity(stranger).contains::<TraderMarket>());
+    assert_eq!(
+        world.get::<Allegiance>(stranger),
+        Some(&Allegiance::Neutral)
+    );
 }

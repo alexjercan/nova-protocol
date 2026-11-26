@@ -288,12 +288,12 @@ fn offer_cards_share_the_width_evenly_with_control_high_verbs() {
     }
 }
 
-/// The hire handler reads each worker's balance for the hire list and pays
+/// The deal handler reads each worker's balance for the offer and pays
 /// from the player's and the station's: its parameters must not conflict,
 /// or Bevy refuses the system when the app first runs it.
 #[test]
-fn the_escort_hire_handler_reads_the_hire_list_and_pays_without_a_conflict() {
+fn the_worker_deal_handler_reads_the_offer_and_pays_without_a_conflict() {
     let mut world = World::new();
-    let mut system = IntoSystem::into_system(escorts::apply_station_escort_hire_commands);
+    let mut system = IntoSystem::into_system(escorts::apply_station_worker_deal_commands);
     system.initialize(&mut world);
 }

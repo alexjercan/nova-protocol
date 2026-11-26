@@ -1118,6 +1118,16 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "system_station_workers",
+        &[
+            "a hire takes a worker into the fleet for one shift's fee",
+            "a repeat hire pays its next shift",
+            "a hire ends with its shift and the worker goes back on offer",
+            "a buy takes a worker into the fleet as the player's own ship",
+            "a bought station hands its workers over",
+        ],
+    ),
+    (
         "system_station_hire",
         &[
             "the station hires out its workers",
@@ -1363,7 +1373,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 675;
+const SYSTEMS_INVARIANTS: usize = 680;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

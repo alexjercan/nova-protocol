@@ -215,6 +215,15 @@ name = "owned_station_ledger_sandbox"
 path = "examples/playable/owned_station_ledger_sandbox.rs"
 required-features = ["debug"]
 
+# A station's workers by hand: docked at HOME in a void, buy or hire its
+# three workers from the Station pane, run a hire's shifts with Repeat and
+# Dismiss, and buy HOME to take over the rest. Nothing ends it; under
+# NOVA_AUTOPILOT a smoke walk clicks a Hire and checks the contract.
+[[example]]
+name = "station_workers_sandbox"
+path = "examples/playable/station_workers_sandbox.rs"
+required-features = ["debug"]
+
 # Computed prices by hand: New Game on a pinned seed, docked at a living
 # generated station of one cluster type with iron ore in the hold and the
 # Inventory tab open. Nothing ends it; under NOVA_AUTOPILOT a smoke walk sells
@@ -1116,6 +1125,14 @@ required-features = ["debug"]
 [[example]]
 name = "system_station_ledger_keep"
 path = "examples/systems/system_station_ledger_keep.rs"
+required-features = ["debug"]
+
+# A station's workers in a void: one hired by the shift, renewed on Repeat
+# and let go at its shift's end, one bought outright, and the station bought
+# with one worker hired again, which hands its workers over.
+[[example]]
+name = "system_station_workers"
+path = "examples/systems/system_station_workers.rs"
 required-features = ["debug"]
 
 # An escort hired at a living generated station through the Ship pane: it

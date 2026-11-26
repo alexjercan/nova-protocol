@@ -33,9 +33,10 @@
 //!    the hull you flew stays docked, still yours; or Board the old ship for
 //!    free: you take its helm at its port and the hull you flew parks at
 //!    yours;
-//! 4. Station tab, **Escorts for hire**: a card per station worker docked
-//!    here or flying no order near; Hire one and it leaves the station's
-//!    roster, joins your fleet and follows you;
+//! 4. Station tab, **Workers**: a card per station worker docked here or
+//!    flying no order near; Buy one at its hull price and it leaves the
+//!    station's roster as your own ship, or Hire it for a shift's job fee;
+//!    either way it joins your fleet and follows you;
 //! 5. Info on any card: the hull in the Ship view, read-only; right-drag
 //!    turns it, the wheel zooms, a click selects a section; Close goes back
 //!    to the Station tab;
@@ -51,12 +52,12 @@
 //! player owns (violet), anything else (red). A line runs from each held port
 //! to the hull on it, and a ring marks each owned ship. Each hull for sale
 //! gets a yellow ring at its spot (red if it docked) and a line from the
-//! station, labelled with its price and distance; each worker for hire a
+//! station, labelled with its price and distance; each worker on offer a
 //! green ring (red if it docked), the same way. The panel counts the ports,
 //! the owned and free ones, the hulls for sale against the sale count, and
-//! the workers for hire and the hired escorts. `Shift+F3` lists each port's
-//! holder, each hull's price, default keys and hold, each worker's price,
-//! distance, flying or DOCKED and side, and the hired escorts.
+//! the workers on offer and the fleet. `Shift+F3` lists each port's
+//! holder, each hull's price, default keys and hold, each worker's hull
+//! price, distance, flying or DOCKED and side, and the fleet.
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the fixture,
 //! checks the buy charged the full price, the station holds one hull for
@@ -133,7 +134,7 @@ fn main() -> bevy::app::AppExit {
     });
     app.init_resource::<Sandbox>();
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "A shipyard station: hulls for sale wait beside it, its workers hire out as escorts.",
+        "A shipyard station: hulls for sale wait beside it, its workers sell or hire out as escorts.",
     ));
     app.add_systems(
         Update,
@@ -387,7 +388,7 @@ fn draw_the_shipyard(
     q_sides: Query<Option<&Allegiance>>,
     q_fleet: Query<&Name, With<PlayerFleetMarker>>,
     q_player: Query<Has<DockedShip>, With<PlayerSpaceshipMarker>>,
-    for_hire: StationWorkersForHire,
+    on_offer: StationWorkersOnOffer,
 ) {
     if sandbox.phase != SandboxPhaseType::Ready {
         panel.line(format!("setup: {:?}", sandbox.phase));
@@ -402,7 +403,7 @@ fn draw_the_shipyard(
     };
     let parked: Vec<Entity> = parked.map_or_else(Vec::new, |parked| parked.iter().collect());
     keys.retain(|hull, _| parked.contains(hull));
-    let hires = for_hire.of(station);
+    let hires = on_offer.of(station);
 
     let mut ports = 0usize;
     let mut held = 0;
@@ -548,7 +549,7 @@ fn draw_the_shipyard(
             Ok(Some(side)) => format!("{side:?}"),
             _ => "no side".to_string(),
         };
-        let price = design.map_or(0, |design| escort_price_cr(&items, &design.0));
+        let price = design.map_or(0, |design| worker_hull_cr(&items, &design.0));
         let away = Meters3::from_engine(centre)
             .distance(Meters3::from_engine(station_centre))
             .get();
@@ -561,19 +562,19 @@ fn draw_the_shipyard(
         };
         diagnostics::ring(&mut gizmos, centre, up, radius.map_or(2.0, |r| r.0), color);
         panel.detail(format!(
-            "hire {name}: {price} cr, {away:.0} m, {state}, {side}"
+            "worker {name}: buy {price} cr, {away:.0} m, {state}, {side}"
         ));
-        panel.label_tinted(centre, format!("hire {price} cr, {away:.0} m"), color);
+        panel.label_tinted(centre, format!("buy {price} cr, {away:.0} m"), color);
     }
     let fleet: Vec<&str> = q_fleet.iter().map(Name::as_str).collect();
     panel.line(format!(
-        "escorts: {} for hire, {} hired",
+        "escorts: {} on offer, {} in the fleet",
         hires.len(),
         fleet.len()
     ));
-    panel.detail(format!("hired: {fleet:?}"));
+    panel.detail(format!("fleet: {fleet:?}"));
     if q_player.iter().any(|docked| docked) {
-        panel.hint("TAB", "buy, board or hire");
+        panel.hint("TAB", "buy, board, buy or hire a worker");
         panel.hint("D", "undock");
     }
 }

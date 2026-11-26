@@ -774,6 +774,19 @@ pub(crate) fn track_ship_inventory_reports(
                         price_cr,
                     });
                 }
+                ShipInventoryReport::EscortBought {
+                    escort,
+                    hull,
+                    price_cr,
+                } => {
+                    commands.fire::<OnEscortBoughtEvent>(EscortBoughtEventInfo {
+                        id,
+                        type_name,
+                        escort,
+                        hull,
+                        price_cr,
+                    });
+                }
                 ShipInventoryReport::Stripped {
                     hull,
                     section,

@@ -268,9 +268,9 @@ scenario_events! {
     OnTraded => OnTradedEvent { label: "On Traded", category: Trade },
     /// A ship's credits balance moved (`id` = the ship; `previous_cr`,
     /// `current_cr`, `delta_cr`, `cause` = `Trade`, `Take`, `Rebuild`,
-    /// `Swap`, `Add`, `ShipBuy`, `EscortHire`, `StationBuy`, `JobReward`,
-    /// `JobRefresh`, `Settle`, `Craft`, `Cheat`, `Scenario`, `Rescue` or
-    /// `GoalReward`).
+    /// `Swap`, `Add`, `ShipBuy`, `EscortHire`, `EscortBuy`, `StationBuy`,
+    /// `JobReward`, `JobRefresh`, `Settle`, `Craft`, `Cheat`, `Scenario`,
+    /// `Rescue` or `GoalReward`).
     /// Once per ship per change, so a trade raises one for each party.
     OnCreditsChanged => OnCreditsChangedEvent { label: "On Credits Changed", category: Trade },
     /// A Ship pane repair spent hull plates (`id` = the ship; `section` = the
@@ -298,11 +298,16 @@ scenario_events! {
     /// name, `price_cr` = the new hull's price). Once per buy; a free board
     /// of a ship the player owns fires none.
     OnShipBought => OnShipBoughtEvent { label: "On Ship Bought", category: Trade },
-    /// A Ship pane hire at a docked station added an escort to the player's
-    /// fleet (`id` = the hiring ship; `escort` = the escort's scenario id,
-    /// `hull` = the catalogue name, `price_cr` = the hire price). Once per
-    /// hire.
+    /// The player paid one shift of a station worker hired as an escort
+    /// (`id` = the hiring ship; `escort` = the escort's scenario id, `hull`
+    /// = the catalogue name, `price_cr` = the shift's job fee). Once per
+    /// paid shift: the Station pane hire and each Repeat renewal.
     OnEscortHired => OnEscortHiredEvent { label: "On Escort Hired", category: Trade },
+    /// A Station pane buy took a station worker into the player's fleet as
+    /// the player's own ship (`id` = the buying ship; `escort` = the
+    /// escort's scenario id, `hull` = the catalogue name, `price_cr` = the
+    /// hull's price). Once per buy.
+    OnEscortBought => OnEscortBoughtEvent { label: "On Escort Bought", category: Trade },
     /// The Jobs pane accepted a board offer (`id` = the job's id, `kind`,
     /// `station` = the poster, `reward_cr`, `post_key`). Once per accept; a refused
     /// accept fires none, and a Load fires none for a job it restores.

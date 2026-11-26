@@ -1,6 +1,7 @@
 //! Escort flight: an AI ship that flies formation on a leader while nothing
-//! hostile is close enough to fight. The player's hired escorts are the one
-//! user ([`AIFollow`] is inserted by nova_scenario's fleet hire and thaw).
+//! hostile is close enough to fight. The player's fleet escorts, bought or
+//! hired, are the one user ([`AIFollow`] is inserted by nova_scenario's
+//! fleet join and thaw).
 //!
 //! The follower flies its leader's heading at a lagged speed plus a closing
 //! speed toward its slot, handed to the flight computer as a held

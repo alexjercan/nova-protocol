@@ -1,4 +1,5 @@
-//! A hire takes a station's worker off its roster into the player's fleet.
+//! A buy takes a station's worker off its roster into the player's fleet; a
+//! hire takes it into the fleet on its roster, under a contract.
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters, MetersPerSecond3, SectorCoord};
@@ -89,10 +90,10 @@ fn app() -> App {
     app
 }
 
-/// The workers `station` hires out, as the Station pane lists them.
-fn for_hire(app: &mut App, station: Entity) -> Vec<Entity> {
+/// The workers `station` offers, as the Station pane lists them.
+fn on_offer(app: &mut App, station: Entity) -> Vec<Entity> {
     app.world_mut()
-        .run_system_once(move |workers: StationWorkersForHire| workers.of(station))
+        .run_system_once(move |workers: StationWorkersOnOffer| workers.of(station))
         .unwrap()
 }
 
@@ -105,13 +106,17 @@ fn roster(app: &mut App, station: &GeneratedBodyId) -> usize {
         .count()
 }
 
-/// A patrol flying no order 500 m from its station is for hire there; a
-/// hire takes it into the fleet under its own id and name, following the
-/// player on the asked side, Player-sided and off the station's roster, so
-/// the station hires it out no more.
-#[test]
-fn a_hire_takes_a_station_worker_into_the_fleet_and_off_its_roster() {
-    let mut app = app();
+/// The fixture: a station, its patrol flying no order 500 m off, and the
+/// player's ship root.
+struct Stage {
+    station: Entity,
+    station_id: GeneratedBodyId,
+    worker: Entity,
+    worker_id: GeneratedBodyId,
+    player: Entity,
+}
+
+fn stage(app: &mut App) -> Stage {
     let origin = SectorCoord::new(0, 0, 0);
     let station_id = GeneratedBodyId::new(origin, "outpost_station", 0);
     let worker_id = GeneratedBodyId::new(origin, "outpost_station_worker", 2);
@@ -157,21 +162,34 @@ fn a_hire_takes_a_station_worker_into_the_fleet_and_off_its_roster() {
         .id();
     let player = app.world_mut().spawn(Transform::default()).id();
     app.world_mut().flush();
-    settle(&mut app);
-    assert_eq!(for_hire(&mut app, station), [worker]);
-    assert_eq!(roster(&mut app, &station_id), 1);
-
-    app.world_mut().trigger(EscortHireRequest {
-        entity: player,
+    settle(app);
+    Stage {
         station,
+        station_id,
         worker,
+        worker_id,
+        player,
+    }
+}
+
+/// Join the staged worker on the port side under `contract`, and give back
+/// the escort that carries its id, after checking what a buy and a hire
+/// share: the old root is gone, and the escort keeps the worker's name,
+/// follows the player on the port side and flies the player's side.
+fn join(app: &mut App, stage: &Stage, contract: Option<HireContract>) -> Entity {
+    assert_eq!(on_offer(app, stage.station), [stage.worker]);
+    assert_eq!(roster(app, &stage.station_id), 1);
+    app.world_mut().trigger(WorkerJoinRequest {
+        entity: stage.player,
+        station: stage.station,
+        worker: stage.worker,
         side: FLEET_SIDES[1],
+        contract,
     });
     app.update();
-
     assert!(
-        app.world().get_entity(worker).is_err(),
-        "the hired worker's old root is gone"
+        app.world().get_entity(stage.worker).is_err(),
+        "the worker's old root is gone"
     );
     let mut escorts = app.world_mut().query::<(
         Entity,
@@ -180,9 +198,9 @@ fn a_hire_takes_a_station_worker_into_the_fleet_and_off_its_roster() {
         &AIFollow,
         Option<&Allegiance>,
     )>();
-    let hired: Vec<_> = escorts
+    let joined: Vec<_> = escorts
         .iter(app.world())
-        .filter(|(_, id, ..)| **id == worker_id)
+        .filter(|(_, id, ..)| **id == stage.worker_id)
         .map(|(entity, _, name, follow, side)| {
             (
                 entity,
@@ -193,24 +211,58 @@ fn a_hire_takes_a_station_worker_into_the_fleet_and_off_its_roster() {
             )
         })
         .collect();
-    let [(escort, name, leader, side, allegiance)] = hired.as_slice() else {
-        panic!("one escort carries the worker's id: {hired:?}");
+    let [(escort, name, leader, side, allegiance)] = joined.as_slice() else {
+        panic!("one escort carries the worker's id: {joined:?}");
     };
     assert_eq!(
         (name.as_str(), *leader, *side, *allegiance),
         (
             "Outpost patrol",
-            player,
+            stage.player,
             FLEET_SIDES[1],
             Some(Allegiance::Player)
         )
     );
     assert!(app.world().entity(*escort).contains::<PlayerFleetMarker>());
-    assert!(!app.world().entity(*escort).contains::<StationAssignment>());
+    *escort
+}
+
+/// A buy takes the worker into the fleet as the player's own ship, off the
+/// station's roster, so the station offers it no more.
+#[test]
+fn a_buy_takes_a_station_worker_into_the_fleet_as_an_owned_ship_off_its_roster() {
+    let mut app = app();
+    let stage = stage(&mut app);
+    let escort = join(&mut app, &stage, None);
+    let body = app.world().entity(escort);
+    assert!(body.contains::<OwnedShipMarker>());
+    assert!(!body.contains::<HireContract>());
+    assert!(!body.contains::<StationAssignment>());
     assert_eq!(
-        roster(&mut app, &station_id),
+        roster(&mut app, &stage.station_id),
         0,
         "the roster lost its patrol"
     );
-    assert!(for_hire(&mut app, station).is_empty());
+    assert!(on_offer(&mut app, stage.station).is_empty());
+}
+
+/// A hire takes the worker into the fleet under its contract, still on its
+/// station's roster and not the player's own ship, so the station offers it
+/// no more while the hire lasts.
+#[test]
+fn a_hire_takes_a_station_worker_into_the_fleet_on_its_roster_under_a_contract() {
+    let mut app = app();
+    let stage = stage(&mut app);
+    let contract = HireContract::first_shift(40, 3_600.0, 10.0);
+    let escort = join(&mut app, &stage, Some(contract));
+    let body = app.world().entity(escort);
+    assert_eq!(body.get::<HireContract>(), Some(&contract));
+    assert!(!body.contains::<OwnedShipMarker>());
+    assert_eq!(
+        body.get::<StationAssignment>()
+            .map(|assignment| &assignment.station),
+        Some(&stage.station_id)
+    );
+    assert_eq!(roster(&mut app, &stage.station_id), 1);
+    assert!(on_offer(&mut app, stage.station).is_empty());
 }

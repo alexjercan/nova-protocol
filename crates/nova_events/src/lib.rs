@@ -47,29 +47,30 @@ pub mod prelude {
         units::prelude::*,
         ActionRefusedEventInfo, AddedEventInfo, CargoEventInfo, CinematicEventInfo,
         CreditChangeCauseType, CreditsChangedEventInfo, DockingEventInfo, EntityId, EntityTypeName,
-        EscortHiredEventInfo, GoalStepEventInfo, ItemTradeType, JobDropCauseType,
-        JobDroppedEventInfo, JobEventInfo, LockEventInfo, MinedEventInfo, OnActionRefusedEvent,
-        OnAddedEvent, OnCinematicFinishedEvent, OnCinematicSkippedEvent, OnCombatLockEndEvent,
-        OnCombatLockStartEvent, OnCreditsChangedEvent, OnDefeatedEvent, OnDefeatedEventInfo,
-        OnDestroyedEvent, OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent, OnEnterEventInfo,
-        OnEscortHiredEvent, OnExitEvent, OnExitEventInfo, OnGoalStepDoneEvent,
-        OnGoalStepHandedInEvent, OnGotoCompleteEvent, OnGotoCompleteEventInfo, OnJettisonedEvent,
-        OnJobAcceptedEvent, OnJobDoneEvent, OnJobDroppedEvent, OnJobHandedInEvent, OnMinedEvent,
-        OnNeutralizedEvent, OnNeutralizedEventInfo, OnOrbitEndEvent, OnOrbitLapEvent,
-        OnOrbitStableEvent, OnOrbitStartEvent, OnOrbitUnstableEvent, OnPickedUpEvent,
-        OnRebuiltEvent, OnRepairedEvent, OnResumeEvent, OnResumeEventInfo, OnSectorEnteredEvent,
-        OnShipBoughtEvent, OnShipOrderCanceledEvent, OnShipOrderCanceledEventInfo,
-        OnShipOrderCompleteEvent, OnShipOrderCompleteEventInfo, OnShipOrderFailedEvent,
-        OnShipOrderFailedEventInfo, OnShipOrderInterruptedEvent, OnShipOrderInterruptedEventInfo,
-        OnShipOrderResumedEvent, OnShipOrderResumedEventInfo, OnStanceChangedEvent, OnStartEvent,
-        OnStartEventInfo, OnStationBoughtEvent, OnStopCompleteEvent, OnStopCompleteEventInfo,
-        OnStoredEvent, OnStrippedEvent, OnSwappedEvent, OnTimerEndEvent, OnTimerEndEventInfo,
-        OnTradedEvent, OnTravelLockEndEvent, OnTravelLockStartEvent, OnUndockedEvent,
-        OnUpdateEvent, OnUpdateEventInfo, OnWithdrawnEvent, OrbitEventInfo, RebuiltEventInfo,
-        RepairedEventInfo, ScenarioAddressableMarker, SectorEnteredEventInfo, ShipBoughtEventInfo,
-        ShipOrderKind, StanceChangedEventInfo, StationBoughtEventInfo, StorageEventInfo,
-        StrippedEventInfo, SwappedEventInfo, TradedEventInfo, ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME,
-        BEACON_TYPE_NAME, CANISTER_FIELD_NAME, CINEMATIC_KEY_FIELD_NAME, CREDIT_CAUSE_FIELD_NAME,
+        EscortBoughtEventInfo, EscortHiredEventInfo, GoalStepEventInfo, ItemTradeType,
+        JobDropCauseType, JobDroppedEventInfo, JobEventInfo, LockEventInfo, MinedEventInfo,
+        OnActionRefusedEvent, OnAddedEvent, OnCinematicFinishedEvent, OnCinematicSkippedEvent,
+        OnCombatLockEndEvent, OnCombatLockStartEvent, OnCreditsChangedEvent, OnDefeatedEvent,
+        OnDefeatedEventInfo, OnDestroyedEvent, OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent,
+        OnEnterEventInfo, OnEscortBoughtEvent, OnEscortHiredEvent, OnExitEvent, OnExitEventInfo,
+        OnGoalStepDoneEvent, OnGoalStepHandedInEvent, OnGotoCompleteEvent, OnGotoCompleteEventInfo,
+        OnJettisonedEvent, OnJobAcceptedEvent, OnJobDoneEvent, OnJobDroppedEvent,
+        OnJobHandedInEvent, OnMinedEvent, OnNeutralizedEvent, OnNeutralizedEventInfo,
+        OnOrbitEndEvent, OnOrbitLapEvent, OnOrbitStableEvent, OnOrbitStartEvent,
+        OnOrbitUnstableEvent, OnPickedUpEvent, OnRebuiltEvent, OnRepairedEvent, OnResumeEvent,
+        OnResumeEventInfo, OnSectorEnteredEvent, OnShipBoughtEvent, OnShipOrderCanceledEvent,
+        OnShipOrderCanceledEventInfo, OnShipOrderCompleteEvent, OnShipOrderCompleteEventInfo,
+        OnShipOrderFailedEvent, OnShipOrderFailedEventInfo, OnShipOrderInterruptedEvent,
+        OnShipOrderInterruptedEventInfo, OnShipOrderResumedEvent, OnShipOrderResumedEventInfo,
+        OnStanceChangedEvent, OnStartEvent, OnStartEventInfo, OnStationBoughtEvent,
+        OnStopCompleteEvent, OnStopCompleteEventInfo, OnStoredEvent, OnStrippedEvent,
+        OnSwappedEvent, OnTimerEndEvent, OnTimerEndEventInfo, OnTradedEvent, OnTravelLockEndEvent,
+        OnTravelLockStartEvent, OnUndockedEvent, OnUpdateEvent, OnUpdateEventInfo,
+        OnWithdrawnEvent, OrbitEventInfo, RebuiltEventInfo, RepairedEventInfo,
+        ScenarioAddressableMarker, SectorEnteredEventInfo, ShipBoughtEventInfo, ShipOrderKind,
+        StanceChangedEventInfo, StationBoughtEventInfo, StorageEventInfo, StrippedEventInfo,
+        SwappedEventInfo, TradedEventInfo, ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME,
+        CANISTER_FIELD_NAME, CINEMATIC_KEY_FIELD_NAME, CREDIT_CAUSE_FIELD_NAME,
         CURRENT_CREDITS_FIELD_NAME, DELTA_CREDITS_FIELD_NAME, DERELICT_STATION_TYPE_NAME,
         ENTITY_ID_COMPONENT_NAME, ENTITY_OTHER_ID_COMPONENT_NAME,
         ENTITY_OTHER_TYPE_NAME_COMPONENT_NAME, ENTITY_TYPE_NAME_COMPONENT_NAME,
@@ -984,8 +985,12 @@ pub enum CreditChangeCauseType {
     Add,
     /// A whole ship bought at a docked station: the new hull's price.
     ShipBuy,
-    /// An escort hired at a docked station: its price.
+    /// One shift of a station worker hired as an escort: its job fee, paid
+    /// by the player to no one.
     EscortHire,
+    /// A station worker bought at a docked station as the player's own
+    /// escort: its hull price.
+    EscortBuy,
     /// A station bought from its civilization while docked: its price.
     StationBuy,
     /// A job handed in at a docked station: its reward.
@@ -1022,6 +1027,7 @@ impl CreditChangeCauseType {
             CreditChangeCauseType::Add => "Add",
             CreditChangeCauseType::ShipBuy => "ShipBuy",
             CreditChangeCauseType::EscortHire => "EscortHire",
+            CreditChangeCauseType::EscortBuy => "EscortBuy",
             CreditChangeCauseType::StationBuy => "StationBuy",
             CreditChangeCauseType::JobReward => "JobReward",
             CreditChangeCauseType::JobRefresh => "JobRefresh",
@@ -1415,11 +1421,12 @@ pub struct ShipBoughtEventInfo {
     pub price_cr: u32,
 }
 
-/// A Ship pane hire at a docked station added an escort from the station's
-/// catalogue to the player's fleet (`onescorthired`).
+/// The player paid one shift of a station worker hired as an escort
+/// (`onescorthired`): the Station pane hire, or a Repeat renewal when a
+/// shift ends.
 ///
-/// One event per hire the rule allows; a refused hire fires nothing. The
-/// credits it moved also raise one `OnCreditsChanged` per party.
+/// One event per paid shift; a refused hire fires nothing. The fee also
+/// raises one `OnCreditsChanged` on the player's ship.
 #[derive(Debug, Clone, EventKind, Reflect)]
 #[event_name("onescorthired")]
 #[event_info(EscortHiredEventInfo)]
@@ -1441,7 +1448,40 @@ pub struct EscortHiredEventInfo {
     /// The catalogue name of the escort's hull.
     #[serde(rename = "hull")]
     pub hull: String,
-    /// The hire price: every section's recipe at ask, times the hire factor.
+    /// The shift's job fee: the hull's price times the station economy's
+    /// fee share.
+    #[serde(rename = "price_cr")]
+    pub price_cr: u32,
+}
+
+/// A Station pane buy at a docked station took one of its workers into the
+/// player's fleet as the player's own ship (`onescortbought`).
+///
+/// One event per buy the rule allows; a refused buy fires nothing. The
+/// credits it moved also raise one `OnCreditsChanged` per party.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onescortbought")]
+#[event_info(EscortBoughtEventInfo)]
+pub struct OnEscortBoughtEvent;
+
+/// Payload for [`OnEscortBoughtEvent`]: the buying ship (`id` /
+/// `type_name`), the escort's scenario id, the catalogue name of its hull
+/// and its price.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct EscortBoughtEventInfo {
+    /// Scenario id of the buying ship.
+    #[serde(rename = "id")]
+    pub id: String,
+    /// Type name of that ship.
+    #[serde(rename = "type_name")]
+    pub type_name: String,
+    /// Scenario id of the bought escort.
+    #[serde(rename = "escort")]
+    pub escort: String,
+    /// The catalogue name of the escort's hull.
+    #[serde(rename = "hull")]
+    pub hull: String,
+    /// The hull's price: every section's recipe at ask.
     #[serde(rename = "price_cr")]
     pub price_cr: u32,
 }
@@ -1844,6 +1884,7 @@ mod inventory_event_tests {
             CreditChangeCauseType::Add,
             CreditChangeCauseType::ShipBuy,
             CreditChangeCauseType::EscortHire,
+            CreditChangeCauseType::EscortBuy,
             CreditChangeCauseType::StationBuy,
             CreditChangeCauseType::JobReward,
             CreditChangeCauseType::JobRefresh,

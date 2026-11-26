@@ -802,14 +802,24 @@ pub enum ShipInventoryReport {
         /// The new hull's price: every section's recipe at ask.
         price_cr: u32,
     },
-    /// A Ship pane hire at a docked station added an escort to the player's
-    /// fleet.
+    /// The player paid one shift of a station worker hired as an escort:
+    /// the Station pane hire, or a Repeat renewal.
     EscortHired {
         /// The escort's scenario id.
         escort: String,
         /// The catalogue name of the escort's hull.
         hull: String,
-        /// The hire price.
+        /// The shift's job fee.
+        price_cr: u32,
+    },
+    /// A Station pane buy took a station worker into the fleet as the
+    /// player's own ship.
+    EscortBought {
+        /// The escort's scenario id.
+        escort: String,
+        /// The catalogue name of the escort's hull.
+        hull: String,
+        /// The hull's price.
         price_cr: u32,
     },
     /// A Ship pane buy at a docked station made the station the player's.

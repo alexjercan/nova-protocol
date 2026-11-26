@@ -331,3 +331,19 @@ No full-game run. Causes read from the earlier sandbox log
   collar).
 - Both ranges remove `StationKeptPort` from their stations (disclosed): the
   waystation's one collar is the kept port, and an AI never takes it.
+
+## Done when check (2026-11-26, slice 4)
+Every Done when line is now met. Status not changed; the owner closes it.
+- Workers change station stock: mining live (Slice 2a); trade live in
+  `system_station_trade_dock` (loaded 6 SalvagedParts at home) and
+  `system_station_trade_trip` (sold for 678 cr, handed in at home).
+- A bought station hands its ships over: `open_owned_ledgers` and
+  `own_station_workers`
+  (`crates/nova_world_base/src/station_ledger.rs:819`, `:897`); test
+  `a_bought_station_hands_its_workers_to_its_books_and_the_player`
+  (`station_ledger/tests.rs:576`); live `system_station_workers`
+  `PASS the bought station handed its workers over`.
+- A playable example shows the fleet at work: `station_fleet_sandbox`;
+  `station_workers_sandbox` adds buy and hire.
+- Names above in Slice 2b (`HIRE_REACH`, `StationWorkersForHire`) are now
+  `OFFER_REACH` and `StationWorkersOnOffer`.

@@ -20,7 +20,8 @@
 //! station with no market in reach, then waits, docked, for two of the
 //! station's workers to be for hire (docked there, or flying no order near,
 //! with an empty hold and balance), and hires them as escorts, one per
-//! fleet slot, through the same button.
+//! fleet slot, through the same button. A hire runs one shift
+//! (`patrol_shift_seconds` of play), far longer than the walk.
 //!
 //! DISCLOSED FIXTURE STATE: once docked, the player holds 1,000,000 cr, so
 //! the escort is affordable, and the station's miners are traders: a miner
@@ -50,8 +51,8 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 0 | `outcome: the station hires out its workers` | before the hire, every worker the station hires out works for it, flies on its AI, carries an empty hold and balance, and is docked at the station or flies no order within `HIRE_REACH` of it; an undocked one keeps daylight to the station |
-//! | 1 | `outcome: an escort is hired from a station's workers` | the first escort stands with the worker's name and generated id, Player-sided, in the fleet and following the player on the starboard slot, owned by no cell, with no station assignment, and the second on the port slot; both hired workers left the station's roster and no other did; the player paid both prices and the station took them, all as `EscortHire`; `OnEscortHired` fired once per escort with the escort, the hull and the price |
+//! | 0 | `outcome: the station hires out its workers` | before the hire, every worker the station hires out works for it, flies on its AI, carries an empty hold and balance, and is docked at the station or flies no order within `OFFER_REACH` of it; an undocked one keeps daylight to the station |
+//! | 1 | `outcome: an escort is hired from a station's workers` | the first escort stands with the worker's name and generated id, Player-sided, in the fleet and following the player on the starboard slot, owned by no cell, still assigned to the station, not the player's own ship, under a one-shift `HireContract` for its job fee, and the second on the port slot; both hired workers left the station's workers at home and no other did; the player paid both fees as `EscortHire` and the station's balance did not move; `OnEscortHired` fired once per escort with the escort, the hull and the fee |
 //! | 1b | `outcome: hired escorts spawn where their workers stood, clear of every hull` | each escort spawned within 10 m of where its worker stood, in the station's frame, and at that pose its hull keeps daylight to the other escort and the player, and an undocked worker's to the station, every hull measured by its `HullRadius` about its centre of mass |
 //! | 2 | `outcome: an escort crosses sectors beside the player` | after the jump the station's cell is frozen, no frozen record holds the escort, the frozen cells hold only workers the station kept, neither hired one, and the escort is live, owned by no cell, and back in formation after the player jumps on |
 //! | 2b | `outcome: escorts follow a start from rest on their own drive` | from the player at rest to the fleet back in formation on the coasting player, no physics step changed an escort's velocity by more than its own drive impulse over its mass plus its RCS push and its well's pull, its RCS delivered under 0.5 m/s while the player's drive was on and under a tenth of what its drive delivered in all, no escort moved before its drive fired, and no escort flew faster than the player by more than `AI_FOLLOW_CLOSING_SPEED` plus 5 m/s |
@@ -328,7 +329,7 @@ mod walk {
     /// pane shows, for the walk's predicates, which see the world only.
     fn track_the_hires(
         mut watch: ResMut<HireWatch>,
-        for_hire: StationWorkersForHire,
+        for_hire: StationWorkersOnOffer,
         q_stations: Query<(Entity, &GeneratedBodyId), With<StationMarker>>,
     ) {
         let listed = watch
@@ -485,9 +486,13 @@ mod walk {
         world.resource::<HireWatch>().for_hire.clone()
     }
 
-    /// The live workers of the station `id`, by id.
+    /// The live workers of the station `id` outside the player's fleet, by
+    /// id. A hired escort keeps its assignment.
     fn roster_of(world: &World, id: &GeneratedBodyId) -> Vec<GeneratedBodyId> {
-        let Some(mut query) = world.try_query::<(&GeneratedBodyId, &StationAssignment)>() else {
+        let Some(mut query) = world.try_query_filtered::<
+            (&GeneratedBodyId, &StationAssignment),
+            Without<PlayerFleetMarker>,
+        >() else {
             return Vec::new();
         };
         let mut roster: Vec<GeneratedBodyId> = query
@@ -638,7 +643,7 @@ mod walk {
                     .iter()
                     .filter(|data| data["cause"] == "EscortHire")
                     .count()
-                    >= 4
+                    >= 2
         })
     }
 
@@ -1058,7 +1063,7 @@ mod walk {
     }
 
     /// The worker for hire at [`HIRE_OFFER`] of the station: the hull, its
-    /// generated id and its price.
+    /// generated id and its shift's job fee.
     fn hire_offer(world: &World) -> (Entity, GeneratedBodyId, u64) {
         let hull = *hire_hulls(world)
             .get(HIRE_OFFER)
@@ -1070,8 +1075,12 @@ mod walk {
         let design = world
             .get::<ShipDesignSections>(hull)
             .expect("a worker for hire has its design");
-        let price = escort_price_cr(world.resource::<GameItems>(), &design.0);
-        (hull, id, price)
+        let price = worker_hire_fee_cr(
+            &world.resource::<GamePriceTable>().0.stations,
+            world.resource::<GameItems>(),
+            &design.0,
+        );
+        (hull, id, u64::from(price))
     }
 
     /// Claim 0: every worker the station hires out works for it, flies on
@@ -1124,8 +1133,8 @@ mod walk {
             let at = world.get::<Position>(worker).expect("a body stands").0;
             assert!(
                 world.get::<ShipHelmOrder>(worker).is_none()
-                    && Meters::from_engine(at.distance(station_at)).get() <= HIRE_REACH.get(),
-                "station hire: '{name}' for hire flies no order within {HIRE_REACH:?}"
+                    && Meters::from_engine(at.distance(station_at)).get() <= OFFER_REACH.get(),
+                "station hire: '{name}' for hire flies no order within {OFFER_REACH:?}"
             );
             gaps.push(daylight(hull(worker), hull(station)));
         }
@@ -1372,9 +1381,29 @@ mod walk {
             world.get::<ChildOf>(escort).is_none(),
             "station hire: no cell owns the escort"
         );
+        assert_eq!(
+            world
+                .get::<StationAssignment>(escort)
+                .map(|assignment| &assignment.station),
+            Some(&station_id(world)),
+            "station hire: the escort still works for its station"
+        );
         assert!(
-            world.get::<StationAssignment>(escort).is_none(),
-            "station hire: the escort works for no station"
+            world.get::<OwnedShipMarker>(escort).is_none(),
+            "station hire: a hired escort is not the player's own ship"
+        );
+        let contract = world
+            .get::<HireContract>(escort)
+            .copied()
+            .expect("station hire: the escort carries its hire");
+        assert_eq!(
+            (contract.fee_cr, contract.repeat),
+            (before.price_cr, false),
+            "station hire: the hire is for the job fee, Repeat off"
+        );
+        assert!(
+            contract.ends_at > world.resource::<WorldClock>().play_seconds,
+            "station hire: the paid shift runs"
         );
         let second = second(world);
         assert_eq!(
@@ -1402,17 +1431,17 @@ mod walk {
         assert_eq!(
             roster_of(world, &station_id(world)),
             kept,
-            "station hire: both hired workers left the station's roster, and no other did"
+            "station hire: both hired workers left the station's workers at home, and no other did"
         );
         assert_eq!(
             credits(world, player),
             before.player_cr - before.price_cr - second_price,
-            "station hire: the player paid both prices"
+            "station hire: the player paid both fees"
         );
         assert_eq!(
             credits(world, station),
-            before.station_cr + before.price_cr + second_price,
-            "station hire: the station took both prices"
+            before.station_cr,
+            "station hire: a fee pays no one"
         );
         let causes = watch
             .named("oncreditschanged")
@@ -1420,8 +1449,8 @@ mod walk {
             .filter(|data| data["cause"] == "EscortHire")
             .count();
         assert_eq!(
-            causes, 4,
-            "station hire: both balances moved as EscortHire, per hire"
+            causes, 2,
+            "station hire: the player's balance moved as EscortHire, per hire"
         );
         let hired = watch.named("onescorthired");
         assert_eq!(hired.len(), 2, "station hire: one OnEscortHired per escort");

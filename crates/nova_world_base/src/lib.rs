@@ -71,6 +71,7 @@ mod economy;
 mod encounters;
 mod environment;
 mod goal;
+mod hire_shifts;
 mod jobs;
 mod layered;
 mod pdc_reserve;

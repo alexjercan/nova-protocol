@@ -225,13 +225,15 @@ impl PlayerTakedown<'_, '_> {
 
 /// Record an offence for a generated hull the player just neutralized: the
 /// hull carries a [`TraderMarket`] (every intact generated ship and living
-/// station does) and the player's ship or a fleet escort took it out
-/// ([`PlayerTakedown::took_out`]). A hull thawed already neutralized
+/// station does, but a worker of a station the player owns does not) and
+/// the player's ship or a fleet escort took it out
+/// ([`PlayerTakedown::took_out`]). A station the player owns left its
+/// civilization: its loss is no offence. A hull thawed already neutralized
 /// carries no attacker and records nothing. Every step the offence made
 /// raises one [`StanceChanged`], the civilization's own first.
 pub(crate) fn record_offence(
     add: On<Add<NeutralizedMarker>>,
-    hulls: Query<(Option<&Name>, &TraderMarket)>,
+    hulls: Query<(Option<&Name>, &TraderMarket), Without<OwnedStationMarker>>,
     takedown: PlayerTakedown,
     clock: Res<WorldClock>,
     mut stances: ResMut<CivilizationStances>,
@@ -681,6 +683,30 @@ mod tests {
             }
         );
         assert_eq!(app.world().resource::<Raised>().0, expected);
+    }
+
+    /// A station the player owns left its civilization: taking it out is
+    /// no offence, however often.
+    #[test]
+    fn an_owned_station_s_loss_is_no_offence() {
+        let civilization = a_neutral_civilization_with_neighbours();
+        let mut app = stance_app();
+        let player = app.world_mut().spawn(PlayerSpaceshipMarker).id();
+        for _ in 0..OFFENCE_STEP {
+            let station = station_of(&mut app, civilization);
+            let at = app.world().resource::<Time<Virtual>>().elapsed();
+            app.world_mut().entity_mut(station).insert((
+                OwnedStationMarker,
+                LastAttacker {
+                    attacker: player,
+                    at,
+                },
+                NeutralizedMarker,
+            ));
+            app.world_mut().flush();
+        }
+        assert!(app.world().resource::<Raised>().0.is_empty());
+        assert!(app.world().resource::<CivilizationStances>().is_empty());
     }
 
     /// The frame the decay returns an Enemy by events to Neutral raises one

@@ -36,21 +36,28 @@
 //! it changes nothing.
 //!
 //! A ledger opens when a station turns owned ([`open_owned_ledgers`]) with
-//! no worker, no MAKE recipe and the station's market target as its KEEP
-//! targets, and closes when the station is destroyed. A worker joins one by
-//! [`StationLedgers::enlist`]; its record goes when it is destroyed.
+//! no MAKE recipe and the station's market target as its KEEP targets, and
+//! closes when the station is destroyed. The station hands its workers over
+//! as it opens: each worker assigned to it, live or frozen, joins the books
+//! with Repeat on ([`StationLedgers::enlist`]), and a worker the player
+//! hired from it ends its hire and stays in the fleet as the player's own
+//! ship. [`own_station_workers`] puts each live worker on the books on the
+//! player's side and out of its old civilization's market, on the frame
+//! after the buy and again when a frozen one thaws. A worker's record goes
+//! when it is destroyed.
 
 use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 use nova_events::prelude::{EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent};
 use nova_gameplay::prelude::{
-    apply_visit_trades, keep_shortfall, trade_load, GameItems, GamePriceTable, GameRecipes,
-    ItemDesignId, ItemTradeType, OwnedStationMarker, PlayerSpaceshipMarker, PriceTable,
-    RecipeDesign, RecipeDesignId, ShipCredits, ShipInventory, SpaceshipRootMarker,
-    StationAdvancement, StationEconomyRule, StationMarker, TradeIntent, TraderMarket, WorldClock,
+    apply_visit_trades, keep_shortfall, trade_load, Allegiance, GameItems, GamePriceTable,
+    GameRecipes, HireContract, ItemDesignId, ItemTradeType, OwnedShipMarker, OwnedStationMarker,
+    PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, RecipeDesign, RecipeDesignId,
+    ShipCredits, ShipInventory, SpaceshipRootMarker, StationAdvancement, StationAssignment,
+    StationEconomyRule, StationMarker, TradeIntent, TraderMarket, WorldClock,
 };
-use nova_world::prelude::{FrozenSectors, ThawedAfter};
+use nova_world::prelude::{FrozenBodyType, FrozenSectors, ThawedAfter};
 
 use crate::jobs::event_subject;
 
@@ -757,6 +764,7 @@ pub(crate) fn build(app: &mut App) {
         Update,
         (
             open_owned_ledgers,
+            own_station_workers,
             settle_thawed_ledgers,
             settle_live_ledgers,
             apply_station_ledger_commands,
@@ -768,10 +776,15 @@ pub(crate) fn build(app: &mut App) {
     app.add_observer(close_ledgers_on_loss);
 }
 
-/// The item catalog and the price table are loaded: the menu runs `Update`
-/// before the assets load, and no book opens or settles without them.
-fn content_loaded(items: Option<Res<GameItems>>, table: Option<Res<GamePriceTable>>) -> bool {
-    items.is_some() && table.is_some()
+/// The item catalog, the recipes and the price table are loaded: the menu
+/// runs `Update` before the assets load, and no book opens or settles
+/// without them. The content load inserts all three together.
+fn content_loaded(
+    items: Option<Res<GameItems>>,
+    recipes: Option<Res<GameRecipes>>,
+    table: Option<Res<GamePriceTable>>,
+) -> bool {
+    items.is_some() && recipes.is_some() && table.is_some()
 }
 
 /// The owned stations as the ledger reads them live.
@@ -787,25 +800,124 @@ type OwnedStations<'w, 's> = Query<
     (With<StationMarker>, With<OwnedStationMarker>),
 >;
 
-/// Open a ledger for each station that turned owned and has none: no
-/// worker, no MAKE recipe, its market's target as its KEEP targets.
+/// Open a ledger for each station that turned owned and has none: no MAKE
+/// recipe, its market's target as its KEEP targets, and its workers handed
+/// over. Every live or frozen ship assigned to the station joins the books
+/// with Repeat on. A fleet escort the player hired from it ends its hire
+/// and stays in the fleet as the player's own ship, off the station's
+/// roster. A station whose books are open already, as a fixture opens
+/// them, hands nothing over again.
+///
+/// # Panics
+///
+/// On a frozen worker whose id is no generated body id: only the generator
+/// assigns workers, under generated ids.
+#[expect(
+    clippy::type_complexity,
+    reason = "the worker query reads the hire and fleet markers"
+)]
 pub(crate) fn open_owned_ledgers(
+    mut commands: Commands,
     clock: Res<WorldClock>,
     mut ledgers: ResMut<StationLedgers>,
     stations: Query<
         (&GeneratedBodyId, Option<&TraderMarket>),
         (Added<OwnedStationMarker>, With<StationMarker>),
     >,
+    workers: Query<
+        (
+            Entity,
+            &GeneratedBodyId,
+            &StationAssignment,
+            Has<PlayerFleetMarker>,
+        ),
+        Without<StationMarker>,
+    >,
+    frozen: Option<Res<FrozenSectors>>,
 ) {
     for (id, market) in &stations {
         let keep = market
             .map(|market| market.target.clone())
             .unwrap_or_default();
-        if ledgers.open(id.clone(), StationLedger::open(clock.play_seconds, keep)) {
-            info!(
-                "station ledger: '{id}' opens its books at {:.1} s of play",
-                clock.play_seconds
-            );
+        if !ledgers.open(id.clone(), StationLedger::open(clock.play_seconds, keep)) {
+            continue;
+        }
+        info!(
+            "station ledger: '{id}' opens its books at {:.1} s of play",
+            clock.play_seconds
+        );
+        for (worker, worker_id, assignment, fleet) in &workers {
+            if assignment.station != *id {
+                continue;
+            }
+            if fleet {
+                info!("station ledger: '{worker_id}' of '{id}' ends its hire and stays yours");
+                commands
+                    .entity(worker)
+                    .remove::<(HireContract, StationAssignment, TraderMarket)>()
+                    .insert(OwnedShipMarker);
+                continue;
+            }
+            ledgers.enlist(id, worker_id.clone());
+        }
+        let frozen_workers: Vec<GeneratedBodyId> = frozen
+            .iter()
+            .flat_map(|frozen| frozen.iter())
+            .flat_map(|(_, record)| record.each_body())
+            .filter_map(|body| match body.body() {
+                FrozenBodyType::Ship(ship)
+                    if ship
+                        .assignment()
+                        .is_some_and(|assignment| assignment.station == *id) =>
+                {
+                    body.id()
+                }
+                _ => None,
+            })
+            .map(|worker| {
+                worker.parse().unwrap_or_else(|_| {
+                    panic!("station ledger: the frozen worker '{worker}' of '{id}' has no generated id")
+                })
+            })
+            .collect();
+        for worker in frozen_workers {
+            ledgers.enlist(id, worker);
+        }
+        let taken = ledgers.get(id).map_or(0, |ledger| ledger.workers.len());
+        info!("station ledger: '{id}' takes over {taken} workers");
+    }
+}
+
+/// Put each live worker on an owned station's books on the player's side
+/// and out of its old civilization's market: its civilization no longer
+/// sets its side, and its loss is no offence. A worker the books do not
+/// name is left alone (`drive_worker_runs` drops its assignment). A worker
+/// frozen this way keeps it; one frozen before the buy is put right as it
+/// thaws.
+pub(crate) fn own_station_workers(
+    mut commands: Commands,
+    ledgers: Res<StationLedgers>,
+    workers: Query<
+        (Entity, &GeneratedBodyId, &StationAssignment),
+        (
+            With<TraderMarket>,
+            Without<StationMarker>,
+            Without<PlayerFleetMarker>,
+        ),
+    >,
+) {
+    if ledgers.is_empty() {
+        return;
+    }
+    for (worker, id, assignment) in &workers {
+        let booked = ledgers
+            .get(&assignment.station)
+            .is_some_and(|ledger| ledger.workers.contains_key(id));
+        if booked {
+            commands
+                .entity(worker)
+                .remove::<TraderMarket>()
+                .insert(Allegiance::Player);
         }
     }
 }
@@ -816,7 +928,7 @@ pub(crate) fn open_owned_ledgers(
 pub(crate) fn settle_thawed_ledgers(
     clock: Res<WorldClock>,
     items: Res<GameItems>,
-    recipes: Option<Res<GameRecipes>>,
+    recipes: Res<GameRecipes>,
     table: Res<GamePriceTable>,
     mut ledgers: ResMut<StationLedgers>,
     mut stations: Query<
@@ -829,10 +941,9 @@ pub(crate) fn settle_thawed_ledgers(
         ),
     >,
 ) {
-    let empty = GameRecipes::default();
     let world = SettleWorld {
         items: &items,
-        recipes: recipes.as_deref().unwrap_or(&empty),
+        recipes: &recipes,
         table: &table.0,
     };
     for (id, mut hold, mut credits) in &mut stations {
@@ -858,7 +969,7 @@ pub(crate) fn settle_thawed_ledgers(
 pub(crate) fn settle_live_ledgers(
     clock: Res<WorldClock>,
     items: Res<GameItems>,
-    recipes: Option<Res<GameRecipes>>,
+    recipes: Res<GameRecipes>,
     table: Res<GamePriceTable>,
     mut ledgers: ResMut<StationLedgers>,
     mut stations: OwnedStations,
@@ -867,10 +978,9 @@ pub(crate) fn settle_live_ledgers(
         return;
     }
     let step = f64::from(table.0.stations.settle_step_seconds);
-    let empty = GameRecipes::default();
     let world = SettleWorld {
         items: &items,
-        recipes: recipes.as_deref().unwrap_or(&empty),
+        recipes: &recipes,
         table: &table.0,
     };
     for (id, mut hold, mut credits, _) in &mut stations {
@@ -901,7 +1011,7 @@ pub(crate) fn apply_station_ledger_commands(
     mut commands_in: MessageReader<StationLedgerCommand>,
     clock: Res<WorldClock>,
     items: Res<GameItems>,
-    recipes: Option<Res<GameRecipes>>,
+    recipes: Res<GameRecipes>,
     table: Res<GamePriceTable>,
     mut ledgers: ResMut<StationLedgers>,
     mut stations: OwnedStations,
@@ -915,8 +1025,7 @@ pub(crate) fn apply_station_ledger_commands(
         ),
     >,
 ) {
-    let empty = GameRecipes::default();
-    let recipes = recipes.as_deref().unwrap_or(&empty);
+    let recipes = &*recipes;
     let world = SettleWorld {
         items: &items,
         recipes,

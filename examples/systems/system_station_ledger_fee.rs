@@ -18,8 +18,8 @@
 //!   trader a Trade `StationAssignment` to home;
 //! - home carries `OwnedStationMarker`, as a buy leaves it, a balance of 0
 //!   cr and [`HOME_STOCK`] of [`TRADE_ITEM`]. Its books open with KEEP
-//!   [`HOME_KEEPS`] of [`TRADE_ITEM`] and the trader enlisted, as slice 4's
-//!   handover will;
+//!   [`HOME_KEEPS`] of [`TRADE_ITEM`] and the trader enlisted, as a station
+//!   buy's handover does;
 //! - both stations drop their `StationKeptPort`;
 //! - the range advances the `WorldClock` itself (`advance_world_clock`).
 //!

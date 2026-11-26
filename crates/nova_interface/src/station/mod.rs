@@ -13,9 +13,10 @@
 //! - "Ships for sale": a card per hull the station sells, with its 3D view,
 //!   its name, length and price, a Buy button that raises a `HullBuyCommand`,
 //!   and Info.
-//! - "Escorts": the fleet's slots, then a card per escort the station hires
-//!   out, with its 3D view, its name, length and price, a Hire button that
-//!   raises an `EscortHireCommand`, and Info.
+//! - "Workers": the fleet's slots, a hired escort's with Repeat and
+//!   Dismiss, then a card per worker the station offers, with its 3D view,
+//!   its name, length and hull price, Buy, Hire with one shift's fee, both
+//!   raising a `WorkerDealCommand`, and Info.
 //!
 //! Cards fill a grid: as many columns as fit, sharing the width evenly. A
 //! card's price is a credit figure, painted Danger with its verb disabled
@@ -40,8 +41,8 @@
 //! | --- | --- |
 //! | `station_buy` | The "This station" block and the station buy action handler. |
 //! | `shipyard` | The "Your ships" and "Ships for sale" lists and the buy and board action handler. |
-//! | `hull_preview` | The 3D view of each hull on a "Ships for sale" or "Escorts for hire" card. |
-//! | `escorts` | The "Escorts for hire" list and the hire action handler. |
+//! | `hull_preview` | The 3D view of each hull on a "Ships for sale" or "Workers" card. |
+//! | `escorts` | The "Workers" block and the buy, hire, Repeat and Dismiss actions. |
 //! | `hull_info` | A card's Info: the hull in the Ship pane's view, read-only. |
 //! | `settle` | The Settle action: the fine the Map chart's stance block pays at the docked station, its cue played by the Map pane. |
 
@@ -67,7 +68,7 @@ use nova_ui::{
 };
 
 pub use self::{
-    escorts::EscortHireCommand,
+    escorts::WorkerDealCommand,
     hull_info::HULL_INFO_CLOSE,
     settle::StanceSettleCommand,
     shipyard::HullBuyCommand,
@@ -85,7 +86,7 @@ use crate::{
 pub mod prelude {
     // Named by module path, as in `ship::prelude`.
     pub use super::{
-        escorts::EscortHireCommand,
+        escorts::WorkerDealCommand,
         hull_info::HULL_INFO_CLOSE,
         settle::StanceSettleCommand,
         shipyard::HullBuyCommand,
@@ -345,7 +346,8 @@ impl Plugin for StationPanePlugin {
         app.init_resource::<HullPreviews>();
         app.init_resource::<HullInfoLine>();
         app.add_message::<HullBuyCommand>();
-        app.add_message::<EscortHireCommand>();
+        app.add_message::<WorkerDealCommand>();
+        app.add_message::<HireContractCommand>();
         app.add_message::<StationBuyCommand>();
         app.add_message::<StanceSettleCommand>();
         app.add_observer(disarm_station_buy_on_other_press);
@@ -357,7 +359,7 @@ impl Plugin for StationPanePlugin {
                 sync_hull_info_header,
                 apply_station_buy_commands,
                 apply_station_hull_buy_commands,
-                apply_station_escort_hire_commands,
+                apply_station_worker_deal_commands,
                 apply_station_settle_commands,
                 scroll_station_panel,
                 update_station_sale_block,

@@ -20,8 +20,8 @@
 //!
 //! The walk opens the interface with the real key, selects the Station tab
 //! and clicks the first escort's Hire button. The shot follows the hire:
-//! This station with its Buy, Ships for sale with its card, and Escorts for
-//! hire with STBD filled and PORT free. Before the shot it asserts each of
+//! This station with its Buy, Ships for sale with its card, and Workers
+//! with STBD filled and PORT free. Before the shot it asserts each of
 //! those on the world and on the drawn pane, and that all of them stand
 //! inside the panel.
 //!
@@ -203,7 +203,7 @@ fn for_sale(world: &World, station: Entity) -> Vec<Entity> {
 /// them.
 fn for_hire(world: &mut World, station: Entity) -> Vec<Entity> {
     world
-        .run_system_once(move |workers: StationWorkersForHire| workers.of(station))
+        .run_system_once(move |workers: StationWorkersOnOffer| workers.of(station))
         .expect("station pane: the hire list reads the world")
 }
 

@@ -40,7 +40,7 @@
 //! | # | marker | claim |
 //! | - | - | - |
 //! | 1 | `outcome: three neutralized hulls turn their civilization enemy and its station refuses docking` | the station admits the player before the kills; after the third, `CivilizationStances` reads X Enemy, X's station flies the Enemy side, the HUD's dock hint reads `<NAME> REFUSES DOCKING`, a real berth attempt leaves the player undocked, and the pirate's charter reads `Hulls taken` 3 / 3 |
-//! | 2 | `outcome: the rival neighbour warms to ally and its station hires out escorts` | X's rival N reads Ally in the table, every live hull of N flies the Player side, and `plan_escort_hire` admits N's station as an allied partner |
+//! | 2 | `outcome: the rival neighbour warms to ally and its station hires out escorts` | X's rival N reads Ally in the table, every live hull of N flies the Player side, and `plan_worker_deal` admits N's station as an allied partner |
 //! | 3 | `outcome: the stances survive a save and a load and a remote civilization is untouched` | the leave save's `stances` read X Enemy, N Ally and no record for R; after a real Load the table reads the same and the HUD hint still refuses X's station |
 //! | 4 | `outcome: an enemy by events decays to neutral and the station admits again` | once `WorldClock.play_seconds` passes X's `enemy_since` by `ENEMY_DECAY_SECONDS`, `expire_stances` returns X to Neutral and the station admits the player again |
 //!
@@ -997,15 +997,15 @@ mod walk {
             .copied()
             .find(|(_, _, station, _)| *station)
             .unwrap_or(hulls[0]);
-        let partner = EscortHirePartner {
+        let partner = WorkerDealPartner {
             offers: true,
             allied: side == Allegiance::Player,
             credits_cr,
         };
-        let plan = plan_escort_hire(0, Some(partner), &[], 0);
+        let plan = plan_worker_deal(WorkerDealType::Hire, 0, Some(partner), &[], 0);
         assert!(
             plan.is_ok(),
-            "civilization stance: the hire rule admits {root:?} of '{}' as a partner: {plan:?}",
+            "civilization stance: the deal rule admits {root:?} of '{}' as a partner: {plan:?}",
             rival.name()
         );
         nova_probe::probe_marker(

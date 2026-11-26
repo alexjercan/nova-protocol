@@ -46,10 +46,11 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Hulls for sale now wait beside a station, clear of its ports, and a bought hull flies from its spot. Before, a Refit station parked a hull for sale at each port but one.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
-- Escorts for hire are a station's own free workers: docked there, or near with an empty hold. A hire takes one off its roster. Before, separate escorts coasted beside the station.
+- A station's free workers are on offer: Buy one at its hull price, or Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance holds the worker docked.
 - An owned station's MAKE line crafts station recipes from its hold for free, and its traders sell stock over KEEP and buy the KEEP shortfall. Its frozen workers keep running on the books.
 - Trade at a station you own is free both ways, and its station recipes charge no fee. Before, its hold sold to you at bid.
+- Buying a station hands you its workers on its books and your side. It leaves its civilization: no job board, no merit or offence there. A worker you hired from it is yours.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
 
 ### Combat & Weapons
@@ -91,6 +92,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A start role's `jobs` is `Mining`, `Salvage`, `Trade`, `Bounty`, `Patrol` or `Raid`. `Combat` is gone and `Trade` has new weights.
 - **(breaking)** A role `goal` is `steps: [(kind, reward_cr)]`, with kind `StationsOwned(stations: n)`. `StationNetwork` is gone; `CargoRuns` counts Procure, Supply, Escort; `Outlaw` any trading hull.
 - New events `OnGoalStepDone` and `OnGoalStepHandedIn` carry `step` and `reward_cr`; a goal step's pay fires `OnCreditsChanged` with cause `GoalReward`.
+- **(breaking)** `OnEscortHired` now fires per paid shift with `price_cr` the job fee. New event `OnEscortBought` and `OnCreditsChanged` cause `EscortBuy` for a worker bought outright.
 - A UiTheme's `segmented` border colour is no longer painted: the options draw the control's only line. A box takes its corner from the theme's `radius` or `panel_radius`.
 - New content kind `MusicTrack` adds an `.ogg` song to a situation's playlist with its licence. Actions `PlayMusic` and `StopMusic` play a scenario's own song.
 - A scenario planet with a blank `name` is a lint error and refuses the load: the target inset and the Map show that name.

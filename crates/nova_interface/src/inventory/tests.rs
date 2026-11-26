@@ -1495,7 +1495,7 @@ fn dock_own_ship_at(
 }
 
 /// An own ship docked at the same station is a section of the storage column,
-/// headed by its name and its load against its own capacity: a hired escort
+/// headed by its name and its load against its own capacity: a bought escort
 /// and an own hull parked there alike. A double click
 /// on its row withdraws the stack into the player's hold, the `To Escort`
 /// chip stores into it, and a withdraw into a full hold refuses with no
@@ -1509,7 +1509,7 @@ fn a_docked_own_ship_hold_is_listed_in_storage_and_moves_stacks_both_ways() {
         rig.app.world_mut(),
         station,
         "Escort",
-        PlayerFleetMarker,
+        (PlayerFleetMarker, OwnedShipMarker),
         20,
     );
     dock_own_ship_at(rig.app.world_mut(), station, "Old hull", OwnedShipMarker, 5);
@@ -1605,7 +1605,7 @@ fn an_own_ship_partner_is_storage_not_a_trader() {
     rig.app
         .world_mut()
         .entity_mut(escort)
-        .insert(PlayerFleetMarker);
+        .insert((PlayerFleetMarker, OwnedShipMarker));
     settle(&mut rig.app);
     let offers = rig
         .app

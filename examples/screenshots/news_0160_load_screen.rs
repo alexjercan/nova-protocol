@@ -21,8 +21,8 @@
 //! - warms the starting station's civilization to Ally by merits, the way a
 //!   player who hands in its jobs would, and grants [`HIRE_GRANT_CR`], since
 //!   the hire gate needs an Ally and the start kit cannot pay;
-//! - hires the station's first worker through [`EscortHireCommand`], the
-//!   message the Station tab's Hire button writes;
+//! - hires the station's first worker through [`WorkerDealCommand`] with a
+//!   Hire deal, the message the Station tab's Hire button writes;
 //! - accepts the board's first Procure through [`JobAcceptCommand`], the
 //!   message the Jobs pane's Accept button writes, so a held job stands
 //!   open beside the role goal;
@@ -53,7 +53,7 @@ mod ui_walk;
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use clap::Parser;
 use nova_protocol::{
-    nova_interface::{jobs::prelude::JobAcceptCommand, station::EscortHireCommand},
+    nova_interface::{jobs::prelude::JobAcceptCommand, station::WorkerDealCommand},
     prelude::*,
 };
 use nova_ui::widget::TextFieldValue;
@@ -296,7 +296,7 @@ fn fleet_len(world: &World) -> usize {
 /// The first worker `station` hires out, as the Station tab lists them.
 fn hire_offer(world: &mut World, station: Entity) -> Option<Entity> {
     world
-        .run_system_once(move |workers: StationWorkersForHire| workers.of(station))
+        .run_system_once(move |workers: StationWorkersOnOffer| workers.of(station))
         .expect("load screen: the hire list reads the world")
         .first()
         .copied()
@@ -357,7 +357,10 @@ fn hire_the_escort(world: &mut World) {
     let station = start_station(world).expect("load screen: the starting station stands");
     let worker = hire_offer(world, station).expect("load screen: the worker for hire stands");
     info!("load screen: hiring the worker {worker:?}");
-    world.write_message(EscortHireCommand { worker });
+    world.write_message(WorkerDealCommand {
+        worker,
+        deal: WorkerDealType::Hire,
+    });
 }
 
 /// Accept the starting station's first Procure as the Accept button does.

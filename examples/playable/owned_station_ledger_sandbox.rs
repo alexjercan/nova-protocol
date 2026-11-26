@@ -5,8 +5,8 @@
 //! Two shipped waystations stand in a void, 1.5 km apart: HOME, which you
 //! own, and MARKET. HOME'S OWNERSHIP AND BOOKS ARE DISCLOSED FIXTURE STATE:
 //! the sandbox puts `OwnedStationMarker` on HOME, opens its books with KEEP
-//! [`HOME_KEEPS`] of [`TRADE_ITEM`] and enlists the trader, as slice 4's
-//! handover will. HOME holds [`HOME_STOCK`] of [`TRADE_ITEM`] and 0 cr;
+//! [`HOME_KEEPS`] of [`TRADE_ITEM`] and enlists the trader, as a station
+//! buy's handover does. HOME holds [`HOME_STOCK`] of [`TRADE_ITEM`] and 0 cr;
 //! MARKET keeps [`MARKET_KEEPS`] of it and holds [`MARKET_RATIONS`] rations.
 //! A catalog light freighter is HOME's trader. Your tender holds 600 m off
 //! HOME with [`PLAYER_CREDITS`] cr.

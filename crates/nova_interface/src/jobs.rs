@@ -2240,7 +2240,10 @@ fn apply_job_commands(
     )>,
     // The civilization a hand-in merits: the station's, read with the
     // player's table of stances.
-    (q_markets, mut stances): (Query<&TraderMarket>, ResMut<CivilizationStances>),
+    (q_markets, mut stances): (
+        Query<&TraderMarket, Without<OwnedStationMarker>>,
+        ResMut<CivilizationStances>,
+    ),
 ) {
     if accepts.is_empty() && hand_ins.is_empty() && drops.is_empty() && refreshes.is_empty() {
         return;
@@ -2359,6 +2362,8 @@ fn apply_job_commands(
             "nova_interface: handed in the job '{}' ({title}) for {} cr",
             job.id, plan.reward_cr
         );
+        // A station the player owns left its civilization: its hand-in
+        // earns that civilization no merit.
         if let Ok(market) = q_markets.get(*station) {
             if let Some(step) = record_merit(&mut stances, market.civilization, clock.play_seconds)
             {
