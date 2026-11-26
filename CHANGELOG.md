@@ -74,6 +74,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Each civilization builds its generated ships its own way: longer or stouter hulls, a waist or a shoulder, a pointed or a blunt bow, its own plating pattern. Smaller escort raiders keep their shape.
 - Generated ships open their docking ports on the outermost flank, so no part of the hull stands past a port. Before, up to 55 m of a hull stood past its port, toward what it docked at.
 
+### Scenarios & Objectives
+
+- Basic Training now ends by pointing you at New Game for your first posting. Before, it pointed at the Scenarios board.
+
 ### Modding & Mod Portal
 
 - **(breaking)** A `CargoIntake` section replaces `detection_range` with `pull_range` (m) and needs `pull_speed` (m/s). Lint requires `capture_gap < pull_range`.
@@ -100,6 +104,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A scenario planet with a blank `name` is a lint error and refuses the load: the target inset and the Map show that name.
 - **(breaking)** A `PriceTable` needs `stations` with `fee_share_per_run`, `patrol_shift_seconds`, `settle_step_seconds`, `mine_seconds`, `unload_seconds`, `worker_cruise_mps` and `unkept_target`.
 - Lint refuses a station number that is not finite and above 0, a fee share over 1, and an `unkept` factor under `glut`.
+- A lesson may carry a `cue` (`shown_on`, `done_on`): the signals that show it on a card in the open world and complete it. Lessons gain a seventh category, `OpenWorld`.
 
 ### Interface & HUD
 
@@ -150,6 +155,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map contact panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - **(breaking)** The Station tab is now Management, always shown after Jobs: the docked station, then your stations. The channel context `viewer:station` is `viewer:management`.
 - Management runs an owned station from anywhere: credits In/Out by a step, a Ships table with state, cargo, fee and Repeat, one Production recipe, and Stock with keep targets.
+- Open World lessons for jobs, the role goal, Management, buying, the fleet, stance, SOS, crafting, stripping and docking: a card shows the first time you meet each, and it completes when you use it.
 
 ### Audio & Visuals
 

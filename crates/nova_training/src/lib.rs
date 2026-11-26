@@ -19,9 +19,10 @@
 pub mod prelude {
     pub use super::{
         catalog::{
-            body_words, Lesson, LessonCategory, LessonId, LessonMedia, TrainingCatalog,
-            LESSON_BODY_MAX_WORDS,
+            body_words, Lesson, LessonCategory, LessonCue, LessonId, LessonMedia,
+            LessonSignalType, TrainingCatalog, LESSON_BODY_MAX_WORDS,
         },
+        cue::{LessonCueQueue, ShowingCue, CUE_DONE_HOLD_SECS, CUE_SHOW_SECS},
         facts::{
             boot_field_notes, catalog_field_notes, notes_for_scenario, wrap_note_lines, FieldNote,
             FieldNoteRotation,
@@ -39,6 +40,7 @@ pub mod prelude {
 pub const TUTORIAL_SCENARIO_ID: &str = "tutorial";
 
 pub mod catalog;
+pub mod cue;
 pub mod facts;
 pub mod progress;
 pub mod validate;

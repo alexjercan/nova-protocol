@@ -473,6 +473,7 @@ mod tests {
             wiki_path: "wiki/flight-autopilot".to_string(),
             practice: None,
             proven_by: proven_by.iter().map(|id| (*id).to_string()).collect(),
+            cue: None,
             field_notes: vec![],
         };
 

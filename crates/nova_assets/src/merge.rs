@@ -1484,6 +1484,7 @@ mod tests {
                 wiki_path: "wiki/flight".to_string(),
                 practice: None,
                 proven_by: vec![],
+                cue: None,
                 field_notes: vec![],
             })
         };

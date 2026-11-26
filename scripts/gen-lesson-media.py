@@ -157,6 +157,18 @@ LESSONS = [
     ("advanced_mouse", "Mouse sensitivity", "loop"),
     ("advanced_graphics", "Graphics presets", "still"),
     ("advanced_audio", "Audio mix", "still"),
+    ("world_dock_station", "Docking at a station", "still"),
+    ("world_jobs_take", "Taking a job", "still"),
+    ("world_jobs_goto", "Flying to a job", "still"),
+    ("world_jobs_hand_in", "Handing in a job", "still"),
+    ("world_role_goal", "Your role's goal", "still"),
+    ("world_station_deals", "Buying ships and stations", "still"),
+    ("world_station_books", "Running a station", "still"),
+    ("world_fleet", "Your fleet", "still"),
+    ("world_stance", "Civilization stance", "still"),
+    ("world_sos", "Calling SOS", "still"),
+    ("world_craft", "Crafting", "still"),
+    ("world_strip", "Stripping a wreck", "still"),
 ]
 
 

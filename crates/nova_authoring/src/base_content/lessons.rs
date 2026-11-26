@@ -28,7 +28,9 @@
 //! `order` is explicit and spaced by ten, so a lesson can be slipped between
 //! two others (or by a mod) without renumbering the file.
 
-use nova_training::prelude::{Lesson, LessonCategory, LessonMedia, TUTORIAL_SCENARIO_ID};
+use nova_training::prelude::{
+    Lesson, LessonCategory, LessonCue, LessonMedia, LessonSignalType, TUTORIAL_SCENARIO_ID,
+};
 
 use super::scenarios::drills::{
     DRILL_AUTOPILOT_ID, DRILL_GUNNERY_ID, DRILL_MOMENTUM_ID, DRILL_STOP_ID,
@@ -117,8 +119,250 @@ fn lesson(
         wiki_path: wiki_path.to_string(),
         practice: practice.map(str::to_string),
         proven_by: proven_by.iter().map(|id| (*id).to_string()).collect(),
+        cue: None,
         field_notes: field_notes.iter().map(|n| (*n).to_string()).collect(),
     }
+}
+
+/// One open-world lesson: a [`lesson`] the game cues in play. It shows the
+/// first time `shown_on` fires in a run and completes on `done_on` (see
+/// [`LessonCue`]). It has no practice range and no proving scenario: the
+/// open world is where it is practised and proven.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one argument per authored field, the same table as `lesson`"
+)]
+fn world_lesson(
+    id: &str,
+    order: i32,
+    title: &str,
+    media: LessonMedia,
+    body: &str,
+    actions: &[&str],
+    wiki_path: &str,
+    (shown_on, done_on): (LessonSignalType, LessonSignalType),
+    field_notes: &[&str],
+) -> Lesson {
+    Lesson {
+        cue: Some(LessonCue { shown_on, done_on }),
+        ..lesson(
+            id,
+            LessonCategory::OpenWorld,
+            order,
+            title,
+            media,
+            body,
+            actions,
+            wiki_path,
+            None,
+            &[],
+            field_notes,
+        )
+    }
+}
+
+/// The base game's open-world lessons: one per verb the open world adds,
+/// each cued the first time the player meets it.
+fn open_world_lessons() -> Vec<Lesson> {
+    use LessonSignalType::*;
+    vec![
+        world_lesson(
+            "world_dock_station",
+            10,
+            "Docking at a station",
+            still(
+                "world_dock_station",
+                "a station's ring of docking ports, one beacon burning amber where a ship holds \
+                 its port",
+            ),
+            "Lock a station and fly to a free port. A port's beacon burns amber while a ship \
+             holds it. Every station keeps one port free for you. Press DOCK when the chip lights.",
+            &["radar_hold", "dock"],
+            "wiki/sections/docking#who-lets-you-dock",
+            (StationLocked, StationDocked),
+            &["Every station keeps one docking port free for you."],
+        ),
+        world_lesson(
+            "world_jobs_take",
+            20,
+            "Taking a job",
+            still(
+                "world_jobs_take",
+                "the Jobs pane docked at a station: three jobs under Available, each with its \
+                 reward and Accept",
+            ),
+            "Docked at a station, the Jobs pane lists its jobs under Available. Select one to \
+             read its reward and its mark, then press Accept. It moves to Your jobs.",
+            &["interface_toggle", "interface_next_tab"],
+            "wiki/interface#jobs",
+            (JobBoardDocked, JobAccepted),
+            &["Docked at a station, take a job from the Jobs pane."],
+        ),
+        world_lesson(
+            "world_jobs_goto",
+            30,
+            "Flying to a job",
+            still(
+                "world_jobs_goto",
+                "the Map's chart view on a held job's mark, with GOTO set on it",
+            ),
+            "Select a held job and press Show on Map: the chart opens on its mark. Set GOTO to \
+             fly there. In flight, a gold chip marks where the job sends you.",
+            &["map_goto"],
+            "wiki/interface#jobs",
+            (JobAccepted, JobDone),
+            &["Show on Map opens the chart on a held job's mark."],
+        ),
+        world_lesson(
+            "world_jobs_hand_in",
+            40,
+            "Handing in a job",
+            still(
+                "world_jobs_hand_in",
+                "a done job under Your jobs, tagged HAND IN HERE, with Hand in lit",
+            ),
+            "A done job hands in at the station that posted it. Dock there: the row reads \
+             HAND IN HERE. Press Hand in to take the reward.",
+            &["dock", "interface_toggle"],
+            "wiki/interface#jobs",
+            (JobDone, JobHandedIn),
+            &["A done job pays when you hand it in where it was posted."],
+        ),
+        world_lesson(
+            "world_role_goal",
+            50,
+            "Your role's goal",
+            still(
+                "world_role_goal",
+                "the goal block in the Jobs pane: GOAL-1 met, with Hand in lit, GOAL-2 under it",
+            ),
+            "Your start role has a goal: a chain of GOAL steps in the Jobs pane. A met step \
+             shows Hand in. Press it from anywhere to take its reward.",
+            &["interface_toggle"],
+            "wiki/interface#jobs",
+            (GoalStepMet, GoalStepHandedIn),
+            &["A met goal step pays from anywhere: press Hand in in the Jobs pane."],
+        ),
+        world_lesson(
+            "world_station_deals",
+            60,
+            "Buying ships and stations",
+            still(
+                "world_station_deals",
+                "the Management pane docked at a station: This station, Ships for sale and \
+                 Workers, each card with its price and Buy",
+            ),
+            "Docked at a station, the Management pane shows what it sells: the station, its \
+             ships and its workers. Buy a ship to fly it. Buy or Hire a worker to add it to \
+             your fleet.",
+            &["interface_toggle", "interface_next_tab"],
+            "wiki/interface#management",
+            (ManagementOpened, StationDeal),
+            &["Stations sell ships, workers and themselves in the Management pane."],
+        ),
+        world_lesson(
+            "world_station_books",
+            70,
+            "Running a station",
+            still(
+                "world_station_books",
+                "an owned station in the Management pane: Credits with In and Out, the Ships \
+                 table with Repeat, Production and Stock",
+            ),
+            "Select your station in the Management pane, from anywhere. In and Out move \
+             credits. Repeat keeps a ship on its run. Production runs one recipe. Stock sets a \
+             keep target for each item.",
+            &["interface_toggle"],
+            "wiki/interface#management",
+            (StationOwned, StationBooksChanged),
+            &["Run a station you own from the Management pane, from anywhere."],
+        ),
+        world_lesson(
+            "world_fleet",
+            80,
+            "Your fleet",
+            still(
+                "world_fleet",
+                "the Fleet block in the Ship pane: an escort's row with Follow, Hold, Dock at \
+                 and Assign to",
+            ),
+            "The Fleet block in the Ship pane lists your ships. Follow, Hold and Dock at give \
+             orders. Assign to puts a ship on a station's run. A hired ship has Repeat and \
+             Dismiss.",
+            &["interface_toggle"],
+            "wiki/interface#the-ship",
+            (FleetJoined, FleetOrdered),
+            &["Give your fleet orders in the Ship pane's Fleet block."],
+        ),
+        world_lesson(
+            "world_stance",
+            90,
+            "Civilization stance",
+            still(
+                "world_stance",
+                "the Map's chart view STANCES block: one civilization Enemy with Pay fine beside \
+                 it",
+            ),
+            "Each civilization is Ally, Neutral or Enemy to you. Attacks on its ships drop it a \
+             step. Jobs handed in at its stations raise it. Docked at a neighbour's station, Pay \
+             fine on the Map settles an Enemy. \
+             Rival civilizations fight each other.",
+            &["interface_toggle"],
+            "wiki/interface#the-map",
+            (StanceDropped, StanceRaised),
+            &["Jobs handed in at a civilization's stations raise its stance."],
+        ),
+        world_lesson(
+            "world_sos",
+            100,
+            "Calling SOS",
+            still(
+                "world_sos",
+                "the Distress block in the Ship pane: NO DRIVE, the Fee, Rebuilds and Time, and \
+                 Call SOS",
+            ),
+            "With no working drive, flight computer or free port, your ship is stranded. Press \
+             Call SOS in the Ship pane. A station rebuilds what you need to fly and takes the \
+             fee.",
+            &["interface_toggle"],
+            "wiki/interface#the-ship",
+            (Stranded, RescueCalled),
+            &["Stranded? Call SOS in the Ship pane and a station rebuilds you."],
+        ),
+        world_lesson(
+            "world_craft",
+            110,
+            "Crafting",
+            still(
+                "world_craft",
+                "the Craft view over the Inventory pane: recipe tiles, one picked, its Batches \
+                 and Craft",
+            ),
+            "Craft in the Inventory pane turns your hold into ammunition, parts and repair kits. \
+             Select a recipe, set Batches and press Craft. SHIP recipes run anywhere. STATION \
+             recipes need a dock.",
+            &["interface_toggle", "interface_next_tab"],
+            "wiki/interface#crafting",
+            (InventoryOpened, CraftStarted),
+            &["Craft in the Inventory pane turns your hold into ammunition."],
+        ),
+        world_lesson(
+            "world_strip",
+            120,
+            "Stripping a wreck",
+            still(
+                "world_strip",
+                "the strip block over a wreck's column in the Inventory pane: Strip and its four \
+                 meters",
+            ),
+            "Docked with a wreck, the Inventory pane shows Strip. It takes the wreck's hold, \
+             then cuts its sections into parts one at a time while you fly.",
+            &["dock", "interface_toggle"],
+            "wiki/interface#stripping-a-wreck",
+            (WreckDocked, StripStarted),
+            &["Strip a docked wreck in the Inventory pane to cut it into parts."],
+        ),
+    ]
 }
 
 /// The base game's shipped lessons, in the order they are authored. The screen
@@ -126,7 +370,7 @@ fn lesson(
 /// file and nothing else.
 pub(crate) fn lesson_catalog() -> Vec<Lesson> {
     use LessonCategory::{Advanced, Combat, Flight, Interface, Shipbuilding, StartHere};
-    vec![
+    let mut lessons = vec![
         lesson(
             "start_welcome",
             StartHere,
@@ -1368,5 +1612,7 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
                 "Master volume changes every channel while preserving their individual levels.",
             ],
         ),
-    ]
+    ];
+    lessons.extend(open_world_lessons());
+    lessons
 }

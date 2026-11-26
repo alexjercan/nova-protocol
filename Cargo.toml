@@ -232,6 +232,14 @@ name = "management_tab_sandbox"
 path = "examples/playable/management_tab_sandbox.rs"
 required-features = ["debug"]
 
+# The open-world lesson cues by hand, over the management void: the fleet,
+# station books, station deals and station dock cards shown and completed.
+# Nothing ends it; under NOVA_AUTOPILOT a smoke walk shoots the fleet card.
+[[example]]
+name = "open_world_lessons_sandbox"
+path = "examples/playable/open_world_lessons_sandbox.rs"
+required-features = ["debug"]
+
 # Computed prices by hand: New Game on a pinned seed, docked at a living
 # generated station of one cluster type with iron ore in the hold and the
 # Inventory tab open. Nothing ends it; under NOVA_AUTOPILOT a smoke walk sells
@@ -1183,6 +1191,14 @@ required-features = ["debug"]
 [[example]]
 name = "system_management_tab"
 path = "examples/systems/system_management_tab.rs"
+required-features = ["debug"]
+
+# Four open-world lesson cues in the management void, each shown on the cue
+# card and completed by its verb: a fleet order, a transfer to an owned
+# station, a station buy and a dock after a station lock.
+[[example]]
+name = "system_open_world_lessons"
+path = "examples/systems/system_open_world_lessons.rs"
 required-features = ["debug"]
 
 # An escort hired at a living generated station through the Ship pane: it

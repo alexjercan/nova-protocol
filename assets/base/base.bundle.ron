@@ -267,6 +267,18 @@
         "training/advanced_mouse.webp",
         "training/advanced_graphics.webp",
         "training/advanced_audio.webp",
+        "training/world_dock_station.webp",
+        "training/world_jobs_take.webp",
+        "training/world_jobs_goto.webp",
+        "training/world_jobs_hand_in.webp",
+        "training/world_role_goal.webp",
+        "training/world_station_deals.webp",
+        "training/world_station_books.webp",
+        "training/world_fleet.webp",
+        "training/world_stance.webp",
+        "training/world_sos.webp",
+        "training/world_craft.webp",
+        "training/world_strip.webp",
 
         // The base mod's WORLD and AVIONICS sound effects. Everything a MOD
         // could reasonably want to differ lives here: the guns

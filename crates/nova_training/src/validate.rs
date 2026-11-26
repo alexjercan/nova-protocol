@@ -84,7 +84,10 @@ impl LessonIssue {
 ///   authoring slip, not two ways to prove the lesson;
 /// - a field note that does not wrap onto the slot's lines is an Error - the
 ///   loading screen cannot scroll, so a note over the box is a note that
-///   pushes the panel around.
+///   pushes the panel around;
+/// - a cue whose `shown_on` and `done_on` name the same signal is an Error:
+///   the signal that shows the card would complete it in the same frame, so
+///   the player would never read it.
 pub fn lint_lesson(
     lesson: &Lesson,
     known_scenarios: &HashSet<String>,
@@ -166,6 +169,19 @@ pub fn lint_lesson(
                 format!(
                     "lesson '{id}' has a field note that does not fit {FIELD_NOTE_LINES} lines \
                      of {FIELD_NOTE_LINE_CHARS}: {note:?}"
+                ),
+            ));
+        }
+    }
+
+    if let Some(cue) = &lesson.cue {
+        if cue.shown_on == cue.done_on {
+            issues.push(LessonIssue::error(
+                id,
+                format!(
+                    "lesson '{id}' is cued to show and to complete on {:?}; the signal that \
+                     shows the card would complete it at once",
+                    cue.shown_on
                 ),
             ));
         }
@@ -283,7 +299,7 @@ mod tests {
     use nova_gameplay::prelude::AssetRef;
 
     use super::*;
-    use crate::catalog::{LessonCategory, LessonMedia};
+    use crate::catalog::{LessonCategory, LessonCue, LessonMedia, LessonSignalType};
 
     fn known(ids: &[&str]) -> HashSet<String> {
         ids.iter().map(|s| (*s).to_string()).collect()
@@ -304,6 +320,7 @@ mod tests {
             wiki_path: "wiki/flight".to_string(),
             practice: practice.map(str::to_string),
             proven_by: vec![],
+            cue: None,
             field_notes: vec![],
         }
     }
@@ -314,6 +331,35 @@ mod tests {
             proven_by: proven_by.iter().map(|id| (*id).to_string()).collect(),
             ..lesson(practice)
         }
+    }
+
+    /// The same fixture, cued to show on `shown_on` and complete on
+    /// `done_on`.
+    fn lesson_cued(shown_on: LessonSignalType, done_on: LessonSignalType) -> Lesson {
+        Lesson {
+            cue: Some(LessonCue { shown_on, done_on }),
+            ..lesson(None)
+        }
+    }
+
+    #[test]
+    fn a_cue_that_shows_and_completes_on_one_signal_is_an_error() {
+        let scenarios = known(&["tutorial"]);
+        let same = lint_lesson(
+            &lesson_cued(LessonSignalType::JobAccepted, LessonSignalType::JobAccepted),
+            &scenarios,
+            &known(&[]),
+            &scenarios,
+        );
+        assert_eq!(errors(&same).len(), 1, "{same:?}");
+        assert!(same[0].message.contains("JobAccepted"), "{same:?}");
+        let apart = lint_lesson(
+            &lesson_cued(LessonSignalType::JobAccepted, LessonSignalType::JobDone),
+            &scenarios,
+            &known(&[]),
+            &scenarios,
+        );
+        assert!(errors(&apart).is_empty(), "{apart:?}");
     }
 
     fn errors(issues: &[LessonIssue]) -> Vec<&LessonIssue> {

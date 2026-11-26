@@ -460,6 +460,7 @@ pub(crate) fn dummy_lessons() -> TrainingCatalog {
         wiki_path: format!("wiki/{id}#a-heading-on-it"),
         practice: practice.map(str::to_string),
         proven_by: vec![],
+        cue: None,
         field_notes: vec![],
     };
 

@@ -285,7 +285,8 @@ fn defeat(message: &str, event: EventConfig) -> ScenarioEventConfig {
 }
 
 /// The epilogue: the tease line, then the banner. Nothing is handed off to:
-/// the card ends, and the Scenarios board is where the player goes next.
+/// the card ends, and New Game, the menu's lit call to action, is where the
+/// player goes next.
 fn outro() -> EventActionConfig {
     pacing::outro_sequence(
         VAR_BEAT,

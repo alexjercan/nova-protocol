@@ -1308,4 +1308,274 @@
             "Master volume changes every channel while preserving their individual levels.",
         ],
     )),
+    Lesson((
+        id: "world_dock_station",
+        category: OpenWorld,
+        order: 10,
+        title: "Docking at a station",
+        media: Image(
+            image: "self://training/world_dock_station.webp",
+            alt: "a station\'s ring of docking ports, one beacon burning amber where a ship holds its port",
+        ),
+        body: "Lock a station and fly to a free port. A port\'s beacon burns amber while a ship holds it. Every station keeps one port free for you. Press DOCK when the chip lights.",
+        actions: [
+            "radar_hold",
+            "dock",
+        ],
+        wiki_path: "wiki/sections/docking#who-lets-you-dock",
+        cue: Some((
+            shown_on: StationLocked,
+            done_on: StationDocked,
+        )),
+        field_notes: [
+            "Every station keeps one docking port free for you.",
+        ],
+    )),
+    Lesson((
+        id: "world_jobs_take",
+        category: OpenWorld,
+        order: 20,
+        title: "Taking a job",
+        media: Image(
+            image: "self://training/world_jobs_take.webp",
+            alt: "the Jobs pane docked at a station: three jobs under Available, each with its reward and Accept",
+        ),
+        body: "Docked at a station, the Jobs pane lists its jobs under Available. Select one to read its reward and its mark, then press Accept. It moves to Your jobs.",
+        actions: [
+            "interface_toggle",
+            "interface_next_tab",
+        ],
+        wiki_path: "wiki/interface#jobs",
+        cue: Some((
+            shown_on: JobBoardDocked,
+            done_on: JobAccepted,
+        )),
+        field_notes: [
+            "Docked at a station, take a job from the Jobs pane.",
+        ],
+    )),
+    Lesson((
+        id: "world_jobs_goto",
+        category: OpenWorld,
+        order: 30,
+        title: "Flying to a job",
+        media: Image(
+            image: "self://training/world_jobs_goto.webp",
+            alt: "the Map\'s chart view on a held job\'s mark, with GOTO set on it",
+        ),
+        body: "Select a held job and press Show on Map: the chart opens on its mark. Set GOTO to fly there. In flight, a gold chip marks where the job sends you.",
+        actions: [
+            "map_goto",
+        ],
+        wiki_path: "wiki/interface#jobs",
+        cue: Some((
+            shown_on: JobAccepted,
+            done_on: JobDone,
+        )),
+        field_notes: [
+            "Show on Map opens the chart on a held job\'s mark.",
+        ],
+    )),
+    Lesson((
+        id: "world_jobs_hand_in",
+        category: OpenWorld,
+        order: 40,
+        title: "Handing in a job",
+        media: Image(
+            image: "self://training/world_jobs_hand_in.webp",
+            alt: "a done job under Your jobs, tagged HAND IN HERE, with Hand in lit",
+        ),
+        body: "A done job hands in at the station that posted it. Dock there: the row reads HAND IN HERE. Press Hand in to take the reward.",
+        actions: [
+            "dock",
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#jobs",
+        cue: Some((
+            shown_on: JobDone,
+            done_on: JobHandedIn,
+        )),
+        field_notes: [
+            "A done job pays when you hand it in where it was posted.",
+        ],
+    )),
+    Lesson((
+        id: "world_role_goal",
+        category: OpenWorld,
+        order: 50,
+        title: "Your role\'s goal",
+        media: Image(
+            image: "self://training/world_role_goal.webp",
+            alt: "the goal block in the Jobs pane: GOAL-1 met, with Hand in lit, GOAL-2 under it",
+        ),
+        body: "Your start role has a goal: a chain of GOAL steps in the Jobs pane. A met step shows Hand in. Press it from anywhere to take its reward.",
+        actions: [
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#jobs",
+        cue: Some((
+            shown_on: GoalStepMet,
+            done_on: GoalStepHandedIn,
+        )),
+        field_notes: [
+            "A met goal step pays from anywhere: press Hand in in the Jobs pane.",
+        ],
+    )),
+    Lesson((
+        id: "world_station_deals",
+        category: OpenWorld,
+        order: 60,
+        title: "Buying ships and stations",
+        media: Image(
+            image: "self://training/world_station_deals.webp",
+            alt: "the Management pane docked at a station: This station, Ships for sale and Workers, each card with its price and Buy",
+        ),
+        body: "Docked at a station, the Management pane shows what it sells: the station, its ships and its workers. Buy a ship to fly it. Buy or Hire a worker to add it to your fleet.",
+        actions: [
+            "interface_toggle",
+            "interface_next_tab",
+        ],
+        wiki_path: "wiki/interface#management",
+        cue: Some((
+            shown_on: ManagementOpened,
+            done_on: StationDeal,
+        )),
+        field_notes: [
+            "Stations sell ships, workers and themselves in the Management pane.",
+        ],
+    )),
+    Lesson((
+        id: "world_station_books",
+        category: OpenWorld,
+        order: 70,
+        title: "Running a station",
+        media: Image(
+            image: "self://training/world_station_books.webp",
+            alt: "an owned station in the Management pane: Credits with In and Out, the Ships table with Repeat, Production and Stock",
+        ),
+        body: "Select your station in the Management pane, from anywhere. In and Out move credits. Repeat keeps a ship on its run. Production runs one recipe. Stock sets a keep target for each item.",
+        actions: [
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#management",
+        cue: Some((
+            shown_on: StationOwned,
+            done_on: StationBooksChanged,
+        )),
+        field_notes: [
+            "Run a station you own from the Management pane, from anywhere.",
+        ],
+    )),
+    Lesson((
+        id: "world_fleet",
+        category: OpenWorld,
+        order: 80,
+        title: "Your fleet",
+        media: Image(
+            image: "self://training/world_fleet.webp",
+            alt: "the Fleet block in the Ship pane: an escort\'s row with Follow, Hold, Dock at and Assign to",
+        ),
+        body: "The Fleet block in the Ship pane lists your ships. Follow, Hold and Dock at give orders. Assign to puts a ship on a station\'s run. A hired ship has Repeat and Dismiss.",
+        actions: [
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#the-ship",
+        cue: Some((
+            shown_on: FleetJoined,
+            done_on: FleetOrdered,
+        )),
+        field_notes: [
+            "Give your fleet orders in the Ship pane\'s Fleet block.",
+        ],
+    )),
+    Lesson((
+        id: "world_stance",
+        category: OpenWorld,
+        order: 90,
+        title: "Civilization stance",
+        media: Image(
+            image: "self://training/world_stance.webp",
+            alt: "the Map\'s chart view STANCES block: one civilization Enemy with Pay fine beside it",
+        ),
+        body: "Each civilization is Ally, Neutral or Enemy to you. Attacks on its ships drop it a step. Jobs handed in at its stations raise it. Docked at a neighbour\'s station, Pay fine on the Map settles an Enemy. Rival civilizations fight each other.",
+        actions: [
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#the-map",
+        cue: Some((
+            shown_on: StanceDropped,
+            done_on: StanceRaised,
+        )),
+        field_notes: [
+            "Jobs handed in at a civilization\'s stations raise its stance.",
+        ],
+    )),
+    Lesson((
+        id: "world_sos",
+        category: OpenWorld,
+        order: 100,
+        title: "Calling SOS",
+        media: Image(
+            image: "self://training/world_sos.webp",
+            alt: "the Distress block in the Ship pane: NO DRIVE, the Fee, Rebuilds and Time, and Call SOS",
+        ),
+        body: "With no working drive, flight computer or free port, your ship is stranded. Press Call SOS in the Ship pane. A station rebuilds what you need to fly and takes the fee.",
+        actions: [
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#the-ship",
+        cue: Some((
+            shown_on: Stranded,
+            done_on: RescueCalled,
+        )),
+        field_notes: [
+            "Stranded? Call SOS in the Ship pane and a station rebuilds you.",
+        ],
+    )),
+    Lesson((
+        id: "world_craft",
+        category: OpenWorld,
+        order: 110,
+        title: "Crafting",
+        media: Image(
+            image: "self://training/world_craft.webp",
+            alt: "the Craft view over the Inventory pane: recipe tiles, one picked, its Batches and Craft",
+        ),
+        body: "Craft in the Inventory pane turns your hold into ammunition, parts and repair kits. Select a recipe, set Batches and press Craft. SHIP recipes run anywhere. STATION recipes need a dock.",
+        actions: [
+            "interface_toggle",
+            "interface_next_tab",
+        ],
+        wiki_path: "wiki/interface#crafting",
+        cue: Some((
+            shown_on: InventoryOpened,
+            done_on: CraftStarted,
+        )),
+        field_notes: [
+            "Craft in the Inventory pane turns your hold into ammunition.",
+        ],
+    )),
+    Lesson((
+        id: "world_strip",
+        category: OpenWorld,
+        order: 120,
+        title: "Stripping a wreck",
+        media: Image(
+            image: "self://training/world_strip.webp",
+            alt: "the strip block over a wreck\'s column in the Inventory pane: Strip and its four meters",
+        ),
+        body: "Docked with a wreck, the Inventory pane shows Strip. It takes the wreck\'s hold, then cuts its sections into parts one at a time while you fly.",
+        actions: [
+            "dock",
+            "interface_toggle",
+        ],
+        wiki_path: "wiki/interface#stripping-a-wreck",
+        cue: Some((
+            shown_on: WreckDocked,
+            done_on: StripStarted,
+        )),
+        field_notes: [
+            "Strip a docked wreck in the Inventory pane to cut it into parts.",
+        ],
+    )),
 ]

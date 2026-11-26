@@ -124,8 +124,8 @@ pub(super) const DRONE_ADRIFT_LINE: &str =
 
 pub(super) const WON_LINE: &str = "Both drones down. Range is cold.";
 pub(super) const OUTRO_TEASE: &str =
-    "Qualification logged, cadet. Welcome to the Fleet. Report to the Scenarios board \
-     for your first posting.";
+    "Qualification logged, cadet. Welcome to the Fleet. Start a New Game for your first \
+     posting.";
 pub(super) const OUTRO_BANNER: &str = "Trainer Seven qualified. Welcome to the Fleet.";
 
 // --- the defeats -------------------------------------------------------------

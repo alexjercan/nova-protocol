@@ -2179,7 +2179,7 @@
                                 actions: [
                                     NarrativeCue((
                                         speaker: "Range Control",
-                                        text: "Qualification logged, cadet. Welcome to the Fleet. Report to the Scenarios board for your first posting.",
+                                        text: "Qualification logged, cadet. Welcome to the Fleet. Start a New Game for your first posting.",
                                         icon: Some("self://portraits/range-control.png"),
                                     )),
                                 ],

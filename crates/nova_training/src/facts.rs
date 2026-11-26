@@ -389,6 +389,7 @@ mod tests {
             wiki_path: "wiki/flight".to_string(),
             practice: practice.map(ToString::to_string),
             proven_by: proven_by.iter().map(|id| (*id).to_string()).collect(),
+            cue: None,
             field_notes: vec![note.to_string()],
         }
     }
@@ -484,6 +485,7 @@ mod tests {
             wiki_path: "wiki/flight".to_string(),
             practice: None,
             proven_by: vec![],
+            cue: None,
             field_notes: vec!["Cutting thrust does not cancel momentum.".to_string()],
         }]);
         let notes = catalog_field_notes(&catalog);

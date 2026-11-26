@@ -138,6 +138,7 @@ mod tests {
             wiki_path: "wiki/".to_string(),
             practice: None,
             proven_by: vec![],
+            cue: None,
             field_notes: vec![],
         }))
     }
