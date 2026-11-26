@@ -777,11 +777,16 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
                 <tr><td><span class="g-ic c-amm"></span>Rail slug</td><td>2 Iron ore</td><td class="num">10 <span class="u">s</span></td><td>Station</td><td class="num">10 <span class="u">cr</span></td><td class="num">30</td></tr>
                 <tr><td><span class="g-ic c-amm"></span>Torpedo</td><td>2 Alloy plate, 1 Actuator pack, 9 Carbon ore</td><td class="num">30 <span class="u">s</span></td><td>Station</td><td class="num">40 <span class="u">cr</span></td><td class="num short">0</td></tr>
               </tbody></table></div>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">In progress</span><span class="n">1</span></div>
-            <table class="g-tb"><colgroup><col style="width:22%"><col><col style="width:90px"><col style="width:90px"><col style="width:84px"></colgroup><tbody>
-              <tr><td><span class="g-ic c-rep"></span>Hull plate</td><td><div class="g-barrow"><span class="g-bar"><i style="width:45%"></i></span></div></td><td class="num">2 <span class="u">/ 5</span></td><td class="num">20 <span class="u">s left</span></td><td class="act"><span class="g-btn sm">Cancel</span></td></tr></tbody></table></div>
         </div>
-        <div class="g-panel">
+        <div class="g-stack">
+        <div class="g-panel" style="flex:none">
+          <div class="g-sec"><div class="g-sh"><span class="t">In progress</span><span class="n">3</span><span class="r"><span class="lbl">Done in</span><span style="color:var(--g-ink)">1 min 44 s</span></span></div>
+            <table class="g-tb"><colgroup><col style="width:22px"><col><col style="width:58px"><col style="width:80px"><col style="width:40px"></colgroup><tbody>
+              <tr><td class="dim">1</td><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">2 <span class="u">/ 5</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:45%"></i></span></div></td><td class="num">20 s</td></tr>
+              <tr><td class="dim">2</td><td><span class="g-ic c-part"></span>Section panel</td><td class="num">0 <span class="u">/ 4</span></td><td><span class="g-st wait">Waiting</span></td><td class="num">24 s</td></tr>
+              <tr><td class="dim">3</td><td><span class="g-ic c-amm"></span>Rail slug</td><td class="num">0 <span class="u">/ 6</span></td><td><span class="g-st wait">Waiting</span></td><td class="num">60 s</td></tr></tbody></table></div>
+        </div>
+        <div class="g-panel" style="flex:1">
           <div class="g-rc">
             <div class="hd"><span class="g-ic c-part"></span><span class="name">Docking collar</span><span class="r"><span class="g-tag dim">Ship</span></span></div>
             <div class="g-rf">
@@ -795,10 +800,11 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
             <div class="g-amt"><span class="dim" style="font-size:11px">Count</span><span class="g-fld focus">3</span><span class="of">/ 3</span><span class="g-meter" data-lit="24"></span><span class="g-btn sm">Max</span></div>
             <div class="g-btns"><span class="g-btn pri">Make</span></div>
           </div>
-          <dl class="g-kv"><dt>Weight after</dt><dd>1.08 <span class="u">/ 1.6 t</span></dd><dt>Starts</dt><dd>after Hull plate</dd></dl>
+          <dl class="g-kv"><dt>Weight after</dt><dd>1.08 <span class="u">/ 1.6 t</span></dd><dt>Queue place</dt><dd>4 <span class="u">starts in 1 min 44 s</span></dd></dl>
+        </div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Craft.</b> Recipes as a table: what it makes, what it needs, how long, where, how many you can make now. The picked recipe is the recipe card. Stations Production shows the same card.</span><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Craft.</b> Recipes as a table: what it makes, what it needs, how long, where, how many you can make now. The side column splits like the Ship page: In progress on top is the craft queue in start order (the running job with its bar, then Waiting jobs, and the time until the queue is done); the picked recipe card is below, and Make adds it to the end of the queue. No Cancel in this pass. Stations Production shows the same card.</span><button type="button" data-native>1:1</button></figcaption></figure>
 
     <!-- JOBS -->
     <h3>Jobs</h3>
