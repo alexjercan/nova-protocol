@@ -383,18 +383,19 @@ Enemy-flagged ship, which its Player side would refuse, is admitted.
 
 ## Owned station books
 
-A station you own keeps books: a ledger saved with the world. Nothing on the
-books ticks per frame. The books settle when they are read, when the
-station's sector thaws, and once per `stations.settle_step_seconds` of play
-while the station is live, in whole steps; a part step waits for the next
-settle. See [Prices](../prices/#the-pricetable-item) for every number below.
+A station you own keeps books: a ledger saved with the world. While the
+station is live its line settles each frame, so each batch lands when its
+recipe's duration ends. A frozen station's books settle when they are read
+and when its sector thaws, in whole `stations.settle_step_seconds` steps; a
+part step waits for the next settle. Over the same stretch from the same
+hold both make the same batches. See [Prices](../prices/#the-pricetable-item) for every number below.
 
 | rule | what happens |
 |---|---|
-| opening | the books open when the station turns yours, at the play clock, with its market's target as its keep targets, no recipe on its line and every worker it kept, Repeat on |
+| opening | the books open when the station turns yours, at the play clock, with a target list of its market's targets plus each other item it holds at 0, no recipe on its line and every worker it kept, Repeat on |
 | stock | the station does not restock and gains no credits on a thaw. Its stock and balance move only by its line, its workers and you |
 | production | one station recipe, or none, run one batch at a time from the hold, for free, picked in the Stations pane's **Production** list. While the hold lacks the inputs or the output room the line waits; idle time is not banked. A new pick starts its batch from zero |
-| keep | a target count per item, the market's target from the opening. A trader loads what the hold holds over the target and, at its market, buys the shortfall under it with the station's credits. An item with no target counts as a target of 0 |
+| keep | a target list: a count per item on it, from the opening. A trader loads what the hold holds over the target and, at its market, buys the shortfall under it with the station's credits. A target of 0 sells all of it. An item off the list is never sold or bought; the player takes an item off in the Ships pane's Trade targets |
 | workers | only a worker the books name flies for an owned station. Each run costs `fee_share_per_run` times the worker's hull price, paid from the station's balance when the run starts. A short balance holds the worker docked until the balance covers the fee. With Repeat off a worker stops after one run. There are no wages and no debt |
 | frozen | while the sector is frozen, the books count each worker's runs by a timetable: a miner's two legs at `worker_cruise_mps`, `mine_seconds` and `unload_seconds`, a trader's two legs and a stay at each end, a patrol's shift. A miner brings each load home; a trader sells the surplus at the market it last used and buys the keep shortfall there |
 | thaw | a run still in flight at the thaw ends at once with its yield, and the worker flies live from there |

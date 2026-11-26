@@ -233,6 +233,15 @@ name = "ships_stations_sandbox"
 path = "examples/playable/ships_stations_sandbox.rs"
 required-features = ["debug"]
 
+# The Production tab by hand: two owned stations with four production
+# slots, one Blocked and one empty. Nothing ends it; under NOVA_AUTOPILOT a
+# smoke walk picks and stops a recipe, filters, buys a slot and shoots the
+# pane in both themes.
+[[example]]
+name = "production_sandbox"
+path = "examples/playable/production_sandbox.rs"
+required-features = ["debug"]
+
 # Computed prices by hand: New Game on a pinned seed, docked at a living
 # generated station of one cluster type with iron ore in the hold and the
 # Inventory tab open. Nothing ends it; under NOVA_AUTOPILOT a smoke walk sells

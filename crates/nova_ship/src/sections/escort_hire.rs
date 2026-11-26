@@ -323,6 +323,7 @@ mod tests {
             unload_seconds: 30.0,
             worker_cruise_mps: 100.0,
             unkept_target: 20,
+            slot_prices_cr: vec![10_000, 15_000, 25_000],
         };
         let fee = worker_hire_fee_cr(&rule, &items, &escort);
         assert_eq!(fee, job_fee_cr(&rule, hull));

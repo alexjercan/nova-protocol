@@ -14,7 +14,7 @@
 //! worker flies to its site, cuts ore into its own hold, flies home, docks and
 //! unloads into the station's hold; each unload triggers
 //! [`StationDelivered`]. A [`WorkerRunType::Trade`] worker loads the
-//! station's surplus ([`station_surplus`]) that a market in reach takes
+//! station's surplus ([`TradeKeepType::surplus`]) that a market in reach takes
 //! ([`market_demand`], [`trade_load`]), sells it there and brings the
 //! credits home; each step triggers [`WorkerTraded`]. A
 //! [`WorkerRunType::Patrol`] worker flies its crew's patrol for one shift
@@ -37,9 +37,9 @@ use crate::{
 /// Glob-import surface for the station fleet types.
 pub mod prelude {
     pub use super::{
-        keep_shortfall, market_demand, station_roster, station_surplus, trade_load, HireContract,
+        keep_shortfall, market_demand, station_roster, trade_load, HireContract,
         HireContractCommand, HireOrderType, StationAssignment, StationDelivered, StationRoster,
-        StationWorkerType, WorkerRunType, WorkerTradeType, WorkerTraded,
+        StationWorkerType, TradeKeepType, WorkerRunType, WorkerTradeType, WorkerTraded,
     };
 }
 
@@ -284,25 +284,50 @@ pub enum WorkerTradeType {
     },
 }
 
-/// A station's surplus: what `hold` holds of each item over what the station
-/// keeps of it (`keep`: a living station's [`TraderMarket::target`], an
-/// owned station's KEEP targets), in item order. An item the station keeps
-/// none of is surplus whole.
-pub fn station_surplus(
-    hold: &ShipInventory,
-    keep: &BTreeMap<ItemDesignId, u32>,
-) -> Vec<(ItemDesignId, u32)> {
-    hold.stacks()
-        .filter_map(|(item, count)| {
-            let keeps = keep.get(item).copied().unwrap_or(0);
-            let over = count.saturating_sub(keeps);
-            (over > 0).then(|| (item.clone(), over))
-        })
-        .collect()
+/// What a station's traders trade by: the stock it keeps of each item, and
+/// what an item it names nowhere means.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TradeKeepType<'a> {
+    /// A living station's [`TraderMarket::target`]: an item it names nowhere
+    /// is surplus whole, so its traders sell whatever its miners bring.
+    Market(&'a BTreeMap<ItemDesignId, u32>),
+    /// An owned station's target list: its traders trade only the items on
+    /// it. An item off the list is never sold or bought; a target of zero
+    /// sells all of it.
+    Listed(&'a BTreeMap<ItemDesignId, u32>),
+}
+
+impl<'a> TradeKeepType<'a> {
+    /// The stock it keeps of each item it names.
+    #[must_use]
+    pub const fn target(self) -> &'a BTreeMap<ItemDesignId, u32> {
+        match self {
+            Self::Market(keep) | Self::Listed(keep) => keep,
+        }
+    }
+
+    /// The station's surplus: what `hold` holds of each item over what the
+    /// station keeps of it, in item order. A market's item it names nowhere
+    /// is surplus whole; a list's item off the list is none.
+    #[must_use]
+    pub fn surplus(self, hold: &ShipInventory) -> Vec<(ItemDesignId, u32)> {
+        hold.stacks()
+            .filter_map(|(item, count)| {
+                let keeps = match (self, self.target().get(item)) {
+                    (_, Some(keeps)) => *keeps,
+                    (Self::Market(_), None) => 0,
+                    (Self::Listed(_), None) => return None,
+                };
+                let over = count.saturating_sub(keeps);
+                (over > 0).then(|| (item.clone(), over))
+            })
+            .collect()
+    }
 }
 
 /// A station's KEEP shortfall: what `hold` lacks of each item to reach what
-/// the station keeps of it (`keep`), in item order.
+/// the station keeps of it (`keep`), in item order. Only an item `keep`
+/// names is short, so an owned station's traders buy nothing off its list.
 pub fn keep_shortfall(
     hold: &ShipInventory,
     keep: &BTreeMap<ItemDesignId, u32>,
@@ -339,19 +364,19 @@ pub fn market_demand(
 }
 
 /// What one trade trip loads: each item of the home station's surplus
-/// ([`station_surplus`] of `home_hold` by `home`, what it keeps) that the
+/// ([`TradeKeepType::surplus`] of `home_hold` by `home`, what it keeps) that the
 /// market (`market_hold` by `market`) takes ([`market_demand`]), the lesser
 /// of the two, in item order while the worker's `room_g` lasts. Empty when
 /// the market takes none of it.
 pub fn trade_load(
     items: &GameItems,
     table: &PriceTable,
-    (home_hold, home): (&ShipInventory, &BTreeMap<ItemDesignId, u32>),
+    (home_hold, home): (&ShipInventory, TradeKeepType<'_>),
     (market_hold, market): (&ShipInventory, &TraderMarket),
     mut room_g: u32,
 ) -> Vec<(ItemDesignId, u32)> {
     let mut load = Vec::new();
-    for (item, surplus) in station_surplus(home_hold, home) {
+    for (item, surplus) in home.surplus(home_hold) {
         let demand = market_demand(table, market, &item, market_hold.count(&item));
         let fits = room_g / items.design(&item).mass_g.max(1);
         let count = surplus.min(demand).min(fits);

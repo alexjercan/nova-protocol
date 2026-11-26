@@ -96,6 +96,7 @@ fn price_table() -> Content {
             unload_seconds: 60.0,
             worker_cruise_mps: 100.0,
             unkept_target: 1_000_000,
+            slot_prices_cr: vec![10_000, 15_000, 25_000],
         },
         clusters: vec![],
         roles: vec![],

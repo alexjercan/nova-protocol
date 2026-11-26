@@ -31,7 +31,7 @@
 //! | --- | --- |
 //! | `view` | The rows, read live or frozen, the filter and the pick. |
 //! | `detail` | The picked row's detail panel and its verbs. |
-//! | `targets` | A trader's Trade targets: its station's KEEP targets. |
+//! | `targets` | A trader's Trade targets: its station's target list. |
 //! | `hull_info` | An offer's Info: the hull in the Ship pane's view, read-only. |
 
 mod detail;
@@ -78,7 +78,7 @@ pub mod prelude {
             SHIPS_RELEASE, SHIPS_REPEAT, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
         },
         hull_info::HULL_INFO_CLOSE,
-        targets::{SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX},
+        targets::{SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX, SHIPS_TARGET_REMOVE_PREFIX},
         view::{ShipJobFilterType, ShipKeyType},
         ShipsRuntime, SHIPS_DETAIL, SHIPS_JOB_PREFIX, SHIPS_PANE, SHIPS_ROW_PREFIX,
         SHIPS_ROW_REPEAT_PREFIX, SHIPS_STATE_FILTER, SHIPS_STATION_FILTER, SHIPS_TABLE,

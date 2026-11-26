@@ -706,8 +706,8 @@ station admits the player whatever the player's side (see "Who lets a dock
 in"), and its hold is the player's: a trade with it is free on both sides
 (`TradePriceType::Owned` in `plan_item_trade`) and a station recipe crafted
 there pays no fee (`CraftStationAt::owned`); storage withdraw was already
-free. Its other services still price at ask. Its credits and its line are
-the station's books (`StationLedgers` in `nova_world_base::station_ledger`):
+free. Its other services still price at ask. Its credits and its
+production slots are the station's books (`StationLedgers` in `nova_world_base::station_ledger`):
 the player moves credits in and out with `StationLedgerCommand::Transfer`,
 and its workers' run fees come out of them. The buy hands the station's
 workers over (`open_owned_ledgers`): each worker of it, live or frozen,

@@ -95,7 +95,9 @@ impl InterfaceLevels<'_> {
                 .deals
                 .as_mut()
                 .is_some_and(|deals| std::mem::take(&mut deals.confirm_buy)),
-            InterfacePaneType::Map | InterfacePaneType::Ships => false,
+            InterfacePaneType::Map | InterfacePaneType::Ships | InterfacePaneType::Production => {
+                false
+            }
         }
     }
 }

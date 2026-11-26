@@ -776,7 +776,7 @@ impl ShipsReads<'_, '_> {
     }
 
     /// The Trade targets of the owned station `id` named `name`: its hold,
-    /// live or frozen, against its KEEP targets. `None` while its hold or
+    /// live or frozen, against its target list. `None` while its hold or
     /// the item catalogue is not on hand.
     fn targets(
         &self,

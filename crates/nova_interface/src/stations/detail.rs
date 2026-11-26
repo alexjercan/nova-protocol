@@ -1,5 +1,5 @@
-//! The Stations pane's detail panel: an owned station's hub, the docked
-//! station the player does not own, or a Known station, and their verbs.
+//! The Stations pane's detail panel: an owned station's hub, or the docked
+//! station the player does not own, and their verbs.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
@@ -7,8 +7,7 @@ use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
 use super::{
-    stance_tag, CreditPicker, DetailView, DockedView, KnownView, OwnedView, PriceSeenRow,
-    StationsRuntime, StockRow,
+    stance_tag, CreditPicker, DetailView, DockedView, OwnedView, StationsRuntime, StockRow,
 };
 use crate::{
     deals::{
@@ -18,6 +17,7 @@ use crate::{
     icons::InterfaceIcons,
     inventory::category_color,
     pane::{gated_verb, InterfacePaneType},
+    production::{ProductionRuntime, SlotStateType},
     ships::{mass_text, tonnes, ShipJobFilterType, ShipsRuntime},
 };
 
@@ -27,8 +27,10 @@ pub const STATIONS_CREDITS: &str = "StationsCredits";
 pub const STATIONS_IN: &str = "StationsIn";
 /// The name of the Credits Out.
 pub const STATIONS_OUT: &str = "StationsOut";
-/// The name of the Production recipe list.
-pub const STATIONS_MAKE: &str = "StationsMake";
+/// The name of the Production block's Show in Production.
+pub const STATIONS_SHOW_PRODUCTION: &str = "StationsShowProduction";
+/// The name of the Production block's Buy slot.
+pub const STATIONS_BUY_SLOT: &str = "StationsBuySlot";
 /// The name of the Inventory block's Show in Inventory.
 pub const STATIONS_SHOW_INVENTORY: &str = "StationsShowInventory";
 /// The name of the Ships block's Show in Ships.
@@ -43,9 +45,6 @@ pub const STATIONS_OPEN_JOBS: &str = "StationsOpenJobs";
 pub const STATIONS_OPEN_FOR_HIRE: &str = "StationsOpenForHire";
 /// The name of the Open in Your ships here row's verb.
 pub const STATIONS_OPEN_YOURS: &str = "StationsOpenYours";
-
-/// The Production list's first option: the line runs nothing.
-const MAKE_NONE: &str = "None";
 
 /// The width of a Credits amount field: a balance runs to eight figures.
 const CREDITS_FIELD_W: f32 = 96.0;
@@ -65,15 +64,6 @@ const STOCK_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Item", ColumnWidthType::Share(1.0)),
     TableColumn::new("Have", ColumnWidthType::Px(64.0)).end(),
     TableColumn::new("Weight", ColumnWidthType::Px(84.0)).end(),
-];
-
-/// The Prices seen columns: the item, how many the station held, the ask a
-/// Buy paid and the bid a Sell earned at that stock.
-const PRICES_SEEN_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Item", ColumnWidthType::Share(1.0)),
-    TableColumn::new("Seen", ColumnWidthType::Px(56.0)).end(),
-    TableColumn::new("Buy", ColumnWidthType::Px(92.0)).end(),
-    TableColumn::new("Sell", ColumnWidthType::Px(92.0)).end(),
 ];
 
 /// The Open in rows' columns: what, how many, the verb.
@@ -111,7 +101,6 @@ pub(crate) fn spawn_detail(
         DetailView::Empty => {}
         DetailView::Owned(owned) => spawn_owned(panel, owned, amount, icons),
         DetailView::Docked(docked) => spawn_docked(panel, docked),
-        DetailView::Known(known) => spawn_known(panel, known, icons),
     }
 }
 
@@ -151,7 +140,11 @@ fn spawn_owned(
                 head.spawn(detail_sub(view.range.clone()));
             }
         });
-    let running = view.line.as_ref().is_some_and(|line| line.running);
+    let running = view
+        .slots
+        .iter()
+        .filter(|row| row.state == SlotStateType::Running)
+        .count();
     let (used, capacity) = view.hold_g;
     panel.spawn(stat_row()).with_children(|stats| {
         stats.spawn(stat(
@@ -169,8 +162,8 @@ fn spawn_owned(
         stats.spawn(stat("Ships", view.ships.to_string(), "", false));
         stats.spawn(stat(
             "Production",
-            u32::from(running).to_string(),
-            "/ 1 running",
+            running.to_string(),
+            &format!("/ {} running", view.slots.len()),
             false,
         ));
     });
@@ -334,68 +327,100 @@ pub(crate) fn sync_station_credits(
     }
 }
 
-/// Production: the line's one slot, its recipe picked in place, and its
-/// state.
+/// Production: each slot's recipe and state, Show in Production, and the
+/// next slot's Buy while the station may buy one.
 fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &InterfaceIcons) {
+    let station = view.id.clone();
+    let count = if view.slots.len() == 1 {
+        "1 slot".to_string()
+    } else {
+        format!("{} slots", view.slots.len())
+    };
     panel.spawn(block()).with_children(|block| {
-        block.spawn(block_header("Production", "1 slot"));
-        let mut options = vec![MAKE_NONE.to_string()];
-        options.extend(view.recipes.iter().map(|(_, label)| label.clone()));
-        let picks: Vec<Option<RecipeDesignId>> = std::iter::once(None)
-            .chain(view.recipes.iter().map(|(id, _)| Some(id.clone())))
-            .collect();
-        let chosen = view
-            .line
-            .as_ref()
-            .and_then(|line| {
-                picks
-                    .iter()
-                    .position(|pick| pick.as_ref() == Some(&line.recipe))
-            })
-            .unwrap_or(0);
-        let (word, chip) = match &view.line {
-            None => ("Idle", StateChipType::Off),
-            Some(line) if line.running => ("Running", StateChipType::Working),
-            Some(_) => ("Blocked", StateChipType::Fault),
-        };
+        spawn_block_header(block, "Production", count, |slot| {
+            let station = station.clone();
+            gated_verb(
+                slot,
+                STATIONS_SHOW_PRODUCTION.to_string(),
+                ButtonSpec::row("Show in Production"),
+                VerbGate::Ready,
+            )
+            .observe(
+                move |_activate: On<Activate>,
+                      mut production: ResMut<ProductionRuntime>,
+                      mut pane: ResMut<InterfacePaneType>| {
+                    production.show(Some(station.clone()));
+                    *pane = InterfacePaneType::Production;
+                },
+            );
+        });
         let cols = PRODUCTION_COLUMNS;
-        let mut row = block.spawn(table_row());
-        if view.line.is_none() {
-            row.insert(TableRow { muted: true });
-        }
-        let station = view.id.clone();
-        row.with_children(|cells| {
-            cells
-                .spawn(table_cell(&cols[0]))
-                .with_child(cell_text("1", CellInkType::Body));
-            cells.spawn(table_cell(&cols[1])).with_children(|cell| {
-                if let Some(line) = &view.line {
-                    cell.spawn(cell_icon(
-                        icons.category(line.category),
-                        category_color(line.category),
-                    ));
-                }
-                cell.spawn((
-                    Name::new(STATIONS_MAKE),
-                    select_row(options, chosen, MENU_POPUP_Z),
-                    ButtonCueType::Owned,
-                ))
-                .observe(
-                    move |change: On<SelectChanged>,
-                          mut writer: MessageWriter<StationLedgerCommand>| {
-                        if let Some(recipe) = picks.get(change.chosen) {
-                            writer.write(StationLedgerCommand::Make {
-                                station: station.clone(),
-                                recipe: recipe.clone(),
-                            });
+        for row in &view.slots {
+            let mut entity = block.spawn(table_row());
+            if row.recipe.is_none() {
+                entity.insert(TableRow { muted: true });
+            }
+            entity.with_children(|cells| {
+                cells
+                    .spawn(table_cell(&cols[0]))
+                    .with_child(cell_text((row.key.slot + 1).to_string(), CellInkType::Dim));
+                cells
+                    .spawn(table_cell(&cols[1]))
+                    .with_children(|cell| match &row.recipe {
+                        Some(recipe) => {
+                            cell.spawn(cell_icon(
+                                icons.category(recipe.category),
+                                category_color(recipe.category),
+                            ));
+                            cell.spawn(cell_text(recipe.name.clone(), CellInkType::Body));
                         }
+                        None => {
+                            cell.spawn(cell_text("Empty", CellInkType::Dim));
+                        }
+                    });
+                cells
+                    .spawn(table_cell(&cols[2]))
+                    .with_child(state_chip(row.state.word(), row.state.chip()));
+            });
+        }
+        let Some(price) = view.next_slot_cr else {
+            return;
+        };
+        block
+            .spawn(Node {
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::SpaceBetween,
+                column_gap: px(metrics::GAP),
+                flex_shrink: 0.0,
+                ..default()
+            })
+            .with_children(|line| {
+                line.spawn(head_label(&format!(
+                    "Slot {} of {}",
+                    view.slots.len() + 1,
+                    view.max_slots
+                )));
+                let gate = if view.player_cr >= price {
+                    VerbGate::Ready
+                } else {
+                    VerbGate::Disabled
+                };
+                gated_verb(
+                    line,
+                    STATIONS_BUY_SLOT.to_string(),
+                    ButtonSpec::row(format!("Buy slot {} cr", cr_digits(u64::from(price)))),
+                    gate,
+                )
+                .observe(
+                    move |_activate: On<Activate>,
+                          mut writer: MessageWriter<StationLedgerCommand>| {
+                        writer.write(StationLedgerCommand::BuySlot {
+                            station: station.clone(),
+                        });
                     },
                 );
             });
-            cells
-                .spawn(table_cell(&cols[2]))
-                .with_child(state_chip(word, chip));
-        });
     });
 }
 
@@ -482,110 +507,6 @@ fn spawn_item_cell(
             category_color(category),
         ));
         cell.spawn(cell_text(name.to_string(), CellInkType::Body));
-    });
-}
-
-/// A Known station: the head, its key values, Prices seen and Stored.
-fn spawn_known(panel: &mut ChildSpawnerCommands, view: &KnownView, icons: &InterfaceIcons) {
-    panel
-        .spawn(detail_head(&view.name, ""))
-        .with_children(|head| {
-            if view.derelict {
-                head.spawn(tag("Derelict", UiColorType::TextSecondary));
-            }
-            if let Some(stance) = view.stance {
-                let (word, tone) = stance_tag(stance);
-                head.spawn(tag(word, tone));
-            }
-            if !view.civilization.is_empty() {
-                head.spawn(detail_sub(view.civilization.clone()));
-            }
-        });
-    panel.spawn(kv_list()).with_children(|kv| {
-        spawn_kv(kv, "Sector", text(view.sector.clone(), TextRole::Value));
-        if !view.range.is_empty() {
-            spawn_kv(kv, "Distance", text(view.range.clone(), TextRole::Value));
-        }
-        if let Some(services) = &view.services {
-            spawn_kv(kv, "Services", text(services.clone(), TextRole::Value));
-        }
-    });
-    panel.spawn(block()).with_children(|block| {
-        block.spawn(block_header("Prices seen", view.prices.len().to_string()));
-        if view.prices.is_empty() {
-            return;
-        }
-        block
-            .spawn(data_table(
-                PRICES_SEEN_COLUMNS,
-                Some(TableSort {
-                    column: 0,
-                    descending: false,
-                }),
-            ))
-            .with_children(|table| {
-                for row in &view.prices {
-                    spawn_price_seen_row(table, row, icons);
-                }
-            });
-    });
-    if !view.stored.is_empty() {
-        panel.spawn(block()).with_children(|block| {
-            block.spawn(block_header("Stored", view.stored.len().to_string()));
-            block
-                .spawn(data_table(
-                    STOCK_COLUMNS,
-                    Some(TableSort {
-                        column: 0,
-                        descending: false,
-                    }),
-                ))
-                .with_children(|table| spawn_stock_rows(table, &view.stored, icons));
-        });
-    }
-}
-
-/// One Prices seen row. A station with no market shows its stock in a muted
-/// row with dashes for prices.
-fn spawn_price_seen_row(
-    table: &mut ChildSpawnerCommands,
-    row: &PriceSeenRow,
-    icons: &InterfaceIcons,
-) {
-    let cols = PRICES_SEEN_COLUMNS;
-    let mut line = table.spawn(table_row());
-    if row.price.is_none() {
-        line.insert(TableRow { muted: true });
-    }
-    line.with_children(|cells| {
-        spawn_item_cell(cells, &cols[0], &row.name, row.category, icons);
-        cells
-            .spawn(table_cell(&cols[1]))
-            .with_child(cell_text(row.seen.to_string(), CellInkType::Body));
-        let unit = row.price.map_or_else(String::new, |price| {
-            if price.lot > 1 {
-                format!("cr / {}", cr_digits(price.lot.into()))
-            } else {
-                "cr".to_string()
-            }
-        });
-        for (col, cr) in [
-            (&cols[2], row.price.map(|price| price.ask_cr)),
-            (&cols[3], row.price.map(|price| price.bid_cr)),
-        ] {
-            let mut cell = cells.spawn(table_cell(col));
-            match cr {
-                Some(cr) => {
-                    cell.with_child((
-                        value_unit_toned(cr_digits(cr.into()), &unit, UiColorType::TextBody),
-                        CellInkType::Body,
-                    ));
-                }
-                None => {
-                    cell.with_child(cell_text("-", CellInkType::Body));
-                }
-            }
-        }
     });
 }
 

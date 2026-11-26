@@ -5,7 +5,7 @@
 //! The void is `shared/ships_stations_void.rs`'s base cast: SHOP, a living
 //! station the player does not own, where the player's tender docks; HOME, a
 //! station the player owns 4 km off with two workers on its books, a running
-//! line, and a trader and a patrol at work; and the Escort, an owned ship in
+//! slot, and a trader and a patrol at work; and the Escort, an owned ship in
 //! the player's fleet on no roster. Its module doc lists the DISCLOSED
 //! FIXTURE STATE. Nothing streams: the subjects are the Stations pane
 //! (`nova_interface::stations`), the Ships pane (`nova_interface::ships`),
@@ -17,7 +17,7 @@
 //! | - | - | - |
 //! | 1 | `outcome: the stations list pins the docked station and lists the owned stations` | docked at SHOP, the list reads SHOP then HOME, SHOP tagged Docked; SHOP's detail shows Buy station |
 //! | 2 | `outcome: a remote owned station takes a typed transfer and refuses one it cannot pay` | at HOME, a typed 10,000 moves In from the player to HOME; a typed amount past HOME's balance disables Out |
-//! | 3 | `outcome: a remote owned station takes recipe edits` | the Production list switches HOME's line to Docking collar and back to Alloy plate |
+//! | 3 | `outcome: a remote owned station takes recipe edits` | Show in Production opens HOME's slots; slot 1's recipe select switches it to Docking collar and back to Alloy plate |
 //! | 4 | `outcome: an owned escort holds and follows from the Ships pane` | the Escort's Hold puts a `fleet_hold` helm order on it; Follow takes it off |
 //! | 5 | `outcome: an assign puts an owned ship on a roster for its fee` | the Escort's Assign puts it on HOME's Trade run, off the fleet, Repeat off, and HOME pays its fee |
 //! | 6 | `outcome: a bought docked station turns into its books in place` | Buy station on SHOP makes SHOP the player's, and the same row's detail shows Credits with In |
@@ -95,12 +95,13 @@ mod walk {
         nova_interface::{
             deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
             pane::InterfacePaneType,
+            production::prelude::PRODUCTION_RECIPE,
             ships::prelude::{
                 SHIPS_ASSIGN, SHIPS_ASSIGN_PICK, SHIPS_FOLLOW, SHIPS_HOLD, SHIPS_ROW_PREFIX,
             },
             stations::prelude::{
-                STATIONS_CREDITS, STATIONS_DETAIL, STATIONS_IN, STATIONS_MAKE, STATIONS_OUT,
-                STATIONS_ROW_PREFIX,
+                STATIONS_CREDITS, STATIONS_DETAIL, STATIONS_IN, STATIONS_OUT, STATIONS_ROW_PREFIX,
+                STATIONS_SHOW_PRODUCTION,
             },
         },
         nova_world_base::prelude::FLEET_HOLD_KEY,
@@ -125,7 +126,7 @@ mod walk {
     const MOVED_CR: u32 = 10_000;
     /// An amount past HOME's balance after the move, within the player's.
     const PAST_HOME_CR: u32 = 1_000_000;
-    /// The recipe the walk switches the line to and back from.
+    /// The recipe the walk switches HOME's slot to and back from.
     const OTHER_RECIPE: &str = "base/docking_collar";
 
     const DOCKED_UNOWNED_SHOT: &str = "ships-stations-docked-unowned.png";
@@ -245,10 +246,10 @@ mod walk {
         players.iter(world).next().unwrap_or(false)
     }
 
-    /// Whether HOME's line runs `recipe`.
+    /// Whether HOME's first slot runs `recipe`.
     fn home_makes(world: &World, recipe: &str) -> bool {
         home_books(world)
-            .and_then(|books| books.make.as_ref())
+            .and_then(|books| books.slots.first()?.make.as_ref())
             .is_some_and(|make| make.to_string() == recipe)
     }
 
@@ -333,7 +334,7 @@ mod walk {
             "outcome: a remote owned station takes recipe edits",
             serde_json::json!({ "via": OTHER_RECIPE }),
         );
-        info!("ships stations: PASS HOME took two recipe picks");
+        info!("ships stations: PASS HOME's slot took two recipe picks");
     }
 
     /// Claim 4.
@@ -501,8 +502,14 @@ mod walk {
             .add();
         let script = shoot_step(script, "HOME from afar", STATION_REMOTE_SHOT)
             .click_named(
-                "ships stations: open the Production list",
-                STATIONS_MAKE,
+                "ships stations: show HOME in Production",
+                STATIONS_SHOW_PRODUCTION,
+                ui_node_present(PRODUCTION_RECIPE),
+                BEAT_SECS,
+            )
+            .click_named(
+                "ships stations: open the slot's recipe list",
+                PRODUCTION_RECIPE,
                 ui_node_present(option("Docking collar")),
                 BEAT_SECS,
             )
@@ -513,8 +520,8 @@ mod walk {
                 BEAT_SECS,
             )
             .click_named(
-                "ships stations: open the Production list again",
-                STATIONS_MAKE,
+                "ships stations: open the slot's recipe list again",
+                PRODUCTION_RECIPE,
                 ui_node_present(option("Alloy plate")),
                 BEAT_SECS,
             )

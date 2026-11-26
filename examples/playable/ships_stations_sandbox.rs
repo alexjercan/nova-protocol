@@ -6,7 +6,7 @@
 //! lists the DISCLOSED FIXTURE STATE: SHOP, a living station you dock at and
 //! do not own, with three workers on offer, two hulls for sale and the Shop
 //! Guard you hire; HOME, a station you own 4 km off, with a trader and a
-//! patrol on its books and a line making Alloy plate; OUTPOST, a station you
+//! patrol on its books and a slot making Alloy plate; OUTPOST, a station you
 //! own 7 km off, short of its picket's fee; and the Escort, your own ship in
 //! your fleet on no roster.
 //!
@@ -16,8 +16,10 @@
 //!    SHOP's offers muted at its end. Pick a row: its verbs are in the
 //!    detail panel. The Escort: Follow, Hold, Dock at, Assign. The Shop
 //!    Guard: Repeat and Dismiss. HOME's Hauler: Job, Repeat, the Station
-//!    list with Move and Release, and HOME's Trade targets: type a Target or
-//!    Add item, and Next run reads what its next run sells or buys. The Home
+//!    list with Move and Release, and HOME's Trade targets: type a Target,
+//!    remove an item with the mark at its row's end so HOME's traders never
+//!    trade it, or Add item to put one back; Next run reads what its next
+//!    run sells or buys. The Home
 //!    Lighter's Job: Idle sends it home to wait. Patrol stays on though it
 //!    was HOME's only patrol: a patrol flies a loop round its station. Mine
 //!    is off: no rock stands near HOME. Patrol again flies it home first to
@@ -31,8 +33,8 @@
 //! 4. the Stations tab: SHOP leads, Docked, with Buy station and Open in.
 //!    Pick HOME: Credits with an amount, Max, In and Out from anywhere; type
 //!    an amount past HOME's balance and Out turns off with HOME's figure red.
-//!    Production picks its one recipe in place. Show in Ships opens the Ships
-//!    pane with HOME picked;
+//!    Production lists its slots; Show in Production opens them on the
+//!    Production tab. Show in Ships opens the Ships pane with HOME picked;
 //! 5. OUTPOST's balance reads red in the list: it is short of its picket's
 //!    fee. Move credits In to pay it.
 //!
@@ -46,9 +48,11 @@
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk waits for the full cast, checks each pane's rows and shoots
 //! `ships-game.png`, `ships-forhire-game.png`, `stations-owned-game.png`,
-//! `stations-docked-game.png`, `ships-trader-game.png` and
-//! `ships-idle-game.png` with `NOVA_CAPTURE=1`, puts the Home Lighter back
-//! on Patrol and Moves it to OUTPOST, and exits.
+//! `stations-docked-game.png`, `ships-trader-game.png`, the trader's detail
+//! after a Remove in both themes (`ships-trader-removed-<theme>-game.png`)
+//! and `ships-idle-game.png` with `NOVA_CAPTURE=1`, puts Salvaged parts back
+//! with Add item, puts the Home Lighter back on Patrol and Moves it to
+//! OUTPOST, and exits.
 //! `system_ships_stations` walks every verb.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -143,12 +147,17 @@ mod smoke {
             pane::InterfacePaneType,
             ships::prelude::{
                 ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_HIRE, SHIPS_MOVE,
-                SHIPS_ROW_PREFIX, SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX, SHIPS_WORKER_JOB_PREFIX,
+                SHIPS_ROW_PREFIX, SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX,
+                SHIPS_TARGET_REMOVE_PREFIX, SHIPS_WORKER_JOB_PREFIX,
             },
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_CREDITS, STATIONS_ROW_PREFIX,
             },
         },
+    };
+    use nova_ui::{
+        prelude::{Select, SelectChanged},
+        theme::{ActiveUiTheme, SelectedUiTheme},
     };
     use ships_stations_void::{
         body_id, staged, Staging, HOME_AT, HOME_KEEP, HOME_WORKER_IDS, OUTPOST_AT, SALE_HULLS,
@@ -175,6 +184,13 @@ mod smoke {
     const DOCKED_SHOT: &str = "stations-docked-game.png";
     const TRADER_SHOT: &str = "ships-trader-game.png";
     const IDLE_SHOT: &str = "ships-idle-game.png";
+    /// The item the walk takes off HOME's Trade targets and puts back.
+    const REMOVED_ITEM: &str = "SalvagedParts";
+    /// The themes the removed row is shot on, by id and file tag.
+    const THEMES: [(&str, &str); 2] = [
+        (nova_ui::theme::PHOSPHOR_THEME_ID, "phosphor"),
+        (nova_ui::theme::HARDWARE_THEME_ID, "hardware"),
+    ];
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -307,6 +323,134 @@ mod smoke {
         info!("ships_stations_sandbox: PASS the trader's detail lists HOME's targets and Move");
     }
 
+    /// HOME's target list holds [`REMOVED_ITEM`].
+    fn listed(world: &World) -> bool {
+        books(world, HOME_ID)
+            .is_some_and(|books| books.keep.contains_key(&ItemDesignId::from(REMOVED_ITEM)))
+    }
+
+    /// Remove [`REMOVED_ITEM`] from HOME's Trade targets with a click on its
+    /// row's remove mark, shoot the trader's detail without it in both
+    /// themes, then Add item puts it back.
+    fn remove_and_add_back(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let remove = format!("{SHIPS_TARGET_REMOVE_PREFIX}{REMOVED_ITEM}");
+        let mut script = script.click_named(
+            "ships stations sandbox: Remove Salvaged parts from HOME's targets",
+            &remove,
+            when(|world| !listed(world)),
+            BEAT_SECS,
+        );
+        script = script
+            .step("ships stations sandbox: settle Remove")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check the removed row")
+            .on_enter(|world: &mut World| {
+                let targets = rows_named(world, SHIPS_TARGET_PREFIX);
+                assert!(
+                    !targets.iter().any(|target| target == REMOVED_ITEM),
+                    "ships_stations_sandbox: a removed item has no Trade targets row: {targets:?}"
+                );
+                let name = item_name(world, REMOVED_ITEM);
+                assert!(
+                    add_options(world).iter().any(|option| *option == name),
+                    "ships_stations_sandbox: Add item lists the removed item"
+                );
+                info!(
+                    "ships_stations_sandbox: PASS Remove takes Salvaged parts off HOME's \
+                     target list and Add item lists it"
+                );
+            })
+            .until(frames(1))
+            .add();
+        for (theme, tag) in THEMES {
+            let shot = format!("ships-trader-removed-{tag}-game.png");
+            let wait = shot.clone();
+            script = script
+                .step(format!("ships stations sandbox: switch to {tag}"))
+                .on_enter(move |world: &mut World| {
+                    world.resource_mut::<SelectedUiTheme>().0 = theme.to_string();
+                })
+                .until(when(move |world| {
+                    world.resource::<ActiveUiTheme>().id() == theme
+                }))
+                .deadline(BEAT_SECS)
+                .add()
+                .step(format!("ships stations sandbox: settle {tag}"))
+                .until(frames(SETTLE_FRAMES))
+                .add()
+                .step(format!("ships stations sandbox: shoot {shot}"))
+                .on_enter(move |world: &mut World| shoot(world, &shot))
+                .until(shot_written(&wait))
+                .deadline(SHOT_DEADLINE_SECS)
+                .add();
+        }
+        script
+            .step("ships stations sandbox: back to the default theme")
+            .on_enter(|world: &mut World| {
+                *world.resource_mut::<SelectedUiTheme>() = SelectedUiTheme::default();
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: Add Salvaged parts back")
+            .on_enter(|world: &mut World| {
+                let name = item_name(world, REMOVED_ITEM);
+                let chosen = add_options(world)
+                    .iter()
+                    .position(|option| *option == name)
+                    .expect("Add item lists the removed item");
+                let add = ui_entity(world, SHIPS_TARGET_ADD).expect("Add item is up");
+                world.trigger(SelectChanged {
+                    entity: add,
+                    chosen,
+                });
+            })
+            .until(when(listed))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: settle Add item")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check the row is back")
+            .on_enter(|world: &mut World| {
+                let targets = rows_named(world, SHIPS_TARGET_PREFIX);
+                assert!(
+                    targets.iter().any(|target| target == REMOVED_ITEM),
+                    "ships_stations_sandbox: Add item puts the row back: {targets:?}"
+                );
+                info!("ships_stations_sandbox: PASS Add item puts Salvaged parts back on the list");
+            })
+            .until(frames(1))
+            .add()
+    }
+
+    /// The display name of the item `id`.
+    fn item_name(world: &World, id: &str) -> String {
+        world
+            .resource::<GameItems>()
+            .iter()
+            .find(|design| design.id == ItemDesignId::from(id))
+            .map(|design| design.name.clone())
+            .expect("the item is in the catalogue")
+    }
+
+    /// The node named `name`.
+    fn ui_entity(world: &mut World, name: &str) -> Option<Entity> {
+        let mut named = world.query::<(Entity, &Name)>();
+        named
+            .iter(world)
+            .find(|(_, each)| each.as_str() == name)
+            .map(|(entity, _)| entity)
+    }
+
+    /// The options the Add item select lists.
+    fn add_options(world: &mut World) -> Vec<String> {
+        ui_entity(world, SHIPS_TARGET_ADD)
+            .and_then(|add| world.get::<Select>(add))
+            .map(|select| select.options.clone())
+            .unwrap_or_default()
+    }
+
     /// The Home Lighter's run.
     fn lighter_run(world: &World) -> Option<WorkerRunType> {
         let lighter = staged(world, HOME_WORKER_IDS[1])?;
@@ -327,7 +471,7 @@ mod smoke {
 
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
-        AutopilotPlugin::<GameStates>::new()
+        let script = AutopilotPlugin::<GameStates>::new()
             .step("ships stations sandbox: load the void, dock and hire")
             .enter(GameStates::Loading)
             .until(when(cast_stands))
@@ -458,7 +602,8 @@ mod smoke {
             })
             .until(shot_written(TRADER_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
-            .add()
+            .add();
+        remove_and_add_back(script)
             .step("ships stations sandbox: put the Home Lighter on Idle")
             .on_enter(|world: &mut World| {
                 let lighter = staged(world, HOME_WORKER_IDS[1]).expect("the Home Lighter is up");

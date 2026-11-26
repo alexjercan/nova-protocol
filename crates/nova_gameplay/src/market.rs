@@ -204,7 +204,7 @@ pub struct JobOfferRule {
 /// The rules a living station's workers run by (`crate::station_fleet`)
 /// and an owned station's ledger settles by (`nova_world_base`). Every
 /// field is required.
-#[derive(Clone, Copy, Debug, PartialEq, Reflect)]
+#[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct StationEconomyRule {
@@ -236,6 +236,28 @@ pub struct StationEconomyRule {
     /// a thawed trader's stock of it drifts out at this rate
     /// ([`unkept_drift_count`]). Above zero.
     pub unkept_target: u32,
+    /// The price of each production slot an owned station buys past its
+    /// first, in order: the second slot costs the first entry. Its length is
+    /// how many slots a station may buy, so a station runs at most one more
+    /// slot than it lists. Each above zero, none under the one before.
+    pub slot_prices_cr: Vec<u32>,
+}
+
+impl StationEconomyRule {
+    /// The most production slots an owned station runs: its first and every
+    /// slot it may buy.
+    pub fn max_slots(&self) -> usize {
+        1 + self.slot_prices_cr.len()
+    }
+
+    /// The price of the next slot of a station that runs `slots`, or `None`
+    /// once it runs [`Self::max_slots`].
+    pub fn next_slot_price_cr(&self, slots: usize) -> Option<u32> {
+        slots
+            .checked_sub(1)
+            .and_then(|bought| self.slot_prices_cr.get(bought))
+            .copied()
+    }
 }
 
 /// The factor a trader in a cluster of one type deals one category at.
@@ -859,7 +881,7 @@ pub fn price_table_faults(table: &PriceTable) -> Vec<String> {
             scarcity.unkept, scarcity.glut
         ));
     }
-    let stations = table.stations;
+    let stations = &table.stations;
     let share = stations.fee_share_per_run;
     if !(share.is_finite() && share > 0.0 && share <= 1.0) {
         faults.push(format!(
@@ -886,6 +908,19 @@ pub fn price_table_faults(table: &PriceTable) -> Vec<String> {
     }
     if stations.unkept_target == 0 {
         faults.push("the unkept target must be above 0".to_string());
+    }
+    if stations.slot_prices_cr.contains(&0) {
+        faults.push("every production slot price must be above 0 cr".to_string());
+    }
+    if stations
+        .slot_prices_cr
+        .windows(2)
+        .any(|pair| pair[1] < pair[0])
+    {
+        faults.push(format!(
+            "the production slot prices {:?} fall: each slot costs at least the one before",
+            stations.slot_prices_cr
+        ));
     }
     for (index, rule) in table.clusters.iter().enumerate() {
         if table.clusters[..index]
@@ -957,6 +992,7 @@ mod tests {
                 unload_seconds: 60.0,
                 worker_cruise_mps: 100.0,
                 unkept_target: 1_000_000,
+                slot_prices_cr: vec![10_000, 15_000, 25_000],
             },
             clusters: vec![
                 ClusterPriceRule {
@@ -1378,6 +1414,7 @@ mod tests {
         table.stations.unload_seconds = f32::INFINITY;
         table.stations.worker_cruise_mps = 0.0;
         table.stations.unkept_target = 0;
+        table.stations.slot_prices_cr = vec![0, 20_000, 10_000];
         let faults = price_table_faults(&table);
         let expected = [
             "sits under the glut factor",
@@ -1388,6 +1425,8 @@ mod tests {
             "unload time",
             "worker cruise",
             "unkept target",
+            "slot price must be above 0",
+            "slot prices",
         ];
         assert_eq!(faults.len(), expected.len(), "{faults:?}");
         for (fault, words) in faults.iter().zip(expected) {

@@ -22,7 +22,7 @@
 //!   buy leaves it: its books open with its two workers, Repeat on
 //!   (`open_owned_ledgers`). HOME holds [`HOME_CREDITS`] and SHOP
 //!   [`SHOP_CREDITS`];
-//! - once its books are open, HOME's line runs [`HOME_RECIPE`] and keeps
+//! - once its books are open, HOME's first slot runs [`HOME_RECIPE`] and keeps
 //!   [`HOME_KEEP`]: Iron ore over its target, Hull plate under it, Salvaged
 //!   parts on it. The Home Hauler takes a Trade run with Iron ore aboard and
 //!   SHOP takes a civilization's market, so the hauler flies to SHOP to sell;
@@ -126,7 +126,7 @@ const HOME_STOCK: [(&str, u32); 5] = [
     ("HullPlate", 4),
 ];
 
-/// The recipe HOME's line runs.
+/// The recipe HOME's first slot runs.
 pub const HOME_RECIPE: &str = "base/alloy_plate";
 
 /// HOME's keep targets: over, under and on what it holds.
@@ -146,7 +146,7 @@ pub struct Staging {
     pub joined: bool,
     /// HOME is the player's and its books are open.
     pub owned: bool,
-    /// HOME's line, keep targets and worker runs are set.
+    /// HOME's first slot, keep targets and worker runs are set.
     pub booked: bool,
     /// The player docked at SHOP once.
     pub docked: bool,
@@ -495,7 +495,7 @@ fn own_home(world: &mut World) {
     info!("ships stations void: HOME is yours");
 }
 
-/// Once HOME's books are open: its line and keep targets through the
+/// Once HOME's books are open: its first slot and keep targets through the
 /// ledger's own commands, SHOP's market, and the Trade and Patrol runs with
 /// the hauler's cargo.
 fn book_home(world: &mut World) {
@@ -520,6 +520,7 @@ fn book_home(world: &mut World) {
     let home = body_id(HOME_ID);
     world.write_message(StationLedgerCommand::Make {
         station: home.clone(),
+        slot: 0,
         recipe: Some(HOME_RECIPE.into()),
     });
     for (item, count) in HOME_KEEP {

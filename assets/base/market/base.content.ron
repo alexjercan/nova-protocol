@@ -34,6 +34,11 @@
             unload_seconds: 60.0,
             worker_cruise_mps: 100.0,
             unkept_target: 50,
+            slot_prices_cr: [
+                10000,
+                15000,
+                25000,
+            ],
         ),
         clusters: [
             (

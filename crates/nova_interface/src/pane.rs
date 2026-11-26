@@ -1,13 +1,14 @@
 //! The TAB interface: one themed full-screen surface over the frozen world,
 //! with a Map pane, a Ship pane, an Inventory pane, a Jobs pane, a Ships
-//! pane and a Stations pane. The Inventory pane's Craft button opens the
+//! pane, a Stations pane and a Production pane. The Inventory pane's Craft
+//! button opens the
 //! Craft view over it (`crate::craft`).
 //!
 //! TAB opens it from flight (`Unpaused -> Interface`) and closes it again;
 //! in the Ship pane at a refit dock TAB is the catalogue's key instead
 //! ([`InterfaceToggleType`]) and Esc closes the interface.
 //! Keyboard M and gamepad Y step Map -> Ship -> Inventory -> Jobs ->
-//! Ships -> Stations -> Map, and the buttons in the card's title
+//! Ships -> Stations -> Production -> Map, and the buttons in the card's title
 //! row pick a pane. The first open shows Map; after that TAB reopens the
 //! last pane. The `;` command modal opens over the pane without tearing it
 //! down, so closing the modal returns to the same pane with its scene, camera
@@ -47,6 +48,7 @@ use crate::{
         map_chart_button, on_map_chart_button, on_map_reframe_button, spawn_map_panel,
         MapLegendMarker, MapRuntime, MapViewportMarker,
     },
+    production::production_body,
     ship::{
         on_ship_catalogue_button, on_ship_fit_button, on_ship_reset_button, on_ship_viewport_click,
         on_ship_viewport_enter, on_ship_viewport_leave, on_ship_viewport_move, spawn_ship_panel,
@@ -79,17 +81,21 @@ pub enum InterfacePaneType {
     /// The player's stations, from anywhere, and the docked station with its
     /// price.
     Stations,
+    /// Every production slot of every station the player owns, from
+    /// anywhere.
+    Production,
 }
 
 impl InterfacePaneType {
     /// Every pane, in title-row order, with its button label.
-    const ALL: [(Self, &'static str); 6] = [
+    const ALL: [(Self, &'static str); 7] = [
         (Self::Map, "Map"),
         (Self::Ship, "Ship"),
         (Self::Inventory, "Inventory"),
         (Self::Jobs, "Jobs"),
         (Self::Ships, "Ships"),
         (Self::Stations, "Stations"),
+        (Self::Production, "Production"),
     ];
 
     /// The per-pane action context id its verbs are bound under.
@@ -101,11 +107,12 @@ impl InterfacePaneType {
             Self::Jobs => "jobs",
             Self::Ships => "ships",
             Self::Stations => "stations",
+            Self::Production => "production",
         }
     }
 
     /// The pane `interface_next_tab` steps to: Map -> Ship -> Inventory ->
-    /// Jobs -> Ships -> Stations -> Map.
+    /// Jobs -> Ships -> Stations -> Production -> Map.
     fn next(self) -> Self {
         match self {
             Self::Map => Self::Ship,
@@ -113,7 +120,8 @@ impl InterfacePaneType {
             Self::Inventory => Self::Jobs,
             Self::Jobs => Self::Ships,
             Self::Ships => Self::Stations,
-            Self::Stations => Self::Map,
+            Self::Stations => Self::Production,
+            Self::Production => Self::Map,
         }
     }
 }
@@ -1156,6 +1164,7 @@ fn pane_body(body: &mut ChildSpawnerCommands, pane: InterfacePaneType, icons: &I
         InterfacePaneType::Jobs => jobs_body(body),
         InterfacePaneType::Ships => ships_body(body),
         InterfacePaneType::Stations => stations_body(body),
+        InterfacePaneType::Production => production_body(body),
     }
 }
 

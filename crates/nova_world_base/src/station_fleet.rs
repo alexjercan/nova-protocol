@@ -18,7 +18,7 @@
 //!   order at its site.
 //! - [`WorkerRunType::Trade`]: docked home, it unloads what did not sell and
 //!   hands its whole balance to the station, then loads one trip: the
-//!   station's surplus ([`station_surplus`]) that the best market in reach
+//!   station's surplus ([`TradeKeepType::surplus`]) that the best market in reach
 //!   takes ([`trade_load`]). A market is a live, settled, living station
 //!   other than its own that trades, the player does not own, stands within
 //!   [`TRADE_REACH`] of its own and does not turn it away; the best one
@@ -44,7 +44,9 @@
 //!   play it takes a Dock order home.
 //!
 //! A worker of a station the player owns runs on its station's books
-//! ([`StationLedgers`]): its station keeps what its ledger keeps, and each
+//! ([`StationLedgers`]): its station keeps what its ledger keeps, its
+//! traders sell and buy only the items on that list
+//! ([`TradeKeepType::Listed`]), and each
 //! run starts at the gate [`start_run`] keeps, which takes the job fee
 //! ([`job_fee_cr`] of its hull price) from the station's balance. With
 //! Repeat off after a run, or a balance short of the fee, the worker waits
@@ -89,17 +91,17 @@ use bevy::prelude::*;
 use nova_events::prelude::{
     EventKind, GameEvent, GeneratedBodyId, Meters, Meters3, OnDestroyedEvent,
 };
+#[cfg(doc)]
+use nova_gameplay::prelude::StationEconomyRule;
 use nova_gameplay::prelude::{
     apply_visit_trades, job_fee_cr, keep_shortfall, market_demand, station_offers, trade_load,
     DerelictShipMarker, GameItems, GamePriceTable, HireContract, HireContractCommand, ItemDesignId,
     ItemTradeType, LawfulStationMarker, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker,
     PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, ShipCredits, ShipInventory,
     SpaceshipRootMarker, StationAssignment, StationDelivered, StationMarker, StationServiceType,
-    StationServices, TradeIntent, TraderMarket, WorkerRunType, WorkerTradeType, WorkerTraded,
-    WorldClock,
+    StationServices, TradeIntent, TradeKeepType, TraderMarket, WorkerRunType, WorkerTradeType,
+    WorkerTraded, WorldClock,
 };
-#[cfg(doc)]
-use nova_gameplay::prelude::{station_surplus, StationEconomyRule};
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, SpaceshipController,
 };
@@ -447,6 +449,13 @@ pub(crate) fn drive_worker_runs(
         } else {
             station.market.map(|market| market.target.clone())
         };
+        let trade_keep = keep.as_ref().map(|keep| {
+            if station.owned {
+                TradeKeepType::Listed(keep)
+            } else {
+                TradeKeepType::Market(keep)
+            }
+        });
         let state = memory.entry(worker).or_default();
         let markets: Vec<(&GeneratedBodyId, &LiveStation)> = match assignment.run {
             WorkerRunType::Trade => live_stations
@@ -560,7 +569,7 @@ pub(crate) fn drive_worker_runs(
                         table,
                         (&mut holds, &mut balances),
                         (worker, id, &assignment, &mut *state),
-                        (station, keep.as_ref(), gate),
+                        (station, trade_keep, gate),
                         &markets,
                     )
                 } else {
@@ -661,8 +670,7 @@ pub(crate) fn drive_worker_runs(
                         .map_or(LegType::Home, LegType::Market)
                 } else if under_fire || state.retry_at.is_some_and(|retry| now < retry) {
                     LegType::Free
-                } else if keep
-                    .as_ref()
+                } else if trade_keep
                     .and_then(|keep| {
                         plan_trip(
                             &items,
@@ -954,11 +962,7 @@ fn hand_in(
         &StationAssignment,
         &mut WorkerMemory,
     ),
-    (station, keep, gate): (
-        &LiveStation,
-        Option<&BTreeMap<ItemDesignId, u32>>,
-        Option<OwnedGate>,
-    ),
+    (station, keep, gate): (&LiveStation, Option<TradeKeepType<'_>>, Option<OwnedGate>),
     markets: &[(&GeneratedBodyId, &LiveStation)],
 ) -> bool {
     let moved = unload(commands, items, holds, worker, station.entity);
@@ -1136,7 +1140,7 @@ fn plan_trip<'a>(
     items: &GameItems,
     table: &PriceTable,
     holds: &Query<&mut ShipInventory>,
-    (home, keep): (&LiveStation, &BTreeMap<ItemDesignId, u32>),
+    (home, keep): (&LiveStation, TradeKeepType<'_>),
     markets: &[(&'a GeneratedBodyId, &LiveStation)],
     room_g: u32,
 ) -> Option<(&'a GeneratedBodyId, Vec<(ItemDesignId, u32)>)> {
@@ -1436,6 +1440,7 @@ mod tests {
                 unload_seconds: 60.0,
                 worker_cruise_mps: 100.0,
                 unkept_target: 1_000_000,
+                slot_prices_cr: vec![10_000, 15_000, 25_000],
             },
             clusters: Vec::new(),
             roles: Vec::new(),

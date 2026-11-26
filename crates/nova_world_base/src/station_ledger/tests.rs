@@ -20,6 +20,7 @@ fn rule() -> StationEconomyRule {
         unload_seconds: 60.0,
         worker_cruise_mps: 100.0,
         unkept_target: 50,
+        slot_prices_cr: vec![10_000, 15_000, 25_000],
     }
 }
 
@@ -220,7 +221,7 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
         table: &table,
     };
     let mut ledger = StationLedger::open(0.0, BTreeMap::new());
-    ledger.make = Some(rounds_recipe().id);
+    ledger.slots[0].make = Some(rounds_recipe().id);
     let mut station = hold(1_000_000, &[(iron(), 3), (stone(), 3)]);
     let mut credits = 0;
 
@@ -240,7 +241,10 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
     assert_eq!(station.count(&rounds()), 300);
     assert_eq!(station.count(&iron()), 0);
     assert_eq!(credits, 0, "production is free");
-    assert_eq!(ledger.line_seconds, 0.0, "an idle line banks no time");
+    assert_eq!(
+        ledger.slots[0].banked_seconds, 0.0,
+        "an idle slot banks no time"
+    );
 
     station.add(&items, &iron(), 1);
     station.add(&items, &stone(), 1);
@@ -264,8 +268,94 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
     assert_eq!(report.batches, 1);
 }
 
+/// Two slots run their own recipes from one hold, the first slot first in
+/// each step; a slot short of an input banks no time and names the input.
 #[test]
-fn a_live_settle_starts_no_run_and_keeps_a_part_step_for_later() {
+fn every_slot_runs_its_own_recipe_from_the_one_hold_the_first_slot_first() {
+    let items = test_items();
+    let stone_rounds = RecipeDesign {
+        id: RecipeDesignId::from("test/stone_rounds"),
+        inputs: vec![(stone(), 1)],
+        output: (rounds(), 10),
+        duration_secs: 60.0,
+        site: CraftSiteType::Ship,
+    };
+    let recipes = GameRecipes::new([rounds_recipe(), stone_rounds.clone()]);
+    let table = table();
+    let world = SettleWorld {
+        items: &items,
+        recipes: &recipes,
+        table: &table,
+    };
+    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    ledger.slots.push(ProductionSlot::default());
+    ledger.slots[0].make = Some(rounds_recipe().id);
+    ledger.slots[1].make = Some(stone_rounds.id.clone());
+    let mut station = hold(1_000_000, &[(iron(), 1), (stone(), 3)]);
+    let mut credits = 0;
+
+    let report = settle_ledger(
+        &mut ledger,
+        &mut station,
+        &mut credits,
+        180.0,
+        world,
+        SettleModeType::Live,
+    );
+
+    // Slot 1: one 90 s batch at 120 s, then out of iron. Slot 2: a 60 s
+    // batch at 60 s and at 120 s, from the stone slot 1 left it.
+    assert_eq!(report.batches, 3, "one iron batch and two stone batches");
+    assert_eq!(station.count(&iron()), 0);
+    assert_eq!(station.count(&stone()), 0);
+    assert_eq!(station.count(&rounds()), 100 + 2 * 10);
+    assert_eq!(ledger.slots[0].banked_seconds, 0.0, "slot 1 waits on iron");
+    assert_eq!(
+        slot_block(&rounds_recipe(), &station, &items),
+        Some(SlotBlockType::Short { item: iron() }),
+        "slot 1 names the first input it is short of"
+    );
+    assert_eq!(
+        ledger.slot_progress(1, &station, 180.0, &recipes, &items),
+        0.0,
+        "a blocked slot shows no progress"
+    );
+}
+
+/// A ledger opens with one free slot; each bought slot costs the next price
+/// from the player's balance, a short balance buys nothing, and the last
+/// slot is the rule's limit.
+#[test]
+fn a_station_buys_slots_at_rising_prices_up_to_the_limit() {
+    let rule = rule();
+    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    assert_eq!(ledger.slots, vec![ProductionSlot::default()]);
+    assert_eq!(rule.max_slots(), 4);
+
+    let mut balance = 9_999;
+    assert!(buy_slot(&mut ledger, &mut balance, &rule).is_err());
+    assert_eq!(
+        (ledger.slots.len(), balance),
+        (1, 9_999),
+        "short buys nothing"
+    );
+
+    balance = 60_000;
+    assert_eq!(buy_slot(&mut ledger, &mut balance, &rule), Ok(10_000));
+    assert_eq!(buy_slot(&mut ledger, &mut balance, &rule), Ok(15_000));
+    assert_eq!(buy_slot(&mut ledger, &mut balance, &rule), Ok(25_000));
+    assert_eq!(ledger.slots.len(), 4);
+    assert_eq!(balance, 10_000);
+    assert_eq!(rule.next_slot_price_cr(ledger.slots.len()), None);
+    assert!(
+        buy_slot(&mut ledger, &mut balance, &rule).is_err(),
+        "a fifth slot is past the limit"
+    );
+    assert_eq!((ledger.slots.len(), balance), (4, 10_000));
+}
+
+#[test]
+fn a_live_settle_starts_no_run_and_settles_to_the_exact_play_second() {
     let items = test_items();
     let recipes = GameRecipes::default();
     let table = table();
@@ -290,7 +380,121 @@ fn a_live_settle_starts_no_run_and_keeps_a_part_step_for_later() {
 
     assert_eq!(report.runs, 0, "live workers fly their runs for real");
     assert_eq!(credits, 1_000);
-    assert_eq!(ledger.settled_at, 190.0, "three whole steps from 10 s");
+    assert_eq!(ledger.settled_at, 200.0, "no part step waits");
+}
+
+/// One iron ore and one stone ore make 100 PDC rounds in 8 s, the base
+/// recipe's timing.
+fn quick_rounds_recipe() -> RecipeDesign {
+    RecipeDesign {
+        id: RecipeDesignId::from("test/quick_pdc_round"),
+        duration_secs: 8.0,
+        ..rounds_recipe()
+    }
+}
+
+/// A live station's line makes each batch on the frame its duration ends,
+/// one batch at a time, and the Production bar agrees with the hold: no
+/// 60 s settle step lumps several batches into one frame.
+#[test]
+fn a_live_station_makes_each_batch_when_its_duration_ends() {
+    let mut app = ledger_app(0.0);
+    app.insert_resource(GameRecipes::new([quick_rounds_recipe()]));
+    let station = spawn_owned_station(&mut app, station_id(), 0);
+    app.world_mut()
+        .entity_mut(station)
+        .insert(hold(1_000_000, &[(iron(), 10), (stone(), 10)]));
+    app.update();
+    app.world_mut()
+        .resource_mut::<StationLedgers>()
+        .get_mut(&station_id())
+        .expect("the station keeps books")
+        .slots[0]
+        .make = Some(quick_rounds_recipe().id);
+
+    // Quarter-second frames are exact in binary, so each batch end falls on
+    // a frame.
+    for frame in 1..=160_u32 {
+        let now = f64::from(frame) * 0.25;
+        app.world_mut().resource_mut::<WorldClock>().play_seconds = now;
+        app.update();
+        let made = (now / 8.0).floor() as u32;
+        let station_hold = app.world().get::<ShipInventory>(station).unwrap();
+        assert_eq!(
+            (
+                station_hold.count(&iron()),
+                station_hold.count(&stone()),
+                station_hold.count(&rounds())
+            ),
+            (10 - made, 10 - made, 100 * made),
+            "at {now} s the line has made {made} batches"
+        );
+        let progress = books(&app, &station_id()).slot_progress(
+            0,
+            station_hold,
+            now,
+            app.world().resource::<GameRecipes>(),
+            app.world().resource::<GameItems>(),
+        );
+        assert_eq!(
+            f64::from(progress),
+            (now / 8.0).fract(),
+            "at {now} s the bar shows the batch the hold is on"
+        );
+    }
+}
+
+/// A frozen stretch settled in whole steps and a live one settled each
+/// frame make the same batches from the same hold.
+#[test]
+fn a_frozen_and_a_live_stretch_of_equal_length_make_the_same_batches() {
+    let items = test_items();
+    let recipes = GameRecipes::new([quick_rounds_recipe()]);
+    let table = table();
+    let world = SettleWorld {
+        items: &items,
+        recipes: &recipes,
+        table: &table,
+    };
+    let open = || {
+        let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+        ledger.slots[0].make = Some(quick_rounds_recipe().id);
+        (ledger, hold(100_000_000, &[(iron(), 200), (stone(), 200)]))
+    };
+
+    let (mut frozen, mut frozen_hold) = open();
+    let report = settle_ledger(
+        &mut frozen,
+        &mut frozen_hold,
+        &mut 0,
+        660.0,
+        world,
+        SettleModeType::Frozen,
+    );
+    assert_eq!(report.batches, 82, "660 s covers 82 batches of 8 s");
+
+    let (mut live, mut live_hold) = open();
+    let mut batches = 0;
+    for frame in 1..=660 * 60_u32 {
+        batches += settle_ledger(
+            &mut live,
+            &mut live_hold,
+            &mut 0,
+            f64::from(frame) / 60.0,
+            world,
+            SettleModeType::Live,
+        )
+        .batches;
+    }
+
+    assert_eq!(batches, report.batches);
+    assert_eq!(live_hold, frozen_hold);
+    assert!(
+        (live.slots[0].banked_seconds - frozen.slots[0].banked_seconds).abs() < 1e-6,
+        "both bank the same part batch: {} s live, {} s frozen",
+        live.slots[0].banked_seconds,
+        frozen.slots[0].banked_seconds
+    );
 }
 
 #[test]
@@ -370,6 +574,74 @@ fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_marke
     assert_eq!(memory.stock.get(&rations), Some(&10));
 }
 
+/// An item off the station's target list is ignored: a frozen trade run
+/// sells none of it though the market takes it, and buys none of it though
+/// the station holds none.
+#[test]
+fn a_frozen_trade_run_neither_sells_nor_buys_an_item_off_the_list() {
+    let items = test_items();
+    let recipes = GameRecipes::default();
+    let table = table();
+    let world = SettleWorld {
+        items: &items,
+        recipes: &recipes,
+        table: &table,
+    };
+    // The list holds iron at 5 only. The station holds 25 iron and 30
+    // stone; the market keeps both and holds 20 rations.
+    let rations: ItemDesignId = ItemRoleType::Rations.into();
+    let mut ledger = StationLedger::open(0.0, BTreeMap::from([(iron(), 5)]));
+    ledger.markets.insert(
+        market_id(),
+        MarketMemory {
+            market: market(&[(iron(), 10), (stone(), 10), (rations.clone(), 20)]),
+            lawful: true,
+            stock: BTreeMap::from([(rations.clone(), 20)]),
+        },
+    );
+    let run = trade_run(
+        &rule(),
+        Meters3::ZERO,
+        (market_id(), Meters3::new(27_000.0, 0.0, 0.0)),
+        1_000_000,
+    );
+    let mut worker = record(run);
+    worker.repeat = false;
+    ledger.workers.insert(worker_id(0), worker);
+    let mut station = hold(1_000_000, &[(iron(), 25), (stone(), 30)]);
+    let mut credits = 1_000;
+
+    let report = settle_ledger(
+        &mut ledger,
+        &mut station,
+        &mut credits,
+        780.0,
+        world,
+        SettleModeType::Frozen,
+    );
+
+    assert_eq!(report.runs, 1);
+    assert_eq!(
+        station.count(&iron()),
+        5,
+        "iron on the list sells to its target"
+    );
+    assert_eq!(
+        station.count(&stone()),
+        30,
+        "stone off the list never sells"
+    );
+    assert_eq!(
+        station.count(&rations),
+        0,
+        "rations off the list are never bought"
+    );
+    assert_eq!(report.bought_cr, 0);
+    let memory = &ledger.markets[&market_id()];
+    assert_eq!(memory.stock.get(&stone()), None);
+    assert_eq!(memory.stock.get(&rations), Some(&20));
+}
+
 #[test]
 fn a_run_in_flight_at_the_thaw_yields_at_once() {
     let items = test_items();
@@ -432,9 +704,9 @@ fn station_id() -> GeneratedBodyId {
 }
 
 /// A live station the player owns opens its books with its market's target
-/// as KEEP; a transfer moves the player's credits into its balance and
-/// back; KEEP, MAKE and Repeat change its books; a bad command changes
-/// nothing.
+/// and each other item it holds at zero as its target list; a transfer
+/// moves the player's credits into its balance and back; KEEP, Ignore, MAKE
+/// and Repeat change its books; a bad command changes nothing.
 #[test]
 fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere() {
     let mut app = ledger_app(0.0);
@@ -445,7 +717,7 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
             StationMarker,
             StationAdvancement(0.0),
             market(&[(iron(), 7)]),
-            hold(1_000_000, &[]),
+            hold(1_000_000, &[(stone(), 3)]),
             ShipCredits(0),
         ))
         .id();
@@ -464,7 +736,7 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
     let books = app.world().resource::<StationLedgers>().get(&station_id());
     assert_eq!(
         books.map(|ledger| ledger.keep.clone()),
-        Some(BTreeMap::from([(iron(), 7)]))
+        Some(BTreeMap::from([(iron(), 7), (stone(), 0)]))
     );
     assert!(app
         .world_mut()
@@ -490,10 +762,20 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
             item: stone(),
             count: 4,
         },
+        // Zero keeps iron on the list: its traders sell all of it.
         StationLedgerCommand::Keep {
             station: station_id(),
             item: iron(),
             count: 0,
+        },
+        StationLedgerCommand::Keep {
+            station: station_id(),
+            item: rounds(),
+            count: 2,
+        },
+        StationLedgerCommand::Ignore {
+            station: station_id(),
+            item: rounds(),
         },
         // Refused: no such item.
         StationLedgerCommand::Keep {
@@ -503,12 +785,20 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
         },
         StationLedgerCommand::Make {
             station: station_id(),
+            slot: 0,
             recipe: Some(rounds_recipe().id),
         },
-        // Refused: no such recipe; the line keeps its MAKE.
+        // Refused: no such recipe; the slot keeps its recipe.
         StationLedgerCommand::Make {
             station: station_id(),
+            slot: 0,
             recipe: Some(RecipeDesignId::from("test/none")),
+        },
+        // Refused: the station runs one slot.
+        StationLedgerCommand::Make {
+            station: station_id(),
+            slot: 1,
+            recipe: Some(rounds_recipe().id),
         },
         StationLedgerCommand::Repeat {
             station: station_id(),
@@ -528,8 +818,9 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
         .resource::<StationLedgers>()
         .get(&station_id())
         .unwrap();
-    assert_eq!(ledger.keep, BTreeMap::from([(stone(), 4)]));
-    assert_eq!(ledger.make, Some(rounds_recipe().id));
+    assert_eq!(ledger.keep, BTreeMap::from([(iron(), 0), (stone(), 4)]));
+    assert_eq!(ledger.slots.len(), 1);
+    assert_eq!(ledger.slots[0].make, Some(rounds_recipe().id));
     assert!(!ledger.workers[&worker_id(0)].repeat);
 }
 

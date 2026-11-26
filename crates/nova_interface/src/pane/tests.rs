@@ -974,11 +974,15 @@ fn the_stations_tab_shows_docked_or_not_and_a_click_opens_it() {
 }
 
 #[test]
-fn the_next_tab_key_steps_through_every_pane_with_ships_and_stations_after_jobs() {
+fn the_next_tab_key_steps_through_every_pane_with_ships_stations_and_production_after_jobs() {
     assert_eq!(InterfacePaneType::Inventory.next(), InterfacePaneType::Jobs);
     assert_eq!(InterfacePaneType::Jobs.next(), InterfacePaneType::Ships);
     assert_eq!(InterfacePaneType::Ships.next(), InterfacePaneType::Stations);
-    assert_eq!(InterfacePaneType::Stations.next(), InterfacePaneType::Map);
+    assert_eq!(
+        InterfacePaneType::Stations.next(),
+        InterfacePaneType::Production
+    );
+    assert_eq!(InterfacePaneType::Production.next(), InterfacePaneType::Map);
 }
 
 #[test]
@@ -1180,6 +1184,7 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_while_docked() {
             "InterfaceTabJobs",
             "InterfaceTabShips",
             "InterfaceTabStations",
+            "InterfaceTabProduction",
         ] {
             let rect = rect_named(world, name);
             assert!(rect.width() > 0.0, "{name} is shown at {width} px");
@@ -1505,7 +1510,7 @@ fn a_gain_shows_beside_the_balance_moves_nothing_and_ends_with_the_title_row() {
         "the balance keeps its right edge"
     );
     let gain = rect_named(world, INTERFACE_PANE_GAIN);
-    let tabs_end = rect_named(world, "InterfaceTabStations").max.x;
+    let tabs_end = rect_named(world, "InterfaceTabProduction").max.x;
     assert!(
         gain.width() > 0.0 && gain.min.x >= tabs_end && gain.max.x <= balance.min.x,
         "the gain {gain:?} stands between the tabs and the balance {balance:?}"

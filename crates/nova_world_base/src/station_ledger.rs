@@ -5,28 +5,34 @@
 //! [`ShipInventory`] and [`ShipCredits`], frozen inside its record off the
 //! window. Its [`StationLedger`] adds what those do not hold: the workers
 //! it pays ([`WorkerRecord`]: Repeat, the job fee, the run's timetable), its
-//! production line (`make`), its keep targets (`keep`), the markets its traders sold
+//! production slots (`slots`), its target list (`keep`), the markets its traders sold
 //! at and the settle clock. [`StationLedgers`] holds one per owned station,
 //! and a saved world holds them.
 //!
-//! Nothing ticks per frame. [`settle_ledger`] brings a ledger from its
-//! `settled_at` to now in whole steps of
-//! [`StationEconomyRule::settle_step_seconds`], over pure arithmetic keyed
-//! only by the clock:
+//! [`settle_ledger`] brings a ledger from its `settled_at` to now over pure
+//! arithmetic keyed only by the clock: a frozen station in whole steps of
+//! [`StationEconomyRule::settle_step_seconds`], a live one to now itself, so
+//! each batch the player can watch lands when its duration ends. From the
+//! same hold, both make the same batches over the same stretch:
 //!
-//! - Production: the line runs its one recipe (`make`) a batch at a time, from
-//!   the station's own hold, for no fee. While the recipe's inputs are short
-//!   or its output finds no room, the line banks no time.
+//! - Production: each slot runs its own recipe ([`ProductionSlot::make`]) a
+//!   batch at a time, from the station's own hold, for no fee, the first slot
+//!   first in each step. While a slot's recipe inputs are short or its output
+//!   finds no room, that slot banks no time. A ledger opens with one empty
+//!   slot; [`StationLedgerCommand::BuySlot`] buys the next at its price
+//!   ([`StationEconomyRule::next_slot_price_cr`]) up to
+//!   [`StationEconomyRule::max_slots`].
 //! - Runs, only while the station stands frozen ([`SettleModeType::Frozen`]):
 //!   each worker with a timetable starts its run again when Repeat lets it
 //!   and the run has work, paying its job fee from the balance, and the run
 //!   yields when its timetable ends: a miner's load of ore, a trader's sale
 //!   of the surplus at its remembered market and its buy of the KEEP
-//!   shortfall there, a patrol nothing. A live station's workers fly their
+//!   shortfall there, both of the items on the target list only, a patrol
+//!   nothing. A live station's workers fly their
 //!   runs for real (`station_fleet`), which pays the same fee at the same
 //!   gate ([`start_run`]).
 //!
-//! A ledger settles live every step ([`settle_live_ledgers`], production
+//! A ledger settles live every frame ([`settle_live_ledgers`], production
 //! only), when its station thaws ([`settle_thawed_ledgers`], the frozen
 //! stretch with its runs; a run still in flight yields at once), and when a
 //! [`StationLedgerCommand`] reads it. A frozen station's settle writes
@@ -35,7 +41,8 @@
 //! it changes nothing.
 //!
 //! A ledger opens when a station turns owned ([`open_owned_ledgers`]) with
-//! no MAKE recipe and the station's market target as its KEEP targets, and
+//! one empty production slot and a target list of the station's market
+//! targets plus each other item it holds at zero, and
 //! closes when the station is destroyed. The station hands its workers over
 //! as it opens: each worker assigned to it, live or frozen, joins the books
 //! with Repeat on ([`StationLedgers::enlist`]), and a worker the player
@@ -75,7 +82,7 @@ use nova_gameplay::prelude::{
     OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, RecipeDesign,
     RecipeDesignId, ShipCredits, ShipInventory, SpaceshipRootMarker, StationAdvancement,
     StationAssignment, StationEconomyRule, StationMarker, StationWorkerType, TradeIntent,
-    TraderMarket, WorkerRunType, WorldClock,
+    TradeKeepType, TraderMarket, WorkerRunType, WorldClock,
 };
 use nova_scenario::prelude::{ore_for_asteroid_kind, AsteroidKind, AsteroidMarker};
 use nova_ship::prelude::{
@@ -166,54 +173,135 @@ pub struct StationLedger {
     pub settled_at: f64,
     /// The workers the station pays, by worker id.
     pub workers: BTreeMap<GeneratedBodyId, WorkerRecord>,
-    /// The recipe the production line runs; `None` stops the line.
-    pub make: Option<RecipeDesignId>,
-    /// The stock the station keeps of each item: its traders sell what is
-    /// over it and buy what is short of it.
+    /// The production slots, in slot order: the first is free, the rest
+    /// bought ([`StationLedgerCommand::BuySlot`]). Never empty.
+    pub slots: Vec<ProductionSlot>,
+    /// The station's target list: the stock it keeps of each item on it.
+    /// Its traders sell what is over a target and buy what is short of it;
+    /// an item off the list is never sold or bought, and a target of zero
+    /// sells all of it ([`TradeKeepType::Listed`]).
     pub keep: BTreeMap<ItemDesignId, u32>,
-    /// Play seconds the line banked toward its next batch.
-    pub line_seconds: f64,
     /// The markets the station's traders sold at, by market id, as they
     /// last saw them: a frozen trader's run trades here.
     pub markets: BTreeMap<GeneratedBodyId, MarketMemory>,
 }
 
 impl StationLedger {
-    /// A ledger opened at `now` with no worker, no recipe on its line and
-    /// `keep` as its keep targets.
+    /// A ledger opened at `now` with no worker, one empty production slot
+    /// and `keep` as its target list.
     pub fn open(now: f64, keep: BTreeMap<ItemDesignId, u32>) -> Self {
         Self {
             settled_at: now,
             workers: BTreeMap::new(),
-            make: None,
+            slots: vec![ProductionSlot::default()],
             keep,
-            line_seconds: 0.0,
             markets: BTreeMap::new(),
         }
     }
 
-    /// How far the line is through its batch at play second `now`, 0 to 1:
-    /// the banked time plus the time since the last settle, over the
-    /// recipe's duration. 0 while the line runs nothing or the station's
-    /// hold (`hold`) lacks a batch's inputs or its output's room. The
-    /// Stations tab reads it between settles, so its state moves each frame.
-    pub fn line_progress(
+    /// How far slot `slot` is through its batch at play second `now`, 0 to
+    /// 1: the banked time plus the time since the last settle, over the
+    /// recipe's duration. 0 while the slot runs nothing, is not bought, or
+    /// the station's hold (`hold`) lacks a batch's inputs or its output's
+    /// room. The Production tab reads it between settles, so its bars move
+    /// each frame.
+    pub fn slot_progress(
         &self,
+        slot: usize,
         hold: &ShipInventory,
         now: f64,
         recipes: &GameRecipes,
         items: &GameItems,
     ) -> f32 {
-        let Some(recipe) = self.make.as_ref().and_then(|id| recipes.get(id)) else {
+        let Some(slot) = self.slots.get(slot) else {
+            return 0.0;
+        };
+        let Some(recipe) = slot.make.as_ref().and_then(|id| recipes.get(id)) else {
             return 0.0;
         };
         if !batch_fits(recipe, hold, items) {
             return 0.0;
         }
-        let banked = self.line_seconds + (now - self.settled_at).max(0.0);
+        let banked = slot.banked_seconds + (now - self.settled_at).max(0.0);
         let duration = f64::from(recipe.duration_secs).max(f64::EPSILON);
         (banked / duration).fract() as f32
     }
+}
+
+/// One production slot of an owned station: the recipe it runs and the time
+/// it banked toward its next batch.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProductionSlot {
+    /// The recipe the slot runs; `None` leaves it empty.
+    pub make: Option<RecipeDesignId>,
+    /// Play seconds the slot banked toward its next batch.
+    pub banked_seconds: f64,
+}
+
+/// Why a slot's recipe makes no batch from a hold.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SlotBlockType {
+    /// The hold holds fewer of `item` than one batch takes.
+    Short {
+        /// The first input the hold is short of, in recipe order.
+        item: ItemDesignId,
+    },
+    /// The hold has the inputs but no room for the output.
+    Full,
+}
+
+/// What stops `recipe` making a batch from `hold`, or `None` when a batch
+/// fits: the first input the hold is short of, else a full hold.
+pub fn slot_block(
+    recipe: &RecipeDesign,
+    hold: &ShipInventory,
+    items: &GameItems,
+) -> Option<SlotBlockType> {
+    let need = batch_needs(recipe);
+    if let Some((item, _)) = recipe
+        .inputs
+        .iter()
+        .find(|(item, _)| hold.count(item) < need[item])
+    {
+        return Some(SlotBlockType::Short { item: item.clone() });
+    }
+    (!batch_fits(recipe, hold, items)).then_some(SlotBlockType::Full)
+}
+
+/// What one batch of `recipe` takes of each item: an item listed twice
+/// counts both.
+fn batch_needs(recipe: &RecipeDesign) -> BTreeMap<&ItemDesignId, u32> {
+    let mut need: BTreeMap<&ItemDesignId, u32> = BTreeMap::new();
+    for (item, count) in &recipe.inputs {
+        *need.entry(item).or_insert(0) += count;
+    }
+    need
+}
+
+/// Buy `ledger`'s next production slot from the player's `balance` at its
+/// price under `rule`. Returns the price paid; refused, changing nothing,
+/// once the station runs every slot it may or while the balance is short.
+pub fn buy_slot(
+    ledger: &mut StationLedger,
+    balance: &mut u32,
+    rule: &StationEconomyRule,
+) -> Result<u32, String> {
+    let Some(price_cr) = rule.next_slot_price_cr(ledger.slots.len()) else {
+        return Err(format!(
+            "the station runs all {} slots it may",
+            rule.max_slots()
+        ));
+    };
+    if *balance < price_cr {
+        return Err(format!(
+            "{} cr is short of the {price_cr} cr slot price",
+            *balance
+        ));
+    }
+    *balance -= price_cr;
+    ledger.slots.push(ProductionSlot::default());
+    Ok(price_cr)
 }
 
 /// What one worker of an owned station costs and how its run goes while
@@ -328,7 +416,7 @@ pub struct MarketMemory {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettleModeType {
     /// The station is live: its workers fly their runs, so only the line
-    /// runs.
+    /// runs, to the exact play second.
     Live,
     /// The station stands frozen: its workers' runs run by their timetables.
     Frozen,
@@ -348,7 +436,7 @@ pub struct SettleWorld<'a> {
 /// What one settle did.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SettleReport {
-    /// Whole steps settled.
+    /// Whole steps a frozen settle made; a live settle makes none.
     pub steps: u32,
     /// Production batches made.
     pub batches: u32,
@@ -462,14 +550,19 @@ pub fn settle_ledger(
         "station ledger: settling to {now} s, before its settle clock {} s",
         ledger.settled_at
     );
-    let step = f64::from(world.table.stations.settle_step_seconds);
     let mut report = SettleReport::default();
+    if mode == SettleModeType::Live {
+        // The player can watch a live line, so it settles to `now` itself:
+        // each batch lands on the frame its duration ends.
+        produce(ledger, hold, now - ledger.settled_at, world, &mut report);
+        ledger.settled_at = now;
+        return report;
+    }
+    let step = f64::from(world.table.stations.settle_step_seconds);
     while ledger.settled_at + step <= now {
         let at = ledger.settled_at + step;
         produce(ledger, hold, step, world, &mut report);
-        if mode == SettleModeType::Frozen {
-            run_workers(ledger, hold, credits, at, world, &mut report);
-        }
+        run_workers(ledger, hold, credits, at, world, &mut report);
         ledger.settled_at = at;
         report.steps += 1;
     }
@@ -515,8 +608,8 @@ fn yield_in_flight(
     }
 }
 
-/// Run the line for `dt` seconds: bank the time, then make each batch of
-/// the MAKE recipe the banked time covers.
+/// Run every slot for `dt` seconds, the first slot first: each banks the
+/// time, then makes each batch of its recipe the banked time covers.
 fn produce(
     ledger: &mut StationLedger,
     hold: &mut ShipInventory,
@@ -524,23 +617,36 @@ fn produce(
     world: SettleWorld<'_>,
     report: &mut SettleReport,
 ) {
-    let Some(id) = &ledger.make else {
-        ledger.line_seconds = 0.0;
+    for slot in &mut ledger.slots {
+        produce_slot(slot, hold, dt, world, report);
+    }
+}
+
+/// Run one slot for `dt` seconds.
+fn produce_slot(
+    slot: &mut ProductionSlot,
+    hold: &mut ShipInventory,
+    dt: f64,
+    world: SettleWorld<'_>,
+    report: &mut SettleReport,
+) {
+    let Some(id) = &slot.make else {
+        slot.banked_seconds = 0.0;
         return;
     };
     let recipe = world.recipes.design(id);
     let duration = f64::from(recipe.duration_secs);
-    ledger.line_seconds += dt;
+    slot.banked_seconds += dt;
     loop {
         if !batch_fits(recipe, hold, world.items) {
-            // Nothing to run: the line banks no time while it waits.
-            ledger.line_seconds = 0.0;
+            // Nothing to run: the slot banks no time while it waits.
+            slot.banked_seconds = 0.0;
             return;
         }
-        if ledger.line_seconds < duration {
+        if slot.banked_seconds < duration {
             return;
         }
-        ledger.line_seconds -= duration;
+        slot.banked_seconds -= duration;
         for (item, count) in &recipe.inputs {
             hold.remove(item, *count);
         }
@@ -552,10 +658,7 @@ fn produce(
 /// Whether `hold` covers one batch of `recipe` and has room for its output
 /// once the inputs leave.
 fn batch_fits(recipe: &RecipeDesign, hold: &ShipInventory, items: &GameItems) -> bool {
-    let mut need: BTreeMap<&ItemDesignId, u32> = BTreeMap::new();
-    for (item, count) in &recipe.inputs {
-        *need.entry(item).or_insert(0) += count;
-    }
+    let need = batch_needs(recipe);
     if need.iter().any(|(item, count)| hold.count(item) < *count) {
         return false;
     }
@@ -628,7 +731,7 @@ fn has_work(
             let sells = !trade_load(
                 world.items,
                 world.table,
-                (hold, keep),
+                (hold, TradeKeepType::Listed(keep)),
                 (&stock, &memory.market),
                 *room_g,
             )
@@ -681,10 +784,11 @@ fn market_hold(items: &GameItems, memory: &MarketMemory) -> ShipInventory {
     )
 }
 
-/// A frozen trade trip at `memory`: sell the station's surplus the market
-/// takes, up to `room_g`, the price into the balance; then buy the KEEP
-/// shortfall the market holds, up to `room_g` and the station's room, at
-/// its ask from the balance. The market's stock changes with both.
+/// A frozen trade trip at `memory`: sell the station's surplus of the items
+/// on its list (`keep`) the market takes, up to `room_g`, the price into the
+/// balance; then buy the KEEP shortfall the market holds, up to `room_g` and
+/// the station's room, at its ask from the balance. The market's stock
+/// changes with both; an item off the list is neither sold nor bought.
 fn trade_frozen(
     keep: &BTreeMap<ItemDesignId, u32>,
     memory: &mut MarketMemory,
@@ -700,7 +804,7 @@ fn trade_frozen(
     let load = trade_load(
         items,
         world.table,
-        (hold, keep),
+        (hold, TradeKeepType::Listed(keep)),
         (&stock, &memory.market),
         room_g,
     );
@@ -794,7 +898,8 @@ pub enum StationLedgerCommand {
         /// Repeat on.
         on: bool,
     },
-    /// Keep `count` of `item`; zero keeps none.
+    /// Put `item` on the station's target list at `count`, or set its
+    /// target there; zero keeps none and sells all of it.
     Keep {
         /// The station.
         station: GeneratedBodyId,
@@ -803,13 +908,32 @@ pub enum StationLedgerCommand {
         /// The stock to keep.
         count: u32,
     },
-    /// Run `recipe` on the production line; `None` stops it.
+    /// Take `item` off the station's target list: its traders never sell or
+    /// buy it. An item off the list stays off.
+    Ignore {
+        /// The station.
+        station: GeneratedBodyId,
+        /// The item.
+        item: ItemDesignId,
+    },
+    /// Run `recipe` in production slot `slot`; `None` stops it. A new
+    /// recipe starts its batch afresh.
     Make {
         /// The station.
         station: GeneratedBodyId,
+        /// A slot the station runs, from 0.
+        slot: usize,
         /// A known recipe the station runs: a station recipe needs the
         /// station's advancement.
         recipe: Option<RecipeDesignId>,
+    },
+    /// Buy the station's next production slot, empty, at its price
+    /// ([`StationEconomyRule::next_slot_price_cr`]) from the player ship's
+    /// balance. Works from anywhere; refused once the station runs
+    /// [`StationEconomyRule::max_slots`] or while the balance is short.
+    BuySlot {
+        /// The station.
+        station: GeneratedBodyId,
     },
     /// Settle the books and change nothing: the Ships and Stations tabs read a
     /// station this way when it opens or picks it.
@@ -881,7 +1005,9 @@ impl StationLedgerCommand {
             Self::Transfer { station, .. }
             | Self::Repeat { station, .. }
             | Self::Keep { station, .. }
+            | Self::Ignore { station, .. }
             | Self::Make { station, .. }
+            | Self::BuySlot { station }
             | Self::Settle { station }
             | Self::Assign { station, .. }
             | Self::Job { station, .. }
@@ -946,9 +1072,9 @@ type OwnedStations<'w, 's> = Query<
 >;
 
 /// Open a ledger for each station that turned owned and has none: no MAKE
-/// recipe, its market's target as its KEEP targets, and its workers handed
-/// over. Every live or frozen ship assigned to the station joins the books
-/// with Repeat on. A fleet escort the player hired from it ends its hire
+/// recipe, its market's targets plus each other item it holds at zero as
+/// its target list, and its workers handed over. Every live or frozen ship
+/// assigned to the station joins the books with Repeat on. A fleet escort the player hired from it ends its hire
 /// and stays in the fleet as the player's own ship, off the station's
 /// roster. A station whose books are open already, as a fixture opens
 /// them, hands nothing over again.
@@ -966,7 +1092,7 @@ pub(crate) fn open_owned_ledgers(
     clock: Res<WorldClock>,
     mut ledgers: ResMut<StationLedgers>,
     stations: Query<
-        (&GeneratedBodyId, Option<&TraderMarket>),
+        (&GeneratedBodyId, Option<&TraderMarket>, &ShipInventory),
         (Added<OwnedStationMarker>, With<StationMarker>),
     >,
     workers: Query<
@@ -980,10 +1106,16 @@ pub(crate) fn open_owned_ledgers(
     >,
     frozen: Option<Res<FrozenSectors>>,
 ) {
-    for (id, market) in &stations {
-        let keep = market
+    for (id, market, hold) in &stations {
+        // The list starts as what the station traded by: its market's
+        // targets, and each other item it holds at zero, so the buy changes
+        // no trade.
+        let mut keep = market
             .map(|market| market.target.clone())
             .unwrap_or_default();
+        for (item, _) in hold.stacks() {
+            keep.entry(item.clone()).or_insert(0);
+        }
         if !ledgers.open(id.clone(), StationLedger::open(clock.play_seconds, keep)) {
             continue;
         }
@@ -1110,7 +1242,9 @@ pub(crate) fn settle_thawed_ledgers(
     }
 }
 
-/// Settle the line of each live owned station a whole step is due for.
+/// Settle the line of each live owned station to this frame. The hold reads
+/// as changed only on a frame that made a batch, so its readers
+/// (`chart_docked_station`) do not redo their work every frame.
 pub(crate) fn settle_live_ledgers(
     clock: Res<WorldClock>,
     items: Res<GameItems>,
@@ -1122,7 +1256,6 @@ pub(crate) fn settle_live_ledgers(
     if ledgers.is_empty() {
         return;
     }
-    let step = f64::from(table.0.stations.settle_step_seconds);
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
@@ -1132,17 +1265,18 @@ pub(crate) fn settle_live_ledgers(
         let Some(ledger) = ledgers.get_mut(id) else {
             continue;
         };
-        if clock.play_seconds - ledger.settled_at < step {
-            continue;
-        }
-        settle_ledger(
+        // A live settle runs no worker, so it never touches the balance.
+        let report = settle_ledger(
             ledger,
-            &mut hold,
-            &mut credits.0,
+            hold.bypass_change_detection(),
+            &mut credits.bypass_change_detection().0,
             clock.play_seconds,
             world,
             SettleModeType::Live,
         );
+        if report.batches > 0 {
+            hold.set_changed();
+        }
     }
 }
 
@@ -1226,24 +1360,50 @@ pub(crate) fn apply_station_ledger_commands(
             StationLedgerCommand::Keep { item, count, .. } => {
                 if items.get(item).is_none() {
                     warn!("station ledger: {command:?} refused: no item '{item}'");
-                } else if *count == 0 {
-                    ledger.keep.remove(item);
                 } else {
                     ledger.keep.insert(item.clone(), *count);
                 }
             }
-            StationLedgerCommand::Make { recipe: wanted, .. } => match wanted
-                .as_ref()
-                .and_then(|id| make_fault(recipes, id, advancement))
-            {
-                Some(fault) => warn!("station ledger: {command:?} refused: {fault}"),
-                None => {
-                    if ledger.make != *wanted {
-                        ledger.make.clone_from(wanted);
-                        ledger.line_seconds = 0.0;
+            StationLedgerCommand::Ignore { item, .. } => {
+                ledger.keep.remove(item);
+            }
+            StationLedgerCommand::Make {
+                slot,
+                recipe: wanted,
+                ..
+            } => {
+                let fault = wanted
+                    .as_ref()
+                    .and_then(|id| make_fault(recipes, id, advancement));
+                match (ledger.slots.get_mut(*slot), fault) {
+                    (None, _) => warn!(
+                        "station ledger: {command:?} refused: '{id}' runs {} slots",
+                        ledger.slots.len()
+                    ),
+                    (Some(_), Some(fault)) => {
+                        warn!("station ledger: {command:?} refused: {fault}")
+                    }
+                    (Some(each), None) => {
+                        if each.make != *wanted {
+                            each.make.clone_from(wanted);
+                            each.banked_seconds = 0.0;
+                        }
                     }
                 }
-            },
+            }
+            StationLedgerCommand::BuySlot { .. } => {
+                let Ok(mut own) = player.single_mut() else {
+                    warn!("station ledger: {command:?} refused: no player ship");
+                    continue;
+                };
+                match buy_slot(ledger, &mut own.0, &table.0.stations) {
+                    Ok(price_cr) => info!(
+                        "station ledger: '{id}' bought slot {} for {price_cr} cr",
+                        ledger.slots.len()
+                    ),
+                    Err(reason) => warn!("station ledger: {command:?} refused: {reason}"),
+                }
+            }
             StationLedgerCommand::Settle { .. } => {}
             StationLedgerCommand::Assign { ship, run, .. } => {
                 let Some((worker, fee_cr)) = fleet.assignable(*ship, &items, &table.0) else {

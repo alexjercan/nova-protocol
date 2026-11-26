@@ -1,0 +1,493 @@
+//! production_sandbox: the Production pane by hand, docked at a station you
+//! do not own, with two stations you own and four production slots between
+//! them.
+//!
+//! The void is `shared/ships_stations_void.rs`'s full cast, whose module doc
+//! lists the DISCLOSED FIXTURE STATE, with this example's slots on top:
+//!
+//! - HOME, a station you own 4 km off, buys two slots past its first from
+//!   your balance at the price table's first two prices: slot 1 makes Alloy
+//!   plate, slot 2 Torpedo (its hold has no Actuator pack, so it is
+//!   Blocked), slot 3 is empty;
+//! - OUTPOST, a station you own 7 km off, takes [`OUTPOST_IRON`] Iron ore
+//!   into its hold and its one slot makes Rail slug.
+//!
+//! What to try:
+//!
+//! 1. `Tab`, then the Production tab: one row per slot, station then slot.
+//!    A Running slot fills its bar and counts down; Torpedo is Blocked with
+//!    Actuator pack in red; slot 3 reads Empty and Idle;
+//! 2. the Station select and the State filter narrow the rows; the columns
+//!    stay;
+//! 3. pick a row: the detail's recipe select and Stop sit above the slot's
+//!    recipe card, which counts what HOME holds against what a batch needs.
+//!    Pick a recipe for the empty slot; Stop empties a slot again;
+//! 4. Open in: Stations opens HOME on the Stations tab, whose Production
+//!    block lists the slots, Show in Production comes back with HOME's
+//!    slots only, and Buy slot buys slot 4 of 4.
+//!
+//! ```text
+//! nix develop --command cargo run --example production_sandbox --features debug
+//! ```
+//!
+//! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
+//! walk waits for the slots, checks the rows, the filters and a recipe pick
+//! on the empty slot, buys HOME's fourth slot from the Stations tab, and
+//! shoots `production-game.png` and, in the Hardware theme,
+//! `production-game-hardware.png` with `NOVA_CAPTURE=1`, and exits.
+
+#[expect(dead_code, reason = "this example flies the tender and moors no spar")]
+#[path = "shared/docking_pair.rs"]
+mod docking_pair;
+#[path = "../screenshots/shared/kit.rs"]
+mod kit;
+#[path = "shared/open_world_stage.rs"]
+mod open_world_stage;
+#[path = "shared/ships_stations_void.rs"]
+mod ships_stations_void;
+#[path = "shared/station_void.rs"]
+mod station_void;
+
+use bevy::prelude::*;
+use clap::Parser;
+use nova_protocol::prelude::*;
+use ships_stations_void::{body_id, books, staged, Staging, HOME_ID, OUTPOST_ID};
+
+#[derive(Parser)]
+#[command(name = "production_sandbox")]
+#[command(version = "1.0.0")]
+#[command(
+    about = "The Production pane by hand: two owned stations and four production slots",
+    long_about = None
+)]
+struct Cli;
+
+/// The recipe HOME's second slot runs: its hold has no Actuator pack.
+const HOME_BLOCKED_RECIPE: &str = "base/torpedo";
+/// The recipe OUTPOST's slot runs.
+const OUTPOST_RECIPE: &str = "base/rail_slug";
+/// The Iron ore OUTPOST takes into its hold for its Rail slug.
+const OUTPOST_IRON: u32 = 20;
+/// The slots HOME runs once staged.
+const HOME_SLOTS: usize = 3;
+
+/// The slot staging's progress.
+#[derive(Resource, Default, Debug)]
+struct SlotStaging {
+    /// HOME's two slots are asked for.
+    bought: bool,
+    /// The recipes and OUTPOST's iron are set.
+    set: bool,
+}
+
+fn main() -> bevy::app::AppExit {
+    let _ = Cli::parse();
+    let mut app = AppBuilder::new()
+        .with_game_plugins(ships_stations_void::full_plugin)
+        .build();
+    app.init_resource::<SlotStaging>();
+    app.add_systems(
+        Update,
+        stage_the_slots.run_if(in_state(GameStates::Playing)),
+    );
+    if std::env::var_os("NOVA_AUTOPILOT").is_none() {
+        app.add_plugins(
+            nova_protocol::nova_debug::diagnostics::DiagnosticsHintPlugin::new(
+                "Tab, then Production: every slot of HOME and OUTPOST.",
+            ),
+        );
+    } else {
+        app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
+            bevy::ecs::error::panic,
+        ));
+        app.add_systems(
+            Startup,
+            nova_protocol::nova_debug::harness::force_capture_resolution,
+        );
+    }
+    app.add_plugins(smoke::script());
+    app.run()
+}
+
+/// Once the void's books are set: buy HOME two slots, then set the slots'
+/// recipes and give OUTPOST its iron.
+fn stage_the_slots(world: &mut World) {
+    let booked = world
+        .get_resource::<Staging>()
+        .is_some_and(|staging| staging.booked);
+    if !booked || books(world, OUTPOST_ID).is_none() {
+        return;
+    }
+    if !world.resource::<SlotStaging>().bought {
+        world.resource_mut::<SlotStaging>().bought = true;
+        for _ in 1..HOME_SLOTS {
+            world.write_message(StationLedgerCommand::BuySlot {
+                station: body_id(HOME_ID),
+            });
+        }
+        return;
+    }
+    if world.resource::<SlotStaging>().set
+        || books(world, HOME_ID).is_none_or(|books| books.slots.len() != HOME_SLOTS)
+    {
+        return;
+    }
+    world.resource_mut::<SlotStaging>().set = true;
+    world.write_message(StationLedgerCommand::Make {
+        station: body_id(HOME_ID),
+        slot: 1,
+        recipe: Some(HOME_BLOCKED_RECIPE.into()),
+    });
+    world.write_message(StationLedgerCommand::Make {
+        station: body_id(OUTPOST_ID),
+        slot: 0,
+        recipe: Some(OUTPOST_RECIPE.into()),
+    });
+    let items = world.resource::<GameItems>().clone();
+    if let Some(outpost) = staged(world, OUTPOST_ID) {
+        if let Some(mut hold) = world.get_mut::<ShipInventory>(outpost) {
+            hold.add(&items, &ItemRoleType::IronOre.into(), OUTPOST_IRON);
+        }
+    }
+}
+
+mod smoke {
+    use std::sync::Arc;
+
+    use nova_protocol::{
+        nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
+        nova_interface::{
+            pane::InterfacePaneType,
+            production::prelude::{
+                ProductionRuntime, SlotKey, PRODUCTION_RECIPE, PRODUCTION_ROW_PREFIX,
+                PRODUCTION_STATE_PREFIX, PRODUCTION_STOP,
+            },
+            stations::prelude::{
+                StationPickType, StationsRuntime, STATIONS_BUY_SLOT, STATIONS_SHOW_PRODUCTION,
+            },
+        },
+    };
+    use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID};
+
+    use super::*;
+
+    /// Seconds the walk gives the void to load, land, dock and hire.
+    const LOAD_SECS: f32 = 240.0;
+    /// Seconds one UI beat gets.
+    const BEAT_SECS: f32 = 120.0;
+    /// Frames a pane gets to settle before its check and its shot.
+    const SETTLE_FRAMES: u32 = 20;
+    /// Frames a theme switch gets to repaint.
+    const THEME_FRAMES: u32 = 30;
+    /// The recipe the walk picks for HOME's empty slot.
+    const PICKED_RECIPE: &str = "base/docking_collar";
+    /// The frames the walk shoots.
+    const PHOSPHOR_SHOT: &str = "production-game.png";
+    const HARDWARE_SHOT: &str = "production-game-hardware.png";
+
+    fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
+        Arc::new(check)
+    }
+
+    /// The slots are staged and the full cast stands.
+    fn slots_stand(world: &World) -> bool {
+        let staged_up = world
+            .get_resource::<Staging>()
+            .is_some_and(|staging| staging.docked && staging.hired);
+        let home_set = books(world, HOME_ID).is_some_and(|books| {
+            books.slots.len() == HOME_SLOTS
+                && books.slots[1].make.as_ref().map(ToString::to_string)
+                    == Some(HOME_BLOCKED_RECIPE.to_string())
+        });
+        let outpost_set = books(world, OUTPOST_ID).is_some_and(|books| {
+            books.slots[0].make.as_ref().map(ToString::to_string)
+                == Some(OUTPOST_RECIPE.to_string())
+        });
+        staged_up && home_set && outpost_set
+    }
+
+    /// The names of every node named with `prefix`, in tree order from each
+    /// UI root.
+    fn rows_named(world: &mut World, prefix: &str) -> Vec<String> {
+        let mut roots = world.query_filtered::<Entity, (With<Node>, Without<ChildOf>)>();
+        let mut stack: Vec<Entity> = roots.iter(world).collect();
+        stack.reverse();
+        let mut out = Vec::new();
+        while let Some(entity) = stack.pop() {
+            if let Some(row) = world
+                .get::<Name>(entity)
+                .and_then(|name| name.as_str().strip_prefix(prefix))
+            {
+                out.push(row.to_string());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        out
+    }
+
+    /// The texts of every span under the node named `name`, in tree order.
+    fn texts_under(world: &mut World, name: &str) -> Vec<String> {
+        let mut named = world.query::<(Entity, &Name)>();
+        let Some(root) = named
+            .iter(world)
+            .find(|(_, each)| each.as_str() == name)
+            .map(|(entity, _)| entity)
+        else {
+            return Vec::new();
+        };
+        let mut stack = vec![root];
+        let mut out = Vec::new();
+        while let Some(entity) = stack.pop() {
+            if let Some(text) = world.get::<Text>(entity) {
+                out.push(text.0.clone());
+            }
+            if let Some(span) = world.get::<TextSpan>(entity) {
+                out.push(span.0.clone());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        out
+    }
+
+    /// The button named `name` is up and live.
+    fn live(world: &mut World, name: &str) -> bool {
+        let mut buttons = world.query::<(&Name, Has<bevy::ui::InteractionDisabled>)>();
+        buttons
+            .iter(world)
+            .any(|(each, disabled)| each.as_str() == name && !disabled)
+    }
+
+    /// The rows read HOME's three slots then OUTPOST's one, Torpedo
+    /// Blocked on Actuator pack and slot 3 Empty and Idle.
+    fn assert_the_rows(world: &mut World) {
+        let rows = rows_named(world, PRODUCTION_ROW_PREFIX);
+        assert_eq!(
+            rows,
+            ["HOME-1", "HOME-2", "HOME-3", "OUTPOST-1"],
+            "production_sandbox: one row per slot, station then slot"
+        );
+        let torpedo = texts_under(world, &format!("{PRODUCTION_ROW_PREFIX}HOME-2"));
+        for word in ["Torpedo", "Blocked", "Actuator pack"] {
+            assert!(
+                torpedo.iter().any(|text| text == word),
+                "production_sandbox: HOME slot 2 reads {word}: {torpedo:?}"
+            );
+        }
+        let empty = texts_under(world, &format!("{PRODUCTION_ROW_PREFIX}HOME-3"));
+        for word in ["Empty", "Idle"] {
+            assert!(
+                empty.iter().any(|text| text == word),
+                "production_sandbox: HOME slot 3 reads {word}: {empty:?}"
+            );
+        }
+        let rail = texts_under(world, &format!("{PRODUCTION_ROW_PREFIX}OUTPOST-1"));
+        assert!(
+            rail.iter().any(|text| text == "Running"),
+            "production_sandbox: OUTPOST's Rail slug runs: {rail:?}"
+        );
+        info!("production_sandbox: PASS one row per slot with its state and missing input");
+    }
+
+    /// The detail of the picked Torpedo slot: Stop is live, the card
+    /// counts what HOME holds.
+    fn assert_the_detail(world: &mut World) {
+        assert!(
+            live(world, PRODUCTION_STOP),
+            "production_sandbox: Stop is live on a slot that runs a recipe"
+        );
+        let detail = texts_under(
+            world,
+            nova_protocol::nova_interface::production::prelude::PRODUCTION_DETAIL,
+        );
+        for word in ["Torpedo", "Actuator pack", "Makes"] {
+            assert!(
+                detail.iter().any(|text| text == word),
+                "production_sandbox: the detail reads {word}: {detail:?}"
+            );
+        }
+        info!("production_sandbox: PASS the detail holds the select, Stop and the recipe card");
+    }
+
+    /// The name of a select's list row for `option`.
+    fn option(option: &str) -> String {
+        format!("Select Option {option}")
+    }
+
+    /// HOME's slot `slot` runs `recipe`.
+    fn home_slot_makes(world: &World, slot: usize, recipe: &str) -> bool {
+        books(world, HOME_ID)
+            .and_then(|books| books.slots.get(slot)?.make.as_ref())
+            .is_some_and(|make| make.to_string() == recipe)
+    }
+
+    /// Pick `slot` of `station` on the Production pane.
+    fn pick(world: &mut World, station: &str, slot: usize) {
+        let mut runtime = world.resource_mut::<ProductionRuntime>();
+        runtime.show(None);
+        runtime.picked = Some(SlotKey {
+            station: body_id(station),
+            slot,
+        });
+        station_void::open_pane(world, InterfacePaneType::Production);
+    }
+
+    /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
+    pub(super) fn script() -> AutopilotPlugin<GameStates> {
+        AutopilotPlugin::<GameStates>::new()
+            .step("production sandbox: load the void, dock and stage the slots")
+            .enter(GameStates::Loading)
+            .until(when(slots_stand))
+            .diagnose(|world| {
+                format!(
+                    "{:?}, {:?}, HOME slots {:?}",
+                    world.get_resource::<Staging>(),
+                    world.get_resource::<SlotStaging>(),
+                    books(world, HOME_ID).map(|books| books.slots.clone())
+                )
+            })
+            .deadline(LOAD_SECS)
+            .add()
+            .step("production sandbox: open the Production tab on HOME's slot 3")
+            .on_enter(|world: &mut World| pick(world, HOME_ID, 2))
+            .until(ui_node_present(PRODUCTION_RECIPE))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "production sandbox: open the empty slot's recipe list",
+                PRODUCTION_RECIPE,
+                ui_node_present(option("Docking collar")),
+                BEAT_SECS,
+            )
+            .click_named(
+                "production sandbox: run Docking collar in slot 3",
+                &option("Docking collar"),
+                when(|world| home_slot_makes(world, 2, PICKED_RECIPE)),
+                BEAT_SECS,
+            )
+            .click_named(
+                "production sandbox: Stop slot 3",
+                PRODUCTION_STOP,
+                when(|world| {
+                    books(world, HOME_ID).is_some_and(|books| books.slots[2].make.is_none())
+                }),
+                BEAT_SECS,
+            )
+            .step("production sandbox: the pick and Stop landed")
+            .on_enter(|_: &mut World| {
+                info!("production_sandbox: PASS a recipe pick fills the empty slot and Stop empties it");
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "production sandbox: filter Blocked",
+                &format!("{PRODUCTION_STATE_PREFIX}Blocked"),
+                when(|world| {
+                    world
+                        .get_resource::<ProductionRuntime>()
+                        .is_some_and(|runtime| runtime.picked.as_ref().is_some_and(|key| key.slot == 1))
+                }),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle Blocked")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check Blocked")
+            .on_enter(|world: &mut World| {
+                let rows = rows_named(world, PRODUCTION_ROW_PREFIX);
+                assert_eq!(
+                    rows,
+                    ["HOME-2"],
+                    "production_sandbox: Blocked shows the Torpedo slot only"
+                );
+                info!("production_sandbox: PASS the State filter changes the rows");
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "production sandbox: filter All",
+                &format!("{PRODUCTION_STATE_PREFIX}All"),
+                when(|world| {
+                    world
+                        .get_resource::<ProductionRuntime>()
+                        .is_some_and(|runtime| runtime.picked.is_some())
+                }),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle All")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check the rows and the detail, and shoot")
+            .on_enter(|world: &mut World| {
+                assert_the_rows(world);
+                assert_the_detail(world);
+                shoot(world, PHOSPHOR_SHOT);
+            })
+            .until(shot_written(PHOSPHOR_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("production sandbox: switch to the Hardware theme")
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<SelectedUiTheme>().0 = HARDWARE_THEME_ID.to_string();
+            })
+            .until(frames(THEME_FRAMES))
+            .add()
+            .step("production sandbox: shoot Hardware")
+            .on_enter(|world: &mut World| shoot(world, HARDWARE_SHOT))
+            .until(shot_written(HARDWARE_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("production sandbox: open HOME on the Stations tab")
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<StationsRuntime>().picked =
+                    Some(StationPickType::Owned(body_id(HOME_ID)));
+                station_void::open_pane(world, InterfacePaneType::Stations);
+            })
+            .until(ui_node_present(STATIONS_BUY_SLOT))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "production sandbox: buy HOME's fourth slot",
+                STATIONS_BUY_SLOT,
+                when(|world| books(world, HOME_ID).is_some_and(|books| books.slots.len() == 4)),
+                BEAT_SECS,
+            )
+            .step("production sandbox: Buy slot hides at the limit")
+            .until(when(|world| {
+                world
+                    .try_query::<&Name>()
+                    .is_some_and(|mut names| {
+                        !names.iter(world).any(|name| name.as_str() == STATIONS_BUY_SLOT)
+                    })
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "production sandbox: show HOME in Production",
+                STATIONS_SHOW_PRODUCTION,
+                ui_node_present(format!("{PRODUCTION_ROW_PREFIX}HOME-4")),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle HOME's slots")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check HOME's slots")
+            .on_enter(|world: &mut World| {
+                let rows = rows_named(world, PRODUCTION_ROW_PREFIX);
+                assert_eq!(
+                    rows,
+                    ["HOME-1", "HOME-2", "HOME-3", "HOME-4"],
+                    "production_sandbox: Show in Production lists HOME's four slots only"
+                );
+                info!(
+                    "production_sandbox: PASS Buy slot buys slot 4 of 4 and Show in Production \
+                     lists HOME's slots"
+                );
+            })
+            .until(frames(1))
+            .add()
+    }
+}

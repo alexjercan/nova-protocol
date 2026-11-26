@@ -65,6 +65,9 @@ const WORKER_CRUISE_MPS: f32 = 100.0;
 /// [`GLUT_SHARE`] times it, so a trade run of ore no market keeps is
 /// bounded like any other.
 const UNKEPT_TARGET: u32 = 50;
+/// The price of each production slot an owned station buys past its first:
+/// slots two, three and four.
+const SLOT_PRICES_CR: [u32; 3] = [10_000, 15_000, 25_000];
 
 /// Raw material in an asteroid-rich cluster: ore is everywhere.
 const ASTEROID_RICH_RAW: f32 = 0.6;
@@ -118,6 +121,7 @@ pub(crate) fn price_table() -> PriceTable {
             unload_seconds: UNLOAD_SECONDS,
             worker_cruise_mps: WORKER_CRUISE_MPS,
             unkept_target: UNKEPT_TARGET,
+            slot_prices_cr: SLOT_PRICES_CR.to_vec(),
         },
         clusters: vec![
             cluster(

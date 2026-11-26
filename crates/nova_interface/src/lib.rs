@@ -1,8 +1,8 @@
 //! The TAB interface and the `;` command modal.
 //!
 //! TAB opens a themed full-screen interface with a Map pane, a Ship pane, an
-//! Inventory pane with its Craft view, a Jobs pane, a Ships pane and a
-//! Stations pane, over the frozen world. `;` opens `NOVA COMMANDS`, a
+//! Inventory pane with its Craft view, a Jobs pane, a Ships pane, a
+//! Stations pane and a Production pane, over the frozen world. `;` opens `NOVA COMMANDS`, a
 //! command-only modal on the retained CRT monitor, over any surface -
 //! including the interface, which it returns to on close. The flight HUD
 //! (`nova_hud`) hides while either is open; the two share only the
@@ -27,6 +27,7 @@
 //! | `jobs` | The Jobs pane: the held jobs and the docked station's board. |
 //! | `ships` | The Ships pane: every ship the player owns or hires, and the docked station's offers. |
 //! | `stations` | The Stations pane: the docked station and every owned station's books. |
+//! | `production` | The Production pane: every production slot of every owned station. |
 //! | `deals` | The docked station's deals the Ships and Stations panes raise, and their handlers. |
 //! | `sector_notice` | The `SECTOR` HUD notice on a sector crossing. |
 //! | `viewer` | The orbit camera and selection cycle both panes run on. |
@@ -41,6 +42,7 @@ pub mod inventory;
 pub mod jobs;
 pub mod map;
 pub mod pane;
+pub mod production;
 pub mod sector_notice;
 pub mod ship;
 pub mod ships;
@@ -78,6 +80,7 @@ pub mod prelude {
         jobs::prelude::*,
         map::prelude::*,
         pane::{add_interface_clock_hold, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
+        production::prelude::*,
         sector_notice::{post_sector_crossing_notice, sector_notice_line, SectorNoticePlugin},
         ship::prelude::*,
         ships::prelude::*,
@@ -112,6 +115,7 @@ use crate::{
         show_pane_mode_tags, spawn_interface_root, sync_nova_os_contexts, toggle_interface,
         BalanceCountUp, InterfacePaneType,
     },
+    production::ProductionPaneSystems,
     ship::ShipPaneSystems,
     ships::ShipsPaneSystems,
     stations::StationsPaneSystems,
@@ -167,7 +171,8 @@ impl Plugin for InterfacePlugin {
                 .before(JobsPaneSystems)
                 .before(StationDealSystems)
                 .before(ShipsPaneSystems)
-                .before(StationsPaneSystems),
+                .before(StationsPaneSystems)
+                .before(ProductionPaneSystems),
         );
         // TAB is read once, by `toggle_interface`, before the parts gallery
         // reads its keys: a TAB that opens the catalogue is seen open by the
@@ -176,14 +181,15 @@ impl Plugin for InterfacePlugin {
         // its own in the game.
         app.configure_sets(Update, InterfaceSystems.before(PartsGallerySystems));
         // A hull buy clears the Ship pane's selection before the Ship pane
-        // reads it, and every deal lands before the Ships and Stations panes
-        // read the world it changed.
+        // reads it, and every deal lands before the Ships, Stations and
+        // Production panes read the world it changed.
         app.configure_sets(
             Update,
             StationDealSystems
                 .before(ShipPaneSystems)
                 .before(ShipsPaneSystems)
-                .before(StationsPaneSystems),
+                .before(StationsPaneSystems)
+                .before(ProductionPaneSystems),
         );
         // The widget reconcilers paint after `UiThemeSystems`. A body or pane
         // row spawned after them shows one unpainted frame on each open and
@@ -200,6 +206,7 @@ impl Plugin for InterfacePlugin {
                 StationDealSystems,
                 ShipsPaneSystems,
                 StationsPaneSystems,
+                ProductionPaneSystems,
             )
                 .before(UiThemeSystems),
         );
@@ -249,6 +256,7 @@ impl Plugin for InterfacePlugin {
         app.add_plugins(deals::StationDealsPlugin);
         app.add_plugins(ships::ShipsPanePlugin);
         app.add_plugins(stations::StationsPanePlugin);
+        app.add_plugins(production::ProductionPanePlugin);
         app.add_plugins(sector_notice::SectorNoticePlugin);
     }
 }

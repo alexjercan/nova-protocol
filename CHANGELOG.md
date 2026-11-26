@@ -48,7 +48,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
 - A station's free workers are on offer: Buy one at its hull price, or Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance holds the worker docked.
-- An owned station's line crafts one station recipe from its hold for free, and its traders sell stock over its keep targets and buy the shortfall. Its frozen workers keep running on the books.
+- An owned station's production slots craft station recipes from its hold for free; buy up to 3 more. Its traders sell stock over its keep targets and buy the shortfall. Frozen workers keep running.
 - Trade at a station you own is free both ways, and its station recipes charge no fee. Before, its hold sold to you at bid.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, Assign to its runs for one fee, and a hired escort's Repeat and Dismiss.
@@ -104,7 +104,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A UiTheme's `segmented` border colour is no longer painted: the options draw the control's only line. A box takes its corner from the theme's `radius` or `panel_radius`.
 - New content kind `MusicTrack` adds an `.ogg` song to a situation's playlist with its licence. Actions `PlayMusic` and `StopMusic` play a scenario's own song.
 - A scenario planet with a blank `name` is a lint error and refuses the load: the target inset and the Map show that name.
-- **(breaking)** A `PriceTable` needs `stations` with `fee_share_per_run`, `patrol_shift_seconds`, `settle_step_seconds`, `mine_seconds`, `unload_seconds`, `worker_cruise_mps` and `unkept_target`.
+- **(breaking)** A `PriceTable` needs `stations`: run fee share, patrol shift, settle step, mine and unload seconds, worker speed, `unkept_target` and `slot_prices_cr`.
 - Lint refuses a station number that is not finite and above 0, a fee share over 1, and an `unkept` factor under `glut`.
 - A lesson may carry a `cue` (`shown_on`, `done_on`): the signals that show it on a card in the open world and complete it. Lessons gain a seventh category, `OpenWorld`.
 
@@ -159,10 +159,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map contact panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - **(breaking)** The Station tab is now Ships and Stations, both always shown after Jobs. The channel context `viewer:station` is `viewer:ships` or `viewer:stations`.
 - Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for sale and for hire end the list; the detail holds the verbs.
-- Ships pane: a station ship's detail sets its job (Mine, Trade, Patrol, Idle), Moves it to another owned station or Releases it into your fleet. A trader's detail sets its station's Trade targets.
+- Ships pane: a station ship sets its job (Mine, Trade, Patrol, Idle), Moves to another owned station or Releases. A trader sets its station's Trade targets; a removed item is never traded.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
-- Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, runs one recipe and sums its stock and ships. Buy station when docked.
-- Stations pane: a Known switch lists every station your chart found, with its standing and distance, and the prices it quoted on your last dock there.
+- Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, buys slots and sums its slots, stock and ships. Buy station when docked.
+- Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks or stops a slot's recipe over its recipe card.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, buying, the fleet, stance, SOS, crafting, stripping and docking.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
 - **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.

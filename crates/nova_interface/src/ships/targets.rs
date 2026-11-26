@@ -1,15 +1,17 @@
-//! A trader's Trade targets: its station's KEEP targets, shared by every
+//! A trader's Trade targets: its station's target list, shared by every
 //! trader of the station, set from the trader's detail.
 //!
-//! One row per item the station holds or keeps: Have, the Target field
-//! ([`StationLedgerCommand::Keep`] on submit) and what the next run does with
-//! it, `Sell` the surplus ([`station_surplus`]) or `Buy` the shortfall
-//! ([`keep_shortfall`]). Add item keeps [`KEEP_ADD_COUNT`] of an item the
-//! table does not list yet.
+//! The station's traders trade only the items on the list
+//! ([`TradeKeepType::Listed`]); an item off it is ignored, never sold or
+//! bought. One row per item on the list: Have, the Target field
+//! ([`StationLedgerCommand::Keep`] on submit), what the next run does with
+//! it, `Sell` the surplus or `Buy` the shortfall ([`keep_shortfall`]), and
+//! Remove ([`StationLedgerCommand::Ignore`]), which takes it off. Add item
+//! puts an item not on the list back on it at [`KEEP_ADD_COUNT`].
 
 use std::collections::BTreeMap;
 
-use bevy::prelude::*;
+use bevy::{prelude::*, ui_widgets::Activate};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::*;
@@ -21,6 +23,8 @@ use crate::{icons::InterfaceIcons, inventory::category_color};
 pub const SHIPS_TARGET_ADD: &str = "ShipsTargetAdd";
 /// The name prefix of a Target field; the item id follows.
 pub const SHIPS_TARGET_PREFIX: &str = "ShipsTarget-";
+/// The name prefix of a row's Remove; the item id follows.
+pub const SHIPS_TARGET_REMOVE_PREFIX: &str = "ShipsTargetRemove-";
 /// The first option of the Add item list, shown while nothing is picked.
 const ADD_LABEL: &str = "Add item";
 /// What Add item keeps of the item it adds.
@@ -29,12 +33,13 @@ pub(crate) const KEEP_ADD_COUNT: u32 = 10;
 const TARGET_DIGITS: usize = 6;
 
 /// The Trade targets table's columns: the item, what the station has, its
-/// target and what the next run does.
+/// target, what the next run does and its Remove.
 const TARGET_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Item", ColumnWidthType::Share(1.0)),
     TableColumn::new("Have", ColumnWidthType::Px(44.0)).end(),
     TableColumn::new("Target", ColumnWidthType::Px(64.0)).end(),
     TableColumn::new("Next run", ColumnWidthType::Px(78.0)).end(),
+    TableColumn::new("", ColumnWidthType::Px(ICON_BUTTON_PX)).end(),
 ];
 
 /// What a trader's next run does with one item.
@@ -85,38 +90,32 @@ pub(crate) struct TargetsView {
     pub(crate) station_name: String,
     /// The station's ships on a Trade run.
     pub(crate) traders: usize,
-    /// By item name.
+    /// The items on the list, by item name.
     pub(crate) rows: Vec<TargetRow>,
-    /// The items Add item offers, by name.
+    /// The items off the list, which Add item offers, by name.
     pub(crate) addable: Vec<(ItemDesignId, String)>,
 }
 
 /// The Trade targets of the station `station` that holds `hold` and keeps
-/// `keep`: a row per item it holds or keeps, and every other item to add.
+/// the list `keep`: a row per item on it, and every other item to add.
 pub(crate) fn targets_view(
     (station, station_name, traders): (GeneratedBodyId, String, usize),
     hold: &ShipInventory,
     keep: &BTreeMap<ItemDesignId, u32>,
     items: &GameItems,
 ) -> TargetsView {
-    let surplus = station_surplus(hold, keep);
+    let surplus = TradeKeepType::Listed(keep).surplus(hold);
     let shortfall = keep_shortfall(hold, keep);
     let count_in = |list: &[(ItemDesignId, u32)], item: &ItemDesignId| {
         list.iter()
             .find(|(each, _)| each == item)
             .map(|(_, count)| *count)
     };
-    let mut listed: Vec<ItemDesignId> = hold
-        .stacks()
-        .map(|(item, _)| item.clone())
-        .chain(keep.keys().cloned())
-        .collect();
-    listed.sort();
-    listed.dedup();
-    let mut rows: Vec<TargetRow> = listed
-        .into_iter()
-        .filter_map(|item| {
-            let design = items.get(&item)?;
+    let mut rows: Vec<TargetRow> = keep
+        .iter()
+        .filter_map(|(item, target)| {
+            let design = items.get(item)?;
+            let item = item.clone();
             let next = match (count_in(&surplus, &item), count_in(&shortfall, &item)) {
                 (Some(sell), _) => NextRunType::Sell(sell),
                 (None, Some(buy)) => NextRunType::Buy(buy),
@@ -126,7 +125,7 @@ pub(crate) fn targets_view(
                 name: design.name.clone(),
                 category: design.category,
                 have: hold.count(&item),
-                target: keep.get(&item).copied().unwrap_or(0),
+                target: *target,
                 next,
                 item,
             })
@@ -135,7 +134,7 @@ pub(crate) fn targets_view(
     rows.sort_by(|a, b| a.name.cmp(&b.name));
     let mut addable: Vec<(ItemDesignId, String)> = items
         .iter()
-        .filter(|design| !rows.iter().any(|row| row.item == design.id))
+        .filter(|design| !keep.contains_key(&design.id))
         .map(|design| (design.id.clone(), design.name.clone()))
         .collect();
     addable.sort_by(|a, b| a.1.cmp(&b.1));
@@ -202,6 +201,22 @@ pub(crate) fn spawn_targets(
                         cells
                             .spawn(table_cell(&cols[3]))
                             .with_child(cell_text(row.next.text(), row.next.ink()));
+                        let ignore = StationLedgerCommand::Ignore {
+                            station: view.station.clone(),
+                            item: row.item.clone(),
+                        };
+                        cells.spawn(table_cell(&cols[4])).with_children(|cell| {
+                            cell.spawn((
+                                Name::new(format!("{SHIPS_TARGET_REMOVE_PREFIX}{}", row.item)),
+                                icon_button(IconButtonType::Dismiss, CLOSE_GLYPH, "Remove"),
+                            ))
+                            .observe(
+                                move |_activate: On<Activate>,
+                                      mut writer: MessageWriter<StationLedgerCommand>| {
+                                    writer.write(ignore.clone());
+                                },
+                            );
+                        });
                     });
                 }
             });
@@ -345,16 +360,85 @@ mod tests {
     }
 
     #[test]
-    fn an_item_held_with_no_target_sells_whole() {
+    fn a_zero_target_sells_whole_and_an_item_off_the_list_is_no_row() {
         let items = items();
-        let hold = ShipInventory::new(&items, 100_000, [("Copper".into(), 7)]);
-        let view = targets_view(
-            (home(), "Home".to_string(), 1),
-            &hold,
-            &BTreeMap::new(),
-            &items,
+        let hold = ShipInventory::new(&items, 100_000, [("Copper".into(), 7), ("Ice".into(), 3)]);
+        let keep = BTreeMap::from([(ItemDesignId::from("Copper"), 0)]);
+        let view = targets_view((home(), "Home".to_string(), 1), &hold, &keep, &items);
+        let rows: Vec<(&str, u32, NextRunType)> = view
+            .rows
+            .iter()
+            .map(|row| (row.name.as_str(), row.target, row.next))
+            .collect();
+        assert_eq!(rows, [("Copper", 0, NextRunType::Sell(7))]);
+        let addable: Vec<&str> = view.addable.iter().map(|(_, name)| name.as_str()).collect();
+        assert_eq!(
+            addable,
+            ["Fuel", "Ice", "Iron ore"],
+            "held Ice is off the list: Add item offers it"
         );
-        assert_eq!(view.rows[0].target, 0);
-        assert_eq!(view.rows[0].next, NextRunType::Sell(7));
+    }
+
+    /// A row's Remove asks the station to ignore its item; Add item asks it
+    /// to keep a picked item off the list again.
+    #[test]
+    fn remove_takes_an_item_off_the_list_and_add_item_puts_one_back() {
+        let mut app = App::new();
+        app.add_message::<StationLedgerCommand>();
+        let items = items();
+        let hold = ShipInventory::new(&items, 100_000, [("Ice".into(), 4)]);
+        let keep = BTreeMap::from([
+            (ItemDesignId::from("IronOre"), 10),
+            (ItemDesignId::from("Ice"), 40),
+        ]);
+        let view = targets_view((home(), "Home".to_string(), 1), &hold, &keep, &items);
+        assert_eq!(
+            view.addable,
+            [
+                (ItemDesignId::from("Copper"), "Copper".to_string()),
+                (ItemDesignId::from("Fuel"), "Fuel".to_string()),
+            ]
+        );
+        let panel = app.world_mut().spawn(Node::default()).id();
+        app.world_mut()
+            .commands()
+            .entity(panel)
+            .with_children(|panel| spawn_targets(panel, &view, &InterfaceIcons::blank()));
+        app.world_mut().flush();
+        let named = |world: &mut World, name: &str| {
+            world
+                .query::<(Entity, &Name)>()
+                .iter(world)
+                .find(|(_, each)| each.as_str() == name)
+                .map(|(entity, _)| entity)
+                .unwrap_or_else(|| panic!("no '{name}'"))
+        };
+
+        let remove = named(app.world_mut(), &format!("{SHIPS_TARGET_REMOVE_PREFIX}Ice"));
+        app.world_mut().trigger(Activate { entity: remove });
+        let add = named(app.world_mut(), SHIPS_TARGET_ADD);
+        // Option 0 is the Add item label; 2 is Fuel.
+        app.world_mut().trigger(SelectChanged {
+            entity: add,
+            chosen: 2,
+        });
+
+        let messages = app.world().resource::<Messages<StationLedgerCommand>>();
+        let sent: Vec<StationLedgerCommand> =
+            messages.iter_current_update_messages().cloned().collect();
+        assert_eq!(
+            sent,
+            [
+                StationLedgerCommand::Ignore {
+                    station: home(),
+                    item: "Ice".into(),
+                },
+                StationLedgerCommand::Keep {
+                    station: home(),
+                    item: "Fuel".into(),
+                    count: KEEP_ADD_COUNT,
+                },
+            ]
+        );
     }
 }
