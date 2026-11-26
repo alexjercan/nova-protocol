@@ -1,0 +1,1225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nova Interface Overhaul</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+/* The in-game face: SGr-IosevkaTerm-Medium.ttf, ASCII subset, inlined. */
+@font-face { font-family: "Nova Iosevka Term"; src: url(data:font/woff;base64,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) format("woff"); font-weight: 400 700; font-display: block; }
+
+/* Layout: a document column for prose and tables; game screens bleed wider than the column and scale to fit. */
+:root {
+  color-scheme: light;
+  --bg: #f3f7f2; --panel: #ffffff; --raised: #e4f2e7; --rule: #7fb894;
+  --ink: #123b20; --ink-hi: #0a7a35; --ink-dim: #4a7a5a; --ink-lit: #06210f; --ink-inverse: #ffffff;
+  --accent: #a35f00; --danger: #b3261e; --nav: #00658f;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+
+  /* Game screen tokens: the base/phosphor theme palette (crates/nova_ui/src/theme/base.rs). A game screen is always this look. */
+  --g-font: "Nova Iosevka Term", "Iosevka Term", "JetBrains Mono", ui-monospace, monospace;
+  --g-bg: #03060b; --g-surface: #001304; --g-raised: #002b0f;
+  --g-ink: #36ff79; --g-body: #b9ffc9; --g-dim: #19a64f; --g-mute: #0d6e35; --g-lit: #d6ffe4; --g-inv: #04140a;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(54,255,121,.07); --g-l15: rgba(54,255,121,.15); --g-l16: rgba(54,255,121,.16); --g-l25: rgba(54,255,121,.25);
+  --g-l32: rgba(54,255,121,.32); --g-l35: rgba(54,255,121,.35); --g-l40: rgba(54,255,121,.40);
+  --g-w035: rgba(54,255,121,.035); --g-w05: rgba(54,255,121,.05); --g-w06: rgba(54,255,121,.06); --g-w12: rgba(54,255,121,.12); --g-w14: rgba(54,255,121,.14);
+  --g-rule: rgba(13,110,53,.6); --g-glow: rgba(54,255,121,.45); --g-well: rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+    --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+    --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+  --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+  --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--sans); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: var(--s5) var(--s6); display: grid; gap: var(--s6); }
+h1, h2, h3 { font-family: var(--mono); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--ink-hi); letter-spacing: 0.04em; text-transform: uppercase; }
+h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-inverse); background: var(--ink-hi); padding: 6px 10px; }
+h3 { font-size: 15px; font-weight: 600; color: var(--ink-hi); letter-spacing: 0.02em; }
+p { margin: 0; max-width: 72ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+code { color: var(--ink-lit); }
+section { display: grid; gap: var(--s4); border: 1px solid var(--rule); background: var(--panel); min-width: 0; }
+section > h2 { margin: -1px -1px 0; }
+.body { display: grid; gap: var(--s4); padding: 0 var(--s4) var(--s4); min-width: 0; }
+.body > * { min-width: 0; }
+header { display: grid; gap: var(--s3); }
+.lead { font-size: 17px; color: var(--ink-lit); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: 0; }
+.chips li { font: 600 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--rule); padding: 6px 8px; color: var(--ink); }
+.chips b { color: var(--ink-hi); font-weight: 700; }
+.note { font-size: 13px; color: var(--ink-dim); }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--rule); background: var(--bg); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { font: 600 11px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; background: var(--panel); }
+td { padding: 7px 10px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+td.nw { white-space: nowrap; }
+td.old { font: 12.5px/1.45 var(--mono); color: var(--danger); white-space: nowrap; text-decoration: line-through; text-decoration-thickness: 1px; }
+td.new { font: 700 12.5px/1.45 var(--mono); color: var(--ink-hi); white-space: nowrap; }
+td.n { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+tr.group td { font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-hi); background: color-mix(in srgb, var(--ink-hi) 8%, var(--bg)); border-bottom: 1px solid var(--rule); }
+.wide { min-width: 860px; }
+.mid-t { min-width: 600px; }
+figure { margin: 0; display: grid; gap: var(--s2); }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); background: #000; }
+figcaption { font: 12px/1.45 var(--mono); color: var(--ink-dim); }
+figcaption b { color: var(--ink-hi); }
+ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 78ch; }
+.spike { border: 1px dashed var(--accent); padding: var(--s3) var(--s4); color: var(--ink-lit); display: grid; gap: 6px; }
+.spike b { color: var(--accent); font-family: var(--mono); letter-spacing: 0.08em; }
+.decisions { list-style: none; padding: 0; margin: 0; display: grid; border: 1px solid var(--rule); background: var(--bg); counter-reset: d; }
+.decisions > li { counter-increment: d; padding: var(--s3) var(--s4); border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); display: grid; gap: 6px; }
+.decisions > li:last-child { border-bottom: 0; }
+.decisions .q { font-weight: 600; color: var(--ink-lit); }
+.decisions .q::before { content: counter(d) ". "; font-family: var(--mono); color: var(--ink-dim); }
+.decisions .opts { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.decisions .opts b { font-family: var(--mono); color: var(--ink-hi); font-weight: 600; }
+.decisions .rec { font-size: 14px; }
+.decisions .rec b { font: 700 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+.tag { display: inline-block; font: 700 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 6px; border: 1px solid currentColor; }
+.tag.ok { color: var(--ink-hi); } .tag.bad { color: var(--danger); } .tag.mid { color: var(--accent); } .tag.nav { color: var(--nav); }
+
+/* Current-state rows. */
+.now { display: grid; gap: var(--s4); }
+.nowrow { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s4); align-items: start; border-top: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding-top: var(--s4); }
+.nowrow:first-child { border-top: 0; padding-top: 0; }
+.nowrow h3 { margin-bottom: 6px; }
+.nowrow ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.nowrow .imgs { display: grid; gap: var(--s2); }
+@media (max-width: 760px) { .nowrow { grid-template-columns: minmax(0, 1fr); } }
+.missing { border: 1px dashed var(--rule); padding: var(--s3); font: 12px var(--mono); color: var(--ink-dim); }
+
+/* Page set strip. */
+.tabstrip { display: flex; flex-wrap: wrap; gap: 4px; padding: var(--s3); background: var(--g-bg); border: 1px solid var(--rule); font: 13px/1 var(--g-font); }
+.tabstrip span { padding: 6px 12px; border: 1px solid var(--g-l40); background: var(--g-w05); color: var(--g-ink); }
+.tabstrip span.on { background: var(--g-ink); color: var(--g-inv); border-color: var(--g-ink); }
+.tabstrip span.new::after { content: " NEW"; color: var(--g-amber); font-size: 10px; letter-spacing: .08em; }
+.tabstrip span.on.new::after { color: var(--g-inv); }
+
+/* Mockup frames: a 1600 x 900 game screen, scaled to the frame width. */
+.mfig { width: min(1600px, calc(100vw - 48px)); margin-left: calc(50% - min(800px, 50vw - 24px)); }
+.mfig figcaption { width: min(100%, 1048px); margin: 0 auto; padding: 0 var(--s4); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.mfig figcaption .cap { flex: 1 1 320px; min-width: 0; }
+.mfig button { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-hi); background: var(--bg); border: 1px solid var(--rule); padding: 4px 8px; cursor: pointer; }
+.mfig button:focus-visible { outline: 2px solid var(--nav); outline-offset: 2px; }
+.shot { position: relative; overflow: auto; border: 1px solid var(--rule); background: #000; }
+.shot.fit { overflow: hidden; }
+.shot .scr { transform-origin: 0 0; }
+
+/* ---------- The game kit (mockups and kit gallery) ---------- */
+.scr, .kitbox { font: 400 12px/16px var(--g-font); color: var(--g-body); font-variant-numeric: tabular-nums; }
+.scr *, .kitbox * { box-sizing: border-box; }
+.scr { position: relative; width: 1600px; height: 900px; padding: 16px; display: grid; grid-template-rows: 24px minmax(0, 1fr); gap: 12px; overflow: hidden;
+  background: radial-gradient(ellipse 70% 40% at 50% 0%, rgba(54,255,121,.07), transparent 70%), var(--g-bg); }
+.g-top { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+.g-tab { height: 24px; padding: 0 14px; display: inline-flex; align-items: center; border: 1px solid var(--g-l40); background: var(--g-w05); color: var(--g-ink); }
+.g-tab.on { background: var(--g-ink); border-color: var(--g-ink); color: var(--g-inv); box-shadow: 0 0 8px var(--g-glow); }
+.g-tab.hov { background: var(--g-w12); border-color: var(--g-ink); color: var(--g-lit); }
+.g-fillrule { flex: 1; height: 1px; background: var(--g-rule); margin: 0 8px; }
+.g-gap { width: 12px; }
+.g-panel { border: 1px solid var(--g-l16); padding: 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; overflow: hidden;
+  background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(54,255,121,.06), transparent 70%), var(--g-surface); }
+.g-panel.view { padding: 0; position: relative; background: var(--g-bg); }
+.g-two { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; min-height: 0; }
+.g-ld { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; min-height: 0; }
+.g-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; min-height: 0; align-items: start; }
+.g-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.g-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.g-sec.rule { border-top: 1px solid var(--g-rule); padding-top: 12px; }
+.g-sh { display: flex; align-items: center; gap: 8px; min-height: 20px; white-space: nowrap; }
+.g-sh .t { color: var(--g-amber); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.g-sh .n { color: var(--g-dim); font-size: 11px; }
+.g-sh .r { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.g-sh .r .lbl { color: var(--g-dim); font-size: 11px; margin-left: 8px; }
+.g-dh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 24px; }
+.g-dh .name { font-size: 14px; color: var(--g-ink); }
+.g-dh .sub { color: var(--g-dim); }
+.g-tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--g-ink); white-space: nowrap; }
+.g-tag.dim { color: var(--g-dim); } .g-tag.amb { color: var(--g-amber); } .g-tag.red { color: var(--g-red); } .g-tag.blue { color: var(--g-blue); } .g-tag.nav { color: var(--g-nav); }
+.g-st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--g-body); }
+.g-st::before { content: ""; width: 6px; height: 6px; background: var(--g-ink); box-shadow: 0 0 4px var(--g-glow); flex: none; }
+.g-st.wait::before { background: var(--g-amber); box-shadow: none; }
+.g-st.bad::before { background: var(--g-red); box-shadow: none; }
+.g-st.off { color: var(--g-dim); }
+.g-st.off::before { background: var(--g-mute); box-shadow: none; }
+.g-st.nav::before { background: var(--g-nav); box-shadow: none; }
+.g-btn { height: 24px; min-width: 56px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  border: 1px solid var(--g-l40); background: var(--g-w05); color: var(--g-ink); }
+.g-btn.hov { background: var(--g-w12); border-color: var(--g-ink); color: var(--g-lit); }
+.g-btn.pri { background: var(--g-ink); border-color: var(--g-ink); color: var(--g-inv); box-shadow: 0 0 8px var(--g-glow); }
+.g-btn.dis { background: none; border-color: var(--g-l15); color: var(--g-l35); box-shadow: none; }
+.g-btn.dng { border-color: rgba(255,78,66,.5); background: rgba(255,78,66,.06); color: var(--g-red); }
+.g-btn.sm { height: 20px; min-width: 0; padding: 0 8px; }
+.g-btn .g-key { margin-right: -4px; }
+.g-btns { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.g-btns.start { justify-content: flex-start; }
+.g-key { display: inline-flex; align-items: center; height: 16px; padding: 0 4px; border: 1px solid rgba(255,184,74,.5); background: rgba(0,0,0,.3); color: var(--g-amber); font-size: 11px; }
+.g-fld { height: 24px; width: 64px; display: inline-flex; align-items: center; justify-content: flex-end; padding: 0 6px; border: 1px solid var(--g-l32); background: var(--g-w035); color: var(--g-ink); white-space: nowrap; flex: none; }
+.g-fld.focus { border-color: var(--g-amber); background: rgba(54,255,121,.08); }
+.g-fld.sm { height: 20px; width: 48px; }
+.g-sel { height: 24px; display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 6px 0 8px; border: 1px solid var(--g-l32); background: var(--g-w035); color: var(--g-ink); white-space: nowrap; }
+.g-sel::after { content: "v"; color: var(--g-dim); }
+.g-sel.sm { height: 20px; }
+.g-seg { display: inline-flex; gap: 2px; padding: 1px; border: 1px solid var(--g-l25); background: var(--g-well); flex: none; }
+.g-seg span { height: 20px; padding: 0 10px; display: inline-flex; align-items: center; color: var(--g-ink); white-space: nowrap; }
+.g-seg span.on { background: var(--g-ink); color: var(--g-inv); }
+.g-seg span.dis { color: var(--g-l35); }
+.g-meter { display: flex; gap: 2px; height: 12px; padding: 1px; flex: 1; min-width: 80px; border: 1px solid var(--g-l32); background: rgba(0,0,0,.5); }
+.g-meter i { flex: 1; background: var(--g-l16); }
+.g-meter i.on { background: var(--g-ink); }
+.g-bar { position: relative; height: 6px; flex: 1; min-width: 40px; background: var(--g-l16); }
+.g-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--g-ink); }
+.g-bar.red > i { background: var(--g-red); }
+.g-bar.mute > i { background: var(--g-dim); }
+.g-barrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.g-barrow .v { white-space: nowrap; color: var(--g-ink); }
+.g-amt { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.g-amt .of { color: var(--g-dim); white-space: nowrap; }
+.g-amt .of.short, .short { color: var(--g-red) !important; }
+.g-kv { display: grid; grid-template-columns: 110px minmax(0, 1fr); margin: 0; }
+.g-kv dt { color: var(--g-dim); font-size: 11px; line-height: 20px; white-space: nowrap; }
+.g-kv dd { margin: 0; line-height: 20px; text-align: right; color: var(--g-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-kv dd .u, .u { color: var(--g-dim); }
+.g-stats { display: flex; gap: 24px; flex-wrap: wrap; }
+.g-stats div { display: flex; flex-direction: column; gap: 2px; }
+.g-stats .k { color: var(--g-dim); font-size: 11px; }
+.g-stats .v { color: var(--g-ink); font-size: 14px; }
+.g-tb { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.g-tb th { height: 20px; padding: 0 8px; font: 400 11px/20px var(--g-font); letter-spacing: 0; text-transform: none; color: var(--g-dim); background: none; text-align: left; border-bottom: 1px solid var(--g-l16); white-space: nowrap; overflow: hidden; }
+.g-tb th.s { color: var(--g-ink); }
+.g-tb th.s::after { content: " v"; color: var(--g-amber); }
+.g-tb th.s.up::after { content: " ^"; }
+.g-tb td { height: 28px; padding: 0 8px; border-bottom: 1px solid var(--g-l07); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; color: var(--g-body); }
+.g-tb tbody tr:last-child td { border-bottom: 1px solid var(--g-l07); }
+.g-tb .num { text-align: right; }
+.g-tb .act { text-align: right; overflow: visible; }
+.g-tb td.hi { color: var(--g-ink); }
+.g-tb td.dim, .g-tb td .dim, .dim { color: var(--g-dim); }
+.g-tb tr.hov td { background: var(--g-w06); }
+.g-tb tr.sel td { background: var(--g-w14); color: var(--g-lit); border-top: 1px solid var(--g-ink); border-bottom: 1px solid var(--g-ink); }
+.g-tb tr.sel td:first-child { border-left: 1px solid var(--g-ink); }
+.g-tb tr.sel td:last-child { border-right: 1px solid var(--g-ink); }
+.g-tb tr.mut td { color: var(--g-mute); }
+.g-tb tr.mut td .g-tag { color: var(--g-dim); }
+.g-tb .g-barrow { height: 28px; }
+.g-tb td .g-st, .g-tb td .g-tag { vertical-align: middle; }
+.g-lr { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 28px; padding: 5px 8px; border: 1px solid transparent; border-bottom-color: var(--g-l07); }
+.g-lr.hov { background: var(--g-w06); }
+.g-lr.sel { background: var(--g-w14); border-color: var(--g-ink); }
+.g-lr .l1 { display: flex; gap: 8px; align-items: center; color: var(--g-ink); }
+.g-lr .l1 .r { margin-left: auto; display: flex; gap: 8px; }
+.g-lr .l2 { display: flex; gap: 12px; color: var(--g-dim); font-size: 11px; }
+.g-lr .l2 b { font-weight: 400; color: var(--g-body); }
+.g-ic { width: 12px; height: 12px; display: inline-block; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 28%, transparent); vertical-align: -2px; margin-right: 6px; flex: none; }
+.c-raw { color: var(--g-dim); } .c-rep { color: var(--g-ink); } .c-amm { color: var(--g-blue); } .c-food { color: var(--g-amber); } .c-part { color: var(--g-amber-l); }
+.g-tb td .c-raw, .g-tb td .c-rep, .g-tb td .c-amm, .g-tb td .c-food, .g-tb td .c-part { }
+.g-rc { border: 1px solid var(--g-l16); background: rgba(0,0,0,.28); padding: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.g-rc .hd { display: flex; align-items: center; gap: 8px; }
+.g-rc .hd .name { color: var(--g-ink); font-size: 14px; }
+.g-rc .hd .r { margin-left: auto; display: flex; gap: 8px; }
+.g-rc .flow { display: flex; align-items: center; gap: 8px; color: var(--g-dim); font-size: 11px; white-space: nowrap; }
+.g-rc .flow::before, .g-rc .flow::after { content: ""; flex: 1; height: 1px; background: var(--g-l16); }
+.g-rc .flow b { color: var(--g-ink); font-weight: 400; }
+.g-rc .g-tb td { height: 24px; }
+.g-rc .g-tb th:first-child, .g-rc .g-tb td:first-child { padding-left: 0; }
+.g-rc .g-tb th:last-child, .g-rc .g-tb td:last-child { padding-right: 0; }
+.g-hint { display: flex; gap: 16px; align-items: center; color: var(--g-dim); font-size: 11px; white-space: nowrap; }
+.g-hint b { font-weight: 400; color: var(--g-body); }
+.g-card { border: 1px solid var(--g-l16); background: rgba(0,0,0,.22); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.g-scrollbar { position: absolute; right: 2px; top: 40px; width: 4px; height: 160px; background: var(--g-l07); }
+.g-scrollbar i { display: block; height: 60px; background: var(--g-l35); }
+
+/* Kit gallery. */
+.kitbox { background: var(--g-bg); border: 1px solid var(--rule); padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 24px 20px; }
+.kc { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.kc.w { grid-column: 1 / -1; }
+.kc > .cap { font: 11px/1.4 var(--g-font); color: var(--g-amber); letter-spacing: .08em; text-transform: uppercase; }
+.kc > .cap span { color: var(--g-dim); text-transform: none; letter-spacing: 0; }
+.kc .xs { overflow-x: auto; }
+.kc .xs > * { min-width: 560px; }
+.kc .g-panel { overflow: visible; }
+
+/* Sector grid (Map mockup). */
+.sgrid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; gap: 0; }
+.sc { width: 62px; height: 62px; border: 1px dashed rgba(54,255,121,.12); position: relative; }
+.sc.v { border: 1px solid rgba(54,255,121,.20); background: rgba(54,255,121,.03); }
+.sc.r { border: 1px solid rgba(54,255,121,.26); background: rgba(54,255,121,.12); }
+.sc.i { border: 1px solid rgba(54,163,255,.35); background: rgba(54,163,255,.14); }
+.sc.p { border: 1px solid rgba(255,184,74,.35); background: rgba(255,184,74,.12); }
+.sc.sel { outline: 2px solid var(--g-ink); outline-offset: -2px; z-index: 2; box-shadow: 0 0 12px var(--g-glow); }
+.sc.you { outline: 1px solid var(--g-nav); outline-offset: -1px; }
+.mk { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 11px; color: var(--g-body); transform: translate(-6px, -6px); z-index: 3; }
+.mk i { width: 10px; height: 10px; border: 1px solid currentColor; display: inline-block; flex: none; }
+.mk.stn { color: var(--g-ink); } .mk.stn i { background: rgba(54,255,121,.35); }
+.mk.own { color: var(--g-nav); } .mk.own i { background: rgba(77,230,255,.35); }
+.mk.dead { color: var(--g-red); opacity: .7; } .mk.dead i { background: none; }
+.mk.wrk { color: var(--g-dim); } .mk.wrk i { transform: rotate(45deg) scale(.8); }
+.mk.job { color: var(--g-amber); } .mk.job i { transform: rotate(45deg) scale(.8); background: rgba(255,184,74,.3); }
+.mk.you { color: var(--g-nav); } .mk.you i { border: 0; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid var(--g-nav); }
+.mk .lbl { padding: 0 3px; background: rgba(3,6,11,.75); }
+.mk.sel .lbl { background: var(--g-ink); color: var(--g-inv); }
+.ovl { position: absolute; display: flex; gap: 8px; align-items: center; z-index: 4; }
+.legend-g { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 11px; color: var(--g-dim); }
+.legend-g span { display: inline-flex; gap: 6px; align-items: center; }
+.legend-g .sw { width: 12px; height: 12px; border: 1px solid; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Nova Interface Overhaul</h1>
+  <p class="lead">One kit, one look, plain names. Every Tab page is built from the same nine parts. Management splits into Ships and Stations. Crafting looks like a recipe, in Inventory and at a station alike. The Ship page is the flown ship only.</p>
+  <ul class="chips">
+    <li>Status <b>Proposed</b></li>
+    <li>Task <b>20261124-110115</b></li>
+    <li>Code at <b>c04966a86</b> + unstaged</li>
+    <li>Built <b>Nothing</b></li>
+  </ul>
+  <p class="note">Design pass, 2026-11-26, from the owner's review of the same day. Game screens below are HTML mockups at 1600 x 900 in the real phosphor tokens, the in-game face (Iosevka Term) and the kit metrics (<code>crates/nova_ui/src/widget/layout.rs</code>). Press <b>1:1</b> under a mockup to see it at game size. Data in mockups comes from <code>management_tab_sandbox</code> (SHOP, HOME, the Escort) and is an example.</p>
+  <div class="spike"><b>OWNER BRIEF 2026-11-26</b>
+    <ul class="plain">
+      <li>Overhaul all pages: one design that matches. Keep the tab buttons at the top.</li>
+      <li>No role-play names. Chart, Batch, Held and Roster are out.</li>
+      <li>Ship page is the flown ship only; the Fleet block goes. Catalogue must match the kit.</li>
+      <li>One crafting look, recipe-like (Needs, You have, Makes), in Inventory and in station Production.</li>
+      <li>Management splits: Ships (every owned ship, filters, jobs, orders) and Stations.</li>
+      <li>Credits move with a slider or a typed amount, then In or Out. Station stock reads as plain inventory.</li>
+    </ul>
+  </div>
+</header>
+
+<section id="now" aria-labelledby="h-now">
+  <h2 id="h-now">1. What is wrong now</h2>
+  <div class="body">
+    <p class="note">Frames from <code>management_tab_sandbox</code> under Xvfb and lavapipe, 2026-11-26. Faults that repeat on every page come first.</p>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Fault on every page</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td>Four selection looks: list row (wash + frame), Inventory row (category tint + left stripe, <code>inventory/app.rs:375</code>), table rows with no selection (Management Ships, Stock), and tiles (Craft, Catalogue).</td><td class="n">list_row.rs, inventory, management, craft</td></tr>
+        <tr><td>Two credit forms: a coin icon + digits in the head and list, <code>152 cr</code> in tables.</td><td class="n">pane head, management</td></tr>
+        <tr><td>Three amount controls: step buttons (1,000 / 10,000 / 100,000) for credits; field + slider + Max for items and repair; <code>-</code> / <code>+</code> for keep targets.</td><td class="n">management/detail.rs:1201, amount_row</td></tr>
+        <tr><td>Two overlay views with their own head rows: Craft over Inventory and Catalogue over Ship. Each enters from a small button in a different corner.</td><td class="n">craft.rs, ship/catalogue.rs</td></tr>
+        <tr><td>Pane head repeats the page name beside the selected tab, and station services (SHOP REFIT CRAFT TRADE) look like buttons but do nothing.</td><td class="n">pane.rs:645</td></tr>
+        <tr><td>Large empty areas: a 300 px list column with two rows runs the full height; detail columns stop at a third of the height.</td><td class="n">management, jobs</td></tr>
+        <tr><td>Red is a category tone (Ammo) as well as the short and hostile tone, so an ammo row reads as an error.</td><td class="n">inventory/app.rs:365</td></tr>
+        <tr><td>Role-play and engine words on screen: Chart, Batch, Batches, Held, Keep, MAKE, Roster, Workers, Stances, Discovery log, LAST CTL.</td><td class="n">see section 6</td></tr>
+      </tbody>
+    </table></div>
+    <div class="now" id="nowrows">
+      <div class="nowrow"><div class="imgs"><figure><img src="frames/current-map.jpg" alt="Current Map page, local view" loading="lazy" width="1600" height="900"><figcaption><b>current-map.jpg</b> local view, far station picked</figcaption></figure></div><div><h3>Map</h3><ul><li>Details panel holds four lines (name, Range, Bearing), then 75% blank down to GOTO and Cancel. With nothing picked it is empty.</li><li>Labels overlap where contacts cluster; STN sits half under an icon.</li><li>Footer keys mix white and dim green; the legend and Reframe sit in a different place from the Ship footer.</li><li>Sectors (Chart) not captured: it needs a streamed world. Its code shows textured tiles, Discovery log prose rows and a STANCES block with its own layout (<code>map/chart.rs</code>).</li></ul></div></div>
+      <div class="nowrow"><div class="imgs"><figure><img src="frames/current-ship.jpg" alt="Current Ship page" loading="lazy" width="1600" height="900"><figcaption><b>current-ship.jpg</b> CTL-1 picked</figcaption></figure><figure><img src="frames/management-fleet.jpg" alt="Ship page with the Fleet block" loading="lazy" width="1600" height="900"><figcaption><b>management-fleet.jpg</b> Fleet block on the Ship page</figcaption></figure></div><div><h3>Ship</h3><ul><li>Fleet block (Escort, Follow, Hold, Dock at, Assign to) sits on the page for the flown ship.</li><li>Salvage block is one red Delete button with no count of what comes back.</li><li>Lower half of the side panel is empty.</li><li>Legend wraps to three lines; hints sit mid-footer; Catalogue, Fit, Reset at the right. No other page has this footer.</li></ul></div></div>
+      <div class="nowrow"><div class="imgs"><figure><img src="frames/current-ship-catalogue.jpg" alt="Current Catalogue overlay" loading="lazy" width="1600" height="900"><figcaption><b>current-ship-catalogue.jpg</b> overlay over the Ship page</figcaption></figure></div><div><h3>Ship: Catalogue</h3><ul><li>Replaces the whole pane: its own head row, its own filter row, page numbers (1/2 &lt; &gt;), its own key-chip footer.</li><li>A gallery of 18 large 3D tiles; cost, mass and stock are not visible until you pick one.</li><li>Hover popup NOT BUILT covers the tile edge.</li></ul></div></div>
+      <div class="nowrow"><div class="imgs"><figure><img src="frames/current-inventory.jpg" alt="Current Inventory page" loading="lazy" width="1600" height="900"><figcaption><b>current-inventory.jpg</b> docked at SHOP, empty holds</figcaption></figure></div><div><h3>Inventory</h3><ul><li>Three tall columns of the same height (Tender, SHOP, Storage); with few items the screen is about 90% empty fill.</li><li>Column heads differ per column (Storage has no Price or Deal).</li><li>Craft is a small button at the far right of the filter row.</li><li>MARKET strip at the bottom mixes caps and mixed case on one line, with an orange Restock bar.</li><li>Inspector is blank when nothing is picked.</li></ul></div></div>
+      <div class="nowrow"><div class="imgs"><figure><img src="frames/current-craft.jpg" alt="Current Craft view" loading="lazy" width="1600" height="900"><figcaption><b>current-craft.jpg</b> Actuator pack picked</figcaption></figure></div><div><h3>Craft</h3><ul><li>Tiles are so dim the names are hard to read; the picked tile is a flat brown fill, a fourth selection look.</li><li>Side panel: Iron ore 0 / 4 with no You have heading, BATCHES, a 1 / 1 field, Craft. Nothing says what it makes beyond the title.</li><li>Back button replaces Craft at the far right; the category row changes under the player.</li><li>Two thirds of the grid is empty.</li></ul></div></div>
+      <div class="nowrow"><div class="imgs"><figure><img src="frames/current-jobs.jpg" alt="Current Jobs page" loading="lazy" width="1600" height="900"><figcaption><b>current-jobs.jpg</b> no jobs posted</figcaption></figure></div><div><h3>Jobs</h3><ul><li>Available shows column heads and no rows; Your jobs shows no heads at all. Two empty states on one page.</li><li>Block titles are large green mixed case; Management uses small amber caps.</li><li>Inspector is blank.</li><li>Not captured with rows: <code>job_board_sandbox</code> boots New Game into a streamed world.</li></ul></div></div>
+      <div class="nowrow"><div class="imgs"><figure><img src="frames/current-management.jpg" alt="Current Management page, HOME" loading="lazy" width="1600" height="900"><figcaption><b>current-management.jpg</b> HOME picked</figcaption></figure><figure><img src="frames/management-station-remote.jpg" alt="Management, remote owned station" loading="lazy" width="1600" height="900"><figcaption><b>management-station-remote.jpg</b> HOME, not docked</figcaption></figure></div><div><h3>Management: owned station</h3><ul><li>Credits: step buttons 1,000 / 10,000 / 100,000, then In and Out. The selected step looks like a primary button.</li><li>Repeat is a bright filled box with an x; it reads as a close button.</li><li>Production: In / Out labels in a gutter, Batch and Held columns, a long orange bar.</li><li>Stock: Held, then - Keep +, then Sell and Buy. Sell and Buy are results, but they sit in the same row style as the steppers.</li><li>Station list column runs full height with two rows; the bottom half of the detail is empty.</li></ul></div></div>
+      <div class="nowrow"><div class="imgs"><figure><img src="frames/current-management-shop.jpg" alt="Current Management page, SHOP" loading="lazy" width="1600" height="900"><figcaption><b>current-management-shop.jpg</b> SHOP, not owned</figcaption></figure></div><div><h3>Management: docked station</h3><ul><li>THIS STATION and WORKERS are cards with an empty image well; prices sit under the card name with no label.</li><li>Trade sits alone at the top right.</li><li>Hire 152 cr is a button label carrying the price.</li></ul></div></div>
+          </div>
+  </div>
+</section>
+
+<section id="rules" aria-labelledby="h-rules">
+  <h2 id="h-rules">2. Principles</h2>
+  <div class="body">
+    <ol class="plain">
+      <li><b>One part per job.</b> One list row, one table, one detail panel, one amount picker, one recipe card. A page puts kit parts together; it never paints its own.</li>
+      <li><b>Three page layouts only.</b> View + detail (Map, Ship). Table + detail (Inventory, Jobs, Ships, Catalogue, Craft). List + detail (Stations). The detail panel is 360 px on the right and always shows the selection, or the page summary when nothing is picked.</li>
+      <li><b>Plain names.</b> A label says what the thing is: Sectors, Ships, Needs, Have, Makes, Target. No fiction words, no engine words.</li>
+      <li><b>State without prose.</b> Counts, state chips, dimming and disabled buttons. A short value turns red. A verb that cannot work in this place is hidden. No refusal sentences, no hint sentences.</li>
+      <li><b>Dense and fixed.</b> Text 12 px, labels 11 px, titles 14 px. Rows 28 px, controls 24 px, tags 16 px. Gaps 4, 8, 12, 16 only. Buttons never touch.</li>
+      <li><b>Corners from the theme.</b> Phosphor 0, hardware 2. The command monitor stays round. No local radius.</li>
+      <li><b>Colour has one meaning each.</b> Green ink = live value. Amber = section heads, keys, focused field. Red = short, hostile or damaged only. Cyan = navigation and your own assets. Dim green = labels and idle.</li>
+      <li><b>Views, not overlays.</b> A page with two views (Map: Local / Sectors; Ship: Sections / Catalogue; Inventory: Items / Craft) switches with one segmented control at the left of its first section head. No extra bars.</li>
+      <li><b>Credits read one way:</b> <code>12,500 cr</code>, right-aligned, in every place.</li>
+      <li><b>No empty blocks.</b> A section with no rows keeps its head and its column heads, with the count 0. A section that cannot apply here is hidden.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="pages" aria-labelledby="h-pages">
+  <h2 id="h-pages">3. Page set</h2>
+  <div class="body">
+    <div class="tabstrip" aria-label="New tab row"><span>Map</span><span>Ship</span><span>Inventory</span><span>Jobs</span><span class="on new">Ships</span><span class="new">Stations</span></div>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Page</th><th>Owns</th><th>Views</th><th>Layout</th></tr></thead>
+      <tbody>
+        <tr><td class="new">Map</td><td>Where things are. Contacts, sectors, Go to, objectives, standing with each civilization.</td><td class="n">Local / Sectors</td><td class="n">view + detail</td></tr>
+        <tr><td class="new">Ship</td><td>The ship you fly now. Sections, repair, rebuild, controls, salvage, refit parts.</td><td class="n">Sections / Catalogue</td><td class="n">view + detail</td></tr>
+        <tr><td class="new">Inventory</td><td>What you carry, what the docked partner holds, trade, storage, and crafting on your ship.</td><td class="n">Items / Craft</td><td class="n">table + detail</td></tr>
+        <tr><td class="new">Jobs</td><td>Jobs you can take, jobs you hold, your start goal.</td><td class="n">one</td><td class="n">table + detail</td></tr>
+        <tr><td class="new">Ships</td><td>Every ship you own or hire. Job, station, fleet orders, hire terms, trade targets of a trader.</td><td class="n">one</td><td class="n">table + detail</td></tr>
+        <tr><td class="new">Stations</td><td>The docked station and every station you own. Buy, hire, credits, production, inventory.</td><td class="n">one</td><td class="n">list + detail</td></tr>
+      </tbody>
+    </table></div>
+    <h3>What moves where</h3>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Today</th><th>New place</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="3">Map</td></tr>
+        <tr><td>Chart button (Map footer)</td><td class="n">Map view switch: Local / Sectors</td><td>Same <code>map_chart</code> key.</td></tr>
+        <tr><td>Chart side panel: SECTOR, OBJECTIVES, Discovery log</td><td class="n">Map detail panel, fixed order</td><td>Discovery log dies (decision 8).</td></tr>
+        <tr><td>STANCES block</td><td class="n">Map detail: Standing (nothing picked); a station's Standing row</td><td>Pay fine stays docked-only.</td></tr>
+        <tr class="group"><td colspan="3">Ship</td></tr>
+        <tr><td>Fleet block (Follow, Hold, Dock at, Assign to)</td><td class="n">Ships page detail: Orders, Station</td><td>Ship page shows the flown ship only.</td></tr>
+        <tr><td>Catalogue overlay (3D tile gallery)</td><td class="n">Ship view: Catalogue (table + one preview)</td><td>Same Tab key at a refit dock.</td></tr>
+        <tr class="group"><td colspan="3">Inventory</td></tr>
+        <tr><td>Craft button at the end of the filter row</td><td class="n">Inventory view switch: Items / Craft</td><td>Craft view uses the recipe card.</td></tr>
+        <tr><td>Market strip under the columns</td><td class="n">Partner table: Price and vs Ref columns</td><td>REFUSED becomes a tag on the partner head.</td></tr>
+        <tr><td>Several partner sections stacked (market, storage, own holds)</td><td class="n">Partner table with a source switch</td><td>One table, one switch.</td></tr>
+        <tr class="group"><td colspan="3">Management</td></tr>
+        <tr><td>Management tab</td><td class="n">Ships tab + Stations tab</td><td>Management dies.</td></tr>
+        <tr><td>Station Ships table (Job, State, Cargo, Fee, Repeat)</td><td class="n">Ships page, filter Station = HOME</td><td>Stations shows a short ship list with Show in Ships.</td></tr>
+        <tr><td>Stock table (Held, Keep -/+, Sell, Buy, Add item)</td><td class="n">Stations: Inventory (plain). Ships: a trader's Trade targets</td><td>Decision 2.</td></tr>
+        <tr><td>Production (MAKE select, Batch, Held)</td><td class="n">Stations: Production recipe card</td><td>Same card as Craft.</td></tr>
+        <tr><td>Credits steps 1,000 / 10,000 / 100,000, In, Out</td><td class="n">Stations: Credits amount picker</td><td>Slider or typed value, then In or Out.</td></tr>
+        <tr><td>This station, Ships for sale, Workers, Your ships (docked)</td><td class="n">Stations: docked station detail</td><td>Card grid becomes kit tables.</td></tr>
+        <tr class="group"><td colspan="3">Pane head</td></tr>
+        <tr><td>Page title, service tags, coin icon balance</td><td class="n">Tabs, docked station name, <code>cr</code> balance, Next, Close</td><td>Services show as tags on the docked station's Stations row.</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="kit" aria-labelledby="h-kit">
+  <h2 id="h-kit">4. The shared kit</h2>
+  <div class="body">
+    <p class="note">At game size. Each part names the <code>nova_ui</code> builder it comes from, or NEW. Today's kit: <code>button</code>, <code>tab</code>/<code>tab_strip</code>, <code>list_row</code>, <code>panel</code>/<code>panel_head</code>, <code>block</code>/<code>spawn_block</code>/<code>block_header</code>, <code>spawn_kv</code>, <code>tag</code>, <code>chip</code>/<code>chip_bar</code>, <code>bar</code>, <code>amount_row</code>, <code>slider_track</code>, <code>segmented</code>, <code>select</code>, <code>text_field</code>, <code>checkbox</code>, <code>toggle</code>, <code>key_chip</code>, <code>tooltip</code>, <code>popup</code>, <code>cascade</code>, <code>tree_row</code>, <code>card</code>, <code>inspector</code>, <code>VerbGate</code>, <code>Short</code>. There is no table, no detail panel and no recipe card; each pane builds its own.</p>
+    <div class="kitbox">
+
+      <div class="kc w"><div class="cap">Page head + tab row <span>tab, tab_strip (changed: no title, no service tags)</span></div>
+        <div class="xs"><div class="g-top" style="min-width:900px"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab hov">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab on">Ships</span><span class="g-tab">Stations</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div></div>
+      </div>
+
+      <div class="kc"><div class="cap">Section head <span>block_header + BlockHead slot</span></div>
+        <div class="g-sec"><div class="g-sh"><span class="t">Inventory</span><span class="n">5 items</span><span class="r"><span class="g-barrow" style="width:120px"><span class="g-bar"><i style="width:88%"></i></span></span><span class="dim" style="font-size:11px">1.4 / 1.6 t</span></span></div></div>
+        <div class="g-sec rule"><div class="g-sh"><span class="t">Ships</span><span class="n">6</span><span class="r"><span class="g-seg"><span class="on">All</span><span>Mine</span><span>Trade</span></span></span></div></div>
+      </div>
+
+      <div class="kc"><div class="cap">Detail head + key values <span>NEW detail_head, spawn_kv</span></div>
+        <div class="g-dh"><span class="name">Home Hauler</span><span class="g-tag nav">HOME</span><span class="g-tag">Trade</span><span class="g-st">Selling</span></div>
+        <dl class="g-kv"><dt>Hull</dt><dd>Racer, 38 m</dd><dt>Where</dt><dd>Sector 3, -1, 0 <span class="u">12.4 km</span></dd><dt>Cargo</dt><dd>100 <span class="u">/ 400 kg</span></dd><dt>Fee per run</dt><dd>152 <span class="u">cr</span></dd></dl>
+      </div>
+
+      <div class="kc"><div class="cap">List row: normal, hover, selected <span>list_row</span></div>
+        <div>
+          <div class="g-lr"><div class="l1">SHOP<span class="r"><span class="g-tag dim">Docked</span></span></div><div class="l2"><span>Vel civilian</span><span>Trade Refit Craft</span></div></div>
+          <div class="g-lr hov"><div class="l1">OUTPOST<span class="r"><span class="g-tag nav">Owned</span></span></div><div class="l2"><span><b>1</b> ship</span><span>hold <b>12%</b></span><span><b>8,200</b> cr</span></div></div>
+          <div class="g-lr sel"><div class="l1">HOME<span class="r"><span class="g-tag nav">Owned</span></span></div><div class="l2"><span><b>4</b> ships</span><span>hold <b>89%</b></span><span><b>50,000</b> cr</span></div></div>
+        </div>
+      </div>
+
+      <div class="kc w"><div class="cap">Data table: sortable heads, filters in the section head, hover, selected, muted, row action <span>NEW data_table (rows are list_row paint)</span></div>
+        <div class="xs"><div class="g-sec">
+          <div class="g-sh"><span class="t">Ships</span><span class="n">4 of 6</span><span class="r"><span class="lbl">Station</span><span class="g-sel sm">HOME</span><span class="lbl">Job</span><span class="g-seg"><span>All</span><span class="on">Trade</span><span>Mine</span><span>Patrol</span><span>Idle</span></span></span></div>
+          <table class="g-tb"><colgroup><col style="width:28%"><col><col><col><col style="width:90px"><col style="width:84px"></colgroup>
+            <thead><tr><th class="s">Ship</th><th>Job</th><th>State</th><th class="num">Cargo</th><th class="num">Fee</th><th class="act"></th></tr></thead>
+            <tbody>
+              <tr class="sel"><td>Home Hauler</td><td>Trade</td><td><span class="g-st">Selling</span></td><td class="num">100 <span class="u">kg</span></td><td class="num">152 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Show</span></td></tr>
+              <tr class="hov"><td>Home Hauler 2</td><td>Trade</td><td><span class="g-st wait">Waiting</span></td><td class="num">0 <span class="u">kg</span></td><td class="num">152 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Show</span></td></tr>
+              <tr><td>Home Trader</td><td>Trade</td><td><span class="g-st bad">Short</span></td><td class="num">0 <span class="u">kg</span></td><td class="num short">310 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Show</span></td></tr>
+              <tr class="mut"><td>Old Barge</td><td>Trade</td><td><span class="g-st off">Lost</span></td><td class="num">-</td><td class="num">-</td><td class="act"></td></tr>
+            </tbody></table>
+        </div></div>
+      </div>
+
+      <div class="kc"><div class="cap">Amount picker <span>amount_row + verb_row (credits too)</span></div>
+        <div class="g-sec">
+          <div class="g-sh"><span class="t">Credits</span><span class="r"><span class="lbl">Station</span><span style="color:var(--g-ink)">50,000 <span class="u">cr</span></span></span></div>
+          <div class="g-amt"><span class="g-fld focus">12,500</span><span class="g-meter" data-lit="6"></span><span class="g-btn sm">Max</span></div>
+          <div class="g-btns"><span class="dim" style="margin-right:auto;font-size:11px">You 49,990,000 cr</span><span class="g-btn">In</span><span class="g-btn">Out</span></div>
+          <div class="g-amt"><span class="g-fld">80,000</span><span class="g-meter" data-lit="24"></span><span class="g-btn sm">Max</span></div>
+          <div class="g-btns"><span class="dim" style="margin-right:auto;font-size:11px">Station <span class="short">50,000 cr</span></span><span class="g-btn">In</span><span class="g-btn dis">Out</span></div>
+        </div>
+      </div>
+
+      <div class="kc"><div class="cap">Recipe card <span>NEW recipe_card: Craft, Production, Catalogue, Repair</span></div>
+        <div class="g-rc">
+          <div class="hd"><span class="g-ic c-part"></span><span class="name">Alloy plate</span><span class="r"><span class="g-tag dim">Station</span><span class="dim">30 cr</span></span></div>
+          <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:72px"></colgroup>
+            <thead><tr><th>Needs</th><th class="num">x1</th><th class="num">You have</th></tr></thead>
+            <tbody><tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">2</td><td class="num">60</td></tr><tr><td><span class="g-ic c-raw"></span>Carbon ore</td><td class="num">1</td><td class="num short">0</td></tr></tbody></table>
+          <div class="flow">-> <b>10 s</b></div>
+          <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:72px"></colgroup>
+            <thead><tr><th>Makes</th><th class="num">x1</th><th class="num">You have</th></tr></thead>
+            <tbody><tr><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">1</td><td class="num">3</td></tr></tbody></table>
+          <div class="g-amt"><span class="dim" style="font-size:11px">Count</span><span class="g-fld">1</span><span class="of short">/ 0</span><span class="g-meter" data-lit="0"></span><span class="g-btn sm dis">Max</span></div>
+          <div class="g-btns"><span class="g-btn dis">Make</span></div>
+        </div>
+      </div>
+
+      <div class="kc"><div class="cap">Recipe card, running <span>same card, live footer</span></div>
+        <div class="g-rc">
+          <div class="hd"><span class="g-ic c-part"></span><span class="name">Alloy plate</span><span class="r"><span class="g-st">Running</span></span></div>
+          <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:72px"></colgroup>
+            <thead><tr><th>Needs</th><th class="num">each</th><th class="num">Have</th></tr></thead>
+            <tbody><tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">2</td><td class="num">60</td></tr><tr><td><span class="g-ic c-raw"></span>Carbon ore</td><td class="num">1</td><td class="num">20</td></tr></tbody></table>
+          <div class="flow">-> <b>10 s</b> each</div>
+          <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:72px"></colgroup>
+            <thead><tr><th>Makes</th><th class="num">each</th><th class="num">Have</th></tr></thead>
+            <tbody><tr><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">1</td><td class="num">3</td></tr></tbody></table>
+          <div class="g-barrow"><span class="g-bar"><i style="width:40%"></i></span><span class="v">4 s</span></div>
+          <div class="g-btns"><span class="g-sel" style="margin-right:auto">Change recipe</span><span class="g-btn">Stop</span></div>
+        </div>
+      </div>
+
+      <div class="kc"><div class="cap">Tags and state chips <span>tag (words), NEW state_chip (pip + word)</span></div>
+        <div class="g-btns start"><span class="g-tag">Trade</span><span class="g-tag nav">Owned</span><span class="g-tag dim">Docked</span><span class="g-tag amb">Hired</span><span class="g-tag red">Hostile</span></div>
+        <div class="g-btns start"><span class="g-st">Mining</span><span class="g-st wait">Waiting</span><span class="g-st bad">Damaged</span><span class="g-st nav">Following</span><span class="g-st off">Idle</span></div>
+        <p class="dim" style="font-size:11px;margin:0">A tag names what a thing is. A chip names what it does now.</p>
+      </div>
+
+      <div class="kc"><div class="cap">Buttons <span>button: primary, default, hover, disabled, danger, row size</span></div>
+        <div class="g-btns start"><span class="g-btn pri">Make</span><span class="g-btn">Show on map</span><span class="g-btn hov">Hover</span><span class="g-btn dis">Sell</span><span class="g-btn dng">Delete</span><span class="g-btn sm">Max</span></div>
+        <div class="g-btns start"><span class="g-seg"><span class="on">Items</span><span>Craft</span></span><span class="g-sel">Dock at</span><span class="g-fld">20</span><span class="g-key">Tab</span></div>
+      </div>
+
+      <div class="kc"><div class="cap">Inventory table <span>data_table with item icon</span></div>
+        <table class="g-tb"><colgroup><col><col style="width:56px"><col style="width:76px"><col style="width:76px"></colgroup>
+          <thead><tr><th class="s">Item</th><th class="num">Have</th><th class="num">Weight</th><th class="num">Price</th></tr></thead>
+          <tbody>
+            <tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">60</td><td class="num">600 <span class="u">kg</span></td><td class="num">46 <span class="u">cr</span></td></tr>
+            <tr class="sel"><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">4</td><td class="num">200 <span class="u">kg</span></td><td class="num">120 <span class="u">cr</span></td></tr>
+            <tr><td><span class="g-ic c-amm"></span>PDC round</td><td class="num">400</td><td class="num">80 <span class="u">kg</span></td><td class="num">2 <span class="u">cr</span></td></tr>
+            <tr><td><span class="g-ic c-food"></span>Rations</td><td class="num">12</td><td class="num">24 <span class="u">kg</span></td><td class="num">15 <span class="u">cr</span></td></tr>
+          </tbody></table>
+      </div>
+
+      <div class="kc"><div class="cap">Empty state <span>heads stay, count 0, no prose</span></div>
+        <div class="g-sec"><div class="g-sh"><span class="t">Taken</span><span class="n">0</span></div>
+          <table class="g-tb"><thead><tr><th>Job</th><th>Progress</th><th>Hand in at</th><th class="num">Reward</th></tr></thead><tbody></tbody></table></div>
+        <div class="g-sec rule"><div class="g-sh"><span class="t">Workers</span><span class="n">0</span></div>
+          <table class="g-tb"><thead><tr><th>Ship</th><th>Job</th><th class="num">Hire fee</th><th class="num">Price</th></tr></thead><tbody></tbody></table></div>
+      </div>
+
+      <div class="kc"><div class="cap">Detail panel <span>NEW detail_panel: head, key values, sections, verbs at the bottom</span></div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">Iron ore</span><span class="g-tag dim">Raw</span></div>
+          <dl class="g-kv"><dt>Each</dt><dd>10 <span class="u">kg</span></dd><dt>SHOP pays</dt><dd>46 <span class="u">cr</span> <span class="dim">+15%</span></dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Sell</span></div>
+            <div class="g-amt"><span class="g-fld">20</span><span class="of">/ 60</span><span class="g-meter" data-lit="8"></span><span class="g-btn sm">Max</span></div>
+            <dl class="g-kv"><dt>You get</dt><dd>920 <span class="u">cr</span></dd></dl></div>
+          <div class="g-btns"><span class="g-btn">Store</span><span class="g-btn pri">Sell 920 cr</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section id="mockups" aria-labelledby="h-mockups">
+  <h2 id="h-mockups">5. Pages in the new design</h2>
+  <div class="body">
+    <p class="note">One screen per page at 1600 x 900. Every part on these screens is a part from section 4. No other paint.</p>
+
+    <!-- MAP -->
+    <h3>Map: Sectors view</h3>
+    <figure class="mfig"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab on">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
+        <div class="g-panel view">
+          <div class="ovl" style="left:12px;top:12px"><span class="g-seg"><span>Local</span><span class="on">Sectors</span></span><span class="g-sel">Layer 0</span><span class="g-btn">Reframe</span></div>
+          <div class="sgrid" id="sgrid" style="grid-template-columns:repeat(15,62px)"></div>
+          <div class="ovl" style="left:12px;bottom:12px"><div class="legend-g">
+            <span><i class="sw" style="border-color:rgba(54,255,121,.4);background:rgba(54,255,121,.12)"></i>Rocks</span>
+            <span><i class="sw" style="border-color:rgba(54,163,255,.5);background:rgba(54,163,255,.14)"></i>Ice</span>
+            <span><i class="sw" style="border-color:rgba(255,184,74,.5);background:rgba(255,184,74,.12)"></i>Planet</span>
+            <span><i class="sw" style="border-color:rgba(54,255,121,.25)"></i>Visited</span>
+            <span><i class="sw" style="border-style:dashed;border-color:rgba(54,255,121,.2)"></i>Not visited</span>
+            <span class="mk stn" style="position:static;transform:none"><i></i>Station</span>
+            <span class="mk own" style="position:static;transform:none"><i></i>Yours</span>
+            <span class="mk wrk" style="position:static;transform:none"><i></i>Wreck</span>
+            <span class="mk job" style="position:static;transform:none"><i></i>Job</span>
+          </div></div>
+          <div class="ovl" style="right:12px;bottom:12px"><div class="g-hint"><span><span class="g-key">G</span> Go to</span><span><span class="g-key">C</span> Local</span><span><b>Wheel</b> zoom</span><span><b>Right-drag</b> pan</span></div></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">STN-1</span><span class="sub">Halcor Yard</span><span class="g-tag">Station</span><span class="g-st">Living</span></div>
+          <dl class="g-kv"><dt>Sector</dt><dd>4, -2, 0</dd><dt>Distance</dt><dd>128.4 <span class="u">km</span></dd><dt>Route</dt><dd>3 <span class="u">sectors</span></dd><dt>Found</dt><dd>2 h 14 min <span class="u">ago</span></dd><dt>Owner</dt><dd>Vel civilian</dd><dt>Standing</dt><dd><span class="g-tag">Neutral</span></dd><dt>Services</dt><dd>Trade, Refit, Jobs</dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Contents</span><span class="n">3</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:60px"></colgroup><tbody>
+              <tr><td><span class="g-ic c-raw"></span>Rock asteroids</td><td class="num">14</td></tr>
+              <tr><td><span class="g-ic c-amm"></span>Ice asteroids</td><td class="num">3</td></tr>
+              <tr><td><span class="g-ic c-rep"></span>Stations</td><td class="num">1</td></tr></tbody></table></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Prices seen</span><span class="n">1 h ago</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:64px"></colgroup>
+              <thead><tr><th>Item</th><th class="num">Buys</th><th class="num">Sells</th></tr></thead><tbody>
+              <tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">46</td><td class="num">52</td></tr>
+              <tr><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">110</td><td class="num">128</td></tr>
+              <tr><td><span class="g-ic c-food"></span>Rations</td><td class="num">14</td><td class="num">17</td></tr></tbody></table></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Jobs here</span><span class="n">2</span></div>
+            <table class="g-tb"><colgroup><col style="width:56px"><col><col style="width:80px"></colgroup><tbody>
+              <tr><td class="hi">JOB-1</td><td>Hand in: Black box</td><td class="num">900 <span class="u">cr</span></td></tr>
+              <tr><td class="dim">Board</td><td>Delivery: Iron ore</td><td class="num">1,800 <span class="u">cr</span></td></tr></tbody></table></div>
+          <div class="g-btns" style="margin-top:auto"><span class="g-btn">Show jobs</span><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Map.</b> Sectors view. Flat cell fills, one tone per type; marks are a glyph and a code. The detail panel has a fixed order: head, key values, Contents, Prices seen, Jobs here, verbs. With nothing picked it shows Objectives and Standing.</span><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <!-- SHIP -->
+    <h3>Ship: Sections view</h3>
+    <figure class="mfig"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab on">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Esc</span></span></div>
+      <div class="g-two">
+        <div class="g-panel view">
+          <div class="ovl" style="left:12px;top:12px"><span class="g-seg"><span class="on">Sections</span><span>Catalogue</span></span><span class="g-dh" style="margin-left:8px"><span class="name">Kestrel</span><span class="sub">Cargoa, 9 sections</span></span></div>
+          <svg id="shipsvg" viewBox="0 0 1196 832" width="1196" height="832" style="position:absolute;inset:0" aria-label="Ship schematic"></svg>
+          <div class="ovl" style="left:12px;bottom:12px"><div class="legend-g">
+            <span><i class="sw" style="border-color:rgba(54,255,121,.6);background:rgba(54,255,121,.18)"></i>Hull</span>
+            <span><i class="sw" style="border-color:rgba(77,230,255,.6);background:rgba(77,230,255,.18)"></i>Thruster</span>
+            <span><i class="sw" style="border-color:rgba(255,184,74,.6);background:rgba(255,184,74,.18)"></i>Controller</span>
+            <span><i class="sw" style="border-color:rgba(255,208,122,.6);background:rgba(255,208,122,.1)"></i>Weapon</span>
+            <span><i class="sw" style="border-color:rgba(54,163,255,.6);background:rgba(54,163,255,.14)"></i>Cargo</span>
+          </div></div>
+          <div class="ovl" style="right:12px;bottom:12px"><div class="g-hint"><span><span class="g-key">[</span> <span class="g-key">]</span> Select</span><span><span class="g-key">P</span> Repair</span><span><b>Right-drag</b> turn</span><span class="g-btn">Fit</span><span class="g-btn">Reset</span></div></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">HULL-3</span><span class="sub">Light Hull Section</span><span class="g-st wait">Damaged</span></div>
+          <div class="g-barrow"><span class="g-bar"><i style="width:62%"></i></span><span class="v">62%</span></div>
+          <dl class="g-kv"><dt>Type</dt><dd>Hull</dd><dt>Size</dt><dd>1 x 1 x 1 <span class="u">cells</span></dd><dt>Mass</dt><dd>2.4 <span class="u">t</span></dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Repair</span></div>
+            <div class="g-rc">
+              <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:72px"></colgroup>
+                <thead><tr><th>Needs</th><th class="num">x3</th><th class="num">You have</th></tr></thead>
+                <tbody><tr><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">3</td><td class="num">4</td></tr></tbody></table>
+              <div class="flow">-> <b>+38%</b> in <b>45 s</b></div>
+              <div class="g-amt"><span class="dim" style="font-size:11px">Plates</span><span class="g-fld">3</span><span class="of">/ 3</span><span class="g-meter" data-lit="24"></span><span class="g-btn sm">Max</span></div>
+              <div class="g-btns"><span class="g-btn pri">Repair <span class="g-key">P</span></span></div>
+            </div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Running</span><span class="n">1</span></div>
+            <table class="g-tb"><colgroup><col style="width:70px"><col><col style="width:44px"><col style="width:70px"></colgroup><tbody>
+              <tr><td class="hi">THR-1</td><td><div class="g-barrow"><span class="g-bar"><i style="width:70%"></i></span></div></td><td class="num">12 s</td><td class="act"><span class="g-btn sm">Cancel</span></td></tr></tbody></table></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Remove</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:72px"></colgroup>
+              <thead><tr><th>Gives back</th><th class="num">Count</th></tr></thead>
+              <tbody><tr><td><span class="g-ic c-raw"></span>Salvaged parts</td><td class="num">4</td></tr></tbody></table>
+            <div class="g-btns"><span class="g-btn dng">Remove section</span></div></div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Ship.</b> The flown ship only; no Fleet block. Repair uses the recipe card: plates needed, plates you have, what it gives. Running jobs and Remove follow in the same order for every section.</span><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <!-- CATALOGUE -->
+    <h3>Ship: Catalogue view</h3>
+    <figure class="mfig"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab on">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Esc</span></span></div>
+      <div class="g-two">
+        <div class="g-panel">
+          <div class="g-sec"><div class="g-sh"><span class="g-seg"><span>Sections</span><span class="on">Catalogue</span></span><span class="g-gap"></span><span class="t">Parts</span><span class="n">19 of 29</span><span class="r"><span class="g-seg"><span class="on">All</span><span>Structure</span><span>Propulsion</span><span>Control</span><span>Weapons</span><span>Ordnance</span><span>Docking</span></span><span class="g-key" style="margin-left:8px">Tab</span><span class="dim" style="font-size:11px">Sections</span></span></div>
+            <table class="g-tb"><colgroup><col style="width:27%"><col style="width:12%"><col><col><col><col><col style="width:120px"></colgroup>
+              <thead><tr><th>Part</th><th>Type</th><th>Size</th><th class="num">Mass</th><th class="num">Armor</th><th class="num s up">Price</th><th>Parts</th></tr></thead>
+              <tbody>
+                <tr><td><span class="g-ic c-rep"></span>Light Hull Section</td><td>Structure</td><td>1 x 1 x 1</td><td class="num">2.4 <span class="u">t</span></td><td class="num">120</td><td class="num">420 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr class="sel"><td><span class="g-ic c-rep"></span>Reinforced Hull Section</td><td>Structure</td><td>1 x 1 x 1</td><td class="num">3.6 <span class="u">t</span></td><td class="num">260</td><td class="num">1,200 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr class="hov"><td><span class="g-ic c-rep"></span>Cargo Hull Section</td><td>Structure</td><td>1 x 1 x 1</td><td class="num">2.8 <span class="u">t</span></td><td class="num">140</td><td class="num">640 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Tank Hull Section</td><td>Structure</td><td>1 x 1 x 2</td><td class="num">4.6 <span class="u">t</span></td><td class="num">220</td><td class="num">780 <span class="u">cr</span></td><td><span class="g-st wait">Station</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Truss Section</td><td>Structure</td><td>1 x 1 x 1</td><td class="num">1.2 <span class="u">t</span></td><td class="num">40</td><td class="num">300 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Solar Panel Section</td><td>Structure</td><td>1 x 1 x 1</td><td class="num">1.6 <span class="u">t</span></td><td class="num">30</td><td class="num short">5,400 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Basic Thruster Section</td><td>Propulsion</td><td>1 x 1 x 1</td><td class="num">2.0 <span class="u">t</span></td><td class="num">80</td><td class="num">900 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Vector Thruster Section</td><td>Propulsion</td><td>1 x 1 x 1</td><td class="num">2.6 <span class="u">t</span></td><td class="num">90</td><td class="num">1,800 <span class="u">cr</span></td><td><span class="g-st wait">Station</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Basic Controller Section</td><td>Control</td><td>1 x 1 x 1</td><td class="num">1.8 <span class="u">t</span></td><td class="num">100</td><td class="num">1,100 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>PDC Turret (Kinetic)</td><td>Weapons</td><td>1 x 1 x 1</td><td class="num">2.2 <span class="u">t</span></td><td class="num">110</td><td class="num">2,400 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Twin PDC Turret (Kinetic)</td><td>Weapons</td><td>1 x 1 x 1</td><td class="num">3.4 <span class="u">t</span></td><td class="num">120</td><td class="num">4,100 <span class="u">cr</span></td><td><span class="g-st wait">Station</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Torpedo Bay (Dart)</td><td>Ordnance</td><td>1 x 1 x 2</td><td class="num">4.0 <span class="u">t</span></td><td class="num">160</td><td class="num">3,600 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Docking Port Section</td><td>Docking</td><td>1 x 1 x 1</td><td class="num">1.9 <span class="u">t</span></td><td class="num">90</td><td class="num">1,300 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Mining Beam Section</td><td>Mining</td><td>1 x 1 x 1</td><td class="num">2.5 <span class="u">t</span></td><td class="num">90</td><td class="num">2,000 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Cargo Intake Section</td><td>Cargo</td><td>1 x 1 x 1</td><td class="num">1.7 <span class="u">t</span></td><td class="num">60</td><td class="num">850 <span class="u">cr</span></td><td><span class="g-st">In hold</span></td></tr>
+                <tr class="mut"><td><span class="g-ic c-rep"></span>Capital Thruster Section</td><td>Propulsion</td><td>2 x 2 x 2</td><td class="num">22.0 <span class="u">t</span></td><td class="num">400</td><td class="num">19,000 <span class="u">cr</span></td><td><span class="g-tag">Not sold</span></td></tr>
+                <tr class="mut"><td><span class="g-ic c-rep"></span>Wide Intake Section</td><td>Cargo</td><td>2 x 1 x 1</td><td class="num">5.0 <span class="u">t</span></td><td class="num">160</td><td class="num">2,200 <span class="u">cr</span></td><td><span class="g-tag">Not sold</span></td></tr>
+                <tr class="mut"><td><span class="g-ic c-rep"></span>Armoured Controller Section</td><td>Control</td><td>1 x 1 x 1</td><td class="num">3.0 <span class="u">t</span></td><td class="num">200</td><td class="num">1,600 <span class="u">cr</span></td><td><span class="g-tag">No parts</span></td></tr>
+                <tr class="mut"><td><span class="g-ic c-rep"></span>Railgun Lance</td><td>Weapons</td><td>1 x 1 x 3</td><td class="num">6.0 <span class="u">t</span></td><td class="num">140</td><td class="num">8,800 <span class="u">cr</span></td><td><span class="g-tag">No parts</span></td></tr>
+              </tbody></table></div>
+        </div>
+        <div class="g-panel">
+          <div style="height:180px;border:1px solid var(--g-l16);background:var(--g-bg);position:relative"><svg id="partsvg" viewBox="0 0 334 178" width="100%" height="100%" aria-label="Part preview"></svg></div>
+          <div class="g-dh"><span class="name">Reinforced Hull Section</span><span class="g-tag dim">Structure</span></div>
+          <dl class="g-kv"><dt>Size</dt><dd>1 x 1 x 1 <span class="u">cells</span></dd><dt>Mass</dt><dd>3.6 <span class="u">t</span></dd><dt>Armor</dt><dd>260</dd><dt>Sockets</dt><dd>6</dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Build</span></div>
+            <div class="g-rc">
+              <table class="g-tb"><colgroup><col><col style="width:56px"><col style="width:64px"><col style="width:64px"></colgroup>
+                <thead><tr><th>Needs</th><th class="num">Need</th><th class="num">Ship</th><th class="num">Station</th></tr></thead>
+                <tbody><tr><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">4</td><td class="num">4</td><td class="num dim">20</td></tr>
+                  <tr><td><span class="g-ic c-part"></span>Section panel</td><td class="num">2</td><td class="num short">0</td><td class="num">6</td></tr></tbody></table>
+              <div class="flow">-> <b>1 part</b> for <b>1,200 cr</b></div>
+            </div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Against HULL-3</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:80px"><col style="width:80px"></colgroup>
+              <thead><tr><th></th><th class="num">HULL-3</th><th class="num">This</th></tr></thead>
+              <tbody><tr><td>Mass</td><td class="num">2.4 <span class="u">t</span></td><td class="num">3.6 <span class="u">t</span></td></tr><tr><td>Armor</td><td class="num">120</td><td class="num">260</td></tr></tbody></table></div>
+          <div class="g-btns" style="margin-top:auto"><span class="g-btn">Swap HULL-3</span><span class="g-btn pri">Place</span></div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Catalogue.</b> A view of the Ship page, not an overlay. A kit table of parts with sort and type filter; one 3D preview in the detail panel instead of a gallery of renders. The build cost is the recipe card, counted from your hold and the station's stock.</span><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <!-- INVENTORY -->
+    <h3>Inventory: Items view</h3>
+    <figure class="mfig"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab on">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
+        <div class="g-panel">
+          <div class="g-sh"><span class="g-seg"><span class="on">Items</span><span>Craft</span></span><span class="g-gap"></span><span class="g-seg"><span class="on">All</span><span>Raw</span><span>Repair</span><span>Parts</span><span>Ammo</span><span>Food</span></span></div>
+          <div class="g-cols">
+            <div class="g-sec"><div class="g-sh"><span class="t">Your ship</span><span class="n">14 items</span><span class="r"><span class="g-barrow" style="width:110px"><span class="g-bar"><i style="width:72%"></i></span></span><span class="dim" style="font-size:11px">1.16 / 1.6 t</span></span></div>
+              <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:84px"><col style="width:84px"></colgroup>
+                <thead><tr><th class="s up">Item</th><th class="num">Have</th><th class="num">Weight</th><th class="num">Value</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="g-ic c-part"></span>Actuator pack</td><td class="num">2</td><td class="num">40 <span class="u">kg</span></td><td class="num">360 <span class="u">cr</span></td></tr>
+                  <tr><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">3</td><td class="num">60 <span class="u">kg</span></td><td class="num">540 <span class="u">cr</span></td></tr>
+                  <tr><td><span class="g-ic c-raw"></span>Carbon ore</td><td class="num">20</td><td class="num">200 <span class="u">kg</span></td><td class="num">700 <span class="u">cr</span></td></tr>
+                  <tr><td><span class="g-ic c-part"></span>Frame spar</td><td class="num">2</td><td class="num">80 <span class="u">kg</span></td><td class="num">300 <span class="u">cr</span></td></tr>
+                  <tr><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">4</td><td class="num">200 <span class="u">kg</span></td><td class="num">480 <span class="u">cr</span></td></tr>
+                  <tr class="sel"><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">60</td><td class="num">600 <span class="u">kg</span></td><td class="num">2,400 <span class="u">cr</span></td></tr>
+                  <tr><td><span class="g-ic c-food"></span>Medkit</td><td class="num">3</td><td class="num">6 <span class="u">kg</span></td><td class="num">270 <span class="u">cr</span></td></tr>
+                  <tr class="hov"><td><span class="g-ic c-amm"></span>PDC round</td><td class="num">400</td><td class="num">80 <span class="u">kg</span></td><td class="num">800 <span class="u">cr</span></td></tr>
+                  <tr><td><span class="g-ic c-amm"></span>Rail slug</td><td class="num">40</td><td class="num">200 <span class="u">kg</span></td><td class="num">1,200 <span class="u">cr</span></td></tr>
+                  <tr><td><span class="g-ic c-food"></span>Rations</td><td class="num">12</td><td class="num">24 <span class="u">kg</span></td><td class="num">180 <span class="u">cr</span></td></tr>
+                  <tr><td><span class="g-ic c-raw"></span>Salvaged parts</td><td class="num">4</td><td class="num">0 <span class="u">kg</span></td><td class="num">0 <span class="u">cr</span></td></tr>
+                  <tr><td><span class="g-ic c-amm"></span>Torpedo</td><td class="num">2</td><td class="num">160 <span class="u">kg</span></td><td class="num">2,400 <span class="u">cr</span></td></tr>
+                  <tr><td><span class="g-ic c-part"></span>Turret barrel</td><td class="num">1</td><td class="num">60 <span class="u">kg</span></td><td class="num">420 <span class="u">cr</span></td></tr>
+                  <tr><td><span class="g-ic c-raw"></span>Water ice</td><td class="num">30</td><td class="num">300 <span class="u">kg</span></td><td class="num">390 <span class="u">cr</span></td></tr>
+                </tbody></table></div>
+            <div class="g-sec"><div class="g-sh"><span class="t">SHOP</span><span class="n">14 items</span><span class="r"><span class="g-seg"><span class="on">Market</span><span>Storage</span><span>Mule-3</span></span></span></div>
+              <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:84px"><col style="width:72px"></colgroup>
+                <thead><tr><th>Item</th><th class="num">Stock</th><th class="num s">Price</th><th class="num">vs Ref</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="g-ic c-part"></span>Drive bell</td><td class="num">2</td><td class="num">2,100 <span class="u">cr</span></td><td class="num">+5%</td></tr>
+                  <tr><td><span class="g-ic c-amm"></span>Torpedo</td><td class="num">6</td><td class="num">1,250 <span class="u">cr</span></td><td class="num">+4%</td></tr>
+                  <tr><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">0</td><td class="num">190 <span class="u">cr</span></td><td class="num">+6%</td></tr>
+                  <tr><td><span class="g-ic c-part"></span>Frame spar</td><td class="num">12</td><td class="num">160 <span class="u">cr</span></td><td class="num">+7%</td></tr>
+                  <tr><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">36</td><td class="num">128 <span class="u">cr</span></td><td class="num">+7%</td></tr>
+                  <tr><td><span class="g-ic c-food"></span>Medkit</td><td class="num">24</td><td class="num">95 <span class="u">cr</span></td><td class="num">+6%</td></tr>
+                  <tr><td><span class="g-ic c-part"></span>Section panel</td><td class="num">40</td><td class="num">64 <span class="u">cr</span></td><td class="num">+7%</td></tr>
+                  <tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">140</td><td class="num">52 <span class="u">cr</span></td><td class="num">+30%</td></tr>
+                  <tr><td><span class="g-ic c-raw"></span>Carbon ore</td><td class="num">22</td><td class="num">36 <span class="u">cr</span></td><td class="num dim">-10%</td></tr>
+                  <tr><td><span class="g-ic c-amm"></span>Rail slug</td><td class="num">600</td><td class="num">32 <span class="u">cr</span></td><td class="num dim">0%</td></tr>
+                  <tr><td><span class="g-ic c-food"></span>Rations</td><td class="num">80</td><td class="num">17 <span class="u">cr</span></td><td class="num">+13%</td></tr>
+                  <tr><td><span class="g-ic c-raw"></span>Water ice</td><td class="num">300</td><td class="num">14 <span class="u">cr</span></td><td class="num">+8%</td></tr>
+                  <tr><td><span class="g-ic c-raw"></span>Stone ore</td><td class="num">180</td><td class="num">9 <span class="u">cr</span></td><td class="num dim">-10%</td></tr>
+                  <tr><td><span class="g-ic c-amm"></span>PDC round</td><td class="num">2,000</td><td class="num">2 <span class="u">cr</span></td><td class="num dim">0%</td></tr>
+                </tbody></table>
+              <div class="g-sh"><span class="dim" style="font-size:11px">SHOP credits</span><span style="color:var(--g-ink)">31,400 <span class="u">cr</span></span></div></div>
+          </div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">Iron ore</span><span class="g-tag dim">Raw</span><span class="sub">Your ship</span></div>
+          <dl class="g-kv"><dt>Have</dt><dd>60</dd><dt>Each</dt><dd>10 <span class="u">kg</span></dd><dt>Ref price</dt><dd>40 <span class="u">cr</span></dd><dt>SHOP pays</dt><dd>46 <span class="u">cr</span></dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="g-seg"><span class="on">Sell</span><span>Store</span><span>To Mule-3</span></span></div>
+            <div class="g-amt"><span class="g-fld focus">20</span><span class="of">/ 60</span><span class="g-meter" data-lit="8"></span><span class="g-btn sm">Max</span></div>
+            <dl class="g-kv"><dt>Weight</dt><dd>200 <span class="u">kg</span></dd><dt>You get</dt><dd>920 <span class="u">cr</span></dd><dt>SHOP has</dt><dd>31,400 <span class="u">cr</span></dd></dl></div>
+          <div class="g-btns" style="margin-top:auto"><span class="g-btn">Use</span><span class="g-btn pri">Sell</span></div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Inventory.</b> Items and Craft are two views behind one switch. Your ship and the partner are two tables of the same shape. Storage and your own ship holds are sources of the partner table. Market figures are columns, not a strip.</span><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <!-- CRAFT -->
+    <h3>Inventory: Craft view</h3>
+    <figure class="mfig"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab on">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
+        <div class="g-panel">
+          <div class="g-sh"><span class="g-seg"><span>Items</span><span class="on">Craft</span></span><span class="g-gap"></span><span class="g-seg"><span class="on">All</span><span>Repair</span><span>Parts</span><span>Ammo</span></span><span class="r"><span class="lbl">Where</span><span class="g-seg"><span class="on">All</span><span>Ship</span><span>Station</span></span></span></div>
+          <div class="g-sec"><div class="g-sh"><span class="t">Recipes</span><span class="n">9</span></div>
+            <table class="g-tb"><colgroup><col style="width:22%"><col style="width:34%"><col><col><col><col></colgroup>
+              <thead><tr><th class="s up">Makes</th><th>Needs</th><th class="num">Time</th><th>Where</th><th class="num">Fee</th><th class="num">Can make</th></tr></thead>
+              <tbody>
+                <tr><td><span class="g-ic c-part"></span>Actuator pack</td><td>4 Iron ore</td><td class="num">10 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num">15</td></tr>
+                <tr class="sel"><td><span class="g-ic c-part"></span>Docking collar</td><td>1 Alloy plate, 5 Iron ore</td><td class="num">20 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num">3</td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Hull plate</td><td>2 Iron ore</td><td class="num">8 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num">30</td></tr>
+                <tr class="hov"><td><span class="g-ic c-amm"></span>PDC round x100</td><td>1 Iron ore, 1 Stone ore</td><td class="num">8 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num short">0</td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Repair kit</td><td>2 Hull plate, 1 Section panel</td><td class="num">12 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num short">0</td></tr>
+                <tr><td><span class="g-ic c-part"></span>Section panel</td><td>2 Carbon ore</td><td class="num">6 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num">10</td></tr>
+                <tr><td><span class="g-ic c-part"></span>Alloy plate</td><td>2 Iron ore, 1 Carbon ore</td><td class="num">10 <span class="u">s</span></td><td>Station</td><td class="num">30 <span class="u">cr</span></td><td class="num">20</td></tr>
+                <tr><td><span class="g-ic c-amm"></span>Rail slug</td><td>2 Iron ore</td><td class="num">10 <span class="u">s</span></td><td>Station</td><td class="num">10 <span class="u">cr</span></td><td class="num">30</td></tr>
+                <tr><td><span class="g-ic c-amm"></span>Torpedo</td><td>2 Alloy plate, 1 Actuator pack, 9 Carbon ore</td><td class="num">30 <span class="u">s</span></td><td>Station</td><td class="num">40 <span class="u">cr</span></td><td class="num short">0</td></tr>
+              </tbody></table></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Running</span><span class="n">1</span></div>
+            <table class="g-tb"><colgroup><col style="width:22%"><col><col style="width:90px"><col style="width:90px"><col style="width:84px"></colgroup><tbody>
+              <tr><td><span class="g-ic c-rep"></span>Hull plate</td><td><div class="g-barrow"><span class="g-bar"><i style="width:45%"></i></span></div></td><td class="num">2 <span class="u">/ 5</span></td><td class="num">20 <span class="u">s left</span></td><td class="act"><span class="g-btn sm">Cancel</span></td></tr></tbody></table></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-rc">
+            <div class="hd"><span class="g-ic c-part"></span><span class="name">Docking collar</span><span class="r"><span class="g-tag dim">Ship</span></span></div>
+            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:72px"></colgroup>
+              <thead><tr><th>Needs</th><th class="num">x3</th><th class="num">You have</th></tr></thead>
+              <tbody><tr><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">3</td><td class="num">3</td></tr><tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">15</td><td class="num">60</td></tr></tbody></table>
+            <div class="flow">-> <b>60 s</b> (20 s each)</div>
+            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:72px"></colgroup>
+              <thead><tr><th>Makes</th><th class="num">x3</th><th class="num">You have</th></tr></thead>
+              <tbody><tr><td><span class="g-ic c-part"></span>Docking collar</td><td class="num">3</td><td class="num">0</td></tr></tbody></table>
+            <div class="g-amt"><span class="dim" style="font-size:11px">Count</span><span class="g-fld focus">3</span><span class="of">/ 3</span><span class="g-meter" data-lit="24"></span><span class="g-btn sm">Max</span></div>
+            <div class="g-btns"><span class="g-btn pri">Make</span></div>
+          </div>
+          <dl class="g-kv"><dt>Weight after</dt><dd>1.08 <span class="u">/ 1.6 t</span></dd><dt>Starts</dt><dd>after Hull plate</dd></dl>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Craft.</b> Recipes as a table: what it makes, what it needs, how long, where, how many you can make now. The picked recipe is the recipe card. Stations Production shows the same card.</span><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <!-- JOBS -->
+    <h3>Jobs</h3>
+    <figure class="mfig"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab on">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
+        <div class="g-panel">
+          <div class="g-sec"><div class="g-sh"><span class="t">Available</span><span class="n">9</span><span class="r"><span class="lbl">Board</span><span class="g-tag">SHOP</span></span></div>
+            <table class="g-tb"><colgroup><col style="width:90px"><col><col style="width:160px"><col style="width:110px"><col style="width:120px"><col style="width:150px"></colgroup>
+              <thead><tr><th>Type</th><th>Job</th><th>Time left</th><th class="num s">Reward</th><th>Ship needs</th><th class="act"></th></tr></thead>
+              <tbody>
+                <tr class="hov"><td>Delivery</td><td>Iron ore to STN-3</td><td><div class="g-barrow"><span class="g-bar"><i style="width:80%"></i></span><span class="v">48 min</span></div></td><td class="num">1,800 <span class="u">cr</span></td><td class="dim">-</td><td class="act"><span class="g-btn sm">Accept</span></td></tr>
+                <tr><td>Bounty</td><td>Raider pair near AST-2</td><td><div class="g-barrow"><span class="g-bar"><i style="width:55%"></i></span><span class="v">33 min</span></div></td><td class="num">4,200 <span class="u">cr</span></td><td>Weapon</td><td class="act"><span class="g-btn sm">Accept</span></td></tr>
+                <tr><td>Escort</td><td>Hauler to Halcor Yard</td><td><div class="g-barrow"><span class="g-bar"><i style="width:30%"></i></span><span class="v">18 min</span></div></td><td class="num">2,600 <span class="u">cr</span></td><td><span class="short">Weapon</span></td><td class="act"><span class="g-btn sm dis">Accept</span></td></tr>
+                <tr><td>Rescue</td><td>Answer a distress call</td><td><div class="g-barrow"><span class="g-bar"><i style="width:15%"></i></span><span class="v">9 min</span></div></td><td class="num">3,000 <span class="u">cr</span></td><td class="dim">-</td><td class="act"><span class="g-btn sm">Accept</span></td></tr>
+                <tr><td>Delivery</td><td>Rations to OUTPOST</td><td><div class="g-barrow"><span class="g-bar"><i style="width:90%"></i></span><span class="v">54 min</span></div></td><td class="num">900 <span class="u">cr</span></td><td class="dim">-</td><td class="act"><span class="g-btn sm">Accept</span></td></tr>
+                <tr><td>Procure</td><td>20 Alloy plate for SHOP</td><td><div class="g-barrow"><span class="g-bar"><i style="width:70%"></i></span><span class="v">42 min</span></div></td><td class="num">3,400 <span class="u">cr</span></td><td class="dim">-</td><td class="act"><span class="g-btn sm">Accept</span></td></tr>
+                <tr><td>Mining</td><td>40 Water ice from ICE-1</td><td><div class="g-barrow"><span class="g-bar"><i style="width:60%"></i></span><span class="v">36 min</span></div></td><td class="num">1,500 <span class="u">cr</span></td><td class="short">Mining beam</td><td class="act"><span class="g-btn sm dis">Accept</span></td></tr>
+                <tr><td>Bounty</td><td>Wanted: Gray Kite</td><td><div class="g-barrow"><span class="g-bar"><i style="width:40%"></i></span><span class="v">24 min</span></div></td><td class="num">6,000 <span class="u">cr</span></td><td>Weapon</td><td class="act"><span class="g-btn sm">Accept</span></td></tr>
+                <tr><td>Delivery</td><td>Medkit to STN-2</td><td><div class="g-barrow"><span class="g-bar"><i style="width:25%"></i></span><span class="v">15 min</span></div></td><td class="num">2,200 <span class="u">cr</span></td><td class="dim">-</td><td class="act"><span class="g-btn sm">Accept</span></td></tr>
+              </tbody></table></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Taken</span><span class="n">2</span></div>
+            <table class="g-tb"><colgroup><col style="width:90px"><col><col style="width:160px"><col style="width:110px"><col style="width:120px"><col style="width:150px"></colgroup>
+              <thead><tr><th>Type</th><th>Job</th><th>Progress</th><th class="num">Reward</th><th>Hand in at</th><th class="act"></th></tr></thead>
+              <tbody>
+                <tr class="sel"><td>Procure</td><td>Hull plate for SHOP</td><td><div class="g-barrow"><span class="g-bar"><i style="width:40%"></i></span><span class="v short">4 / 10</span></div></td><td class="num">1,200 <span class="u">cr</span></td><td>SHOP <span class="g-tag dim">here</span></td><td class="act"><span class="g-btn sm dis">Hand in</span> <span class="g-btn sm">Drop</span></td></tr>
+                <tr><td>Recover</td><td>Black box from WRK-1</td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span><span class="v">1 / 1</span></div></td><td class="num">900 <span class="u">cr</span></td><td>STN-1</td><td class="act"><span class="g-btn sm">Drop</span></td></tr>
+              </tbody></table></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Goal</span><span class="n">1 / 3</span><span class="r"><span class="lbl">Role</span><span class="g-tag">Prospector</span></span></div>
+            <table class="g-tb"><colgroup><col style="width:90px"><col><col style="width:160px"><col style="width:110px"><col style="width:120px"><col style="width:150px"></colgroup>
+              <tbody>
+                <tr class="mut"><td>GOAL-1</td><td>Sell 50 ore</td><td><div class="g-barrow"><span class="g-bar mute"><i style="width:100%"></i></span><span class="v">50 / 50</span></div></td><td class="num">2,000 <span class="u">cr</span></td><td>Paid 1 h ago</td><td class="act"></td></tr>
+                <tr><td class="hi">GOAL-2</td><td>Own a mining ship</td><td><div class="g-barrow"><span class="g-bar"><i style="width:0%"></i></span><span class="v">0 / 1</span></div></td><td class="num">8,000 <span class="u">cr</span></td><td>Anywhere</td><td class="act"><span class="g-btn sm dis">Hand in</span></td></tr>
+                <tr class="mut"><td>GOAL-3</td><td>Own a station</td><td><div class="g-barrow"><span class="g-bar mute"><i style="width:0%"></i></span><span class="v">0 / 1</span></div></td><td class="num">25,000 <span class="u">cr</span></td><td>Anywhere</td><td class="act"></td></tr>
+              </tbody></table></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">Hull plate for SHOP</span><span class="g-tag">Procure</span></div>
+          <div class="g-barrow"><span class="g-bar"><i style="width:40%"></i></span><span class="v short">4 / 10</span></div>
+          <dl class="g-kv"><dt>Bring</dt><dd>10 Hull plate</dd><dt>You have</dt><dd class="short">4</dd><dt>Hand in at</dt><dd>SHOP <span class="u">docked</span></dd><dt>Reward</dt><dd>1,200 <span class="u">cr</span></dd><dt>Time left</dt><dd>1 h 12 min</dd><dt>From</dt><dd>SHOP board</dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Where to get it</span><span class="n">2</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:84px"></colgroup><tbody>
+              <tr><td>Craft on your ship</td><td class="num">20 <span class="u">max</span></td></tr>
+              <tr><td>STN-1 sells</td><td class="num">128 <span class="u">cr</span></td></tr></tbody></table></div>
+          <div class="g-btns" style="margin-top:auto"><span class="g-btn dng">Drop</span><span class="g-btn">Show on map</span><span class="g-btn pri dis">Hand in</span></div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Jobs.</b> Three tables of the same columns: Available, Taken, Goal. A short count is red and its Hand in is disabled; no sentence says why. The detail panel adds where to get what is short.</span><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <!-- SHIPS -->
+    <h3>Ships</h3>
+    <figure class="mfig"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab on">Ships</span><span class="g-tab">Stations</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
+        <div class="g-panel">
+          <div class="g-sec"><div class="g-sh"><span class="t">Ships</span><span class="n">16 of 16</span><span class="r"><span class="lbl">Station</span><span class="g-sel sm">All</span><span class="lbl">Job</span><span class="g-seg"><span class="on">All</span><span>Mine</span><span>Trade</span><span>Patrol</span><span>Idle</span><span>Fleet</span></span><span class="lbl">State</span><span class="g-sel sm">All</span></span></div>
+            <table class="g-tb"><colgroup><col style="width:15%"><col style="width:9%"><col style="width:10%"><col style="width:8%"><col style="width:12%"><col><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:7%"></colgroup>
+              <thead><tr><th class="s up">Ship</th><th>Hull</th><th>Station</th><th>Job</th><th>State</th><th>Where</th><th class="num">Cargo</th><th>Hull %</th><th class="num">Fee</th><th>Repeat</th></tr></thead>
+              <tbody>
+                <tr><td>Escort</td><td>Cargoa</td><td class="dim">None</td><td>Fleet</td><td><span class="g-st nav">Following</span></td><td>You <span class="u">0.8 km</span></td><td class="num">0 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar red"><i style="width:41%"></i></span></div></td><td class="num dim">-</td><td class="dim">-</td></tr>
+                <tr><td>Home Guard</td><td>Cargoa</td><td><span class="g-tag nav">HOME</span></td><td>Patrol</td><td><span class="g-st">Patrolling</span></td><td>HOME <span class="u">5 km</span></td><td class="num">0 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:66%"></i></span></div></td><td class="num">152</td><td>On</td></tr>
+                <tr class="sel"><td>Home Hauler</td><td>Racer</td><td><span class="g-tag nav">HOME</span></td><td>Trade</td><td><span class="g-st">Selling</span></td><td>STN-1 <span class="u">128 km</span></td><td class="num">100 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span></div></td><td class="num">152</td><td>On</td></tr>
+                <tr><td>Home Hauler 2</td><td>Racer</td><td><span class="g-tag nav">HOME</span></td><td>Trade</td><td><span class="g-st wait">Waiting</span></td><td>HOME</td><td class="num">0 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span></div></td><td class="num">152</td><td>On</td></tr>
+                <tr><td>Home Lighter</td><td>Cargoa</td><td><span class="g-tag nav">HOME</span></td><td>Patrol</td><td><span class="g-st">Patrolling</span></td><td>HOME <span class="u">3 km</span></td><td class="num">0 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:84%"></i></span></div></td><td class="num">152</td><td>On</td></tr>
+                <tr class="hov"><td>Home Miner</td><td>Digger</td><td><span class="g-tag nav">HOME</span></td><td>Mine</td><td><span class="g-st">Mining</span></td><td>AST-2 <span class="u">9 km</span></td><td class="num">1.2 <span class="u">t</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span></div></td><td class="num">120</td><td>On</td></tr>
+                <tr><td>Home Miner 2</td><td>Digger</td><td><span class="g-tag nav">HOME</span></td><td>Mine</td><td><span class="g-st">Returning</span></td><td>AST-2 <span class="u">6 km</span></td><td class="num">1.6 <span class="u">t</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:92%"></i></span></div></td><td class="num">120</td><td>On</td></tr>
+                <tr><td>Long Hauler</td><td>Cargoa</td><td><span class="g-tag nav">HOME</span></td><td>Trade</td><td><span class="g-st">Buying</span></td><td>STN-2 <span class="u">210 km</span></td><td class="num">420 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span></div></td><td class="num">152</td><td>On</td></tr>
+                <tr><td>Mule-3</td><td>Racer</td><td><span class="g-tag nav">HOME</span></td><td>Idle</td><td><span class="g-st off">Docked</span></td><td>HOME</td><td class="num">0 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span></div></td><td class="num dim">-</td><td class="dim">-</td></tr>
+                <tr><td>Mule-4</td><td>Racer</td><td><span class="g-tag nav">HOME</span></td><td>Idle</td><td><span class="g-st off">Docked</span></td><td>HOME</td><td class="num">0 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span></div></td><td class="num dim">-</td><td class="dim">-</td></tr>
+                <tr><td>Outpost Guard</td><td>Cargoa</td><td><span class="g-tag nav">OUTPOST</span></td><td>Patrol</td><td><span class="g-st">Flying out</span></td><td>STN-1 <span class="u">40 km</span></td><td class="num">0 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span></div></td><td class="num">152</td><td>On</td></tr>
+                <tr><td>Outpost Miner</td><td>Digger</td><td><span class="g-tag nav">OUTPOST</span></td><td>Mine</td><td><span class="g-st">Mining</span></td><td>ICE-1 <span class="u">4 km</span></td><td class="num">0.4 <span class="u">t</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span></div></td><td class="num">120</td><td>On</td></tr>
+                <tr><td>Outpost Miner 2</td><td>Digger</td><td><span class="g-tag nav">OUTPOST</span></td><td>Mine</td><td><span class="g-st bad">Damaged</span></td><td>ICE-1 <span class="u">4 km</span></td><td class="num">0.9 <span class="u">t</span></td><td><div class="g-barrow"><span class="g-bar red"><i style="width:22%"></i></span></div></td><td class="num">120</td><td>Off</td></tr>
+                <tr><td>Picket</td><td>Cargoa</td><td class="dim">None</td><td>Fleet <span class="g-tag amb">Hired</span></td><td><span class="g-st wait">Holding</span></td><td>SHOP <span class="u">1.1 km</span></td><td class="num">0 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span></div></td><td class="num">310</td><td>Off</td></tr>
+                <tr><td>Scout-2</td><td>Racer</td><td><span class="g-tag nav">OUTPOST</span></td><td>Trade</td><td><span class="g-st bad">Short</span></td><td>OUTPOST</td><td class="num">0 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span></div></td><td class="num short">152</td><td>On</td></tr>
+                <tr><td>Tender</td><td>Racer</td><td class="dim">None</td><td>Fleet</td><td><span class="g-st off">Docked</span></td><td>SHOP</td><td class="num">0 <span class="u">kg</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:100%"></i></span></div></td><td class="num dim">-</td><td class="dim">-</td></tr>
+              </tbody></table></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">Home Hauler</span><span class="g-tag nav">HOME</span><span class="g-st">Selling</span></div>
+          <dl class="g-kv"><dt>Hull</dt><dd>Racer, 38 m</dd><dt>Where</dt><dd>STN-1 <span class="u">128 km</span></dd><dt>Cargo</dt><dd>100 <span class="u">/ 400 kg</span></dd><dt>Last run</dt><dd>+2,340 <span class="u">cr</span></dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Job</span><span class="r"><span class="lbl">Fee per run</span><span style="color:var(--g-ink)">152 <span class="u">cr</span></span></span></div>
+            <div class="g-btns start"><span class="g-seg"><span>Mine</span><span class="on">Trade</span><span>Patrol</span><span>Idle</span></span><span class="g-sel" style="margin-left:auto">Repeat: On</span></div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Station</span></div>
+            <div class="g-btns start"><span class="g-sel" style="flex:1">HOME</span><span class="g-btn dis">Move</span><span class="g-btn">Release</span></div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Trade targets</span><span class="n">HOME, 3 traders</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:44px"><col style="width:64px"><col style="width:78px"></colgroup>
+              <thead><tr><th>Item</th><th class="num">Have</th><th class="num">Target</th><th class="num">Next run</th></tr></thead>
+              <tbody>
+                <tr><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">3</td><td class="num"><span class="g-fld sm">0</span></td><td class="num">Sell 3</td></tr>
+                <tr><td><span class="g-ic c-raw"></span>Carbon ore</td><td class="num">20</td><td class="num"><span class="g-fld sm">0</span></td><td class="num">Sell 20</td></tr>
+                <tr class="sel"><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">4</td><td class="num"><span class="g-fld sm focus">40</span></td><td class="num">Buy 36</td></tr>
+                <tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">60</td><td class="num"><span class="g-fld sm">40</span></td><td class="num">Sell 20</td></tr>
+                <tr><td><span class="g-ic c-raw"></span>Salvaged parts</td><td class="num">20</td><td class="num"><span class="g-fld sm">20</span></td><td class="num dim">-</td></tr>
+              </tbody></table>
+            <div class="g-btns start"><span class="g-sel" style="flex:1">Add item</span></div></div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Ships.</b> Every ship you own or hire on one table. Filters sit in the section head. The detail panel changes with the row: a station ship shows Job, Station and, for a trader, the station's Trade targets; a fleet ship shows Orders (Follow, Hold, Dock at) and Station; a hired ship adds Repeat and Dismiss.</span><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <div class="cols-2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px">
+      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">Ships detail: fleet ship (Escort) <span>replaces the Ship page Fleet block</span></div>
+        <div class="g-panel" style="overflow:visible">
+          <div class="g-dh"><span class="name">Escort</span><span class="g-tag dim">No station</span><span class="g-st nav">Following</span></div>
+          <dl class="g-kv"><dt>Hull</dt><dd>Cargoa, 42 m</dd><dt>Where</dt><dd>You <span class="u">0.8 km</span></dd><dt>Hull %</dt><dd class="short">41%</dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Orders</span></div>
+            <div class="g-btns start"><span class="g-btn pri">Follow</span><span class="g-btn">Hold</span><span class="g-sel">Dock at</span></div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Station</span><span class="r"><span class="lbl">Fee</span><span style="color:var(--g-ink)">152 <span class="u">cr</span></span></span></div>
+            <div class="g-btns start"><span class="g-sel" style="flex:1">HOME</span><span class="g-btn">Assign</span></div></div>
+        </div></div></div>
+      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">Ships detail: hired ship (Picket) <span>Repeat and Dismiss</span></div>
+        <div class="g-panel" style="overflow:visible">
+          <div class="g-dh"><span class="name">Picket</span><span class="g-tag amb">Hired</span><span class="g-st wait">Holding</span></div>
+          <dl class="g-kv"><dt>From</dt><dd>SHOP</dd><dt>Shift left</dt><dd>12 min</dd><dt>Next shift</dt><dd>310 <span class="u">cr</span></dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Orders</span></div>
+            <div class="g-btns start"><span class="g-btn">Follow</span><span class="g-btn pri">Hold</span><span class="g-sel">Dock at</span></div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Hire</span></div>
+            <div class="g-btns start"><span class="g-sel">Repeat: Off</span><span class="g-btn dng" style="margin-left:auto">Dismiss</span></div></div>
+        </div></div></div>
+    </div>
+
+    <!-- STATIONS -->
+    <h3>Stations: an owned station</h3>
+    <figure class="mfig"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab on">Stations</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-ld">
+        <div class="g-panel">
+          <div class="g-sec"><div class="g-sh"><span class="t">Stations</span><span class="n">3</span></div>
+            <div>
+              <div class="g-lr"><div class="l1">SHOP<span class="r"><span class="g-tag dim">Docked</span></span></div><div class="l2"><span>Vel civilian</span><span>Trade Refit Craft Jobs</span></div></div>
+              <div class="g-lr sel"><div class="l1">HOME<span class="r"><span class="g-tag nav">Owned</span></span></div><div class="l2"><span><b>4</b> ships</span><span>hold <b>89%</b></span><span><b>50,000</b> cr</span></div></div>
+              <div class="g-lr"><div class="l1">OUTPOST<span class="r"><span class="g-tag nav">Owned</span></span></div><div class="l2"><span><b>1</b> ship</span><span>hold <b>12%</b></span><span class="short"><b class="short">90</b> cr</span></div></div>
+            </div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Totals</span></div>
+            <dl class="g-kv"><dt>Stations</dt><dd>2</dd><dt>Ships at work</dt><dd>4 <span class="u">/ 5</span></dd><dt>Station credits</dt><dd>50,090 <span class="u">cr</span></dd><dt>Last hour</dt><dd>+6,120 <span class="u">cr</span></dd></dl></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">HOME</span><span class="g-tag nav">Owned</span><span class="sub">Sector 4, -2, 0</span><span class="sub">4.1 km</span></div>
+          <div class="g-stats"><div><span class="k">Credits</span><span class="v">50,000 <span class="u">cr</span></span></div><div><span class="k">Hold</span><span class="v">1.4 <span class="u">/ 1.6 t</span></span></div><div><span class="k">Ships</span><span class="v">4</span></div><div><span class="k">Line</span><span class="v">Alloy plate</span></div><div><span class="k">Last hour</span><span class="v">+6,120 <span class="u">cr</span></span></div></div>
+          <div class="g-cols">
+            <div class="g-stack">
+              <div class="g-sec rule"><div class="g-sh"><span class="t">Credits</span><span class="r"><span class="lbl">Station</span><span style="color:var(--g-ink)">50,000 <span class="u">cr</span></span><span class="lbl">You</span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span></span></div>
+                <div class="g-amt"><span class="g-fld focus" style="width:96px">12,500</span><span class="g-meter" data-lit="6"></span><span class="g-btn sm">Max</span><span class="g-btn">In</span><span class="g-btn">Out</span></div></div>
+              <div class="g-sec rule"><div class="g-sh"><span class="t">Production</span><span class="r"><span class="g-st">Running</span></span></div>
+                <div class="g-rc">
+                  <div class="hd"><span class="g-ic c-part"></span><span class="name">Alloy plate</span><span class="r"><span class="g-tag dim">Station</span></span></div>
+                  <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:72px"></colgroup>
+                    <thead><tr><th>Needs</th><th class="num">each</th><th class="num">Have</th></tr></thead>
+                    <tbody><tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">2</td><td class="num">60</td></tr><tr><td><span class="g-ic c-raw"></span>Carbon ore</td><td class="num">1</td><td class="num">20</td></tr></tbody></table>
+                  <div class="flow">-> <b>10 s</b> each</div>
+                  <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:72px"></colgroup>
+                    <thead><tr><th>Makes</th><th class="num">each</th><th class="num">Have</th></tr></thead>
+                    <tbody><tr><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">1</td><td class="num">3</td></tr></tbody></table>
+                  <div class="g-barrow"><span class="g-bar"><i style="width:40%"></i></span><span class="v">6 s</span></div>
+                  <div class="g-btns"><span class="g-sel" style="margin-right:auto">Change recipe</span><span class="g-btn">Stop</span></div>
+                </div></div>
+            </div>
+            <div class="g-stack">
+              <div class="g-sec rule"><div class="g-sh"><span class="t">Inventory</span><span class="n">5 items</span><span class="r"><span class="g-barrow" style="width:110px"><span class="g-bar"><i style="width:88%"></i></span></span><span class="dim" style="font-size:11px">1.4 / 1.6 t</span></span></div>
+                <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:84px"></colgroup>
+                  <thead><tr><th class="s up">Item</th><th class="num">Have</th><th class="num">Weight</th></tr></thead>
+                  <tbody>
+                    <tr><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">3</td><td class="num">60 <span class="u">kg</span></td></tr>
+                    <tr><td><span class="g-ic c-raw"></span>Carbon ore</td><td class="num">20</td><td class="num">200 <span class="u">kg</span></td></tr>
+                    <tr><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">4</td><td class="num">200 <span class="u">kg</span></td></tr>
+                    <tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">60</td><td class="num">600 <span class="u">kg</span></td></tr>
+                    <tr><td><span class="g-ic c-raw"></span>Salvaged parts</td><td class="num">20</td><td class="num">340 <span class="u">kg</span></td></tr>
+                  </tbody></table></div>
+              <div class="g-sec rule"><div class="g-sh"><span class="t">Ships</span><span class="n">4</span><span class="r"><span class="g-btn sm">Show in Ships</span></span></div>
+                <table class="g-tb"><colgroup><col><col style="width:70px"><col style="width:110px"></colgroup>
+                  <tbody>
+                    <tr><td>Home Hauler</td><td>Trade</td><td><span class="g-st">Selling</span></td></tr>
+                    <tr><td>Home Lighter</td><td>Patrol</td><td><span class="g-st">Patrolling</span></td></tr>
+                    <tr><td>Home Miner</td><td>Mine</td><td><span class="g-st">Mining</span></td></tr>
+                    <tr><td>Mule-3</td><td>Idle</td><td><span class="g-st off">Docked</span></td></tr>
+                  </tbody></table></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Stations, owned.</b> Plain inventory: Item, Have, Weight. Credits with one amount picker and In / Out. Production is the recipe card. Ships is a short list; jobs and trade targets are set on the Ships page. Trade, Board and Buy show only when docked here.</span><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <h3>Stations: the docked station, not owned</h3>
+    <figure class="mfig"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab on">Stations</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-ld">
+        <div class="g-panel">
+          <div class="g-sec"><div class="g-sh"><span class="t">Stations</span><span class="n">3</span></div>
+            <div>
+              <div class="g-lr sel"><div class="l1">SHOP<span class="r"><span class="g-tag dim">Docked</span></span></div><div class="l2"><span>Vel civilian</span><span>Trade Refit Craft Jobs</span></div></div>
+              <div class="g-lr"><div class="l1">HOME<span class="r"><span class="g-tag nav">Owned</span></span></div><div class="l2"><span><b>4</b> ships</span><span>hold <b>89%</b></span><span><b>50,000</b> cr</span></div></div>
+              <div class="g-lr"><div class="l1">OUTPOST<span class="r"><span class="g-tag nav">Owned</span></span></div><div class="l2"><span><b>1</b> ship</span><span>hold <b>12%</b></span><span class="short"><b class="short">90</b> cr</span></div></div>
+            </div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Totals</span></div>
+            <dl class="g-kv"><dt>Stations</dt><dd>2</dd><dt>Ships at work</dt><dd>4 <span class="u">/ 5</span></dd><dt>Station credits</dt><dd>50,090 <span class="u">cr</span></dd><dt>Last hour</dt><dd>+6,120 <span class="u">cr</span></dd></dl></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">SHOP</span><span class="g-tag dim">Docked</span><span class="sub">Vel civilian</span><span class="g-tag">Neutral</span><span class="g-btns" style="margin-left:auto"><span class="g-btn">Trade</span><span class="g-btn">Jobs</span></span></div>
+          <div class="g-stats"><div><span class="k">Services</span><span class="v">Trade, Refit, Craft, Storage, Jobs</span></div><div><span class="k">Ports free</span><span class="v">1 <span class="u">/ 4</span></span></div><div><span class="k">Station price</span><span class="v">2,400,000 <span class="u">cr</span></span></div></div>
+          <div class="g-cols">
+            <div class="g-stack">
+              <div class="g-sec rule"><div class="g-sh"><span class="t">Ships for sale</span><span class="n">3</span></div>
+                <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:72px"><col style="width:96px"><col style="width:110px"></colgroup>
+                  <thead><tr><th>Hull</th><th class="num">Length</th><th class="num">Cargo</th><th class="num s up">Price</th><th class="act"></th></tr></thead>
+                  <tbody>
+                    <tr class="sel"><td>Racer</td><td class="num">38 <span class="u">m</span></td><td class="num">400 <span class="u">kg</span></td><td class="num">9,800 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Info</span> <span class="g-btn sm">Buy</span></td></tr>
+                    <tr><td>Cargoa</td><td class="num">42 <span class="u">m</span></td><td class="num">600 <span class="u">kg</span></td><td class="num">14,500 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Info</span> <span class="g-btn sm">Buy</span></td></tr>
+                    <tr><td>Digger</td><td class="num">51 <span class="u">m</span></td><td class="num">1.6 <span class="u">t</span></td><td class="num">21,000 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Info</span> <span class="g-btn sm">Buy</span></td></tr>
+                  </tbody></table></div>
+              <div class="g-sec rule"><div class="g-sh"><span class="t">Your ships here</span><span class="n">1</span></div>
+                <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:110px"></colgroup>
+                  <tbody><tr><td>Mule-3</td><td class="num">38 <span class="u">m</span></td><td class="act"><span class="g-btn sm">Info</span> <span class="g-btn sm">Board</span></td></tr></tbody></table></div>
+            </div>
+            <div class="g-stack">
+              <div class="g-sec rule"><div class="g-sh"><span class="t">Hire</span><span class="n">2</span></div>
+                <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:84px"><col style="width:96px"><col style="width:110px"></colgroup>
+                  <thead><tr><th>Ship</th><th>Job</th><th class="num">Shift</th><th class="num">Buy</th><th class="act"></th></tr></thead>
+                  <tbody>
+                    <tr><td>Kestrel Yard Mine</td><td>Mine</td><td class="num">120 <span class="u">cr</span></td><td class="num">8,600 <span class="u">cr</span></td><td class="act"><span class="g-btn sm">Hire</span> <span class="g-btn sm">Buy</span></td></tr>
+                    <tr><td>Kestrel Yard Guard <span class="g-tag amb">Allies</span></td><td>Patrol</td><td class="num">310 <span class="u">cr</span></td><td class="num">14,500 <span class="u">cr</span></td><td class="act"><span class="g-btn sm dis">Hire</span> <span class="g-btn sm">Buy</span></td></tr>
+                  </tbody></table></div>
+              <div class="g-sec rule"><div class="g-sh"><span class="t">Buy station</span></div>
+                <dl class="g-kv"><dt>Price</dt><dd>2,400,000 <span class="u">cr</span></dd><dt>Comes with</dt><dd>2 ships, 1.2 t stock</dd><dt>You have</dt><dd>49,990,000 <span class="u">cr</span></dd></dl>
+                <div class="g-btns"><span class="g-btn pri">Buy station</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Stations, docked and not owned.</b> The same list and detail. Sale hulls and hires are kit tables with row actions, not cards; Info opens the hull in the Ship page view, read-only, as today. Buying turns the same row into the owned detail in place.</span><button type="button" data-native>1:1</button></figcaption></figure>
+  </div>
+</section>
+
+<section id="names" aria-labelledby="h-names">
+  <h2 id="h-names">6. Names</h2>
+  <div class="body">
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Today</th><th>New</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="3">Tabs and heads</td></tr>
+        <tr><td class="old">Management</td><td class="new">Ships, Stations</td><td>tab row</td></tr>
+        <tr><td class="old">MANAGEMENT (pane title)</td><td class="new">(none)</td><td>pane head; the lit tab names the page</td></tr>
+        <tr><td class="old">SHOP REFIT CRAFT TRADE</td><td class="new">Docked SHOP</td><td>pane head; services move to the Stations row</td></tr>
+        <tr class="group"><td colspan="3">Map</td></tr>
+        <tr><td class="old">Chart</td><td class="new">Sectors</td><td>view switch</td></tr>
+        <tr><td class="old">SECTOR (block)</td><td class="new">(head + key values)</td><td>detail panel</td></tr>
+        <tr><td class="old">Entered</td><td class="new">Found / Visited</td><td>key value</td></tr>
+        <tr><td class="old">Finds</td><td class="new">Contents</td><td>section</td></tr>
+        <tr><td class="old">Stored (stock seen)</td><td class="new">Prices seen</td><td>section</td></tr>
+        <tr><td class="old">STANCES</td><td class="new">Standing</td><td>section</td></tr>
+        <tr><td class="old">Discovery log</td><td class="new">(removed)</td><td>decision 8</td></tr>
+        <tr><td class="old">GOTO, CANCEL</td><td class="new">Go to, Stop</td><td>buttons; the GOTO tag on the view stays a tag</td></tr>
+        <tr><td class="old">LIVING STATION, DEAD STATION</td><td class="new">Station + chip Living / Dead</td><td>detail head</td></tr>
+        <tr class="group"><td colspan="3">Ship</td></tr>
+        <tr><td class="old">Salvage, Delete</td><td class="new">Remove, Gives back, Remove section</td><td>section, button</td></tr>
+        <tr><td class="old">Lost, Rebuild</td><td class="new">Missing, Rebuild</td><td>section</td></tr>
+        <tr><td class="old">Repairs</td><td class="new">Running</td><td>section (same word as Craft)</td></tr>
+        <tr><td class="old">Control, LAST CTL, NO CTL</td><td class="new">Controls, Last controller, No controller</td><td>section, tags</td></tr>
+        <tr><td class="old">Fleet</td><td class="new">(moved to Ships: Orders)</td><td>section</td></tr>
+        <tr><td class="old">Catalogue (overlay)</td><td class="new">Catalogue (view)</td><td>view switch</td></tr>
+        <tr class="group"><td colspan="3">Inventory and crafting</td></tr>
+        <tr><td class="old">Craft (button)</td><td class="new">Craft (view)</td><td>view switch</td></tr>
+        <tr><td class="old">Batches</td><td class="new">Count</td><td>recipe card amount</td></tr>
+        <tr><td class="old">Batch (Production column)</td><td class="new">Needs / each</td><td>recipe card</td></tr>
+        <tr><td class="old">Held</td><td class="new">Have / You have</td><td>recipe card, tables</td></tr>
+        <tr><td class="old">In / Out (recipe rows)</td><td class="new">Needs / Makes</td><td>recipe card</td></tr>
+        <tr><td class="old">MAKE</td><td class="new">Production, Change recipe</td><td>Stations</td></tr>
+        <tr><td class="old">Qty, Stock (own)</td><td class="new">Have</td><td>tables (Stock stays for a partner's market)</td></tr>
+        <tr><td class="old">MARKET strip, Asks, Pays, Scarcity</td><td class="new">Price, vs Ref</td><td>partner table columns</td></tr>
+        <tr><td class="old">Deal</td><td class="new">Sell / Buy / Store / Take / Give</td><td>detail verb switch</td></tr>
+        <tr class="group"><td colspan="3">Jobs</td></tr>
+        <tr><td class="old">Your jobs</td><td class="new">Taken</td><td>section</td></tr>
+        <tr><td class="old">Hand-in, HAND IN HERE</td><td class="new">Hand in at, tag here</td><td>column, tag</td></tr>
+        <tr><td class="old">Task</td><td class="new">(head + key values)</td><td>detail panel</td></tr>
+        <tr class="group"><td colspan="3">Ships and stations</td></tr>
+        <tr><td class="old">Roster</td><td class="new">Ships</td><td>Ships page, Stations section</td></tr>
+        <tr><td class="old">Workers</td><td class="new">Hire</td><td>Stations, docked</td></tr>
+        <tr><td class="old">Escorts for hire</td><td class="new">Hire</td><td>Stations, docked</td></tr>
+        <tr><td class="old">Assign to</td><td class="new">Station + Assign / Move / Release</td><td>Ships detail</td></tr>
+        <tr><td class="old">Stock (station table)</td><td class="new">Inventory</td><td>Stations</td></tr>
+        <tr><td class="old">KEEP, Keep</td><td class="new">Target</td><td>Ships: Trade targets</td></tr>
+        <tr><td class="old">Sell / Buy columns</td><td class="new">Next run: Sell 20 / Buy 36</td><td>Trade targets (read-only result)</td></tr>
+        <tr><td class="old">Step 1,000 / 10,000 / 100,000</td><td class="new">amount field + slider + Max</td><td>Stations: Credits</td></tr>
+        <tr><td class="old">This station</td><td class="new">Buy station</td><td>Stations, docked</td></tr>
+        <tr><td class="old">X (Repeat box)</td><td class="new">Repeat: On / Off</td><td>Ships detail, Ships column</td></tr>
+        <tr><td class="old">On run, Flying out, Returning</td><td class="new">chip: Flying out, Selling, Returning</td><td>state chip (words stay, look changes)</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="decisions" aria-labelledby="h-decisions">
+  <h2 id="h-decisions">7. Decisions</h2>
+  <div class="body">
+    <ol class="decisions">
+      <li><span class="q">Tab row and the name of the station page</span><ul class="opts"><li><b>A Map / Ship / Inventory / Jobs / Ships / Stations</b>: two plain nouns, one per thing you own. Management dies.</li><li><b>B ... / Ships / Management</b>: keeps the owner's earlier name; Management then means stations only, which the word does not say.</li><li><b>C one Management tab with Ships and Stations views</b>: five tabs, but a view switch for the two most used lists.</li></ul><span class="rec"><b>Rec</b>A. Six tabs fit at 1280 px with no pane title (the title already drops under 1100 px, <code>pane.rs:645</code>).</span></li>
+      <li><span class="q">Where do trade targets live?</span><ul class="opts"><li><b>A Stations: Inventory with a Target column</b>: one table, but the plain inventory the owner asked for gets a control column again.</li><li><b>B Ships: in a trader's detail, per station</b>: Stations shows plain inventory. Picking any trader shows its station's targets, shared by all its traders, with a "Next run: Sell 20 / Buy 36" column. No ledger change.</li><li><b>C per trader</b>: each trader keeps its own list. Model change in the ledger, save change, and two traders of one station can fight.</li></ul><span class="rec"><b>Rec</b>B. Targets sit where the player sets up the trader; the station's stock reads as stock. A station with no trader shows no targets, and none are needed.</span></li>
+      <li><span class="q">One crafting look</span><ul class="opts"><li><b>A one recipe card</b> for Craft, station Production, Catalogue build cost and Repair. Needs (with You have), a flow line with time, Makes, a Count picker or a live line footer.</li><li><b>B two cards</b>: player crafting with counts, station Production as a table.</li></ul><span class="rec"><b>Rec</b>A. Station Production keeps its model (one recipe, runs while inputs last); only its footer differs (Change recipe, Stop).</span></li>
+      <li><span class="q">How do you get to Craft?</span><ul class="opts"><li><b>A Items / Craft switch</b> at the left of the Inventory head.</li><li><b>B a Craft tab</b>: seven tabs.</li><li><b>C keep the button</b>, made bigger.</li></ul><span class="rec"><b>Rec</b>A. Same switch as Map Local / Sectors and Ship Sections / Catalogue.</span></li>
+      <li><span class="q">Ship page Fleet block</span><ul class="opts"><li><b>A remove</b>: fleet orders live on the Ships page only.</li><li><b>B keep a read-only fleet count</b> on the Ship page.</li></ul><span class="rec"><b>Rec</b>A, as the owner said. Ship shows the flown ship, nothing else.</span></li>
+      <li><span class="q">Ships page selection</span><ul class="opts"><li><b>A one row at a time</b>, all verbs in the detail panel.</li><li><b>B check boxes for bulk</b> Job and Move.</li></ul><span class="rec"><b>Rec</b>A. Bulk later only if fleets grow past about 15 ships.</span></li>
+      <li><span class="q">New ship verbs: Idle job, Move to another station, Release</span><ul class="opts"><li><b>A add all three</b>: Idle = docked at its station, no run, no fee. Move = the ship flies to the new station after its run (live) or moves on the books (frozen); free. Release = off the station, into your fleet.</li><li><b>B Idle only</b>: Repeat Off already stops runs; no move between stations.</li></ul><span class="rec"><b>Rec</b>A. The owner asked for assign, transfer and ships with no station; these three close that set. Each is a new <code>StationLedgerCommand</code> and fails loud on an unknown station id.</span></li>
+      <li><span class="q">Map detail panel content</span><ul class="opts"><li><b>A fixed order</b>: head, key values (Sector, Distance, Route, Found, Owner, Standing, Services), Contents, Prices seen, Jobs here, verbs. Nothing picked: Objectives, then Standing. Discovery log removed.</li><li><b>B as A, plus a Recent list</b> of the last 5 finds.</li></ul><span class="rec"><b>Rec</b>A. The grid already shows every find; the log duplicated it in prose rows.</span></li>
+      <li><span class="q">Sectors grid style</span><ul class="opts"><li><b>A flat fills</b>, one tone per cluster type; marks are a glyph and a code.</li><li><b>B keep the textured tiles</b> (<code>ChartTileTextures</code>), restyle the frame only.</li></ul><span class="rec"><b>Rec</b>A. Textures die with their assets; the legend reads at a glance.</span></li>
+      <li><span class="q">Catalogue</span><ul class="opts"><li><b>A kit table + one 3D preview</b> in the detail panel.</li><li><b>B keep the tile gallery render</b>, reframed in kit borders.</li></ul><span class="rec"><b>Rec</b>A. One camera instead of a grid of renders; sort and filter for free from the table.</span></li>
+      <li><span class="q">Credit transfer</span><ul class="opts"><li><b>A one amount picker, In and Out</b>: field, slider, Max; Max fills to the larger side; a side that cannot pay turns red and its verb disables.</li><li><b>B two pickers</b>, one per direction.</li></ul><span class="rec"><b>Rec</b>A, as the owner described.</span></li>
+      <li><span class="q">Docked station sale lists</span><ul class="opts"><li><b>A kit tables with Info</b>: Info shows the hull in the Ship page view, read-only.</li><li><b>B keep the card grid</b> with a 3D view per card.</li></ul><span class="rec"><b>Rec</b>A. Same reason as the Catalogue; one look for every list.</span></li>
+      <li><span class="q">Colour roles</span><ul class="opts"><li><b>A red only for short, hostile and damaged</b>; Ammo moves to info blue; owned assets in cyan.</li><li><b>B keep the category tones</b>.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+      <li><span class="q">Detail panel width</span><ul class="opts"><li><b>A 360 px</b> on every page (<code>SIDE_PANEL_W</code> 300 -> 360).</li><li><b>B 300 px</b>: the recipe card and Trade targets wrap.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="delivery" aria-labelledby="h-delivery">
+  <h2 id="h-delivery">8. Delivery</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>#</th><th>Slice</th><th>What dies</th><th>Risk</th><th>Proof</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Kit: <code>data_table</code>, <code>detail_panel</code>, <code>recipe_card</code>, <code>state_chip</code>; pane head without title and service tags; panel width 360; colour roles.</td><td>Per-pane row paint (<code>inventory/app.rs:375</code> row fill and stripe), hand-built tables in management and jobs.</td><td>Low. New parts only; no page uses them yet.</td><td><code>ui_gallery</code> shows every part in phosphor and hardware; frames of both themes.</td></tr>
+        <tr><td class="n">2</td><td>Ships and Stations replace Management. Ship page loses Fleet. Credits amount picker. Trade targets on a trader. Idle, Move, Release.</td><td><code>InterfacePaneType::Management</code>, <code>management/detail.rs</code> Stock and Ships tables, credit steps, <code>ship/fleet.rs</code>.</td><td>Medium. Ledger commands and saves; the docked-only rules must stay as they are.</td><td><code>management_tab_sandbox</code> becomes <code>ships_stations_sandbox</code> with frames of both pages; ledger unit tests for Idle, Move, Release.</td></tr>
+        <tr><td class="n">3</td><td>Inventory Items / Craft views; recipe card in Craft and in Stations Production; market columns.</td><td>Craft overlay host and its head row, Craft button, Market strip, stacked partner sections.</td><td>Medium. Double-click trade and the craft slider must keep their behaviour.</td><td><code>craft_sandbox</code> and <code>storage_quick_loop</code> frames; the existing inventory and craft tests.</td></tr>
+        <tr><td class="n">4</td><td>Ship Sections / Catalogue views; Repair as a recipe card.</td><td>Gallery tile render and its camera (<code>GALLERY_LAYER</code>), catalogue head row.</td><td>Medium. Place and Swap hand-off to the ghost; Tab key at a refit dock.</td><td><code>shipyard_sandbox</code> frames at a refit dock.</td></tr>
+        <tr><td class="n">5</td><td>Map Local / Sectors; flat sector fills; fixed detail panel.</td><td><code>ChartTileTextures</code> and the tile assets, Discovery log block, STANCES block.</td><td>Low to medium. Go to and Pay fine paths stay.</td><td>A small <code>map_sectors_sandbox</code> with a seeded chart; frames with and without a pick.</td></tr>
+        <tr><td class="n">6</td><td>Jobs restyle: three tables of one shape; detail panel.</td><td>Hand-built job rows and their inline confirm layout.</td><td>Low.</td><td><code>job_board_sandbox</code> frames.</td></tr>
+        <tr><td class="n">7</td><td>Names pass (section 6) for any label the slices left, wiki interface page, changelog.</td><td>Old labels in <code>web/src/wiki/interface.md</code>.</td><td>Low.</td><td>grep for each old label; frames already taken.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Each slice ships its playable example change, its wiki lines and one changelog entry. Proof is small examples and inspected frames only; no full-game runs. Kit first so every page slice is a recomposition, not a restyle.</p>
+  </div>
+</section>
+
+</div>
+<script>
+(function () {
+  // Block meters: 24 segments, the phosphor slider look.
+  document.querySelectorAll('.g-meter').forEach(function (m) {
+    var lit = +m.getAttribute('data-lit') || 0;
+    for (var i = 0; i < 24; i++) { var s = document.createElement('i'); if (i < lit) s.className = 'on'; m.appendChild(s); }
+  });
+
+  // Sector grid for the Map mockup.
+  var g = document.getElementById('sgrid');
+  if (g) {
+    var rows = [
+      '...............',
+      '....vvrr.......',
+      '...vrrrvi..p...',
+      '..vvrrvviivpp..',
+      '..vrrvvvvivv...',
+      '...vvvvrrvv....',
+      '....vrrrrv.....',
+      '....vvrvvv.....',
+      '.....vvv.......',
+      '...............',
+      '...............'
+    ];
+    var cls = { '.': '', v: 'v', r: 'r', i: 'i', p: 'p' };
+    rows.forEach(function (row, y) {
+      row.split('').forEach(function (c, x) {
+        var d = document.createElement('div');
+        d.className = 'sc ' + cls[c] + (x === 10 && y === 2 ? '' : '') + (x === 7 && y === 5 ? ' you' : '');
+        if (x === 9 && y === 3) d.className += ' sel';
+        g.appendChild(d);
+      });
+    });
+    var marks = [
+      [7, 5, 'you', 'YOU'], [9, 3, 'stn sel', 'STN-1'], [8, 6, 'own', 'HOME'], [5, 2, 'stn', 'STN-2 (2)'],
+      [11, 3, 'own', 'OUTPOST'], [4, 4, 'wrk', 'WRK-1'], [6, 7, 'dead', 'STN-3'], [9, 3, 'job', 'JOB-1', 1], [3, 3, 'job', 'JOB-2']
+    ];
+    marks.forEach(function (m) {
+      var e = document.createElement('div');
+      e.className = 'mk ' + m[2];
+      e.style.left = (m[0] * 62 + 14) + 'px';
+      e.style.top = (m[1] * 62 + (m[4] ? 44 : 22)) + 'px';
+      e.innerHTML = '<i></i><span class="lbl">' + m[3] + '</span>';
+      g.appendChild(e);
+    });
+    g.style.position = 'absolute';
+  }
+
+  // Ship schematic: isometric blocks.
+  function iso(svg, ox, oy, s, blocks) {
+    var ns = 'http://www.w3.org/2000/svg';
+    function P(x, y, z) { return [ox + (x - z) * s * 0.866, oy + (x + z) * s * 0.5 - y * s]; }
+    function poly(pts, fill, stroke, w) {
+      var p = document.createElementNS(ns, 'polygon');
+      p.setAttribute('points', pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' '));
+      p.setAttribute('fill', fill); p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', w || 1);
+      svg.appendChild(p);
+    }
+    blocks.sort(function (a, b) { return (a[0] + a[2] + a[1]) - (b[0] + b[2] + b[1]); });
+    blocks.forEach(function (b) {
+      var x = b[0], y = b[1], z = b[2], col = b[3], sel = b[4], g = 0.06;
+      var x0 = x + g, x1 = x + 1 - g, y0 = y + g, y1 = y + 1 - g, z0 = z + g, z1 = z + 1 - g;
+      var st = sel ? '#36ff79' : col.replace('A', '0.75'), w = sel ? 2.5 : 1;
+      poly([P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)], col.replace('A', sel ? '0.42' : '0.26'), st, w);
+      poly([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], col.replace('A', sel ? '0.32' : '0.16'), st, w);
+      poly([P(x1, y0, z0), P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0)], col.replace('A', sel ? '0.24' : '0.1'), st, w);
+    });
+    return P;
+  }
+  var HULL = 'rgba(54,255,121,A)', THR = 'rgba(77,230,255,A)', CTL = 'rgba(255,184,74,A)', WPN = 'rgba(255,208,122,A)', CGO = 'rgba(54,163,255,A)';
+  var ship = document.getElementById('shipsvg');
+  if (ship) {
+    var P = iso(ship, 560, 300, 92, [
+      [0, 0, 0, HULL], [1, 0, 0, HULL], [2, 0, 0, HULL, true], [0, 0, 1, CGO], [1, 0, 1, CTL], [2, 0, 1, CGO],
+      [3, 0, 0, THR], [3, 0, 1, THR], [1, 1, 0, WPN], [1, 1, 1, HULL], [-1, 0, 0, HULL], [-1, 0, 1, HULL]
+    ]);
+    var ns = 'http://www.w3.org/2000/svg';
+    [[2.5, 1, 0.5, 'HULL-3', true], [1.5, 1, 1.5, 'CTL-1'], [3.5, 1, 0.5, 'THR-1'], [3.5, 1, 1.5, 'THR-2'], [1.5, 2, 0.5, 'PDC-1'], [0.5, 1, 1.5, 'CGO-1']].forEach(function (b) {
+      var q = P(b[0], b[1], b[2]);
+      var t = document.createElementNS(ns, 'text');
+      t.setAttribute('x', q[0] + 8); t.setAttribute('y', q[1] - 6);
+      t.setAttribute('fill', b[4] ? '#04140a' : '#b9ffc9'); t.setAttribute('font-size', '11');
+      t.setAttribute('font-family', 'Nova Iosevka Term, JetBrains Mono, monospace');
+      var r = document.createElementNS(ns, 'rect');
+      r.setAttribute('x', q[0] + 4); r.setAttribute('y', q[1] - 18); r.setAttribute('width', b[3].length * 6.4 + 8); r.setAttribute('height', 16);
+      r.setAttribute('fill', b[4] ? '#36ff79' : 'rgba(3,6,11,.8)'); r.setAttribute('stroke', b[4] ? '#36ff79' : 'rgba(54,255,121,.35)');
+      t.textContent = b[3];
+      ship.appendChild(r); ship.appendChild(t);
+    });
+    var bow = document.createElementNS(ns, 'polygon');
+    var a = P(4.6, 0.5, 0.5), b2 = P(4.2, 0.5, 0.2), c = P(4.2, 0.5, 0.8);
+    bow.setAttribute('points', [a, b2, c].map(function (q) { return q.join(','); }).join(' '));
+    bow.setAttribute('fill', 'rgba(255,184,74,.6)');
+    ship.appendChild(bow);
+  }
+  var part = document.getElementById('partsvg');
+  if (part) { iso(part, 167, 62, 70, [[0, 0, 0, HULL, false]]); }
+
+  // Fit each mockup to its frame; 1:1 shows it at game size with scroll.
+  var shots = [].slice.call(document.querySelectorAll('.shot'));
+  function fit(shot) {
+    var scr = shot.querySelector('.scr');
+    if (!shot.classList.contains('fit')) { scr.style.transform = ''; shot.style.height = ''; return; }
+    var k = Math.min(1, shot.clientWidth / 1600);
+    scr.style.transform = 'scale(' + k + ')';
+    shot.style.height = Math.ceil(900 * k) + 2 + 'px';
+  }
+  shots.forEach(function (s) { fit(s); });
+  if (window.ResizeObserver) { var ro = new ResizeObserver(function (es) { es.forEach(function (e) { fit(e.target); }); }); shots.forEach(function (s) { ro.observe(s); }); }
+  document.querySelectorAll('[data-native]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var shot = btn.closest('figure').querySelector('.shot');
+      shot.classList.toggle('fit');
+      btn.textContent = shot.classList.contains('fit') ? '1:1' : 'Fit';
+      fit(shot);
+    });
+  });
+})();
+</script>
+</body>
+</html>
