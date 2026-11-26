@@ -133,3 +133,10 @@ Open limits:
 - Media are placeholder stills.
 - Over a pane the card's "Open Interface" chip names a key whose pane is
   already open.
+
+## Owner change (2026-11-26)
+- Owner: "remove the bottom right hints from the gameplay I don't want to
+  see "hints" in game while playing on how to do things it makes no
+  sense". The lesson cue card (`crates/nova_menu/src/lesson_cue/card.rs`)
+  leaves gameplay, in flight and over the interface. Delivered in the
+  hint-removal lane; what remains of open-world lessons is decided there.
