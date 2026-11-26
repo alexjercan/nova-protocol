@@ -205,7 +205,7 @@ impl FrozenSectors {
         retired
     }
 
-    /// The station whose id is `id` and its body record, as the Management
+    /// The station whose id is `id` and its body record, as the Stations
     /// tab reads an owned station standing frozen. `None` when no record
     /// holds it.
     pub fn station(&self, id: &str) -> Option<(&FrozenBody, &FrozenStation)> {
@@ -220,7 +220,7 @@ impl FrozenSectors {
     }
 
     /// The ship whose id is `id` and its body record, standing alone or
-    /// docked at a frozen station, as the Management tab reads an owned
+    /// docked at a frozen station, as the Ships tab reads an owned
     /// station's frozen worker. `None` when no record holds it.
     pub fn ship(&self, id: &str) -> Option<(&FrozenBody, &FrozenShip)> {
         self.0

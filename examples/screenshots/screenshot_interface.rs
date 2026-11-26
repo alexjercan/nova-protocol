@@ -6,11 +6,12 @@
 //! It boots the range with traffic from `shared/computer.rs`. The loop opens
 //! over live flight, Tab opens the interface on the Map pane, and M steps to
 //! the Ship pane and to Inventory, all through the real keyboard path. Once
-//! the loop is written, M steps to Jobs for its still, through Management
-//! and back to Map, and the walk steps through Map, Ship and Inventory again
-//! for the stills: no still is shot while the loop records. The next-pane
-//! cycle is Map, Ship, Inventory, Jobs, then Management; the range owns no
-//! station or ship, so the Management pane gets no still.
+//! the loop is written, M steps to Jobs for its still, through Ships and
+//! Stations and back to Map, and the walk steps through Map, Ship and
+//! Inventory again for the stills: no still is shot while the loop records.
+//! The next-pane cycle is Map, Ship, Inventory, Jobs, Ships, then Stations;
+//! the range owns no station or ship, so the Ships and Stations panes get no
+//! still.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
 //! - `NOVA_AUTOPILOT=1` alone: the smoke path - open the panes twice, exit
@@ -156,12 +157,13 @@ fn interface_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Gam
         .deadline(60.0)
         .add();
 
-    // M steps Inventory -> Jobs -> Management -> Map.
+    // M steps Inventory -> Jobs -> Ships -> Stations -> Map.
     let script = shoot_pane(
         next_pane(script, InterfacePaneType::Jobs),
         "interface-jobs.png",
     );
-    let script = next_pane(script, InterfacePaneType::Management);
+    let script = next_pane(script, InterfacePaneType::Ships);
+    let script = next_pane(script, InterfacePaneType::Stations);
     let script = shoot_pane(
         next_pane(script, InterfacePaneType::Map),
         "wiki-interface-map.png",

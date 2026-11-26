@@ -171,8 +171,8 @@ pub enum LessonSignalType {
     GoalStepMet,
     /// The player handed a goal step in.
     GoalStepHandedIn,
-    /// The Management pane opened.
-    ManagementOpened,
+    /// The Ships pane opened.
+    ShipsOpened,
     /// The player bought a hull, a worker or a station, or hired a worker.
     StationDeal,
     /// A station became the player's.

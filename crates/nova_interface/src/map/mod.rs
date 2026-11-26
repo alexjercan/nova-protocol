@@ -57,13 +57,15 @@
 //! | `contacts` | The shared contact model. |
 //! | `app` | The pane's components and runtime state. |
 //! | `chart` | The chart view of the player's visited cells and finds. |
-//! | `stance` | The STANCES block: civilization standing and the Pay fine action. |
+//! | `stance` | The STANCES block: civilization standing and the Pay fine button. |
+//! | `settle` | The Settle action the Pay fine button raises, at the docked station. |
 //! | `scene` | The schematic 3D scene, its camera and the projected blips. |
 
 mod app;
 mod chart;
 mod contacts;
 mod scene;
+mod settle;
 mod stance;
 mod tiles;
 
@@ -77,7 +79,8 @@ use nova_hud::prelude::PreviewPlugin;
 use nova_sound::prelude::{SoundBank, UiSfx};
 
 pub use self::contacts::{MapContactCode, MapContactKind, MapContacts};
-pub(crate) use self::{app::*, chart::*, contacts::*, scene::*, stance::*};
+pub use self::settle::StanceSettleCommand;
+pub(crate) use self::{app::*, chart::*, contacts::*, scene::*, settle::*, stance::*};
 
 /// Glob-import surface: `use nova_interface::map::prelude::*`.
 pub mod prelude {
@@ -87,7 +90,9 @@ pub mod prelude {
     pub use super::{
         chart::stack_chart_labels,
         contacts::{MapContactCode, MapContactKind, MapContacts},
-        map_radius_default, map_radius_max, map_ring_radii, map_spread, MAP_RADIUS_MIN,
+        map_radius_default, map_radius_max, map_ring_radii, map_spread,
+        settle::StanceSettleCommand,
+        MAP_RADIUS_MIN,
     };
 }
 
@@ -196,6 +201,7 @@ impl Plugin for MapPanePlugin {
         app.init_resource::<Encounters>();
         app.init_resource::<JobPostings>();
         app.init_resource::<WorldClock>();
+        app.add_message::<StanceSettleCommand>();
         // The chart's tile textures and mark meshes, shared with the menu's
         // previews; the menu adds the same plugin, and one app keeps one.
         if !app.is_plugin_added::<PreviewPlugin>() {
@@ -219,7 +225,7 @@ impl Plugin for MapPanePlugin {
                 update_map_chart_sector,
                 update_map_chart_objectives,
                 update_map_chart_log,
-                update_map_stance_block,
+                (apply_station_settle_commands, update_map_stance_block).chain(),
                 play_map_cue,
                 drive_map_camera,
                 project_map_blips,
@@ -235,8 +241,8 @@ impl Plugin for MapPanePlugin {
 }
 
 /// Play the cue a Map result owes once the sound bank is present. It runs
-/// whatever pane shows, like the Management pane's, so a result raised with the
-/// Map closed still plays its one cue.
+/// whatever pane shows, so a result raised with the Map closed still plays its
+/// one cue.
 pub(crate) fn play_map_cue(
     mut runtime: ResMut<MapRuntime>,
     bank: Option<Res<SoundBank<UiSfx>>>,

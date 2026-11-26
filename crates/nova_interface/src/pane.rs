@@ -1,13 +1,13 @@
 //! The TAB interface: one themed full-screen surface over the frozen world,
-//! with a Map pane, a Ship pane, an Inventory pane, a Jobs pane and a
-//! Management pane. The Inventory pane's Craft button opens the Craft view
-//! over it (`crate::craft`).
+//! with a Map pane, a Ship pane, an Inventory pane, a Jobs pane, a Ships
+//! pane and a Stations pane. The Inventory pane's Craft button opens the
+//! Craft view over it (`crate::craft`).
 //!
 //! TAB opens it from flight (`Unpaused -> Interface`) and closes it again;
 //! in the Ship pane at a refit dock TAB is the catalogue's key instead
 //! ([`InterfaceToggleType`]) and Esc closes the interface.
 //! Keyboard M and gamepad Y step Map -> Ship -> Inventory -> Jobs ->
-//! Management -> Map, and the buttons in the card's title
+//! Ships -> Stations -> Map, and the buttons in the card's title
 //! row pick a pane. The first open shows Map; after that TAB reopens the
 //! last pane. The `;` command modal opens over the pane without tearing it
 //! down, so closing the modal returns to the same pane with its scene, camera
@@ -43,7 +43,6 @@ use crate::{
     icons::{icon_node, InterfaceIcons, SectionIconType},
     inventory::{category_color, inventory_body},
     jobs::jobs_body,
-    management::management_body,
     map::{
         map_chart_button, on_map_chart_button, on_map_reframe_button, spawn_map_panel,
         MapLegendMarker, MapRuntime, MapViewportMarker,
@@ -54,6 +53,8 @@ use crate::{
         spawn_ship_rebind_click_guard, spawn_ship_rebind_prompt, toggle_ship_catalogue,
         ShipCatalogueButton, ShipRuntime, ShipSplitMarker, ShipViewportMarker,
     },
+    ships::ships_body,
+    stations::stations_body,
     terminal::NovaOsCloseTransition,
 };
 
@@ -72,19 +73,23 @@ pub enum InterfacePaneType {
     Inventory,
     /// The jobs the player holds, always, and the docked station's board.
     Jobs,
-    /// The player's stations and ships, from anywhere, and what the docked
-    /// station sells: ships, workers and the station itself.
-    Management,
+    /// Every ship the player owns or hires, from anywhere, and the docked
+    /// station's ships for sale and for hire.
+    Ships,
+    /// The player's stations, from anywhere, and the docked station with its
+    /// price.
+    Stations,
 }
 
 impl InterfacePaneType {
     /// Every pane, in title-row order, with its button label.
-    const ALL: [(Self, &'static str); 5] = [
+    const ALL: [(Self, &'static str); 6] = [
         (Self::Map, "Map"),
         (Self::Ship, "Ship"),
         (Self::Inventory, "Inventory"),
         (Self::Jobs, "Jobs"),
-        (Self::Management, "Management"),
+        (Self::Ships, "Ships"),
+        (Self::Stations, "Stations"),
     ];
 
     /// The per-pane action context id its verbs are bound under.
@@ -94,19 +99,21 @@ impl InterfacePaneType {
             Self::Ship => "ship",
             Self::Inventory => "inventory",
             Self::Jobs => "jobs",
-            Self::Management => "management",
+            Self::Ships => "ships",
+            Self::Stations => "stations",
         }
     }
 
     /// The pane `interface_next_tab` steps to: Map -> Ship -> Inventory ->
-    /// Jobs -> Management -> Map.
+    /// Jobs -> Ships -> Stations -> Map.
     fn next(self) -> Self {
         match self {
             Self::Map => Self::Ship,
             Self::Ship => Self::Inventory,
             Self::Inventory => Self::Jobs,
-            Self::Jobs => Self::Management,
-            Self::Management => Self::Map,
+            Self::Jobs => Self::Ships,
+            Self::Ships => Self::Stations,
+            Self::Stations => Self::Map,
         }
     }
 }
@@ -349,7 +356,7 @@ pub(crate) struct InterfacePaneClock;
 pub(crate) struct InterfaceCloseButton;
 
 /// The title row's next-pane hint: a key chip and the word `Next`. Hidden
-/// when the card is narrower than [`PANE_FOOTER_SPLIT_PX`].
+/// when the card is narrower than [`NEXT_HINT_MIN_PX`].
 #[derive(Component)]
 pub(crate) struct InterfaceNextHint;
 
@@ -357,6 +364,12 @@ pub(crate) struct InterfaceNextHint;
 /// `interface_next_tab` binding.
 #[derive(Component)]
 pub(crate) struct InterfaceNextKey;
+
+/// The narrowest UI, in logical px, that shows the next-pane hint. Under it
+/// the six tabs, the docked tags of a long station name, the balance and
+/// Close fill the row, and the hint gives way first: a 1024 px window
+/// leaves the tags 22 px short of `DOCKED  KESTREL EXCHANGE` with it shown.
+const NEXT_HINT_MIN_PX: f32 = 1120.0;
 
 /// Width of the Close button's slot in the title row, in logical px: room for
 /// the word, a key chip of a short key name and the button's padding.
@@ -564,7 +577,7 @@ pub(crate) fn refresh_card_head_keys(
 }
 
 /// Hide the next-pane hint when the UI is narrower than
-/// [`PANE_FOOTER_SPLIT_PX`] logical px, so the tabs, the tags and the Close
+/// [`NEXT_HINT_MIN_PX`] logical px, so the tabs, the tags and the Close
 /// button keep their room.
 pub(crate) fn fit_card_head(
     q_window: Query<&Window, With<PrimaryWindow>>,
@@ -575,7 +588,7 @@ pub(crate) fn fit_card_head(
         return;
     };
     let width = ui_width(window, &scale);
-    let display = if width < PANE_FOOTER_SPLIT_PX {
+    let display = if width < NEXT_HINT_MIN_PX {
         Display::None
     } else {
         Display::Flex
@@ -1106,7 +1119,8 @@ fn pane_body(body: &mut ChildSpawnerCommands, pane: InterfacePaneType, icons: &I
         InterfacePaneType::Ship => ship_body(body, icons),
         InterfacePaneType::Inventory => inventory_body(body, icons),
         InterfacePaneType::Jobs => jobs_body(body),
-        InterfacePaneType::Management => management_body(body),
+        InterfacePaneType::Ships => ships_body(body),
+        InterfacePaneType::Stations => stations_body(body),
     }
 }
 

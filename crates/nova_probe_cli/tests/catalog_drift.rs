@@ -1147,21 +1147,21 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "system_management_tab",
+        "system_ships_stations",
         &[
-            "the list pins the docked station and lists the owned stations",
-            "a remote owned station takes a picked transfer and hides the docked verbs",
-            "a remote owned station takes keep and recipe edits",
-            "an owned escort holds and follows from the Ship pane",
+            "the stations list pins the docked station and lists the owned stations",
+            "a remote owned station takes a typed transfer and refuses one it cannot pay",
+            "a remote owned station takes recipe edits",
+            "an owned escort holds and follows from the Ships pane",
             "an assign puts an owned ship on a roster for its fee",
-            "a bought docked station turns into full management in place",
-            "undocked the list leads with the owned stations",
+            "a bought docked station turns into its books in place",
+            "undocked the stations list leads with the owned stations",
         ],
     ),
     (
         "system_open_world_lessons",
         &[
-            "opening Management shows the deals lesson and a worker buy completes it",
+            "opening Ships shows the deals lesson and a worker buy completes it",
             "a bought worker shows the fleet lesson and a fleet order completes it",
             "a bought station shows the books lesson and a transfer completes it",
             "a station lock shows the dock lesson and a DOCK completes it",
@@ -1202,7 +1202,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "a finished strip demolishes the wreck and releases the player",
             "a finished strip's yield is in the hold",
             "a wreck a strip demolished stays gone across a retire",
-            "a living station shows the Management tab and refuses a strip",
+            "a living station shows the Stations tab and refuses a strip",
         ],
     ),
     (

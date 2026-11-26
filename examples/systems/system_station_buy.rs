@@ -18,8 +18,8 @@
 //! THE HOLD AND BOTH BALANCES ARE DISCLOSED FIXTURE STATE: once docked, the
 //! hold is set to two section panels, and the player and the station each
 //! hold 1,000,000 cr, so every hull is affordable. The buy and the board go
-//! through the Management pane's Buy and Board buttons, the code path a player
-//! clicks. The buy leaves the player undocked in the bought hull at its spot.
+//! through the Ships pane's Buy and Board buttons, the code path a player
+//! clicks; the walk picks the hull's row through `ShipsRuntime::picked`. The buy leaves the player undocked in the bought hull at its spot.
 //! Between the buy and the board the player jumps away until the station's
 //! cell retires, and jumps back until it thaws. Then the
 //! player leaves to the main menu, the leave save is read back off disk
@@ -32,7 +32,7 @@
 //! | 2 | `outcome: a buy hands the player the hull at its spot and leaves the old one docked` | the player's design is the bought hull's, every section live, its hold empty, undocked within a cell of the hull's spot; the old ship is parked as the player's own (`Owned`, `OwnedShipMarker`), docked, with its design and the hold it had; the player paid the full price and the station took it, both as `ShipBuy`; `OnShipBought` fired once; storage did not change and nothing was stored |
 //! | 3 | `outcome: the retired record holds the parked hulls` | the cell is not live and the station's record lists every parked hull by name and listing, each hull for sale at its spot, the old ship with its sections and its hold |
 //! | 4 | `outcome: the thawed station parks the same hulls` | the thawed station lists the same hulls in the same order, each hull for sale undocked at the same spot, the owned one docked, only the owned ones the player's, the old ship with its hold |
-//! | 5 | `outcome: a board hands the player the old ship back for free` | the Management pane lists the old ship with Board; after the board the player's design and hold are the old ship's, docked with the station through a new connection, the hull it flew is parked as the player's own, neither balance moved and no buy was reported |
+//! | 5 | `outcome: a board hands the player the old ship back for free` | the Ships pane lists the old ship's row once, and its detail shows Board; after the board the player's design and hold are the old ship's, docked with the station through a new connection, the hull it flew is parked as the player's own, neither balance moved and no buy was reported |
 //! | 6 | `outcome: the leave save holds the player's hull and the parked hulls` | the saved player carries the old ship's sections and none the bought hull adds; the saved station lists the same parked hulls, each hull for sale at its spot |
 //! | 7 | `outcome: a loaded world gives back the player's hull and the parked hulls` | after Load the player's live sections and hold are the old ship's, and the station lists the same parked hulls, each hull for sale at its spot |
 //!
@@ -44,9 +44,9 @@
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 //! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the hulls for sale at
-//! their spots as `station-buy-parked.png`, the hull list as
-//! `station-buy-offer.png`, the bought hull at its spot as
-//! `station-buy-spot.png` and the old ship's Board card as
+//! their spots as `station-buy-parked.png`, the Ships pane with the hull for
+//! sale picked as `station-buy-offer.png`, the bought hull at its spot as
+//! `station-buy-spot.png` and the old ship's Board detail as
 //! `station-buy-board.png`.
 
 use bevy::prelude::*;
@@ -89,7 +89,7 @@ fn main() -> bevy::app::AppExit {
                 bevy::ecs::error::panic,
             ));
         }
-        // The fleet's 1920x1080, the size the hull list is shot at.
+        // The fleet's 1920x1080, the size the Ships pane is shot at.
         app.add_systems(
             Startup,
             nova_protocol::nova_debug::harness::force_capture_resolution,
@@ -120,7 +120,12 @@ mod walk {
             press_action, release_action, shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
         },
         nova_events::engine::GameEvent,
-        nova_interface::pane::InterfacePaneType,
+        nova_interface::{
+            pane::InterfacePaneType,
+            ships::prelude::{
+                ShipKeyType, ShipsRuntime, SHIPS_BOARD, SHIPS_BUY, SHIPS_DETAIL, SHIPS_ROW_PREFIX,
+            },
+        },
         prelude::*,
     };
     use nova_ui::widget::TextFieldValue;
@@ -151,8 +156,8 @@ mod walk {
     const LOAD_BUTTON: &str = "Load Button";
     const LOAD_WORLD_BUTTON: &str = "Load World Button";
 
-    /// The Management pane's panel, which scrolls under the wheel.
-    const STATION_PANEL: &str = "ManagementPanel";
+    /// The Ships pane's detail panel, which scrolls under the wheel.
+    const STATION_PANEL: &str = SHIPS_DETAIL;
 
     /// The disclosed fixture hold, which stays in the old ship on the buy.
     const HELD_ITEM: &str = "SectionPanel";
@@ -173,7 +178,7 @@ mod walk {
     const SESSION_SECS: f32 = 240.0;
     /// Seconds a click gets.
     const BEAT_SECS: f32 = 60.0;
-    /// Frames the Management pane gets to build its panel and lists.
+    /// Frames the Ships pane gets to build its table and detail.
     const SETTLE_FRAMES: u32 = 10;
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
@@ -238,7 +243,9 @@ mod walk {
         after: Option<Vec<ParkedView>>,
         /// The Buy or Board button the next click aims at.
         button: Option<String>,
-        /// The hull list's card lines of the ships the player owns.
+        /// The parked hull whose Ships row the walk picks.
+        aimed: Option<Entity>,
+        /// The Ships table's rows of the old ship, seen before the board.
         board_rows: Vec<String>,
     }
 
@@ -446,17 +453,11 @@ mod walk {
         })
     }
 
-    /// The parked hull whose row the hull list shows first among those with
-    /// `terms`, and its row index, which names its Buy button.
-    fn row_of(
-        world: &World,
-        station: Entity,
-        terms: fn(ParkedHullType) -> bool,
-    ) -> (usize, Entity) {
+    /// The station's first parked hull with `terms`.
+    fn hull_of(world: &World, station: Entity, terms: fn(ParkedHullType) -> bool) -> Entity {
         parked_hulls(world, station)
             .into_iter()
-            .enumerate()
-            .find(|(_, hull)| {
+            .find(|hull| {
                 world
                     .get::<ParkedHullType>(*hull)
                     .is_some_and(|listed| terms(*listed))
@@ -611,8 +612,8 @@ mod walk {
             .expect("station buy: a Buy or Board button is aimed at")
     }
 
-    /// Whether the aimed Buy or Board button lies inside the Management panel's box,
-    /// where a click lands on it.
+    /// Whether the aimed Buy or Board button lies inside the Ships detail
+    /// panel's box, where a click lands on it.
     fn buy_button_in_view(world: &World) -> bool {
         match (
             ui_node_rect(world, &the_button(world)),
@@ -625,15 +626,18 @@ mod walk {
         }
     }
 
-    /// The hull list's Board buttons: a card the player owns carries Board
-    /// where a hull for sale carries Buy.
+    /// The Ships table's rows named for the ship the board aims at.
     fn board_rows(world: &World) -> Vec<String> {
+        let row = format!(
+            "{SHIPS_ROW_PREFIX}{}",
+            world.resource::<BuyWatch>().board().name
+        );
         world
             .try_query::<&Name>()
             .map(|mut names| {
                 names
                     .iter(world)
-                    .filter(|name| name.as_str().starts_with("HullBoard-"))
+                    .filter(|name| name.as_str() == row)
                     .map(|name| name.to_string())
                     .collect()
             })
@@ -1008,8 +1012,8 @@ mod walk {
     }
 
     /// The facts before buying or boarding the parked hull `hull`, and aim
-    /// the next click at its Buy or Board button, row `row`.
-    fn record_before(world: &mut World, row: usize, hull: Entity) -> BeforeBuy {
+    /// the next click at its Buy or Board button.
+    fn record_before(world: &mut World, hull: Entity) -> BeforeBuy {
         let player = player(world);
         let station = station(world);
         let view = parked_view(world, hull);
@@ -1026,12 +1030,14 @@ mod walk {
             }
             ParkedHullType::Owned => 0,
         };
-        let action = if view.terms == ParkedHullType::Owned {
-            "Board"
+        let button = if view.terms == ParkedHullType::Owned {
+            SHIPS_BOARD
         } else {
-            "Buy"
+            SHIPS_BUY
         };
-        world.resource_mut::<BuyWatch>().button = Some(format!("Hull{action}-{row}"));
+        let mut watch = world.resource_mut::<BuyWatch>();
+        watch.button = Some(button.to_string());
+        watch.aimed = Some(hull);
         BeforeBuy {
             player_cr: credits(world, player),
             station_cr: credits(world, station),
@@ -1081,10 +1087,10 @@ mod walk {
             "station buy: fixture sets the hold to {HELD_COUNT} {HELD_ITEM} and both balances to \
              {FIXTURE_CREDITS} cr"
         );
-        let (row, hull) = row_of(world, station, |terms| terms == ParkedHullType::Sale);
-        let before = record_before(world, row, hull);
+        let hull = hull_of(world, station, |terms| terms == ParkedHullType::Sale);
+        let before = record_before(world, hull);
         info!(
-            "station buy: row {row} '{}' costs {} cr",
+            "station buy: '{}' costs {} cr",
             before.name, before.price_cr
         );
         world.resource_mut::<BuyWatch>().buy = Some(before);
@@ -1390,10 +1396,10 @@ mod walk {
     /// Record the facts the board must change.
     fn record_before_board(world: &mut World) {
         let station = station(world);
-        let (row, hull) = row_of(world, station, |terms| terms == ParkedHullType::Owned);
-        let before = record_before(world, row, hull);
+        let hull = hull_of(world, station, |terms| terms == ParkedHullType::Owned);
+        let before = record_before(world, hull);
         info!(
-            "station buy: row {row} '{}' boards for {} cr",
+            "station buy: '{}' boards for {} cr",
             before.name, before.price_cr
         );
         world.resource_mut::<BuyWatch>().board = Some(before);
@@ -1408,7 +1414,7 @@ mod walk {
         assert_eq!(
             rows.len(),
             1,
-            "station buy: the hull list shows one ship the player owns: {rows:?}"
+            "station buy: the Ships table shows the old ship's row once: {rows:?}"
         );
         assert_eq!(before.price_cr, 0, "station buy: a board is free");
         let player = player(world);
@@ -1572,8 +1578,8 @@ mod walk {
             .add()
     }
 
-    /// Open the interface on the Management pane and scroll the aimed Buy or
-    /// Board button into view.
+    /// Open the interface on the Ships pane, pick the aimed hull's row and
+    /// scroll its Buy or Board button into view.
     fn open_the_hull_list(
         script: AutopilotPlugin<GameStates>,
         label: &str,
@@ -1589,18 +1595,31 @@ mod walk {
             }),
         )
         .click_named(
-            &format!("station buy: open the Management pane ({label})"),
-            "InterfaceTabManagement",
-            the_interface_shows(InterfacePaneType::Management),
+            &format!("station buy: open the Ships pane ({label})"),
+            "InterfaceTabShips",
+            the_interface_shows(InterfacePaneType::Ships),
             SESSION_SECS,
         )
-        .step(format!("station buy: settle the lists ({label})"))
+        .step(format!("station buy: pick the hull's row ({label})"))
+        .on_enter(|world: &mut World| {
+            let hull = world
+                .resource::<BuyWatch>()
+                .aimed
+                .expect("station buy: a hull is aimed at");
+            world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(hull));
+        })
+        .until(when(|world| {
+            ui_node_rect(world, &the_button(world)).is_some()
+        }))
+        .deadline(BEAT_SECS)
+        .add()
+        .step(format!("station buy: settle the detail ({label})"))
         .until(frames(SETTLE_FRAMES))
         .add()
-        // The hull list can stand past the bottom of a short panel: the
-        // wheel over the panel scrolls it into view.
+        // The verb can stand past the bottom of a short panel: the wheel
+        // over the panel scrolls it into view.
         .step(format!(
-            "station buy: scroll the hull list into view ({label})"
+            "station buy: scroll the button into view ({label})"
         ))
         .each(|world, _, frame| {
             keep_hovering_named(STATION_PANEL)(world);
@@ -1707,7 +1726,7 @@ mod walk {
             .until(frames(1))
             .add();
         let script = open_the_hull_list(script, "buy")
-            .step("station buy: shoot the hull list")
+            .step("station buy: shoot the picked hull for sale")
             .on_enter(|world: &mut World| shoot(world, OFFER_SHOT))
             .until(shot_written(OFFER_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
@@ -1771,14 +1790,14 @@ mod walk {
             .until(frames(1))
             .add();
         let script = open_the_hull_list(script, "board")
-            .step("station buy: the hull list shows the old ship to board")
+            .step("station buy: the Ships table shows the old ship to board")
             .until(when(|world| !board_rows(world).is_empty()))
             .deadline(BEAT_SECS)
             .add()
             .step("station buy: record the board row")
             .on_enter(|world: &mut World| {
                 let rows = board_rows(world);
-                info!("station buy: the hull list shows {rows:?}");
+                info!("station buy: the Ships table shows {rows:?}");
                 world.resource_mut::<BuyWatch>().board_rows = rows;
             })
             .add()

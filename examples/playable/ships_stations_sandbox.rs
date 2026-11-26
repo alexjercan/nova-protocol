@@ -1,0 +1,353 @@
+//! ships_stations_sandbox: the Ships and Stations panes by hand, docked at
+//! a station you do not own, with two stations you own, their workers, your
+//! fleet and the docked station's ships for sale and for hire.
+//!
+//! The void is `shared/ships_stations_void.rs`'s full cast, whose module doc
+//! lists the DISCLOSED FIXTURE STATE: SHOP, a living station you dock at and
+//! do not own, with three workers on offer, two hulls for sale and the Shop
+//! Guard you hire; HOME, a station you own 4 km off, with a trader and a
+//! patrol on its books and a line making Alloy plate; OUTPOST, a station you
+//! own 7 km off, short of its picket's fee; and the Escort, your own ship in
+//! your fleet on no roster.
+//!
+//! What to try:
+//!
+//! 1. `Tab`, then the Ships tab: every ship you own or hire in one table,
+//!    SHOP's offers muted at its end. Pick a row: its verbs are in the
+//!    detail panel. The Escort: Follow, Hold, Dock at, Assign. The Shop
+//!    Guard: Repeat and Dismiss. HOME's Hauler: Repeat;
+//! 2. the Job filter's For hire: only SHOP's offers. Pick one: Hire with its
+//!    fee per shift and Repeat, Buy with its price and Info;
+//! 3. the Station and State selects narrow the table; the columns stay;
+//! 4. the Stations tab: SHOP leads, Docked, with Buy station and Open in.
+//!    Pick HOME: Credits with an amount, Max, In and Out from anywhere; type
+//!    an amount past HOME's balance and Out turns off with HOME's figure red.
+//!    Production picks its one recipe in place. Show in Ships opens the Ships
+//!    pane with HOME picked;
+//! 5. OUTPOST's balance reads red in the list: it is short of its picket's
+//!    fee. Move credits In to pay it.
+//!
+//! The diagnostics layer (F3) is on at start: the panel keeps your balance,
+//! each station's balance and books, and the fleet's orders.
+//!
+//! ```text
+//! nix develop --command cargo run --example ships_stations_sandbox --features debug
+//! ```
+//!
+//! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
+//! walk waits for the full cast, checks each pane's rows and shoots
+//! `ships-game.png`, `ships-forhire-game.png`, `stations-owned-game.png` and
+//! `stations-docked-game.png` with `NOVA_CAPTURE=1`, and exits.
+//! `system_ships_stations` walks every verb.
+
+#[expect(dead_code, reason = "this example flies the tender and moors no spar")]
+#[path = "shared/docking_pair.rs"]
+mod docking_pair;
+#[path = "../screenshots/shared/kit.rs"]
+mod kit;
+#[path = "shared/open_world_stage.rs"]
+mod open_world_stage;
+#[path = "shared/ships_stations_void.rs"]
+mod ships_stations_void;
+#[path = "shared/station_void.rs"]
+mod station_void;
+
+use bevy::prelude::*;
+use clap::Parser;
+use diagnostics::DiagnosticsPanel;
+use nova_protocol::{nova_debug::diagnostics, prelude::*};
+use ships_stations_void::{books, credits_of, player_credits, HOME_ID, OUTPOST_ID, SHOP_ID};
+
+#[derive(Parser)]
+#[command(name = "ships_stations_sandbox")]
+#[command(version = "1.0.0")]
+#[command(
+    about = "The Ships and Stations panes by hand: docked at a station you do not own, with two \
+             stations, their workers and your fleet",
+    long_about = None
+)]
+struct Cli;
+
+fn main() -> bevy::app::AppExit {
+    let _ = Cli::parse();
+    let mut app = AppBuilder::new()
+        .with_game_plugins(ships_stations_void::full_plugin)
+        .build();
+    // The walk's frames are the panes alone: the books panel stands over
+    // the Ships table's left edge, so it shows in hand play only.
+    if std::env::var_os("NOVA_AUTOPILOT").is_none() {
+        app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
+            "Tab: Ships lists your ships and SHOP's offers; Stations runs HOME and OUTPOST.",
+        ));
+        app.add_systems(
+            PostUpdate,
+            draw_the_books
+                .in_set(diagnostics::DiagnosticsSystems)
+                .run_if(in_state(GameStates::Playing)),
+        );
+    } else {
+        app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
+            bevy::ecs::error::panic,
+        ));
+        app.add_systems(
+            Startup,
+            nova_protocol::nova_debug::harness::force_capture_resolution,
+        );
+    }
+    app.add_plugins(smoke::script());
+    app.run()
+}
+
+/// The balances and each owned station's books on the panel.
+fn draw_the_books(world: &mut World) {
+    let mut lines = vec![
+        format!("Your ship: {} cr", player_credits(world)),
+        format!("SHOP: {} cr", credits_of(world, SHOP_ID)),
+    ];
+    for id in [HOME_ID, OUTPOST_ID] {
+        lines.push(format!("{id}: {} cr", credits_of(world, id)));
+        if let Some(books) = books(world, id) {
+            for (worker, record) in &books.workers {
+                lines.push(format!(
+                    "  {worker}: fee {} cr, Repeat {}, {}",
+                    record.fee_cr,
+                    if record.repeat { "on" } else { "off" },
+                    if record.short { "short" } else { "paid" }
+                ));
+            }
+        }
+    }
+    let mut panel = world.resource_mut::<DiagnosticsPanel>();
+    for line in lines {
+        panel.line(line);
+    }
+}
+
+mod smoke {
+    use std::sync::Arc;
+
+    use nova_protocol::{
+        nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
+        nova_interface::{
+            pane::InterfacePaneType,
+            ships::prelude::{
+                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_HIRE, SHIPS_ROW_PREFIX,
+            },
+            stations::prelude::{
+                StationPickType, StationsRuntime, STATIONS_CREDITS, STATIONS_ROW_PREFIX,
+            },
+        },
+    };
+    use ships_stations_void::{body_id, staged, Staging, SALE_HULLS, SHOP_WORKER_ID};
+
+    use super::*;
+
+    /// Seconds the walk gives the void to load, land, dock and hire.
+    const LOAD_SECS: f32 = 240.0;
+    /// Seconds one UI beat gets.
+    const BEAT_SECS: f32 = 120.0;
+    /// The amount the walk types into HOME's Credits field.
+    const CREDITS_TYPED: u32 = 12_500;
+    /// Frames a pane gets to settle before its check and its shot.
+    const SETTLE_FRAMES: u32 = 20;
+    /// The frames the walk shoots.
+    const SHIPS_SHOT: &str = "ships-game.png";
+    const FOR_HIRE_SHOT: &str = "ships-forhire-game.png";
+    const OWNED_SHOT: &str = "stations-owned-game.png";
+    const DOCKED_SHOT: &str = "stations-docked-game.png";
+
+    fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
+        Arc::new(check)
+    }
+
+    /// The full cast stands: docked at SHOP, the Shop Guard hired and every
+    /// hull for sale parked.
+    fn cast_stands(world: &World) -> bool {
+        let staged_up = world
+            .get_resource::<Staging>()
+            .is_some_and(|staging| staging.docked && staging.hired);
+        let guard_hired = ships_stations_void::joined(world, ships_stations_void::GUARD_ID)
+            .is_some_and(|guard| world.get::<HireContract>(guard).is_some());
+        let parked = staged(world, SHOP_ID)
+            .and_then(|shop| world.get::<ParkedHulls>(shop))
+            .is_some_and(|parked| parked.iter().count() == SALE_HULLS.len());
+        staged_up && guard_hired && parked
+    }
+
+    /// The names of every node named with `prefix`, in tree order from each
+    /// UI root. A query's order is the entities' storage order, not the
+    /// list's.
+    fn rows_named(world: &mut World, prefix: &str) -> Vec<String> {
+        let mut roots = world.query_filtered::<Entity, (With<Node>, Without<ChildOf>)>();
+        let mut stack: Vec<Entity> = roots.iter(world).collect();
+        stack.reverse();
+        let mut out = Vec::new();
+        while let Some(entity) = stack.pop() {
+            if let Some(row) = world
+                .get::<Name>(entity)
+                .and_then(|name| name.as_str().strip_prefix(prefix))
+            {
+                out.push(row.to_string());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        out
+    }
+
+    /// Under All the table lists the fleet, the workers and the offers.
+    fn assert_all_rows(world: &mut World) {
+        let rows = rows_named(world, SHIPS_ROW_PREFIX);
+        for name in [
+            "Escort",
+            "Shop Guard",
+            "Home Hauler",
+            "Home Lighter",
+            "Outpost Picket",
+            "Shop Hauler",
+            "Interceptor",
+        ] {
+            assert!(
+                rows.iter().any(|row| row == name),
+                "ships_stations_sandbox: All lists {name}: {rows:?}"
+            );
+        }
+        info!("ships_stations_sandbox: PASS All lists the fleet, the workers and the offers");
+    }
+
+    /// Under For hire the table lists SHOP's offers only.
+    fn assert_for_hire_rows(world: &mut World) {
+        let rows = rows_named(world, SHIPS_ROW_PREFIX);
+        let mut want: Vec<String> = ["Shop Hauler", "Shop Tug", "Shop Picket"]
+            .into_iter()
+            .map(str::to_string)
+            .chain(SALE_HULLS.iter().map(|(_, name)| (*name).to_string()))
+            .collect();
+        want.sort();
+        let mut have = rows.clone();
+        have.sort();
+        assert_eq!(
+            have, want,
+            "ships_stations_sandbox: For hire lists SHOP's offers only"
+        );
+        info!("ships_stations_sandbox: PASS For hire lists SHOP's offers only");
+    }
+
+    /// The Stations list leads with SHOP, then HOME and OUTPOST.
+    fn assert_station_rows(world: &mut World) {
+        let rows = rows_named(world, STATIONS_ROW_PREFIX);
+        assert_eq!(
+            rows,
+            ["SHOP", "HOME", "OUTPOST"],
+            "ships_stations_sandbox: SHOP leads the Stations list"
+        );
+        info!("ships_stations_sandbox: PASS SHOP leads the Stations list");
+    }
+
+    /// Open `pane` with the Ships filter on `job`.
+    fn open_ships(world: &mut World, job: ShipJobFilterType) {
+        world.resource_mut::<ShipsRuntime>().show(job, None);
+        station_void::open_pane(world, InterfacePaneType::Ships);
+    }
+
+    /// Open the Stations pane on `pick`.
+    fn open_stations(world: &mut World, pick: StationPickType) {
+        world.resource_mut::<StationsRuntime>().picked = Some(pick);
+        station_void::open_pane(world, InterfacePaneType::Stations);
+    }
+
+    /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
+    pub(super) fn script() -> AutopilotPlugin<GameStates> {
+        AutopilotPlugin::<GameStates>::new()
+            .step("ships stations sandbox: load the void, dock and hire")
+            .enter(GameStates::Loading)
+            .until(when(cast_stands))
+            .diagnose(|world| {
+                let parked = staged(world, SHOP_ID)
+                    .and_then(|shop| world.get::<ParkedHulls>(shop))
+                    .map(|parked| parked.iter().count());
+                let guard = ships_stations_void::joined(world, ships_stations_void::GUARD_ID)
+                    .map(|guard| world.get::<HireContract>(guard).is_some());
+                format!(
+                    "{:?}, SHOP parked {parked:?}, guard hired {guard:?}",
+                    world.get_resource::<Staging>()
+                )
+            })
+            .deadline(LOAD_SECS)
+            .add()
+            .step("ships stations sandbox: open the Ships tab")
+            .on_enter(|world: &mut World| open_ships(world, ShipJobFilterType::All))
+            .until(ui_node_present(format!("{SHIPS_ROW_PREFIX}Escort")))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: settle the table")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check and shoot All")
+            .on_enter(|world: &mut World| {
+                assert_all_rows(world);
+                shoot(world, SHIPS_SHOT);
+            })
+            .until(shot_written(SHIPS_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("ships stations sandbox: filter For hire")
+            .on_enter(|world: &mut World| {
+                open_ships(world, ShipJobFilterType::ForHire);
+                // A worker for hire, so the detail shows Hire and Buy.
+                let hauler = staged(world, SHOP_WORKER_ID).expect("the Shop Hauler is up");
+                world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(hauler));
+            })
+            .until(ui_node_present(SHIPS_HIRE))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: settle For hire")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check and shoot For hire")
+            .on_enter(|world: &mut World| {
+                assert_for_hire_rows(world);
+                shoot(world, FOR_HIRE_SHOT);
+            })
+            .until(shot_written(FOR_HIRE_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("ships stations sandbox: open HOME on the Stations tab")
+            .on_enter(|world: &mut World| {
+                open_stations(world, StationPickType::Owned(body_id(HOME_ID)));
+            })
+            .until(ui_node_present(format!("{STATIONS_ROW_PREFIX}HOME")))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: type a Credits amount")
+            .on_enter(|world: &mut World| {
+                let field = format!("{STATIONS_CREDITS}Field");
+                let mut fields = world.query::<(&Name, &mut nova_ui::prelude::TextFieldValue)>();
+                let (_, mut value) = fields
+                    .iter_mut(world)
+                    .find(|(name, _)| name.as_str() == field)
+                    .expect("the Credits field is up");
+                value.0 = CREDITS_TYPED.to_string();
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check and shoot HOME")
+            .on_enter(|world: &mut World| {
+                assert_station_rows(world);
+                shoot(world, OWNED_SHOT);
+            })
+            .until(shot_written(OWNED_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("ships stations sandbox: pick SHOP")
+            .on_enter(|world: &mut World| open_stations(world, StationPickType::Docked))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: shoot SHOP")
+            .on_enter(|world: &mut World| shoot(world, DOCKED_SHOT))
+            .until(shot_written(DOCKED_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+    }
+}

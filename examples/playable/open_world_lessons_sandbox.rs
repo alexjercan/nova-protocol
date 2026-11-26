@@ -1,7 +1,7 @@
 //! open_world_lessons_sandbox: the open-world lesson cues by hand, in a void
 //! with a station you dock at, a station you own and a ship in your fleet.
 //!
-//! The void is `shared/management_void.rs`'s and the cues are
+//! The void is `shared/ships_stations_void.rs`'s and the cues are
 //! `shared/lesson_cues.rs`'s; both module docs list the DISCLOSED FIXTURE
 //! STATE. The training record is inert, so every lesson is new on each run
 //! and your own record is never read or written.
@@ -10,12 +10,12 @@
 //! The cues count from the dock at SHOP on: the Escort already flies in
 //! your fleet and HOME is already yours, so those two cue nothing.
 //!
-//! 1. `Tab`, the Management tab: Buying ships and stations shows. On SHOP's
-//!    row, Buy the Shop Hauler: the card reads `done`;
-//! 2. the Shop Hauler joined your fleet: Your fleet shows next. The Ship
-//!    pane's Fleet block, then Hold or Follow on a ship;
-//! 3. back in Management, Buy station on SHOP: Running a station shows.
-//!    Press In on SHOP's Credits, or change a keep target;
+//! 1. `Tab`, the Ships tab: Buying ships and stations shows. Pick the Shop
+//!    Hauler row (For hire), then Buy: the card reads `done`;
+//! 2. the Shop Hauler joined your fleet: Your fleet shows next. On the Ships
+//!    tab, pick a fleet ship, then Hold or Follow;
+//! 3. the Stations tab, Buy station on SHOP: Running a station shows.
+//!    Press In on SHOP's Credits, or pick a Production recipe;
 //! 4. close the interface, undock (the docking key), then lock HOME with
 //!    the radar: Docking at a station shows. Fly to a free port of HOME and
 //!    press the docking key;
@@ -30,7 +30,7 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk opens the Management tab, waits for the deals card, shoots `open-world-lessons-sandbox.png`
+//! walk opens the Ships tab, waits for the deals card, shoots `open-world-lessons-sandbox.png`
 //! with `NOVA_CAPTURE=1`, and exits. `system_open_world_lessons` walks four
 //! lessons to completion.
 
@@ -41,10 +41,10 @@ mod docking_pair;
 mod kit;
 #[path = "shared/lesson_cues.rs"]
 mod lesson_cues;
-#[path = "shared/management_void.rs"]
-mod management_void;
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
+#[path = "shared/ships_stations_void.rs"]
+mod ships_stations_void;
 #[path = "shared/station_void.rs"]
 mod station_void;
 
@@ -67,10 +67,10 @@ struct Cli;
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new()
-        .with_game_plugins((management_void::plugin, lesson_cues::plugin))
+        .with_game_plugins((ships_stations_void::plugin, lesson_cues::plugin))
         .build();
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "Lesson cards show bottom right. Management: Buy the Shop Hauler, then Buy station.",
+        "Lesson cards show bottom right. Ships: buy the Shop Hauler. Stations: Buy station.",
     ));
     app.add_systems(
         PostUpdate,
@@ -112,11 +112,11 @@ mod smoke {
     use std::sync::Arc;
 
     use lesson_cues::{card_shows, session_open};
-    use management_void::Staging;
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::pane::InterfacePaneType,
     };
+    use ships_stations_void::Staging;
 
     use super::*;
 
@@ -149,9 +149,9 @@ mod smoke {
             .until(when(session_open))
             .deadline(BEAT_SECS)
             .add()
-            .step("open world lessons sandbox: open Management, the deals card shows")
+            .step("open world lessons sandbox: open Ships, the deals card shows")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Management);
+                station_void::open_pane(world, InterfacePaneType::Ships);
             })
             .until(when(|world| card_shows(world, "world_station_deals")))
             .deadline(BEAT_SECS)
@@ -161,7 +161,7 @@ mod smoke {
             .add()
             .step("open world lessons sandbox: shoot the card")
             .on_enter(|world: &mut World| {
-                info!("open world lessons sandbox: PASS the deals card shows over Management");
+                info!("open world lessons sandbox: PASS the deals card shows over Ships");
                 shoot(world, SHOT);
             })
             .until(shot_written(SHOT))

@@ -1,8 +1,8 @@
-//! Lesson cues over `shared/management_void.rs`, shared by
+//! Lesson cues over `shared/ships_stations_void.rs`, shared by
 //! `open_world_lessons_sandbox` and `system_open_world_lessons`.
 //!
 //! Include it with `#[path = "shared/lesson_cues.rs"] mod lesson_cues;`
-//! beside `mod management_void;` and its own includes.
+//! beside `mod ships_stations_void;` and its own includes.
 //!
 //! DISCLOSED FIXTURE STATE, on top of the void's:
 //!
@@ -57,7 +57,7 @@ pub fn plugin(app: &mut App) {
 /// Insert the session once the staging docked the player at SHOP.
 fn open_the_session(
     mut commands: Commands,
-    staging: Res<super::management_void::Staging>,
+    staging: Res<super::ships_stations_void::Staging>,
     session: Option<Res<OpenWorldSession>>,
 ) {
     if !staging.docked || session.is_some() {
@@ -67,9 +67,9 @@ fn open_the_session(
         seed: 1,
         role: "industrial".into(),
         start: StartingStation {
-            id: GeneratedBodyId::new(SectorCoord::ORIGIN, super::management_void::SHOP_ID, 0),
-            position: super::management_void::SHOP_AT,
-            spawn: super::management_void::SHOP_AT,
+            id: GeneratedBodyId::new(SectorCoord::ORIGIN, super::ships_stations_void::SHOP_ID, 0),
+            position: super::ships_stations_void::SHOP_AT,
+            spawn: super::ships_stations_void::SHOP_AT,
         },
     });
     info!("lesson cues: the open-world session stands; cues count from here");

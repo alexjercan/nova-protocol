@@ -15,7 +15,7 @@
 //!
 //! What to try:
 //!
-//! 1. TAB opens the interface; the Management tab's station block names the
+//! 1. TAB opens the interface; the Stations tab's docked station names the
 //!    price, and Buy station buys it from its civilization;
 //! 2. the station's label then reads the owned name, the Player side and
 //!    OWNED, and the ring turns the player's colour;
@@ -39,7 +39,7 @@
 //! its first stock item pays.
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the dock,
-//! buys the station from the Management tab, checks it is owned, on the Player
+//! buys the station from the Stations tab, checks it is owned, on the Player
 //! side and named as the player's, and shoots the panel after the buy as
 //! `station-own-sandbox-bought.png`. It then switches to the Hardware theme,
 //! checks Buy station is hidden for the owned station and shoots the panel as
@@ -343,7 +343,7 @@ fn draw_the_station(
     if owned {
         panel.hint("M", "the Map, then C for the chart");
     } else {
-        panel.hint("TAB", "Management tab > Buy station");
+        panel.hint("TAB", "Stations tab > Buy station");
     }
     let Some(items) = items.as_deref() else {
         panel.label_tinted(
@@ -421,8 +421,9 @@ mod smoke {
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
-            management::{STATION_BUY_ASK, STATION_BUY_BUTTON},
+            deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
             pane::InterfacePaneType,
+            stations::prelude::STATIONS_DETAIL,
         },
     };
     use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID};
@@ -435,14 +436,15 @@ mod smoke {
     const BEAT_SECS: f32 = 240.0;
     /// Frames the scene gets to settle before a scroll or the shot.
     const SETTLE_FRAMES: u32 = 10;
-    /// The Management pane's scroll panel.
-    const STATION_PANEL: &str = "ManagementPanel";
+    /// The Stations pane's detail panel, which holds Buy station and
+    /// scrolls under the wheel.
+    const STATION_PANEL: &str = STATIONS_DETAIL;
     /// The frame the walk shoots.
     const SHOT: &str = "station-own-sandbox.png";
-    /// The Management pane the frame after the buy, in the default Phosphor
+    /// The Stations pane the frame after the buy, in the default Phosphor
     /// theme.
     const BOUGHT_SHOT: &str = "station-own-sandbox-bought.png";
-    /// The Management pane of the owned station, Buy station hidden, in the
+    /// The Stations pane of the owned station, Buy station hidden, in the
     /// Hardware theme.
     const OWNED_SHOT: &str = "station-own-sandbox-owned-hardware.png";
     /// Frames the theme switch gets to repaint before the shot.
@@ -475,7 +477,7 @@ mod smoke {
         })
     }
 
-    /// Whether the named node lies inside the Management panel's box, where a
+    /// Whether the named node lies inside the Stations detail panel's box, where a
     /// click lands on it.
     fn in_panel(world: &World, name: &str) -> bool {
         match (
@@ -527,7 +529,7 @@ mod smoke {
         info!("station own sandbox: PASS the bought station is the player's");
     }
 
-    /// The smoke walk: dock, buy the station from the Management tab, check it
+    /// The smoke walk: dock, buy the station from the Stations tab, check it
     /// is the player's, close the interface and shoot the overlay.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let script = AutopilotPlugin::<GameStates>::new()
@@ -546,9 +548,9 @@ mod smoke {
             pause_is(PauseStates::Interface),
         )
         .click_named(
-            "station own sandbox: open the Management tab",
-            "InterfaceTabManagement",
-            the_interface_shows(InterfacePaneType::Management),
+            "station own sandbox: open the Stations tab",
+            "InterfaceTabStations",
+            the_interface_shows(InterfacePaneType::Stations),
             BEAT_SECS,
         )
         .step("station own sandbox: settle the lists")

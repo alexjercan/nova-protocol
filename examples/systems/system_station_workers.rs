@@ -6,10 +6,10 @@
 //! freighters 500 m off it on the AI, at rest: [`HIRED_ID`], [`BOUGHT_ID`]
 //! and [`KEPT_ID`]. The player's tender spawns on HOME's berth and docks.
 //! Nothing streams: the subject is the worker deal (`WorkerDealCommand`,
-//! the message the Management pane's Buy and Hire buttons write), the hire's
-//! shifts (`HireContractCommand`, the message its Repeat button writes) and
-//! the handover a station buy (`StationBuyCommand`, the message its Buy
-//! station button writes) runs.
+//! the message the Ships pane's Buy and Hire buttons write), the hire's
+//! shifts (`HireContractCommand`, the message its Repeat box writes) and
+//! the handover a station buy (`StationBuyCommand`, the message the Stations
+//! pane's Buy station button writes) runs.
 //!
 //! DISCLOSED FIXTURE STATE, landed once every hull is weighed:
 //!
@@ -63,7 +63,7 @@ use bevy::ecs::system::RunSystemOnce;
 use bevy::prelude::*;
 use clap::Parser;
 #[cfg(feature = "debug")]
-use nova_protocol::nova_interface::management::{StationBuyCommand, WorkerDealCommand};
+use nova_protocol::nova_interface::deals::prelude::{StationBuyCommand, WorkerDealCommand};
 use nova_protocol::prelude::*;
 
 #[derive(Parser)]
@@ -351,12 +351,17 @@ fn range_staged() -> Arc<nova_protocol::nova_debug::harness::Predicate> {
     })
 }
 
-/// Write the deal `deal` for the worker `id`, as its card's button does.
+/// Write the deal `deal` for the worker `id`, Repeat off, as the Ships
+/// pane's Buy or Hire does.
 #[cfg(feature = "debug")]
 fn deal(world: &mut World, id: &str, deal: WorkerDealType) {
     record_before(world);
     let worker = worker(world, id);
-    world.write_message(WorkerDealCommand { worker, deal });
+    world.write_message(WorkerDealCommand {
+        worker,
+        deal,
+        repeat: false,
+    });
     info!("station workers: {deal:?} '{id}'");
 }
 

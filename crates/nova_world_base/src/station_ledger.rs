@@ -170,7 +170,7 @@ impl StationLedger {
     /// the banked time plus the time since the last settle, over the
     /// recipe's duration. 0 while the line runs nothing or the station's
     /// hold (`hold`) lacks a batch's inputs or its output's room. The
-    /// Management tab reads it between settles, so its bar moves each frame.
+    /// Stations tab reads it between settles, so its state moves each frame.
     pub fn line_progress(
         &self,
         hold: &ShipInventory,
@@ -759,7 +759,7 @@ pub enum StationLedgerCommand {
         /// station's advancement.
         recipe: Option<RecipeDesignId>,
     },
-    /// Settle the books and change nothing: the Management tab reads a
+    /// Settle the books and change nothing: the Ships and Stations tabs read a
     /// station this way when it opens or picks it.
     Settle {
         /// The station.

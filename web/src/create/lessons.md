@@ -154,7 +154,7 @@ player meets its verb, and completes it when the player uses that verb:
 
 ```ron
 cue: Some((
-    shown_on: ManagementOpened,
+    shown_on: ShipsOpened,
     done_on: StationDeal,
 )),
 ```
@@ -180,7 +180,7 @@ never shows.
 | `JobHandedIn` | The player hands a job in. |
 | `GoalStepMet` | The current step of the role goal is met. |
 | `GoalStepHandedIn` | The player hands a goal step in. |
-| `ManagementOpened` | The Management pane opens. |
+| `ShipsOpened` | The Ships pane opens. |
 | `StationDeal` | The player buys a hull, a worker or a station, or hires a worker. |
 | `StationOwned` | A station becomes the player's. |
 | `StationBooksChanged` | The player changes an owned station's credits, Repeat, production, keep target or roster. |

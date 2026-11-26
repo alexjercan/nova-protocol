@@ -249,16 +249,16 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Buying ships and stations",
             still(
                 "world_station_deals",
-                "the Management pane docked at a station: This station, Ships for sale and \
-                 Workers, each card with its price and Buy",
+                "the Ships pane docked at a station: the station's ships for sale and for hire \
+                 at the end of the table, one picked with its Hire and Buy",
             ),
-            "Docked at a station, the Management pane shows what it sells: the station, its \
-             ships and its workers. Buy a ship to fly it. Buy or Hire a worker to add it to \
-             your fleet.",
+            "Docked at a station, the Ships pane lists its ships for sale and for hire after \
+             your own. Buy a ship to fly it. Buy or Hire a worker to add it to your fleet. The \
+             Stations pane sells the station itself.",
             &["interface_toggle", "interface_next_tab"],
-            "wiki/interface#management",
-            (ManagementOpened, StationDeal),
-            &["Stations sell ships, workers and themselves in the Management pane."],
+            "wiki/interface#ships",
+            (ShipsOpened, StationDeal),
+            &["Stations sell ships and workers in the Ships pane, and themselves in the Stations pane."],
         ),
         world_lesson(
             "world_station_books",
@@ -266,16 +266,15 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Running a station",
             still(
                 "world_station_books",
-                "an owned station in the Management pane: Credits with In and Out, the Ships \
-                 table with Repeat, Production and Stock",
+                "an owned station in the Stations pane: Credits with In and Out, Production, \
+                 Inventory and Ships",
             ),
-            "Select your station in the Management pane, from anywhere. In and Out move \
-             credits. Repeat keeps a ship on its run. Production runs one recipe. Stock sets a \
-             keep target for each item.",
+            "Select your station in the Stations pane, from anywhere. In and Out move credits. \
+             Production runs one recipe. In the Ships pane, Repeat keeps a ship on its run.",
             &["interface_toggle"],
-            "wiki/interface#management",
+            "wiki/interface#stations",
             (StationOwned, StationBooksChanged),
-            &["Run a station you own from the Management pane, from anywhere."],
+            &["Run a station you own from the Stations pane, from anywhere."],
         ),
         world_lesson(
             "world_fleet",
@@ -283,16 +282,15 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Your fleet",
             still(
                 "world_fleet",
-                "the Fleet block in the Ship pane: an escort's row with Follow, Hold, Dock at \
-                 and Assign to",
+                "the Ships pane: an escort's row picked, its detail with Follow, Hold, Dock at \
+                 and Assign",
             ),
-            "The Fleet block in the Ship pane lists your ships. Follow, Hold and Dock at give \
-             orders. Assign to puts a ship on a station's run. A hired ship has Repeat and \
-             Dismiss.",
+            "The Ships pane lists your ships. Pick one: Follow, Hold and Dock at give orders. \
+             Assign puts a ship on a station's run. A hired ship has Repeat and Dismiss.",
             &["interface_toggle"],
-            "wiki/interface#the-ship",
+            "wiki/interface#ships",
             (FleetJoined, FleetOrdered),
-            &["Give your fleet orders in the Ship pane's Fleet block."],
+            &["Give your fleet orders in the Ships pane."],
         ),
         world_lesson(
             "world_stance",

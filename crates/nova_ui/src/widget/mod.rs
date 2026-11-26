@@ -34,9 +34,9 @@ pub mod prelude {
     pub use super::{
         action_row, amount_row, bar, block, block_header, button, button_on_setting, button_stack,
         card, cascade_item, cell, cell_icon, cell_text, checkbox, checkbox_glyph, chip, chip_bar,
-        close_popups, control_row, data_table, detail_head, detail_panel, detail_verbs, dim_line,
+        close_popups, control_row, data_table, detail_head, detail_panel, detail_sub, detail_verbs, dim_line,
         divider, group_stack, head_label, icon_button, icon_verb, key_chip, list_add, list_count,
-        list_editor, list_entry_row, list_picker, list_remove, list_row, list_row_colors, metrics,
+        list_editor, list_entry_row, list_picker, list_remove, list_row, list_row_colors, list_row_figures, list_row_lines, list_row_title, metrics, page_panel, page_split, spawn_block_header, stat, stat_row, ListRowTags, LIST_PANEL_W,
         panel, panel_head, panel_head_fixed, panel_head_tag, panel_header, panel_node, panel_paint,
         panel_radius, popup_row, preview_frame, recipe_card, ring_clip_margin, search_cascade,
         segmented, segmented_container, segmented_container_wrapping, segmented_option,

@@ -47,7 +47,7 @@ fn catalog() -> TrainingCatalog {
         cued(
             "deals",
             30,
-            LessonSignalType::ManagementOpened,
+            LessonSignalType::ShipsOpened,
             LessonSignalType::StationDeal,
         ),
     ])
@@ -174,7 +174,7 @@ fn signals_off_the_open_world_cue_nothing() {
     assert_eq!(status(&app, "stance"), LessonStatus::New);
 }
 
-/// A station turned the player's cues the books lesson; the Management
+/// A station turned the player's cues the books lesson; the Stations
 /// pane's read of the books (`Settle`) completes nothing, a keep target does.
 #[test]
 fn a_change_to_an_owned_stations_books_completes_the_books_lesson() {
@@ -212,7 +212,7 @@ fn a_deal_paid_with_the_interface_open_completes_the_deals_lesson() {
         .resource_mut::<NextState<PauseStates>>()
         .set(PauseStates::Interface);
     app.world_mut()
-        .write_message(LessonSignal(LessonSignalType::ManagementOpened));
+        .write_message(LessonSignal(LessonSignalType::ShipsOpened));
     let player = app
         .world_mut()
         .spawn((PlayerSpaceshipMarker, ShipInventoryReports::default()))

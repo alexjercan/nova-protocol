@@ -556,6 +556,50 @@ pub fn block_header(title: impl Into<String>, count: impl Into<String>) -> impl 
     )
 }
 
+/// Spawn a [`block_header`] for `title` and `count` into `parent`, and fill
+/// its [`BlockHead`] slot with `slot`: a label, a select, a verb.
+pub fn spawn_block_header(
+    parent: &mut ChildSpawnerCommands,
+    title: impl Into<String>,
+    count: impl Into<String>,
+    slot: impl FnOnce(&mut ChildSpawnerCommands),
+) {
+    parent
+        .spawn(Node {
+            flex_direction: FlexDirection::Row,
+            align_items: AlignItems::Center,
+            column_gap: px(GAP),
+            min_height: px(ROW_H),
+            flex_shrink: 0.0,
+            ..default()
+        })
+        .with_children(|head| {
+            head.spawn((
+                BlockTitle,
+                text(title, TextRole::Heading),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                Pickable::IGNORE,
+            ));
+            head.spawn((
+                BlockCount,
+                text(count, TextRole::Label),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                Pickable::IGNORE,
+            ));
+            head.spawn((
+                BlockHead,
+                Node {
+                    flex_grow: 1.0,
+                    justify_content: JustifyContent::FlexEnd,
+                    align_items: AlignItems::Center,
+                    column_gap: px(GAP_S),
+                    ..default()
+                },
+            ))
+            .with_children(slot);
+        });
+}
+
 /// The left margin of a [`head_label`]: a label starts a group in a head
 /// slot, so it stands further off what comes before it.
 const HEAD_LABEL_GAP: f32 = 8.0;
@@ -878,16 +922,27 @@ pub struct AmountSpec {
     /// The verb at the row's right end that commits the amount, marked
     /// [`AmountConfirm`]. The caller gates it ([`VerbGate`]).
     pub confirm: Option<ButtonSpec>,
+    /// The field's width in logical px: [`AMOUNT_FIELD_W`] for a count, more
+    /// for a credit amount that runs to eight figures.
+    pub field_w: f32,
 }
 
 impl AmountSpec {
-    /// A row named `name` with "/ max" and no confirm verb.
+    /// A row named `name` with "/ max", no confirm verb and an
+    /// [`AMOUNT_FIELD_W`] field.
     pub fn new(name: &'static str) -> Self {
         Self {
             name,
             top: true,
             confirm: None,
+            field_w: AMOUNT_FIELD_W,
         }
+    }
+
+    /// A field `width` logical px wide.
+    pub fn field_width(mut self, width: f32) -> Self {
+        self.field_w = width;
+        self
     }
 
     /// No "/ max" after the field.
@@ -932,11 +987,20 @@ pub struct AmountMax;
 #[derive(Component)]
 pub struct AmountConfirm;
 
+/// The most digits an amount field takes: every [`Amount`] value, up to
+/// `u32::MAX`, which has ten.
+const AMOUNT_DIGITS: usize = 10;
+
 /// One amount line: field | "/ max" | block meter | Max | confirm, on one
 /// [`CONTROL_H`] centre line. Max is a [`ROW_H`] verb; the confirm verb is
 /// the caller's. Starts at 1 of 1; the caller writes [`Amount`].
 pub fn amount_row(spec: AmountSpec) -> impl Bundle {
-    let AmountSpec { name, top, confirm } = spec;
+    let AmountSpec {
+        name,
+        top,
+        confirm,
+        field_w,
+    } = spec;
     (
         Amount {
             value: 1,
@@ -959,14 +1023,19 @@ pub fn amount_row(spec: AmountSpec) -> impl Bundle {
         },
         Children::spawn(SpawnWith(move |row: &mut RelatedSpawner<ChildOf>| {
             row.spawn(Node {
-                width: px(AMOUNT_FIELD_W),
+                width: px(field_w),
                 flex_shrink: 0.0,
                 ..default()
             })
             .with_child((
                 AmountField,
                 Name::new(format!("{name}Field")),
-                text_field(TextFieldSpec::new("1").max_chars(5).tool().amount()),
+                text_field(
+                    TextFieldSpec::new("1")
+                        .max_chars(AMOUNT_DIGITS)
+                        .tool()
+                        .amount(),
+                ),
             ));
             if top {
                 row.spawn((

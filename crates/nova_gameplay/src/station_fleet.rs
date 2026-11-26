@@ -216,7 +216,7 @@ pub enum HireOrderType {
     Dismiss,
 }
 
-/// An order to the hired escort `escort` from the Management pane.
+/// An order to the hired escort `escort` from the Ships pane.
 #[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HireContractCommand {
     /// The escort's ship root.

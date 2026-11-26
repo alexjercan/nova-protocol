@@ -1,6 +1,6 @@
-//! news_0160_station_pane: the v0.16.0 news still of the Management pane
-//! docked at the starting station of a seeded Ally civilization, just after
-//! a hire (`news-0160-station-pane.png`).
+//! news_0160_station_pane: the v0.16.0 news still of a station's deals, now
+//! the Ships pane under For hire, docked at the starting station of a seeded
+//! Ally civilization, just after a hire (`news-0160-station-pane.png`).
 //!
 //! The world starts the way the Create World modal starts it, on
 //! [`WORLD_SEED`] as `industrial`, with no save folder, and the start docks
@@ -18,12 +18,16 @@
 //! [`FIXTURE_CREDITS`], as `system_station_hire` sets it, so the hire and
 //! every price on the pane are affordable.
 //!
-//! The walk opens the interface with the real key, selects the Management tab
-//! and clicks the first escort's Hire button. The shot follows the hire:
-//! This station with its Buy, Ships for sale with its card, and Workers
-//! with STBD filled and PORT free. Before the shot it asserts each of
-//! those on the world and on the drawn pane, and that all of them stand
-//! inside the panel.
+//! The walk opens the interface with the real key, selects the Ships tab,
+//! filters For hire, picks the first escort's row and clicks its Hire. The
+//! shot follows the hire: the station's hull for sale and its next worker
+//! in the table, and the picked offer's Buy in the detail. Before the shot
+//! it asserts the hired escort flies STBD in the fleet, and that the rows
+//! and the Buy stand inside their panels.
+//!
+//! The old pane's Buy station, hull cards and fleet slot boxes are gone:
+//! Buy station is on the Stations pane, and the fleet slots no longer
+//! draw, so the still no longer shows or checks them.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
 //! - `NOVA_AUTOPILOT=1` alone: the smoke path - the whole walk with its
@@ -46,8 +50,11 @@ use clap::Parser;
 use nova_protocol::{
     nova_debug::harness::{AutopilotPlugin, Predicate},
     nova_interface::{
-        management::prelude::{MANAGEMENT_PANEL, STATION_BUY_BUTTON},
         pane::InterfacePaneType,
+        ships::prelude::{
+            ShipKeyType, ShipsRuntime, SHIPS_BUY, SHIPS_DETAIL, SHIPS_HIRE, SHIPS_JOB_PREFIX,
+            SHIPS_ROW_PREFIX,
+        },
     },
     prelude::*,
 };
@@ -57,7 +64,8 @@ use open_world_stage::{body_by_id, the_player, window_settled};
 #[command(name = "news_0160_station_pane")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Capture the v0.16.0 Management pane at a seeded Ally Refit station, just after a hire",
+    about = "Capture the v0.16.0 station deals on the Ships pane at a seeded Ally Refit station, \
+             just after a hire",
     long_about = None
 )]
 struct Cli {
@@ -73,7 +81,7 @@ const WORLD_SEED: u32 = 23;
 /// The start role the walk flies.
 const ROLE: &str = "industrial";
 
-/// Hulls for sale the station must park: the figure shows one card.
+/// Hulls for sale the station must park: the figure shows one row.
 const SALES: usize = 1;
 
 /// Workers for hire the station must offer: the hire takes the first, and
@@ -83,8 +91,8 @@ const HIRES: usize = 2;
 /// Disclosed fixture state: the player's balance once docked.
 const FIXTURE_CREDITS: u32 = 1_000_000;
 
-/// The Hire button the walk clicks.
-const HIRE_BUTTON: &str = "EscortHire-0";
+/// The Ships table's panel, which holds the rows.
+const SHIPS_TABLE_PANEL: &str = "ShipsTablePanel";
 
 /// The still this producer writes.
 const SHOT_FILE: &str = "news-0160-station-pane.png";
@@ -129,10 +137,17 @@ fn main() -> bevy::app::AppExit {
 #[derive(Resource)]
 struct Docked(Entity);
 
-/// The escort the walk hires: its hull's name.
+/// The escort the walk hires, and the offers the still shows after it.
 #[derive(Resource, Clone, Debug)]
 struct Hired {
+    /// The escort the walk hires.
+    worker: Entity,
+    /// Its ship name, its row's name after [`SHIPS_ROW_PREFIX`].
     name: String,
+    /// The next worker for hire's ship name.
+    next: String,
+    /// The hull for sale's name.
+    sale: String,
 }
 
 fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
@@ -186,8 +201,7 @@ fn set_the_balance(world: &mut World) {
     info!("station pane: fixture sets the balance to {FIXTURE_CREDITS} cr");
 }
 
-/// The hulls for sale `station` parks, in the order the Management pane lists
-/// them.
+/// The hulls for sale `station` parks.
 fn for_sale(world: &World, station: Entity) -> Vec<Entity> {
     world
         .get::<ParkedHulls>(station)
@@ -199,8 +213,7 @@ fn for_sale(world: &World, station: Entity) -> Vec<Entity> {
         })
 }
 
-/// The workers `station` hires out, in the order the Management pane lists
-/// them.
+/// The workers `station` hires out.
 fn for_hire(world: &mut World, station: Entity) -> Vec<Entity> {
     world
         .run_system_once(move |workers: StationWorkersOnOffer| workers.of(station))
@@ -208,7 +221,7 @@ fn for_hire(world: &mut World, station: Entity) -> Vec<Entity> {
 }
 
 /// Assert the docked station is the figure's subject before the hire, and
-/// name the escort the Hire button hires.
+/// name the escort the walk hires and the offers the still shows.
 fn assert_the_station(world: &mut World) {
     let station = station(world);
     let civ = world
@@ -242,10 +255,15 @@ fn assert_the_station(world: &mut World) {
         "station pane: {} worker(s) for hire, not {HIRES}",
         hires.len()
     );
-    let name = world
-        .get::<Name>(hires[0])
-        .expect("station pane: a worker for hire is named")
-        .to_string();
+    let name_of = |entity: Entity| {
+        world
+            .get::<Name>(entity)
+            .expect("station pane: an offer is named")
+            .to_string()
+    };
+    let name = name_of(hires[0]);
+    let next = name_of(hires[1]);
+    let sale_name = name_of(sale[0]);
     info!(
         "station pane: '{}' of seeded Ally '{}', {} hull(s) for sale, {} worker(s) for hire; \
          hiring '{name}'",
@@ -256,7 +274,12 @@ fn assert_the_station(world: &mut World) {
         sale.len(),
         hires.len()
     );
-    world.insert_resource(Hired { name });
+    world.insert_resource(Hired {
+        worker: hires[0],
+        name,
+        next,
+        sale: sale_name,
+    });
 }
 
 /// The fleet's escorts, side and name.
@@ -276,56 +299,58 @@ fn fleet(world: &World) -> Vec<(&'static str, String)> {
         .unwrap_or_default()
 }
 
-/// The texts of the fleet slot box whose first text is `label`.
-fn slot_texts(world: &World, label: &str) -> Option<Vec<String>> {
-    let mut q_texts = world.try_query::<(&Text, &ChildOf)>()?;
-    let slot = q_texts
-        .iter(world)
-        .find(|(text, _)| text.0 == label)
-        .map(|(_, child_of)| child_of.parent())?;
-    Some(
-        world
-            .get::<Children>(slot)?
-            .iter()
-            .filter_map(|child| world.get::<Text>(child).map(|text| text.0.clone()))
-            .collect(),
-    )
+/// The name of the Ships table row of the ship named `name`.
+fn ship_row(name: &str) -> String {
+    format!("{SHIPS_ROW_PREFIX}{name}")
 }
 
-/// Whether the node `name` lays out inside the Management panel.
-fn in_the_panel(world: &World, name: &str) -> bool {
-    match (
-        ui_node_rect(world, name),
-        ui_node_rect(world, MANAGEMENT_PANEL),
-    ) {
+/// Whether the node `name` lays out inside the panel named `panel`.
+fn in_the_panel(world: &World, name: &str, panel: &str) -> bool {
+    match (ui_node_rect(world, name), ui_node_rect(world, panel)) {
         (Some(node), Some(panel)) => node.min.y >= panel.min.y && node.max.y <= panel.max.y,
         _ => false,
     }
 }
 
-/// What the frame must show after the hire: STBD names the escort, PORT is
-/// free, and This station's Buy, the sale card's Buy and the next escort's
-/// Hire stand inside the panel.
+/// What the frame must show after the hire: the escort flies STBD, its row
+/// left For hire, the sale hull's and the next worker's rows stand inside
+/// the table panel, and the picked offer's Buy inside the detail.
 fn the_pane_reads(world: &World) -> Result<(), String> {
     let hired = world.get_resource::<Hired>().ok_or("no hire recorded")?;
     let fleet = fleet(world);
     if fleet != [("STBD", hired.name.clone())] {
         return Err(format!("the fleet is {fleet:?}"));
     }
-    let stbd = slot_texts(world, "STBD");
-    if stbd != Some(vec!["STBD".to_string(), hired.name.clone()]) {
-        return Err(format!("the STBD slot reads {stbd:?}"));
+    if ui_node_rect(world, &ship_row(&hired.name)).is_some() {
+        return Err(format!("'{}' still shows For hire", hired.name));
     }
-    let port = slot_texts(world, "PORT");
-    if port != Some(vec!["PORT".to_string(), "--".to_string()]) {
-        return Err(format!("the PORT slot reads {port:?}"));
-    }
-    for name in [STATION_BUY_BUTTON, "HullBuy-0", HIRE_BUTTON] {
-        if !in_the_panel(world, name) {
-            return Err(format!("'{name}' is not inside the Management panel"));
+    for name in [ship_row(&hired.sale), ship_row(&hired.next)] {
+        if !in_the_panel(world, &name, SHIPS_TABLE_PANEL) {
+            return Err(format!("'{name}' is not inside the Ships table panel"));
         }
     }
+    if !in_the_panel(world, SHIPS_BUY, SHIPS_DETAIL) {
+        return Err(format!("'{SHIPS_BUY}' is not inside the Ships detail"));
+    }
     Ok(())
+}
+
+/// The Ships pane has the escort the walk hires picked, and drew its Hire.
+fn the_escort_is_picked(world: &World) -> bool {
+    let Some(hired) = world.get_resource::<Hired>() else {
+        return false;
+    };
+    world
+        .get_resource::<ShipsRuntime>()
+        .is_some_and(|runtime| runtime.picked == Some(ShipKeyType::Ship(hired.worker)))
+        && ui_node_rect(world, SHIPS_HIRE).is_some()
+}
+
+/// The Ships table shows the row of the escort the walk hires.
+fn the_escort_row_shows(world: &World) -> bool {
+    world
+        .get_resource::<Hired>()
+        .is_some_and(|hired| ui_node_rect(world, &ship_row(&hired.name)).is_some())
 }
 
 /// The interface is open on `pane`.
@@ -338,8 +363,8 @@ fn the_interface_shows(pane: InterfacePaneType) -> Arc<Predicate> {
     })
 }
 
-/// The walk: wait at the starting station, open the Management tab, hire and
-/// shoot the pane.
+/// The walk: wait at the starting station, open the Ships tab on For hire,
+/// pick the escort, hire and shoot the pane.
 fn script() -> AutopilotPlugin<GameStates> {
     AutopilotPlugin::<GameStates>::new()
         .step("station pane: the window streams in and the start docks")
@@ -370,20 +395,36 @@ fn script() -> AutopilotPlugin<GameStates> {
         .deadline(BEAT_SECS)
         .add()
         .click_named(
-            "station pane: open the Management tab",
-            "InterfaceTabManagement",
+            "station pane: open the Ships tab",
+            "InterfaceTabShips",
             and(
-                the_interface_shows(InterfacePaneType::Management),
-                ui_node_present(HIRE_BUTTON),
+                the_interface_shows(InterfacePaneType::Ships),
+                ui_node_present(format!("{SHIPS_JOB_PREFIX}For hire")),
             ),
             BEAT_SECS,
         )
-        .step("station pane: settle the lists and the hull views")
+        .click_named(
+            "station pane: filter For hire",
+            &format!("{SHIPS_JOB_PREFIX}For hire"),
+            when(the_escort_row_shows),
+            BEAT_SECS,
+        )
+        // The escort's name is the world's, not known when the script is
+        // built, so the walk picks its row as a click on it does.
+        .step("station pane: pick the first escort")
+        .on_enter(|world: &mut World| {
+            let worker = world.resource::<Hired>().worker;
+            world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(worker));
+        })
+        .until(when(the_escort_is_picked))
+        .deadline(BEAT_SECS)
+        .add()
+        .step("station pane: settle the table and the detail")
         .until(frames(PANE_FRAMES))
         .add()
         .click_named(
             "station pane: hire the first escort",
-            HIRE_BUTTON,
+            SHIPS_HIRE,
             when(|world| the_pane_reads(world).is_ok()),
             BEAT_SECS,
         )

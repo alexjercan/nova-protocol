@@ -1,0 +1,1088 @@
+//! The Ships pane's rows: every ship the player owns or hires, read live or
+//! frozen, and the docked station's offers, with the filter and the pick
+//! over them.
+
+use bevy::{ecs::system::SystemParam, prelude::*};
+use nova_events::prelude::{GeneratedBodyId, Meters};
+use nova_gameplay::prelude::*;
+use nova_ship::prelude::*;
+use nova_ui::prelude::{StateChipType, TableSort, VerbGate};
+use nova_world::prelude::{FrozenBodyType, FrozenSectors};
+use nova_world_base::prelude::{
+    roster_run, FleetOrderType, StationLedger, StationLedgers, FLEET_DOCK_KEY, FLEET_HOLD_KEY,
+};
+
+use crate::{
+    deals::{
+        deal_gate, held_sides, hull_gate, hull_length_text, parked_price_cr, plan_hull_offer,
+        plan_worker_offer, FleetQuery, WorkerQuery, ALLIES_ONLY_TAG,
+    },
+    jobs::range_text,
+    ship::StationSite,
+};
+
+/// What a Ships row stands for, kept across rebuilds so the pick holds.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ShipKeyType {
+    /// A live ship root: a fleet ship, a live station worker, a parked hull
+    /// or an offer.
+    Ship(Entity),
+    /// A station worker frozen with its sector, by its generated id.
+    Body(GeneratedBodyId),
+    /// An owned hull parked at a frozen station: the station's name and the
+    /// hull's.
+    Parked {
+        /// The station's name.
+        station: String,
+        /// The hull's name.
+        name: String,
+    },
+}
+
+/// The Job filter of the Ships table.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ShipJobFilterType {
+    /// Every ship the player owns or hires, then the docked station's offers.
+    #[default]
+    All,
+    /// Station ships on a Mine run.
+    Mine,
+    /// Station ships on a Trade run.
+    Trade,
+    /// Station ships on a Patrol run.
+    Patrol,
+    /// Station ships on no run.
+    Idle,
+    /// The player's fleet and the owned hulls parked at stations.
+    Fleet,
+    /// Only the docked station's ships for sale and for hire.
+    ForHire,
+}
+
+impl ShipJobFilterType {
+    /// Every filter, in segment order, with its label.
+    pub const ALL: [(Self, &'static str); 7] = [
+        (Self::All, "All"),
+        (Self::Mine, "Mine"),
+        (Self::Trade, "Trade"),
+        (Self::Patrol, "Patrol"),
+        (Self::Idle, "Idle"),
+        (Self::Fleet, "Fleet"),
+        (Self::ForHire, "For hire"),
+    ];
+}
+
+/// What a row's ship does, as the Job column reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum ShipJobType {
+    Mine,
+    Trade,
+    Patrol,
+    Idle,
+    Fleet,
+    ForSale,
+    ForHire,
+}
+
+impl ShipJobType {
+    /// The Job column's word.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Mine => "Mine",
+            Self::Trade => "Trade",
+            Self::Patrol => "Patrol",
+            Self::Idle => "Idle",
+            Self::Fleet => "Fleet",
+            Self::ForSale => "For sale",
+            Self::ForHire => "For hire",
+        }
+    }
+
+    /// The job of a station run.
+    pub(crate) fn of_run(run: &WorkerRunType) -> Self {
+        match run {
+            WorkerRunType::Mine { .. } => Self::Mine,
+            WorkerRunType::Trade => Self::Trade,
+            WorkerRunType::Patrol { .. } => Self::Patrol,
+            WorkerRunType::Idle => Self::Idle,
+        }
+    }
+
+    /// An offer of the docked station, not a ship the player has.
+    pub(crate) fn is_offer(self) -> bool {
+        matches!(self, Self::ForSale | Self::ForHire)
+    }
+}
+
+/// The Station column: the station's name and, for one the player owns, its
+/// id. An offer names the docked station with no id.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct StationTag {
+    pub(crate) name: String,
+    pub(crate) owned: Option<GeneratedBodyId>,
+}
+
+/// An owned station a fleet ship can be assigned to, with the run its roster
+/// copies.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct AssignOption {
+    pub(crate) label: String,
+    pub(crate) station: GeneratedBodyId,
+    pub(crate) run: WorkerRunType,
+    /// The station's balance covers the run fee.
+    pub(crate) paid: bool,
+}
+
+/// A hired escort's shift.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct HireRead {
+    /// The station it works for.
+    pub(crate) from: String,
+    /// What is left of the paid shift.
+    pub(crate) left: String,
+    pub(crate) fee_cr: u32,
+    pub(crate) repeat: bool,
+}
+
+/// What a row's detail shows and its verbs raise.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum ShipRowKindType {
+    /// A ship on an owned station's books.
+    Worker {
+        station: GeneratedBodyId,
+        worker: GeneratedBodyId,
+        fee_cr: Option<u32>,
+        repeat: bool,
+    },
+    /// A ship in the player's fleet, own or hired.
+    Fleet {
+        ship: Entity,
+        order: FleetOrderType,
+        hire: Option<HireRead>,
+        /// The live owned stations it can dock at.
+        docks: Vec<(GeneratedBodyId, String)>,
+        /// The run fee and the runs an owned station can put it on; `None`
+        /// for a hired escort.
+        assign: Option<(u32, Vec<AssignOption>)>,
+    },
+    /// An owned hull parked at a station: its live root, if any, and how
+    /// Board answers.
+    Parked {
+        hull: Option<Entity>,
+        board: VerbGate,
+    },
+    /// A hull the docked station sells.
+    Sale {
+        hull: Entity,
+        price_cr: u64,
+        buy: VerbGate,
+    },
+    /// A worker the docked station offers to buy or hire.
+    Hire {
+        worker: Entity,
+        fee_cr: u32,
+        hull_cr: u64,
+        shift: String,
+        run: ShipJobType,
+        hire: VerbGate,
+        buy: VerbGate,
+        /// The balance is short of the shift fee, and of the hull price.
+        short: (bool, bool),
+    },
+}
+
+/// One row of the Ships table.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ShipRow {
+    pub(crate) key: ShipKeyType,
+    pub(crate) name: String,
+    /// The hull's length, `38 m`; empty when no design is on hand.
+    pub(crate) hull: String,
+    pub(crate) station: Option<StationTag>,
+    pub(crate) job: ShipJobType,
+    pub(crate) hired: bool,
+    pub(crate) state: &'static str,
+    pub(crate) chip: StateChipType,
+    /// Where it is: a place's name and how far from it, empty when at it.
+    pub(crate) place: String,
+    pub(crate) range: String,
+    pub(crate) cargo_g: u64,
+    pub(crate) capacity_g: u64,
+    /// Its hull's health over its built maximum; `None` while frozen.
+    pub(crate) condition: Option<f32>,
+    /// The Fee column: credits and whether the payer is short of them.
+    pub(crate) fee: Option<(u64, bool)>,
+    pub(crate) repeat: Option<bool>,
+    pub(crate) kind: ShipRowKindType,
+}
+
+/// The filter over the rows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct ShipFilter {
+    pub(crate) job: ShipJobFilterType,
+    pub(crate) station: Option<GeneratedBodyId>,
+    pub(crate) state: Option<String>,
+}
+
+impl ShipRow {
+    /// An offer whose deals the station keeps for its allies.
+    pub(crate) fn allies_only(&self) -> bool {
+        matches!(
+            &self.kind,
+            ShipRowKindType::Hire {
+                hire: VerbGate::Tagged(ALLIES_ONLY_TAG),
+                ..
+            }
+        )
+    }
+}
+
+impl ShipFilter {
+    /// Whether `row` shows under the filter. The docked station's offers show
+    /// under All and For hire only, and under no Station or State pick.
+    pub(crate) fn shows(&self, row: &ShipRow) -> bool {
+        let job = match self.job {
+            ShipJobFilterType::All => true,
+            ShipJobFilterType::Mine => row.job == ShipJobType::Mine,
+            ShipJobFilterType::Trade => row.job == ShipJobType::Trade,
+            ShipJobFilterType::Patrol => row.job == ShipJobType::Patrol,
+            ShipJobFilterType::Idle => row.job == ShipJobType::Idle,
+            ShipJobFilterType::Fleet => row.job == ShipJobType::Fleet,
+            ShipJobFilterType::ForHire => row.job.is_offer(),
+        };
+        let station = self.station.as_ref().is_none_or(|id| {
+            row.station
+                .as_ref()
+                .and_then(|tag| tag.owned.as_ref())
+                .is_some_and(|owned| owned == id)
+        });
+        let state = self.state.as_ref().is_none_or(|word| row.state == word);
+        job && station && state
+    }
+}
+
+/// The rows the table shows, in order: the player's ships under `filter` by
+/// `sort`, then the offers that show, by name.
+pub(crate) fn shown_rows<'a>(
+    rows: &'a [ShipRow],
+    filter: &ShipFilter,
+    sort: Option<TableSort>,
+) -> Vec<&'a ShipRow> {
+    let (offers, own): (Vec<&ShipRow>, Vec<&ShipRow>) = rows
+        .iter()
+        .filter(|row| filter.shows(row))
+        .partition(|row| row.job.is_offer());
+    let own = match sort {
+        Some(sort) => {
+            let keys: Vec<(u64, String)> =
+                own.iter().map(|row| sort_key(row, sort.column)).collect();
+            sort.order(&keys).into_iter().map(|at| own[at]).collect()
+        }
+        None => own,
+    };
+    let mut offers = offers;
+    offers.sort_by(|a, b| a.name.cmp(&b.name));
+    own.into_iter().chain(offers).collect()
+}
+
+/// The row picked among `shown`: `picked` while it shows, else the first.
+pub(crate) fn picked_row(shown: &[&ShipRow], picked: Option<&ShipKeyType>) -> Option<ShipKeyType> {
+    picked
+        .filter(|key| shown.iter().any(|row| row.key == **key))
+        .cloned()
+        .or_else(|| shown.first().map(|row| row.key.clone()))
+}
+
+/// A row's sort key in `column`: a figure for a figure column, the text
+/// otherwise.
+fn sort_key(row: &ShipRow, column: usize) -> (u64, String) {
+    match column {
+        1 => (0, row.hull.clone()),
+        2 => (
+            0,
+            row.station
+                .as_ref()
+                .map_or(String::new(), |tag| tag.name.clone()),
+        ),
+        3 => (0, row.job.word().to_string()),
+        4 => (0, row.state.to_string()),
+        5 => (0, format!("{} {}", row.place, row.range)),
+        6 => (row.cargo_g, String::new()),
+        7 => (
+            row.condition.map_or(0, |at| (at * 1000.0) as u64),
+            String::new(),
+        ),
+        8 => (row.fee.map_or(0, |(cr, _)| cr), String::new()),
+        _ => (0, row.name.clone()),
+    }
+}
+
+/// `grams` as a table writes a mass: whole kilograms under a tonne
+/// (`420 kg`), tonnes to the tenth from there (`1.2 t`), with the unit.
+pub(crate) fn mass_text(grams: u64) -> (String, &'static str) {
+    if grams < 1_000_000 {
+        ((grams / 1_000).to_string(), "kg")
+    } else {
+        (tonnes(grams), "t")
+    }
+}
+
+/// `used` over `capacity` in the capacity's unit: `100`, `/ 400 kg`.
+pub(crate) fn mass_pair(used: u64, capacity: u64) -> (String, String) {
+    if capacity < 1_000_000 {
+        (
+            (used / 1_000).to_string(),
+            format!("/ {} kg", capacity / 1_000),
+        )
+    } else {
+        (tonnes(used), format!("/ {} t", tonnes(capacity)))
+    }
+}
+
+/// Grams as tonnes to the tenth, a whole tonne bare: `1.2`, `2`.
+pub(crate) fn tonnes(grams: u64) -> String {
+    let tenths = (grams + 50_000) / 100_000;
+    match tenths % 10 {
+        0 => (tenths / 10).to_string(),
+        tenth => format!("{}.{tenth}", tenths / 10),
+    }
+}
+
+/// Play seconds as a shift writes them: `1 h`, `1 h 20 min`, `12 min`, and
+/// `0 min` under a minute.
+pub(crate) fn shift_text(seconds: f64) -> String {
+    let minutes = (seconds.max(0.0) / 60.0).floor() as u64;
+    match (minutes / 60, minutes % 60) {
+        (0, minutes) => format!("{minutes} min"),
+        (hours, 0) => format!("{hours} h"),
+        (hours, minutes) => format!("{hours} h {minutes} min"),
+    }
+}
+
+/// A distance in engine units as the Where column writes it.
+fn range_of(engine: f32) -> String {
+    range_text(Meters::from_engine(engine).0.max(0.0).round() as u32)
+}
+
+/// A fleet ship's state word and chip, read off its helm order.
+fn fleet_state(order: Option<&ShipHelmOrder>, docked: bool) -> (&'static str, StateChipType) {
+    match order.map(|order| order.key.as_str()) {
+        Some(FLEET_HOLD_KEY) => ("Holding", StateChipType::Waiting),
+        Some(FLEET_DOCK_KEY) if docked => ("Docked", StateChipType::Off),
+        Some(FLEET_DOCK_KEY) => ("Docking", StateChipType::Working),
+        _ => ("Following", StateChipType::Nav),
+    }
+}
+
+/// A worker state word's chip.
+fn worker_chip(state: &str) -> StateChipType {
+    match state {
+        "Docked" => StateChipType::Off,
+        "Waiting" => StateChipType::Waiting,
+        "Gone" => StateChipType::Fault,
+        _ => StateChipType::Working,
+    }
+}
+
+/// A live ship root as the rows read it.
+type LiveShip<'a> = (
+    Entity,
+    Option<&'a Name>,
+    Option<&'a DockedShip>,
+    Option<&'a ShipHelmOrder>,
+    Option<&'a ShipInventory>,
+    Option<&'a ShipDesignSections>,
+    Option<&'a Health>,
+    &'a GlobalTransform,
+);
+
+/// The live ship roots the rows read: what a row shows of any ship.
+#[derive(SystemParam)]
+pub(crate) struct ShipHulls<'w, 's> {
+    ships: Query<
+        'w,
+        's,
+        (
+            Entity,
+            Option<&'static Name>,
+            Option<&'static DockedShip>,
+            Option<&'static ShipHelmOrder>,
+            Option<&'static ShipInventory>,
+            Option<&'static ShipDesignSections>,
+            Option<&'static Health>,
+            &'static GlobalTransform,
+        ),
+        (With<SpaceshipRootMarker>, Without<StationMarker>),
+    >,
+    connections: Query<'w, 's, &'static DockingConnection>,
+}
+
+impl ShipHulls<'_, '_> {
+    fn get(&self, ship: Entity) -> Option<LiveShip<'_>> {
+        self.ships.get(ship).ok()
+    }
+
+    /// The partner `ship` is docked with through `dock`.
+    fn docked_at(&self, ship: Entity, dock: Option<&DockedShip>) -> Option<Entity> {
+        let connection = self.connections.get(dock?.connection).ok()?;
+        Some(if connection.first_ship == ship {
+            connection.second_ship
+        } else {
+            connection.first_ship
+        })
+    }
+}
+
+/// Everything the rows read.
+#[derive(SystemParam)]
+pub(crate) struct ShipsReads<'w, 's> {
+    items: Option<Res<'w, GameItems>>,
+    table: Option<Res<'w, GamePriceTable>>,
+    ledgers: Option<Res<'w, StationLedgers>>,
+    sectors: Option<Res<'w, FrozenSectors>>,
+    clock: Option<Res<'w, WorldClock>>,
+    hulls: ShipHulls<'w, 's>,
+    player: Query<'w, 's, (Entity, &'static GlobalTransform), With<PlayerSpaceshipMarker>>,
+    fleet: Query<
+        'w,
+        's,
+        (
+            Entity,
+            Option<&'static HireContract>,
+            Option<&'static StationAssignment>,
+            Has<OwnedShipMarker>,
+        ),
+        With<PlayerFleetMarker>,
+    >,
+    workers: Query<
+        'w,
+        's,
+        (Entity, &'static GeneratedBodyId, &'static StationAssignment),
+        (Without<StationMarker>, Without<PlayerFleetMarker>),
+    >,
+    parked: Query<
+        'w,
+        's,
+        (Entity, Option<&'static ParkedHull>),
+        (
+            With<OwnedShipMarker>,
+            Without<PlayerFleetMarker>,
+            Without<PlayerSpaceshipMarker>,
+            Without<StationAssignment>,
+            Without<StationMarker>,
+        ),
+    >,
+    stations: Query<
+        'w,
+        's,
+        (
+            Entity,
+            Option<&'static GeneratedBodyId>,
+            Option<&'static Name>,
+            &'static ShipCredits,
+            &'static GlobalTransform,
+        ),
+        With<StationMarker>,
+    >,
+    offers: OfferReads<'w, 's>,
+}
+
+/// What the docked station's offers read.
+#[derive(SystemParam)]
+pub(crate) struct OfferReads<'w, 's> {
+    site: StationSite<'w, 's>,
+    on_offer: StationWorkersOnOffer<'w, 's>,
+    q_parked: Query<'w, 's, &'static ParkedHulls>,
+    q_sale: Query<'w, 's, (&'static ParkedHullType, &'static ShipDesignSections), With<ParkedHull>>,
+    q_workers: WorkerQuery<'w, 's>,
+    q_credits: Query<'w, 's, &'static ShipCredits>,
+    q_sides: Query<'w, 's, &'static Allegiance>,
+    q_fleet: FleetQuery<'w, 's>,
+}
+
+impl ShipsReads<'_, '_> {
+    /// The name of the live station `station`.
+    fn station_name(&self, station: Entity) -> String {
+        self.stations
+            .get(station)
+            .ok()
+            .and_then(|(_, _, name, ..)| name)
+            .map_or_else(|| "Station".to_string(), ToString::to_string)
+    }
+
+    /// The live root of the station `id`.
+    fn live_station(&self, id: &GeneratedBodyId) -> Option<Entity> {
+        self.stations
+            .iter()
+            .find(|(_, each, ..)| *each == Some(id))
+            .map(|(entity, ..)| entity)
+    }
+
+    /// The name of the station `id`, live or frozen.
+    pub(crate) fn station_id_name(&self, id: &GeneratedBodyId) -> String {
+        if let Some(station) = self.live_station(id) {
+            return self.station_name(station);
+        }
+        self.sectors
+            .as_deref()
+            .and_then(|sectors| sectors.station(&id.to_string()))
+            .and_then(|(body, _)| body.name().map(str::to_string))
+            .unwrap_or_else(|| id.to_string())
+    }
+
+    /// The balance of the owned station `id`, live or frozen.
+    fn station_credits(&self, id: &GeneratedBodyId) -> u32 {
+        if let Some((.., credits, _)) = self.stations.iter().find(|(_, each, ..)| *each == Some(id))
+        {
+            return credits.0;
+        }
+        self.sectors
+            .as_deref()
+            .and_then(|sectors| sectors.station(&id.to_string()))
+            .map_or(0, |(_, station)| station.ship().credits())
+    }
+
+    /// The run of the worker `id`, live or frozen.
+    fn worker_run(&self, id: &GeneratedBodyId) -> Option<WorkerRunType> {
+        if let Some((_, _, assignment)) = self.workers.iter().find(|(_, worker, _)| *worker == id) {
+            return Some(assignment.run.clone());
+        }
+        self.sectors
+            .as_deref()?
+            .ship(&id.to_string())?
+            .1
+            .assignment()
+            .map(|assignment| assignment.run.clone())
+    }
+
+    /// The ids of the owned stations, in id order.
+    pub(crate) fn ledger_ids(&self) -> Vec<GeneratedBodyId> {
+        self.ledgers()
+            .into_iter()
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
+    /// The owned stations' books, in id order.
+    fn ledgers(&self) -> Vec<(&GeneratedBodyId, &StationLedger)> {
+        self.ledgers
+            .as_deref()
+            .into_iter()
+            .flat_map(StationLedgers::iter)
+            .collect()
+    }
+
+    /// Every row: the player's ships, then the docked station's offers.
+    pub(crate) fn rows(&self) -> Vec<ShipRow> {
+        let mut rows = Vec::new();
+        self.worker_rows(&mut rows);
+        self.fleet_rows(&mut rows);
+        self.parked_rows(&mut rows);
+        self.offer_rows(&mut rows);
+        rows
+    }
+
+    /// A live ship's hull, cargo and condition.
+    fn hull_of(&self, ship: &LiveShip<'_>) -> (String, u64, u64, Option<f32>) {
+        let (_, _, _, _, hold, design, health, _) = ship;
+        let (cargo_g, capacity_g) = match (hold, self.items.as_deref()) {
+            (Some(hold), Some(items)) => {
+                (u64::from(hold.used_g(items)), u64::from(hold.capacity_g()))
+            }
+            (Some(hold), None) => (0, u64::from(hold.capacity_g())),
+            _ => (0, 0),
+        };
+        (
+            design.map_or_else(String::new, |design| hull_length_text(&design.0)),
+            cargo_g,
+            capacity_g,
+            health
+                .filter(|health| health.max > 0.0)
+                .map(|health| (health.current / health.max).clamp(0.0, 1.0)),
+        )
+    }
+
+    /// One row per ship on an owned station's books.
+    fn worker_rows(&self, rows: &mut Vec<ShipRow>) {
+        for (station_id, ledger) in self.ledgers() {
+            let home = self.live_station(station_id);
+            let station = StationTag {
+                name: self.station_id_name(station_id),
+                owned: Some(station_id.clone()),
+            };
+            let credits = self.station_credits(station_id);
+            for (worker_id, record) in &ledger.workers {
+                let busy = record
+                    .busy_until
+                    .is_some_and(|until| until > ledger.settled_at);
+                let live = self
+                    .workers
+                    .iter()
+                    .find(|(_, id, _)| *id == worker_id)
+                    .and_then(|(entity, _, assignment)| {
+                        Some((self.hulls.get(entity)?, assignment))
+                    });
+                let mut row = match live {
+                    Some((ship, assignment)) => self.live_worker(&ship, assignment, home),
+                    None => self.frozen_worker(worker_id, busy, &station.name),
+                };
+                let idle = row.job == ShipJobType::Idle;
+                let fee_cr = Some(record.fee_cr).filter(|fee| *fee > 0).or(
+                    match (live, self.items.as_deref(), self.table.as_deref()) {
+                        (Some((ship, _)), Some(items), Some(table)) => ship
+                            .5
+                            .map(|design| worker_hire_fee_cr(&table.0.stations, items, &design.0)),
+                        _ => None,
+                    },
+                );
+                row.fee = fee_cr
+                    .filter(|_| !idle)
+                    .map(|fee| (u64::from(fee), record.short || credits < fee));
+                row.repeat = (!idle).then_some(record.repeat);
+                row.station = Some(station.clone());
+                row.kind = ShipRowKindType::Worker {
+                    station: station_id.clone(),
+                    worker: worker_id.clone(),
+                    fee_cr,
+                    repeat: record.repeat,
+                };
+                rows.push(row);
+            }
+        }
+    }
+
+    /// A live worker's row: its state from its dock and its helm order.
+    fn live_worker(
+        &self,
+        ship: &LiveShip<'_>,
+        assignment: &StationAssignment,
+        home: Option<Entity>,
+    ) -> ShipRow {
+        let (worker, name, dock, helm, _, _, _, at) = *ship;
+        let docked_at = self.hulls.docked_at(worker, dock);
+        let state = match (docked_at, helm.map(|helm| &helm.directive)) {
+            (Some(at), _) if Some(at) == home => "Docked",
+            (Some(_), _) => "Selling",
+            (None, Some(ShipOrderDirective::Dock { station })) if Some(*station) == home => {
+                "Returning"
+            }
+            (None, Some(ShipOrderDirective::Dock { .. })) => "Flying out",
+            (None, Some(ShipOrderDirective::Mine { .. })) => "Mining",
+            (None, _) => match assignment.run {
+                WorkerRunType::Patrol { .. } => "Patrolling",
+                _ => "Waiting",
+            },
+        };
+        let (place, range) = match (docked_at, helm.map(|helm| &helm.directive)) {
+            (Some(partner), _) => (self.station_name(partner), String::new()),
+            (None, Some(ShipOrderDirective::Dock { station })) => self.place_from(*station, at),
+            _ => match home {
+                Some(home) => self.place_from(home, at),
+                None => (self.station_id_name(&assignment.station), String::new()),
+            },
+        };
+        let (hull, cargo_g, capacity_g, condition) = self.hull_of(ship);
+        ShipRow {
+            key: ShipKeyType::Ship(worker),
+            name: name.map_or_else(|| "Ship".to_string(), ToString::to_string),
+            hull,
+            station: None,
+            job: ShipJobType::of_run(&assignment.run),
+            hired: false,
+            state,
+            chip: worker_chip(state),
+            place,
+            range,
+            cargo_g,
+            capacity_g,
+            condition,
+            fee: None,
+            repeat: None,
+            kind: ShipRowKindType::Parked {
+                hull: None,
+                board: VerbGate::Hidden,
+            },
+        }
+    }
+
+    /// The name of the live station `station` and how far `at` stands from
+    /// it.
+    fn place_from(&self, station: Entity, at: &GlobalTransform) -> (String, String) {
+        let range = self.stations.get(station).map_or_else(
+            |_| String::new(),
+            |(.., station_at)| range_of(station_at.translation().distance(at.translation())),
+        );
+        (self.station_name(station), range)
+    }
+
+    /// A frozen worker's row: on its run or docked at its station.
+    fn frozen_worker(&self, id: &GeneratedBodyId, busy: bool, home: &str) -> ShipRow {
+        let frozen = self
+            .sectors
+            .as_deref()
+            .and_then(|sectors| sectors.ship(&id.to_string()));
+        let (name, run, cargo_g, capacity_g, state) = match frozen {
+            Some((body, ship)) => (
+                body.name().map_or_else(|| id.to_string(), str::to_string),
+                ship.assignment().map(|assignment| assignment.run.clone()),
+                self.items
+                    .as_deref()
+                    .map_or(0, |items| u64::from(ship.inventory().used_g(items))),
+                u64::from(ship.inventory().capacity_g()),
+                if busy { "On run" } else { "Docked" },
+            ),
+            None => (id.to_string(), None, 0, 0, "Gone"),
+        };
+        ShipRow {
+            key: ShipKeyType::Body(id.clone()),
+            name,
+            hull: String::new(),
+            station: None,
+            job: run.as_ref().map_or(ShipJobType::Idle, ShipJobType::of_run),
+            hired: false,
+            state,
+            chip: worker_chip(state),
+            place: home.to_string(),
+            range: String::new(),
+            cargo_g,
+            capacity_g,
+            condition: None,
+            fee: None,
+            repeat: None,
+            kind: ShipRowKindType::Parked {
+                hull: None,
+                board: VerbGate::Hidden,
+            },
+        }
+    }
+
+    /// The live owned stations a fleet ship can dock at, by name.
+    fn docks(&self) -> Vec<(GeneratedBodyId, String)> {
+        let mut docks: Vec<(GeneratedBodyId, String)> = self
+            .ledgers()
+            .into_iter()
+            .filter(|(id, _)| self.live_station(id).is_some())
+            .map(|(id, _)| (id.clone(), self.station_id_name(id)))
+            .collect();
+        docks.sort_by(|a, b| a.1.cmp(&b.1));
+        docks
+    }
+
+    /// Every run an owned station's roster can put a ship on, with whether
+    /// the station's balance covers `fee_cr`.
+    fn assign_options(&self, fee_cr: u32) -> Vec<AssignOption> {
+        let mut options = Vec::new();
+        for (id, ledger) in self.ledgers() {
+            let peers: Vec<WorkerRunType> = ledger
+                .workers
+                .keys()
+                .filter_map(|worker| self.worker_run(worker))
+                .collect();
+            let station = self.station_id_name(id);
+            let paid = self.station_credits(id) >= fee_cr;
+            for worker in StationWorkerType::ALL {
+                if let Some(run) = roster_run(worker, &peers) {
+                    options.push(AssignOption {
+                        label: format!("{station} {}", ShipJobType::of_run(&run).word()),
+                        station: id.clone(),
+                        run,
+                        paid,
+                    });
+                }
+            }
+        }
+        options
+    }
+
+    /// One row per ship in the player's fleet.
+    fn fleet_rows(&self, rows: &mut Vec<ShipRow>) {
+        let player = self.player.single().ok();
+        let docks = self.docks();
+        let now = self
+            .clock
+            .as_deref()
+            .map_or(0.0, |clock| clock.play_seconds);
+        for (entity, contract, assignment, owned) in &self.fleet {
+            let Some(ship) = self.hulls.get(entity) else {
+                continue;
+            };
+            let (_, name, dock, helm, _, design, _, at) = ship;
+            let docked_at = self.hulls.docked_at(entity, dock);
+            let (state, chip) = fleet_state(helm, docked_at.is_some());
+            let (place, range) = match (docked_at, player) {
+                (Some(partner), _) => (self.station_name(partner), String::new()),
+                (None, Some((_, player_at))) => (
+                    "You".to_string(),
+                    range_of(player_at.translation().distance(at.translation())),
+                ),
+                (None, None) => (String::new(), String::new()),
+            };
+            let order = match helm.map(|helm| (helm.key.as_str(), &helm.directive)) {
+                Some((FLEET_HOLD_KEY, _)) => FleetOrderType::Hold,
+                Some((FLEET_DOCK_KEY, ShipOrderDirective::Dock { station })) => self
+                    .stations
+                    .get(*station)
+                    .ok()
+                    .and_then(|(_, id, ..)| id)
+                    .map_or(FleetOrderType::Follow, |id| FleetOrderType::Dock {
+                        station: id.clone(),
+                    }),
+                _ => FleetOrderType::Follow,
+            };
+            let assign = match (owned, design, self.items.as_deref(), self.table.as_deref()) {
+                (true, Some(design), Some(items), Some(table)) => {
+                    let fee_cr = worker_hire_fee_cr(&table.0.stations, items, &design.0);
+                    Some((fee_cr, self.assign_options(fee_cr)))
+                }
+                _ => None,
+            };
+            let hire = contract.map(|contract| HireRead {
+                from: assignment.map_or_else(String::new, |assignment| {
+                    self.station_id_name(&assignment.station)
+                }),
+                left: shift_text(contract.ends_at - now),
+                fee_cr: contract.fee_cr,
+                repeat: contract.repeat,
+            });
+            let (hull, cargo_g, capacity_g, condition) = self.hull_of(&ship);
+            rows.push(ShipRow {
+                key: ShipKeyType::Ship(entity),
+                name: name.map_or_else(|| "Escort".to_string(), ToString::to_string),
+                hull,
+                station: None,
+                job: ShipJobType::Fleet,
+                hired: contract.is_some(),
+                state,
+                chip,
+                place,
+                range,
+                cargo_g,
+                capacity_g,
+                condition,
+                fee: contract.map(|contract| (u64::from(contract.fee_cr), false)),
+                repeat: contract.map(|contract| contract.repeat),
+                kind: ShipRowKindType::Fleet {
+                    ship: entity,
+                    order,
+                    hire,
+                    docks: docks.clone(),
+                    assign,
+                },
+            });
+        }
+    }
+
+    /// One row per owned hull parked at a station, live or frozen.
+    fn parked_rows(&self, rows: &mut Vec<ShipRow>) {
+        let refit = self.offers.refit_partner();
+        for (entity, parked) in &self.parked {
+            let Some(ship) = self.hulls.get(entity) else {
+                continue;
+            };
+            let station = parked.map(|parked| parked.0);
+            let (hull, cargo_g, capacity_g, condition) = self.hull_of(&ship);
+            let board = if station.is_some() && station == refit {
+                VerbGate::Ready
+            } else {
+                VerbGate::Hidden
+            };
+            rows.push(ShipRow {
+                key: ShipKeyType::Ship(entity),
+                name: ship
+                    .1
+                    .map_or_else(|| "Hull".to_string(), ToString::to_string),
+                hull,
+                station: None,
+                job: ShipJobType::Fleet,
+                hired: false,
+                state: "Docked",
+                chip: StateChipType::Off,
+                place: station.map_or_else(String::new, |station| self.station_name(station)),
+                range: String::new(),
+                cargo_g,
+                capacity_g,
+                condition,
+                fee: None,
+                repeat: None,
+                kind: ShipRowKindType::Parked {
+                    hull: Some(entity),
+                    board,
+                },
+            });
+        }
+        let Some(sectors) = self.sectors.as_deref() else {
+            return;
+        };
+        for body in sectors.iter().flat_map(|(_, sector)| sector.bodies()) {
+            let FrozenBodyType::Station(station, _) = body.body() else {
+                continue;
+            };
+            let station_name = body.name().unwrap_or_default().to_string();
+            for hull in station
+                .parked()
+                .iter()
+                .filter(|hull| hull.terms() == ParkedHullType::Owned)
+            {
+                rows.push(ShipRow {
+                    key: ShipKeyType::Parked {
+                        station: station_name.clone(),
+                        name: hull.name().to_string(),
+                    },
+                    name: hull.name().to_string(),
+                    hull: String::new(),
+                    station: None,
+                    job: ShipJobType::Fleet,
+                    hired: false,
+                    state: "Docked",
+                    chip: StateChipType::Off,
+                    place: station_name.clone(),
+                    range: String::new(),
+                    cargo_g: 0,
+                    capacity_g: 0,
+                    condition: None,
+                    fee: None,
+                    repeat: None,
+                    kind: ShipRowKindType::Parked {
+                        hull: None,
+                        board: VerbGate::Hidden,
+                    },
+                });
+            }
+        }
+    }
+
+    /// One row per hull the docked station sells and per worker it offers.
+    fn offer_rows(&self, rows: &mut Vec<ShipRow>) {
+        let offers = &self.offers;
+        let (Some(resolved), Some(items), Some(table)) = (
+            offers.resolved(),
+            self.items.as_deref(),
+            self.table.as_deref(),
+        ) else {
+            return;
+        };
+        let Some((partner, ..)) = resolved.partner else {
+            return;
+        };
+        let shop = StationTag {
+            name: self.station_name(partner),
+            owned: None,
+        };
+        let shift = shift_text(f64::from(table.0.stations.patrol_shift_seconds));
+        let offer_row = |entity: Entity, job: ShipJobType, price: u64, kind: ShipRowKindType| {
+            let ship = self.hulls.get(entity)?;
+            let (hull, _, capacity_g, condition) = self.hull_of(&ship);
+            let docked = self.hulls.docked_at(entity, ship.2).is_some();
+            Some(ShipRow {
+                key: ShipKeyType::Ship(entity),
+                name: ship
+                    .1
+                    .map_or_else(|| "Hull".to_string(), ToString::to_string),
+                hull,
+                station: Some(shop.clone()),
+                job,
+                hired: false,
+                state: if docked || job == ShipJobType::ForSale {
+                    "Docked"
+                } else {
+                    "Waiting"
+                },
+                chip: StateChipType::Off,
+                place: shop.name.clone(),
+                range: String::new(),
+                cargo_g: capacity_g,
+                capacity_g,
+                condition,
+                fee: Some((price, false)),
+                repeat: None,
+                kind,
+            })
+        };
+        if let Ok(parked) = offers.q_parked.get(partner) {
+            for hull in parked.iter() {
+                let Ok((ParkedHullType::Sale, design)) = offers.q_sale.get(hull) else {
+                    continue;
+                };
+                let price_cr = parked_price_cr(items, design);
+                let refusal = plan_hull_offer(&resolved, price_cr, &offers.q_credits).err();
+                let short = matches!(
+                    refusal,
+                    Some(HullBuyRefusalType::InsufficientCredits { .. })
+                );
+                let kind = ShipRowKindType::Sale {
+                    hull,
+                    price_cr,
+                    buy: hull_gate(refusal.as_ref()),
+                };
+                if let Some(mut row) = offer_row(hull, ShipJobType::ForSale, price_cr, kind) {
+                    row.fee = Some((price_cr, short));
+                    rows.push(row);
+                }
+            }
+        }
+        let held = held_sides(resolved.player, &offers.q_fleet);
+        for worker in offers.on_offer.of(partner) {
+            let Ok((_, design)) = offers.q_workers.get(worker) else {
+                continue;
+            };
+            let hull_cr = worker_hull_cr(items, &design.0);
+            let fee_cr = worker_hire_fee_cr(&table.0.stations, items, &design.0);
+            let plan = |deal, price| {
+                plan_worker_offer(
+                    &resolved,
+                    deal,
+                    price,
+                    &held,
+                    &offers.q_credits,
+                    &offers.q_sides,
+                )
+                .err()
+            };
+            let hire = plan(WorkerDealType::Hire, u64::from(fee_cr));
+            let buy = plan(WorkerDealType::Buy, hull_cr);
+            let run = self
+                .workers
+                .get(worker)
+                .map_or(ShipJobType::Idle, |(_, _, assignment)| {
+                    ShipJobType::of_run(&assignment.run)
+                });
+            let poor = |refusal: &Option<WorkerDealRefusalType>| {
+                matches!(
+                    refusal,
+                    Some(WorkerDealRefusalType::InsufficientCredits { .. })
+                )
+            };
+            let short = poor(&hire);
+            let kind = ShipRowKindType::Hire {
+                short: (short, poor(&buy)),
+                worker,
+                fee_cr,
+                hull_cr,
+                shift: shift.clone(),
+                run,
+                hire: deal_gate(hire.as_ref()),
+                buy: deal_gate(buy.as_ref()),
+            };
+            if let Some(mut row) = offer_row(worker, ShipJobType::ForHire, u64::from(fee_cr), kind)
+            {
+                row.fee = Some((u64::from(fee_cr), short));
+                rows.push(row);
+            }
+        }
+    }
+}
+
+impl OfferReads<'_, '_> {
+    /// The player ship docked at a living station that refits, resolved.
+    fn resolved(&self) -> Option<crate::ship::ResolvedSite<'_>> {
+        if !self.site.gate(StationServiceType::Refit) {
+            return None;
+        }
+        self.site.resolve(StationServiceType::Refit)
+    }
+
+    /// The living station that refits the player ship is docked at.
+    fn refit_partner(&self) -> Option<Entity> {
+        self.resolved()?.partner.map(|(partner, ..)| partner)
+    }
+}

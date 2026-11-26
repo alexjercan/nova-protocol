@@ -685,7 +685,7 @@ fn the_card_head_keeps_every_control_inside_it_at_853_logical_px() {
     for name in [
         "InterfaceClose",
         "InterfaceTabMap",
-        "InterfaceTabManagement",
+        "InterfaceTabStations",
     ] {
         let rect = rect_named(world, name);
         if rect.width() > 0.0 {
@@ -944,23 +944,23 @@ fn dock_the_player(world: &mut World, station: bool) -> Entity {
 }
 
 #[test]
-fn the_management_tab_shows_docked_or_not_and_a_click_opens_it() {
+fn the_stations_tab_shows_docked_or_not_and_a_click_opens_it() {
     let mut rig = card_rig();
     settle(&mut rig.app);
     assert_eq!(
-        tab_display(rig.app.world_mut(), InterfacePaneType::Management),
+        tab_display(rig.app.world_mut(), InterfacePaneType::Stations),
         Display::Flex,
         "undocked, the tab shows"
     );
-    let management = tab_centre(rig.app.world_mut(), InterfacePaneType::Management);
-    click_at(&mut rig, management);
+    let stations = tab_centre(rig.app.world_mut(), InterfacePaneType::Stations);
+    click_at(&mut rig, stations);
     assert_eq!(
         *rig.app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Management
+        InterfacePaneType::Stations
     );
     assert_eq!(
         shown(rig.app.world_mut()),
-        vec![InterfacePaneType::Management]
+        vec![InterfacePaneType::Stations]
     );
 
     // Docking and the station's death leave the pane where it is.
@@ -973,18 +973,16 @@ fn the_management_tab_shows_docked_or_not_and_a_click_opens_it() {
     settle(&mut rig.app);
     assert_eq!(
         *rig.app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Management
+        InterfacePaneType::Stations
     );
 }
 
 #[test]
-fn the_next_tab_key_steps_through_every_pane_with_management_after_jobs() {
+fn the_next_tab_key_steps_through_every_pane_with_ships_and_stations_after_jobs() {
     assert_eq!(InterfacePaneType::Inventory.next(), InterfacePaneType::Jobs);
-    assert_eq!(
-        InterfacePaneType::Jobs.next(),
-        InterfacePaneType::Management
-    );
-    assert_eq!(InterfacePaneType::Management.next(), InterfacePaneType::Map);
+    assert_eq!(InterfacePaneType::Jobs.next(), InterfacePaneType::Ships);
+    assert_eq!(InterfacePaneType::Ships.next(), InterfacePaneType::Stations);
+    assert_eq!(InterfacePaneType::Stations.next(), InterfacePaneType::Map);
 }
 
 #[test]
@@ -1177,7 +1175,8 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_while_docked() {
             "InterfaceTabShip",
             "InterfaceTabInventory",
             "InterfaceTabJobs",
-            "InterfaceTabManagement",
+            "InterfaceTabShips",
+            "InterfaceTabStations",
         ] {
             let rect = rect_named(world, name);
             assert!(rect.width() > 0.0, "{name} is shown at {width} px");

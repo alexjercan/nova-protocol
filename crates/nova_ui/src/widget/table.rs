@@ -93,8 +93,8 @@ impl TableColumn {
 pub struct TableSort {
     /// The column index.
     pub column: usize,
-    /// Largest first. The head shows `^` for this and `v` for smallest
-    /// first.
+    /// Largest first. The head shows `v` for this and `^` for smallest
+    /// first, as the design's `th.s` and `th.s.up` heads do.
     pub descending: bool,
 }
 
@@ -389,7 +389,7 @@ pub(super) fn table_head_pressed(
 
 /// Give each sortable head of a new table its button, and write every head's
 /// ink and sort mark when the table's sort moves: the sorted head in full
-/// ink with an amber `v` (smallest first) or `^`, the rest in label ink.
+/// ink with an amber `^` (smallest first) or `v`, the rest in label ink.
 pub(super) fn sync_table_heads(
     mut commands: Commands,
     q_table: Query<(Ref<DataTable>, &Children)>,
@@ -415,8 +415,8 @@ pub(super) fn sync_table_heads(
                 }
                 let sorted = table.sort.filter(|sort| sort.column == cell.0);
                 let (tone, mark) = match sorted {
-                    Some(sort) if sort.descending => (UiColorType::Text, " ^"),
-                    Some(_) => (UiColorType::Text, " v"),
+                    Some(sort) if sort.descending => (UiColorType::Text, " v"),
+                    Some(_) => (UiColorType::Text, " ^"),
                     None => (UiColorType::TextSecondary, ""),
                 };
                 for &label_entity in cell_children {

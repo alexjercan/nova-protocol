@@ -216,7 +216,7 @@ path = "examples/playable/owned_station_ledger_sandbox.rs"
 required-features = ["debug"]
 
 # A station's workers by hand: docked at HOME in a void, buy or hire its
-# three workers from the Management pane, run a hire's shifts with Repeat and
+# three workers from the Ships pane, run a hire's shifts with Repeat and
 # Dismiss, and buy HOME to take over the rest. Nothing ends it; under
 # NOVA_AUTOPILOT a smoke walk clicks a Hire and checks the contract.
 [[example]]
@@ -224,15 +224,16 @@ name = "station_workers_sandbox"
 path = "examples/playable/station_workers_sandbox.rs"
 required-features = ["debug"]
 
-# The Management tab by hand: docked at SHOP, a station the player does not
-# own, with HOME and an escort the player owns 4 km off. Nothing ends it;
-# under NOVA_AUTOPILOT a smoke walk opens the tab and checks SHOP leads.
+# The Ships and Stations tabs by hand: docked at SHOP, a station the player
+# does not own, with its offers, two owned stations with their workers and a
+# fleet. Nothing ends it; under NOVA_AUTOPILOT a smoke walk checks each
+# pane's rows and shoots both panes.
 [[example]]
-name = "management_tab_sandbox"
-path = "examples/playable/management_tab_sandbox.rs"
+name = "ships_stations_sandbox"
+path = "examples/playable/ships_stations_sandbox.rs"
 required-features = ["debug"]
 
-# The open-world lesson cues by hand, over the management void: the fleet,
+# The open-world lesson cues by hand, over the ships stations void: the fleet,
 # station books, station deals and station dock cards shown and completed.
 # Nothing ends it; under NOVA_AUTOPILOT a smoke walk shoots the fleet card.
 [[example]]
@@ -1146,7 +1147,7 @@ path = "examples/systems/system_pirate_raids.rs"
 required-features = ["debug"]
 
 # A whole hull bought from a living generated station's catalogue through the
-# Management pane: the old hull parked as the player's own with its hold, the new
+# Ships pane: the old hull parked as the player's own with its hold, the new
 # hull redocked, a free board back into the old one, and the hulls kept
 # through a save and a Load.
 [[example]]
@@ -1190,16 +1191,16 @@ name = "system_station_workers"
 path = "examples/systems/system_station_workers.rs"
 required-features = ["debug"]
 
-# The Management tab in a void: docked at a station the player does not own,
-# a transfer to an owned station 4 km off, Hold and Follow for an owned
-# escort, an Assign onto the station's roster, the docked station bought in
-# place, and the list undocked.
+# The Ships and Stations tabs in a void: docked at a station the player does
+# not own, a transfer to an owned station 4 km off, Hold and Follow for an
+# owned escort, an Assign onto the station's roster, the docked station
+# bought in place, and the list undocked.
 [[example]]
-name = "system_management_tab"
-path = "examples/systems/system_management_tab.rs"
+name = "system_ships_stations"
+path = "examples/systems/system_ships_stations.rs"
 required-features = ["debug"]
 
-# Four open-world lesson cues in the management void, each shown on the cue
+# Four open-world lesson cues in the ships stations void, each shown on the cue
 # card and completed by its verb: a fleet order, a transfer to an owned
 # station, a station buy and a dock after a station lock.
 [[example]]
@@ -1307,7 +1308,7 @@ path = "examples/systems/system_station_visits.rs"
 required-features = ["debug"]
 
 # A bounty hunter's kill-list charter: six completed Neutralize fixture jobs
-# stand the station line, and buying one station through the Management pane
+# stand the station line, and buying one station through the Stations pane
 # meets it, which the Map and a save/load round trip preserve.
 [[example]]
 name = "system_role_goals"
@@ -1766,7 +1767,7 @@ name = "news_0160_start_hulls"
 path = "examples/screenshots/news_0160_start_hulls.rs"
 required-features = ["debug"]
 
-# The v0.16.0 news pane stills: the Management pane after a hire, the Jobs pane
+# The v0.16.0 news pane stills: the Ships pane after a hire, the Jobs pane
 # at a second station, the market inspector and the STANCES block.
 [[example]]
 name = "news_0160_station_pane"

@@ -34,7 +34,8 @@
 //!    thruster back to the Main Drive), and delete a selected section with Delete
 //!    (the Salvage block under it lists what goes back in the hold, or why the
 //!    disabled button is refused);
-//! 2. the Management tab: buy a hull, hire an escort, buy the station;
+//! 2. the Ships tab, For hire: buy a hull or hire an escort; the Stations
+//!    tab: buy the station;
 //! 3. switch tabs after a change, and check the schematic, the plating and
 //!    the greebles follow it.
 //!
@@ -90,7 +91,7 @@
 //! view to the station and points the intake at the sockets nearest it, through every
 //! mating socket, until the station refuses it (or warns that none reaches),
 //! and switches tabs after it: a Map tab click, an Inventory tab click and the
-//! next-tab key twice, which steps on to the Jobs tab and then the Station
+//! next-tab key twice, which steps on to the Jobs tab and then the Ships
 //! tab while docked. Last it
 //! selects the first thruster and checks its Control line names the Main
 //! Drive keys, rebinds it to `J` and checks the binding, closes the
@@ -1045,8 +1046,8 @@ mod smoke {
     const FACING_EPSILON: f32 = 1e-4;
     /// The PNG of the Map tab a click opens after the add.
     const MAP_AFTER_SHOT: &str = "sandbox-map-after.png";
-    /// The Management tab, reached with two next-tab presses from Inventory,
-    /// through Jobs.
+    /// The Ships tab, reached with two next-tab presses from Inventory,
+    /// through Jobs: the station's hulls for sale and workers for hire.
     const STATION_SHOT: &str = "sandbox-station.png";
     /// The close-up of the player's berth at the station's port.
     const BERTH_SHOT: &str = "sandbox-berth.png";
@@ -4081,15 +4082,15 @@ mod smoke {
             .on_enter(press_action("interface_next_tab"))
             .until(frames(1))
             .add()
-            .step("station sandbox: let the next-tab key up on the Management tab")
+            .step("station sandbox: let the next-tab key up on the Ships tab")
             .on_enter(release_action("interface_next_tab"))
-            .until(the_interface_shows(InterfacePaneType::Management))
+            .until(the_interface_shows(InterfacePaneType::Ships))
             .deadline(BEAT_SECS)
             .add()
-            .step("station sandbox: settle the Management tab")
+            .step("station sandbox: settle the Ships tab")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("station sandbox: shoot the Management tab")
+            .step("station sandbox: shoot the Ships tab")
             .on_enter(|world: &mut World| shoot(world, STATION_SHOT))
             .until(shot_written(STATION_SHOT))
             .deadline(SHOT_SECS)

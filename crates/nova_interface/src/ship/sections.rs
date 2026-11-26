@@ -24,7 +24,7 @@ use crate::terminal::section_kind_from_markers;
 pub struct SectionCode(pub String);
 
 /// The hull the Ship view shows read-only in place of the player ship. The
-/// Management pane's Info sets it and clears it when the Ship pane closes. While
+/// Ships pane's Info sets it and clears it when the Ship pane closes. While
 /// it is set, the view turns, zooms and selects as usual, and every edit is
 /// off: no Catalogue, no part in hand, no Delete, Rebind or Repair, no rebuild
 /// list and no station outlines.

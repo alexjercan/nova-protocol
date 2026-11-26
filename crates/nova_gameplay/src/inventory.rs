@@ -803,7 +803,7 @@ pub enum ShipInventoryReport {
         price_cr: u32,
     },
     /// The player paid one shift of a station worker hired as an escort:
-    /// the Management pane hire, or a Repeat renewal.
+    /// the Ships pane hire, or a Repeat renewal.
     EscortHired {
         /// The escort's scenario id.
         escort: String,
@@ -812,7 +812,7 @@ pub enum ShipInventoryReport {
         /// The shift's job fee.
         price_cr: u32,
     },
-    /// A Management pane buy took a station worker into the fleet as the
+    /// A Ships pane buy took a station worker into the fleet as the
     /// player's own ship.
     EscortBought {
         /// The escort's scenario id.

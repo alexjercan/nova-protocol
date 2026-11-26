@@ -69,12 +69,10 @@ pub fn orbit_eye(radius: f32, theta: f32, phi: f32) -> Vec3 {
 }
 
 /// Which host a view's lights belong to. Each host keeps its own pair on the
-/// union of its live views' layers, so the menu's views and the station
-/// cards' never relight each other.
+/// union of its live views' layers, so two hosts' views never relight each
+/// other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HullPreviewOwnerType {
-    /// The Management pane's hull cards.
-    Station,
     /// The main menu's New Game role step.
     Menu,
 }

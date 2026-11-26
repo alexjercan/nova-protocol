@@ -1,7 +1,7 @@
 //! system_open_world_lessons: four open-world lessons cued in a void, each
 //! shown on the lesson cue card and completed by the verb it teaches.
 //!
-//! The void is `shared/management_void.rs`'s: SHOP, a living station the
+//! The void is `shared/ships_stations_void.rs`'s: SHOP, a living station the
 //! player docks at and does not own, with one worker on offer; HOME, a
 //! station the player owns 4 km off; and the Escort, a ship in the
 //! player's fleet. `shared/lesson_cues.rs` adds an INERT training record and
@@ -13,15 +13,15 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: opening Management shows the deals lesson and a worker buy completes it` | the Management tab shows `world_station_deals`; Buy on SHOP's worker completes it and the card draws `done` |
-//! | 2 | `outcome: a bought worker shows the fleet lesson and a fleet order completes it` | the bought worker joining the fleet shows `world_fleet`; the Fleet block's Hold completes it |
-//! | 3 | `outcome: a bought station shows the books lesson and a transfer completes it` | Buy station on SHOP shows `world_station_books`; In on SHOP's Credits completes it |
+//! | 1 | `outcome: opening Ships shows the deals lesson and a worker buy completes it` | the Ships tab shows `world_station_deals`; Buy on SHOP's worker under For hire completes it and the card draws `done` |
+//! | 2 | `outcome: a bought worker shows the fleet lesson and a fleet order completes it` | the bought worker joining the fleet shows `world_fleet`; Hold on the Escort's Ships row completes it |
+//! | 3 | `outcome: a bought station shows the books lesson and a transfer completes it` | Buy station on SHOP's Stations row shows `world_station_books`; a typed amount moved In on SHOP's Credits completes it |
 //! | 4 | `outcome: a station lock shows the dock lesson and a DOCK completes it` | undocked, a travel lock on HOME shows `world_dock_station`; the dock at HOME completes it |
 //!
 //! Each card is checked drawn on screen before its verb and drawn `done`
 //! after it, and each lesson reads Completed in the record. With
-//! `NOVA_CAPTURE=1` it shoots `lesson-cue-management.png`,
-//! `lesson-cue-ship-pane.png` and `lesson-cue-dock.png`.
+//! `NOVA_CAPTURE=1` it shoots `lesson-cue-ships.png`,
+//! `lesson-cue-fleet.png` and `lesson-cue-dock.png`.
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -37,10 +37,10 @@ mod docking_pair;
 mod kit;
 #[path = "../playable/shared/lesson_cues.rs"]
 mod lesson_cues;
-#[path = "../playable/shared/management_void.rs"]
-mod management_void;
 #[path = "../playable/shared/open_world_stage.rs"]
 mod open_world_stage;
+#[path = "../playable/shared/ships_stations_void.rs"]
+mod ships_stations_void;
 #[path = "../playable/shared/station_void.rs"]
 mod station_void;
 
@@ -61,7 +61,7 @@ struct Cli;
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new()
-        .with_game_plugins((management_void::plugin, lesson_cues::plugin))
+        .with_game_plugins((ships_stations_void::plugin, lesson_cues::plugin))
         .build();
 
     #[cfg(feature = "debug")]
@@ -89,18 +89,20 @@ mod walk {
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
-            management::{
-                MANAGEMENT_PANEL, MANAGEMENT_TRANSFER_IN, STATION_BUY_ASK, STATION_BUY_BUTTON,
-            },
+            deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
             pane::InterfacePaneType,
-            ship::{SHIP_FLEET, SHIP_FLEET_HOLD_PREFIX},
+            ships::prelude::{
+                SHIPS_BUY, SHIPS_DETAIL, SHIPS_HOLD, SHIPS_JOB_PREFIX, SHIPS_ROW_PREFIX,
+            },
+            stations::prelude::{STATIONS_CREDITS, STATIONS_DETAIL, STATIONS_IN},
         },
     };
     use nova_training::prelude::LessonStatus;
+    use nova_ui::prelude::TextFieldValue;
 
     use super::{
         lesson_cues::{card, card_done, card_shows, session_open, status},
-        management_void::{staged, Staging, HOME_ID, SHOP_ID},
+        ships_stations_void::{staged, Staging, HOME_ID, SHOP_ID},
         *,
     };
 
@@ -110,19 +112,52 @@ mod walk {
     const BEAT_SECS: f32 = 120.0;
     /// Frames the panes get to settle before a click or a shot.
     const SETTLE_FRAMES: u32 = 10;
-    /// The Ship pane's scrolling panel.
-    const SHIP_PANEL: &str = "ShipPanel";
+    /// The amount the walk types and moves In on SHOP's Credits.
+    const MOVED_CR: u32 = 1_000;
 
-    const SHIP_PANE_SHOT: &str = "lesson-cue-ship-pane.png";
-    const MANAGEMENT_SHOT: &str = "lesson-cue-management.png";
+    const FLEET_SHOT: &str = "lesson-cue-fleet.png";
+    const SHIPS_SHOT: &str = "lesson-cue-ships.png";
     const DOCK_SHOT: &str = "lesson-cue-dock.png";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
     }
 
-    /// SHOP's one worker on offer: its Workers card's Buy.
-    const WORKER_BUY: &str = "EscortBuy-0";
+    /// The Ships pane's Job filter option labelled `label`.
+    fn job(label: &str) -> String {
+        format!("{SHIPS_JOB_PREFIX}{label}")
+    }
+
+    /// The Ships row of the ship named `name`.
+    fn ship_row(name: &str) -> String {
+        format!("{SHIPS_ROW_PREFIX}{name}")
+    }
+
+    /// Whether the UI node named `name` is up and disabled.
+    fn disabled(world: &World, name: &str) -> Option<bool> {
+        let mut nodes = world.try_query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()?;
+        nodes
+            .iter(world)
+            .find(|(found, _)| found.as_str() == name)
+            .map(|(_, disabled)| disabled)
+    }
+
+    /// Type `amount` into the Credits field, as a player types it.
+    fn type_amount(amount: u32) -> impl Fn(&mut World) + Send + Sync + 'static {
+        move |world: &mut World| {
+            let field = format!("{STATIONS_CREDITS}Field");
+            let mut named = world.query::<(Entity, &Name)>();
+            let entity = named
+                .iter(world)
+                .find(|(_, name)| name.as_str() == field)
+                .map(|(entity, _)| entity)
+                .expect("open world lessons: the Credits field is up");
+            let mut value = world
+                .get_mut::<TextFieldValue>(entity)
+                .expect("open world lessons: the Credits field holds a value");
+            value.0 = amount.to_string();
+        }
+    }
 
     /// Whether the named node lies inside the box of the node `panel`.
     fn in_panel(world: &World, panel: &str, name: &str) -> bool {
@@ -259,60 +294,73 @@ mod walk {
                 );
             })
             .add()
-            // Claim 1: the Management tab shows the deals lesson.
-            .step("open world lessons: open the Management tab")
+            // Claim 1: the Ships tab shows the deals lesson.
+            .step("open world lessons: open the Ships tab")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Management);
+                station_void::open_pane(world, InterfacePaneType::Ships);
             })
-            .until(ui_node_present(STATION_BUY_BUTTON))
+            .until(ui_node_present(job("For hire")))
             .deadline(BEAT_SECS)
             .add();
-        let script = await_card(script, "world_station_deals");
-        let script = scroll_into_view(
-            script,
-            "SHOP's worker",
-            MANAGEMENT_PANEL,
-            WORKER_BUY.into(),
-            -1.0,
-        );
-        let script = shoot_step(script, "the deals card over Management", MANAGEMENT_SHOT)
+        let script = await_card(script, "world_station_deals")
             .click_named(
-                "open world lessons: buy SHOP's worker",
-                WORKER_BUY,
-                when(|world| status(world, "world_station_deals") == LessonStatus::Completed),
+                "open world lessons: show SHOP's offers",
+                &job("For hire"),
+                ui_node_present(ship_row("Shop Hauler")),
+                BEAT_SECS,
+            )
+            .click_named(
+                "open world lessons: pick SHOP's worker",
+                &ship_row("Shop Hauler"),
+                ui_node_present(SHIPS_BUY),
                 BEAT_SECS,
             );
+        let script = scroll_into_view(
+            script,
+            "SHOP's worker's Buy",
+            SHIPS_DETAIL,
+            SHIPS_BUY.into(),
+            -1.0,
+        );
+        let script = shoot_step(script, "the deals card over Ships", SHIPS_SHOT).click_named(
+            "open world lessons: buy SHOP's worker",
+            SHIPS_BUY,
+            when(|world| status(world, "world_station_deals") == LessonStatus::Completed),
+            BEAT_SECS,
+        );
         let script = await_done(
             script,
             "world_station_deals",
-            "outcome: opening Management shows the deals lesson and a worker buy completes it",
+            "outcome: opening Ships shows the deals lesson and a worker buy completes it",
         );
         // Claim 2: the bought worker joined the fleet, which queued the
         // fleet lesson behind the deals card.
         let script = await_card(script, "world_fleet")
-            .step("open world lessons: open the Ship pane")
-            .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Ship);
-            })
-            .until(ui_node_present(SHIP_PANEL))
-            .deadline(BEAT_SECS)
-            .add();
-        let hold = format!("{SHIP_FLEET_HOLD_PREFIX}0");
-        let script = scroll_into_view(script, "the Fleet block", SHIP_PANEL, hold.clone(), -1.0);
-        let script = scroll_into_view(
-            script,
-            "the Fleet head",
-            SHIP_PANEL,
-            SHIP_FLEET.into(),
-            -1.0,
-        );
-        let script = shoot_step(script, "the fleet card over the Ship pane", SHIP_PANE_SHOT)
             .click_named(
-                "open world lessons: hold the first fleet ship",
-                &hold,
-                when(|world| status(world, "world_fleet") == LessonStatus::Completed),
+                "open world lessons: show the fleet",
+                &job("Fleet"),
+                ui_node_present(ship_row("Escort")),
+                BEAT_SECS,
+            )
+            .click_named(
+                "open world lessons: pick the Escort",
+                &ship_row("Escort"),
+                ui_node_present(SHIPS_HOLD),
                 BEAT_SECS,
             );
+        let script = scroll_into_view(
+            script,
+            "the Escort's Hold",
+            SHIPS_DETAIL,
+            SHIPS_HOLD.into(),
+            -1.0,
+        );
+        let script = shoot_step(script, "the fleet card over Ships", FLEET_SHOT).click_named(
+            "open world lessons: hold the Escort",
+            SHIPS_HOLD,
+            when(|world| status(world, "world_fleet") == LessonStatus::Completed),
+            BEAT_SECS,
+        );
         let script = await_done(
             script,
             "world_fleet",
@@ -321,9 +369,9 @@ mod walk {
         // Claim 3: Buy station turns SHOP the player's, which shows the
         // books lesson; In on its Credits completes it.
         let script = script
-            .step("open world lessons: back to the Management tab")
+            .step("open world lessons: open the Stations tab")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Management);
+                station_void::open_pane(world, InterfacePaneType::Stations);
             })
             .until(ui_node_present(STATION_BUY_BUTTON))
             .deadline(BEAT_SECS)
@@ -331,7 +379,7 @@ mod walk {
         let script = scroll_into_view(
             script,
             "Buy station",
-            MANAGEMENT_PANEL,
+            STATIONS_DETAIL,
             STATION_BUY_BUTTON.into(),
             -1.0,
         )
@@ -352,19 +400,24 @@ mod walk {
         );
         let script = await_card(script, "world_station_books")
             .step("open world lessons: SHOP's Credits block is up")
-            .until(ui_node_present(MANAGEMENT_TRANSFER_IN))
+            .until(ui_node_present(STATIONS_IN))
             .deadline(BEAT_SECS)
             .add();
         let script = scroll_into_view(
             script,
             "SHOP's Credits",
-            MANAGEMENT_PANEL,
-            MANAGEMENT_TRANSFER_IN.into(),
+            STATIONS_DETAIL,
+            STATIONS_IN.into(),
             1.0,
         )
+        .step("open world lessons: type the amount")
+        .on_enter(type_amount(MOVED_CR))
+        .until(when(|world| disabled(world, STATIONS_IN) == Some(false)))
+        .deadline(BEAT_SECS)
+        .add()
         .click_named(
             "open world lessons: move credits in",
-            MANAGEMENT_TRANSFER_IN,
+            STATIONS_IN,
             when(|world| status(world, "world_station_books") == LessonStatus::Completed),
             BEAT_SECS,
         );

@@ -93,7 +93,7 @@ pub struct ParkedHulls(Vec<Entity>);
 /// `station`: the ship root takes the parked hull's design, state and
 /// place, undocked at the sale spot of a hull for sale, docked at the port
 /// of an owned one, and the old hull stays docked where it was as the
-/// player's own ([`ParkedHullType::Owned`]). Raised by a Management pane buy
+/// player's own ([`ParkedHullType::Owned`]). Raised by a Ships pane buy
 /// after the buy rule moved the credits, or by a board, which moves none;
 /// the scenario crate observes it.
 #[derive(EntityEvent, Clone, Debug)]

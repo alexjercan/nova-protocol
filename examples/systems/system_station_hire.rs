@@ -26,8 +26,9 @@
 //! DISCLOSED FIXTURE STATE: once docked, the player holds 1,000,000 cr, so
 //! the escort is affordable, and the station's miners are traders: a miner
 //! out on its run is not for hire, and the station on this seed keeps one
-//! miner and one trader. The hire goes through the Management pane's Hire
-//! button, the code path a player clicks. After the undock the player JUMPS
+//! miner and one trader. The hire goes through the Ships pane's Hire
+//! button, the code path a player clicks; the walk picks the worker's row
+//! through `ShipsRuntime::picked`. After the undock the player JUMPS
 //! two kilometres straight out from the station, at rest, as a pilot who
 //! flies off would stand; the berth points the mouse rig where it points the
 //! hull, so the undock does not turn the hull back through the station. The
@@ -68,9 +69,9 @@
 //! # look for: `station hire: PASS the killed escort is gone from the fleet`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```
-//! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the hire list as
-//! `station-hire-list.png`, the list with the fleet full as
-//! `station-hire-full.png`, the two escorts as they spawned from above as
+//! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the Ships pane with
+//! the worker picked as `station-hire-list.png`, the Ships pane with the
+//! fleet full as `station-hire-full.png`, the two escorts as they spawned from above as
 //! `station-hire-pair.png`, the start from rest from above as
 //! `station-hire-start-0.png` to `station-hire-start-3.png`, the escort in
 //! formation as
@@ -86,7 +87,7 @@ use clap::Parser;
 #[command(version = "1.0.0")]
 #[command(
     about = "New Game on a pinned seed: dock at a living generated station that keeps \
-             workers, warm its civilization to Ally by merits, hire two from the Management pane, \
+             workers, warm its civilization to Ally by merits, hire two from the Ships pane, \
              cross sectors with it, check it through a save and a Load, then kill it and check it \
              is gone from the fleet. Autopilot-only correctness range",
     long_about = None
@@ -147,7 +148,12 @@ mod walk {
             SHOT_DEADLINE_SECS,
         },
         nova_events::engine::GameEvent,
-        nova_interface::pane::InterfacePaneType,
+        nova_interface::{
+            pane::InterfacePaneType,
+            ships::prelude::{
+                ShipKeyType, ShipsRuntime, SHIPS_DETAIL, SHIPS_HIRE, SHIPS_ROW_PREFIX,
+            },
+        },
         prelude::*,
     };
     use nova_ui::{prelude::VerbGate, widget::TextFieldValue};
@@ -181,7 +187,6 @@ mod walk {
     /// The worker for hire the walk hires, twice: the first the station
     /// lists, which the second takes the place of once hired.
     const HIRE_OFFER: usize = 0;
-    const HIRE_BUTTON: &str = "EscortHire-0";
     /// Workers for hire the walk waits for: the two it hires. A worker left
     /// over has its Hire greyed by the full fleet. The station near the
     /// origin on this seed keeps a miner and a trader: its civilization
@@ -190,8 +195,8 @@ mod walk {
     /// Where a hired escort may spawn from where its worker stood, in the
     /// station's frame, engine units (10 m).
     const SPAWN_SLIP: f32 = 1.0;
-    /// The Management pane's panel, which scrolls under the wheel.
-    const STATION_PANEL: &str = "ManagementPanel";
+    /// The Ships pane's detail panel, which scrolls under the wheel.
+    const STATION_PANEL: &str = SHIPS_DETAIL;
 
     /// The disclosed fixture balance of the player.
     const FIXTURE_CREDITS: u32 = 1_000_000;
@@ -231,7 +236,7 @@ mod walk {
     const SESSION_SECS: f32 = 240.0;
     /// Seconds a click gets.
     const BEAT_SECS: f32 = 60.0;
-    /// Frames the Management pane gets to build its panel and lists.
+    /// Frames the Ships pane gets to build its table and detail.
     const SETTLE_FRAMES: u32 = 10;
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
@@ -271,7 +276,7 @@ mod walk {
         second: Option<(GeneratedBodyId, u32, (Vec3, bool))>,
         /// Each hired escort's spawn, in hire order.
         spawns: Vec<EscortSpawn>,
-        /// The workers the chosen station hires out, as the Management pane
+        /// The workers the chosen station hires out, as the Ships pane
         /// lists them, read each frame ([`track_the_hires`]).
         for_hire: Vec<Entity>,
     }
@@ -754,11 +759,11 @@ mod walk {
         })
     }
 
-    /// Whether the Hire button lies inside the Management panel's box, where a
-    /// click lands on it.
+    /// Whether the Hire button lies inside the Ships detail panel's box,
+    /// where a click lands on it.
     fn hire_button_in_view(world: &World) -> bool {
         match (
-            ui_node_rect(world, HIRE_BUTTON),
+            ui_node_rect(world, SHIPS_HIRE),
             ui_node_rect(world, STATION_PANEL),
         ) {
             (Some(button), Some(panel)) => {
@@ -1062,6 +1067,19 @@ mod walk {
         world.resource_mut::<HireWatch>().before = Some(before);
     }
 
+    /// Record again where the first worker stands, now that the interface
+    /// pause holds it: an undocked worker flies on in the frames between
+    /// [`record_before_hire`] and the pause, and the escort spawns at the
+    /// pose it holds when Hire is pressed.
+    fn record_where_the_first_stands(world: &mut World) {
+        let station = station(world);
+        let (hull, ..) = hire_offer(world);
+        let stood = where_it_stood(world, station, hull);
+        if let Some(before) = world.resource_mut::<HireWatch>().before.as_mut() {
+            before.stood = stood;
+        }
+    }
+
     /// The worker for hire at [`HIRE_OFFER`] of the station: the hull, its
     /// generated id and its shift's job fee.
     fn hire_offer(world: &World) -> (Entity, GeneratedBodyId, u64) {
@@ -1161,7 +1179,7 @@ mod walk {
     }
 
     /// The next worker stands at [`HIRE_OFFER`] once the first left the
-    /// station, and its Hire button is in view.
+    /// station.
     fn next_escort_offered() -> Arc<Predicate> {
         when(|world| {
             let first = &world.resource::<HireWatch>().before().escort;
@@ -1169,8 +1187,17 @@ mod walk {
                 .get(HIRE_OFFER)
                 .and_then(|hull| world.get::<GeneratedBodyId>(*hull))
                 .is_some_and(|id| id != first)
-                && hire_button_in_view(world)
         })
+    }
+
+    /// Pick the Ships row of the worker for hire at [`HIRE_OFFER`], if one
+    /// is left.
+    fn pick_the_offer(world: &mut World) {
+        let Some(hull) = hire_hulls(world).get(HIRE_OFFER).copied() else {
+            info!("station hire: no worker is left for hire to pick");
+            return;
+        };
+        world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(hull));
     }
 
     /// Record the second escort's id, price and where its worker stands.
@@ -1186,8 +1213,9 @@ mod walk {
         world.resource_mut::<HireWatch>().second = Some((id, price, stood));
     }
 
-    /// With the fleet full, the list's header names each escort in its slot
-    /// box, and every Hire left is disabled with no tag word.
+    /// With the fleet full, the Ships table lists each escort in a fleet
+    /// slot, and the Hire of a worker left for hire is disabled behind the
+    /// `FLEET FULL` tag.
     fn assert_the_full_list(world: &mut World) {
         let player = player(world);
         let held: Vec<(&str, String)> = world
@@ -1201,50 +1229,49 @@ mod walk {
             FLEET_SIDES.len(),
             "station hire: both fleet slots are held"
         );
+        let names: Vec<String> = world
+            .query::<&Name>()
+            .iter(world)
+            .map(|name| name.to_string())
+            .collect();
         for (label, name) in &held {
-            let slot = world
-                .query::<(&Text, &ChildOf)>()
-                .iter(world)
-                .find(|(text, _)| text.0 == *label)
-                .map(|(_, child_of)| child_of.parent())
-                .unwrap_or_else(|| panic!("station hire: no {label} slot box"));
-            let shown: Vec<String> = world
-                .get::<Children>(slot)
-                .expect("station hire: a slot box holds its texts")
-                .iter()
-                .filter_map(|child| world.get::<Text>(child).map(|text| text.0.clone()))
-                .collect();
-            assert_eq!(
-                shown,
-                [label.to_string(), name.clone()],
-                "station hire: the {label} slot box names its escort"
+            let row = format!("{SHIPS_ROW_PREFIX}{name}");
+            assert!(
+                names.contains(&row),
+                "station hire: the Ships table lists the {label} escort {name}"
             );
         }
-        let hires: Vec<(String, bool, Option<VerbGate>)> = world
+        let hires: Vec<(bool, Option<VerbGate>)> = world
             .query::<(&Name, Has<InteractionDisabled>, Option<&VerbGate>)>()
             .iter(world)
-            .filter(|(name, ..)| name.as_str().starts_with("EscortHire-"))
-            .map(|(name, disabled, gate)| (name.to_string(), disabled, gate.cloned()))
+            .filter(|(name, ..)| name.as_str() == SHIPS_HIRE)
+            .map(|(_, disabled, gate)| (disabled, gate.cloned()))
             .collect();
-        if hires.is_empty() {
+        if hire_hulls(world).is_empty() {
             assert!(
-                roster_of(world, &station_id(world)).is_empty(),
-                "station hire: the station lists no worker for hire while it keeps workers"
+                hires.is_empty(),
+                "station hire: no Hire shows with no worker left for hire"
+            );
+        } else {
+            assert_eq!(
+                hires.len(),
+                1,
+                "station hire: the picked worker shows one Hire"
             );
         }
-        for (name, disabled, gate) in &hires {
+        for (disabled, gate) in &hires {
             assert!(
                 *disabled,
-                "station hire: {name} is greyed with the fleet full"
+                "station hire: Hire is greyed with the fleet full"
             );
             assert_eq!(
                 gate.as_ref(),
-                Some(&VerbGate::Disabled),
-                "station hire: {name} is disabled, with no tag word"
+                Some(&VerbGate::Tagged("FLEET FULL")),
+                "station hire: Hire is disabled behind the FLEET FULL tag"
             );
         }
         info!(
-            "station hire: PASS the fleet row names {held:?}, and {} Hire button(s) are greyed",
+            "station hire: PASS the Ships table lists {held:?}, and {} Hire button(s) are greyed",
             hires.len()
         );
     }
@@ -2705,17 +2732,21 @@ mod walk {
             }),
         )
         .click_named(
-            "station hire: open the Management pane",
-            "InterfaceTabManagement",
-            the_interface_shows(InterfacePaneType::Management),
+            "station hire: open the Ships pane",
+            "InterfaceTabShips",
+            the_interface_shows(InterfacePaneType::Ships),
             SESSION_SECS,
         )
-        .step("station hire: settle the lists")
+        .step("station hire: pick the worker for hire")
+        .on_enter(|world: &mut World| {
+            record_where_the_first_stands(world);
+            pick_the_offer(world);
+        })
         .until(frames(SETTLE_FRAMES))
         .add()
-        // The escort list stands under the hull list and can pass the bottom
-        // of the panel: the wheel over the panel scrolls it into view.
-        .step("station hire: scroll the escort list into view")
+        // The Hire block can pass the bottom of the detail panel: the wheel
+        // over the panel scrolls it into view.
+        .step("station hire: scroll the Hire button into view")
         .each(|world, _, frame| {
             keep_hovering_named(STATION_PANEL)(world);
             if frame % 2 == 1 && !hire_button_in_view(world) {
@@ -2728,20 +2759,20 @@ mod walk {
         .step("station hire: settle the scroll")
         .until(frames(SETTLE_FRAMES))
         .add()
-        .step("station hire: shoot the escort list")
+        .step("station hire: shoot the picked worker")
         .on_enter(|world: &mut World| shoot(world, LIST_SHOT))
         .until(shot_written(LIST_SHOT))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
         .click_named(
             "station hire: hire the escort",
-            HIRE_BUTTON,
+            SHIPS_HIRE,
             // The escort spawns under the interface pause; its arms are
             // measured once the clock runs again.
             when(|world| escort_root(world).is_some()),
             SESSION_SECS,
         )
-        // The next escort takes the hired one's place in the list.
+        // The next escort takes the hired one's place among the offers.
         .step("station hire: the next escort is offered")
         .until(next_escort_offered())
         .deadline(SESSION_SECS)
@@ -2749,13 +2780,19 @@ mod walk {
         .step("station hire: record the second hire")
         .on_enter(record_second_hire)
         .add()
+        .step("station hire: pick the second worker")
+        .on_enter(pick_the_offer)
+        .until(and(frames(SETTLE_FRAMES), when(hire_button_in_view)))
+        .deadline(SESSION_SECS)
+        .add()
         .click_named(
             "station hire: hire the second escort",
-            HIRE_BUTTON,
+            SHIPS_HIRE,
             when(|world| second_root(world).is_some()),
             SESSION_SECS,
         )
-        .step("station hire: settle the full list")
+        .step("station hire: pick a worker left for hire")
+        .on_enter(pick_the_offer)
         .until(frames(SETTLE_FRAMES))
         .add()
         .step("station hire: assert the full fleet's list")

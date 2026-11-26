@@ -542,29 +542,21 @@ thaw parks them again where they froze: a hull for sale at the spot it froze
 with, an owned hull docked again. A station whose only docks are its own
 parked hulls retires.
 
-The Management pane's "Your ships" and "Ships for sale" lists
-(`nova_interface/src/management/shipyard.rs`) show every hull parked at the
-docked station as a card (`spawn_hull_card_head` in `management/mod.rs`): a
-view of the hull and one line with its name, length and price, then a Buy
-button, or the refusal, and an Info button. A ship the player owns
-(`Owned`) lists under "Your ships", above the hulls for sale, and says "your
-ship" in place of the price, over a Board button. Each list shows only while
-it has a card; a button is named by the hull's place among the station's
-owned and for-sale hulls (`HullBuy-{i}`, `HullBoard-{i}`, `HullInfo-{i}`).
-Info (`management/hull_info.rs`) sets `ShipViewSubject` to the card's hull and
-opens the Ship pane: `ShipSections` lists that hull's sections,
-`assign_section_codes` codes them, and the view turns, zooms and selects as
-for the player ship. Every edit is off while the
+The Ships pane (`nova_interface/src/ships/`) lists every hull parked at the
+docked station as a table row (`ShipsReads` in `ships/view.rs`): a hull for
+sale (`ParkedHullType::Sale`) muted at the end of All and alone under the For hire filter,
+with Job `For sale` and its price under Fee; a ship the player owns
+(`Owned`) with no price. The picked row's detail (`ships/detail.rs`) holds
+Buy (`SHIPS_BUY`) with Info (`SHIPS_INFO`) for an offer, or Board
+(`SHIPS_BOARD`) for an owned hull. Buy and Board raise `HullBuyCommand`,
+which `deals/hull_buy.rs` applies. Info (`ships/hull_info.rs`) sets
+`ShipViewSubject` to the row's hull and opens the Ship pane: `ShipSections`
+lists that hull's sections, `assign_section_codes` codes them, and the view
+turns, zooms and selects as for the player ship. Every edit is off while the
 subject is set: Catalogue and the part in hand, Delete, Rebind, Repair, the
 rebuild list and the station outlines. A header over the Ship panel holds the
-card's line and Close, back to the Management pane; leaving the Ship pane any
-other way clears the subject too. The view
-(`hull_preview.rs`) mirrors the parked hull's own meshes and materials,
-posed in the hull's frame, into a scene on the card's render layer, turned
-slowly about its vertical axis and lit by a key and rim light on the card
-layers only. `mirror_hull_previews` follows the live hull, so damage and a
-changed part show; the cameras render, and the mirrors update, only while
-the Management pane is on screen.
+hull's line and Close, back to the Ships pane; leaving the Ship pane any
+other way clears the subject too.
 `plan_hull_buy` checks, in order: docked, `Refit`, and the player's balance
 against the price. A hull for sale costs `hull_price_cr`, every section's
 recipe at ask, in full: the station pays nothing for the old ship, which
@@ -596,13 +588,14 @@ ship that is neither the station's own parked hull nor a plain AI hull with
 an id, which freezes inside the station's record, keeps the station from
 retiring, so the player undocks a boarded hull normally.
 
-The Management pane's "Workers" block (`nova_interface/src/management/escorts.rs`)
-lists the docked station's own workers on offer (`StationWorkersOnOffer` in
+The Ships pane lists the docked station's own workers on offer as rows with
+Job `For hire` (`nova_interface/src/ships/view.rs`; the deal is
+`deals/worker_deal.rs`) (`StationWorkersOnOffer` in
 `nova_ship/src/sections/escort_hire.rs`): each live AI ship whose
 `StationAssignment` names the station, outside the fleet, with an empty hold
 and no credits, docked at the station or flying no order within
 `OFFER_REACH` (8 km). A station the player owns offers none: its workers are
-the player's already. Each card shows the hull price (`worker_hull_cr`,
+the player's already. Each row's detail shows the hull price (`worker_hull_cr`,
 `hull_price_cr` of its sections) and two deals. Buy pays that price to the
 station; Hire pays one shift's job fee (`worker_hire_fee_cr`, `job_fee_cr`
 of the hull price) to no one. `plan_worker_deal` checks, in order: docked,
@@ -625,10 +618,10 @@ shifts: at a shift's end with Repeat on and the leader's balance covering
 the fee it pays the next shift (cause `EscortHire`, one more
 `OnEscortHired`); otherwise, and at once on a Dismiss, the worker leaves the
 fleet and flies its run again. The Repeat and Dismiss buttons on the
-escort's Management detail write `HireContractCommand`, from anywhere. The
+escort's Ships pane detail write `HireContractCommand`, from anywhere. The
 world save keeps the contract on the escort's `FleetEscort`.
 A fleet escort also takes a `FleetOrderCommand`
-(`nova_world_base/src/fleet_orders.rs`) from its Management detail: Hold puts
+(`nova_world_base/src/fleet_orders.rs`) from its Ships pane detail: Hold puts
 a `ShipOrderDirective::Hold` helm order under `FLEET_HOLD_KEY`, Dock a
 `ShipOrderDirective::Dock` at a live owned station under `FLEET_DOCK_KEY`,
 and Follow cancels the fleet order and releases a held dock. Follow flight
@@ -676,8 +669,9 @@ locks it, until the leader locks something else. A neutralized escort leaves
 the fleet.
 
 Docked at a living generated station (it wears a `GeneratedBodyId` and is not
-derelict), the Management pane's "This station" block
-(`nova_interface/src/management/station_buy.rs`) offers the station itself. No
+derelict), the Stations pane's Buy station block
+(`nova_interface/src/stations/detail.rs`, the deal in
+`deals/station_buy.rs`) offers the station itself. No
 authored service gates it: every such station is
 for sale. The price is `station_price_cr`
 (`nova_ship/src/sections/station_buy.rs`): every live section's recipe at ask
@@ -2205,8 +2199,9 @@ per contact. A symmetric rule - ram damage - wants both.
   `hold_sale_spots` - `crates/nova_scenario/src/objects/parked_hulls.rs`; the
   catalogue, `buy_station_hull` and `redock_bought_hull` -
   `crates/nova_scenario/src/objects/station_hulls.rs`; the generator:
-  `crates/nova_world_base/src/station_hulls.rs`; the Management pane:
-  `crates/nova_interface/src/management/shipyard.rs`; proof:
+  `crates/nova_world_base/src/station_hulls.rs`; the Ships pane:
+  `crates/nova_interface/src/ships/view.rs` and
+  `crates/nova_interface/src/deals/hull_buy.rs`; proof:
   `examples/systems/system_station_buy.rs`.
 - Worker buy and hire: `StationWorkersOnOffer`, `OFFER_REACH`,
   `worker_hull_cr`, `worker_hire_fee_cr`, `plan_worker_deal`, `FLEET_SIDES`,
@@ -2216,7 +2211,8 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_world_base/src/hire_shifts.rs`; `AIFollow` -
   `crates/nova_ship/src/input/ai/follow.rs`; the join, `freeze_fleet` and
   `thaw_fleet_escort` - `crates/nova_scenario/src/objects/fleet.rs`; the pane:
-  `crates/nova_interface/src/management/escorts.rs`; proof:
+  `crates/nova_interface/src/ships/detail.rs` and
+  `crates/nova_interface/src/deals/worker_deal.rs`; proof:
   `examples/systems/system_station_workers.rs` and
   `examples/systems/system_station_hire.rs`.
 - Station buy: `station_price_cr`, `STATION_OWNERSHIP_FACTOR`,
@@ -2225,7 +2221,8 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_ship/src/sections/station_buy.rs`; `OwnedStationMarker` -
   `crates/nova_gameplay/src/markers.rs`; `FrozenStation.owned` -
   `crates/nova_scenario/src/objects/station.rs`; the pane:
-  `crates/nova_interface/src/management/station_buy.rs`; proof:
+  `crates/nova_interface/src/stations/detail.rs` and
+  `crates/nova_interface/src/deals/station_buy.rs`; proof:
   `examples/systems/system_station_own.rs`.
 - Hull strip: `plan_hull_strip`, `plan_section_yield`, `strip_duration_secs`,
   `BuildRecipe::strip_parts_at` - `crates/nova_gameplay/src/inventory.rs`;

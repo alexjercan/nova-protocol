@@ -12,15 +12,16 @@
 //!
 //! What to do:
 //!
-//! 1. `Tab`, then the Management tab: **Workers** lists the three, each with
-//!    its hull price, **Buy** and **Hire** with one shift's fee;
-//! 2. Hire one: it joins your fleet and the Management list as a ship row;
+//! 1. `Tab`, then the Ships tab, Job filter **For hire**: the three rows,
+//!    each with one shift's fee. Pick one: **Hire** with the fee, **Buy**
+//!    with its hull price;
+//! 2. Hire one: it joins your fleet and the Ships table as a Fleet row;
 //!    its detail shows **Repeat** and **Dismiss**. With Repeat off it leaves
 //!    when its shift ends and is back on the list; light Repeat and each
 //!    shift's end pays the next fee;
 //! 3. Buy one: it joins your fleet as your own ship and leaves the list for
 //!    good, and HOME takes the price;
-//! 4. with one worker hired, **Buy station** under This station: HOME's
+//! 4. with one worker hired, the Stations tab, **Buy station** on HOME: its
 //!    books open with the worker it kept, Repeat on, that worker turns to
 //!    your side, and the hired one stays in your fleet as your own ship with
 //!    no more fees.
@@ -34,7 +35,8 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk opens the Management tab, clicks the first worker's Hire, checks it
+//! walk opens the Ships tab on For hire, picks the first offer, clicks its
+//! Hire, checks it
 //! joined the fleet under a contract, shoots `station-workers-sandbox.png`
 //! with `NOVA_CAPTURE=1`, and exits.
 
@@ -59,8 +61,8 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
 #[command(name = "station_workers_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Buy or hire a station's workers from the Management pane, and buy the station to take \
-             over the rest",
+    about = "Buy or hire a station's workers from the Ships pane, and buy the station from the \
+             Stations pane to take over the rest",
     long_about = None
 )]
 struct Cli;
@@ -92,7 +94,7 @@ fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(sandbox_plugin).build();
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "Tab, Management: buy or hire HOME's workers, or buy HOME and take over the rest.",
+        "Ships > For hire: buy or hire HOME's workers. Stations > Buy station takes the rest.",
     ));
     app.add_systems(
         PostUpdate,
@@ -305,7 +307,10 @@ mod smoke {
 
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
-        nova_interface::pane::InterfacePaneType,
+        nova_interface::{
+            pane::InterfacePaneType,
+            ships::prelude::{ShipJobFilterType, ShipsRuntime, SHIPS_HIRE},
+        },
     };
 
     use super::*;
@@ -316,8 +321,6 @@ mod smoke {
     const BEAT_SECS: f32 = 120.0;
     /// Frames the lists get to settle before a click or the shot.
     const SETTLE_FRAMES: u32 = 10;
-    /// The first worker card's Hire button.
-    const HIRE_BUTTON: &str = "EscortHire-0";
     /// The frame the walk shoots.
     const SHOT: &str = "station-workers-sandbox.png";
 
@@ -366,11 +369,14 @@ mod smoke {
             }))
             .deadline(LOAD_SECS)
             .add()
-            .step("station workers sandbox: open the Management tab")
+            .step("station workers sandbox: open the Ships tab on For hire")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Management);
+                world
+                    .resource_mut::<ShipsRuntime>()
+                    .show(ShipJobFilterType::ForHire, None);
+                station_void::open_pane(world, InterfacePaneType::Ships);
             })
-            .until(ui_node_present(HIRE_BUTTON))
+            .until(ui_node_present(SHIPS_HIRE))
             .deadline(BEAT_SECS)
             .add()
             .step("station workers sandbox: settle the lists")
@@ -378,7 +384,7 @@ mod smoke {
             .add()
             .click_named(
                 "station workers sandbox: hire the first worker",
-                HIRE_BUTTON,
+                SHIPS_HIRE,
                 when(|world| !hired(world).is_empty()),
                 BEAT_SECS,
             )

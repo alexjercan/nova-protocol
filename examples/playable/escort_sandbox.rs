@@ -12,10 +12,10 @@
 //!   who hands in its jobs would, since the hire gate needs an Ally;
 //! - the player holds [`PLAYER_CREDITS`], enough for two hires;
 //! - two of the station's workers are hired as escorts through
-//!   [`WorkerDealCommand`] with a Hire deal, the message the Management tab's
+//!   [`WorkerDealCommand`] with a Hire deal, the message the Ships tab's
 //!   Hire button writes, one at a time, each once a worker is for hire and the
-//!   Management tab, opened for the hires, shows that Hire ready: a disabled or
-//!   tagged Hire stops the run with the gate;
+//!   Ships tab, opened on For hire with that worker picked, shows its Hire
+//!   ready: a disabled or hidden Hire stops the run with the gate;
 //! - the interface closes, the player undocks, and the player and both
 //!   escorts jump [`CLEAR_DISTANCE`] straight out from the station together,
 //!   at rest, so the formation starts in open space.
@@ -58,7 +58,11 @@ use clap::Parser;
 use diagnostics::{palette, DiagnosticsGizmos, DiagnosticsPanel, DiagnosticsSystems};
 use nova_protocol::{
     nova_debug::diagnostics,
-    nova_interface::{management::WorkerDealCommand, pane::InterfacePaneType},
+    nova_interface::{
+        deals::prelude::WorkerDealCommand,
+        pane::InterfacePaneType,
+        ships::prelude::{ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_HIRE},
+    },
     prelude::*,
 };
 use nova_ui::prelude::VerbGate;
@@ -163,6 +167,8 @@ struct Sandbox {
     warmed: bool,
     /// Hires asked for so far.
     asked: usize,
+    /// Frames the Ships tab has kept the next hire's worker picked.
+    picked_frames: u32,
 }
 
 /// The escorts in the player's fleet.
@@ -175,7 +181,7 @@ fn fleet(world: &mut World) -> Vec<Entity> {
     fleet
 }
 
-/// The first worker `station` hires out, as the Management tab lists them.
+/// The first worker `station` hires out.
 fn hire_offer(world: &mut World, station: Entity) -> Option<Entity> {
     world
         .run_system_once(move |workers: StationWorkersOnOffer| workers.of(station))
@@ -184,19 +190,19 @@ fn hire_offer(world: &mut World, station: Entity) -> Option<Entity> {
         .copied()
 }
 
-/// Whether the interface is open on the Management tab.
-fn the_station_tab_shows(world: &World) -> bool {
+/// Whether the interface is open on the Ships tab.
+fn the_ships_tab_shows(world: &World) -> bool {
     *world.resource::<State<PauseStates>>().get() == PauseStates::Interface
-        && *world.resource::<InterfacePaneType>() == InterfacePaneType::Management
+        && *world.resource::<InterfacePaneType>() == InterfacePaneType::Ships
 }
 
-/// The gate of the Management tab's first Hire button, the one for
-/// [`hire_offer`]'s escort, while the list shows it.
-fn first_hire_gate(world: &mut World) -> Option<VerbGate> {
+/// The gate of the Ships tab's Hire, the picked offer's, while the detail
+/// shows it.
+fn hire_gate(world: &mut World) -> Option<VerbGate> {
     world
         .query::<(&Name, &VerbGate)>()
         .iter(world)
-        .find(|(name, _)| name.as_str() == "EscortHire-0")
+        .find(|(name, _)| name.as_str() == SHIPS_HIRE)
         .map(|(_, gate)| gate.clone())
 }
 
@@ -248,7 +254,7 @@ fn drive_the_sandbox(world: &mut World) {
             };
             let hired = fleet(world).len();
             if hired >= ESCORTS {
-                // The Management tab was open for the hires; the undock is
+                // The Ships tab was open for the hires; the undock is
                 // flight's.
                 if *world.resource::<State<PauseStates>>().get() != PauseStates::Unpaused {
                     world
@@ -272,27 +278,50 @@ fn drive_the_sandbox(world: &mut World) {
                 let Some(worker) = hire_offer(world, station) else {
                     return;
                 };
-                // Each hire answers the Management tab's own gate on it: the
-                // first Hire button is the first worker for hire.
-                if !the_station_tab_shows(world) {
-                    *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Management;
+                // Each hire answers the Ships tab's own gate on it: the
+                // worker's row is picked under For hire, and its detail
+                // holds the Hire.
+                if !the_ships_tab_shows(world) {
+                    world
+                        .resource_mut::<ShipsRuntime>()
+                        .show(ShipJobFilterType::ForHire, None);
+                    *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Ships;
                     world
                         .resource_mut::<NextState<PauseStates>>()
                         .set(PauseStates::Interface);
                     return;
                 }
-                match first_hire_gate(world) {
-                    // The list has not drawn this escort yet.
+                let key = Some(ShipKeyType::Ship(worker));
+                if world.resource::<ShipsRuntime>().picked != key {
+                    world.resource_mut::<ShipsRuntime>().picked = key;
+                    world.resource_mut::<Sandbox>().picked_frames = 0;
+                    return;
+                }
+                // The pane rebuilds the detail a frame after the pick; two
+                // frames on, the Hire up is this worker's.
+                let picked_frames = {
+                    let mut sandbox = world.resource_mut::<Sandbox>();
+                    sandbox.picked_frames += 1;
+                    sandbox.picked_frames
+                };
+                if picked_frames < 2 {
+                    return;
+                }
+                match hire_gate(world) {
+                    // The detail has not drawn this escort yet.
                     None => {}
                     Some(VerbGate::Ready) => {
                         world.write_message(WorkerDealCommand {
                             worker,
                             deal: WorkerDealType::Hire,
+                            repeat: false,
                         });
                         world.resource_mut::<Sandbox>().asked += 1;
                     }
                     Some(gate) => {
-                        panic!("escort sandbox: the Management tab refuses hire {hired}: Hire is {gate:?}")
+                        panic!(
+                            "escort sandbox: the Ships tab refuses hire {hired}: Hire is {gate:?}"
+                        )
                     }
                 }
             }

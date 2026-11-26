@@ -413,7 +413,7 @@ fn target_name(job: &Job, chart: &Chart, hailer: Option<&str>) -> String {
 /// A job's leg as a list writes it: to the tenth of a kilometre under
 /// 10 km (`4.2 km`), to the kilometre from there (`33 km`), so the widest
 /// is six characters, and nothing for a job with no leg.
-fn range_text(leg_m: u32) -> String {
+pub(crate) fn range_text(leg_m: u32) -> String {
     let tenths = leg_m.saturating_add(50) / 100;
     match (tenths / 10, tenths % 10) {
         (0, 0) => String::new(),
@@ -2168,7 +2168,7 @@ fn on_show_on_map(
 }
 
 /// Play the cue a Jobs result owes once the sound bank is present. It runs
-/// whatever pane shows, like the Management pane's, so a result raised with the
+/// whatever pane shows, like the deals' cue, so a result raised with the
 /// Jobs pane closed still plays its one cue.
 fn play_jobs_cue(
     mut runtime: ResMut<JobsRuntime>,

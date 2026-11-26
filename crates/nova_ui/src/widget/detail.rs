@@ -8,7 +8,7 @@
 use bevy::prelude::*;
 
 use super::{
-    metrics::{CONTROL_H, GAP, GAP_L, SIDE_PANEL_W, TEXT, TEXT_TITLE},
+    metrics::{CONTROL_H, GAP, GAP_L, GAP_XL, SIDE_PANEL_W, TEXT, TEXT_TITLE},
     panel, text, text_toned, TextRole, ThemedRadius, ThemedText, UiText,
 };
 use crate::theme::{UiColorType, BORDER_W};
@@ -76,15 +76,21 @@ pub fn detail_head(name: &str, sub: &str) -> impl Bundle {
             SpawnWith(
                 move |row: &mut bevy::ecs::relationship::RelatedSpawner<ChildOf>| {
                     if !sub.is_empty() {
-                        row.spawn((
-                            DetailSub,
-                            text_toned(sub, TextRole::Body, UiColorType::TextSecondary),
-                            TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                        ));
+                        row.spawn(detail_sub(sub));
                     }
                 },
             ),
         )),
+    )
+}
+
+/// A dim sub line of a [`detail_head`]: a place, a range, a civilization.
+/// Spawn one after the head's tags when it stands after them.
+pub fn detail_sub(value: impl Into<String>) -> impl Bundle {
+    (
+        DetailSub,
+        text_toned(value, TextRole::Body, UiColorType::TextSecondary),
+        TextLayout::new(Justify::Left, LineBreak::NoWrap),
     )
 }
 
@@ -144,3 +150,108 @@ pub fn dim_line(value: impl Into<String>) -> impl Bundle {
         TextLayout::new(Justify::Left, LineBreak::NoWrap),
     )
 }
+
+/// A page's row of panels: [`GAP_XL`] apart, filling the page.
+pub fn page_split() -> Node {
+    Node {
+        flex_grow: 1.0,
+        min_height: px(0),
+        flex_direction: FlexDirection::Row,
+        column_gap: px(GAP_XL),
+        ..default()
+    }
+}
+
+/// The width of a list-and-detail page's list panel, in logical px.
+pub const LIST_PANEL_W: f32 = 300.0;
+
+/// A page panel: the panel surface, [`GAP_L`] padding and [`GAP_L`] between
+/// its parts, `width` wide; [`Val::Auto`] takes the width the row's other
+/// panels leave. Content past its height takes `overflow`.
+pub fn page_panel(width: Val, overflow: Overflow) -> impl Bundle {
+    let grow = if width == Val::Auto { 1.0 } else { 0.0 };
+    (
+        Node {
+            width,
+            flex_grow: grow,
+            flex_basis: if grow > 0.0 { px(0) } else { Val::Auto },
+            flex_shrink: 0.0,
+            min_width: px(0),
+            min_height: px(0),
+            flex_direction: FlexDirection::Column,
+            row_gap: px(GAP_L),
+            padding: UiRect::all(px(GAP_L)),
+            border: UiRect::all(px(BORDER_W)),
+            overflow,
+            ..default()
+        },
+        panel(),
+        ThemedRadius::panel(),
+    )
+}
+
+/// The gap between two [`stat`]s of a [`stat_row`].
+const STAT_GAP: f32 = 24.0;
+
+/// A row of headline figures under a detail head: [`stat`]s [`STAT_GAP`]
+/// apart, wrapping.
+pub fn stat_row() -> impl Bundle {
+    (
+        Node {
+            flex_direction: FlexDirection::Row,
+            flex_wrap: FlexWrap::Wrap,
+            column_gap: px(STAT_GAP),
+            row_gap: px(GAP),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        Pickable::IGNORE,
+    )
+}
+
+/// One headline figure of a [`stat_row`]: `label` at label size over
+/// `value` at title size with its dim `unit` (none when empty). Short
+/// paints the figure in the danger ink.
+pub fn stat(label: &str, value: impl Into<String>, unit: &str, short: bool) -> impl Bundle {
+    let unit = unit.to_string();
+    let tone = if short {
+        UiColorType::Danger
+    } else {
+        UiColorType::Text
+    };
+    (
+        Node {
+            flex_direction: FlexDirection::Column,
+            row_gap: px(STAT_LINE_GAP),
+            ..default()
+        },
+        Pickable::IGNORE,
+        Children::spawn((
+            Spawn((
+                text(label.to_string(), TextRole::Label),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+            )),
+            Spawn((
+                UiText,
+                Text::new(value),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                TextFont {
+                    font_size: FontSize::Px(TEXT_TITLE),
+                    ..default()
+                },
+                TextColor(Color::NONE),
+                ThemedText::new(tone),
+                Children::spawn(SpawnWith(
+                    move |figure: &mut bevy::ecs::relationship::RelatedSpawner<ChildOf>| {
+                        if !unit.is_empty() {
+                            figure.spawn(unit_span(&unit));
+                        }
+                    },
+                )),
+            )),
+        )),
+    )
+}
+
+/// The gap between a [`stat`]'s label and its figure.
+const STAT_LINE_GAP: f32 = 2.0;

@@ -6,7 +6,7 @@
 //! Boots the shipped app (via [`editor_app`]), starts New Game on a pinned
 //! seed the way the Create World modal does, and lets the window stream in
 //! around the start's cell: the start must dock the player at the session's
-//! starting station, an Ally one. The Management pane is opened on the dock and
+//! starting station, an Ally one. The Stations pane is opened on the dock and
 //! shot. The walk accepts the starting station's first job on the
 //! Jobs pane and opens the Map's chart view: its OBJECTIVES block must list
 //! the held job with its `have / need` and the starting station's code, and
@@ -53,7 +53,7 @@
 //! # look for: `world chart: PASS the loaded chart holds 3 cells`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```
-//! `NOVA_CAPTURE=1` also writes `start-docked-station.png` of the Station
+//! `NOVA_CAPTURE=1` also writes `start-docked-station.png` of the Stations
 //! pane at the starting station, `map-objectives.png` of the chart view's
 //! OBJECTIVES block at the start, `jobs-goal.png` of the Jobs pane's
 //! goal block in flight and `map-chart-view.png` of the chart view.
@@ -161,7 +161,7 @@ mod walk {
 
     /// The frame the capture path writes of the chart view.
     const CHART_SHOT: &str = "map-chart-view.png";
-    /// The shot of the Management pane at the starting station.
+    /// The shot of the Stations pane at the starting station.
     const START_SHOT: &str = "start-docked-station.png";
     /// The shot of the chart view's OBJECTIVES block at the start.
     const OBJECTIVES_SHOT: &str = "map-objectives.png";
@@ -1327,15 +1327,15 @@ mod walk {
             the_interface_shows(None),
         )
         .click_named(
-            "world chart: open the Management pane",
-            "InterfaceTabManagement",
-            the_interface_shows(Some(InterfacePaneType::Management)),
+            "world chart: open the Stations pane",
+            "InterfaceTabStations",
+            the_interface_shows(Some(InterfacePaneType::Stations)),
             BEAT_SECS,
         )
-        .step("world chart: settle the Management pane")
+        .step("world chart: settle the Stations pane")
         .until(frames(SETTLE_FRAMES))
         .add()
-        .step("world chart: shoot the Management pane at the start")
+        .step("world chart: shoot the Stations pane at the start")
         .on_enter(|world: &mut World| shoot(world, START_SHOT))
         .until(shot_written(START_SHOT))
         .deadline(BEAT_SECS)

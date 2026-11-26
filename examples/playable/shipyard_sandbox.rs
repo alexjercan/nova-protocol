@@ -12,7 +12,7 @@
 //! - the player holds [`PLAYER_CREDITS`] and [`HELD_COUNT`] more
 //!   [`HELD_ITEM`] in its hold;
 //! - the first hull for sale is bought through [`HullBuyCommand`], the
-//!   message the Management tab's Buy button writes;
+//!   message the Ships tab's Buy button writes;
 //! - the player flies the bought hull from its sale spot, undocked, and the
 //!   old ship stays docked at the port the player held, still the player's,
 //!   with the hold it had;
@@ -23,23 +23,23 @@
 //!
 //! What to try:
 //!
-//! 1. open the interface (`TAB`), Management tab: **Ships for sale** shows a
-//!    card per parked hull, each with the hull's own model turning, its name
-//!    and length, and its price beside Info and Buy; after a buy, **Your
-//!    ships** lists above it the old ship's card with Board and no price;
+//! 1. open the interface (`TAB`), Ships tab: each parked hull for sale is a
+//!    For sale row at the end of the table; pick one for its price, Info
+//!    and Buy. After a buy the old ship lists above the offers as your own
+//!    parked hull, with Board and no price;
 //! 2. Inventory tab: the old ship's hold lists as storage while you are
 //!    docked;
 //! 3. buy another hull at its full price: you fly it from its sale spot and
 //!    the hull you flew stays docked, still yours; or Board the old ship for
 //!    free: you take its helm at its port and the hull you flew parks at
 //!    yours;
-//! 4. Management tab, **Workers**: a card per station worker docked here or
+//! 4. Ships tab, **For hire**: a row per station worker docked here or
 //!    flying no order near; Buy one at its hull price and it leaves the
 //!    station's roster as your own ship, or Hire it for a shift's job fee;
 //!    either way it joins your fleet and follows you;
-//! 5. Info on any card: the hull in the Ship view, read-only; right-drag
+//! 5. Info on any offer: the hull in the Ship view, read-only; right-drag
 //!    turns it, the wheel zooms, a click selects a section; Close goes back
-//!    to the Management tab;
+//!    to the Ships tab;
 //! 6. undock (`D`) and fly clear: your ships stay docked and inert, the
 //!    hulls for sale wait at their spots above and below the station.
 //!
@@ -63,20 +63,20 @@
 //! checks the buy charged the full price, the station holds one hull for
 //! sale per port but [`STATION_PORT_SURPLUS`], less the one bought, each
 //! undocked at its spot, and the old ship docked, owned, and shoots
-//! `shipyard-sandbox.png` and the Management tab's cards as
-//! `shipyard-sandbox-cards.png`, then again as
-//! `shipyard-sandbox-cards-turned.png` once the hulls have turned. It then
-//! opens Info on the first parked hull (the old ship, owned, after the
-//! buy), checks no refit control shows,
+//! `shipyard-sandbox.png` and the Ships tab as `shipyard-sandbox-ships.png`.
+//! It then opens Info on the first offer (a hull still for sale, else a
+//! worker for hire: Info shows only on offers; it stops the run when the
+//! station offers neither), checks no refit control shows,
 //! selects another section and closes, shooting `shipyard-sandbox-info.png`,
 //! `shipyard-sandbox-info-section.png` and
 //! `shipyard-sandbox-info-closed.png`, and checks the Ship tab shows the
 //! player ship with its Catalogue again (`shipyard-sandbox-ship-after-info.png`).
-//! Last it Boards the old ship from its card: the credits do not move, the
-//! player flies the old ship again and the bought hull parks, owned. It
-//! shoots the old ship's card before (`shipyard-sandbox-board-before.png`)
-//! and the bought hull's card after (`shipyard-sandbox-board-after.png`),
-//! all with `NOVA_CAPTURE=1`.
+//! Last it picks the old ship's row and Boards it: the credits do not move,
+//! the player flies the old ship again and the bought hull parks, owned. It
+//! shoots the old ship's row before (`shipyard-sandbox-board-before.png`)
+//! and the bought hull's row after (`shipyard-sandbox-board-after.png`),
+//! all with `NOVA_CAPTURE=1`. The old pane's turning hull cards are gone, so
+//! the walk no longer shoots them turned.
 //! Unset, no walk and no deadline run.
 
 #[path = "shared/open_world_stage.rs"]
@@ -92,9 +92,13 @@ use nova_input::prelude::InputSource;
 use nova_protocol::{
     nova_debug::diagnostics,
     nova_interface::{
-        management::{HullBuyCommand, HULL_INFO_CLOSE},
+        deals::prelude::HullBuyCommand,
         pane::InterfacePaneType,
         ship::{ShipRuntime, ShipViewSubject},
+        ships::prelude::{
+            ShipKeyType, ShipsRuntime, HULL_INFO_CLOSE, SHIPS_BOARD, SHIPS_DETAIL, SHIPS_INFO,
+            SHIPS_ROW_PREFIX,
+        },
     },
     prelude::*,
 };
@@ -194,8 +198,7 @@ fn chosen_station(world: &mut World) -> Option<Entity> {
     open_world_stage::body_by_id(world, &chosen.id)
 }
 
-/// The hulls of `station` for sale or owned, in park order: the Station
-/// tab's hull cards, in card order.
+/// The hulls of `station` for sale or owned, in park order.
 fn parked_hulls(world: &World, station: Entity) -> Vec<Entity> {
     world
         .get::<ParkedHulls>(station)
@@ -582,6 +585,7 @@ fn draw_the_shipyard(
 mod smoke {
     use std::sync::Arc;
 
+    use bevy::ecs::system::RunSystemOnce;
     use nova_protocol::nova_debug::harness::{shoot, AutopilotPlugin};
 
     use super::*;
@@ -595,20 +599,17 @@ mod smoke {
     const SETTLE_FRAMES: u32 = 20;
     /// The PNG of the station with its parked hulls and the overlay.
     const SHOT: &str = "shipyard-sandbox.png";
-    /// The PNGs of the Management tab's hull and escort cards, the second
-    /// [`TURN_FRAMES`] after the first, so the hulls have turned.
-    const CARDS_SHOT: &str = "shipyard-sandbox-cards.png";
-    const CARDS_TURNED_SHOT: &str = "shipyard-sandbox-cards-turned.png";
-    /// The PNGs of the Management tab's owned card: the old ship's before the
-    /// board, the bought hull's after it.
+    /// The PNG of the Ships tab: the fleet, the old ship parked and the
+    /// station's offers.
+    const SHIPS_SHOT: &str = "shipyard-sandbox-ships.png";
+    /// The PNGs of the Ships tab with an owned parked hull picked: the old
+    /// ship's before the board, the bought hull's after it.
     const BOARD_BEFORE_SHOT: &str = "shipyard-sandbox-board-before.png";
     const BOARD_AFTER_SHOT: &str = "shipyard-sandbox-board-after.png";
-    /// The Management pane's panel, which scrolls under the wheel.
-    const STATION_PANEL: &str = "ManagementPanel";
-    /// Frames between the two card shots.
-    const TURN_FRAMES: u32 = 30;
-    /// The PNGs of Info on the first parked hull: as it opens, with another
-    /// section selected, and back on the Management tab after Close.
+    /// The Ships table's panel, which scrolls under the wheel.
+    const TABLE_PANEL: &str = "ShipsTablePanel";
+    /// The PNGs of Info on the first offer: as it opens, with another
+    /// section selected, and back on the Ships tab after Close.
     const INFO_SHOT: &str = "shipyard-sandbox-info.png";
     const INFO_SECTION_SHOT: &str = "shipyard-sandbox-info-section.png";
     const INFO_CLOSED_SHOT: &str = "shipyard-sandbox-info-closed.png";
@@ -616,12 +617,13 @@ mod smoke {
     const SHIP_AFTER_INFO_SHOT: &str = "shipyard-sandbox-ship-after-info.png";
     /// The only buttons Info may show: the pane tabs, the view's Fit and
     /// Reset, and Close. Anything else is an edit.
-    const INFO_BUTTONS: [&str; 8] = [
+    const INFO_BUTTONS: [&str; 9] = [
         "Map",
         "Ship",
         "Inventory",
         "Jobs",
-        "Station",
+        "Ships",
+        "Stations",
         "Fit",
         "Reset",
         "Close",
@@ -638,15 +640,54 @@ mod smoke {
         world.trigger(bevy::ui_widgets::Activate { entity: button });
     }
 
-    /// The hull `HullInfo-0` shows: the first parked hull in card order, as
-    /// the pane indexes its owned and for-sale cards together. After the buy
-    /// that is the old ship, owned: the one sale hull went to the player.
+    /// The offer Info opens on, chosen when the walk picks it.
+    #[derive(Resource, Clone, Copy, Debug)]
+    struct InfoTarget(Entity);
+
+    /// The hull Info shows.
     fn info_hull(world: &mut World) -> Entity {
+        world
+            .get_resource::<InfoTarget>()
+            .expect("shipyard sandbox: the walk picked an offer for Info")
+            .0
+    }
+
+    /// Pick the first offer on the Ships tab: a hull still for sale, else a
+    /// worker for hire. Only an offer has Info, and after the buy a two-port
+    /// station may sell no hull.
+    ///
+    /// # Panics
+    ///
+    /// When the station offers no hull and no worker.
+    fn pick_the_info_offer(world: &mut World) {
         let station = chosen_station(world).expect("shipyard sandbox: the station stands");
-        parked_hulls(world, station)
+        let sale = parked_hulls(world, station)
             .into_iter()
-            .next()
-            .expect("shipyard sandbox: a hull is parked")
+            .find(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Sale));
+        let target = sale
+            .or_else(|| {
+                world
+                    .run_system_once(move |workers: StationWorkersOnOffer| workers.of(station))
+                    .expect("shipyard sandbox: the hire list reads the world")
+                    .first()
+                    .copied()
+            })
+            .expect("shipyard sandbox: the station offers no hull or worker to open Info on");
+        info!(
+            "shipyard sandbox: Info on '{}'",
+            world.get::<Name>(target).map_or("?", Name::as_str)
+        );
+        world.insert_resource(InfoTarget(target));
+        world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(target));
+    }
+
+    /// The Ships tab has the Info offer picked and drew its Info.
+    fn info_offer_picked(world: &World) -> bool {
+        let Some(target) = world.get_resource::<InfoTarget>() else {
+            return false;
+        };
+        world.resource::<ShipsRuntime>().picked == Some(ShipKeyType::Ship(target.0))
+            && ui_node_rect(world, SHIPS_INFO).is_some()
     }
 
     /// The labels of the buttons on screen.
@@ -680,7 +721,7 @@ mod smoke {
         assert_eq!(
             world.resource::<ShipViewSubject>().0,
             Some(hull),
-            "shipyard sandbox: Info shows the hull of its card"
+            "shipyard sandbox: Info shows the hull of its offer"
         );
         let selected = world
             .resource::<ShipRuntime>()
@@ -762,13 +803,13 @@ mod smoke {
         );
     }
 
-    /// Close went back to the Management tab and the Ship view shows the player
+    /// Close went back to the Ships tab and the Ship view shows the player
     /// ship again.
     fn assert_info_closed(world: &mut World) {
         assert_eq!(
             *world.resource::<InterfacePaneType>(),
-            InterfacePaneType::Management,
-            "shipyard sandbox: Close goes back to the Management tab"
+            InterfacePaneType::Ships,
+            "shipyard sandbox: Close goes back to the Ships tab"
         );
         assert_eq!(
             world.resource::<ShipViewSubject>().0,
@@ -817,29 +858,43 @@ mod smoke {
             .next()
     }
 
-    /// The Board button of the first owned card, by card order.
-    fn board_button(world: &World) -> String {
+    /// The first owned hull parked at the station, in park order.
+    fn owned_hull(world: &World) -> Entity {
         let station = station_of(world).expect("shipyard sandbox: the station stands");
-        let row = parked_hulls(world, station)
-            .iter()
-            .position(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Owned))
-            .expect("shipyard sandbox: an owned ship is parked");
-        format!("HullBoard-{row}")
+        parked_hulls(world, station)
+            .into_iter()
+            .find(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Owned))
+            .expect("shipyard sandbox: an owned ship is parked")
     }
 
-    /// Whether the first owned card's Board button lies inside the Station
-    /// panel's box, where a shot shows it.
-    fn board_button_in_view(world: &World) -> bool {
-        let button = board_button(world);
-        match (
-            ui_node_rect(world, &button),
-            ui_node_rect(world, STATION_PANEL),
-        ) {
-            (Some(button), Some(panel)) => {
-                button.min.y >= panel.min.y && button.max.y <= panel.max.y
-            }
+    /// The Ships table row of `ship`.
+    fn ship_row(world: &World, ship: Entity) -> String {
+        let name = world
+            .get::<Name>(ship)
+            .expect("shipyard sandbox: a named ship");
+        format!("{SHIPS_ROW_PREFIX}{name}")
+    }
+
+    /// Whether the node `name` lies inside the box of the panel `panel`.
+    fn in_panel(world: &World, name: &str, panel: &str) -> bool {
+        match (ui_node_rect(world, name), ui_node_rect(world, panel)) {
+            (Some(node), Some(panel)) => node.min.y >= panel.min.y && node.max.y <= panel.max.y,
             _ => false,
         }
+    }
+
+    /// The Ships tab has the first owned hull picked and drew its Board.
+    fn owned_hull_picked(world: &World) -> bool {
+        let hull = owned_hull(world);
+        world.resource::<ShipsRuntime>().picked == Some(ShipKeyType::Ship(hull))
+            && ui_node_rect(world, SHIPS_BOARD).is_some()
+    }
+
+    /// Whether the first owned hull's row lies inside the table panel and
+    /// its Board inside the detail, where a shot shows them.
+    fn board_in_view(world: &World) -> bool {
+        let row = ship_row(world, owned_hull(world));
+        in_panel(world, &row, TABLE_PANEL) && in_panel(world, SHIPS_BOARD, SHIPS_DETAIL)
     }
 
     /// The design ids of `ship`, sorted.
@@ -856,7 +911,7 @@ mod smoke {
     }
 
     /// Record the facts before the board, then click Board on the old
-    /// ship's card.
+    /// ship's row, picked.
     fn board_the_old_ship(world: &mut World) {
         let player = the_player(world).expect("shipyard sandbox: one player ship");
         let station = chosen_station(world).expect("shipyard sandbox: the station stands");
@@ -892,9 +947,13 @@ mod smoke {
             "shipyard sandbox: boarding '{}' with {} cr, flying '{}'",
             before.name, before.player_cr, before.flown
         );
+        assert_eq!(
+            world.resource::<ShipsRuntime>().picked,
+            Some(ShipKeyType::Ship(hull)),
+            "shipyard sandbox: the old ship's row is picked"
+        );
         world.insert_resource(before);
-        let button = board_button(world);
-        click(world, &button);
+        click(world, SHIPS_BOARD);
     }
 
     /// The board swapped the hulls: the player flies the old ship, docked
@@ -976,83 +1035,70 @@ mod smoke {
         );
     }
 
-    /// Open the Management tab and scroll the first owned card's Board button
-    /// into view, then shoot `shot`.
-    /// Whether the "Ships for sale" header is laid out on screen.
-    fn sale_header_shown(world: &mut World) -> bool {
-        world
-            .query::<(&Text, &ComputedNode)>()
-            .iter(world)
-            .any(|(text, node)| text.0 == "SHIPS FOR SALE" && node.size().min_element() > 0.0)
-    }
-
-    /// Assert the owned card's Board button is laid out, and what the
-    /// station's sale cards allow: with hulls still for sale, Board sits
-    /// above every Buy button ("Your ships" above "Ships for sale"); with
-    /// none left, as at a two-port station whose one sale hull the fixture
-    /// bought, the "Ships for sale" header is off screen. Only the first
-    /// branch proves the order.
+    /// Assert the owned hull's row is laid out, and what the station's sale
+    /// rows allow: with hulls still for sale, the owned row sits above every
+    /// For sale row (the offers list at the table's end); with none left, as
+    /// at a two-port station whose one sale hull the fixture bought, no For
+    /// sale row shows. Only the first branch proves the order.
     fn assert_owned_above_sale(world: &mut World) {
-        let board = board_button(world);
-        let board_rect =
-            ui_node_rect(world, &board).expect("shipyard sandbox: the Board button is laid out");
-        let buys: Vec<String> = world
-            .query::<&Name>()
-            .iter(world)
-            .map(|name| name.as_str().to_owned())
-            .filter(|name| name.starts_with("HullBuy-"))
+        let owned = ship_row(world, owned_hull(world));
+        let owned_rect =
+            ui_node_rect(world, &owned).expect("shipyard sandbox: the owned row is laid out");
+        let station = chosen_station(world).expect("shipyard sandbox: the station stands");
+        let sales: Vec<String> = parked_hulls(world, station)
+            .into_iter()
+            .filter(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Sale))
+            .map(|hull| ship_row(world, hull))
             .collect();
-        if buys.is_empty() {
-            assert!(
-                !sale_header_shown(world),
-                "shipyard sandbox: no hull is for sale, so the Ships for sale header is hidden"
-            );
-            info!(
-                "PASS {board} lists under Your ships with no hull for sale; the Ships for sale \
-                 header is hidden, the order is not proved by this run"
-            );
+        if sales.is_empty() {
+            info!("PASS {owned} lists with no hull for sale; the order is not proved by this run");
             return;
         }
-        for buy in &buys {
-            let buy_rect =
-                ui_node_rect(world, buy).expect("shipyard sandbox: a Buy button is laid out");
+        for sale in &sales {
+            let sale_rect =
+                ui_node_rect(world, sale).expect("shipyard sandbox: a For sale row is laid out");
             assert!(
-                board_rect.max.y <= buy_rect.min.y,
-                "shipyard sandbox: {board} ({board_rect:?}) lists below {buy} ({buy_rect:?})"
+                owned_rect.max.y <= sale_rect.min.y,
+                "shipyard sandbox: {owned} ({owned_rect:?}) lists below {sale} ({sale_rect:?})"
             );
         }
-        info!(
-            "PASS {board} lists under Your ships, above {} Buy buttons",
-            buys.len()
-        );
+        info!("PASS {owned} lists above {} For sale rows", sales.len());
     }
 
-    fn shoot_the_owned_card(
+    /// Open the Ships tab with the first owned hull picked, scroll its row
+    /// into view, check it lists above the For sale rows, then shoot `shot`.
+    fn shoot_the_owned_row(
         script: AutopilotPlugin<GameStates>,
         label: &str,
         shot: &'static str,
     ) -> AutopilotPlugin<GameStates> {
         script
             .step(format!(
-                "shipyard sandbox: open the Management tab ({label})"
+                "shipyard sandbox: pick the owned hull on the Ships tab ({label})"
             ))
             .on_enter(|world: &mut World| {
-                *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Management;
+                let hull = owned_hull(world);
+                world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(hull));
+                *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Ships;
             })
+            .until(Arc::new(owned_hull_picked))
+            .deadline(SHOT_SECS)
+            .add()
+            .step(format!("shipyard sandbox: settle the Ships tab ({label})"))
             .until(frames(SETTLE_FRAMES))
             .add()
-            // The owned card can stand past the bottom of the panel: the
-            // wheel over the panel scrolls it into view.
+            // The owned row can stand past the bottom of the table: the
+            // wheel over the table scrolls it into view.
             .step(format!(
-                "shipyard sandbox: scroll the Board card into view ({label})"
+                "shipyard sandbox: scroll the owned row into view ({label})"
             ))
             .each(|world, _, frame| {
-                keep_hovering_named(STATION_PANEL)(world);
-                if frame % 2 == 1 && !board_button_in_view(world) {
+                keep_hovering_named(TABLE_PANEL)(world);
+                if frame % 2 == 1 && !board_in_view(world) {
                     scroll_lines(-1.0)(world);
                 }
             })
-            .until(Arc::new(board_button_in_view))
+            .until(Arc::new(board_in_view))
             .deadline(SHOT_SECS)
             .add()
             .step(format!("shipyard sandbox: settle the scroll ({label})"))
@@ -1063,7 +1109,7 @@ mod smoke {
             ))
             .on_enter(assert_owned_above_sale)
             .add()
-            .step(format!("shipyard sandbox: shoot the Board card ({label})"))
+            .step(format!("shipyard sandbox: shoot the owned row ({label})"))
             .on_enter(move |world: &mut World| shoot(world, shot))
             .until(shot_written(shot))
             .deadline(SHOT_SECS)
@@ -1168,30 +1214,30 @@ mod smoke {
             .until(shot_written(SHOT))
             .deadline(SHOT_SECS)
             .add()
-            .step("shipyard sandbox: open the Management tab")
+            .step("shipyard sandbox: open the Ships tab")
             .on_enter(|world: &mut World| {
-                *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Management;
+                *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Ships;
                 world
                     .resource_mut::<NextState<PauseStates>>()
                     .set(PauseStates::Interface);
             })
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("shipyard sandbox: shoot the cards")
-            .on_enter(|world: &mut World| shoot(world, CARDS_SHOT))
-            .until(shot_written(CARDS_SHOT))
+            .step("shipyard sandbox: shoot the Ships tab")
+            .on_enter(|world: &mut World| shoot(world, SHIPS_SHOT))
+            .until(shot_written(SHIPS_SHOT))
             .deadline(SHOT_SECS)
             .add()
-            .step("shipyard sandbox: let the hulls turn")
-            .until(frames(TURN_FRAMES))
-            .add()
-            .step("shipyard sandbox: shoot the turned cards")
-            .on_enter(|world: &mut World| shoot(world, CARDS_TURNED_SHOT))
-            .until(shot_written(CARDS_TURNED_SHOT))
+            .step("shipyard sandbox: pick the first offer")
+            .on_enter(pick_the_info_offer)
+            .until(Arc::new(info_offer_picked))
             .deadline(SHOT_SECS)
             .add()
-            .step("shipyard sandbox: open Info on the first parked hull")
-            .on_enter(|world: &mut World| click(world, "HullInfo-0"))
+            .step("shipyard sandbox: settle the offer's detail")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("shipyard sandbox: open Info on the offer")
+            .on_enter(|world: &mut World| click(world, SHIPS_INFO))
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("shipyard sandbox: check Info is read-only")
@@ -1221,7 +1267,7 @@ mod smoke {
             .step("shipyard sandbox: check Info closed")
             .on_enter(assert_info_closed)
             .add()
-            .step("shipyard sandbox: shoot the Management tab after Info")
+            .step("shipyard sandbox: shoot the Ships tab after Info")
             .on_enter(|world: &mut World| shoot(world, INFO_CLOSED_SHOT))
             .until(shot_written(INFO_CLOSED_SHOT))
             .deadline(SHOT_SECS)
@@ -1240,7 +1286,7 @@ mod smoke {
             .until(shot_written(SHIP_AFTER_INFO_SHOT))
             .deadline(SHOT_SECS)
             .add();
-        let script = shoot_the_owned_card(script, "before the board", BOARD_BEFORE_SHOT)
+        let script = shoot_the_owned_row(script, "before the board", BOARD_BEFORE_SHOT)
             .step("shipyard sandbox: board the old ship")
             .on_enter(board_the_old_ship)
             .until(Arc::new(boarded))
@@ -1249,6 +1295,6 @@ mod smoke {
             .step("shipyard sandbox: check the board")
             .on_enter(assert_the_board)
             .add();
-        shoot_the_owned_card(script, "after the board", BOARD_AFTER_SHOT)
+        shoot_the_owned_row(script, "after the board", BOARD_AFTER_SHOT)
     }
 }

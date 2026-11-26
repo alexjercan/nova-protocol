@@ -11,7 +11,7 @@
 //! docked at the selected station, and is disabled with the fine painted red
 //! while the balance is short of it. A click raises
 //! [`StanceSettleCommand`], which
-//! [`apply_station_settle_commands`](crate::management::apply_station_settle_commands)
+//! [`apply_station_settle_commands`](super::apply_station_settle_commands)
 //! applies at the docked station.
 //!
 //! Touch this module when changing what the STANCES block shows.
@@ -31,7 +31,7 @@ use nova_ui::{
 use nova_world_base::prelude::{enemy_neighbours, standing, CivilizationField};
 
 use super::{chart_mark_code, MapChartMarkType, MapRuntime};
-use crate::management::{SettleDock, StanceSettleCommand};
+use super::{SettleDock, StanceSettleCommand};
 
 /// The STANCES block's container in the Map side panel, shown only while the
 /// chart view is on.

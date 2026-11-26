@@ -224,8 +224,8 @@ fn watch_dock_partner(
     }
 }
 
-/// The interface opening on, or switching to, the Management or the
-/// Inventory pane raises `ManagementOpened` or `InventoryOpened`.
+/// The interface opening on, or switching to, the Ships or the Inventory
+/// pane raises `ShipsOpened` or `InventoryOpened`.
 fn watch_panes(
     pause: Option<Res<State<PauseStates>>>,
     pane: Option<Res<InterfacePaneType>>,
@@ -238,8 +238,8 @@ fn watch_panes(
         .flatten();
     if open != watch.open_pane {
         match open {
-            Some(InterfacePaneType::Management) => {
-                signals.write(LessonSignal(LessonSignalType::ManagementOpened));
+            Some(InterfacePaneType::Ships) => {
+                signals.write(LessonSignal(LessonSignalType::ShipsOpened));
             }
             Some(InterfacePaneType::Inventory) => {
                 signals.write(LessonSignal(LessonSignalType::InventoryOpened));
@@ -282,7 +282,7 @@ fn watch_started_jobs(
 
 /// The player's orders: a change to an owned station's books raises
 /// `StationBooksChanged`; a fleet order, a hire's Repeat or Dismiss, or an
-/// Assign raises `FleetOrdered`. The Management pane's read of a station
+/// Assign raises `FleetOrdered`. The Stations pane's read of a station
 /// (`Settle`) changes nothing and raises nothing.
 fn watch_commands(
     mut ledger: MessageReader<StationLedgerCommand>,

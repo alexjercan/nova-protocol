@@ -94,7 +94,7 @@ pub enum ShipOrderDirective {
     /// Kill the ship's velocity and keep the helm at rest there: a Stop that
     /// holds after its completion, so the ship's own AI and a fleet follow
     /// order stay off the helm until the order is cancelled. Reports as a
-    /// [`ShipOrderKind::Stop`]. The player's Management tab gives it to a
+    /// [`ShipOrderKind::Stop`]. The player's Ships tab gives it to a
     /// fleet escort (`FleetOrderType::Hold` in `nova_world_base`).
     Hold,
     /// Fly one loop of an authored route.

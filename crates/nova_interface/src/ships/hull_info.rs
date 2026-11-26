@@ -1,12 +1,12 @@
-//! A card's Info button: the hull for sale or the escort for hire shown in
+//! An offer's Info button: the hull for sale or the worker for hire shown in
 //! the Ship pane's view, read-only.
 //!
-//! Info sets [`ShipViewSubject`] to the card's hull and switches to the Ship
+//! Info sets [`ShipViewSubject`] to the offer's hull and switches to the Ship
 //! pane, which then draws that hull's sections in place of the player
 //! ship's: right-drag turns it, the wheel zooms, and a click selects a
 //! section to show its name and condition. The Ship pane takes no edit while
 //! the subject is set (see [`ShipViewSubject`]). A header over the Ship panel
-//! holds the card's line and Close, which goes back to the Management pane.
+//! holds the offer's line and Close, which goes back to the Ships pane.
 //! Leaving the Ship pane by any way clears the subject, so the Ship tab shows
 //! the player ship again.
 //!
@@ -28,7 +28,7 @@ use crate::{
 /// The name of the header's Close button.
 pub const HULL_INFO_CLOSE: &str = "HullInfoClose";
 
-/// The card line of the hull Info shows, for the header over the Ship panel.
+/// The offer line of the hull Info shows, for the header over the Ship panel.
 #[derive(Resource, Default, Debug)]
 pub(crate) struct HullInfoLine(String);
 
@@ -36,7 +36,7 @@ pub(crate) struct HullInfoLine(String);
 #[derive(Component)]
 pub(crate) struct HullInfoHeader;
 
-/// Spawn a card's Info button for `hull`, whose card reads `line`.
+/// Spawn an offer's Info button for `hull`, whose offer reads `line`.
 pub(crate) fn spawn_hull_info_button(
     row: &mut ChildSpawnerCommands,
     name: String,
@@ -56,10 +56,10 @@ pub(crate) fn spawn_hull_info_button(
         );
 }
 
-/// Leave the hull Info for the Management pane. The header's Close and Escape run
+/// Leave the hull Info for the Ships pane. The header's Close and Escape run
 /// this; [`end_hull_info`] then clears [`ShipViewSubject`].
 pub(crate) fn close_hull_info(pane: &mut InterfacePaneType) {
-    *pane = InterfacePaneType::Management;
+    *pane = InterfacePaneType::Ships;
 }
 
 /// Clear [`ShipViewSubject`] once the Ship pane is not on screen, and drop a
@@ -80,7 +80,7 @@ pub(crate) fn end_hull_info(
     }
 }
 
-/// Keep the header over the Ship panel while Info shows a hull: the card's
+/// Keep the header over the Ship panel while Info shows a hull: the offer's
 /// line and Close.
 pub(crate) fn sync_hull_info_header(
     mut commands: Commands,

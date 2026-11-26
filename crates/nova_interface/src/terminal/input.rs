@@ -29,11 +29,12 @@ use nova_ui::{
 use super::{components::*, sound::*};
 use crate::{
     craft::CraftRuntime,
+    deals::DealsRuntime,
     inventory::InventoryRuntime,
     jobs::JobsRuntime,
-    management::{close_hull_info, ManagementRuntime},
     pane::InterfacePaneType,
     ship::ShipViewSubject,
+    ships::close_hull_info,
 };
 
 /// Whether either Control key is down. The prompt reads it to tell a readline
@@ -51,14 +52,15 @@ pub(crate) struct InterfaceLevels<'w> {
     subject: Option<Res<'w, ShipViewSubject>>,
     inventory: Option<ResMut<'w, InventoryRuntime>>,
     craft: Option<ResMut<'w, CraftRuntime>>,
-    station: Option<ResMut<'w, ManagementRuntime>>,
+    deals: Option<ResMut<'w, DealsRuntime>>,
 }
 
 impl InterfaceLevels<'_> {
     /// Leave the innermost level the open pane has: a part in hand, a Jobs
     /// confirm, the hull Info, the Craft view over the Inventory, an Inventory
-    /// draft, or an armed station buy. Returns whether one was left. Each level belongs to one pane, so a stale one on another pane
-    /// does not eat the press.
+    /// draft, or an armed station buy. Returns whether one was left. Each level
+    /// belongs to one pane, so a stale one on another pane does not eat the
+    /// press.
     fn leave_one(&mut self) -> bool {
         let Some(pane) = self.pane.as_deref().copied() else {
             return false;
@@ -89,11 +91,11 @@ impl InterfaceLevels<'_> {
                         .as_mut()
                         .is_some_and(|inventory| inventory.draft.take().is_some())
             }
-            InterfacePaneType::Management => self
-                .station
+            InterfacePaneType::Stations => self
+                .deals
                 .as_mut()
-                .is_some_and(|station| std::mem::take(&mut station.confirm_buy)),
-            InterfacePaneType::Map => false,
+                .is_some_and(|deals| std::mem::take(&mut deals.confirm_buy)),
+            InterfacePaneType::Map | InterfacePaneType::Ships => false,
         }
     }
 }

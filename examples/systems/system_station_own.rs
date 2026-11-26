@@ -22,8 +22,8 @@
 //! the stance graph will one day set it, each time for one admission check
 //! with no frame run, and set back to Player at once: the bought station is
 //! on the Player side, and its guns would answer an Enemy-flagged ship.
-//! The buy goes through the Management pane's Buy station button, the code path a
-//! player clicks. After the undock the player JUMPS two kilometres straight
+//! The buy goes through the Stations pane's Buy station button, the code
+//! path a player clicks. After the undock the player JUMPS two kilometres straight
 //! out from the station, at rest; the berth points the mouse rig where it
 //! points the hull, so the undock does not turn the hull back through the
 //! station. The crossing JUMPS the player three cells out, so the station's
@@ -48,7 +48,8 @@
 //! ```
 //! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the Buy station row
 //! as `station-own-buy.png`, the docked pair at the loaded owned station as
-//! `station-own-docked.png`, the block there as `station-own-owned.png` and
+//! `station-own-docked.png`, its Stations detail there as
+//! `station-own-owned.png` and
 //! the Map's chart view with the station selected as `station-own-chart.png`.
 
 use bevy::prelude::*;
@@ -59,7 +60,7 @@ use clap::Parser;
 #[command(version = "1.0.0")]
 #[command(
     about = "New Game on a pinned seed: dock at a living Neutral station, warm its civilization to \
-             Ally by merits, and buy it from the Management pane; it takes the Player side and the \
+             Ally by merits, and buy it from the Stations pane; it takes the Player side and the \
              owned name, the chart holds it as the player's, and it stays so across a retire, a \
              thaw, a save and a Load. Autopilot-only correctness range",
     long_about = None
@@ -118,8 +119,9 @@ mod walk {
         },
         nova_events::engine::GameEvent,
         nova_interface::{
-            management::{STATION_BUY_ASK, STATION_BUY_BUTTON},
+            deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
             pane::InterfacePaneType,
+            stations::prelude::{STATIONS_DETAIL, STATIONS_IN},
         },
         nova_world_base::prelude::WorldSaveState,
         prelude::*,
@@ -150,10 +152,8 @@ mod walk {
     const LOAD_BUTTON: &str = "Load Button";
     const LOAD_WORLD_BUTTON: &str = "Load World Button";
 
-    /// The Management pane's panel, which scrolls under the wheel, and the
-    /// station block in it.
-    const STATION_PANEL: &str = "ManagementPanel";
-    const STATION_BLOCK: &str = "StationSaleBlock";
+    /// The Stations pane's detail panel, which scrolls under the wheel.
+    const STATION_PANEL: &str = STATIONS_DETAIL;
 
     /// The disclosed fixture balance of the player.
     const FIXTURE_CREDITS: u32 = 100_000_000;
@@ -175,7 +175,7 @@ mod walk {
     const SESSION_SECS: f32 = 240.0;
     /// Seconds a click gets.
     const BEAT_SECS: f32 = 60.0;
-    /// Frames the Management pane gets to build its panel and lists.
+    /// Frames the Stations pane gets to build its list and detail.
     const SETTLE_FRAMES: u32 = 10;
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
@@ -521,8 +521,8 @@ mod walk {
         })
     }
 
-    /// Whether the named node lies inside the Management panel's box, where a
-    /// click lands on it and a shot shows it.
+    /// Whether the named node lies inside the Stations detail panel's box,
+    /// where a click lands on it and a shot shows it.
     fn in_panel(world: &World, name: &str) -> bool {
         match (
             ui_node_rect(world, name),
@@ -707,8 +707,8 @@ mod walk {
             .add()
     }
 
-    /// Open the Management pane, scroll the station block into view, settle and
-    /// shoot `shot`, waiting for `shown` before the shot.
+    /// Open the Stations pane on the docked station, scroll `shown` into
+    /// view, settle and shoot `shot`.
     fn shoot_the_block(
         script: AutopilotPlugin<GameStates>,
         label: &str,
@@ -726,16 +726,16 @@ mod walk {
             }),
         )
         .click_named(
-            &format!("station own: open the Management pane {label}"),
-            "InterfaceTabManagement",
-            the_interface_shows(InterfacePaneType::Management),
+            &format!("station own: open the Stations pane {label}"),
+            "InterfaceTabStations",
+            the_interface_shows(InterfacePaneType::Stations),
             SESSION_SECS,
         )
         .step(format!("station own: settle the lists {label}"))
         .until(frames(SETTLE_FRAMES))
         .add()
         .step(format!(
-            "station own: scroll the station block into view {label}"
+            "station own: scroll the station's detail into view {label}"
         ))
         .each(move |world, _, frame| {
             keep_hovering_named(STATION_PANEL)(world);
@@ -749,7 +749,7 @@ mod walk {
         .step(format!("station own: settle the scroll {label}"))
         .until(frames(SETTLE_FRAMES))
         .add()
-        .step(format!("station own: shoot the block {label}"))
+        .step(format!("station own: shoot the detail {label}"))
         .on_enter(move |world: &mut World| shoot(world, shot))
         .until(shot_written(shot))
         .deadline(SHOT_DEADLINE_SECS)
@@ -1453,7 +1453,7 @@ mod walk {
             .until(shot_written(DOCKED_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add();
-        let script = shoot_the_block(script, "owned", STATION_BLOCK, OWNED_SHOT).click_named(
+        let script = shoot_the_block(script, "owned", STATIONS_IN, OWNED_SHOT).click_named(
             "station own: open the Map pane",
             "InterfaceTabMap",
             the_interface_shows(InterfacePaneType::Map),

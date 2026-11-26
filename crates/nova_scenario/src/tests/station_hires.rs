@@ -90,7 +90,7 @@ fn app() -> App {
     app
 }
 
-/// The workers `station` offers, as the Management pane lists them.
+/// The workers `station` offers, as the Ships pane lists them.
 fn on_offer(app: &mut App, station: Entity) -> Vec<Entity> {
     app.world_mut()
         .run_system_once(move |workers: StationWorkersOnOffer| workers.of(station))

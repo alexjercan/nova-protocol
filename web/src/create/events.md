@@ -57,10 +57,10 @@ The whole vocabulary at a glance:
 | [`OnRebuilt`](#hold-events) | `id`, `type_name`, `section`, `parts`, `price_cr` | the Ship pane rebuilds a lost section at a docked station, a field rebuild job ends, or an SOS rescue rebuilds one |
 | [`OnSwapped`](#hold-events) | `id`, `type_name`, `section`, `from`, `to`, `parts`, `price_cr` | the Ship pane swaps a section for another part at a docked station |
 | [`OnAdded`](#hold-events) | `id`, `type_name`, `section`, `part`, `at`, `point`, `parts`, `price_cr` | the Ship pane adds a part at a free socket at a docked station |
-| [`OnShipBought`](#hold-events) | `id`, `type_name`, `hull`, `price_cr` | the Management pane buys a whole hull from a docked station |
-| [`OnEscortBought`](#hold-events) | `id`, `type_name`, `escort`, `hull`, `price_cr` | the Management pane buys a station worker into the fleet as the player's own ship |
-| [`OnEscortHired`](#hold-events) | `id`, `type_name`, `escort`, `hull`, `price_cr` | the Management pane hires a station worker into the fleet, or a Repeat hire pays its next shift |
-| [`OnStationBought`](#hold-events) | `id`, `type_name`, `station`, `price_cr` | the Ship pane buys the docked station from its civilization |
+| [`OnShipBought`](#hold-events) | `id`, `type_name`, `hull`, `price_cr` | the Ships pane buys a whole hull from a docked station |
+| [`OnEscortBought`](#hold-events) | `id`, `type_name`, `escort`, `hull`, `price_cr` | the Ships pane buys a station worker into the fleet as the player's own ship |
+| [`OnEscortHired`](#hold-events) | `id`, `type_name`, `escort`, `hull`, `price_cr` | the Ships pane hires a station worker into the fleet, or a Repeat hire pays its next shift |
+| [`OnStationBought`](#hold-events) | `id`, `type_name`, `station`, `price_cr` | the Stations pane buys the docked station from its civilization |
 | [`OnStripped`](#hold-events) | `id`, `type_name`, `hull`, `section`, `parts` | an Inventory pane strip takes a section off a docked wreck, once per section, the berth port last; or a Ship pane delete takes a section off the ship itself |
 | [`OnStored`](#hold-events) | `id`, `other_id`, `other_type_name`, `item`, `count` | the player stores a stack in a docked station's storage |
 | [`OnWithdrawn`](#hold-events) | `id`, `other_id`, `other_type_name`, `item`, `count` | the player withdraws a stack from a docked station's storage, or Take all or Strip takes one from a dead station's |

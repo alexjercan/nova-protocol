@@ -75,7 +75,7 @@ impl Plugin for StationHullsPlugin {
 }
 
 /// Swap a ship's hull with a parked hull of the station it is docked at, as
-/// a Management pane buy asks once the buy rule moved the credits, or a board. The swap
+/// a Ships pane buy asks once the buy rule moved the credits, or a board. The swap
 /// needs the whole world, so it runs as a queued command
 /// ([`swap_parked_hull`]).
 fn buy_station_hull(request: On<HullBuyRequest>, mut commands: Commands) {
