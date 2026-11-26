@@ -18,9 +18,10 @@
 //! different colours, so it REBUILDS its children where the others repaint.
 //!
 //! One family per module - `button`, `layout` (the metrics scale, text roles,
-//! rows, blocks, tags, gates and the amount row), `panel`, `list_row`, `slider`,
-//! `segmented`, `chrome`, `tooltip`, `tabs`, `tree`, `popup`, `select`,
-//! `cascade`, `list_editor`, `icon_button` - all
+//! rows, blocks, tags, gates and the amount row), `panel`, `list_row`, `table`
+//! (the data table), `detail` (the detail panel), `recipe` (the recipe card),
+//! `state_chip`, `slider`, `segmented`, `chrome`, `tooltip`, `tabs`, `tree`,
+//! `popup`, `select`, `cascade`, `list_editor`, `icon_button` - all
 //! re-exported here, with the shared
 //! [`DoubleClick`] detector (`double_click`), so `widget::<item>` paths are
 //! unchanged. [`NovaUiPlugin`](crate::NovaUiPlugin) wires every family's
@@ -32,35 +33,42 @@
 pub mod prelude {
     pub use super::{
         action_row, amount_row, bar, block, block_header, button, button_on_setting, button_stack,
-        card, cascade_item, cell, checkbox, checkbox_glyph, chip, chip_bar, close_popups,
-        control_row, divider, group_stack, icon_button, icon_verb, inspector, key_chip, list_add,
-        list_count, list_editor, list_entry_row, list_picker, list_remove, list_row,
-        list_row_colors, metrics, panel, panel_head, panel_head_fixed, panel_head_tag,
-        panel_header, panel_node, panel_paint, panel_radius, popup_row, preview_frame,
-        ring_clip_margin, search_cascade, segmented, segmented_container,
-        segmented_container_wrapping, segmented_option, segmented_option_fit, select, separator,
-        slider_meter_color, slider_track, spawn_block, spawn_cascade, spawn_kv, spawn_kv_slot,
-        spawn_popup, swatch, tab, tab_strip, tag, text, text_field, text_toned, toggle,
-        tool_list_row, tree_keep, tree_row, verb_row, Amount, AmountChanged, AmountField,
-        AmountMax, AmountSlider, AmountSpec, AmountTop, Bar, BarFill, BlockHead, BlockTitle,
-        ButtonCueMute, ButtonCueType, ButtonLabel, ButtonSpec, ButtonValue, ButtonVariant,
-        CascadeEntry, CascadeItem, CascadeMenu, CascadeNav, CascadeRow, CascadeRowBundle,
-        CascadeSearch, DoubleClick, GateTagOf, IconButtonArmed, IconButtonGlyph, IconButtonType,
-        KeyChip, KeyChipLabel, ListChoice, ListEditor, ListEntryAdded, ListEntryCounted,
-        ListEntryPicked, ListEntryRemoved, ListRow, PanelHeadTag, PanelHeadTitle, PanelHeadType,
-        PopupPanel, PopupRoot, PopupRow, RowAlign, SegmentedSkin, Select, SelectChanged,
-        SelectLabel, Selected, Short, SliderBlock, SliderFill, SliderTrack, TabLabel, TextField,
+        card, cascade_item, cell, cell_icon, cell_text, checkbox, checkbox_glyph, chip, chip_bar,
+        close_popups, control_row, data_table, detail_head, detail_panel, detail_verbs, dim_line,
+        divider, group_stack, head_label, icon_button, icon_verb, key_chip, list_add, list_count,
+        list_editor, list_entry_row, list_picker, list_remove, list_row, list_row_colors, metrics,
+        panel, panel_head, panel_head_fixed, panel_head_tag, panel_header, panel_node, panel_paint,
+        panel_radius, popup_row, preview_frame, recipe_card, ring_clip_margin, search_cascade,
+        segmented, segmented_container, segmented_container_wrapping, segmented_option,
+        segmented_option_fit, select, select_row, separator, slider_meter_color, slider_track,
+        spawn_block, spawn_cascade, spawn_kv, spawn_kv_slot, spawn_popup, state_chip, swatch, tab,
+        tab_strip, table_cell, table_row, tag, text, text_field, text_toned, toggle, tool_list_row,
+        tree_keep, tree_row, unit_span, value_unit, value_unit_toned, verb_row, Amount,
+        AmountChanged, AmountConfirm, AmountField, AmountMax, AmountSlider, AmountSpec, AmountTop,
+        Bar, BarFill, BlockCount, BlockHead, BlockTitle, ButtonCueMute, ButtonCueType, ButtonLabel,
+        ButtonSizeType, ButtonSpec, ButtonValue, ButtonVariant, CascadeEntry, CascadeItem,
+        CascadeMenu, CascadeNav, CascadeRow, CascadeRowBundle, CascadeSearch, CellInkType,
+        ColumnAlignType, ColumnWidthType, DataTable, DetailName, DetailSub, DoubleClick, GateTagOf,
+        IconButtonArmed, IconButtonGlyph, IconButtonType, KeyChip, KeyChipLabel, ListChoice,
+        ListEditor, ListEntryAdded, ListEntryCounted, ListEntryPicked, ListEntryRemoved, ListRow,
+        PanelHeadTag, PanelHeadTitle, PanelHeadType, PopupPanel, PopupRoot, PopupRow, RecipeArrow,
+        RecipeArrowOver, RecipeArrowUnder, RecipeNeed, RecipeNeedTile, RecipeOut, RecipeOutTile,
+        RecipeSpec, RowAlign, SegmentedSkin, Select, SelectChanged, SelectLabel, Selected, Short,
+        SliderBlock, SliderFill, SliderTrack, StateChip, StateChipLabel, StateChipType, TabLabel,
+        TableColumn, TableHead, TableHeadCell, TableRow, TableSort, TableSortChanged, TextField,
         TextFieldError, TextFieldFocused, TextFieldSpec, TextFieldSubmitted, TextFieldSystems,
         TextFieldValue, TextRole, ThemedBorder, ThemedButton, ThemedCheckbox, ThemedFill,
         ThemedImageTint, ThemedPanel, ThemedPanelHead, ThemedRadius, ThemedSeparator, ThemedSwatch,
         ThemedTag, ThemedText, ThemedTextShadow, ThemedToggle, Tooltip, TooltipPanel, TreeCaret,
         TreeRowSpec, UiText, VerbGate, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX,
+        TABLE_ICON_PX,
     };
 }
 
 mod button;
 mod cascade;
 mod chrome;
+mod detail;
 mod double_click;
 mod icon_button;
 mod layout;
@@ -68,9 +76,12 @@ mod list_editor;
 mod list_row;
 mod panel;
 mod popup;
+mod recipe;
 mod segmented;
 mod select;
 mod slider;
+mod state_chip;
+mod table;
 mod tabs;
 mod text_field;
 mod tooltip;
@@ -91,6 +102,7 @@ use bevy::{
 pub use button::*;
 pub use cascade::*;
 pub use chrome::*;
+pub use detail::*;
 pub use double_click::*;
 pub use icon_button::*;
 pub use layout::*;
@@ -98,9 +110,12 @@ pub use list_editor::*;
 pub use list_row::*;
 pub use panel::*;
 pub use popup::*;
+pub use recipe::*;
 pub use segmented::*;
 pub use select::*;
 pub use slider::*;
+pub use state_chip::*;
+pub use table::*;
 pub use tabs::*;
 pub use text_field::*;
 pub use tooltip::*;
@@ -129,9 +144,12 @@ use self::{
     list_row::{list_row_on_interaction, reconcile_list_row_themes},
     panel::{reconcile_panel_head_themes, reconcile_panel_themes},
     popup::{close_popup_on_press, close_popup_on_row, place_popups},
+    recipe::sync_recipe_arrows,
     segmented::reconcile_segmented_themes,
     select::{open_select, pick_select_option},
     slider::{reconcile_slider_track_themes, sync_slider_tracks},
+    state_chip::reconcile_state_chips,
+    table::{sync_table_heads, sync_table_row_ink, table_head_pressed},
     text_field::{
         one_field_holds_the_focus, paint_text_fields, text_field_keyboard, text_field_on_pointer,
     },
@@ -144,7 +162,7 @@ use crate::{
 };
 
 /// The kit's state reconcilers ([`VerbGate`], [`Short`], [`amount_row`],
-/// [`bar`]). Order a system that writes those components before this set to
+/// [`bar`], [`data_table`], [`recipe_card`]). Order a system that writes those components before this set to
 /// see the result in the same frame.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct WidgetSystems;
@@ -196,7 +214,8 @@ pub(crate) fn build(app: &mut App) {
         .add_observer(open_select)
         .add_observer(pick_select_option)
         .add_observer(amount_max_pressed)
-        .add_observer(amount_wheel);
+        .add_observer(amount_wheel)
+        .add_observer(table_head_pressed);
 
     app.add_systems(
         Update,
@@ -261,7 +280,8 @@ pub(crate) fn build(app: &mut App) {
     );
     app.add_systems(Update, submit_list_counts.after(TextFieldSystems));
     // The kit's state reconcilers: a gate, a short value, an amount row, a
-    // bar. Each writes only what changed. They run before the theme
+    // bar, a table's sort and row ink, a recipe's run. Each writes only what
+    // changed. They run before the theme
     // reconcilers' tuple reads the text colour a `Short` moved and the
     // `InteractionDisabled` a gate set, so a gated verb paints in one frame.
     app.add_systems(
@@ -271,11 +291,21 @@ pub(crate) fn build(app: &mut App) {
             apply_short_tone,
             sync_amount_rows.after(TextFieldSystems),
             sync_bars,
+            sync_table_heads,
+            sync_table_row_ink,
+            sync_recipe_arrows,
         )
             .in_set(WidgetSystems)
             .after(UiThemeSystems),
     );
-    app.configure_sets(Update, WidgetSystems.before(reconcile_themed_text));
+    app.configure_sets(
+        Update,
+        WidgetSystems
+            .before(reconcile_themed_text)
+            .before(reconcile_themed_nodes),
+    );
+    // Beside the reconcilers' tuple, which is at the tuple size limit.
+    app.add_systems(Update, reconcile_state_chips.after(UiThemeSystems));
     // Every frame and outside the reconcilers' tuple: hover, press and focus
     // move it as well as the theme, and it writes only what changed.
     app.add_systems(Update, paint_icon_buttons.after(UiThemeSystems));

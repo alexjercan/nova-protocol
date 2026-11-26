@@ -10,7 +10,10 @@ use bevy::{
     ui_widgets::{Activate, Button},
 };
 
-use super::{popup_row, spawn_popup, ListRow, ThemedRadius, ThemedText, UiText};
+use super::{
+    metrics::{CONTROL_H, ROW_H, TEXT},
+    popup_row, spawn_popup, ThemedBorder, ThemedFill, ThemedRadius, ThemedText, UiText,
+};
 use crate::theme::{UiColorType, BORDER_W};
 
 /// The state of a [`select`].
@@ -44,8 +47,26 @@ pub struct SelectChanged {
     pub chosen: usize,
 }
 
-/// A select showing `options[chosen]`, whose list opens on rung `z`.
+/// A select showing `options[chosen]`, whose list opens on rung `z`: a
+/// [`CONTROL_H`] field with the choice on the left and a dim `v` on the
+/// right.
 pub fn select(options: Vec<String>, chosen: usize, z: i32) -> impl Bundle {
+    select_sized(options, chosen, z, CONTROL_H)
+}
+
+/// A [`select`] [`ROW_H`] high, for a section head or a table row.
+pub fn select_row(options: Vec<String>, chosen: usize, z: i32) -> impl Bundle {
+    select_sized(options, chosen, z, ROW_H)
+}
+
+/// The left padding of a select's label.
+const SELECT_PAD_LEFT: f32 = 8.0;
+/// The right padding of a select's `v`.
+const SELECT_PAD_RIGHT: f32 = 6.0;
+/// The gap between a select's label and its `v`.
+const SELECT_GAP: f32 = 10.0;
+
+fn select_sized(options: Vec<String>, chosen: usize, z: i32, height: f32) -> impl Bundle {
     let label = options.get(chosen).cloned().unwrap_or_default();
     let text = |line: String, colour: UiColorType| {
         (
@@ -56,7 +77,7 @@ pub fn select(options: Vec<String>, chosen: usize, z: i32) -> impl Bundle {
                 ..default()
             },
             TextFont {
-                font_size: FontSize::Px(12.0),
+                font_size: FontSize::Px(TEXT),
                 ..default()
             },
             TextColor(Color::NONE),
@@ -65,26 +86,34 @@ pub fn select(options: Vec<String>, chosen: usize, z: i32) -> impl Bundle {
     };
     (
         Select { options, chosen, z },
-        ListRow,
         Button,
         Hovered::default(),
         Node {
-            min_height: px(24),
+            height: px(height),
+            min_height: px(height),
             flex_direction: FlexDirection::Row,
             flex_shrink: 0.0,
             align_items: AlignItems::Center,
             justify_content: JustifyContent::SpaceBetween,
-            column_gap: px(10),
-            padding: UiRect::axes(px(8), px(2)),
+            column_gap: px(SELECT_GAP),
+            padding: UiRect {
+                left: px(SELECT_PAD_LEFT),
+                right: px(SELECT_PAD_RIGHT),
+                ..default()
+            },
             border: UiRect::all(px(BORDER_W)),
             ..default()
         },
+        // The face of an idle text field: a select is a field whose value
+        // comes from a list.
         ThemedRadius::control(),
         BorderColor::all(Color::NONE),
+        ThemedBorder::alpha(UiColorType::Text, 0.32),
         BackgroundColor(Color::NONE),
+        ThemedFill::alpha(UiColorType::Text, 0.035),
         children![
             (SelectLabel, text(label, UiColorType::Text)),
-            text("v".to_string(), UiColorType::TextMuted),
+            text("v".to_string(), UiColorType::TextSecondary),
         ],
     )
 }

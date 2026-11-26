@@ -20,7 +20,7 @@ use nova_ship::prelude::{RepairJobKey, ShipRepairJobs};
 use nova_sound::prelude::*;
 use nova_ui::{
     prelude::{
-        amount_row, bar, inspector, key_chip, metrics, preview_frame, spawn_block, tag, text,
+        amount_row, bar, detail_panel, key_chip, metrics, preview_frame, spawn_block, tag, text,
         text_toned, verb_row, AmountSpec, RowAlign, TextRole, VerbGate,
     },
     screen::drive_wheel_scroll,
@@ -80,7 +80,7 @@ pub(crate) fn spawn_ship_panel(parent: &mut ChildSpawnerCommands, icons: &Interf
         .spawn((
             ShipPanelMarker,
             Name::new("ShipPanel"),
-            inspector(Overflow::scroll_y()),
+            detail_panel(Overflow::scroll_y()),
             ScrollPosition::default(),
             Hovered::default(),
         ))
@@ -136,7 +136,7 @@ pub(crate) fn spawn_ship_panel(parent: &mut ChildSpawnerCommands, icons: &Interf
                 spawn_block(panel, "Repair", ShipPanelField::RepairForm).with_children(|form| {
                     form.spawn((
                         ShipRepairQuantity,
-                        amount_row(AmountSpec { name: "ShipRepair" }),
+                        amount_row(AmountSpec::new("ShipRepair")),
                     ))
                     .observe(on_ship_repair_amount);
                     form.spawn((ShipPanelField::RepairPreview, text("", TextRole::Body)));

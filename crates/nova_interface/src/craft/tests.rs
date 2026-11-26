@@ -249,7 +249,10 @@ fn the_batch_amount_sets_the_batches_a_craft_click_starts() {
 fn the_craft_view_lays_out_on_the_kit() {
     use bevy::ui::{ComputedNode, UiGlobalTransform};
     use nova_ui::{
-        prelude::{metrics::CONTROL_H, AmountMax, AmountSlider, AmountTop},
+        prelude::{
+            metrics::{CONTROL_H, ROW_H},
+            AmountMax, AmountSlider, AmountTop,
+        },
         theme::{
             base::base_ui_themes, GameUiThemes, SelectedUiTheme, HARDWARE_THEME_ID,
             PHOSPHOR_THEME_ID,
@@ -310,17 +313,18 @@ fn the_craft_view_lays_out_on_the_kit() {
         };
         let only = |world: &mut World, name: &str| named(world, name);
         let control_high = |world: &mut World| {
-            let buttons: Vec<(Entity, Option<String>)> = world
-                .query_filtered::<(Entity, Option<&Name>), With<ThemedButton>>()
+            let buttons: Vec<(Entity, Option<String>, bool)> = world
+                .query_filtered::<(Entity, Option<&Name>, Has<AmountMax>), With<ThemedButton>>()
                 .iter(world)
-                .map(|(entity, name)| (entity, name.map(|name| name.to_string())))
+                .map(|(entity, name, max)| (entity, name.map(|name| name.to_string()), max))
                 .collect();
             let mut shown = Vec::new();
-            for (button, name) in buttons {
+            for (button, name, max) in buttons {
                 let height = size(world, button).y;
                 if height > 0.0 {
                     assert!(
-                        (height - CONTROL_H).abs() <= 0.5,
+                        // An amount row's Max is a row-size verb.
+                        (height - if max { ROW_H } else { CONTROL_H }).abs() <= 0.5,
                         "{theme}: verb {name:?} is {height} px high"
                     );
                     shown.extend(name);

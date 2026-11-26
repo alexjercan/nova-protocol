@@ -9,7 +9,7 @@ use bevy::{
 use nova_assets::prelude::{
     EnabledMods, InstallJobs, ModCatalog, ModInfo, ModMeta, PendingRemovals,
 };
-use nova_ui::widget::Selected;
+use nova_ui::widget::{Selected, ThemedCheckbox};
 
 use super::support::{
     all_texts, app, checkbox_of, downloaded_set, entity_by_name, label_of, mod_row, mods_app,
@@ -155,7 +155,8 @@ fn checkbox_click_flips_enabled_state_and_mark() {
     let mut app = mods_app();
     assert!(!app.world().resource::<EnabledMods>().0.contains("demo"));
     let checkbox = checkbox_of(&mut app, "demo").expect("demo has a checkbox");
-    assert_eq!(label_of(&app, checkbox), "", "disabled renders no mark");
+    let on = |app: &App| app.world().get::<ThemedCheckbox>(checkbox).unwrap().0;
+    assert!(!on(&app), "a disabled mod's box is off");
 
     app.world_mut().trigger(Activate { entity: checkbox });
     assert!(
@@ -163,7 +164,7 @@ fn checkbox_click_flips_enabled_state_and_mark() {
         "clicking an off checkbox enables the mod"
     );
     app.update();
-    assert_eq!(label_of(&app, checkbox), "x", "enabled renders the mark");
+    assert!(on(&app), "enabling the mod checks its box");
 
     app.world_mut().trigger(Activate { entity: checkbox });
     assert!(
@@ -171,7 +172,7 @@ fn checkbox_click_flips_enabled_state_and_mark() {
         "clicking an on checkbox disables the mod"
     );
     app.update();
-    assert_eq!(label_of(&app, checkbox), "", "disabling clears the mark");
+    assert!(!on(&app), "disabling the mod clears its box");
 
     // Quiet: the checkbox toggles without touching the selection.
     assert_eq!(selected_mod(&app).as_deref(), Some("base"));

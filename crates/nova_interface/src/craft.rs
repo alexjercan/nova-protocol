@@ -58,7 +58,7 @@ use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
     prelude::{
-        amount_row, bar, button, chip_bar, control_row, inspector, metrics, panel_paint,
+        amount_row, bar, button, chip_bar, control_row, detail_panel, metrics, panel_paint,
         spawn_block, spawn_kv, text, text_toned, verb_row, Amount, AmountChanged, AmountField,
         AmountSpec, Bar, ButtonCueType, ButtonSpec, RowAlign, Selected, Short, TextRole, VerbGate,
     },
@@ -590,7 +590,7 @@ pub(crate) fn craft_body(body: &mut ChildSpawnerCommands) {
                 ));
             });
         split
-            .spawn((Name::new("CraftCard"), inspector(Overflow::clip())))
+            .spawn((Name::new("CraftCard"), detail_panel(Overflow::clip())))
             .with_children(|card| {
                 spawn_job_row(card);
                 card.spawn((
@@ -614,11 +614,8 @@ fn spawn_batch_form(card: &mut ChildSpawnerCommands) {
     form.entry::<Node>()
         .and_modify(|mut node| node.display = Display::None);
     form.with_children(|form| {
-        form.spawn((
-            CraftBatchAmount,
-            amount_row(AmountSpec { name: CRAFT_AMOUNT }),
-        ))
-        .observe(on_craft_amount);
+        form.spawn((CraftBatchAmount, amount_row(AmountSpec::new(CRAFT_AMOUNT))))
+            .observe(on_craft_amount);
         form.spawn(verb_row(RowAlign::End)).with_children(|row| {
             row.spawn((
                 Name::new(CRAFT_BUTTON),

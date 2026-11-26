@@ -24,7 +24,7 @@ use nova_ship::prelude::{
 use nova_sound::prelude::*;
 use nova_ui::{
     prelude::{
-        amount_row, button, cell, chip, chip_bar, control_row, divider, inspector, metrics,
+        amount_row, button, cell, chip, chip_bar, control_row, detail_panel, divider, metrics,
         preview_frame, spawn_block, spawn_kv, text, text_toned, verb_row, Amount, AmountChanged,
         AmountField, AmountSpec, AmountTop, BlockTitle, RowAlign, Selected, Short, TextRole,
         VerbGate,
@@ -358,11 +358,11 @@ pub(crate) fn category_label(category: ItemCategoryType) -> &'static str {
 }
 
 /// The tint of a category's icon, row and quantity.
-pub(crate) fn category_color(category: ItemCategoryType) -> UiColorType {
+pub fn category_color(category: ItemCategoryType) -> UiColorType {
     match category {
         ItemCategoryType::Raw => UiColorType::TextSecondary,
         ItemCategoryType::Repair => UiColorType::Nominal,
-        ItemCategoryType::Ammo => UiColorType::Danger,
+        ItemCategoryType::Ammo => UiColorType::Info,
         ItemCategoryType::Food => UiColorType::Accent,
         ItemCategoryType::Parts => UiColorType::AccentLight,
         ItemCategoryType::Contraband => UiColorType::DangerText,
@@ -780,7 +780,10 @@ pub(crate) fn scroll_inventory_columns(
 /// block while the row opens one. A hidden part takes no space.
 fn spawn_inspector(split: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
     split
-        .spawn((Name::new("InventoryInspector"), inspector(Overflow::clip())))
+        .spawn((
+            Name::new("InventoryInspector"),
+            detail_panel(Overflow::clip()),
+        ))
         .with_children(|panel| {
             panel
                 .spawn((
@@ -1027,9 +1030,7 @@ fn draft_form(form: &mut ChildSpawnerCommands) {
     .and_modify(|mut node| node.display = Display::None);
     form.spawn((
         InventoryDraftAmount,
-        amount_row(AmountSpec {
-            name: "InventoryDraft",
-        }),
+        amount_row(AmountSpec::new("InventoryDraft")),
     ))
     .observe(on_inventory_draft_amount);
     form.spawn((

@@ -119,8 +119,8 @@ pub use self::{
 pub mod prelude {
     pub use super::{
         app::{
-            INVENTORY_BUY_ALL, INVENTORY_DRAFT_PRICE, INVENTORY_SELL_ALL, INVENTORY_TAKE_ALL,
-            INVENTORY_TOTAL_WEIGHT,
+            category_color, INVENTORY_BUY_ALL, INVENTORY_DRAFT_PRICE, INVENTORY_SELL_ALL,
+            INVENTORY_TAKE_ALL, INVENTORY_TOTAL_WEIGHT,
         },
         market::{INVENTORY_MARKET_REFUSED, INVENTORY_MARKET_STRIP},
         strip::{

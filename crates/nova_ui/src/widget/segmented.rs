@@ -1,14 +1,18 @@
 //! Segmented controls: the recessed [`segmented_container`] and its ghost
 //! [`segmented_option`] buttons.
 //!
-//! The options carry the control's only line. The container draws its recess
-//! and no border: a border there lay against each option's own and made a
-//! two-pixel frame.
+//! The well draws the control's only line; an option has no border of its
+//! own, so the lit option is a block inside the frame.
 
 use bevy::{ecs::relationship::RelatedSpawner, platform::collections::HashSet, prelude::*};
 
-use super::{button, metrics::GAP_S, ButtonSpec, Selected};
-use crate::theme::ActiveUiTheme;
+use super::{button, ButtonSizeType, ButtonSpec, Selected};
+use crate::theme::{ActiveUiTheme, BORDER_W};
+
+/// The gap between two options and between an option and the well's line.
+const SEGMENT_GAP: f32 = 2.0;
+/// The inset of the options from the well's line.
+const SEGMENT_INSET: f32 = 1.0;
 
 /// Marks a [`segmented_container`] so the theme reconciler paints it and
 /// repaints it live. Its OPTIONS are `ThemedButton`s and already follow the
@@ -17,8 +21,8 @@ use crate::theme::ActiveUiTheme;
 #[derive(Component)]
 pub struct SegmentedSkin;
 
-/// The recessed container of a segmented control: its options stand
-/// [`GAP_S`] apart, and the control is as high as one option. Spawn
+/// The recessed container of a segmented control: a framed well whose options
+/// stand two px apart, one px inside the frame. Spawn
 /// [`segmented_option`]s into it, pairing each with a `ButtonValue<T>` (and
 /// `Selected` on the active one) for a functional settings row, or use the
 /// display-only [`segmented`] convenience.
@@ -26,11 +30,15 @@ pub fn segmented_container() -> impl Bundle {
     (
         Node {
             flex_direction: FlexDirection::Row,
-            column_gap: px(GAP_S),
+            column_gap: px(SEGMENT_GAP),
+            padding: UiRect::all(px(SEGMENT_INSET)),
+            border: UiRect::all(px(BORDER_W)),
             align_self: AlignSelf::Start,
+            flex_shrink: 0.0,
             ..default()
         },
         SegmentedSkin,
+        BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
     )
 }
@@ -46,12 +54,15 @@ pub fn segmented_container_wrapping() -> impl Bundle {
         Node {
             flex_direction: FlexDirection::Row,
             flex_wrap: FlexWrap::Wrap,
-            column_gap: px(GAP_S),
-            row_gap: px(GAP_S),
+            column_gap: px(SEGMENT_GAP),
+            row_gap: px(SEGMENT_GAP),
+            padding: UiRect::all(px(SEGMENT_INSET)),
+            border: UiRect::all(px(BORDER_W)),
             align_self: AlignSelf::Start,
             ..default()
         },
         SegmentedSkin,
+        BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
     )
 }
@@ -60,7 +71,7 @@ pub fn segmented_container_wrapping() -> impl Bundle {
 /// ride the button reconciler).
 pub(super) fn reconcile_segmented_themes(
     theme: Res<ActiveUiTheme>,
-    mut q: Query<(Entity, &mut Node, &mut BackgroundColor), With<SegmentedSkin>>,
+    mut q: Query<(Entity, &mut Node, &mut BackgroundColor, &mut BorderColor), With<SegmentedSkin>>,
     added: Query<Entity, Added<SegmentedSkin>>,
 ) {
     let restyle_all = theme.is_changed();
@@ -69,21 +80,27 @@ pub(super) fn reconcile_segmented_themes(
         return;
     }
     let paint = theme.segmented();
-    for (entity, mut node, mut bgc) in &mut q {
+    for (entity, mut node, mut bgc, mut border) in &mut q {
         if !restyle_all && !just_added.contains(&entity) {
             continue;
         }
         node.border_radius = BorderRadius::all(px(paint.radius));
         *bgc = paint.fill.base.into();
+        border.set_all(paint.border);
     }
 }
 
-/// One option of a segmented control: a [`CONTROL_H`](super::metrics::CONTROL_H)
-/// ghost `ThemedButton` that shares a single-line bar evenly. The caller adds a
+/// One option of a segmented control: a [`ROW_H`](super::metrics::ROW_H)
+/// ghost `ThemedButton` with no border that shares a single-line bar evenly. The caller adds a
 /// `ButtonValue<T>` (+ `Selected` on the active option) so the shared
 /// `button_on_setting::<T>` observer drives the setting on click.
 pub fn segmented_option(label: &str) -> impl Bundle {
-    button(ButtonSpec::control(label).ghost().fill())
+    button(
+        ButtonSpec::control(label)
+            .ghost()
+            .sized(ButtonSizeType::Segment)
+            .fill(),
+    )
 }
 
 /// One option of a WRAPPING segmented control ([`segmented_container_wrapping`]):
@@ -93,7 +110,11 @@ pub fn segmented_option(label: &str) -> impl Bundle {
 /// the row evenly. In a wrapping one it puts every segment on a line of its
 /// own.
 pub fn segmented_option_fit(label: &str) -> impl Bundle {
-    button(ButtonSpec::control(label).ghost())
+    button(
+        ButtonSpec::control(label)
+            .ghost()
+            .sized(ButtonSizeType::Segment),
+    )
 }
 
 /// A display-only segmented control: a [`segmented_container`] of

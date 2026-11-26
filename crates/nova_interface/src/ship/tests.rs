@@ -2487,7 +2487,10 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
         window::{PrimaryWindow, WindowEvent, WindowResolution},
     };
     use nova_ui::{
-        prelude::metrics::CONTROL_H,
+        prelude::{
+            metrics::{CONTROL_H, ROW_H},
+            AmountMax,
+        },
         theme::{
             base::base_ui_themes, GameUiThemes, SelectedUiTheme, HARDWARE_THEME_ID,
             PHOSPHOR_THEME_ID,
@@ -2628,18 +2631,19 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
             );
         }
 
-        let buttons: Vec<(Entity, Option<String>)> = app
+        let buttons: Vec<(Entity, Option<String>, bool)> = app
             .world_mut()
-            .query_filtered::<(Entity, Option<&Name>), With<Button>>()
+            .query_filtered::<(Entity, Option<&Name>, Has<AmountMax>), With<Button>>()
             .iter(app.world())
-            .map(|(entity, name)| (entity, name.map(|name| name.to_string())))
+            .map(|(entity, name, max)| (entity, name.map(|name| name.to_string()), max))
             .collect();
         let mut shown = Vec::new();
-        for (button, name) in buttons {
+        for (button, name, max) in buttons {
             let height = size(&app, button).y;
             if height > 0.0 {
                 assert!(
-                    (height - CONTROL_H).abs() <= 0.5,
+                    // An amount row's Max is a row-size verb.
+                    (height - if max { ROW_H } else { CONTROL_H }).abs() <= 0.5,
                     "{theme}: verb {name:?} is {height} px high"
                 );
                 shown.extend(name);

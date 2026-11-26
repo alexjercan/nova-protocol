@@ -82,9 +82,9 @@ pub(crate) struct ModDetailsPanel;
 #[derive(Component)]
 pub(crate) struct ModDetailsActions;
 
-/// Marks a row's compact enable checkbox, so `update_mod_checkbox_labels`
-/// renders only checkboxes ("x"/"") and never the details pane's
-/// Enable/Disable button (whose label is baked by `refresh_mod_details`).
+/// Marks a row's compact enable checkbox, so [`sync_mod_checkboxes`] writes
+/// only checkboxes and never the details pane's Enable/Disable button (whose
+/// label is baked by `refresh_mod_details`).
 #[derive(Component)]
 pub(crate) struct ModEnableCheckbox;
 
@@ -866,7 +866,7 @@ pub(crate) fn on_mod_toggle(
 /// rebuild on tab/catalog change).
 ///
 /// Writes the STATE, not the paint: nova_ui's [`ThemedCheckbox`] reconciler
-/// owns the fill, the border and the glyph together, so this cannot repaint
+/// owns the well, the border and the mark together, so this cannot repaint
 /// one of the three and forget another, and the box follows a theme change on
 /// its own.
 pub(crate) fn sync_mod_checkboxes(

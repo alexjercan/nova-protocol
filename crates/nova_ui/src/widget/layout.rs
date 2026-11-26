@@ -12,9 +12,9 @@
 //!   blocked by a hidden cause shows one [`tag`] word. No verb carries a
 //!   refusal sentence.
 //! - [`Short`]: a value that blocks its verb paints in the danger tone.
-//! - [`amount_row`]: a field, its "/ max", a slider and Max on one line, kept
-//!   in step by [`sync_amount_rows`] and reported once per move as
-//!   [`AmountChanged`].
+//! - [`amount_row`]: a field, its "/ max", a block meter, Max and an optional
+//!   confirm verb on one line, kept in step by [`sync_amount_rows`] and
+//!   reported once per move as [`AmountChanged`].
 
 use bevy::{
     ecs::relationship::RelatedSpawner,
@@ -78,8 +78,8 @@ pub mod metrics {
     pub const TAG_H: f32 = 16.0;
     /// A progress or condition [`super::bar`].
     pub const BAR_H: f32 = 6.0;
-    /// The slider track inside its [`CONTROL_H`] slot.
-    pub const SLIDER_TRACK_H: f32 = 10.0;
+    /// The slider track inside its [`CONTROL_H`] slot: the block meter.
+    pub const SLIDER_TRACK_H: f32 = 12.0;
     /// Inside a control (icon and label), tab to tab, chip to chip, tag to
     /// tag, list row to list row.
     pub const GAP_S: f32 = 4.0;
@@ -96,14 +96,17 @@ pub mod metrics {
     /// A control's side padding. Its vertical padding is zero: the height is
     /// fixed.
     pub const PAD_X: f32 = 8.0;
+    /// The side padding of a [`CONTROL_H`] verb.
+    pub const VERB_PAD_X: f32 = 10.0;
     /// The narrowest a labelled verb gets.
     pub const VERB_MIN_W: f32 = 56.0;
     /// The amount field of an [`super::amount_row`].
-    pub const AMOUNT_FIELD_W: f32 = 56.0;
+    pub const AMOUNT_FIELD_W: f32 = 64.0;
     /// The label column of a [`super::spawn_kv`] row.
-    pub const LABEL_W: f32 = 84.0;
-    /// An [`super::inspector`]'s width.
-    pub const SIDE_PANEL_W: f32 = 300.0;
+    pub const LABEL_W: f32 = 110.0;
+    /// The width of a [`super::detail_panel`]:
+    /// room for a recipe card's two tile columns.
+    pub const SIDE_PANEL_W: f32 = 360.0;
     /// The icon frame at an inspector's head.
     pub const PREVIEW: f32 = 56.0;
     /// Labels, tags, column heads, block titles.
@@ -468,12 +471,11 @@ fn spawn_kv_parts(
             ChildOf(row),
         ))
         .id();
+    // A value that sets its own layout keeps it: a [`super::value_unit`] holds
+    // its figure and unit on one line.
     let value = commands
-        .spawn((
-            value,
-            TextLayout::new(Justify::Right, LineBreak::WordBoundary),
-            ChildOf(cell),
-        ))
+        .spawn((value, ChildOf(cell)))
+        .insert_if_new(TextLayout::new(Justify::Right, LineBreak::WordBoundary))
         .id();
     (row, value)
 }
@@ -488,7 +490,7 @@ pub struct BlockHead;
 pub struct BlockTitle;
 
 /// The frame of a section block: a column [`GAP`] between rows, under its
-/// own top rule and [`GAP_L`] of space. The rule belongs to the block, so a
+/// own top rule (the head rule tone) and [`GAP_L`] of space. The rule belongs to the block, so a
 /// hidden block takes its rule with it. A block that rebuilds its rows whole,
 /// header included, wears this and spawns its header with [`block_header`];
 /// a block with a fixed title uses [`spawn_block`].
@@ -503,24 +505,43 @@ pub fn block() -> (Node, BorderColor, ThemedBorder) {
             ..default()
         },
         BorderColor::all(Color::NONE),
-        ThemedBorder::alpha(UiColorType::TextSecondary, 0.35),
+        ThemedBorder::alpha(UiColorType::TextMuted, 0.6),
     )
 }
 
+/// Marks a block header's count span: `5 items`, `4 of 6`, `0`.
+#[derive(Component)]
+pub struct BlockCount;
+
 /// A block's [`ROW_H`] header row: `title` as a [`TextRole::Heading`] marked
-/// [`BlockTitle`] on the left, a [`BlockHead`] slot filling the rest.
-pub fn block_header(title: impl Into<String>) -> impl Bundle {
+/// [`BlockTitle`], `count` as a [`TextRole::Label`] marked [`BlockCount`]
+/// ([`GAP`] after it; empty for a block that counts nothing), and a
+/// [`BlockHead`] slot filling the rest. The slot holds its content at its
+/// right end, [`GAP_S`] apart: a meter, a select, a segmented filter, a
+/// label before a filter ([`head_label`]).
+pub fn block_header(title: impl Into<String>, count: impl Into<String>) -> impl Bundle {
     (
         Node {
             flex_direction: FlexDirection::Row,
             align_items: AlignItems::Center,
-            column_gap: px(GAP_S),
+            column_gap: px(GAP),
             min_height: px(ROW_H),
+            flex_shrink: 0.0,
             ..default()
         },
-        Pickable::IGNORE,
         children![
-            (BlockTitle, text(title, TextRole::Heading)),
+            (
+                BlockTitle,
+                text(title, TextRole::Heading),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                Pickable::IGNORE,
+            ),
+            (
+                BlockCount,
+                text(count, TextRole::Label),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                Pickable::IGNORE,
+            ),
             (
                 BlockHead,
                 Node {
@@ -535,6 +556,24 @@ pub fn block_header(title: impl Into<String>) -> impl Bundle {
     )
 }
 
+/// The left margin of a [`head_label`]: a label starts a group in a head
+/// slot, so it stands further off what comes before it.
+const HEAD_LABEL_GAP: f32 = 8.0;
+
+/// A [`TextRole::Label`] word in a [`BlockHead`] slot that names the filter
+/// after it: `Station`, `Job`.
+pub fn head_label(word: &str) -> impl Bundle {
+    (
+        text(word.to_string(), TextRole::Label),
+        TextLayout::new(Justify::Left, LineBreak::NoWrap),
+        Node {
+            margin: UiRect::left(px(HEAD_LABEL_GAP)),
+            ..default()
+        },
+        Pickable::IGNORE,
+    )
+}
+
 /// A section [`block`] whose first row is the [`block_header`] for `title`.
 /// `marker` goes on the block; the block is returned, and rows spawned into
 /// it follow the header.
@@ -543,7 +582,11 @@ pub fn spawn_block<'a>(
     title: &str,
     marker: impl Bundle,
 ) -> EntityCommands<'a> {
-    parent.spawn((marker, block(), children![block_header(title.to_string())]))
+    parent.spawn((
+        marker,
+        block(),
+        children![block_header(title.to_string(), String::new())],
+    ))
 }
 
 // -- tags and chips --------------------------------------------------------------
@@ -658,25 +701,6 @@ pub fn panel_paint() -> impl Bundle {
         ThemedFill::alpha(UiColorType::TextSecondary, 0.08),
         BorderColor::all(Color::NONE),
         ThemedBorder::new(UiColorType::TextSecondary),
-    )
-}
-
-/// A side panel or inspector: [`SIDE_PANEL_W`] wide, [`GAP_L`] padding and
-/// block gap. Content past its height takes `overflow`.
-pub fn inspector(overflow: Overflow) -> impl Bundle {
-    (
-        Node {
-            width: px(SIDE_PANEL_W),
-            flex_shrink: 0.0,
-            flex_direction: FlexDirection::Column,
-            row_gap: px(GAP_L),
-            padding: UiRect::all(px(GAP_L)),
-            border: UiRect::all(px(BORDER_W)),
-            overflow,
-            ..default()
-        },
-        panel_paint(),
-        ThemedRadius::control(),
     )
 }
 
@@ -828,12 +852,50 @@ pub struct AmountChanged {
     pub value: u32,
 }
 
-/// What an [`amount_row`]'s parts are named: `{name}Field`, `{name}Top`,
-/// `{name}Slider` and `{name}Max`, so a walk can find them.
-#[derive(Clone, Copy, Debug)]
+impl Amount {
+    /// Nothing can be had: the top is under the least. The row paints its
+    /// "/ max" in the danger tone and disables Max.
+    pub fn is_short(self) -> bool {
+        self.max < self.min
+    }
+}
+
+/// What an [`amount_row`] holds and what its parts are named: `{name}Field`,
+/// `{name}Top`, `{name}Slider`, `{name}Max` and `{name}Confirm`, so a walk can
+/// find them.
+#[derive(Clone)]
 pub struct AmountSpec {
     /// The name prefix.
     pub name: &'static str,
+    /// Show "/ max" after the field. A credit amount has no top to show: its
+    /// two sides show their balances under the row.
+    pub top: bool,
+    /// The verb at the row's right end that commits the amount, marked
+    /// [`AmountConfirm`]. The caller gates it ([`VerbGate`]).
+    pub confirm: Option<ButtonSpec>,
+}
+
+impl AmountSpec {
+    /// A row named `name` with "/ max" and no confirm verb.
+    pub fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            top: true,
+            confirm: None,
+        }
+    }
+
+    /// No "/ max" after the field.
+    pub fn without_top(mut self) -> Self {
+        self.top = false;
+        self
+    }
+
+    /// `verb` at the row's right end.
+    pub fn confirm(mut self, verb: ButtonSpec) -> Self {
+        self.confirm = Some(verb);
+        self
+    }
 }
 
 /// What the parts of an amount row show, so [`sync_amount_rows`] writes a
@@ -861,10 +923,15 @@ pub struct AmountSlider;
 #[derive(Component)]
 pub struct AmountMax;
 
-/// One amount line: field | "/ max" | slider | Max, every part [`CONTROL_H`]
-/// high on one centre line. Starts at 1 of 1; the caller writes [`Amount`].
+/// Marks an amount row's confirm verb ([`AmountSpec::confirm`]).
+#[derive(Component)]
+pub struct AmountConfirm;
+
+/// One amount line: field | "/ max" | block meter | Max | confirm, on one
+/// [`CONTROL_H`] centre line. Max is a [`ROW_H`] verb; the confirm verb is
+/// the caller's. Starts at 1 of 1; the caller writes [`Amount`].
 pub fn amount_row(spec: AmountSpec) -> impl Bundle {
-    let name = spec.name;
+    let AmountSpec { name, top, confirm } = spec;
     (
         Amount {
             value: 1,
@@ -896,16 +963,19 @@ pub fn amount_row(spec: AmountSpec) -> impl Bundle {
                 Name::new(format!("{name}Field")),
                 text_field(TextFieldSpec::new("1").max_chars(5).tool()),
             ));
-            row.spawn((
-                AmountTop,
-                Name::new(format!("{name}Top")),
-                text("/ 1", TextRole::Value),
-                TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                Node {
-                    flex_shrink: 0.0,
-                    ..default()
-                },
-            ));
+            if top {
+                row.spawn((
+                    AmountTop,
+                    Name::new(format!("{name}Top")),
+                    text_toned("/ 1", TextRole::Body, UiColorType::TextSecondary),
+                    Short(false),
+                    TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                    Node {
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                ));
+            }
             row.spawn(Node {
                 flex_grow: 1.0,
                 min_width: px(0),
@@ -929,8 +999,15 @@ pub fn amount_row(spec: AmountSpec) -> impl Bundle {
             row.spawn((
                 AmountMax,
                 Name::new(format!("{name}Max")),
-                button(ButtonSpec::control("Max").ghost()),
+                button(ButtonSpec::row("Max")),
             ));
+            if let Some(verb) = confirm {
+                row.spawn((
+                    AmountConfirm,
+                    Name::new(format!("{name}Confirm")),
+                    button(verb),
+                ));
+            }
         })),
     )
 }
@@ -966,8 +1043,12 @@ pub(super) fn sync_amount_rows(
         (Entity, &mut TextFieldValue, Has<TextFieldFocused>),
         (With<AmountField>, Without<AmountSlider>),
     >,
-    q_slider: Query<(Entity, Ref<SliderValue>, &SliderRange), With<AmountSlider>>,
-    mut q_top: Query<&mut Text, With<AmountTop>>,
+    q_slider: Query<
+        (Entity, Ref<SliderValue>, &SliderRange, Has<InteractionDisabled>),
+        With<AmountSlider>,
+    >,
+    mut q_top: Query<(&mut Text, &mut Short), With<AmountTop>>,
+    q_max: Query<Has<InteractionDisabled>, With<AmountMax>>,
 ) {
     if q_rows.is_empty() {
         return;
@@ -985,7 +1066,7 @@ pub(super) fn sync_amount_rows(
             moved.push((field, typed, true));
         }
     }
-    for (slider, value, _) in &q_slider {
+    for (slider, value, _, _) in &q_slider {
         if value.is_changed() && !value.is_added() {
             moved.push((slider, value.0.round().max(0.0) as u32, false));
         }
@@ -1031,9 +1112,25 @@ pub(super) fn sync_amount_rows(
                     field.0 = text;
                 }
             }
-            if let Ok((_, value, range)) = q_slider.get(part) {
-                // Both are immutable components: a write is an insert.
-                let wanted = SliderRange::new(amount.min as f32, amount.max.max(amount.min) as f32);
+            if let Ok((_, value, range, disabled)) = q_slider.get(part) {
+                // Both are immutable components: a write is an insert. A
+                // short row holds its meter empty and still: the value sits
+                // at the bottom of a one-step range.
+                let top = if amount.is_short() {
+                    amount.min + 1
+                } else {
+                    amount.max.max(amount.min)
+                };
+                let wanted = SliderRange::new(amount.min as f32, top as f32);
+                match (amount.is_short(), disabled) {
+                    (true, false) => {
+                        commands.entity(part).try_insert(InteractionDisabled);
+                    }
+                    (false, true) => {
+                        commands.entity(part).try_remove::<InteractionDisabled>();
+                    }
+                    _ => {}
+                }
                 if *range != wanted {
                     commands.entity(part).try_insert(wanted);
                 }
@@ -1043,10 +1140,24 @@ pub(super) fn sync_amount_rows(
                         .try_insert(SliderValue(amount.value as f32));
                 }
             }
-            if let Ok(mut top) = q_top.get_mut(part) {
+            if let Ok((mut top, mut short)) = q_top.get_mut(part) {
                 let text = format!("/ {}", amount.max);
                 if top.0 != text {
                     top.0 = text;
+                }
+                if short.0 != amount.is_short() {
+                    short.0 = amount.is_short();
+                }
+            }
+            if let Ok(disabled) = q_max.get(part) {
+                match (amount.is_short(), disabled) {
+                    (true, false) => {
+                        commands.entity(part).try_insert(InteractionDisabled);
+                    }
+                    (false, true) => {
+                        commands.entity(part).try_remove::<InteractionDisabled>();
+                    }
+                    _ => {}
                 }
             }
         }

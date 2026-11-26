@@ -401,7 +401,8 @@ fn an_overflowing_row_name_ends_in_an_ellipsis_and_shows_whole_once_its_cell_wid
             settle(app);
         };
 
-        set_content_width(&mut rig.app, 616.0);
+        // The detail panel and a row too narrow for the whole name.
+        set_content_width(&mut rig.app, metrics::SIDE_PANEL_W + 316.0);
         let (shown, shown_px, cell_px) = row_name(rig.app.world_mut());
         assert!(
             shown.len() > "...".len()
@@ -3044,7 +3045,10 @@ fn a_market_trader_prices_its_rows_against_the_reference_and_sells_the_whole_sta
 #[test]
 fn the_inventory_draft_lays_out_on_the_kit() {
     use nova_ui::{
-        prelude::{metrics::CONTROL_H, AmountMax, AmountTop},
+        prelude::{
+            metrics::{CONTROL_H, ROW_H},
+            AmountMax, AmountTop,
+        },
         theme::{
             base::base_ui_themes, GameUiThemes, SelectedUiTheme, HARDWARE_THEME_ID,
             PHOSPHOR_THEME_ID,
@@ -3113,17 +3117,18 @@ fn the_inventory_draft_lays_out_on_the_kit() {
             );
         }
 
-        let buttons: Vec<(Entity, Option<String>)> = world
-            .query_filtered::<(Entity, Option<&Name>), With<ThemedButton>>()
+        let buttons: Vec<(Entity, Option<String>, bool)> = world
+            .query_filtered::<(Entity, Option<&Name>, Has<AmountMax>), With<ThemedButton>>()
             .iter(world)
-            .map(|(entity, name)| (entity, name.map(|name| name.to_string())))
+            .map(|(entity, name, max)| (entity, name.map(|name| name.to_string()), max))
             .collect();
         let mut shown = Vec::new();
-        for (button, name) in buttons {
+        for (button, name, max) in buttons {
             let height = size(world, button).y;
             if height > 0.0 {
                 assert!(
-                    (height - CONTROL_H).abs() <= 0.5,
+                    // An amount row's Max is a row-size verb.
+                    (height - if max { ROW_H } else { CONTROL_H }).abs() <= 0.5,
                     "{theme}: verb {name:?} is {height} px high"
                 );
                 shown.extend(name);

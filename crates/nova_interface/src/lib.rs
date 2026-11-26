@@ -101,7 +101,7 @@ use crate::{
     map::MapPaneSystems,
     pane::{
         add_interface_clock_hold, fit_card_head, fit_pane_footer, next_interface_pane,
-        paint_head_rules, play_interface_toggle, rebuild_interface_body, refresh_card_head_keys,
+        play_interface_toggle, rebuild_interface_body, refresh_card_head_keys,
         refresh_pane_input_hints, show_pane_balance, show_pane_clock, show_pane_input_hints,
         show_pane_mode_tags, spawn_interface_root, sync_nova_os_contexts, toggle_interface,
         BalanceCountUp, InterfacePaneType,
@@ -194,7 +194,6 @@ impl Plugin for InterfacePlugin {
                 next_interface_pane.run_if(in_input_mode(InputMode::Normal)),
                 spawn_interface_root,
                 rebuild_interface_body,
-                paint_head_rules,
                 fit_pane_footer,
                 fit_card_head,
                 refresh_card_head_keys,

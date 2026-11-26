@@ -30,6 +30,7 @@
             danger_face: "#6b2a26",
             danger_face_dark: "#3a1512",
             info: "#36a3ff",
+            nav: "#4de6ff",
             control_off: "#0d6e35",
             highlight: "#ffffff",
             shadow: "#000000",
@@ -506,7 +507,7 @@
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.14,
+                        alpha: 0.07,
                     ),
                 ),
                 hovered: (
@@ -516,7 +517,7 @@
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.2,
+                        alpha: 0.07,
                     ),
                 ),
                 selected: (
@@ -634,8 +635,8 @@
                 radius: None,
                 off: (
                     fill: Solid((
-                        value: Literal("#000000"),
-                        alpha: 0.0,
+                        value: Variable(text),
+                        alpha: 0.035,
                     )),
                     border: (
                         value: Variable(text),
@@ -770,6 +771,7 @@
             danger_face: "#6b2a26",
             danger_face_dark: "#3a1512",
             info: "#36a3ff",
+            nav: "#4de6ff",
             control_off: "#55636c",
             highlight: "#ffffff",
             shadow: "#000000",

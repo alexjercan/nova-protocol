@@ -564,9 +564,7 @@ fn draft_row(block: &mut ChildSpawnerCommands, max: u32) {
     block
         .spawn((
             MarketDraftAmount,
-            amount_row(AmountSpec {
-                name: "Gallery Draft",
-            }),
+            amount_row(AmountSpec::new("Gallery Draft")),
         ))
         .insert(Amount {
             value: 1.min(max),

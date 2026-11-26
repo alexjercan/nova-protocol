@@ -100,7 +100,7 @@ impl InterfaceIcons {
     }
 
     /// The mask of an item category.
-    pub(crate) fn category(&self, category: ItemCategoryType) -> Handle<Image> {
+    pub fn category(&self, category: ItemCategoryType) -> Handle<Image> {
         self.categories[category as usize].clone()
     }
 

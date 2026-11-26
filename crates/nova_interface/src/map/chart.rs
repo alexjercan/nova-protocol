@@ -952,7 +952,7 @@ fn chart_block_head(parent: &mut ChildSpawnerCommands, title: &str, aside: &str)
 /// block header, so every heading on the panel reads one style.
 fn block_heading(parent: &mut ChildSpawnerCommands, value: &str) {
     parent.spawn(divider());
-    parent.spawn(block_header(value));
+    parent.spawn(block_header(value, ""));
 }
 
 /// A `label  value` line of a chart panel block.
@@ -1625,7 +1625,7 @@ pub(crate) fn update_map_chart_log(
             .entity(log)
             .despawn_related::<Children>()
             .with_children(|log| {
-                log.spawn(block_header("Discovery log"));
+                log.spawn(block_header("Discovery log", ""));
                 if entries.is_empty() {
                     block_note(log, "Empty");
                 }

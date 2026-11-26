@@ -592,7 +592,7 @@ fn the_two_shipped_looks_do_not_share_one_semantic_palette() {
     let hardware = resolve_theme(HARDWARE_THEME_ID, &themes).expect("hardware resolves");
 
     // The amber family is the selection in both, red is danger in both, blue is
-    // comms in both, and a lamp that is on is green in both. Those are the
+    // comms in both, cyan is what the player owns in both, and a lamp that is on is green in both. Those are the
     // meaning, not the look.
     let shared = [
         UiColorType::Accent,
@@ -600,6 +600,7 @@ fn the_two_shipped_looks_do_not_share_one_semantic_palette() {
         UiColorType::AccentDark,
         UiColorType::Danger,
         UiColorType::Info,
+        UiColorType::Nav,
         UiColorType::Nominal,
     ];
     for color in shared {

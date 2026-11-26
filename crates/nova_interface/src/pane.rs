@@ -25,7 +25,7 @@ use nova_gameplay::{
     prelude::{
         cr_digits, play_menu_select, play_time_text, Chart, Clocks, DerelictShipMarker,
         FreezeOwner, GameItems, ItemDesignId, PlayerSpaceshipMarker, ShipCredits,
-        SpaceshipRootMarker, StationMarker, StationServiceType, StationServices, WorldClock,
+        SpaceshipRootMarker, StationMarker, WorldClock,
     },
     GameStates, PauseStates,
 };
@@ -36,8 +36,7 @@ use nova_ship::prelude::{DockedShip, DockingConnection, GalleryState, HeldPart};
 use nova_sound::prelude::{PlaySound, SoundBank, SoundCategoryType, UiSfx};
 use nova_ui::{
     prelude::*,
-    theme::{ActiveUiTheme, UiColorType, BORDER_W},
-    widget::PanelHeadRule,
+    theme::{UiColorType, BORDER_W},
 };
 
 use crate::{
@@ -109,15 +108,6 @@ impl InterfacePaneType {
             Self::Jobs => Self::Management,
             Self::Management => Self::Map,
         }
-    }
-
-    /// The pane's title and button label.
-    fn label(self) -> &'static str {
-        Self::ALL
-            .iter()
-            .find(|(pane, _)| *pane == self)
-            .map(|(_, label)| *label)
-            .expect("InterfacePaneType::ALL lists every pane")
     }
 }
 
@@ -334,12 +324,12 @@ mod tests;
 /// Widest the interface grows, in logical px.
 const INTERFACE_MAX_PX: f32 = 1520.0;
 
-/// The card's title row: the pane title, the pane tabs, the rule, the mode
+/// The interface's top row, over the card: the pane tabs, a rule, the mode
 /// tags, the player balance, the gain it counts up to, the play clock, the
-/// next-pane hint and Close. Everything right of the mode tags sits in a fixed
-/// slot, so the tabs never move; a narrow card takes its room from the rule,
-/// then from the mode tags. The rule runs from the tabs to the balance figure
-/// and breaks only for the mode tags ([`head_rule`]).
+/// next-pane hint and Close. The tabs stand at the left end, so they never
+/// move; the gain, the clock and Close sit in fixed slots, so a gain that
+/// comes and goes moves nothing. A narrow row takes its room from the rule,
+/// then from the mode tags.
 #[derive(Component)]
 pub(crate) struct InterfacePaneHead;
 
@@ -372,13 +362,12 @@ pub(crate) struct InterfaceNextKey;
 /// the word, a key chip of a short key name and the button's padding.
 const CLOSE_SLOT_PX: f32 = 120.0;
 
-/// Width of the pane title's slot in the title row, in logical px: room for
-/// `MANAGEMENT`, the longest pane title, so the tabs keep their x on a switch.
-const TITLE_SLOT_PX: f32 = 92.0;
+/// The space between the top row's groups: the mode tags, the balance, the
+/// next-pane hint and Close.
+const HEAD_GROUP_GAP: f32 = 12.0;
 
-/// Width of the balance slot in the title row, in logical px: the credit mask
-/// and eleven digits with their separators.
-const BALANCE_SLOT_PX: f32 = 120.0;
+/// The space between the rule and what stands beside it.
+const HEAD_RULE_MARGIN: f32 = 8.0;
 
 /// Width of the gain slot in the title row, in logical px: `+999,999` in the
 /// UI font. A wider gain overhangs the slot's right side, toward the clock;
@@ -409,91 +398,42 @@ fn fixed_slot_leading(width: f32) -> Node {
     }
 }
 
-/// One segment of the title row's rule, painted by [`paint_head_rules`]. The
-/// kit head paints a rule only as its direct child; the title row needs one
-/// inside the balance slot as well, so both segments are the pane's.
-#[derive(Component)]
-pub(crate) struct InterfaceHeadRule;
-
-/// A rule segment of the title row: it takes the room its row has left.
+/// The top row's rule: it takes the room the row has left, between the tabs
+/// and the mode tags, in the head rule tone.
 fn head_rule() -> impl Bundle {
     (
-        InterfaceHeadRule,
         Node {
             flex_grow: 1.0,
             min_width: px(0),
             height: px(BORDER_W),
+            margin: UiRect::horizontal(px(HEAD_RULE_MARGIN)),
             ..default()
         },
         BackgroundColor(Color::NONE),
+        ThemedFill::alpha(UiColorType::TextMuted, 0.6),
         Pickable::IGNORE,
     )
 }
 
-/// Paint the title row's rule segments in the head rule colour of the theme,
-/// on a new segment and on a theme change.
-pub(crate) fn paint_head_rules(
-    theme: Res<ActiveUiTheme>,
-    q_new: Query<(), Added<InterfaceHeadRule>>,
-    mut q_rule: Query<&mut BackgroundColor, With<InterfaceHeadRule>>,
-) {
-    if !theme.is_changed() && q_new.is_empty() {
-        return;
-    }
-    let rule = theme.panel_head().rule;
-    for mut fill in &mut q_rule {
-        if fill.0 != rule {
-            fill.0 = rule;
-        }
-    }
-}
-
-/// The part of the title row that gives way: the rule, the mode tags and the
-/// balance slot. It has no gap of its own, so with no tag shown the rule runs
-/// unbroken into the balance slot; the tag slot pads itself while it holds a
-/// tag ([`show_pane_mode_tags`]).
-fn head_status_node() -> Node {
+/// A [`HEAD_GROUP_GAP`] spacer between two groups of the top row.
+fn head_gap() -> Node {
     Node {
-        flex_grow: 1.0,
-        flex_basis: px(0),
-        min_width: px(BALANCE_SLOT_PX),
-        align_items: AlignItems::Center,
+        width: px(HEAD_GROUP_GAP),
+        flex_shrink: 0.0,
         ..default()
     }
 }
 
-/// The title row's mode tags: the docked station's name and the services it
-/// offers, or nothing in flight. Holds the words it shows, so the tags respawn
-/// only when they change.
+/// The top row's mode tags: `Docked` and the docked station's name, or
+/// nothing in flight. Holds the station name it shows, so the tags respawn
+/// only when it changes.
 #[derive(Component, Default)]
-pub(crate) struct InterfaceModeTags(Vec<String>);
+pub(crate) struct InterfaceModeTags(Option<String>);
 
 /// The `Name` of the title row's mode tag slot, for tests and captures.
 pub const INTERFACE_MODE_TAGS: &str = "InterfaceModeTags";
 
-/// The services a mode tag names, in tag order, and the word each shows.
-/// Rebuild is a refit service to the player, so both read `REFIT`.
-const MODE_TAG_SERVICES: [(StationServiceType, &str); 5] = [
-    (StationServiceType::Refit, "REFIT"),
-    (StationServiceType::Rebuild, "REFIT"),
-    (StationServiceType::Craft, "CRAFT"),
-    (StationServiceType::Trade, "TRADE"),
-    (StationServiceType::Jobs, "JOBS"),
-];
-
-/// The words of the mode tags for a station named `name` that offers
-/// `services`: its name, then one word per service the head names, once each.
-pub(crate) fn mode_tag_words(name: &str, services: &StationServices) -> Vec<String> {
-    let mut words = vec![name.to_uppercase()];
-    for (service, word) in MODE_TAG_SERVICES {
-        if services.offers(service) && !words.iter().any(|shown| shown == word) {
-            words.push(word.to_string());
-        }
-    }
-    words
-}
-
-/// Write the docked station's name and services into the title row's mode
+/// Write `Docked` and the docked station's name into the top row's mode
 /// tags, and clear them while the player ship is not docked at a living
 /// station. Runs with the pane shut too, as [`show_pane_clock`] does.
 pub(crate) fn show_pane_mode_tags(
@@ -503,49 +443,33 @@ pub(crate) fn show_pane_mode_tags(
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
     q_connection: Query<&DockingConnection>,
-    q_station: Query<
-        (Option<&Name>, Option<&StationServices>),
-        (With<StationMarker>, Without<DerelictShipMarker>),
-    >,
-    mut q_tags: Query<(Entity, &mut InterfaceModeTags, &mut Node)>,
+    q_station: Query<Option<&Name>, (With<StationMarker>, Without<DerelictShipMarker>)>,
+    mut q_tags: Query<(Entity, &mut InterfaceModeTags)>,
 ) {
-    let Ok((slot, mut shown, mut node)) = q_tags.single_mut() else {
+    let Ok((slot, mut shown)) = q_tags.single_mut() else {
         return;
     };
-    let words = q_player
-        .single()
-        .ok()
-        .and_then(|(player, docked)| {
-            let connection = q_connection.get(docked.connection).ok()?;
-            let station = if connection.first_ship == player {
-                connection.second_ship
-            } else {
-                connection.first_ship
-            };
-            let (name, services) = q_station.get(station).ok()?;
-            Some(mode_tag_words(
-                name.map_or("Station", Name::as_str),
-                services.unwrap_or(&StationServices::default()),
-            ))
-        })
-        .unwrap_or_default();
-    if shown.0 == words {
+    let station = q_player.single().ok().and_then(|(player, docked)| {
+        let connection = q_connection.get(docked.connection).ok()?;
+        let station = if connection.first_ship == player {
+            connection.second_ship
+        } else {
+            connection.first_ship
+        };
+        let name = q_station.get(station).ok()?;
+        Some(name.map_or("Station", Name::as_str).to_string())
+    });
+    if shown.0 == station {
         return;
     }
     commands.entity(slot).despawn_children();
-    commands.entity(slot).with_children(|slot| {
-        for word in &words {
-            slot.spawn(panel_head_tag(word));
-        }
-    });
-    // The tags stand one gap off the rule on each side. An empty slot takes
-    // no room, so the rule is not broken where no tag stands.
-    node.padding = if words.is_empty() {
-        UiRect::ZERO
-    } else {
-        UiRect::horizontal(px(metrics::GAP))
-    };
-    shown.0 = words;
+    if let Some(name) = &station {
+        commands.entity(slot).with_children(|slot| {
+            slot.spawn(tag("Docked", UiColorType::TextSecondary));
+            slot.spawn(tag(name, UiColorType::Text));
+        });
+    }
+    shown.0 = station;
 }
 
 /// Close the interface from its Close button, by the path the toggle key
@@ -639,42 +563,25 @@ pub(crate) fn refresh_card_head_keys(
     }
 }
 
-/// UI width ([`ui_width`]), in logical px, under which the title row drops
-/// the pane title: the selected tab names the pane, and the five tabs, the
-/// docked station's tags and Close need the room.
-const HEAD_TITLE_SPLIT_PX: f32 = 1100.0;
-
-/// Hide the next-pane hint when the card is narrower than
-/// [`PANE_FOOTER_SPLIT_PX`] logical px, and the pane title when it is
-/// narrower than [`HEAD_TITLE_SPLIT_PX`], so the tabs, the tags and the
-/// Close button keep their room.
+/// Hide the next-pane hint when the UI is narrower than
+/// [`PANE_FOOTER_SPLIT_PX`] logical px, so the tabs, the tags and the Close
+/// button keep their room.
 pub(crate) fn fit_card_head(
     q_window: Query<&Window, With<PrimaryWindow>>,
     scale: Res<UiScale>,
     mut q_hint: Query<&mut Node, With<InterfaceNextHint>>,
-    q_head: Query<(), With<InterfacePaneHead>>,
-    mut q_title: Query<(&ChildOf, &mut Node), (With<PanelHeadTitle>, Without<InterfaceNextHint>)>,
 ) {
     let Ok(window) = q_window.single() else {
         return;
     };
     let width = ui_width(window, &scale);
-    let shown = |split: f32| {
-        if width < split {
-            Display::None
-        } else {
-            Display::Flex
-        }
+    let display = if width < PANE_FOOTER_SPLIT_PX {
+        Display::None
+    } else {
+        Display::Flex
     };
-    let display = shown(PANE_FOOTER_SPLIT_PX);
     for mut node in &mut q_hint {
         if node.display != display {
-            node.display = display;
-        }
-    }
-    let display = shown(HEAD_TITLE_SPLIT_PX);
-    for (parent, mut node) in &mut q_title {
-        if q_head.contains(parent.parent()) && node.display != display {
             node.display = display;
         }
     }
@@ -971,8 +878,8 @@ pub(crate) fn show_pane_balance(
 /// Build the card on a fresh root, and on a pane change replace only the
 /// body's children.
 ///
-/// The card, its title row and the pane tabs are spawned once per root. A
-/// switch rewrites the title text and moves [`Selected`] to the shown pane's
+/// The top row, its pane tabs and the card are spawned once per root. A
+/// switch moves [`Selected`] to the shown pane's
 /// tab in place, writing only a difference: a tab click has already moved it
 /// through `button_on_setting`, a keyboard or pad switch has not.
 pub(crate) fn rebuild_interface_body(
@@ -981,8 +888,6 @@ pub(crate) fn rebuild_interface_body(
     icons: Res<InterfaceIcons>,
     q_root: Query<(Entity, Ref<InterfaceRootMarker>)>,
     q_body: Query<Entity, With<InterfacePaneBody>>,
-    q_head: Query<&Children, With<InterfacePaneHead>>,
-    mut q_title: Query<&mut Text, With<PanelHeadTitle>>,
     q_tab: Query<(Entity, &ButtonValue<InterfacePaneType>, Has<Selected>)>,
 ) {
     let Ok((root, marker)) = q_root.single() else {
@@ -1004,17 +909,6 @@ pub(crate) fn rebuild_interface_body(
         .entity(body)
         .with_children(|body| pane_body(body, pane, &icons));
 
-    let title = pane.label().to_uppercase();
-    for child in q_head
-        .single()
-        .expect("an interface root that is not new has its title row")
-    {
-        if let Ok(mut text) = q_title.get_mut(*child) {
-            if text.0 != title {
-                text.0.clone_from(&title);
-            }
-        }
-    }
     for (tab, value, selected) in &q_tab {
         match (value.0 == pane, selected) {
             (true, false) => {
@@ -1028,8 +922,8 @@ pub(crate) fn rebuild_interface_body(
     }
 }
 
-/// The card under `root`: the title row with the pane tabs, and the body of
-/// `pane`.
+/// The top row and the card under `root`: the row with the pane tabs, and
+/// the card with the body of `pane`.
 fn spawn_interface_card(
     commands: &mut Commands,
     root: Entity,
@@ -1037,6 +931,21 @@ fn spawn_interface_card(
     icons: &InterfaceIcons,
 ) {
     commands.entity(root).with_children(|root| {
+        root.spawn((
+            InterfacePaneHead,
+            Name::new("InterfacePaneHead"),
+            Node {
+                width: percent(100),
+                max_width: px(INTERFACE_MAX_PX),
+                height: px(metrics::CONTROL_H),
+                flex_shrink: 0.0,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: px(metrics::GAP_S),
+                ..default()
+            },
+        ))
+        .with_children(|head| spawn_head_row(head, pane, icons));
         root.spawn((
             Node {
                 flex_grow: 1.0,
@@ -1048,123 +957,6 @@ fn spawn_interface_card(
             panel(),
         ))
         .with_children(|card| {
-            let mut tabs = Entity::PLACEHOLDER;
-            card.spawn((
-                InterfacePaneHead,
-                panel_head_fixed(pane.label(), TITLE_SLOT_PX, PanelHeadType::Band, &[]),
-            ))
-            .with_children(|head| {
-                tabs = head
-                    .spawn(segmented_container())
-                    .with_children(|seg| {
-                        for (value, label) in InterfacePaneType::ALL {
-                            let mut option = seg.spawn((
-                                segmented_option_fit(label),
-                                ButtonValue(value),
-                                ButtonCueType::Owned,
-                                Name::new(format!("InterfaceTab{label}")),
-                            ));
-                            option.observe(on_interface_tab_click);
-                            if value == pane {
-                                option.insert(Selected);
-                            }
-                        }
-                    })
-                    .id();
-                head.spawn((Name::new("InterfaceHeadStatus"), head_status_node()))
-                    .with_children(|status| {
-                        status.spawn(head_rule());
-                        // The one slot that gives way after the rule: it
-                        // shrinks to zero, and a tag that does not fit wraps
-                        // to a second line its one-tag height clips, so the
-                        // last services drop first.
-                        status.spawn((
-                            InterfaceModeTags::default(),
-                            Name::new(INTERFACE_MODE_TAGS),
-                            Node {
-                                height: px(metrics::TAG_H),
-                                min_width: px(0),
-                                flex_shrink: 1.0,
-                                flex_wrap: FlexWrap::Wrap,
-                                justify_content: JustifyContent::FlexEnd,
-                                align_content: AlignContent::FlexStart,
-                                align_items: AlignItems::Center,
-                                column_gap: px(metrics::GAP_S),
-                                row_gap: px(metrics::GAP_S),
-                                overflow: Overflow::clip(),
-                                ..default()
-                            },
-                        ));
-                        // Fixed slots from here to the end: a growing balance
-                        // or a key name never moves what stands left of it.
-                        // The rule fills what the figure leaves of its slot.
-                        status
-                            .spawn(Node {
-                                column_gap: px(metrics::GAP),
-                                ..fixed_slot(BALANCE_SLOT_PX)
-                            })
-                            .with_children(|slot| {
-                                slot.spawn(head_rule());
-                                spawn_credit_figure(
-                                    slot,
-                                    icons,
-                                    0,
-                                    TextRole::Value,
-                                    UiColorType::Text,
-                                    (InterfacePaneBalance, Name::new(INTERFACE_PANE_BALANCE)),
-                                );
-                            });
-                    });
-                head.spawn(fixed_slot_leading(GAIN_SLOT_PX))
-                    .with_children(|slot| {
-                        slot.spawn((
-                            InterfacePaneGain,
-                            Name::new(INTERFACE_PANE_GAIN),
-                            text_toned("", TextRole::Value, UiColorType::Nominal),
-                            TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                            Pickable::IGNORE,
-                        ));
-                    });
-                head.spawn(fixed_slot(CLOCK_SLOT_PX)).with_children(|slot| {
-                    slot.spawn((
-                        InterfacePaneClock,
-                        Name::new(INTERFACE_PANE_CLOCK),
-                        text("", TextRole::Label),
-                        TextLayout::new(Justify::Right, LineBreak::NoWrap),
-                    ));
-                });
-                head.spawn((
-                    InterfaceNextHint,
-                    Name::new("InterfaceNextHint"),
-                    Node {
-                        align_items: AlignItems::Center,
-                        column_gap: px(metrics::GAP_S),
-                        flex_shrink: 0.0,
-                        ..default()
-                    },
-                ))
-                .with_children(|hint| {
-                    hint.spawn((InterfaceNextKey, key_chip("")));
-                    hint.spawn((
-                        text("Next", TextRole::Label),
-                        TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                    ));
-                });
-                head.spawn((Name::new("InterfaceCloseSlot"), fixed_slot(CLOSE_SLOT_PX)))
-                    .with_children(|slot| {
-                        slot.spawn((
-                            InterfaceCloseButton,
-                            Name::new("InterfaceClose"),
-                            button(ButtonSpec::control("Close").ghost().key("")),
-                            // Closing plays the interface toggle's blip.
-                            ButtonCueType::Owned,
-                        ))
-                        .observe(on_interface_close_click);
-                    });
-            })
-            // The tabs stand right of the title, left-anchored.
-            .insert_children(1, &[tabs])
-            .queue(drop_kit_head_rule);
             card.spawn((
                 InterfacePaneBody,
                 Node {
@@ -1181,22 +973,111 @@ fn spawn_interface_card(
     });
 }
 
-/// Take the kit head's own rule out of the title row. It fills the row as one
-/// segment and the kit paints it only as the head's direct child; the title
-/// row draws its rule as [`head_rule`] segments, one of them in the balance
-/// slot.
-fn drop_kit_head_rule(mut head: EntityWorldMut) {
-    let children: Vec<Entity> = head
-        .get::<Children>()
-        .map(|children| children.iter().collect())
-        .unwrap_or_default();
-    head.world_scope(|world| {
-        for child in children {
-            if world.get::<PanelHeadRule>(child).is_some() {
-                world.despawn(child);
+/// The top row's parts, left to right: the pane tabs, the rule, the mode
+/// tags, the balance, the gain and clock slots, the next-pane hint and
+/// Close.
+fn spawn_head_row(
+    head: &mut ChildSpawnerCommands,
+    pane: InterfacePaneType,
+    icons: &InterfaceIcons,
+) {
+    head.spawn(tab_strip()).with_children(|strip| {
+        for (value, label) in InterfacePaneType::ALL {
+            let mut option = strip.spawn((
+                tab(label, false),
+                ButtonValue(value),
+                ButtonCueType::Owned,
+                Name::new(format!("InterfaceTab{label}")),
+            ));
+            option.observe(on_interface_tab_click);
+            if value == pane {
+                option.insert(Selected);
             }
         }
     });
+    head.spawn(head_rule());
+    // The one part that gives way after the rule: it shrinks to zero, and a
+    // tag that does not fit wraps to a second line its one-tag height clips.
+    head.spawn((
+        InterfaceModeTags::default(),
+        Name::new(INTERFACE_MODE_TAGS),
+        Node {
+            height: px(metrics::TAG_H),
+            min_width: px(0),
+            flex_shrink: 1.0,
+            flex_wrap: FlexWrap::Wrap,
+            justify_content: JustifyContent::FlexEnd,
+            align_content: AlignContent::FlexStart,
+            align_items: AlignItems::Center,
+            column_gap: px(metrics::GAP_S),
+            row_gap: px(metrics::GAP_S),
+            overflow: Overflow::clip(),
+            ..default()
+        },
+    ));
+    head.spawn(head_gap());
+    head.spawn(Node {
+        flex_shrink: 0.0,
+        align_items: AlignItems::Center,
+        ..default()
+    })
+    .with_children(|slot| {
+        spawn_credit_figure(
+            slot,
+            icons,
+            0,
+            TextRole::Value,
+            UiColorType::Text,
+            (InterfacePaneBalance, Name::new(INTERFACE_PANE_BALANCE)),
+        );
+    });
+    head.spawn(fixed_slot_leading(GAIN_SLOT_PX))
+        .with_children(|slot| {
+            slot.spawn((
+                InterfacePaneGain,
+                Name::new(INTERFACE_PANE_GAIN),
+                text_toned("", TextRole::Value, UiColorType::Nominal),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                Pickable::IGNORE,
+            ));
+        });
+    head.spawn(fixed_slot(CLOCK_SLOT_PX)).with_children(|slot| {
+        slot.spawn((
+            InterfacePaneClock,
+            Name::new(INTERFACE_PANE_CLOCK),
+            text("", TextRole::Label),
+            TextLayout::new(Justify::Right, LineBreak::NoWrap),
+        ));
+    });
+    head.spawn((
+        InterfaceNextHint,
+        Name::new("InterfaceNextHint"),
+        Node {
+            align_items: AlignItems::Center,
+            column_gap: px(metrics::GAP_S),
+            margin: UiRect::left(px(HEAD_GROUP_GAP)),
+            flex_shrink: 0.0,
+            ..default()
+        },
+    ))
+    .with_children(|hint| {
+        hint.spawn((InterfaceNextKey, key_chip("")));
+        hint.spawn((
+            text("Next", TextRole::Label),
+            TextLayout::new(Justify::Left, LineBreak::NoWrap),
+        ));
+    });
+    head.spawn((Name::new("InterfaceCloseSlot"), fixed_slot(CLOSE_SLOT_PX)))
+        .with_children(|slot| {
+            slot.spawn((
+                InterfaceCloseButton,
+                Name::new("InterfaceClose"),
+                button(ButtonSpec::control("Close").key("")),
+                // Closing plays the interface toggle's blip.
+                ButtonCueType::Owned,
+            ))
+            .observe(on_interface_close_click);
+        });
 }
 
 /// The frame every card of a pane wears: the kit [`card`]'s padding, border

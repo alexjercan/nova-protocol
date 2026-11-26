@@ -15,20 +15,29 @@ use crate::theme::{ActiveUiTheme, RowState, UiMetric, BORDER_W};
 #[derive(Component)]
 pub struct ListRow;
 
-/// A list row container (spawn an icon / text / trailing widget into it).
+/// The vertical padding of a [`list_row`]: a one-line row stands
+/// [`LIST_ROW_H`](crate::widget::metrics::LIST_ROW_H) high with it.
+const LIST_ROW_PAD_Y: f32 = 5.0;
+
+/// A list row container (spawn an icon / text / trailing widget into it):
+/// [`LIST_ROW_H`](crate::widget::metrics::LIST_ROW_H) high at least, cells
+/// [`GAP`](crate::widget::metrics::GAP) apart. A two-line row is a column
+/// child of two lines.
 ///
 /// Spawns UNSELECTED and unpainted. Selection is the `Selected` component,
 /// which the caller inserts and removes as its own state moves; the reconciler
 /// and the observers both read it, so it is never a colour baked in at spawn.
 pub fn list_row() -> impl Bundle {
+    use crate::widget::metrics::{GAP, LIST_ROW_H, PAD_X};
     (
         ListRow,
         Node {
             width: percent(100),
+            min_height: px(LIST_ROW_H),
             flex_direction: FlexDirection::Row,
             align_items: AlignItems::Center,
-            column_gap: px(crate::widget::metrics::GAP_L),
-            padding: UiRect::axes(px(13), px(10)),
+            column_gap: px(GAP),
+            padding: UiRect::axes(px(PAD_X), px(LIST_ROW_PAD_Y)),
             border: UiRect::all(px(BORDER_W)),
             ..default()
         },
@@ -69,7 +78,8 @@ pub fn tool_list_row() -> impl Bundle {
     )
 }
 
-/// A row's `(background, border)` in the active theme - the accessor for a
+/// A row's `(background, border)` in the active theme. An unselected row
+/// draws `border` as its bottom rule only. - the accessor for a
 /// caller that paints its OWN row entity (the editor's stage highlight, its
 /// rail and its menus, which light rows from state the widget layer cannot
 /// see). A row that is a plain [`list_row`] needs none of this: the reconciler
@@ -88,7 +98,16 @@ fn paint_list_row(
 ) {
     let paint = theme.list_row(state);
     *bg = paint.fill.base.into();
-    border.set_all(paint.border);
+    // A selected row is framed; any other row draws only the rule under it,
+    // so a list reads as lines and the pick as the one box.
+    if state == RowState::Selected {
+        border.set_all(paint.border);
+    } else {
+        *border = BorderColor {
+            bottom: paint.border,
+            ..BorderColor::all(Color::NONE)
+        };
+    }
     node.border_radius = BorderRadius::all(px(theme.metric(UiMetric::Radius)));
 }
 

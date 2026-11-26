@@ -21,7 +21,8 @@ use bevy::{
 
 use super::{
     layout::metrics::{
-        CONTROL_H, GAP_S, MENU_H, PAD_X, TAG_H, TEXT, TEXT_LABEL, TEXT_MENU, VERB_MIN_W,
+        CONTROL_H, GAP_S, MENU_H, PAD_X, ROW_H, TAG_H, TEXT, TEXT_LABEL, TEXT_MENU, VERB_MIN_W,
+        VERB_PAD_X,
     },
     Selected, UiText,
 };
@@ -261,6 +262,10 @@ pub(super) fn plain_button_on_interaction<P: EventPattern<Event: EntityEvent>>(
             With<Button>,
             Without<ThemedButton>,
             Without<super::IconButtonType>,
+            // A list or table row paints its own hover, the theme's row
+            // wash; a table head lights its label only.
+            Without<super::ListRow>,
+            Without<super::TableHeadCell>,
         ),
     >,
 ) {
@@ -400,13 +405,57 @@ pub fn button_on_setting<
     }
 }
 
+/// The sizes a [`ThemedButton`] comes in. Each fixes the height, the side
+/// padding and the narrowest width; the label never wraps.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ButtonSizeType {
+    /// A [`CONTROL_H`] verb: [`VERB_PAD_X`] sides, at least [`VERB_MIN_W`].
+    #[default]
+    Control,
+    /// A [`ROW_H`] verb that sits in a table row or beside an amount field:
+    /// [`PAD_X`] sides, as narrow as its label.
+    Row,
+    /// One [`ROW_H`] option of a segmented control: no border of its own, the
+    /// control's well draws the line.
+    Segment,
+    /// A [`MENU_H`] main-menu button. The main-menu screens only.
+    Menu,
+}
+
+impl ButtonSizeType {
+    /// The height and the label size.
+    fn height_and_font(self) -> (f32, f32) {
+        match self {
+            Self::Control => (CONTROL_H, TEXT),
+            Self::Row | Self::Segment => (ROW_H, TEXT),
+            Self::Menu => (MENU_H, TEXT_MENU),
+        }
+    }
+
+    /// The side padding and the narrowest width of a labelled button.
+    fn pad_and_min_width(self) -> (f32, f32) {
+        match self {
+            Self::Control | Self::Menu => (VERB_PAD_X, VERB_MIN_W),
+            Self::Row => (PAD_X, 0.0),
+            Self::Segment => (VERB_PAD_X, 0.0),
+        }
+    }
+
+    /// The border width: a segment draws none.
+    fn border(self) -> f32 {
+        match self {
+            Self::Segment => 0.0,
+            _ => BORDER_W,
+        }
+    }
+}
+
 /// The build recipe for a [`ThemedButton`]. Construct with
 /// [`ButtonSpec::control`] (every tool surface) or [`ButtonSpec::menu`] (the
 /// main-menu screens), then the chainable modifiers.
 ///
-/// There is no size knob: a button is [`CONTROL_H`] or [`MENU_H`] high, its
-/// label never wraps, and it is as wide as its label unless it asks to
-/// [`fill`](Self::fill) its row.
+/// The size is one of [`ButtonSizeType`]; a button is as wide as its label
+/// unless it asks to [`fill`](Self::fill) its row.
 #[derive(Clone)]
 pub struct ButtonSpec {
     /// The button label.
@@ -419,8 +468,8 @@ pub struct ButtonSpec {
     pub key: Option<String>,
     /// Fill the row instead of fitting the label.
     pub fill: bool,
-    /// The main-menu size.
-    pub menu: bool,
+    /// The height, padding and narrowest width.
+    pub size: ButtonSizeType,
     /// An icon before the label.
     pub icon: Option<Handle<Image>>,
     /// A [`CONTROL_H`] square around a one-glyph label.
@@ -428,8 +477,8 @@ pub struct ButtonSpec {
 }
 
 impl ButtonSpec {
-    /// A [`CONTROL_H`] button: [`TEXT`] label, [`PAD_X`] sides, no margin, as
-    /// wide as its label and at least [`VERB_MIN_W`].
+    /// A [`CONTROL_H`] button: [`TEXT`] label, [`VERB_PAD_X`] sides, no
+    /// margin, as wide as its label and at least [`VERB_MIN_W`].
     pub fn control(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
@@ -437,7 +486,7 @@ impl ButtonSpec {
             block: false,
             key: None,
             fill: false,
-            menu: false,
+            size: ButtonSizeType::Control,
             icon: None,
             square: false,
         }
@@ -455,7 +504,15 @@ impl ButtonSpec {
     /// A [`MENU_H`] main-menu button. The main-menu screens only.
     pub fn menu(text: impl Into<String>) -> Self {
         Self {
-            menu: true,
+            size: ButtonSizeType::Menu,
+            ..Self::control(text)
+        }
+    }
+
+    /// A [`ROW_H`] verb: Max beside an amount field, a verb in a table row.
+    pub fn row(text: impl Into<String>) -> Self {
+        Self {
+            size: ButtonSizeType::Row,
             ..Self::control(text)
         }
     }
@@ -463,6 +520,12 @@ impl ButtonSpec {
     /// Fill the row, e.g. an equal pair of verbs. The default fits the label.
     pub fn fill(mut self) -> Self {
         self.fill = true;
+        self
+    }
+
+    /// Another size than [`ButtonSizeType::Control`].
+    pub fn sized(mut self, size: ButtonSizeType) -> Self {
+        self.size = size;
         self
     }
 
@@ -507,6 +570,9 @@ impl ButtonSpec {
 /// The side of a button's icon, in logical px.
 const ICON_PX: f32 = 14.0;
 
+/// The gap between a button's icon, label and key chip.
+const LABEL_GAP: f32 = 6.0;
+
 /// Build the button bundle from a [`ButtonSpec`]. Spawns the label span, plus an
 /// optional icon, block cursor and key-chip, as children, UNPAINTED:
 /// [`reconcile_button_themes`] paints it on the frame it appears, which is the
@@ -522,15 +588,12 @@ pub fn button(spec: ButtonSpec) -> impl Bundle {
         block,
         key,
         fill,
-        menu,
+        size,
         icon,
         square,
     } = spec;
-    let (height, font_size) = if menu {
-        (MENU_H, TEXT_MENU)
-    } else {
-        (CONTROL_H, TEXT)
-    };
+    let (height, font_size) = size.height_and_font();
+    let (pad_x, min_w) = size.pad_and_min_width();
     let justify = if block {
         JustifyContent::FlexStart
     } else {
@@ -544,8 +607,8 @@ pub fn button(spec: ButtonSpec) -> impl Bundle {
     } else {
         (
             if fill { percent(100) } else { Val::Auto },
-            px(VERB_MIN_W),
-            UiRect::axes(px(PAD_X), px(0)),
+            px(min_w),
+            UiRect::axes(px(pad_x), px(0)),
         )
     };
 
@@ -561,10 +624,10 @@ pub fn button(spec: ButtonSpec) -> impl Bundle {
             // The border WIDTH is layout, so it is set here; its colour, the
             // fill and the radius are the theme's and land on the reconciler's
             // first pass.
-            border: UiRect::all(px(BORDER_W)),
+            border: UiRect::all(px(size.border())),
             justify_content: justify,
             align_items: AlignItems::Center,
-            column_gap: px(GAP_S),
+            column_gap: px(LABEL_GAP),
             // A fitted label never squeezes. Filled buttons sharing a row
             // shrink evenly from 100% each, so the row holds them.
             flex_shrink: if fill { 1.0 } else { 0.0 },

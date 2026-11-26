@@ -14,7 +14,7 @@ use bevy::{
     prelude::*,
     text::TextPlugin,
     ui::{ComputedNode, InteractionDisabled, UiGlobalTransform, UiPlugin},
-    ui_widgets::Activate,
+    ui_widgets::{Activate, SliderRange, SliderValue},
     window::{PrimaryWindow, WindowResolution},
 };
 
@@ -24,10 +24,12 @@ use crate::{
         PHOSPHOR_THEME_ID,
     },
     widget::{
-        amount_row, button, chip, fixtures::themed_app, metrics::CONTROL_H, tag, text_field,
-        verb_row, Amount, AmountChanged, AmountField, AmountMax, AmountSlider, AmountSpec,
-        AmountTop, ButtonSpec, GateTagOf, RowAlign, TextFieldSpec, TextFieldValue, Tooltip,
-        VerbGate,
+        amount_row, button, chip,
+        fixtures::themed_app,
+        metrics::{CONTROL_H, ROW_H},
+        tag, text_field, verb_row, Amount, AmountChanged, AmountField, AmountMax, AmountSlider,
+        AmountSpec, AmountTop, ButtonSpec, GateTagOf, RowAlign, Short, TextFieldSpec,
+        TextFieldValue, Tooltip, VerbGate,
     },
     NovaUiPlugin,
 };
@@ -158,7 +160,7 @@ fn spawn_fixture(app: &mut App) -> Fixture {
         .id();
     world.spawn((tag("REFIT", UiColorType::Nominal), ChildOf(root)));
     let amount = world
-        .spawn((amount_row(AmountSpec { name: "Fixture" }), ChildOf(root)))
+        .spawn((amount_row(AmountSpec::new("Fixture")), ChildOf(root)))
         .id();
     Fixture {
         controls: vec![
@@ -173,7 +175,8 @@ fn spawn_fixture(app: &mut App) -> Fixture {
     }
 }
 
-/// Every control the kit builds is one control high, and both shipped themes
+/// Every control the kit builds is one control high (an amount row's Max is
+/// one row-size verb high), and both shipped themes
 /// lay a block out to the same rects: a theme paints, it never moves a
 /// control.
 #[test]
@@ -193,11 +196,11 @@ fn every_control_is_one_control_high_in_every_theme() {
             );
             parts.push(((*what).to_string(), r));
         }
-        for name in ["FixtureField", "FixtureMax"] {
+        for (name, high) in [("FixtureField", CONTROL_H), ("FixtureMax", ROW_H)] {
             let entity = named(&mut app, name);
             let r = rect(&app, entity);
             assert!(
-                (r.height() - CONTROL_H).abs() < 0.01,
+                (r.height() - high).abs() < 0.01,
                 "{theme}: {name} is {} high",
                 r.height()
             );
@@ -233,8 +236,7 @@ fn every_control_is_one_control_high_in_every_theme() {
 fn amount_row_parts_share_one_centre_line() {
     for theme in [PHOSPHOR_THEME_ID, HARDWARE_THEME_ID] {
         let mut app = laid_out_app(theme);
-        app.world_mut()
-            .spawn(amount_row(AmountSpec { name: "Line" }));
+        app.world_mut().spawn(amount_row(AmountSpec::new("Line")));
         settle(&mut app);
         let row_centre = {
             let world = app.world_mut();
@@ -264,7 +266,7 @@ fn amount_fixture(value: u32, min: u32, max: u32) -> (App, Entity, Arc<AtomicU32
     let (f, l) = (fired.clone(), last.clone());
     let row = app
         .world_mut()
-        .spawn(amount_row(AmountSpec { name: "Test" }))
+        .spawn(amount_row(AmountSpec::new("Test")))
         .observe(move |changed: On<AmountChanged>| {
             f.fetch_add(1, Ordering::SeqCst);
             l.store(changed.value, Ordering::SeqCst);
@@ -332,6 +334,33 @@ fn max_moves_the_amount_to_its_top() {
         1,
         "Max at the top moves nothing"
     );
+}
+
+/// A top under the least is short: "/ max" takes the danger tone and Max is
+/// disabled; a top that comes back clears both.
+#[test]
+fn a_top_under_the_least_marks_the_row_short() {
+    let (mut app, row, _, _) = amount_fixture(1, 1, 0);
+    let top = part::<AmountTop>(&mut app);
+    let max = part::<AmountMax>(&mut app);
+    assert_eq!(top_text(&mut app), "/ 0");
+    assert!(app.world().get::<Short>(top).unwrap().0, "the top is short");
+    assert!(app.world().entity(max).contains::<InteractionDisabled>());
+    let slider = part::<AmountSlider>(&mut app);
+    let range = *app.world().get::<SliderRange>(slider).unwrap();
+    let value = app.world().get::<SliderValue>(slider).unwrap().0;
+    assert_eq!(value, range.start(), "a short meter shows no lit block");
+    assert!(range.span() > 0.0);
+
+    *app.world_mut().get_mut::<Amount>(row).unwrap() = Amount {
+        value: 1,
+        min: 1,
+        max: 5,
+    };
+    app.update();
+    app.update();
+    assert!(!app.world().get::<Short>(top).unwrap().0);
+    assert!(!app.world().entity(max).contains::<InteractionDisabled>());
 }
 
 /// A typed amount past the range lands on its edge, the field is rewritten to

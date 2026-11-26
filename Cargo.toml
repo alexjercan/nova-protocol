@@ -589,6 +589,12 @@ path = "examples/playable/mining_beam_gallery.rs"
 name = "widget_zoo"
 path = "examples/playable/widget_zoo.rs"
 
+# Every part of the interface kit, card by card as the overhaul design page's
+# kit section draws it, on the game's own icon masks.
+[[example]]
+name = "ui_kit_gallery"
+path = "examples/playable/ui_kit_gallery.rs"
+
 # A clickable mock of the proposed job board, chart, market, load and new game
 # screens, on hard-coded data. Nothing in the game changes; the owner judges it.
 [[example]]

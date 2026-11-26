@@ -1,5 +1,5 @@
-//! Live-tree tests for the TAB interface card: a pane switch keeps the card,
-//! its title row and its tabs and replaces only the pane body.
+//! Live-tree tests for the TAB interface card: a pane switch keeps the top
+//! row, its tabs and the card and replaces only the pane body.
 
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use nova_input::prelude::{BindingSpec, InputSource, RegisterInputActions};
@@ -13,13 +13,12 @@ use crate::pointer_rig::{
     track_node_churn, NodeChurn, PanePointerRig,
 };
 
-/// The card's lasting entities: the card, the title row, the title text, and
-/// the tabs in title-row order with whether each is selected.
+/// The interface's lasting entities: the top row, the card, the pane body
+/// and the tabs in row order.
 #[derive(Debug, PartialEq, Eq)]
 struct CardIds {
     card: Entity,
     head: Entity,
-    title: Entity,
     body: Entity,
     tabs: Vec<Entity>,
 }
@@ -28,21 +27,15 @@ fn card_ids(world: &mut World) -> CardIds {
     let head = world
         .query_filtered::<Entity, With<InterfacePaneHead>>()
         .single(world)
-        .expect("the card has one title row");
+        .expect("the interface has one top row");
     let body = world
         .query_filtered::<Entity, With<InterfacePaneBody>>()
         .single(world)
         .expect("the card has one pane body");
     let card = world
-        .get::<ChildOf>(head)
-        .expect("the title row is in the card")
+        .get::<ChildOf>(body)
+        .expect("the pane body is in the card")
         .parent();
-    let title = world
-        .query_filtered::<(Entity, &ChildOf), With<PanelHeadTitle>>()
-        .iter(world)
-        .find(|(_, parent)| parent.parent() == head)
-        .map(|(entity, _)| entity)
-        .expect("the title row has a title");
     let mut tabs: Vec<(Entity, InterfacePaneType)> = world
         .query::<(Entity, &ButtonValue<InterfacePaneType>)>()
         .iter(world)
@@ -56,26 +49,18 @@ fn card_ids(world: &mut World) -> CardIds {
     CardIds {
         card,
         head,
-        title,
         body,
         tabs: tabs.into_iter().map(|(entity, _)| entity).collect(),
     }
 }
 
-/// The title text and the one pane whose tab is selected.
-fn shown(world: &mut World) -> (String, Vec<InterfacePaneType>) {
-    let ids = card_ids(world);
-    let title = world
-        .get::<Text>(ids.title)
-        .expect("the title is text")
-        .0
-        .clone();
-    let selected = world
+/// The panes whose tab is selected: one.
+fn shown(world: &mut World) -> Vec<InterfacePaneType> {
+    world
         .query_filtered::<&ButtonValue<InterfacePaneType>, With<Selected>>()
         .iter(world)
         .map(|value| value.0)
-        .collect();
-    (title, selected)
+        .collect()
 }
 
 /// The body's children.
@@ -145,14 +130,11 @@ fn card_rig() -> PanePointerRig {
 }
 
 #[test]
-fn a_pane_switch_keeps_the_card_title_row_and_tabs_and_replaces_only_the_body() {
+fn a_pane_switch_keeps_the_top_row_tabs_and_card_and_replaces_only_the_body() {
     let mut rig = card_rig();
     let world = rig.app.world_mut();
     let before = card_ids(world);
-    assert_eq!(
-        shown(world),
-        ("MAP".to_string(), vec![InterfacePaneType::Map])
-    );
+    assert_eq!(shown(world), vec![InterfacePaneType::Map]);
     let map_body = body_children(world);
 
     // Idle: nothing is spawned, despawned or rewritten.
@@ -173,10 +155,7 @@ fn a_pane_switch_keeps_the_card_title_row_and_tabs_and_replaces_only_the_body() 
     );
     let world = rig.app.world_mut();
     assert_eq!(card_ids(world), before);
-    assert_eq!(
-        shown(world),
-        ("SHIP".to_string(), vec![InterfacePaneType::Ship])
-    );
+    assert_eq!(shown(world), vec![InterfacePaneType::Ship]);
     let ship_body = body_children(world);
     assert!(
         ship_body.iter().all(|child| !map_body.contains(child)),
@@ -191,17 +170,14 @@ fn a_pane_switch_keeps_the_card_title_row_and_tabs_and_replaces_only_the_body() 
     assert_eq!((churn.spawned, churn.despawned), (0, 0), "{churn:?}");
     assert_eq!(body_children(rig.app.world_mut()), ship_body);
 
-    // A keyboard or pad switch writes the resource: the tab and title follow
-    // in place, and no click plays.
+    // A keyboard or pad switch writes the resource: the tab follows in place,
+    // and no click plays.
     *rig.app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Inventory;
     settle(&mut rig.app);
     assert!(take_cues(&mut rig.app).is_empty());
     let world = rig.app.world_mut();
     assert_eq!(card_ids(world), before);
-    assert_eq!(
-        shown(world),
-        ("INVENTORY".to_string(), vec![InterfacePaneType::Inventory])
-    );
+    assert_eq!(shown(world), vec![InterfacePaneType::Inventory]);
     take_churn(&mut rig.app);
     settle(&mut rig.app);
     assert_eq!(take_churn(&mut rig.app), NodeChurn::default());
@@ -984,10 +960,7 @@ fn the_management_tab_shows_docked_or_not_and_a_click_opens_it() {
     );
     assert_eq!(
         shown(rig.app.world_mut()),
-        (
-            "MANAGEMENT".to_string(),
-            vec![InterfacePaneType::Management]
-        )
+        vec![InterfacePaneType::Management]
     );
 
     // Docking and the station's death leave the pane where it is.
@@ -1108,9 +1081,9 @@ fn the_title_row_shows_the_player_balance_grouped_and_hides_it_without_a_player_
     assert!(!balance_of(rig.app.world_mut()).1);
 }
 
-/// The head's slots are fixed: a balance that grows from one digit to the
-/// widest figure moves no tab, the mode tags or Close, and every head control
-/// is one control high.
+/// The tabs stand at the row's left end and Close in a fixed slot at its
+/// right end: a balance that grows from one digit to the widest figure, and
+/// a pane switch, move neither, and every head control is one control high.
 #[test]
 fn the_tabs_hold_their_place_as_the_balance_grows_and_the_pane_switches() {
     let mut rig = card_rig();
@@ -1127,11 +1100,7 @@ fn the_tabs_hold_their_place_as_the_balance_grows_and_the_pane_switches() {
             .iter()
             .map(|(pane, _)| tab_centre(world, *pane))
             .collect();
-        (
-            tabs,
-            rect_named(world, INTERFACE_MODE_TAGS),
-            rect_named(world, "InterfaceClose"),
-        )
+        (tabs, rect_named(world, "InterfaceClose"))
     };
     let before = head_layout(rig.app.world_mut());
 
@@ -1144,13 +1113,12 @@ fn the_tabs_hold_their_place_as_the_balance_grows_and_the_pane_switches() {
     let after = head_layout(rig.app.world_mut());
     assert_eq!(before, after, "a growing balance moves nothing in the head");
 
-    // INVENTORY is the longest pane title and MAP the shortest.
     *rig.app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Inventory;
     settle(&mut rig.app);
     let switched = head_layout(rig.app.world_mut());
     assert_eq!(before, switched, "a pane switch moves nothing in the head");
 
-    let close = after.2;
+    let close = after.1;
     assert!(
         (close.height() - metrics::CONTROL_H).abs() < 0.5,
         "Close is {} high, not {}",
@@ -1171,27 +1139,20 @@ fn the_tabs_hold_their_place_as_the_balance_grows_and_the_pane_switches() {
     );
 }
 
-/// Docked at a station that offers every service, with the widest balance
-/// and a gain beside it, the head fits a 1024 px and a 1280 px window: Close
-/// and every tab lie whole inside it, the mode tags give way before the
-/// balance, the gain fits its slot and the station's name still shows.
+/// Docked, with the widest balance and a gain beside it, the head fits a
+/// 1024 px and a 1280 px window: Close and every tab lie whole inside it, the
+/// mode tags give way before the balance, the gain fits its slot and the
+/// station's name still shows after `Docked`.
 #[test]
 fn close_and_the_tabs_fit_the_head_from_1024_px_while_docked() {
-    use nova_gameplay::prelude::{StationServiceType, StationServices};
-
     let mut rig = card_rig();
     rig.app
         .add_systems(Update, (show_pane_balance, show_pane_mode_tags));
     let station = dock_the_player(rig.app.world_mut(), true);
-    rig.app.world_mut().entity_mut(station).insert((
-        Name::new("Kestrel Exchange"),
-        StationServices(vec![
-            StationServiceType::Refit,
-            StationServiceType::Craft,
-            StationServiceType::Trade,
-            StationServiceType::Jobs,
-        ]),
-    ));
+    rig.app
+        .world_mut()
+        .entity_mut(station)
+        .insert(Name::new("Kestrel Exchange"));
     let world = rig.app.world_mut();
     let player = world
         .query_filtered::<Entity, With<PlayerSpaceshipMarker>>()
@@ -1242,17 +1203,19 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_while_docked() {
             gain.width() <= GAIN_SLOT_PX + 0.5,
             "the gain {gain:?} fits its {GAIN_SLOT_PX} px slot at {width} px"
         );
-        let name = world
-            .query::<(Entity, &Text)>()
-            .iter(world)
-            .find(|(_, text)| text.0 == "KESTREL EXCHANGE")
-            .map(|(entity, _)| entity)
-            .expect("the head names the station");
-        let name = rect_of(world, name);
-        assert!(
-            inside(name, tags),
-            "the station name {name:?} shows whole in the tags {tags:?} at {width} px"
-        );
+        for word in ["DOCKED", "KESTREL EXCHANGE"] {
+            let tag = world
+                .query::<(Entity, &Text)>()
+                .iter(world)
+                .find(|(_, text)| text.0 == word)
+                .map(|(entity, _)| entity)
+                .unwrap_or_else(|| panic!("the head shows {word}"));
+            let tag = rect_of(world, tag);
+            assert!(
+                inside(tag, tags),
+                "{word} {tag:?} shows whole in the tags {tags:?} at {width} px"
+            );
+        }
     }
 }
 

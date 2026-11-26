@@ -367,47 +367,53 @@ pub(super) fn reconcile_separators(
 
 /// Marks a [`checkbox`], carrying whether it is checked.
 ///
-/// Flip the box by writing this component; the reconciler repaints it and
-/// rewrites its glyph. There is no separate "recolour it in place" helper,
-/// because two paint paths for one control is how they drift.
+/// Flip the box by writing this component; the reconciler repaints it. There
+/// is no separate "recolour it in place" helper, because two paint paths for
+/// one control is how they drift.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ThemedCheckbox(pub bool);
 
-/// Marks a checkbox's glyph span.
+/// Marks the square inside a checkbox that lights when it is checked.
 #[derive(Component)]
-pub(super) struct CheckboxGlyph;
+pub(super) struct CheckboxMark;
 
-/// A 22px checkbox. Off: a bordered empty square. On: the theme's inverted
-/// square with a dark `x`.
+/// The side of a [`checkbox`].
+const CHECKBOX_PX: f32 = 14.0;
+/// The ring between a checkbox's frame and its lit mark.
+const CHECKBOX_INSET: f32 = 2.0;
+
+/// A 14px checkbox. Off: a framed well. On: the frame lights and a square
+/// inside it fills, two px off the frame. Put its label beside it,
+/// [`GAP_S`](super::metrics::GAP_S) plus two px away, in a row.
 pub fn checkbox(on: bool) -> impl Bundle {
     (
         ThemedCheckbox(on),
         Node {
-            width: px(22),
-            height: px(22),
+            width: px(CHECKBOX_PX),
+            height: px(CHECKBOX_PX),
             flex_shrink: 0.0,
-            justify_content: JustifyContent::Center,
-            align_items: AlignItems::Center,
+            padding: UiRect::all(px(CHECKBOX_INSET)),
             border: UiRect::all(px(BORDER_W)),
             ..default()
         },
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
         children![(
-            CheckboxGlyph,
-            UiText,
-            Text::new(String::new()),
-            TextFont {
-                font_size: FontSize::Px(13.0),
+            CheckboxMark,
+            Node {
+                width: percent(100),
+                height: percent(100),
                 ..default()
             },
-            TextColor(Color::NONE),
+            BackgroundColor(Color::NONE),
+            Pickable::IGNORE,
         )],
     )
 }
 
-/// The checkbox glyph: `x` when checked, empty otherwise. Public because menu
-/// rows draw the same mark as plain text beside a label, with no box.
+/// The glyph a menu row draws as its check mark: `x` when checked, empty
+/// otherwise. A row that lists toggles draws the mark as text beside its
+/// label, with no box.
 pub fn checkbox_glyph(on: bool) -> &'static str {
     if on {
         "x"
@@ -416,7 +422,9 @@ pub fn checkbox_glyph(on: bool) -> &'static str {
     }
 }
 
-/// Paint checkboxes on a theme change and whenever their state is written.
+/// Paint checkboxes on a theme change and whenever their state is written:
+/// the well takes the off face, the frame the state's line, and the mark the
+/// on face while checked.
 pub(super) fn reconcile_checkboxes(
     theme: Res<ActiveUiTheme>,
     mut q: Query<(
@@ -428,7 +436,7 @@ pub(super) fn reconcile_checkboxes(
         &Children,
     )>,
     changed: Query<Entity, Changed<ThemedCheckbox>>,
-    mut q_glyph: Query<(&mut Text, &mut TextColor), With<CheckboxGlyph>>,
+    mut q_mark: Query<&mut BackgroundColor, (With<CheckboxMark>, Without<ThemedCheckbox>)>,
 ) {
     let restyle_all = theme.is_changed();
     let dirty: HashSet<Entity> = changed.iter().collect();
@@ -442,12 +450,16 @@ pub(super) fn reconcile_checkboxes(
         }
         let state = paint.state(OnOff::from(checkbox.0));
         node.border_radius = BorderRadius::all(px(paint.radius));
-        *bg = state.fill.base.into();
+        *bg = paint.state(OnOff::Off).fill.base.into();
         border.set_all(state.border);
+        let mark = if checkbox.0 {
+            state.fill.base
+        } else {
+            Color::NONE
+        };
         for &child in children {
-            if let Ok((mut text, mut color)) = q_glyph.get_mut(child) {
-                text.0 = checkbox_glyph(checkbox.0).to_string();
-                *color = TextColor(state.text);
+            if let Ok(mut fill) = q_mark.get_mut(child) {
+                *fill = mark.into();
             }
         }
     }
@@ -608,43 +620,39 @@ mod tests {
         widget::fixtures::{bg, hardware, phosphor, select, themed_app},
     };
 
-    fn label_of(app: &mut App, entity: Entity) -> String {
-        let children: Vec<Entity> = app
-            .world()
-            .entity(entity)
-            .get::<Children>()
+    fn mark_of(app: &mut App, entity: Entity) -> Color {
+        let child = app.world().entity(entity).get::<Children>().unwrap()[0];
+        app.world()
+            .entity(child)
+            .get::<BackgroundColor>()
             .unwrap()
-            .iter()
-            .collect();
-        let mut q = app.world_mut().query::<&Text>();
-        for child in children {
-            if let Ok(text) = q.get(app.world(), child) {
-                return text.0.clone();
-            }
-        }
-        panic!("the widget has a text span");
+            .0
     }
 
     /// Writing [`ThemedCheckbox`] is the only way to flip a box: the reconciler
-    /// owns the fill, the border and the glyph together, so a caller cannot set
-    /// one and forget another.
+    /// owns the frame and the mark together, so a caller cannot set one and
+    /// forget the other.
     #[test]
-    fn writing_the_checkbox_state_repaints_it_and_rewrites_its_glyph() {
+    fn writing_the_checkbox_state_lights_its_mark() {
         let mut app = themed_app(PHOSPHOR_THEME_ID);
         let box_e = app.world_mut().spawn(checkbox(false)).id();
         app.update();
-        assert_eq!(label_of(&mut app, box_e), "");
+        assert_eq!(mark_of(&mut app, box_e), Color::NONE);
 
         *app.world_mut()
             .entity_mut(box_e)
             .get_mut::<ThemedCheckbox>()
             .unwrap() = ThemedCheckbox(true);
         app.update();
-        assert_eq!(label_of(&mut app, box_e), "x");
+        assert_eq!(
+            mark_of(&mut app, box_e),
+            phosphor().checkbox().state(OnOff::On).fill.base,
+            "the mark filled"
+        );
         assert_eq!(
             bg(&app, box_e),
-            phosphor().checkbox().state(OnOff::On).fill.base,
-            "and the box filled"
+            phosphor().checkbox().state(OnOff::Off).fill.base,
+            "and the well kept its face"
         );
     }
 

@@ -7,7 +7,7 @@ use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*};
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_ui::{
     prelude::{
-        button, control_row, inspector, metrics, preview_frame, spawn_kv_slot, text, verb_row,
+        button, control_row, detail_panel, metrics, preview_frame, spawn_kv_slot, text, verb_row,
         ButtonSpec, RowAlign, TextRole, VerbGate,
     },
     screen::drive_wheel_scroll,
@@ -145,7 +145,7 @@ pub(crate) fn spawn_map_panel(parent: &mut ChildSpawnerCommands, icons: &Interfa
         .spawn((
             MapPanelMarker,
             Name::new("MapPanel"),
-            inspector(Overflow::clip()),
+            detail_panel(Overflow::clip()),
             Hovered::default(),
         ))
         .with_children(|frame| {

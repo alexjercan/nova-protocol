@@ -151,6 +151,7 @@ pub fn phosphor_theme() -> UiThemeConfig {
             danger_face: hex("#6b2a26"),
             danger_face_dark: hex("#3a1512"),
             info: hex("#36a3ff"),
+            nav: hex("#4de6ff"),
             control_off: hex("#0d6e35"),
             highlight: hex("#ffffff"),
             shadow: hex("#000000"),
@@ -237,14 +238,16 @@ pub fn phosphor_theme() -> UiThemeConfig {
                 rule: va(C::TextMuted, 0.6),
                 tag: var(C::Text),
             }),
+            // An unselected row draws its bottom rule only (`list_row`), so
+            // the border here is the faint line between two rows.
             list_row: Some(RowRole {
                 normal: RowPaint {
                     fill: Fill::none(),
-                    border: va(C::Text, 0.14),
+                    border: va(C::Text, 0.07),
                 },
                 hovered: RowPaint {
                     fill: solid(va(C::Text, 0.06)),
-                    border: va(C::Text, 0.2),
+                    border: va(C::Text, 0.07),
                 },
                 // Selection INVERTS on this look rather than tinting.
                 selected: RowPaint {
@@ -275,7 +278,12 @@ pub fn phosphor_theme() -> UiThemeConfig {
             text_field: Some(washed_field()),
             checkbox: Some(CheckboxRole {
                 radius: None,
-                off: state(Fill::none(), va(C::Text, 0.4), var(C::Text), None),
+                off: state(
+                    solid(va(C::Text, 0.035)),
+                    va(C::Text, 0.4),
+                    var(C::Text),
+                    None,
+                ),
                 on: state(solid(var(C::Text)), var(C::Text), var(C::TextInverse), None),
             }),
             toggle: Some(ToggleRole {
@@ -443,6 +451,7 @@ pub fn hardware_theme() -> UiThemeConfig {
             danger_face: hex("#6b2a26"),
             danger_face_dark: hex("#3a1512"),
             info: hex("#36a3ff"),
+            nav: hex("#4de6ff"),
             control_off: hex("#55636c"),
             highlight: hex("#ffffff"),
             shadow: hex("#000000"),

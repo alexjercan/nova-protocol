@@ -280,8 +280,12 @@ ui_palette! {
     danger_face => DangerFace,
     /// The shaded end of `danger_face`.
     danger_face_dark => DangerFaceDark,
-    /// Information.
+    /// Information, and what a thing holds that is neither good nor bad:
+    /// ammunition, a comms line.
     info => Info,
+    /// What the player owns and where the player goes: an owned station or
+    /// ship, a route, the own ship's mark. Cyan on both shipped looks.
+    nav => Nav,
     /// An off switch's knob.
     control_off => ControlOff,
     /// Light washes and the brightest legend.

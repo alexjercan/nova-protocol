@@ -720,9 +720,9 @@ pub(crate) fn checkbox_of(app: &mut App, id: &str) -> Option<Entity> {
         .map(|(e, _)| e)
 }
 
-/// The single Text child's content (checkbox mark, themed button label).
+/// The single Text child's content (a themed button label).
 /// The first `Text` in the subtree, in child order. Handles a direct text
-/// child (checkbox glyph, campaign header) and a nested one (a `list_row`
+/// child (a campaign header) and a nested one (a `list_row`
 /// whose name lives in an inner column). NOTE: assumes non-`.block()`
 /// buttons - a block button's first child is the `> ` cursor span, so this
 /// would return that, not the label. All buttons it inspects are plain.
