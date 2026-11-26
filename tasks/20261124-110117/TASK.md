@@ -1,8 +1,8 @@
 # Civilizations fight on contact
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 41
-- TAGS: v0.19.0,factions,combat
+- TAGS: v0.19.0, factions, combat
 
 Planned 2026-11-24 from the owner's answer to the post-v0.19.0 review
 directions.
