@@ -2986,6 +2986,92 @@ fn a_selected_contact_fills_the_detail_panel_and_a_held_selection_writes_nothing
     assert_eq!(take_churn(app), NodeChurn::default());
 }
 
+/// A job mark's detail lists every job of its cell, held and posted, each
+/// with its title, reward and state, and Jobs in Open in counts them; a
+/// job of another cell stays off it.
+#[test]
+fn a_job_mark_detail_lists_every_job_of_its_cell() {
+    let mut rig = pane_pointer_rig();
+    let app = &mut rig.app;
+    app.insert_resource(InterfaceIcons::blank());
+    app.init_resource::<MapRuntime>();
+    app.init_resource::<Chart>();
+    app.init_resource::<Jobs>();
+    app.init_resource::<Encounters>();
+    detail_resources(app);
+    app.add_systems(Update, update_map_detail);
+    let content = rig.content_root;
+    app.world_mut()
+        .commands()
+        .entity(content)
+        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
+    let cell = SectorCoord::new(2, 0, -1);
+    let station = GeneratedBodyId::new(cell, "cluster_2_0_n1_station", 0);
+    let far = GeneratedBodyId::new(SectorCoord::new(-3, 0, 0), "cluster_n3_0_0_station", 0);
+    let bring = |poster: &GeneratedBodyId, slot: u32, count: u32, reward: u32| Job {
+        id: JobId::slot(poster.clone(), slot, 0),
+        kind: JobType::Procure {
+            item: ItemDesignId::from("IronOre"),
+            count,
+        },
+        target: poster.clone(),
+        leg_m: 0,
+        threat: 0,
+        reward: JobReward::flat(reward),
+    };
+    {
+        let mut jobs = app.world_mut().resource_mut::<Jobs>();
+        jobs.accept(bring(&station, 0, 4, 146));
+        jobs.accept(bring(&station, 1, 7, 233));
+        jobs.mark_done(&JobId::slot(station.clone(), 1, 0));
+        jobs.accept(bring(&far, 0, 9, 377));
+    }
+    let live = vec![(
+        station.clone(),
+        ChartStationLive {
+            refusing: false,
+            posted: vec![bring(&station, 2, 5, 512)],
+        },
+    )];
+    let stacks = stack_chart_jobs(app.world().resource::<Jobs>(), &live);
+    {
+        let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
+        runtime.active = true;
+        runtime.chart = true;
+        runtime.chart_live = live;
+        runtime.chart_jobs = stacks;
+        runtime.chart_selected = Some(MapChartMarkType::Jobs(cell));
+    }
+    settle(app);
+    let texts = detail_texts(app.world_mut());
+    for want in [
+        "Bring 4 IronOre",
+        "146",
+        "Assigned",
+        "Bring 7 IronOre",
+        "233",
+        "Done",
+        "Bring 5 IronOre",
+        "512",
+        "Available",
+        "Jobs here",
+        "3",
+    ] {
+        assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
+    }
+    assert!(
+        !texts
+            .iter()
+            .any(|text| text == "Bring 9 IronOre" || text == "377"),
+        "the job of another cell stays off the mark: {texts:?}"
+    );
+    for row in 0..3 {
+        assert!(named(app.world_mut(), &format!("MapMarkJob-{row}")).is_some());
+    }
+    assert!(named(app.world_mut(), "MapMarkJob-3").is_none());
+    assert!(named(app.world_mut(), "MapDetailIconJob").is_some());
+}
+
 /// Every label text under the map blips, read from the live tree.
 fn blip_label_texts(world: &mut World) -> Vec<String> {
     let blips: Vec<Entity> = world
@@ -3108,7 +3194,7 @@ fn frozen_station_ledger(id: &GeneratedBodyId, at: Vec3) -> nova_world::prelude:
 /// station out of the window flies the pose its record froze at, and on a
 /// live station flies a `Goto` of it with the travel lock at once; the ship
 /// wears the waypoint each time. GOTO again on the flown mark, or CANCEL,
-/// ends it. A wreck, a job, an uncharted station, a charted station with no
+/// ends it. A job mark, an uncharted station, a charted station with no
 /// record, the docked partner and a world with no cell edge each play the
 /// deny cue and set nothing.
 #[test]
@@ -3172,22 +3258,9 @@ fn a_chart_goto_flies_the_mark_of_a_station_or_cell_and_refuses_the_rest() {
 
     // Nothing to fly to.
     let station = chart_station_id();
-    let wreck = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_1_0_0_wreck", 0);
-    select(&mut app, MapChartMarkType::Wreck(wreck.clone()));
+    select(&mut app, MapChartMarkType::Jobs(SectorCoord::new(1, 0, 0)));
     press(&mut app);
-    refused(&mut app, "a wreck");
-    select(
-        &mut app,
-        MapChartMarkType::Job(JobId {
-            poster: station.clone(),
-            source: JobSourceType::Slot {
-                slot: 0,
-                posting: 0,
-            },
-        }),
-    );
-    press(&mut app);
-    refused(&mut app, "a job");
+    refused(&mut app, "a job mark");
     select(&mut app, MapChartMarkType::Station(station.clone()));
     press(&mut app);
     refused(&mut app, "an uncharted station");
@@ -3281,7 +3354,7 @@ fn a_chart_goto_flies_the_mark_of_a_station_or_cell_and_refuses_the_rest() {
 }
 
 /// The chart's GOTO and CANCEL show for a station or a cell and hide for a
-/// wreck, a job and nothing selected; a world with no cell edge offers no
+/// job mark and nothing selected; a world with no cell edge offers no
 /// chart GOTO. The destination line names a waypoint by its chart code and
 /// the range to its mark, in the chart and the local view alike.
 #[test]
@@ -3335,18 +3408,7 @@ fn chart_goto_gates_follow_the_mark_and_the_destination_reads_the_chart_code() {
         (goto, cancel)
     };
     let cell = MapChartMarkType::Cell(SectorCoord::new(4, 0, -1));
-    let wreck = MapChartMarkType::Wreck(GeneratedBodyId::new(
-        SectorCoord::new(1, 0, 0),
-        "cluster_1_0_0_wreck",
-        0,
-    ));
-    let job = MapChartMarkType::Job(JobId {
-        poster: station.clone(),
-        source: JobSourceType::Slot {
-            slot: 0,
-            posting: 0,
-        },
-    });
+    let job_mark = MapChartMarkType::Jobs(SectorCoord::new(1, 0, 0));
     let station_mark = MapChartMarkType::Station(station.clone());
     for mark in [station_mark.clone(), cell.clone()] {
         assert_eq!(
@@ -3355,7 +3417,7 @@ fn chart_goto_gates_follow_the_mark_and_the_destination_reads_the_chart_code() {
             "{mark:?}"
         );
     }
-    for mark in [Some(wreck), Some(job), None] {
+    for mark in [Some(job_mark), None] {
         assert_eq!(
             gates(app, mark.clone()),
             (VerbGate::Hidden, VerbGate::Hidden),

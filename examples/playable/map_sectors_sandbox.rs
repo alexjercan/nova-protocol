@@ -12,19 +12,29 @@
 //!   round them;
 //! - the chart holds SHOP, kept by a civilization the seed reads Neutral,
 //!   found first (`STN-1`), and HOME, owned (`STN-2`);
+//! - the chart holds a found wreck in [`STONE_CELL`], which the Sectors view
+//!   does not draw;
+//! - the player holds [`HELD_JOBS`], two procurements whose poster's id
+//!   stands in [`STONE_CELL`], and SHOP's board posts [`POSTED_JOBS`]. No
+//!   body stands for that poster: a held job marks the cell its id names;
+//! - an asteroid, `AST-1`, floats [`ROCK_AT`] off SHOP;
 //! - [`ChartSectorEdge`] is [`SECTOR_EDGE`], as a streamed world sets it.
 //!
 //! What to try:
 //!
 //! 1. `Tab`, then the Map tab: the Local view. Click HOME's blip: the detail
-//!    panel heads `STN-2 HOME` with Station, Owned and Living, then Sector,
-//!    Distance and Route, then Open in. Station opens the Stations page on
-//!    HOME;
-//! 2. `C`, or Sectors in the top-left switch: the cells. `Z` and `X`, or the
-//!    `-` and `+` of the layer stepper, step the focused layer. Click a cell:
-//!    its detail reads its sector and when you visited it. Click `STN-1`:
-//!    SHOP's detail reads its Standing and offers Station, since you are
-//!    docked there;
+//!    panel heads `STN-2 HOME` with the station icon, Station, Owned and
+//!    Living, then Sector, Distance and Route, then Open in. Station opens
+//!    the Stations page on HOME. Click `AST-1` or a ship: the head leads with
+//!    the icon its blip draws;
+//! 2. `C`, or Sectors in the top-left switch: the cells, the stations and
+//!    one job glyph in each cell with a job, and no wreck. `Z` and `X`, or
+//!    the `-` and `+` of the layer stepper, step the focused layer. Click a
+//!    cell: its detail reads its sector and when you visited it. Click the
+//!    job glyph north of SHOP: the detail lists both held jobs, Assigned,
+//!    with Jobs in Open in. Click the job glyph by SHOP: its two posted jobs,
+//!    Available. Click `STN-1`: SHOP's detail reads its Standing and offers
+//!    Station, since you are docked there;
 //! 3. undock and open the Map again: `STN-1` no longer offers Station.
 //!
 //! ```text
@@ -32,13 +42,17 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk picks HOME in the Local view and reads its detail and its Station
-//! row; switches to Sectors and clicks [`ROCK_CELL`] and reads its detail with
-//! no Station row; picks `STN-1` and reads its Standing and its Station row;
-//! then undocks, picks `STN-1` again and finds no Station row. With
-//! `NOVA_CAPTURE=1` it shoots `map-local`, `map-sectors-cell` and
-//! `map-sectors-station`, each `-phosphor.png` and `-hardware.png`, then
-//! exits.
+//! walk picks HOME in the Local view and reads its detail, its station icon
+//! and its Station row; picks `AST-1` and a ship and finds each one's icon
+//! in the head; switches to Sectors and finds no wreck label, no job code
+//! and one job mark in each of the two cells with jobs; clicks
+//! [`ROCK_CELL`] and reads its detail with no Station row; clicks the job
+//! mark of [`STONE_CELL`] and reads both held jobs and nothing more; picks
+//! `STN-1` and reads its Standing and its Station row; then undocks, picks
+//! `STN-1` again and finds no Station row. With `NOVA_CAPTURE=1` it shoots
+//! `map-local`, `map-jobs-local-asteroid`, `map-jobs-sectors`,
+//! `map-sectors-cell`, `map-jobs-stack` and `map-sectors-station`, each
+//! `-phosphor.png` and `-hardware.png`, then exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -70,8 +84,35 @@ struct Cli;
 const SECTOR_EDGE: Meters = Meters(32_000.0);
 /// A visited cell east of the origin, with an asteroid field.
 const ROCK_CELL: SectorCoord = SectorCoord::new(1, 0, 0);
-/// A visited cell north of the origin, with rocks only.
+/// A visited cell north of the origin, with rocks only, a found wreck and
+/// the two held jobs.
 const STONE_CELL: SectorCoord = SectorCoord::new(0, 0, -1);
+/// The held procurements: item, count, reward. Their poster's id stands in
+/// [`STONE_CELL`].
+const HELD_JOBS: [(&str, u32, u32); 2] = [("IronOre", 4, 146), ("HullPlate", 3, 233)];
+/// The procurements SHOP's board posts: item, count, reward.
+const POSTED_JOBS: [(&str, u32, u32); 2] = [("Rations", 6, 88), ("CarbonOre", 9, 120)];
+/// Where the asteroid floats off SHOP.
+const ROCK_AT: Meters3 = Meters3::new(1_500.0, 0.0, 1_200.0);
+
+/// A procurement of `count` `item` posted by `poster` in its board `slot`.
+fn procurement(
+    poster: &GeneratedBodyId,
+    slot: u32,
+    (item, count, reward): (&str, u32, u32),
+) -> Job {
+    Job {
+        id: JobId::slot(poster.clone(), slot, 0),
+        kind: JobType::Procure {
+            item: ItemDesignId::from(item),
+            count,
+        },
+        target: poster.clone(),
+        leg_m: 0,
+        threat: 0,
+        reward: JobReward::flat(reward),
+    }
+}
 
 /// Whether the chart fixture landed.
 #[derive(Resource, Default, Debug)]
@@ -121,7 +162,9 @@ fn neutral_civilization() -> CivilizationId {
 }
 
 /// Once the player is docked at SHOP and HOME is the player's: chart the
-/// three cells and both stations, and set the cell edge.
+/// three cells, both stations and the wreck, hold [`HELD_JOBS`], post
+/// [`POSTED_JOBS`] on SHOP's board, float the asteroid and set the cell
+/// edge.
 fn stage_the_chart(world: &mut World) {
     let staging = world.resource::<Staging>();
     if !staging.docked || !staging.owned || world.resource::<MapStaging>().landed {
@@ -156,7 +199,33 @@ fn stage_the_chart(world: &mut World) {
             now,
         );
     }
-    info!("map_sectors_sandbox: the chart is staged");
+    chart.find_wreck(
+        &GeneratedBodyId::new(STONE_CELL, "cluster_0_0_n1_wreck", 0),
+        now,
+    );
+    let poster = GeneratedBodyId::new(STONE_CELL, "cluster_0_0_n1_station", 0);
+    let mut jobs = world.resource_mut::<Jobs>();
+    for (slot, job) in HELD_JOBS.into_iter().enumerate() {
+        jobs.accept(procurement(&poster, slot as u32, job));
+    }
+    let shop_id = body_id(SHOP_ID);
+    let board = JobBoard(
+        POSTED_JOBS
+            .into_iter()
+            .enumerate()
+            .map(|(slot, job)| procurement(&shop_id, slot as u32, job))
+            .collect(),
+    );
+    let shop = ships_stations_void::staged(world, SHOP_ID)
+        .expect("map_sectors_sandbox: SHOP stands once the player docks");
+    world.entity_mut(shop).insert(board);
+    world.spawn((
+        Name::new("Ice asteroid"),
+        EntityTypeName::new(ASTEROID_TYPE_NAME),
+        Transform::from_translation(ROCK_AT.to_engine()),
+        Visibility::default(),
+    ));
+    info!("map_sectors_sandbox: the chart, the jobs and the asteroid are staged");
 }
 
 mod smoke {
@@ -190,6 +259,9 @@ mod smoke {
     /// SHOP's and HOME's chart codes, in found order.
     const SHOP_CODE: &str = "STN-1";
     const HOME_CODE: &str = "STN-2";
+    /// The job marks: the held jobs' cell and SHOP's posted jobs' cell.
+    const HELD_MARK: &str = "MapChartMarkJOBS (0, 0, -1)";
+    const POSTED_MARK: &str = "MapChartMarkJOBS (0, 0, 0)";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -271,13 +343,31 @@ mod smoke {
         );
     }
 
+    /// The names of every node whose name starts with `prefix`.
+    fn names_starting(world: &World, prefix: &str) -> Vec<String> {
+        world
+            .try_query::<&Name>()
+            .map_or_else(Vec::new, |mut names| {
+                names
+                    .iter(world)
+                    .filter(|each| each.as_str().starts_with(prefix))
+                    .map(|each| each.as_str().to_string())
+                    .collect()
+            })
+    }
+
     /// Activate the Local blip labelled `code`, as a click does. A station's
     /// blip reads its chart code.
     fn pick_the_blip(world: &mut World, code: &str) {
+        pick_the_blip_where(world, code, |text| text == code);
+    }
+
+    /// Activate the first Local blip whose label `reads`, as a click does.
+    fn pick_the_blip_where(world: &mut World, code: &str, reads: impl Fn(&str) -> bool) {
         let labels: Vec<Entity> = world
             .query::<(Entity, &Text)>()
             .iter(world)
-            .filter(|(_, text)| text.0 == code)
+            .filter(|(_, text)| reads(&text.0))
             .map(|(entity, _)| entity)
             .collect();
         let blip = labels
@@ -407,6 +497,10 @@ mod smoke {
                     ],
                     true,
                 );
+                assert!(
+                    stands(world, "MapDetailIconStation"),
+                    "map_sectors_sandbox: HOME's head leads with the station icon"
+                );
                 info!(
                     "map_sectors_sandbox: PASS the Local view picks HOME, its short detail \
                      offers Station as it is owned"
@@ -414,7 +508,64 @@ mod smoke {
             })
             .until(frames(1))
             .add();
-        let script = shoot_both(script, "map-local-phosphor.png", "map-local-hardware.png");
+        let script = shoot_both(script, "map-local-phosphor.png", "map-local-hardware.png")
+            .step("map sandbox: pick the asteroid in the Local view")
+            .on_enter(|world: &mut World| pick_the_blip(world, "AST-1"))
+            .until(and(
+                the_detail_reads(&["AST-1", "Ice asteroid"]),
+                frames(SETTLE_FRAMES),
+            ))
+            .diagnose(|world| format!("{:?}", texts_under(world, MAP_PANEL_BODY)))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("map sandbox: check the asteroid's head")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    names_starting(world, "MapDetailIcon"),
+                    vec!["MapDetailIconAsteroid".to_string()],
+                    "map_sectors_sandbox: the asteroid's head leads with the asteroid icon"
+                );
+                info!("map_sectors_sandbox: PASS a picked asteroid's head shows the asteroid icon");
+            })
+            .until(frames(1))
+            .add();
+        let script = shoot_both(
+            script,
+            "map-jobs-local-asteroid-phosphor.png",
+            "map-jobs-local-asteroid-hardware.png",
+        )
+        .step("map sandbox: pick a ship in the Local view")
+        .on_enter(|world: &mut World| {
+            pick_the_blip_where(world, "a ship", |text| {
+                ["ALLY-", "NEU-", "HOST-"]
+                    .iter()
+                    .any(|prefix| text.starts_with(prefix))
+            });
+        })
+        .until(and(
+            when(|world| stands(world, "MapDetailIconShip")),
+            frames(SETTLE_FRAMES),
+        ))
+        .diagnose(|world| {
+            format!(
+                "{:?} {:?}",
+                names_starting(world, "MapDetailIcon"),
+                texts_under(world, MAP_PANEL_BODY)
+            )
+        })
+        .deadline(BEAT_SECS)
+        .add()
+        .step("map sandbox: check the ship's head")
+        .on_enter(|world: &mut World| {
+            assert_eq!(
+                names_starting(world, "MapDetailIcon"),
+                vec!["MapDetailIconShip".to_string()],
+                "map_sectors_sandbox: a ship's head leads with the ship icon"
+            );
+            info!("map_sectors_sandbox: PASS a picked ship's head shows the ship icon");
+        })
+        .until(frames(1))
+        .add();
         let script = tap(
             script,
             "map_chart",
@@ -426,6 +577,61 @@ mod smoke {
         .step("map sandbox: settle the Sectors view")
         .until(frames(SETTLE_FRAMES))
         .add()
+        .step("map sandbox: check the Sectors marks")
+        .on_enter(|world: &mut World| {
+            let marks = names_starting(world, "MapChartMark");
+            let mut jobs: Vec<&String> = marks
+                .iter()
+                .filter(|name| name.starts_with("MapChartMarkJOBS"))
+                .collect();
+            jobs.sort();
+            assert_eq!(
+                jobs,
+                vec![HELD_MARK, POSTED_MARK],
+                "map_sectors_sandbox: one job mark in each cell with jobs: {marks:?}"
+            );
+            assert!(
+                marks.iter().all(|name| name.starts_with("MapChartMarkJOBS")
+                    || name.starts_with("MapChartMarkSTN-")
+                    || name.starts_with("MapChartMark(")),
+                "map_sectors_sandbox: Sectors draws stations and job marks only: {marks:?}"
+            );
+            let texts: Vec<String> = world
+                .query::<&Text>()
+                .iter(world)
+                .map(|text| text.0.clone())
+                .collect();
+            assert!(
+                !texts
+                    .iter()
+                    .any(|text| text == "Wreck" || text.starts_with("WRK")),
+                "map_sectors_sandbox: no wreck mark, no wreck legend row: {texts:?}"
+            );
+            for mark in [HELD_MARK, POSTED_MARK] {
+                let label = texts_under(world, mark);
+                assert!(
+                    label.iter().all(String::is_empty),
+                    "map_sectors_sandbox: {mark} draws its glyph alone: {label:?}"
+                );
+            }
+            let shop = texts_under(world, &format!("MapChartMark{SHOP_CODE}"));
+            assert_eq!(
+                shop,
+                vec![SHOP_CODE.to_string()],
+                "map_sectors_sandbox: SHOP's label reads its code with no job count"
+            );
+            info!(
+                "map_sectors_sandbox: PASS Sectors draws one job mark per cell with jobs and \
+                 no wreck"
+            );
+        })
+        .until(frames(1))
+        .add();
+        let script = shoot_both(
+            script,
+            "map-jobs-sectors-phosphor.png",
+            "map-jobs-sectors-hardware.png",
+        )
         .step("map sandbox: aim at the rock cell")
         .on_enter(|world: &mut World| {
             let at = map_sectors_cell_point(world, ROCK_CELL)
@@ -475,6 +681,68 @@ mod smoke {
             "map-sectors-cell-phosphor.png",
             "map-sectors-cell-hardware.png",
         )
+        .click_named(
+            "map sandbox: pick the held jobs' mark",
+            HELD_MARK,
+            the_detail_reads(&["146", "233"]),
+            BEAT_SECS,
+        )
+        .step("map sandbox: settle the held jobs' detail")
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .step("map sandbox: check the held jobs' detail")
+        .on_enter(|world: &mut World| {
+            assert_the_detail(
+                world,
+                "the held jobs' mark",
+                &[
+                    "0, 0, -1",
+                    "JOBS",
+                    "146",
+                    "233",
+                    "Assigned",
+                    "Jobs here",
+                    "2",
+                ],
+                false,
+            );
+            let shown = texts_under(world, MAP_PANEL_BODY);
+            assert!(
+                !shown.iter().any(|text| text == "88" || text == "120"),
+                "map_sectors_sandbox: SHOP's posted jobs stay off the held jobs' mark: {shown:?}"
+            );
+            assert!(stands(world, "MapMarkJob-1") && !stands(world, "MapMarkJob-2"));
+            assert!(stands(world, "MapDetailIconJob"));
+            info!("map_sectors_sandbox: PASS one job mark for two held jobs lists both, Assigned");
+        })
+        .until(frames(1))
+        .add();
+        let script = shoot_both(
+            script,
+            "map-jobs-stack-phosphor.png",
+            "map-jobs-stack-hardware.png",
+        )
+        .click_named(
+            "map sandbox: pick SHOP's jobs' mark",
+            POSTED_MARK,
+            the_detail_reads(&["88", "120"]),
+            BEAT_SECS,
+        )
+        .step("map sandbox: settle SHOP's jobs' detail")
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .step("map sandbox: check SHOP's jobs' detail")
+        .on_enter(|world: &mut World| {
+            assert_the_detail(
+                world,
+                "SHOP's jobs' mark",
+                &["0, 0, 0", "88", "120", "Available", "Jobs here", "2"],
+                false,
+            );
+            info!("map_sectors_sandbox: PASS SHOP's posted jobs stack on one mark, Available");
+        })
+        .until(frames(1))
+        .add()
         .click_named(
             "map sandbox: pick SHOP in the Sectors view",
             &format!("MapChartMark{SHOP_CODE}"),

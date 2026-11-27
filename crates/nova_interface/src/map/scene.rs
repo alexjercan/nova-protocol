@@ -593,7 +593,7 @@ pub(crate) fn waypoint_chart_mark(target: &WaypointTargetType) -> MapChartMarkTy
 /// The chart GOTO on `mark`. A live station flies a `Goto` of it with the
 /// travel lock on it at once; a station out of the window and a cell fly
 /// `GotoPos` at the mark [`waypoint_mark`] resolves. Either way the player
-/// ship wears the [`Waypoint`]. A wreck or a job has no GOTO, the docked
+/// ship wears the [`Waypoint`]. A job mark has no GOTO, the docked
 /// partner moves with the pair, and a mark that does not resolve is a broken
 /// chart: each plays the deny cue and sets nothing, and a fault logs why.
 fn chart_goto(
@@ -610,7 +610,7 @@ fn chart_goto(
     let target = match mark {
         MapChartMarkType::Station(id) => WaypointTargetType::Station(id.clone()),
         MapChartMarkType::Cell(coord) => WaypointTargetType::Sector(*coord),
-        MapChartMarkType::Wreck(_) | MapChartMarkType::Job(_) => {
+        MapChartMarkType::Jobs(_) => {
             runtime.cue.raise(ActionOutcomeType::Refused);
             return;
         }
@@ -1350,7 +1350,7 @@ pub(crate) fn update_map_panel(
         .and_then(|(player, _, _)| q_docked.get(player).ok())
         .and_then(|docked| q_connections.get(docked.connection).ok());
     // The Sectors view flies to a station or a cell, and to nothing over a
-    // fixed scene; a wreck or a job has no GOTO, nor has the docked partner.
+    // fixed scene; a job mark has no GOTO, nor has the docked partner.
     let chart_flies = runtime.chart
         && edge.is_some()
         && match &runtime.chart_selected {

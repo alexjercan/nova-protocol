@@ -14,8 +14,8 @@
 //! Try: click a row and read it in the detail panel, Accept it, close the
 //! interface with TAB, undock, open TAB > Jobs: Available lists no row and
 //! Hand in is gone, and picking the Assigned row reads where it hands in; Show
-//! on Map opens the Map's chart view on the job's mark, `JOB-1` in the cell
-//! of the body it is about. A procurement hands in at once: dock again and Hand in, the
+//! on Map opens the Map's chart view on the job mark of the cell of the body
+//! it is about, which lists the jobs there. A procurement hands in at once: dock again and Hand in, the
 //! goods leave the hold, the payout sound plays, the balance in the pane head
 //! counts up to the reward with `+<reward>` beside it, and after TAB the HUD
 //! notice reads `JOB-1 PAID <reward> CR`. A located job
@@ -46,11 +46,11 @@
 //! board row is one line and Accept stands in the detail panel, picks each
 //! row and reads the reward terms the detail lists for it, picks and accepts
 //! the first procurement and a second job at another reward, undocks,
-//! picks the second Assigned row and, after Show on Map, reads its reward,
-//! not the first's, in the chart view. With the chart open it drops the
-//! second job by hand, where the world drops one whose body is lost: the
-//! chart returns to its overview, and the Jobs pick falls back to the job
-//! still held. It docks again and hands the procurement in: the pane head
+//! picks the second Assigned row and, after Show on Map, reads its reward
+//! under the job mark in the chart view. With the chart open it drops the
+//! second job by hand, where the world drops one whose body is lost: no
+//! text reads its reward, and the Jobs pick falls back to the job still
+//! held. It docks again and hands the procurement in: the pane head
 //! shows the reward and the open world's first-delivery bonus as one
 //! `+<gain>` and counts the balance up by it to the true figure, then the
 //! gain goes; with the interface shut the HUD notice reads what the job paid. `NOVA_CAPTURE=1` shoots
@@ -639,7 +639,7 @@ mod smoke {
 
     use nova_protocol::{
         nova_debug::harness::{press_action, release_action, shoot, AutopilotPlugin, Predicate},
-        nova_interface::jobs::prelude::*,
+        nova_interface::{jobs::prelude::*, map::prelude::MAP_MARK_JOBS},
     };
 
     use super::*;
@@ -911,17 +911,21 @@ mod smoke {
         when(move |world| own_target_job(world, recover).is_none() || check(world))
     }
 
-    /// A text reads the chart code of the held own-target job of this kind.
+    /// The job mark's detail stands and a text reads the reward of the held
+    /// own-target job of this kind, thousands commas ignored.
     fn the_chart_names_the_own_target(recover: bool) -> Arc<Predicate> {
         when(move |world| {
-            let Some(code) = own_target_job(world, recover)
-                .and_then(|job| world.resource::<Jobs>().mark_code(&job.id))
+            let Some(reward) =
+                own_target_job(world, recover).map(|job| job.reward.total_cr().to_string())
             else {
                 return false;
             };
-            world
-                .try_query::<&Text>()
-                .is_some_and(|mut query| query.iter(world).any(|text| text.0 == code))
+            ui_node_present(MAP_MARK_JOBS)(world)
+                && world.try_query::<&Text>().is_some_and(|mut query| {
+                    query
+                        .iter(world)
+                        .any(|text| text.0.replace(',', "") == reward)
+                })
         })
     }
 
@@ -1184,25 +1188,30 @@ mod smoke {
             .expect("job sandbox: the board posts a second job the hull can do at another reward")
     }
 
-    /// A text reads the second held job's reward as `<prefix><reward><suffix>`
-    /// and none reads the first's, with thousands commas ignored: the
-    /// chart's note reads `<n> cr`.
-    fn reads_the_second_reward_only(prefix: &'static str, suffix: &'static str) -> Arc<Predicate> {
-        when(move |world| {
-            let [first, second] = world.resource::<Jobs>().held() else {
-                return false;
-            };
-            let reads = |reward: String| {
-                world.try_query::<&Text>().is_some_and(|mut query| {
-                    query
-                        .iter(world)
-                        .any(|text| text.0.replace(',', "") == reward)
-                })
-            };
-            reads(format!("{prefix}{}{suffix}", second.reward.total_cr()))
-                && !reads(format!("{prefix}{}{suffix}", first.reward.total_cr()))
+    /// Whether a text reads `reward`, thousands commas ignored.
+    fn a_text_reads_the_reward(world: &World, reward: u32) -> bool {
+        let reward = reward.to_string();
+        world.try_query::<&Text>().is_some_and(|mut query| {
+            query
+                .iter(world)
+                .any(|text| text.0.replace(',', "") == reward)
         })
     }
+
+    /// A text reads the second held job's reward: the job mark of its cell
+    /// lists it.
+    fn reads_the_second_reward() -> Arc<Predicate> {
+        when(|world| {
+            let [_, second] = world.resource::<Jobs>().held() else {
+                return false;
+            };
+            a_text_reads_the_reward(world, second.reward.total_cr())
+        })
+    }
+
+    /// The reward of the job the walk dropped.
+    #[derive(Resource)]
+    struct DroppedReward(u32);
 
     /// The text of the UI node named `name`.
     fn text_named(world: &World, name: &str) -> Option<String> {
@@ -1546,10 +1555,10 @@ mod smoke {
             and(
                 and(
                     and(
-                        a_text_reads(|text| text == "JOB-2"),
-                        a_text_reads(|text| text == "Reward"),
+                        ui_node_present(MAP_MARK_JOBS),
+                        a_text_reads(|text| text == "Assigned"),
                     ),
-                    reads_the_second_reward_only("", ""),
+                    reads_the_second_reward(),
                 ),
                 frames(SETTLE_FRAMES),
             ),
@@ -1568,7 +1577,8 @@ mod smoke {
         .step("job sandbox: drop the selected job with the chart open")
         .on_enter(|world: &mut World| {
             let id = world.resource::<Jobs>().held()[1].id.clone();
-            world.resource_mut::<Jobs>().drop(&id);
+            let job = world.resource_mut::<Jobs>().drop(&id);
+            world.insert_resource(DroppedReward(job.reward.total_cr()));
         })
         .until(and(held_count(1), frames(SETTLE_FRAMES)))
         .deadline(BEAT_SECS)
@@ -1578,12 +1588,9 @@ mod smoke {
         .until(shot_written(MAP_DROPPED_SHOT))
         .deadline(SHOT_SECS)
         .add()
-        .step("job sandbox: the chart returns to its overview")
+        .step("job sandbox: the dropped job leaves the chart")
         .until(and(
-            and(
-                a_text_reads(|text| text == "Objectives"),
-                no_text_reads(|text| text == "Reward"),
-            ),
+            when(|world| !a_text_reads_the_reward(world, world.resource::<DroppedReward>().0)),
             frames(SETTLE_FRAMES),
         ))
         .deadline(BEAT_SECS)

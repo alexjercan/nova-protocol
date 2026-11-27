@@ -1,14 +1,16 @@
 //! The Map's detail panel body: what the pick is, in either view.
 //!
-//! A pick reads a head (its code, its name, a kind tag and a Living or Dead
-//! chip), a few key values (Sector, Distance, Route, Standing, Found or
-//! Visited, a job's Reward, a contact's Bearing and Objective), then Open in
-//! rows that switch to the page that owns the thing with it already picked:
-//! Stations for the docked or an owned station only, Jobs for the jobs about
-//! it, Ships for the ships kept there, Factions for the civilization that
-//! keeps a living station. The Map holds no diplomacy verb. With nothing
-//! picked the body reads Objectives, whose job rows pick the job's mark in
-//! the Sectors view, and Standing ([`standing_rows`]), read only.
+//! A pick reads a head (the icon the map draws it with, its code, its name,
+//! a kind tag and a Living or Dead chip), a few key values (Sector,
+//! Distance, Route, Standing, Found or Visited, a contact's Bearing and
+//! Objective), a job mark's jobs (kind icon, job, reward and Assigned, Done
+//! or Available), then Open in rows that switch to the page that owns the
+//! thing with it already picked: Stations for the docked or an owned station
+//! only, Jobs for the jobs about it, Ships for the ships kept there,
+//! Factions for the civilization that keeps a living station. The Map holds
+//! no diplomacy verb. With nothing picked the body reads Objectives, whose
+//! job rows pick the job mark of the job's cell in the Sectors view, and
+//! Standing ([`standing_rows`]), read only.
 //!
 //! The sim is paused while the interface shows, so every value is static:
 //! the body is respawned only when what it reads differs
@@ -19,14 +21,15 @@
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_gameplay::prelude::*;
+use nova_hud::prelude::chart_station_color;
 use nova_ship::prelude::{DockedShip, DockingConnection};
 use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{
     prelude::{
-        block, block_header, cell_text, detail_head, detail_sub, dim_line, metrics, spawn_kv,
-        state_chip, table_cell, table_row, tag, text, value_unit, value_unit_toned, ButtonCueType,
-        ButtonSpec, CellInkType, ColumnWidthType, StateChipType, TableColumn, TableRow, TextRole,
-        VerbGate,
+        block, block_header, cell_icon, cell_text, detail_head, detail_sub, dim_line, metrics,
+        spawn_kv, state_chip, table_cell, table_row, tag, text, value_unit, value_unit_toned,
+        ButtonCueType, ButtonSpec, CellInkType, ColumnWidthType, StateChipType, TableColumn,
+        TableRow, TextRole, VerbGate,
     },
     theme::UiColorType,
 };
@@ -35,7 +38,7 @@ use nova_world_base::prelude::{standing, StationLedgers};
 use super::{app::*, contacts::*, *};
 use crate::{
     factions::FactionsRuntime,
-    icons::ChartIconType,
+    icons::{icon_node, BodyIconType, ChartIconType, InterfaceIcons, JobIconType},
     jobs::{JobsPickType, JobsRuntime},
     pane::{gated_verb, InterfacePaneType},
     ships::{ShipJobFilterType, ShipsRuntime},
@@ -48,6 +51,17 @@ const OPEN_COLUMNS: [TableColumn; 3] = [
     TableColumn::new("", ColumnWidthType::Px(48.0)).end(),
     TableColumn::new("", ColumnWidthType::Px(96.0)).end(),
 ];
+
+/// The job table's columns of a job mark: the kind icon and the job, the
+/// reward, the state.
+const STACK_COLUMNS: [TableColumn; 3] = [
+    TableColumn::new("", ColumnWidthType::Share(1.0)),
+    TableColumn::new("", ColumnWidthType::Px(80.0)).end(),
+    TableColumn::new("", ColumnWidthType::Px(96.0)),
+];
+
+/// Side of the icon that leads a pick's head, in logical px.
+const MAP_HEAD_ICON_PX: f32 = 16.0;
 
 /// The Objectives table's columns: the job, its count.
 const OBJECTIVE_COLUMNS: [TableColumn; 2] = [
@@ -71,6 +85,11 @@ pub const MAP_OPEN_JOBS: &str = "MapOpenJobs";
 pub const MAP_OPEN_SHIPS: &str = "MapOpenShips";
 /// The `Name` of the Open in row's Factions button.
 pub const MAP_OPEN_FACTIONS: &str = "MapOpenFactions";
+/// The `Name` of a job mark's job table.
+pub const MAP_MARK_JOBS: &str = "MapMarkJobs";
+/// The `Name` prefix of the icon that leads a pick's head:
+/// `MapDetailIcon<kind>`, `MapDetailIconAsteroid`.
+pub const MAP_DETAIL_ICON_PREFIX: &str = "MapDetailIcon";
 
 /// One key value of a pick.
 #[derive(Clone, Debug, PartialEq)]
@@ -94,6 +113,37 @@ enum OpenLinkType {
     Factions(CivilizationId),
 }
 
+/// The icon that leads a pick's head: the one its Local blip or its
+/// Sectors label draws.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PickIconType {
+    Body(BodyIconType),
+    Chart(ChartIconType),
+}
+
+impl PickIconType {
+    /// The word its node's `Name` ends in.
+    fn word(self) -> &'static str {
+        match self {
+            Self::Body(BodyIconType::Ship) => "Ship",
+            Self::Body(BodyIconType::Station) => "Station",
+            Self::Body(BodyIconType::Asteroid) => "Asteroid",
+            Self::Body(BodyIconType::Planet) => "Planet",
+            Self::Body(BodyIconType::Objective) => "Objective",
+            Self::Chart(icon) => icon.label(),
+        }
+    }
+}
+
+/// One job of a job mark.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct MarkJobRowView {
+    icon: JobIconType,
+    title: String,
+    reward_cr: u64,
+    state: (&'static str, StateChipType),
+}
+
 /// One Open in row.
 #[derive(Clone, Debug, PartialEq)]
 struct OpenRowView {
@@ -108,21 +158,25 @@ struct OpenRowView {
 /// What a pick shows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PickView {
+    icon: (PickIconType, UiColorType),
     code: String,
     name: String,
     kind: (&'static str, UiColorType),
     owned: bool,
     chip: Option<(&'static str, StateChipType)>,
     facts: Vec<(&'static str, FactValueType)>,
+    /// A job mark's jobs; empty for any other pick.
+    jobs: Vec<MarkJobRowView>,
     open: Vec<OpenRowView>,
 }
 
 /// One Objectives row.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ObjectiveRowView {
-    /// A held job: it picks the job's mark. `met` once its work is done.
+    /// A held job: it picks the job mark of its cell. `met` once its work
+    /// is done.
     Job {
-        id: JobId,
+        cell: SectorCoord,
         code: String,
         title: String,
         count: String,
@@ -172,6 +226,8 @@ struct DetailFacts<'a> {
     ledgers: Option<&'a StationLedgers>,
     items: Option<&'a GameItems>,
     live: &'a [(GeneratedBodyId, ChartStationLive)],
+    /// The jobs of each cell under its job mark.
+    stacks: &'a [ChartJobStack],
     now: f64,
     /// The player's position, in engine units, and its cell.
     from: Option<(Vec3, SectorCoord)>,
@@ -246,7 +302,7 @@ impl DetailFacts<'_> {
             .iter()
             .filter(|job| job.posted_by() == station || job.target == *station)
             .collect();
-        let posting = live_of(self.live, station).posting;
+        let posting = live_of(self.live, station).posted.len() as u32;
         (
             held.len() as u32 + posting,
             held.first().map(|job| job.id.clone()),
@@ -324,6 +380,10 @@ impl DetailFacts<'_> {
             });
         }
         PickView {
+            icon: (
+                PickIconType::Chart(ChartIconType::Station),
+                chart_station_color(derelict, owned),
+            ),
             code,
             name,
             kind: ("Station", UiColorType::Text),
@@ -334,13 +394,14 @@ impl DetailFacts<'_> {
                 ("Living", StateChipType::Working)
             }),
             facts,
+            jobs: Vec::new(),
             open,
         }
     }
 
     /// A Sectors mark's pick.
     fn mark(&self, mark: &MapChartMarkType) -> Option<PickView> {
-        let code = chart_mark_code(self.chart, self.jobs, mark)?;
+        let code = chart_mark_code(self.chart, mark)?;
         Some(match mark {
             MapChartMarkType::Station(id) => self.station(id, code, None),
             MapChartMarkType::Cell(cell) => {
@@ -364,7 +425,11 @@ impl DetailFacts<'_> {
                         FactValueType::Figure(play_time_text(visited.entered_at), ""),
                     ));
                 }
+                let icon = visited
+                    .and_then(|visited| visited.clusters.first())
+                    .map_or(ChartIconType::Sector, |cluster| ChartIconType::of(*cluster));
                 PickView {
+                    icon: (PickIconType::Chart(icon), icon.color()),
                     code: sector_text(*cell),
                     name,
                     kind: ("Sector", UiColorType::Text),
@@ -373,54 +438,71 @@ impl DetailFacts<'_> {
                         .is_none()
                         .then_some(("Not visited", StateChipType::Off)),
                     facts,
+                    jobs: Vec::new(),
                     open: Vec::new(),
                 }
             }
-            MapChartMarkType::Wreck(id) => {
-                let mut facts = self.place(id.origin, None);
-                if let Some(wreck) = self.chart.wreck(id) {
-                    facts.push((
-                        "Found",
-                        FactValueType::Figure(play_time_text(wreck.found_at), ""),
-                    ));
-                }
-                PickView {
-                    code,
-                    name: String::new(),
-                    kind: ("Wreck", ChartIconType::Wreck.color()),
-                    owned: false,
-                    chip: None,
-                    facts,
-                    open: Vec::new(),
-                }
-            }
-            MapChartMarkType::Job(id) => {
-                let job = self.jobs.job(id)?;
-                let mut facts = self.place(job_cell(job), None);
-                facts.push((
-                    "Reward",
-                    FactValueType::Figure(cr_digits(job.reward.total_cr().into()), "cr"),
-                ));
-                PickView {
-                    code,
-                    name: job_title(job, self.items),
-                    kind: ("Job", ChartIconType::Job.color()),
-                    owned: false,
-                    chip: self
-                        .jobs
-                        .is_done(id)
-                        .then_some(("Done", StateChipType::Working)),
-                    facts,
-                    open: vec![OpenRowView {
-                        label: "Job",
-                        count: "-".to_string(),
-                        verb: "Jobs",
-                        name: MAP_OPEN_JOBS,
-                        link: OpenLinkType::Jobs(Some(id.clone())),
-                        ready: true,
-                    }],
-                }
-            }
+            MapChartMarkType::Jobs(cell) => self.job_mark(*cell)?,
+        })
+    }
+
+    /// A job mark's pick: Distance and Route of its cell, every job under
+    /// it, and Jobs in Open in. Open in picks the first held job, else the
+    /// first posted job of the docked station, the rows the Jobs page lists,
+    /// else opens the page on its own pick. `None` when the cell holds no
+    /// job.
+    fn job_mark(&self, cell: SectorCoord) -> Option<PickView> {
+        let stack = self.stacks.iter().find(|stack| stack.cell == cell)?;
+        let facts = self
+            .place(cell, None)
+            .into_iter()
+            .filter(|(label, _)| *label != "Sector")
+            .collect();
+        let jobs = stack
+            .jobs
+            .iter()
+            .map(|entry| MarkJobRowView {
+                icon: JobIconType::of(&entry.job.kind),
+                title: job_title(&entry.job, self.items),
+                reward_cr: entry.job.reward.total_cr().into(),
+                state: match entry.state {
+                    ChartJobStateType::Assigned => ("Assigned", StateChipType::Nav),
+                    ChartJobStateType::Done => ("Done", StateChipType::Working),
+                    ChartJobStateType::Available => ("Available", StateChipType::Off),
+                },
+            })
+            .collect();
+        let listed = stack
+            .jobs
+            .iter()
+            .find(|entry| entry.state != ChartJobStateType::Available)
+            .or_else(|| {
+                stack.jobs.iter().find(|entry| {
+                    entry.state == ChartJobStateType::Available
+                        && self.docked_at == Some(entry.job.posted_by())
+                })
+            })
+            .map(|entry| entry.job.id.clone());
+        Some(PickView {
+            icon: (
+                PickIconType::Chart(ChartIconType::Job),
+                ChartIconType::Job.color(),
+            ),
+            code: sector_text(cell),
+            name: String::new(),
+            kind: ("Jobs", ChartIconType::Job.color()),
+            owned: false,
+            chip: None,
+            facts,
+            jobs,
+            open: vec![OpenRowView {
+                label: "Jobs here",
+                count: stack.jobs.len().to_string(),
+                verb: "Jobs",
+                name: MAP_OPEN_JOBS,
+                link: OpenLinkType::Jobs(listed),
+                ready: true,
+            }],
         })
     }
 
@@ -432,15 +514,19 @@ impl DetailFacts<'_> {
         let mut view = match body.filter(|id| self.chart.station(id).is_some()) {
             Some(id) => self.station(id, contact.code.clone(), Some(contact.world_pos)),
             None => PickView {
+                icon: (PickIconType::Body(contact.body), contact.kind.color()),
                 code: contact.code.clone(),
                 name: contact.name.clone(),
                 kind: (contact.kind.label(), contact.kind.color()),
                 owned: false,
                 chip: None,
                 facts: vec![("Distance", distance_fact(contact.range_text()))],
+                jobs: Vec::new(),
                 open: Vec::new(),
             },
         };
+        // The head leads with the blip's own icon and tone.
+        view.icon = (PickIconType::Body(contact.body), contact.kind.color());
         if view.name.is_empty() {
             view.name.clone_from(&contact.name);
         }
@@ -475,7 +561,11 @@ impl DetailFacts<'_> {
                     done,
                     ..
                 } => ObjectiveRowView::Job {
-                    id: id.clone(),
+                    cell: job_cell(
+                        self.jobs
+                            .job(id)
+                            .expect("open_objectives lists held jobs only"),
+                    ),
                     code: code.clone(),
                     title: title.clone(),
                     count: format!("{have} / {need}"),
@@ -535,6 +625,7 @@ pub(crate) fn update_map_detail(
     q_connections: Query<&DockingConnection>,
     q_body_id: Query<&GeneratedBodyId>,
     q_body: Query<Entity, With<MapPanelBodyMarker>>,
+    icons: Res<InterfaceIcons>,
     mut built: Local<Option<(MapDetailBuild, MapDetailView)>>,
 ) {
     let Ok(body) = q_body.single() else {
@@ -582,6 +673,7 @@ pub(crate) fn update_map_detail(
         ledgers: ledgers.as_deref(),
         items: items.as_deref(),
         live: &runtime.chart_live,
+        stacks: &runtime.chart_jobs,
         now: clock.play_seconds,
         from: player.zip(edge).map(|((_, from, _), edge)| {
             (
@@ -619,7 +711,7 @@ pub(crate) fn update_map_detail(
         .entity(body)
         .despawn_related::<Children>()
         .with_children(|panel| match &view {
-            MapDetailView::Pick(pick) => spawn_pick(panel, pick),
+            MapDetailView::Pick(pick) => spawn_pick(panel, pick, &icons),
             MapDetailView::Overview {
                 goal,
                 objectives,
@@ -629,22 +721,35 @@ pub(crate) fn update_map_detail(
     *built = Some((build, view));
 }
 
-/// A pick's head, key values and Open in rows.
-fn spawn_pick(panel: &mut ChildSpawnerCommands, pick: &PickView) {
-    panel
-        .spawn(detail_head(&pick.code, ""))
-        .with_children(|head| {
-            if !pick.name.is_empty() {
-                head.spawn(detail_sub(pick.name.clone()));
-            }
-            head.spawn(tag(pick.kind.0, pick.kind.1));
-            if pick.owned {
-                head.spawn(tag("Owned", UiColorType::Nav));
-            }
-            if let Some((word, state)) = pick.chip {
-                head.spawn(state_chip(word, state));
-            }
-        });
+/// A pick's head, key values, a job mark's jobs and Open in rows. The head
+/// leads with the pick's icon, named `MapDetailIcon<kind>`.
+fn spawn_pick(panel: &mut ChildSpawnerCommands, pick: &PickView, icons: &InterfaceIcons) {
+    let mut head = panel.spawn(detail_head(&pick.code, ""));
+    let (icon, tone) = pick.icon;
+    let image = match icon {
+        PickIconType::Body(body) => icons.body(body),
+        PickIconType::Chart(chart) => icons.chart(chart),
+    };
+    let glyph = head
+        .commands()
+        .spawn((
+            Name::new(format!("{MAP_DETAIL_ICON_PREFIX}{}", icon.word())),
+            icon_node(image, tone, MAP_HEAD_ICON_PX),
+        ))
+        .id();
+    head.insert_children(0, &[glyph]);
+    head.with_children(|head| {
+        if !pick.name.is_empty() {
+            head.spawn(detail_sub(pick.name.clone()));
+        }
+        head.spawn(tag(pick.kind.0, pick.kind.1));
+        if pick.owned {
+            head.spawn(tag("Owned", UiColorType::Nav));
+        }
+        if let Some((word, state)) = pick.chip {
+            head.spawn(state_chip(word, state));
+        }
+    });
     panel
         .spawn(Node {
             flex_direction: FlexDirection::Column,
@@ -663,6 +768,16 @@ fn spawn_pick(panel: &mut ChildSpawnerCommands, pick: &PickView) {
                 }
             }
         });
+    if !pick.jobs.is_empty() {
+        panel
+            .spawn((Name::new(MAP_MARK_JOBS), block()))
+            .with_children(|block| {
+                block.spawn(block_header("Jobs", ""));
+                for (index, row) in pick.jobs.iter().enumerate() {
+                    spawn_mark_job_row(block, index, row, icons);
+                }
+            });
+    }
     if !pick.open.is_empty() {
         panel.spawn(block()).with_children(|block| {
             block.spawn(block_header("Open in", ""));
@@ -671,6 +786,37 @@ fn spawn_pick(panel: &mut ChildSpawnerCommands, pick: &PickView) {
             }
         });
     }
+}
+
+/// One job of a job mark, `MapMarkJob-<index>`: its kind icon and title,
+/// its reward and its state. It takes no press.
+fn spawn_mark_job_row(
+    block: &mut ChildSpawnerCommands,
+    index: usize,
+    row: &MarkJobRowView,
+    icons: &InterfaceIcons,
+) {
+    block
+        .spawn((
+            Name::new(format!("MapMarkJob-{index}")),
+            table_row(),
+            Pickable::IGNORE,
+        ))
+        .with_children(|cells| {
+            cells
+                .spawn(table_cell(&STACK_COLUMNS[0]))
+                .with_children(|cell| {
+                    cell.spawn(cell_icon(icons.job(row.icon), row.icon.color()));
+                    cell.spawn(cell_text(row.title.clone(), CellInkType::Body));
+                });
+            cells.spawn(table_cell(&STACK_COLUMNS[1])).with_child((
+                value_unit_toned(cr_digits(row.reward_cr), "cr", UiColorType::TextBody),
+                CellInkType::Body,
+            ));
+            cells
+                .spawn(table_cell(&STACK_COLUMNS[2]))
+                .with_child(state_chip(row.state.0, row.state.1));
+        });
 }
 
 /// One Open in row: its label, its count and the verb that opens the page.
@@ -750,13 +896,13 @@ fn spawn_overview(
             for row in objectives {
                 match row {
                     ObjectiveRowView::Job {
-                        id,
+                        cell,
                         code,
                         title,
                         count,
                         met,
                     } => {
-                        let mark = MapChartMarkType::Job(id.clone());
+                        let mark = MapChartMarkType::Jobs(*cell);
                         block
                             .spawn((
                                 Name::new(format!("MapObjective{code}")),

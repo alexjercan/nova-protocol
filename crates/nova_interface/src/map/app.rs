@@ -424,7 +424,7 @@ pub(crate) struct MapRuntime {
     /// for: `true` for Sectors. [`switch_map_view`](super::switch_map_view)
     /// takes it on its next run.
     pub(crate) view_requested: Option<bool>,
-    /// The cell, station, wreck or held job selected in the Sectors view.
+    /// The cell, station or job mark selected in the Sectors view.
     pub(crate) chart_selected: Option<super::MapChartMarkType>,
     /// A mark to open the Sectors view on, selected, the next time the map
     /// owns the screen: the Jobs pane's Show on map. Taken with
@@ -440,6 +440,9 @@ pub(crate) struct MapRuntime {
     /// The live facts of every found station standing in the streamed
     /// window, in id order, as the Sectors view last drew them.
     pub(crate) chart_live: Vec<(GeneratedBodyId, ChartStationLive)>,
+    /// The jobs of each cell under its job mark, in cell order, as the
+    /// Sectors view last drew them ([`stack_chart_jobs`](super::stack_chart_jobs)).
+    pub(crate) chart_jobs: Vec<super::ChartJobStack>,
     /// The last action result's cue: a GOTO or view key press the map
     /// refuses.
     pub(crate) cue: ActionCue,

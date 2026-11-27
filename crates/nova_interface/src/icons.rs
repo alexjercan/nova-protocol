@@ -53,7 +53,6 @@ pub(crate) enum ChartIconType {
     /// A visited cell with no cluster body.
     Sector,
     Station,
-    Wreck,
     Job,
     You,
     /// A role milestone, in the Objectives list.
@@ -427,14 +426,13 @@ impl BodyIconType {
 }
 
 impl ChartIconType {
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Asteroids,
         Self::Rocks,
         Self::Planet,
         Self::Derelicts,
         Self::Sector,
         Self::Station,
-        Self::Wreck,
         Self::Job,
         Self::You,
         Self::Milestone,
@@ -459,7 +457,6 @@ impl ChartIconType {
             Self::Derelicts => "Derelicts",
             Self::Sector => "Sector",
             Self::Station => "Station",
-            Self::Wreck => "Wreck",
             Self::Job => "Job",
             Self::You => "You",
             Self::Milestone => "Milestone",
@@ -477,7 +474,6 @@ impl ChartIconType {
             Self::Derelicts => UiColorType::TextBody,
             Self::Sector => UiColorType::TextMuted,
             Self::Station => UiColorType::Text,
-            Self::Wreck => UiColorType::TextSecondary,
             Self::Job => UiColorType::Accent,
             Self::You => UiColorType::Nav,
             Self::Milestone => UiColorType::Nominal,
@@ -486,9 +482,9 @@ impl ChartIconType {
 
     /// Three lumps for asteroids, a scatter of small rocks, the map's ringed
     /// planet, two hull halves for derelicts, a framed dot for a bare cell,
-    /// a cube in projection for a station, a cracked outline for a wreck, the
-    /// map's nav diamond for a job, the own-ship dot in a faint ring, and a
-    /// pennant on a pole for a milestone.
+    /// a cube in projection for a station, the map's nav diamond for a job,
+    /// the own-ship dot in a faint ring, and a pennant on a pole for a
+    /// milestone.
     fn coverage(self, p: Vec2, px: f32) -> f32 {
         match self {
             Self::Asteroids => {
@@ -573,33 +569,6 @@ impl ChartIconType {
                 .map(|(a, b)| segment(p, a, b, 0.08))
                 .fold(f32::INFINITY, f32::min);
                 solid(front, px).max(solid(back.min(edges), px) * 0.6)
-            }
-            Self::Wreck => {
-                let shell = polygon(
-                    p,
-                    &[
-                        Vec2::new(-0.9, 0.0),
-                        Vec2::new(-0.4, -0.7),
-                        Vec2::new(0.6, -0.6),
-                        Vec2::new(0.9, 0.1),
-                        Vec2::new(0.4, 0.75),
-                        Vec2::new(-0.5, 0.65),
-                    ],
-                );
-                let crack = segment(p, Vec2::new(-0.1, -0.75), Vec2::new(0.15, -0.15), 0.16)
-                    .min(segment(
-                        p,
-                        Vec2::new(0.15, -0.15),
-                        Vec2::new(-0.15, 0.25),
-                        0.16,
-                    ))
-                    .min(segment(
-                        p,
-                        Vec2::new(-0.15, 0.25),
-                        Vec2::new(0.1, 0.8),
-                        0.16,
-                    ));
-                solid((shell.abs() - 0.07).max(-crack), px)
             }
             Self::Job => BodyIconType::Objective.coverage(p, px),
             Self::You => solid(circle(p, Vec2::ZERO, 0.32), px)

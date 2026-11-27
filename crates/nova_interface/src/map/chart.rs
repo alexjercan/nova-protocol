@@ -5,20 +5,24 @@
 //! ([`ChartPainter`]): a cell never entered is a faint edge, a visited cell a
 //! faint fill, a cell with a cluster body filled and edged in its type's
 //! tone; the selected cell wears a bright outline with a glow and the
-//! player's cell a nav outline. The found stations and wrecks stand as
-//! labels in the cell that generated them, and every held job ([`Jobs`]) as
-//! a label in its target's cell. A label is the mark's glyph and its code,
+//! player's cell a nav outline. The view draws two kinds of mark: the found
+//! stations, as labels in the cell that generated them, and one job mark per
+//! cell that holds a job ([`stack_chart_jobs`]): every held job ([`Jobs`])
+//! in its target's cell, and every job a found station in the streamed
+//! window posts that the player neither holds, completed nor dropped, in
+//! that station's cell. A station label is the station glyph and its code,
 //! facing the camera: a living station in the ink, a dead one in the danger
 //! colour, the player's own in the nav colour, a frame in the danger colour
 //! round one hostile enough to turn the player away, whatever its ports
-//! hold. A label shows a code minted from the chart's found order (or the
-//! jobs' accept order), never a name; a station whose board posts jobs the
-//! player does not hold adds their count, `STN-1 (2)`.
+//! hold. The code is minted from the chart's found order, never a name. A
+//! job mark is the job glyph alone, the same for one job or many. Found
+//! wrecks are not drawn.
 //!
 //! A click on a label selects what it names and focuses the view on its
 //! cell; a click on a cell of the focused layer selects the cell. A click on
-//! the selection, Reframe or the selected job leaving the held list clears
-//! it. The detail panel reads the selection ([`update_map_detail`]).
+//! the selection, Reframe or the last job of the selected job mark leaving
+//! its cell clears it. The detail panel reads the selection
+//! ([`update_map_detail`]).
 //!
 //! Chart space is its own frame on the map layer: the player's cell centre
 //! sits at the origin and one cell is [`MAP_CHART_CELL`] units across. The
@@ -80,33 +84,104 @@ const MAP_CHART_GLYPH_PX: f32 = 12.0;
 /// see-through over the cells.
 const MAP_CHART_LABEL_FACE: (UiColorType, f32) = (UiColorType::Background, 0.75);
 
-/// One find of the chart the player can select: a cell, a station, a wreck
-/// or a held job.
+/// One find of the chart the player can select: a cell, a station or the
+/// job mark of a cell.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum MapChartMarkType {
     /// A cell of the grid, visited or not.
     Cell(SectorCoord),
     /// A found station.
     Station(GeneratedBodyId),
-    /// A found derelict hull.
-    Wreck(GeneratedBodyId),
-    /// A held job, marked in its target's cell.
-    Job(JobId),
+    /// The job mark of a cell: every job [`stack_chart_jobs`] puts there.
+    Jobs(SectorCoord),
+}
+
+/// Where a job under a job mark stands for the player.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ChartJobStateType {
+    /// Held, with its work still to do.
+    Assigned,
+    /// Held, with only the hand-in left ([`Jobs::is_done`]).
+    Done,
+    /// Posted by a found station's board, not held.
+    Available,
+}
+
+/// One job under a job mark.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ChartJob {
+    pub(crate) job: Job,
+    pub(crate) state: ChartJobStateType,
+}
+
+/// The jobs of one cell, which the Sectors view draws as one job mark.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ChartJobStack {
+    pub(crate) cell: SectorCoord,
+    /// The held jobs in accept order, then the posted ones in station id
+    /// order.
+    pub(crate) jobs: Vec<ChartJob>,
+}
+
+/// Stack the player's jobs by cell, in cell order: every held job in its
+/// target's cell ([`job_cell`]), then every job in `live` a station posts
+/// and the player neither holds, completed nor dropped, in that station's
+/// cell. A cell with no job has no stack.
+pub(crate) fn stack_chart_jobs(
+    jobs: &Jobs,
+    live: &[(GeneratedBodyId, ChartStationLive)],
+) -> Vec<ChartJobStack> {
+    let held = jobs.held().iter().map(|job| {
+        let state = if jobs.is_done(&job.id) {
+            ChartJobStateType::Done
+        } else {
+            ChartJobStateType::Assigned
+        };
+        (job_cell(job), job, state)
+    });
+    let posted = live.iter().flat_map(|(station, facts)| {
+        facts
+            .posted
+            .iter()
+            .map(|job| (station.origin, job, ChartJobStateType::Available))
+    });
+    let mut stacks: Vec<ChartJobStack> = Vec::new();
+    for (cell, job, state) in held.chain(posted) {
+        let entry = ChartJob {
+            job: job.clone(),
+            state,
+        };
+        match stacks.iter_mut().find(|stack| stack.cell == cell) {
+            Some(stack) => stack.jobs.push(entry),
+            None => stacks.push(ChartJobStack {
+                cell,
+                jobs: vec![entry],
+            }),
+        }
+    }
+    stacks.sort_by_key(|stack| stack.cell);
+    stacks
 }
 
 /// The live facts of a found station that stands in the streamed window,
 /// which the Sectors view draws beyond its record. A station out of the
-/// window reads the default: it neither refuses nor posts.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// window reads [`OFF_WINDOW`]: it neither refuses nor posts.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ChartStationLive {
     /// It turns the player away for hostility, whatever its ports hold
     /// ([`DockAdmission::turns_away`]): held ports alone are no refusal, and
     /// they never hide an Enemy or hostile station.
     pub(crate) refusing: bool,
-    /// How many jobs its board posts that the player neither holds nor has
-    /// completed.
-    pub(crate) posting: u32,
+    /// The jobs its board posts that the player neither holds, completed
+    /// nor dropped, in board order.
+    pub(crate) posted: Vec<Job>,
 }
+
+/// The live facts of a found station out of the streamed window.
+static OFF_WINDOW: ChartStationLive = ChartStationLive {
+    refusing: false,
+    posted: Vec::new(),
+};
 
 /// The Sectors view's scene, under the map scene root.
 #[derive(Component)]
@@ -123,34 +198,23 @@ pub(crate) struct MapChartLabel {
     pub(crate) mark: Option<MapChartMarkType>,
 }
 
-/// The chart code of a mark: a cell's coordinate, a station's or wreck's
-/// 1-based place in the chart's found order, or a held job's in the accept
-/// order.
-pub(crate) fn chart_mark_code(
-    chart: &Chart,
-    jobs: &Jobs,
-    mark: &MapChartMarkType,
-) -> Option<String> {
+/// The chart code of a mark: a cell's coordinate, a station's 1-based place
+/// in the chart's found order, or `JOBS` and the cell's coordinate for a job
+/// mark, which its label does not show.
+pub(crate) fn chart_mark_code(chart: &Chart, mark: &MapChartMarkType) -> Option<String> {
     match mark {
         MapChartMarkType::Cell(coord) => Some(coord.to_string()),
         MapChartMarkType::Station(id) => chart.station_code(id),
-        MapChartMarkType::Wreck(id) => chart
-            .wrecks()
-            .iter()
-            .position(|wreck| wreck.id == *id)
-            .map(|index| format!("WRK-{}", index + 1)),
-        MapChartMarkType::Job(id) => jobs.mark_code(id),
+        MapChartMarkType::Jobs(coord) => Some(format!("JOBS {coord}")),
     }
 }
 
 /// The cell a mark stands in: the cell itself, the cell that generated a
-/// station or a wreck, or a held job's target cell. A job no longer held has
-/// no cell.
-pub(crate) fn chart_mark_cell(jobs: &Jobs, mark: &MapChartMarkType) -> Option<SectorCoord> {
+/// station, or a job mark's cell.
+pub(crate) fn chart_mark_cell(mark: &MapChartMarkType) -> SectorCoord {
     match mark {
-        MapChartMarkType::Cell(coord) => Some(*coord),
-        MapChartMarkType::Station(id) | MapChartMarkType::Wreck(id) => Some(id.origin),
-        MapChartMarkType::Job(id) => jobs.job(id).map(job_cell),
+        MapChartMarkType::Cell(coord) | MapChartMarkType::Jobs(coord) => *coord,
+        MapChartMarkType::Station(id) => id.origin,
     }
 }
 
@@ -226,7 +290,6 @@ pub(crate) fn switch_map_view(
     input: NovaOsAppInput,
     mut runtime: ResMut<MapRuntime>,
     edge: Option<Res<ChartSectorEdge>>,
-    jobs: Res<Jobs>,
     contacts: MapContacts,
     mut q_camera: Query<&mut MapOrbit, With<MapCameraMarker>>,
 ) {
@@ -264,14 +327,13 @@ pub(crate) fn switch_map_view(
     runtime.chart_layer = runtime
         .chart_selected
         .as_ref()
-        .and_then(|mark| chart_mark_cell(&jobs, mark))
-        .map_or(player_cell.y, |cell| cell.y);
+        .map_or(player_cell.y, |mark| chart_mark_cell(mark).y);
     if let Ok(mut orbit) = q_camera.single_mut() {
         if entering {
             frame_chart(&mut orbit);
         }
         if let Some(mark) = &runtime.chart_selected {
-            focus_chart_mark(&mut orbit, &jobs, mark, player_cell);
+            focus_chart_mark(&mut orbit, mark, player_cell);
         }
     }
     runtime.cue.raise(ActionOutcomeType::Done);
@@ -331,8 +393,8 @@ pub(crate) fn sync_map_view_controls(
 
 /// The live facts of every found station standing in the streamed window,
 /// in id order: whether it turns `player` away
-/// ([`DockAdmission::turns_away`]) and how many
-/// jobs its board posts that `jobs` neither holds nor has completed.
+/// ([`DockAdmission::turns_away`]) and the jobs its board posts that `jobs`
+/// neither holds, completed nor dropped.
 fn chart_station_live(
     chart: &Chart,
     jobs: &Jobs,
@@ -344,7 +406,7 @@ fn chart_station_live(
         .iter()
         .filter(|(_, id, _)| chart.station(id).is_some())
         .map(|(entity, id, board)| {
-            let posting = board.map_or(0, |board| {
+            let posted = board.map_or_else(Vec::new, |board| {
                 board
                     .0
                     .iter()
@@ -353,24 +415,26 @@ fn chart_station_live(
                             && !jobs.is_completed(&job.id)
                             && !jobs.is_dropped(&job.id)
                     })
-                    .count() as u32
+                    .cloned()
+                    .collect()
             });
             let refusing = player.is_some_and(|player| admission.turns_away(player, entity));
-            (id.clone(), ChartStationLive { refusing, posting })
+            (id.clone(), ChartStationLive { refusing, posted })
         })
         .collect();
     live.sort_by(|a, b| a.0.cmp(&b.0));
     live
 }
 
-/// The live facts of the found station `id`, or the default off the window.
-pub(crate) fn live_of(
-    live: &[(GeneratedBodyId, ChartStationLive)],
+/// The live facts of the found station `id`, or [`OFF_WINDOW`] off the
+/// window.
+pub(crate) fn live_of<'a>(
+    live: &'a [(GeneratedBodyId, ChartStationLive)],
     id: &GeneratedBodyId,
-) -> ChartStationLive {
+) -> &'a ChartStationLive {
     live.iter()
         .find(|(each, _)| each == id)
-        .map_or_else(ChartStationLive::default, |(_, facts)| *facts)
+        .map_or(&OFF_WINDOW, |(_, facts)| facts)
 }
 
 /// What the Sectors scene was last built for, beyond the chart, the jobs and
@@ -388,6 +452,7 @@ struct ChartLabelSpec {
     anchor: Vec3,
     mark: Option<MapChartMarkType>,
     icon: ChartIconType,
+    /// The label's text; empty for a job mark, which shows its glyph alone.
     text: String,
     code: String,
     tone: UiColorType,
@@ -397,9 +462,10 @@ struct ChartLabelSpec {
 /// Build the Sectors scene and its labels while the view shows, rebuild them
 /// when the chart, the jobs, the selection, the player's cell, the focused
 /// layer, a station's live facts or the theme changes, and tear them down
-/// when the view goes. Hides the local rings and hub meanwhile. Clears a
-/// selected job's mark once the player no longer holds the job, before the
-/// detail panel reads the selection.
+/// when the view goes. Hides the local rings and hub meanwhile. Stacks the
+/// jobs by cell into [`MapRuntime::chart_jobs`] and clears a selected job
+/// mark once its cell holds no job, before the detail panel reads the
+/// selection.
 #[expect(
     clippy::too_many_arguments,
     reason = "the chart, the live stations, the scene assets and the viewport its labels sit on"
@@ -419,15 +485,6 @@ pub(crate) fn manage_map_chart(
     mut q_anchor: Query<&mut Visibility, With<MapFocusAnchor>>,
     mut built_for: Local<Option<ChartSceneBuild>>,
 ) {
-    // A job dropped or handed in has no mark: a selection left on it would
-    // leave the panel on nothing.
-    if runtime
-        .chart_selected
-        .as_ref()
-        .is_some_and(|mark| chart_mark_cell(&jobs, mark).is_none())
-    {
-        runtime.chart_selected = None;
-    }
     let local = if runtime.chart {
         Visibility::Hidden
     } else {
@@ -443,20 +500,37 @@ pub(crate) fn manage_map_chart(
         if runtime.chart_root.is_some() || !runtime.chart_labels.is_empty() {
             drop_map_chart(&mut commands, &mut runtime);
         }
-        if runtime.chart_player_cell.is_some() || !runtime.chart_live.is_empty() {
+        if runtime.chart_player_cell.is_some()
+            || !runtime.chart_live.is_empty()
+            || !runtime.chart_jobs.is_empty()
+        {
             runtime.chart_player_cell = None;
             runtime.chart_live.clear();
+            runtime.chart_jobs.clear();
         }
         *built_for = None;
         return;
     };
     let player_cell = SectorCoord::containing(Meters3::from_engine(contacts.focus()), edge.0);
     let player = contacts.player_frame().map(|(entity, _, _)| entity);
+    let live = chart_station_live(&chart, &jobs, player, &q_stations, &admission);
+    let stacks = stack_chart_jobs(&jobs, &live);
+    // A job mark whose last job was dropped, handed in or taken off its
+    // board has no label: a selection left on it would leave the panel on
+    // nothing.
+    if let Some(MapChartMarkType::Jobs(cell)) = runtime.chart_selected {
+        if !stacks.iter().any(|stack| stack.cell == cell) {
+            runtime.chart_selected = None;
+        }
+    }
+    if runtime.chart_jobs != stacks {
+        runtime.chart_jobs = stacks;
+    }
     let build = ChartSceneBuild {
         player_cell,
         selected: runtime.chart_selected.clone(),
         layer: runtime.chart_layer,
-        live: chart_station_live(&chart, &jobs, player, &q_stations, &admission),
+        live,
     };
     if runtime.chart_root.is_some()
         && built_for.as_ref() == Some(&build)
@@ -471,10 +545,7 @@ pub(crate) fn manage_map_chart(
     if runtime.chart_live != build.live {
         runtime.chart_live.clone_from(&build.live);
     }
-    let selected_cell = build
-        .selected
-        .as_ref()
-        .and_then(|mark| chart_mark_cell(&jobs, mark));
+    let selected_cell = build.selected.as_ref().map(chart_mark_cell);
     *built_for = Some(build);
     let Some(scene_root) = runtime.scene_root else {
         return;
@@ -524,8 +595,8 @@ pub(crate) fn manage_map_chart(
         }
     }
 
-    // Stations and wrecks, side by side in the cell that generated them,
-    // and held jobs in their target's cell.
+    // Stations side by side in the cell that generated them, then each
+    // cell's one job mark.
     let marks: Vec<(MapChartMarkType, SectorCoord, ChartIconType, UiColorType)> = chart
         .stations()
         .iter()
@@ -537,18 +608,10 @@ pub(crate) fn manage_map_chart(
                 chart_station_color(station.derelict, station.owned),
             )
         })
-        .chain(chart.wrecks().iter().map(|wreck| {
+        .chain(runtime.chart_jobs.iter().map(|stack| {
             (
-                MapChartMarkType::Wreck(wreck.id.clone()),
-                wreck.id.origin,
-                ChartIconType::Wreck,
-                ChartIconType::Wreck.color(),
-            )
-        }))
-        .chain(jobs.held().iter().map(|job| {
-            (
-                MapChartMarkType::Job(job.id.clone()),
-                job_cell(job),
+                MapChartMarkType::Jobs(stack.cell),
+                stack.cell,
                 ChartIconType::Job,
                 ChartIconType::Job.color(),
             )
@@ -565,17 +628,14 @@ pub(crate) fn manage_map_chart(
         let shift = (slot as f32 - (in_cell.len() - 1) as f32 * 0.5) * MAP_CHART_MARK_SPACING;
         let anchor =
             chart_cell_position(*cell, player_cell) + Vec3::new(shift, MAP_CHART_MARK_LIFT, 0.0);
-        let Some(code) = chart_mark_code(&chart, &jobs, mark) else {
+        let Some(code) = chart_mark_code(&chart, mark) else {
             continue;
         };
-        let live = match mark {
-            MapChartMarkType::Station(id) => live_of(&runtime.chart_live, id),
-            _ => ChartStationLive::default(),
-        };
-        // A station with open jobs counts them on its own label.
-        let text = match live.posting {
-            0 => code.clone(),
-            posting => format!("{code} ({posting})"),
+        let (text, refusing) = match mark {
+            MapChartMarkType::Station(id) => {
+                (code.clone(), live_of(&runtime.chart_live, id).refusing)
+            }
+            MapChartMarkType::Jobs(_) | MapChartMarkType::Cell(_) => (String::new(), false),
         };
         labels.push(ChartLabelSpec {
             anchor,
@@ -584,7 +644,7 @@ pub(crate) fn manage_map_chart(
             text,
             code,
             tone: *tone,
-            refusing: live.refusing,
+            refusing,
         });
     }
 
@@ -620,7 +680,7 @@ pub(crate) fn drop_map_chart(commands: &mut Commands, runtime: &mut MapRuntime) 
 }
 
 /// Spawn one label under the viewport, hidden until projected: the mark's
-/// glyph and text in its tone on the deep field, or the ink face with the
+/// glyph and text, if any, in its tone on the deep field, or the ink face with the
 /// inverse ink when it is the selection, framed in the danger colour when
 /// the station refuses the player. A mark's label is a button named
 /// `MapChartMark{code}` that selects the mark; the own ship's takes no
@@ -664,11 +724,13 @@ fn spawn_chart_label(
         ThemedBorder::alpha(UiColorType::Danger, if spec.refusing { 1.0 } else { 0.0 }),
         ThemedRadius::control(),
         ChildOf(viewport),
-        children![
-            icon_node(icons.chart(spec.icon), ink, MAP_CHART_GLYPH_PX),
-            (text_toned(spec.text, TextRole::Body, ink), Pickable::IGNORE)
-        ],
     ));
+    label.with_children(|label| {
+        label.spawn(icon_node(icons.chart(spec.icon), ink, MAP_CHART_GLYPH_PX));
+        if !spec.text.is_empty() {
+            label.spawn((text_toned(spec.text, TextRole::Body, ink), Pickable::IGNORE));
+        }
+    });
     if clickable {
         label
             .insert((
@@ -686,16 +748,12 @@ fn spawn_chart_label(
 }
 
 /// Put the orbit centre on `mark`'s cell, keeping the radius and angles.
-/// A mark with no cell, a job the player no longer holds, leaves it.
 pub(crate) fn focus_chart_mark(
     orbit: &mut MapOrbit,
-    jobs: &Jobs,
     mark: &MapChartMarkType,
     player_cell: SectorCoord,
 ) {
-    if let Some(cell) = chart_mark_cell(jobs, mark) {
-        orbit.center = chart_cell_position(cell, player_cell);
-    }
+    orbit.center = chart_cell_position(chart_mark_cell(mark), player_cell);
 }
 
 /// Select `mark` in the Sectors view and focus the view on its cell, or
@@ -704,18 +762,15 @@ pub(crate) fn focus_chart_mark(
 pub(crate) fn toggle_chart_mark(
     runtime: &mut MapRuntime,
     orbit: Option<Mut<MapOrbit>>,
-    jobs: &Jobs,
     mark: &MapChartMarkType,
 ) {
     if runtime.chart_selected.as_ref() == Some(mark) {
         runtime.chart_selected = None;
     } else {
         runtime.chart_selected = Some(mark.clone());
-        if let Some(cell) = chart_mark_cell(jobs, mark) {
-            runtime.chart_layer = cell.y;
-        }
+        runtime.chart_layer = chart_mark_cell(mark).y;
         if let (Some(mut orbit), Some(player_cell)) = (orbit, runtime.chart_player_cell) {
-            focus_chart_mark(&mut orbit, jobs, mark, player_cell);
+            focus_chart_mark(&mut orbit, mark, player_cell);
         }
     }
 }
@@ -725,7 +780,6 @@ pub(crate) fn on_map_chart_label_click(
     activate: On<Activate>,
     q_label: Query<&MapChartLabel>,
     mut runtime: ResMut<MapRuntime>,
-    jobs: Res<Jobs>,
     mut q_camera: Query<&mut MapOrbit, With<MapCameraMarker>>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
@@ -736,7 +790,7 @@ pub(crate) fn on_map_chart_label_click(
     else {
         return;
     };
-    toggle_chart_mark(&mut runtime, q_camera.single_mut().ok(), &jobs, mark);
+    toggle_chart_mark(&mut runtime, q_camera.single_mut().ok(), mark);
     play_menu_select(&mut commands, bank.as_deref());
 }
 
@@ -768,7 +822,6 @@ fn map_view_ray(
 pub(crate) fn on_map_viewport_click(
     click: On<PointerClick>,
     mut runtime: ResMut<MapRuntime>,
-    jobs: Res<Jobs>,
     mut q_camera: Query<(&Camera, &Transform, &mut MapOrbit), With<MapCameraMarker>>,
     q_viewport: Query<(&ComputedNode, &UiGlobalTransform), With<MapViewportMarker>>,
     bank: Option<Res<SoundBank<UiSfx>>>,
@@ -794,12 +847,7 @@ pub(crate) fn on_map_viewport_click(
     else {
         return;
     };
-    toggle_chart_mark(
-        &mut runtime,
-        Some(orbit),
-        &jobs,
-        &MapChartMarkType::Cell(cell),
-    );
+    toggle_chart_mark(&mut runtime, Some(orbit), &MapChartMarkType::Cell(cell));
     play_menu_select(&mut commands, bank.as_deref());
 }
 
@@ -949,7 +997,7 @@ fn legend_swatch(fill: Option<(UiColorType, f32)>, edge: (UiColorType, f32)) -> 
 
 /// The legend the Sectors view shows: a swatch per cluster tone, a visited
 /// and a never-entered cell, then the glyph of a station, the player's own
-/// station, a wreck, a job and you.
+/// station, a job mark and you.
 pub(crate) fn spawn_chart_legend(legend: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
     let word = |entry: &mut ChildSpawnerCommands, label: &str| {
         entry.spawn((
@@ -978,7 +1026,6 @@ pub(crate) fn spawn_chart_legend(legend: &mut ChildSpawnerCommands, icons: &Inte
             "Station",
         ),
         (ChartIconType::Station, UiColorType::Nav, "Yours"),
-        (ChartIconType::Wreck, ChartIconType::Wreck.color(), "Wreck"),
         (ChartIconType::Job, ChartIconType::Job.color(), "Job"),
         (ChartIconType::You, ChartIconType::You.color(), "You"),
     ] {
@@ -1066,6 +1113,105 @@ mod tests {
             refusing(&full_enemy),
             "an Enemy station with every port held still refuses"
         );
+    }
+
+    /// Jobs stack by cell: three jobs in one cell, two held and one posted,
+    /// make one stack, held first in accept order, then the posted one; a
+    /// held job in another cell makes a second stack; a recovery stacks in
+    /// its wreck's cell, not its poster's; a cell with no job has none.
+    #[test]
+    fn jobs_stack_into_one_mark_per_cell_that_holds_a_job() {
+        let home = SectorCoord::new(1, 0, 0);
+        let away = SectorCoord::new(-2, 0, 3);
+        let station = GeneratedBodyId::new(home, "cluster_1_0_0_station", 0);
+        let other = GeneratedBodyId::new(away, "cluster_n2_0_3_station", 0);
+        let wreck_cell = SectorCoord::new(0, 1, 0);
+        let wreck = GeneratedBodyId::new(wreck_cell, "cluster_0_1_0_wreck", 0);
+        let job = |poster: &GeneratedBodyId, slot: u32, kind: JobType| Job {
+            id: JobId::slot(poster.clone(), slot, 0),
+            kind,
+            target: poster.clone(),
+            leg_m: 0,
+            threat: 0,
+            reward: JobReward::flat(100 + slot),
+        };
+        let bring = |count: u32| JobType::Procure {
+            item: ItemDesignId::from("IronOre"),
+            count,
+        };
+        let mut jobs = Jobs::default();
+        jobs.accept(job(&station, 0, bring(4)));
+        jobs.accept(job(&other, 0, bring(2)));
+        jobs.accept(job(&station, 1, bring(6)));
+        jobs.mark_done(&JobId::slot(station.clone(), 1, 0));
+        jobs.accept(job(
+            &station,
+            2,
+            JobType::Recover {
+                wreck: wreck.clone(),
+                wreck_name: "Vell derelict".to_string(),
+                item: ItemDesignId::from("FrameSpar"),
+                count: 3,
+            },
+        ));
+        let live = vec![(
+            station.clone(),
+            ChartStationLive {
+                refusing: false,
+                posted: vec![job(&station, 3, bring(8))],
+            },
+        )];
+
+        let stacks = stack_chart_jobs(&jobs, &live);
+        let cells: Vec<SectorCoord> = stacks.iter().map(|stack| stack.cell).collect();
+        let mut wanted = vec![home, away, wreck_cell];
+        wanted.sort();
+        assert_eq!(
+            cells, wanted,
+            "one stack per cell with a job, in cell order"
+        );
+        let at = |cell: SectorCoord| {
+            stacks
+                .iter()
+                .find(|stack| stack.cell == cell)
+                .map(|stack| {
+                    stack
+                        .jobs
+                        .iter()
+                        .map(|entry| (entry.job.id.clone(), entry.state))
+                        .collect::<Vec<_>>()
+                })
+                .unwrap()
+        };
+        assert_eq!(
+            at(home),
+            vec![
+                (
+                    JobId::slot(station.clone(), 0, 0),
+                    ChartJobStateType::Assigned
+                ),
+                (JobId::slot(station.clone(), 1, 0), ChartJobStateType::Done),
+                (
+                    JobId::slot(station.clone(), 3, 0),
+                    ChartJobStateType::Available
+                ),
+            ]
+        );
+        assert_eq!(
+            at(away),
+            vec![(
+                JobId::slot(other.clone(), 0, 0),
+                ChartJobStateType::Assigned
+            )]
+        );
+        assert_eq!(
+            at(wreck_cell),
+            vec![(
+                JobId::slot(station.clone(), 2, 0),
+                ChartJobStateType::Assigned
+            )]
+        );
+        assert!(stack_chart_jobs(&Jobs::default(), &[]).is_empty());
     }
 
     /// Chart labels lay out in screen space: a docked ship's YOU tag on its

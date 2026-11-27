@@ -1374,7 +1374,7 @@ fn update_jobs_pane(
                 },
             };
             let show = if offer.is_none() {
-                MapChartMarkType::Job(job.id.clone())
+                MapChartMarkType::Jobs(job_cell(job))
             } else if chart.station(job.posted_by()).is_some() {
                 MapChartMarkType::Station(job.posted_by().clone())
             } else {

@@ -236,8 +236,6 @@ pub struct MapContacts<'w, 's> {
     pub(crate) ids: Query<'w, 's, &'static EntityId>,
     /// The found order a generated station's `STN-n` code comes from.
     pub(crate) chart: Res<'w, Chart>,
-    /// What `chart_mark_code` reads for a job mark; a station code ignores it.
-    pub(crate) jobs: Res<'w, Jobs>,
     /// A ship's live containment radius, published every fixed tick.
     pub(crate) envelopes: Query<'w, 's, &'static HullEnvelopeRadius>,
     /// An authored body's bounding radius - asteroids, planetoids, beacons.
@@ -426,11 +424,7 @@ impl MapContacts<'_, '_> {
             let code = if station {
                 generated
                     .and_then(|id| {
-                        chart_mark_code(
-                            &self.chart,
-                            &self.jobs,
-                            &MapChartMarkType::Station(id.clone()),
-                        )
+                        chart_mark_code(&self.chart, &MapChartMarkType::Station(id.clone()))
                     })
                     .unwrap_or_else(|| "STN".to_string())
             } else {

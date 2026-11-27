@@ -15,7 +15,8 @@
 //! bottom left the legend; bottom right the key and pointer hints.
 //!
 //! The detail panel reads the pick in either view ([`update_map_detail`]):
-//! a head, a few key values, and Open in rows that switch to the page that
+//! a head led by the icon the map draws the pick with, a few key values or
+//! the jobs of a job mark, and Open in rows that switch to the page that
 //! owns the thing with it picked; a station a civilization keeps links its
 //! Faction. With nothing picked it reads Objectives and Standing, read only:
 //! the Map holds no diplomacy verb, the Factions pane does.
@@ -33,16 +34,16 @@
 //! sets a chart GOTO: the player ship wears a
 //! [`Waypoint`](nova_gameplay::prelude::Waypoint) and flies `GotoPos` at its
 //! mark, the frozen pose of a station out of the window or the cell centre,
-//! or a `Goto` of a live station at once. A wreck or a job has no GOTO. A
+//! or a `Goto` of a live station at once. A job mark has no GOTO. A
 //! mark that does not resolve plays the deny cue and sets nothing. The view
 //! tags the waypoint's label `GOTO` and draws no route; the Local view draws
 //! the `GotoPos` prediction like a `Goto`'s, and the panel names the
 //! waypoint by its chart code in both views.
 //!
 //! `map_chart` or the switch swaps the Local scene for the Sectors view
-//! while a streamed world runs: the player's [`Chart`] of visited cells,
-//! found stations and found wrecks at cell scale, and the player's held
-//! [`Jobs`] marked in their target's cell.
+//! while a streamed world runs: the player's [`Chart`] of visited cells and
+//! found stations at cell scale, and one job mark per cell that holds a
+//! held [`Jobs`] entry or a posted job of a found station.
 //!
 //! # Module layout
 //!
@@ -83,8 +84,9 @@ pub mod prelude {
         chart::{map_sectors_cell_point, stack_chart_labels},
         contacts::{MapContactCode, MapContactKind, MapContacts},
         detail::{
-            MAP_OBJECTIVES, MAP_OBJECTIVE_MET, MAP_OBJECTIVE_MILESTONE, MAP_OPEN_FACTIONS,
-            MAP_OPEN_JOBS, MAP_OPEN_SHIPS, MAP_OPEN_STATIONS, MAP_STANDING,
+            MAP_DETAIL_ICON_PREFIX, MAP_MARK_JOBS, MAP_OBJECTIVES, MAP_OBJECTIVE_MET,
+            MAP_OBJECTIVE_MILESTONE, MAP_OPEN_FACTIONS, MAP_OPEN_JOBS, MAP_OPEN_SHIPS,
+            MAP_OPEN_STATIONS, MAP_STANDING,
         },
         map_radius_default, map_radius_max, map_ring_radii, map_spread, MAP_RADIUS_MIN,
     };

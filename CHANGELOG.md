@@ -156,8 +156,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - While Ctrl is held, a translucent white lock-on square at the screen centre shows where the radar picks. It closes in on the press and breathes while held.
 - The HUD and Map GOTO line is the predicted flight to the leg's arrival, also for a docked pair you helm or a beacon, and the Map zooms out to its end. Before, it ended 30 s out, then a straight guide.
 - Map chart GOTO: fly to a charted station or sector outside your window. A nav chip shows its code and range, the leg hands over to the station when it streams in, and saves keep it.
-- Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with key values and Open in rows; Go to and Stop sit at its foot.
+- Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with its icon, key values and Open in rows; Go to and Stop sit at its foot.
 - The Map drops the discovery log, the SECTOR block's contents, prices and jobs, and Pay fine. Open in Station shows only for the docked or an owned station.
+- Map Sectors draws stations and one job mark per sector with held or posted jobs; its pick lists each job and its state. Wreck marks, `JOB-n` marks and `STN-1 (3)` counts go.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, always shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
