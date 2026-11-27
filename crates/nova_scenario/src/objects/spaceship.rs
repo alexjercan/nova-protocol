@@ -688,8 +688,8 @@ struct FrozenShipState {
     repairs: Vec<SavedRepairJob>,
     /// The rescue call running at the freeze, required like `repairs`.
     rescue: Option<ShipRescueCall>,
-    /// The craft job running at the freeze, required like `repairs`.
-    craft: Option<ShipCraftJob>,
+    /// The craft queue at the freeze, required like `repairs`.
+    craft: Option<ShipCraftQueue>,
     /// The consumable effect running at the freeze, by item, required like
     /// `craft`.
     consumable: Option<ShipConsumableEffect>,
@@ -782,10 +782,10 @@ impl FrozenShip {
         self.state.rescue.as_ref()
     }
 
-    /// The craft job the ship froze with, as the save checks its recipe
-    /// against the catalog.
+    /// The craft queue the ship froze with, as the save checks it against
+    /// the catalog.
     #[must_use]
-    pub fn craft_job(&self) -> Option<&ShipCraftJob> {
+    pub fn craft_queue(&self) -> Option<&ShipCraftQueue> {
         self.state.craft.as_ref()
     }
 
@@ -927,10 +927,11 @@ pub(crate) fn rehull_ship(
     // After the despawns: a section leaving writes its binding into the
     // controller table, and the new table replaces what those wrote.
     // The old hull's jobs name its sections and design ids, which the new
-    // hull does not have, and its craft job would run on the bought hull's
-    // hold. Nothing a job holds was spent yet (a craft batch takes its
-    // inputs at its end), so dropping them loses nothing. A running
-    // consumable took its item at the use; it ends with the old hull.
+    // hull does not have. Nothing a repair job holds was spent yet, so
+    // dropping them loses nothing. The craft queue holds the inputs it
+    // took at Make and names no section, so it stays and adds its output
+    // to the new hold. A running consumable took its item at the use; it
+    // ends with the old hull.
     let mut root = world.entity_mut(ship);
     root.remove::<(
         Health,
@@ -941,7 +942,6 @@ pub(crate) fn rehull_ship(
         HadThruster,
         ShipRepairJobs,
         ShipRescueCall,
-        ShipCraftJob,
         ShipConsumableEffect,
     )>();
     root.insert((
@@ -1122,7 +1122,7 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
                 })
                 .collect(),
             rescue: root.get::<ShipRescueCall>().cloned(),
-            craft: root.get::<ShipCraftJob>().cloned(),
+            craft: root.get::<ShipCraftQueue>().cloned(),
             consumable: root.get::<ShipConsumableEffect>().cloned(),
         },
     })
@@ -2226,8 +2226,8 @@ fn insert_spaceship_sections(
         if let Some(call) = state.rescue.take() {
             root.insert(call);
         }
-        if let Some(job) = state.craft.take() {
-            root.insert(job);
+        if let Some(queue) = state.craft.take() {
+            root.insert(queue);
         }
         if let Some(effect) = state.consumable.take() {
             root.insert(effect);
@@ -2719,14 +2719,14 @@ mod tests {
     }
 
     /// A save keeps a running plate job by its section's design id, a
-    /// running rescue call by its station and a running craft job by its
-    /// recipe id: after a RON round trip and a thaw the plate job works on
-    /// the thawed section and fits its last plate on time, the call keeps
-    /// its clock and comes due on time, the craft job finishes its last
-    /// batch on its saved clock, and a running consumable keeps its item and
-    /// clock.
+    /// running rescue call by its station and a craft queue by its recipe
+    /// ids and the items it holds: after a RON round trip and a thaw the
+    /// plate job works on the thawed section and fits its last plate on
+    /// time, the call keeps its clock and comes due on time, the queue
+    /// finishes its last batch from its held inputs on its saved clock, and
+    /// a running consumable keeps its item and clock.
     #[test]
-    fn a_running_plate_job_rescue_call_and_craft_job_resume_after_a_save_and_load() {
+    fn a_running_plate_job_rescue_call_and_craft_queue_resume_after_a_save_and_load() {
         use std::time::Duration;
 
         use bevy::{ecs::message::Messages, time::TimeUpdateStrategy};
@@ -2747,7 +2747,7 @@ mod tests {
             (
                 advance_ship_repair_jobs,
                 advance_ship_rescue_call,
-                advance_ship_craft_jobs.after(advance_ship_repair_jobs),
+                advance_ship_craft_queues.after(advance_ship_repair_jobs),
             ),
         );
         let items = test_items();
@@ -2815,11 +2815,7 @@ mod tests {
         world.entity_mut(ship).insert(ShipInventory::new(
             &items,
             1_000_000,
-            [
-                (plate.clone(), 1),
-                (ItemRoleType::IronOre.into(), 1),
-                (ItemRoleType::StoneOre.into(), 1),
-            ],
+            [(plate.clone(), 1)],
         ));
         let mut job = RepairJob::plates(bow, "HULL-1".to_string(), 2);
         job.work = RepairWorkType::Plates {
@@ -2842,11 +2838,22 @@ mod tests {
             }],
         );
         call.elapsed_secs = RESCUE_SECS - 2.0 * PLATE_REPAIR_SECS;
-        let craft = ShipCraftJob {
-            recipe: recipe.id.clone(),
-            queued: 2,
-            done: 1,
-            elapsed_secs: recipe.duration_secs - PLATE_REPAIR_SECS,
+        let craft = ShipCraftQueue {
+            steps: vec![CraftQueueStep {
+                id: 4,
+                recipe: recipe.id.clone(),
+                queued: 2,
+                done: 1,
+                elapsed_secs: recipe.duration_secs - PLATE_REPAIR_SECS,
+                parent: None,
+                feeds: 0,
+                held: [
+                    (ItemRoleType::IronOre.into(), 1),
+                    (ItemRoleType::StoneOre.into(), 1),
+                ]
+                .into(),
+            }],
+            next_id: 5,
         };
         let effect = ShipConsumableEffect {
             item: ItemDesignId::from("RepairKit"),
@@ -2885,7 +2892,7 @@ mod tests {
         );
         assert_eq!(jobs.0[0].elapsed_secs, 1.0);
         assert_eq!(world.get::<ShipRescueCall>(thawed), Some(&call));
-        assert_eq!(world.get::<ShipCraftJob>(thawed), Some(&craft));
+        assert_eq!(world.get::<ShipCraftQueue>(thawed), Some(&craft));
         assert_eq!(world.get::<ShipConsumableEffect>(thawed), Some(&effect));
 
         // The first frame's delta is zero; the next fits the last plate.
@@ -2904,7 +2911,7 @@ mod tests {
             .map(|ended| ended.end)
             .collect();
         assert_eq!(ends, vec![RepairJobEndType::Repaired { plates: 2 }]);
-        assert!(world.get::<ShipCraftJob>(thawed).is_none());
+        assert!(world.get::<ShipCraftQueue>(thawed).is_none());
         assert_eq!(
             world.get::<ShipInventory>(thawed).unwrap().count(&rounds),
             100

@@ -41,10 +41,11 @@
 //! `SOS FAILED: NO ANSWER` when the station refuses and nothing is taken,
 //! `SOS ENDED: DOCKED` when the ship docks before the answer, and
 //! `NO FREE BERTH: SHIP FIXED` when the paid berth gives up.
-//! A player craft job that ends on its own ([`CraftJobEnded`]) posts how:
-//! `CRAFTED 500 PDC ROUND`, `CRAFT STOPPED: NO STONE ORE, 300 MADE` or
-//! `CRAFT STOPPED: UNDOCKED`. A cancel posts nothing: the player pressed it
-//! in the Ship pane or the Craft view, where its row goes. The player's hold reserve of an ammunition item crossing into
+//! A craft step the player asked for that finishes ([`CraftJobEnded`])
+//! posts `CRAFTED 500 PDC ROUND`; a step that feeds it posts nothing, and
+//! a craft never stops on its own. A cancel posts nothing: the player
+//! pressed it in the Craft view, where its row goes. The player's hold
+//! reserve of an ammunition item crossing into
 //! LOW or DRY ([`AmmoReserveCrossed`]) posts `PDC ROUND LOW: 400` or
 //! `TORPEDO DRY`, once per crossing.
 //!
@@ -454,39 +455,21 @@ fn post_craft_job_notice(
     }
 }
 
-/// The notice line for a craft job of `recipe` that ended on its own;
-/// `None` for a cancel, whose pane row goes. A stop names what it made
-/// before it, when it made any.
+/// The notice line for a craft step of `recipe` the player asked for that
+/// finished; `None` for a cancel, whose pane row goes.
 fn craft_job_end_line(
     items: &GameItems,
     recipe: &RecipeDesign,
     end: &CraftJobEndType,
 ) -> Option<String> {
-    let made = |batches: u32| u64::from(batches) * u64::from(recipe.output_count());
-    let output = items.design(recipe.output_item()).name.to_uppercase();
-    let (batches, why) = match end {
-        CraftJobEndType::Crafted { batches } => {
-            return Some(format!("CRAFTED {} {output}", made(*batches)));
-        }
-        CraftJobEndType::Cancelled { .. } => return None,
-        CraftJobEndType::Stopped { batches, reason } => (
-            *batches,
-            match reason {
-                CraftRefusalType::ShortInput { item, .. } => {
-                    format!("NO {}", items.design(item).name.to_uppercase())
-                }
-                CraftRefusalType::ShortCredits { .. } => "NO CREDITS".to_string(),
-                CraftRefusalType::NotAtCraftStation => "UNDOCKED".to_string(),
-                CraftRefusalType::CreditOverflow => "STATION FULL".to_string(),
-                CraftRefusalType::Running | CraftRefusalType::BadBatches => "REFUSED".to_string(),
-            },
-        ),
-    };
-    Some(if batches == 0 {
-        format!("CRAFT STOPPED: {why}")
-    } else {
-        format!("CRAFT STOPPED: {why}, {} MADE", made(batches))
-    })
+    match end {
+        CraftJobEndType::Crafted { batches } => Some(format!(
+            "CRAFTED {} {}",
+            u64::from(*batches) * u64::from(recipe.output_count()),
+            items.design(recipe.output_item()).name.to_uppercase()
+        )),
+        CraftJobEndType::Cancelled { .. } => None,
+    }
 }
 
 /// The notice line for a rescue call that ended on its own; `None` for a
@@ -1318,10 +1301,10 @@ mod tests {
         assert_eq!(app.world().resource::<NoticeCues>().interface, 2);
     }
 
-    /// A craft job's end names the output it made, what stopped it, and
-    /// what it made before the stop; a cancel posts nothing.
+    /// A finished craft step names the output it made; a cancel posts
+    /// nothing.
     #[test]
-    fn a_craft_job_end_names_its_output_and_why_it_stopped() {
+    fn a_craft_end_names_its_output_and_a_cancel_posts_nothing() {
         let items = nova_gameplay::test_support::test_items();
         let recipe = RecipeDesign {
             id: RecipeDesignId::from("base/pdc_round"),
@@ -1337,26 +1320,6 @@ mod tests {
         assert_eq!(
             line(CraftJobEndType::Crafted { batches: 5 }).as_deref(),
             Some("CRAFTED 500 PDC ROUND")
-        );
-        assert_eq!(
-            line(CraftJobEndType::Stopped {
-                batches: 3,
-                reason: CraftRefusalType::ShortInput {
-                    item: ItemRoleType::StoneOre.into(),
-                    need: 1,
-                    have: 0,
-                },
-            })
-            .as_deref(),
-            Some("CRAFT STOPPED: NO STONE ORE, 300 MADE")
-        );
-        assert_eq!(
-            line(CraftJobEndType::Stopped {
-                batches: 0,
-                reason: CraftRefusalType::NotAtCraftStation,
-            })
-            .as_deref(),
-            Some("CRAFT STOPPED: UNDOCKED")
         );
         assert_eq!(line(CraftJobEndType::Cancelled { batches: 2 }), None);
     }

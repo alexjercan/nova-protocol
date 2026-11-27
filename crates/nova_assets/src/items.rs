@@ -23,9 +23,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use nova_gameplay::prelude::{
-    consumable_faults, encounter_faults, recipe_floor_fault, recipe_shape_faults,
-    recipe_value_faults, ConsumableDesign, EncounterDesign, GameItems, ItemDesign, ItemRoleType,
-    RecipeDesign, CARGO_CANISTER_MAX_MASS_G,
+    consumable_faults, encounter_faults, recipe_floor_fault, recipe_output_faults,
+    recipe_shape_faults, recipe_value_faults, ConsumableDesign, EncounterDesign, GameItems,
+    ItemDesign, ItemRoleType, RecipeDesign, CARGO_CANISTER_MAX_MASS_G,
 };
 use nova_mod_format::deps::{transitive_deps, DepGraph};
 use nova_modding::prelude::BASE_MOD_ID;
@@ -80,6 +80,10 @@ pub struct ItemPack<'a> {
 /// (a floor below the lowest advancement of a section that fires its
 /// output), the last pack that set the recipe or one of those sections is
 /// refused.
+///
+/// Each output has one recipe: of the recipes the merge keeps, the pack
+/// that set one making an output an earlier one makes is refused
+/// ([`recipe_output_faults`]).
 ///
 /// A consumable is judged against the same catalog: the pack that set the
 /// consumable the merge keeps is refused for each [`consumable_faults`]
@@ -230,6 +234,27 @@ pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>>
                     }
                 }
             }
+        }
+    }
+
+    // The recipes the merge keeps, in the order each id first loads: a
+    // later recipe that makes an earlier one's output refuses the pack that
+    // set it, since a Make picks its sub-craft by output.
+    let mut kept_recipes: Vec<(&str, &RecipeDesign)> = Vec::new();
+    for pack in packs {
+        for recipe in &pack.recipes {
+            match kept_recipes
+                .iter_mut()
+                .find(|(_, kept)| kept.id == recipe.id)
+            {
+                Some(slot) => *slot = (pack.id, *recipe),
+                None => kept_recipes.push((pack.id, *recipe)),
+            }
+        }
+    }
+    for (id, message) in recipe_output_faults(kept_recipes.iter().map(|(_, recipe)| *recipe)) {
+        if let Some((owner, _)) = kept_recipes.iter().find(|(_, recipe)| recipe.id == id) {
+            fault(owner, message);
         }
     }
 
@@ -578,6 +603,33 @@ mod tests {
                 vec!["the recipe 'odd/core' takes 'Unobtainium', which is no item".to_string()]
             )])
         );
+    }
+
+    /// A mod recipe for an output a base recipe makes refuses the mod; a
+    /// mod that replaces the base recipe by its id loads.
+    #[test]
+    fn a_second_recipe_for_one_output_refuses_its_pack() {
+        let (base_items, alloy_recipe) = base_with_alloy();
+        let none: [String; 0] = [];
+        let mut base = pack(BASE_MOD_ID, &none, &base_items);
+        base.recipes = vec![&alloy_recipe];
+        let twin = recipe(
+            "twin/alloy",
+            &[(ItemRoleType::IronOre.id(), 2)],
+            "Alloy",
+            60,
+        );
+        let mut twin_pack = pack("twin", &none, &[]);
+        twin_pack.recipes = vec![&twin];
+        let faults = item_pack_faults(&[base.clone(), twin_pack]);
+        assert_eq!(faults.keys().collect::<Vec<_>>(), ["twin"]);
+        assert!(
+            faults["twin"][0].contains("one recipe per output"),
+            "{faults:?}"
+        );
+        let mut replace = pack("replace", &none, &[]);
+        replace.recipes = vec![&alloy_recipe];
+        assert!(item_pack_faults(&[base, replace]).is_empty());
     }
 
     /// A railgun section `id` at `advancement` that reloads rail slugs from

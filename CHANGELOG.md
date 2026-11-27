@@ -19,9 +19,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 - Ship pane repairs are now timed jobs: one hull plate every 4 s of game time, spent as it is fitted. Jobs on several sections run side by side; Tab and pause hold them; Cancel keeps fitted plates.
 - A ship with no drive, computer or free port can call SOS from the Ship pane. After 20 s of game time the nearest station that admits you bills 200 cr plus parts, rebuilds them and docks you.
-- A saved Open World now keeps running repair jobs, an SOS call, a craft job and running repair kits, and a Load resumes them.
+- A saved Open World now keeps running repair jobs, an SOS call, the craft queue and running repair kits, and a Load resumes them.
 - **(breaking)** A v0.18.0 save no longer loads: the base content changed, and a save of another catalog is refused.
-- Crafting: recipes run as timed jobs on the game clock. Ship recipes run in flight; Station recipes need a docked station that offers Craft.
+- Crafting: Make queues up to 8 steps on the game clock, inputs it lacks crafted first. Ship recipes run in flight; Station steps wait for a docked Craft station. Cancel refunds items.
 - Ship recipes: PDC rounds, hull plates, section panels, repair kits, docking collars and actuator packs, so a lost docking port rebuilds in the field.
 - Repair kit: Use in the Inventory pane heals 80 HP over 10 s, most damaged section first. A refused use keeps the item; a second kit while one runs is refused.
 - Generated stations sell repair kits. Start kits add 3 repair kits and 6 section panels; the transport's also adds 10 hull plates.
@@ -84,6 +84,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Modding & Mod Portal
 
+- Each item has at most one recipe: lint, then load, refuse a mod recipe for an output another recipe makes. Replace a base recipe by its id.
 - **(breaking)** A `CargoIntake` section replaces `detection_range` with `pull_range` (m) and needs `pull_speed` (m/s). Lint requires `capture_gap < pull_range`.
 - `OnRepaired` now fires when a repair job ends, with every plate it fitted. `OnRebuilt` also fires for a field rebuild, with `price_cr: 0` and no `OnCreditsChanged`.
 - `OnCreditsChanged` gains cause `Rescue`: an SOS rescue takes its charge in one change at the answer. Its `OnRebuilt` events carry hold parts and each section's share.
@@ -117,7 +118,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Ship pane lists running repairs with a bar, the time left and Cancel. In flight a chip under the RCS pips shows the first job, and a notice says how each one ends.
 - The Ship pane's Distress block tags why the ship is stranded and shows what a rescue costs, then shows the call with Cancel. The HUD chip reads `SOS 14 S`; a notice says how it ends.
 - Low-ammo warning: when the hold has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- Inventory Craft view: only the recipes that run where you are, with Cost and Can make (0 / 0, Make disabled, when you have none), In progress and the recipe card. A HUD chip follows the job.
+- Inventory Craft view: the recipes that run here with Can make, the In progress queue, and the card with Takes: inputs from the ship, Storage and own ships, then Make and Buy. HUD chip: front step.
 - The status chip shows `KIT 6 S` while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Ship, Jobs and Inventory panes drop lines that repeat what a row, count, badge or bar shows, such as a job's hold count, its hand-in rule and the Inventory result line.
 - The keybind dock along the bottom of the flight HUD is centred on the screen, one gap between chips. On a narrow screen each wrapped line is centred too.

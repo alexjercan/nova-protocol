@@ -174,16 +174,19 @@ plates (0.25), rail slugs (0.5) and torpedoes (0.25) at a station.
 
 | rule | what happens |
 |---|---|
-| the start | the pane checks, in this order: a craft job already runs, batches outside 1 to 999, a `Station` recipe not docked at a Craft station of its advancement, an input the hold is short of for every batch (the first in authored order), too few credits for every fee. A refused tile is greyed with the reason. A start takes nothing |
-| the job | one job a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. The flight HUD shows `CRAFT <output> <share>%` |
-| a batch | at the end of each batch the checks run again for one batch. Its inputs leave the hold, its output enters it, and a `Station` fee moves from the ship to the station. An output never weighs more than its inputs, so it always fits |
-| a stop | a failed batch check ends the job, keeps the batches already made and posts `CRAFT STOPPED: <why>` on the HUD. Undocking ends a `Station` job at once. Cancel on the pane ends the job the same way |
+| a Make | the pane plans the chain and checks, in this order: batches outside 1 to 999, a `Station` recipe not docked at a Craft station of its advancement, an input no stock, recipe or market covers, a chain past 8 queued steps, too few credits for the fees and the buys. A refused Make is disabled. A Make takes every input and pays every fee and buy at once |
+| sources | each input comes first from the ship's hold, the docked station's Storage, the hold of a docked station you own and own ships docked there, in that order; then from the one recipe that makes it, queued first; then bought from the docked market at its quote |
+| the queue | at most 8 steps a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. Only the front step runs. The flight HUD shows `CRAFT <output> <share>%` |
+| a batch | at the end of each batch the step turns its held inputs into its output. The output feeds the step that asked for it; the rest enters the hold. A batch whose output does not fit the hold waits at its end |
+| a Station step | it waits while the ship is not docked at a Craft station of its advancement |
+| a cancel | Cancel on a step the player asked for removes it and the steps that feed it, keeps finished batches and refunds the items they hold, not the fees or the buys |
 | hold use | inputs that running repair jobs hold back are not counted |
-| events | a `Station` batch raises one `OnCreditsChanged` per party with `cause: Craft`, see [Hold events](../events/#hold-events) |
-| a saved world | the running job is saved with the ship and resumes on load. A save whose job names a recipe the catalog lacks, or a `Station` job docked at a station below its advancement, is refused on open |
+| events | a fee raises one `OnCreditsChanged` per party with `cause: Craft`, see [Hold events](../events/#hold-events) |
+| a saved world | the queue is saved with the ship and resumes on load. A save whose queue names a recipe the catalog lacks or holds counts no session wrote is refused on open |
 
 The proofs are `system_ship_craft`, where a `Ship` recipe crafts in flight and
-a `Station` recipe is refused undocked, and the `craft_sandbox` walk.
+a `Station` recipe is refused undocked and its step waits, and the
+`craft_sandbox` walk, where one Make queues a repair kit's chain.
 
 ## Rebuild
 

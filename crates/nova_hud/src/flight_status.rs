@@ -22,7 +22,7 @@ use nova_ship::{
     flight::prelude::*,
     prelude::{
         CameraAuthoritySystems, DockedHelmType, DockedShip, DockingConnection, HullStripJob,
-        RepairWorkType, ShipConsumableEffect, ShipCraftJob, ShipRepairJobs, ShipRescueCall,
+        RepairWorkType, ShipConsumableEffect, ShipCraftQueue, ShipRepairJobs, ShipRescueCall,
     },
 };
 use nova_ui::{
@@ -755,7 +755,7 @@ fn drive_mode_chip(
 /// else its running consumable and its time left, such as `KIT 6 S`, or
 /// else its first running repair job and its share done, below the RCS
 /// chip, such as `REPAIR HULL-3 40%` or `REBUILD DOCK-1 75% +1` with one more
-/// job running, or else its craft job and its share done, such as
+/// job running, or else its front craft step and its share done, such as
 /// `CRAFT PDC ROUND 40%`. A ship with none shows nothing. All run on the
 /// game clock, so the chip shows them moving only in flight.
 #[expect(
@@ -768,7 +768,7 @@ fn drive_repair_chip(
     q_jobs: Query<(
         Option<&ShipRepairJobs>,
         Option<&ShipRescueCall>,
-        Option<&ShipCraftJob>,
+        Option<&ShipCraftQueue>,
         Option<&ShipConsumableEffect>,
     )>,
     items: Option<Res<GameItems>>,
@@ -805,7 +805,10 @@ fn drive_repair_chip(
             continue;
         }
         let jobs = jobs.map_or(&[][..], |jobs| jobs.0.as_slice());
-        let craft = craft.zip(items.as_deref()).zip(recipes.as_deref());
+        let craft = craft
+            .and_then(|queue| queue.steps.first())
+            .zip(items.as_deref())
+            .zip(recipes.as_deref());
         if let (None, Some(((craft, items), recipes))) = (jobs.first(), craft) {
             let recipe = recipes.design(&craft.recipe);
             let line = format!(

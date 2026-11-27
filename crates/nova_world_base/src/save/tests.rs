@@ -193,6 +193,24 @@ const FIXTURE_RECIPE: &str = "fixture_recipe";
 /// The station recipe [`recipes`] holds.
 const FIXTURE_STATION_RECIPE: &str = "fixture_station_recipe";
 
+/// A craft queue of one top step of `queued` batches of `recipe`, holding
+/// the iron ore every [`recipes`] batch takes.
+fn fixture_queue(recipe: &str, queued: u32) -> nova_ship::prelude::ShipCraftQueue {
+    nova_ship::prelude::ShipCraftQueue {
+        steps: vec![nova_ship::prelude::CraftQueueStep {
+            id: 0,
+            recipe: recipe.into(),
+            queued,
+            done: 0,
+            elapsed_secs: 0.0,
+            parent: None,
+            feeds: 0,
+            held: [(ItemRoleType::IronOre.into(), queued.max(1))].into(),
+        }],
+        next_id: 1,
+    }
+}
+
 /// The start roles every header is checked against: the fixture's one.
 fn roles() -> GameStartRoles {
     fixture_roles()
@@ -1568,84 +1586,12 @@ fn a_load_restores_the_player_s_dock_and_refuses_one_whose_port_is_taken() {
         .is_none());
 }
 
-/// A station craft job saved docked at a station below the recipe's
-/// advancement refuses the world, naming the recipe and both advancements;
-/// docked at a station at the floor it passes.
+/// A craft queue survives a save and Load as it was saved: a station step
+/// saved docked thaws before its dock is rebuilt, waits over those frames,
+/// then finishes its batch at the station from its saved clock and held
+/// inputs.
 #[test]
-fn a_station_craft_job_saved_at_a_station_below_its_advancement_is_refused() {
-    let saved_at = |advancement: f32| {
-        let mut world = World::new();
-        let station = world
-            .spawn((
-                spaceship_scenario_object(SpaceshipConfig::default()),
-                ShipInventory::new(&items(), 10_000, []),
-                DamageMarks::default(),
-                RcsBudget::default(),
-                StationMarker,
-                StationPost::Fixed {
-                    position: Vec3::ZERO,
-                },
-                StationServices(vec![StationServiceType::Craft]),
-                StationBuilds(Vec::new()),
-                StationAdvancement(advancement),
-                StationKeptPort("port".to_string()),
-                StationPdcReserve::full(),
-                StationStorage::new(0),
-            ))
-            .id();
-        let station = FrozenBodyType::Station(
-            Box::new(freeze_station(&world, station).expect("a bare station is settled")),
-            Vec::new(),
-        );
-        let ship = world
-            .spawn((
-                spaceship_scenario_object(SpaceshipConfig::default()),
-                ShipInventory::new(&items(), 10_000, []),
-                DamageMarks::default(),
-                RcsBudget::default(),
-                nova_ship::prelude::ShipCraftJob::new(FIXTURE_STATION_RECIPE.into(), 1),
-            ))
-            .id();
-        let mut state = WorldSaveState {
-            player: SavedPlayer {
-                ship: freeze_ship(&world, ship).expect("a bare ship is settled"),
-                ..state(1, 750).player
-            },
-            sectors: ledger_holding(SectorCoord::new(1, 0, 0), Some("yard"), &station),
-            ..state(1, 750)
-        };
-        let frame = SavedJointFrame {
-            anchor: Vec3::ZERO,
-            basis: Quat::IDENTITY,
-        };
-        state.player.controls.dock = Some(SavedDock {
-            partner: SavedBodyRef(EntityId("yard".to_string())),
-            player_first: true,
-            player_port: EntityId("port".to_string()),
-            partner_port: EntityId("port".to_string()),
-            helm: SavedDockHelm::Neutral,
-            player_frame: frame,
-            partner_frame: frame,
-        });
-        super::check_saved_jobs(&state, &designs(), &recipes(), &GameConsumables::default())
-    };
-    assert_eq!(
-        saved_at(0.2),
-        Err(
-            "the player ship 'player' runs a craft job of the station recipe \
-             'fixture_station_recipe', which needs station advancement 0.25, docked at a \
-             station of 0.2"
-                .to_string()
-        )
-    );
-    assert_eq!(saved_at(0.25), Ok(()));
-}
-
-/// A station craft job saved docked resumes on Load: the ship thaws before
-/// its dock is rebuilt, and the job holds over those frames rather than
-/// stop, then finishes its batch at the station from the saved clock.
-#[test]
-fn a_station_craft_job_saved_docked_resumes_and_finishes() {
+fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
     let root = tempfile::tempdir().unwrap();
     let (mut world, player) = armed_session(root.path());
     run_until_idle(&mut world);
@@ -1672,11 +1618,17 @@ fn a_station_craft_job_saved_docked_resumes_and_finishes() {
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
     world
         .entity_mut(player)
-        .insert(ShipInventory::new(&items(), 100_000, [(iron.clone(), 1)]));
-    let saved_job = nova_ship::prelude::ShipCraftJob {
-        elapsed_secs: 6.0,
-        ..nova_ship::prelude::ShipCraftJob::new(FIXTURE_STATION_RECIPE.into(), 1)
-    };
+        .insert(ShipInventory::new(&items(), 100_000, []));
+    // A station step part run, and a ship step queued behind it.
+    let mut saved_job = fixture_queue(FIXTURE_STATION_RECIPE, 1);
+    saved_job.steps[0].elapsed_secs = 6.0;
+    saved_job.push(&[nova_gameplay::prelude::CraftPlanStep {
+        recipe: FIXTURE_RECIPE.into(),
+        batches: 1,
+        parent: None,
+        feeds: 0,
+        held: [(iron.clone(), 1)].into(),
+    }]);
     world.entity_mut(player).insert(saved_job.clone());
     let digest = leave_and_save(&mut world);
     drop(world);
@@ -1687,10 +1639,9 @@ fn a_station_craft_job_saved_docked_resumes_and_finishes() {
     let mut app = App::new();
     app.insert_resource(recipes())
         .add_message::<nova_ship::prelude::CraftJobEnded>()
-        .add_observer(nova_ship::prelude::stop_station_craft_on_undock)
         .add_systems(
             Update,
-            nova_ship::prelude::advance_ship_craft_jobs.before(super::restore_resumed_transients),
+            nova_ship::prelude::advance_ship_craft_queues.before(super::restore_resumed_transients),
         );
     let mut world = load_in(app, root.path(), digest, &roles());
     world.init_resource::<JointGraph>();
@@ -1701,13 +1652,12 @@ fn a_station_craft_job_saved_docked_resumes_and_finishes() {
     let resumed_job = world
         .resource::<nova_scenario::prelude::ResumedSpaceship>()
         .ship
-        .craft_job()
+        .craft_queue()
         .cloned()
-        .expect("the save kept the job");
-    world.entity_mut(player).insert((
-        resumed_job,
-        ShipInventory::new(&items(), 100_000, [(iron.clone(), 1)]),
-    ));
+        .expect("the save kept the queue");
+    world
+        .entity_mut(player)
+        .insert((resumed_job, ShipInventory::new(&items(), 100_000, [])));
     spawn_port(&mut world, player, "player_port");
     let (tender, _) = spawn_tender(&mut world);
     world.spawn(SectorRoot(SectorCoord::ORIGIN));
@@ -1717,9 +1667,9 @@ fn a_station_craft_job_saved_docked_resumes_and_finishes() {
         "the dock is back"
     );
     assert_eq!(
-        world.get::<nova_ship::prelude::ShipCraftJob>(player),
+        world.get::<nova_ship::prelude::ShipCraftQueue>(player),
         Some(&saved_job),
-        "the job resumed where it was saved"
+        "the queue resumed as it was saved"
     );
 
     // The tender stands in for a living Craft station.
@@ -1741,12 +1691,17 @@ fn a_station_craft_job_saved_docked_resumes_and_finishes() {
         .advance_by(Duration::from_secs(4));
     bevy::ecs::system::RunSystemOnce::run_system_once(
         &mut world,
-        nova_ship::prelude::advance_ship_craft_jobs,
+        nova_ship::prelude::advance_ship_craft_queues,
     )
     .unwrap();
-    assert!(world
-        .get::<nova_ship::prelude::ShipCraftJob>(player)
-        .is_none());
+    let left: Vec<u32> = world
+        .get::<nova_ship::prelude::ShipCraftQueue>(player)
+        .expect("the ship step waits behind the station step")
+        .steps
+        .iter()
+        .map(|step| step.id)
+        .collect();
+    assert_eq!(left, [1]);
     let hold = world.get::<ShipInventory>(player).unwrap();
     assert_eq!((hold.count(&iron), hold.count(&plate)), (0, 1));
     let ends: Vec<_> = world
@@ -6220,20 +6175,20 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
 }
 
 /// A saved repair job or rescue call that names a section the ship's
-/// design lacks, and a craft job of a recipe the catalog lacks, past its
-/// batch count, over the batch cap or of a station recipe on a ship not
-/// saved docked, refuses the load, naming the ship and the section or the
-/// recipe, rather than drop the job.
+/// design lacks, and a craft queue with a recipe the catalog lacks, a step
+/// past its batch count, over the batch cap or holding too little input,
+/// refuses the load, naming the ship and the fault, rather than drop the
+/// job.
 #[test]
 fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_on_open() {
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Jobs").unwrap();
     drop(lock);
     // A plate job on `ghost`, a section entity the empty design never
-    // spawned, the rescue call `call` and the craft job `craft`.
+    // spawned, the rescue call `call` and the craft queue `craft`.
     let player_with = |plate_job: bool,
                        call: Option<nova_ship::prelude::ShipRescueCall>,
-                       craft: Option<nova_ship::prelude::ShipCraftJob>| {
+                       craft: Option<nova_ship::prelude::ShipCraftQueue>| {
         let mut world = World::new();
         let ghost = world.spawn(EntityId("ghost".to_string())).id();
         let mut ship = world.spawn((
@@ -6271,11 +6226,22 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
             code: "DOCK-1".to_string(),
         }],
     );
-    let over_max = format!(
-        "the player ship 'player' runs a craft job of 'fixture_recipe' at batch 0 of {} and 0 s \
-         of 8 s, which no session wrote",
+    let queue_with = |edit: &dyn Fn(&mut nova_ship::prelude::CraftQueueStep)| {
+        let mut queue = fixture_queue(FIXTURE_RECIPE, 2);
+        edit(&mut queue.steps[0]);
+        Some(queue)
+    };
+    let queue_fault = |fault: &str| {
+        format!("the player ship 'player' has a craft queue no session wrote: {fault}")
+    };
+    let unknown = queue_fault("craft step 0 names unknown recipe 'base/refine'");
+    let past = queue_fault("craft step 0 has 2 of 2 batches done");
+    let over_max = queue_fault(&format!(
+        "craft step 0 has 0 of {} batches done",
         nova_gameplay::prelude::CRAFT_BATCHES_MAX + 1
-    );
+    ));
+    let short =
+        queue_fault("craft step 0 holds 0 and is owed 0 of 'IronOre' but its batches take 2");
     let cases = [
         (
             player_with(true, None, None),
@@ -6291,48 +6257,28 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
             player_with(
                 false,
                 None,
-                Some(nova_ship::prelude::ShipCraftJob::new(
-                    "base/refine".into(),
-                    1,
-                )),
+                queue_with(&|step| step.recipe = "base/refine".into()),
             ),
-            "the player ship 'player' runs a craft job of the recipe 'base/refine', which the \
-             catalog lacks",
+            unknown.as_str(),
+        ),
+        (
+            player_with(false, None, queue_with(&|step| step.done = 2)),
+            past.as_str(),
         ),
         (
             player_with(
                 false,
                 None,
-                Some(nova_ship::prelude::ShipCraftJob {
-                    done: 2,
-                    ..nova_ship::prelude::ShipCraftJob::new(FIXTURE_RECIPE.into(), 2)
+                queue_with(&|step| {
+                    step.queued = nova_gameplay::prelude::CRAFT_BATCHES_MAX + 1;
+                    step.held = [(ItemRoleType::IronOre.into(), step.queued)].into();
                 }),
-            ),
-            "the player ship 'player' runs a craft job of 'fixture_recipe' at batch 2 of 2 and \
-             0 s of 8 s, which no session wrote",
-        ),
-        (
-            player_with(
-                false,
-                None,
-                Some(nova_ship::prelude::ShipCraftJob::new(
-                    FIXTURE_RECIPE.into(),
-                    nova_gameplay::prelude::CRAFT_BATCHES_MAX + 1,
-                )),
             ),
             over_max.as_str(),
         ),
         (
-            player_with(
-                false,
-                None,
-                Some(nova_ship::prelude::ShipCraftJob::new(
-                    FIXTURE_STATION_RECIPE.into(),
-                    1,
-                )),
-            ),
-            "the player ship 'player' runs a craft job of the station recipe \
-             'fixture_station_recipe' but was not saved docked",
+            player_with(false, None, queue_with(&|step| step.held.clear())),
+            short.as_str(),
         ),
     ];
     for (generation, (player, fault)) in (1..).zip(cases) {

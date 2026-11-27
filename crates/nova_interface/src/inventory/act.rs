@@ -380,6 +380,37 @@ impl InventoryShips<'_, '_> {
         (hold, reports)
     }
 
+    /// The balance and report queue of `ship`, to write.
+    ///
+    /// # Panics
+    ///
+    /// On an entity that is not a ship root: callers pass a root they
+    /// resolved.
+    pub(crate) fn credits_mut(
+        &mut self,
+        ship: Entity,
+    ) -> (Mut<'_, ShipCredits>, Mut<'_, ShipInventoryReports>) {
+        let (_, _, _, _, credits, reports) = self
+            .ships
+            .get_mut(ship)
+            .expect("InventoryShips::credits_mut takes a resolved ship root");
+        (credits, reports)
+    }
+
+    /// The storage of station `station`, to write.
+    ///
+    /// # Panics
+    ///
+    /// On an entity that is not a station root: callers pass the partner
+    /// [`storage`](Self::storage) resolved.
+    pub(crate) fn storage_mut(&mut self, station: Entity) -> Mut<'_, StationStorage> {
+        let (_, _, storage, _) = self
+            .stations
+            .get_mut(station)
+            .expect("InventoryShips::storage_mut takes a resolved station root");
+        storage
+    }
+
     /// What the source of `draft` holds of its item, never less than one,
     /// so the amount row's range is never empty.
     pub(crate) fn draft_stock(&self, draft: &InventoryDraft) -> u32 {

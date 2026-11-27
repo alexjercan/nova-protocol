@@ -340,6 +340,9 @@ Lint, then load, refuse a recipe that:
   count of `0`;
 - makes `0` of its output, takes its own output, or names an id no loaded
   mod defines;
+- makes an output another recipe already makes: one recipe per output, so a
+  Make can queue the craft of an input it lacks. Replace the other recipe by
+  its id instead;
 - runs `0` seconds, a negative time, or a time that is not finite;
 - costs less than its output sells for: the inputs at their `ask_cr` plus the
   fee must be at least the output's `bid_cr`, each price as the share of its

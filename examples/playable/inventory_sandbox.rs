@@ -528,25 +528,39 @@ mod smoke {
                 when(|world| world.resource::<CraftRuntime>().batches() > 1),
                 BEAT_SECS,
             )
+            // Inputs leave at Make, so Max would take every iron ore the HOME
+            // beats move: the wheel over the amount row turns it down to 2.
+            .step("inventory sandbox: wheel the batches down to 2")
+            .on_enter(|world: &mut World| {
+                let notches = world.resource::<CraftRuntime>().batches() - 2;
+                for _ in 0..notches {
+                    scroll_lines(-1.0)(world);
+                }
+            })
+            .until(when(|world| {
+                world.resource::<CraftRuntime>().batches() == 2
+            }))
+            .deadline(BEAT_SECS)
+            .add()
             .click_named(
                 "inventory sandbox: make the batches",
                 CRAFT_BUTTON,
-                ui_node_present(CRAFT_JOB_ROW),
+                ui_node_present(craft_step_name(0)),
                 BEAT_SECS,
             )
             .step("inventory sandbox: check the Craft view")
             .on_enter(|world: &mut World| {
-                let job = texts_under(world, CRAFT_JOB_ROW);
+                let job = texts_under(world, &craft_step_name(0));
                 assert!(
                     job.iter().any(|text| text == "Hull plate"),
-                    "inventory_sandbox: In progress holds the Hull plate job: {job:?}"
+                    "inventory_sandbox: In progress holds the Hull plate step: {job:?}"
                 );
                 let rows = names_with(world, "CraftRow-");
                 assert!(
                     rows.len() > 3,
                     "inventory_sandbox: the recipe table: {rows:?}"
                 );
-                info!("inventory_sandbox: PASS the Craft view: rows, a job and the card");
+                info!("inventory_sandbox: PASS the Craft view: rows, a queued step and the card");
             })
             .until(frames(1))
             .add();

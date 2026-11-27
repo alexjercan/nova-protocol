@@ -1,24 +1,24 @@
 //! system_ship_craft: a Ship recipe crafts in flight, and a Station recipe
-//! refuses undocked and holds there.
+//! refuses undocked and its queued step waits there.
 //!
 //! The player's hull floats alone in a void: a controller over a hull block
 //! (the hold), a port on its nose and a drive on its tail. THE HOLD AND THE
 //! BALANCE ARE DISCLOSED FIXTURE STATE: two iron ore, one stone ore and
-//! 100 cr. The walk starts one batch of the base `base/pdc_round` recipe
+//! 100 cr. The walk makes one batch of the base `base/pdc_round` recipe
 //! through the Craft view's command, lets the flight clock run it, then asks
-//! for the base `base/rail_slug` Station recipe, forces a Station job onto the
-//! undocked ship and finally cancels it.
+//! for the base `base/rail_slug` Station recipe, pushes a Station step onto
+//! the undocked ship's queue and finally cancels it.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 0 | `outcome: a ship recipe crafts in flight` | the start inserted a one-batch job and took nothing; when the batch ended the hold had lost one iron ore and one stone ore and gained 100 PDC rounds, the balance did not move and the job ended `Crafted { batches: 1 }` |
-//! | 1 | `outcome: a station recipe refuses undocked` | the start was refused and inserted no job; a Station job put on the ship held over more than one batch of game time with no progress and nothing taken (a ship with no Craft dock holds, the Load gap), and a cancel ended it `Cancelled { batches: 0 }` |
+//! | 0 | `outcome: a ship recipe crafts in flight` | the Make queued a one-batch step holding one iron ore and one stone ore, taken from the hold; when the batch ended the hold had gained 100 PDC rounds, the balance did not move and the step ended `Crafted { batches: 1 }` |
+//! | 1 | `outcome: a station recipe refuses undocked` | the Make was refused and queued nothing; a Station step pushed onto the queue with two iron ore held waited over more than one batch of game time with no progress (a ship with no Craft dock waits, the Load gap), and a cancel refunded the two iron ore and ended it `Cancelled { batches: 0 }` |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
 //! NOVA_AUTOPILOT=1 cargo run --example system_ship_craft --features debug
 //! # look for: `ship craft probe: PASS a ship recipe crafted in flight`,
-//! #           `ship craft probe: PASS a station recipe refused and held undocked`,
+//! #           `ship craft probe: PASS a station recipe refused and its step waited undocked`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 
@@ -29,7 +29,7 @@ use nova_protocol::prelude::*;
 #[derive(Parser)]
 #[command(name = "system_ship_craft")]
 #[command(version = "1.0.0")]
-#[command(about = "One batch of PDC rounds crafts in flight on the game clock, and a Station recipe is refused undocked. Autopilot-only correctness range", long_about = None)]
+#[command(about = "One batch of PDC rounds crafts in flight on the game clock, and a Station recipe is refused undocked and its step waits. Autopilot-only correctness range", long_about = None)]
 struct Cli;
 
 /// The scenario id the void loads under.
@@ -42,7 +42,7 @@ const SHIP_RECIPE: &str = "base/pdc_round";
 const STATION_RECIPE: &str = "base/rail_slug";
 
 /// Item ids of the base PDC round recipe: one iron ore and one stone ore
-/// make 100 rounds.
+/// make 100 rounds. The base rail slug takes two iron ore.
 const IRON: &str = "IronOre";
 const STONE: &str = "StoneOre";
 const ROUNDS: &str = "PdcRound";
@@ -52,8 +52,8 @@ const HOLD_IRON: u32 = 2;
 const HOLD_STONE: u32 = 1;
 const PLAYER_CREDITS: u32 = 100;
 
-/// Game seconds the forced Station job must hold: above the base rail slug's
-/// 10 s batch, so a batch would have ended had the job run.
+/// Game seconds the pushed Station step must wait: above the base rail
+/// slug's 10 s batch, so a batch would have ended had the step run.
 const HOLD_SECS: f32 = 12.0;
 
 fn main() -> bevy::app::AppExit {
@@ -167,7 +167,7 @@ mod walk {
     #[derive(Resource, Default, Debug)]
     struct CraftWatch(Vec<CraftJobEnded>);
 
-    /// The game time the forced Station job went on.
+    /// The game time the Station step was pushed.
     #[derive(Resource)]
     struct ForcedAt(f32);
 
@@ -221,8 +221,27 @@ mod walk {
             .0
     }
 
-    fn job(world: &World) -> Option<ShipCraftJob> {
-        world.get::<ShipCraftJob>(player(world)).cloned()
+    /// The player's queue steps: recipe, queued, done, held inputs.
+    fn steps(world: &World) -> Vec<(RecipeDesignId, u32, u32, Vec<(ItemDesignId, u32)>)> {
+        world
+            .get::<ShipCraftQueue>(player(world))
+            .map_or_else(Vec::new, |queue| {
+                queue
+                    .steps
+                    .iter()
+                    .map(|step| {
+                        (
+                            step.recipe.clone(),
+                            step.queued,
+                            step.done,
+                            step.held
+                                .iter()
+                                .map(|(item, count)| (item.clone(), *count))
+                                .collect(),
+                        )
+                    })
+                    .collect()
+            })
     }
 
     fn ends(world: &World) -> usize {
@@ -245,27 +264,31 @@ mod walk {
             world.get::<DockedShip>(player(world)).is_none(),
             "ship craft probe: the player is undocked"
         );
-        assert!(job(world).is_none());
+        assert!(steps(world).is_empty());
     }
 
-    /// The start inserted one batch and took nothing.
+    /// The Make queued one batch holding its inputs, which left the hold.
     fn assert_the_start(world: &mut World) {
-        // The flight clock runs, so the job may already hold elapsed time.
-        let job = job(world).expect("ship craft probe: a job runs");
+        // The flight clock runs, so the step may already hold elapsed time.
         assert_eq!(
-            (job.recipe, job.queued, job.done),
-            (RecipeDesignId::from(SHIP_RECIPE), 1, 0),
-            "ship craft probe: one batch of PDC rounds runs"
+            steps(world),
+            [(
+                RecipeDesignId::from(SHIP_RECIPE),
+                1,
+                0,
+                vec![(IRON.into(), 1), (STONE.into(), 1)]
+            )],
+            "ship craft probe: one batch of PDC rounds is queued with its inputs"
         );
         assert_eq!(
             hold(world),
-            (HOLD_IRON, HOLD_STONE, 0),
-            "ship craft probe: a start takes nothing"
+            (HOLD_IRON - 1, HOLD_STONE - 1, 0),
+            "ship craft probe: the inputs leave at Make"
         );
     }
 
-    /// Claim 0: the batch took its inputs, added its rounds and ended
-    /// crafted; the balance did not move.
+    /// Claim 0: the batch turned its inputs into rounds and ended crafted;
+    /// the balance did not move.
     fn assert_the_craft(world: &mut World) {
         assert_eq!(
             hold(world),
@@ -273,7 +296,7 @@ mod walk {
             "ship craft probe: one batch spent one iron and one stone ore for 100 rounds"
         );
         assert_eq!(credits(world), PLAYER_CREDITS, "ship craft probe: no fee");
-        assert!(job(world).is_none(), "ship craft probe: the job ended");
+        assert!(steps(world).is_empty(), "ship craft probe: the step ended");
         let end = world.resource::<CraftWatch>().0[0].clone();
         assert_eq!(
             (end.recipe.clone(), end.end.clone()),
@@ -295,19 +318,30 @@ mod walk {
         );
     }
 
-    /// The Station recipe's start was refused undocked: no job.
+    /// The Station recipe's Make was refused undocked: nothing queued.
     fn assert_the_refused_start(world: &mut World) {
         assert!(
-            job(world).is_none(),
-            "ship craft probe: no Station job starts undocked"
+            steps(world).is_empty(),
+            "ship craft probe: no Station step queues undocked"
         );
     }
 
-    fn force_station_job(world: &mut World) {
+    /// The Station step a Make queued at a dock before the ship left it.
+    fn station_step() -> CraftPlanStep {
+        CraftPlanStep {
+            recipe: STATION_RECIPE.into(),
+            batches: 1,
+            parent: None,
+            feeds: 0,
+            held: [(IRON.into(), 2)].into(),
+        }
+    }
+
+    fn push_station_step(world: &mut World) {
         let player = player(world);
-        world
-            .entity_mut(player)
-            .insert(ShipCraftJob::new(STATION_RECIPE.into(), 1));
+        let mut queue = ShipCraftQueue::default();
+        queue.push(&[station_step()]);
+        world.entity_mut(player).insert(queue);
         let now = world.resource::<Time>().elapsed_secs();
         world.insert_resource(ForcedAt(now));
     }
@@ -318,31 +352,47 @@ mod walk {
             .is_some_and(|at| world.resource::<Time>().elapsed_secs() - at.0 >= HOLD_SECS)
     }
 
-    /// A ship with no Craft dock holds a Station job: no progress, nothing
-    /// taken, no end. A Load spawns a docked ship before its dock, so the
-    /// tick cannot tell this ship from one mid Load.
+    /// A ship with no Craft dock leaves a Station step waiting: no
+    /// progress, its inputs held, no end. A Load spawns a docked ship
+    /// before its dock, so the tick cannot tell this ship from one mid Load.
     fn assert_the_hold(world: &mut World) {
+        let queue = world
+            .get::<ShipCraftQueue>(player(world))
+            .expect("ship craft probe: the Station step is queued");
         assert_eq!(
-            job(world),
-            Some(ShipCraftJob::new(STATION_RECIPE.into(), 1)),
-            "ship craft probe: the Station job holds undocked with no progress"
+            (queue.steps.len(), queue.steps[0].elapsed_secs),
+            (1, 0.0),
+            "ship craft probe: the Station step waits undocked with no progress"
         );
-        assert_eq!(ends(world), 1, "ship craft probe: the held job did not end");
+        assert_eq!(
+            steps(world),
+            [(STATION_RECIPE.into(), 1, 0, vec![(IRON.into(), 2)])]
+        );
+        assert_eq!(
+            ends(world),
+            1,
+            "ship craft probe: the waiting step did not end"
+        );
         assert_eq!(hold(world), (HOLD_IRON - 1, HOLD_STONE - 1, 100));
         assert_eq!(credits(world), PLAYER_CREDITS);
     }
 
-    fn cancel_the_job(world: &mut World) {
+    fn cancel_the_step(world: &mut World) {
         let entity = player(world);
-        world.trigger(CraftJobCancelRequest { entity });
+        let step = world
+            .get::<ShipCraftQueue>(entity)
+            .expect("ship craft probe: the Station step is queued")
+            .steps[0]
+            .id;
+        world.trigger(CraftJobCancelRequest { entity, step });
     }
 
-    /// Claim 1: the held Station job cancels with no batch and nothing
-    /// taken.
+    /// Claim 1: the waiting Station step cancels with no batch and refunds
+    /// what it held.
     fn assert_the_cancel(world: &mut World) {
         assert!(
-            job(world).is_none(),
-            "ship craft probe: the Station job ended"
+            steps(world).is_empty(),
+            "ship craft probe: the Station step ended"
         );
         let end = world.resource::<CraftWatch>().0[1].clone();
         assert_eq!(
@@ -351,11 +401,15 @@ mod walk {
                 RecipeDesignId::from(STATION_RECIPE),
                 CraftJobEndType::Cancelled { batches: 0 }
             ),
-            "ship craft probe: the held Station job cancels with no batch"
+            "ship craft probe: the waiting Station step cancels with no batch"
         );
-        assert_eq!(hold(world), (HOLD_IRON - 1, HOLD_STONE - 1, 100));
+        assert_eq!(
+            hold(world),
+            (HOLD_IRON + 1, HOLD_STONE - 1, 100),
+            "ship craft probe: the cancel refunds the two held iron ore"
+        );
         assert_eq!(credits(world), PLAYER_CREDITS);
-        info!("ship craft probe: PASS a station recipe refused and held undocked");
+        info!("ship craft probe: PASS a station recipe refused and its step waited undocked");
         let elapsed = world.resource::<Time>().elapsed_secs();
         nova_probe::probe_marker(
             world,
@@ -380,9 +434,9 @@ mod walk {
             .on_enter(assert_the_fixture)
             .until(frames(1))
             .add()
-            .step("ship craft: start one batch of PDC rounds")
+            .step("ship craft: make one batch of PDC rounds")
             .on_enter(start(SHIP_RECIPE))
-            .until(when(|world| job(world).is_some()))
+            .until(when(|world| !steps(world).is_empty()))
             .deadline(SESSION_SECS)
             .add()
             .step("ship craft: check the start")
@@ -407,8 +461,8 @@ mod walk {
             .on_enter(assert_the_refused_start)
             .until(frames(1))
             .add()
-            .step("ship craft: put a Station job on the undocked ship")
-            .on_enter(force_station_job)
+            .step("ship craft: push a Station step onto the undocked ship")
+            .on_enter(push_station_step)
             .until(when(held_long_enough))
             .deadline(SESSION_SECS)
             .add()
@@ -416,8 +470,8 @@ mod walk {
             .on_enter(assert_the_hold)
             .until(frames(1))
             .add()
-            .step("ship craft: cancel the held Station job")
-            .on_enter(cancel_the_job)
+            .step("ship craft: cancel the waiting Station step")
+            .on_enter(cancel_the_step)
             .until(when(|world| ends(world) >= 2))
             .deadline(SESSION_SECS)
             .add()

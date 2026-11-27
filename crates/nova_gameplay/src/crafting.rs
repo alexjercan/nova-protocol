@@ -14,31 +14,41 @@
 //! [`recipe_faults`] and [`recipe_floor_fault`] are the rules the merge and
 //! content lint share.
 //!
-//! A craft is a timed job of N batches (`nova_ship`'s `ShipCraftJob`).
-//! [`plan_craft_start`] checks a start against the whole job and takes
-//! nothing; [`plan_craft_batch`] plans the end of one batch, which takes the
-//! inputs and the fee and adds the output. The mass rule of
-//! [`recipe_faults`] means the output always fits the hold its inputs leave.
+//! A Make queues a chain of steps on the ship's craft queue (`nova_ship`'s
+//! `ShipCraftQueue`, at most [`CRAFT_QUEUE_MAX`] entries). [`plan_craft`]
+//! plans it: each input comes from the own stocks in source order, then
+//! from a step of the recipe that makes it where the ship is (queued
+//! first, as in Factorio), then from the docked market at its quote. Every
+//! input leaves at Make, and the fees and buys are paid then; a step only
+//! turns held inputs into its output over game time. Each output has one
+//! recipe ([`recipe_output_faults`]), so a sub-craft is never a choice.
 
 use std::{collections::BTreeMap, fmt};
 
 use bevy::prelude::*;
 
-use crate::inventory::prelude::{GameItems, ItemDesign, ItemDesignId, ShipInventory};
+use crate::{
+    inventory::prelude::{GameItems, ItemDesign, ItemDesignId, ShipInventory},
+    market::ItemPrice,
+};
 
 /// Glob-import surface: `use nova_gameplay::crafting::prelude::*`.
 pub mod prelude {
     pub use super::{
-        craft_batches_max, plan_craft_batch, plan_craft_start, recipe_faults, recipe_floor_fault,
-        recipe_shape_faults, recipe_value_faults, CraftBatch, CraftRefusalType, CraftSiteType,
-        CraftStationAt, CraftStationSite, GameRecipes, RecipeDesign, RecipeDesignId,
-        CRAFT_BATCHES_MAX,
+        craft_batches_max, craft_max, plan_craft, recipe_faults, recipe_floor_fault,
+        recipe_output_faults, recipe_shape_faults, recipe_value_faults, CraftOffer, CraftPlan,
+        CraftPlanStep, CraftRefusalType, CraftSiteType, CraftStationAt, CraftStocks, CraftTake,
+        GameRecipes, RecipeDesign, RecipeDesignId, CRAFT_BATCHES_MAX, CRAFT_QUEUE_MAX,
     };
 }
 
-/// The most batches one craft job may queue. Bounds the batch count a
-/// player types or a Max press picks, so a job's totals stay small.
+/// The most batches one Make may queue. Bounds the batch count a player
+/// types or a Max press picks, so a step's totals stay small.
 pub const CRAFT_BATCHES_MAX: u32 = 999;
+
+/// The most entries a ship's craft queue holds: every step of every chain,
+/// the prerequisites a Make queues included.
+pub const CRAFT_QUEUE_MAX: usize = 8;
 
 /// The authored id of a recipe, namespaced like a trade profile:
 /// `base/pdc_round`. A running craft job and a save name it.
@@ -383,58 +393,46 @@ fn price_fault(
     })
 }
 
-/// Why a craft does not start, or why a running one stops, in check order.
+/// Why a Make queues nothing, in check order.
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum CraftRefusalType {
-    /// The ship already runs a craft job.
-    Running,
     /// A batch count of zero, or above [`CRAFT_BATCHES_MAX`].
     BadBatches,
     /// A station recipe, and the ship is not docked at a living station that
-    /// offers Craft and whose advancement reaches the recipe's floor. One
-    /// reason for both: the view hides a station recipe the docked station
-    /// cannot craft, and a job runs only at the station it started at.
+    /// offers Craft and whose advancement reaches the recipe's floor. The
+    /// view hides such a recipe.
     NotAtCraftStation,
-    /// The hold carries fewer of an input than the batches take.
+    /// Neither the own stocks, nor a recipe that runs here, nor the docked
+    /// market cover an input.
     ShortInput {
-        /// The first input, in authored order, the hold is short of.
+        /// The first input, depth first in authored order, nothing covers.
         item: ItemDesignId,
-        /// How many of it the batches take.
+        /// How many of it the step takes.
         need: u64,
-        /// What the hold carries.
-        have: u32,
+        /// What the own stocks and the market still had of it.
+        have: u64,
     },
-    /// The ship holds fewer credits than the fee of the batches.
+    /// The chain has more steps than the queue has free entries.
+    QueueFull {
+        /// Steps the chain needs.
+        need: usize,
+        /// Entries free in the queue.
+        free: usize,
+    },
+    /// The ship holds fewer credits than the fees and the buys.
     ShortCredits {
-        /// The fee of the batches.
+        /// The fees and the buys.
         need: u64,
         /// What the ship holds.
         have: u32,
     },
-    /// The station's balance after the fee would not fit in a `u32`.
+    /// The docked station's balance after the fees and the buys would not
+    /// fit in a `u32`.
     CreditOverflow,
 }
 
-/// The first input of `recipe` the hold `hold` is short of for `batches`
-/// batches, in authored order.
-fn short_input(
-    recipe: &RecipeDesign,
-    batches: u32,
-    hold: &ShipInventory,
-) -> Option<CraftRefusalType> {
-    recipe.inputs.iter().find_map(|(item, count)| {
-        let need = u64::from(*count) * u64::from(batches);
-        let have = hold.count(item);
-        (need > u64::from(have)).then(|| CraftRefusalType::ShortInput {
-            item: item.clone(),
-            need,
-            have,
-        })
-    })
-}
-
-/// The living station that offers Craft a ship is docked at, as a start
+/// The living station that offers Craft a ship is docked at, as a Make
 /// reads it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CraftStationAt {
@@ -444,40 +442,341 @@ pub struct CraftStationAt {
     pub owned: bool,
 }
 
-/// Check a start of `batches` batches of `recipe`. `running` is whether the
-/// ship already runs a craft job, `station` the living station that offers
-/// Craft the ship is docked at (`None` when it is docked at none), `hold`
-/// the hold less what running repair jobs hold back and `own_cr` its
-/// balance. Checks run in [`CraftRefusalType`] order; a start takes nothing.
-pub fn plan_craft_start(
+/// What the docked market sells one item at, as a craft buy reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CraftOffer {
+    /// Its price; a buy pays the ask for the whole count at one lot price,
+    /// as [`plan_item_trade`](crate::inventory::plan_item_trade) does.
+    pub price: ItemPrice,
+    /// What the market holds of it.
+    pub stock: u32,
+}
+
+/// Everything a Make reads: the site, the stocks the player owns here, the
+/// docked market, the balances and the queue.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CraftStocks {
+    /// The living Craft station the ship is docked at; `None` at none.
+    pub station: Option<CraftStationAt>,
+    /// Each own stock, in source order: the ship's hold less what running
+    /// repair jobs hold back, then the docked station's Storage, then the
+    /// owned holds docked here. The Takes table has one column per stock.
+    pub stocks: Vec<BTreeMap<ItemDesignId, u32>>,
+    /// The docked market's offers, by item; empty with no market to buy
+    /// from.
+    pub market: BTreeMap<ItemDesignId, CraftOffer>,
+    /// The docked station's balance, which takes the fees and the buys;
+    /// `None` when the ship is docked at no station.
+    pub station_cr: Option<u32>,
+    /// The ship's balance.
+    pub own_cr: u32,
+    /// Entries the ship's queue holds already.
+    pub queued: usize,
+}
+
+/// One step a Make queues: `batches` batches of `recipe`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CraftPlanStep {
+    /// The recipe.
+    pub recipe: RecipeDesignId,
+    /// Batches, above zero.
+    pub batches: u32,
+    /// The index in [`CraftPlan::steps`] of the step whose input this one
+    /// makes; `None` for the step the player asked for.
+    pub parent: Option<usize>,
+    /// Units of the output the parent takes; the rest goes to the hold.
+    pub feeds: u32,
+    /// The inputs that leave the stocks and the market into this step at
+    /// Make, by item. A sub-step's output joins its parent's at run time.
+    pub held: BTreeMap<ItemDesignId, u32>,
+}
+
+/// Where the units of one item a chain takes come from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CraftTake {
+    /// The item.
+    pub item: ItemDesignId,
+    /// Units from each own stock, in [`CraftStocks::stocks`] order.
+    pub from: Vec<u32>,
+    /// Units a sub-step makes first.
+    pub made: u32,
+    /// Units bought from the docked market.
+    pub bought: u32,
+}
+
+/// A planned Make: the steps it queues, where every input comes from, and
+/// what it pays.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CraftPlan {
+    /// The steps in run order: every step after the steps that feed it, the
+    /// asked step last.
+    pub steps: Vec<CraftPlanStep>,
+    /// Every item the chain takes, by item id.
+    pub takes: Vec<CraftTake>,
+    /// The fees of every station step, paid to the docked station at Make.
+    pub fee_cr: u64,
+    /// What the buys cost, paid to the docked market at Make.
+    pub buy_cr: u64,
+    /// Game seconds the steps run, one after another.
+    pub secs: f32,
+}
+
+impl CraftPlan {
+    /// The fees and the buys.
+    pub fn cost_cr(&self) -> u64 {
+        self.fee_cr + self.buy_cr
+    }
+
+    /// Units of `item` bought, by the takes.
+    pub fn bought(&self) -> impl Iterator<Item = (&ItemDesignId, u32)> + '_ {
+        self.takes
+            .iter()
+            .filter(|take| take.bought > 0)
+            .map(|take| (&take.item, take.bought))
+    }
+}
+
+/// The working state of one [`plan_craft`].
+#[derive(Clone)]
+struct CraftPlanner<'a> {
+    recipes: &'a GameRecipes,
+    station: Option<CraftStationAt>,
+    stocks: Vec<BTreeMap<ItemDesignId, u32>>,
+    market: BTreeMap<ItemDesignId, CraftOffer>,
+    steps: Vec<CraftPlanStep>,
+    takes: BTreeMap<ItemDesignId, CraftTake>,
+    fee_cr: u64,
+}
+
+impl CraftPlanner<'_> {
+    /// Queue `batches` of `recipe` after the steps that make what the own
+    /// stocks lack; returns its index. `making` holds the recipes above it,
+    /// so a recipe loop buys instead of recursing.
+    fn step(
+        &mut self,
+        recipe: &RecipeDesign,
+        batches: u32,
+        making: &mut Vec<RecipeDesignId>,
+    ) -> Result<usize, CraftRefusalType> {
+        making.push(recipe.id.clone());
+        let mut held = BTreeMap::new();
+        let mut children = Vec::new();
+        for (item, count) in &recipe.inputs {
+            let need = count.saturating_mul(batches);
+            let (direct, child) = self.source(item, need, making)?;
+            if direct > 0 {
+                held.insert(item.clone(), direct);
+            }
+            children.extend(child);
+        }
+        making.pop();
+        let owned = self.station.is_some_and(|at| at.owned);
+        self.fee_cr += u64::from(recipe.site.fee_at(owned)) * u64::from(batches);
+        let index = self.steps.len();
+        self.steps.push(CraftPlanStep {
+            recipe: recipe.id.clone(),
+            batches,
+            parent: None,
+            feeds: 0,
+            held,
+        });
+        for child in children {
+            self.steps[child].parent = Some(index);
+        }
+        Ok(index)
+    }
+
+    /// Cover `need` of `item`: the own stocks in order, then a step of the
+    /// recipe that makes it here, then the market. Returns the units that
+    /// leave the stocks and the market, and the feeding step.
+    fn source(
+        &mut self,
+        item: &ItemDesignId,
+        need: u32,
+        making: &mut Vec<RecipeDesignId>,
+    ) -> Result<(u32, Option<usize>), CraftRefusalType> {
+        let columns = self.stocks.len();
+        let mut left = need;
+        let mut from = vec![0; columns];
+        for (column, stock) in self.stocks.iter_mut().enumerate() {
+            let Some(count) = stock.get_mut(item) else {
+                continue;
+            };
+            let taken = left.min(*count);
+            *count -= taken;
+            from[column] = taken;
+            left -= taken;
+        }
+        let take = self.takes.entry(item.clone()).or_insert_with(|| CraftTake {
+            item: item.clone(),
+            from: vec![0; columns],
+            made: 0,
+            bought: 0,
+        });
+        for (sum, taken) in take.from.iter_mut().zip(&from) {
+            *sum += taken;
+        }
+        if left == 0 {
+            return Ok((need, None));
+        }
+        let own = need - left;
+        let advancement = self.station.map(|at| at.advancement);
+        let maker = self.recipes.iter().find(|recipe| {
+            recipe.output_item() == item
+                && recipe.site.runs_at(advancement)
+                && !making.contains(&recipe.id)
+        });
+        if let Some(maker) = maker {
+            let before = self.clone();
+            let batches = left.div_ceil(maker.output_count().max(1));
+            match self.step(maker, batches, making) {
+                Ok(child) => {
+                    self.steps[child].feeds = left;
+                    if let Some(take) = self.takes.get_mut(item) {
+                        take.made += left;
+                    }
+                    return Ok((own, Some(child)));
+                }
+                Err(refusal) => {
+                    *self = before;
+                    if self.market.get(item).map_or(0, |offer| offer.stock) < left {
+                        return Err(refusal);
+                    }
+                }
+            }
+        }
+        let have = self.market.get(item).map_or(0, |offer| offer.stock);
+        if have < left {
+            return Err(CraftRefusalType::ShortInput {
+                item: item.clone(),
+                need: u64::from(need),
+                have: u64::from(own) + u64::from(have),
+            });
+        }
+        if let Some(offer) = self.market.get_mut(item) {
+            offer.stock -= left;
+        }
+        if let Some(take) = self.takes.get_mut(item) {
+            take.bought += left;
+        }
+        Ok((need, None))
+    }
+}
+
+/// Plan a Make of `batches` batches of `recipe` with `stocks`: the steps it
+/// queues (craftable prerequisites first), where each input comes from and
+/// what it pays. Inputs come from the own stocks in order, then from a
+/// step of the recipe that makes them here, then from the docked market at
+/// its quote. Checks run in [`CraftRefusalType`] order; planning changes
+/// nothing.
+pub fn plan_craft(
+    recipes: &GameRecipes,
     recipe: &RecipeDesign,
     batches: u32,
-    running: bool,
-    station: Option<CraftStationAt>,
-    hold: &ShipInventory,
-    own_cr: u32,
-) -> Result<(), CraftRefusalType> {
-    if running {
-        return Err(CraftRefusalType::Running);
-    }
+    stocks: &CraftStocks,
+) -> Result<CraftPlan, CraftRefusalType> {
     if batches == 0 || batches > CRAFT_BATCHES_MAX {
         return Err(CraftRefusalType::BadBatches);
     }
-    if !recipe.site.runs_at(station.map(|at| at.advancement)) {
+    if !recipe.site.runs_at(stocks.station.map(|at| at.advancement)) {
         return Err(CraftRefusalType::NotAtCraftStation);
     }
-    if let Some(short) = short_input(recipe, batches, hold) {
-        return Err(short);
-    }
-    let owned = station.is_some_and(|at| at.owned);
-    let fee = u64::from(recipe.site.fee_at(owned)) * u64::from(batches);
-    if fee > u64::from(own_cr) {
-        return Err(CraftRefusalType::ShortCredits {
-            need: fee,
-            have: own_cr,
+    let mut planner = CraftPlanner {
+        recipes,
+        station: stocks.station,
+        stocks: stocks.stocks.clone(),
+        market: stocks.market.clone(),
+        steps: Vec::new(),
+        takes: BTreeMap::new(),
+        fee_cr: 0,
+    };
+    planner.step(recipe, batches, &mut Vec::new())?;
+    let free = CRAFT_QUEUE_MAX.saturating_sub(stocks.queued);
+    if planner.steps.len() > free {
+        return Err(CraftRefusalType::QueueFull {
+            need: planner.steps.len(),
+            free,
         });
     }
-    Ok(())
+    let buy_cr: u64 = planner
+        .takes
+        .values()
+        .filter(|take| take.bought > 0)
+        .map(|take| stocks.market[&take.item].price.buy_cr(take.bought))
+        .sum();
+    let cost = planner.fee_cr + buy_cr;
+    if cost > u64::from(stocks.own_cr) {
+        return Err(CraftRefusalType::ShortCredits {
+            need: cost,
+            have: stocks.own_cr,
+        });
+    }
+    if stocks
+        .station_cr
+        .is_some_and(|balance| u64::from(balance) + cost > u64::from(u32::MAX))
+    {
+        return Err(CraftRefusalType::CreditOverflow);
+    }
+    let secs = planner
+        .steps
+        .iter()
+        .map(|step| recipes.design(&step.recipe).duration_secs * step.batches as f32)
+        .sum();
+    Ok(CraftPlan {
+        steps: planner.steps,
+        takes: planner.takes.into_values().collect(),
+        fee_cr: planner.fee_cr,
+        buy_cr,
+        secs,
+    })
+}
+
+/// The most batches of `recipe` a Make can queue with `stocks`, at most
+/// [`CRAFT_BATCHES_MAX`]: what the own stocks, the sub-crafts, the market,
+/// the balance and the free queue entries cover. Zero when one batch is
+/// refused.
+pub fn craft_max(recipes: &GameRecipes, recipe: &RecipeDesign, stocks: &CraftStocks) -> u32 {
+    let passes = |batches| plan_craft(recipes, recipe, batches, stocks).is_ok();
+    if !passes(1) {
+        return 0;
+    }
+    let (mut low, mut high) = (1, CRAFT_BATCHES_MAX);
+    while low < high {
+        let mid = (low + high).div_ceil(2);
+        if passes(mid) {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    low
+}
+
+/// One fault per recipe after the first that makes an output an earlier
+/// recipe of `recipes` makes, keyed by the later recipe's id: a Make picks
+/// its sub-craft by output, so each output has one recipe.
+pub fn recipe_output_faults<'a>(
+    recipes: impl IntoIterator<Item = &'a RecipeDesign>,
+) -> Vec<(RecipeDesignId, String)> {
+    let mut first: BTreeMap<&ItemDesignId, &RecipeDesignId> = BTreeMap::new();
+    let mut faults = Vec::new();
+    for recipe in recipes {
+        match first.get(recipe.output_item()) {
+            Some(earlier) => faults.push((
+                recipe.id.clone(),
+                format!(
+                    "recipe '{}' makes '{}', which recipe '{earlier}' makes: one recipe per \
+                     output",
+                    recipe.id,
+                    recipe.output_item()
+                ),
+            )),
+            None => {
+                first.insert(recipe.output_item(), &recipe.id);
+            }
+        }
+    }
+    faults
 }
 
 /// The whole batches of `recipe` the hold `hold` and the balance `own_cr`
@@ -500,85 +799,6 @@ pub fn craft_batches_max(
         fee => own_cr / fee,
     };
     by_inputs.min(by_fee).min(CRAFT_BATCHES_MAX)
-}
-
-/// One finished batch: what leaves the hold, what enters it and where the
-/// fee goes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CraftBatch {
-    /// Inputs to remove from the hold, by item.
-    pub inputs: BTreeMap<ItemDesignId, u32>,
-    /// The item to add.
-    pub output: ItemDesignId,
-    /// Units of it to add, above zero.
-    pub count: u32,
-    /// Credits to move from the ship to the station; zero on the ship.
-    pub fee_cr: u32,
-    /// The ship's balance after the fee.
-    pub own_cr: u32,
-    /// The station's balance after the fee; `None` for a ship recipe.
-    pub station_cr: Option<u32>,
-}
-
-/// The living station that offers Craft a ship is docked at, as a batch
-/// end reads it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CraftStationSite {
-    /// Its [`StationAdvancement`](crate::markers::StationAdvancement).
-    pub advancement: f32,
-    /// The player owns it: its recipes take no fee.
-    pub owned: bool,
-    /// Its balance.
-    pub credits: u32,
-}
-
-/// Plan the end of one batch of `recipe`. `station` is the living Craft
-/// station the ship is docked at, `None` when it is not docked at one.
-/// Re-checks the site and the station's advancement, the inputs in `hold`
-/// and the fee against `own_cr`, in [`CraftRefusalType`] order. A refusal
-/// stops the job and takes nothing.
-pub fn plan_craft_batch(
-    recipe: &RecipeDesign,
-    station: Option<CraftStationSite>,
-    hold: &ShipInventory,
-    own_cr: u32,
-) -> Result<CraftBatch, CraftRefusalType> {
-    if !recipe.site.runs_at(station.map(|site| site.advancement)) {
-        return Err(CraftRefusalType::NotAtCraftStation);
-    }
-    let fee_cr = recipe.site.fee_at(station.is_some_and(|site| site.owned));
-    let station = match recipe.site {
-        CraftSiteType::Ship => None,
-        CraftSiteType::Station { .. } => station.map(|site| site.credits),
-    };
-    if let Some(short) = short_input(recipe, 1, hold) {
-        return Err(short);
-    }
-    if fee_cr > own_cr {
-        return Err(CraftRefusalType::ShortCredits {
-            need: u64::from(fee_cr),
-            have: own_cr,
-        });
-    }
-    let station_cr = station
-        .map(|balance| {
-            balance
-                .checked_add(fee_cr)
-                .ok_or(CraftRefusalType::CreditOverflow)
-        })
-        .transpose()?;
-    let mut inputs = BTreeMap::new();
-    for (item, count) in &recipe.inputs {
-        *inputs.entry(item.clone()).or_insert(0) += count;
-    }
-    Ok(CraftBatch {
-        inputs,
-        output: recipe.output.0.clone(),
-        count: recipe.output.1,
-        fee_cr,
-        own_cr: own_cr - fee_cr,
-        station_cr,
-    })
 }
 
 #[cfg(test)]
@@ -642,53 +862,13 @@ mod tests {
         )
     }
 
-    /// A living Craft station of advancement 0.25 holding `credits`.
-    fn station(credits: u32) -> Option<CraftStationSite> {
-        Some(CraftStationSite {
-            advancement: 0.25,
-            owned: false,
-            credits,
-        })
-    }
-
     /// A living Craft station of `advancement` the player does not own, as a
-    /// start reads it.
+    /// Make reads it.
     fn at_station(advancement: f32) -> CraftStationAt {
         CraftStationAt {
             advancement,
             owned: false,
         }
-    }
-
-    /// At a station the player owns a station recipe takes no fee: a start
-    /// with no credits passes, the max batches are what the hold covers, and
-    /// a batch end moves no credits either way.
-    #[test]
-    fn an_owned_station_crafts_station_recipes_for_no_fee() {
-        let ore = hold(&[("IronOre", 7), ("StoneOre", 5), ("CarbonOre", 9)]);
-        let owned = CraftStationAt {
-            advancement: 0.25,
-            owned: true,
-        };
-        assert_eq!(
-            plan_craft_start(&alloy(), 3, false, Some(owned), &ore, 0),
-            Ok(())
-        );
-        assert_eq!(craft_batches_max(&alloy(), true, &ore, 0), 3);
-        let batch = plan_craft_batch(
-            &alloy(),
-            Some(CraftStationSite {
-                advancement: 0.25,
-                owned: true,
-                credits: 40,
-            }),
-            &ore,
-            0,
-        )
-        .expect("an owned station crafts with no credits aboard");
-        assert_eq!(batch.fee_cr, 0);
-        assert_eq!(batch.own_cr, 0);
-        assert_eq!(batch.station_cr, Some(40));
     }
 
     fn hold(stacks: &[(&str, u32)]) -> ShipInventory {
@@ -818,60 +998,6 @@ mod tests {
     }
 
     #[test]
-    fn a_craft_start_refuses_in_order_and_takes_nothing() {
-        use CraftRefusalType::*;
-        let ore = hold(&[("IronOre", 4), ("StoneOre", 2), ("CarbonOre", 1)]);
-        assert_eq!(
-            plan_craft_start(&pdc(), 1, true, Some(at_station(0.25)), &ore, 0),
-            Err(Running)
-        );
-        assert_eq!(
-            plan_craft_start(&pdc(), 0, false, Some(at_station(0.25)), &ore, 0),
-            Err(BadBatches)
-        );
-        assert_eq!(
-            plan_craft_start(
-                &pdc(),
-                CRAFT_BATCHES_MAX + 1,
-                false,
-                Some(at_station(0.25)),
-                &ore,
-                0
-            ),
-            Err(BadBatches)
-        );
-        assert_eq!(
-            plan_craft_start(&alloy(), 1, false, None, &ore, 1_000),
-            Err(NotAtCraftStation)
-        );
-        assert_eq!(
-            plan_craft_start(&pdc(), 3, false, None, &ore, 0),
-            Err(ShortInput {
-                item: ItemDesignId::from("StoneOre"),
-                need: 3,
-                have: 2
-            })
-        );
-        assert_eq!(plan_craft_start(&pdc(), 2, false, None, &ore, 0), Ok(()));
-        assert_eq!(
-            plan_craft_start(&alloy(), 2, false, Some(at_station(0.25)), &ore, 1_000),
-            Err(ShortInput {
-                item: ItemDesignId::from("CarbonOre"),
-                need: 2,
-                have: 1
-            })
-        );
-        assert_eq!(
-            plan_craft_start(&alloy(), 1, false, Some(at_station(0.25)), &ore, 29),
-            Err(ShortCredits { need: 30, have: 29 })
-        );
-        assert_eq!(
-            plan_craft_start(&alloy(), 1, false, Some(at_station(0.25)), &ore, 30),
-            Ok(())
-        );
-    }
-
-    #[test]
     fn the_max_batches_are_what_the_hold_and_the_balance_cover() {
         let ore = hold(&[("IronOre", 7), ("StoneOre", 5), ("CarbonOre", 9)]);
         assert_eq!(craft_batches_max(&pdc(), false, &ore, 0), 5);
@@ -883,84 +1009,257 @@ mod tests {
         );
     }
 
-    /// A batch end takes one batch of inputs and the fee and makes the
-    /// output; a station recipe needs the station, and its balance takes
-    /// the fee.
+    /// The chain a repair kit makes from ore: hull plates from iron, a
+    /// panel from plates, a kit from a panel and plates.
+    fn chain() -> GameRecipes {
+        GameRecipes::new([
+            recipe(
+                "base/hull_plate",
+                &[("IronOre", 2)],
+                ("HullPlate", 1),
+                CraftSiteType::Ship,
+            ),
+            recipe(
+                "base/section_panel",
+                &[("HullPlate", 2)],
+                ("SectionPanel", 1),
+                CraftSiteType::Ship,
+            ),
+            recipe(
+                "base/repair_kit",
+                &[("SectionPanel", 1), ("HullPlate", 1)],
+                ("RepairKit", 1),
+                CraftSiteType::Ship,
+            ),
+            alloy(),
+            pdc(),
+        ])
+    }
+
+    fn stock(stacks: &[(&str, u32)]) -> BTreeMap<ItemDesignId, u32> {
+        stacks
+            .iter()
+            .map(|(item, count)| (ItemDesignId::from(*item), *count))
+            .collect()
+    }
+
+    fn offer(item: &str, stock: u32) -> (ItemDesignId, CraftOffer) {
+        let item = ItemDesignId::from(item);
+        let price = test_items().get(&item).unwrap().reference_price();
+        (item, CraftOffer { price, stock })
+    }
+
+    fn take<'a>(plan: &'a CraftPlan, item: &str) -> &'a CraftTake {
+        plan.takes
+            .iter()
+            .find(|take| take.item.as_str() == item)
+            .unwrap()
+    }
+
+    /// One Make of a kit with only ore aboard queues the plates, then the
+    /// panel, then the kit, each after the steps that feed it, and every
+    /// input leaves at Make.
     #[test]
-    fn a_batch_takes_its_inputs_and_fee_and_refuses_in_order() {
-        use CraftRefusalType::*;
-        let ore = hold(&[("IronOre", 2), ("CarbonOre", 1), ("StoneOre", 1)]);
+    fn a_make_queues_the_craftable_prerequisites_first() {
+        let recipes = chain();
+        let stocks = CraftStocks {
+            stocks: vec![stock(&[("IronOre", 6)])],
+            own_cr: 0,
+            ..default()
+        };
+        let plan = plan_craft(
+            &recipes,
+            recipes.design(&"base/repair_kit".into()),
+            1,
+            &stocks,
+        )
+        .expect("ore covers the chain");
+        let order: Vec<(&str, u32, Option<usize>, u32)> = plan
+            .steps
+            .iter()
+            .map(|step| (step.recipe.as_str(), step.batches, step.parent, step.feeds))
+            .collect();
         assert_eq!(
-            plan_craft_batch(&pdc(), None, &ore, 5),
-            Ok(CraftBatch {
-                inputs: BTreeMap::from([
-                    (ItemDesignId::from("IronOre"), 1),
-                    (ItemDesignId::from("StoneOre"), 1),
-                ]),
-                output: ItemRoleType::PdcRound.into(),
-                count: 100,
-                fee_cr: 0,
-                own_cr: 5,
-                station_cr: None,
-            })
+            order,
+            vec![
+                ("base/hull_plate", 2, Some(1), 2),
+                ("base/section_panel", 1, Some(3), 1),
+                ("base/hull_plate", 1, Some(3), 1),
+                ("base/repair_kit", 1, None, 0),
+            ]
         );
+        assert_eq!(plan.steps[0].held, stock(&[("IronOre", 4)]));
+        assert_eq!(plan.steps[1].held, BTreeMap::new());
+        assert_eq!(plan.steps[3].held, BTreeMap::new());
+        assert_eq!(take(&plan, "IronOre").from, vec![6]);
+        assert_eq!(take(&plan, "HullPlate").made, 3);
+        assert_eq!((plan.cost_cr(), plan.secs), (0, 40.0));
+    }
+
+    /// An input comes from the ship, then Storage, then an own docked ship,
+    /// then a sub-craft, then the market: a later source covers only what
+    /// the earlier ones lack.
+    #[test]
+    fn an_input_comes_from_the_own_stocks_in_order_then_a_sub_craft_then_the_market() {
+        let recipes = chain();
+        let kit = recipes.design(&"base/repair_kit".into());
+        let mut stocks = CraftStocks {
+            stocks: vec![
+                stock(&[("HullPlate", 1)]),
+                stock(&[("HullPlate", 1)]),
+                stock(&[("HullPlate", 1), ("IronOre", 1)]),
+            ],
+            market: BTreeMap::from([offer("IronOre", 10)]),
+            own_cr: 1_000,
+            ..default()
+        };
+        let plan = plan_craft(&recipes, kit, 1, &stocks).unwrap();
+        assert_eq!(take(&plan, "HullPlate").from, vec![1, 1, 1]);
+        assert_eq!(take(&plan, "HullPlate").made, 0);
+        assert_eq!(plan.steps.len(), 2);
+        assert_eq!(take(&plan, "SectionPanel").made, 1);
+
+        stocks.stocks[0] = stock(&[("HullPlate", 0)]);
+        let plan = plan_craft(&recipes, kit, 1, &stocks).unwrap();
+        let ore = take(&plan, "IronOre");
+        assert_eq!((ore.from.clone(), ore.bought), (vec![0, 0, 1], 1));
+        assert_eq!(take(&plan, "HullPlate").made, 1);
+        assert_eq!(plan.buy_cr, 16);
+    }
+
+    /// What the own stocks and the sub-crafts lack is bought at the quote
+    /// with the fees; a market that holds too little refuses the Make by
+    /// the first short input, and a balance short of the buys refuses it.
+    #[test]
+    fn a_buy_covers_the_shortfall_and_refuses_past_the_market_or_the_balance() {
+        let recipes = chain();
+        let station = Some(CraftStationAt {
+            advancement: 0.25,
+            owned: false,
+        });
+        let stocks = CraftStocks {
+            station,
+            stocks: vec![stock(&[("IronOre", 2)])],
+            market: BTreeMap::from([offer("IronOre", 3), offer("CarbonOre", 1)]),
+            station_cr: Some(0),
+            own_cr: 1_000,
+            queued: 0,
+        };
+        let plan = plan_craft(&recipes, &alloy(), 1, &stocks).unwrap();
+        assert_eq!((plan.fee_cr, plan.buy_cr), (30, 8));
         assert_eq!(
-            plan_craft_batch(&alloy(), None, &ore, 100),
-            Err(NotAtCraftStation)
-        );
-        assert_eq!(
-            plan_craft_batch(&alloy(), station(10), &hold(&[("IronOre", 2)]), 100),
-            Err(ShortInput {
+            plan_craft(&recipes, &alloy(), 2, &stocks),
+            Err(CraftRefusalType::ShortInput {
                 item: ItemDesignId::from("CarbonOre"),
-                need: 1,
-                have: 0
+                need: 2,
+                have: 1,
             })
         );
+        let poor = CraftStocks {
+            own_cr: 37,
+            ..stocks.clone()
+        };
         assert_eq!(
-            plan_craft_batch(&alloy(), station(10), &ore, 29),
-            Err(ShortCredits { need: 30, have: 29 })
+            plan_craft(&recipes, &alloy(), 1, &poor),
+            Err(CraftRefusalType::ShortCredits { need: 38, have: 37 })
         );
+        assert_eq!(craft_max(&recipes, &alloy(), &stocks), 1);
+        let full = CraftStocks {
+            station_cr: Some(u32::MAX - 37),
+            ..stocks
+        };
         assert_eq!(
-            plan_craft_batch(&alloy(), station(u32::MAX), &ore, 30),
-            Err(CreditOverflow)
-        );
-        let batch = plan_craft_batch(&alloy(), station(10), &ore, 100).unwrap();
-        assert_eq!(
-            (batch.fee_cr, batch.own_cr, batch.station_cr),
-            (30, 70, Some(40))
+            plan_craft(&recipes, &alloy(), 1, &full),
+            Err(CraftRefusalType::CreditOverflow)
         );
     }
 
-    /// A station below a recipe's advancement crafts it neither at the start
-    /// nor at a batch end, and the refusal takes nothing; a station at the
-    /// floor crafts it. A ship recipe has no floor.
+    /// The queue holds eight entries: a chain that needs more than the
+    /// free entries is refused whole, and the max counts only what fits.
     #[test]
-    fn a_station_below_a_recipes_advancement_refuses_its_start_and_its_batches() {
-        use CraftRefusalType::NotAtCraftStation;
-        let ore = hold(&[("IronOre", 4)]);
-        let at = |advancement| CraftStationSite {
-            advancement,
-            owned: false,
-            credits: 0,
+    fn a_make_past_the_eight_entry_queue_is_refused_whole() {
+        let recipes = chain();
+        let kit = recipes.design(&"base/repair_kit".into());
+        let stocks = CraftStocks {
+            stocks: vec![stock(&[("IronOre", 600)])],
+            queued: CRAFT_QUEUE_MAX - 3,
+            ..default()
         };
         assert_eq!(
-            plan_craft_start(&slug(), 1, false, Some(at_station(0.49)), &ore, 100),
+            plan_craft(&recipes, kit, 1, &stocks),
+            Err(CraftRefusalType::QueueFull { need: 4, free: 3 })
+        );
+        assert_eq!(craft_max(&recipes, kit, &stocks), 0);
+        let room = CraftStocks {
+            queued: CRAFT_QUEUE_MAX - 4,
+            ..stocks
+        };
+        assert_eq!(craft_max(&recipes, kit, &room), 100);
+    }
+
+    /// A Make checks the batch count and the site before it sources; a
+    /// station below a recipe's advancement refuses it, one at the floor
+    /// takes it, and a ship recipe has no floor.
+    #[test]
+    fn a_make_refuses_bad_batches_and_a_site_below_the_floor() {
+        use CraftRefusalType::*;
+        let recipes = GameRecipes::new([slug(), pdc()]);
+        let at = |advancement| CraftStocks {
+            station: Some(at_station(advancement)),
+            stocks: vec![stock(&[("IronOre", 4), ("StoneOre", 1)])],
+            station_cr: Some(0),
+            own_cr: 100,
+            ..default()
+        };
+        assert_eq!(plan_craft(&recipes, &pdc(), 0, &at(0.0)), Err(BadBatches));
+        assert_eq!(
+            plan_craft(&recipes, &pdc(), CRAFT_BATCHES_MAX + 1, &at(0.0)),
+            Err(BadBatches)
+        );
+        assert_eq!(
+            plan_craft(&recipes, &slug(), 1, &CraftStocks::default()),
             Err(NotAtCraftStation)
         );
         assert_eq!(
-            plan_craft_batch(&slug(), Some(at(0.49)), &ore, 100),
+            plan_craft(&recipes, &slug(), 1, &at(0.49)),
             Err(NotAtCraftStation)
         );
-        assert_eq!(
-            plan_craft_start(&slug(), 1, false, Some(at_station(0.5)), &ore, 100),
-            Ok(())
+        assert!(plan_craft(&recipes, &slug(), 1, &at(0.5)).is_ok());
+        assert!(plan_craft(&recipes, &pdc(), 1, &at(0.0)).is_ok());
+    }
+
+    /// At a station the player owns a station recipe takes no fee.
+    #[test]
+    fn an_owned_station_crafts_station_recipes_for_no_fee() {
+        let recipes = chain();
+        let stocks = CraftStocks {
+            station: Some(CraftStationAt {
+                advancement: 0.25,
+                owned: true,
+            }),
+            stocks: vec![stock(&[("IronOre", 6), ("CarbonOre", 3)])],
+            station_cr: Some(40),
+            ..default()
+        };
+        let plan = plan_craft(&recipes, &alloy(), 3, &stocks).unwrap();
+        assert_eq!(plan.cost_cr(), 0);
+        assert_eq!(craft_max(&recipes, &alloy(), &stocks), 3);
+    }
+
+    /// Two recipes for one output are a fault on the later one: a Make
+    /// picks its sub-craft by output.
+    #[test]
+    fn two_recipes_for_one_output_are_refused() {
+        let twin = recipe(
+            "mod/pdc_round",
+            &[("IronOre", 2)],
+            ("PdcRound", 100),
+            CraftSiteType::Ship,
         );
-        assert!(plan_craft_batch(&slug(), Some(at(0.5)), &ore, 100).is_ok());
-        let rounds = hold(&[("IronOre", 1), ("StoneOre", 1)]);
-        assert_eq!(
-            plan_craft_start(&pdc(), 1, false, Some(at_station(0.0)), &rounds, 0),
-            Ok(())
-        );
+        let faults = recipe_output_faults([&pdc(), &alloy(), &twin]);
+        assert_eq!(faults.len(), 1);
+        assert_eq!(faults[0].0, RecipeDesignId::from("mod/pdc_round"));
+        assert!(faults[0].1.contains("base/pdc_round"));
     }
 
     /// A station recipe of ammo starts at the lowest advancement among the

@@ -403,7 +403,7 @@ pub(crate) fn strip_parts_text(items: &GameItems, parts: &BTreeMap<ItemDesignId,
 }
 
 /// Game seconds as `2 min 05 s`, or `45 s` under a minute.
-fn duration_text(secs: f32) -> String {
+pub(crate) fn duration_text(secs: f32) -> String {
     let secs = secs.ceil() as u32;
     if secs < 60 {
         return format!("{secs} s");

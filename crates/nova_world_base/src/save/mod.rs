@@ -66,11 +66,11 @@ use bevy::prelude::*;
 use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
-    kg_text, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType, CraftSiteType,
-    Encounters, GameConsumables, GameEncounters, GameItems, GameRecipes, GameTradeProfiles,
-    GoalRecord, ItemDesignId, JobPostings, JobSourceType, Jobs, SavedBodyRef, SavedOwner,
-    SavedSectionRef, SavedTargetRef, StationServiceType, StationVisits, CARGO_CANISTER_MAX_MASS_G,
-    CRAFT_BATCHES_MAX, PLATE_REPAIR_SECS, RESCUE_SECS,
+    kg_text, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType, Encounters,
+    GameConsumables, GameEncounters, GameItems, GameRecipes, GameTradeProfiles, GoalRecord,
+    ItemDesignId, JobPostings, JobSourceType, Jobs, SavedBodyRef, SavedOwner, SavedSectionRef,
+    SavedTargetRef, StationServiceType, StationVisits, CARGO_CANISTER_MAX_MASS_G,
+    PLATE_REPAIR_SECS, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     FleetEscort, FrozenShip, GameScenarios, GameShipDesigns, GameStartRoles, SavedScenario,
@@ -1443,83 +1443,31 @@ fn design_section_ids(
     Ok(sections.iter().map(|section| section.id.clone()).collect())
 }
 
-/// Every saved repair job, rescue call, craft job and consumable effect is
-/// one a session ran:
-/// a plate job on a section the ship kept, a field rebuild and a rescue
-/// chain on sections its design names and it lost, at most one job a
-/// section, a craft job of a loaded recipe below its batch count of at
-/// most `CRAFT_BATCHES_MAX`, a station recipe only on the player ship saved
-/// docked, and at a saved station of at least the recipe's advancement when
-/// the dock is with one, a running consumable effect of a loaded consumable, and finite
-/// clocks within their spans. Only
-/// the read path checks:
-/// Load runs
-/// it on open, so a job naming a section the design lacks or a recipe the
-/// catalog lacks refuses the world rather than drop the job or panic in its
-/// thaw or tick. The write path does not: it takes every id from a live job
-/// on a section of the same design or of a loaded recipe.
+/// Every saved repair job, rescue call, craft queue and consumable effect
+/// is one a session ran: a plate job on a section the ship kept, a field
+/// rebuild and a rescue chain on sections its design names and it lost, at
+/// most one job a section, a craft queue a Make could push (every rule of
+/// `ShipCraftQueue::faults`: loaded recipes, the entry and batch caps,
+/// parents after their children, enough held input), a running consumable
+/// effect of a loaded consumable, and finite clocks within their spans.
+/// Only the read path checks: Load runs it on open, so a job naming a
+/// section the design lacks or a recipe the catalog lacks refuses the
+/// world rather than drop the job or panic in its thaw or tick. The write
+/// path does not: it takes every id from a live job on a section of the
+/// same design or of a loaded recipe.
 fn check_saved_jobs(
     state: &WorldSaveState,
     designs: &GameShipDesigns,
     recipes: &GameRecipes,
     consumables: &GameConsumables,
 ) -> Result<(), String> {
-    // `docked`: the ship was saved in a dock, the one place a station
-    // recipe runs, with the advancement of the partner when the save holds
-    // it as a station. Only the player ship saves its dock.
-    let station_advancement = |id: &str| {
-        state.sectors.iter().find_map(|(_, record)| {
-            record
-                .each_body()
-                .find_map(|body| match (body.id(), body.body()) {
-                    (Some(found), FrozenBodyType::Station(station, _)) if found == id => {
-                        Some(station.advancement())
-                    }
-                    _ => None,
-                })
-        })
-    };
-    let check = |ship: &FrozenShip,
-                 owner: &str,
-                 docked: Option<Option<f32>>|
-     -> Result<(), String> {
-        if let Some(job) = ship.craft_job() {
-            let Some(recipe) = recipes.get(&job.recipe) else {
+    let check = |ship: &FrozenShip, owner: &str| -> Result<(), String> {
+        if let Some(queue) = ship.craft_queue() {
+            let faults = queue.faults(recipes);
+            if !faults.is_empty() {
                 return Err(format!(
-                    "{owner} runs a craft job of the recipe '{}', which the catalog lacks",
-                    job.recipe
-                ));
-            };
-            if let CraftSiteType::Station { advancement, .. } = recipe.site {
-                match docked {
-                    None => {
-                        return Err(format!(
-                            "{owner} runs a craft job of the station recipe '{}' but was not \
-                             saved docked",
-                            job.recipe
-                        ));
-                    }
-                    Some(Some(station)) if station < advancement => {
-                        return Err(format!(
-                            "{owner} runs a craft job of the station recipe '{}', which needs \
-                             station advancement {advancement}, docked at a station of {station}",
-                            job.recipe
-                        ));
-                    }
-                    Some(_) => {}
-                }
-            }
-            if job.queued == 0
-                || job.queued > CRAFT_BATCHES_MAX
-                || job.done >= job.queued
-                || !job.elapsed_secs.is_finite()
-                || job.elapsed_secs < 0.0
-                || job.elapsed_secs > recipe.duration_secs
-            {
-                return Err(format!(
-                    "{owner} runs a craft job of '{}' at batch {} of {} and {} s of {} s, \
-                     which no session wrote",
-                    job.recipe, job.done, job.queued, job.elapsed_secs, recipe.duration_secs
+                    "{owner} has a craft queue no session wrote: {}",
+                    faults.join("; ")
                 ));
             }
         }
@@ -1631,20 +1579,14 @@ fn check_saved_jobs(
     check(
         &state.player.ship,
         &format!("the player ship '{}'", state.player.id.0),
-        state
-            .player
-            .controls
-            .dock
-            .as_ref()
-            .map(|dock| station_advancement(&dock.partner.0 .0)),
     )?;
     for escort in &state.player.fleet {
-        check(&escort.ship, &format!("the escort '{}'", escort.id.0), None)?;
+        check(&escort.ship, &format!("the escort '{}'", escort.id.0))?;
     }
     for (_, record) in state.sectors.iter() {
         for body in record.each_body() {
             if let FrozenBodyType::Ship(ship) = body.body() {
-                check(ship, &format!("'{}'", body.id().unwrap_or("a ship")), None)?;
+                check(ship, &format!("'{}'", body.id().unwrap_or("a ship")))?;
             }
         }
     }

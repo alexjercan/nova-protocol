@@ -1,98 +1,292 @@
-//! The craft job a ship runs over game time: N batches of one recipe.
+//! The craft queue a ship runs over game time: up to
+//! [`CRAFT_QUEUE_MAX`] steps, each N batches of one recipe.
 //!
-//! The Craft view checks a start by [`plan_craft_start`] and inserts
-//! [`ShipCraftJob`] on the ship root; a ship runs at most one. Nothing is
-//! taken at the start. [`advance_ship_craft_jobs`] runs the job on the game
-//! clock, so the TAB interface and the pause menu, which stop
-//! `Time<Virtual>`, hold it. A ship flies and fights while it crafts.
+//! A Make (the Craft view) plans a chain by [`plan_craft`] and pushes its
+//! steps onto [`ShipCraftQueue`] on the ship root, the craftable
+//! prerequisites first. Every input leaves the stocks and the market at
+//! Make into the step that takes it ([`CraftQueueStep::held`]), and the
+//! fees and buys are paid then; the queue holds what it takes, so nothing
+//! can short a running step. [`advance_ship_craft_queues`] runs the front
+//! step on the game clock, so the TAB interface and the pause menu, which
+//! stop `Time<Virtual>`, hold it. A ship flies and fights while it crafts.
 //!
-//! At the end of each batch the tick plans it again by [`plan_craft_batch`]:
-//! a pass takes the inputs from the hold (less what running repair jobs hold
-//! back), adds the output and, for a station recipe, moves the fee from the
-//! ship to the station, reported on both as a
-//! [`CreditChangeCauseType::Craft`] change. A refusal stops the job with the
-//! reason; finished batches stay. A station recipe runs only while the ship
-//! is docked at a living station that offers Craft ([`CraftStations`]); at
-//! any other time its batch holds. A batch end at such a station below the
-//! recipe's advancement floor stops the job: a start there is refused and the
-//! save check refuses a Load that would dock one there, so only a broken
-//! world reaches it. The undock itself (the ship's
-//! [`DockedShip`] going away while the ship stays) stops it. A Load spawns
-//! the ship before it rebuilds the dock, so the job holds over those frames
-//! and runs on once the dock is back; a poll for the dock would stop it
-//! there. A docked station that no longer offers Craft (it turned derelict
-//! when its last turret died; the dock holds) stops the job at once, as the
-//! undock does: [`CraftStations::docked_without_craft`] reads that from the
-//! station itself, so a dock not rebuilt yet still holds. A cancel
-//! ([`CraftJobCancelRequest`]) keeps finished batches and takes nothing more.
-//! Nothing is ever held by a running job, so nothing is refunded.
+//! At each batch end the front step takes one batch from its held inputs,
+//! gives its parent the units it owes ([`CraftQueueStep::feeds`]) and adds
+//! the rest of the output to the hold. A batch whose rest does not fit the
+//! hold waits at its end until room frees. A station step runs only while
+//! the ship is docked at a living station that offers Craft and reaches the
+//! recipe's advancement floor ([`CraftStations`]); at any other time it
+//! waits, and the steps behind it wait with it. A Load spawns the ship
+//! before it rebuilds the dock, so a station step waits over those frames
+//! and runs on once the dock is back.
 //!
-//! Every end writes one [`CraftJobEnded`] for the HUD notice and the pane
-//! note. A save keeps the job as it is: it names its recipe by id and holds
-//! no entity.
+//! A cancel ([`CraftJobCancelRequest`]) takes a top step (one the player
+//! asked for) and every step that feeds it off the queue and refunds every
+//! item they hold to the hold, never credits; finished batches already in
+//! the hold stay. A cancel whose refund does not fit the hold is refused:
+//! the view disables Cancel then.
 //!
-//! [`plan_craft_start`]: nova_gameplay::prelude::plan_craft_start
-//! [`plan_craft_batch`]: nova_gameplay::prelude::plan_craft_batch
-//! [`CreditChangeCauseType::Craft`]: nova_gameplay::prelude::CreditChangeCauseType::Craft
+//! A top step that finishes or is cancelled writes one [`CraftJobEnded`]
+//! for the HUD notice and the pane note. A save keeps the queue as it is:
+//! it names recipes by id and holds no entity.
+//!
+//! [`plan_craft`]: nova_gameplay::prelude::plan_craft
+//! [`CRAFT_QUEUE_MAX`]: nova_gameplay::prelude::CRAFT_QUEUE_MAX
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
-    plan_craft_batch, station_offers, CraftRefusalType, CraftSiteType, CraftStationAt,
-    CraftStationSite, CreditChangeCauseType, DerelictShipMarker, GameItems, GameRecipes,
-    OwnedStationMarker, RecipeDesign, RecipeDesignId, ShipCredits, ShipInventory,
-    ShipInventoryReports, SpaceshipRootMarker, StationAdvancement, StationMarker,
-    StationServiceType, StationServices,
+    station_offers, CraftPlanStep, CraftSiteType, CraftStationAt, DerelictShipMarker, GameItems,
+    GameRecipes, ItemDesignId, OwnedStationMarker, RecipeDesign, RecipeDesignId, ShipInventory,
+    SpaceshipRootMarker, StationAdvancement, StationMarker, StationServiceType, StationServices,
+    CRAFT_BATCHES_MAX, CRAFT_QUEUE_MAX,
 };
 
-use super::prelude::{DockedShip, DockingConnection, ShipRepairJobs};
+use super::prelude::{DockedShip, DockingConnection};
 
-/// The craft job, its tick, cancel and end.
+/// The craft queue, its tick, cancel and end.
 pub mod prelude {
     pub use super::{
-        advance_ship_craft_jobs, stop_station_craft_on_undock, CraftJobCancelRequest,
-        CraftJobEndType, CraftJobEnded, CraftJobSystems, CraftStations, ShipCraftJob,
+        advance_ship_craft_queues, CraftJobCancelRequest, CraftJobEndType, CraftJobEnded,
+        CraftJobSystems, CraftQueueStep, CraftStations, ShipCraftQueue,
     };
 }
 
-/// A running craft job on a ship root: `queued` batches of `recipe`.
-#[derive(Component, Clone, Debug, PartialEq, Reflect)]
-#[reflect(Component)]
+/// One queued step: `queued` batches of `recipe`.
+#[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub struct ShipCraftJob {
+pub struct CraftQueueStep {
+    /// Its id in the queue, unique while it is queued.
+    pub id: u32,
     /// The recipe.
     pub recipe: RecipeDesignId,
     /// Batches asked for, above zero.
     pub queued: u32,
-    /// Batches finished, below `queued` while the job runs.
+    /// Batches finished, below `queued` while the step is queued.
     pub done: u32,
-    /// Game seconds run in the current batch, below the recipe's
-    /// `duration_secs`.
+    /// Game seconds run in the current batch, at most the recipe's
+    /// `duration_secs`; at it, the batch waits for hold room.
     pub elapsed_secs: f32,
+    /// The id of the step whose input this one makes; `None` for a top step,
+    /// one the player asked for.
+    pub parent: Option<u32>,
+    /// Units of the output the parent is still owed; the rest goes to the
+    /// hold.
+    pub feeds: u32,
+    /// The inputs the step holds for its unfinished batches: what left at
+    /// Make, and what its feeding steps made since.
+    pub held: BTreeMap<ItemDesignId, u32>,
 }
 
-impl ShipCraftJob {
-    /// A fresh job of `batches` batches of `recipe`.
-    pub fn new(recipe: RecipeDesignId, batches: u32) -> Self {
-        Self {
-            recipe,
-            queued: batches,
-            done: 0,
-            elapsed_secs: 0.0,
-        }
-    }
-
-    /// The share of the whole job done, in `[0, 1]`, with `recipe` its
-    /// recipe.
+impl CraftQueueStep {
+    /// The share of the step done, in `[0, 1]`, with `recipe` its recipe.
     pub fn progress(&self, recipe: &RecipeDesign) -> f32 {
         let done = self.done as f32 + self.elapsed_secs / recipe.duration_secs;
         (done / self.queued.max(1) as f32).clamp(0.0, 1.0)
     }
 
-    /// Game seconds left if nothing stops the job, never below zero.
+    /// Game seconds the step has left to run, never below zero.
     pub fn remaining_secs(&self, recipe: &RecipeDesign) -> f32 {
         (self.queued.saturating_sub(self.done) as f32 * recipe.duration_secs - self.elapsed_secs)
             .max(0.0)
+    }
+
+    /// Whether the step is a top step: one the player asked for.
+    pub fn is_top(&self) -> bool {
+        self.parent.is_none()
+    }
+}
+
+/// The craft queue on a ship root: at most [`CRAFT_QUEUE_MAX`] steps in run
+/// order, every step after the steps that feed it. Only the front step runs.
+/// Removed when its last step leaves.
+#[derive(Component, Clone, Debug, Default, PartialEq, Reflect)]
+#[reflect(Component)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct ShipCraftQueue {
+    /// The steps, front first.
+    pub steps: Vec<CraftQueueStep>,
+    /// The id the next pushed step takes.
+    pub next_id: u32,
+}
+
+impl ShipCraftQueue {
+    /// Push a planned chain behind the queued steps, as
+    /// [`plan_craft`](nova_gameplay::prelude::plan_craft) ordered it.
+    ///
+    /// # Panics
+    ///
+    /// When the chain does not fit the free entries or a parent index does
+    /// not point later in the chain: the planner refuses both.
+    pub fn push(&mut self, chain: &[CraftPlanStep]) {
+        assert!(
+            self.steps.len() + chain.len() <= CRAFT_QUEUE_MAX,
+            "craft queue: {} queued steps and a chain of {} pass {CRAFT_QUEUE_MAX}",
+            self.steps.len(),
+            chain.len()
+        );
+        let base = self.next_id;
+        for (index, step) in chain.iter().enumerate() {
+            let parent = step.parent.map(|parent| {
+                assert!(
+                    parent > index && parent < chain.len(),
+                    "craft queue: step {index} feeds step {parent}, not a later one"
+                );
+                base + parent as u32
+            });
+            self.steps.push(CraftQueueStep {
+                id: base + index as u32,
+                recipe: step.recipe.clone(),
+                queued: step.batches,
+                done: 0,
+                elapsed_secs: 0.0,
+                parent,
+                feeds: step.feeds,
+                held: step.held.clone(),
+            });
+        }
+        self.next_id = base + chain.len() as u32;
+    }
+
+    /// The step with id `id`.
+    pub fn step(&self, id: u32) -> Option<&CraftQueueStep> {
+        self.steps.iter().find(|step| step.id == id)
+    }
+
+    /// The ids of step `id` and every step that feeds it, at any depth.
+    pub fn chain_of(&self, id: u32) -> BTreeSet<u32> {
+        let mut chain = BTreeSet::from([id]);
+        // Steps run after the steps that feed them, so one back-to-front
+        // pass sees every parent before its children.
+        for step in self.steps.iter().rev() {
+            if step.parent.is_some_and(|parent| chain.contains(&parent)) {
+                chain.insert(step.id);
+            }
+        }
+        chain
+    }
+
+    /// The items a cancel of top step `id` refunds: everything it and the
+    /// steps that feed it hold.
+    pub fn refund_of(&self, id: u32) -> BTreeMap<ItemDesignId, u32> {
+        let chain = self.chain_of(id);
+        let mut refund = BTreeMap::new();
+        for step in self.steps.iter().filter(|step| chain.contains(&step.id)) {
+            for (item, count) in &step.held {
+                *refund.entry(item.clone()).or_insert(0) += count;
+            }
+        }
+        refund
+    }
+
+    /// Game seconds every queued step has left, one after another.
+    pub fn remaining_secs(&self, recipes: &GameRecipes) -> f32 {
+        self.steps
+            .iter()
+            .map(|step| step.remaining_secs(recipes.design(&step.recipe)))
+            .sum()
+    }
+
+    /// Every way this queue breaks the rules a Make and the tick keep, for
+    /// the save check: the entry cap, unique ids below `next_id`, a known
+    /// recipe and batch range per step, parents queued after their
+    /// children, held items that are inputs, and enough held and owed
+    /// input for every unfinished batch.
+    pub fn faults(&self, recipes: &GameRecipes) -> Vec<String> {
+        let mut faults = Vec::new();
+        if self.steps.is_empty() {
+            faults.push("craft queue holds no step".to_string());
+        }
+        if self.steps.len() > CRAFT_QUEUE_MAX {
+            faults.push(format!(
+                "craft queue holds {} steps, above {CRAFT_QUEUE_MAX}",
+                self.steps.len()
+            ));
+        }
+        let mut seen = BTreeSet::new();
+        for (index, step) in self.steps.iter().enumerate() {
+            let id = step.id;
+            if !seen.insert(id) || id >= self.next_id {
+                faults.push(format!(
+                    "craft step {id} repeats or is not below next id {}",
+                    self.next_id
+                ));
+            }
+            let Some(recipe) = recipes.get(&step.recipe) else {
+                faults.push(format!(
+                    "craft step {id} names unknown recipe '{}'",
+                    step.recipe
+                ));
+                continue;
+            };
+            if step.queued == 0 || step.queued > CRAFT_BATCHES_MAX || step.done >= step.queued {
+                faults.push(format!(
+                    "craft step {id} has {} of {} batches done",
+                    step.done, step.queued
+                ));
+            }
+            if !(0.0..=recipe.duration_secs).contains(&step.elapsed_secs) {
+                faults.push(format!(
+                    "craft step {id} has {} s run of a {} s batch",
+                    step.elapsed_secs, recipe.duration_secs
+                ));
+            }
+            match step.parent {
+                Some(parent) => {
+                    let feeds_parent = self.steps[index + 1..].iter().find(|p| p.id == parent);
+                    match feeds_parent.and_then(|parent| recipes.get(&parent.recipe)) {
+                        Some(parent_recipe)
+                            if parent_recipe
+                                .inputs
+                                .iter()
+                                .any(|(item, _)| item == recipe.output_item()) => {}
+                        _ => faults.push(format!(
+                            "craft step {id} feeds step {parent}, which is not a later step \
+                             taking '{}'",
+                            recipe.output_item()
+                        )),
+                    }
+                }
+                None if step.feeds > 0 => {
+                    faults.push(format!("craft top step {id} feeds {} units", step.feeds));
+                }
+                None => {}
+            }
+            let left = step.queued.saturating_sub(step.done);
+            for (item, count) in &recipe.inputs {
+                let need = u64::from(*count) * u64::from(left);
+                let owed: u64 = self
+                    .steps
+                    .iter()
+                    .filter(|child| child.parent == Some(id))
+                    .filter(|child| {
+                        recipes
+                            .get(&child.recipe)
+                            .is_some_and(|child| child.output_item() == item)
+                    })
+                    .map(|child| u64::from(child.feeds))
+                    .sum();
+                let held = u64::from(step.held.get(item).copied().unwrap_or(0));
+                if held + owed < need {
+                    faults.push(format!(
+                        "craft step {id} holds {held} and is owed {owed} of '{item}' but its \
+                         batches take {need}"
+                    ));
+                }
+            }
+            for item in step.held.keys() {
+                if !recipe.inputs.iter().any(|(input, _)| input == item) {
+                    faults.push(format!(
+                        "craft step {id} holds '{item}', which recipe '{}' does not take",
+                        step.recipe
+                    ));
+                }
+            }
+        }
+        faults
     }
 }
 
@@ -115,8 +309,8 @@ pub struct CraftStations<'w, 's> {
 
 impl CraftStations<'_, '_> {
     /// The station `ship` is docked at, with its advancement and whether the
-    /// player owns it, when it is a living station that offers Craft. `docked` is the ship's
-    /// [`DockedShip`].
+    /// player owns it, when it is a living station that offers Craft.
+    /// `docked` is the ship's [`DockedShip`].
     ///
     /// # Panics
     ///
@@ -144,19 +338,6 @@ impl CraftStations<'_, '_> {
         ))
     }
 
-    /// Whether `ship` is docked at a station that does not offer Craft now:
-    /// a derelict one, or one without the service. A dock not rebuilt yet
-    /// after a Load (no [`DockedShip`], no connection, no station) is not
-    /// such a dock.
-    pub fn docked_without_craft(&self, ship: Entity, docked: Option<&DockedShip>) -> bool {
-        docked
-            .and_then(|docked| self.partner(ship, docked))
-            .and_then(|partner| self.stations.get(partner).ok())
-            .is_some_and(|(services, _, derelict, _)| {
-                !station_offers(Some(services), derelict, StationServiceType::Craft)
-            })
-    }
-
     /// The other root of `ship`'s dock, while its connection exists.
     fn partner(&self, ship: Entity, docked: &DockedShip) -> Option<Entity> {
         let connection = self.connections.get(docked.connection).ok()?;
@@ -168,15 +349,17 @@ impl CraftStations<'_, '_> {
     }
 }
 
-/// Asks to cancel the craft job of ship `entity`. Finished batches stay;
-/// nothing more is taken. A ship with no job does nothing.
+/// Asks to cancel top step `step` of ship `entity`'s craft queue with the
+/// steps that feed it. A step that is not a queued top step does nothing.
 #[derive(EntityEvent, Clone, Copy, Debug)]
 pub struct CraftJobCancelRequest {
     /// The ship root.
     pub entity: Entity,
+    /// The top step's id.
+    pub step: u32,
 }
 
-/// A craft job of ship `ship` ended.
+/// A top step of ship `ship`'s craft queue ended.
 #[derive(Message, Clone, Debug, PartialEq)]
 pub struct CraftJobEnded {
     /// The ship root.
@@ -187,7 +370,7 @@ pub struct CraftJobEnded {
     pub end: CraftJobEndType,
 }
 
-/// How a [`ShipCraftJob`] ended.
+/// How a top [`CraftQueueStep`] ended.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CraftJobEndType {
     /// Every queued batch finished.
@@ -195,43 +378,30 @@ pub enum CraftJobEndType {
         /// Batches finished.
         batches: u32,
     },
-    /// A batch end refused; the batches finished before it stay.
-    Stopped {
-        /// Batches finished.
-        batches: u32,
-        /// Why it stopped.
-        reason: CraftRefusalType,
-    },
-    /// The player cancelled the job; the batches finished before it stay.
+    /// The player cancelled it; the batches finished before it stay.
     Cancelled {
         /// Batches finished.
         batches: u32,
     },
 }
 
-/// System set for the craft job tick, in `Update`, after
-/// `RepairJobSystems`: both write the hold, and a craft batch reads what the
-/// repair jobs left and hold back.
+/// System set for the craft queue tick, in `Update`, after
+/// `RepairJobSystems`: both write the hold, and a batch end adds only what
+/// the room the repair jobs left fits.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CraftJobSystems;
 
-/// Run every ship's craft job for this frame's game time. See the module
-/// docs for what a batch end and a stop do.
+/// Run every ship's front craft step for this frame's game time; time left
+/// after a step finishes runs the next one. See the module docs for what a
+/// batch end does.
 ///
 /// # Panics
 ///
-/// When a job names a recipe the loaded catalog lacks, or runs before the
-/// recipe and item catalogs loaded: the pane starts a job only from a loaded
-/// recipe, and the save check refuses an unknown one.
-#[expect(
-    clippy::type_complexity,
-    reason = "the ship's job, hold, balance, reports, repair jobs and dock"
-)]
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the catalogs, the ships, the stations and the end message"
-)]
-pub fn advance_ship_craft_jobs(
+/// When a step names a recipe the loaded catalog lacks, holds less than a
+/// batch takes, or the tick runs before the recipe and item catalogs
+/// loaded: a Make pushes whole chains from loaded recipes, and the save
+/// check refuses a queue that breaks [`ShipCraftQueue::faults`].
+pub fn advance_ship_craft_queues(
     time: Res<Time>,
     items: Option<Res<GameItems>>,
     recipes: Option<Res<GameRecipes>>,
@@ -239,163 +409,157 @@ pub fn advance_ship_craft_jobs(
     mut q_ship: Query<
         (
             Entity,
-            &mut ShipCraftJob,
+            &mut ShipCraftQueue,
             &mut ShipInventory,
-            &mut ShipCredits,
-            &mut ShipInventoryReports,
-            Option<&ShipRepairJobs>,
             Option<&DockedShip>,
         ),
         (With<SpaceshipRootMarker>, Without<StationMarker>),
     >,
     sites: CraftStations,
-    mut q_station: Query<
-        (&mut ShipCredits, &mut ShipInventoryReports),
-        (With<StationMarker>, Without<ShipCraftJob>),
-    >,
     mut ended: MessageWriter<CraftJobEnded>,
 ) {
     let dt = time.delta_secs();
-    for (ship, mut job, mut hold, mut credits, mut reports, repairs, docked) in &mut q_ship {
+    for (ship, mut queue, mut hold, docked) in &mut q_ship {
         let recipes = recipes
             .as_deref()
-            .expect("craft job: a job runs only after the recipe catalog loads");
+            .expect("craft queue: a step runs only after the recipe catalog loads");
         let items = items
             .as_deref()
-            .expect("craft job: a job runs only after the item catalog loads");
-        let recipe = recipes.design(&job.recipe);
-        let station = sites.docked_at(ship, docked);
-        let mut end = None;
-        if matches!(recipe.site, CraftSiteType::Station { .. }) && station.is_none() {
-            if !sites.docked_without_craft(ship, docked) {
-                continue;
+            .expect("craft queue: a step runs only after the item catalog loads");
+        let advancement = sites.docked_at(ship, docked).map(|(_, at)| at.advancement);
+        let mut budget = dt;
+        while let Some(front) = queue.steps.first() {
+            let recipe = recipes.design(&front.recipe);
+            if matches!(recipe.site, CraftSiteType::Station { .. })
+                && !recipe.site.runs_at(advancement)
+            {
+                break;
             }
-            end = Some(CraftJobEndType::Stopped {
-                batches: job.done,
-                reason: CraftRefusalType::NotAtCraftStation,
-            });
-        } else {
-            job.elapsed_secs += dt;
-        }
-        while end.is_none() && job.elapsed_secs >= recipe.duration_secs {
-            job.elapsed_secs -= recipe.duration_secs;
-            let free = match repairs {
-                Some(repairs) => repairs.free_hold(&hold),
-                None => hold.clone(),
+            let (step, ended_step) = run_front_step(&mut queue, recipe, items, &mut hold, budget);
+            budget = step;
+            let Some(done) = ended_step else {
+                break;
             };
-            let site = station.and_then(|(station, at)| {
-                q_station.get(station).ok().map(|(cr, _)| CraftStationSite {
-                    advancement: at.advancement,
-                    owned: at.owned,
-                    credits: cr.0,
-                })
-            });
-            match plan_craft_batch(recipe, site, &free, credits.0) {
-                Ok(batch) => {
-                    for (item, count) in &batch.inputs {
-                        hold.remove(item, *count);
-                    }
-                    hold.add(items, &batch.output, batch.count);
-                    reports.change_credits(
-                        &mut credits,
-                        batch.own_cr,
-                        CreditChangeCauseType::Craft,
-                    );
-                    if let (Some((station, _)), Some(station_cr)) = (station, batch.station_cr) {
-                        let (mut station_credits, mut station_reports) = q_station
-                            .get_mut(station)
-                            .expect("craft job: the Craft station was read this batch");
-                        station_reports.change_credits(
-                            &mut station_credits,
-                            station_cr,
-                            CreditChangeCauseType::Craft,
-                        );
-                    }
-                    job.done += 1;
-                    if job.done >= job.queued {
-                        end = Some(CraftJobEndType::Crafted { batches: job.done });
-                    }
-                }
-                Err(reason) => {
-                    end = Some(CraftJobEndType::Stopped {
-                        batches: job.done,
-                        reason,
-                    });
-                }
+            if let Some(batches) = done {
+                debug!("craft queue: {} on {ship:?} crafted", recipe.id);
+                ended.write(CraftJobEnded {
+                    ship,
+                    recipe: recipe.id.clone(),
+                    end: CraftJobEndType::Crafted { batches },
+                });
             }
         }
-        let Some(end) = end else {
-            continue;
-        };
-        debug!("craft job: {} on {ship:?} ended: {end:?}", job.recipe);
-        commands.entity(ship).remove::<ShipCraftJob>();
-        ended.write(CraftJobEnded {
-            ship,
-            recipe: job.recipe.clone(),
-            end,
-        });
+        if queue.steps.is_empty() {
+            commands.entity(ship).remove::<ShipCraftQueue>();
+        }
     }
 }
 
-/// Stop the station craft job of a ship that undocked, with its finished
-/// batches. Checked in a command, so a ship despawning (which also drops its
-/// [`DockedShip`]) ends nothing, and a dock replaced in the same flush stops
-/// nothing.
-pub fn stop_station_craft_on_undock(undock: On<Remove<DockedShip>>, mut commands: Commands) {
-    let ship = undock.entity;
-    commands.queue(move |world: &mut World| {
-        let Ok(entity) = world.get_entity(ship) else {
-            return;
-        };
-        if entity.contains::<DockedShip>() {
-            return;
+/// Run the front step for `budget` game seconds. Returns the seconds left
+/// over, and `Some` when the step finished and left the queue: with its
+/// batch count when it was a top step.
+fn run_front_step(
+    queue: &mut ShipCraftQueue,
+    recipe: &RecipeDesign,
+    items: &GameItems,
+    hold: &mut ShipInventory,
+    budget: f32,
+) -> (f32, Option<Option<u32>>) {
+    let duration = recipe.duration_secs;
+    let output = recipe.output_item();
+    queue.steps[0].elapsed_secs += budget;
+    loop {
+        let front = &mut queue.steps[0];
+        if front.elapsed_secs < duration {
+            return (0.0, None);
         }
-        let Some(job) = entity.get::<ShipCraftJob>() else {
-            return;
-        };
-        let at_station = world
-            .get_resource::<GameRecipes>()
-            .and_then(|recipes| recipes.get(&job.recipe))
-            .is_some_and(|recipe| matches!(recipe.site, CraftSiteType::Station { .. }));
-        if !at_station {
-            return;
+        let made = recipe.output_count();
+        let to_parent = made.min(front.feeds);
+        let rest = made - to_parent;
+        if rest > 0 && items.design(output).stack_mass_g(rest) > u64::from(hold.free_g(items)) {
+            front.elapsed_secs = duration;
+            return (0.0, None);
         }
-        let Some(job) = world.entity_mut(ship).take::<ShipCraftJob>() else {
-            return;
-        };
-        debug!(
-            "craft job: {} on {ship:?} stopped by the undock",
-            job.recipe
-        );
-        world.write_message(CraftJobEnded {
-            ship,
-            recipe: job.recipe,
-            end: CraftJobEndType::Stopped {
-                batches: job.done,
-                reason: CraftRefusalType::NotAtCraftStation,
-            },
-        });
-    });
+        front.elapsed_secs -= duration;
+        for (item, count) in &recipe.inputs {
+            let held = front.held.get_mut(item).filter(|held| **held >= *count);
+            let Some(held) = held else {
+                panic!(
+                    "craft queue: step {} of '{}' holds less '{item}' than a batch takes",
+                    front.id, recipe.id
+                );
+            };
+            *held -= count;
+            if *held == 0 {
+                front.held.remove(item);
+            }
+        }
+        front.feeds -= to_parent;
+        front.done += 1;
+        let parent = front.parent;
+        let finished = front.done >= front.queued;
+        if rest > 0 {
+            hold.add(items, output, rest);
+        }
+        if to_parent > 0 {
+            let parent = parent.expect("craft queue: only a feeding step owes units");
+            let parent = queue
+                .steps
+                .iter_mut()
+                .find(|step| step.id == parent)
+                .expect("craft queue: a feeding step's parent is queued after it");
+            *parent.held.entry(output.clone()).or_insert(0) += to_parent;
+        }
+        if finished {
+            let step = queue.steps.remove(0);
+            return (step.elapsed_secs, Some(step.is_top().then_some(step.done)));
+        }
+    }
 }
 
-/// Cancel the job a [`CraftJobCancelRequest`] names: end it as cancelled
-/// with its finished batches.
-pub(crate) fn cancel_craft_job(request: On<CraftJobCancelRequest>, mut commands: Commands) {
+/// Cancel the top step a [`CraftJobCancelRequest`] names with the steps that
+/// feed it, and refund what they hold to the hold. Refused, with a warning,
+/// when the refund does not fit: the view disables Cancel then.
+pub(crate) fn cancel_craft_step(
+    request: On<CraftJobCancelRequest>,
+    items: Option<Res<GameItems>>,
+    mut commands: Commands,
+    mut q_ship: Query<(&mut ShipCraftQueue, &mut ShipInventory)>,
+    mut ended: MessageWriter<CraftJobEnded>,
+) {
     let ship = request.entity;
-    // Take the job and write the end in one command, so two cancels before a
-    // flush end the job once.
-    commands.queue(move |world: &mut World| {
-        let taken = world
-            .get_entity_mut(ship)
-            .ok()
-            .and_then(|mut entity| entity.take::<ShipCraftJob>());
-        if let Some(job) = taken {
-            world.write_message(CraftJobEnded {
-                ship,
-                recipe: job.recipe,
-                end: CraftJobEndType::Cancelled { batches: job.done },
-            });
-        }
+    let Ok((mut queue, mut hold)) = q_ship.get_mut(ship) else {
+        return;
+    };
+    let Some(top) = queue.step(request.step).filter(|step| step.is_top()) else {
+        return;
+    };
+    let (recipe, batches) = (top.recipe.clone(), top.done);
+    let items = items.expect("craft queue: a step is queued only after the item catalog loads");
+    let refund = queue.refund_of(request.step);
+    let mass: u64 = refund
+        .iter()
+        .map(|(item, count)| items.design(item).stack_mass_g(*count))
+        .sum();
+    if mass > u64::from(hold.free_g(&items)) {
+        warn!(
+            "craft queue: cancel of step {} on {ship:?} refused, the refund does not fit",
+            request.step
+        );
+        return;
+    }
+    let chain = queue.chain_of(request.step);
+    queue.steps.retain(|step| !chain.contains(&step.id));
+    for (item, count) in &refund {
+        hold.add(&items, item, *count);
+    }
+    if queue.steps.is_empty() {
+        commands.entity(ship).remove::<ShipCraftQueue>();
+    }
+    ended.write(CraftJobEnded {
+        ship,
+        recipe,
+        end: CraftJobEndType::Cancelled { batches },
     });
 }
 
@@ -404,13 +568,17 @@ mod tests {
     use std::time::Duration;
 
     use bevy::{ecs::message::Messages, time::TimeUpdateStrategy};
-    use nova_gameplay::{prelude::ItemDesignId, test_support::test_items};
+    use nova_gameplay::{
+        prelude::{plan_craft, CraftStocks, ShipCredits},
+        test_support::test_items,
+    };
 
     use super::*;
     use crate::sections::prelude::DockedHelmType;
 
-    /// The base recipes the tests run: PDC rounds on the ship, 8 s a batch,
-    /// and the alloy plate at a station for 30 cr, 10 s a batch.
+    /// The recipes the tests run: PDC rounds on the ship, 8 s a batch; hull
+    /// plates from iron and a section panel from plates on the ship, 8 s a
+    /// batch; and the alloy plate at a station for 30 cr, 10 s a batch.
     fn recipes() -> GameRecipes {
         let recipe =
             |id: &str, inputs: &[(&str, u32)], output: (&str, u32), secs, site| RecipeDesign {
@@ -432,6 +600,20 @@ mod tests {
                 CraftSiteType::Ship,
             ),
             recipe(
+                "base/hull_plate",
+                &[("IronOre", 2)],
+                ("HullPlate", 1),
+                8.0,
+                CraftSiteType::Ship,
+            ),
+            recipe(
+                "base/section_panel",
+                &[("HullPlate", 2)],
+                ("SectionPanel", 1),
+                8.0,
+                CraftSiteType::Ship,
+            ),
+            recipe(
                 "base/alloy_plate",
                 &[("IronOre", 2), ("CarbonOre", 1)],
                 ("AlloyPlate", 1),
@@ -444,10 +626,10 @@ mod tests {
         ])
     }
 
-    /// A ship with `stacks` in its hold and 100 cr, its clock stepping
+    /// A ship with `stacks` in a hold of `capacity_g`, its clock stepping
     /// `step` game seconds a frame after the warm-up frame whose delta is
     /// zero.
-    fn craft_app(step: f32, stacks: &[(&str, u32)]) -> (App, Entity) {
+    fn craft_app(step: f32, capacity_g: u32, stacks: &[(&str, u32)]) -> (App, Entity) {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
@@ -459,9 +641,8 @@ mod tests {
         app.insert_resource(test_items());
         app.insert_resource(recipes());
         app.add_message::<CraftJobEnded>();
-        app.add_observer(cancel_craft_job);
-        app.add_observer(stop_station_craft_on_undock);
-        app.add_systems(Update, advance_ship_craft_jobs);
+        app.add_observer(cancel_craft_step);
+        app.add_systems(Update, advance_ship_craft_queues);
         let items = test_items();
         let ship = app
             .world_mut()
@@ -469,7 +650,7 @@ mod tests {
                 SpaceshipRootMarker,
                 ShipInventory::new(
                     &items,
-                    1_000_000,
+                    capacity_g,
                     stacks
                         .iter()
                         .map(|(item, count)| (ItemDesignId::from(*item), *count)),
@@ -496,24 +677,64 @@ mod tests {
             .collect()
     }
 
-    fn start(app: &mut App, ship: Entity, recipe: &str, batches: u32) {
-        app.world_mut()
-            .entity_mut(ship)
-            .insert(ShipCraftJob::new(RecipeDesignId::from(recipe), batches));
+    /// Plan `batches` of `recipe` from the ship's hold and push it, taking
+    /// the inputs out of the hold as a Make does.
+    fn make(app: &mut App, ship: Entity, recipe: &str, batches: u32) {
+        let world = app.world_mut();
+        let recipes = world.resource::<GameRecipes>().clone();
+        let hold = world.get::<ShipInventory>(ship).unwrap().clone();
+        let queued = world
+            .get::<ShipCraftQueue>(ship)
+            .map_or(0, |queue| queue.steps.len());
+        let stocks = CraftStocks {
+            stocks: vec![hold
+                .stacks()
+                .map(|(item, count)| (item.clone(), count))
+                .collect()],
+            own_cr: 100,
+            queued,
+            ..default()
+        };
+        let plan = plan_craft(
+            &recipes,
+            recipes.design(&RecipeDesignId::from(recipe)),
+            batches,
+            &stocks,
+        )
+        .expect("the hold covers the chain");
+        let mut hold = world.get_mut::<ShipInventory>(ship).unwrap();
+        for take in &plan.takes {
+            if take.from[0] > 0 {
+                hold.remove(&take.item, take.from[0]);
+            }
+        }
+        let mut entity = world.entity_mut(ship);
+        match entity.get_mut::<ShipCraftQueue>() {
+            Some(mut queue) => queue.push(&plan.steps),
+            None => {
+                let mut queue = ShipCraftQueue::default();
+                queue.push(&plan.steps);
+                entity.insert(queue);
+            }
+        }
     }
 
-    /// Each batch end takes one batch of inputs and adds the output; the
-    /// start takes nothing, and the job ends once every batch is done.
+    fn queue(app: &App, ship: Entity) -> Option<&ShipCraftQueue> {
+        app.world().get::<ShipCraftQueue>(ship)
+    }
+
+    /// The inputs leave at Make; each batch end adds the output, and the
+    /// queue leaves the ship once its last step is done.
     #[test]
-    fn a_ship_recipe_takes_its_inputs_per_batch_on_the_game_clock() {
-        let (mut app, ship) = craft_app(8.0, &[("IronOre", 5), ("StoneOre", 5)]);
-        start(&mut app, ship, "base/pdc_round", 3);
+    fn a_step_turns_its_held_inputs_into_output_per_batch_on_the_game_clock() {
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 5), ("StoneOre", 5)]);
+        make(&mut app, ship, "base/pdc_round", 3);
+        assert_eq!(count(&app, ship, "IronOre"), 2);
         for batch in 1..=3u32 {
             app.update();
-            assert_eq!(count(&app, ship, "IronOre"), 5 - batch);
             assert_eq!(count(&app, ship, "PdcRound"), 100 * batch);
         }
-        assert!(app.world().get::<ShipCraftJob>(ship).is_none());
+        assert!(queue(&app, ship).is_none());
         assert_eq!(
             ends(&mut app),
             vec![CraftJobEndType::Crafted { batches: 3 }]
@@ -524,66 +745,109 @@ mod tests {
         );
     }
 
-    /// The TAB interface and the pause menu stop `Time<Virtual>`; the job
+    /// The TAB interface and the pause menu stop `Time<Virtual>`; the queue
     /// holds while they do.
     #[test]
-    fn a_craft_job_does_not_progress_while_the_clock_is_frozen() {
-        let (mut app, ship) = craft_app(8.0, &[("IronOre", 5), ("StoneOre", 5)]);
-        start(&mut app, ship, "base/pdc_round", 2);
+    fn a_craft_step_does_not_progress_while_the_clock_is_frozen() {
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 5), ("StoneOre", 5)]);
+        make(&mut app, ship, "base/pdc_round", 2);
         app.world_mut().resource_mut::<Time<Virtual>>().pause();
         for _ in 0..5 {
             app.update();
         }
         assert_eq!(count(&app, ship, "PdcRound"), 0);
-        assert_eq!(
-            app.world().get::<ShipCraftJob>(ship).unwrap().elapsed_secs,
-            0.0
-        );
+        assert_eq!(queue(&app, ship).unwrap().steps[0].elapsed_secs, 0.0);
         app.world_mut().resource_mut::<Time<Virtual>>().unpause();
         app.update();
         assert_eq!(count(&app, ship, "PdcRound"), 100);
     }
 
-    /// A hold that runs out of an input stops the job at the next batch end
-    /// with the finished batches kept; a cancel keeps them and takes no more.
+    /// A panel made from ore runs the plates first and feeds them to the
+    /// panel step, not the hold; only the asked step writes an end.
     #[test]
-    fn a_craft_job_stops_on_a_short_input_and_a_cancel_keeps_finished_batches() {
-        let (mut app, ship) = craft_app(8.0, &[("IronOre", 5), ("StoneOre", 1)]);
-        start(&mut app, ship, "base/pdc_round", 3);
+    fn a_chain_feeds_each_parent_and_ends_once_for_the_asked_step() {
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 4)]);
+        make(&mut app, ship, "base/section_panel", 1);
+        assert_eq!(count(&app, ship, "IronOre"), 0);
         app.update();
         app.update();
-        assert_eq!(count(&app, ship, "PdcRound"), 100);
+        let steps = &queue(&app, ship).unwrap().steps;
+        assert_eq!(steps.len(), 1);
+        assert_eq!(
+            steps[0].held,
+            BTreeMap::from([(ItemDesignId::from("HullPlate"), 2)])
+        );
+        assert_eq!(count(&app, ship, "HullPlate"), 0);
+        assert!(ends(&mut app).is_empty());
+        app.update();
+        assert_eq!(count(&app, ship, "SectionPanel"), 1);
+        assert!(queue(&app, ship).is_none());
         assert_eq!(
             ends(&mut app),
-            vec![CraftJobEndType::Stopped {
-                batches: 1,
-                reason: CraftRefusalType::ShortInput {
-                    item: ItemDesignId::from("StoneOre"),
-                    need: 1,
-                    have: 0,
-                },
-            }]
+            vec![CraftJobEndType::Crafted { batches: 1 }]
         );
+    }
 
-        let (mut app, ship) = craft_app(5.0, &[("IronOre", 5), ("StoneOre", 5)]);
-        start(&mut app, ship, "base/pdc_round", 3);
-        app.update();
-        app.update();
-        app.world_mut()
-            .trigger(CraftJobCancelRequest { entity: ship });
-        app.world_mut()
-            .trigger(CraftJobCancelRequest { entity: ship });
+    /// A cancel of the asked step takes it and its feeders off the queue
+    /// and refunds every item they hold, made plates included; the batches
+    /// already in the hold stay, credits stay paid, and a cancel of a
+    /// feeding step does nothing.
+    #[test]
+    fn a_cancel_refunds_the_items_its_chain_holds_and_keeps_finished_batches() {
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 8), ("StoneOre", 2)]);
+        make(&mut app, ship, "base/pdc_round", 2);
+        make(&mut app, ship, "base/section_panel", 1);
         app.update();
         assert_eq!(count(&app, ship, "PdcRound"), 100);
-        assert_eq!(count(&app, ship, "IronOre"), 4);
+        let ids: Vec<u32> = queue(&app, ship)
+            .unwrap()
+            .steps
+            .iter()
+            .map(|step| step.id)
+            .collect();
+        assert_eq!(ids, vec![0, 1, 2]);
+        app.world_mut().trigger(CraftJobCancelRequest {
+            entity: ship,
+            step: 1,
+        });
+        app.world_mut().trigger(CraftJobCancelRequest {
+            entity: ship,
+            step: 0,
+        });
+        app.world_mut().trigger(CraftJobCancelRequest {
+            entity: ship,
+            step: 0,
+        });
+        assert_eq!(queue(&app, ship).unwrap().steps.len(), 2);
+        assert_eq!(count(&app, ship, "IronOre"), 3);
+        assert_eq!(count(&app, ship, "StoneOre"), 1);
+        assert_eq!(count(&app, ship, "PdcRound"), 100);
         assert_eq!(
             ends(&mut app),
             vec![CraftJobEndType::Cancelled { batches: 1 }]
         );
+        app.update();
+        app.update();
+        app.world_mut().trigger(CraftJobCancelRequest {
+            entity: ship,
+            step: 2,
+        });
+        app.world_mut().flush();
+        assert_eq!(queue(&app, ship), None);
+        assert_eq!(count(&app, ship, "HullPlate"), 2);
+        assert_eq!(count(&app, ship, "SectionPanel"), 0);
+        assert_eq!(
+            app.world().get::<ShipCredits>(ship),
+            Some(&ShipCredits(100))
+        );
+        assert_eq!(
+            ends(&mut app),
+            vec![CraftJobEndType::Cancelled { batches: 0 }]
+        );
     }
 
-    /// Docks `ship` at a new living Craft station of `advancement` with
-    /// 1000 cr; returns the station.
+    /// Docks `ship` at a new living Craft station of `advancement`; returns
+    /// the station.
     fn dock_at_craft_station(app: &mut App, ship: Entity, advancement: f32) -> Entity {
         let station = app
             .world_mut()
@@ -614,121 +878,101 @@ mod tests {
         station
     }
 
-    /// A station recipe crafts while docked at a living Craft station and
-    /// pays it the fee; the undock stops it with the finished batches kept.
+    /// A station step waits while the ship is undocked, docked below its
+    /// floor or docked at a derelict, and runs on from where it was once it
+    /// is docked at a living Craft station that reaches the floor.
     #[test]
-    fn a_station_recipe_pays_the_station_and_stops_on_undock() {
-        let (mut app, ship) = craft_app(10.0, &[("IronOre", 6), ("CarbonOre", 3)]);
-        let station = dock_at_craft_station(&mut app, ship, 0.25);
-        start(&mut app, ship, "base/alloy_plate", 3);
-        app.update();
-        assert_eq!(count(&app, ship, "AlloyPlate"), 1);
-        assert_eq!(app.world().get::<ShipCredits>(ship), Some(&ShipCredits(70)));
-        assert_eq!(
-            app.world().get::<ShipCredits>(station),
-            Some(&ShipCredits(1_030))
-        );
-
-        app.world_mut().entity_mut(ship).remove::<DockedShip>();
-        app.update();
-        assert_eq!(count(&app, ship, "AlloyPlate"), 1);
-        assert_eq!(count(&app, ship, "IronOre"), 4);
-        assert_eq!(
-            ends(&mut app),
-            vec![CraftJobEndType::Stopped {
-                batches: 1,
-                reason: CraftRefusalType::NotAtCraftStation,
-            }]
-        );
-    }
-
-    /// A Load spawns the ship with its job before it rebuilds the dock: the
-    /// station batch holds while the ship has no dock and runs on, from
-    /// where it was saved, once the dock is back.
-    #[test]
-    fn a_station_job_holds_until_the_dock_is_rebuilt() {
-        let (mut app, ship) = craft_app(4.0, &[("IronOre", 6), ("CarbonOre", 3)]);
-        app.world_mut().entity_mut(ship).insert(ShipCraftJob {
-            elapsed_secs: 7.0,
-            ..ShipCraftJob::new(RecipeDesignId::from("base/alloy_plate"), 1)
+    fn a_station_step_waits_until_docked_at_a_craft_station_that_reaches_its_floor() {
+        let (mut app, ship) = craft_app(4.0, 1_000_000, &[]);
+        let held = BTreeMap::from([
+            (ItemDesignId::from("IronOre"), 2),
+            (ItemDesignId::from("CarbonOre"), 1),
+        ]);
+        app.world_mut().entity_mut(ship).insert(ShipCraftQueue {
+            steps: vec![CraftQueueStep {
+                id: 0,
+                recipe: "base/alloy_plate".into(),
+                queued: 1,
+                done: 0,
+                elapsed_secs: 7.0,
+                parent: None,
+                feeds: 0,
+                held,
+            }],
+            next_id: 1,
         });
-        for _ in 0..3 {
-            app.update();
-        }
-        assert_eq!(
-            app.world()
-                .get::<ShipCraftJob>(ship)
-                .map(|job| job.elapsed_secs),
-            Some(7.0)
-        );
-        assert!(ends(&mut app).is_empty());
-        dock_at_craft_station(&mut app, ship, 0.25);
+        let elapsed = |app: &App| queue(app, ship).unwrap().steps[0].elapsed_secs;
         app.update();
-        assert_eq!(count(&app, ship, "AlloyPlate"), 1);
-        assert_eq!(
-            ends(&mut app),
-            vec![CraftJobEndType::Crafted { batches: 1 }]
-        );
-    }
-
-    /// A docked station that turns derelict mid job (its last turret died;
-    /// the dock holds) stops the job at once, as an undock does: the
-    /// finished batch stays and the unfinished one takes nothing.
-    #[test]
-    fn a_station_job_stops_when_its_docked_station_turns_derelict() {
-        let (mut app, ship) = craft_app(10.0, &[("IronOre", 6), ("CarbonOre", 3)]);
+        assert_eq!(elapsed(&app), 7.0);
+        let low = dock_at_craft_station(&mut app, ship, 0.2);
+        app.update();
+        assert_eq!(elapsed(&app), 7.0);
+        app.world_mut().entity_mut(ship).remove::<DockedShip>();
+        app.world_mut().despawn(low);
         let station = dock_at_craft_station(&mut app, ship, 0.25);
-        start(&mut app, ship, "base/alloy_plate", 3);
-        app.update();
-        assert_eq!(count(&app, ship, "AlloyPlate"), 1);
-        assert!(ends(&mut app).is_empty());
-
         app.world_mut()
             .entity_mut(station)
             .insert(DerelictShipMarker);
         app.update();
-        assert!(app.world().get::<DockedShip>(ship).is_some());
-        assert!(app.world().get::<ShipCraftJob>(ship).is_none());
-        assert_eq!(count(&app, ship, "AlloyPlate"), 1);
-        assert_eq!(count(&app, ship, "IronOre"), 4);
-        assert_eq!(app.world().get::<ShipCredits>(ship), Some(&ShipCredits(70)));
-        assert_eq!(
-            app.world().get::<ShipCredits>(station),
-            Some(&ShipCredits(1_030))
-        );
-        assert_eq!(
-            ends(&mut app),
-            vec![CraftJobEndType::Stopped {
-                batches: 1,
-                reason: CraftRefusalType::NotAtCraftStation,
-            }]
-        );
-    }
-
-    /// A station job docked at a station below the recipe's advancement
-    /// stops at its batch end and takes nothing: no input, no fee.
-    #[test]
-    fn a_station_job_at_a_station_below_its_advancement_stops_and_takes_nothing() {
-        let (mut app, ship) = craft_app(10.0, &[("IronOre", 6), ("CarbonOre", 3)]);
-        let station = dock_at_craft_station(&mut app, ship, 0.2);
-        start(&mut app, ship, "base/alloy_plate", 2);
+        assert_eq!(elapsed(&app), 7.0);
+        app.world_mut()
+            .entity_mut(station)
+            .remove::<DerelictShipMarker>();
         app.update();
-        assert_eq!(count(&app, ship, "AlloyPlate"), 0);
-        assert_eq!(count(&app, ship, "IronOre"), 6);
-        assert_eq!(
-            app.world().get::<ShipCredits>(ship),
-            Some(&ShipCredits(100))
-        );
+        assert_eq!(count(&app, ship, "AlloyPlate"), 1);
         assert_eq!(
             app.world().get::<ShipCredits>(station),
             Some(&ShipCredits(1_000))
         );
         assert_eq!(
             ends(&mut app),
-            vec![CraftJobEndType::Stopped {
-                batches: 0,
-                reason: CraftRefusalType::NotAtCraftStation,
-            }]
+            vec![CraftJobEndType::Crafted { batches: 1 }]
         );
+    }
+
+    /// A batch whose output does not fit the hold waits at its end, and
+    /// finishes once room frees.
+    #[test]
+    fn a_batch_that_does_not_fit_the_hold_waits_at_its_end() {
+        let (mut app, ship) = craft_app(8.0, 20_000, &[("IronOre", 2)]);
+        make(&mut app, ship, "base/hull_plate", 1);
+        let items = test_items();
+        app.world_mut().get_mut::<ShipInventory>(ship).unwrap().add(
+            &items,
+            &ItemDesignId::from("StoneOre"),
+            2,
+        );
+        app.update();
+        app.update();
+        assert_eq!(count(&app, ship, "HullPlate"), 0);
+        assert_eq!(queue(&app, ship).unwrap().steps[0].elapsed_secs, 8.0);
+        app.world_mut()
+            .get_mut::<ShipInventory>(ship)
+            .unwrap()
+            .remove(&ItemDesignId::from("StoneOre"), 1);
+        app.update();
+        assert_eq!(count(&app, ship, "HullPlate"), 1);
+        assert!(queue(&app, ship).is_none());
+    }
+
+    /// The save check's rules: a queue a Make pushed passes; one whose step
+    /// holds too little, feeds no later step or repeats an id fails.
+    #[test]
+    fn a_queue_a_make_could_not_push_has_faults() {
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 4)]);
+        make(&mut app, ship, "base/section_panel", 1);
+        let recipes = recipes();
+        let good = queue(&app, ship).unwrap().clone();
+        assert_eq!(good.faults(&recipes), Vec::<String>::new());
+        let mut short = good.clone();
+        short.steps[0].held.clear();
+        assert_eq!(short.faults(&recipes).len(), 1);
+        let mut orphan = good.clone();
+        orphan.steps.swap(0, 1);
+        assert!(!orphan.faults(&recipes).is_empty());
+        let mut twin = good;
+        twin.steps[1].id = 0;
+        assert!(!twin.faults(&recipes).is_empty());
+        assert!(!ShipCraftQueue::default().faults(&recipes).is_empty());
     }
 }

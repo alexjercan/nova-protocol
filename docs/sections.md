@@ -169,31 +169,38 @@ inserts `StationBerth` (`Rescue { frames_left }`). Every end writes one
 The berth is not saved: a save between the
 answer and the dock loads the paid, fixed ship undocked beside the station.
 
-### Craft jobs
+### Craft queue
 
 A recipe is content (`Content::Recipe`, `RecipeDesign` in
 `nova_gameplay/src/crafting.rs`), merged into `GameRecipes` by id and linted
 against the merged item catalog by `item_pack_faults`
 (`nova_assets/src/items.rs`), which refuses the pack that owns a broken
-recipe, or the pack that last priced an item until a recipe pays. The Craft view
-(`nova_interface/src/craft.rs`) starts a job: `apply_craft_start_commands`
-checks `plan_craft_start` against the live ship and inserts one
-`ShipCraftJob` (`nova_ship/src/sections/craft_job.rs`) on the ship root; a
-start takes nothing. `advance_ship_craft_jobs` (`CraftJobSystems`, after
-`RepairJobSystems`, `Update`) runs it on `Time<Virtual>`, so the TAB interface
-holds it. At each batch end `plan_craft_batch` checks the site, the inputs in
-the hold less what repair jobs hold back (`ShipRepairJobs::free_hold`) and the
-fee, then the inputs leave, the output enters and a `Station` fee moves by
-`CreditChangeCauseType::Craft` to the station `CraftStations::docked_at`
-finds. A `Station` job holds while the ship has no Craft station dock, and
-the undock itself (`DockedShip` removed, `stop_station_craft_on_undock`)
-stops it; a Load thaws the ship before it rebuilds the dock, so a poll would
-stop a resumed job. Every end writes
-one `CraftJobEnded` (the HUD notice reads it); `CraftJobCancelRequest` ends a
-job early and keeps finished batches. The job is saved as is on the ship's
-frozen state; a save is refused when it names a recipe the catalog lacks,
-holds counts no session wrote, or runs a `Station` recipe on a ship not saved
-docked (`check_saved_jobs`). A hull buy (`rehull_ship`) drops the job.
+recipe, the pack that last priced an item until a recipe pays, and the pack
+of a second recipe for an output another recipe makes
+(`recipe_output_faults`). The Craft view (`nova_interface/src/craft.rs`)
+queues a chain: `apply_craft_start_commands` plans it by `plan_craft`
+against the live stocks (the hold less what repair jobs hold back, the
+docked station's Storage, the hold of a docked station the player owns, own
+ships docked with it, then the docked market at its quote), takes every
+input out at Make, pays the fees and the buys to the docked partner, and
+pushes the steps onto the `ShipCraftQueue`
+(`nova_ship/src/sections/craft_job.rs`) on the ship root. An input no stock
+covers is made by the one recipe that outputs it, child steps first; the
+queue holds at most `CRAFT_QUEUE_MAX` (8) steps and a Make that passes it is
+refused whole. `advance_ship_craft_queues` (`CraftJobSystems`, after
+`RepairJobSystems`, `Update`) runs only the front step on `Time<Virtual>`,
+so the TAB interface holds it. A step turns its held inputs into output per
+batch; the output feeds its parent step, and the rest enters the hold. A
+batch whose output does not fit waits at its end. A `Station` step waits
+while the ship has no Craft station dock that reaches its floor
+(`CraftStations::docked_at`); a Load thaws the ship before it rebuilds the
+dock, so a waiting step resumes. The step the player asked for writes one
+`CraftJobEnded` (the HUD notice reads it); `CraftJobCancelRequest` names a
+top step, removes it and every step that feeds it, keeps finished batches
+and refunds the items they hold, not the fees. The queue is saved as is on
+the ship's frozen state; a save is refused when its queue fails
+`ShipCraftQueue::faults` (`check_saved_jobs`). A hull buy (`rehull_ship`)
+keeps the queue.
 
 ### Swapping a section
 

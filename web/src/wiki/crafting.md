@@ -23,7 +23,7 @@ Ore and salvage become parts, ammunition and repair kits. You craft on the ship 
 | Step | Where | How |
 | --- | --- | --- |
 | Get material | anywhere | Cut ore with a [mining beam](../sections/mining-beam/), [buy](../interface/#buy-and-sell) it, or [take](../interface/#take-and-give) it from a wreck. |
-| Craft | Ship recipe: anywhere. Station recipe: docked at a station that offers Craft and is advanced enough | The [Craft view](../interface/#crafting) of the Inventory pane. One job at a time, on the game clock. |
+| Craft | Ship recipe: anywhere. Station recipe: docked at a station that offers Craft and is advanced enough | The [Craft view](../interface/#crafting) of the Inventory pane. A queue of up to 8 steps, on the game clock. |
 | Use | the Inventory pane, docked or not | Select your repair kit row and press **Use**. |
 | Repair and rebuild | in flight, or docked | Hull plates, repair kits and [field rebuilds](../interface/#the-ship) from hold parts. |
 

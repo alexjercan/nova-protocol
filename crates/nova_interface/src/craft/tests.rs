@@ -41,14 +41,20 @@ fn a_station_recipe_shows_only_docked_at_a_craft_station_that_reaches_its_floor(
     let items = test_items();
     let recipes = GameRecipes::new([ship_rounds(), station_slug()]);
     let site = |station: Option<f32>| CraftSite {
-        hold: ShipInventory::new(&items, 400_000, []),
+        ship: Entity::PLACEHOLDER,
+        partner: None,
+        sources: vec![CraftSourceType::Ship],
+        stocks: CraftStocks {
+            station: station.map(|advancement| CraftStationAt {
+                advancement,
+                owned: false,
+            }),
+            stocks: vec![Default::default()],
+            own_cr: 100,
+            ..default()
+        },
         load_g: (0, 400_000),
-        own_cr: 100,
-        station: station.map(|advancement| CraftStationAt {
-            advancement,
-            owned: false,
-        }),
-        running: false,
+        free_g: 400_000,
     };
     let ids = |site: &CraftSite| -> Vec<RecipeDesignId> {
         shown_recipes(&recipes, &items, site, None)
@@ -82,12 +88,39 @@ fn spawn_player(world: &mut World) -> Entity {
         .id()
 }
 
+/// A ship recipe: 2 iron ore make 1 hull plate in 8 s.
+fn ship_plate() -> RecipeDesign {
+    RecipeDesign {
+        id: RecipeDesignId::from("test/hull_plate"),
+        inputs: vec![(ItemDesignId::from(ItemRoleType::IronOre), 2)],
+        output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
+        duration_secs: 8.0,
+        site: CraftSiteType::Ship,
+    }
+}
+
+/// A ship recipe: 2 hull plates make 1 section panel in 6 s.
+fn ship_panel() -> RecipeDesign {
+    RecipeDesign {
+        id: RecipeDesignId::from("test/section_panel"),
+        inputs: vec![(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
+        output: (ItemDesignId::from("SectionPanel"), 1),
+        duration_secs: 6.0,
+        site: CraftSiteType::Ship,
+    }
+}
+
 fn craft_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.insert_resource(InterfaceIcons::blank());
     app.insert_resource(test_items());
-    app.insert_resource(GameRecipes::new([ship_rounds(), station_slug()]));
+    app.insert_resource(GameRecipes::new([
+        ship_rounds(),
+        station_slug(),
+        ship_plate(),
+        ship_panel(),
+    ]));
     app.init_resource::<CraftRuntime>();
     app.add_message::<CraftStartCommand>();
     app.add_systems(
@@ -157,18 +190,56 @@ fn undocked_only_ship_recipes_show_and_the_first_is_picked() {
     let world = app.world_mut();
     assert_eq!(
         rows(world),
-        [("PDC round x100".to_string(), "2".to_string())]
+        [
+            ("Hull plate".to_string(), "2".to_string()),
+            ("PDC round x100".to_string(), "2".to_string()),
+            ("Section panel".to_string(), "1".to_string()),
+        ]
     );
     assert_eq!(
         world.resource::<CraftRuntime>().selected(),
-        Some(&ship_rounds().id),
+        Some(&ship_plate().id),
     );
 }
 
-/// Craft on a ship recipe inserts the job; a station recipe started
-/// undocked is refused and takes nothing.
+/// The queue's step of `ship`, in order: recipe, batches, parent and
+/// held inputs.
+fn steps(
+    world: &World,
+    ship: Entity,
+) -> Vec<(RecipeDesignId, u32, Option<u32>, Vec<(String, u32)>)> {
+    world
+        .get::<ShipCraftQueue>(ship)
+        .map_or_else(Vec::new, |queue| {
+            queue
+                .steps
+                .iter()
+                .map(|step| {
+                    (
+                        step.recipe.clone(),
+                        step.queued,
+                        step.parent,
+                        step.held
+                            .iter()
+                            .map(|(item, count)| (item.to_string(), *count))
+                            .collect(),
+                    )
+                })
+                .collect()
+        })
+}
+
+fn count(world: &World, ship: Entity, item: &str) -> u32 {
+    world
+        .get::<ShipInventory>(ship)
+        .unwrap()
+        .count(&ItemDesignId::from(item))
+}
+
+/// Make on a ship recipe queues it and its inputs leave the hold; a station
+/// recipe made undocked is refused and takes nothing.
 #[test]
-fn craft_starts_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() {
+fn make_queues_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() {
     let mut app = craft_app();
     let ship = spawn_player(app.world_mut());
     app.update();
@@ -178,7 +249,8 @@ fn craft_starts_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() 
         batches: 1,
     });
     app.update();
-    assert!(app.world().get::<ShipCraftJob>(ship).is_none());
+    assert!(app.world().get::<ShipCraftQueue>(ship).is_none());
+    assert_eq!(count(app.world(), ship, "IronOre"), 4);
 
     app.world_mut().write_message(CraftStartCommand {
         recipe: ship_rounds().id,
@@ -186,9 +258,146 @@ fn craft_starts_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() 
     });
     app.update();
     assert_eq!(
-        app.world().get::<ShipCraftJob>(ship),
-        Some(&ShipCraftJob::new(ship_rounds().id, 2))
+        steps(app.world(), ship),
+        [(
+            ship_rounds().id,
+            2,
+            None,
+            vec![("IronOre".to_string(), 2), ("StoneOre".to_string(), 2)]
+        )]
     );
+    assert_eq!(count(app.world(), ship, "IronOre"), 2);
+    assert_eq!(count(app.world(), ship, "StoneOre"), 0);
+}
+
+/// One Make of a panel with only ore aboard queues the plates first, the
+/// panel after them, and the Takes table reads the ore from the ship and
+/// the plates made first.
+#[test]
+fn one_make_queues_the_craftable_prerequisites_first() {
+    let mut app = craft_app();
+    let ship = spawn_player(app.world_mut());
+    app.update();
+    app.world_mut().resource_mut::<CraftRuntime>().selected = Some(ship_panel().id);
+    app.update();
+    app.update();
+    let takes = named(app.world_mut(), CRAFT_TAKES);
+    let texts = texts_of(app.world_mut(), takes);
+    assert_eq!(
+        texts,
+        [
+            "Item",
+            "Ship",
+            "Make",
+            "Buy",
+            "Hull plate",
+            "-",
+            "2",
+            "-",
+            "Iron ore",
+            "4",
+            "-",
+            "-",
+        ]
+    );
+    app.world_mut().write_message(CraftStartCommand {
+        recipe: ship_panel().id,
+        batches: 1,
+    });
+    app.update();
+    app.update();
+    assert_eq!(
+        steps(app.world(), ship),
+        [
+            (
+                ship_plate().id,
+                2,
+                Some(1),
+                vec![("IronOre".to_string(), 4)]
+            ),
+            (ship_panel().id, 1, None, vec![]),
+        ]
+    );
+    assert_eq!(count(app.world(), ship, "IronOre"), 0);
+    let plate_row = named(app.world_mut(), &craft_step_name(0));
+    assert_eq!(
+        texts_of(app.world_mut(), plate_row)[..2],
+        ["Hull plate", "0"]
+    );
+    assert!(app
+        .world_mut()
+        .query::<&Name>()
+        .iter(app.world())
+        .any(|name| name.as_str() == craft_cancel_name(1)));
+    assert!(!app
+        .world_mut()
+        .query::<&Name>()
+        .iter(app.world())
+        .any(|name| name.as_str() == craft_cancel_name(0)));
+}
+
+/// Docked at a trader that offers Craft, a Make buys what the own stocks
+/// lack at the trader's quote with no confirm: the items leave the trader's
+/// hold into the queue, and the price moves from the ship to the trader.
+#[test]
+fn a_make_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
+    let mut app = craft_app();
+    let ship = spawn_player(app.world_mut());
+    let world = app.world_mut();
+    world.entity_mut(ship).insert(ShipInventory::new(
+        &test_items(),
+        400_000,
+        [(ItemDesignId::from(ItemRoleType::StoneOre), 2)],
+    ));
+    let trader = world
+        .spawn((
+            SpaceshipRootMarker,
+            StationMarker,
+            StationServices(vec![StationServiceType::Trade, StationServiceType::Craft]),
+            StationAdvancement(0.0),
+            StationStorage::new(0),
+            ShipInventory::new(
+                &test_items(),
+                400_000,
+                [(ItemDesignId::from(ItemRoleType::IronOre), 10)],
+            ),
+            ShipCredits(0),
+        ))
+        .id();
+    let connection = world
+        .spawn(DockingConnection {
+            first_ship: ship,
+            first_section: Entity::PLACEHOLDER,
+            second_ship: trader,
+            second_section: Entity::PLACEHOLDER,
+            helm: DockedHelmType::Station(trader),
+            measurement_fault: false,
+        })
+        .id();
+    world.entity_mut(ship).insert(DockedShip {
+        connection,
+        helm: Quat::IDENTITY,
+        drives: false,
+    });
+    app.update();
+    app.world_mut().write_message(CraftStartCommand {
+        recipe: ship_rounds().id,
+        batches: 2,
+    });
+    app.update();
+    let world = app.world();
+    assert_eq!(
+        steps(world, ship),
+        [(
+            ship_rounds().id,
+            2,
+            None,
+            vec![("IronOre".to_string(), 2), ("StoneOre".to_string(), 2)]
+        )]
+    );
+    assert_eq!(count(world, trader, "IronOre"), 8);
+    assert_eq!(world.get::<ShipCredits>(ship), Some(&ShipCredits(68)));
+    assert_eq!(world.get::<ShipCredits>(trader), Some(&ShipCredits(32)));
 }
 
 /// The entity named `name`.
@@ -202,12 +411,15 @@ fn named(world: &mut World, name: &str) -> Entity {
 }
 
 /// The batch amount row runs from 1 to the batches the hold covers; a move
-/// of it sets the count, the card's totals and the batches Make starts.
-/// While the job runs, it is the In progress row and Make is disabled.
+/// of it sets the count, the card's totals and the batches Make queues.
+/// The queued step is an In progress row, and Make is disabled once the
+/// hold covers no more.
 #[test]
-fn the_batch_amount_sets_the_batches_make_starts_and_a_running_job_disables_make() {
+fn the_batch_amount_sets_the_batches_make_queues() {
     let mut app = craft_app();
     let ship = spawn_player(app.world_mut());
+    app.update();
+    app.world_mut().resource_mut::<CraftRuntime>().selected = Some(ship_rounds().id);
     app.update();
     app.update();
     let row = app
@@ -243,21 +455,12 @@ fn the_batch_amount_sets_the_batches_make_starts_and_a_running_job_disables_make
     app.world_mut().trigger(Activate { entity: make });
     app.update();
     app.update();
-    assert_eq!(
-        app.world().get::<ShipCraftJob>(ship),
-        Some(&ShipCraftJob::new(ship_rounds().id, 2))
-    );
+    assert_eq!(steps(app.world(), ship).len(), 1);
+    assert_eq!(steps(app.world(), ship)[0].1, 2);
     assert_eq!(app.world().get::<VerbGate>(make), Some(&VerbGate::Disabled));
-    let job = named(app.world_mut(), CRAFT_JOB_ROW);
+    let job = named(app.world_mut(), &craft_step_name(0));
     let texts = texts_of(app.world_mut(), job);
-    assert_eq!(
-        texts[..3],
-        [
-            "1".to_string(),
-            "PDC round x100".to_string(),
-            "0".to_string()
-        ]
-    );
+    assert_eq!(texts[..2], ["PDC round x100", "0"]);
 }
 
 /// Owner report 2026-11-27: a recipe the player cannot make read 1 / 1 with
@@ -273,6 +476,11 @@ fn a_recipe_the_ship_can_make_none_of_reads_zero_of_zero_and_make_is_disabled() 
         .insert(ShipInventory::new(&test_items(), 400_000, []));
     app.update();
     app.update();
+    assert!(app
+        .world_mut()
+        .query::<&Name>()
+        .iter(app.world())
+        .all(|name| name.as_str() != CRAFT_TAKES));
     let row = app
         .world_mut()
         .query_filtered::<Entity, With<CraftBatchAmount>>()

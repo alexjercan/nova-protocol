@@ -325,15 +325,15 @@ impl Plugin for SpaceshipSectionPlugin {
                 .chain()
                 .in_set(rescue_call::RescueSystems),
         );
-        // A craft job runs on the same game clock, after the repair jobs:
-        // both write the hold, and a batch takes only what they hold back.
-        app.register_type::<craft_job::ShipCraftJob>();
+        // The craft queue runs on the same game clock, after the repair
+        // jobs: both write the hold, and a batch end adds only what fits the
+        // room they leave.
+        app.register_type::<craft_job::ShipCraftQueue>();
         app.add_message::<craft_job::CraftJobEnded>();
-        app.add_observer(craft_job::cancel_craft_job);
-        app.add_observer(craft_job::stop_station_craft_on_undock);
+        app.add_observer(craft_job::cancel_craft_step);
         app.add_systems(
             Update,
-            craft_job::advance_ship_craft_jobs
+            craft_job::advance_ship_craft_queues
                 .in_set(craft_job::CraftJobSystems)
                 .after(repair_jobs::RepairJobSystems),
         );
