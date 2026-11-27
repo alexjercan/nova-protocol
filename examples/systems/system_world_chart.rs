@@ -7,12 +7,13 @@
 //! seed the way the Create World modal does, and lets the window stream in
 //! around the start's cell: the start must dock the player at the session's
 //! starting station, an Ally one. The Stations pane is opened on the dock and
-//! shot. The walk accepts the starting station's first job on the
-//! Jobs pane and opens the Map's chart view: its OBJECTIVES block must list
+//! shot. The walk picks the starting station's first job on the Jobs pane,
+//! accepts it from the detail panel and opens the Map's chart view: its OBJECTIVES block must list
 //! the held job with its `have / need` and the starting station's code, and
 //! only the role goal's current step; it is shot and the chart view
 //! closed. The walk undocks: in flight the interface's Jobs pane must show
-//! the goal's steps over the held job, and it is shot. Stations are a
+//! the goal's steps beside the held job, each step picked in turn, and it is
+//! shot with the current step picked. Stations are a
 //! civilization apart, so no other one streams in round the start; the walk
 //! teleports to the pinned waystation's cell, picks the nearest living,
 //! non-Enemy station outside the start's cell other than the starting
@@ -41,7 +42,7 @@
 //! | 6 | `outcome: the leave save holds the chart and the start` | the leave save, read with [`open_world`], holds the three cells, the station's summary and the starting station's id |
 //! | 7 | `outcome: a loaded world restores the chart` | after Load the live chart holds the same three cells and the same station summary, and the session names the same starting station |
 //! | 8 | `outcome: the chart's objectives list what the player has to do` | at the start, with a job held, the OBJECTIVES block displays `JOB-1` beside the job's title, `have / need` and the hand-in `STN-n`, plus the role goal's heading and its current step; no EMPTY, later goal step or `Goal reached at` row shows |
-//! | 9 | `outcome: the Jobs pane shows the goal's steps in flight` | after the undock, in flight, the interface's Jobs pane shows the `JobsGoal` block reading the goal's title and `0 / n` steps paid, one `JobsGoalStep-i` row per step reading `GOAL-i <label>` with its `have / need`, a Hand in on the current step only, and the held row `JobRowHeld-0` with the job's title |
+//! | 9 | `outcome: the Jobs pane shows the goal's steps in flight` | after the undock, in flight, the interface's Jobs pane shows the `JobsGoal` section reading `0 / n` steps paid, one `JobsGoalStep-i` row per step reading `GOAL-i`, `<label>` and its `have / need`; picked in turn, only the current step's detail shows Hand in, and its detail reads the goal's title; the Assigned row `JobsAssignedRow-0` reads the job's title |
 //!
 //! ONE SUBJECT: the chart a streamed world keeps. The save's refusal of an
 //! unknown item named by a chart is unit-tested in `nova_world_base::save`.
@@ -56,7 +57,7 @@
 //! `NOVA_CAPTURE=1` also writes `start-docked-station.png` of the Stations
 //! pane at the starting station, `map-objectives.png` of the chart view's
 //! OBJECTIVES block at the start, `jobs-goal.png` of the Jobs pane's
-//! goal block in flight and `map-chart-view.png` of the chart view.
+//! Goal section in flight with the current step picked and `map-chart-view.png` of the chart view.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -116,18 +117,24 @@ fn main() -> bevy::app::AppExit {
 
 #[cfg(feature = "debug")]
 mod walk {
-    use std::{collections::BTreeSet, sync::Arc};
+    use std::{
+        collections::{BTreeMap, BTreeSet},
+        sync::Arc,
+    };
 
     use avian3d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
     use nova_protocol::{
         nova_debug::harness::{press_action, release_action, shoot, AutopilotPlugin, Predicate},
         nova_interface::{
-            jobs::prelude::{GOAL_HAND_IN_PREFIX, JOBS_GOAL, JOBS_GOAL_STEP_PREFIX},
+            jobs::prelude::{
+                GOAL_HAND_IN, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOBS_DETAIL,
+                JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT,
+            },
             pane::InterfacePaneType,
         },
         prelude::*,
     };
-    use nova_ui::widget::TextFieldValue;
+    use nova_ui::{prelude::Selected, widget::TextFieldValue};
     use nova_world::prelude::{desired_sectors, CurrentSector, SectorRoot, WorldConfig};
 
     use super::*;
@@ -165,7 +172,7 @@ mod walk {
     const START_SHOT: &str = "start-docked-station.png";
     /// The shot of the chart view's OBJECTIVES block at the start.
     const OBJECTIVES_SHOT: &str = "map-objectives.png";
-    /// The shot of the Jobs pane's goal block in flight.
+    /// The shot of the Jobs pane's Goal section in flight.
     const JOBS_GOAL_SHOT: &str = "jobs-goal.png";
     /// The `Name` prefix of the OBJECTIVES block's rows.
     const OBJECTIVE_ROW_PREFIX: &str = "MapChartObjective";
@@ -198,6 +205,15 @@ mod walk {
         third: Option<SectorCoord>,
         /// The station's summary as the chart held it after the undock.
         summary: Option<StationSummary>,
+        /// The Available row of the starting station's first job.
+        starter_row: Option<usize>,
+        /// The goal steps the walk still has to pick in the Jobs pane.
+        goal_to_read: Vec<usize>,
+        /// The goal step picked for reading and the frames its detail has
+        /// stood.
+        goal_reading: Option<(usize, u32)>,
+        /// Whether each read goal step's detail showed Hand in.
+        goal_hand_ins: BTreeMap<usize, bool>,
     }
 
     pub(super) struct ChartWatchPlugin;
@@ -776,7 +792,7 @@ mod walk {
         watch.start_cell = Some(cell);
     }
 
-    /// The starting station's board row of its first job: the posted row
+    /// The starting station's board row of its first job: the Available row
     /// whose title is that job's, as the Jobs pane lists it. The starting
     /// station posts only jobs the start hull can do, so its Accept is live.
     fn starter_job_row(world: &mut World) -> usize {
@@ -794,7 +810,10 @@ mod walk {
             .expect("world chart: the starting station posts a job");
         let title = job.title(world.resource::<GameItems>());
         (0..)
-            .map(|index| (index, named_row(world, &format!("JobRowPosted-{index}"))))
+            .map(|index| {
+                let row = named_row(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{index}"));
+                (index, row)
+            })
             .take_while(|(_, row)| row.is_some())
             .find(|(_, row)| row.as_ref().is_some_and(|row| row.contains(&title)))
             .map(|(index, _)| index)
@@ -810,6 +829,103 @@ mod walk {
             .map(|(entity, _)| entity)
             .unwrap_or_else(|| panic!("world chart: no node named '{name}'"));
         world.trigger(bevy::ui_widgets::Activate { entity: target });
+    }
+
+    /// The `Name` of the Jobs pane's picked row: the one Available,
+    /// Assigned or Goal row that carries [`Selected`]. The open tab carries
+    /// it too, so the row prefixes tell the rows from it.
+    fn picked_row(world: &World) -> Option<String> {
+        let picked: Vec<String> = world
+            .try_query_filtered::<&Name, With<Selected>>()?
+            .iter(world)
+            .map(Name::as_str)
+            .filter(|name| {
+                [
+                    JOBS_AVAILABLE_ROW_PREFIX,
+                    JOBS_ASSIGNED_ROW_PREFIX,
+                    JOBS_GOAL_STEP_PREFIX,
+                ]
+                .iter()
+                .any(|prefix| name.starts_with(prefix))
+            })
+            .map(str::to_string)
+            .collect();
+        match picked.as_slice() {
+            [one] => Some(one.clone()),
+            _ => None,
+        }
+    }
+
+    /// Whether a node named `name` stands.
+    fn stands(world: &World, name: &str) -> bool {
+        world
+            .try_query::<&Name>()
+            .is_some_and(|mut query| query.iter(world).any(|found| found.as_str() == name))
+    }
+
+    /// The starting station's first job's row is picked and the detail
+    /// shows its Accept.
+    fn the_starter_row_is_picked() -> Arc<Predicate> {
+        when(|world| {
+            world
+                .resource::<ChartWatch>()
+                .starter_row
+                .is_some_and(|row| {
+                    picked_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
+                })
+                && stands(world, JOB_ACCEPT)
+        })
+    }
+
+    /// Queue every goal step for [`read_the_goal_steps`], the current
+    /// step, step 0, read last so the pane ends on it.
+    fn queue_the_goal_steps(world: &mut World) {
+        let steps = world.resource::<GoalProgress>().steps.len();
+        let mut watch = world.resource_mut::<ChartWatch>();
+        watch.goal_to_read = (0..steps).collect();
+        watch.goal_reading = None;
+        watch.goal_hand_ins.clear();
+    }
+
+    /// Pick each queued goal step in turn and, once its detail has stood
+    /// [`SETTLE_FRAMES`] frames, note whether it shows Hand in. A verb
+    /// shows on the picked row's detail only.
+    fn read_the_goal_steps(world: &mut World, _: f32, _: u32) {
+        let reading = world.resource::<ChartWatch>().goal_reading;
+        let Some((step, frames)) = reading else {
+            let Some(step) = world.resource_mut::<ChartWatch>().goal_to_read.pop() else {
+                return;
+            };
+            activate_named(world, &format!("{JOBS_GOAL_STEP_PREFIX}{step}"));
+            world.resource_mut::<ChartWatch>().goal_reading = Some((step, 0));
+            return;
+        };
+        // The detail heads a goal step with its code.
+        let code = format!("GOAL-{}", step + 1);
+        let shown = picked_row(world) == Some(format!("{JOBS_GOAL_STEP_PREFIX}{step}"))
+            && named_row(world, JOBS_DETAIL).is_some_and(|detail| detail.contains(&code));
+        if !shown {
+            world.resource_mut::<ChartWatch>().goal_reading = Some((step, 0));
+            return;
+        }
+        if frames + 1 < SETTLE_FRAMES {
+            world.resource_mut::<ChartWatch>().goal_reading = Some((step, frames + 1));
+            return;
+        }
+        let hand_in = stands(world, GOAL_HAND_IN);
+        let mut watch = world.resource_mut::<ChartWatch>();
+        watch.goal_hand_ins.insert(step, hand_in);
+        watch.goal_reading = None;
+    }
+
+    /// Every queued goal step is read.
+    fn the_goal_steps_are_read() -> Arc<Predicate> {
+        when(|world| {
+            let watch = world.resource::<ChartWatch>();
+            watch.goal_to_read.is_empty()
+                && watch.goal_reading.is_none()
+                && !watch.goal_hand_ins.is_empty()
+        })
     }
 
     fn held_count(count: usize) -> Arc<Predicate> {
@@ -914,8 +1030,10 @@ mod walk {
         info!("world chart: PASS the objectives read {rows:?}");
     }
 
-    /// Claim 9: in flight, the Jobs pane's held panel shows the role goal's
-    /// block, every step in chain order, over the held job's row.
+    /// Claim 9: in flight, the Jobs pane's Goal section lists every step in
+    /// chain order, only the current step's detail shows Hand in, the
+    /// current step's detail reads the goal's title, and Assigned lists the
+    /// held job.
     fn assert_the_jobs_goal(world: &mut World) {
         assert!(
             the_player(world).is_some_and(|player| world.get::<DockedShip>(player).is_none()),
@@ -927,44 +1045,65 @@ mod walk {
             "world chart: a fresh role has paid no step"
         );
         let block =
-            named_row(world, JOBS_GOAL).expect("world chart: the Jobs pane shows the goal block");
+            named_row(world, JOBS_GOAL).expect("world chart: the Jobs pane shows the Goal section");
         let paid = format!("0 / {}", goal.steps.len());
         assert!(
-            block.contains(&goal.title) && block.contains(&paid),
-            "world chart: the goal block reads '{}' with {paid} steps paid: {block:?}",
+            block.contains(&paid),
+            "world chart: the Goal section reads {paid} steps paid: {block:?}"
+        );
+        assert_eq!(
+            picked_row(world),
+            Some(format!("{JOBS_GOAL_STEP_PREFIX}0")),
+            "world chart: the current step is the picked row"
+        );
+        let detail =
+            named_row(world, JOBS_DETAIL).expect("world chart: the Jobs pane shows its detail");
+        assert!(
+            detail.contains(&goal.title),
+            "world chart: the current step's detail reads the goal '{}': {detail:?}",
             goal.title
         );
+        let hand_ins = world.resource::<ChartWatch>().goal_hand_ins.clone();
         let mut steps = Vec::new();
         for (index, step) in goal.steps.iter().enumerate() {
-            let row = named_row(world, &format!("{JOBS_GOAL_STEP_PREFIX}{index}"))
-                .unwrap_or_else(|| panic!("world chart: the goal block lists step {}", index + 1));
-            let label = format!("GOAL-{} {}", index + 1, step.line.label);
+            let row =
+                named_row(world, &format!("{JOBS_GOAL_STEP_PREFIX}{index}")).unwrap_or_else(|| {
+                    panic!("world chart: the Goal section lists step {}", index + 1)
+                });
+            let code = format!("GOAL-{}", index + 1);
             let meter = format!("{} / {}", step.line.have, step.line.need);
             assert!(
-                row.contains(&label) && row.contains(&meter),
-                "world chart: step {} reads '{label}' {meter}: {row:?}",
-                index + 1
+                row.contains(&code) && row.contains(&step.line.label) && row.contains(&meter),
+                "world chart: step {} reads '{code}' '{}' {meter}: {row:?}",
+                index + 1,
+                step.line.label
             );
-            let button = format!("{GOAL_HAND_IN_PREFIX}{index}");
             assert_eq!(
-                named_row(world, &button).is_some(),
-                index == 0,
-                "world chart: only the current step has a Hand in ({button})"
+                hand_ins.get(&index).copied(),
+                Some(index == 0),
+                "world chart: only the current step's detail has a Hand in ({GOAL_HAND_IN}); \
+                 read {hand_ins:?}"
             );
             steps.push(row);
         }
         let job = world.resource::<Jobs>().held()[0].clone();
         let title = job.title(world.resource::<GameItems>());
-        let held = named_row(world, "JobRowHeld-0")
+        let held = named_row(world, &format!("{JOBS_ASSIGNED_ROW_PREFIX}0"))
             .expect("world chart: the Jobs pane lists the held job");
         assert!(
             held.contains(&title),
-            "world chart: the held row reads '{title}': {held:?}"
+            "world chart: the Assigned row reads '{title}': {held:?}"
         );
         nova_probe::probe_marker(
             world,
             "outcome: the Jobs pane shows the goal's steps in flight",
-            serde_json::json!({ "goal": block, "steps": steps, "held": held }),
+            serde_json::json!({
+                "goal": block,
+                "title": goal.title,
+                "steps": steps,
+                "hand_ins": hand_ins.values().collect::<Vec<_>>(),
+                "held": held,
+            }),
         );
         info!("world chart: PASS the Jobs pane goal reads {steps:?} over {held:?}");
     }
@@ -1347,16 +1486,22 @@ mod walk {
         .click_named(
             "world chart: open the Jobs pane",
             "InterfaceTabJobs",
-            and(ui_node_present("JobAccept-0"), frames(SETTLE_FRAMES)),
+            and(ui_node_present(JOB_ACCEPT), frames(SETTLE_FRAMES)),
             BEAT_SECS,
         )
-        // The rows can sit below the panel's fold: the Accept is activated
-        // by name.
-        .step("world chart: accept the starting station's first job")
+        // The rows can sit below the panel's fold: the row and the Accept
+        // are activated by name.
+        .step("world chart: pick the starting station's first job")
         .on_enter(|world: &mut World| {
             let row = starter_job_row(world);
-            activate_named(world, &format!("JobAccept-{row}"));
+            world.resource_mut::<ChartWatch>().starter_row = Some(row);
+            activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
         })
+        .until(and(the_starter_row_is_picked(), frames(SETTLE_FRAMES)))
+        .deadline(BEAT_SECS)
+        .add()
+        .step("world chart: accept the starting station's first job")
+        .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
         .until(and(held_count(1), frames(SETTLE_FRAMES)))
         .deadline(BEAT_SECS)
         .add()
@@ -1413,6 +1558,25 @@ mod walk {
             and(ui_node_present(JOBS_GOAL), frames(SETTLE_FRAMES)),
             BEAT_SECS,
         )
+        .step("world chart: pick and read each goal step")
+        .on_enter(queue_the_goal_steps)
+        .each(read_the_goal_steps)
+        .until(the_goal_steps_are_read())
+        .diagnose(|world: &World| {
+            let watch = world.resource::<ChartWatch>();
+            format!(
+                "to read {:?}, reading {:?}, read {:?}, picked {:?}",
+                watch.goal_to_read,
+                watch.goal_reading,
+                watch.goal_hand_ins,
+                picked_row(world)
+            )
+        })
+        .deadline(BEAT_SECS)
+        .add()
+        .step("world chart: settle the current step's detail")
+        .until(frames(SETTLE_FRAMES))
+        .add()
         .step("world chart: assert the Jobs pane milestone")
         .on_enter(assert_the_jobs_goal)
         .add()

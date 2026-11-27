@@ -11,12 +11,13 @@
 //! it picks the nearest living, non-Enemy station outside the origin's
 //! cell, jumps beside it, and is put on a berth at its collar
 //! each frame until the dock takes; the walk never flies the approach
-//! (`system_station_docking` does). On the Jobs tab it reads the board,
-//! checks that every row is one line, reads the reward terms the inspector
-//! lists for the job that pays the most of them, accepts the lightest
-//! procurement, undocks, reads the held job in the Map's chart view, leaves
-//! to the main menu, reads the leave save off disk through [`open_world`],
-//! loads the world again through the Load screen,
+//! (`system_station_docking` does). On the Jobs tab it picks each board row
+//! in turn to read its Accept, checks that every row is one line, reads the
+//! reward terms the detail panel lists for the job that pays the most of
+//! them, picks and accepts the lightest procurement, undocks, reads the
+//! held job in the Map's chart view, leaves to the main menu, reads the
+//! leave save off disk through [`open_world`], loads the world again
+//! through the Load screen,
 //! docks again, bumps the play-time clock past the offer window and reads
 //! the two unheld slots renew while the held slot and job stand pinned, then
 //! undocks, retires the station's cell, bumps the clock again and jumps back
@@ -29,14 +30,14 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a docked station posts a seeded board` | the station root carries [`JOBS_PER_BOARD`] valid jobs of its own, one of them a procurement, and the Jobs tab lists every title; each escort or neutralize row greys its Accept beside a `NO WEAPON` tag, every other Accept stays live |
-//! | 2 | `outcome: an accept holds the job` | after the Accept click the job is held, gone from the posted list and listed under Your jobs |
+//! | 1 | `outcome: a docked station posts a seeded board` | the station root carries [`JOBS_PER_BOARD`] valid jobs of its own, one of them a procurement, and the Jobs tab lists every title; each escort or neutralize row reads `Weapon` red under Ship needs and, picked, its detail greys Accept; every other row's Accept stays live |
+//! | 2 | `outcome: an accept holds the job` | after the job's row is picked and the detail's Accept clicked, the job is held, gone from Available and listed once under Assigned |
 //! | 3 | `outcome: the chart view marks the held job` | undocked, the chart view labels the job `JOB-1`; a click shows JOB, its title and its reward |
 //! | 4 | `outcome: the leave save holds the job` | the leave save, read with [`open_world`], holds the one job, no completed id and each slot's offer as the board posted it |
 //! | 5 | `outcome: a loaded world restores the job and the board` | after the Load the job is held again and the station posts the same board, the saved offers |
 //! | 6 | `outcome: a passed window renews the unheld offers and pins the held job` | docked again, once the clock passes the offer window the two unheld slots renew, stamped at the clock, and the tab lists them with their reward, while the held slot and job stand unchanged |
 //! | 7 | `outcome: a thaw renews only the unheld offers` | after the station's cell retires and thaws with the clock again past the offer window, the two unheld slots renew and their old postings' bodies are gone, while the held slot still carries the pinned job |
-//! | 8 | `outcome: a hand-in pays the reward and completes the job` | docked a third time with the goods, the Hand in click takes the goods, pays the reward from the station, the open world grants its first-delivery bonus and the job is listed completed |
+//! | 8 | `outcome: a hand-in pays the reward and completes the job` | docked a third time with the goods and the held job's row picked, the detail's Hand in click takes the goods, pays the reward from the station, the open world grants its first-delivery bonus and the job is listed completed |
 //! | 9 | `outcome: a hand-in renews the slot under a new posting` | the hand-in's slot posts a new job one posting above the old, the other two slots hold, and the tab lists the new offer with its reward |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
@@ -49,8 +50,9 @@
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 //! `NOVA_CAPTURE=1` also writes `station-jobs-board.png` of the Jobs tab,
-//! `station-jobs-refused.png` of the first greyed Accept with its tag,
-//! `station-jobs-terms.png` of the inspector listing a reward's terms,
+//! `station-jobs-refused.png` of the first refused row picked, its Ship
+//! needs red and the detail's Accept greyed, `station-jobs-terms.png` of the
+//! detail panel listing a reward's terms,
 //! `station-jobs-map.png` of the chart view and `station-jobs-renewed.png`
 //! of the Jobs tab after the passed-window renewal.
 
@@ -112,17 +114,26 @@ fn main() -> bevy::app::AppExit {
 
 #[cfg(feature = "debug")]
 mod walk {
-    use std::{collections::BTreeSet, sync::Arc};
+    use std::{
+        collections::{BTreeMap, BTreeSet},
+        sync::Arc,
+    };
 
     use avian3d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
     use bevy::ui::InteractionDisabled;
     use nova_protocol::{
         nova_debug::harness::{press_action, release_action, shoot, AutopilotPlugin, Predicate},
-        nova_interface::{jobs::prelude::JOBS_AVAILABLE, pane::InterfacePaneType},
+        nova_interface::{
+            jobs::prelude::{
+                JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
+                JOBS_DETAIL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT, JOB_HAND_IN,
+            },
+            pane::InterfacePaneType,
+        },
         prelude::*,
     };
     use nova_ui::{
-        prelude::{EllipsisText, GateTagOf, VerbGate},
+        prelude::{EllipsisText, Selected, ThemedText, UiColorType, VerbGate},
         widget::TextFieldValue,
     };
     use nova_world::prelude::{desired_sectors, SectorClusterTypes, SectorRoot, WorldConfig};
@@ -189,6 +200,15 @@ mod walk {
         board: Vec<Job>,
         /// The job the walk accepts, and its row on the posted list.
         job: Option<(usize, Job)>,
+        /// The Available rows the walk still has to pick and read.
+        to_read: Vec<usize>,
+        /// The row picked for reading and the frames its detail has stood.
+        reading: Option<(usize, u32)>,
+        /// What each read row's detail showed of Accept: whether it is
+        /// greyed, and its gate.
+        read: BTreeMap<usize, (bool, VerbGate)>,
+        /// The Available row of the first job the hull cannot do.
+        refused_row: Option<usize>,
         /// The player's and the station's balances before the hand-in.
         before_cr: Option<(u32, u32)>,
         /// The play seconds the last clock bump landed on: a renewal it
@@ -370,31 +390,23 @@ mod walk {
             .collect()
     }
 
-    /// The index and texts of the Jobs pane's posted row `JobRowPosted-<i>`
-    /// whose title cell reads `title`.
-    fn posted_row(world: &mut World, title: &str) -> Option<(usize, Vec<String>)> {
+    /// The index and texts of the Jobs pane's Available row
+    /// `JobsAvailableRow-<i>` whose title cell reads `title`.
+    fn posted_row(world: &World, title: &str) -> Option<(usize, Vec<String>)> {
         let rows: Vec<(usize, Entity)> = world
-            .query::<(Entity, &Name)>()
+            .try_query::<(Entity, &Name)>()?
             .iter(world)
             .filter_map(|(entity, name)| {
-                let index = name.as_str().strip_prefix("JobRowPosted-")?.parse().ok()?;
+                let index = name
+                    .as_str()
+                    .strip_prefix(JOBS_AVAILABLE_ROW_PREFIX)?
+                    .parse()
+                    .ok()?;
                 Some((index, entity))
             })
             .collect();
         rows.into_iter().find_map(|(index, row)| {
-            let mut texts = Vec::new();
-            let mut stack = vec![row];
-            while let Some(entity) = stack.pop() {
-                let entity = world.entity(entity);
-                if let Some(whole) = entity.get::<EllipsisText>() {
-                    texts.push(whole.0.clone());
-                } else if let Some(text) = entity.get::<Text>() {
-                    texts.push(text.0.clone());
-                }
-                if let Some(children) = entity.get::<Children>() {
-                    stack.extend(children.iter());
-                }
-            }
+            let texts = texts_under(world, row);
             texts
                 .iter()
                 .any(|text| text == title)
@@ -402,11 +414,168 @@ mod walk {
         })
     }
 
-    /// Whether one of a posted row's texts is its Reward cell: a credit icon
-    /// beside plain digits for `reward_cr`, grouped by thousands with commas
-    /// and no unit (the icon carries that). Compares the digits with the
-    /// commas stripped, as an exact match, so an unrelated cell such as the
-    /// title never matches by substring.
+    /// Every text under `root`, a label cut to its cell read whole.
+    fn texts_under(world: &World, root: Entity) -> Vec<String> {
+        let mut texts = Vec::new();
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            let entity = world.entity(entity);
+            if let Some(whole) = entity.get::<EllipsisText>() {
+                texts.push(whole.0.clone());
+            } else if let Some(text) = entity.get::<Text>() {
+                texts.push(text.0.clone());
+            }
+            if let Some(children) = entity.get::<Children>() {
+                stack.extend(children.iter());
+            }
+        }
+        texts
+    }
+
+    /// The node named `name`, if it stands.
+    fn named(world: &World, name: &str) -> Option<Entity> {
+        world
+            .try_query::<(Entity, &Name)>()?
+            .iter(world)
+            .find(|(_, found)| found.as_str() == name)
+            .map(|(entity, _)| entity)
+    }
+
+    /// Every text under the node named `name`; none while it is not drawn.
+    fn texts_named(world: &World, name: &str) -> Vec<String> {
+        named(world, name).map_or_else(Vec::new, |root| texts_under(world, root))
+    }
+
+    /// The `Name` of the Jobs pane's picked row: the one Available,
+    /// Assigned or Goal row that carries [`Selected`]. The open tab carries
+    /// it too, so the row prefixes tell the rows from it.
+    fn picked_row(world: &World) -> Option<String> {
+        let picked: Vec<String> = world
+            .try_query_filtered::<&Name, With<Selected>>()?
+            .iter(world)
+            .map(Name::as_str)
+            .filter(|name| {
+                [
+                    JOBS_AVAILABLE_ROW_PREFIX,
+                    JOBS_ASSIGNED_ROW_PREFIX,
+                    JOBS_GOAL_STEP_PREFIX,
+                ]
+                .iter()
+                .any(|prefix| name.starts_with(prefix))
+            })
+            .map(str::to_string)
+            .collect();
+        match picked.as_slice() {
+            [one] => Some(one.clone()),
+            _ => None,
+        }
+    }
+
+    /// The detail's Accept: whether it is greyed, and its gate.
+    fn accept_gate(world: &World) -> Option<(bool, VerbGate)> {
+        world
+            .try_query::<(&Name, Has<InteractionDisabled>, &VerbGate)>()?
+            .iter(world)
+            .find(|(name, ..)| name.as_str() == JOB_ACCEPT)
+            .map(|(_, disabled, gate)| (disabled, gate.clone()))
+    }
+
+    /// The Available row of the chosen job is picked and the detail shows
+    /// its Accept live.
+    fn the_job_row_is_picked() -> Arc<Predicate> {
+        when(|world| {
+            let (_, job) = the_job(world);
+            let title = job.title(world.resource::<GameItems>());
+            posted_row(world, &title).is_some_and(|(row, _)| {
+                picked_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
+            }) && accept_gate(world).is_some_and(|(disabled, _)| !disabled)
+        })
+    }
+
+    /// Queue every Available row for [`read_the_rows`].
+    fn queue_the_rows(world: &mut World) {
+        let mut rows: Vec<usize> = world
+            .query::<&Name>()
+            .iter(world)
+            .filter_map(|name| {
+                name.as_str()
+                    .strip_prefix(JOBS_AVAILABLE_ROW_PREFIX)?
+                    .parse()
+                    .ok()
+            })
+            .collect();
+        // Highest first: the queue pops from its end, so rows read in order.
+        rows.sort_unstable_by(|a, b| b.cmp(a));
+        let mut watch = world.resource_mut::<JobWatch>();
+        watch.to_read = rows;
+        watch.reading = None;
+        watch.read.clear();
+    }
+
+    /// Pick each queued Available row in turn and, once its detail has
+    /// stood [`SETTLE_FRAMES`] frames, note its Accept. A verb shows on the
+    /// picked row's detail only.
+    fn read_the_rows(world: &mut World, _: f32, _: u32) {
+        let reading = world.resource::<JobWatch>().reading;
+        let Some((row, frames)) = reading else {
+            let Some(row) = world.resource_mut::<JobWatch>().to_read.pop() else {
+                return;
+            };
+            activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
+            world.resource_mut::<JobWatch>().reading = Some((row, 0));
+            return;
+        };
+        let picked = picked_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
+        let accept = accept_gate(world);
+        let Some(accept) = accept.filter(|_| picked) else {
+            world.resource_mut::<JobWatch>().reading = Some((row, 0));
+            return;
+        };
+        if frames + 1 < SETTLE_FRAMES {
+            world.resource_mut::<JobWatch>().reading = Some((row, frames + 1));
+            return;
+        }
+        let mut watch = world.resource_mut::<JobWatch>();
+        watch.read.insert(row, accept);
+        watch.reading = None;
+    }
+
+    /// Every queued row is read.
+    fn the_rows_are_read() -> Arc<Predicate> {
+        when(|world| {
+            let watch = world.resource::<JobWatch>();
+            watch.to_read.is_empty() && watch.reading.is_none() && !watch.read.is_empty()
+        })
+    }
+
+    /// Whether Available row `row`'s Ship needs cell reads `word` in the
+    /// danger tone.
+    fn needs_red(world: &World, row: usize, word: &str) -> bool {
+        let Some(root) = named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}")) else {
+            return false;
+        };
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            let entity = world.entity(entity);
+            if entity.get::<Text>().is_some_and(|text| text.0 == word)
+                && entity
+                    .get::<ThemedText>()
+                    .is_some_and(|tone| tone.color == UiColorType::Danger)
+            {
+                return true;
+            }
+            if let Some(children) = entity.get::<Children>() {
+                stack.extend(children.iter());
+            }
+        }
+        false
+    }
+
+    /// Whether one of an Available row's texts is its Reward cell: the
+    /// digits of `reward_cr`, grouped by thousands with commas; the ` cr`
+    /// unit is a span under the text, not in it. Compares the digits with
+    /// the commas stripped, as an exact match, so an unrelated cell such as
+    /// the title never matches by substring.
     fn reward_shown(row: &[String], reward_cr: u32) -> bool {
         let digits = reward_cr.to_string();
         row.iter().any(|text| text.replace(',', "") == digits)
@@ -720,19 +889,18 @@ mod walk {
             );
         }
         // The transport carries no weapon: this core board lists each escort
-        // and neutralization with a greyed Accept tagged NO WEAPON.
+        // and neutralization with `Weapon` red under Ship needs, and its
+        // detail greys Accept.
+        let read = world.resource::<JobWatch>().read.clone();
         let mut refused = Vec::new();
+        let mut refused_row = None;
         for job in &board {
             let title = job.title(&items);
             let (row, _) = posted_row(world, &title)
                 .unwrap_or_else(|| panic!("station jobs: the Jobs tab lists no row '{title}'"));
-            let accept = format!("JobAccept-{row}");
-            let (disabled, gate) = world
-                .query::<(&Name, Has<InteractionDisabled>, &VerbGate)>()
-                .iter(world)
-                .find(|(name, ..)| name.as_str() == accept)
-                .map(|(_, disabled, gate)| (disabled, gate.clone()))
-                .unwrap_or_else(|| panic!("station jobs: the row '{title}' shows {accept}"));
+            let (disabled, gate) = read.get(&row).cloned().unwrap_or_else(|| {
+                panic!("station jobs: the row '{title}' ({row}) was not read: {read:?}")
+            });
             if matches!(
                 job.kind,
                 JobType::Escort { .. } | JobType::Neutralize { .. }
@@ -740,10 +908,15 @@ mod walk {
                 assert!(disabled, "station jobs: '{title}' greys its Accept");
                 assert_eq!(
                     gate,
-                    VerbGate::Tagged("NO WEAPON"),
-                    "station jobs: '{title}' tags why its Accept is greyed"
+                    VerbGate::Disabled,
+                    "station jobs: '{title}' greys Accept for the hull, with no tag"
+                );
+                assert!(
+                    needs_red(world, row, "Weapon"),
+                    "station jobs: '{title}' reads Weapon red under Ship needs"
                 );
                 refused.push(title);
+                refused_row = refused_row.or(Some(row));
             } else {
                 assert!(!disabled, "station jobs: '{title}' keeps its Accept live");
             }
@@ -790,11 +963,11 @@ mod walk {
         let mut watch = world.resource_mut::<JobWatch>();
         watch.board = board;
         watch.job = Some((index, job));
+        watch.refused_row = refused_row;
     }
 
-    /// What each reward term of `job` pays, beside the word its inspector
-    /// row starts with. `Range` and `Threat` carry their measure after the
-    /// word, which tells them from the board's column heads.
+    /// What each reward term of `job` pays, beside the word its detail line
+    /// starts with. `Range` and `Threat` carry their measure after the word.
     fn reward_terms(job: &Job) -> [(u32, &'static str); 4] {
         let goods = if matches!(job.kind, JobType::Escort { .. }) {
             "Cargo"
@@ -824,81 +997,78 @@ mod walk {
             .expect("station jobs: the board posts a job")
     }
 
-    /// The inspector lists a row for each term of [`most_terms_job`] that
-    /// pays and none for a term that pays nothing.
+    /// With [`most_terms_job`]'s row picked, the detail panel lists a line
+    /// for each of its terms that pays and none for a term that pays
+    /// nothing.
     fn terms_shown(world: &World) -> bool {
         let job = most_terms_job(world);
-        let Some(mut texts) = world.try_query::<&Text>() else {
+        let title = job.title(world.resource::<GameItems>());
+        let picked = posted_row(world, &title).is_some_and(|(row, _)| {
+            picked_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
+        });
+        let detail = texts_named(world, JOBS_DETAIL);
+        if !picked || !detail.contains(&title) {
             return false;
-        };
-        let shown: Vec<&str> = texts.iter(world).map(|text| text.0.as_str()).collect();
+        }
         let reads = |word: &str| {
-            shown.iter().any(|text| {
-                if word.ends_with(' ') {
-                    text.starts_with(word)
-                } else {
-                    *text == word
-                }
-            })
+            detail
+                .iter()
+                .filter(|text| {
+                    if word.ends_with(' ') {
+                        text.starts_with(word)
+                    } else {
+                        text.as_str() == word
+                    }
+                })
+                .count()
         };
+        // An escort's detail lists its hauler's Cargo on a line of its own,
+        // beside the Cargo term.
+        let own_line =
+            |word: &str| usize::from(word == "Cargo" && matches!(job.kind, JobType::Escort { .. }));
         let terms = reward_terms(&job);
         terms.iter().filter(|(cr, _)| *cr > 0).count() > 1
-            && terms.iter().all(|(cr, word)| reads(word) == (*cr > 0))
+            && terms
+                .iter()
+                .all(|(cr, word)| reads(word) == usize::from(*cr > 0) + own_line(word))
     }
 
     /// Every board row is one list row high, so no cell wrapped under its
-    /// title, and its Accept lies inside the board panel.
+    /// title, and the picked row's Accept lies inside the detail panel.
     fn board_rows_fit(world: &World) -> bool {
-        let Some(board) = ui_node_rect(world, JOBS_AVAILABLE) else {
+        let Some(detail) = ui_node_rect(world, JOBS_DETAIL) else {
             return false;
         };
         (0..JOBS_PER_BOARD).all(|row| {
-            let line = ui_node_rect(world, &format!("JobRowPosted-{row}"));
-            let accept = ui_node_rect(world, &format!("JobAccept-{row}"));
-            line.is_some_and(|line| line.height() <= ROW_LINE_PX)
-                && accept.is_some_and(|accept| {
-                    accept.min.x >= board.min.x && accept.max.x <= board.max.x
-                })
-        })
+            ui_node_rect(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
+                .is_some_and(|line| line.height() <= ROW_LINE_PX)
+        }) && ui_node_rect(world, JOB_ACCEPT)
+            .is_some_and(|accept| detail.contains(accept.min) && detail.contains(accept.max))
     }
 
-    /// Whether the first greyed Accept's tag is laid out beside it, whole
-    /// inside the row's verb cell.
-    fn refused_tag_shown(world: &World) -> bool {
-        let Some(button) = world
-            .try_query_filtered::<(Entity, &Name), With<InteractionDisabled>>()
-            .and_then(|mut buttons| {
-                buttons
-                    .iter(world)
-                    .filter(|(_, name)| name.as_str().starts_with("JobAccept-"))
-                    .min_by(|a, b| a.1.as_str().cmp(b.1.as_str()))
-                    .map(|(button, _)| button)
-            })
-        else {
+    /// Whether the first refused row is picked, reads `Weapon` red under
+    /// Ship needs, and the detail lays its Accept out greyed inside the
+    /// detail panel.
+    fn refused_accept_shown(world: &World) -> bool {
+        let Some(row) = world.resource::<JobWatch>().refused_row else {
             return false;
         };
-        let Some(row) = world.get::<ChildOf>(button).map(ChildOf::parent) else {
+        let Some(detail) = ui_node_rect(world, JOBS_DETAIL) else {
             return false;
         };
-        let Some(cell) = ui_node_left(world, row) else {
-            return false;
-        };
-        world
-            .try_query_filtered::<(Entity, &ChildOf, &ComputedNode), With<GateTagOf>>()
-            .is_some_and(|mut tags| {
-                tags.iter(world).any(|(tag, parent, computed)| {
-                    parent.parent() == row
-                        && computed.size().x > 0.0
-                        && ui_node_left(world, tag).is_some_and(|left| left >= cell - 0.5)
-                })
-            })
+        picked_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
+            && needs_red(world, row, "Weapon")
+            && accept_gate(world).is_some_and(|(disabled, _)| disabled)
+            && ui_node_rect(world, JOB_ACCEPT)
+                .is_some_and(|accept| detail.contains(accept.min) && detail.contains(accept.max))
     }
 
-    /// The left edge of a laid-out UI node, in physical px.
-    fn ui_node_left(world: &World, node: Entity) -> Option<f32> {
-        let size = world.get::<ComputedNode>(node)?.size();
-        let centre = world.get::<UiGlobalTransform>(node)?.translation;
-        Some(centre.x - size.x / 2.0)
+    /// The texts under the Available and the Assigned sections.
+    fn section_texts(world: &World) -> (Vec<String>, Vec<String>) {
+        (
+            texts_named(world, JOBS_AVAILABLE),
+            texts_named(world, JOBS_ASSIGNED),
+        )
     }
 
     /// Claim 2: the accept holds the job, and the lists moved it.
@@ -916,13 +1086,15 @@ mod walk {
             "station jobs: nothing is completed"
         );
         let title = job.title(&items);
-        let shown = texts(world);
-        assert_eq!(
-            shown.iter().filter(|text| **text == title).count(),
-            1,
-            "station jobs: the title is listed once, under Your jobs: {shown:?}"
+        let (available, assigned) = section_texts(world);
+        assert!(
+            !available.contains(&title)
+                && assigned.iter().filter(|text| **text == title).count() == 1,
+            "station jobs: the title is listed once, under Assigned: Available {available:?}, \
+             Assigned {assigned:?}"
         );
-        for head in ["Available", "Your jobs"] {
+        let shown = texts(world);
+        for head in ["Available", "Assigned"] {
             assert!(
                 shown.contains(&head.to_string()),
                 "station jobs: the {head} header shows: {shown:?}"
@@ -1393,11 +1565,12 @@ mod walk {
             renewed_ids.push(new.id);
         }
         let held_title = held.title(&items);
-        let shown = texts(world);
-        assert_eq!(
-            shown.iter().filter(|text| **text == held_title).count(),
-            1,
-            "station jobs: the held title is listed once, under Your jobs: {shown:?}"
+        let (available, assigned) = section_texts(world);
+        assert!(
+            !available.contains(&held_title)
+                && assigned.iter().filter(|text| **text == held_title).count() == 1,
+            "station jobs: the held title is listed once, under Assigned: Available \
+             {available:?}, Assigned {assigned:?}"
         );
         nova_probe::probe_marker(
             world,
@@ -1580,7 +1753,23 @@ mod walk {
             .add();
         let script = open_the_jobs_tab(script)
             .step("station jobs: the board shows")
-            .until(ui_node_present("JobAccept-0"))
+            .until(ui_node_present(JOB_ACCEPT))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("station jobs: pick and read each board row")
+            .on_enter(queue_the_rows)
+            .each(read_the_rows)
+            .until(the_rows_are_read())
+            .diagnose(|world: &World| {
+                let watch = world.resource::<JobWatch>();
+                format!(
+                    "to read {:?}, reading {:?}, read {:?}, picked {:?}",
+                    watch.to_read,
+                    watch.reading,
+                    watch.read,
+                    picked_row(world)
+                )
+            })
             .deadline(BEAT_SECS)
             .add()
             .step("station jobs: assert the board")
@@ -1591,34 +1780,44 @@ mod walk {
             .until(shot_written(BOARD_SHOT))
             .deadline(BEAT_SECS)
             .add()
-            .step("station jobs: the first greyed Accept shows its tag")
-            .until(and(Arc::new(refused_tag_shown), frames(SETTLE_FRAMES)))
+            .step("station jobs: pick the first refused row")
+            .on_enter(|world: &mut World| {
+                let row = world
+                    .resource::<JobWatch>()
+                    .refused_row
+                    .expect("station jobs: the board posts a refused job");
+                activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
+            })
+            .until(and(Arc::new(refused_accept_shown), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()
-            .step("station jobs: shoot the greyed Accept with its tag")
+            .step("station jobs: shoot the refused row with its greyed Accept")
             .on_enter(|world: &mut World| shoot(world, REFUSED_SHOT))
             .until(shot_written(REFUSED_SHOT))
             .deadline(BEAT_SECS)
             .add()
-            .step("station jobs: every board row is one line with its Accept inside the board")
+            .step("station jobs: every board row is one line and Accept stands in the detail")
             .until(and(Arc::new(board_rows_fit), frames(SETTLE_FRAMES)))
             .diagnose(|world| {
                 format!(
-                    "board {:?}, rows {:?}",
-                    ui_node_rect(world, JOBS_AVAILABLE),
+                    "detail {:?}, Accept {:?}, rows {:?}",
+                    ui_node_rect(world, JOBS_DETAIL),
+                    ui_node_rect(world, JOB_ACCEPT),
                     (0..JOBS_PER_BOARD)
-                        .map(|row| ui_node_rect(world, &format!("JobRowPosted-{row}")))
+                        .map(|row| {
+                            ui_node_rect(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
+                        })
                         .collect::<Vec<_>>()
                 )
             })
             .deadline(BEAT_SECS)
             .add()
-            .step("station jobs: the inspector lists the terms of the job that pays the most terms")
+            .step("station jobs: the detail lists the terms of the job that pays the most terms")
             .on_enter(|world: &mut World| {
                 let title = most_terms_job(world).title(world.resource::<GameItems>());
                 let (row, _) = posted_row(world, &title)
                     .unwrap_or_else(|| panic!("station jobs: the Jobs tab lists no row '{title}'"));
-                activate_named(world, &format!("JobRowPosted-{row}"));
+                activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
             })
             .until(and(Arc::new(terms_shown), frames(SETTLE_FRAMES)))
             .diagnose(|world| format!("{:?}", most_terms_job(world)))
@@ -1629,14 +1828,19 @@ mod walk {
             .until(shot_written(TERMS_SHOT))
             .deadline(BEAT_SECS)
             .add()
-            .step("station jobs: click Accept")
+            .step("station jobs: pick the lightest procurement")
             .on_enter(|world: &mut World| {
                 let (_, job) = the_job(world);
                 let title = job.title(world.resource::<GameItems>());
                 let (row, _) = posted_row(world, &title)
                     .unwrap_or_else(|| panic!("station jobs: the Jobs tab lists no row '{title}'"));
-                activate_named(world, &format!("JobAccept-{row}"));
+                activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
             })
+            .until(and(the_job_row_is_picked(), frames(SETTLE_FRAMES)))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("station jobs: click Accept")
+            .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
             .until(and(the_job_is_held(), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()
@@ -1820,15 +2024,22 @@ mod walk {
             .deadline(SESSION_SECS)
             .add();
         open_the_jobs_tab(script)
-            .step("station jobs: give the goods")
-            .on_enter(give_the_goods)
-            .until(ui_node_present("JobHandIn-0"))
+            // The row can sit below the panel's fold on a 1080p frame, out
+            // of the pointer's reach: the row and the button are activated
+            // by name.
+            .step("station jobs: give the goods and pick the held job")
+            .on_enter(|world: &mut World| {
+                give_the_goods(world);
+                activate_named(world, &format!("{JOBS_ASSIGNED_ROW_PREFIX}0"));
+            })
+            .until(and(
+                when(|world| picked_row(world) == Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0"))),
+                ui_node_present(JOB_HAND_IN),
+            ))
             .deadline(BEAT_SECS)
             .add()
-            // The row sits below the panel's fold on a 1080p frame, out of
-            // the pointer's reach: the button is activated by name.
             .step("station jobs: click Hand in")
-            .on_enter(|world: &mut World| activate_named(world, "JobHandIn-0"))
+            .on_enter(|world: &mut World| activate_named(world, JOB_HAND_IN))
             .until(and(the_job_is_completed(), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()

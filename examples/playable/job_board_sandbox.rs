@@ -11,9 +11,9 @@
 //! every posted job, as far as it has room, and the Jobs tab opens on the
 //! board.
 //!
-//! Try: click a row and read it in the inspector, Accept it, close the
+//! Try: click a row and read it in the detail panel, Accept it, close the
 //! interface with TAB, undock, open TAB > Jobs: Available lists no row and
-//! Hand in is gone, and selecting the held row reads where it hands in; Show
+//! Hand in is gone, and picking the Assigned row reads where it hands in; Show
 //! on Map opens the Map's chart view on the job's mark, `JOB-1` in the cell
 //! of the body it is about. A procurement hands in at once: dock again and Hand in, the
 //! goods leave the hold, the payout sound plays, the balance in the pane head
@@ -27,7 +27,7 @@
 //! `NOVA_SANDBOX_ROLE=<start role id>` picks the start role, whose job mix
 //! the boards lean to: the default `industrial` posts procurements and
 //! supply runs, `scavenger` recoveries, `bounty_hunter` neutralizations.
-//! Your jobs opens with the role goal's own line; the Map's chart view
+//! The Goal section lists the role goal's steps; the Map's chart view
 //! (`M`, then `C`) lists it under OBJECTIVES. On the pinned seed the
 //! `scavenger` and the `bounty_hunter` boards post a recovery and a
 //! neutralize that name their own target and the `pirate` board a recovery
@@ -43,14 +43,14 @@
 //! name their own target, waits for each body to stand wearing its marker,
 //! opens the chart on each mark, shuts the interface, reads the HUD chips
 //! and ends there. As the default role it moves to the chosen station, checks that every
-//! board row is one line with its Accept inside the board, selects each row
-//! and reads the reward terms the inspector lists for it, reads and accepts
+//! board row is one line and Accept stands in the detail panel, picks each
+//! row and reads the reward terms the detail lists for it, picks and accepts
 //! the first procurement and a second job at another reward, undocks,
-//! selects the second held row and reads its reward, not the first's, in
-//! the inspector and, after Show on Map, in the chart view. With the chart
-//! open it drops the second job by hand, where the world drops one whose
-//! body is lost: the chart returns to its overview, and so does the Jobs
-//! inspector. It docks again and hands the procurement in: the pane head
+//! picks the second Assigned row and, after Show on Map, reads its reward,
+//! not the first's, in the chart view. With the chart open it drops the
+//! second job by hand, where the world drops one whose body is lost: the
+//! chart returns to its overview, and the Jobs pick falls back to the job
+//! still held. It docks again and hands the procurement in: the pane head
 //! shows the reward and the open world's first-delivery bonus as one
 //! `+<gain>` and counts the balance up by it to the true figure, then the
 //! gain goes; with the interface shut the HUD notice reads what the job paid. `NOVA_CAPTURE=1` shoots
@@ -740,7 +740,8 @@ mod smoke {
         when(move |world| world.resource::<Jobs>().completed().len() == count)
     }
 
-    fn ui_node_absent(name: &'static str) -> Arc<Predicate> {
+    fn ui_node_absent(name: impl Into<String>) -> Arc<Predicate> {
+        let name = name.into();
         when(move |world| {
             world
                 .try_query::<&Name>()
@@ -818,7 +819,8 @@ mod smoke {
     fn starter_board_fits() -> Arc<Predicate> {
         when(|world| {
             let slots = JOBS_PER_BOARD as usize;
-            starter_split(world) == Some((slots, 0)) && named_count(world, "JobRowPosted-") == slots
+            starter_split(world) == Some((slots, 0))
+                && named_count(world, JOBS_AVAILABLE_ROW_PREFIX) == slots
         })
     }
 
@@ -987,7 +989,7 @@ mod smoke {
                     .iter()
                     .position(|held| held.id == job.id)
                     .expect("job sandbox: the own-target job is held");
-                activate_named(world, &format!("JobRowHeld-{row}"));
+                activate_named(world, &format!("{JOBS_ASSIGNED_ROW_PREFIX}{row}"));
             })
             .until(or_no_own_target(
                 recover,
@@ -1066,14 +1068,14 @@ mod smoke {
             .unwrap_or_default()
     }
 
-    /// The inspector lists a row for each term of board job `row` that pays
+    /// The detail lists a line for each term of board job `row` that pays
     /// and none for a term that pays nothing; a reward of one term lists no
     /// row at all. `Range` and `Threat` carry their measure after the word,
     /// which tells them from the board's column heads.
     fn reads_the_terms_of(row: usize) -> Arc<Predicate> {
         when(move |world| {
             let listed = listed_jobs(world);
-            if listed.len() != named_count(world, "JobRowPosted-") {
+            if listed.len() != named_count(world, JOBS_AVAILABLE_ROW_PREFIX) {
                 return false;
             }
             let Some(job) = listed.get(row) else {
@@ -1110,21 +1112,44 @@ mod smoke {
     }
 
     /// Every board row is one list row high, so no cell wrapped under its
-    /// title, and its Accept lies inside the board panel.
+    /// title, and the picked row's Accept lies inside the detail panel.
     fn board_rows_fit() -> Arc<Predicate> {
         when(|world| {
-            let Some(board) = ui_node_rect(world, JOBS_AVAILABLE) else {
+            let Some(detail) = ui_node_rect(world, JOBS_DETAIL) else {
                 return false;
             };
-            let rows = named_count(world, "JobRowPosted-");
+            let rows = named_count(world, JOBS_AVAILABLE_ROW_PREFIX);
+            let accept = ui_node_rect(world, JOB_ACCEPT);
             rows > 0
                 && (0..rows).all(|row| {
-                    let line = ui_node_rect(world, &format!("JobRowPosted-{row}"));
-                    let accept = ui_node_rect(world, &format!("{JOB_ACCEPT_PREFIX}{row}"));
-                    line.is_some_and(|line| line.height() <= ROW_LINE_PX)
-                        && accept.is_some_and(|accept| {
-                            accept.min.x >= board.min.x && accept.max.x <= board.max.x
+                    ui_node_rect(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
+                        .is_some_and(|line| line.height() <= ROW_LINE_PX)
+                })
+                && accept.is_some_and(|accept| {
+                    detail.contains(accept.min) && detail.contains(accept.max)
+                })
+        })
+    }
+
+    /// The row named `name` is the one picked row.
+    fn picked_row_is(name: String) -> Arc<Predicate> {
+        when(move |world| {
+            world
+                .try_query_filtered::<&Name, With<nova_ui::prelude::Selected>>()
+                .is_some_and(|mut rows| {
+                    let rows: Vec<_> = rows
+                        .iter(world)
+                        .filter(|row| {
+                            [
+                                JOBS_AVAILABLE_ROW_PREFIX,
+                                JOBS_ASSIGNED_ROW_PREFIX,
+                                JOBS_GOAL_STEP_PREFIX,
+                            ]
+                            .iter()
+                            .any(|prefix| row.as_str().starts_with(prefix))
                         })
+                        .collect();
+                    rows.len() == 1 && rows[0].as_str() == name
                 })
         })
     }
@@ -1162,9 +1187,8 @@ mod smoke {
     }
 
     /// A text reads the second held job's reward as `<prefix><reward><suffix>`
-    /// and none reads the first's, with the pane's thousands commas ignored:
-    /// the inspector's credit figure is digits beside an icon, the chart's
-    /// note `Reward <n> cr`.
+    /// and none reads the first's, with thousands commas ignored: the
+    /// chart's note reads `<n> cr`.
     fn reads_the_second_reward_only(prefix: &'static str, suffix: &'static str) -> Arc<Predicate> {
         when(move |world| {
             let [first, second] = world.resource::<Jobs>().held() else {
@@ -1292,7 +1316,7 @@ mod smoke {
                 format!(
                     "starter split (fit, unfit) {:?}, rows {}, hull {:?}",
                     starter_split(world),
-                    named_count(world, "JobRowPosted-"),
+                    named_count(world, JOBS_AVAILABLE_ROW_PREFIX),
                     player_fit(world)
                 )
             })
@@ -1356,7 +1380,7 @@ mod smoke {
             .deadline(SETUP_SECS)
             .add()
             .step("job sandbox: the board shows")
-            .until(and(ui_node_present("JobAccept-0"), frames(SETTLE_FRAMES)))
+            .until(and(ui_node_present(JOB_ACCEPT), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()
             // The job rows can sit below the panel's fold on a 1080p frame,
@@ -1365,7 +1389,7 @@ mod smoke {
             .step("job sandbox: select the first procurement")
             .on_enter(|world: &mut World| {
                 let row = procurement_row(world);
-                activate_named(world, &format!("JobRowPosted-{row}"));
+                activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
             })
             .until(and(ui_node_present(JOB_SHOW_ON_MAP), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
@@ -1375,14 +1399,14 @@ mod smoke {
             .until(shot_written(BOARD_SHOT))
             .deadline(SHOT_SECS)
             .add()
-            .step("job sandbox: every board row is one line with its Accept inside the board")
+            .step("job sandbox: every board row is one line and Accept stands in the detail")
             .until(and(board_rows_fit(), frames(SETTLE_FRAMES)))
             .diagnose(|world| {
                 format!(
-                    "board {:?}, row 0 {:?}, Accept 0 {:?}",
-                    ui_node_rect(world, JOBS_AVAILABLE),
-                    ui_node_rect(world, "JobRowPosted-0"),
-                    ui_node_rect(world, "JobAccept-0")
+                    "detail {:?}, row 0 {:?}, Accept {:?}",
+                    ui_node_rect(world, JOBS_DETAIL),
+                    ui_node_rect(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}0")),
+                    ui_node_rect(world, JOB_ACCEPT)
                 )
             })
             .deadline(BEAT_SECS)
@@ -1393,18 +1417,18 @@ mod smoke {
             let written = shot.clone();
             script = script
                 .step(format!(
-                    "job sandbox: row {row}'s inspector lists the terms that pay"
+                    "job sandbox: row {row}'s detail lists the terms that pay"
                 ))
                 .on_enter(move |world: &mut World| {
                     if row < listed_jobs(world).len() {
-                        activate_named(world, &format!("JobRowPosted-{row}"));
+                        activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
                     }
                 })
                 .until(and(reads_the_terms_of(row), frames(SETTLE_FRAMES)))
                 .diagnose(move |world| {
                     format!(
                         "{} rows, listed {:?}",
-                        named_count(world, "JobRowPosted-"),
+                        named_count(world, JOBS_AVAILABLE_ROW_PREFIX),
                         listed_jobs(world).get(row)
                     )
                 })
@@ -1423,11 +1447,26 @@ mod smoke {
                 .add();
         }
         let script = script
-            .step("job sandbox: accept the first procurement")
+            .step("job sandbox: pick the first procurement")
             .on_enter(|world: &mut World| {
                 let row = procurement_row(world);
-                activate_named(world, &format!("{JOB_ACCEPT_PREFIX}{row}"));
+                activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
             })
+            .until(and(
+                when(|world| {
+                    listed_jobs(world)
+                        .iter()
+                        .position(|job| job.kind.is_procurement())
+                        .is_some_and(|row| {
+                            picked_row_is(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))(world)
+                        })
+                }),
+                and(ui_node_present(JOB_ACCEPT), frames(SETTLE_FRAMES)),
+            ))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("job sandbox: accept the first procurement")
+            .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
             .until(and(held_count(1), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()
@@ -1461,12 +1500,12 @@ mod smoke {
                 and(
                     and(
                         ui_node_present(JOBS_AVAILABLE),
-                        ui_node_absent("JobRowPosted-0"),
+                        ui_node_absent(format!("{JOBS_AVAILABLE_ROW_PREFIX}0")),
                     ),
                     and(
-                        ui_node_present("JobRowHeld-0"),
+                        ui_node_present(&format!("{JOBS_ASSIGNED_ROW_PREFIX}0")),
                         // Hidden, not despawned: it holds no laid-out rect.
-                        when(|world| ui_node_rect(world, "JobHandIn-0").is_none()),
+                        when(|world| ui_node_rect(world, JOB_HAND_IN).is_none()),
                     ),
                 ),
                 frames(SETTLE_FRAMES),
@@ -1474,7 +1513,9 @@ mod smoke {
             BEAT_SECS,
         )
         .step("job sandbox: select the second held job")
-        .on_enter(|world: &mut World| activate_named(world, "JobRowHeld-1"))
+        .on_enter(|world: &mut World| {
+            activate_named(world, &format!("{JOBS_ASSIGNED_ROW_PREFIX}1"));
+        })
         .until(and(
             and(
                 ui_node_present(JOB_SHOW_ON_MAP),
@@ -1484,7 +1525,7 @@ mod smoke {
                 ),
             ),
             and(
-                reads_the_second_reward_only("", " cr"),
+                picked_row_is(format!("{JOBS_ASSIGNED_ROW_PREFIX}1")),
                 frames(SETTLE_FRAMES),
             ),
         ))
@@ -1545,14 +1586,17 @@ mod smoke {
         .deadline(BEAT_SECS)
         .add()
         .click_named(
-            "job sandbox: the Jobs inspector returns to its overview",
+            "job sandbox: the Jobs pick falls back to the job still held",
             "InterfaceTabJobs",
             and(
                 and(
                     the_interface_shows(Some(InterfacePaneType::Jobs)),
-                    ui_node_absent(JOB_SHOW_ON_MAP),
+                    ui_node_absent(format!("{JOBS_ASSIGNED_ROW_PREFIX}1")),
                 ),
-                and(no_text_reads(|text| text == "TASK"), frames(SETTLE_FRAMES)),
+                and(
+                    picked_row_is(format!("{JOBS_ASSIGNED_ROW_PREFIX}0")),
+                    frames(SETTLE_FRAMES),
+                ),
             ),
             BEAT_SECS,
         )
@@ -1584,12 +1628,9 @@ mod smoke {
             and(
                 and(
                     ui_node_present(JOBS_AVAILABLE),
-                    ui_node_present("JobHandIn-0"),
+                    ui_node_present(JOB_HAND_IN),
                 ),
-                and(
-                    a_text_reads(|text| text.contains("HAND IN HERE")),
-                    frames(SETTLE_FRAMES),
-                ),
+                and(a_text_reads(|text| text == "here"), frames(SETTLE_FRAMES)),
             ),
             BEAT_SECS,
         )
@@ -1601,7 +1642,7 @@ mod smoke {
         .step(
             "job sandbox: hand the job in and the pane head counts up by the reward and the bonus",
         )
-        .on_enter(|world: &mut World| activate_named(world, &format!("{JOB_HAND_IN_PREFIX}0")))
+        .on_enter(|world: &mut World| activate_named(world, JOB_HAND_IN))
         .until(and(completed_count(1), the_head_counts_up()))
         .diagnose(|world| {
             format!(

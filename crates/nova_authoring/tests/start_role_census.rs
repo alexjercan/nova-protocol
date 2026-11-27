@@ -1142,6 +1142,7 @@ fn kind_of(job: &Job) -> JobKindType {
 /// step's: what it has and what it asks for.
 fn goal_count(catalog: &Catalog, role: usize, completed: &[Job], hulls_taken: u64) -> (u64, u64) {
     let progress = goal_progress(
+        &catalog.roles[role].name,
         &catalog.roles[role].goal,
         &GoalFacts {
             completed,

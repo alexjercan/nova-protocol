@@ -20,10 +20,10 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a <kind> job is posted and accepted` | a living station's board posts the kind; after the Accept click the job is held and its bodies, if the kind puts any in the world, stand under the poster's cell root |
-//! | 2 | `outcome: the hand-in is refused until the <kind> job is done` | docked at the poster with the job held, Your jobs greys the Hand in button |
+//! | 1 | `outcome: a <kind> job is posted and accepted` | a living station's board posts the kind; after its row is picked and the detail panel's Accept clicked, the job is held and its bodies, if the kind puts any in the world, stand under the poster's cell root |
+//! | 2 | `outcome: the hand-in is refused until the <kind> job is done` | docked at the poster with the job held and its Assigned row picked, the detail panel greys the Hand in button |
 //! | 3 | `outcome: the world marks the <kind> job done` | after the work the job is listed done while still held |
-//! | 4 | `outcome: the hand-in pays the <kind> job` | docked again, the Hand in click pays the reward from the station, the played scenario grants its [`HandInGrant`], nothing leaves the hold and the job is listed completed |
+//! | 4 | `outcome: the hand-in pays the <kind> job` | docked again, with the done job's Assigned row picked, the Hand in click pays the reward from the station, the played scenario grants its [`HandInGrant`], nothing leaves the hold and the job is listed completed |
 //!
 //! The escort range flies its work instead of editing the world: the player
 //! flies to the waiting hauler with GOTO, holds formation on the leg, meets
@@ -48,10 +48,16 @@ use avian3d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
 use bevy::{prelude::*, ui::InteractionDisabled};
 use nova_protocol::{
     nova_debug::harness::{press_action, release_action, shoot, AutopilotPlugin, Predicate},
-    nova_interface::pane::InterfacePaneType,
+    nova_interface::{
+        jobs::prelude::{
+            JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOBS_DETAIL,
+            JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT, JOB_HAND_IN,
+        },
+        pane::InterfacePaneType,
+    },
     prelude::*,
 };
-use nova_ui::widget::TextFieldValue;
+use nova_ui::{prelude::Selected, widget::TextFieldValue};
 use nova_world::prelude::{desired_sectors, SectorRoot, WorldConfig};
 
 /// The four `outcome:` markers a range emits, held as literals in the
@@ -610,14 +616,18 @@ fn texts(world: &mut World) -> Vec<String> {
         .collect()
 }
 
-/// The index and texts of the Jobs pane's posted row `JobRowPosted-<i>`
-/// whose title cell reads `title`.
-pub fn posted_row(world: &mut World, title: &str) -> Option<(usize, Vec<String>)> {
+/// The index and texts of the Jobs pane's Available row
+/// `JobsAvailableRow-<i>` whose title cell reads `title`.
+pub fn posted_row(world: &World, title: &str) -> Option<(usize, Vec<String>)> {
     let rows: Vec<(usize, Entity)> = world
-        .query::<(Entity, &Name)>()
+        .try_query::<(Entity, &Name)>()?
         .iter(world)
         .filter_map(|(entity, name)| {
-            let index = name.as_str().strip_prefix("JobRowPosted-")?.parse().ok()?;
+            let index = name
+                .as_str()
+                .strip_prefix(JOBS_AVAILABLE_ROW_PREFIX)?
+                .parse()
+                .ok()?;
             Some((index, entity))
         })
         .collect();
@@ -637,6 +647,91 @@ pub fn posted_row(world: &mut World, title: &str) -> Option<(usize, Vec<String>)
             .iter()
             .any(|text| text == title)
             .then_some((index, texts))
+    })
+}
+
+/// The `Name` of the Jobs pane's picked row: the one Available, Assigned or
+/// Goal row that carries [`Selected`]. The open tab carries it too, so the
+/// row prefixes tell the rows from it. `None` with no row or more than one
+/// picked.
+pub fn picked_row(world: &World) -> Option<String> {
+    let picked: Vec<String> = world
+        .try_query_filtered::<&Name, With<Selected>>()?
+        .iter(world)
+        .map(Name::as_str)
+        .filter(|name| {
+            [
+                JOBS_AVAILABLE_ROW_PREFIX,
+                JOBS_ASSIGNED_ROW_PREFIX,
+                JOBS_GOAL_STEP_PREFIX,
+            ]
+            .iter()
+            .any(|prefix| name.starts_with(prefix))
+        })
+        .map(str::to_string)
+        .collect();
+    match picked.as_slice() {
+        [one] => Some(one.clone()),
+        _ => None,
+    }
+}
+
+/// The Available row of the chosen job is the picked row and the detail
+/// panel shows its Accept.
+fn the_posted_job_is_picked() -> Arc<Predicate> {
+    when(|world| {
+        let (_, job) = the_job(world);
+        let title = job.title(world.resource::<GameItems>());
+        posted_row(world, &title).is_some_and(|(row, _)| {
+            picked_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
+        }) && ui_node_named(JOB_ACCEPT)(world)
+    })
+}
+
+/// The held job's row, `JobsAssignedRow-0`, is the picked row and the detail
+/// panel shows its Hand in.
+fn the_held_job_is_picked() -> Arc<Predicate> {
+    when(|world| {
+        picked_row(world) == Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0"))
+            && ui_node_named(JOB_HAND_IN)(world)
+    })
+}
+
+/// Every text under the Jobs pane's detail panel, spans aside.
+fn detail_texts(world: &World) -> Vec<String> {
+    let Some(detail) = world.try_query::<(Entity, &Name)>().and_then(|mut query| {
+        query
+            .iter(world)
+            .find(|(_, name)| name.as_str() == JOBS_DETAIL)
+            .map(|(entity, _)| entity)
+    }) else {
+        return Vec::new();
+    };
+    let mut texts = Vec::new();
+    let mut stack = vec![detail];
+    while let Some(entity) = stack.pop() {
+        let entity = world.entity(entity);
+        if let Some(text) = entity.get::<Text>() {
+            texts.push(text.0.clone());
+        }
+        if let Some(children) = entity.get::<Children>() {
+            stack.extend(children.iter());
+        }
+    }
+    texts
+}
+
+/// A text under the detail panel reads `word`.
+fn the_detail_reads(word: &'static str) -> Arc<Predicate> {
+    when(move |world| detail_texts(world).iter().any(|text| text == word))
+}
+
+/// The detail panel heads the picked job with the chosen job's title.
+fn the_detail_reads_the_title() -> Arc<Predicate> {
+    when(|world| {
+        let (_, job) = the_job(world);
+        let title = job.title(world.resource::<GameItems>());
+        detail_texts(world).contains(&title)
     })
 }
 
@@ -1122,8 +1217,13 @@ fn assert_the_accept(world: &mut World) {
     let title = job.title(&items);
     let shown = texts(world);
     assert!(
-        shown.contains(&"Your jobs".to_string()),
-        "{tag} job: the Your jobs header shows: {shown:?}"
+        shown.contains(&"Assigned".to_string()),
+        "{tag} job: the Assigned header shows: {shown:?}"
+    );
+    assert_eq!(
+        picked_row(world),
+        Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0")),
+        "{tag} job: the pick follows the accepted job into Assigned"
     );
     nova_probe::probe_marker(
         world,
@@ -1154,16 +1254,24 @@ fn assert_the_leg(world: &World, job: &Job, entity: Entity) {
     );
 }
 
-/// Claim 2: Your jobs greys the Hand in button while the job is not done.
+/// Claim 2: with the held job picked, the detail panel greys the Hand in
+/// button while the job is not done.
 fn assert_the_refusal(world: &mut World) {
     let tag = tag(world);
     let (_, job) = the_job(world);
+    assert_eq!(
+        picked_row(world),
+        Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0")),
+        "{tag} job: the held job's row is picked"
+    );
     let disabled = world
         .query::<(&Name, Has<InteractionDisabled>)>()
         .iter(world)
-        .find(|(name, _)| name.as_str() == "JobHandIn-0")
+        .find(|(name, _)| name.as_str() == JOB_HAND_IN)
         .map(|(_, disabled)| disabled)
-        .unwrap_or_else(|| panic!("{tag} job: Your jobs shows a Hand in button for the held job"));
+        .unwrap_or_else(|| {
+            panic!("{tag} job: the detail panel shows a Hand in button for the held job")
+        });
     assert!(
         disabled,
         "{tag} job: the Hand in button is greyed while the job is not done"
@@ -2146,7 +2254,7 @@ fn assert_the_hand_in(world: &mut World) {
         .query::<&Name>()
         .iter(world)
         .map(|name| name.to_string())
-        .filter(|name| name.starts_with("JobHandIn-"))
+        .filter(|name| name == JOB_HAND_IN)
         .collect();
     assert!(
         buttons.is_empty(),
@@ -2422,18 +2530,28 @@ pub fn walk_to_done(kind: LocatedKindType) -> AutopilotPlugin<GameStates> {
     let board_shot_name = board_shot.clone();
     let script = open_the_jobs_tab(script)
         .step("located jobs: the board shows")
-        .until(ui_node_present("JobAccept-0"))
+        .until(ui_node_present(JOB_ACCEPT))
         .deadline(BEAT_SECS)
         .add()
-        .step("located jobs: click Accept")
+        .step("located jobs: pick the job's row")
         .on_enter(|world: &mut World| {
             let (_, job) = the_job(world);
             let title = job.title(world.resource::<GameItems>());
             let (row, _) = posted_row(world, &title)
                 .unwrap_or_else(|| panic!("located jobs: the Jobs tab lists no row '{title}'"));
-            activate_named(world, &format!("JobAccept-{row}"));
+            activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
         })
-        .until(and(the_job_is_held(), frames(SETTLE_FRAMES)))
+        .until(and(the_posted_job_is_picked(), frames(SETTLE_FRAMES)))
+        .deadline(BEAT_SECS)
+        .add()
+        .step("located jobs: click Accept")
+        .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
+        // The pick follows the job into Assigned, so the detail shows its
+        // Hand in for the refusal assert.
+        .until(and(
+            and(the_job_is_held(), the_held_job_is_picked()),
+            frames(SETTLE_FRAMES),
+        ))
         .deadline(BEAT_SECS)
         .add()
         .step(format!("{tag} job: assert the accept"))
@@ -2442,15 +2560,13 @@ pub fn walk_to_done(kind: LocatedKindType) -> AutopilotPlugin<GameStates> {
         .step(format!("{tag} job: assert the hand-in refusal"))
         .on_enter(assert_the_refusal)
         .add()
-        .step("located jobs: select the held job")
-        .on_enter(|world: &mut World| activate_named(world, "JobRowHeld-0"))
-        // The inspector draws its TASK heading only for a selected job.
+        .step("located jobs: pick the held job")
+        .on_enter(|world: &mut World| {
+            activate_named(world, &format!("{JOBS_ASSIGNED_ROW_PREFIX}0"));
+        })
+        // The detail panel heads the picked job with its title.
         .until(and(
-            when(|world| {
-                world
-                    .try_query::<&Text>()
-                    .is_some_and(|mut texts| texts.iter(world).any(|text| text.0 == "TASK"))
-            }),
+            and(the_held_job_is_picked(), the_detail_reads_the_title()),
             frames(SETTLE_FRAMES),
         ))
         .deadline(BEAT_SECS)
@@ -2596,15 +2712,15 @@ pub fn walk_to_done(kind: LocatedKindType) -> AutopilotPlugin<GameStates> {
 
 /// Append the hand-in for `kind` to `script`, a walk that ends with its job
 /// done ([`walk_to_done`]): jump back beside the posting station, dock again,
-/// shoot the done job's inspector, click Hand in, assert the pay and shoot
-/// the Jobs tab.
+/// pick the done job's Assigned row and shoot its detail, click Hand in,
+/// assert the pay and shoot the Jobs tab.
 pub fn hand_in(
     script: AutopilotPlugin<GameStates>,
     kind: LocatedKindType,
 ) -> AutopilotPlugin<GameStates> {
     let tag = kind.label();
     let done_shot = format!("job-{tag}-done.png");
-    let inspector_shot = format!("job-{tag}-inspector-done.png");
+    let detail_shot = format!("job-{tag}-inspector-done.png");
     let script = script
         .step("located jobs: jump back to the station's side")
         .on_enter(|world: &mut World| {
@@ -2629,36 +2745,29 @@ pub fn hand_in(
         .on_enter(note_the_balances)
         .add();
     let done_shot_name = done_shot.clone();
-    let inspector_shot_name = inspector_shot.clone();
+    let detail_shot_name = detail_shot.clone();
     open_the_jobs_tab(script)
-        .step("located jobs: the Hand in button shows")
-        .until(ui_node_named("JobHandIn-0"))
-        .deadline(BEAT_SECS)
-        .add()
-        .step("located jobs: select the done job")
-        .on_enter(|world: &mut World| activate_named(world, "JobRowHeld-0"))
-        // The theme draws the DONE badge as `DONE` or `[DONE]`.
+        .step("located jobs: pick the done job")
+        .on_enter(|world: &mut World| {
+            activate_named(world, &format!("{JOBS_ASSIGNED_ROW_PREFIX}0"));
+        })
+        // The detail heads the picked job with its title and a `Done` chip.
         .until(and(
-            when(|world| {
-                world.try_query::<&Text>().is_some_and(|mut texts| {
-                    let texts: Vec<&Text> = texts.iter(world).collect();
-                    texts.iter().any(|text| text.0 == "TASK")
-                        && texts
-                            .iter()
-                            .any(|text| text.0 == "DONE" || text.0 == "[DONE]")
-                })
-            }),
+            and(
+                the_held_job_is_picked(),
+                and(the_detail_reads_the_title(), the_detail_reads("Done")),
+            ),
             frames(SETTLE_FRAMES),
         ))
         .deadline(BEAT_SECS)
         .add()
-        .step("located jobs: shoot the done job's inspector")
-        .on_enter(move |world: &mut World| shoot(world, &inspector_shot_name))
-        .until(shot_written(inspector_shot))
+        .step("located jobs: shoot the done job's detail")
+        .on_enter(move |world: &mut World| shoot(world, &detail_shot_name))
+        .until(shot_written(detail_shot))
         .deadline(BEAT_SECS)
         .add()
         .step("located jobs: click Hand in")
-        .on_enter(|world: &mut World| activate_named(world, "JobHandIn-0"))
+        .on_enter(|world: &mut World| activate_named(world, JOB_HAND_IN))
         .until(and(the_job_is_completed(), frames(SETTLE_FRAMES)))
         .deadline(BEAT_SECS)
         .add()

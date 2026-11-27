@@ -11,11 +11,12 @@
 //! `Jobs::accept`, `mark_done` and `complete`, with posters in cells
 //! (1, 0, 0), (2, 0, 0) and (9, 0, 0), each naming a distinct hull; this
 //! fixture replaces flying and fighting, not the goal tracker. It checks
-//! step 1 reads ready, undocks, opens the Jobs pane and presses the step's
-//! Hand in by name. It then jumps to the origin, picks the nearest living
-//! non-Enemy station outside the origin's cell, warms its civilization to
-//! Ally by merits the way a player does, berths and docks, sets the
-//! player's balance to 100,000,000 cr as a second piece of DISCLOSED
+//! step 1 reads ready, undocks, opens the Jobs pane, picks the step's row
+//! and presses the detail panel's Hand in by name. It then jumps to the
+//! origin, picks the nearest living non-Enemy station outside the
+//! origin's cell, warms its civilization to Ally by merits the way a
+//! player does, berths and docks, sets the player's balance to
+//! 100,000,000 cr as a second piece of DISCLOSED
 //! FIXTURE STATE so the station is affordable, and buys it through the
 //! Stations pane's Buy station button. Step 2 reads ready; the range hands
 //! it in from the Jobs pane, checks the met stamp, reads the met charter in
@@ -26,9 +27,9 @@
 //! | - | - | - |
 //! | 1 | `outcome: the charter opens standing with its steps at zero` | the bounty hunter's `A kill list` has step 1 `Bounties handed in 0 / 3` for 3,000 cr and step 2 `Stations owned 0 / 1` for 10,000 cr, with no step paid |
 //! | 2 | `outcome: three neutralize hand-ins ready goal step 1` | three completed Neutralize jobs on three distinct hulls yield `Bounties handed in 3 / 3`, step 1 current and ready, one `OnGoalStepDone` with step 1, nothing paid |
-//! | 3 | `outcome: the goal step 1 hand-in pays 3,000 cr in flight` | undocked, the Jobs pane's `GoalHandIn-0` raises the balance by 3,000 cr, fires `OnCreditsChanged` with cause `GoalReward` and `OnGoalStepHandedIn` with step 1, and stamps step 1 inside the play clock |
+//! | 3 | `outcome: the goal step 1 hand-in pays 3,000 cr in flight` | undocked, with step 1's row `JobsGoalStep-0` picked, the Jobs pane's `GoalHandIn` raises the balance by 3,000 cr, fires `OnCreditsChanged` with cause `GoalReward` and `OnGoalStepHandedIn` with step 1, and stamps step 1 inside the play clock |
 //! | 4 | `outcome: buying a station readies goal step 2` | after the buy, step 2 reads `Stations owned 1 / 1`, current and ready, with one more `OnGoalStepDone` with step 2 |
-//! | 5 | `outcome: the goal step 2 hand-in meets the charter` | the Jobs pane's `GoalHandIn-1` raises the balance by 10,000 cr with cause `GoalReward`; the goal is met at the second stamp, which does not move across two more frames |
+//! | 5 | `outcome: the goal step 2 hand-in meets the charter` | with step 2's row `JobsGoalStep-1` picked, the Jobs pane's `GoalHandIn` raises the balance by 10,000 cr with cause `GoalReward`; the goal is met at the second stamp, which does not move across two more frames |
 //! | 6 | `outcome: the map's chart view shows the charter met` | its OBJECTIVES block shows one row with the stamp as a clock face and no milestone row |
 //! | 7 | `outcome: the leave save keeps both paid steps` | `open_world` reads the same two stamps from the leave save |
 //! | 8 | `outcome: a load restores both paid steps` | after Load and a frame, the same stamps and met progress return |
@@ -111,12 +112,12 @@ mod walk {
         nova_events::engine::GameEvent,
         nova_interface::{
             deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
-            jobs::prelude::GOAL_HAND_IN_PREFIX,
+            jobs::prelude::{GOAL_HAND_IN, JOBS_GOAL_STEP_PREFIX},
             pane::InterfacePaneType,
             stations::prelude::STATIONS_DETAIL,
         },
     };
-    use nova_ui::widget::TextFieldValue;
+    use nova_ui::{prelude::Selected, widget::TextFieldValue};
     use nova_world::prelude::{desired_sectors, SectorRoot, WorldClock, WorldConfig};
 
     use super::*;
@@ -1125,13 +1126,26 @@ mod walk {
         info!("role goals: PASS Load restored the met charter at {expected} s");
     }
 
-    /// Open the interface on the Jobs pane and press step `step`'s Hand in,
-    /// noting the balance first.
+    /// Step `step`'s row is the picked row and the detail panel shows its
+    /// Hand in.
+    fn step_picked(step: usize) -> Arc<Predicate> {
+        let row = format!("{JOBS_GOAL_STEP_PREFIX}{step}");
+        when(move |world| {
+            world
+                .try_query_filtered::<&Name, With<Selected>>()
+                .is_some_and(|mut names| names.iter(world).any(|name| name.as_str() == row))
+                && world.try_query::<&Name>().is_some_and(|mut names| {
+                    names.iter(world).any(|name| name.as_str() == GOAL_HAND_IN)
+                })
+        })
+    }
+
+    /// Open the interface on the Jobs pane, pick step `step`'s row and press
+    /// the detail panel's Hand in, noting the balance first.
     fn hand_in_step(
         script: AutopilotPlugin<GameStates>,
         step: usize,
     ) -> AutopilotPlugin<GameStates> {
-        let button = format!("{GOAL_HAND_IN_PREFIX}{step}");
         let script = tap(
             script,
             "the interface key",
@@ -1142,6 +1156,12 @@ mod walk {
             &format!("role goals: open the Jobs pane for step {}", step + 1),
             JOBS_TAB,
             the_interface_shows(Some(InterfacePaneType::Jobs)),
+            BEAT_SECS,
+        )
+        .click_named(
+            &format!("role goals: pick the row of step {}", step + 1),
+            &format!("{JOBS_GOAL_STEP_PREFIX}{step}"),
+            step_picked(step),
             BEAT_SECS,
         )
         .step(format!(
@@ -1158,7 +1178,7 @@ mod walk {
         .add()
         .click_named(
             &format!("role goals: hand goal step {} in", step + 1),
-            &button,
+            GOAL_HAND_IN,
             when(move |world| paid(world).len() > step),
             BEAT_SECS,
         );

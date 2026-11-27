@@ -46,8 +46,9 @@ pub struct GoalFacts<'a> {
     pub hulls_taken: u64,
 }
 
-/// The progress of `goal` over `facts`: one `have / need` line per step,
-/// labelled as the Map prints it, with the step's reward.
+/// The progress of the goal of the start role named `role` over `facts`:
+/// one `have / need` line per step, labelled as the Map prints it, with the
+/// step's reward.
 ///
 /// An ore delivery is a Procure whose item is in the `Raw` category; a
 /// recovery is a Recover; a cargo run is a Procure, a Supply or an Escort; a
@@ -56,8 +57,9 @@ pub struct GoalFacts<'a> {
 /// owned is one the player owns now. A Procure for an item the catalog
 /// lacks counts no delivery: the save check refuses such a job before a
 /// Load.
-pub fn goal_progress(goal: &RoleGoal, facts: &GoalFacts<'_>) -> GoalProgress {
+pub fn goal_progress(role: &str, goal: &RoleGoal, facts: &GoalFacts<'_>) -> GoalProgress {
     GoalProgress {
+        role: role.to_string(),
         title: goal.title.clone(),
         steps: goal
             .steps
@@ -222,11 +224,10 @@ pub(crate) fn track_role_goal(
     mut frozen_owned: Local<Option<usize>>,
     mut commands: Commands,
 ) {
-    let goal = session
+    let role = session
         .as_deref()
-        .and_then(|session| roles.get_role(&session.role))
-        .map(|role| &role.goal);
-    let Some(goal) = goal else {
+        .and_then(|session| roles.get_role(&session.role));
+    let Some(role) = role else {
         if !progress.is_empty() {
             *progress = GoalProgress::default();
         }
@@ -251,7 +252,8 @@ pub(crate) fn track_role_goal(
         }
     };
     let next = goal_progress(
-        goal,
+        &role.name,
+        &role.goal,
         &GoalFacts {
             completed: jobs.completed(),
             owned_stations: (owned.iter().count() + frozen_owned) as u64,
@@ -397,7 +399,7 @@ mod tests {
 
     /// The one step's `have / need` of `goal` over `facts`.
     fn line(goal: &RoleGoal, facts: &GoalFacts<'_>) -> (u64, u64) {
-        let progress = goal_progress(goal, facts);
+        let progress = goal_progress("A role", goal, facts);
         assert_eq!(progress.steps.len(), 1);
         let line = &progress.steps[0].line;
         (line.have, line.need)
@@ -426,7 +428,7 @@ mod tests {
                 kind: RoleGoalType::StationsOwned { stations: 1 },
                 reward_cr: 10_000,
             });
-            let progress = goal_progress(&chain, &facts(&[], &items, 0));
+            let progress = goal_progress("A role", &chain, &facts(&[], &items, 0));
             assert_eq!(progress.title, "A charter", "{kind:?}");
             assert_eq!(
                 progress.steps,

@@ -149,6 +149,7 @@ mod tests {
         }]);
         let hold = ShipInventory::new(&items, 10_000, [("IronOre".into(), 3)]);
         let progress = GoalProgress {
+            role: "Hauler".to_string(),
             title: "Cargo runs".to_string(),
             steps: vec![
                 GoalStep {

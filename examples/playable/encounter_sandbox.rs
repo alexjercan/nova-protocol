@@ -20,11 +20,11 @@
 //! | `6` | jump 14 km on into open space |
 //!
 //! Try: `1`, then TAB > Jobs: the offer is the one row under Available, with
-//! its range, threat, reward and time left; Accept moves it to Your jobs and
-//! `X` declines it. `5`, fly to the caller and dock (or dock without Accept:
+//! its time left, reward and what the ship needs; the detail panel's Accept
+//! moves it to Assigned and Decline declines it. `5`, fly to the caller and dock (or dock without Accept:
 //! the dock takes the offer): the job pays its reward at once and the notice
 //! reads `JOB-1 PAID <reward> CR`. `2`, `5`, dock without the goods: the job
-//! is held, and its row under Your jobs shows Hand in while the dock holds. `4`, `5`, fly in: within 1 km the `SIGNAL` chip
+//! is held under Assigned, and its detail shows Hand in while the dock holds. `4`, `5`, fly in: within 1 km the `SIGNAL` chip
 //! goes and the wreck stays to dock with. `3`, `5`: fight the raiders, or
 //! press `6` three times to leave them 30 km behind, which ends the ambush.
 //! The diagnostics panel (`F3`) reads the record: draws spent, travel
@@ -38,14 +38,14 @@
 //! chip, jumps off the wreck and closes inside 1 km until the find ends;
 //! presses `3`, reads the raiders standing and hostile from where they wait
 //! and leaves them past 30 km until the ambush ends. Before any hail it reads
-//! the Jobs pane with Available empty over Your jobs. It presses `1`, reads
+//! the Jobs pane with Available empty over Assigned. It presses `1`, reads
 //! the hail on the HUD and the offer row under Available with its Accept and
-//! `X` inside the pane, accepts it, reads it under Your jobs, docks with the
+//! Decline inside the pane, accepts it, reads it under Assigned, docks with the
 //! caller and reads the pay (the reward and no more, with no Station Control
 //! line); presses `1` again and docks with no Accept for the same pay;
 //! presses `2`, docks with the asked goods out of the hold, reads the held
 //! job's Hand in disabled, loads the goods and hands in for the pay; presses
-//! `2` again and declines the offer with `X`. `NOVA_CAPTURE=1` shoots
+//! `2` again and declines the offer with Decline. `NOVA_CAPTURE=1` shoots
 //! `sandbox-encounter-signal.png`, `sandbox-encounter-ambush.png`,
 //! `sandbox-encounter-empty.png`, `sandbox-encounter-hail.png`,
 //! `sandbox-encounter-pane.png`, `sandbox-encounter-held.png`,
@@ -338,8 +338,8 @@ mod smoke {
         nova_debug::harness::{press_action, release_action, shoot, AutopilotPlugin, Predicate},
         nova_interface::{
             jobs::prelude::{
-                JOBS_AVAILABLE, JOBS_HELD, JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_HAIL_DECLINE,
-                JOB_HAND_IN_PREFIX,
+                JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
+                JOBS_PANE, JOB_ACCEPT, JOB_HAIL_DECLINE, JOB_HAND_IN,
             },
             pane::InterfacePaneType,
         },
@@ -603,29 +603,28 @@ mod smoke {
         })
     }
 
-    /// The pane draws Available over Your jobs with `available` rows in the
+    /// The pane draws Available over Assigned with `available` rows in the
     /// first and `held` in the second.
     fn the_split_lists(available: usize, held: usize) -> Arc<Predicate> {
         when(move |world| {
             let (Some(top), Some(under)) = (
                 ui_node_rect(world, JOBS_AVAILABLE),
-                ui_node_rect(world, JOBS_HELD),
+                ui_node_rect(world, JOBS_ASSIGNED),
             ) else {
                 return false;
             };
             top.max.y <= under.min.y + 0.5
-                && rows(world, "JobRowPosted-") == available
-                && rows(world, "JobRowHeld-") == held
+                && rows(world, JOBS_AVAILABLE_ROW_PREFIX) == available
+                && rows(world, JOBS_ASSIGNED_ROW_PREFIX) == held
         })
     }
 
     /// How the held row's Hand in answers a press, while the pane draws one.
     fn hand_in_gate(world: &World) -> Option<VerbGate> {
-        let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
         world
             .try_query::<(&Name, &VerbGate)>()?
             .iter(world)
-            .find(|(name, _)| name.as_str() == hand_in)
+            .find(|(name, _)| name.as_str() == JOB_HAND_IN)
             .map(|(_, gate)| gate.clone())
     }
 
@@ -633,14 +632,18 @@ mod smoke {
         open_the_jobs_pane(script)
             .step("encounter sandbox: the pane lists the offer")
             .until(and(
-                ui_node_present(format!("{JOB_ACCEPT_PREFIX}0")),
+                ui_node_present(format!("{JOBS_AVAILABLE_ROW_PREFIX}0")),
                 frames(SETTLE_FRAMES),
             ))
             .deadline(BEAT_SECS)
             .add()
+            // The pick stays on the row it held before the hail came, so
+            // the walk picks the offer for its Accept.
             .step("encounter sandbox: select the offer row")
-            .on_enter(|world: &mut World| activate_named(world, "JobRowPosted-0"))
-            .until(frames(SETTLE_FRAMES))
+            .on_enter(|world: &mut World| {
+                activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}0"))
+            })
+            .until(and(ui_node_present(JOB_ACCEPT), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()
     }
@@ -658,7 +661,7 @@ mod smoke {
     }
 
     /// The offer is the one row of Available and no held row, it is one
-    /// line and its two buttons stand inside the pane.
+    /// line and its two verbs stand inside the pane.
     fn assert_the_offer_row(world: &mut World) {
         assert!(
             !docked(world),
@@ -666,34 +669,31 @@ mod smoke {
         );
         assert!(
             the_split_lists(1, 0)(world),
-            "encounter sandbox: the offer is under Available and not under Your jobs: {} \
+            "encounter sandbox: the offer is under Available and not under Assigned: {} \
              available, {} held",
-            rows(world, "JobRowPosted-"),
-            rows(world, "JobRowHeld-")
+            rows(world, JOBS_AVAILABLE_ROW_PREFIX),
+            rows(world, JOBS_ASSIGNED_ROW_PREFIX)
         );
         let rect = |name: &str| {
             ui_node_rect(world, name)
                 .unwrap_or_else(|| panic!("encounter sandbox: '{name}' is not laid out"))
         };
         let pane = rect(JOBS_PANE);
-        let row = rect("JobRowPosted-0");
+        let row = rect(&format!("{JOBS_AVAILABLE_ROW_PREFIX}0"));
         assert!(
             row.height() <= ROW_LINE_PX,
             "encounter sandbox: the offer row is one line, not {} px high",
             row.height()
         );
-        for name in [
-            format!("{JOB_ACCEPT_PREFIX}0"),
-            JOB_HAIL_DECLINE.to_string(),
-        ] {
-            let button = rect(&name);
+        for name in [JOB_ACCEPT, JOB_HAIL_DECLINE] {
+            let button = rect(name);
             assert!(
                 pane.contains(button.min) && pane.contains(button.max),
                 "encounter sandbox: '{name}' {button:?} stands inside the pane {pane:?}"
             );
         }
         info!(
-            "encounter sandbox: PASS the offer row is one {} px line with Accept and X in the pane",
+            "encounter sandbox: PASS the offer row is one {} px line with Accept and Decline in the pane",
             row.height()
         );
     }
@@ -818,15 +818,15 @@ mod smoke {
 
         // No hail yet: the pane still splits, with nothing under Available.
         let script = open_the_jobs_pane(script)
-            .step("encounter sandbox: Available is empty over Your jobs")
+            .step("encounter sandbox: Available is empty over Assigned")
             .until(and(the_split_lists(0, 0), frames(SETTLE_FRAMES)))
             .diagnose(|world| {
                 format!(
-                    "Available {:?}, Your jobs {:?}, {} available, {} held",
+                    "Available {:?}, Assigned {:?}, {} available, {} held",
                     ui_node_rect(world, JOBS_AVAILABLE),
-                    ui_node_rect(world, JOBS_HELD),
-                    rows(world, "JobRowPosted-"),
-                    rows(world, "JobRowHeld-")
+                    ui_node_rect(world, JOBS_ASSIGNED),
+                    rows(world, JOBS_AVAILABLE_ROW_PREFIX),
+                    rows(world, JOBS_ASSIGNED_ROW_PREFIX)
                 )
             })
             .deadline(BEAT_SECS)
@@ -946,7 +946,7 @@ mod smoke {
             .add();
         let script = shot(script, PANE_SHOT)
             .step("encounter sandbox: click Accept")
-            .on_enter(|world: &mut World| activate_named(world, &format!("{JOB_ACCEPT_PREFIX}0")))
+            .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
             .until(and(
                 when(|world| {
                     record(world).offer.is_none()
@@ -961,7 +961,7 @@ mod smoke {
             .diagnose(describe)
             .deadline(BEAT_SECS)
             .add()
-            .step("encounter sandbox: the accepted job is under Your jobs")
+            .step("encounter sandbox: the accepted job is under Assigned")
             .until(and(
                 the_split_lists(0, 1),
                 // In space the caller is not docked with: no Hand in.
@@ -1047,7 +1047,7 @@ mod smoke {
             .step("encounter sandbox: click Hand in")
             .on_enter(|world: &mut World| {
                 assert!(docked(world), "encounter sandbox: the dock still holds");
-                activate_named(world, &format!("{JOB_HAND_IN_PREFIX}0"));
+                activate_named(world, JOB_HAND_IN);
             })
             .until(the_split_lists(0, 0))
             .diagnose(describe)
@@ -1063,7 +1063,7 @@ mod smoke {
             and(live_is("base/supply_call"), the_chip_shows(HAIL_CHIP)),
         );
         open_the_jobs_tab(script)
-            .step("encounter sandbox: click X")
+            .step("encounter sandbox: click Decline")
             .on_enter(|world: &mut World| activate_named(world, JOB_HAIL_DECLINE))
             .until(and(nothing_is_live(), frames(SETTLE_FRAMES)))
             .diagnose(describe)
@@ -1075,7 +1075,7 @@ mod smoke {
                     world.resource::<Jobs>().held().is_empty(),
                     "encounter sandbox: a declined offer is no held job"
                 );
-                info!("encounter sandbox: PASS the X declined the supply offer");
+                info!("encounter sandbox: PASS Decline declined the supply offer");
             })
             .add()
     }

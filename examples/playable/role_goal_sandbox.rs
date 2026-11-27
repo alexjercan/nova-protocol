@@ -12,22 +12,22 @@
 //! out: the starter board posts the bounty hunter's neutralizations, and
 //! three of them handed in ready the step.
 //!
-//! Try: TAB > Jobs: Your jobs opens with the goal block, `A kill list`
-//! over `GOAL-1 Bounties handed in` and `GOAL-2 Stations owned`, step 1 lit
-//! with its 3,000 cr reward and an enabled Hand in, step 2 dim. TAB, `D` to
-//! undock, TAB > Jobs > Hand in: the payout sound plays, the balance counts
-//! up by 3,000 and step 1 reads dim with its play time. TAB: the HUD notice
+//! Try: TAB > Jobs: the Goal section lists `GOAL-1 Bounties handed in` and
+//! `GOAL-2 Stations owned` under the role's name, step 1 lit with its
+//! 3,000 cr reward, step 2 dim. Click step 1: the detail panel shows an
+//! enabled Hand in. TAB, `D` to undock, TAB > Jobs, step 1 > Hand in: the
+//! payout sound plays, the balance counts up by 3,000 and step 1 reads dim
+//! with how long ago it was paid. TAB: the HUD notice
 //! reads `GOAL-1 PAID 3,000 CR`. Step 2 needs a station: dock again, `;` for
 //! the shell, `cheats enable`, `credits give player 100000`, TAB > Station >
 //! Buy station twice; the HUD notice reads `GOAL-2 done: hand in` once the
 //! interface shuts, and the Map's chart view (`M`, then `C`) lists the step
-//! as `done`. TAB > Jobs > Hand in pays 10,000 cr: the title reads the play
-//! time the goal was met. The diagnostics panel (`F3`) lists each step,
+//! as `done`. TAB > Jobs, step 2 > Hand in pays 10,000 cr. The diagnostics panel (`F3`) lists each step,
 //! the record's stamps and the balance.
 //!
 //! With `NOVA_AUTOPILOT=1` a smoke walk reads step 1 ready on the Jobs tab
-//! (shot on the phosphor and the hardware theme), undocks, presses
-//! `GoalHandIn-0` by name and checks the balance rose by 3,000 cr with one
+//! (shot on the phosphor and the hardware theme), undocks, picks the step's
+//! row and presses the detail panel's `GoalHandIn` by name and checks the balance rose by 3,000 cr with one
 //! `OnGoalStepHandedIn`, and that step 2 is now the current step with its
 //! Hand in disabled. It shuts the interface, reads `GOAL-1 PAID 3,000 CR`
 //! in the HUD notice and hears one `OnCreditsChanged` of cause
@@ -339,7 +339,7 @@ mod smoke {
         nova_events::engine::GameEvent,
         nova_interface::{
             deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
-            jobs::prelude::{GOAL_HAND_IN_PREFIX, JOBS_GOAL_STEP_PREFIX},
+            jobs::prelude::{GOAL_HAND_IN, JOBS_GOAL_STEP_PREFIX},
             stations::prelude::STATIONS_DETAIL,
         },
     };
@@ -484,10 +484,22 @@ mod smoke {
         texts
     }
 
-    /// Whether the Hand in of `step` stands, and whether it is enabled.
+    /// While step `step`'s row is the picked row, whether the detail
+    /// panel's Hand in stands, and whether it is enabled. `None` while
+    /// another row is picked.
     fn hand_in(world: &World, step: usize) -> Option<bool> {
-        let button = named(world, &format!("{GOAL_HAND_IN_PREFIX}{step}"))?;
+        let row = named(world, &format!("{JOBS_GOAL_STEP_PREFIX}{step}"))?;
+        world.get::<nova_ui::prelude::Selected>(row)?;
+        let button = named(world, GOAL_HAND_IN)?;
         Some(world.get::<InteractionDisabled>(button).is_none())
+    }
+
+    /// Step `step`'s row is the picked row.
+    fn step_picked(step: usize) -> Arc<Predicate> {
+        when(move |world| {
+            named(world, &format!("{JOBS_GOAL_STEP_PREFIX}{step}"))
+                .is_some_and(|row| world.get::<nova_ui::prelude::Selected>(row).is_some())
+        })
     }
 
     fn the_interface_shows(pane: Option<InterfacePaneType>) -> Arc<Predicate> {
@@ -574,7 +586,7 @@ mod smoke {
         assert_eq!(
             hand_in(world, 0),
             Some(true),
-            "role goal sandbox: GoalHandIn-0 is enabled"
+            "role goal sandbox: step 1's Hand in is enabled"
         );
         assert_eq!(
             hand_in(world, 1),
@@ -585,7 +597,8 @@ mod smoke {
             .map(|row| texts_under(world, row))
             .expect("role goal sandbox: the step 1 row");
         assert!(
-            row.contains(&"GOAL-1 Bounties handed in".to_string())
+            row.contains(&"GOAL-1".to_string())
+                && row.contains(&"Bounties handed in".to_string())
                 && row.contains(&"3 / 3".to_string()),
             "role goal sandbox: step 1 reads its line: {row:?}"
         );
@@ -697,7 +710,7 @@ mod smoke {
         assert_eq!(
             hand_in(world, 1),
             Some(false),
-            "role goal sandbox: GoalHandIn-1 is disabled"
+            "role goal sandbox: step 2's Hand in is disabled"
         );
         assert_eq!(
             hand_in(world, 0),
@@ -714,7 +727,8 @@ mod smoke {
             .map(|row| texts_under(world, row))
             .expect("role goal sandbox: the step 2 row");
         assert!(
-            row.contains(&"GOAL-2 Stations owned".to_string())
+            row.contains(&"GOAL-2".to_string())
+                && row.contains(&"Stations owned".to_string())
                 && row.contains(&"0 / 1".to_string()),
             "role goal sandbox: step 2 reads its line: {row:?}"
         );
@@ -900,6 +914,12 @@ mod smoke {
                 the_interface_shows(Some(InterfacePaneType::Jobs)),
                 BEAT_SECS,
             )
+            .click_named(
+                &format!("role goal sandbox: pick the row of step {}", step + 1),
+                &format!("{JOBS_GOAL_STEP_PREFIX}{step}"),
+                step_picked(step),
+                BEAT_SECS,
+            )
             .step(format!(
                 "role goal sandbox: settle the Jobs pane for step {}",
                 step + 1
@@ -918,7 +938,7 @@ mod smoke {
             .add()
             .click_named(
                 &format!("role goal sandbox: hand goal step {} in", step + 1),
-                &format!("{GOAL_HAND_IN_PREFIX}{step}"),
+                GOAL_HAND_IN,
                 when(move |world| paid(world).len() > step),
                 BEAT_SECS,
             )
@@ -940,6 +960,12 @@ mod smoke {
             ))
             .deadline(SETUP_SECS)
             .add()
+            .click_named(
+                "role goal sandbox: pick the row of step 1",
+                &format!("{JOBS_GOAL_STEP_PREFIX}0"),
+                step_picked(0),
+                BEAT_SECS,
+            )
             .step("role goal sandbox: step 1 reads ready")
             .until(and(
                 when(|world| step_ready(world, 0) && hand_in(world, 0) == Some(true)),
@@ -967,6 +993,12 @@ mod smoke {
             the_interface_shows(None),
         );
         let script = hand_in_step(script, 0)
+            .click_named(
+                "role goal sandbox: pick the row of step 2",
+                &format!("{JOBS_GOAL_STEP_PREFIX}1"),
+                and(step_picked(1), frames(SETTLE_FRAMES)),
+                BEAT_SECS,
+            )
             .step("role goal sandbox: assert the step 1 hand-in in flight")
             .on_enter(assert_step_one_paid)
             .add();

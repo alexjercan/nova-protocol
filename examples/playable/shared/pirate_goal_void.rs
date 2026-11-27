@@ -334,6 +334,7 @@ fn read_the_goal(
         .get_role(&ROLE.into())
         .unwrap_or_else(|| panic!("pirate goal void: no start role '{ROLE}'"));
     let progress = goal_progress(
+        &role.name,
         &role.goal,
         &GoalFacts {
             completed: &[],

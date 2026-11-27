@@ -27,7 +27,7 @@
 //! | 3 | `outcome: a docked visit posts its jobs under visit ids` | every receipt job is a valid [`JobSourceType::Visit`] job of this visit and index, posted at this station, and stands in [`JobPostings`] stamped at the capture |
 //! | 4 | `outcome: a visit ends with its ship released` | after the dwell the visit departs, then is no longer pending; it was let go between its capture and its end, the ship is undocked and holds no order of the visit, its next visit is later than the end, and the posted jobs still stand |
 //! | 5 | `outcome: pending visits stay within the living stations` | on every sampled frame the pending visits number at most the live living stations, and at least one visit was pending |
-//! | 6 | `outcome: a docked player accepts a visit job from the board` | the player docks at the station under a Dock order, the Jobs pane lists each open visit posting the hull can take with no refresh `X` (a slot row keeps its `X`), and an Accept click makes [`Jobs`] hold the job while [`JobPostings`] keeps its visit posting |
+//! | 6 | `outcome: a docked player accepts a visit job from the board` | the player docks at the station under a Dock order, the Jobs pane lists each open visit posting; picked, each visit row's detail shows no paid Drop (`JobRefresh`) while a slot row's keeps it, and with a visit row the hull can take picked, the detail's Accept click makes [`Jobs`] hold the job while [`JobPostings`] keeps its visit posting |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -61,7 +61,7 @@
 //! `NOVA_CAPTURE=1` also writes `station-visits-docked.png` of the docked
 //! visitor, `station-visits-released.png` of the same station after the
 //! visitor left and `station-visits-jobs-pane.png` of the Jobs pane with the
-//! player docked.
+//! player docked and the visit job's row picked.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -136,12 +136,12 @@ mod walk {
     use nova_protocol::{
         nova_debug::harness::{press_action, release_action, shoot, AutopilotPlugin, Predicate},
         nova_interface::{
-            jobs::prelude::{JOBS_PANE, JOB_ACCEPT_PREFIX},
+            jobs::prelude::{JOBS_AVAILABLE_ROW_PREFIX, JOBS_PANE, JOB_ACCEPT, JOB_REFRESH},
             pane::InterfacePaneType,
         },
         prelude::*,
     };
-    use nova_ui::widget::TextFieldValue;
+    use nova_ui::{prelude::Selected, widget::TextFieldValue};
     use nova_world::prelude::{desired_sectors, SectorRoot, WorldConfig};
 
     use super::*;
@@ -171,11 +171,6 @@ mod walk {
 
     /// The interface tab that opens the Jobs pane.
     const JOBS_TAB: &str = "InterfaceTabJobs";
-    /// A board row's `X` prefix. `nova_interface` keeps it crate-private; a
-    /// rename there fails the control assert below, not silently.
-    const JOB_REFRESH_PREFIX: &str = "JobRefresh-";
-    /// A board row's name prefix: `JobRowPosted-<row>`.
-    const JOB_ROW_PREFIX: &str = "JobRowPosted-";
 
     /// The writer's reach, centre to centre, as a census filter. The census
     /// only reports; the writer owns the real rule.
@@ -237,7 +232,18 @@ mod walk {
         after: Option<Ledger>,
         /// The jobs the tracked visit's receipt lists.
         posted: Vec<JobId>,
-        /// The Accept button the walk clicks and the job behind it.
+        /// The open visit postings the board lists: the job, its title and
+        /// its Available row.
+        listed: Vec<(JobId, String, usize)>,
+        /// The Available rows the walk still has to pick and read.
+        to_read: Vec<usize>,
+        /// The row picked for reading and the frames its detail has stood.
+        reading: Option<(usize, u32)>,
+        /// What each read row's detail showed: whether the paid Drop
+        /// ([`JOB_REFRESH`]) stands and whether Accept is enabled.
+        read: BTreeMap<usize, (bool, bool)>,
+        /// The Available row whose Accept the walk clicks and the job
+        /// behind it.
         accept: Option<(String, JobId)>,
         /// The play seconds the tracked visit docked, was let go and ended
         /// at.
@@ -1346,13 +1352,17 @@ mod walk {
         );
     }
 
-    /// Every board row the Jobs pane draws, with the texts under it.
+    /// Every Available row the Jobs pane draws, with the texts under it.
     fn posted_rows(world: &mut World) -> Vec<(usize, Vec<String>)> {
         let rows: Vec<(usize, Entity)> = world
             .query::<(Entity, &Name)>()
             .iter(world)
             .filter_map(|(entity, name)| {
-                let index = name.as_str().strip_prefix(JOB_ROW_PREFIX)?.parse().ok()?;
+                let index = name
+                    .as_str()
+                    .strip_prefix(JOBS_AVAILABLE_ROW_PREFIX)?
+                    .parse()
+                    .ok()?;
                 Some((index, entity))
             })
             .collect();
@@ -1394,9 +1404,18 @@ mod walk {
         })
     }
 
-    /// Claim 6, first half: the board lists the open visit postings with no
-    /// refresh `X`, and a slot row keeps its own. Picks the Accept to click.
-    fn assert_the_board(world: &mut World) {
+    /// The name of the Jobs pane's picked Available row, if one is picked.
+    fn picked_available_row(world: &World) -> Option<String> {
+        world
+            .try_query_filtered::<&Name, With<Selected>>()?
+            .iter(world)
+            .find(|name| name.as_str().starts_with(JOBS_AVAILABLE_ROW_PREFIX))
+            .map(|name| name.as_str().to_string())
+    }
+
+    /// Claim 6, first part: the board lists open visit postings. Notes them
+    /// and queues every Available row for [`read_the_rows`].
+    fn list_the_board(world: &mut World) {
         let station = world
             .resource::<VisitWatch>()
             .bound
@@ -1431,7 +1450,7 @@ mod walk {
             }
         }
         info!(
-            "station visits: the Jobs pane draws {} board row(s); open visit postings listed \
+            "station visits: the Jobs pane draws {} Available row(s); open visit postings listed \
              {listed:?}, unlisted {unlisted:?}",
             rows.len()
         );
@@ -1440,43 +1459,97 @@ mod walk {
             "station visits: the Jobs pane lists no open visit posting of {posted:?} at \
              '{station}': rows {rows:?}, unlisted {unlisted:?}"
         );
+        // Highest first: the queue pops from its end, so rows read in order.
+        let mut to_read: Vec<usize> = rows.iter().map(|(row, _)| *row).collect();
+        to_read.sort_unstable_by(|a, b| b.cmp(a));
+        let mut watch = world.resource_mut::<VisitWatch>();
+        watch.listed = listed;
+        watch.to_read = to_read;
+        watch.reading = None;
+        watch.read.clear();
+    }
+
+    /// Pick each queued Available row in turn and, once its detail has
+    /// stood [`SETTLE_FRAMES`] frames, note whether it shows the paid Drop
+    /// and an enabled Accept. A verb shows on the picked row's detail only.
+    fn read_the_rows(world: &mut World, _: f32, _: u32) {
+        let reading = world.resource::<VisitWatch>().reading;
+        let Some((row, frames)) = reading else {
+            let Some(row) = world.resource_mut::<VisitWatch>().to_read.pop() else {
+                return;
+            };
+            let name = format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}");
+            let entity = node_named(world, &name)
+                .unwrap_or_else(|| panic!("station visits: no Available row '{name}'"));
+            world.trigger(bevy::ui_widgets::Activate { entity });
+            world.resource_mut::<VisitWatch>().reading = Some((row, 0));
+            return;
+        };
+        let picked =
+            picked_available_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
+        let accept = node_named(world, JOB_ACCEPT);
+        if !picked || accept.is_none() {
+            world.resource_mut::<VisitWatch>().reading = Some((row, 0));
+            return;
+        }
+        if frames + 1 < SETTLE_FRAMES {
+            world.resource_mut::<VisitWatch>().reading = Some((row, frames + 1));
+            return;
+        }
+        let refresh = node_named(world, JOB_REFRESH).is_some();
+        let enabled =
+            accept.is_some_and(|accept| !world.entity(accept).contains::<InteractionDisabled>());
+        let mut watch = world.resource_mut::<VisitWatch>();
+        watch.read.insert(row, (refresh, enabled));
+        watch.reading = None;
+    }
+
+    /// Every queued row is read.
+    fn the_rows_are_read() -> Arc<Predicate> {
+        when(|world| {
+            let watch = world.resource::<VisitWatch>();
+            watch.to_read.is_empty() && watch.reading.is_none() && !watch.read.is_empty()
+        })
+    }
+
+    /// Claim 6, second part: no listed visit row's detail shows the paid
+    /// Drop, and a slot row's keeps it. Picks the row whose Accept to click.
+    fn assert_the_board(world: &mut World) {
+        let watch = world.resource::<VisitWatch>();
+        let listed = watch.listed.clone();
+        let read = watch.read.clone();
         let mut accept = None;
         for (id, title, row) in &listed {
-            let refresh = format!("{JOB_REFRESH_PREFIX}{row}");
+            let (refresh, enabled) = *read
+                .get(row)
+                .unwrap_or_else(|| panic!("station visits: the visit row {row} was not read"));
             assert!(
-                node_named(world, &refresh).is_none(),
-                "station visits: the visit row {row} '{title}' ({id}) shows a refresh button \
-                 '{refresh}'"
+                !refresh,
+                "station visits: the visit row {row} '{title}' ({id}) shows the paid Drop \
+                 '{JOB_REFRESH}'"
             );
-            let button = format!("{JOB_ACCEPT_PREFIX}{row}");
-            let button_entity = node_named(world, &button)
-                .unwrap_or_else(|| panic!("station visits: the visit row {row} shows {button}"));
-            if accept.is_none()
-                && !world
-                    .entity(button_entity)
-                    .contains::<InteractionDisabled>()
-            {
-                accept = Some((button, id.clone()));
+            if accept.is_none() && enabled {
+                accept = Some((format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"), id.clone()));
             }
         }
-        // Control: a slot row of the same board keeps its `X`, so the absence
-        // above is the row kind, not a renamed prefix.
-        let slot_refresh = rows
+        // Control: a slot row of the same board keeps its paid Drop, so the
+        // absence above is the row kind, not a renamed verb.
+        let slot_refresh = read
             .iter()
-            .filter(|(row, _)| !listed.iter().any(|(.., listed_row)| listed_row == row))
-            .filter(|(row, _)| node_named(world, &format!("{JOB_REFRESH_PREFIX}{row}")).is_some())
+            .filter(|(row, _)| !listed.iter().any(|(.., listed_row)| listed_row == *row))
+            .filter(|(_, (refresh, _))| *refresh)
             .count();
         assert!(
             slot_refresh > 0,
-            "station visits: no slot row of the board shows a refresh button, so the absence on \
-             the visit rows proves nothing: rows {rows:?}"
+            "station visits: no slot row's detail shows the paid Drop, so the absence on the \
+             visit rows proves nothing: read {read:?}"
         );
         let accept = accept.unwrap_or_else(|| {
             panic!("station visits: every listed visit row greys its Accept: {listed:?}")
         });
         info!(
-            "station visits: PASS the board lists {} open visit posting(s) with no refresh \
-             button, {slot_refresh} slot row(s) keep theirs; Accept '{}' for '{}'",
+            "station visits: PASS the board lists {} open visit posting(s) with no paid Drop, \
+             {slot_refresh} slot row(s) keep theirs; Accept on '{}' for '{}'",
             listed.len(),
             accept.0,
             accept.1
@@ -1484,19 +1557,33 @@ mod walk {
         world.resource_mut::<VisitWatch>().accept = Some(accept);
     }
 
-    /// The Accept button the walk aims at.
-    fn accept_button(world: &World) -> String {
+    /// The Available row whose Accept the walk clicks.
+    fn accept_row(world: &World) -> String {
         world
             .resource::<VisitWatch>()
             .accept
             .as_ref()
-            .map(|(button, _)| button.clone())
+            .map(|(row, _)| row.clone())
             .expect("station visits: an Accept was chosen")
     }
 
-    /// Advance when the pointer stands over the chosen Accept.
+    /// The chosen row is picked and its detail shows Accept enabled.
+    fn the_accept_row_is_picked() -> Arc<Predicate> {
+        when(|world| {
+            picked_available_row(world) == Some(accept_row(world))
+                && world
+                    .try_query::<(&Name, Has<InteractionDisabled>)>()
+                    .is_some_and(|mut query| {
+                        query
+                            .iter(world)
+                            .any(|(name, disabled)| name.as_str() == JOB_ACCEPT && !disabled)
+                    })
+        })
+    }
+
+    /// Advance when the pointer stands over the detail's Accept.
     fn pointer_over_the_accept() -> Arc<Predicate> {
-        when(|world| pointer_over_node(accept_button(world))(world))
+        pointer_over_node(JOB_ACCEPT)
     }
 
     fn the_accept_is_held() -> Arc<Predicate> {
@@ -1512,14 +1599,15 @@ mod walk {
     /// Claim 6, second half: the click made the job held, and the visit
     /// posting stays.
     fn assert_the_accept(world: &mut World) {
-        let (button, id) = world
+        let (row, id) = world
             .resource::<VisitWatch>()
             .accept
             .clone()
             .expect("station visits: an Accept was chosen");
         assert!(
             world.resource::<Jobs>().holds(&id),
-            "station visits: Jobs holds '{id}' after the click on '{button}'"
+            "station visits: Jobs holds '{id}' after the click on '{JOB_ACCEPT}' with '{row}' \
+             picked"
         );
         let postings = world.resource::<JobPostings>();
         let posting = postings.visit_posting(&id).unwrap_or_else(|| {
@@ -1532,13 +1620,14 @@ mod walk {
             "outcome: a docked player accepts a visit job from the board",
             serde_json::json!({
                 "job": id.to_string(),
-                "button": button,
+                "row": row,
+                "button": JOB_ACCEPT,
                 "held_jobs": held,
                 "posting_remaining_s": remaining,
             }),
         );
         info!(
-            "station visits: PASS the player accepted the visit job '{id}' through '{button}': \
+            "station visits: PASS the player accepted the visit job '{id}' on '{row}': \
              Jobs holds it ({held} held), its visit posting stands with {remaining:.0} s left"
         );
     }
@@ -1699,14 +1788,33 @@ mod walk {
                 BEAT_SECS,
             )
             .step("station visits: the board shows")
-            .until(ui_node_present(format!("{JOB_ACCEPT_PREFIX}0")))
+            .until(ui_node_present(JOB_ACCEPT))
             .deadline(BEAT_SECS)
             .add()
             .step("station visits: settle the Jobs pane")
             .until(frames(SETTLE_FRAMES))
             .add()
+            .step("station visits: list the board rows")
+            .on_enter(list_the_board)
+            .add()
+            .step("station visits: pick and read each board row")
+            .each(read_the_rows)
+            .until(the_rows_are_read())
+            .diagnose(|world: &World| format!("{:?}", world.resource::<VisitWatch>().read))
+            .deadline(BEAT_SECS)
+            .add()
             .step("station visits: assert the board rows")
             .on_enter(assert_the_board)
+            .add()
+            .step("station visits: pick the visit job's row")
+            .on_enter(|world: &mut World| {
+                let name = accept_row(world);
+                let entity = node_named(world, &name)
+                    .unwrap_or_else(|| panic!("station visits: no Available row '{name}'"));
+                world.trigger(bevy::ui_widgets::Activate { entity });
+            })
+            .until(and(the_accept_row_is_picked(), frames(SETTLE_FRAMES)))
+            .deadline(BEAT_SECS)
             .add()
             .step("station visits: shoot the Jobs pane")
             .on_enter(|world: &mut World| shoot(world, JOBS_SHOT))
@@ -1714,10 +1822,7 @@ mod walk {
             .deadline(BEAT_SECS)
             .add()
             .step("station visits: aim at the visit job's Accept")
-            .each(|world: &mut World, _, _| {
-                let button = accept_button(world);
-                keep_hovering_named(button)(world);
-            })
+            .each(|world: &mut World, _, _| keep_hovering_named(JOB_ACCEPT)(world))
             .until(pointer_over_the_accept())
             .deadline(BEAT_SECS)
             .add()

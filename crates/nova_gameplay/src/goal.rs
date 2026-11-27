@@ -103,6 +103,9 @@ impl GoalRecord {
 /// saved facts every frame, never saved. Empty off the open world.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub struct GoalProgress {
+    /// The start role's name, as the role picker shows it: the Jobs pane's
+    /// Goal head names it.
+    pub role: String,
     /// The goal's heading, as the role authored it.
     pub title: String,
     /// Each step in chain order, with what the save shows.
@@ -222,6 +225,7 @@ mod tests {
     /// for 10,000 cr.
     fn kill_list(bounties: u64, stations: u64) -> GoalProgress {
         GoalProgress {
+            role: "Bounty hunter".to_string(),
             title: "A kill list".to_string(),
             steps: vec![
                 GoalStep {

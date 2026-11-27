@@ -159,6 +159,7 @@ pub(super) fn save_fixture_world(app: &mut App, root: &Path, name: &str) {
         chart.find_station(&start, false, false, None, 45.0);
     }
     app.world_mut().insert_resource(GoalProgress {
+        role: "Hauler".to_string(),
         title: "Cargo runs".to_string(),
         steps: vec![
             GoalStep {

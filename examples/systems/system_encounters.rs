@@ -12,7 +12,7 @@
 //! | # | marker | claim |
 //! | - | - | - |
 //! | 1 | `outcome: eligible travel fires the drawn encounter` | the travel clock counts while the hull cruises in open space; at the drawn gap the record holds the drawn design live with its caller standing under a cell root ahead of the player, a standing offer, the `HAIL` chip on the caller, the HUD notice and the comms line |
-//! | 2 | `outcome: the hail job is accepted in space` | undocked, the Jobs pane lists the offer; the Accept click holds the job, ends the offer and re-labels the caller's chip with the job's code |
+//! | 2 | `outcome: the hail job is accepted in space` | undocked, the Jobs pane lists the offer; with its row picked, the detail panel's Accept click holds the job, ends the offer and re-labels the caller's chip with the job's code |
 //! | 3 | `outcome: the dock with the caller pays the hail job` | the dock marks the job done and pays the player's credits the reward and no more at once: a hail job fires no job event, so the played scenario grants no first-delivery bonus and Station Control says nothing; the job is listed completed, the live record ends and the caller stays |
 //! | 4 | `outcome: the encounter command fires a named encounter` | with cheats armed, `encounter base/distress_call` at the shell puts a second caller ahead with a standing offer |
 //! | 5 | `outcome: a standing offer and its caller come back on Load` | after Back to Main Menu and Load the record holds the same offer and live encounter, and the caller stands again wearing the `HAIL` chip |
@@ -28,8 +28,8 @@
 //! ```
 //! `NOVA_CAPTURE=1` also writes `encounter-hail-hud.png` of the HUD with the
 //! chip, the notice and the comms line, `encounter-hail-pane.png` of the Jobs
-//! pane undocked with the offer row selected, and `encounter-hail-paid.png`
-//! of the HUD after the dock.
+//! pane undocked with the offer row picked and its detail shown, and
+//! `encounter-hail-paid.png` of the HUD after the dock.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -100,12 +100,13 @@ mod walk {
     use nova_protocol::{
         nova_debug::harness::{press_action, release_action, shoot, AutopilotPlugin, Predicate},
         nova_interface::{
-            jobs::prelude::JOB_ACCEPT_PREFIX, nova_command::prelude::CommandTerminal,
+            jobs::prelude::{JOBS_AVAILABLE_ROW_PREFIX, JOB_ACCEPT},
+            nova_command::prelude::CommandTerminal,
             pane::InterfacePaneType,
         },
         prelude::*,
     };
-    use nova_ui::widget::TextFieldValue;
+    use nova_ui::{prelude::Selected, widget::TextFieldValue};
     use nova_world::prelude::{SectorRoot, WorldConfig};
 
     use super::{
@@ -221,6 +222,17 @@ mod walk {
 
     fn docked(world: &World) -> bool {
         the_player(world).is_some_and(|player| world.get::<DockedShip>(player).is_some())
+    }
+
+    /// The hail offer's row, the first Available row, is the Jobs pane's
+    /// picked row.
+    fn the_offer_row_is_picked() -> Arc<Predicate> {
+        let row = format!("{JOBS_AVAILABLE_ROW_PREFIX}0");
+        when(move |world| {
+            world
+                .try_query_filtered::<&Name, With<Selected>>()
+                .is_some_and(|mut names| names.iter(world).any(|name| name.as_str() == row))
+        })
     }
 
     fn player_docked() -> Arc<Predicate> {
@@ -750,15 +762,18 @@ mod walk {
             BEAT_SECS,
         )
         .step("encounters: the pane lists the offer undocked")
-        .until(and(
-            ui_node_present(format!("{JOB_ACCEPT_PREFIX}0")),
-            frames(SETTLE_FRAMES),
-        ))
+        .until(and(ui_node_present(JOB_ACCEPT), frames(SETTLE_FRAMES)))
         .deadline(BEAT_SECS)
         .add()
-        .step("encounters: select the offer row")
-        .on_enter(|world: &mut World| activate_named(world, "JobRowPosted-0"))
-        .until(frames(SETTLE_FRAMES))
+        // The hail offer is the first Available row.
+        .step("encounters: pick the offer row")
+        .on_enter(|world: &mut World| {
+            activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}0"));
+        })
+        .until(and(
+            and(the_offer_row_is_picked(), ui_node_present(JOB_ACCEPT)),
+            frames(SETTLE_FRAMES),
+        ))
         .deadline(BEAT_SECS)
         .add()
         .step("encounters: shoot the pane")
@@ -770,7 +785,7 @@ mod walk {
         .deadline(BEAT_SECS)
         .add()
         .step("encounters: click Accept")
-        .on_enter(|world: &mut World| activate_named(world, &format!("{JOB_ACCEPT_PREFIX}0")))
+        .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
         .until(and(
             when(|world| world.resource::<Jobs>().holds(&the_job(world).id)),
             frames(SETTLE_FRAMES),

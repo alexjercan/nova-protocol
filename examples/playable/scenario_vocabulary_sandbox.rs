@@ -15,7 +15,7 @@
 //! | `OnDocked`: `PostJob`, `GiveItems` | the first dock, which the start makes: a job for 3 Rations at 40 cr is on the board and 3 Rations are in the hold |
 //! | `OnJobAccepted` | TAB > Jobs, Accept a job |
 //! | `OnJobHandedIn`, `GrantCredits` | Hand in: the scenario's own job (`event.post_key`) pays 25 cr more, once |
-//! | `OnJobDropped`, `event.cause` | accept another job, select it in Your jobs, Drop: `Abandoned`. A job the world takes reads `Lost` |
+//! | `OnJobDropped`, `event.cause` | accept another job, pick it under Assigned, Drop, Confirm: `Abandoned`. A job the world takes reads `Lost` |
 //! | `OnJobDone` | do the work of a located job (recover, escort, distress, neutralize). A procurement has no such step |
 //! | `OnUndocked`: `TakeItems`, then `OnActionRefused` | undock: the scenario asks for 1000 Rations and is refused `short_items` |
 //! | `SetStance`, then `OnStanceChanged` | the first undock after a hand-in asks for Neutral with the station's civilization, which starts Ally; the next dock asks for Ally again |

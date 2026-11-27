@@ -136,8 +136,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The parts catalogue shares it too: category chips, one Available chip, key chips for the hints, no second Close, and the last tile row in full. A price you cannot pay is red and disables Place.
 - At a refit dock TAB in the Ship pane opens and closes the parts catalogue on the category, filter and page you left, and Esc closes the interface. Before, TAB shut it and dropped a held part.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
-- The Jobs board gains Range and Threat columns, and the job inspector lists each part of the reward that pays: Base, Goods or Cargo, Range with the km, Threat with the weapon count.
-- The Jobs pane always shows two lists, Available over Your jobs. Available holds the docked station's jobs and a standing hail offer; empty, it keeps its column heads.
+- The job detail lists each part of the reward that pays: Base, Goods or Cargo, Range with the km, Threat with the weapon count.
+- The Jobs pane is three tables, Available, Assigned and Goal, beside a detail panel that holds the verbs. A done job reads a Done chip in its row, docked or not.
 - A job hand-in plays its own payout sound, counts the pane head balance up with `+1,460` over the docked tags, and posts a silent `JOB-1 PAID 1,460 CR` HUD notice.
 - Phosphor draws every box square: buttons, fields, panels, windows, HUD chips and toggles. Hardware draws one 2 px corner on every box, down from 5 to 11 px, and its toggle is no longer a pill.
 - One spacing scale of 4, 8, 12, 16 and 20 px runs through menus, Tab panes, HUD and editor: buttons 8 px apart, groups 12 px, windows pad 20 px, HUD blocks sit 16 px from the screen edge.

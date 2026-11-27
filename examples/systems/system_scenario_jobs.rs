@@ -123,14 +123,17 @@ mod chain {
 
     use nova_protocol::{
         nova_debug::harness::{AutopilotPlugin, Predicate},
+        nova_interface::jobs::prelude::{
+            JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOB_ACCEPT, JOB_HAND_IN,
+        },
         prelude::*,
     };
 
     use super::{
         located_jobs::{
-            activate_named, berth_and_dock_at_the_station, park_beside_the_station, player,
-            player_docked_at_the_station, player_free, posted_row, station, tap, the_job, unpaused,
-            when, BEAT_SECS, FIRST_DELIVERY_BONUS_CR, SESSION_SECS, SETTLE_FRAMES,
+            activate_named, berth_and_dock_at_the_station, park_beside_the_station, picked_row,
+            player, player_docked_at_the_station, player_free, posted_row, station, tap, the_job,
+            unpaused, when, BEAT_SECS, FIRST_DELIVERY_BONUS_CR, SESSION_SECS, SETTLE_FRAMES,
         },
         *,
     };
@@ -721,6 +724,16 @@ mod chain {
         when(move |world| check(world.resource::<Jobs>(), &posted_id(world)))
     }
 
+    /// The posted job's Available row, found on the Jobs tab, is the picked
+    /// row.
+    fn the_posted_row_is_picked() -> Arc<Predicate> {
+        when(|world| {
+            world.resource::<ChainWatch>().row.is_some_and(|row| {
+                picked_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
+            })
+        })
+    }
+
     /// Claim 6: the posted job was accepted and handed in under its key.
     fn assert_the_keyed_hand_in(world: &mut World) {
         let id = posted_id(world);
@@ -973,21 +986,35 @@ mod chain {
             .step("scenario jobs: assert the post")
             .on_enter(assert_the_post)
             .add()
-            .step("scenario jobs: click Accept on the posted job")
+            .step("scenario jobs: pick the posted job")
             .on_enter(|world: &mut World| {
                 let row = world.resource::<ChainWatch>().row.expect("found");
-                activate_named(world, &format!("JobAccept-{row}"));
+                activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
             })
+            .until(and(
+                and(the_posted_row_is_picked(), ui_node_present(JOB_ACCEPT)),
+                frames(SETTLE_FRAMES),
+            ))
+            .diagnose(describe_the_board)
+            .deadline(BEAT_SECS)
+            .add()
+            .step("scenario jobs: click Accept on the posted job")
+            .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
             .until(and(the_posted_job_is(Jobs::holds), frames(SETTLE_FRAMES)))
             .diagnose(describe_the_board)
             .deadline(BEAT_SECS)
             .add()
+            // The located job is handed in, so the posted job is the one
+            // held: its row is Assigned's first, and the pick follows it.
             .step("scenario jobs: the Hand in button shows")
-            .until(ui_node_present("JobHandIn-0"))
+            .until(and(
+                when(|world| picked_row(world) == Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0"))),
+                ui_node_present(JOB_HAND_IN),
+            ))
             .deadline(BEAT_SECS)
             .add()
             .step("scenario jobs: click Hand in on the posted job")
-            .on_enter(|world: &mut World| activate_named(world, "JobHandIn-0"))
+            .on_enter(|world: &mut World| activate_named(world, JOB_HAND_IN))
             .until(and(
                 the_posted_job_is(Jobs::is_completed),
                 frames(SETTLE_FRAMES),

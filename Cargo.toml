@@ -242,6 +242,15 @@ name = "production_sandbox"
 path = "examples/playable/production_sandbox.rs"
 required-features = ["debug"]
 
+# The Jobs tab by hand: SHOP's board, a short procurement, a done rescue
+# away from its hand-in and the role goal. Nothing ends it; under
+# NOVA_AUTOPILOT a smoke walk reads the three sections, asks Drop and
+# shoots the pane in both themes.
+[[example]]
+name = "jobs_sandbox"
+path = "examples/playable/jobs_sandbox.rs"
+required-features = ["debug"]
+
 # Computed prices by hand: New Game on a pinned seed, docked at a living
 # generated station of one cluster type with iron ore in the hold and the
 # Inventory tab open. Nothing ends it; under NOVA_AUTOPILOT a smoke walk sells

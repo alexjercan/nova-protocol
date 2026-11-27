@@ -1916,6 +1916,7 @@ fn a_save_header_carries_the_play_time_hull_fleet_open_objectives_and_chart() {
         chart.find_station(&station, false, true, None, 45.0);
     }
     world.insert_resource(GoalProgress {
+        role: "Hauler".to_string(),
         title: "Cargo runs".to_string(),
         steps: vec![
             GoalStep {
@@ -2005,6 +2006,7 @@ fn a_met_goal_is_not_listed_among_a_save_header_s_open_objectives() {
     let (mut world, _player) = armed_session(root.path());
     world.resource_mut::<WorldClock>().play_seconds = 90.0;
     world.insert_resource(GoalProgress {
+        role: "Hauler".to_string(),
         title: "Cargo runs".to_string(),
         steps: vec![
             GoalStep {
