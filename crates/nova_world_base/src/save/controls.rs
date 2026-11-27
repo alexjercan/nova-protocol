@@ -1,6 +1,6 @@
 //! The player's flight controls a save keeps: the autopilot order, the
-//! chart GOTO's waypoint, the travel, combat and component locks and the
-//! dock. The RCS magazine is the
+//! chart GOTO's waypoint, the travel, combat and component locks, the dock
+//! and the hull strip that runs on it. The RCS magazine is the
 //! player ship's own [`FrozenShip`](nova_scenario::prelude::FrozenShip)
 //! record, not a control.
 //!
@@ -18,23 +18,25 @@
 //! saved reference with no live match holds the Load like a transient's does
 //! and refuses it at the same bound. A dock whose port is taken refuses it at
 //! once. Nothing is dropped. The restored dock is the saved connection with
-//! its saved ports, helm and joint frames, and it fires no `OnDocked`.
+//! its saved ports, helm and joint frames, and it fires no `OnDocked`. The
+//! restored strip runs on that dock, at the section and timer it held.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use avian3d::prelude::{FixedJoint, JointFrame, RigidBody};
 use bevy::prelude::*;
 use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::{
-    CargoCanisterRuntimeId, Chart, PlayerSpaceshipMarker, SavedBodyRef, SavedTargetRef,
-    SectionInactiveMarker, SpaceshipRootMarker, StationMarker, UnsettledBody, Waypoint,
-    WaypointTargetType,
+    CargoCanisterRuntimeId, Chart, HullStripPauseType, ItemDesignId, LootTake,
+    PlayerSpaceshipMarker, SavedBodyRef, SavedTargetRef, SectionInactiveMarker,
+    SpaceshipRootMarker, StationMarker, UnsettledBody, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::echo_restored_dock;
 use nova_ship::prelude::{
     restore_docking_connection, Autopilot, AutopilotAction, AutopilotPhase, CombatLock,
     ComponentLock, ComponentLockMode, DockedHelmType, DockedPort, DockedShip, DockingConnection,
-    DockingSectionMarker, LockFocus, OrbitPlan, SavedJointFrame, SensorContacts, TravelLock,
+    DockingSectionMarker, HullStripJob, HullStripStep, LockFocus, OrbitPlan, SavedJointFrame,
+    SensorContacts, TravelLock,
 };
 use nova_world::prelude::{
     desired_sectors, CurrentSector, SectorRoot, SectorSnapshotError, WorldConfig,
@@ -63,6 +65,59 @@ pub struct SavedControls {
     pub component_lock: SavedComponentLock,
     /// The dock the player ship is in; `None` floats free.
     pub dock: Option<SavedDock>,
+    /// The hull strip the player ship runs on its dock partner; `None` runs
+    /// none.
+    pub strip: Option<SavedHullStrip>,
+}
+
+/// A saved [`HullStripJob`]: the strip of the dock partner. Game seconds.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedHullStrip {
+    /// The section coming off now; `None` until the next one is picked.
+    pub step: Option<SavedHullStripStep>,
+    /// The seconds of the sections already taken.
+    pub done_secs: f32,
+    /// The seconds the whole strip was planned to take.
+    pub total_secs: f32,
+    /// Why the strip holds at a finished section, while it does.
+    pub paused: Option<HullStripPauseType>,
+    /// The sections taken so far.
+    pub taken: u32,
+    /// What the strip took from the hull's hold, storage and balance.
+    pub looted: LootTake,
+    /// The parts every section taken so far put in the hold, summed.
+    pub yielded: BTreeMap<ItemDesignId, u32>,
+}
+
+/// The section a [`SavedHullStrip`] takes off now.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedHullStripStep {
+    /// The section, by its id on the dock partner.
+    pub section: EntityId,
+    /// Its pane code on the partner (`PDC-1`).
+    pub code: String,
+    /// The seconds it has run.
+    pub elapsed_secs: f32,
+    /// The seconds it takes.
+    pub duration_secs: f32,
+}
+
+impl SavedControls {
+    /// Every item id the saved strip names: what it looted and what its
+    /// sections yielded.
+    pub(crate) fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
+        self.strip.iter().flat_map(|strip| {
+            strip
+                .looted
+                .taken
+                .keys()
+                .chain(strip.looted.taken_stored.keys())
+                .chain(strip.looted.stayed.keys())
+                .chain(strip.yielded.keys())
+        })
+    }
 }
 
 /// A saved [`Waypoint`]: the charted target and the mark its `GotoPos`
@@ -216,7 +271,9 @@ impl SavedControls {
     /// lock on no combat-locked ship, a dock on a partner that is not a saved
     /// ship or station, or a station helm on a partner that is no station.
     /// A waypoint whose station the chart lacks, whose mark is not finite,
-    /// or that the autopilot does not fly.
+    /// or that the autopilot does not fly. A strip with no dock, with a time
+    /// that is not finite or is negative, with a section that ran past its
+    /// time, or on a section the dock partner does not keep.
     pub(crate) fn validate(&self, player: &str, saved: &SavedReferents<'_>) -> Result<(), String> {
         let reading = |value: f32, what: &str| {
             if value.is_finite() && value >= 0.0 {
@@ -350,6 +407,30 @@ impl SavedControls {
                     ));
                 }
                 None => return Err(format!("the dock partner '{partner}' is not saved")),
+            }
+        }
+        if let Some(strip) = &self.strip {
+            let Some(dock) = &self.dock else {
+                return Err("the player's hull strip runs on no dock".to_string());
+            };
+            let partner = &dock.partner.0 .0;
+            reading(strip.done_secs, "strip time done")?;
+            reading(strip.total_secs, "strip time planned")?;
+            if let Some(step) = &strip.step {
+                reading(step.elapsed_secs, "strip section time run")?;
+                reading(step.duration_secs, "strip section time")?;
+                if step.elapsed_secs > step.duration_secs {
+                    return Err(format!(
+                        "the strip section '{}' ran {} s of its {} s",
+                        step.section.0, step.elapsed_secs, step.duration_secs
+                    ));
+                }
+                if (saved.section)(partner, &step.section.0) != Some(true) {
+                    return Err(format!(
+                        "the strip section '{}' of '{partner}' is not saved",
+                        step.section.0
+                    ));
+                }
             }
         }
         Ok(())
@@ -578,6 +659,61 @@ pub(crate) fn freeze_controls(
             })
         })
         .transpose()?;
+    let strip = root
+        .get::<HullStripJob>()
+        .map(|job| {
+            let what = "the hull strip";
+            let partner = root
+                .get::<DockedShip>()
+                .and_then(|docked| world.get::<DockingConnection>(docked.connection))
+                .map(|connection| {
+                    if connection.first_ship == player {
+                        connection.second_ship
+                    } else {
+                        connection.first_ship
+                    }
+                });
+            if partner != Some(job.partner) {
+                return Err(unsettled(
+                    what,
+                    "its partner is not docked; it stops on the next frame",
+                ));
+            }
+            let step = job
+                .step
+                .as_ref()
+                .map(|step| {
+                    let section = world
+                        .get_entity(step.section)
+                        .ok()
+                        .filter(|section| {
+                            section
+                                .get::<ChildOf>()
+                                .is_some_and(|parent| parent.parent() == job.partner)
+                        })
+                        .and_then(|section| section.get::<EntityId>())
+                        .ok_or_else(|| {
+                            unsettled(what, "its section is gone; the next frame picks another")
+                        })?;
+                    Ok(SavedHullStripStep {
+                        section: section.clone(),
+                        code: step.code.clone(),
+                        elapsed_secs: step.elapsed_secs,
+                        duration_secs: step.duration_secs,
+                    })
+                })
+                .transpose()?;
+            Ok(SavedHullStrip {
+                step,
+                done_secs: job.done_secs,
+                total_secs: job.total_secs,
+                paused: job.paused,
+                taken: job.taken,
+                looted: job.looted.clone(),
+                yielded: job.yielded.clone(),
+            })
+        })
+        .transpose()?;
     Ok(SavedControls {
         autopilot,
         waypoint,
@@ -586,6 +722,7 @@ pub(crate) fn freeze_controls(
         focus_seconds,
         component_lock,
         dock,
+        strip,
     })
 }
 
@@ -686,6 +823,8 @@ pub(crate) struct ResolvedControls {
     combat: Option<LiveRef>,
     component: Option<Entity>,
     dock: Option<(DockingConnection, [JointFrame; 2])>,
+    /// The dock partner and the section the strip takes off now.
+    strip: Option<(Entity, Option<Entity>)>,
 }
 
 /// Collects the references that wait and the first that refuses.
@@ -860,14 +999,31 @@ pub(crate) fn resolve_controls(
             .ok(),
         _ => None,
     };
-    let dock = controls.dock.as_ref().and_then(|dock| {
+    let partner = controls.dock.as_ref().and_then(|dock| {
         let id = &dock.partner.0;
         let found = live_by_id::<With<SpaceshipRootMarker>>(world, id);
-        let partner = faults.by_id("the dock partner", id, found)?;
-        restorable_dock(world, (player, "the player ship", true), partner, dock)
-            .map_err(|reason| faults.refuse(reason))
-            .ok()
+        faults.by_id("the dock partner", id, found)
     });
+    let dock = controls
+        .dock
+        .as_ref()
+        .zip(partner)
+        .and_then(|(dock, partner)| {
+            restorable_dock(world, (player, "the player ship", true), partner, dock)
+                .map_err(|reason| faults.refuse(reason))
+                .ok()
+        });
+    let strip = controls
+        .strip
+        .as_ref()
+        .zip(partner)
+        .and_then(|(strip, partner)| match &strip.step {
+            None => Some((partner, None)),
+            Some(step) => live_section(world, partner, &step.section)
+                .map(|section| (partner, Some(section)))
+                .map_err(|reason| faults.refuse(format!("the hull strip: {reason}")))
+                .ok(),
+        });
     faults.into_result()?;
     Ok(ResolvedControls {
         player,
@@ -877,6 +1033,7 @@ pub(crate) fn resolve_controls(
         combat,
         component,
         dock,
+        strip,
     })
 }
 
@@ -953,8 +1110,9 @@ pub(super) fn restorable_dock(
     ))
 }
 
-/// Write the resolved controls onto the player ship: the dock, the
-/// autopilot, the waypoint, the locks with their floors and focus and the component lock.
+/// Write the resolved controls onto the player ship: the dock, the strip on
+/// it, the autopilot, the waypoint, the locks with their floors and focus and
+/// the component lock.
 /// `spawned` are the saved transients this frame spawned, in save order.
 ///
 /// # Panics
@@ -970,10 +1128,29 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
         combat,
         component,
         dock,
+        strip,
     } = resolved;
     if let Some((record, frames)) = dock {
         let connection = restore_docking_connection(world, record, frames);
         echo_restored_dock(world, connection);
+    }
+    if let (Some(saved), Some((partner, section))) = (&controls.strip, strip) {
+        world.entity_mut(player).insert(HullStripJob {
+            partner,
+            step: saved.step.as_ref().map(|step| HullStripStep {
+                section: section.expect("resolve_controls resolves the strip's section"),
+                section_id: step.section.0.clone(),
+                code: step.code.clone(),
+                elapsed_secs: step.elapsed_secs,
+                duration_secs: step.duration_secs,
+            }),
+            done_secs: saved.done_secs,
+            total_secs: saved.total_secs,
+            paused: saved.paused,
+            taken: saved.taken,
+            looted: saved.looted.clone(),
+            yielded: saved.yielded.clone(),
+        });
     }
     let goal = goal.map(|goal| goal.entity(spawned));
     let travel = travel.map(|target| target.entity(spawned));

@@ -1098,6 +1098,8 @@ pub fn plan_credit_take(
 /// A planned Take all from a looted partner: what moves into the ship's
 /// hold and balance, and what stays behind for want of room.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct LootTake {
     /// The count to move of each stack, the partner's hold and a dead
     /// station's storage summed, in id order; each above zero.
@@ -1853,6 +1855,7 @@ pub enum HullStripRefusalType {
 
 /// Why a running strip holds at a finished section instead of taking it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum HullStripPauseType {
     /// The section's parts weigh more than the ship's hold has room for.
     HoldFull {

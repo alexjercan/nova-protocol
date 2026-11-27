@@ -59,6 +59,7 @@ pub const POINT_DEFENSE_REGRASP_SECS: f32 = 2.0 * RADAR_TAP_SECS;
 
 /// Which authority holds one mount this frame, highest first.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum MountAuthority {
     /// A combat lock holds it: the CTRL targeting flow chose the target and
     /// every mount follows it, raised or not (the LOCK-WINS routing).
@@ -90,7 +91,12 @@ impl MountAuthority {
 
 /// Per-mount point-defence ownership on the PLAYER's hull. A turret without one
 /// belongs to whoever flies its ship outright (an AI hull's whole battery).
+///
+/// The section freeze keeps it, so a save taken inside the release grace
+/// loads with the grace left, not with the computer free to take the mount.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[reflect(Component)]
 pub struct PointDefenseMount {
     /// Who held the mount at the last resolve.

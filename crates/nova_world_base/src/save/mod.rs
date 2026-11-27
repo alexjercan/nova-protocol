@@ -979,7 +979,8 @@ fn check_saved_visits(state: &WorldSaveState) -> Result<(), String> {
 /// cell, once generated, is always in the save, and a lost station strips
 /// its workers' assignments. A worker whose station is in no record is a
 /// save this build cannot drive, so the Load refuses it rather than fly the
-/// worker home to nothing.
+/// worker home to nothing. Every saved ship's helm record is checked on the
+/// same pass ([`check_helm`]).
 pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), String> {
     let mut stations = BTreeSet::new();
     let mut workers = Vec::new();
@@ -996,6 +997,7 @@ pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), Stri
             }
             FrozenBodyType::Ship(ship) => {
                 check_worker_run(ship, body.id().unwrap_or_default())?;
+                check_helm(ship, body.id().unwrap_or_default())?;
                 if let Some(assignment) = ship.assignment() {
                     workers.push((body.id().unwrap_or_default(), assignment));
                 }
@@ -1006,6 +1008,7 @@ pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), Stri
     // A hired escort keeps its station's assignment in the fleet.
     for escort in &state.player.fleet {
         check_worker_run(&escort.ship, &escort.id.0)?;
+        check_helm(&escort.ship, &escort.id.0)?;
         if let Some(assignment) = escort.ship.assignment() {
             workers.push((escort.id.0.as_str(), assignment));
         }
@@ -1019,6 +1022,14 @@ pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), Stri
         }
     }
     Ok(())
+}
+
+/// A ship's saved Move order and cruise cap are ones a helm wrote
+/// ([`FrozenShip::validate_helm`]): a thaw would otherwise fly a mark no
+/// session set, or panic on the cap.
+fn check_helm(ship: &FrozenShip, owner: &str) -> Result<(), String> {
+    ship.validate_helm()
+        .map_err(|fault| format!("the ship '{owner}' helm: {fault}"))
 }
 
 /// A worker's run progress rides with its assignment, and its times are
@@ -1304,8 +1315,9 @@ fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
     Ok(())
 }
 
-/// Every item id the saved state holds is in `items`: the player's, every
-/// ledger body's, every chart summary's and every held job's. A save checks before it
+/// Every item id the saved state holds is in `items`: the player's and its
+/// hull strip's, every ledger body's, every chart summary's and every held
+/// job's. A save checks before it
 /// writes; Load checks after the header's catalog digest has matched. A
 /// changed or missing mod normally fails at that earlier digest check.
 fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), String> {
@@ -1316,6 +1328,11 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), St
         return Err(format!(
             "unknown item '{item}' held by the player ship '{}'",
             state.player.id.0
+        ));
+    }
+    if let Some(item) = unknown(&mut state.player.controls.item_ids()) {
+        return Err(format!(
+            "unknown item '{item}' named by the player's hull strip"
         ));
     }
     for escort in &state.player.fleet {

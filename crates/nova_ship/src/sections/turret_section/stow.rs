@@ -955,4 +955,96 @@ mod tests {
             "the thawed barrel keeps folding up toward its stow angle"
         );
     }
+
+    /// The fire clocks of `turret`'s muzzles, in muzzle order: seconds run
+    /// and whether the next shot is due.
+    #[cfg(feature = "serde")]
+    fn fire_clocks(app: &App, turret: Entity) -> Vec<(std::time::Duration, bool)> {
+        let world = app.world();
+        world
+            .get::<TurretSectionMuzzles>(turret)
+            .expect("a live turret records its muzzles")
+            .0
+            .iter()
+            .map(|muzzle| {
+                let fire = &world
+                    .get::<TurretSectionBarrelFireState>(*muzzle)
+                    .unwrap()
+                    .0;
+                (fire.elapsed(), fire.is_finished())
+            })
+            .collect()
+    }
+
+    /// A save between two shots loads with the same wait to the next one,
+    /// and a save inside the point-defence release grace loads with the
+    /// grace left: a Load must not let a turret fire early or let the
+    /// computer take a mount the player just let go. Through the section
+    /// save RON, and a second save equals the first.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn a_turret_loaded_from_a_save_keeps_its_fire_clock_and_mount_grace() {
+        use crate::input::point_defense::prelude::{MountAuthority, PointDefenseMount};
+
+        let mut app = stow_app(0.0);
+        let (ship, turret) = spawn_stowable_turret(&mut app, true, 0.2);
+        app.update();
+        let muzzles = app
+            .world()
+            .get::<TurretSectionMuzzles>(turret)
+            .unwrap()
+            .0
+            .clone();
+        assert!(!muzzles.is_empty(), "the stock turret has a muzzle");
+        for muzzle in muzzles {
+            let mut fire = app
+                .world_mut()
+                .get_mut::<TurretSectionBarrelFireState>(muzzle)
+                .unwrap();
+            let wait = fire.0.duration().mul_f32(0.4);
+            fire.0.reset();
+            fire.0.set_elapsed(wait);
+        }
+        let mount = PointDefenseMount {
+            authority: MountAuthority::Cold,
+            regrasp: 0.3,
+            firing: false,
+        };
+        app.world_mut()
+            .entity_mut(turret)
+            .insert((mount, Health::new(100.0)));
+        let before = fire_clocks(&app, turret);
+        assert!(!before[0].1, "the shot is not due yet");
+
+        let saved = ron::to_string(&freeze_section(app.world(), turret).unwrap()).unwrap();
+        app.world_mut().entity_mut(turret).despawn();
+        let loaded = app
+            .world_mut()
+            .spawn(turret_section(TurretSectionConfig::default()))
+            .id();
+        app.world_mut().entity_mut(loaded).insert((
+            ChildOf(ship),
+            Transform::default(),
+            stow_tracks(0.2),
+            Health::new(100.0),
+        ));
+        thaw_section(
+            &mut app.world_mut().commands().entity(loaded),
+            ron::from_str(&saved).unwrap(),
+        );
+        app.world_mut().flush();
+
+        assert_eq!(
+            fire_clocks(&app, loaded),
+            before,
+            "the fire clocks load as saved"
+        );
+        assert_eq!(
+            app.world().get::<PointDefenseMount>(loaded),
+            Some(&mount),
+            "the mount loads with its grace left"
+        );
+        let resaved = ron::to_string(&freeze_section(app.world(), loaded).unwrap()).unwrap();
+        assert_eq!(resaved, saved, "a second save equals the first");
+    }
 }

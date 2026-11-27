@@ -304,6 +304,72 @@ fn hinge_identity(world: &World, hinge: Entity) -> (&str, Vec3) {
     (name.as_str(), look.axis)
 }
 
+/// Every muzzle's fire cooldown of a turret when its body froze: the time each
+/// [`TurretSectionBarrelFireState`] had run, in [`TurretSectionMuzzles`]
+/// order. Empty for a section that builds no turret. The interval is not
+/// kept: the thawed design builds it again from its fire rate.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct FrozenTurretMuzzles(Vec<Duration>);
+
+impl FrozenTurretMuzzles {
+    /// Capture every muzzle cooldown of `section`.
+    ///
+    /// # Panics
+    ///
+    /// When a muzzle carries no [`TurretSectionBarrelFireState`]:
+    /// [`insert_turret_section`] gives every muzzle one.
+    pub fn freeze(world: &World, section: Entity) -> Self {
+        let Some(muzzles) = world.get::<TurretSectionMuzzles>(section) else {
+            return Self(Vec::new());
+        };
+        Self(
+            muzzles
+                .iter()
+                .map(|&muzzle| {
+                    let Some(fire) = world.get::<TurretSectionBarrelFireState>(muzzle) else {
+                        panic!("FrozenTurretMuzzles::freeze: muzzle {muzzle:?} carries no timer");
+                    };
+                    fire.elapsed()
+                })
+                .collect(),
+        )
+    }
+
+    /// Run every muzzle timer of `section`'s freshly built tree to the time
+    /// this snapshot recorded. A time at or past the interval leaves the
+    /// muzzle ready, as the tick that reached it did.
+    ///
+    /// # Panics
+    ///
+    /// When the tree holds a different muzzle count, or a muzzle carries no
+    /// timer: the tree was built from another design, or not built yet.
+    pub fn thaw(&self, world: &mut World, section: Entity) {
+        let muzzles = world
+            .get::<TurretSectionMuzzles>(section)
+            .map(|muzzles| muzzles.0.clone())
+            .unwrap_or_default();
+        assert_eq!(
+            muzzles.len(),
+            self.0.len(),
+            "FrozenTurretMuzzles::thaw: section {section:?} muzzle count differs from the frozen \
+             tree"
+        );
+        for (muzzle, &elapsed) in muzzles.into_iter().zip(&self.0) {
+            let Some(mut fire) = world.get_mut::<TurretSectionBarrelFireState>(muzzle) else {
+                panic!("FrozenTurretMuzzles::thaw: muzzle {muzzle:?} carries no timer");
+            };
+            fire.reset();
+            if elapsed >= fire.duration() {
+                fire.finish();
+            } else {
+                fire.set_elapsed(elapsed);
+            }
+        }
+    }
+}
+
 /// Push live edits of a turret's [`TurretSectionConfigHelper`] onto everything
 /// that snapshots it when the turret is built, so retuning takes effect
 /// immediately (the turret range example's sliders, or the editor): the child

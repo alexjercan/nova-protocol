@@ -36,9 +36,9 @@ use super::{
     skin_decor::{frozen_decor_body, DecorColliderSize, ShipDecorMarker},
     skin_style::{DecorTintType, ShipStyle},
     torpedo_section::{TorpedoSectionSpawnerEntity, TorpedoSectionSpawnerFireState},
-    turret_section::prelude::{FrozenTurretHinges, TurretStow},
+    turret_section::prelude::{FrozenTurretHinges, FrozenTurretMuzzles, TurretStow},
 };
-use crate::input::ai::prelude::AIRailgun;
+use crate::input::{ai::prelude::AIRailgun, point_defense::prelude::PointDefenseMount};
 
 /// `FrozenSection`, `freeze_section`, `thaw_section`, and the shed-fixture
 /// transient pair.
@@ -95,6 +95,10 @@ pub struct FrozenSection {
     bay_cooldown: Option<Cooldown>,
     animations: FrozenSectionAnimations,
     hinges: FrozenTurretHinges,
+    /// A turret's muzzle fire cooldowns.
+    muzzles: FrozenTurretMuzzles,
+    /// A player turret's point-defence ownership and its release grace.
+    point_defense: Option<PointDefenseMount>,
     fixtures: Vec<FrozenFixture>,
 }
 
@@ -205,7 +209,8 @@ fn freeze_fixtures(world: &World, parent: Entity) -> Result<Vec<FrozenFixture>, 
 /// [`SectionInactiveMarker`] flag, its ammo/reload (or the suspended
 /// magazine the unlimited-ammo cheat parked), any queued intake ejections,
 /// its turret stow phase, its railgun charge, every animation track's
-/// progress and target, its turret hinge angles, and every fixture still
+/// progress and target, its turret hinge angles, its muzzle fire cooldowns,
+/// a player turret's point-defence ownership, and every fixture still
 /// bolted to it.
 ///
 /// Not captured because each re-derives within one frame of a fresh spawn,
@@ -264,6 +269,8 @@ pub fn freeze_section(world: &World, section: Entity) -> Result<FrozenSection, U
             .map(|fire| fire.0),
         animations: animations.freeze(),
         hinges: FrozenTurretHinges::freeze(world, section),
+        muzzles: FrozenTurretMuzzles::freeze(world, section),
+        point_defense: world.get::<PointDefenseMount>(section).copied(),
         fixtures: freeze_fixtures(world, section)?,
     })
 }
@@ -302,11 +309,13 @@ fn spawn_frozen_fixture(parent: &mut ChildSpawnerCommands, frozen: FrozenFixture
 ///
 /// The animation tracks and turret hinges land where they froze, so the
 /// restored [`TurretStow`] phase, [`RailgunCharge`] and ejection queue read
-/// cue progress that matches them. A kind whose own driving state is not
-/// frozen re-steers from that pose: the mining emitter re-arms stowed, and a
-/// bay door follows its live trigger. Both restore in a queued command, which
-/// runs after the spawner's own commands and the observers they fire have
-/// built the tracks and the joint tree.
+/// cue progress that matches them. Each muzzle's fire cooldown has run the
+/// time it had, so a thawed turret fires on the cadence it froze on. A kind
+/// whose own driving state is not frozen re-steers from that pose: the
+/// mining emitter re-arms stowed, and a bay door follows its live trigger.
+/// They restore in a queued command, which runs after the spawner's own
+/// commands and the observers they fire have built the tracks and the joint
+/// tree.
 ///
 /// Ammo, reload, the suspended magazine and the ejection queue are each
 /// removed when the frozen record held none, so a cheat or a queue the fresh
@@ -345,8 +354,12 @@ pub fn thaw_section(section: &mut EntityCommands, frozen: FrozenSection) {
     if let Some(pacing) = frozen.ai_railgun {
         section.insert(pacing);
     }
+    if let Some(mount) = frozen.point_defense {
+        section.insert(mount);
+    }
     let animations = frozen.animations;
     let hinges = frozen.hinges;
+    let muzzles = frozen.muzzles;
     let bay_cooldown = frozen.bay_cooldown;
     section.queue(move |mut entity: EntityWorldMut| {
         let Some(mut thawed) = entity.get_mut::<SectionAnimations>() else {
@@ -363,6 +376,7 @@ pub fn thaw_section(section: &mut EntityCommands, frozen: FrozenSection) {
         });
         entity.world_scope(|world| {
             hinges.thaw(world, id);
+            muzzles.thaw(world, id);
             if let Some((spawner, cooldown)) = spawner {
                 world
                     .entity_mut(spawner)

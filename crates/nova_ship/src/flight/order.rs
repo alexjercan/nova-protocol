@@ -341,7 +341,8 @@ pub struct ScriptedAlignSettled;
 /// installed it would silently retune every later GOTO the hull flies.
 /// `None` records "there was no override" - the same shape, and the same
 /// reason, as [`SuspendedSectionAmmo`](crate::prelude::SuspendedSectionAmmo).
-#[derive(Component, Clone, Copy, Debug, Reflect)]
+#[derive(Component, Clone, Copy, Debug, PartialEq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[reflect(Component)]
 pub struct SuspendedArrivalStandoff(pub Option<f32>);
 

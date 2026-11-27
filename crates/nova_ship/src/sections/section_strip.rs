@@ -40,8 +40,9 @@ pub mod prelude {
 /// A whole-hull strip in progress, on the root of the ship that strips.
 ///
 /// Inserted by the Inventory pane when a strip is planned and removed when the
-/// hull is gone or the strip stops. Not saved: a save mid-strip loses the
-/// running section's timer, and every section already taken stays taken.
+/// hull is gone or the strip stops. The player's saved controls keep it with
+/// the dock it runs on, so a Load resumes the running section's timer and
+/// the totals the closing note sums.
 #[derive(Component, Clone, Debug, PartialEq, Reflect)]
 #[reflect(Component)]
 pub struct HullStripJob {

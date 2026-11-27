@@ -43,6 +43,7 @@ mod autopilot;
 mod capability;
 mod dock_corridor;
 mod dock_forecast;
+mod frozen_order;
 mod guidance;
 mod manual;
 mod mine;
@@ -66,6 +67,7 @@ pub(crate) use self::guidance::hull_turn_rate;
 pub use self::{
     authority::prelude::FlightAuthority,
     dock_corridor::DockCorridors,
+    frozen_order::FrozenMoveOrder,
     guidance::orbit_radius_band,
     mine::{ShipMining, ShipMiningPhaseType},
     navigation::prelude::{plan_leg, DetourPolicy, LegPlan},
@@ -119,13 +121,14 @@ pub mod prelude {
         resume_ship_order, retire_ship_order_execution, AIOrderInterrupted, Autopilot,
         AutopilotAction, AutopilotPhase, BodyRadius, DetourPolicy, DockCorridors, DockPlan,
         FlightArrivalStandoff, FlightAuthority, FlightAvoidMargin, FlightCruiseCap, FlightIntent,
-        FlightPrediction, FlightPredictionEndType, FlightSettings, LegPlan, MainDriveCommanded,
-        ManeuverTelemetry, MatchRefusal, MatchRefusalType, NeutralizedBrakeType, NovaFlightPlugin,
-        NovaFlightSystems, OrbitPlan, PlayerAutopilotCompleted, RcsActive, RcsBudget, RcsIntent,
-        RcsPuffMarker, RcsPuffPlugin, ScriptedAlign, ScriptedAlignSettled, ShipHelmOrder,
-        ShipMining, ShipMiningPhaseType, ShipOrderDirective, ShipOrderEngaged,
-        ShipOrderHelmAuthority, ShipOrderOutcome, ShipOrderReport, ShipOrderReported,
-        ShipOrderReports, StationPost, SuspendedArrivalStandoff, WellTargetType,
+        FlightPrediction, FlightPredictionEndType, FlightSettings, FrozenMoveOrder, LegPlan,
+        MainDriveCommanded, ManeuverTelemetry, MatchRefusal, MatchRefusalType,
+        NeutralizedBrakeType, NovaFlightPlugin, NovaFlightSystems, OrbitPlan,
+        PlayerAutopilotCompleted, RcsActive, RcsBudget, RcsIntent, RcsPuffMarker, RcsPuffPlugin,
+        ScriptedAlign, ScriptedAlignSettled, ShipHelmOrder, ShipMining, ShipMiningPhaseType,
+        ShipOrderDirective, ShipOrderEngaged, ShipOrderHelmAuthority, ShipOrderOutcome,
+        ShipOrderReport, ShipOrderReported, ShipOrderReports, StationPost,
+        SuspendedArrivalStandoff, WellTargetType,
     };
 }
 

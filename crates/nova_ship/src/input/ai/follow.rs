@@ -137,8 +137,11 @@ pub struct AIFollow {
     pub side: Vec3,
 }
 
-/// What a follower keeps of its leader between frames.
+/// What a follower keeps of its leader between frames. The AI freeze keeps
+/// it (`FrozenAI`), so a thawed or loaded follower flies on as it did.
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub(super) struct FollowFeed {
     /// The leader speed (world units per second) the follower flies on: the
     /// leader's speed with its gains seen through a lag of
@@ -497,6 +500,52 @@ mod tests {
                 .abs_diff_eq(leader + Vec3::new(0.0, 0.0, arms + far), 1e-4),
             "a far follower closes to the far gap on its own bearing"
         );
+    }
+}
+
+#[cfg(all(test, feature = "serde"))]
+mod save_tests {
+    use nova_events::prelude::EntityId;
+
+    use super::*;
+
+    /// A follower saved while it flies formation loads with the lagged
+    /// leader speed, the leader motion it held and for how long, and its
+    /// undock latch: a Load must not drop a follower that undocked from its
+    /// leader back into holding still for the dock. Through the AI save RON,
+    /// and a second save equals the first.
+    #[test]
+    fn a_follower_loaded_from_a_save_keeps_its_formation_feed() {
+        let mut world = crate::input::ai::ai_test_world();
+        let ship = world
+            .spawn((AISpaceshipMarker, EntityId("follower".to_string())))
+            .id();
+        let feed = FollowFeed {
+            speed: 3.5,
+            leader_velocity: Vec3::new(0.0, 0.0, -3.0),
+            held_for: 1.25,
+            undocked: true,
+        };
+        world.entity_mut(ship).insert(feed);
+
+        let saved = ron::to_string(&freeze_ai(&world, ship).expect("an AI ship freezes")).unwrap();
+        world.entity_mut(ship).despawn();
+        let loaded = world
+            .spawn((AISpaceshipMarker, EntityId("follower".to_string())))
+            .id();
+        thaw_ai(
+            &mut world.commands().entity(loaded),
+            ron::from_str(&saved).unwrap(),
+        );
+        world.flush();
+
+        assert_eq!(
+            world.get::<FollowFeed>(loaded),
+            Some(&feed),
+            "the follower loads with its feed"
+        );
+        let resaved = ron::to_string(&freeze_ai(&world, loaded).unwrap()).unwrap();
+        assert_eq!(resaved, saved, "a second save equals the first");
     }
 }
 

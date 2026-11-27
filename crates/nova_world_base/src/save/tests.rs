@@ -76,7 +76,7 @@ use crate::{
 };
 
 /// The controls of a ship flown by hand: no order, no lock, a full RCS
-/// magazine, no dock.
+/// magazine, no dock, no strip.
 fn free_flight() -> SavedControls {
     SavedControls {
         autopilot: None,
@@ -89,6 +89,7 @@ fn free_flight() -> SavedControls {
             pinned_seconds: None,
         },
         dock: None,
+        strip: None,
     }
 }
 
@@ -1638,6 +1639,117 @@ fn a_load_restores_the_player_s_dock_and_refuses_one_whose_port_is_taken() {
         .is_none());
 }
 
+/// The player's saved hull strip, as the save under `root` writes it.
+fn saved_strip(root: &Path, digest: u64) -> String {
+    let (_, _lock, _, state) = open_world(
+        root,
+        "session",
+        &catalog(digest),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+    )
+    .unwrap();
+    ron::to_string(&state.player.controls.strip).unwrap()
+}
+
+/// A hull strip saved mid-section loads on the restored dock at the same
+/// section and timer, with the totals its closing note sums: a Load must
+/// not restart the running section or forget what the strip took. A second
+/// save equals the first.
+#[test]
+fn a_hull_strip_saved_mid_section_loads_at_the_same_section_and_timer() {
+    use nova_gameplay::prelude::LootTake;
+    use nova_ship::prelude::{HullStripJob, HullStripStep};
+
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    world.init_resource::<JointGraph>();
+    let player_port = spawn_port(&mut world, player, "player_port");
+    let (tender, tender_port) = spawn_tender(&mut world);
+    let hull = spawn_port(&mut world, tender, "tender_hull");
+    let frame_at = JointFrame {
+        anchor: JointAnchor::Local(Vec3::ZERO),
+        basis: JointBasis::Local(Quat::IDENTITY),
+    };
+    let dock = |player, player_port, tender, tender_port| DockingConnection {
+        first_ship: tender,
+        first_section: tender_port,
+        second_ship: player,
+        second_section: player_port,
+        helm: DockedHelmType::Held(player),
+        measurement_fault: false,
+    };
+    restore_docking_connection(
+        &mut world,
+        dock(player, player_port, tender, tender_port),
+        [frame_at, frame_at],
+    );
+    let iron = ItemDesignId::from(ItemRoleType::IronOre);
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let job = |partner, section| HullStripJob {
+        partner,
+        step: Some(HullStripStep {
+            section,
+            section_id: "tender_hull".to_string(),
+            code: "DCK-2".to_string(),
+            elapsed_secs: 3.5,
+            duration_secs: 10.0,
+        }),
+        done_secs: 12.0,
+        total_secs: 40.0,
+        paused: None,
+        taken: 2,
+        looted: LootTake {
+            taken: [(iron.clone(), 3)].into(),
+            taken_cr: 25,
+            ..LootTake::default()
+        },
+        yielded: [(plate.clone(), 4)].into(),
+    };
+    world.entity_mut(player).insert(job(tender, hull));
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let saved = saved_strip(root.path(), digest);
+
+    let mut world = load(root.path(), digest);
+    world.init_resource::<JointGraph>();
+    let player = loaded_player(&mut world);
+    // The thaw's sections and the window's tender, by hand: the fixture
+    // spawns neither.
+    spawn_port(&mut world, player, "player_port");
+    let (tender, _) = spawn_tender(&mut world);
+    let hull = spawn_port(&mut world, tender, "tender_hull");
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+
+    assert!(
+        world.get::<DockedShip>(player).is_some(),
+        "the strip's dock loads"
+    );
+    assert_eq!(
+        world.get::<HullStripJob>(player),
+        Some(&job(tender, hull)),
+        "the strip loads on the same section with the same timer and totals"
+    );
+    // The save's own controls freeze, on the loaded world: the rig's
+    // by-hand tender cannot go through a whole second save.
+    let resaved =
+        super::controls::freeze_controls(&world, player, &std::collections::HashMap::new())
+            .expect("the loaded strip freezes");
+    assert_eq!(
+        ron::to_string(&resaved.strip).unwrap(),
+        saved,
+        "a second save equals the first"
+    );
+}
+
 /// A craft queue survives a save and Load as it was saved: a station step
 /// saved docked thaws before its dock is rebuilt, waits over those frames,
 /// then finishes its batch at the station from its saved clock and held
@@ -2562,6 +2674,8 @@ fn a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refuse
             bodies: vec![caller.clone()],
             started_at: 150.0,
         }),
+        retry_seconds: 2.5,
+        look_seconds: 0.75,
     };
     // A held body: the record binds the id, not the hull's state.
     let ledger = |ids: &[&GeneratedBodyId]| -> FrozenSectors {
@@ -2664,7 +2778,8 @@ fn a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refuse
     let quiet = saved(4, &[], &Encounters::default());
     write_world(&folder, &header("Session", 4), &quiet).unwrap();
     let text = std::fs::read_to_string(root.path().join("session/state.4.ron")).unwrap();
-    let record = "encounters:(fired:0,travel_seconds:0.0,offer:None,live:None)";
+    let record = "encounters:(fired:0,travel_seconds:0.0,offer:None,live:None,retry_seconds:0.0,\
+                  look_seconds:0.0)";
     assert_eq!(
         text.matches(record).count(),
         1,

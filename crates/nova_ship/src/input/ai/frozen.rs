@@ -21,6 +21,7 @@ use nova_gameplay::prelude::{ClockFreeze, FreezeOwner, RetaliationTarget, Spaces
 
 use super::{
     behavior::{AIBehaviorState, AILeash, AIPatrolRoute},
+    follow::FollowFeed,
     threat::{
         ship_id, AIEvade, AIProvocation, AIThreat, FrozenLastAttacker, FrozenProvocationTally,
         LastAttacker, ThawedLastAttacker,
@@ -34,6 +35,12 @@ use super::{
 /// [`AITarget`](super::AITarget) and [`AIPointDefenseTarget`](super::AIPointDefenseTarget)
 /// are deliberately absent: both are recomputed every frame from sensor
 /// contacts, so a thawed ship re-acquires them on its own within one frame.
+///
+/// A follower keeps what it saw of its leader ([`FollowFeed`]): the lagged
+/// leader speed, how long the leader has held its motion, and whether it
+/// undocked under the leader's lock. A thaw that dropped it would seed the
+/// speed from the follower's own, restart the trim settle and hold still
+/// for a dock the follower already left.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -44,6 +51,7 @@ pub struct FrozenAI {
     threat: AIThreat,
     evade: AIEvade,
     leash: Option<AILeash>,
+    follow_feed: Option<FollowFeed>,
     refs: FrozenAIRefs,
 }
 
@@ -127,6 +135,7 @@ pub fn freeze_ai(world: &World, ship: Entity) -> Option<FrozenAI> {
             .expect("freeze_ai: AISpaceshipMarker without its required AIEvade")
             .clone(),
         leash: world.get::<AILeash>(ship).cloned(),
+        follow_feed: world.get::<FollowFeed>(ship).copied(),
         refs,
     })
 }
@@ -147,6 +156,9 @@ pub fn thaw_ai(ship: &mut EntityCommands, frozen: FrozenAI) {
     }
     if let Some(leash) = frozen.leash {
         ship.insert(leash);
+    }
+    if let Some(feed) = frozen.follow_feed {
+        ship.insert(feed);
     }
     if !frozen.refs.is_empty() {
         ship.insert(ThawedAIRefs(frozen.refs));

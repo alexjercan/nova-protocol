@@ -1969,8 +1969,8 @@ pub struct SupplyRefused {
 /// An undone escort's leg: the mark its hauler flies to and whether the
 /// hauler left. The hauler waits off its poster until the player stands
 /// undocked from the poster and within 1 km of the hauler, then flies to the
-/// mark; the open world crate gives the hauler its order again from this
-/// record after a thaw or a Load, which keep no helm order.
+/// mark; a thaw or a Load keeps the hauler's order, and the open world
+/// crate orders a hauler that carries none from this record.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]

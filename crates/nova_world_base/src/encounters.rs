@@ -364,7 +364,6 @@ pub(crate) fn drive_encounters(
     field: EncounterField,
     mut comms: Option<ResMut<NovaEventWorld>>,
     mut asked: MessageReader<EncounterFireCommand>,
-    mut retry: Local<f32>,
 ) {
     let asked: Vec<EncounterFireCommand> = asked.read().cloned().collect();
     let Some(from) = player.position() else {
@@ -691,16 +690,18 @@ pub(crate) fn drive_encounters(
             );
         }
         TravelStepType::Due(design) => {
-            *retry -= time.delta_secs();
-            if *retry > 0.0 {
+            // Through the bypass, as the travel count: the wait wakes no
+            // reader of the record.
+            let waiting = record.bypass_change_detection();
+            waiting.retry_seconds = (waiting.retry_seconds - time.delta_secs()).max(0.0);
+            if waiting.retry_seconds > 0.0 {
                 return;
             }
             match stage(record.fired, design) {
-                Ok((live, offer)) => {
-                    record.fire(live, offer);
-                    *retry = 0.0;
+                Ok((live, offer)) => record.fire(live, offer),
+                Err(StageRefusalType::NoPlace) => {
+                    record.bypass_change_detection().retry_seconds = ENCOUNTER_RETRY_SECONDS;
                 }
-                Err(StageRefusalType::NoPlace) => *retry = ENCOUNTER_RETRY_SECONDS,
                 Err(StageRefusalType::Unstaffed) => {
                     info!(
                         "nova_world_base: encounter number {before} is spent: its place cannot \
@@ -708,7 +709,6 @@ pub(crate) fn drive_encounters(
                         design.id
                     );
                     record.consume_draw();
-                    *retry = 0.0;
                 }
             }
         }
@@ -1128,7 +1128,6 @@ pub(crate) fn end_encounters(
         ),
         With<PlayerSpaceshipMarker>,
     >,
-    mut look_in: Local<f32>,
 ) {
     let Some(live) = record.live.clone() else {
         return;
@@ -1169,8 +1168,10 @@ pub(crate) fn end_encounters(
             }
         }
     }
-    *look_in -= time.delta_secs();
-    let look = *look_in <= 0.0;
+    // Through the bypass: the countdown wakes no reader of the record.
+    let waiting = record.bypass_change_detection();
+    waiting.look_seconds = (waiting.look_seconds - time.delta_secs()).max(0.0);
+    let look = waiting.look_seconds <= 0.0;
     let mut looked = false;
     let mut states = Vec::with_capacity(live.bodies.len());
     for body in &live.bodies {
@@ -1191,7 +1192,7 @@ pub(crate) fn end_encounters(
         states.push(state);
     }
     if looked {
-        *look_in = LEDGER_LOOK_SECONDS;
+        record.bypass_change_detection().look_seconds = LEDGER_LOOK_SECONDS;
     }
     let lost: Vec<GeneratedBodyId> = live
         .bodies
@@ -1422,6 +1423,8 @@ mod tests {
                 expires_at: HAIL_OFFER_SECONDS,
             }),
             live: Some(live(design, vec![caller])),
+            retry_seconds: 0.0,
+            look_seconds: 0.0,
         };
         (record, job)
     }
@@ -2289,5 +2292,176 @@ mod tests {
             GlobalTransform::from_translation(Meters3::new(5_100.0, 0.0, 0.0).to_engine());
         app.update();
         assert!(record(&app).live.is_none());
+    }
+
+    /// `record` through the world save's encoding and back.
+    fn through_the_save(record: &Encounters) -> Encounters {
+        ron::from_str(&ron::to_string(record).unwrap()).unwrap()
+    }
+
+    /// A ledger that holds every body of `ids` frozen in a cell no window
+    /// holds: the rig has no window, so none is about to thaw.
+    fn frozen_away(ids: &[&GeneratedBodyId]) -> FrozenSectors {
+        let transform = ron::to_string(&Transform::IDENTITY).unwrap();
+        let entries: Vec<String> = ids
+            .iter()
+            .map(|id| {
+                let body = nova_world::prelude::FrozenBodyType::PendingShip { id: id.to_string() };
+                format!(
+                    "(id: Some({}), name: None, transform: {transform}, visibility: None, \
+                     motion: None, body: {}, frozen_at: 0.0)",
+                    ron::to_string(&id.to_string()).unwrap(),
+                    ron::to_string(&body).unwrap()
+                )
+            })
+            .collect();
+        ron::from_str(&format!(
+            "{{{}: Visited([{}])}}",
+            ron::to_string(&SectorCoord::new(9, 0, 0)).unwrap(),
+            entries.join(", ")
+        ))
+        .unwrap()
+    }
+
+    fn step(app: &mut App, seconds: f32) {
+        app.world_mut()
+            .resource_mut::<Time<Virtual>>()
+            .advance_by(std::time::Duration::from_secs_f32(seconds));
+        app.update();
+    }
+
+    /// An ambush saved between two ledger looks loads with the same wait
+    /// to the next look: a Load must not end it before the session it came
+    /// from would. Both raiders froze in a cell that left the window; the
+    /// look that sees it ends the ambush on the same frame in both.
+    #[test]
+    fn an_ambush_loaded_between_two_ledger_looks_ends_on_the_same_frame() {
+        let raiders = vec![body("raider", 0), body("raider", 1)];
+        let ambush = Encounters {
+            fired: 1,
+            live: Some(live("test/ambush", raiders.clone())),
+            ..Encounters::default()
+        };
+        let (mut session, _) = app(ambush);
+        session.insert_resource(frozen_away(&[&raiders[1]]));
+        let near = stand(&mut session, &raiders[0], Meters3::new(8_000.0, 0.0, 0.0));
+        step(&mut session, 0.25);
+        assert!(record(&session).live.is_some(), "a raider stands in reach");
+
+        // The player flew off: the near raider's cell froze too.
+        session.world_mut().entity_mut(near).despawn();
+        session.insert_resource(frozen_away(&[&raiders[0], &raiders[1]]));
+        step(&mut session, 0.25);
+        assert!(record(&session).live.is_some(), "the next look is not due");
+
+        session
+            .world_mut()
+            .run_system_cached(drop_lost_bodies)
+            .expect("the record and the jobs are resources");
+        let saved = record(&session).clone();
+        let (mut loaded, _) = app(through_the_save(&saved));
+        loaded.insert_resource(frozen_away(&[&raiders[0], &raiders[1]]));
+
+        for frame in 0..3 {
+            step(&mut session, 0.25);
+            step(&mut loaded, 0.25);
+            assert_eq!(
+                record(&loaded),
+                record(&session),
+                "frame {frame} after the Load runs as the session would"
+            );
+        }
+        assert!(
+            record(&loaded).live.is_none(),
+            "the due look ends the ambush"
+        );
+        assert_eq!(
+            ron::to_string(&through_the_save(record(&loaded))).unwrap(),
+            ron::to_string(record(&session)).unwrap(),
+            "a second save equals the first"
+        );
+    }
+
+    /// A due encounter saved while it waits for a place loads with the same
+    /// wait: a Load must not stage it seconds early. The record goes through
+    /// the save encoding into a fresh world, and both fire on the same frame.
+    #[test]
+    fn a_due_encounter_loaded_while_it_waits_for_a_place_fires_on_the_same_frame() {
+        use avian3d::prelude::LinearVelocity;
+        use bevy::ecs::system::RunSystemOnce;
+
+        let designs = catalog();
+        let fired = (0..64)
+            .find(|fired| {
+                [false, true].into_iter().all(|armed| {
+                    plan_encounter_draw(SEED, *fired, &designs, armed)
+                        .design
+                        .is_some_and(|design| design.id == "test/find".into())
+                })
+            })
+            .expect("the catalog draws a find within 64 draws");
+        let world_with = |record: Encounters, roots: bool| {
+            let mut world = World::new();
+            let player = crate::test_support::arm_save_fixture(&mut world);
+            world.insert_resource(catalog());
+            world.init_resource::<Messages<EncounterFireCommand>>();
+            // 100 m/s, above the travel floor.
+            world
+                .entity_mut(player)
+                .insert(LinearVelocity(Vec3::new(0.0, 0.0, -10.0)));
+            *world.resource_mut::<Encounters>() = record;
+            if roots {
+                for coord in desired_sectors(SectorCoord::ORIGIN, crate::OPEN_WORLD_ACTIVE_RADIUS) {
+                    world.spawn(SectorRoot(coord));
+                }
+            }
+            world
+        };
+        let drive = |world: &mut World, seconds: f32| {
+            world
+                .resource_mut::<Time<Virtual>>()
+                .advance_by(std::time::Duration::from_secs_f32(seconds));
+            world
+                .run_system_once(drive_encounters)
+                .expect("the fixture holds what the director reads");
+        };
+        let due = Encounters {
+            fired,
+            travel_seconds: 1.0e9,
+            ..Encounters::default()
+        };
+        // No live cell: no place, and the director waits to look again.
+        let mut session = world_with(due, false);
+        drive(&mut session, 0.0);
+        let waiting = session.resource::<Encounters>().clone();
+        assert!(waiting.live.is_none() && waiting.retry_seconds > 1.0);
+        for coord in desired_sectors(SectorCoord::ORIGIN, crate::OPEN_WORLD_ACTIVE_RADIUS) {
+            session.spawn(SectorRoot(coord));
+        }
+        drive(&mut session, 1.0);
+        let saved = session.resource::<Encounters>().clone();
+        assert!(saved.live.is_none(), "the wait is not over");
+
+        let mut loaded = world_with(through_the_save(&saved), true);
+        let mut fired_at = [None, None];
+        for frame in 0..8 {
+            drive(&mut session, 1.0);
+            drive(&mut loaded, 1.0);
+            for (at, world) in fired_at.iter_mut().zip([&session, &loaded]) {
+                if at.is_none() && world.resource::<Encounters>().live.is_some() {
+                    *at = Some(frame);
+                }
+            }
+        }
+        assert!(fired_at[0].is_some(), "the session stages the encounter");
+        assert_eq!(
+            fired_at[1], fired_at[0],
+            "the Load stages it on the same frame"
+        );
+        assert_eq!(
+            ron::to_string(&through_the_save(loaded.resource::<Encounters>())).unwrap(),
+            ron::to_string(session.resource::<Encounters>()).unwrap(),
+            "a second save equals the first"
+        );
     }
 }

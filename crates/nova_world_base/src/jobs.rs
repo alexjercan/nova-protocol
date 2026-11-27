@@ -38,9 +38,10 @@
 //! cell body. The hauler waits off the poster until the player stands
 //! undocked from it and within [`ESCORT_RENDEZVOUS`] of the hauler, then
 //! flies its leg at [`HAULER_CRUISE`] so the escort can hold formation; the
-//! leg is kept in the jobs, so a thaw or a Load, which keep no helm order,
-//! gives the hauler its order and its cruise cap again, and every raider
-//! its hauler as [`AIPrey`] again, which no save keeps either
+//! leg is kept in the jobs, and a thaw or a Load keeps the hauler's Move
+//! order and its cruise cap
+//! ([`FrozenMoveOrder`](nova_ship::prelude::FrozenMoveOrder)); every raider
+//! gets its hauler as [`AIPrey`] again, which no save keeps
 //! ([`fly_escort_legs`]). Each located kind is marked done by one observer
 //! over one existing `nova_events` kind: a recovery on `onundocked`
 //! ([`recover_on_undock`]), an escort on `onshipordercomplete`
@@ -1402,9 +1403,10 @@ fn leg_order_key(hauler: &GeneratedBodyId) -> String {
 /// [`ESCORT_RENDEZVOUS`] of the standing hauler, and give a standing hauler
 /// whose leg started and that carries no helm order a Move to its mark
 /// under a [`FlightCruiseCap`] of [`HAULER_CRUISE`]. A hauler carries no
-/// order when the leg just started, and after a thaw or a Load, which keep
-/// no helm order; a completed or failed order stays on the hauler, so a leg
-/// is ordered once per spawn. A hauler that is frozen or pending does not
+/// order when the leg just started; a thaw or a Load keeps the order with
+/// its leg and cap ([`FrozenMoveOrder`](nova_ship::prelude::FrozenMoveOrder)),
+/// and a completed or failed order stays on the hauler, so a leg is ordered
+/// once. A hauler that is frozen or pending does not
 /// stand, so its leg is not due. Every standing raider of a held escort is
 /// set on its standing hauler as [`AIPrey`] when it names it no longer: a
 /// thawed or loaded raider names none, and a thawed hauler is a new entity.

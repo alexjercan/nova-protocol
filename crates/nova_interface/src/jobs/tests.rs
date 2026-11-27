@@ -1030,6 +1030,8 @@ fn pane_hail(kind: HailJobType) -> (Encounters, Job) {
             bodies: vec![caller],
             started_at: 0.0,
         }),
+        retry_seconds: 0.0,
+        look_seconds: 0.0,
     };
     (record, job)
 }

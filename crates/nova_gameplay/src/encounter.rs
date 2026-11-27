@@ -344,12 +344,19 @@ pub struct Encounters {
     pub offer: Option<EncounterOffer>,
     /// The encounter in the world, if one is live.
     pub live: Option<EncounterLive>,
+    /// The virtual seconds a due encounter with no place still waits before
+    /// the director looks for a place again; zero looks at once.
+    pub retry_seconds: f32,
+    /// The virtual seconds before the director next reads the frozen ledger
+    /// for a body of the live encounter that does not stand; zero reads it at
+    /// once.
+    pub look_seconds: f32,
 }
 
 impl Encounters {
     /// Refuse a record a Load could not have built, against the loaded
-    /// `designs` and the clock at `clock_seconds`: travel seconds that are
-    /// not finite or are negative; a live record under a design the catalog
+    /// `designs` and the clock at `clock_seconds`: travel, retry or look
+    /// seconds that are not finite or are negative; a live record under a design the catalog
     /// lacks, with no name, with no body, with a body listed twice or with a stamp that is
     /// not finite, is negative or stands ahead of the clock; an offer with
     /// no live record, with an end that is not finite or is negative, whose
@@ -362,6 +369,13 @@ impl Encounters {
                 "the encounters count {} s of travel, which is not a finite time from 0 up",
                 self.travel_seconds
             ));
+        }
+        for (seconds, what) in [(self.retry_seconds, "retry"), (self.look_seconds, "look")] {
+            if !seconds.is_finite() || seconds < 0.0 {
+                return Err(format!(
+                    "the encounters {what} in {seconds} s, which is not a finite time from 0 up"
+                ));
+            }
         }
         let live = match &self.live {
             Some(live) => {
@@ -710,6 +724,8 @@ mod tests {
                 bodies: vec![caller],
                 started_at: 1_000.0,
             }),
+            retry_seconds: 0.0,
+            look_seconds: 0.0,
         };
         (designs, record)
     }
