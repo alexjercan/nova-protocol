@@ -358,3 +358,104 @@ fn a_section_shot_off_a_moving_ship_drops_canisters_that_keep_its_speed() {
         );
     }
 }
+
+/// A four-section enemy AI ship holding 25 ore and 300 PDC rounds, its
+/// envelope 2 units, neutralized. `port` makes its last section a live
+/// docking port. Returns the app, the root and the sections.
+fn neutralized_raider(side: Allegiance, port: bool) -> (App, Entity, Vec<Entity>) {
+    let mut app = wreck_app();
+    let hold = [
+        (ItemDesignId::from(ItemRoleType::IronOre), 25),
+        (ItemDesignId::from(ItemRoleType::PdcRound), 300),
+    ];
+    let (_, root, sections) = spawn_ship(&mut app, 4, &hold);
+    if port {
+        app.world_mut()
+            .entity_mut(sections[3])
+            .insert(DockingSectionMarker);
+    }
+    app.world_mut()
+        .entity_mut(root)
+        .insert((AISpaceshipMarker, side, HullEnvelopeRadius(2.0)));
+    app.update();
+    app.world_mut().entity_mut(root).insert(NeutralizedMarker);
+    (app, root, sections)
+}
+
+/// A beaten enemy with no port to dock at gives up its hold: the whole hold
+/// leaves in one drop off the hull's top, one unit past its envelope, and
+/// the hull keeps every section for the player to shoot off. The empty hold
+/// is the latch, so later frames drop nothing more.
+#[test]
+fn a_neutralized_ship_with_no_dock_section_jettisons_its_cargo_once() {
+    let (mut app, root, sections) = neutralized_raider(Allegiance::Enemy, false);
+    for _ in 0..10 {
+        app.update();
+    }
+
+    let hold = app.world().get::<ShipInventory>(root).expect("a hold");
+    assert!(hold.is_empty(), "the hold surrendered: {hold:?}");
+    let drops = &app.world().resource::<Drops>().0;
+    let [(drop, parent, at, canisters)] = &drops[..] else {
+        panic!("a surrender leaves one drop: {drops:?}");
+    };
+    assert_eq!(
+        *parent,
+        app.world().get::<ChildOf>(root).map(ChildOf::parent),
+        "the drop stays in the hull's sector"
+    );
+    // Sections at x 0..3 from the root at 102: the centre of mass is at 103.5.
+    assert!(at.distance(Vec3::new(103.5, 2.0, 0.0)) < 1e-3, "{at}");
+    let expected = vec![vec![
+        ("IronOre".to_string(), 25),
+        ("PdcRound".to_string(), 300),
+    ]];
+    assert_eq!(canisters, &expected);
+    let drop = *drop;
+    let born = drain(&mut app, drop);
+    let contents: Vec<Stacks> = born.iter().map(|(_, stacks, _)| stacks.clone()).collect();
+    assert_eq!(contents, expected, "nothing lost");
+
+    for _ in 0..60 {
+        app.update();
+    }
+    assert_eq!(app.world().resource::<Drops>().0.len(), 1, "no second drop");
+    for section in sections {
+        assert!(
+            app.world().get_entity(section).is_ok(),
+            "the sections stay on the hull"
+        );
+    }
+}
+
+/// A beaten enemy with a live port keeps its hold for the player to dock
+/// and take, until the port goes inactive. A beaten Neutral hull keeps its
+/// hold whatever it carries.
+#[test]
+fn a_neutralized_ship_keeps_its_hold_while_it_has_a_live_port_or_is_not_an_enemy() {
+    let (mut app, root, sections) = neutralized_raider(Allegiance::Enemy, true);
+    for _ in 0..10 {
+        app.update();
+    }
+    assert!(!app.world().get::<ShipInventory>(root).unwrap().is_empty());
+    assert!(app.world().resource::<Drops>().0.is_empty());
+
+    app.world_mut()
+        .entity_mut(sections[3])
+        .insert(SectionInactiveMarker);
+    for _ in 0..10 {
+        app.update();
+    }
+    assert!(
+        app.world().get::<ShipInventory>(root).unwrap().is_empty(),
+        "a dead port leaves no way in"
+    );
+    assert_eq!(app.world().resource::<Drops>().0.len(), 1);
+
+    let (mut app, root, _) = neutralized_raider(Allegiance::Neutral, false);
+    for _ in 0..10 {
+        app.update();
+    }
+    assert!(!app.world().get::<ShipInventory>(root).unwrap().is_empty());
+    assert!(app.world().resource::<Drops>().0.is_empty());
+}

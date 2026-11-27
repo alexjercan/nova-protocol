@@ -32,10 +32,18 @@
 //! not ram its own salvage. Each canister takes its id
 //! from `CargoCanisterIdAllocator` at birth, so a waiting drop and a born
 //! canister both freeze, thaw and save like mined ore.
+//!
+//! A beaten enemy surrenders its hold ([`surrender_hold`]): an Enemy AI ship
+//! with [`NeutralizedMarker`], no live docking port and anything in its hold
+//! moves every stack into one drop off its top, so a hull the player cannot
+//! dock with still gives up its cargo. Its sections stay on: the player shoots
+//! them off for their parts. Its credits stay aboard, as no canister carries
+//! credits. The emptied hold is the latch: the hold saves and loads with the
+//! ship and the drop saves like any other, so a Load never surrenders twice.
 
 use std::collections::{BTreeMap, HashMap};
 
-use avian3d::prelude::{AngularVelocity, LinearVelocity};
+use avian3d::prelude::{AngularVelocity, ComputedCenterOfMass, LinearVelocity};
 use bevy::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
@@ -134,25 +142,125 @@ fn drop_wreck_cargo(
         return;
     }
     let items = items.expect("drop_wreck_cargo: a destroyed body holds items but no GameItems");
-    let canisters = CargoCanister::pack(&items, &stacks);
-    let queue = MinedCanisterQueue::leaving(canisters, Vec3::ZERO, normal)
-        .expect("every stack above zero packs into a canister");
-    let pose = GlobalTransform::from(Transform::from_translation(frame.translation()));
-    let local = match owner.and_then(|owner| q_frames.get(owner).ok()) {
-        Some((owner_frame, ..)) => pose.reparented_to(owner_frame),
-        None => pose.compute_transform(),
-    };
     debug!(
         "drop_wreck_cargo: {entity:?} dropped {} item stacks at {}",
         stacks.len(),
         frame.translation()
     );
+    let owner = owner.and_then(|owner| {
+        q_frames
+            .get(owner)
+            .ok()
+            .map(|(owner_frame, ..)| (owner, *owner_frame))
+    });
+    spawn_cargo_drop(
+        &mut commands,
+        &items,
+        &stacks,
+        frame.translation(),
+        normal,
+        owner,
+        drift,
+    );
+}
+
+/// Spawn one drop of `stacks` at world point `at`, its canisters leaving
+/// along `normal`, under `owner` (the sector and its frame) when there is
+/// one, handing `drift` to every canister.
+fn spawn_cargo_drop(
+    commands: &mut Commands,
+    items: &GameItems,
+    stacks: &BTreeMap<ItemDesignId, u32>,
+    at: Vec3,
+    normal: Vec3,
+    owner: Option<(Entity, GlobalTransform)>,
+    drift: Option<MinedDropDrift>,
+) {
+    let canisters = CargoCanister::pack(items, stacks);
+    let queue = MinedCanisterQueue::leaving(canisters, Vec3::ZERO, normal)
+        .expect("every stack above zero packs into a canister");
+    let pose = GlobalTransform::from(Transform::from_translation(at));
     let mut drop = match owner {
-        Some(owner) => commands.spawn((ore_drop(queue), local, pose, ChildOf(owner))),
-        None => commands.spawn((ore_drop(queue), local, pose)),
+        Some((owner, owner_frame)) => commands.spawn((
+            ore_drop(queue),
+            pose.reparented_to(&owner_frame),
+            pose,
+            ChildOf(owner),
+        )),
+        None => commands.spawn((ore_drop(queue), pose.compute_transform(), pose)),
     };
     if let Some(drift) = drift {
         drop.insert(drift);
+    }
+}
+
+/// Move the whole hold of every neutralized Enemy AI ship with no live
+/// docking port into one drop. The drop stands on the hull's up axis, at its
+/// containment radius from its centre of mass, so the first canister is born
+/// one unit clear of every section, and the drop hands the hull's velocity at
+/// that point to every canister. A port that goes inactive or is shot off
+/// later surrenders the hold then.
+#[expect(
+    clippy::type_complexity,
+    reason = "the beaten hull's side, hold, pose, size, motion and sector"
+)]
+fn surrender_hold(
+    mut commands: Commands,
+    mut q_beaten: Query<
+        (
+            Entity,
+            &Allegiance,
+            &mut ShipInventory,
+            &GlobalTransform,
+            &ComputedCenterOfMass,
+            &HullEnvelopeRadius,
+            (&LinearVelocity, &AngularVelocity),
+            Option<&ChildOf>,
+        ),
+        (
+            With<AISpaceshipMarker>,
+            With<NeutralizedMarker>,
+            Without<StationMarker>,
+        ),
+    >,
+    q_ports: Query<&ChildOf, (With<DockingSectionMarker>, Without<SectionInactiveMarker>)>,
+    q_frames: Query<&GlobalTransform>,
+    items: Option<Res<GameItems>>,
+) {
+    for (root, side, mut hold, frame, centre_of_mass, envelope, (linear, angular), child_of) in
+        &mut q_beaten
+    {
+        if *side != Allegiance::Enemy
+            || hold.is_empty()
+            || q_ports.iter().any(|mount| mount.parent() == root)
+        {
+            continue;
+        }
+        let items = items
+            .as_deref()
+            .expect("surrender_hold: a beaten hull holds items but no GameItems");
+        let stacks: BTreeMap<ItemDesignId, u32> = hold
+            .stacks()
+            .map(|(item, count)| (item.clone(), count))
+            .collect();
+        for (item, count) in &stacks {
+            hold.remove(item, *count);
+        }
+        let centre = frame.transform_point(centre_of_mass.0);
+        let up = frame.rotation() * Vec3::Y;
+        let at = centre + up * envelope.0;
+        let drift = MinedDropDrift(rigid_body_point_velocity(linear.0, angular.0, centre, at));
+        let owner = child_of.and_then(|&ChildOf(owner)| {
+            q_frames
+                .get(owner)
+                .ok()
+                .map(|owner_frame| (owner, *owner_frame))
+        });
+        debug!(
+            "surrender_hold: {root:?} jettisoned {} item stacks at {at}",
+            stacks.len()
+        );
+        spawn_cargo_drop(&mut commands, items, &stacks, at, up, owner, Some(drift));
     }
 }
 
@@ -161,7 +269,8 @@ fn forget_vanished_salvage(mut salvage: ResMut<CollapseSalvage>, q_live: Query<(
     salvage.0.retain(|root, _| q_live.contains(*root));
 }
 
-/// Adds the cargo drops of destroyed ships and sections. The drops are
+/// Adds the cargo drops of destroyed ships and sections, and the hold a
+/// beaten enemy with no port surrenders. The drops are
 /// [`MinedOreDrop`](crate::mining::MinedOreDrop)s, which `MiningPlugin`'s
 /// ejector drains, so an app adds both, as `NovaScenarioPlugin` does.
 #[derive(Default, Clone, Debug)]
@@ -173,6 +282,7 @@ impl Plugin for WreckCargoPlugin {
 
         app.init_resource::<CollapseSalvage>();
         app.add_observer(drop_wreck_cargo);
+        app.add_systems(Update, surrender_hold);
         app.add_systems(Last, forget_vanished_salvage);
     }
 }

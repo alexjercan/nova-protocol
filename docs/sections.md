@@ -34,7 +34,10 @@ the root's drop, so a ship destroyed whole leaves one drop. `CargoCanister::pack
 of whole items, filled in item id order up to `CARGO_CANISTER_MAX_MASS_G`
 (1,000 kg); separate drops never share a canister. The drop is a
 `MinedOreDrop` that the mining ejector drains, so it freezes, thaws and saves
-like mined ore (`nova_scenario/src/wreck_cargo.rs`).
+like mined ore (`nova_scenario/src/wreck_cargo.rs`). An Enemy AI ship with
+`NeutralizedMarker`, no live docking port and a non-empty hold surrenders the
+whole hold in one such drop off its top (`surrender_hold`); its sections and
+credits stay aboard, and the emptied hold keeps a Load from dropping twice.
 
 ### Lost sections and the rebuild
 
