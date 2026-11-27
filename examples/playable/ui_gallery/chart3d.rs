@@ -1,5 +1,5 @@
-//! The gallery's 3D scenes: one reusable chart scene (the Chart page, the
-//! Load preview and the New Game seed preview), the spinning hull viewport
+//! The gallery's 3D scenes: one reusable chart scene (the Load preview and
+//! the New Game seed preview), the spinning hull viewport
 //! of the role step, and the menu backdrop of drifting rocks behind the New
 //! Game modal.
 //!
@@ -8,9 +8,9 @@
 //! Map and Ship panes do. Tiles are textured planes: one procedural texture
 //! per cell content, drawn once at startup and tinted by the theme at build
 //! time; a cell with several contents stacks one layer per content. Marks are
-//! the game's meshes (the 9 m station cube, the wreck tetrahedron, the 4 x 14
-//! job post, the 3.5 m player sphere) and their codes are UI labels projected
-//! through the camera every frame.
+//! the game's meshes (the 9 m station cube, the wreck tetrahedron, the 3.5 m
+//! player sphere) and their codes are UI labels projected through the camera
+//! every frame.
 //!
 //! The orbit is the game's viewer: right-drag turns at 0.0024 rad/px, the
 //! wheel zooms proportionally, WASD pans in the view frame, Q/E and R/F turn
@@ -32,13 +32,10 @@ use nova_protocol::nova_interface::prelude::stack_chart_labels;
 use nova_ui::{
     prelude::{TextFieldFocused, UiText},
     theme::{ActiveUiTheme, UiColorType},
-    widget::{ThemedBorder, ThemedFill, ThemedText},
+    widget::{ThemedFill, ThemedText},
 };
 
-use crate::{
-    data::{hash, Content, Hull, StationKind},
-    ChartState, Click, TILE_PREFIX,
-};
+use crate::data::{hash, Content, Hull, StationKind};
 
 /// Width of one cell in chart space, in map units, as the game's chart.
 pub const CELL: f32 = 60.0;
@@ -55,9 +52,8 @@ const PHI_MIN: f32 = 0.12;
 const TURN_RATE: f32 = 1.6;
 const DRAG_RADIANS_PER_PX: f32 = 0.0024;
 const ZOOM_PER_NOTCH: f32 = 0.12;
-/// The default 45 degree fov holds the whole grid at this multiple of its
-/// half span.
-const FRAMING_MARGIN: f32 = 2.42;
+/// A preview sits in a wide, short node; the default 45 degree fov holds the
+/// whole grid at this multiple of its half span.
 const PREVIEW_FRAMING_MARGIN: f32 = 1.7;
 const RADIUS_MIN: f32 = 40.0;
 /// The camera keeps the default 1000 unit far plane; the far corner must stay
@@ -68,7 +64,6 @@ const RADIUS_MAX: f32 = 680.0;
 /// kind draws on its own render layer so the cameras never see each other.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SceneKind {
-    Chart,
     LoadPreview,
     NewGamePreview,
     Backdrop,
@@ -78,11 +73,10 @@ pub enum SceneKind {
 impl SceneKind {
     fn index(self) -> usize {
         match self {
-            SceneKind::Chart => 0,
-            SceneKind::LoadPreview => 1,
-            SceneKind::NewGamePreview => 2,
-            SceneKind::Backdrop => 3,
-            SceneKind::Hull(i) => 4 + i,
+            SceneKind::LoadPreview => 0,
+            SceneKind::NewGamePreview => 1,
+            SceneKind::Backdrop => 2,
+            SceneKind::Hull(i) => 3 + i,
         }
     }
 
@@ -107,14 +101,9 @@ pub struct Orbit {
 }
 
 impl Orbit {
-    /// The default view of a `reach` grid. A preview sits in a wide, short
-    /// node, so it frames tighter than the chart.
-    fn framed(kind: SceneKind, reach: i32) -> Self {
-        let margin = if kind == SceneKind::Chart {
-            FRAMING_MARGIN
-        } else {
-            PREVIEW_FRAMING_MARGIN
-        };
+    /// The default view of a `reach` grid.
+    fn framed(reach: i32) -> Self {
+        let margin = PREVIEW_FRAMING_MARGIN;
         Self {
             theta: THETA_DEFAULT,
             phi: PHI_DEFAULT,
@@ -141,26 +130,22 @@ impl Orbit {
 }
 
 /// The remembered orbit of each scene kind. A page rebuild spawns a fresh
-/// camera that reads its orbit from here, so a tile click never resets the
-/// view.
+/// camera that reads its orbit from here, so a click elsewhere on the page
+/// never resets the view.
 #[derive(Resource, Default)]
 pub struct ChartOrbits(HashMap<SceneKind, Orbit>);
 
 impl ChartOrbits {
-    /// Forget a kind's orbit: the next frame frames it afresh.
-    pub fn reframe(&mut self, kind: SceneKind) {
-        self.0.remove(&kind);
-    }
-
     pub fn get(&self, kind: SceneKind) -> Option<Orbit> {
         self.0.get(&kind).copied()
     }
 
     /// Apply a drag to a kind's orbit, framing it first if it has none.
+    #[cfg(feature = "debug")]
     pub fn drag(&mut self, kind: SceneKind, reach: i32, delta: Vec2) {
         self.0
             .entry(kind)
-            .or_insert_with(|| Orbit::framed(kind, reach))
+            .or_insert_with(|| Orbit::framed(reach))
             .drag(delta);
     }
 }
@@ -335,7 +320,6 @@ pub fn init_tile_textures(mut commands: Commands, mut images: ResMut<Assets<Imag
 pub enum MarkView {
     Station { kind: StationKind, code: String },
     Wreck(String),
-    Job(String),
 }
 
 /// One cell of a chart view.
@@ -353,9 +337,6 @@ pub struct ChartView {
     pub player: (i32, i32),
     pub reach: i32,
     pub cells: Vec<CellView>,
-    pub selected: Option<(i32, i32)>,
-    /// Visited cells carry their coordinate label, which selects them.
-    pub label_cells: bool,
     /// The player sphere's tag.
     pub you: &'static str,
 }
@@ -409,12 +390,7 @@ impl SceneTarget {
 #[derive(Component)]
 pub struct ChartScene {
     pub kind: SceneKind,
-    player: (i32, i32),
     reach: i32,
-    /// Keys reach this scene while no scene is hovered.
-    primary: bool,
-    /// A click on the floor selects the cell under it.
-    clicks: bool,
 }
 
 /// A hull viewport node: which role's hull it shows.
@@ -436,7 +412,6 @@ pub struct HullSpin(pub f32);
 pub struct ChartLabel {
     scene: Entity,
     anchor: Vec3,
-    selects: Option<(i32, i32)>,
 }
 
 fn unlit(color: Color) -> StandardMaterial {
@@ -488,11 +463,8 @@ pub fn content_color(content: Content) -> UiColorType {
 /// The tint of a station mark by kind.
 pub fn station_color(kind: StationKind) -> UiColorType {
     match kind {
-        StationKind::Living | StationKind::Posting(_) | StationKind::Refusing => {
-            UiColorType::Nominal
-        }
+        StationKind::Living => UiColorType::Nominal,
         StationKind::Dead => UiColorType::Danger,
-        StationKind::Owned => UiColorType::Info,
     }
 }
 
@@ -525,7 +497,7 @@ pub fn spawn_chart_scene(
     let orbit = assets
         .orbits
         .get(kind)
-        .unwrap_or_else(|| Orbit::framed(kind, view.reach));
+        .unwrap_or_else(|| Orbit::framed(view.reach));
 
     let root = commands
         .spawn((
@@ -591,7 +563,7 @@ pub fn spawn_chart_scene(
     let tile = assets
         .meshes
         .add(Plane3d::default().mesh().size(CELL * 0.92, CELL * 0.92));
-    let mut labels: Vec<(Vec3, Option<(i32, i32)>, String, String, UiColorType, f32)> = Vec::new();
+    let mut labels: Vec<(Vec3, String, String, UiColorType, f32)> = Vec::new();
     for cell in &view.cells {
         let at = cell_position(cell.at, view.player);
         let player = cell.at == view.player;
@@ -629,16 +601,6 @@ pub fn spawn_chart_scene(
                     Transform::from_translation(at + Vec3::Y * (0.2 + index as f32 * 0.2)),
                 );
             }
-            if view.label_cells {
-                labels.push((
-                    at + Vec3::new(-0.38, 0.0, -0.38) * CELL,
-                    Some(cell.at),
-                    format!("{},{}", cell.at.0, cell.at.1),
-                    format!("{TILE_PREFIX} {} {}", cell.at.0, cell.at.1),
-                    UiColorType::TextMuted,
-                    10.0,
-                ));
-            }
         } else {
             spawn_mesh(
                 commands,
@@ -650,24 +612,11 @@ pub fn spawn_chart_scene(
                 Transform::from_translation(at),
             );
         }
-        if view.selected == Some(cell.at) {
-            spawn_mesh(
-                commands,
-                tile.clone(),
-                assets.materials.add(textured(
-                    assets.tiles.outline.clone(),
-                    theme.color(UiColorType::Accent),
-                )),
-                Transform::from_translation(at + Vec3::Y * 1.2),
-            );
-        }
     }
 
     // Marks: the game's meshes, side by side in their cell.
     let station_mesh = assets.meshes.add(Cuboid::new(9.0, 9.0, 9.0));
-    let refusal_ring = assets.meshes.add(Torus::new(8.0, 9.5));
     let wreck_mesh = assets.meshes.add(Tetrahedron::default());
-    let job_mesh = assets.meshes.add(Cuboid::new(4.0, 14.0, 4.0));
     for cell in &view.cells {
         let count = cell.marks.len();
         for (slot, mark) in cell.marks.iter().enumerate() {
@@ -683,22 +632,7 @@ pub fn spawn_chart_scene(
                         assets.materials.add(unlit(theme.color_alpha(color, alpha))),
                         Transform::from_translation(at),
                     );
-                    if *kind == StationKind::Refusing {
-                        spawn_mesh(
-                            commands,
-                            refusal_ring.clone(),
-                            assets
-                                .materials
-                                .add(unlit(theme.color(UiColorType::Danger))),
-                            Transform::from_translation(at - Vec3::Y * 4.0),
-                        );
-                    }
-                    // A station with open jobs counts them on its own label.
-                    let text = match kind {
-                        StationKind::Posting(n) => format!("{code} ({n})"),
-                        _ => code.clone(),
-                    };
-                    labels.push((at, Some(cell.at), text, code.clone(), color, 12.0));
+                    labels.push((at, code.clone(), code.clone(), color, 12.0));
                 }
                 MarkView::Wreck(code) => {
                     spawn_mesh(
@@ -711,28 +645,9 @@ pub fn spawn_chart_scene(
                     );
                     labels.push((
                         at,
-                        Some(cell.at),
                         code.clone(),
                         code.clone(),
                         UiColorType::AccentLight,
-                        12.0,
-                    ));
-                }
-                MarkView::Job(code) => {
-                    spawn_mesh(
-                        commands,
-                        job_mesh.clone(),
-                        assets
-                            .materials
-                            .add(unlit(theme.color(UiColorType::Accent))),
-                        Transform::from_translation(at + Vec3::Y * 3.0),
-                    );
-                    labels.push((
-                        at,
-                        Some(cell.at),
-                        code.clone(),
-                        code.clone(),
-                        UiColorType::Accent,
                         12.0,
                     ));
                 }
@@ -750,24 +665,14 @@ pub fn spawn_chart_scene(
     );
     labels.push((
         you,
-        None,
         view.you.to_string(),
         view.you.to_string(),
         UiColorType::Text,
         11.0,
     ));
 
-    for (anchor, selects, text, name, color, size) in labels {
-        spawn_chart_label(
-            commands,
-            node_entity,
-            anchor,
-            selects,
-            &text,
-            &name,
-            color,
-            size,
-        );
+    for (anchor, text, name, color, size) in labels {
+        spawn_chart_label(commands, node_entity, anchor, &text, &name, color, size);
     }
 
     commands.entity(node_entity).insert((
@@ -778,55 +683,37 @@ pub fn spawn_chart_scene(
         },
         ChartScene {
             kind,
-            player: view.player,
             reach: view.reach,
-            primary: kind == SceneKind::Chart,
-            clicks: kind == SceneKind::Chart,
         },
     ));
-    commands.entity(node_entity).observe(on_chart_click);
     node_entity
 }
 
-/// One label under the viewport, hidden until projected. A label that
-/// selects a cell is a button named `name`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a label's place, selection, text, name, colour and size under its viewport"
-)]
+/// One label under the viewport named `name`, hidden until projected.
 fn spawn_chart_label(
     commands: &mut Commands,
     viewport: Entity,
     anchor: Vec3,
-    selects: Option<(i32, i32)>,
     text: &str,
     name: &str,
     color: UiColorType,
     size: f32,
 ) {
-    let clickable = selects.is_some();
-    let mut label = commands.spawn((
+    commands.spawn((
         ChartLabel {
             scene: viewport,
             anchor,
-            selects,
         },
         Name::new(name.to_string()),
         Node {
             position_type: PositionType::Absolute,
             padding: UiRect::axes(Val::Px(4.0), Val::Px(1.0)),
-            border: UiRect::all(Val::Px(1.0)),
             ..default()
         },
         Visibility::Hidden,
-        ZIndex(i32::from(clickable)),
         BackgroundColor(Color::NONE),
         ThemedFill::alpha(UiColorType::Background, 0.8),
-        BorderColor::all(Color::NONE),
-        ThemedBorder::alpha(
-            UiColorType::TextSecondary,
-            if clickable { 0.3 } else { 0.0 },
-        ),
+        Pickable::IGNORE,
         ChildOf(viewport),
         children![(
             UiText,
@@ -840,60 +727,6 @@ fn spawn_chart_label(
             Pickable::IGNORE
         )],
     ));
-    if clickable {
-        label.insert((
-            bevy::ui_widgets::Button,
-            Hovered::default(),
-            Click::Tile(selects.expect("clickable labels select a cell")),
-            bevy::ui_widgets::observe(crate::on_click),
-        ));
-    } else {
-        label.insert(Pickable::IGNORE);
-    }
-}
-
-/// A click on the chart's floor selects the cell under the pointer, or
-/// clears the selection when that cell is the selected one: the pointer's
-/// place in the node is the camera's viewport pixel, the ray from it meets
-/// the floor plane, and the floor is cells.
-fn on_chart_click(
-    click: On<bevy::picking::events::PointerClick>,
-    scenes: Query<(&ChartScene, &SceneTarget, &ComputedNode)>,
-    cameras: Query<(&Camera, &GlobalTransform)>,
-    mut chart: ResMut<ChartState>,
-) {
-    if click.button != PointerButton::Primary {
-        return;
-    }
-    let Ok((scene, target, computed)) = scenes.get(click.entity) else {
-        return;
-    };
-    if !scene.clicks || click.original_event_target() != click.entity {
-        return;
-    }
-    let Ok((camera, cam_gt)) = cameras.get(target.camera) else {
-        return;
-    };
-    let Some(hit) = click.hit.position else {
-        return;
-    };
-    // The hit is normalised across the node, (-0.5, -0.5) top left; the
-    // render target's pixels are the node's physical pixels.
-    let pixel = (hit.truncate() + Vec2::splat(0.5)) * computed.size();
-    let Ok(ray) = camera.viewport_to_world(cam_gt, pixel) else {
-        return;
-    };
-    let Some(distance) = ray.intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y)) else {
-        return;
-    };
-    let point = ray.get_point(distance);
-    let dx = (point.x / CELL).round() as i32;
-    let dz = (point.z / CELL).round() as i32;
-    if dx.abs() > scene.reach || dz.abs() > scene.reach {
-        return;
-    }
-    let at = (scene.player.0 + dx, scene.player.1 + dz);
-    chart.selected = (chart.selected != Some(at)).then_some(at);
 }
 
 /// Despawn the camera and the scene a viewport node owned when the node
@@ -947,8 +780,7 @@ pub fn reconcile_scene_targets(
 
 /// Read the pointer and the keys into the scene they aim at: the dragged
 /// scene for the right button, the hovered one for the wheel, and the
-/// hovered or the page's primary scene for the keys. Keys stay with a
-/// focused text field.
+/// hovered one for the keys. Keys stay with a focused text field.
 #[expect(
     clippy::too_many_arguments,
     reason = "the pointer, the wheel, the keys and every scene they may aim at"
@@ -976,17 +808,12 @@ pub fn chart_input(
         pointer.drag = None;
     }
     let dt = time.delta_secs().min(0.25);
-    let key_target = hovered.or_else(|| {
-        scenes
-            .iter()
-            .find(|(_, scene, ..)| scene.primary)
-            .map(|(entity, ..)| entity)
-    });
+    let key_target = hovered;
     for (entity, scene, target, _) in &scenes {
         let orbit = orbits
             .0
             .entry(scene.kind)
-            .or_insert_with(|| Orbit::framed(scene.kind, scene.reach));
+            .or_insert_with(|| Orbit::framed(scene.reach));
         if pointer.drag == Some(entity) {
             orbit.drag(motion.delta);
         }
@@ -1037,7 +864,7 @@ pub fn chart_input(
             }
         }
         if keys.just_pressed(KeyCode::KeyT) {
-            *orbit = Orbit::framed(scene.kind, scene.reach);
+            *orbit = Orbit::framed(scene.reach);
         }
     }
 }
@@ -1052,7 +879,7 @@ pub fn drive_chart_cameras(
         let orbit = orbits
             .0
             .entry(scene.kind)
-            .or_insert_with(|| Orbit::framed(scene.kind, scene.reach));
+            .or_insert_with(|| Orbit::framed(scene.reach));
         if let Ok(mut transform) = cameras.get_mut(target.camera) {
             let wanted = Transform::from_translation(orbit.eye()).looking_at(orbit.center, Vec3::Y);
             if *transform != wanted {
@@ -1065,9 +892,8 @@ pub fn drive_chart_cameras(
 /// Place each label beside its anchor through its scene's camera, stacked
 /// clear of its scene's other labels the way the game's chart stacks them,
 /// and hide the ones whose anchor is off the viewport or whose stack runs
-/// past its bottom. The selected cell's labels wear the accent.
+/// past its bottom.
 pub fn project_chart_labels(
-    chart: Res<ChartState>,
     scenes: Query<(&SceneTarget, &ComputedNode), With<ChartScene>>,
     cameras: Query<(&Camera, &Transform)>,
     mut labels: Query<(
@@ -1076,11 +902,10 @@ pub fn project_chart_labels(
         &ComputedNode,
         &mut Node,
         &mut Visibility,
-        &mut ThemedBorder,
     )>,
 ) {
     let mut shown: HashMap<Entity, (Vec2, Vec<(Entity, Vec2, Vec2)>)> = HashMap::default();
-    for (entity, label, label_node, _, mut visibility, _) in &mut labels {
+    for (entity, label, label_node, _, mut visibility) in &mut labels {
         let Ok((target, computed)) = scenes.get(label.scene) else {
             continue;
         };
@@ -1121,8 +946,7 @@ pub fn project_chart_labels(
         group.sort_by(|a, b| a.1.y.total_cmp(&b.1.y).then(a.1.x.total_cmp(&b.1.x)));
         let placing: Vec<(Vec2, Vec2)> = group.iter().map(|&(_, p, extent)| (p, extent)).collect();
         for (&(entity, _, extent), corner) in group.iter().zip(stack_chart_labels(&placing)) {
-            let Ok((_, label, _, mut node, mut visibility, mut border)) = labels.get_mut(entity)
-            else {
+            let Ok((_, _, _, mut node, mut visibility)) = labels.get_mut(entity) else {
                 continue;
             };
             if corner.y + extent.y > size.y {
@@ -1135,18 +959,6 @@ pub fn project_chart_labels(
                 node.top = top;
             }
             visibility.set_if_neq(Visibility::Inherited);
-            if label.selects.is_some() {
-                let selected = label.selects == chart.selected;
-                let (color, alpha) = if selected {
-                    (UiColorType::Accent, 1.0)
-                } else {
-                    (UiColorType::TextSecondary, 0.3)
-                };
-                if border.color != color || border.alpha != alpha {
-                    border.color = color;
-                    border.alpha = alpha;
-                }
-            }
         }
     }
 }

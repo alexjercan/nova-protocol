@@ -7,7 +7,7 @@
 Build the approved interface overhaul in the game. The design page in this
 folder is the spec: `DESIGN-ui-overhaul.html` (moved here from task
 `20261124-110115`; Artifact https://claude.ai/artifact/JG9P5shxHNqAaHS9gDJ5q9,
-version 27).
+version 28).
 
 ## User facts
 - 2026-11-26, owner approved the page: "now looks good, go ahead".
@@ -117,6 +117,17 @@ Slices, in order, from section 8 of the design page:
 
 Each slice ships its playable example change, its wiki lines and one
 changelog entry.
+
+## Delivered
+1. Kit: 31a068e20, c95748d57, 7c5e6e33b, 46792ea23.
+2. Ships and Stations: 632f9c6c4, bf959bc58, f18dd6fc2, 46264ceff,
+   a9fb9e675; pane head c82db7751.
+3. Production: 7b9040e1f, be68e09f2.
+4. Inventory Items / Craft views: aafc9581f; craft queue 7c5d468aa.
+5. Ship: b4ab9c61c, 5a13b2d44.
+6. Map: 1a2e47ce9.
+7. Jobs: 5dcecd5ca.
+8. Names, wiki, ui_gallery and changelog: uncommitted in the main checkout.
 
 ## Verification
 - Per slice: frames from a small Xvfb example under lavapipe, put beside

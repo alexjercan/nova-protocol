@@ -132,10 +132,11 @@ const RECIPE_COLUMNS: &[TableColumn] = &[
         .end(),
 ];
 
-/// An In progress row: output, batches, run state, Cancel.
+/// An In progress row: output, Count (batches done of all), run state,
+/// Cancel.
 const JOB_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Item", ColumnWidthType::Share(1.0)),
-    TableColumn::new("Batches", ColumnWidthType::Px(58.0)).end(),
+    TableColumn::new("Count", ColumnWidthType::Px(58.0)).end(),
     TableColumn::new("Run", ColumnWidthType::Px(80.0)),
     TableColumn::new("", ColumnWidthType::Px(64.0)).end(),
 ];

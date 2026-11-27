@@ -207,7 +207,7 @@ fn service_word(service: StationServiceType) -> &'static str {
         StationServiceType::Storage => "Storage",
         StationServiceType::Craft => "Craft",
         StationServiceType::Jobs => "Jobs",
-        StationServiceType::Roster => "Roster",
+        StationServiceType::Roster => "Ships",
     }
 }
 

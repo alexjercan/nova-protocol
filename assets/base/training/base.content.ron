@@ -1019,7 +1019,7 @@
             frames_per_second: 10.0,
             alt: "the Map pane turning over local space, one hostile picked with its range and bearing in the panel beside it, then GOTO set on it",
         ),
-        body: "The Map pane plots nearby contacts. Select a contact to see its name, type, range, and bearing. GOTO engages the autopilot without creating a radar lock. Switch panes with the top buttons or the next-pane key.",
+        body: "The Map pane plots nearby contacts. Select a contact to see its name, type, range, and bearing. Go to engages the autopilot without creating a radar lock. Switch panes with the top buttons or the next-pane key.",
         actions: [
             "interface_next_tab",
             "viewer_next",
@@ -1117,7 +1117,7 @@
             frames_per_second: 10.0,
             alt: "the Inventory pane docked to a derelict: the Take form for its hull plates set to all and confirmed, and the plates move into your column",
         ),
-        body: "Docked, the Inventory pane shows both holds. Select an item on your side to give it to the other ship. Select an item on a derelict or a neutralized ship to take it. Confirm moves the full quantity at once, or nothing.",
+        body: "Docked, the Inventory pane shows both holds. Select an item on your side to give it to the other ship. Select an item on a derelict or a neutralized ship to take it. Give or Take moves the whole amount at once, or nothing.",
         actions: [
             "dock",
             "interface_toggle",
@@ -1141,7 +1141,7 @@
             frames_per_second: 10.0,
             alt: "a line warship\'s cargo intake folding its door open and dropping a canister of hull plates clear of the hull",
         ),
-        body: "Undocked, select an item in the Inventory pane to jettison it. Confirm packs it into canisters on your cargo intake. When you close the interface, the intake\'s door opens and drops them one at a time. You can pick them up again.",
+        body: "Undocked, select an item in the Inventory pane to jettison it. Jettison packs it into canisters on your cargo intake. When you close the interface, the intake\'s door opens and drops them one at a time. You can pick them up again.",
         actions: [
             "interface_toggle",
             "interface_next_tab",
@@ -1355,13 +1355,13 @@
             image: "self://training/world_jobs_goto.webp",
             alt: "the Map\'s chart view on an assigned job\'s mark, with GOTO set on it",
         ),
-        body: "Select an assigned job and press Show on map: the chart opens on its mark. Set GOTO to fly there. In flight, a gold chip marks where the job sends you.",
+        body: "Select an assigned job and press Show on map: the Map\'s Sectors view opens on its mark. Select its sector and press Go to to fly there. In flight, a gold chip marks where the job sends you.",
         actions: [
             "map_goto",
         ],
         wiki_path: "wiki/interface#jobs",
         field_notes: [
-            "Show on map opens the chart on an assigned job\'s mark.",
+            "Show on map opens the Sectors view on an assigned job\'s mark.",
         ],
     )),
     Lesson((

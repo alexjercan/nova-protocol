@@ -82,7 +82,7 @@ impl IconType {
             ],
         ),
         (
-            "Chart",
+            "Sectors",
             &[
                 IconType::Asteroids,
                 IconType::Rocks,

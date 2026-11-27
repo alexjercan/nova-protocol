@@ -88,7 +88,7 @@ with a ship, and keeps items in the storage of one that offers `Storage` (see
 recipes for their fee (see [Craft](#craft)). `Rebuild` and `Refit` are in play
 too (see [Rebuild](#rebuild), [Swap](#swap), [Add](#add), [Buy a hull](#buy-a-hull) and [Buy or hire a worker](#buy-or-hire-a-worker)). `Jobs` posts the
 station's job board (see [Jobs](#jobs)); `Roster` is checked and carried, and
-the screen that reads it is its own task.
+the Stations pane lists it as **Ships**.
 
 ## How a station behaves
 
@@ -146,14 +146,14 @@ not a derelict, and its `services` list the service.
 
 | rule | what happens |
 |---|---|
-| trade | with `Trade`, the station's column lists its hold: the station's row opens Buy, the player's row Sell, against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Price tables](../prices/). Without `Trade`, Buy and Sell refuse with `<NAME> does not trade` |
-| a lawful market | the seed draws half the civilizations of a generated world lawful. The market of a living generated station of a lawful civilization does not deal in an item of category `Contraband`: Buy and Sell refuse with `<NAME> does not deal in contraband`, the station stocks none, and a visiting trader trades none there and posts no job for it. Store and Withdraw take the item. A station a scenario places, a derelict and a station you own are never lawful |
-| storage | with `Storage`, a third column lists the station's storage and its used mass against `storage_cap_g`. The player's row opens Store, the storage row Withdraw. No credits move |
+| trade | with `Trade`, the Inventory pane's Target select offers the station's market: its hold, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Price tables](../prices/). Without `Trade`, the select offers no market |
+| a lawful market | the seed draws half the civilizations of a generated world lawful. The market of a living generated station of a lawful civilization does not deal in an item of category `Contraband`: Buy and Sell are disabled and the item shows no price, the station stocks none, and a visiting trader trades none there and posts no job for it. Storage takes the item. A station a scenario places, a derelict and a station you own are never lawful |
+| storage | with `Storage`, the Target select offers **Storage**: the station's storage and its used mass against `storage_cap_g`. **Give** stores an item, **Take** withdraws one. No credits move |
 | one store | a station keeps one storage, for the player alone. Nothing else stores or takes from it |
-| refusals | Store and Withdraw refuse in this order, on the form with Confirm disabled: not docked, no `Storage` service, unknown item, no quantity, quantity zero, fewer items than the quantity (stock red), then storage full for a Store or hold full for a Withdraw (total weight red, with `<N> kg free`) |
+| refusals | a move that does not fit, storage full for a Give or hold full for a Take, disables the verb and shows the weight red, as the room left over the weight |
 | persistence | the storage freezes with the station when its cell retires, thaws with it, and is in the world save; a save checks it against `storage_cap_g`. A destroyed station drops it as cargo canisters with its hold. A Take all or a strip at a dead station takes it |
 | events | `OnTraded` for a trade; `OnStored` and `OnWithdrawn` for a store or withdraw, the station as `id` and the player as `other_id`, see [Hold events](../events/#hold-events) |
-| a derelict | a dead station offers no service. Its hold is loot: Take and Give, as for a derelict ship. Your storage there is loot too: the storage column is hidden, and Take all and Strip take it after the hold, what fits for a Take all and whole or nothing for a strip. Strip refuses at your own dead station and while a ship you own is parked there |
+| a derelict | a dead station offers no service. Its hold is loot: Take and Give, as for a derelict ship. Your storage there is loot too: the **Storage** target is hidden, and Take all and Strip take it after the hold, what fits for a Take all and whole or nothing for a strip. Strip refuses at your own dead station and while a ship you own is parked there |
 
 The proof is `system_station_storage`: on a generated world, the player docks
 at a living waystation, buys, sells and stores through the pane, leaves until
@@ -371,10 +371,10 @@ scenario places and a derelict are not for sale.
 | the credits | the ship pays the price to the civilization. The station keeps its own credits, stock and services |
 | refusals | in this order: not docked, not for sale, already yours, not an ally, too few credits |
 | what becomes yours | the station leaves its civilization: it takes the Player side, so its guns fire on your foes, and it is named `Owned station`. It admits you whatever your side. Its hold is yours: a trade with it is free on both sides, and a station recipe crafted there pays no fee. Storage withdraw stays free. Its other services still price at ask. Its credits move only by a transfer, see [Owned station books](#owned-station-books) |
-| what stays | the station keeps its stock, credits, services and the hulls it sells. It opens its books with its market's target as its KEEP list |
+| what stays | the station keeps its stock, credits, services and the hulls it sells. It opens its books with its market's target as its Trade targets |
 | its workers | every worker of the station joins its books with Repeat on, takes your side and leaves its civilization's market. A worker of it you hired stays in your fleet as your own ship, with no fee |
 | its civilization | a job handed in there earns its old civilization no merit, and taking it out is no offence. Its job board posts, renews and refreshes as any living station's does |
-| the Map | the chart holds it as yours: its Map detail wears the `Owned` tag and offers **Station** |
+| the Map | the chart holds it as yours: its Map detail wears the `Owned` tag and its **Open in** rows offer **Station** |
 | sectors and saves | the station stays yours, on your side and under its new name, when its sector retires and thaws, and the world save keeps it so |
 | events | `OnStationBought` and one `OnCreditsChanged` for your ship with `cause: StationBuy`, see [Hold events](../events/#hold-events) |
 

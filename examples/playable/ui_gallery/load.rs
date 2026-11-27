@@ -92,8 +92,6 @@ pub fn seeded_view(
         player: (0, 0),
         reach,
         cells,
-        selected: None,
-        label_cells: false,
         you,
     }
 }

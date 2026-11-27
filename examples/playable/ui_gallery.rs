@@ -1,19 +1,19 @@
-//! ui_gallery: a clickable MOCK of the interface proposals in the owner's
-//! 2026-10-17 UI feedback (tasks 20261012-100022, -100025 and -100030), drawn
-//! in the game's own chrome so each screen reads as part of the game. It is
-//! built from `nova_ui::widget` and bevy alone: every job, sector, price,
-//! save and role is hard-coded data under `ui_gallery/data.rs`, and every
-//! click moves that data so the owner can judge how the proposed screens
-//! would look AND react.
+//! ui_gallery: a clickable MOCK of the menu screens, drawn in the game's own
+//! chrome so each screen reads as part of the game. It is built from
+//! `nova_ui::widget` and bevy alone: every save, seed and role is hard-coded
+//! data under `ui_gallery/data.rs`, and every click moves that data so the
+//! owner can judge how the screens look AND react. The Tab interface pages
+//! are not mocked here: the game draws them, and each has its own sandbox
+//! (`job_board_sandbox`, `map_sectors_sandbox`, `inventory_sandbox`,
+//! `ship_page_sandbox`, `ships_stations_sandbox`, `production_sandbox`); the
+//! kit parts are in `ui_kit_gallery`.
 //!
-//! The top bar switches between six pages: `Jobs` (the JOBS pane: board and
-//! own jobs, docked or undocked), `Chart` (the MAP pane's chart view with a
-//! 3D sector chart), `Market` (the INVENTORY pane with prices and the
-//! station's storage), `Load` (the menu's LOAD panel with a 3D save preview
-//! and the save's fleet), `New Game` (the main menu with its two-step New
-//! Game modal: name, seed and seed preview, then the role list with a
-//! spinning hull) and `Icons` (every icon mask at three sizes). `S` flips
-//! the theme; a text field keeps the keys while it is focused.
+//! The top bar switches between three pages: `Load` (the menu's LOAD panel
+//! with a 3D save preview and the save's fleet), `New Game` (the main menu
+//! with its two-step New Game modal: name, seed and seed preview, then the
+//! role list with a spinning hull) and `Icons` (every icon mask at three
+//! sizes). `S` flips the theme; a text field keeps the keys while it is
+//! focused.
 //!
 //! Interactive run:  `cargo run --example ui_gallery`.
 //! Capture every page: `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=target/gallery cargo
@@ -31,8 +31,6 @@
 //! Like `widget_zoo`, the gallery carries `GameStates` and steps into
 //! `Playing` in `Startup` purely so the shared harness can drive it.
 
-#[path = "ui_gallery/chart.rs"]
-mod chart;
 #[path = "ui_gallery/chart3d.rs"]
 mod chart3d;
 #[path = "ui_gallery/chrome.rs"]
@@ -43,20 +41,16 @@ mod data;
 mod icon_sheet;
 #[path = "ui_gallery/icons.rs"]
 mod icons;
-#[path = "ui_gallery/jobs.rs"]
-mod jobs;
 #[path = "ui_gallery/load.rs"]
 mod load;
-#[path = "ui_gallery/market.rs"]
-mod market;
 #[path = "ui_gallery/new_game.rs"]
 mod new_game;
 
 use bevy::{prelude::*, ui::IsDefaultUiCamera, ui_widgets::Activate};
-use chart3d::{ChartOrbits, ChartPointer, SceneAssets, SceneKind};
+use chart3d::{ChartOrbits, ChartPointer, SceneAssets};
 use chrome::{fade_toasts, spawn_toast, text};
 use clap::Parser;
-use data::{job, next_seed, Category, INITIAL_SEED, STORAGE, WARES};
+use data::{next_seed, INITIAL_SEED};
 use icons::GalleryIcons;
 use nova_protocol::prelude::GameStates;
 use nova_ui::{
@@ -72,7 +66,7 @@ use nova_ui::{
 #[command(name = "ui_gallery")]
 #[command(version = "2.0.0")]
 #[command(
-    about = "A clickable mock of the proposed job board, chart, market, load and new game screens in the game's chrome",
+    about = "A clickable mock of the load and new game screens in the game's chrome",
     long_about = None
 )]
 struct Cli;
@@ -80,36 +74,12 @@ struct Cli;
 // The `Name`s the harness clicks by. Rows and buttons that exist per record
 // take the record's id as a suffix (`Gallery Accept 4`), so a name resolves
 // to exactly one entity on every page.
-pub const PAGE_JOBS: &str = "Gallery Page Jobs";
-pub const PAGE_CHART: &str = "Gallery Page Chart";
-pub const PAGE_MARKET: &str = "Gallery Page Market";
 pub const PAGE_LOAD: &str = "Gallery Page Load";
 pub const PAGE_NEW_GAME: &str = "Gallery Page NewGame";
 pub const PAGE_ICONS: &str = "Gallery Page Icons";
 pub const THEME_HARDWARE: &str = "Gallery Theme Hardware";
 pub const THEME_PHOSPHOR: &str = "Gallery Theme Phosphor";
-pub const DOCK_PREFIX: &str = "Gallery Dock";
-pub const TIER_PREFIX: &str = "Gallery Tier";
-pub const ACCEPT_PREFIX: &str = "Gallery Accept";
-pub const HAND_IN_PREFIX: &str = "Gallery Hand In";
-pub const POSTED_ROW_PREFIX: &str = "Gallery Posted Row";
-pub const HELD_ROW_PREFIX: &str = "Gallery Held Row";
-pub const SHOW_ON_MAP: &str = "Gallery Show On Map";
-pub const EMPTY_STATE: &str = "Gallery Empty State";
 pub const TOAST: &str = "Gallery Toast";
-pub const TILE_PREFIX: &str = "Gallery Tile";
-pub const CHART_VIEWPORT: &str = "Gallery Chart Viewport";
-pub const MAP_REFRAME: &str = "Gallery Map Reframe";
-pub const MAP_CHART: &str = "Gallery Map Chart";
-pub const FILTER_PREFIX: &str = "Gallery Filter";
-pub const MARKET_REFUSED: &str = "Gallery Market Refused";
-pub const TRADE_ROW_PREFIX: &str = "Gallery Trade Row";
-pub const MARKET_BUY: &str = "Gallery Buy";
-pub const MARKET_SELL: &str = "Gallery Sell";
-pub const MARKET_BUY_ALL: &str = "Gallery Buy All";
-pub const MARKET_SELL_ALL: &str = "Gallery Sell All";
-pub const MARKET_STORE: &str = "Gallery Store";
-pub const MARKET_TAKE: &str = "Gallery Take";
 pub const SAVE_ROW_PREFIX: &str = "Gallery Save Row";
 pub const CONTINUE: &str = "Gallery Continue";
 pub const LOAD_PREVIEW: &str = "Gallery Load Preview";
@@ -149,16 +119,8 @@ fn main() -> AppExit {
     app.insert_resource(GameUiThemes(base_ui_themes()));
     app.add_observer(button_on_setting::<SelectedUiTheme>);
     app.add_observer(button_on_setting::<GalleryPage>);
-    app.add_observer(button_on_setting::<DockState>);
-    app.add_observer(button_on_setting::<BoardTier>);
     app.add_observer(chart3d::on_scene_target_removed);
     app.init_resource::<GalleryPage>();
-    app.init_resource::<DockState>();
-    app.init_resource::<BoardTier>();
-    app.init_resource::<JobsState>();
-    app.init_resource::<ChartState>();
-    app.init_resource::<MarketState>();
-    app.init_resource::<MarketDraft>();
     app.init_resource::<LoadState>();
     app.init_resource::<NewGameState>();
     app.init_resource::<ChartOrbits>();
@@ -184,10 +146,8 @@ fn main() -> AppExit {
             toggle_theme_key,
             sync_marks::<SelectedUiTheme>.run_if(resource_changed::<SelectedUiTheme>),
             sync_marks::<GalleryPage>.run_if(resource_changed::<GalleryPage>),
-            sync_marks::<DockState>.run_if(resource_changed::<DockState>),
             fade_toasts,
             submit_fields,
-            market::sync_draft_price,
         ),
     );
     app.add_systems(
@@ -241,114 +201,17 @@ fn reach_playing(mut next: ResMut<NextState<GameStates>>) {
 #[derive(Resource, Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum GalleryPage {
     #[default]
-    Jobs,
-    Chart,
-    Market,
     Load,
     NewGame,
     Icons,
 }
 
 impl GalleryPage {
-    const ALL: [(GalleryPage, &'static str, &'static str); 6] = [
-        (GalleryPage::Jobs, "Jobs", PAGE_JOBS),
-        (GalleryPage::Chart, "Chart", PAGE_CHART),
-        (GalleryPage::Market, "Market", PAGE_MARKET),
+    const ALL: [(GalleryPage, &'static str, &'static str); 3] = [
         (GalleryPage::Load, "Load", PAGE_LOAD),
         (GalleryPage::NewGame, "New Game", PAGE_NEW_GAME),
         (GalleryPage::Icons, "Icons", PAGE_ICONS),
     ];
-}
-
-/// Gallery-only: whether the Jobs page is drawn docked at a station.
-#[derive(Resource, Clone, Copy, PartialEq, Eq, Default, Debug)]
-pub enum DockState {
-    #[default]
-    Docked,
-    Undocked,
-}
-
-/// Gallery-only: whether the docked station is a starter or a core board.
-#[derive(Resource, Clone, Copy, PartialEq, Eq, Default, Debug)]
-pub enum BoardTier {
-    #[default]
-    Starter,
-    Core,
-}
-
-/// The mock job board: posted ids, held ids, the inspected id, the balance.
-#[derive(Resource)]
-pub struct JobsState {
-    pub posted: Vec<u32>,
-    pub held: Vec<u32>,
-    pub selected: Option<u32>,
-    pub balance: u32,
-}
-
-impl Default for JobsState {
-    fn default() -> Self {
-        Self {
-            posted: vec![1, 2, 3, 4, 5, 6, 7],
-            held: vec![8, 9, 10],
-            selected: None,
-            balance: 12_450,
-        }
-    }
-}
-
-/// The chart's selected cell.
-#[derive(Resource, Default)]
-pub struct ChartState {
-    pub selected: Option<(i32, i32)>,
-}
-
-/// Which inventory column a row is in: the own hold, the station's trade
-/// stock, or the station's storage.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum TradeSide {
-    Tender,
-    Trader,
-    Storage,
-}
-
-/// The mock trade: live copies of the stocks, the selection, the filter,
-/// the credits and the refusal timer.
-#[derive(Resource)]
-pub struct MarketState {
-    pub ship: Vec<u32>,
-    pub station: Vec<u32>,
-    pub storage: Vec<u32>,
-    pub selected: Option<(TradeSide, usize)>,
-    pub filter: Option<Category>,
-    pub credits: u32,
-    pub refused_min: u32,
-}
-
-impl Default for MarketState {
-    fn default() -> Self {
-        Self {
-            ship: WARES.iter().map(|w| w.ship_qty).collect(),
-            station: WARES.iter().map(|w| w.station_qty).collect(),
-            storage: STORAGE.to_vec(),
-            selected: None,
-            filter: None,
-            credits: 12_450,
-            refused_min: 6,
-        }
-    }
-}
-
-/// The open trade draft's quantity. Kept out of the page rebuild so the
-/// amount row updates in place while it is used.
-#[derive(Resource)]
-pub struct MarketDraft {
-    pub qty: u32,
-}
-
-impl Default for MarketDraft {
-    fn default() -> Self {
-        Self { qty: 1 }
-    }
 }
 
 /// The Load page's selected save.
@@ -395,19 +258,6 @@ struct GalleryBody;
 /// re-renders the page.
 #[derive(Component, Clone, Copy)]
 pub enum Click {
-    Accept(u32),
-    HandIn(u32),
-    SelectJob(u32),
-    ShowOnMap(u32),
-    Tile((i32, i32)),
-    Trade(TradeSide, usize),
-    Filter(Option<Category>),
-    Buy,
-    Sell,
-    BuyAll,
-    SellAll,
-    Store,
-    Take,
     Save(usize),
     Randomize,
     Role(usize),
@@ -415,35 +265,17 @@ pub enum Click {
     /// Next commits the typed name and seed first, and refuses a bad seed.
     NewGameNext,
     Create,
-    Reframe(SceneKind),
 }
 
 /// The page rebuilds when any page state or the theme moves. The theme is
 /// in the set because the 3D scenes bake their tints at build time.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one Res per gallery state; a change on any of them rebuilds"
-)]
 fn body_dirty(
     page: Res<GalleryPage>,
-    dock: Res<DockState>,
-    tier: Res<BoardTier>,
-    jobs: Res<JobsState>,
-    chart: Res<ChartState>,
-    market: Res<MarketState>,
     load: Res<LoadState>,
     new_game: Res<NewGameState>,
     theme: Res<ActiveUiTheme>,
 ) -> bool {
-    page.is_changed()
-        || dock.is_changed()
-        || tier.is_changed()
-        || jobs.is_changed()
-        || chart.is_changed()
-        || market.is_changed()
-        || load.is_changed()
-        || new_game.is_changed()
-        || theme.is_changed()
+    page.is_changed() || load.is_changed() || new_game.is_changed() || theme.is_changed()
 }
 
 // ---------------------------------------------------------------------------
@@ -470,8 +302,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
         .with_children(top_bar);
 }
 
-/// The persistent header: the title, the page control, the gallery-only
-/// dock toggle and the Theme control.
+/// The persistent header: the title, the page control and the Theme control.
 fn top_bar(root: &mut ChildSpawnerCommands) {
     root.spawn(Node {
         flex_direction: FlexDirection::Row,
@@ -497,22 +328,6 @@ fn top_bar(root: &mut ChildSpawnerCommands) {
         bar.spawn(Node {
             flex_grow: 1.0,
             ..default()
-        });
-        bar.spawn(text("Jobs page", 12.0, UiColorType::TextMuted));
-        bar.spawn(segmented_container()).with_children(|seg| {
-            for (value, label) in [
-                (DockState::Docked, "Docked"),
-                (DockState::Undocked, "Undocked"),
-            ] {
-                let mut b = seg.spawn((
-                    segmented_option(label),
-                    ButtonValue(value),
-                    Name::new(format!("{DOCK_PREFIX} {label}")),
-                ));
-                if value == DockState::default() {
-                    b.insert(Selected);
-                }
-            }
         });
         bar.spawn(text("Theme", 12.0, UiColorType::TextMuted));
         bar.spawn(segmented_container()).with_children(|seg| {
@@ -541,11 +356,6 @@ fn top_bar(root: &mut ChildSpawnerCommands) {
 fn rebuild_body(
     mut commands: Commands,
     page: Res<GalleryPage>,
-    dock: Res<DockState>,
-    tier: Res<BoardTier>,
-    jobs: Res<JobsState>,
-    chart: Res<ChartState>,
-    market: Res<MarketState>,
     load: Res<LoadState>,
     new_game: Res<NewGameState>,
     icons: Res<GalleryIcons>,
@@ -571,9 +381,6 @@ fn rebuild_body(
             },
         ))
         .with_children(|body| match *page {
-            GalleryPage::Jobs => jobs::jobs_page(body, &icons, &jobs, *dock, *tier),
-            GalleryPage::Chart => chart::chart_page(body, &icons, &mut assets, &chart, &jobs),
-            GalleryPage::Market => market::market_page(body, &icons, &market),
             GalleryPage::Load => load::load_page(body, &icons, &mut assets, &load),
             GalleryPage::NewGame => new_game::new_game_page(body, &icons, &mut assets, &new_game),
             GalleryPage::Icons => icon_sheet::icon_sheet_page(body, &icons),
@@ -583,7 +390,7 @@ fn rebuild_body(
 
 /// Move the `Selected` mark of a `ButtonValue<T>` group onto the live value,
 /// for the groups that are written from outside their own buttons (the `S`
-/// key, the capture pass, Show on Map).
+/// key, the capture pass).
 fn sync_marks<T: Resource + PartialEq + Clone>(
     mut commands: Commands,
     value: Res<T>,
@@ -659,14 +466,8 @@ pub fn on_click(
     activate: On<Activate>,
     mut commands: Commands,
     q: Query<&Click>,
-    mut page: ResMut<GalleryPage>,
-    mut jobs: ResMut<JobsState>,
-    mut chart: ResMut<ChartState>,
-    mut market: ResMut<MarketState>,
-    mut draft: ResMut<MarketDraft>,
     mut load: ResMut<LoadState>,
     mut new_game: ResMut<NewGameState>,
-    mut orbits: ResMut<ChartOrbits>,
     seeds: Query<(Entity, &TextFieldValue), With<new_game::SeedField>>,
     names: Query<&TextFieldValue, With<new_game::WorldNameField>>,
 ) {
@@ -674,65 +475,6 @@ pub fn on_click(
         return;
     };
     match *click {
-        Click::Accept(id) => {
-            jobs.posted.retain(|j| *j != id);
-            jobs.held.push(id);
-            jobs.selected = Some(id);
-        }
-        Click::HandIn(id) => {
-            jobs.held.retain(|j| *j != id);
-            if jobs.selected == Some(id) {
-                jobs.selected = None;
-            }
-            let reward = job(id).reward;
-            jobs.balance += reward;
-            spawn_toast(
-                &mut commands,
-                &format!("+{} cr", data::thousands(reward)),
-                &format!("balance {} cr", data::thousands(jobs.balance)),
-            );
-        }
-        Click::SelectJob(id) => {
-            jobs.selected = Some(id);
-        }
-        Click::ShowOnMap(id) => {
-            chart.selected = Some(job(id).target);
-            *page = GalleryPage::Chart;
-        }
-        Click::Tile(at) => {
-            chart.selected = (chart.selected != Some(at)).then_some(at);
-        }
-        Click::Trade(side, i) => {
-            market.selected = Some((side, i));
-            draft.qty = 1;
-        }
-        Click::Filter(category) => {
-            market.filter = category;
-        }
-        Click::Buy => {
-            let note = market::buy(&mut market, draft.qty);
-            trade_note(&mut commands, &mut market, note);
-        }
-        Click::Sell => {
-            let note = market::sell(&mut market, draft.qty);
-            trade_note(&mut commands, &mut market, note);
-        }
-        Click::BuyAll => {
-            let note = market::buy(&mut market, u32::MAX);
-            trade_note(&mut commands, &mut market, note);
-        }
-        Click::SellAll => {
-            let note = market::sell(&mut market, u32::MAX);
-            trade_note(&mut commands, &mut market, note);
-        }
-        Click::Store => {
-            let note = market::store(&mut market, draft.qty);
-            trade_note(&mut commands, &mut market, note);
-        }
-        Click::Take => {
-            let note = market::take(&mut market, draft.qty);
-            trade_note(&mut commands, &mut market, note);
-        }
         Click::Save(i) => {
             load.selected = i;
         }
@@ -777,22 +519,7 @@ pub fn on_click(
             );
             new_game.step = NewGameStep::Closed;
         }
-        Click::Reframe(kind) => {
-            orbits.reframe(kind);
-        }
     }
-}
-
-/// Toast a trade that moved something: the stack and the new balance.
-fn trade_note(commands: &mut Commands, market: &mut MarketState, note: String) {
-    if note.is_empty() {
-        return;
-    }
-    spawn_toast(
-        commands,
-        &note,
-        &format!("{} cr", data::thousands(market.credits)),
-    );
 }
 
 // ---------------------------------------------------------------------------
@@ -814,25 +541,7 @@ struct Capture {
 /// The shots: a page, the New Game step to show on it, the theme to take it
 /// in, and the file.
 #[cfg(feature = "debug")]
-const SHOTS: [(GalleryPage, NewGameStep, &str, &str); 9] = [
-    (
-        GalleryPage::Jobs,
-        NewGameStep::World,
-        PHOSPHOR_THEME_ID,
-        "ui_gallery-jobs.png",
-    ),
-    (
-        GalleryPage::Chart,
-        NewGameStep::World,
-        PHOSPHOR_THEME_ID,
-        "ui_gallery-chart.png",
-    ),
-    (
-        GalleryPage::Market,
-        NewGameStep::World,
-        PHOSPHOR_THEME_ID,
-        "ui_gallery-market.png",
-    ),
+const SHOTS: [(GalleryPage, NewGameStep, &str, &str); 5] = [
     (
         GalleryPage::Load,
         NewGameStep::World,
@@ -858,16 +567,10 @@ const SHOTS: [(GalleryPage, NewGameStep, &str, &str); 9] = [
         "ui_gallery-icons.png",
     ),
     (
-        GalleryPage::Jobs,
+        GalleryPage::Load,
         NewGameStep::World,
         HARDWARE_THEME_ID,
-        "ui_gallery-jobs-hardware.png",
-    ),
-    (
-        GalleryPage::Market,
-        NewGameStep::World,
-        HARDWARE_THEME_ID,
-        "ui_gallery-market-hardware.png",
+        "ui_gallery-load-hardware.png",
     ),
 ];
 
@@ -877,20 +580,12 @@ const SHOTS: [(GalleryPage, NewGameStep, &str, &str); 9] = [
 const SHOT_SETTLE_FRAMES: u32 = 60;
 
 #[cfg(feature = "debug")]
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the pass seeds every page's selection so no inspector is empty"
-)]
 fn drive_capture(
     mut commands: Commands,
     mut cap: ResMut<Capture>,
     mut page: ResMut<GalleryPage>,
     mut selected: ResMut<SelectedUiTheme>,
-    mut chart: ResMut<ChartState>,
-    mut jobs: ResMut<JobsState>,
-    mut market: ResMut<MarketState>,
     mut new_game: ResMut<NewGameState>,
-    mut dock: ResMut<DockState>,
     mut exit: MessageWriter<AppExit>,
     log: Option<Res<nova_protocol::prelude::CaptureLog>>,
 ) {
@@ -921,34 +616,12 @@ fn drive_capture(
     }
     let (wanted_page, step, theme, file) = SHOTS[stage / 2];
     if stage.is_multiple_of(2) {
-        // Show the page with something selected, so the inspector is not
-        // empty.
         *page = wanted_page;
         *selected = SelectedUiTheme(theme.to_string());
         if new_game.step != step {
             new_game.step = step;
         }
         chrome::clear_toasts(&mut commands);
-        if *dock != DockState::Docked {
-            *dock = DockState::Docked;
-        }
-        if chart.selected.is_none() {
-            chart.selected = Some((5, 2));
-        }
-        if jobs.selected.is_none() {
-            jobs.selected = Some(2);
-        }
-        if wanted_page == GalleryPage::Market {
-            // The smoke may have emptied a storage row; the shot shows the
-            // stocked storage with its row inspected.
-            *market = MarketState::default();
-            market.selected = Some((TradeSide::Storage, 0));
-            if theme == HARDWARE_THEME_ID {
-                // An empty hold disables Store beside the live ghost Max, so
-                // the shot shows a ghost verb against a dead one.
-                market.ship[0] = 0;
-            }
-        }
         cap.wait = SHOT_SETTLE_FRAMES;
     } else {
         shoot(file, &mut commands);
@@ -970,7 +643,8 @@ fn shoot(name: &str, commands: &mut Commands) {
 // Harness
 // ---------------------------------------------------------------------------
 
-/// The chart camera and where it stood before the orbit beat dragged it.
+/// The Load preview camera and where it stood before the orbit beat dragged
+/// it.
 #[cfg(feature = "debug")]
 #[derive(Resource, Default)]
 struct OrbitProbe {
@@ -978,13 +652,13 @@ struct OrbitProbe {
     before: Option<Vec3>,
 }
 
-/// The chart scene's camera, if the chart is up.
+/// The Load preview's camera, if the Load page is up.
 #[cfg(feature = "debug")]
-fn chart_camera(world: &mut World) -> Option<Entity> {
+fn preview_camera(world: &mut World) -> Option<Entity> {
     let mut scenes = world.query::<(&chart3d::ChartScene, &chart3d::SceneTarget)>();
     scenes
         .iter(world)
-        .find(|(scene, _)| scene.kind == SceneKind::Chart)
+        .find(|(scene, _)| scene.kind == chart3d::SceneKind::LoadPreview)
         .map(|(_, target)| target.camera())
 }
 
@@ -996,249 +670,17 @@ fn gallery_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameS
         resource_where, ui_node_diagnosis, ui_node_present, BEAT_DEADLINE_SECS,
     };
 
-    let accept = format!("{ACCEPT_PREFIX} 4");
-    let undock = format!("{DOCK_PREFIX} Undocked");
-    let dock = format!("{DOCK_PREFIX} Docked");
-    let core = format!("{TIER_PREFIX} Core");
-    let held_row = format!("{HELD_ROW_PREFIX} 4");
-    let tile = format!("{TILE_PREFIX} 5 2");
-    let trade_row = format!("{TRADE_ROW_PREFIX} Trader 1");
-    let storage_row = format!("{TRADE_ROW_PREFIX} Storage 0");
     let save_row = format!("{SAVE_ROW_PREFIX} 2");
     let escorted_save_row = format!("{SAVE_ROW_PREFIX} 0");
     let role = format!("{ROLE_PREFIX} 3");
-    let hand_in = format!("{HAND_IN_PREFIX} 8");
 
     nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
-        .step("gallery: the board is up")
-        .until(ui_node_present(PAGE_JOBS))
-        .diagnose(ui_node_diagnosis(PAGE_JOBS))
+        .step("gallery: the Load page is up")
+        .until(ui_node_present(CONTINUE))
+        .diagnose(ui_node_diagnosis(CONTINUE))
         .deadline(BEAT_DEADLINE_SECS)
-        .add()
-        // Jobs: the starter board lists only the jobs the hull can do.
-        .step("gallery: the starter board")
-        .on_enter(|world: &mut World| {
-            let rows = count_named_prefix(world, POSTED_ROW_PREFIX);
-            assert_eq!(rows, 2, "the starter board lists the two fitting open jobs");
-            info!("gallery: starter board lists {rows} rows");
-        })
-        .add()
-        // Core: every open job.
-        .click_named(
-            "gallery: core station",
-            &core,
-            resource_where::<BoardTier>(|t| *t == BoardTier::Core),
-            BEAT_DEADLINE_SECS,
-        )
-        .step("gallery: the core board")
-        .on_enter(|world: &mut World| {
-            let rows = count_named_prefix(world, POSTED_ROW_PREFIX);
-            assert_eq!(rows, 6, "the core board lists every open job");
-            info!("gallery: core board lists {rows} rows");
-        })
-        .add()
-        // Accept moves a row from posted to held and selects it.
-        .click_named(
-            "gallery: accept JOB-4",
-            &accept,
-            resource_where::<JobsState>(|jobs| jobs.held.contains(&4)),
-            BEAT_DEADLINE_SECS,
-        )
-        .step("gallery: accept moved the job")
-        .on_enter(|world: &mut World| {
-            let jobs = world.resource::<JobsState>();
-            assert!(
-                !jobs.posted.contains(&4) && jobs.held.contains(&4),
-                "accepting JOB-4 must move it from posted to held"
-            );
-            assert_eq!(jobs.selected, Some(4), "the accepted job is selected");
-            info!(
-                "gallery: accept moved JOB-4 to held ({} held)",
-                jobs.held.len()
-            );
-        })
-        .add()
-        // Undocked: the board goes, the own jobs stay.
-        .click_named(
-            "gallery: undock",
-            &undock,
-            resource_where::<DockState>(|d| *d == DockState::Undocked),
-            BEAT_DEADLINE_SECS,
-        )
-        .step("gallery: undocked hides the board")
-        .on_enter(|world: &mut World| {
-            let posted = count_named_prefix(world, POSTED_ROW_PREFIX);
-            let held = count_named_prefix(world, HELD_ROW_PREFIX);
-            assert_eq!(posted, 0, "no board row while undocked");
-            assert_eq!(held, 4, "the held rows stay while undocked");
-            info!("gallery: undocked shows {posted} board rows and {held} held rows");
-        })
-        .add()
-        .click_named(
-            "gallery: dock",
-            &dock,
-            resource_where::<DockState>(|d| *d == DockState::Docked),
-            BEAT_DEADLINE_SECS,
-        )
-        // Select the held row, then Show on Map lands on the Chart page
-        // with the job's cell selected.
-        .click_named(
-            "gallery: select the held row",
-            &held_row,
-            resource_where::<JobsState>(|jobs| jobs.selected == Some(4)),
-            BEAT_DEADLINE_SECS,
-        )
-        .click_named(
-            "gallery: Show on Map",
-            SHOW_ON_MAP,
-            resource_where::<GalleryPage>(|p| *p == GalleryPage::Chart),
-            BEAT_DEADLINE_SECS,
-        )
-        .step("gallery: the chart opened on the job's cell")
-        .on_enter(|world: &mut World| {
-            let chart = world.resource::<ChartState>();
-            assert_eq!(
-                chart.selected,
-                Some(job(4).target),
-                "Show on Map must select the job's target cell"
-            );
-            info!("gallery: chart opened on {:?}", chart.selected);
-        })
-        .add()
-        .click_named(
-            "gallery: click a tile",
-            &tile,
-            resource_where::<ChartState>(|c| c.selected == Some((5, 2))),
-            BEAT_DEADLINE_SECS,
-        )
-        .step("gallery: the tile is selected")
-        .on_enter(|world: &mut World| {
-            info!(
-                "gallery: tile selected {:?}",
-                world.resource::<ChartState>().selected
-            );
-        })
-        .add()
-        // Orbit: a drag on the chart's orbit moves its camera.
-        .step("gallery: orbit the chart")
-        .on_enter(|world: &mut World| {
-            let camera = chart_camera(world).expect("the chart scene has a camera");
-            let before = world.get::<Transform>(camera).map(|t| t.translation);
-            *world.resource_mut::<OrbitProbe>() = OrbitProbe {
-                camera: Some(camera),
-                before,
-            };
-            world.resource_mut::<ChartOrbits>().drag(
-                SceneKind::Chart,
-                data::CHART_REACH,
-                Vec2::new(180.0, 40.0),
-            );
-        })
-        .until(std::sync::Arc::new(|world: &World| {
-            let probe = world.resource::<OrbitProbe>();
-            probe
-                .camera
-                .and_then(|camera| world.get::<Transform>(camera))
-                .is_some_and(|t| Some(t.translation) != probe.before)
-        }))
-        .deadline(BEAT_DEADLINE_SECS)
-        .add()
-        .step("gallery: the camera moved")
-        .on_enter(|world: &mut World| {
-            let probe = world.resource::<OrbitProbe>();
-            let before = probe.before;
-            let after = probe
-                .camera
-                .and_then(|camera| world.get::<Transform>(camera))
-                .map(|t| t.translation);
-            assert_ne!(before, after, "the orbit drag must move the chart camera");
-            info!("gallery: chart camera moved from {before:?} to {after:?}");
-        })
-        .add()
-        // Market: the page shows the REFUSED badge; a trade row selects; Buy
-        // moves the credits.
-        .click_named(
-            "gallery: open Market",
-            PAGE_MARKET,
-            ui_node_present(MARKET_REFUSED),
-            BEAT_DEADLINE_SECS,
-        )
-        .click_named(
-            "gallery: select a trade row",
-            &trade_row,
-            resource_where::<MarketState>(|m| m.selected == Some((TradeSide::Trader, 1))),
-            BEAT_DEADLINE_SECS,
-        )
-        .click_named(
-            "gallery: Buy",
-            MARKET_BUY,
-            resource_where::<MarketState>(|m| m.credits != MarketState::default().credits),
-            BEAT_DEADLINE_SECS,
-        )
-        .step("gallery: the buy moved the balance")
-        .on_enter(|world: &mut World| {
-            let market = world.resource::<MarketState>();
-            let expected = MarketState::default().credits - WARES[1].ask;
-            assert_eq!(
-                market.credits, expected,
-                "one copper at the ask leaves the hold"
-            );
-            assert_eq!(
-                market.ship[1],
-                WARES[1].ship_qty + 1,
-                "the copper is aboard"
-            );
-            assert_eq!(
-                market.station[1],
-                WARES[1].station_qty - 1,
-                "the station's copper went down"
-            );
-            info!("gallery: bought one copper, credits {} cr", market.credits);
-        })
-        .add()
-        // Storage: a storage row selects and the inspector offers Store and
-        // Take; Take moves the stack into the hold.
-        .click_named(
-            "gallery: select a storage row",
-            &storage_row,
-            resource_where::<MarketState>(|m| m.selected == Some((TradeSide::Storage, 0))),
-            BEAT_DEADLINE_SECS,
-        )
-        .step("gallery: the storage row offers Store and Take")
-        .on_enter(|world: &mut World| {
-            assert_eq!(count_named(world, MARKET_STORE), 1, "Store is offered");
-            assert_eq!(count_named(world, MARKET_TAKE), 1, "Take is offered");
-            info!("gallery: storage row selected, Store and Take offered");
-        })
-        .add()
-        .click_named(
-            "gallery: Take",
-            MARKET_TAKE,
-            resource_where::<MarketState>(|m| m.storage[0] != STORAGE[0]),
-            BEAT_DEADLINE_SECS,
-        )
-        .step("gallery: Take moved the stack")
-        .on_enter(|world: &mut World| {
-            let market = world.resource::<MarketState>();
-            assert_eq!(market.storage[0], STORAGE[0] - 1, "one ore left storage");
-            assert_eq!(
-                market.ship[0],
-                WARES[0].ship_qty + 1,
-                "the ore is in the hold"
-            );
-            info!(
-                "gallery: took one iron ore, storage {} hold {}",
-                market.storage[0], market.ship[0]
-            );
-        })
         .add()
         // Load: a row selects and fills the details card.
-        .click_named(
-            "gallery: open Load",
-            PAGE_LOAD,
-            ui_node_present(CONTINUE),
-            BEAT_DEADLINE_SECS,
-        )
         .click_named(
             "gallery: select a save",
             &save_row,
@@ -1289,6 +731,42 @@ fn gallery_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameS
                 "a save with escorts has the Escorts line"
             );
             info!("gallery: escorted save shows the Escorts line");
+        })
+        .add()
+        // Orbit: a drag on the Load preview's orbit moves its camera.
+        .step("gallery: orbit the Load preview")
+        .on_enter(|world: &mut World| {
+            let camera = preview_camera(world).expect("the Load preview has a camera");
+            let before = world.get::<Transform>(camera).map(|t| t.translation);
+            *world.resource_mut::<OrbitProbe>() = OrbitProbe {
+                camera: Some(camera),
+                before,
+            };
+            world.resource_mut::<ChartOrbits>().drag(
+                chart3d::SceneKind::LoadPreview,
+                2,
+                Vec2::new(180.0, 40.0),
+            );
+        })
+        .until(std::sync::Arc::new(|world: &World| {
+            let probe = world.resource::<OrbitProbe>();
+            probe
+                .camera
+                .and_then(|camera| world.get::<Transform>(camera))
+                .is_some_and(|t| Some(t.translation) != probe.before)
+        }))
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
+        .step("gallery: the camera moved")
+        .on_enter(|world: &mut World| {
+            let probe = world.resource::<OrbitProbe>();
+            let before = probe.before;
+            let after = probe
+                .camera
+                .and_then(|camera| world.get::<Transform>(camera))
+                .map(|t| t.translation);
+            assert_ne!(before, after, "the orbit drag must move the preview camera");
+            info!("gallery: preview camera moved from {before:?} to {after:?}");
         })
         .add()
         // New Game: Randomize moves the seed and the preview, Next shows the
@@ -1419,35 +897,6 @@ fn gallery_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameS
             ui_node_present(ICON_SHEET),
             BEAT_DEADLINE_SECS,
         )
-        // Back to Jobs: Hand in removes the done job, pays, and toasts.
-        .click_named(
-            "gallery: back to Jobs",
-            PAGE_JOBS,
-            resource_where::<GalleryPage>(|p| *p == GalleryPage::Jobs),
-            BEAT_DEADLINE_SECS,
-        )
-        .click_named(
-            "gallery: hand in JOB-8",
-            &hand_in,
-            resource_where::<JobsState>(|jobs| !jobs.held.contains(&8)),
-            BEAT_DEADLINE_SECS,
-        )
-        .step("gallery: the hand-in paid and toasted")
-        .until(ui_node_present(TOAST))
-        .diagnose(ui_node_diagnosis(TOAST))
-        .deadline(BEAT_DEADLINE_SECS)
-        .add()
-        .step("gallery: the balance moved")
-        .on_enter(|world: &mut World| {
-            let jobs = world.resource::<JobsState>();
-            let expected = JobsState::default().balance + job(8).reward;
-            assert_eq!(
-                jobs.balance, expected,
-                "hand-in adds the reward to the balance"
-            );
-            info!("gallery: balance {} cr after the hand-in", jobs.balance);
-        })
-        .add()
         // Last: when capturing, arm the capture pass and wait it out.
         .step("gallery: capture pass")
         .on_enter(|world: &mut World| {

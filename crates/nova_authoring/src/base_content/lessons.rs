@@ -194,11 +194,12 @@ fn open_world_lessons() -> Vec<Lesson> {
                 "world_jobs_goto",
                 "the Map's chart view on an assigned job's mark, with GOTO set on it",
             ),
-            "Select an assigned job and press Show on map: the chart opens on its mark. Set \
-             GOTO to fly there. In flight, a gold chip marks where the job sends you.",
+            "Select an assigned job and press Show on map: the Map's Sectors view opens on its \
+             mark. Select its sector and press Go to to fly there. In flight, a gold chip marks \
+             where the job sends you.",
             &["map_goto"],
             "wiki/interface#jobs",
-            &["Show on map opens the chart on an assigned job's mark."],
+            &["Show on map opens the Sectors view on an assigned job's mark."],
         ),
         world_lesson(
             "world_jobs_hand_in",
@@ -1310,7 +1311,7 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
                  bearing in the panel beside it, then GOTO set on it",
             ),
             "The Map pane plots nearby contacts. Select a contact to see its name, type, range, \
-             and bearing. GOTO engages the autopilot without creating a radar lock. Switch panes \
+             and bearing. Go to engages the autopilot without creating a radar lock. Switch panes \
              with the top buttons or the next-pane key.",
             &["interface_next_tab", "viewer_next", "viewer_prev", "map_goto"],
             "wiki/interface#the-map",
@@ -1388,7 +1389,7 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
             ),
             "Docked, the Inventory pane shows both holds. Select an item on your side to give it \
              to the other ship. Select an item on a derelict or a neutralized ship to take it. \
-             Confirm moves the full quantity at once, or nothing.",
+             Give or Take moves the whole amount at once, or nothing.",
             &["dock", "interface_toggle", "interface_next_tab"],
             "wiki/interface#take-and-give",
             None,
@@ -1405,7 +1406,7 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
                 "a line warship's cargo intake folding its door open and dropping a canister of \
                  hull plates clear of the hull",
             ),
-            "Undocked, select an item in the Inventory pane to jettison it. Confirm packs it into \
+            "Undocked, select an item in the Inventory pane to jettison it. Jettison packs it into \
              canisters on your cargo intake. When you close the interface, the intake's door opens \
              and drops them one at a time. You can pick them up again.",
             &["interface_toggle", "interface_next_tab"],

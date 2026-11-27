@@ -393,13 +393,13 @@ with the Delete's `VerbGate` from `delete_gate`, the hold's free and needed
 grams for a full hold and, for a split, the sections that would lose the
 dock: every piece of `RefitBuildFaultType::Disconnected { pieces }` but the
 one holding the docked port), with or without a Refit dock. Away from a
-Refit dock the gate is `Hidden` and the Salvage block hides with it.
-Otherwise the block shows the Delete button, a Danger control, as its verb.
-When the delete can go, the block lays out one part tile per part it gives
-back (`pane::spawn_part_tile`, the tile the Inventory strip block draws), or
-`None`, over an enabled Delete. A split or a full hold disables Delete (the
-full hold shows `Hold` free / need in Danger); a last flight computer, last
-weapon, docked port or other build fault tags it (`LAST CTL`, `LAST WPN`,
+Refit dock the gate is `Hidden` and the Remove block hides with it.
+Otherwise the block shows **Remove section**, a Danger control, as its verb.
+When the removal can go, the block lists the parts it gives back as a
+**Gives back** table (`ship::panel`) over an enabled **Remove section**. A
+split or a full hold disables it (the full hold shows `Hold` free / need in
+Danger); a last flight computer, last weapon, docked port or other build
+fault tags it (`LAST CONTROLLER`, `LAST WPN`,
 `PORT`, `build_fault_tag`). On a split the Ship view outlines the severed
 sections with the refused ghost's Danger material (`update_ship_blocks`) and
 fills them with a translucent Danger fill (`sync_ship_target_face`, the

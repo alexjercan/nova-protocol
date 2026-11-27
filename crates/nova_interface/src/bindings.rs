@@ -102,21 +102,21 @@ pub fn interface_bindings() -> Vec<ActionBinding> {
             .keyboard([Keyboard(KeyCode::BracketLeft)])
             .gamepad([Gamepad(GamepadButton::LeftTrigger)]),
         // What each pane does to the thing it has selected.
-        ActionBinding::new("map_goto", "MAP", "Set GOTO")
+        ActionBinding::new("map_goto", "MAP", "Go to")
             .context(ActionContext::InterfacePane("map"))
             .keyboard([Keyboard(KeyCode::KeyG)])
             .gamepad([Gamepad(GamepadButton::South)]),
         // Keyboard only: the pad's two free face buttons are pane switch and
-        // GOTO, and the Chart button sits in the footer.
-        ActionBinding::new("map_chart", "MAP", "Chart View")
+        // GOTO, and the Local / Sectors switch sits over the view.
+        ActionBinding::new("map_chart", "MAP", "Sectors View")
             .context(ActionContext::InterfacePane("map"))
             .keyboard([Keyboard(KeyCode::KeyC)]),
         // Z/X are flight autopilot keys, but Flight is quiet while the Map
-        // owns the screen; the chart alone reads these pane actions.
-        ActionBinding::new("map_layer_down", "MAP", "Chart Layer Down")
+        // owns the screen; the Sectors view alone reads these pane actions.
+        ActionBinding::new("map_layer_down", "MAP", "Layer Down")
             .context(ActionContext::InterfacePane("map"))
             .keyboard([Keyboard(KeyCode::KeyZ)]),
-        ActionBinding::new("map_layer_up", "MAP", "Chart Layer Up")
+        ActionBinding::new("map_layer_up", "MAP", "Layer Up")
             .context(ActionContext::InterfacePane("map"))
             .keyboard([Keyboard(KeyCode::KeyX)]),
         ActionBinding::new("ship_mates", "SHIP", "Mates Overlay")

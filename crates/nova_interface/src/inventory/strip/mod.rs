@@ -637,7 +637,7 @@ pub(crate) fn update_strip_block(
             Some(job) if held.is_some() => (
                 job.progress(),
                 UiColorType::Accent,
-                "Held".to_string(),
+                "Hold full".to_string(),
                 UiColorType::Danger,
             ),
             Some(job) => (

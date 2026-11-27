@@ -49,7 +49,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
 - A station's free workers are on offer: Buy one at its hull price, or Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance holds the worker docked.
-- An owned station's production slots craft station recipes from its hold for free; buy up to 3 more. Its traders sell stock over its keep targets and buy the shortfall. Frozen workers keep running.
+- An owned station's production slots craft station recipes from its hold for free; buy up to 3 more. Its traders sell stock over its Trade targets and buy the shortfall. Frozen workers keep running.
 - Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its hold sold to you at bid.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, Assign to its runs for one fee, and a hired escort's Repeat and Dismiss.
@@ -127,16 +127,12 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Objective, beacon and waypoint chips are tighter. A gold objective chip in view settles to its diamond after 4 s; a new label or 1 s off screen shows it again. Off screen it replaces a red arrow.
 - Cargo canister tags are smaller, and three or more close on screen share one list tag: a row per item with the summed count, five rows at most, the last `+3` for the kinds left.
 - The keybind dock is a tighter row: half the side padding and chip gap, and the mouse keycap no longer stands taller than the row. Keycaps and words keep their size.
-- Every Tab pane and editor control is one height in both themes. The pane head holds its tabs, mode tags, balance in cr, clock and Close; a growing balance moves nothing.
-- The Tab interface fills the screen with the theme background, so the frozen world no longer shows round the card. Pane head groups stand 20 px apart; a `+N` gain keeps the head rule.
+- Tab panes share one layout: a head with the pane tabs, mode tags, balance, clock and Close, then sortable tables beside a detail panel that holds the verbs. The interface fills the screen.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
-- Ship, Inventory and Craft blocks share one layout: heading, rows, verbs at the bottom right. Repair, a trade and craft batches are one amount row with Max. Remove hides away from a refit dock.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
-- Jobs and Map panes share that layout: Go to and Stop sit side by side, and the tooltips that explained a tag or button are gone.
-- Ship page shows only the ship you fly: a Ship panel (Hull %, Damaged, Missing, In progress) over a Section panel with the picked section's head, Repair and Remove.
+- Ship page: the ship you fly. Sections lists Hull %, Damaged, Missing and In progress over the pick's Repair and Remove; the Catalogue view lists parts with one 3D preview, Build, Swap and Place.
 - Repair is a recipe card: plates needed and held, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
-- The parts catalogue is the Ship page's Catalogue view: a sortable parts table with a type filter and Source, one 3D preview, a Build card, Swap and Place. TAB closes the interface.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
 - The job detail lists each part of the reward that pays: Base, Goods or Cargo, Range with the km, Threat with the weapon count.
 - The Jobs pane is three tables, Available, Assigned and Goal, beside a detail panel that holds the verbs. A done job reads a Done chip in its row, docked or not.
@@ -151,7 +147,6 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - HUD text draws in the same UI face as the menus and panes. Before, it drew in the engine default font.
 - Small UI text keeps its stems sharp: a glyph whose stems fall across pixel edges is drawn half a pixel over. Before, the 12 px `m` of "km" and "Home" was a solid block.
 - **(breaking)** UiTheme slider `meter: Fill` is `Fill(min_width: 4.0)`: any value above the start draws at least that wide. Before, a small credit transfer showed no hardware fill.
-- Tab panes line up: the legend starts on the content edge, the footer's last button ends on the inspector edge with its whole border, and the head rule runs to the docked tags or the balance.
 - Mod editor: top bar buttons stand 4 px apart, list and inspector rows 4 px apart, and modals pad 12 px with their answers 8 px apart and 12 px under the content.
 - Mod editor: Play holds the centre of the top bar in every view with the stage tools right of it, choice rows fit one line, and text fields grow to show every line.
 - Mod editor: Events blocks take the theme corner, square on phosphor and 2 px on hardware, and redraw on a theme change. Before, hats had a round top and values round ends.
@@ -159,11 +154,11 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - While Ctrl is held, a translucent white lock-on square at the screen centre shows where the radar picks. It closes in on the press and breathes while held.
 - The HUD and Map GOTO line is the predicted flight to the leg's arrival, also for a docked pair you helm or a beacon, and the Map zooms out to its end. Before, it ended 30 s out, then a straight guide.
 - Map chart GOTO: fly to a charted station or sector outside your window. A nav chip shows its code and range, the leg hands over to the station when it streams in, and saves keep it.
-- Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail panel heads a pick with key values and Open in rows; nothing picked, Objectives and Standing.
+- Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with key values and Open in rows; Go to and Stop sit at its foot.
 - The Map drops the discovery log and the SECTOR block's contents, prices and jobs. Pay fine moves to a station's Fines. Open in Station shows only for the docked or an owned station.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
-- **(breaking)** The Station tab is now Ships and Stations, both always shown after Jobs. The channel context `viewer:station` is `viewer:ships` or `viewer:stations`.
+- **(breaking)** The Station tab is replaced by Ships, Stations and Production, always shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
 - Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for sale and for hire end the list; the detail holds the verbs.
 - Ships pane: a station ship sets its job (Mine, Trade, Patrol, Idle), Moves to another owned station or Releases. A trader sets its station's Trade targets; a removed item is never traded.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.

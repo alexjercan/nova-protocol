@@ -573,7 +573,7 @@ fn the_strip_block_counts_sections_and_parts_and_names_a_held_strip() {
     app.update();
     assert_eq!(
         block_text(&mut app, StripBlockField::Time),
-        ("Held".to_string(), UiColorType::Danger)
+        ("Hold full".to_string(), UiColorType::Danger)
     );
     let (hold_text, hold_color) = block_text(&mut app, StripBlockField::Hold);
     assert!(hold_text.contains("  +"), "{hold_text}");
