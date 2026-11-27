@@ -72,6 +72,17 @@ version 28).
   for one output (25). Slice 4 splits into 4a, 4b, 4c (4c breaks the
   save format).
 
+- Owner, 2026-11-27: design page version 29/30 decisions 26-34
+  approved as recommended: Factions is the 8th tab after Production
+  (26); met civilizations only (27); the verb is Ceasefire (28); price
+  and broker gate as built (29); the Map keeps Standing read-only with
+  an Open in Faction row (30); the Map Fines block and Pay fine die and
+  fine/settle become ceasefire in code, payload `Settle` ->
+  `Ceasefire` **(breaking)** (31); the saved stance fields stay and a
+  Load restores them exactly, proven by a round-trip test (32); no new
+  HUD notice (33); Ceasefire disabled, not hidden, when docked
+  elsewhere, with At listing the stations (34). Slice 9 builds it.
+
 ## Owner feedback (2026-11-27)
 - A filter only filters: it never changes a row's content (the For hire
   filter made the FOR HIRE chip accent). Rows look the same under every
