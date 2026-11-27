@@ -14152,16 +14152,16 @@ const KEY_ROW_CAPS: Record<string, string> = {
 
 /**
  * How the game lays the row out, in Rust spelling: the dock node of
- * keybind_dock.rs `keybind_dock_hud` :417, with DOCK_CHIP_GAP_PX :137 between
- * chips and between wrapped lines, and DOCK_SIDE_PX :133 at each side. Both
- * are UI kit spacing tokens (crates/nova_ui/src/widget/layout.rs `metrics`):
- * GAP 8 and GAP_XL 16. One centred row; a row too wide wraps its last chips
+ * keybind_dock.rs `keybind_dock_hud`, with DOCK_CHIP_GAP_PX between chips and
+ * between wrapped lines, and DOCK_SIDE_PX at each side. Both are UI kit
+ * spacing tokens (crates/nova_ui/src/widget/layout.rs `metrics`): GAP_S 4 and
+ * GAP_XL 16. One centred row; a row too wide wraps its last chips
  * onto lines above it, and each line is centred.
  */
 export const KEY_ROW_LAYOUT = {
     justify: "Center",
     wrap: "WrapReverse",
-    gapPx: 8,
+    gapPx: 4,
     sidePx: 16,
 };
 
@@ -14514,7 +14514,7 @@ export const SOUND_ROWS: SoundLevelRow[] = [
         6000,
         [-18, 0]
     ),
-    soundLevelRow("Rcs", "the RCS hiss", "Effect", -18, 200, 1500, [-8, 0]),
+    soundLevelRow("Rcs", "the RCS hiss", "Effect", -24, 200, 1500, [-8, 0]),
     soundLevelRow(
         "Charge",
         "a railgun charging",
