@@ -3525,7 +3525,7 @@ pub(crate) mod tests {
     }
 
     /// AUTHORED-OR-SILENT reads an unset voice as a mute hull, so a generated
-    /// ship - a sector ship, a hull for sale, a hired escort - must author the
+    /// ship - a sector ship, a station worker, a hired escort - must author the
     /// base voice or its RCS pushes make no sound at all.
     #[test]
     fn every_generated_hull_hisses_its_rcs() {

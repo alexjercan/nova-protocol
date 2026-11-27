@@ -38,7 +38,7 @@ use nova_scenario::prelude::{
     ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_ROCK,
 };
 use nova_ship::prelude::{
-    BaseSectionConfig, GameSections, HullSectionConfig, PortExtent, SectionConfig, SectionKind,
+    BaseSectionConfig, GameSections, HullSectionConfig, SectionConfig, SectionKind,
     ShipCapabilities,
 };
 
@@ -249,14 +249,6 @@ fn station(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorSta
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,
-        },
-        hulls: Vec::new(),
-        // A one-cell hull docked by its one port: the test ships.
-        visitor: PortExtent {
-            radius: 0.5,
-            front: 0.0,
-            back: 1.0,
-            reach: 0.5,
         },
         market: Some(market()),
     }

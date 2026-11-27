@@ -39,7 +39,7 @@ fn rows() -> Vec<ShipRow> {
     vec![
         row("Zeta offer", ShipJobType::ForHire, 1),
         row("Miner", ShipJobType::Mine, 2),
-        row("Alpha offer", ShipJobType::ForSale, 3),
+        row("Alpha offer", ShipJobType::ForHire, 3),
         row("Escort", ShipJobType::Fleet, 4),
     ]
 }
@@ -137,12 +137,10 @@ fn only_an_allies_refusal_tags_an_offer_row_allies() {
         kind: ShipRowKindType::Hire {
             worker: Entity::PLACEHOLDER,
             fee_cr: 100,
-            hull_cr: 1_000,
             shift: String::new(),
             run: ShipJobType::Trade,
             hire: deal_gate(refusal.as_ref()),
-            buy: deal_gate(refusal.as_ref()),
-            short: (false, false),
+            short: false,
         },
         ..row("Offer", ShipJobType::ForHire, 1)
     };

@@ -105,7 +105,7 @@ pub struct DecorPlacement {
 /// way); the room keeps a docking hull's live extent, which the corridor
 /// planner measures over every collider, equal to its design extent.
 ///
-/// [`design_envelope`]: super::hull_buy::design_envelope
+/// [`design_envelope`]: super::parked_hull::design_envelope
 pub struct DecorKeepOut {
     /// The lattice phase the plates stand on.
     phase: Vec3,

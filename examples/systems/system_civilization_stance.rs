@@ -992,7 +992,7 @@ mod walk {
                 rival.name()
             );
         }
-        let (root, side, station, credits_cr) = hulls
+        let (root, side, station, _) = hulls
             .iter()
             .copied()
             .find(|(_, _, station, _)| *station)
@@ -1000,9 +1000,8 @@ mod walk {
         let partner = WorkerDealPartner {
             offers: true,
             allied: side == Allegiance::Player,
-            credits_cr,
         };
-        let plan = plan_worker_deal(WorkerDealType::Hire, 0, Some(partner), &[], 0);
+        let plan = plan_worker_deal(0, Some(partner), &[], 0);
         assert!(
             plan.is_ok(),
             "civilization stance: the deal rule admits {root:?} of '{}' as a partner: {plan:?}",

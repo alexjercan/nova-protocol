@@ -25,7 +25,7 @@ pub mod fleet;
 /// Light scenario object: the authored directional and point lights a scene
 /// lights itself with.
 pub mod light;
-/// The hulls a station parks at its docking ports, for sale or the player's own.
+/// The player's hulls a station parks at its docking ports.
 pub mod parked_hulls;
 /// The authored planet OBJECT: the components a spawned world carries, the
 /// gravity well it becomes, and the plugin that draws it.
@@ -46,8 +46,8 @@ pub mod start_role;
 /// The STATION content kind and object: a parked hull with a docking port,
 /// authored once and spawned by id.
 pub mod station;
-/// The escorts a station hires out and the buy that swaps a ship's hull with
-/// a parked one.
+/// The Switch that moves the player into another hull of its own or one it
+/// hires.
 pub mod station_hulls;
 
 /// Every scenario object submodule's prelude plus `ScenarioObjectsPlugin`.

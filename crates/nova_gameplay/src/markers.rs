@@ -68,22 +68,24 @@ pub struct SpaceshipRootMarker;
 pub struct PlayerSpaceshipMarker;
 
 /// Marks a ship root in the player's fleet: an escort that follows the
-/// player ship from sector to sector, bought or hired from a station.
+/// player ship from sector to sector, hired from a station or the player's
+/// own.
 ///
 /// The streamed world never adopts or freezes a fleet escort, as it never
 /// adopts the player ship: it travels with the player, and the world save
 /// keeps it in the player's record, not in a sector's. Removed when the
 /// escort is neutralized, or when a hired escort's hire ends; the ship is
-/// then a sector's body like any other. A bought escort is also an owned
-/// ship ([`OwnedShipMarker`]); a hired one is not, as its hold stays its
-/// station's.
+/// then a sector's body like any other. An escort the player owns is also
+/// an owned ship ([`OwnedShipMarker`]); a hired one is not, as its hold
+/// stays its station's.
 #[derive(Component, Clone, Copy, Debug, Default, Reflect)]
 #[require(SpaceshipRootMarker, Allegiance = Allegiance::Player)]
 pub struct PlayerFleetMarker;
 
-/// Marks a ship root the player owns but does not fly: a bought fleet
-/// escort or a hull the player flew before a buy or a board, parked at a
-/// station. The one record that a ship is the player's: its hold lists as
+/// Marks a ship root the player owns but does not fly: a fleet escort that
+/// is the player's (a hull it left by a Switch, a worker of a station it
+/// bought), or a hull it left by a Switch, parked at a station. The one
+/// record that a ship is the player's: its hold lists as
 /// the player's storage while it is docked at the station the player is
 /// docked at. Removed with [`PlayerFleetMarker`] when an escort is
 /// neutralized.

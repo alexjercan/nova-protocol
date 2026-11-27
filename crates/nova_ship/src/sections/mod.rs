@@ -27,12 +27,12 @@ pub mod frozen;
 pub mod frozen_piece;
 pub mod frozen_rounds;
 pub mod greeble_solver;
-pub mod hull_buy;
 pub mod hull_radius;
 pub mod hull_section;
 pub mod integrity;
 pub mod link_points;
 pub mod mining_section;
+pub mod parked_hull;
 pub mod patch;
 pub mod placeholder_art;
 pub mod railgun_section;
@@ -68,9 +68,9 @@ pub mod prelude {
         damage_plume::prelude::*, damage_sparks::prelude::*, design_sections::prelude::*,
         docking_section::prelude::*, escort_hire::prelude::*, faction_palette::prelude::*,
         fixture::prelude::*, frozen::prelude::*, frozen_piece::prelude::*,
-        frozen_rounds::prelude::*, greeble_solver::prelude::*, hull_buy::prelude::*,
-        hull_radius::prelude::*, hull_section::prelude::*, integrity::prelude::*,
-        link_points::prelude::*, live_structure_anchor, mining_section::prelude::*,
+        frozen_rounds::prelude::*, greeble_solver::prelude::*, hull_radius::prelude::*,
+        hull_section::prelude::*, integrity::prelude::*, link_points::prelude::*,
+        live_structure_anchor, mining_section::prelude::*, parked_hull::prelude::*,
         patch::prelude::*, placeholder_art::prelude::*, railgun_section::prelude::*,
         repair_jobs::prelude::*, rescue_call::prelude::*, section_add::prelude::*,
         section_animation::prelude::*, section_preview::prelude::*, section_strip::prelude::*,
@@ -297,9 +297,8 @@ impl Plugin for SpaceshipSectionPlugin {
         app.add_observer(frozen_piece::stamp_detached_piece_source);
         app.add_observer(frozen_piece::apply_resumed_scene_poses);
         app.register_type::<section_strip::HullStripJob>();
-        app.register_type::<hull_buy::ParkedHull>();
-        app.register_type::<hull_buy::ParkedHulls>();
-        app.register_type::<hull_buy::ParkedHullType>();
+        app.register_type::<parked_hull::ParkedHull>();
+        app.register_type::<parked_hull::ParkedHulls>();
         app.register_type::<nova_gameplay::prelude::OwnedShipMarker>();
         app.add_observer(section_strip::strip_section);
         // Repair jobs run on the game clock in Update, so the TAB interface

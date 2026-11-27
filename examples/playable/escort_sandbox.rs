@@ -361,7 +361,6 @@ fn drive_the_sandbox(world: &mut World) {
                     Some(VerbGate::Ready) => {
                         world.write_message(WorkerDealCommand {
                             worker,
-                            deal: WorkerDealType::Hire,
                             repeat: false,
                         });
                         world.resource_mut::<Sandbox>().asked += 1;

@@ -171,8 +171,8 @@ pub struct WorldSaveHeader {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedFleet {
-    /// Ships the player owns parked at stations, live or frozen: bought or
-    /// boarded hulls, not the one flown and not an escort.
+    /// Ships the player owns parked at stations, live or frozen: hulls a
+    /// Switch left there, not the one flown and not an escort.
     pub owned_ships: u32,
     /// Escorts flying with the player.
     pub escorts: u32,
@@ -353,6 +353,9 @@ pub struct WorldSaveState {
 pub struct SavedPlayer {
     /// The scenario id the player ship is spawned by.
     pub id: EntityId,
+    /// The name the ship shows. A Switch gives the player's ship the name of
+    /// the hull it took, so the authored name of the spawn is not it.
+    pub name: String,
     /// Its pose, in engine units.
     pub transform: Transform,
     /// Its linear and angular velocity, in engine units.

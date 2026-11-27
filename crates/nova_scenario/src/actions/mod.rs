@@ -31,7 +31,7 @@ mod music;
 pub(crate) mod registry;
 mod sequence;
 mod ship;
-mod spawn;
+pub(crate) mod spawn;
 mod stance;
 mod timer;
 mod view;

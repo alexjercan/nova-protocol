@@ -25,13 +25,10 @@
 //! [`CELLS_PER_CONTROLLER`](nova_ship::prelude::CELLS_PER_CONTROLLER) cells of
 //! mass, as for a ship.
 //!
-//! PORT ARMS. The docking ports, `4 + floor(6a)`, are one per hull the
-//! station sells, `2 + floor(6a)`, and [`STATION_PORT_SURPLUS`] more. The
-//! hulls for sale take no port: each waits at a sale spot above or below the
-//! station, off every port's DOCK corridor (`sale_spots`). Every port holds
-//! a ship at the same time: the largest hull that visits the station
-//! ([`station_visitor`]), docked at any port, stands clear of the DOCK
-//! corridor of every other port. A visitor docks broadside and reaches its
+//! PORT ARMS. The station carries `4 + floor(6a)` docking ports
+//! ([`station_ports`]). Every port holds a ship at the same time: the
+//! largest hull that visits the station ([`station_visitor`]), docked at any
+//! port, stands clear of the DOCK corridor of every other port. A visitor docks broadside and reaches its
 //! swept radius off its port's axis, wider than a core. So each port opens
 //! level at the tip of its own ARM, a run of struts out from a MAST on the
 //! station's Y axis to a block that backs the port. The arms of one level
@@ -87,7 +84,6 @@ use nova_ship::prelude::{
     oriented_part, read_structure, ship_exits, DesignPort, DesignSection, LinkPointGraphError,
     OrientedPart, PaletteRoleType, PlacedPart, PlacedSectionCollider, PlacedSectionLinkPoints,
     PortExtent, SectionCollider, SectionKind, ShipMeasure, ShipPaletteConfig, GRID_EPSILON,
-    STATION_PORT_SURPLUS,
 };
 
 use crate::{
@@ -587,17 +583,11 @@ pub fn station_archetype(civilization: &Civilization) -> StationArchetypeType {
     StationArchetypeType::ALL[((draw * count as f32) as usize).min(count - 1)]
 }
 
-/// The hulls a station at `advancement` sells: `2 + floor(6a)`, each at a
-/// sale spot beside it, not at a port.
-fn station_sales(advancement: f32) -> usize {
-    2 + (6.0 * advancement.clamp(0.0, 1.0)).floor() as usize
-}
-
-/// The docking ports a station carries at `advancement`: one per hull it
-/// sells ([`station_sales`]) and [`STATION_PORT_SURPLUS`] more,
-/// `4 + floor(6a)`.
+/// The docking ports a station carries at `advancement`: `4 + floor(6a)`,
+/// so a station near the origin holds four ships at once and the most
+/// advanced holds ten.
 fn station_ports(advancement: f32) -> usize {
-    station_sales(advancement) + STATION_PORT_SURPLUS
+    4 + (6.0 * advancement.clamp(0.0, 1.0)).floor() as usize
 }
 
 /// The largest hull that visits a station at `advancement`, measured about
@@ -1273,13 +1263,12 @@ impl<'a> StationDraw<'a> {
             }
         }
 
-        // The docking ports, one per hull for sale and the free ones, each at
-        // the tip of its arm, backed by the arm's seat block. Each opens only
-        // where the largest visitor's corridor into it meets no section, and
-        // where that visitor docked at it stands clear of every other port's
-        // corridor and docked at any other port clears its own: the largest
-        // visitor is the largest hull that docks at any port, a hull for sale
-        // included.
+        // The docking ports, each at the tip of its arm, backed by the arm's
+        // seat block. Each opens only where the largest visitor's corridor
+        // into it meets no section, and where that visitor docked at it
+        // stands clear of every other port's corridor and docked at any other
+        // port clears its own: the largest visitor is the largest hull that
+        // docks at any port.
         let ports = seats.len();
         let docks = self.ranked(ShipPartFamilyType::Docking, b"dock", |_| true);
         let visitor = station_visitor(advancement);

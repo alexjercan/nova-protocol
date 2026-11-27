@@ -36,8 +36,7 @@
 //! station's record keeps the lowered stock under the `frozen_at` the first
 //! retire stamped it with, and the save's own clock is read back off disk
 //! through [`open_world`] to confirm it before the Load. The world is then
-//! loaded again in this process through the Load screen, the way
-//! `system_station_buy` does it, and the jump back to the station thaws it
+//! loaded again in this process through the Load screen, and the jump back to the station thaws it
 //! under the save's own `frozen_at` and the restored clock: the claim is that
 //! the stock the Load leaves it with is `restocked_count` of the saved gap,
 //! not the gap from the earlier, in-session cycle.

@@ -1,12 +1,12 @@
-//! system_station_workers: a station's workers join the player's fleet two
-//! ways, hired by the shift or bought outright, and a bought station hands
-//! the player the workers it keeps.
+//! system_station_workers: a station's workers join the player's fleet hired
+//! by the shift, and a bought station hands the player the workers it
+//! keeps.
 //!
-//! One base waystation, HOME, stands in a void with three catalog light
-//! freighters 500 m off it on the AI, at rest: [`HIRED_ID`], [`BOUGHT_ID`]
-//! and [`KEPT_ID`]. The player's tender spawns on HOME's berth and docks.
+//! One base waystation, HOME, stands in a void with two catalog light
+//! freighters 500 m off it on the AI, at rest: [`HIRED_ID`] and
+//! [`KEPT_ID`]. The player's tender spawns on HOME's berth and docks.
 //! Nothing streams: the subject is the worker deal (`WorkerDealCommand`,
-//! the message the Ships pane's Buy and Hire buttons write), the hire's
+//! the message the Ships pane's Hire button writes), the hire's
 //! shifts (`HireContractCommand`, the message its Repeat box writes) and
 //! the handover a station buy (`StationBuyCommand`, the message the Stations
 //! pane's Buy station button writes) runs.
@@ -29,8 +29,7 @@
 //! | 1 | `outcome: a hire takes a worker into the fleet for one shift's fee` | the hired worker stands in the fleet on the Player side under a `HireContract` for its job fee, Repeat off, ending one shift after the hire; it keeps its assignment to HOME and is not the player's own ship; the player paid the fee and HOME's balance did not move; HOME offers it no more |
 //! | 2 | `outcome: a repeat hire pays its next shift` | with Repeat on, the shift's end pays one more fee from the player and moves the end on by a shift; HOME's balance did not move |
 //! | 3 | `outcome: a hire ends with its shift and the worker goes back on offer` | with Repeat off, the shift's end takes the worker out of the fleet with no further fee; it keeps its assignment to HOME and HOME offers it again |
-//! | 4 | `outcome: a buy takes a worker into the fleet as the player's own ship` | the bought worker stands in the fleet as the player's own ship, with no assignment and no contract; the player paid its hull price and HOME took it |
-//! | 5 | `outcome: a bought station hands its workers over` | after a station buy with one worker hired again, HOME's books open with the worker it kept on them, Repeat on; that worker flies the Player side and left its civilization's market; the hired one is the player's own ship in the fleet, with no contract, assignment or market; the bought one is unchanged; HOME offers no worker |
+//! | 4 | `outcome: a bought station hands its workers over` | after a station buy with one worker hired again, HOME's books open with the worker it kept on them, Repeat on; that worker flies the Player side and left its civilization's market; the hired one is the player's own ship in the fleet, with no contract, assignment or market; HOME offers no worker |
 //!
 //! ONE SUBJECT: how a station's workers change hands. The frozen handover
 //! and the shift rule are the unit tests in `nova_world_base::station_ledger`
@@ -70,7 +69,7 @@ use nova_protocol::prelude::*;
 #[command(name = "system_station_workers")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "A station's workers hired by the shift, bought outright and handed over with the station. Autopilot-only correctness range",
+    about = "A station's workers hired by the shift and handed over with the station. Autopilot-only correctness range",
     long_about = None
 )]
 struct Cli;
@@ -81,7 +80,6 @@ const SCENARIO_ID: &str = "station_workers_range";
 /// Scenario ids.
 const HOME_ID: &str = "workers_home";
 const HIRED_ID: &str = "workers_hired";
-const BOUGHT_ID: &str = "workers_bought";
 const KEPT_ID: &str = "workers_kept";
 
 /// Where the bodies stand. The void turns HOME so its collar faces +Z,
@@ -89,7 +87,6 @@ const KEPT_ID: &str = "workers_kept";
 /// sides.
 const HOME_AT: Meters3 = Meters3::new(0.0, 0.0, 0.0);
 const HIRED_AT: Meters3 = Meters3::new(-500.0, 0.0, 0.0);
-const BOUGHT_AT: Meters3 = Meters3::new(500.0, 0.0, 0.0);
 const KEPT_AT: Meters3 = Meters3::new(0.0, 0.0, -500.0);
 
 /// The catalog hull the workers fly.
@@ -166,7 +163,6 @@ fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<
         vec![
             station_void::waystation(HOME_ID, "HOME", HOME_AT),
             worker(HIRED_ID, "Hired", HIRED_AT),
-            worker(BOUGHT_ID, "Bought", BOUGHT_AT),
             worker(KEPT_ID, "Kept", KEPT_AT),
             player,
         ],
@@ -245,15 +241,6 @@ fn shift_fee(world: &World, id: &str) -> u32 {
     )
 }
 
-/// The hull price of the worker `id`.
-fn hull_price(world: &World, id: &str) -> u32 {
-    let sections = world
-        .get::<ShipDesignSections>(worker(world, id))
-        .expect("station workers: a worker carries its design sections");
-    u32::try_from(worker_hull_cr(world.resource::<GameItems>(), &sections.0))
-        .expect("station workers: a freighter's price fits")
-}
-
 /// The play clock.
 fn now(world: &World) -> f64 {
     world.resource::<WorldClock>().play_seconds
@@ -308,7 +295,7 @@ fn land_the_fixture(world: &mut World) {
     world
         .entity_mut(station)
         .insert((body_id(HOME_ID), Allegiance::Player));
-    for id in [HIRED_ID, BOUGHT_ID, KEPT_ID] {
+    for id in [HIRED_ID, KEPT_ID] {
         let root = worker(world, id);
         world.entity_mut(root).insert((
             body_id(id),
@@ -331,38 +318,30 @@ fn land_the_fixture(world: &mut World) {
 #[cfg(feature = "debug")]
 fn range_staged() -> Arc<nova_protocol::nova_debug::harness::Predicate> {
     Arc::new(|world: &World| {
-        [
-            HOME_ID,
-            HIRED_ID,
-            BOUGHT_ID,
-            KEPT_ID,
-            station_void::PLAYER_ID,
-        ]
-        .into_iter()
-        .all(|id| {
-            staged(world, id).is_some_and(|root| {
-                world.get::<HullRadius>(root).is_some()
-                    && world.get::<ShipInventory>(root).is_some()
-                    && world
-                        .get::<avian3d::prelude::ComputedCenterOfMass>(root)
-                        .is_some()
+        [HOME_ID, HIRED_ID, KEPT_ID, station_void::PLAYER_ID]
+            .into_iter()
+            .all(|id| {
+                staged(world, id).is_some_and(|root| {
+                    world.get::<HullRadius>(root).is_some()
+                        && world.get::<ShipInventory>(root).is_some()
+                        && world
+                            .get::<avian3d::prelude::ComputedCenterOfMass>(root)
+                            .is_some()
+                })
             })
-        })
     })
 }
 
-/// Write the deal `deal` for the worker `id`, Repeat off, as the Ships
-/// pane's Buy or Hire does.
+/// Hire the worker `id`, Repeat off, as the Ships pane's Hire does.
 #[cfg(feature = "debug")]
-fn deal(world: &mut World, id: &str, deal: WorkerDealType) {
+fn hire(world: &mut World, id: &str) {
     record_before(world);
     let worker = worker(world, id);
     world.write_message(WorkerDealCommand {
         worker,
-        deal,
         repeat: false,
     });
-    info!("station workers: {deal:?} '{id}'");
+    info!("station workers: Hire '{id}'");
 }
 
 /// Turn the hired worker's Repeat to `on`, as its Repeat button does.
@@ -495,32 +474,6 @@ fn assert_the_release(world: &mut World) {
     info!("station workers: PASS the hire ended with its shift");
 }
 
-/// Claim 4: the buy.
-#[cfg(feature = "debug")]
-fn assert_the_buy(world: &mut World) {
-    let (before, player_cr, home_cr) = balances(world);
-    let price = hull_price(world, BOUGHT_ID);
-    let body = world.entity(worker(world, BOUGHT_ID));
-    assert!(
-        body.contains::<OwnedShipMarker>()
-            && !body.contains::<HireContract>()
-            && !body.contains::<StationAssignment>(),
-        "station workers: the bought worker is the player's own ship, off HOME's roster"
-    );
-    assert!(price > 0, "station workers: a hull has a price");
-    assert_eq!(
-        (player_cr, home_cr),
-        (before.player_cr - price, before.home_cr + price),
-        "station workers: [player, HOME] after the buy: HOME took the hull price"
-    );
-    nova_probe::probe_marker(
-        world,
-        "outcome: a buy takes a worker into the fleet as the player's own ship",
-        serde_json::json!({ "price_cr": price }),
-    );
-    info!("station workers: PASS the buy took '{BOUGHT_ID}' for {price} cr");
-}
-
 /// Buy HOME, as its Buy station button's confirm does.
 #[cfg(feature = "debug")]
 fn buy_the_station(world: &mut World) {
@@ -528,7 +481,7 @@ fn buy_the_station(world: &mut World) {
     info!("station workers: buying HOME");
 }
 
-/// Claim 5: the handover.
+/// Claim 4: the handover.
 #[cfg(feature = "debug")]
 fn assert_the_handover(world: &mut World) {
     let ledger = world
@@ -562,13 +515,6 @@ fn assert_the_handover(world: &mut World) {
             && !hired.contains::<TraderMarket>(),
         "station workers: the hired worker's contract, assignment and market are gone"
     );
-    let bought = world.entity(worker(world, BOUGHT_ID));
-    assert!(
-        bought.contains::<PlayerFleetMarker>()
-            && bought.contains::<OwnedShipMarker>()
-            && !bought.contains::<StationAssignment>(),
-        "station workers: the bought worker is unchanged"
-    );
     let offered = on_offer(world);
     assert!(
         offered.is_empty(),
@@ -582,16 +528,15 @@ fn assert_the_handover(world: &mut World) {
     info!("station workers: PASS the bought station handed its workers over");
 }
 
-/// The walk: stage, dock, hire, repeat, release, buy, hire again, buy HOME.
+/// The walk: stage, dock, hire, repeat, release, hire again, buy HOME.
 #[cfg(feature = "debug")]
 fn workers_script() -> Script {
     let diagnose = |world: &World| {
         format!(
-            "clock {:.1}, hired {:?}, in fleet [{}, {}]",
+            "clock {:.1}, hired {:?}, in fleet {}",
             now(world),
             contract(world, HIRED_ID),
             in_fleet(world, HIRED_ID),
-            in_fleet(world, BOUGHT_ID),
         )
     };
     Script::new()
@@ -614,7 +559,7 @@ fn workers_script() -> Script {
         .deadline(LOAD_DEADLINE_SECS)
         .add()
         .step("hire a worker")
-        .on_enter(|world: &mut World| deal(world, HIRED_ID, WorkerDealType::Hire))
+        .on_enter(|world: &mut World| hire(world, HIRED_ID))
         .until(Arc::new(|world: &World| {
             contract(world, HIRED_ID).is_some()
         }))
@@ -645,17 +590,8 @@ fn workers_script() -> Script {
         .step("check the release")
         .on_enter(assert_the_release)
         .add()
-        .step("buy a worker")
-        .on_enter(|world: &mut World| deal(world, BOUGHT_ID, WorkerDealType::Buy))
-        .until(Arc::new(|world: &World| in_fleet(world, BOUGHT_ID)))
-        .diagnose(diagnose)
-        .deadline(BEAT_DEADLINE_SECS)
-        .add()
-        .step("check the buy")
-        .on_enter(assert_the_buy)
-        .add()
         .step("hire the released worker again")
-        .on_enter(|world: &mut World| deal(world, HIRED_ID, WorkerDealType::Hire))
+        .on_enter(|world: &mut World| hire(world, HIRED_ID))
         .until(Arc::new(|world: &World| {
             contract(world, HIRED_ID).is_some()
         }))

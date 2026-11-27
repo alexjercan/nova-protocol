@@ -62,9 +62,7 @@ use nova_ship::prelude::{
 };
 
 use crate::objects::{
-    parked_hulls::prelude::{
-        freeze_parked_hulls, FrozenParkedHull, PendingParkedHull, PendingParkedHulls,
-    },
+    parked_hulls::prelude::{freeze_parked_hulls, FrozenParkedHull, PendingParkedHulls},
     ship_design::prelude::{ShipDesign, ShipDesignSource},
     spaceship::{
         derelict_keeps_live,
@@ -547,8 +545,8 @@ fn station_capabilities(living: bool) -> ShipCapabilities {
 }
 
 /// A station frozen with its cell: the services it offers, the hull record
-/// a ship freezes to, its storage, the hulls it holds (parked at its
-/// ports or coasting beside it for hire), whether the player owns it, the
+/// a ship freezes to, its storage, the player's hulls parked at its ports,
+/// whether the player owns it, the
 /// post it holds and its PDC reserve.
 ///
 /// `owned` is the one record of ownership: the live [`OwnedStationMarker`]
@@ -609,8 +607,7 @@ impl FrozenStation {
         &self.storage
     }
 
-    /// The hulls the station holds: for sale or the player's own at its ports, and
-    /// for hire beside it.
+    /// The player's hulls parked at the station's ports.
     pub fn parked(&self) -> &[FrozenParkedHull] {
         &self.parked
     }
@@ -729,12 +726,7 @@ pub fn thaw_station(entity: &mut EntityCommands, frozen: FrozenStation) {
     ));
     entity.insert(station_type_name(living));
     if !parked.is_empty() {
-        entity.insert(PendingParkedHulls(
-            parked
-                .into_iter()
-                .map(|hull| PendingParkedHull::Frozen(Box::new(hull)))
-                .collect(),
-        ));
+        entity.insert(PendingParkedHulls(parked));
     }
     if owned {
         entity.insert(OwnedStationMarker);

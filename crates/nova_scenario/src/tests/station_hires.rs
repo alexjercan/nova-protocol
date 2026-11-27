@@ -1,5 +1,5 @@
-//! A buy takes a station's worker off its roster into the player's fleet; a
-//! hire takes it into the fleet on its roster, under a contract.
+//! A hire takes a station's worker into the player's fleet on its roster,
+//! under a contract.
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters, MetersPerSecond3, SectorCoord};
@@ -170,10 +170,10 @@ fn stage(app: &mut App) -> Stage {
 }
 
 /// Join the staged worker on the port side under `contract`, and give back
-/// the escort that carries its id, after checking what a buy and a hire
-/// share: the old root is gone, and the escort keeps the worker's name,
-/// follows the player on the port side and flies the player's side.
-fn join(app: &mut App, stage: &Stage, contract: Option<HireContract>) -> Entity {
+/// the escort that carries its id, after checking that the old root is
+/// gone, and the escort keeps the worker's name, follows the player on the
+/// port side and flies the player's side.
+fn join(app: &mut App, stage: &Stage, contract: HireContract) -> Entity {
     assert_eq!(on_offer(app, stage.station), [stage.worker]);
     assert_eq!(roster(app, &stage.station_id), 1);
     app.world_mut().trigger(FleetJoinRequest {
@@ -224,25 +224,6 @@ fn join(app: &mut App, stage: &Stage, contract: Option<HireContract>) -> Entity 
     *escort
 }
 
-/// A buy takes the worker into the fleet as the player's own ship, off the
-/// station's roster, so the station offers it no more.
-#[test]
-fn a_buy_takes_a_station_worker_into_the_fleet_as_an_owned_ship_off_its_roster() {
-    let mut app = app();
-    let stage = stage(&mut app);
-    let escort = join(&mut app, &stage, None);
-    let body = app.world().entity(escort);
-    assert!(body.contains::<OwnedShipMarker>());
-    assert!(!body.contains::<HireContract>());
-    assert!(!body.contains::<StationAssignment>());
-    assert_eq!(
-        roster(&mut app, &stage.station_id),
-        0,
-        "the roster lost its patrol"
-    );
-    assert!(on_offer(&mut app, stage.station).is_empty());
-}
-
 /// A hire takes the worker into the fleet under its contract, still on its
 /// station's roster and not the player's own ship, so the station offers it
 /// no more while the hire lasts.
@@ -251,7 +232,7 @@ fn a_hire_takes_a_station_worker_into_the_fleet_on_its_roster_under_a_contract()
     let mut app = app();
     let stage = stage(&mut app);
     let contract = HireContract::first_shift(40, 3_600.0, 10.0);
-    let escort = join(&mut app, &stage, Some(contract));
+    let escort = join(&mut app, &stage, contract);
     let body = app.world().entity(escort);
     assert_eq!(body.get::<HireContract>(), Some(&contract));
     assert!(!body.contains::<OwnedShipMarker>());

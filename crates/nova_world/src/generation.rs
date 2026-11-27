@@ -47,10 +47,9 @@ use nova_scenario::prelude::{
     is_asteroid_kind, patrol_stops_fault, prepare_asteroid_geometry, prepare_planet,
     AIControllerConfig, AsteroidConfig, PlanetConfig, PreparedAsteroid, PreparedPlanet,
     SectionSource, ShipDesign, ShipDesignSource, ShipPresentationConfig, SpaceshipConfig,
-    SpaceshipController, StationConfig, StationDesign, StationDesignSource, StationHullOffer,
+    SpaceshipController, StationConfig, StationDesign, StationDesignSource,
     ASTEROID_GEOMETRIC_FACTOR_MAX,
 };
-use nova_ship::prelude::PortExtent;
 
 use crate::{
     frozen::{FrozenSector, PreparedFrozenBody},
@@ -203,14 +202,6 @@ pub struct SectorStation {
     /// station, whose hull spawns inactive and lootable with no service.
     /// [`validate_manifest`] refuses a catalog design.
     pub spawn: StationConfig,
-    /// The hulls a living station sells, each a whole inline design checked
-    /// like a ship's. Empty on a dead station, which sells nothing;
-    /// [`validate_manifest`] refuses hulls on one.
-    pub hulls: Vec<StationHullOffer>,
-    /// The largest hull its band sends, measured about its docking port:
-    /// the hull whose DOCK corridors its sale spots keep clear. The spawn
-    /// puts it on a station with `hulls` ([`StationVisitorHull`]).
-    pub visitor: PortExtent,
     /// What it prices its trades by, `None` on a dead station, which does
     /// not trade. The spawn puts it on the root.
     pub market: Option<TraderMarket>,
@@ -467,13 +458,6 @@ impl SectorDescription {
                 design.hull.presentation,
             ));
             canonical_sections(&mut out, &design.hull);
-            for hull in &station.hulls {
-                out.push_str(&format!(
-                    "  hull '{}' integrity {:?} presentation {:?}\n",
-                    hull.name, hull.design.integrity, hull.design.presentation,
-                ));
-                canonical_sections(&mut out, &hull.design);
-            }
         }
         out
     }
@@ -937,18 +921,6 @@ pub fn validate_manifest(
                 "market",
                 format!("the trade profile '{profile}'; a station runs none"),
             ));
-        }
-        if station.is_dead() && !station.hulls.is_empty() {
-            return Err(refuse(
-                &station.id,
-                "hulls",
-                format!("a dead station sells {} hulls", station.hulls.len()),
-            ));
-        }
-        for hull in &station.hulls {
-            check_ship_design(&hull.design).map_err(|value| {
-                refuse(&station.id, "hulls", format!("'{}': {value}", hull.name))
-            })?;
         }
         stand_inside(
             input,

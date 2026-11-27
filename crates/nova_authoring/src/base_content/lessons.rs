@@ -233,18 +233,18 @@ fn open_world_lessons() -> Vec<Lesson> {
         world_lesson(
             "world_station_deals",
             60,
-            "Buying ships and stations",
+            "Hiring ships, buying stations",
             still(
                 "world_station_deals",
-                "the Ships pane docked at a station: the station's ships for sale and for hire \
-                 at the end of the table, one picked with its Hire and Buy",
+                "the Ships pane docked at a station: the station's ships for hire at the end of \
+                 the table, one picked with its Hire",
             ),
-            "Docked at a station, the Ships pane lists its ships for sale and for hire. Buy or \
-             Hire one to add it to your fleet. Switch flies an owned ship docked to you or at \
-             your station. The Stations pane sells the station.",
+            "Docked at a station, the Ships pane lists its ships for hire. Hire one to add it \
+             to your fleet. To fly a fleet ship, dock with it, or dock at its station, and \
+             Switch. The Stations pane sells the station.",
             &["interface_toggle", "interface_next_tab"],
             "wiki/interface#ships",
-            &["Stations sell ships and workers in the Ships pane, and themselves in the Stations pane."],
+            &["Stations hire out ships in the Ships pane, and sell themselves in the Stations pane."],
         ),
         world_lesson(
             "world_station_books",

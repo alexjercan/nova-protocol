@@ -21,8 +21,8 @@
 //! - warms the starting station's civilization to Ally by merits, the way a
 //!   player who hands in its jobs would, and grants [`HIRE_GRANT_CR`], since
 //!   the hire gate needs an Ally and the start kit cannot pay;
-//! - hires the station's first worker through [`WorkerDealCommand`] with a
-//!   Hire deal, the message the Ships tab's Hire button writes;
+//! - hires the station's first worker through [`WorkerDealCommand`], the
+//!   message the Ships tab's Hire button writes;
 //! - accepts the board's first Procure through [`JobAcceptCommand`], the
 //!   message the Jobs pane's Accept button writes, so a held job stands
 //!   open beside the role goal;
@@ -359,7 +359,6 @@ fn hire_the_escort(world: &mut World) {
     info!("load screen: hiring the worker {worker:?}");
     world.write_message(WorkerDealCommand {
         worker,
-        deal: WorkerDealType::Hire,
         repeat: false,
     });
 }

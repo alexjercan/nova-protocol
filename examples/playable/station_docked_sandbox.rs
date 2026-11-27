@@ -6,14 +6,12 @@
 //! saved. When the window has streamed in, the player lets go of the
 //! starting station and jumps to the origin. When the origin's window has
 //! streamed in, it picks the nearest generated station that is living, not
-//! on the Enemy side, offers Refit and sells hulls. The player jumps beside
-//! it and is put on a berth at its collar each frame until the dock takes.
+//! on the Enemy side and offers Refit. The player jumps beside it and is
+//! put on a berth at its collar each frame until the dock takes.
 //! Then the fixture lands, once:
 //!
 //! - the player holds [`PLAYER_CREDITS`], enough to buy the station, and
 //!   the station holds [`STATION_CREDITS`], a fixed balance its price counts;
-//! - the station's storage grows by the hold's mass, so a hull buy can store
-//!   the hold;
 //! - the hold carries up to [`PARTS_PER_ITEM`] of every part a catalogue
 //!   section's recipe asks for, as far as the hold has room;
 //! - the TAB interface opens on the Ship tab.
@@ -35,8 +33,8 @@
 //!    thruster back to the Main Drive), and remove a selected section with
 //!    Delete (the Remove block lists what goes back in the hold; a tag or a
 //!    disabled button says it is refused);
-//! 2. the Ships tab, For hire: buy a hull or hire an escort; the Stations
-//!    tab: buy the station;
+//! 2. the Ships tab, For hire: hire an escort; the Stations tab: buy the
+//!    station;
 //! 3. switch tabs after a change, and check the schematic, the plating and
 //!    the greebles follow it.
 //!
@@ -85,13 +83,12 @@
 //! thruster's throttle reaches 1, then reopens the Ship tab, rebinds and
 //! presses Backspace and checks the Main Drive line is back. Before the
 //! Ship tab walk it closes the interface, waits for both sleeves of every
-//! berth to reach out, checks the player and every hull for sale stand one
-//! cell off their station ports with no two envelopes overlapping, and frames
-//! a close-up of the player's berth and of the first hull for sale's. A gap
-//! that a station port recessed in a plated surface hides from every eye is
-//! shot from outside, with a warning that names the blocking root.
-//! `NOVA_CAPTURE=1` shoots `sandbox-berth.png`, `sandbox-sale-berth.png`,
-//! `sandbox-ship.png`,
+//! berth to reach out, checks the player stands one cell off its station port
+//! with no two envelopes overlapping, and frames a close-up of the player's
+//! berth. A gap that a station port recessed in a plated surface hides from
+//! every eye is shot from outside, with a warning that names the blocking
+//! root.
+//! `NOVA_CAPTURE=1` shoots `sandbox-berth.png`, `sandbox-ship.png`,
 //! `sandbox-catalogue-all.png`, `sandbox-catalogue.png`, `sandbox-ghost.png`, `sandbox-mount.png`, `sandbox-placed.png`, `sandbox-esc-put-away.png`,
 //! `sandbox-rebind-armed.png`, `sandbox-rebind.png`,
 //! `sandbox-delete-yield.png`,
@@ -122,9 +119,9 @@ use nova_world::prelude::{desired_sectors, SectorRoot, WorldConfig};
 )]
 struct Cli;
 
-/// The world seed: `system_station_buy`'s, whose window around the origin
-/// holds a living Neutral station that refits, sells hulls and builds every
-/// part in [`WALK_PARTS`].
+/// The world seed: `system_station_round_trip`'s, whose window around the
+/// origin holds a living Neutral station that refits and builds every part in
+/// [`WALK_PARTS`].
 const SANDBOX_SEED: u32 = 10;
 /// The start role the player spawns as: the scavenger's salvage hauler has
 /// the largest start hold, so it takes the most recipe parts.
@@ -376,8 +373,7 @@ fn window_is(world: &mut World, centre: Option<SectorCoord>) -> bool {
 }
 
 /// Pick the nearest station that is living, not on the Enemy side, offers
-/// Refit, sells hulls and builds every part in [`WALK_PARTS`], outside the
-/// origin's cell.
+/// Refit and builds every part in [`WALK_PARTS`], outside the origin's cell.
 fn choose_the_station(world: &mut World) {
     let edge = world
         .resource::<WorldConfig<NovaLayeredWorld>>()
@@ -394,39 +390,32 @@ fn choose_the_station(world: &mut World) {
             Option<&StationServices>,
             Has<DerelictShipMarker>,
             Option<&Allegiance>,
-            Option<&ParkedHulls>,
-            Option<&PendingParkedHulls>,
             Option<&StationBuilds>,
         ), With<StationMarker>>()
         .iter(world)
-        .filter(
-            |(id, position, services, derelict, allegiance, parked, pending, builds)| {
-                let passes = station_offers(*services, *derelict, StationServiceType::Refit)
-                    && (parked.is_some() || pending.is_some())
-                    && *allegiance != Some(&Allegiance::Enemy)
-                    && SectorCoord::containing(Meters3::from_engine(position.0), edge) != home
-                    && start.as_ref() != Some(*id);
-                if !passes {
-                    return false;
-                }
-                // A living station without the component is invalid content:
-                // the site that reads it panics, as its contract says.
-                let builds = builds
-                    .unwrap_or_else(|| {
-                        panic!("station sandbox: station '{id}' has no StationBuilds")
-                    })
-                    .0
-                    .clone();
-                let builds_every_part = WALK_PARTS
-                    .iter()
-                    .all(|part| builds.iter().any(|known| known == part));
-                if !builds_every_part {
-                    rejected.push(((*id).clone(), builds));
-                }
-                builds_every_part
-            },
-        )
-        .map(|(id, position, _, _, _, _, _, builds)| {
+        .filter(|(id, position, services, derelict, allegiance, builds)| {
+            let passes = station_offers(*services, *derelict, StationServiceType::Refit)
+                && *allegiance != Some(&Allegiance::Enemy)
+                && SectorCoord::containing(Meters3::from_engine(position.0), edge) != home
+                && start.as_ref() != Some(*id);
+            if !passes {
+                return false;
+            }
+            // A living station without the component is invalid content:
+            // the site that reads it panics, as its contract says.
+            let builds = builds
+                .unwrap_or_else(|| panic!("station sandbox: station '{id}' has no StationBuilds"))
+                .0
+                .clone();
+            let builds_every_part = WALK_PARTS
+                .iter()
+                .all(|part| builds.iter().any(|known| known == part));
+            if !builds_every_part {
+                rejected.push(((*id).clone(), builds));
+            }
+            builds_every_part
+        })
+        .map(|(id, position, _, _, _, builds)| {
             (
                 Meters3::from_engine(position.0)
                     .distance(Meters3::ZERO)
@@ -444,7 +433,7 @@ fn choose_the_station(world: &mut World) {
     let Some((distance, id, at, builds)) = stations.into_iter().next() else {
         panic!(
             "station sandbox: the origin's window on seed {SANDBOX_SEED} holds no living, \
-             non-Enemy station with Refit and hulls outside the origin's cell that builds \
+             non-Enemy station with Refit outside the origin's cell that builds \
              {WALK_PARTS:?}; rejected: {rejected:?}"
         );
     };
@@ -575,21 +564,9 @@ fn set_the_fixture(world: &mut World, player: Entity) {
     if let Some(mut credits) = world.get_mut::<ShipCredits>(player) {
         credits.0 = PLAYER_CREDITS;
     }
-    let hold_g = world
-        .get::<ShipInventory>(player)
-        .map_or(0, |hold| hold.used_g(&items));
     if let Some(station) = station_root(world) {
         if let Some(mut credits) = world.get_mut::<ShipCredits>(station) {
             credits.0 = STATION_CREDITS;
-        }
-        // A hull buy moves the hold into the station's storage, so the
-        // storage grows by the hold, keeping what it stores.
-        if let Some(mut storage) = world.get_mut::<StationStorage>(station) {
-            let mut grown = StationStorage::new(storage.cap_g().saturating_add(hold_g));
-            for (item, count) in storage.stacks() {
-                grown.add(&items, item, count);
-            }
-            *storage = grown;
         }
     }
     info!(
@@ -1027,12 +1004,10 @@ mod smoke {
     /// The PNG of the Map tab a click opens after the add.
     const MAP_AFTER_SHOT: &str = "sandbox-map-after.png";
     /// The Ships tab, reached with two next-tab presses from Inventory,
-    /// through Jobs: the station's hulls for sale and workers for hire.
+    /// through Jobs: the station's workers for hire.
     const STATION_SHOT: &str = "sandbox-station.png";
     /// The close-up of the player's berth at the station's port.
     const BERTH_SHOT: &str = "sandbox-berth.png";
-    /// The close-up of the first hull for sale's berth.
-    const SALE_BERTH_SHOT: &str = "sandbox-sale-berth.png";
     /// How far from the middle of a berth's gap the close-up may stand,
     /// engine units, nearest first: the first with a clear line of sight wins.
     const BERTH_VIEW_CELLS: [f32; 3] = [6.0, 9.0, 12.0];
@@ -1853,9 +1828,8 @@ mod smoke {
         }
     }
 
-    /// The berths the close-ups judge, as `(station port, hull, hull port)`:
-    /// the player's, then every hull for sale docked at the station, in park
-    /// order.
+    /// The berths the close-up judges, as `(station port, hull, hull port)`:
+    /// the player's, while it is docked at a station.
     fn station_berths(world: &World) -> Vec<(Entity, Entity, Entity)> {
         let ports = |ship: Entity| -> Option<(Entity, Entity, Entity)> {
             let docked = world.get::<DockedShip>(ship)?;
@@ -1872,18 +1846,7 @@ mod smoke {
         else {
             return Vec::new();
         };
-        let Some(station) = berth_station(world, player) else {
-            return Vec::new();
-        };
-        let sales = world
-            .get::<ParkedHulls>(station)
-            .into_iter()
-            .flat_map(|parked| parked.iter())
-            .filter(|&hull| world.get::<ParkedHullType>(hull) == Some(&ParkedHullType::Sale));
-        std::iter::once(player)
-            .chain(sales)
-            .filter_map(ports)
-            .collect()
+        ports(player).into_iter().collect()
     }
 
     /// The station `player` is docked at.
@@ -2000,12 +1963,11 @@ mod smoke {
         (gaps, overlaps)
     }
 
-    /// Whether the player and at least one hull for sale stand berthed, each
-    /// [`BERTH_GAP`] off its station port within [`GAP_SLACK`], with no two
-    /// envelopes overlapping.
+    /// Whether the player stands berthed [`BERTH_GAP`] off its station port
+    /// within [`GAP_SLACK`], with no two envelopes overlapping.
     fn berths_hold(world: &World) -> bool {
         let (gaps, overlaps) = berth_report(world);
-        gaps.len() >= 2
+        !gaps.is_empty()
             && gaps
                 .iter()
                 .all(|(_, gap)| (gap - BERTH_GAP).abs() <= GAP_SLACK)
@@ -2015,7 +1977,7 @@ mod smoke {
     /// Whether both sleeves of every berth are fully out.
     fn sleeves_out(world: &World) -> bool {
         let berths = station_berths(world);
-        berths.len() >= 2
+        !berths.is_empty()
             && berths.iter().all(|&(station_port, _, hull_port)| {
                 [station_port, hull_port].iter().all(|&port| {
                     world.get::<DockingSectionState>(port) == Some(&DockingSectionState::Extended)
@@ -2148,12 +2110,11 @@ mod smoke {
             .is_some_and(|mut cameras| cameras.iter(world).next().is_some())
     }
 
-    /// The berth close-ups: the interface closes so the clocks run and the
-    /// sleeves reach out, the berths are measured, and the player's berth and
-    /// the first hull for sale's are shot; then the camera goes back to its
-    /// rig and the Ship tab opens again.
+    /// The berth close-up: the interface closes so the clocks run and the
+    /// sleeves reach out, the player's berth is measured and shot; then the
+    /// camera goes back to its rig and the Ship tab opens again.
     fn berth_shots(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let script = script
+        script
             // The top bar's Close closes the interface.
             .click_named(
                 "station sandbox: close the interface for the berth shots",
@@ -2199,40 +2160,33 @@ mod smoke {
                 format!("gaps {gaps:?}, overlaps {overlaps:?}")
             })
             .deadline(BEAT_SECS)
-            .add();
-        let script = [(0, BERTH_SHOT), (1, SALE_BERTH_SHOT)].into_iter().fold(
-            script,
-            |script, (index, shot)| {
-                script
-                    .step(format!("station sandbox: frame berth {index}"))
-                    .on_enter(frame_the_berth(index))
-                    .until(Arc::new(camera_pinned))
-                    .deadline(BEAT_SECS)
-                    .add()
-                    .step(format!("station sandbox: settle berth {index}"))
-                    .until(frames(SETTLE_FRAMES))
-                    .add()
-                    .step(format!("station sandbox: shoot berth {index}"))
-                    .on_enter(move |world: &mut World| shoot(world, shot))
-                    .until(shot_written(shot))
-                    .deadline(SHOT_SECS)
-                    .add()
-                    .step(format!("station sandbox: unpin berth {index}"))
-                    .on_enter(|world: &mut World| {
-                        let cameras: Vec<Entity> = world
-                            .query_filtered::<Entity, With<ScriptedCameraPose>>()
-                            .iter(world)
-                            .collect();
-                        for camera in cameras {
-                            world.entity_mut(camera).remove::<ScriptedCameraPose>();
-                        }
-                    })
-                    .until(Arc::new(|world: &World| !camera_pinned(world)))
-                    .deadline(BEAT_SECS)
-                    .add()
-            },
-        );
-        script
+            .add()
+            .step("station sandbox: frame the player's berth")
+            .on_enter(frame_the_berth(0))
+            .until(Arc::new(camera_pinned))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("station sandbox: settle the player's berth")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station sandbox: shoot the player's berth")
+            .on_enter(|world: &mut World| shoot(world, BERTH_SHOT))
+            .until(shot_written(BERTH_SHOT))
+            .deadline(SHOT_SECS)
+            .add()
+            .step("station sandbox: unpin the player's berth")
+            .on_enter(|world: &mut World| {
+                let cameras: Vec<Entity> = world
+                    .query_filtered::<Entity, With<ScriptedCameraPose>>()
+                    .iter(world)
+                    .collect();
+                for camera in cameras {
+                    world.entity_mut(camera).remove::<ScriptedCameraPose>();
+                }
+            })
+            .until(Arc::new(|world: &World| !camera_pinned(world)))
+            .deadline(BEAT_SECS)
+            .add()
             .step("station sandbox: reopen the Ship tab after the berth shots")
             .on_enter(open_the_ship_tab)
             .until(ready_on_the_ship_tab())

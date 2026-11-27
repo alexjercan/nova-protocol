@@ -62,9 +62,6 @@ pub(crate) struct CivilizationStation {
     pub(crate) design: StationDesign,
     /// The radius around the root that holds the hull in any orientation.
     pub(crate) clearance: Meters,
-    /// How many docking ports the hull carries: the station parks one hull
-    /// for sale at each but one.
-    pub(crate) ports: usize,
 }
 
 /// Lay out and stock the station `civilization` builds from `parts`: its
@@ -106,7 +103,6 @@ fn civilization_station(
     Ok(CivilizationStation {
         design,
         clearance: layout.clearance,
-        ports: layout.ports,
     })
 }
 

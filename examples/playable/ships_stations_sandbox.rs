@@ -1,11 +1,10 @@
 //! ships_stations_sandbox: the Ships and Stations panes by hand, docked at
 //! a station you do not own, with two stations you own, their workers, your
-//! fleet and the docked station's ships for sale and for hire.
+//! fleet and the docked station's workers for hire.
 //!
 //! The void is `shared/ships_stations_void.rs`'s full cast, whose module doc
 //! lists the DISCLOSED FIXTURE STATE: SHOP, a living station you dock at and
-//! do not own, with three workers on offer, two hulls for sale and the Shop
-//! Guard you hire; HOME, a station you own 4 km off, with a trader and a
+//! do not own, with three workers on offer and the Shop Guard you hire; HOME, a station you own 4 km off, with a trader and a
 //! patrol on its books and a slot making Alloy plate; OUTPOST, a station you
 //! own 7 km off, short of its picket's fee; and the Escort, your own ship in
 //! your fleet on no roster.
@@ -26,9 +25,9 @@
 //!    start the run and pay its fee; Move to OUTPOST flies it a loop round
 //!    OUTPOST;
 //! 2. the Job filter's For hire: only SHOP's offers. The Escort and the
-//!    Guard hold both fleet sides, so Hire and Buy read FLEET FULL; Dismiss
-//!    the Guard and they turn live: Hire with its fee per shift and Repeat,
-//!    Buy with its price and Info;
+//!    Guard hold both fleet sides, so Hire reads FLEET FULL; Dismiss the
+//!    Guard and it turns live: Hire with its fee per shift and Repeat, and
+//!    Info;
 //! 3. the Station and State selects narrow the table; the columns stay;
 //! 4. the Stations tab: SHOP leads, Docked, with Buy station and Open in.
 //!    Pick HOME: Credits with an amount, Max, In and Out from anywhere; type
@@ -55,7 +54,9 @@
 //! `ships-polish-forhire-<theme>.png`, `stations-polish-credits-<theme>.png`)
 //! and `ships-idle-game.png` with `NOVA_CAPTURE=1`, puts Salvaged parts back
 //! with Add item, puts the Home Lighter back on Patrol and Moves it to
-//! OUTPOST, and exits.
+//! OUTPOST. Last it hires the Shop Hauler, undocks the player from SHOP,
+//! docks the Hauler to the player's ship, checks that its detail shows Switch
+//! and shoots it in both themes (`ships-switch-<theme>.png`), and exits.
 //! `system_ships_stations` walks every verb.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -144,13 +145,14 @@ fn draw_the_books(world: &mut World) {
 mod smoke {
     use std::sync::Arc;
 
+    use avian3d::prelude::{AngularVelocity, LinearVelocity, Position};
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
             pane::InterfacePaneType,
             ships::prelude::{
                 ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_HIRE, SHIPS_MOVE,
-                SHIPS_ROW_PREFIX, SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX,
+                SHIPS_ROW_PREFIX, SHIPS_SWITCH, SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX,
                 SHIPS_TARGET_REMOVE_PREFIX, SHIPS_WORKER_JOB_PREFIX,
             },
             stations::prelude::{
@@ -163,8 +165,7 @@ mod smoke {
         theme::{ActiveUiTheme, SelectedUiTheme},
     };
     use ships_stations_void::{
-        body_id, staged, Staging, HOME_AT, HOME_KEEP, HOME_WORKER_IDS, OUTPOST_AT, SALE_HULLS,
-        SHOP_WORKER_ID,
+        body_id, staged, Staging, HOME_AT, HOME_KEEP, HOME_WORKER_IDS, OUTPOST_AT, SHOP_WORKER_ID,
     };
 
     use super::*;
@@ -180,6 +181,9 @@ mod smoke {
     const LOOP_REACH: f32 = 3_000.0;
     /// Frames a pane gets to settle before its check and its shot.
     const SETTLE_FRAMES: u32 = 20;
+    /// How far the walk moves the undocked player off SHOP, metres, so a
+    /// hull berthed at its port stands clear of the station.
+    const CLEAR_OF_SHOP_M: f32 = 1_000.0;
     /// The frames the walk shoots.
     const SHIPS_SHOT: &str = "ships-game.png";
     const FOR_HIRE_SHOT: &str = "ships-forhire-game.png";
@@ -199,18 +203,14 @@ mod smoke {
         Arc::new(check)
     }
 
-    /// The full cast stands: docked at SHOP, the Shop Guard hired and every
-    /// hull for sale parked.
+    /// The full cast stands: docked at SHOP and the Shop Guard hired.
     fn cast_stands(world: &World) -> bool {
         let staged_up = world
             .get_resource::<Staging>()
             .is_some_and(|staging| staging.docked && staging.hired);
         let guard_hired = ships_stations_void::joined(world, ships_stations_void::GUARD_ID)
             .is_some_and(|guard| world.get::<HireContract>(guard).is_some());
-        let parked = staged(world, SHOP_ID)
-            .and_then(|shop| world.get::<ParkedHulls>(shop))
-            .is_some_and(|parked| parked.iter().count() == SALE_HULLS.len());
-        staged_up && guard_hired && parked
+        staged_up && guard_hired
     }
 
     /// The names of every node named with `prefix`, in tree order from each
@@ -235,7 +235,7 @@ mod smoke {
         out
     }
 
-    /// Under All the table lists the fleet, the workers and the offers.
+    /// Under All the table lists the fleet, the workers and an offer.
     fn assert_all_rows(world: &mut World) {
         let rows = rows_named(world, SHIPS_ROW_PREFIX);
         for name in [
@@ -245,14 +245,13 @@ mod smoke {
             "Home Lighter",
             "Outpost Picket",
             "Shop Hauler",
-            "Interceptor",
         ] {
             assert!(
                 rows.iter().any(|row| row == name),
                 "ships_stations_sandbox: All lists {name}: {rows:?}"
             );
         }
-        info!("ships_stations_sandbox: PASS All lists the fleet, the workers and the offers");
+        info!("ships_stations_sandbox: PASS All lists the fleet, the workers and an offer");
     }
 
     /// Under For hire the table lists SHOP's offers only.
@@ -261,7 +260,6 @@ mod smoke {
         let mut want: Vec<String> = ["Shop Hauler", "Shop Tug", "Shop Picket"]
             .into_iter()
             .map(str::to_string)
-            .chain(SALE_HULLS.iter().map(|(_, name)| (*name).to_string()))
             .collect();
         want.sort();
         // The dismissed Guard is back on offer only while it waits within
@@ -518,13 +516,10 @@ mod smoke {
             .enter(GameStates::Loading)
             .until(when(cast_stands))
             .diagnose(|world| {
-                let parked = staged(world, SHOP_ID)
-                    .and_then(|shop| world.get::<ParkedHulls>(shop))
-                    .map(|parked| parked.iter().count());
                 let guard = ships_stations_void::joined(world, ships_stations_void::GUARD_ID)
                     .map(|guard| world.get::<HireContract>(guard).is_some());
                 format!(
-                    "{:?}, SHOP parked {parked:?}, guard hired {guard:?}",
+                    "{:?}, guard hired {guard:?}",
                     world.get_resource::<Staging>()
                 )
             })
@@ -568,7 +563,7 @@ mod smoke {
             .step("ships stations sandbox: filter For hire")
             .on_enter(|world: &mut World| {
                 open_ships(world, ShipJobFilterType::ForHire);
-                // A worker for hire, so the detail shows Hire and Buy.
+                // A worker for hire, so the detail shows Hire and Info.
                 let hauler = staged(world, SHOP_WORKER_ID).expect("the Shop Hauler is up");
                 world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(hauler));
             })
@@ -648,7 +643,7 @@ mod smoke {
             .until(shot_written(TRADER_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add();
-        remove_and_add_back(script)
+        let script = remove_and_add_back(script)
             .step("ships stations sandbox: put the Home Lighter on Idle")
             .on_enter(|world: &mut World| {
                 let lighter = staged(world, HOME_WORKER_IDS[1]).expect("the Home Lighter is up");
@@ -733,7 +728,137 @@ mod smoke {
                 );
             })
             .until(frames(1))
+            .add();
+        switch_to_a_hire(script)
+    }
+
+    /// The hired Shop Hauler, once it flies in the fleet under a contract.
+    fn hired_hauler(world: &World) -> Option<Entity> {
+        ships_stations_void::joined(world, SHOP_WORKER_ID).filter(|hauler| {
+            world.get::<HireContract>(*hauler).is_some()
+                && world.get::<PlayerFleetMarker>(*hauler).is_some()
+        })
+    }
+
+    /// Whether `ship` is docked with `partner`.
+    fn docked_with(world: &World, ship: Entity, partner: Entity) -> bool {
+        world
+            .get::<DockedShip>(ship)
+            .and_then(|docked| world.get::<DockingConnection>(docked.connection))
+            .is_some_and(|connection| {
+                [connection.first_ship, connection.second_ship].contains(&partner)
+            })
+    }
+
+    /// The player's ship root.
+    fn player(world: &World) -> Option<Entity> {
+        let mut players = world.try_query_filtered::<Entity, With<PlayerSpaceshipMarker>>()?;
+        players.single(world).ok()
+    }
+
+    /// The hired Shop Hauler docked to the player's ship.
+    fn hauler_docked_to_player(world: &World) -> bool {
+        hired_hauler(world)
+            .zip(player(world))
+            .is_some_and(|(hauler, player)| docked_with(world, hauler, player))
+    }
+
+    /// Hire the Shop Hauler, dock it to the player's ship and shoot its
+    /// detail with Switch: a hired ship docked to the player is a Switch
+    /// target. SHOP has one collar and the player's tender one port, so the
+    /// player first leaves SHOP for open space.
+    fn switch_to_a_hire(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .step("ships stations sandbox: hire the Shop Hauler")
+            .on_enter(|world: &mut World| {
+                let hauler = staged(world, SHOP_WORKER_ID).expect("the Shop Hauler is up");
+                world.write_message(
+                    nova_protocol::nova_interface::deals::prelude::WorkerDealCommand {
+                        worker: hauler,
+                        repeat: false,
+                    },
+                );
+            })
+            .until(when(|world| hired_hauler(world).is_some()))
+            .deadline(BEAT_SECS)
             .add()
+            .step("ships stations sandbox: undock the player from SHOP")
+            .on_enter(|world: &mut World| {
+                // The interface freezes the world; the docks need it running.
+                world
+                    .resource_mut::<NextState<PauseStates>>()
+                    .set(PauseStates::Unpaused);
+                let hauler = hired_hauler(world).expect("the Shop Hauler is hired");
+                world.write_message(FleetOrderCommand {
+                    ship: hauler,
+                    order: FleetOrderType::Hold,
+                });
+                let player = player(world).expect("the player's ship stands");
+                world.trigger(DockingReleaseRequest { entity: player });
+            })
+            .until(when(|world| {
+                player(world).is_some_and(|player| world.get::<DockedShip>(player).is_none())
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: move the player clear of SHOP")
+            .on_enter(|world: &mut World| {
+                let player = player(world).expect("the player's ship stands");
+                let at = world
+                    .get::<Position>(player)
+                    .expect("the player has a pose")
+                    .0
+                    + Vec3::Y * Meters(CLEAR_OF_SHOP_M).to_engine();
+                let mut ship = world.entity_mut(player);
+                ship.insert((Position(at), LinearVelocity::ZERO, AngularVelocity::ZERO));
+                ship.get_mut::<Transform>()
+                    .expect("the player has a transform")
+                    .translation = at;
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: dock the hired Shop Hauler to the player")
+            .each(|world: &mut World, _, _| {
+                if hauler_docked_to_player(world) {
+                    return;
+                }
+                let (Some(hauler), Some(player)) = (hired_hauler(world), player(world)) else {
+                    return;
+                };
+                open_world_stage::berth_and_dock_clear(world, hauler, player);
+            })
+            .until(when(hauler_docked_to_player))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: pick the hired Shop Hauler")
+            .on_enter(|world: &mut World| {
+                open_ships(world, ShipJobFilterType::All);
+                let hauler = hired_hauler(world).expect("the Shop Hauler is hired");
+                world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(hauler));
+            })
+            .until(ui_node_present(SHIPS_SWITCH))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: settle Switch")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check Switch")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    hauler_docked_to_player(world),
+                    "ships_stations_sandbox: the hired Shop Hauler stays docked to the player"
+                );
+                assert!(
+                    live(world, SHIPS_SWITCH),
+                    "ships_stations_sandbox: a hired ship docked to the player shows a live Switch"
+                );
+                info!(
+                    "ships_stations_sandbox: PASS a hired ship docked to the player shows Switch"
+                );
+            })
+            .until(frames(1))
+            .add();
+        shoot_in_themes(script, "ships-switch")
     }
 
     /// The Home Lighter is on `station`'s books on a Patrol that started at

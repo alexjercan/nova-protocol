@@ -30,7 +30,7 @@ use nova_scenario::prelude::{
     NovaEventWorld, OpenWorldSession, ResumedScenario, ResumedSpaceship, SavedScenario,
     ShipDesignSource, SpentHandlers, StartRoleDesignId,
 };
-use nova_ship::prelude::{CameraView, ParkedHullType, ResumedCameraView};
+use nova_ship::prelude::{CameraView, ResumedCameraView};
 use nova_world::prelude::{
     snapshot_sectors, CurrentSector, FrozenBodyType, FrozenSectors, SectorSnapshotError,
     WorldClock, WorldConfig,
@@ -323,6 +323,7 @@ pub fn resume_world(
     });
     world.insert_resource(ResumedSpaceship {
         id: player.id,
+        name: player.name,
         transform: player.transform,
         motion: player.motion,
         ship: player.ship,
@@ -560,6 +561,10 @@ pub(crate) fn snapshot_world(world: &mut World) {
         .get::<nova_events::prelude::EntityId>()
         .cloned()
         .expect("the open world's player ship is a scenario object with an id");
+    let name = body
+        .get::<Name>()
+        .expect("a scenario ship has a name")
+        .to_string();
     let catalog = world
         .resource::<WorldConfig<NovaLayeredWorld>>()
         .generator
@@ -606,9 +611,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         ShipDesignSource::Prototype { id, .. } => designs
             .get_design(id)
             .map_or_else(|| id.to_string(), |design| design.name.clone()),
-        ShipDesignSource::Inline(_) => body
-            .get::<Name>()
-            .map_or_else(|| id.0.clone(), |name| name.to_string()),
+        ShipDesignSource::Inline(_) => name.clone(),
     };
     let fleet_counts = SavedFleet {
         owned_ships: owned_ships(world, &sectors),
@@ -670,6 +673,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         generation,
         player: SavedPlayer {
             id,
+            name,
             transform,
             motion,
             ship,
@@ -745,7 +749,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
 
 /// How many ships the player owns parked at stations: every live owned hull
 /// that is neither the player's own ship nor an escort of the fleet, plus
-/// every hull parked as owned at a frozen station of `sectors`.
+/// every hull parked at a frozen station of `sectors`.
 fn owned_ships(world: &mut World, sectors: &FrozenSectors) -> u32 {
     let live = world
         .query_filtered::<Entity, (
@@ -763,7 +767,6 @@ fn owned_ships(world: &mut World, sectors: &FrozenSectors) -> u32 {
             _ => None,
         })
         .flat_map(|station| station.parked())
-        .filter(|hull| hull.terms() == ParkedHullType::Owned)
         .count();
     (live + frozen) as u32
 }

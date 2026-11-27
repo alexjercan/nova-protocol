@@ -3010,7 +3010,7 @@ impl CrushBody {
 }
 
 /// The reproduced `station_ports_sandbox` crush (seed 13): a station of mass
-/// 117 holding two parked hulls for sale and one visitor. With rigid docking
+/// 117 holding three docked hulls. With rigid docking
 /// joints the error grew every substep and the assembly spun up to thousands
 /// of rad/s within two seconds, broke the ports and threw the ships about
 /// 57 km. The station and the hulls must stay as still as they docked.

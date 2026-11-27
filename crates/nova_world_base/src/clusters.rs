@@ -50,10 +50,10 @@
 //! # A living station has workers
 //!
 //! The cell that owns a living station also plans the station's roster
-//! ([`station_roster`]) in a 2 km band past the station and every hull it
-//! holds for sale ([`station_worker_distance`]), whatever the station's
-//! cluster drew: miners, traders and patrols, one hull each, laid out for the
-//! worker's role. A worker whose hull its civilization cannot build
+//! ([`station_roster`]) in a 2 km band past the station
+//! ([`station_worker_distance`]), whatever the station's cluster drew:
+//! miners, traders and patrols, one hull each, laid out for the worker's
+//! role. A worker whose hull its civilization cannot build
 //! ([`worker_buildable`]) is not planned and leaves a gap in the ids, like a
 //! skipped hull. Workers resolve after every other body, so no existing body
 //! moves. A cell skips a worker like any hull, and also skips one that stands
@@ -90,8 +90,6 @@
 //! thin quiet space grows nothing. A cell that owns no cluster body may draw a
 //! small background scatter instead, so open space is not always empty.
 
-use std::collections::HashMap;
-
 use bevy::prelude::{Quat, Vec3};
 use nova_assets::prelude::ASTEROID_TEXTURE_PATH;
 use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, MetersPerSecondSquared};
@@ -102,13 +100,8 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetType,
-    ShipDesign, SpaceshipConfig, SpaceshipController, StationConfig, StationDesign,
-    StationDesignSource, StationHullOffer, ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_CARBON, KIND_ICE,
-    KIND_METAL, KIND_ROCK,
-};
-use nova_ship::prelude::{
-    box_corners, design_envelope, sale_spots, DesignSection, PlacedSectionCollider,
-    SaleSpotFailure, SectionConfig,
+    SpaceshipConfig, SpaceshipController, StationConfig, StationDesign, StationDesignSource,
+    ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_CARBON, KIND_ICE, KIND_METAL, KIND_ROCK,
 };
 use nova_world::prelude::*;
 
@@ -121,8 +114,7 @@ use crate::{
     },
     sector_stations::StationClaims,
     ship_parts::ShipPartSnapshot,
-    station_hulls::station_hulls,
-    station_layout::{station_ceiling, station_visitor},
+    station_layout::station_ceiling,
     NovaLayeredWorld, CLEARANCE_MARGIN,
 };
 
@@ -570,9 +562,6 @@ struct PlannedStation {
     allegiance: Allegiance,
     /// The pinned design it is built from, copied into its manifest entry.
     design: StationDesign,
-    /// The hulls it sells: [`station_hulls`] for a living station, none for
-    /// a dead one.
-    hulls: Vec<StationHullOffer>,
     /// What a living station prices its trades by, its design's stock as
     /// the target; `None` for a dead one.
     market: Option<TraderMarket>,
@@ -1179,8 +1168,6 @@ impl SectorPlan {
                             derelict: station.dead,
                             initial_velocity,
                         },
-                        hulls: station.hulls.clone(),
-                        visitor: station_visitor(station.design.advancement),
                         market: station.market.clone(),
                     });
                 }
@@ -2014,7 +2001,7 @@ fn plan_sector_with(
             claims.claim(&civilizations, cluster.anchor, node, &mut hosts)?
         {
             let station = claims.station(&civilization)?;
-            let (clearance, ports) = (station.clearance, station.ports);
+            let clearance = station.clearance;
             let design = station.design.clone();
             let Some(pose) = station_pose(&cluster, edge, clearance, input.seed) else {
                 unreachable!("a claimed node hosts a station: the claim checked its pose")
@@ -2027,24 +2014,7 @@ fn plan_sector_with(
                 let id = sector_id(coord, &format!("{stem}_station"), 0);
                 let market = (!dead)
                     .then(|| trader_market(cluster.cluster_type, &civilization, &design.stock));
-                let hulls = if dead {
-                    Vec::new()
-                } else {
-                    station_hulls(parts, input.seed, &id.to_string(), &civilization, ports)
-                        .map_err(|failure| SectorFault::Generation {
-                            id: id.to_string(),
-                            field: "hulls",
-                            value: failure.to_string(),
-                        })?
-                };
-                let workers_at = (!dead)
-                    .then(|| station_worker_distance(parts, &design, clearance, &hulls))
-                    .transpose()
-                    .map_err(|failure| SectorFault::Generation {
-                        id: id.to_string(),
-                        field: "sale_spots",
-                        value: failure.to_string(),
-                    })?;
+                let workers_at = (!dead).then(|| station_worker_distance(clearance));
                 stations_owned.push(Candidate {
                     id,
                     source: BodySource::Station(node),
@@ -2056,7 +2026,6 @@ fn plan_sector_with(
                         dead,
                         allegiance,
                         design,
-                        hulls,
                         market,
                     })),
                     position: pose.position,
@@ -2210,73 +2179,14 @@ fn placed_stations(bodies: &[PlannedBody]) -> Vec<PlacedStation> {
         .collect()
 }
 
-/// How far from its station a worker of the living station `station`, of
-/// `clearance`, that holds `hulls` for sale stands, centre to centre: from
-/// past the farthest point of the station and of each hull at its sale spot
-/// ([`sale_spots`]) by the largest planned hull's clearance and
-/// [`CLEARANCE_MARGIN`], out [`STATION_WORKER_SPREAD`] farther. A worker
-/// never starts across its station or a hull for sale, however the station
+/// How far from its station a worker of a living station of `clearance`
+/// stands, centre to centre: past the station by the largest planned hull's
+/// clearance and [`CLEARANCE_MARGIN`], out [`STATION_WORKER_SPREAD`]
+/// farther. A worker never starts across its station, however the station
 /// is turned.
-///
-/// # Errors
-///
-/// The [`SaleSpotFailure`] of a station with no sale spots for `hulls`; the
-/// station would refuse to park them too.
-pub fn station_worker_distance(
-    parts: &ShipPartSnapshot,
-    station: &StationDesign,
-    clearance: Meters,
-    hulls: &[StationHullOffer],
-) -> Result<(Meters, Meters), SaleSpotFailure> {
-    let configs: HashMap<&str, &SectionConfig> = parts
-        .parts()
-        .iter()
-        .map(|part| (part.id(), &part.config))
-        .collect();
-    let sections = |design: &ShipDesign| -> Vec<DesignSection> {
-        design
-            .sections
-            .iter()
-            .map(|section| DesignSection {
-                id: section.id.clone(),
-                position: section.position,
-                rotation: section.rotation,
-                config: (*configs
-                    .get(section.source.prototype_id())
-                    .expect("a generated layout section names a snapshot part"))
-                .clone(),
-            })
-            .collect()
-    };
-    let envelopes: Vec<Vec<PlacedSectionCollider>> = hulls
-        .iter()
-        .map(|hull| {
-            design_envelope(
-                &sections(&hull.design),
-                hull.design.presentation.skin,
-                (Vec3::ZERO, Quat::IDENTITY),
-            )
-        })
-        .collect();
-    let spots = sale_spots(
-        &sections(&station.hull),
-        station.hull.presentation.skin,
-        &station_visitor(station.advancement),
-        &envelopes,
-    )?;
-    let farthest = spots
-        .iter()
-        .zip(&envelopes)
-        .flat_map(|(spot, envelope)| {
-            envelope
-                .iter()
-                .flat_map(|boxed| box_corners(*boxed))
-                .map(move |corner| (*spot + corner).length())
-        })
-        .fold(0.0, f32::max);
-    let nearest =
-        Meters::from_engine(farthest).max(clearance) + SECTOR_SHIP_CLEARANCE_MAX + CLEARANCE_MARGIN;
-    Ok((nearest, nearest + STATION_WORKER_SPREAD))
+pub fn station_worker_distance(clearance: Meters) -> (Meters, Meters) {
+    let nearest = clearance + SECTOR_SHIP_CLEARANCE_MAX + CLEARANCE_MARGIN;
+    (nearest, nearest + STATION_WORKER_SPREAD)
 }
 
 /// How far from its station a patrol worker's loop stands: today's patrol
@@ -3015,13 +2925,7 @@ mod tests {
                             station.civilization,
                             station.design.advancement,
                             station_patrol_radius(station.clearance),
-                            station_worker_distance(
-                                config.generator.parts(),
-                                &station.design,
-                                station.clearance,
-                                &station.hulls,
-                            )
-                            .unwrap_or_else(|failure| panic!("{seed} {coord}: {failure}")),
+                            station_worker_distance(station.clearance),
                         ))
                     }
                     _ => None,

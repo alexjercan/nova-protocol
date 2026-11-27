@@ -793,15 +793,6 @@ pub enum ShipInventoryReport {
         /// Every part the strip put in the hold.
         parts: BTreeMap<ItemDesignId, u32>,
     },
-    /// A Ship pane buy at a docked station replaced the ship's hull with one
-    /// from the station's catalogue. The old hold stays in the old ship,
-    /// parked as the player's own.
-    ShipBought {
-        /// The catalogue name of the bought hull.
-        hull: String,
-        /// The new hull's price: every section's recipe at ask.
-        price_cr: u32,
-    },
     /// The player paid one shift of a station worker hired as an escort:
     /// the Ships pane hire, or a Repeat renewal.
     EscortHired {
@@ -810,16 +801,6 @@ pub enum ShipInventoryReport {
         /// The catalogue name of the escort's hull.
         hull: String,
         /// The shift's job fee.
-        price_cr: u32,
-    },
-    /// A Ships pane buy took a station worker into the fleet as the
-    /// player's own ship.
-    EscortBought {
-        /// The escort's scenario id.
-        escort: String,
-        /// The catalogue name of the escort's hull.
-        hull: String,
-        /// The hull's price.
         price_cr: u32,
     },
     /// A Ship pane buy at a docked station made the station the player's.

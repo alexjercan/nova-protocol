@@ -1,17 +1,16 @@
-//! Buy or hire a worker the docked station offers.
+//! Hire a worker the docked station offers.
 //!
 //! While the ship is docked at a living station that offers Refit, the Ships
 //! pane lists each worker standing by ([`StationWorkersOnOffer`]: docked
-//! there, or flying no order close by) as an offer with its hull price and
-//! one shift's fee. Buy and Hire are each disabled while the fleet is full or
-//! the balance is short of their price. A station whose side is not the
-//! player's (its civilization no Ally) refuses every deal: both are disabled
-//! beside an `ALLIES ONLY` tag. A click raises a [`WorkerDealCommand`];
+//! there, or flying no order close by) as an offer with one shift's fee.
+//! Hire is disabled while the fleet is full or the balance is short of the
+//! fee. A station whose side is not the player's (its civilization no Ally)
+//! refuses every hire: Hire is disabled beside an `ALLIES ONLY` tag. A click raises a [`WorkerDealCommand`];
 //! [`apply_station_worker_deal_commands`] plans it with [`plan_worker_deal`],
 //! moves the credits, and raises the [`FleetJoinRequest`] the scenario
 //! crate makes the escort from.
 //!
-//! Touch this module when changing what a deal moves.
+//! Touch this module when changing what a hire moves.
 
 use bevy::prelude::*;
 use nova_events::prelude::{CreditChangeCauseType, EntityId};
@@ -25,26 +24,23 @@ use crate::{
     ship::{ResolvedSite, StationSite},
 };
 
-/// A request to buy or hire the docked station's worker `worker`, raised by
-/// the Ships pane's Buy or Hire.
+/// A request to hire the docked station's worker `worker`, raised by the
+/// Ships pane's Hire.
 #[derive(Message, Clone, Copy, Debug)]
 pub struct WorkerDealCommand {
     /// The worker's ship root.
     pub worker: Entity,
-    /// Buy or hire.
-    pub deal: WorkerDealType,
-    /// A hire's Repeat: another shift is paid and starts when one ends.
-    /// A buy ignores it.
+    /// The hire's Repeat: another shift is paid and starts when one ends.
     pub repeat: bool,
 }
 
-/// The tag on Buy or Hire when the civilization deals only with its allies.
+/// The tag on Hire when the civilization deals only with its allies.
 pub(crate) const ALLIES_ONLY_TAG: &str = "ALLIES ONLY";
 
-/// The tag on Buy or Hire when both fleet sides are held.
+/// The tag on Hire when both fleet sides are held.
 pub(crate) const FLEET_FULL_TAG: &str = "FLEET FULL";
 
-/// How Buy or Hire answers a refused deal: hidden off a refit dock, tagged
+/// How Hire answers a refused hire: hidden off a refit dock, tagged
 /// when the civilization is no ally or the fleet is full (no fleet slot
 /// shows on the Ships pane, so the tag names the cause), disabled while the
 /// balance is short (its figure reads red) or would not fit.
@@ -91,11 +87,10 @@ pub(crate) fn held_sides(player: Entity, q_fleet: &FleetQuery) -> Vec<Vec3> {
         .collect()
 }
 
-/// Plan `deal` at `price` for the resolved player ship. The partner is
+/// Plan a hire at `price` for the resolved player ship. The partner is
 /// allied while it flies the player's side: an Ally civilization's station.
 pub(crate) fn plan_worker_offer(
     resolved: &ResolvedSite<'_>,
-    deal: WorkerDealType,
     price: u64,
     held: &[Vec3],
     q_credits: &Query<&ShipCredits>,
@@ -105,27 +100,23 @@ pub(crate) fn plan_worker_offer(
         .get(resolved.player)
         .expect("the player ship carries ShipCredits")
         .0;
-    let partner = resolved.partner.and_then(|(partner, offers, _)| {
-        Some(WorkerDealPartner {
+    let partner = resolved
+        .partner
+        .map(|(partner, offers, _)| WorkerDealPartner {
             offers,
             allied: q_sides.get(partner).ok() == Some(&Allegiance::Player),
-            credits_cr: q_credits.get(partner).ok()?.0,
-        })
-    });
-    plan_worker_deal(deal, price, partner, held, own_cr)
+        });
+    plan_worker_deal(price, partner, held, own_cr)
 }
-
-/// Build the "Workers" block under the hull list: its heading and the cards
 
 /// Apply [`WorkerDealCommand`]s by the [`plan_worker_deal`] rule.
 ///
-/// A buy charges the hull price with `EscortBuy` credit changes on both
-/// sides and queues one `EscortBought` report. A hire charges one shift's
-/// fee with an `EscortHire` credit change on the player's ship only, queues
-/// one `EscortHired` report, and starts the [`HireContract`]'s first shift
+/// A hire charges one shift's fee with an `EscortHire` credit change on the
+/// player's ship only, queues one `EscortHired` report, starts the
+/// [`HireContract`]'s first shift
 /// ([`StationEconomyRule::patrol_shift_seconds`] long) now, with the
-/// command's Repeat. Either raises
-/// the [`FleetJoinRequest`] that makes the escort. A refusal changes
+/// command's Repeat, and raises the [`FleetJoinRequest`] that makes the
+/// escort. A refusal changes
 /// nothing and plays the deny cue, and so does a worker the station no
 /// longer offers: it left on its run since the block was built.
 ///
@@ -136,11 +127,7 @@ pub(crate) fn plan_worker_offer(
 /// [`FLEET_SIDES`].
 #[expect(
     clippy::too_many_arguments,
-    reason = "one system reading the catalogs, the clock, the site, the fleet, the ids, the sides and both balances"
-)]
-#[expect(
-    clippy::type_complexity,
-    reason = "both balances and report queues in one query"
+    reason = "one system reading the catalogs, the clock, the site, the fleet, the ids, the sides and the balances"
 )]
 pub(crate) fn apply_station_worker_deal_commands(
     mut messages: MessageReader<WorkerDealCommand>,
@@ -156,8 +143,7 @@ pub(crate) fn apply_station_worker_deal_commands(
     q_ids: Query<&EntityId>,
     q_sides: Query<&Allegiance>,
     q_fleet: FleetQuery,
-    // The offer reads a worker's balance; the payment writes the player's
-    // and the station's.
+    // The offer reads a worker's balance; the payment writes the player's.
     mut q_credits: ParamSet<(
         StationWorkersOnOffer,
         Query<&ShipCredits>,
@@ -202,14 +188,9 @@ pub(crate) fn apply_station_worker_deal_commands(
     let held = held_sides(resolved.player, &q_fleet);
     let rule = &table.0.stations;
     let fee_cr = worker_hire_fee_cr(rule, &items, &design.0);
-    let price = match command.deal {
-        WorkerDealType::Buy => worker_hull_cr(&items, &design.0),
-        WorkerDealType::Hire => u64::from(fee_cr),
-    };
     let plan = match plan_worker_offer(
         &resolved,
-        command.deal,
-        price,
+        u64::from(fee_cr),
         &held,
         &q_credits.p1(),
         &q_sides,
@@ -222,42 +203,22 @@ pub(crate) fn apply_station_worker_deal_commands(
         }
     };
     let mut q_credits = q_credits.p2();
-    let Ok([(mut own_cr, mut own_reports), (mut station_cr, mut station_reports)]) =
-        q_credits.get_many_mut([resolved.player, station])
-    else {
-        panic!("deal: the player ship and station {station:?} each carry credits");
+    let Ok((mut own_cr, mut own_reports)) = q_credits.get_mut(resolved.player) else {
+        panic!("hire: the player ship carries credits and reports");
     };
-    let contract = match command.deal {
-        WorkerDealType::Buy => {
-            own_reports.change_credits(&mut own_cr, plan.own_cr, CreditChangeCauseType::EscortBuy);
-            station_reports.change_credits(
-                &mut station_cr,
-                plan.station_cr,
-                CreditChangeCauseType::EscortBuy,
-            );
-            own_reports.0.push(ShipInventoryReport::EscortBought {
-                escort,
-                hull: name,
-                price_cr: plan.price_cr,
-            });
-            None
-        }
-        WorkerDealType::Hire => {
-            own_reports.change_credits(&mut own_cr, plan.own_cr, CreditChangeCauseType::EscortHire);
-            own_reports.0.push(ShipInventoryReport::EscortHired {
-                escort,
-                hull: name,
-                price_cr: plan.price_cr,
-            });
-            Some(HireContract {
-                repeat: command.repeat,
-                ..HireContract::first_shift(
-                    fee_cr,
-                    f64::from(rule.patrol_shift_seconds),
-                    clock.play_seconds,
-                )
-            })
-        }
+    own_reports.change_credits(&mut own_cr, plan.own_cr, CreditChangeCauseType::EscortHire);
+    own_reports.0.push(ShipInventoryReport::EscortHired {
+        escort,
+        hull: name,
+        price_cr: plan.price_cr,
+    });
+    let contract = HireContract {
+        repeat: command.repeat,
+        ..HireContract::first_shift(
+            fee_cr,
+            f64::from(rule.patrol_shift_seconds),
+            clock.play_seconds,
+        )
     };
     runtime.cue.raise(ActionOutcomeType::Done);
     commands.trigger(FleetJoinRequest {

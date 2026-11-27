@@ -1,5 +1,5 @@
-//! An offer's Info button: the hull for sale or the worker for hire shown in
-//! the Ship pane's view, read-only.
+//! An offer's Info button: the worker for hire shown in the Ship pane's
+//! view, read-only.
 //!
 //! Info sets [`ShipViewSubject`] to the offer's hull and switches to the Ship
 //! pane, which then draws that hull's sections in place of the player

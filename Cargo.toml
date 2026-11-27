@@ -108,8 +108,8 @@ path = "examples/playable/storage_quick_loop.rs"
 required-features = ["debug"]
 
 # The station UI by hand: New Game on a pinned seed, docked at a living
-# generated station that refits and sells hulls, rich, with recipe parts in
-# the hold and the Ship tab open. Nothing closes it and no deadline ends it;
+# generated station that refits, rich, with recipe parts in the hold and the
+# Ship tab open. Nothing closes it and no deadline ends it;
 # under NOVA_AUTOPILOT a smoke walk shoots the docked Ship tab and ends.
 [[example]]
 name = "station_docked_sandbox"
@@ -148,16 +148,6 @@ required-features = ["debug"]
 [[example]]
 name = "music_sandbox"
 path = "examples/playable/music_sandbox.rs"
-required-features = ["debug"]
-
-# Buying a parked hull by hand: New Game on a pinned seed, docked at a living
-# generated station with hulls for sale parked at its ports, after one buy so
-# the old ship is parked as the player's own too. The overlay marks each port and hull
-# and reads the prices and keys. No deadline ends it; under NOVA_AUTOPILOT a
-# smoke walk shoots the yard and ends.
-[[example]]
-name = "shipyard_sandbox"
-path = "examples/playable/shipyard_sandbox.rs"
 required-features = ["debug"]
 
 # The last free port by hand: New Game on a pinned seed, the player undocked
@@ -215,9 +205,9 @@ name = "owned_station_ledger_sandbox"
 path = "examples/playable/owned_station_ledger_sandbox.rs"
 required-features = ["debug"]
 
-# A station's workers by hand: docked at HOME in a void, buy or hire its
-# three workers from the Ships pane, run a hire's shifts with Repeat and
-# Dismiss, and buy HOME to take over the rest. Nothing ends it; under
+# A station's workers by hand: docked at HOME in a void, hire its three
+# workers from the Ships pane, run a hire's shifts with Repeat and Dismiss,
+# and buy HOME to take over the rest. Nothing ends it; under
 # NOVA_AUTOPILOT a smoke walk clicks a Hire and checks the contract.
 [[example]]
 name = "station_workers_sandbox"
@@ -225,9 +215,9 @@ path = "examples/playable/station_workers_sandbox.rs"
 required-features = ["debug"]
 
 # The Ships and Stations tabs by hand: docked at SHOP, a station the player
-# does not own, with its offers, two owned stations with their workers and a
-# fleet. Nothing ends it; under NOVA_AUTOPILOT a smoke walk checks each
-# pane's rows and shoots both panes.
+# does not own, with its workers for hire, two owned stations with their
+# workers and a fleet. Nothing ends it; under NOVA_AUTOPILOT a smoke walk
+# checks each pane's rows and shoots both panes.
 [[example]]
 name = "ships_stations_sandbox"
 path = "examples/playable/ships_stations_sandbox.rs"
@@ -1130,11 +1120,10 @@ name = "system_station_body"
 path = "examples/systems/system_station_body.rs"
 required-features = ["debug"]
 
-# A station is a body in a planet's well: the base yard station, a tender
-# docked at each port but one, rides a circular orbit at the speed
-# `station_orbit_velocity` gives it, is damaged but not killed by a hit, levels
-# itself and its hulls after a ram's worth of spin and shove, and holds its
-# radius over three orbits with every hull still docked.
+# A station is a body in a planet's well: a generated yard station rides a
+# circular orbit at the speed `station_orbit_velocity` gives it, is damaged
+# but not killed by a hit, levels itself after a ram's worth of spin and
+# shove, and holds its radius over three orbits.
 [[example]]
 name = "system_station_orbit"
 path = "examples/systems/system_station_orbit.rs"
@@ -1212,15 +1201,6 @@ name = "system_pirate_raids"
 path = "examples/systems/system_pirate_raids.rs"
 required-features = ["debug"]
 
-# A whole hull bought from a living generated station's catalogue through the
-# Ships pane: the old hull parked as the player's own with its hold, the new
-# hull redocked, a free board back into the old one, and the hulls kept
-# through a save and a Load.
-[[example]]
-name = "system_station_buy"
-path = "examples/systems/system_station_buy.rs"
-required-features = ["debug"]
-
 # An SOS answered by a station with a worker docked: New Game on a pinned
 # seed, the worker docked at a free port, the call from 3 km off. The rescue
 # docks the player at the kept port and damages neither hull.
@@ -1258,8 +1238,8 @@ path = "examples/systems/system_station_ledger_keep.rs"
 required-features = ["debug"]
 
 # A station's workers in a void: one hired by the shift, renewed on Repeat
-# and let go at its shift's end, one bought outright, and the station bought
-# with one worker hired again, which hands its workers over.
+# and let go at its shift's end, and the station bought with that worker
+# hired again, which hands its workers over.
 [[example]]
 name = "system_station_workers"
 path = "examples/systems/system_station_workers.rs"
@@ -1896,7 +1876,7 @@ path = "examples/screenshots/wiki_map_names.rs"
 required-features = ["debug"]
 
 # The v0.16.0 news station loop: a generated ring station on a planetoid
-# orbit with two generated hulls docked, its turrets on a passing hull.
+# orbit, its turrets on a passing hull.
 [[example]]
 name = "news_0160_station_orbit"
 path = "examples/screenshots/news_0160_station_orbit.rs"

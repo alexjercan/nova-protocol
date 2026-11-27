@@ -154,7 +154,7 @@ pub(crate) struct StripPartner<'a> {
     living_station: bool,
     owned_station: bool,
     lootable: bool,
-    /// Hulls parked at the partner as [`ParkedHullType::Owned`].
+    /// The player's hulls parked at the partner.
     owned_hulls: u32,
     design: Option<&'a ShipDesignSections>,
     live: Vec<LiveSection<'a>>,
@@ -254,7 +254,6 @@ pub(crate) struct StripSite<'w, 's> {
         ),
         With<SpaceshipRootMarker>,
     >,
-    parked: Query<'w, 's, &'static ParkedHullType>,
     sections: Query<
         'w,
         's,
@@ -296,11 +295,7 @@ impl StripSite<'_, '_> {
         };
         let (design, children, lootable, neutralized, station, derelict, owned_station, parked) =
             self.partners.get(entity).ok()?;
-        let owned_hulls = parked
-            .into_iter()
-            .flat_map(ParkedHulls::iter)
-            .filter(|hull| matches!(self.parked.get(*hull), Ok(ParkedHullType::Owned)))
-            .count();
+        let owned_hulls = parked.map_or(0, |parked| parked.iter().count());
         let live = children
             .into_iter()
             .flatten()

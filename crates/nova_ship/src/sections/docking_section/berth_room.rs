@@ -6,10 +6,9 @@
 //! ONE rule for the readers that must agree. The live approach plans its
 //! corridor with it from live colliders (`flight::dock_corridor`), a station
 //! layout keeps its kept port clear of every other berth with it from design
-//! data ([`DesignPort::blocked_by`]), a station's sale spots keep every hull
-//! for sale out of every port's corridor (`hull_buy::sale_spots`), and
-//! decoration keeps out of every port's corridor and inside the bare hull's
-//! [`PortExtent`] (`skin_decor::DecorKeepOut`).
+//! data ([`DesignPort::blocked_by`]), and decoration keeps out of every
+//! port's corridor and inside the bare hull's [`PortExtent`]
+//! (`skin_decor::DecorKeepOut`).
 //!
 //! Engine units throughout, in whatever frame the caller gives every input.
 
@@ -27,7 +26,7 @@ use super::{port::PORT_FACE, DockingEnvelope, PortPose, BERTH_GAP, GAP_SLACK};
 use crate::sections::{
     base_section::{PlacedSectionCollider, SectionConfig, SectionKind},
     design_sections::DesignSection,
-    hull_buy::design_envelope,
+    parked_hull::design_envelope,
 };
 
 /// The separation, engine units (2.5 m), inside which the corridor sweep

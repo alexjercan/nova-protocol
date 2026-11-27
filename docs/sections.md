@@ -199,7 +199,7 @@ dock, so a waiting step resumes. The step the player asked for writes one
 top step, removes it and every step that feeds it, keeps finished batches
 and refunds the items they hold, not the fees. The queue is saved as is on
 the ship's frozen state; a save is refused when its queue fails
-`ShipCraftQueue::faults` (`check_saved_jobs`). A hull buy (`rehull_ship`)
+`ShipCraftQueue::faults` (`check_saved_jobs`). A Switch (`rehull_ship`)
 keeps the queue.
 
 ### Swapping a section
@@ -431,7 +431,7 @@ demolishes a hull with loot or storage in it. `plan_hull_strip`
 already running, a living station, the player's own station
 (`OwnedStation`, `OwnedStationMarker`), a partner the player may not loot,
 a hull the player owns parked there (`OwnedHullsParked`, a
-`ParkedHullType::Owned` entry of `ParkedHulls`, which despawns with the
+`ParkedHull` entry of `ParkedHulls`, which despawns with the
 station), and a take that would leave a stack or the credits behind
 (`NoRoom`, read from `HullStripPartner::loot`). The strip block and
 `apply_hull_strip_commands` both read it through `plan_strip_press`: on
@@ -473,44 +473,14 @@ only the bodies still live in it, so the wreck stays gone. An undock, or a
 dock with another hull, stops the job and keeps what it took; the job is not
 saved.
 
-### Buying a hull
+### Parked hulls and Switch
 
-A generated living station sells whole inline designs that `station_hulls`
-(`nova_world_base/src/station_hulls.rs`) lays out for its civilization from
-the world seed and the station id: one per docking port but
-`STATION_PORT_SURPLUS` (two, `hull_buy.rs`), the count the station's
-generated layout carries. A hull for sale takes no port, so every port stays
-free for visitors and the player. Roles
-cycle from a seeded start through the roles the civilization's advancement
-can build, and each hull is `generate_ship` at
-that advancement, so the size ceiling tiers the list: a first-ring station
-sells small hulls only. They ride `SectorStation.hulls` in the manifest
-(checked by `check_ship_design`, refused on a dead station).
-`spawn_sector_station` hands every offer to `PendingParkedHulls`, and its
-largest visitor (`station_visitor`) to `StationVisitorHull`;
-`park_pending_hulls` (`nova_scenario/src/objects/parked_hulls.rs`) spawns each
-offer as a real ship once the station's sections are live, in list order.
-Each hull for sale waits at a sale spot beside the station: `sale_spots`
-(`nova_ship/src/sections/hull_buy.rs`) puts the hulls in two rows along the
-station's X axis, even hulls above every DOCK corridor and the station, odd
-hulls below, each row alternating +X and -X with `STATION_OFFER_CLEARANCE`
-(100 m) between hulls and between a hull's reach and the highest corridor rim
-or station corner. It then checks each spot on the berth geometry the live
-approach plans with: every box of the hull against each port's DOCK corridor
-for the visitor (`DesignPort::corridor`) and against every box of the
-station. A spot the check refuses (`SaleSpotFailure`), or new hulls for sale
-at a station with no `StationVisitorHull`, panics: generated stations open
-their ports level, so a refusal is a generator fault, never a hull quietly
-left out. The station generator's port sweep (`generated_stations.rs`) runs
-the same check over every archetype and advancement. The hull carries
-`SaleSpot`, its pose in the station root's frame, and `hold_sale_spots`
-steers it there each fixed tick before avian's step. It never writes the
-pose: it wants the spot's motion (the station's velocity, the station's spin
-carrying it about the station, and that spin) plus a return to the spot at
-up to 1 u/s and 0.1 rad/s, and changes the hull's motion by at most
-10 u/s^2 and 1 rad/s^2. So the hull follows an orbiting or rammed station,
-and a body in its way meets that bounded force, not a pose written through
-it. It docks nowhere.
+No station sells a ship: a hire (below) is the one way a ship joins the
+player's fleet. The player flies another ship of its own or of its fleet
+only by a Switch. A ship the player owns and does not fly is a fleet escort
+(a hull it left by a Switch, or a worker released from an owned station's
+books) or a hull parked at a station port.
+
 A design's envelope (`design_envelope`) is
 its section colliders plus, when it wears the derived skin (`ShipSkin`), the
 collider box of each plate `derive_skin` lays: a plate stands in the empty
@@ -525,7 +495,7 @@ posed at exactly one cell holds out to the advancement saturation radius; a
 player's `DOCK` gets the same 0.625 m past the authored 10 m, and a berth a
 half cell or a cell off still fails. At the session's starting station the
 fresh player ship berths at the port the station keeps for the player
-(`StationKeptPort`): `outward_berth` (`hull_buy.rs`) picks its berth, the
+(`StationKeptPort`): `outward_berth` (`parked_hull.rs`) picks its berth, the
 most outward port first, and `berth_at_station`
 (`nova_world_base/src/start.rs`) berths the ship that carries `StationBerth`
 there, clear of the owned hulls docked at the station (`parked_envelopes`).
@@ -546,25 +516,25 @@ A rescue not docked within `RESCUE_BERTH_FRAMES` frames in which
 `Time<Virtual>` advances ends with `RescueEndType::NoBerth` and leaves the
 paid, fixed ship beside the station to dock by itself.
 A parked hull is inert: no driver, Neutral, every capability off, not
-lootable, no credits. It carries `ParkedHull(station)` and `ParkedHullType`
-(`Sale` or `Owned`,
-`nova_ship/src/sections/hull_buy.rs`); the
-station's `ParkedHulls` despawns them with it. A parked hull is no persistent
-body of its own: `freeze_station` records each in `FrozenStation.parked`
-(`FrozenParkedHull`: name, listing, pose relative to the station, ship), and a
-thaw parks them again where they froze: a hull for sale at the spot it froze
-with, an owned hull docked again. A station whose only docks are its own
-parked hulls retires.
+lootable, no credits. Every parked hull is the player's: a Switch at a
+station leaves it there (`spawn_parked_hull`), docked at the port the
+player's ship held. It carries `ParkedHull(station)`
+(`nova_ship/src/sections/parked_hull.rs`) and `OwnedShipMarker`; the
+station's `ParkedHulls` despawns them with it. A parked hull is no
+persistent body of its own: `freeze_station` records each in
+`FrozenStation.parked` (`FrozenParkedHull`: name, pose relative to the
+station, ship), and a thaw parks them again where they froze
+(`park_pending_hulls`, `nova_scenario/src/objects/parked_hulls.rs`) and
+docks each with the port it lies on (`dock_parked_hulls`). A station whose
+only docks are its own parked hulls retires.
 
-The Ships pane (`nova_interface/src/ships/`) lists every hull parked at the
-docked station as a table row (`ShipsReads` in `ships/view.rs`): a hull for
-sale (`ParkedHullType::Sale`) muted at the end of All and alone under the For hire filter,
-with Job `For sale` and its price under Fee; a ship the player owns
-(`Owned`) with no price. The picked row's detail (`ships/detail.rs`) holds
-Buy (`SHIPS_BUY`) with Info (`SHIPS_INFO`) for an offer, and Switch
-(`SHIPS_SWITCH`) for an owned ship the player may fly. Buy raises
-`HullBuyCommand` and Switch `ShipSwitchCommand`, which `deals/hull_buy.rs`
-applies. Info (`ships/hull_info.rs`) sets
+The Ships pane (`nova_interface/src/ships/`) lists every ship the player
+owns or hires as a table row (`ShipsReads` in `ships/view.rs`), each owned
+hull parked at a station too, with no price. The picked row's detail
+(`ships/detail.rs`) holds Switch (`SHIPS_SWITCH`) for a fleet or owned ship
+the player may fly, and Info (`SHIPS_INFO`) for an offer. Switch raises
+`ShipSwitchCommand`, which `deals/switch.rs` applies
+(`apply_ship_switch_commands`). Info (`ships/hull_info.rs`) sets
 `ShipViewSubject` to the row's hull and opens the Ship pane: `ShipSections`
 lists that hull's sections, `assign_section_codes` codes them, and the view
 turns, zooms and selects as for the player ship. Every edit is off while the
@@ -572,43 +542,43 @@ subject is set: Catalogue and the part in hand, Delete, Rebind, Repair, the
 rebuild list and the station outlines. A header over the Ship panel holds the
 hull's line and Close, back to the Ships pane; leaving the Ship pane any
 other way clears the subject too.
-`plan_hull_buy` checks, in order: docked, `Refit`, a free fleet side
-(`FLEET_SIDES`), and the player's balance against the price. A hull for sale
-costs `hull_price_cr`, every section's recipe at ask, in full. A confirmed
-buy moves both balances (cause `ShipBuy`), pushes
-`ShipInventoryReport::ShipBought` (`OnShipBought`), and triggers
-`FleetJoinRequest`, the request a hired or bought worker joins by:
-`make_joined_escort` (`nova_scenario/src/objects/fleet.rs`) freezes the hull,
-despawns it and spawns it again as an owned fleet escort at its spot, with
-no contract, under the id `<station stem>_bought_<n>` in the station's
-sector. The player stays in its ship.
 
 `plan_switch` (`nova_ship/src/sections/ship_switch.rs`) is the one rule for
-which ship the player may fly: an owned, unhired ship docked to the player's
-ship (`SwitchPlaceType::DockedPair`), or docked at the station the player's
-ship is docked at (`SwitchPlaceType::Station`). `SwitchTargets` reads it off
-the world. A Switch moves no credit and reports no buy; it triggers
-`ShipSwitchRequest`, and `swap_hulls`
-(`nova_scenario/src/objects/station_hulls.rs`) keeps the player's ship root,
-so the HUD, the camera and the scenario id keep their owner: it freezes both
-hulls, rebuilds the root as the target (`rehull_ship`) at its pose with
-the start-role bindings for the new hull (`start_role_bindings`, each
-section's `section_default_bindings`: turrets LMB and RT, railguns R and View,
-torpedoes F and LB, the first emitter V and RT and each later one the next
-`MINING_KEYS` key; no old binding carries over), and leaves the old ship
-where it stood, the player's with its hold. At a station it parks there as
-`Owned` with `OwnedShipMarker`, docked again by `dock_parked_hulls`; on a
-docked pair it takes the target's fleet id and side and stays docked to the
-player. `redock_switched_hull` docks the player's root with the partner,
-giving up with a warning after `REDOCK_FRAMES`.
-The old ship keeps its hold; the Inventory pane lists the hold of a docked
-`OwnedShipMarker` ship as storage. `OwnedShipMarker` (`nova_gameplay`) is
-the one record that a ship is the player's: an `Owned` parked hull carries
-it, and `PlayerFleetMarker` requires it, so an escort does too; a neutralized escort
-loses both. The root takes the target's name. A docked ship that is neither
-the station's own parked hull nor a plain AI hull with an id, which freezes
-inside the station's record, keeps the station from retiring, so the player
-undocks a switched-to hull normally.
+which ship the player may fly. The target is the player's: its own ship
+(`OwnedShipMarker`) or a ship it hires (`HireContract`), else `NotYours`. It
+is docked to the player's ship (`SwitchPlaceType::DockedPair`), or docked at
+the station the player's ship is docked at (`SwitchPlaceType::Station`),
+else `Apart`. `SwitchTargets` reads it off the world. A Switch moves no
+credit and fires no buy event; it triggers `ShipSwitchRequest`, and
+`swap_hulls` (`nova_scenario/src/objects/station_hulls.rs`) keeps the
+player's ship root, so the HUD, the camera and the scenario id keep their
+owner: it freezes both hulls, rebuilds the root as the target
+(`rehull_ship`) at its pose with the start-role bindings for the new hull
+(`start_role_bindings`, each section's `section_default_bindings`: turrets
+LMB and RT, railguns R and View, torpedoes F and LB, the first emitter V and
+RT and each later one the next `MINING_KEYS` key; no old binding carries
+over). The root keeps its identity and credits and takes no job of the
+target: no `HireContract` and no station roster. The hull the player leaves
+takes the target's place, its hold whole, with 0 credits
+(`FrozenShip::left_in_place`). A fleet target's place is its fleet slot: the
+old hull spawns as that escort (`spawn_fleet_escort`) under the same
+generated id, side and `HireContract`, and with the target's
+`StationAssignment` and market, so a hired one is on the station's roster.
+On a docked pair it stays docked to the player; at a station it flies with
+the fleet from where it stood. When the hire ends, the ship in that place
+goes back to the station's run. A target that is no fleet ship, docked at
+the station, leaves its port to the old hull, which parks there as the
+player's own (`FrozenShip::parked`, `OwnedShipMarker`), docked again by
+`dock_parked_hulls`. `redock_switched_hull` docks the player's root with
+the partner, giving up with a warning after `REDOCK_FRAMES`.
+The Inventory pane lists the hold of a docked `OwnedShipMarker` ship as
+storage. `OwnedShipMarker` (`nova_gameplay`) is the one record that a ship
+is the player's: a parked hull and an escort the player owns carry it; a
+hired escort does not, as its hold stays its station's; a neutralized escort
+loses it with `PlayerFleetMarker`. The root takes the target's name. A
+docked ship that is neither the station's own parked hull nor a plain AI
+hull with an id, which freezes inside the station's record, keeps the
+station from retiring, so the player undocks a switched-to hull normally.
 
 The Ships pane lists the docked station's own workers on offer as rows with
 Job `For hire` (`nova_interface/src/ships/view.rs`; the deal is
@@ -617,22 +587,21 @@ Job `For hire` (`nova_interface/src/ships/view.rs`; the deal is
 `StationAssignment` names the station, outside the fleet, with an empty hold
 and no credits, docked at the station or flying no order within
 `OFFER_REACH` (8 km). A station the player owns offers none: its workers are
-the player's already. Each row's detail shows the hull price (`worker_hull_cr`,
-`hull_price_cr` of its sections) and two deals. Buy pays that price to the
-station; Hire pays one shift's job fee (`worker_hire_fee_cr`, `job_fee_cr`
-of the hull price) to no one. `plan_worker_deal` checks, in order: docked,
-`Refit`, an allied station (its side is `Allegiance::Player`), a free fleet
-slot (`FLEET_SIDES`, starboard then port, so the cap is two), the player's
-balance and, for a buy, the station's balance plus the price. A confirmed
-deal moves the balances (cause `EscortBuy` on both sides, or `EscortHire` on
-the player's), pushes `ShipInventoryReport::EscortBought` (`OnEscortBought`)
-or `EscortHired` (`OnEscortHired`) and triggers `FleetJoinRequest`.
+the player's already. Each row's detail shows one deal, Hire, with its fee
+per shift, the shift, Repeat and Info. Hire pays one shift's job fee
+(`worker_hire_fee_cr`, `job_fee_cr` of the hull price `worker_hull_cr`,
+`hull_price_cr` of its sections) to no one. `plan_worker_deal` checks, in
+order: docked, `Refit`, an allied station (its side is
+`Allegiance::Player`), a free fleet slot (`FLEET_SIDES`, starboard then
+port, so the cap is two) and the player's balance. A confirmed hire moves
+the player's balance (cause `EscortHire`), pushes
+`ShipInventoryReport::EscortHired` (`OnEscortHired`) and triggers
+`FleetJoinRequest`.
 `join_station_ship` (`nova_scenario/src/objects/fleet.rs`) freezes the
 worker, despawns it and thaws the record under its own id and name, where it
 stood and at its velocity: an AI driver leashed at `ESCORT_LEASH`,
 Player-sided, every capability on, with `PlayerFleetMarker` and `AIFollow`.
-A bought worker leaves its roster and market (`FrozenShip::bought`) and is
-an `OwnedShipMarker` ship. A hired one keeps its `StationAssignment` and
+The hired worker keeps its `StationAssignment` and
 market and carries its `HireContract`: the fee, the shift length
 (`patrol_shift_seconds`), the shift's end on the play clock and a Repeat
 flag. `run_hire_shifts` (`nova_world_base/src/hire_shifts.rs`) runs the
@@ -1114,11 +1083,10 @@ its ports proud of its own hull: no section, skin plate or decoration
 stands past a port's face, so the port is the hull's foremost point along
 its axis (`ShipLayoutConstraintType::PortBehindHull`), and the measured
 table `station_visitor` reads holds no hull past its own port.
-Hulls for sale take no port: they wait at sale spots off every port's DOCK
-corridor for the band's largest visitor (`StationVisitorHull`, from
-`station_visitor`, checked by `sale_spots`), so every port, the kept one
-too, stays open to the hulls that dock there. The start ship berths at the
-kept port; an owned hull the player left docks where it stood.
+A generated station carries `station_ports` docking ports at advancement
+a: `4 + floor(6a)`, so a station near the origin holds four ships at once
+and the most advanced ten. The start ship berths at the kept port; an owned
+hull the player left docks where it stood.
 
 **A station is a hub.** A ship holds one connection (`DockedShip`); the port
 search names no pair for a ship that already has one. A station holds one
@@ -2229,20 +2197,19 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_scenario/src/objects/spaceship.rs`; the pane:
   `crates/nova_interface/src/ship/delete.rs`; proof: its tests and
   `examples/playable/station_docked_sandbox.rs`.
-- Hull buy: `ParkedHullType`, `SaleSpot`, `sale_spots`, `hull_price_cr`,
-  `plan_hull_buy` - `crates/nova_ship/src/sections/hull_buy.rs`; the join,
-  `make_joined_escort` - `crates/nova_scenario/src/objects/fleet.rs`; the
-  spots' hold, `hold_sale_spots` -
-  `crates/nova_scenario/src/objects/parked_hulls.rs`; the catalogue,
-  `swap_hulls` and `redock_switched_hull` -
+- Parked hulls and Switch: `ParkedHull`, `ParkedHulls`, `hull_price_cr`,
+  `outward_berth`, `parked_hull_pose` -
+  `crates/nova_ship/src/sections/parked_hull.rs`; the park and dock,
+  `park_pending_hulls`, `dock_parked_hulls` -
+  `crates/nova_scenario/src/objects/parked_hulls.rs`; `swap_hulls` and
+  `redock_switched_hull` -
   `crates/nova_scenario/src/objects/station_hulls.rs`; the Switch rule,
   `plan_switch`, `SwitchTargets`, `ShipSwitchRequest` -
-  `crates/nova_ship/src/sections/ship_switch.rs`; the generator:
-  `crates/nova_world_base/src/station_hulls.rs`; the Ships pane:
+  `crates/nova_ship/src/sections/ship_switch.rs`; the Ships pane:
   `crates/nova_interface/src/ships/view.rs` and
-  `crates/nova_interface/src/deals/hull_buy.rs`; proof:
-  `examples/systems/system_station_buy.rs`.
-- Worker buy and hire: `StationWorkersOnOffer`, `OFFER_REACH`,
+  `crates/nova_interface/src/deals/switch.rs`; proof:
+  `crates/nova_scenario/src/tests/station_switch.rs`.
+- Worker hire: `StationWorkersOnOffer`, `OFFER_REACH`,
   `worker_hull_cr`, `worker_hire_fee_cr`, `plan_worker_deal`, `FLEET_SIDES`,
   `FleetJoinRequest` - `crates/nova_ship/src/sections/escort_hire.rs`;
   `HireContract`, `HireContractCommand` -

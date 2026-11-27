@@ -16,10 +16,11 @@
 //! - HOME's two workers stand 500 m off HOME on Idle runs, with their
 //!   civilization's market;
 //! - a third HOME worker, the Escort, stands 500 m off SHOP and, 30 frames
-//!   later, joins the player's fleet as a bought ship (`FleetJoinRequest`,
-//!   no contract), as a Ships pane Buy leaves it;
+//!   later, joins the player's fleet hired (`FleetJoinRequest` with a
+//!   `HireContract`), as a Ships pane Hire leaves it;
 //! - then HOME takes `OwnedStationMarker` and the Player side, as a station
-//!   buy leaves it: its books open with its two workers, Repeat on
+//!   buy leaves it: its books open with its two workers, Repeat on, and the
+//!   Escort's hire ends and it stays the player's own ship, off any roster
 //!   (`open_owned_ledgers`). HOME holds [`HOME_CREDITS`] and SHOP
 //!   [`SHOP_CREDITS`];
 //! - once its books are open, HOME's first slot runs [`HOME_RECIPE`] and keeps
@@ -39,9 +40,7 @@
 //!   and the Outpost Picket on a Patrol run round it, Repeat on;
 //! - two more SHOP workers on offer beside the Shop Hauler, and a fourth,
 //!   the Shop Guard, hired for one shift through the Ships pane's own deal
-//!   ([`WorkerDealCommand`]) once the player is docked, Repeat on;
-//! - [`SALE_HULLS`] for sale at SHOP, parked at its sale spots as a
-//!   generated station's offers park ([`PendingParkedHulls`]).
+//!   ([`WorkerDealCommand`]) once the player is docked, Repeat on.
 
 #![allow(
     dead_code,
@@ -99,17 +98,11 @@ pub const OUTPOST_CREDITS: u32 = 90;
 /// OUTPOST's hold.
 const OUTPOST_STOCK: [(&str, u32); 2] = [("CarbonOre", 12), ("Rations", 6)];
 
-/// The hulls SHOP sells: catalog hull and listed name.
-pub const SALE_HULLS: [(&str, &str); 2] = [
-    ("salvage_hauler", "Salvage hauler"),
-    ("interceptor", "Interceptor"),
-];
-
 /// The catalog hulls of the extra SHOP workers and the Shop Guard.
 const SHOP_OFFER_HULLS: [&str; 2] = ["mining_tug", "patrol_picket"];
 const GUARD_HULL: &str = "patrol_picket";
 
-/// SHOP's hold: its market, and the stock that comes with a buy.
+/// SHOP's hold: its market, and the stock that comes with a station buy.
 const SHOP_STOCK: [(&str, u32); 4] = [
     ("Rations", 40),
     ("HullPlate", 12),
@@ -157,8 +150,7 @@ pub struct Staging {
 /// Whether the void stages the full cast.
 #[derive(Resource, Default, Debug, Clone, Copy)]
 pub struct Cast {
-    /// OUTPOST, the extra SHOP workers, the Shop Guard and the hulls for
-    /// sale are on.
+    /// OUTPOST, the extra SHOP workers and the Shop Guard are on.
     pub full: bool,
 }
 
@@ -182,7 +174,7 @@ impl Cast {
 }
 
 /// Add the staging with the full cast: [`plugin`], then OUTPOST, the extra
-/// SHOP workers, the Shop Guard's hire and the hulls for sale.
+/// SHOP workers and the Shop Guard's hire.
 pub fn full_plugin(app: &mut App) {
     app.insert_resource(Cast { full: true });
     plugin(app);
@@ -368,8 +360,7 @@ fn market() -> TraderMarket {
     }
 }
 
-/// Once every hull is weighed: ids, SHOP's side and the assignments, and
-/// in the full cast SHOP's hulls for sale.
+/// Once every hull is weighed: ids, SHOP's side and the assignments.
 fn land_the_fixture(world: &mut World) {
     if world.resource::<Staging>().landed {
         return;
@@ -405,20 +396,6 @@ fn land_the_fixture(world: &mut World) {
             (offer_a, SHOP_ID),
             (offer_b, SHOP_ID),
         ]);
-        let ships = world.resource::<GameShipDesigns>();
-        let offers = SALE_HULLS
-            .iter()
-            .map(|(hull, name)| {
-                PendingParkedHull::Offer(Box::new(StationHullOffer {
-                    name: (*name).to_string(),
-                    design: kit::catalog_ship(ships, hull),
-                }))
-            })
-            .collect();
-        world.entity_mut(shop).insert((
-            StationVisitorHull(station_visitor(1.0)),
-            PendingParkedHulls(offers),
-        ));
     }
     for (worker, station) in assigned {
         world.entity_mut(worker).insert((
@@ -436,11 +413,15 @@ fn land_the_fixture(world: &mut World) {
 /// Frames the scene runs after the fixture before the Escort joins: the
 /// join despawns the worker's root, and commands queued for it on the
 /// frames it spawned (its first lock) must land first, as they have long
-/// before a player's Buy.
+/// before a player's Hire.
 const JOIN_AFTER_FRAMES: u32 = 30;
 
-/// The Escort joins the player's fleet as a bought ship, as a Ships pane
-/// Buy leaves it.
+/// The Escort's hire: one shift longer than any walk, for no fee. HOME's
+/// buy ends it within frames.
+const ESCORT_SHIFT_SECONDS: f64 = 3_600.0;
+
+/// The Escort joins the player's fleet hired, as a Ships pane Hire leaves
+/// it.
 fn join_the_escort(world: &mut World) {
     let staging = world.resource::<Staging>();
     if !staging.landed || staging.joined {
@@ -457,28 +438,29 @@ fn join_the_escort(world: &mut World) {
     ) else {
         return;
     };
+    let now = world.resource::<WorldClock>().play_seconds;
     world.trigger(FleetJoinRequest {
         entity: player,
         station: home,
         ship: escort,
         side: FLEET_SIDES[0],
-        contract: None,
+        contract: HireContract::first_shift(0, ESCORT_SHIFT_SECONDS, now),
     });
     world.resource_mut::<Staging>().joined = true;
-    info!("ships stations void: the Escort joins the fleet as your own");
+    info!("ships stations void: the Escort joins the fleet hired");
 }
 
-/// Once the Escort flies in the fleet as the player's own: HOME, and in the
-/// full cast OUTPOST, turn the player's, as a station buy leaves them.
+/// Once the Escort flies in the fleet hired: HOME, and in the full cast
+/// OUTPOST, turn the player's, as a station buy leaves them. HOME's buy
+/// ends the Escort's hire and leaves it the player's own.
 fn own_home(world: &mut World) {
     let staging = world.resource::<Staging>();
     if !staging.joined || staging.owned {
         return;
     }
     let joined = escort(world).is_some_and(|escort| {
-        world.get::<OwnedShipMarker>(escort).is_some()
+        world.get::<HireContract>(escort).is_some()
             && world.get::<PlayerFleetMarker>(escort).is_some()
-            && world.get::<StationAssignment>(escort).is_none()
     });
     let Some(home) = staged(world, HOME_ID).filter(|_| joined) else {
         return;
@@ -576,7 +558,6 @@ fn hire_the_guard(world: &mut World) {
     world.write_message(
         nova_protocol::nova_interface::deals::prelude::WorkerDealCommand {
             worker: guard,
-            deal: WorkerDealType::Hire,
             repeat: true,
         },
     );

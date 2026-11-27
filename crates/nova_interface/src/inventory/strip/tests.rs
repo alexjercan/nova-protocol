@@ -629,17 +629,11 @@ fn a_strip_refuses_while_your_ship_is_parked_there_and_at_your_own_station() {
         .spawn((
             SpaceshipRootMarker,
             ParkedHull(wreck.root),
-            ParkedHullType::Owned,
             OwnedShipMarker,
             ShipInventory::new(&items, 400_000, [(plate.clone(), 5)]),
             ShipCredits(0),
         ))
         .id();
-    app.world_mut().spawn((
-        SpaceshipRootMarker,
-        ParkedHull(wreck.root),
-        ParkedHullType::Sale,
-    ));
     refused(&mut app, player, &wreck);
     assert_eq!(
         app.world()

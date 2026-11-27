@@ -164,7 +164,7 @@ mod walk {
 
     use super::*;
 
-    /// The seed the range plays: `system_station_buy`'s seed, whose window
+    /// The seed the range plays: `system_station_round_trip`'s seed, whose window
     /// around the origin holds a living Neutral station outside the origin's
     /// cell that builds fighting roles.
     const STATION_SEED: u32 = 10;

@@ -8,19 +8,19 @@
 //! - each ship on an owned station's books, live or frozen with its sector;
 //! - each ship in the player's fleet, own or hired;
 //! - each owned hull parked at a station;
-//! - while docked at a living station that refits, its hulls for sale and
-//!   its workers for hire, muted at the end. Their Job reads For sale or
-//!   For hire and their Fee the price or one shift's fee.
+//! - while docked at a living station that refits, its workers for hire,
+//!   muted at the end. Their Job reads For hire and their Fee one shift's
+//!   fee.
 //!
 //! A filter only picks which rows show: a row reads the same under every
 //! filter. The section head holds the Station select, the Job filter and
-//! the State select. One row is picked at a time ([`ShipsRuntime::picked`]); a row no
-//! longer shown hands the pick to the first. Every verb is in the detail
+//! the State select. One row is picked at a time ([`ShipsRuntime::picked`]);
+//! a row no longer shown hands the pick to the first. Every verb is in the detail
 //! panel (`detail`): Job, Repeat, Move and Release for a station ship, with
 //! a trader's Trade targets (`targets`), Follow, Hold and Dock at for a
-//! fleet ship, Assign with its fee for an owned one, Repeat and Dismiss for a hired one, Switch for
-//! an owned ship docked to the player's or at the player's station, Hire
-//! and Buy for an offer, with Info (`hull_info`).
+//! fleet ship, Assign with its fee for an owned one, Repeat and Dismiss for
+//! a hired one, Switch for a fleet or owned ship docked to the player's or
+//! at the player's station, and Hire for an offer, with Info (`hull_info`).
 //!
 //! Each frame [`update_ships_view`] reads the world into rows and rebuilds
 //! the head, the table or the detail only where its part changed.
@@ -73,9 +73,9 @@ use crate::{
 pub mod prelude {
     pub use super::{
         detail::{
-            SHIPS_ASSIGN, SHIPS_ASSIGN_PICK, SHIPS_BUY, SHIPS_DISMISS, SHIPS_DOCK, SHIPS_FOLLOW,
-            SHIPS_HIRE, SHIPS_HIRE_REPEAT, SHIPS_HOLD, SHIPS_INFO, SHIPS_MOVE, SHIPS_MOVE_PICK,
-            SHIPS_RELEASE, SHIPS_REPEAT, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
+            SHIPS_ASSIGN, SHIPS_ASSIGN_PICK, SHIPS_DISMISS, SHIPS_DOCK, SHIPS_FOLLOW, SHIPS_HIRE,
+            SHIPS_HIRE_REPEAT, SHIPS_HOLD, SHIPS_INFO, SHIPS_MOVE, SHIPS_MOVE_PICK, SHIPS_RELEASE,
+            SHIPS_REPEAT, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
         },
         hull_info::HULL_INFO_CLOSE,
         targets::{SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX, SHIPS_TARGET_REMOVE_PREFIX},

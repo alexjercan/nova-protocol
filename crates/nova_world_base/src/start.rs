@@ -40,8 +40,8 @@ use nova_ship::prelude::GameStyles;
 #[cfg(not(target_arch = "wasm32"))]
 use nova_ship::prelude::{
     design_envelope, design_reach, outward_berth, shift_chase_cameras, DesignSection, DockedPort,
-    DockedShip, DockingConnectionRequest, DockingSectionMarker, ParkedHullType, ParkedHulls,
-    PlacedSectionCollider, RescueCallEnded, RescueEndType, ShipDesignSections, ShipSkin, BERTH_GAP,
+    DockedShip, DockingConnectionRequest, DockingSectionMarker, ParkedHulls, PlacedSectionCollider,
+    RescueCallEnded, RescueEndType, ShipDesignSections, ShipSkin, BERTH_GAP,
 };
 use nova_world::prelude::{
     sector_id, SectorFault, SectorGenerationInput, SectorGenerator, SectorManifest, WorldGeometry,
@@ -300,13 +300,13 @@ pub fn start_session(
 
 /// Berth each [`StationBerth`] ship at its station and dock it.
 ///
-/// Each frame the ship's station stands, with every hull it parks for sale
-/// or owned docked round the berth the parking reserved for a start, the
-/// ship is put on the berth [`outward_berth`] picks for its live sections at
-/// the station's free ports, clear of the station and the parked hulls,
-/// plating included ([`clear_berth`]), moving with the station, the mouse
-/// rigs are pointed where the berth points the hull, and the dock is asked
-/// for. The berth comes off once the ship is docked.
+/// Each frame the ship's station stands, with every hull it parks docked
+/// round the berth the parking reserved for a start, the ship is put on the
+/// berth [`outward_berth`] picks for its live sections at the station's free
+/// ports, clear of the station and the parked hulls, plating included
+/// ([`clear_berth`]), moving with the station, the mouse rigs are pointed
+/// where the berth points the hull, and the dock is asked for. The berth
+/// comes off once the ship is docked.
 ///
 /// A start ship that stands clear at no free port is logged as an error and
 /// stays where it spawned, undocked: never berthed into a hull. A rescued
@@ -362,15 +362,13 @@ pub(crate) fn berth_at_station(world: &mut World) {
         else {
             continue;
         };
-        // Only an owned hull docks; one for sale waits at its spot and one
-        // for hire coasts.
+        // Every parked hull docks first, so the berth sees the ports it holds.
         let stands = world.get::<Position>(station).is_some()
             && world.get::<PendingParkedHulls>(station).is_none()
             && world.get::<ParkedHulls>(station).is_none_or(|parked| {
-                parked.iter().all(|hull| {
-                    world.get::<ParkedHullType>(hull) != Some(&ParkedHullType::Owned)
-                        || world.get::<DockedShip>(hull).is_some()
-                })
+                parked
+                    .iter()
+                    .all(|hull| world.get::<DockedShip>(hull).is_some())
             });
         if !stands {
             continue;

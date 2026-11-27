@@ -839,7 +839,7 @@ impl DockPress<'_, '_> {
     /// be the pair that is built.
     ///
     /// A press with no candidate writes why ([`DockPressRefusal`]). That stays
-    /// here, not in the request: world start and a bought hull's redock send
+    /// here, not in the request: world start and a Switch redock send
     /// the same request for the player with no key pressed. A target that
     /// refuses, or one that is no ship root (an asteroid or planet lock),
     /// writes nothing.

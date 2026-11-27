@@ -5,14 +5,12 @@
 //! The world starts the way the Create World modal starts it, on
 //! [`WORLD_SEED`] as `industrial`, with no save folder, and the start docks
 //! the tug at its starting station. The walk stays there: on this seed it
-//! is a Refit station that sells [`SALES`] hull, hires out [`HIRES`]
-//! escorts or more, and belongs to a civilization the seed drew Ally with no
-//! record of the player's yet, so its stance is the seed's alone. No other
-//! seeded Ally station that hires two escorts stood round the origin on
-//! seeds 1 to 40, and no starting station on those seeds parks more than one
-//! hull for sale: the tug holds the port it keeps free. The seed is pinned
-//! for that station; a seed that gives it up stops the run, naming what it
-//! saw.
+//! is a Refit station that hires out [`HIRES`] escorts or more, and belongs
+//! to a civilization the seed drew Ally with no record of the player's yet,
+//! so its stance is the seed's alone. No other seeded Ally station that
+//! hires two escorts stood round the origin on seeds 1 to 40. The seed is
+//! pinned for that station; a seed that gives it up stops the run, naming
+//! what it saw.
 //!
 //! DISCLOSED FIXTURE STATE: once docked, the player's balance is set to
 //! [`FIXTURE_CREDITS`], as `system_station_hire` sets it, so the hire and
@@ -20,10 +18,10 @@
 //!
 //! The walk opens the interface with the real key, selects the Ships tab,
 //! filters For hire, picks the first escort's row and clicks its Hire. The
-//! shot follows the hire: the station's hull for sale and its next worker
-//! in the table, and the picked offer's Buy in the detail. Before the shot
-//! it asserts the hired escort flies STBD in the fleet, and that the rows
-//! and the Buy stand inside their panels.
+//! shot follows the hire: the station's next worker in the table, and the
+//! picked offer's Hire in the detail. Before the shot it asserts the hired
+//! escort flies STBD in the fleet, and that the row and the Hire stand
+//! inside their panels.
 //!
 //! The old pane's Buy station, hull cards and fleet slot boxes are gone:
 //! Buy station is on the Stations pane, and the fleet slots no longer
@@ -52,8 +50,7 @@ use nova_protocol::{
     nova_interface::{
         pane::InterfacePaneType,
         ships::prelude::{
-            ShipKeyType, ShipsRuntime, SHIPS_BUY, SHIPS_DETAIL, SHIPS_HIRE, SHIPS_JOB_PREFIX,
-            SHIPS_ROW_PREFIX,
+            ShipKeyType, ShipsRuntime, SHIPS_DETAIL, SHIPS_HIRE, SHIPS_JOB_PREFIX, SHIPS_ROW_PREFIX,
         },
     },
     prelude::*,
@@ -70,7 +67,7 @@ use open_world_stage::{body_by_id, the_player, window_settled};
 )]
 struct Cli {
     /// The world seed. Another seed must still start the tug at a seeded
-    /// Ally Refit station that sells one hull and hires out two escorts.
+    /// Ally Refit station that hires out two escorts.
     #[arg(long, default_value_t = WORLD_SEED)]
     seed: u32,
 }
@@ -80,9 +77,6 @@ const WORLD_SEED: u32 = 23;
 
 /// The start role the walk flies.
 const ROLE: &str = "industrial";
-
-/// Hulls for sale the station must park: the figure shows one row.
-const SALES: usize = 1;
 
 /// Workers for hire the station must offer: the hire takes the first, and
 /// the list only shows while one is left.
@@ -132,8 +126,8 @@ fn main() -> bevy::app::AppExit {
     app.run()
 }
 
-/// The starting station, once the window is in, the start docked the tug
-/// there and its hulls are parked.
+/// The starting station, once the window is in and the start docked the
+/// tug there.
 #[derive(Resource)]
 struct Docked(Entity);
 
@@ -146,8 +140,6 @@ struct Hired {
     name: String,
     /// The next worker for hire's ship name.
     next: String,
-    /// The hull for sale's name.
-    sale: String,
 }
 
 fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
@@ -176,8 +168,8 @@ fn start_station(world: &mut World) -> Option<Entity> {
     body_by_id(world, &id)
 }
 
-/// Record the starting station once the window is in, the tug is docked
-/// and the station's hulls are parked.
+/// Record the starting station once the window is in and the tug is
+/// docked.
 fn record_the_dock(world: &mut World) {
     if world.contains_resource::<Docked>() {
         return;
@@ -186,7 +178,7 @@ fn record_the_dock(world: &mut World) {
     let Some(station) = start_station(world) else {
         return;
     };
-    if docked && world.get::<PendingParkedHulls>(station).is_none() && window_settled(world) {
+    if docked && window_settled(world) {
         world.insert_resource(Docked(station));
     }
 }
@@ -199,18 +191,6 @@ fn set_the_balance(world: &mut World) {
         .expect("station pane: the player has a balance")
         .0 = FIXTURE_CREDITS;
     info!("station pane: fixture sets the balance to {FIXTURE_CREDITS} cr");
-}
-
-/// The hulls for sale `station` parks.
-fn for_sale(world: &World, station: Entity) -> Vec<Entity> {
-    world
-        .get::<ParkedHulls>(station)
-        .map_or_else(Vec::new, |parked| {
-            parked
-                .iter()
-                .filter(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Sale))
-                .collect()
-        })
 }
 
 /// The workers `station` hires out.
@@ -242,14 +222,7 @@ fn assert_the_station(world: &mut World) {
         "station pane: the player moved '{}' before the shot",
         civ.name()
     );
-    let sale = for_sale(world, station);
     let hires = for_hire(world, station);
-    assert_eq!(
-        sale.len(),
-        SALES,
-        "station pane: {} hull(s) for sale, not {SALES}",
-        sale.len()
-    );
     assert!(
         hires.len() >= HIRES,
         "station pane: {} worker(s) for hire, not {HIRES}",
@@ -263,22 +236,18 @@ fn assert_the_station(world: &mut World) {
     };
     let name = name_of(hires[0]);
     let next = name_of(hires[1]);
-    let sale_name = name_of(sale[0]);
     info!(
-        "station pane: '{}' of seeded Ally '{}', {} hull(s) for sale, {} worker(s) for hire; \
-         hiring '{name}'",
+        "station pane: '{}' of seeded Ally '{}', {} worker(s) for hire; hiring '{name}'",
         world
             .get::<Name>(station)
             .map_or_else(String::new, ToString::to_string),
         civ.name(),
-        sale.len(),
         hires.len()
     );
     world.insert_resource(Hired {
         worker: hires[0],
         name,
         next,
-        sale: sale_name,
     });
 }
 
@@ -313,8 +282,8 @@ fn in_the_panel(world: &World, name: &str, panel: &str) -> bool {
 }
 
 /// What the frame must show after the hire: the escort flies STBD, its row
-/// left For hire, the sale hull's and the next worker's rows stand inside
-/// the table panel, and the picked offer's Buy inside the detail.
+/// left For hire, the next worker's row stands inside the table panel, and
+/// the picked offer's Hire inside the detail.
 fn the_pane_reads(world: &World) -> Result<(), String> {
     let hired = world.get_resource::<Hired>().ok_or("no hire recorded")?;
     let fleet = fleet(world);
@@ -324,13 +293,12 @@ fn the_pane_reads(world: &World) -> Result<(), String> {
     if ui_node_rect(world, &ship_row(&hired.name)).is_some() {
         return Err(format!("'{}' still shows For hire", hired.name));
     }
-    for name in [ship_row(&hired.sale), ship_row(&hired.next)] {
-        if !in_the_panel(world, &name, SHIPS_TABLE_PANEL) {
-            return Err(format!("'{name}' is not inside the Ships table panel"));
-        }
+    let next = ship_row(&hired.next);
+    if !in_the_panel(world, &next, SHIPS_TABLE_PANEL) {
+        return Err(format!("'{next}' is not inside the Ships table panel"));
     }
-    if !in_the_panel(world, SHIPS_BUY, SHIPS_DETAIL) {
-        return Err(format!("'{SHIPS_BUY}' is not inside the Ships detail"));
+    if !in_the_panel(world, SHIPS_HIRE, SHIPS_DETAIL) {
+        return Err(format!("'{SHIPS_HIRE}' is not inside the Ships detail"));
     }
     Ok(())
 }

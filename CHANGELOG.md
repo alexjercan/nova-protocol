@@ -44,10 +44,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The 5 m/s dock limit is now measured between the two port faces, spin included. Before, it compared the hull centres, so a port a turning hull swung could dock too fast.
 - Generated stations have 2 more docking ports, 4 to 10, each at the tip of its own arm, so every port holds a ship at once. One is kept for you; a new game starts docked at it.
 - Generated stations grow to fit their port arms, reaching up to 1.5 km from the centre at the most advanced. An escort's hauler waits 2 km off its station, up from 1 km.
-- Hulls for sale wait beside a station, clear of its ports. A bought hull joins your fleet; Switch flies an owned ship docked to you or at your station. Before, Buy and Board swapped ships.
+- **(breaking)** Stations no longer sell ships: a ship joins your fleet only by Hire. Switch flies a fleet ship docked to you or at your station; the ship you leave takes its place.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
-- A station's free workers are on offer: Buy one at its hull price, or Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
+- A station's free workers are on offer: Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance holds the worker docked.
 - An owned station's production slots craft station recipes from its hold for free; buy up to 3 more. Its traders sell stock over its Trade targets and buy the shortfall. Frozen workers keep running.
 - Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its hold sold to you at bid.
@@ -71,7 +71,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The new start hull shapes reach further from their centre and turn slower. Sustained deg/s: hauler 71 to 59, freighter 75 to 67, interceptor 86 to 76, raider 82 to 73, picket 78 to 76, tug 64 to 63.
 - Industrial plating is now ochre, armoured plating dark blue-grey and salvage plating rust, on every ship, wreck and station in those styles.
 - A cargo intake's tractor beam pulls a canister its hold has room for through any hull: 120 m, up to 8 m/s (wide: 160 m, 10 m/s). Outrun it and it lags out of reach. A tag and line mark each.
-- Each civilization paints its generated ships, wrecks and stations in one of 15 palettes, reds included; the role sets the tone. Neighbours never share one. A bought hull keeps the seller's colours.
+- Each civilization paints its generated ships, wrecks and stations in one of 15 palettes, reds included; the role sets the tone. Neighbours never share one.
 - A civilization's palette also sets how many greebles its hulls carry and adds its own accent pieces. Civilian stripes, fins and doors now match their hull.
 - Each civilization builds its generated ships its own way: longer or stouter hulls, a waist or a shoulder, a pointed or a blunt bow, its own plating pattern. Smaller escort raiders keep their shape.
 - Generated ships open their docking ports on the outermost flank, so no part of the hull stands past a port. Before, up to 55 m of a hull stood past its port, toward what it docked at.
@@ -104,7 +104,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A start role's `jobs` is `Mining`, `Salvage`, `Trade`, `Bounty`, `Patrol` or `Raid`. `Combat` is gone and `Trade` has new weights.
 - **(breaking)** A role `goal` is `steps: [(kind, reward_cr)]`, with kind `StationsOwned(stations: n)`. `StationNetwork` is gone; `CargoRuns` counts Procure, Supply, Escort; `Outlaw` any ship raided.
 - New events `OnGoalStepDone` and `OnGoalStepHandedIn` carry `step` and `reward_cr`; a goal step's pay fires `OnCreditsChanged` with cause `GoalReward`.
-- **(breaking)** `OnEscortHired` now fires per paid shift with `price_cr` the job fee. New event `OnEscortBought` and `OnCreditsChanged` cause `EscortBuy` for a worker bought outright.
+- **(breaking)** `OnEscortHired` now fires per paid shift with `price_cr` the job fee. Event `OnShipBought` and `OnCreditsChanged` cause `ShipBuy` are removed: no station sells a ship.
 - A UiTheme's `segmented` border colour is no longer painted: the options draw the control's only line. A box takes its corner from the theme's `radius` or `panel_radius`.
 - New content kind `MusicTrack` adds an `.ogg` song to a situation's playlist with its licence. Actions `PlayMusic` and `StopMusic` play a scenario's own song.
 - A scenario planet with a blank `name` is a lint error and refuses the load: the target inset and the Map show that name.
@@ -161,14 +161,14 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, always shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
-- Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for sale and for hire end the list; the detail holds the verbs.
+- Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for hire end the list; the detail holds the verbs.
 - Ships pane: a station ship sets its job (Mine, Trade, Patrol, Idle), Moves to another owned station or Releases. A trader sets its station's Trade targets; a removed item is never traded.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, buys slots and sums its slots, stock and ships. Buy station when docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks or stops a slot's recipe over its recipe card.
 - Factions pane, the 8th tab: each civilization you have met with its standing, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory Items view: your ship and a Target table picked by one select: Market, Storage, own ships, owned stations. Sell and Buy only with a partner you do not own; else Give and Take.
-- The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, buying, the fleet, stance, SOS, crafting, stripping and docking.
+- The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, stance, SOS, crafting, stripping and docking.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
 - **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.
 - **(breaking)** UiTheme `checkbox` owns its size, frame, corner, mark shape and hover. New roles paint state chips, recipe cards, cards, rules, icon buttons, rings, bars and scrims.
@@ -183,6 +183,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Fixes
 
+- A Load keeps the name of the ship you fly. Before, after a Switch the ship took back the start ship's name on Load.
 - A GOTO at a moving ship now arrives beside it at its speed. Before, a ship orbiting a planet was trailed 550 to 800 m back and never reached, so the GOTO never ended.
 - A neutralized player ship that is repaired is back in the fight: enemies target it again. Before, it stayed neutralized and was never targeted again. AI ships stay neutralized.
 - A section destroyed in the same frame its ship's section graph was built no longer stops the game with an "Entity despawned" command error.

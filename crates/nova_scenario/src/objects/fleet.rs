@@ -1,15 +1,15 @@
-//! The player's fleet: station workers bought or hired at a station, and
-//! hulls bought there, which follow the player ship from sector to sector.
+//! The player's fleet: station workers hired at a station, and ships the
+//! player owns, which follow the player ship from sector to sector.
 //!
-//! [`join_station_ship`] answers a [`FleetJoinRequest`] once the deal rule
-//! moved the credits: the station's worker or hull for sale spawns again
-//! where it stood as the player's, under its name, with
-//! [`PlayerFleetMarker`] and an [`AIFollow`] order on the player. A bought
-//! worker leaves its roster and is an [`OwnedShipMarker`] ship, and so is
-//! a bought hull; a hired worker keeps its [`StationAssignment`] and
-//! carries its [`HireContract`], whose shifts `nova_world_base` runs. The
-//! player stays in the ship it flies: it takes another one only by a
-//! Switch (`crate::objects::station_hulls`).
+//! [`join_station_ship`] answers a [`FleetJoinRequest`] once the hire rule
+//! moved the credits: the station's worker spawns again where it stood as
+//! the player's escort, under its name, with [`PlayerFleetMarker`] and an
+//! [`AIFollow`] order on the player. It keeps its [`StationAssignment`] and
+//! carries its [`HireContract`], whose shifts `nova_world_base` runs. An
+//! escort the player owns ([`OwnedShipMarker`]) is a hull it left by a
+//! Switch or a worker of a station it bought. The player stays in the ship
+//! it flies: it takes another one only by a Switch
+//! (`crate::objects::station_hulls`).
 //!
 //! A fleet escort belongs to no sector. The streaming layer never adopts or
 //! freezes it, and the world save keeps it in the player's record as a
@@ -58,8 +58,7 @@ pub struct FleetEscort {
     pub side: Vec3,
     /// The ship itself.
     pub ship: FrozenShip,
-    /// The hire of a hired escort, or `None` for a bought one: the player's
-    /// own ship.
+    /// The hire of a hired escort, or `None` for one the player owns.
     pub contract: Option<HireContract>,
 }
 
@@ -172,8 +171,8 @@ pub fn thaw_fleet_escort(commands: &mut Commands, escort: FleetEscort, leader: E
     join_terms(&mut entity, contract);
 }
 
-/// A hired escort carries its `contract`; a bought one, with none, is the
-/// player's own ship.
+/// A hired escort carries its `contract`; one with none is the player's
+/// own ship.
 fn join_terms(entity: &mut EntityCommands, contract: Option<HireContract>) {
     match contract {
         Some(contract) => entity.insert(contract),
@@ -181,8 +180,8 @@ fn join_terms(entity: &mut EntityCommands, contract: Option<HireContract>) {
     };
 }
 
-/// Take a station's worker or hull for sale into the player's fleet, as a
-/// Ships pane buy or hire asks once the deal rule moved the credits. The
+/// Take a station's worker into the player's fleet, as a Ships pane hire
+/// asks once the hire rule moved the credits. The
 /// join needs the whole world, so it runs as a queued command
 /// ([`make_joined_escort`]).
 fn join_station_ship(join: On<FleetJoinRequest>, mut commands: Commands) {
@@ -195,16 +194,13 @@ fn join_station_ship(join: On<FleetJoinRequest>, mut commands: Commands) {
 /// The ship freezes and despawns, and its record spawns again where it
 /// stood, at its velocity, under its name: Player-sided, every capability
 /// on, an AI with an [`ESCORT_LEASH`] leash, its hold and damage as they
-/// were. A worker keeps its own id. A bought worker leaves its station's
-/// roster ([`FrozenShip::bought`]); a hired one keeps its run and market
-/// ([`FrozenShip::hired`]) and carries the contract. A hull for sale has
-/// no id of its own and takes [`bought_hull_id`]. A dock it held is let go
-/// with the despawned port.
+/// were. The worker keeps its own id, its run and market
+/// ([`FrozenShip::hired`]) and carries the contract. A dock it held is let
+/// go with the despawned port.
 ///
 /// # Panics
 ///
-/// On a ship that is neither a worker of the station with a generated id
-/// nor a hull for sale parked there, on a hire of a hull for sale, and on a
+/// On a ship that is no worker of the station with a generated id, and on a
 /// ship mid-process: the Ships pane raises the request for a ship it lists
 /// on offer that frame.
 fn make_joined_escort(world: &mut World, join: FleetJoinRequest) {
@@ -219,26 +215,16 @@ fn make_joined_escort(world: &mut World, join: FleetJoinRequest) {
         .get::<GeneratedBodyId>(station)
         .cloned()
         .unwrap_or_else(|| panic!("join_station_ship: station {station:?} has no generated id"));
-    let sale = world.get::<ParkedHull>(hull).map(|parked| parked.0) == Some(station)
-        && world.get::<ParkedHullType>(hull) == Some(&ParkedHullType::Sale);
-    let escort = if sale {
-        assert!(
-            contract.is_none(),
-            "join_station_ship: a hull for sale {hull:?} is bought, never hired"
-        );
-        bought_hull_id(world, &station_id)
-    } else {
-        assert!(
-            world
-                .get::<StationAssignment>(hull)
-                .is_some_and(|assignment| assignment.station == station_id),
-            "join_station_ship: {hull:?} is no worker or hull for sale of station {station:?}"
-        );
+    assert!(
         world
-            .get::<GeneratedBodyId>(hull)
-            .cloned()
-            .unwrap_or_else(|| panic!("join_station_ship: worker {hull:?} has no generated id"))
-    };
+            .get::<StationAssignment>(hull)
+            .is_some_and(|assignment| assignment.station == station_id),
+        "join_station_ship: {hull:?} is no worker of station {station:?}"
+    );
+    let escort = world
+        .get::<GeneratedBodyId>(hull)
+        .cloned()
+        .unwrap_or_else(|| panic!("join_station_ship: worker {hull:?} has no generated id"));
     let body = world.entity(hull);
     let name = body
         .get::<Name>()
@@ -262,12 +248,7 @@ fn make_joined_escort(world: &mut World, join: FleetJoinRequest) {
     let ship = freeze_ship(world, hull)
         .unwrap_or_else(|reason| panic!("join_station_ship: '{name}' cannot freeze: {reason}"));
     world.entity_mut(hull).despawn();
-    let deal = if contract.is_some() {
-        "hired"
-    } else {
-        "bought"
-    };
-    info!("join_station_ship: '{escort}' ({name}) joins the fleet of {leader:?}, {deal}");
+    info!("join_station_ship: '{escort}' ({name}) joins the fleet of {leader:?}, hired");
     let pose = Transform::from_translation(position).with_rotation(rotation);
     let joined = spawn_fleet_escort(
         world,
@@ -275,7 +256,7 @@ fn make_joined_escort(world: &mut World, join: FleetJoinRequest) {
         pose,
         ship,
         AIFollow { leader, side },
-        contract,
+        Some(contract),
     );
     world.entity_mut(joined).insert((velocity, spin));
 }
@@ -284,7 +265,7 @@ fn make_joined_escort(world: &mut World, join: FleetJoinRequest) {
 /// `escort` and its name, at `pose`, following as `follow` says:
 /// Player-sided, every capability on, an AI with an [`ESCORT_LEASH`]
 /// leash. With no `contract` it is the player's own
-/// ([`FrozenShip::bought`], [`OwnedShipMarker`]); under `contract` it is
+/// ([`FrozenShip::owned`], [`OwnedShipMarker`]); under `contract` it is
 /// hired ([`FrozenShip::hired`]). The caller sets its motion: the spawn
 /// bundle seeds zero velocity.
 pub(crate) fn spawn_fleet_escort(
@@ -314,7 +295,7 @@ pub(crate) fn spawn_fleet_escort(
     });
     let ship = match contract {
         Some(_) => ship.hired(controller),
-        None => ship.bought(controller),
+        None => ship.owned(controller),
     };
     thaw_ship(&mut entity, ship);
     entity.insert((PlayerFleetMarker, follow));
@@ -322,24 +303,6 @@ pub(crate) fn spawn_fleet_escort(
     let id = entity.id();
     world.flush();
     id
-}
-
-/// The id a hull for sale of the station `station` takes when it is
-/// bought: the station's cell, stem `<station stem>_bought`, and the lowest
-/// index no live body carries. A hull for sale has no id, and a fleet ship
-/// needs one for its save record.
-fn bought_hull_id(world: &mut World, station: &GeneratedBodyId) -> GeneratedBodyId {
-    let stem = format!("{}_bought", station.stem);
-    let taken: Vec<u32> = world
-        .query::<&GeneratedBodyId>()
-        .iter(world)
-        .filter(|id| id.origin == station.origin && id.stem == stem)
-        .map(|id| id.index)
-        .collect();
-    let index = (0..)
-        .find(|index| !taken.contains(index))
-        .expect("an unused index");
-    GeneratedBodyId::new(station.origin, stem, index)
 }
 
 /// Take a neutralized escort out of the fleet for good: it stops following,

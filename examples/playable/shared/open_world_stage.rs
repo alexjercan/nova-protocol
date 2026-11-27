@@ -195,8 +195,6 @@ pub struct StationCandidate<'a> {
     pub derelict: bool,
     /// Its side.
     pub allegiance: Option<&'a Allegiance>,
-    /// It sells hulls, or is about to.
-    pub sells_hulls: bool,
     /// It keeps live workers, which it hires out as escorts.
     pub keeps_workers: bool,
 }
@@ -222,24 +220,6 @@ pub struct ChosenStation {
     pub cell: SectorCoord,
     /// Where it stood when chosen.
     pub position: Meters3,
-}
-
-/// Whether `station` holds, or is about to hold, a hull for sale.
-pub fn station_sells_hulls(world: &World, station: Entity) -> bool {
-    let parked = world.get::<ParkedHulls>(station).is_some_and(|parked| {
-        parked
-            .iter()
-            .any(|hull| world.get::<ParkedHullType>(hull) == Some(&ParkedHullType::Sale))
-    });
-    let pending = world
-        .get::<PendingParkedHulls>(station)
-        .is_some_and(|pending| {
-            pending.0.iter().any(|hull| match hull {
-                PendingParkedHull::Offer(_) => true,
-                PendingParkedHull::Frozen(frozen) => frozen.terms() == ParkedHullType::Sale,
-            })
-        });
-    parked || pending
 }
 
 /// The player's cell, once the player stands in an armed world.
@@ -278,14 +258,13 @@ pub fn nearest_station(
     let world: &World = world;
     let mut stations: Vec<(f32, GeneratedBodyId, Vec3)> = q_stations
         .iter(world)
-        .filter(|(station, id, position, services, derelict, allegiance)| {
+        .filter(|(_, id, position, services, derelict, allegiance)| {
             accept(&StationCandidate {
                 id,
                 position: position.0,
                 services: *services,
                 derelict: *derelict,
                 allegiance: *allegiance,
-                sells_hulls: station_sells_hulls(world, *station),
                 keeps_workers: workers.contains(id),
             }) && SectorCoord::containing(Meters3::from_engine(position.0), edge) != home
                 && start.as_ref() != Some(*id)
@@ -712,16 +691,15 @@ pub fn advance_station_dock(
         StationDockPhaseType::Jumped => {
             let chosen = dock.station.clone()?;
             // Every ship the player owns at the station takes its port
-            // first, so the berth takes a port left free. A hull for sale
-            // waits at its spot and an escort for hire coasts; neither docks.
+            // first, so the berth takes a port left free. An escort for hire
+            // coasts and does not dock.
             let stands = body_by_id(world, &chosen.id).is_some_and(|station| {
                 world.get::<Position>(station).is_some()
                     && world.get::<PendingParkedHulls>(station).is_none()
                     && world.get::<ParkedHulls>(station).is_none_or(|parked| {
-                        parked.iter().all(|hull| {
-                            world.get::<ParkedHullType>(hull) != Some(&ParkedHullType::Owned)
-                                || world.get::<DockedShip>(hull).is_some()
-                        })
+                        parked
+                            .iter()
+                            .all(|hull| world.get::<DockedShip>(hull).is_some())
                     })
             });
             if window_is(world, chosen.cell) && stands {

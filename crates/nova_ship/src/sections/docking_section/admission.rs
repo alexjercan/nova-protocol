@@ -32,7 +32,7 @@ use nova_gameplay::prelude::*;
 use super::{DockedPort, DockingSectionMarker};
 use crate::{
     input::ai::prelude::{AIBehaviorState, AISpaceshipMarker},
-    sections::hull_buy::ParkedHull,
+    sections::parked_hull::ParkedHull,
 };
 
 /// Why a target refuses a dock.

@@ -86,7 +86,7 @@ A docked ship trades with a living station that offers `Trade` as it trades
 with a ship, and keeps items in the storage of one that offers `Storage` (see
 [Trade and storage](#trade-and-storage)). `Craft` runs the `Station`
 recipes for their fee (see [Craft](#craft)). `Rebuild` and `Refit` are in play
-too (see [Rebuild](#rebuild), [Swap](#swap), [Add](#add), [Buy a hull](#buy-a-hull) and [Buy or hire a worker](#buy-or-hire-a-worker)). `Jobs` posts the
+too (see [Rebuild](#rebuild), [Swap](#swap), [Add](#add), [Switch](#switch) and [Hire a worker](#hire-a-worker)). `Jobs` posts the
 station's job board (see [Jobs](#jobs)); `Roster` is checked and carried, and
 the Stations pane lists it as **Ships**.
 
@@ -113,9 +113,8 @@ stays, and a docked player tows it freely.
 | the post rule | the post is the one a station's authored motion defines, or the scenario fails at lint and the spawn panics: in the well that pulls on it hardest (the rule the force layer applies to a body with no well yet) the velocity is the circular speed on the tangent within `STATION_POST_CIRCULAR_TOLERANCE` (5 percent) in magnitude and radial component; out of every well it is `(0.0, 0.0, 0.0)`. A station at rest in a well would fall, and a station drifting in flat space would never stand anywhere |
 
 The proofs are `system_station_body` (a nudged station in a void) and
-`system_station_orbit` (a generated yard with a tender docked at each port
-but one: a hit that damages it without collapsing it, a shove and three
-orbits of a small planet).
+`system_station_orbit` (a generated yard: a hit that damages it without
+collapsing it, a shove and three orbits of a small planet).
 
 ## Docking at a station
 
@@ -274,81 +273,63 @@ The proof is `system_station_add`: an add at a taken socket is refused, a
 kinetic PDC is added to a base hull through the pane and to a generated hull,
 and each keeps its binding and its health across a freeze and thaw.
 
-## Buy a hull
+## Switch
 
-A living station that a generated world places sells one whole hull per
-docking port but two. No hull for sale takes a port: each waits at a fixed
-spot beside the station, in a row above or below it, clear of the station
-and of every port's DOCK corridor, so every port stays open to the ships
-that dock there. A fresh start docks you at the port the station keeps for
-you. A station whose spots would stand in a corridor is a generator fault
-and stops the game, never a hull quietly left out. The world lays them out
-for the station's civilization
-from the world seed and the station's id, so a station sells the same list on
-every visit and keeps it across a save. Each hull's roles follow what the
-civilization can build, and its size grows with the civilization's
-advancement: a station near the origin sells small hulls only. A station a
-scenario places sells none.
-
-Every hull for sale is a real ship held at its spot. It turns and moves with
-the station, and a knock moves it back the next tick. A parked hull is
-inert: nobody flies it, it is Neutral, it does not shoot, and
-it cannot be looted or stripped. Docked to a living station that offers
-`Refit`, the Ships pane lists the parked hulls at the end of its table, with
-Job `For sale` and the price under Fee. A picked one shows **Buy** with its
-price and an **Info** button that shows the hull in the Ship pane, read-only.
-Buy is hidden where it cannot work and greyed with the price red while the
-balance is short. A ship the player owns, parked there, is a row of its own
-with a **Switch** button and no price.
+No station sells a ship. A [hire](#hire-a-worker) is the one way a ship
+joins your fleet, and a Switch is the one way you fly another ship. The
+Ships pane shows **Switch** in the detail of a ship of your fleet, hired or
+your own, or of a ship you own, while that ship is docked to your ship or
+docked at the same station as you. A ship you own and leave at a station
+parks there, docked at a port. A parked hull is inert: nobody flies it, it
+is Neutral, it does not shoot, and it cannot be looted or stripped. A
+station with your parked hulls at it cannot be stripped.
 
 | rule | what happens |
 |---|---|
-| the gate | docked to a living station whose `services` list `Refit`, with a hull parked |
-| the price | every section's [build recipe](../sections/#build-recipe) at ask: its `credits` plus its parts at the item's ask, rounded up per lot. The station pays nothing for the old ship |
-| the join | the hull joins the player's fleet at its spot on a free side, owned and unhired, the same as a bought worker. The player stays in its ship, docked |
-| the switch | Switch moves the player into an owned, unhired ship docked to the player's ship or docked at the same station, for free. A hired ship is never a target. The ship left stays the player's where it stood: parked and docked at the station, or in the fleet docked to the player |
-| the hold | each ship keeps its own hold. While docked at that station, a parked ship's hold lists as the player's storage. A bought hull's hold opens empty |
-| the credits | the ship pays the price and the station takes it. A Switch moves no credits |
+| the gate | the target is your own ship or a ship you hire, and it is docked to your ship or docked at the station you are docked at. No `services` entry is needed |
+| refusals | in this order: not yours (you neither own nor hire it), apart (it is neither docked to your ship nor at your station) |
+| the helm | you take the target's hull where it lies and dock where it was docked. Your ship keeps its id and its credits and takes the target's name; the hull you leave keeps your old name. It takes no job of the target: no hire and no station roster |
+| the ship you leave | it takes the target's place, its hold whole, with 0 credits. A fleet ship's place is its fleet slot: your old hull becomes that escort, under the same id, side and hire, and on the hirer's station roster. On a docked pair it stays docked to you; at a station it flies with the fleet from where it stood. A ship you own parked at the station gives up its port: your old hull parks there as your own |
+| the hire | the hire runs on in the ship that holds its place. When it ends, the ship in that place goes back to the station's run, also when it is the hull you left |
+| the hold | each ship keeps its own hold. While docked at that station, a ship you own docked there lists its hold as your storage. A hired ship's hold is its station's |
 | the binding | the start-role keys for the new hull: turrets the trigger, railguns `R`, torpedoes `F`, mining emitters `V` then `B`, `N`, `C`. No old binding carries over |
-| refusals | in this order: not docked, no `Refit` service, a full fleet, too few credits |
-| the result | a bought hull flies in the fleet from its spot at full health. The fleet, the hulls for sale at their spots and the owned hulls keep across a retire, a save and a Load |
-| events | a buy fires `OnShipBought` and one `OnCreditsChanged` per party with `cause: ShipBuy`, see [Hold events](../events/#hold-events). A Switch fires neither |
+| the result | the fleet and the parked hulls keep across a retire, a save and a Load |
+| events | none. A Switch moves no credits and fires no `OnCreditsChanged` |
 
-The proof is `system_station_buy`: on a New Game, the station holds its hulls
-for sale at their spots; the player buys one through the pane and it joins
-the fleet while the player stays in its ship; the bought ship docks at the
-station and the player switches to it, the old ship parks as the player's
-own, the station's cell retires and thaws, the player switches back to the
-old ship for free, and the player's hull and the parked hulls come back
-after a save and a Load.
+The proof is `crates/nova_scenario/src/tests/station_switch.rs`: a Switch at
+a station swaps the player into an owned ship docked there, and a hired ship
+docked to the player is a Switch target whose place the old hull takes. After
+either Switch, a save and a Load bring back the flown hull and its name, and
+the left ship's place, hold, hire and run.
 
-## Buy or hire a worker
+## Hire a worker
 
-After its hulls for sale, a living station that a generated world places
-offers its own workers: the miners, traders and patrols on its roster that
-are free right now. A worker is free while it is not in your fleet, its hold
-and balance are empty, and it is docked at the station or flies no order
-within 8 km of it. A miner at its rock or a trader with a load is not free.
-A station a scenario places keeps no workers, and a station you own offers
-none: its workers are yours. The Ships pane lists them beside the hulls for
-sale, with Job `For hire` and the shift fee under Fee. A picked one shows
-**Hire** with the fee, the shift and **Repeat**, and **Buy** with the hull
-price, greyed the same way.
+A living station that a generated world places offers its own workers for
+hire: the miners, traders and patrols on its roster that are free right
+now. A worker is free while it is not in your fleet, its hold and balance
+are empty, and it is docked at the station or flies no order within 8 km of
+it. A miner at its rock or a trader with a load is not free. A station a
+scenario places keeps no workers, and a station you own offers none: its
+workers are yours. The Ships pane lists them at the end of its table, with
+Job `For hire` and the shift fee under Fee. A picked one shows **Hire** with
+the fee per shift, the shift, **Repeat** and an **Info** button that shows
+the hull in the Ship pane, read-only. Hire is hidden at a station with no
+`Refit`, greyed behind an `ALLIES ONLY` or `FLEET FULL` tag, and greyed with
+the fee red while the balance is short.
 
 | rule | what happens |
 |---|---|
 | the gate | docked to a living station whose `services` list `Refit`, that has a free worker, and that flies your side: an Ally civilization's station, see [Civilization stances](#civilization-stances) |
-| buy | the hull's price: every section's [build recipe](../sections/#build-recipe) at ask. The ship pays it and the station takes it. The worker leaves the station's roster for good and is your own ship |
 | hire | one shift's job fee: `fee_share_per_run` times the hull's price, for `patrol_shift_seconds` of play, see [Prices](../prices/#the-pricetable-item). The ship pays it to no one. The worker stays on the station's roster |
 | Repeat | a hired escort's Ships pane detail shows **Repeat** and **Dismiss**. With Repeat on, each shift's end pays the next fee from your ship; a short balance ends the hire. With Repeat off the hire ends with its shift. Dismiss ends it at once. A hire that ends sends the worker back to its run |
 | the fleet | two slots, starboard then port. A third escort is refused |
-| refusals | in this order: not docked, no `Refit` service, not an ally, a full fleet, too few credits, and for a buy a station balance that would overflow |
+| refusals | in this order: not docked, no `Refit` service, not an ally, a full fleet, too few credits |
 | the result | the worker joins your fleet where it stood, under its own name and id. It flies on its own drive to its place off your side and behind your travel, matches your speed, holds where it is while you stop, and fights what attacks you |
 | sectors and saves | an escort flies with you across sectors and the world save keeps it in your fleet, a hired one with its shift. A neutralized escort leaves the fleet and stays in its sector as a wreck |
-| events | a buy raises `OnEscortBought` and one `OnCreditsChanged` per party with `cause: EscortBuy`; a hire, and each next shift, `OnEscortHired` and one `OnCreditsChanged` for your ship with `cause: EscortHire`, see [Hold events](../events/#hold-events) |
+| events | a hire, and each next shift, `OnEscortHired` and one `OnCreditsChanged` for your ship with `cause: EscortHire`, see [Hold events](../events/#hold-events) |
 
 The proofs are `system_station_workers`, in a void: a hire, a Repeat shift,
-the hire's end, a buy and a station buy with a worker hired; and
+the hire's end and a station buy with a worker hired; and
 `system_station_hire`: on a New Game, the player hires two of a station's
 workers through the pane, crosses sectors with them, sees them fly formation
 through a turn and finds them beside the ship after a save and a Load; a
@@ -371,7 +352,7 @@ scenario places and a derelict are not for sale.
 | the credits | the ship pays the price to the civilization. The station keeps its own credits, stock and services |
 | refusals | in this order: not docked, not for sale, already yours, not an ally, too few credits |
 | what becomes yours | the station leaves its civilization: it takes the Player side, so its guns fire on your foes, and it is named `Owned station`. It admits you whatever your side. Its hold is yours: a trade with it is free on both sides, and a station recipe crafted there pays no fee. Storage withdraw stays free. Its other services still price at ask. Its credits move only by a transfer, see [Owned station books](#owned-station-books) |
-| what stays | the station keeps its stock, credits, services and the hulls it sells. It opens its books with its market's target as its Trade targets |
+| what stays | the station keeps its stock, credits and services. It opens its books with its market's target as its Trade targets |
 | its workers | every worker of the station joins its books with Repeat on, takes your side and leaves its civilization's market. A worker of it you hired stays in your fleet as your own ship, with no fee |
 | its civilization | a job handed in there earns its old civilization no merit, and taking it out is no offence. Its job board posts, renews and refreshes as any living station's does |
 | the Map | the chart holds it as yours: its Map detail wears the `Owned` tag and its **Open in** rows offer **Station** |
@@ -575,7 +556,7 @@ read the side alone.
 | a merit | handing in a job one of its stations posted. Three merits step it one up |
 | propagation | a step DOWN an offence makes reaches the civilization's living neighbours once, by their edge: an `Ally` edge follows one step down, an `Enemy` edge warms one step up, a `Neutral` edge moves nothing. Nothing reaches a neighbour's neighbour, and a merit, a Ceasefire or the decay moves the one civilization alone |
 | a provocation | your fire or ram on a `Neutral` or `Ally` hull past its patience (30 hit points in quick succession, the same tally that makes a Neutral ship answer) makes its whole civilization read `Enemy` for 900 s of play; a later provocation restarts the window |
-| what the side does | an `Enemy` civilization's stations refuse your dock and its ships fight you; only an `Ally` civilization's station [sells itself](#buy-the-station) or [sells or hires out its workers](#buy-or-hire-a-worker); a `Neutral` one trades and posts jobs |
+| what the side does | an `Enemy` civilization's stations refuse your dock and its ships fight you; only an `Ally` civilization's station [sells itself](#buy-the-station) or [hires out its workers](#hire-a-worker); a `Neutral` one trades and posts jobs |
 | ceasefire | an `Enemy` picked on the [Factions](../../wiki/interface/#factions) pane shows its **Ceasefire** price and the charted stations that take it: each living station of a neighbour of it that does not stand `Enemy` to you. **Ceasefire** works only while docked at one: 1,000 cr at advancement 0 up to 10,000 cr at 1, so a backwater asks about 1,090 cr. Buying it returns that civilization to `Neutral`, clears its offences and provocation, and moves no neighbour. The price goes to the station |
 | decay | a civilization your deeds made `Enemy` returns to `Neutral` after 7200 s of play with no new offence; a seeded `Enemy` never decays |
 | merchandise | a station you own, an escort in your fleet and a neutralized hull keep their side: a bought station flies yours, a dead hull is loot |

@@ -824,13 +824,27 @@ impl FrozenShip {
         }
     }
 
-    /// This station worker's record as a bought escort keeps it: driven by
-    /// `controller`, on the player's side, every capability on, off its
+    /// This record as the hull a Switch leaves in the place of `held`, the
+    /// ship the player switched into: on `held`'s station roster (its
+    /// assignment and market, none for a ship that is no hired worker), and
+    /// with no credits, since the player's balance stays with its root.
+    #[must_use]
+    pub(crate) fn left_in_place(self, held: &FrozenShip) -> Self {
+        Self {
+            credits: 0,
+            market: held.market.clone(),
+            assignment: held.assignment.clone(),
+            ..self
+        }
+    }
+
+    /// This record as an escort the player owns keeps it: driven by
+    /// `controller`, on the player's side, every capability on, off any
     /// station's roster (no assignment) and pricing nothing (no market).
     /// Its sections, hold, balance, damage and outcome markers stay; its AI
     /// progress goes with the old driver.
     #[must_use]
-    pub(crate) fn bought(self, controller: SpaceshipController) -> Self {
+    pub(crate) fn owned(self, controller: SpaceshipController) -> Self {
         Self {
             market: None,
             assignment: None,
@@ -839,7 +853,7 @@ impl FrozenShip {
     }
 
     /// This station worker's record as a hired escort keeps it: as
-    /// [`FrozenShip::bought`], but still on its station's roster and its
+    /// [`FrozenShip::owned`], but still on its station's roster and its
     /// civilization's market, so it flies its run again when the hire ends.
     #[must_use]
     pub(crate) fn hired(self, controller: SpaceshipController) -> Self {
@@ -1002,13 +1016,16 @@ pub(crate) fn rehull_ship(
 ///
 /// Inserted by the code that loads a save, before the scenario that spawns
 /// the id loads; the spawn takes it. The authored object still decides the
-/// id, the name and that the ship is addressable; the record decides
-/// everything [`thaw_ship`] restores, and the pose and motion here replace
-/// the authored ones.
+/// id and that the ship is addressable; the record decides everything
+/// [`thaw_ship`] restores, and the name, pose and motion here replace the
+/// authored ones.
 #[derive(Resource, Debug)]
 pub struct ResumedSpaceship {
     /// The scenario object id whose spawn takes this record.
     pub id: EntityId,
+    /// The name the ship shows, which replaces the authored one: a Switch
+    /// gives the player's ship the name of the hull it took.
+    pub name: String,
     /// Where the ship stood, in engine units, from its physics pose.
     pub transform: Transform,
     /// Its linear and angular velocity, in engine units.

@@ -1576,7 +1576,7 @@ pub(crate) fn worn_style<'a>(
 /// shot has to hit.
 /// The box [`plate_collider`] gives `plate`, in the frame its cell stands in
 /// on the lattice `phase` places: what a design reads a plate as
-/// ([`design_envelope`](super::hull_buy::design_envelope)) and what a
+/// ([`design_envelope`](super::parked_hull::design_envelope)) and what a
 /// decoration's room about a docking port is measured over
 /// ([`DecorKeepOut`](super::skin_decor::DecorKeepOut)).
 pub fn plate_box(plate: &SkinPlate, phase: Vec3) -> PlacedSectionCollider {

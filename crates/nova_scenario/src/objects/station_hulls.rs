@@ -1,22 +1,15 @@
-//! A station's hull offers, and the Switch that moves the player to the
-//! helm of another ship it owns.
-//!
-//! A generated living station's offers are [`StationHullOffer`]s: the hulls
-//! for sale the world generator laid out for its civilization, as whole
-//! inline designs. Its first spawn hands them to
-//! `crate::objects::parked_hulls`, which holds each at a sale spot beside
-//! the station. A buy takes one into the player's fleet
-//! (`crate::objects::fleet`); the player stays in the ship it flies.
+//! The Switch that moves the player to the helm of another ship of its
+//! fleet.
 //!
 //! [`switch_ship`] answers a [`ShipSwitchRequest`] by a hull swap
 //! ([`swap_hulls`]). The ship root stays, so everything that keys on it (the
 //! HUD, the world observer, the fleet, the scenario id) keeps its owner: it
 //! takes the target's design, state and place and the start-role bindings
 //! for it, and [`redock_switched_hull`] docks it where the target was
-//! docked. The hull the player leaves stays the player's, its hold whole,
-//! docked where it stood: at a station it parks there
-//! ([`ParkedHullType::Owned`]); docked to the target it takes the target's
-//! place in the fleet.
+//! docked. The hull the player leaves takes the target's place and terms,
+//! its hold whole: a fleet ship's place is its fleet slot, so the hull left
+//! is that escort, under its id, side and hire; a parked hull's place is its
+//! berth, so the hull left parks there ([`ParkedHull`]), the player's own.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
@@ -27,33 +20,20 @@ use nova_ship::prelude::*;
 use crate::objects::{
     fleet::spawn_fleet_escort,
     parked_hulls::spawn_parked_hull,
-    ship_design::prelude::{ResolvedShipDesign, ShipDesign},
+    ship_design::prelude::ResolvedShipDesign,
     spaceship::{freeze_ship, prelude::SpaceshipController, rehull_ship, thaw_ship},
     start_role::prelude::start_role_bindings,
 };
 
-/// The station hull offer and the Switch.
+/// The Switch.
 pub mod prelude {
-    pub use super::{StationHullOffer, StationHullsPlugin};
+    pub use super::StationHullsPlugin;
 }
 
 /// How many frames a switched-to hull tries to dock where the target was
 /// docked before it gives up and flies free: a pair the capture gates
 /// refuse that long will not pass them by waiting.
 const REDOCK_FRAMES: u32 = 30;
-
-/// One hull a generated station sells: the name its list shows and the
-/// whole design, inline, every section a prototype of the loaded catalog.
-/// The station's first spawn holds it at a sale spot.
-#[derive(Clone, Debug, Reflect)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub struct StationHullOffer {
-    /// The name the list shows (`Vel civilian Mk 1`).
-    pub name: String,
-    /// The hull a buy spawns.
-    pub design: ShipDesign,
-}
 
 /// Marks a ship that just switched hulls and whose new port has yet to dock
 /// with `partner`: the station, or the hull it left on a docked pair.
@@ -83,8 +63,8 @@ impl Plugin for StationHullsPlugin {
     }
 }
 
-/// Move the player to the helm of another ship it owns, as a Ships pane
-/// Switch asks. The swap needs the whole world, so it runs as a queued
+/// Move the player to the helm of another ship it owns or hires, as a
+/// Ships pane Switch asks. The swap needs the whole world, so it runs as a queued
 /// command ([`swap_hulls`]).
 fn switch_ship(request: On<ShipSwitchRequest>, mut commands: Commands) {
     let request = request.event().clone();
@@ -96,22 +76,29 @@ fn switch_ship(request: On<ShipSwitchRequest>, mut commands: Commands) {
 /// Both hulls freeze. The target despawns, and the ship root is rebuilt
 /// from its record where it lay ([`rehull_ship`]), with the start-role
 /// bindings for its design ([`switch_controller`]), at the motion of the
-/// place, to dock where the target was ([`redock_switched_hull`]). The old
-/// hull's record thaws where the ship root stood, its hold whole, as the
-/// player's own:
+/// place, to dock where the target was ([`redock_switched_hull`]). The root
+/// takes no job of the target: no hire and no roster entry. The old hull's
+/// record thaws where the ship root stood, its hold whole, in the target's
+/// place and terms:
 ///
-/// - at a station, as a parked hull of the station
-///   ([`FrozenShip::parked`](crate::objects::spaceship::prelude::FrozenShip),
-///   [`ParkedHullType::Owned`]) that docks at the port the ship held;
-/// - on a docked pair, as the fleet escort the target was, under its id
-///   and on its side, and the ship root docks with it.
+/// - a fleet ship target: as the fleet escort the target was, under its id,
+///   on its side, under its hire and on its station's roster when it was
+///   hired ([`FrozenShip::left_in_place`]). On a docked pair the ship root
+///   docks with it; at a station it flies with the fleet from where it
+///   stood;
+/// - any other target, docked at a station: as a parked hull of the station
+///   ([`FrozenShip::parked`]), the player's own, that docks at the port the
+///   ship held.
 ///
 /// # Panics
 ///
-/// On a target the player does not own or has hired, on a pair that is not
+/// On a target the player neither owns nor hires, on a pair that is not
 /// docked as `place` says, on a docked-pair target that is no fleet escort,
 /// and on either hull mid-process: the pane raises a Switch only for a
 /// target [`SwitchTargets`] allows.
+///
+/// [`FrozenShip::left_in_place`]: crate::objects::spaceship::prelude::FrozenShip
+/// [`FrozenShip::parked`]: crate::objects::spaceship::prelude::FrozenShip
 fn swap_hulls(world: &mut World, request: ShipSwitchRequest) {
     let ShipSwitchRequest {
         entity: ship,
@@ -120,8 +107,8 @@ fn swap_hulls(world: &mut World, request: ShipSwitchRequest) {
     } = request;
     assert!(
         world.get::<OwnedShipMarker>(target).is_some()
-            && world.get::<HireContract>(target).is_none(),
-        "swap_hulls: {target:?} is not a ship the player owns"
+            || world.get::<HireContract>(target).is_some(),
+        "swap_hulls: {target:?} is not a ship the player owns or hires"
     );
     let Some(docked) = world.get::<DockedShip>(ship).copied() else {
         panic!("swap_hulls: ship {ship:?} is not docked");
@@ -133,26 +120,34 @@ fn swap_hulls(world: &mut World, request: ShipSwitchRequest) {
                 .is_some_and(|connection| connection.joins(partner))
         })
     };
-    let (place_motion, fleet_slot) = match place {
+    // The fleet slot the target holds, and its hire.
+    let fleet_place = world.get::<PlayerFleetMarker>(target).is_some().then(|| {
+        let (Some(id), Some(follow)) = (
+            world.get::<GeneratedBodyId>(target).cloned(),
+            world.get::<AIFollow>(target).copied(),
+        ) else {
+            panic!("swap_hulls: fleet ship {target:?} has no id or follow order");
+        };
+        (id, follow, world.get::<HireContract>(target).copied())
+    });
+    let place_motion = match place {
         SwitchPlaceType::Station(station) => {
             assert!(
                 joined(world, ship, station) && joined(world, target, station),
                 "swap_hulls: {ship:?} and {target:?} are not both docked at station {station:?}"
             );
-            (station, None)
+            station
         }
         SwitchPlaceType::DockedPair => {
             assert!(
                 joined(world, ship, target),
                 "swap_hulls: {ship:?} is not docked with {target:?}"
             );
-            let (Some(id), Some(follow)) = (
-                world.get::<GeneratedBodyId>(target).cloned(),
-                world.get::<AIFollow>(target).copied(),
-            ) else {
-                panic!("swap_hulls: {target:?} docked with the player is no fleet escort");
-            };
-            (ship, Some((id, follow.side)))
+            assert!(
+                fleet_place.is_some(),
+                "swap_hulls: {target:?} docked with the player is no fleet escort"
+            );
+            ship
         }
     };
     let pose = |world: &World, entity: Entity| {
@@ -190,7 +185,11 @@ fn swap_hulls(world: &mut World, request: ShipSwitchRequest) {
     };
     let taken = freeze_ship(world, target).unwrap_or_else(|reason| unsettled("target", reason));
     let old = freeze_ship(world, ship).unwrap_or_else(|reason| unsettled("ship", reason));
-    info!("swap_hulls: ship {ship:?} switches to '{new_name}' at {place:?}, '{old_name}' stays the player's");
+    let old = old.left_in_place(&taken);
+    info!(
+        "swap_hulls: ship {ship:?} switches to '{new_name}' at {place:?}, '{old_name}' takes its \
+         place"
+    );
 
     world.entity_mut(target).despawn();
     // Posed before the rebuild: each new flight computer seeds its attitude
@@ -216,27 +215,23 @@ fn swap_hulls(world: &mut World, request: ShipSwitchRequest) {
     }
 
     let old_pose = Transform::from_translation(old_at).with_rotation(old_turn);
-    let partner_asks = fleet_slot.is_some();
-    let partner = match (place, fleet_slot) {
-        (SwitchPlaceType::Station(station), _) => {
+    let partner_asks = place == SwitchPlaceType::DockedPair;
+    let partner = match (place, fleet_place) {
+        (_, Some((id, follow, contract))) => {
+            let escort = spawn_fleet_escort(world, (id, old_name), old_pose, old, follow, contract);
+            world.entity_mut(escort).insert((velocity, spin));
+            match place {
+                SwitchPlaceType::DockedPair => escort,
+                SwitchPlaceType::Station(station) => station,
+            }
+        }
+        (SwitchPlaceType::Station(station), None) => {
             let mut commands = world.commands();
-            let mut parked = spawn_parked_hull(
-                &mut commands,
-                station,
-                &old_name,
-                ParkedHullType::Owned,
-                old_pose,
-            );
+            let mut parked = spawn_parked_hull(&mut commands, station, &old_name, old_pose);
             thaw_ship(&mut parked, old.parked());
             parked.insert((velocity, spin));
             world.flush();
             station
-        }
-        (SwitchPlaceType::DockedPair, Some((id, side))) => {
-            let follow = AIFollow { leader: ship, side };
-            let escort = spawn_fleet_escort(world, (id, old_name), old_pose, old, follow, None);
-            world.entity_mut(escort).insert((velocity, spin));
-            escort
         }
         (SwitchPlaceType::DockedPair, None) => unreachable!("a docked pair reads its fleet slot"),
     };

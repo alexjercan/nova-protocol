@@ -267,6 +267,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         generation,
         player: SavedPlayer {
             id: EntityId("player".to_string()),
+            name: "Player".to_string(),
             transform: Transform::from_xyz(1.5, -2.25, 3.0)
                 .with_rotation(Quat::from_rotation_y(0.3)),
             motion: (Vec3::new(0.1, 0.0, -4.0), Vec3::new(0.0, 0.02, 0.0)),

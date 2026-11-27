@@ -16,8 +16,8 @@ use nova_world_base::prelude::{
 use super::targets::{targets_view, TargetsView};
 use crate::{
     deals::{
-        deal_gate, held_sides, hull_gate, hull_length_text, parked_price_cr, plan_hull_offer,
-        plan_worker_offer, FleetQuery, WorkerQuery, ALLIES_ONLY_TAG,
+        deal_gate, held_sides, hull_length_text, plan_worker_offer, FleetQuery, WorkerQuery,
+        ALLIES_ONLY_TAG,
     },
     jobs::range_text,
     ship::StationSite,
@@ -57,7 +57,7 @@ pub enum ShipJobFilterType {
     Idle,
     /// The player's fleet and the owned hulls parked at stations.
     Fleet,
-    /// Only the docked station's ships for sale and for hire.
+    /// Only the docked station's ships for hire.
     ForHire,
 }
 
@@ -82,7 +82,6 @@ pub(crate) enum ShipJobType {
     Patrol,
     Idle,
     Fleet,
-    ForSale,
     ForHire,
 }
 
@@ -95,7 +94,6 @@ impl ShipJobType {
             Self::Patrol => "Patrol",
             Self::Idle => "Idle",
             Self::Fleet => "Fleet",
-            Self::ForSale => "For sale",
             Self::ForHire => "For hire",
         }
     }
@@ -112,7 +110,7 @@ impl ShipJobType {
 
     /// An offer of the docked station, not a ship the player has.
     pub(crate) fn is_offer(self) -> bool {
-        matches!(self, Self::ForSale | Self::ForHire)
+        self == Self::ForHire
     }
 }
 
@@ -186,23 +184,15 @@ pub(crate) enum ShipRowKindType {
         hull: Option<Entity>,
         switch: VerbGate,
     },
-    /// A hull the docked station sells.
-    Sale {
-        hull: Entity,
-        price_cr: u64,
-        buy: VerbGate,
-    },
-    /// A worker the docked station offers to buy or hire.
+    /// A worker the docked station offers for hire.
     Hire {
         worker: Entity,
         fee_cr: u32,
-        hull_cr: u64,
         shift: String,
         run: ShipJobType,
         hire: VerbGate,
-        buy: VerbGate,
-        /// The balance is short of the shift fee, and of the hull price.
-        short: (bool, bool),
+        /// The balance is short of the shift fee.
+        short: bool,
     },
 }
 
@@ -536,8 +526,6 @@ pub(crate) struct ShipsReads<'w, 's> {
 pub(crate) struct OfferReads<'w, 's> {
     site: StationSite<'w, 's>,
     on_offer: StationWorkersOnOffer<'w, 's>,
-    q_parked: Query<'w, 's, &'static ParkedHulls>,
-    q_sale: Query<'w, 's, (&'static ParkedHullType, &'static ShipDesignSections), With<ParkedHull>>,
     q_workers: WorkerQuery<'w, 's>,
     q_credits: Query<'w, 's, &'static ShipCredits>,
     q_sides: Query<'w, 's, &'static Allegiance>,
@@ -616,9 +604,9 @@ impl ShipsReads<'_, '_> {
             .collect()
     }
 
-    /// Switch shows on the owned ship `target` while the player may move
-    /// to it: docked to the player's ship, or at the station the player is
-    /// docked at. A hired ship never shows it.
+    /// Switch shows on the fleet or owned ship `target` while the player
+    /// may move to it: docked to the player's ship, or at the station the
+    /// player is docked at.
     fn switch_gate(&self, target: Entity) -> VerbGate {
         match self.player.single() {
             Ok((player, _)) if self.switch.plan(player, target).is_ok() => VerbGate::Ready,
@@ -1074,11 +1062,7 @@ impl ShipsReads<'_, '_> {
                 continue;
             };
             let station_name = body.name().unwrap_or_default().to_string();
-            for hull in station
-                .parked()
-                .iter()
-                .filter(|hull| hull.terms() == ParkedHullType::Owned)
-            {
+            for hull in station.parked() {
                 rows.push(ShipRow {
                     key: ShipKeyType::Parked {
                         station: station_name.clone(),
@@ -1108,7 +1092,7 @@ impl ShipsReads<'_, '_> {
         }
     }
 
-    /// One row per hull the docked station sells and per worker it offers.
+    /// One row per worker the docked station offers.
     fn offer_rows(&self, rows: &mut Vec<ShipRow>) {
         let offers = &self.offers;
         let (Some(resolved), Some(items), Some(table)) = (
@@ -1139,11 +1123,7 @@ impl ShipsReads<'_, '_> {
                 station: Some(shop.clone()),
                 job,
                 hired: false,
-                state: if docked || job == ShipJobType::ForSale {
-                    "Docked"
-                } else {
-                    "Waiting"
-                },
+                state: if docked { "Docked" } else { "Waiting" },
                 chip: StateChipType::Off,
                 place: shop.name.clone(),
                 range: String::new(),
@@ -1157,69 +1137,36 @@ impl ShipsReads<'_, '_> {
             })
         };
         let held = held_sides(resolved.player, &offers.q_fleet);
-        if let Ok(parked) = offers.q_parked.get(partner) {
-            for hull in parked.iter() {
-                let Ok((ParkedHullType::Sale, design)) = offers.q_sale.get(hull) else {
-                    continue;
-                };
-                let price_cr = parked_price_cr(items, design);
-                let refusal = plan_hull_offer(&resolved, price_cr, &held, &offers.q_credits).err();
-                let short = matches!(
-                    refusal,
-                    Some(HullBuyRefusalType::InsufficientCredits { .. })
-                );
-                let kind = ShipRowKindType::Sale {
-                    hull,
-                    price_cr,
-                    buy: hull_gate(refusal.as_ref()),
-                };
-                if let Some(mut row) = offer_row(hull, ShipJobType::ForSale, price_cr, kind) {
-                    row.fee = Some((price_cr, short));
-                    rows.push(row);
-                }
-            }
-        }
         for worker in offers.on_offer.of(partner) {
             let Ok((_, design)) = offers.q_workers.get(worker) else {
                 continue;
             };
-            let hull_cr = worker_hull_cr(items, &design.0);
             let fee_cr = worker_hire_fee_cr(&table.0.stations, items, &design.0);
-            let plan = |deal, price| {
-                plan_worker_offer(
-                    &resolved,
-                    deal,
-                    price,
-                    &held,
-                    &offers.q_credits,
-                    &offers.q_sides,
-                )
-                .err()
-            };
-            let hire = plan(WorkerDealType::Hire, u64::from(fee_cr));
-            let buy = plan(WorkerDealType::Buy, hull_cr);
+            let hire = plan_worker_offer(
+                &resolved,
+                u64::from(fee_cr),
+                &held,
+                &offers.q_credits,
+                &offers.q_sides,
+            )
+            .err();
             let run = self
                 .workers
                 .get(worker)
                 .map_or(ShipJobType::Idle, |(_, _, assignment)| {
                     ShipJobType::of_run(&assignment.run)
                 });
-            let poor = |refusal: &Option<WorkerDealRefusalType>| {
-                matches!(
-                    refusal,
-                    Some(WorkerDealRefusalType::InsufficientCredits { .. })
-                )
-            };
-            let short = poor(&hire);
+            let short = matches!(
+                hire,
+                Some(WorkerDealRefusalType::InsufficientCredits { .. })
+            );
             let kind = ShipRowKindType::Hire {
-                short: (short, poor(&buy)),
+                short,
                 worker,
                 fee_cr,
-                hull_cr,
                 shift: shift.clone(),
                 run,
                 hire: deal_gate(hire.as_ref()),
-                buy: deal_gate(buy.as_ref()),
             };
             if let Some(mut row) = offer_row(worker, ShipJobType::ForHire, u64::from(fee_cr), kind)
             {

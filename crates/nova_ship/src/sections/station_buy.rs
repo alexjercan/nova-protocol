@@ -23,7 +23,7 @@ use nova_gameplay::prelude::{
     Allegiance, BuildRecipe, GameItems, OwnedStationMarker, ShipInventory,
 };
 
-use super::hull_buy::hull_price_cr;
+use super::parked_hull::hull_price_cr;
 
 /// The price rule, the sale terms, the plan, its refusals and what a bought
 /// station becomes.
@@ -163,7 +163,7 @@ pub fn plan_station_buy(
 mod tests {
     use nova_gameplay::prelude::ItemDesignId;
 
-    use super::{super::hull_buy::tests::items, *};
+    use super::{super::parked_hull::tests::items, *};
 
     /// The price is every recipe at ask, the hold at ask and the credits,
     /// twice over.

@@ -3,15 +3,12 @@
 //!
 //! New Game on a pinned seed starts the player docked at the session's
 //! starting station, a first-ring station with `4 + floor(6a)` = 4 ports.
-//! The station holds one hull for sale per port but the
-//! [`STATION_PORT_SURPLUS`] at its sale spots ([`SaleSpot`]), off every
-//! port's DOCK corridor, so every port is free to its visitors, and the
-//! start berths the player at the port the station keeps for the player
-//! ([`StationKeptPort`]). The sandbox then:
+//! Every port is free to its visitors, and the start berths the player at
+//! the port the station keeps for the player ([`StationKeptPort`]). The
+//! sandbox then:
 //!
 //! 1. undocks the player and holds it at rest well off the station, on the
-//!    side no port faces, so it blocks no approach, and clear of the hulls
-//!    for sale;
+//!    side no port faces, so it blocks no approach;
 //! 2. sends the nearest AI ships in, one at a time: each is put at rest off
 //!    a free port that is not the kept one and given the Dock order a
 //!    station visit gives, so the AI helm flies the corridor and docks,
@@ -229,7 +226,7 @@ fn docked_at(world: &World, ship: Entity, station: Entity) -> bool {
 }
 
 /// The AI ships that could visit `station`, nearest first: alive, undocked,
-/// under no order and on no visit, not parked or offered at a station, on
+/// under no order and on no visit, not parked at a station, on
 /// no Enemy side, not turned away by the station, with a free docking port.
 fn visitor_candidates(world: &mut World, station: Entity, skip: &[Entity]) -> Vec<Entity> {
     let station_at = position(world, station);
@@ -238,7 +235,6 @@ fn visitor_candidates(world: &mut World, station: Entity, skip: &[Entity]) -> Ve
             With<AISpaceshipMarker>,
             With<SpaceshipRootMarker>,
             Without<ParkedHull>,
-            Without<ParkedHullType>,
             Without<StationMarker>,
             Without<DerelictShipMarker>,
             Without<NeutralizedMarker>,
@@ -342,8 +338,8 @@ fn reach(world: &World, hull: Entity) -> f32 {
 
 /// Where the player waits off `station` along `side`: [`WAIT_OFF`] past the
 /// station's hull radius, pushed further out until the player's hull sphere
-/// clears every hull the station parks by [`WAIT_OFF`]. Sale spots stand on
-/// the portless axes too, and a jump into a parked hull breaks both hulls.
+/// clears every hull the station parks by [`WAIT_OFF`]: a jump into a parked
+/// hull breaks both hulls.
 fn wait_spot(world: &mut World, station: Entity, player: Entity, side: Vec3) -> Vec3 {
     let station_at = position(world, station);
     let player_reach = reach(world, player);
@@ -634,7 +630,7 @@ fn draw_the_ports(
     q_ships: Query<(
         Entity,
         &GlobalTransform,
-        Option<&ParkedHullType>,
+        Has<OwnedShipMarker>,
         Has<PlayerSpaceshipMarker>,
         Has<DockedShip>,
     )>,
@@ -672,11 +668,11 @@ fn draw_the_ports(
             None if holder.is_none() && is_kept => PortHolderType::Kept,
             None if holder.is_none() => PortHolderType::Free,
             None => PortHolderType::Other,
-            Some((ship, ship_at, terms, player, _)) => {
+            Some((ship, ship_at, owned, player, _)) => {
                 gizmos.line(at, ship_at.translation(), palette::MUTED);
-                match (player, terms) {
+                match (player, owned) {
                     (true, _) => PortHolderType::Player,
-                    (false, Some(ParkedHullType::Owned)) => PortHolderType::Owned,
+                    (false, true) => PortHolderType::Owned,
                     _ if sandbox.visitors.contains(&ship) => PortHolderType::Visitor,
                     _ => PortHolderType::Other,
                 }
@@ -774,27 +770,17 @@ mod smoke {
             .is_some_and(|player| docked_at(world, player, station))
     }
 
-    /// The station's ports, its free ones and its hulls for sale waiting
-    /// undocked at their spots.
-    fn census(world: &mut World, station: Entity) -> (usize, usize, usize) {
+    /// The station's ports and its free ones.
+    fn census(world: &mut World, station: Entity) -> (usize, usize) {
         let ports = station_ports(world, station).len();
         let free = free_ports(world, station).len();
-        let sales = world
-            .get::<ParkedHulls>(station)
-            .into_iter()
-            .flat_map(|parked| parked.iter())
-            .filter(|hull| world.get::<ParkedHullType>(*hull) == Some(&ParkedHullType::Sale))
-            .filter(|hull| {
-                world.get::<DockedShip>(*hull).is_none() && world.get::<SaleSpot>(*hull).is_some()
-            })
-            .count();
-        (ports, free, sales)
+        (ports, free)
     }
 
-    /// The station has the first ring's ports, one hull for sale per port
-    /// but the surplus, each at its spot, at least one visitor docked at a
-    /// port that is not the kept one, and the kept port free. It keeps the waiting visitor off the
-    /// kept port with no other port open to it, and admits the player.
+    /// The station has the first ring's ports, at least one visitor docked
+    /// at a port that is not the kept one, and the kept port free. It keeps
+    /// the waiting visitor off the kept port with no other port open to it,
+    /// and admits the player.
     fn assert_the_visitors(world: &mut World) {
         let player = the_player(world).expect("station ports sandbox: one player ship");
         let sandbox = world.resource::<Sandbox>();
@@ -805,16 +791,10 @@ mod smoke {
             .refused
             .expect("station ports sandbox: a visitor waits");
         let visitors = sandbox.visitors.clone();
-        let (ports, free, sales) = census(world, station);
+        let (ports, free) = census(world, station);
         assert_eq!(
             ports, RING_ONE_PORTS,
             "station ports sandbox: a first-ring station has {RING_ONE_PORTS} ports"
-        );
-        assert_eq!(
-            sales + STATION_PORT_SURPLUS,
-            ports,
-            "station ports sandbox: the station holds one hull for sale per port but the surplus, \
-             each at its spot"
         );
         for visitor in &visitors {
             assert!(
@@ -858,7 +838,7 @@ mod smoke {
             "station ports sandbox: the station admits the player at the kept port"
         );
         info!(
-            "station ports sandbox: PASS {ports} ports, {sales} for sale, {} visitor(s) docked, \
+            "station ports sandbox: PASS {ports} ports, {} visitor(s) docked, \
              {free} free with the kept port; the waiting AI visitor is kept off and the player \
              admitted",
             visitors.len()
@@ -891,7 +871,7 @@ mod smoke {
             refused.is_some_and(|refused| world.get::<DockedShip>(refused).is_none()),
             "station ports sandbox: the waiting visitor never docked"
         );
-        let (ports, free, _) = census(world, station);
+        let (ports, free) = census(world, station);
         assert!(
             refused.is_some_and(|refused| !has_clear_pair(world, refused, station)),
             "station ports sandbox: no port the player left is open to the waiting visitor"

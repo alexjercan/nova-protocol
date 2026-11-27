@@ -413,8 +413,8 @@ fn spawn_scenario_station(
 /// from the [`ResumedSpaceship`] that names `id`, or fresh from `config`.
 /// Returns the root.
 ///
-/// A resumed ship takes its pose and motion from the record; the authored
-/// object only gave it its id, its name and its addressability. A record for
+/// A resumed ship takes its name, pose and motion from the record; the
+/// authored object only gave it its id and its addressability. A record for
 /// another id stays for the spawn that names it.
 ///
 /// The root is spawned HERE, after the design is checked, rather than by the
@@ -430,7 +430,7 @@ fn spawn_scenario_station(
 /// `Prototype` id is NOT a panic here - it resolves the way
 /// `insert_spaceship_sections` always has, by logging and flying with
 /// whatever design did resolve.
-fn spawn_scenario_spaceship(
+pub(crate) fn spawn_scenario_spaceship(
     world: &mut World,
     base: &BaseScenarioObjectConfig,
     id: &str,
@@ -471,6 +471,7 @@ fn spawn_scenario_spaceship(
     let root = entity_commands.id();
     match resumed {
         Some(ResumedSpaceship {
+            name,
             transform,
             motion: (linear, angular),
             ship,
@@ -482,7 +483,7 @@ fn spawn_scenario_spaceship(
             // helm seed read the root `Transform` when the ship is added, and
             // the authored pose there swung the hull on Load. The motion
             // after: the spawn bundle seeds zero velocity.
-            entity_commands.insert((transform, GlobalTransform::from(transform)));
+            entity_commands.insert((Name::new(name), transform, GlobalTransform::from(transform)));
             thaw_ship(&mut entity_commands, ship);
             entity_commands.insert((LinearVelocity(linear), AngularVelocity(angular)));
             let leader = entity_commands.id();
@@ -1189,6 +1190,7 @@ mod tests {
         let motion = (Vec3::new(3.0, 0.0, -1.5), Vec3::new(0.0, 0.25, 0.0));
         resumed.insert_resource(ResumedSpaceship {
             id: EntityId::new("player".to_string()),
+            name: "Player".to_string(),
             transform: pose,
             motion,
             ship: frozen,

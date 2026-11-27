@@ -32,10 +32,10 @@ use nova_gameplay::prelude::{
 use nova_scenario::prelude::{
     asteroid_scenario_object_prepared, base_scenario_object, planet_scenario_object_prepared,
     resolve_ship_design, spaceship_scenario_object, station_scenario_object, AsteroidKindId,
-    BaseScenarioObjectConfig, CurrentScenario, GameShipDesigns, NovaEventWorld, PendingParkedHull,
-    PendingParkedHulls, PlanetMarker, ShipDesignSource, StationMarker,
+    BaseScenarioObjectConfig, CurrentScenario, GameShipDesigns, NovaEventWorld, PlanetMarker,
+    ShipDesignSource, StationMarker,
 };
-use nova_ship::prelude::{GameSections, StationVisitorHull};
+use nova_ship::prelude::GameSections;
 
 use crate::{
     bodies_clear,
@@ -276,13 +276,6 @@ pub fn materialize_sector(
             &ShipDesignSource::Inline(station.design().hull.clone()),
             sections,
         );
-        for hull in &station.hulls {
-            require_resolved(
-                &station.id,
-                &ShipDesignSource::Inline(hull.design.clone()),
-                sections,
-            );
-        }
     }
 
     let objects = planets.len() + rocks.len() + ships.len() + stations.len() + frozen.len();
@@ -388,11 +381,10 @@ fn require_resolved(id: &GeneratedBodyId, design: &ShipDesignSource, sections: &
 }
 
 /// Spawn one generated station under `root`, where and as its manifest
-/// entry says: the entry's `spawn` and `hulls` are the whole station, and
-/// this adds only the pose, the identity and a living station's market. The
-/// hulls for sale wait at sale spots beside it ([`PendingParkedHulls`]). A dead station is the same
-/// design spawned `derelict`: the factory marks it, so its hull spawns
-/// inactive and lootable, and no service is offered on it.
+/// entry says: the entry's `spawn` is the whole station, and this adds only
+/// the pose, the identity and a living station's market. A dead station is
+/// the same design spawned `derelict`: the factory marks it, so its hull
+/// spawns inactive and lootable, and no service is offered on it.
 fn spawn_sector_station(commands: &mut Commands, root: Entity, station: SectorStation) {
     let design = station.design().clone();
     let SectorStation {
@@ -402,8 +394,6 @@ fn spawn_sector_station(commands: &mut Commands, root: Entity, station: SectorSt
         clearance: _,
         civilization,
         spawn,
-        hulls,
-        visitor,
         market,
     } = station;
     let name = generated_station_name(&civilization.name(), spawn.derelict);
@@ -420,15 +410,6 @@ fn spawn_sector_station(commands: &mut Commands, root: Entity, station: SectorSt
     station_scenario_object(&mut entity, &design, &spawn);
     if let Some(market) = market {
         entity.insert(market);
-    }
-    if !hulls.is_empty() {
-        entity.insert(StationVisitorHull(visitor));
-        entity.insert(PendingParkedHulls(
-            hulls
-                .into_iter()
-                .map(|hull| PendingParkedHull::Offer(Box::new(hull)))
-                .collect(),
-        ));
     }
 }
 

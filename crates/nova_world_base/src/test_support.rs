@@ -224,6 +224,8 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
             PlayerSpaceshipMarker,
             WorldObserver,
             EntityId("player".to_string()),
+            // The scenario spawn names every ship root, and the save keeps it.
+            Name::new("Player"),
             // What the flight and targeting plugins give every player ship
             // root, and the save keeps.
             RcsBudget::default(),

@@ -1,5 +1,5 @@
-//! station_workers_sandbox: buy or hire a station's workers, and buy the
-//! station to take over the rest.
+//! station_workers_sandbox: hire a station's workers, and buy the station
+//! to take over the rest.
 //!
 //! One shipped waystation, HOME, stands in a void with three catalog light
 //! freighters 500 m off it, at rest: its workers. Your tender spawns on
@@ -13,15 +13,13 @@
 //! What to do:
 //!
 //! 1. `Tab`, then the Ships tab, Job filter **For hire**: the three rows,
-//!    each with one shift's fee. Pick one: **Hire** with the fee, **Buy**
-//!    with its hull price;
+//!    each with one shift's fee. Pick one: **Hire** with the fee and
+//!    **Info**;
 //! 2. Hire one: it joins your fleet and the Ships table as a Fleet row;
 //!    its detail shows **Repeat** and **Dismiss**. With Repeat off it leaves
 //!    when its shift ends and is back on the list; light Repeat and each
 //!    shift's end pays the next fee;
-//! 3. Buy one: it joins your fleet as your own ship and leaves the list for
-//!    good, and HOME takes the price;
-//! 4. with one worker hired, the Stations tab, **Buy station** on HOME: its
+//! 3. with one worker hired, the Stations tab, **Buy station** on HOME: its
 //!    books open with the worker it kept, Repeat on, that worker turns to
 //!    your side, and the hired one stays in your fleet as your own ship with
 //!    no more fees.
@@ -61,7 +59,7 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
 #[command(name = "station_workers_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Buy or hire a station's workers from the Ships pane, and buy the station from the \
+    about = "Hire a station's workers from the Ships pane, and buy the station from the \
              Stations pane to take over the rest",
     long_about = None
 )]
@@ -94,7 +92,7 @@ fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(sandbox_plugin).build();
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "Ships > For hire: buy or hire HOME's workers. Stations > Buy station takes the rest.",
+        "Ships > For hire: hire HOME's workers. Stations > Buy station takes the rest.",
     ));
     app.add_systems(
         PostUpdate,

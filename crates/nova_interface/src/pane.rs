@@ -70,7 +70,7 @@ pub enum InterfacePaneType {
     /// The jobs the player holds, always, and the docked station's board.
     Jobs,
     /// Every ship the player owns or hires, from anywhere, and the docked
-    /// station's ships for sale and for hire.
+    /// station's ships for hire.
     Ships,
     /// The player's stations, from anywhere, and the docked station with its
     /// price.

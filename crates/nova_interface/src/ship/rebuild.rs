@@ -156,7 +156,7 @@ pub(crate) struct StationSite<'w, 's> {
     >,
     roots: Query<'w, 's, &'static GlobalTransform, With<SpaceshipRootMarker>>,
     /// Every docked ship root, read for the ships docked to the partner,
-    /// such as the hulls a station parks for sale.
+    /// such as the player's hulls a station parks.
     docked: Query<'w, 's, (Entity, &'static DockedShip), With<SpaceshipRootMarker>>,
 }
 

@@ -13,19 +13,15 @@
 //!   disabled with the fee red while the station is short of it.
 //! - A hired ship: From, Shift left, Next shift; Orders; Hire with Repeat
 //!   and Dismiss ([`HireContractCommand`]).
-//! - An owned ship docked to the player's ship or at the station the
-//!   player is docked at, a fleet ship or a hull parked there: Switch
-//!   ([`ShipSwitchCommand`]). A hired ship never shows it.
-//! - A hull for sale: its price, Info and Buy ([`HullBuyCommand`]).
+//! - A fleet ship, hired or owned, or an owned hull parked at a station,
+//!   while docked to the player's ship or at the station the player is
+//!   docked at: Switch ([`ShipSwitchCommand`]).
 //! - A worker for hire: Hire with the fee per shift, the shift length and
-//!   Repeat, and Buy with the hull price ([`WorkerDealCommand`]), and Info.
+//!   Repeat ([`WorkerDealCommand`]), and Info.
 
-use bevy::{
-    ecs::observer::IntoEntityObserver, picking::hover::Hovered, prelude::*, ui_widgets::Button,
-};
+use bevy::{picking::hover::Hovered, prelude::*, ui_widgets::Button};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
-use nova_ship::prelude::WorkerDealType;
 use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::{FleetOrderCommand, FleetOrderType, StationLedgerCommand};
@@ -35,7 +31,7 @@ use super::{
     targets::spawn_targets, ShipJobType, ShipRow, ShipRowKindType, ShipsRuntime, HULL_SHORT,
 };
 use crate::{
-    deals::{HullBuyCommand, ShipSwitchCommand, WorkerDealCommand},
+    deals::{ShipSwitchCommand, WorkerDealCommand},
     icons::InterfaceIcons,
     pane::gated_verb,
 };
@@ -58,9 +54,7 @@ pub const SHIPS_DISMISS: &str = "ShipsDismiss";
 pub const SHIPS_HIRE_REPEAT: &str = "ShipsHireRepeat";
 /// The name of an offer's Hire.
 pub const SHIPS_HIRE: &str = "ShipsHire";
-/// The name of an offer's Buy.
-pub const SHIPS_BUY: &str = "ShipsBuy";
-/// The name of an owned ship's Switch.
+/// The name of a fleet or owned ship's Switch.
 pub const SHIPS_SWITCH: &str = "ShipsSwitch";
 /// The name of an offer's Info.
 pub const SHIPS_INFO: &str = "ShipsInfo";
@@ -73,7 +67,7 @@ pub const SHIPS_MOVE: &str = "ShipsMove";
 /// The name of a station ship's Release.
 pub const SHIPS_RELEASE: &str = "ShipsRelease";
 
-/// The Switch to the owned ship `target`, while the rule allows it: no
+/// The Switch to the fleet or owned ship `target`, while the rule allows it: no
 /// verb row at all while it is hidden.
 fn spawn_switch(panel: &mut ChildSpawnerCommands, target: Entity, switch: &VerbGate) {
     if matches!(switch, VerbGate::Hidden) {
@@ -127,7 +121,7 @@ pub(crate) fn spawn_detail(
                 head.spawn(tag("No station", UiColorType::TextSecondary));
                 head.spawn(state_chip(row.state, row.chip));
             }
-            ShipRowKindType::Sale { .. } | ShipRowKindType::Hire { .. } => {
+            ShipRowKindType::Hire { .. } => {
                 head.spawn(tag(row.job.word(), UiColorType::Accent));
                 if let Some(station) = &row.station {
                     head.spawn(tag(&station.name, UiColorType::TextSecondary));
@@ -182,35 +176,12 @@ pub(crate) fn spawn_detail(
                 spawn_switch(panel, hull, switch);
             }
         }
-        ShipRowKindType::Sale {
-            hull,
-            price_cr,
-            buy,
-        } => {
-            panel.spawn(kv_list()).with_children(|kv| {
-                spawn_hull_kv(kv, row);
-                spawn_capacity_kv(kv, row);
-                spawn_condition_kv(kv, row);
-            });
-            let short = row.fee.is_some_and(|(_, short)| short);
-            spawn_buy(
-                panel,
-                row,
-                *hull,
-                *price_cr,
-                buy,
-                short,
-                raise(HullBuyCommand { hull: *hull }),
-            );
-        }
         ShipRowKindType::Hire {
             worker,
             fee_cr,
-            hull_cr,
             shift,
             run,
             hire,
-            buy,
             short,
         } => {
             panel.spawn(kv_list()).with_children(|kv| {
@@ -221,29 +192,13 @@ pub(crate) fn spawn_detail(
             });
             spawn_offer_hire(
                 panel,
+                row,
                 *worker,
                 *fee_cr,
                 shift,
                 hire,
-                short.0,
+                *short,
                 view.hire_repeat,
-            );
-            let worker = *worker;
-            spawn_buy(
-                panel,
-                row,
-                worker,
-                *hull_cr,
-                buy,
-                short.1,
-                move |_activate: On<bevy::ui_widgets::Activate>,
-                      mut writer: MessageWriter<WorkerDealCommand>| {
-                    writer.write(WorkerDealCommand {
-                        worker,
-                        deal: WorkerDealType::Buy,
-                        repeat: false,
-                    });
-                },
             );
         }
     }
@@ -629,9 +584,15 @@ fn spawn_hire_terms(panel: &mut ChildSpawnerCommands, ship: Entity, repeat: bool
     });
 }
 
-/// Hire of a worker on offer: the fee per shift, the shift, Repeat and Hire.
+/// Hire of a worker on offer: the fee per shift, the shift, Info, Repeat
+/// and Hire.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one block reading the row, the worker, the fee, the shift, the gate, the balance and Repeat"
+)]
 fn spawn_offer_hire(
     panel: &mut ChildSpawnerCommands,
+    row: &ShipRow,
     worker: Entity,
     fee_cr: u32,
     shift: &str,
@@ -647,6 +608,12 @@ fn spawn_offer_hire(
             spawn_kv(kv, "Shift", text(shift.to_string(), TextRole::Value));
         });
         block.spawn(start_row()).with_children(|line| {
+            spawn_hull_info_button(
+                line,
+                SHIPS_INFO.to_string(),
+                worker,
+                format!("{} {}", row.name, dash(&row.hull.full())),
+            );
             spawn_check(line, SHIPS_HIRE_REPEAT, repeat, true).observe(
                 |_activate: On<bevy::ui_widgets::Activate>,
                  mut runtime: ResMut<ShipsRuntime>,
@@ -672,47 +639,10 @@ fn spawn_offer_hire(
                       mut writer: MessageWriter<WorkerDealCommand>| {
                     writer.write(WorkerDealCommand {
                         worker,
-                        deal: WorkerDealType::Hire,
                         repeat: runtime.hire_repeat,
                     });
                 },
             );
-        });
-    });
-}
-
-/// Buy of an offer: its price, Info and Buy, raising `on_buy`.
-fn spawn_buy<M>(
-    panel: &mut ChildSpawnerCommands,
-    row: &ShipRow,
-    hull: Entity,
-    price_cr: u64,
-    gate: &VerbGate,
-    short: bool,
-    on_buy: impl IntoEntityObserver<M>,
-) {
-    panel.spawn(block()).with_children(|block| {
-        spawn_block_header(block, "Buy", "", |slot| {
-            spawn_head_figure(slot, "Price", price_cr, short);
-        });
-        block.spawn(start_row()).with_children(|line| {
-            spawn_hull_info_button(
-                line,
-                SHIPS_INFO.to_string(),
-                hull,
-                format!("{} {}", row.name, dash(&row.hull.full())),
-            );
-            line.spawn(Node {
-                flex_grow: 1.0,
-                ..default()
-            });
-            gated_verb(
-                line,
-                SHIPS_BUY.to_string(),
-                ButtonSpec::control("Buy"),
-                gate.clone(),
-            )
-            .observe(on_buy);
         });
     });
 }

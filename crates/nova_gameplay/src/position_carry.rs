@@ -16,8 +16,8 @@
 //! quantum at a time. The contact and joint constraints read the body's
 //! motion from the solver body's delta, so they also see the carried part.
 //!
-//! A position written outside the solver (a jump, a scripted pose, a held
-//! sale spot) is a new pose. The carry of that body is dropped.
+//! A position written outside the solver (a jump, a scripted pose) is a new
+//! pose. The carry of that body is dropped.
 
 use avian3d::{
     dynamics::solver::solver_body::{SolverBodies, SolverBodyIndex},
