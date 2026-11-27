@@ -13,23 +13,24 @@ use nova_authoring::{
     },
     lint_walk::repo_ship_part_packs,
 };
-use nova_events::prelude::Meters3;
+use nova_events::prelude::{Meters, Meters3};
 use nova_gameplay::prelude::{
     CivilizationId, GameConsumables, GameItems, ItemCategoryType, ItemRoleType, StanceType,
 };
 use nova_scenario::prelude::{
     lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
-    ShipDesign, ShipDesignSource,
+    ShipDesign, ShipDesignSource, StationHullOffer,
 };
 use nova_ship::prelude::{
-    design_envelope, sale_spots, section_swap_family, DesignPort, DesignSection, GameSections,
-    GameStyles, PlacedSectionCollider, BASIC_CONTROLLER_SECTION_ID, DOCKING_PORT_SECTION_ID,
-    RAILGUN_LANCE_SECTION_ID, TORPEDO_SECTION_ID,
+    box_corners, design_envelope, sale_spots, section_swap_family, DesignPort, DesignSection,
+    GameSections, GameStyles, PlacedSectionCollider, BASIC_CONTROLLER_SECTION_ID,
+    DOCKING_PORT_SECTION_ID, RAILGUN_LANCE_SECTION_ID, TORPEDO_SECTION_ID,
 };
+use nova_world::prelude::SECTOR_SHIP_CLEARANCE_MAX;
 use nova_world_base::prelude::{
     generate_station, generated_station, station_ceiling, station_hulls, station_visitor,
-    Civilization, CivilizationStatusType, ShipLayoutFailure, ShipPartSnapshot,
-    StationArchetypeType, StationLayoutRequest,
+    station_worker_distance, Civilization, CivilizationStatusType, ShipLayoutFailure,
+    ShipPartSnapshot, StationArchetypeType, StationLayoutRequest,
 };
 
 /// The civilizations every sweep builds for. The first knew no structural
@@ -633,6 +634,85 @@ fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
+/// A station worker starts clear of its station and of every hull the
+/// station holds for sale: the nearest a worker starts stands past the
+/// farthest point of the station and of each hull for sale at its spot, as
+/// the parked hulls stand them ([`sale_spots`] over the catalog-resolved
+/// hulls), by the largest planned hull's clearance. The hulls for sale of an
+/// advancement 1 station reach past 2.5 km.
+#[test]
+fn a_station_worker_starts_clear_of_the_station_and_its_hulls_for_sale() {
+    let parts = ShipPartSnapshot::build(&repo_ship_part_packs(&["base"]), &build_palettes())
+        .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
+    let game_designs = GameShipDesigns::default();
+    let game_sections = GameSections(build_section_catalog());
+    let items = GameItems::new(build_items());
+    let consumables = GameConsumables::new(build_consumables());
+    for id in CIVILIZATIONS {
+        for advancement in [0.0_f32, 0.5, 1.0] {
+            let ports = 4 + (6.0 * advancement).floor() as usize;
+            let offers = sale_hull_offers(&parts, id, advancement, ports)
+                .unwrap_or_else(|failure| panic!("{id}, {advancement}: hulls: {failure}"));
+            let envelopes: Vec<Vec<PlacedSectionCollider>> = offers
+                .iter()
+                .map(|offer| hull_envelope(offer, &game_designs, &game_sections))
+                .collect();
+            for archetype in StationArchetypeType::ALL {
+                let context = format!("{id}, {archetype}, advancement {advancement}");
+                let layout = generate_station(
+                    &parts,
+                    StationLayoutRequest {
+                        seed: 0,
+                        civilization: id,
+                        archetype,
+                        advancement,
+                    },
+                )
+                .unwrap_or_else(|failure| panic!("{context}: {failure}"));
+                let sections = design_sections(&parts, &layout.design);
+                let skin = layout.design.presentation.skin;
+                let spots = sale_spots(&sections, skin, &station_visitor(advancement), &envelopes)
+                    .unwrap_or_else(|failure| panic!("{context}: sale spots: {failure}"));
+                let station = design_envelope(&sections, skin, (Vec3::ZERO, Quat::IDENTITY))
+                    .into_iter()
+                    .flat_map(box_corners)
+                    .map(Vec3::length)
+                    .fold(0.0, f32::max);
+                let far = spots
+                    .iter()
+                    .zip(&envelopes)
+                    .flat_map(|(spot, envelope)| {
+                        envelope
+                            .iter()
+                            .flat_map(|boxed| box_corners(*boxed))
+                            .map(move |corner| (*spot + corner).length())
+                    })
+                    .fold(station, f32::max);
+                let far = Meters::from_engine(far);
+                let station = generated_station(
+                    &parts,
+                    &items,
+                    &consumables,
+                    &layout,
+                    &living(id, advancement),
+                )
+                .unwrap_or_else(|constraint| panic!("{context}: {constraint}"));
+                let (nearest, _) =
+                    station_worker_distance(&parts, &station, layout.clearance, &offers)
+                        .unwrap_or_else(|failure| panic!("{context}: {failure}"));
+                assert!(
+                    nearest >= far + SECTOR_SHIP_CLEARANCE_MAX,
+                    "{context}: a worker starts {} m out, but the station or a hull for \
+                     sale reaches {} m and a worker's hull {} m",
+                    nearest.get(),
+                    far.get(),
+                    SECTOR_SHIP_CLEARANCE_MAX.get()
+                );
+            }
+        }
+    }
+}
+
 /// The envelope of each hull for sale a station of `ports` sells for
 /// civilization `id` at `advancement` ([`station_hulls`]), its root at the
 /// origin.
@@ -644,7 +724,32 @@ fn sale_hull_envelopes(
     game_designs: &GameShipDesigns,
     game_sections: &GameSections,
 ) -> Result<Vec<Vec<PlacedSectionCollider>>, ShipLayoutFailure> {
-    let civilization = Civilization {
+    Ok(sale_hull_offers(parts, id, advancement, ports)?
+        .iter()
+        .map(|offer| hull_envelope(offer, game_designs, game_sections))
+        .collect())
+}
+
+/// Each hull for sale a station of `ports` sells for civilization `id` at
+/// `advancement` ([`station_hulls`]).
+fn sale_hull_offers(
+    parts: &ShipPartSnapshot,
+    id: CivilizationId,
+    advancement: f32,
+    ports: usize,
+) -> Result<Vec<StationHullOffer>, ShipLayoutFailure> {
+    station_hulls(
+        parts,
+        0,
+        &format!("{id}_sweep"),
+        &living(id, advancement),
+        ports,
+    )
+}
+
+/// The living, Neutral civilization `id` at `advancement`.
+fn living(id: CivilizationId, advancement: f32) -> Civilization {
+    Civilization {
         id,
         centroid: Meters3::ZERO,
         status: CivilizationStatusType::Living,
@@ -652,35 +757,37 @@ fn sale_hull_envelopes(
         role_preference: [1.0; 4],
         stance: StanceType::Neutral,
         lawful: false,
-    };
-    let station = format!("{id}_sweep");
-    let offers = station_hulls(parts, 0, &station, &civilization, ports)?;
-    Ok(offers
-        .iter()
-        .map(|offer| {
-            let (resolved, errors) = resolve_ship_design(
-                &ShipDesignSource::Inline(offer.design.clone()),
-                game_designs,
-                game_sections,
-            );
-            assert!(errors.is_empty(), "{station}: {errors:?}");
-            let hull: Vec<DesignSection> = resolved
-                .sections
-                .into_iter()
-                .map(|section| DesignSection {
-                    id: section.id,
-                    position: section.position,
-                    rotation: section.rotation,
-                    config: section.config,
-                })
-                .collect();
-            design_envelope(
-                &hull,
-                resolved.presentation.skin,
-                (Vec3::ZERO, Quat::IDENTITY),
-            )
+    }
+}
+
+/// The envelope of the hull for sale `offer` as the parked hulls resolve it
+/// through the section catalog, its root at the origin.
+fn hull_envelope(
+    offer: &StationHullOffer,
+    game_designs: &GameShipDesigns,
+    game_sections: &GameSections,
+) -> Vec<PlacedSectionCollider> {
+    let (resolved, errors) = resolve_ship_design(
+        &ShipDesignSource::Inline(offer.design.clone()),
+        game_designs,
+        game_sections,
+    );
+    assert!(errors.is_empty(), "{}: {errors:?}", offer.name);
+    let hull: Vec<DesignSection> = resolved
+        .sections
+        .into_iter()
+        .map(|section| DesignSection {
+            id: section.id,
+            position: section.position,
+            rotation: section.rotation,
+            config: section.config,
         })
-        .collect())
+        .collect();
+    design_envelope(
+        &hull,
+        resolved.presentation.skin,
+        (Vec3::ZERO, Quat::IDENTITY),
+    )
 }
 
 /// The sections of a generated `design`, each standing as its snapshot part.

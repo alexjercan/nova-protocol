@@ -153,12 +153,12 @@ fn the_open_world_describes_the_same_sectors_in_any_visit_order() {
     assert_eq!(forward, strided, "a strided walk changed a sector");
 }
 
-/// Every planned ship is a goods and credit source: each in the live window
-/// carries stock its resolved hold fits and a positive balance in its
-/// condition's band, and a wreck's mixed stock need not hold a plate. A hold
-/// that cannot fit one unit of its role's lightest item gets no stock. The
-/// generator states the whole spawn: an intact ship is AI-flown on its
-/// civilization's side with the crew leash, every crew arrives holding
+/// Every planned ship but a station worker is a goods and credit source: each
+/// in the live window carries stock its resolved hold fits and a positive
+/// balance in its condition's band, and a wreck's mixed stock need not hold a
+/// plate. A hold that cannot fit one unit of its role's lightest item gets no
+/// stock. The generator states the whole spawn: an intact ship is AI-flown on
+/// its civilization's side with the crew leash, every crew arrives holding
 /// fire, and a wreck is unflown, Neutral and lootable.
 #[test]
 fn every_planned_ship_carries_goods_its_hold_fits_and_credits() {
@@ -177,6 +177,11 @@ fn every_planned_ship_carries_goods_its_hold_fits_and_credits() {
         let description = generate_sector(&config, coord)
             .unwrap_or_else(|fault| panic!("sector {coord:?}: {fault}"));
         for ship in description.ships() {
+            // A station worker starts by its station's rule instead: a miner
+            // or trader empty and broke, a patrol on its station's loop.
+            if ship.assignment.is_some() {
+                continue;
+            }
             let spawn = &ship.spawn;
             let stacks: Vec<(&ItemDesignId, u32)> = spawn.inventory.stacks().collect();
             assert!(!stacks.is_empty(), "ship {} carries no goods", ship.id);
@@ -456,7 +461,7 @@ fn a_pinned_window_generates_the_recorded_bodies() {
         .collect();
     assert_eq!(
         Fnv64::new().write(canonical.as_bytes()).finish(),
-        0xe866_9075_c924_b2c0,
+        0xb036_1b98_9cf2_6ad6,
         "the pinned window's bodies changed"
     );
 }
