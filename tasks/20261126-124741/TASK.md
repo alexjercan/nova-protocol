@@ -103,6 +103,22 @@ version 28).
 - Jobs page is not built yet (slice 7): the draft separates Goal from
   Assigned.
 
+## Owner feedback (2026-11-27, after slices 5-8)
+- Map: no "Pay fine" and no diplomacy verbs on the Map: "you shouldn't be
+  able to do "diplomacy" related things from the map". The word "fine" is
+  not good either. Fines need a new home and a better name (open).
+- Sectors view shows only stations and jobs; wrecks go. Jobs stack: one
+  mark per sector that has one or more jobs; a click on it shows the
+  jobs' details.
+- Map detail panel shows the game icon for a picked ship, planet or
+  asteroid, as it does for stations.
+- Jobs: "Accept" sits far from its row and "Drop 100 cr" is bad. Bring
+  back accept and drop icon buttons, with a hover that tells the price,
+  or a better way.
+- Ships: *again*, no Buy. A ship joins the fleet only by Hire. To fly
+  another fleet ship the player docks with it and Switches. This
+  replaces "Buy = Hire without the shift fee" in Decisions.
+
 ## Delivery
 Slices, in order, from section 8 of the design page:
 1. Kit: data_table, detail_panel, recipe_card, state_chip, amount row,
