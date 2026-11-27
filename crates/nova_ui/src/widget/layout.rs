@@ -14,7 +14,9 @@
 //! - [`Short`]: a value that blocks its verb paints in the danger tone.
 //! - [`amount_row`]: a field, its "/ max", a block meter, Max and an optional
 //!   confirm verb on one line, kept in step by [`sync_amount_rows`] and
-//!   reported once per move as [`AmountChanged`].
+//!   reported once per move as [`AmountChanged`], and once per detent the
+//!   move crosses as [`AmountDetentCrossed`], which the interface voice
+//!   ticks on.
 
 use bevy::{
     ecs::relationship::RelatedSpawner,
@@ -895,7 +897,35 @@ pub struct AmountChanged {
     pub value: u32,
 }
 
+/// Fired on an [`amount_row`] when the field, the slider or the wheel moves
+/// its value onto a new detent ([`Amount::detent`]). `nova_gameplay`'s
+/// button voice ticks on it, so every amount row is heard with no code at
+/// the caller. Max is a button and clicks instead. Not fired when the caller
+/// writes [`Amount`].
+#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AmountDetentCrossed {
+    /// The row.
+    pub entity: Entity,
+}
+
+/// The most detents an [`amount_row`] ticks over its range: a credit amount
+/// that runs to millions ticks as often as a volume slider, not on every
+/// credit.
+pub const AMOUNT_DETENTS: u32 = 20;
+
 impl Amount {
+    /// The detent `value` falls in: `value` itself over a range of at most
+    /// [`AMOUNT_DETENTS`] steps, else one of [`AMOUNT_DETENTS`] even parts of
+    /// the range.
+    pub fn detent(self, value: u32) -> u32 {
+        let span = u64::from(self.max.saturating_sub(self.min));
+        if span <= u64::from(AMOUNT_DETENTS) {
+            return value;
+        }
+        let offset = u64::from(value.saturating_sub(self.min));
+        ((offset * u64::from(AMOUNT_DETENTS) + span / 2) / span) as u32
+    }
+
     /// Nothing can be had: the top is under the least. The row paints its
     /// "/ max" in the danger tone and disables Max.
     pub fn is_short(self) -> bool {
@@ -919,6 +949,9 @@ pub struct AmountSpec {
     /// The field's width in logical px: [`AMOUNT_FIELD_W`] for a count, more
     /// for a credit amount that runs to eight figures.
     pub field_w: f32,
+    /// The [`Amount`] the row spawns at, so a row rebuilt over a kept amount
+    /// shows it on its first frame. `1 / 1` by default.
+    pub start: Amount,
 }
 
 impl AmountSpec {
@@ -930,7 +963,19 @@ impl AmountSpec {
             top: true,
             confirm: None,
             field_w: AMOUNT_FIELD_W,
+            start: Amount {
+                value: 1,
+                min: 1,
+                max: 1,
+            },
         }
+    }
+
+    /// Spawn at `amount`: its field, "/ max", meter and Max show it on the
+    /// first frame, before [`sync_amount_rows`] runs.
+    pub fn start(mut self, amount: Amount) -> Self {
+        self.start = amount;
+        self
     }
 
     /// A field `width` logical px wide.
@@ -987,24 +1032,37 @@ const AMOUNT_DIGITS: usize = 10;
 
 /// One amount line: field | "/ max" | block meter | Max | confirm, on one
 /// [`CONTROL_H`] centre line. Max is a [`ROW_H`] verb; the confirm verb is
-/// the caller's. Starts at 1 of 1; the caller writes [`Amount`].
+/// the caller's. Starts at [`AmountSpec::start`]; the caller writes
+/// [`Amount`].
 pub fn amount_row(spec: AmountSpec) -> impl Bundle {
     let AmountSpec {
         name,
         top,
         confirm,
         field_w,
+        start,
     } = spec;
+    // The slider's spawn range and fill, as `sync_amount_rows` writes them.
+    let short = start.is_short();
+    let slider_top = if short {
+        start.min + 1
+    } else {
+        start.max.max(start.min)
+    };
+    let fraction = if short {
+        0.0
+    } else if slider_top <= start.min {
+        1.0
+    } else {
+        (start.value.clamp(start.min, slider_top) - start.min) as f32
+            / (slider_top - start.min) as f32
+    };
     (
-        Amount {
-            value: 1,
-            min: 1,
-            max: 1,
-        },
+        start,
         AmountShown {
-            value: 1,
-            min: 1,
-            max: 1,
+            value: start.value,
+            min: start.min,
+            max: start.max,
         },
         Hovered::default(),
         Node {
@@ -1025,7 +1083,7 @@ pub fn amount_row(spec: AmountSpec) -> impl Bundle {
                 AmountField,
                 Name::new(format!("{name}Field")),
                 text_field(
-                    TextFieldSpec::new("1")
+                    TextFieldSpec::new(start.value.to_string())
                         .max_chars(AMOUNT_DIGITS)
                         .tool()
                         .amount(),
@@ -1035,8 +1093,12 @@ pub fn amount_row(spec: AmountSpec) -> impl Bundle {
                 row.spawn((
                     AmountTop,
                     Name::new(format!("{name}Top")),
-                    text_toned("/ 1", TextRole::Body, UiColorType::TextSecondary),
-                    Short(false),
+                    text_toned(
+                        format!("/ {}", group_thousands(&start.max.to_string())),
+                        TextRole::Body,
+                        UiColorType::TextSecondary,
+                    ),
+                    Short(short),
                     TextLayout::new(Justify::Left, LineBreak::NoWrap),
                     Node {
                         flex_shrink: 0.0,
@@ -1051,24 +1113,32 @@ pub fn amount_row(spec: AmountSpec) -> impl Bundle {
                 align_items: AlignItems::Center,
                 ..default()
             })
-            .with_child((
-                AmountSlider,
-                Name::new(format!("{name}Slider")),
-                Slider {
-                    track_click: TrackClick::Snap,
-                    ..default()
-                },
-                SliderValue(1.0),
-                SliderRange::new(1.0, 1.0),
-                SliderStep(1.0),
-                SliderPrecision(0),
-                slider_track(1.0),
-            ));
-            row.spawn((
+            .with_children(|slot| {
+                let mut slider = slot.spawn((
+                    AmountSlider,
+                    Name::new(format!("{name}Slider")),
+                    Slider {
+                        track_click: TrackClick::Snap,
+                        ..default()
+                    },
+                    SliderValue(start.value as f32),
+                    SliderRange::new(start.min as f32, slider_top as f32),
+                    SliderStep(1.0),
+                    SliderPrecision(0),
+                    slider_track(fraction),
+                ));
+                if short {
+                    slider.insert(InteractionDisabled);
+                }
+            });
+            let mut max = row.spawn((
                 AmountMax,
                 Name::new(format!("{name}Max")),
                 button(ButtonSpec::row("Max")),
             ));
+            if short {
+                max.insert(InteractionDisabled);
+            }
             if let Some(verb) = confirm {
                 row.spawn((
                     AmountConfirm,
@@ -1153,11 +1223,15 @@ pub(super) fn sync_amount_rows(
         };
         let next = amount.clamped(typed);
         if next != amount.value {
+            let crossed = amount.detent(amount.value) != amount.detent(next);
             amount.value = next;
             commands.trigger(AmountChanged {
                 entity: row,
                 value: next,
             });
+            if crossed {
+                commands.trigger(AmountDetentCrossed { entity: row });
+            }
         } else if from_field && typed != next {
             // Clamped back to the value it already holds: rewrite the field.
             amount.set_changed();
@@ -1279,10 +1353,14 @@ pub(super) fn amount_wheel(
     let step: i64 = if scroll.y > 0.0 { 1 } else { -1 };
     let next = amount.clamped((i64::from(amount.value) + step).max(0) as u32);
     if next != amount.value {
+        let crossed = amount.detent(amount.value) != amount.detent(next);
         amount.value = next;
         commands.trigger(AmountChanged {
             entity: row,
             value: next,
         });
+        if crossed {
+            commands.trigger(AmountDetentCrossed { entity: row });
+        }
     }
 }

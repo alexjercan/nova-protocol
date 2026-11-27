@@ -9,12 +9,12 @@
 //! - each ship in the player's fleet, own or hired;
 //! - each owned hull parked at a station;
 //! - while docked at a living station that refits, its hulls for sale and
-//!   its workers for hire, muted at the end under All and alone under For
-//!   hire. Their Job reads For sale or For hire and their Fee the price or
-//!   one shift's fee.
+//!   its workers for hire, muted at the end. Their Job reads For sale or
+//!   For hire and their Fee the price or one shift's fee.
 //!
-//! The section head holds the Station select, the Job filter and the State
-//! select. One row is picked at a time ([`ShipsRuntime::picked`]); a row no
+//! A filter only picks which rows show: a row reads the same under every
+//! filter. The section head holds the Station select, the Job filter and
+//! the State select. One row is picked at a time ([`ShipsRuntime::picked`]); a row no
 //! longer shown hands the pick to the first. Every verb is in the detail
 //! panel (`detail`): Job, Repeat, Move and Release for a station ship, with
 //! a trader's Trade targets (`targets`), Follow, Hold and Dock at for a
@@ -180,7 +180,6 @@ impl ShipsRuntime {
 /// The section head as last built.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct HeadView {
-    pub(crate) count: String,
     pub(crate) stations: Vec<(Option<GeneratedBodyId>, String)>,
     pub(crate) station_at: usize,
     pub(crate) job: ShipJobFilterType,
@@ -196,7 +195,7 @@ pub(crate) struct ShipsView {
     /// (a pane set again) holds none of them.
     pub(crate) body: Option<Entity>,
     pub(crate) head: Option<HeadView>,
-    pub(crate) table: Option<(Vec<ShipRow>, Option<ShipKeyType>, Option<TableSort>, bool)>,
+    pub(crate) table: Option<(Vec<ShipRow>, Option<ShipKeyType>, Option<TableSort>)>,
     pub(crate) detail: Option<DetailView>,
 }
 
@@ -332,7 +331,6 @@ pub(crate) fn update_ships_view(
         runtime.move_pick = None;
     }
     runtime.picked.clone_from(&picked);
-    let muted = runtime.filter.job == ShipJobFilterType::All;
     let shown: Vec<ShipRow> = shown.into_iter().cloned().collect();
     let detail = picked.as_ref().and_then(|key| {
         let row = shown.iter().find(|row| row.key == *key)?;
@@ -346,19 +344,19 @@ pub(crate) fn update_ships_view(
     if runtime.view.head.as_ref() != Some(&head_view) {
         commands.entity(head).despawn_children();
         commands.entity(head).with_children(|head| {
-            spawn_block_header(head, "Ships", head_view.count.clone(), |slot| {
+            spawn_block_header(head, "Ships", "", |slot| {
                 spawn_head_slot(slot, &head_view);
             });
         });
         runtime.view.head = Some(head_view);
     }
-    let table = (shown, picked, runtime.sort, muted);
+    let table = (shown, picked, runtime.sort);
     if runtime.view.table.as_ref() != Some(&table) {
         if let Ok(scroll) = q_parts.p1().single() {
             commands.entity(scroll).despawn_children();
-            commands.entity(scroll).with_children(|scroll| {
-                spawn_table(scroll, &table.0, table.1.as_ref(), table.2, muted)
-            });
+            commands
+                .entity(scroll)
+                .with_children(|scroll| spawn_table(scroll, &table.0, table.1.as_ref(), table.2));
         }
         runtime.view.table = Some(table);
     }
@@ -376,33 +374,13 @@ pub(crate) fn update_ships_view(
     }
 }
 
-/// The section head of the table: the count and the filters' options.
+/// The section head of the table: the filters' options.
 fn head_view(
     reads: &ShipsReads,
     rows: &[ShipRow],
     filter: &ShipFilter,
     has_offers: bool,
 ) -> HeadView {
-    let shown = |row: &&ShipRow| filter.shows(row);
-    let own = rows
-        .iter()
-        .filter(|row| !row.job.is_offer())
-        .filter(shown)
-        .count();
-    let offers: Vec<&ShipRow> = rows
-        .iter()
-        .filter(|row| row.job.is_offer())
-        .filter(shown)
-        .collect();
-    let count = match (filter.job, offers.first()) {
-        (ShipJobFilterType::ForHire, Some(first)) => format!(
-            "{} at {}",
-            offers.len(),
-            first.station.as_ref().map_or("", |tag| tag.name.as_str())
-        ),
-        (_, Some(_)) => format!("{own} + {} for hire", offers.len()),
-        (_, None) => own.to_string(),
-    };
     let mut stations: Vec<(Option<GeneratedBodyId>, String)> = vec![(None, "All".to_string())];
     stations.extend(
         reads
@@ -428,7 +406,6 @@ fn head_view(
         .and_then(|word| states.iter().position(|each| each == word))
         .unwrap_or(0);
     HeadView {
-        count,
         stations,
         station_at,
         job: filter.job,
@@ -451,7 +428,6 @@ fn spawn_head_slot(slot: &mut ChildSpawnerCommands, view: &HeadView) {
             view.station_at,
             MENU_POPUP_Z,
         ),
-        ButtonCueType::Owned,
     ))
     .observe(
         move |change: On<SelectChanged>, mut runtime: ResMut<ShipsRuntime>| {
@@ -497,7 +473,6 @@ fn spawn_head_slot(slot: &mut ChildSpawnerCommands, view: &HeadView) {
     slot.spawn((
         Name::new(SHIPS_STATE_FILTER),
         select_row(view.states.clone(), view.state_at, MENU_POPUP_Z),
-        ButtonCueType::Owned,
     ))
     .observe(
         move |change: On<SelectChanged>, mut runtime: ResMut<ShipsRuntime>| {
@@ -514,7 +489,6 @@ fn spawn_table(
     rows: &[ShipRow],
     picked: Option<&ShipKeyType>,
     sort: Option<TableSort>,
-    muted: bool,
 ) {
     scroll
         .spawn((Name::new(SHIPS_TABLE), data_table(SHIP_COLUMNS, sort)))
@@ -525,18 +499,15 @@ fn spawn_table(
         )
         .with_children(|table| {
             for row in rows {
-                spawn_table_row(
-                    table,
-                    row,
-                    picked == Some(&row.key),
-                    muted && row.job.is_offer(),
-                );
+                spawn_table_row(table, row, picked == Some(&row.key));
             }
         });
 }
 
-/// One table row: a cell per column.
-fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool, muted: bool) {
+/// One table row: a cell per column. An offer reads muted: it is the docked
+/// station's ship, not the player's. Nothing here reads the filter.
+fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool) {
+    let muted = row.job.is_offer();
     let mut entity = table.spawn((
         Name::new(format!("{SHIPS_ROW_PREFIX}{}", row.name)),
         ShipsRow(row.key.clone()),
@@ -703,14 +674,14 @@ pub(crate) fn observe_repeat(check: &mut EntityCommands, kind: &ShipRowKindType,
         ShipRowKindType::Worker {
             station, worker, ..
         } => {
-            check.observe(raise(StationLedgerCommand::Repeat {
+            check.observe(raise_clicked(StationLedgerCommand::Repeat {
                 station: station.clone(),
                 worker: worker.clone(),
                 on: !on,
             }));
         }
         ShipRowKindType::Fleet { ship, .. } => {
-            check.observe(raise(HireContractCommand {
+            check.observe(raise_clicked(HireContractCommand {
                 escort: *ship,
                 order: HireOrderType::Repeat(!on),
             }));
@@ -719,10 +690,23 @@ pub(crate) fn observe_repeat(check: &mut EntityCommands, kind: &ShipRowKindType,
     }
 }
 
-/// Raise `command` when the button is activated.
+/// Raise `command` when the button is activated. For a deal whose handler
+/// plays the result's cue ([`DealsRuntime`](crate::deals::DealsRuntime)), so
+/// the press plays nothing.
 pub(crate) fn raise<M: Message + Clone>(command: M) -> impl FnMut(On<Activate>, MessageWriter<M>) {
     move |_activate, mut writer| {
         writer.write(command.clone());
+    }
+}
+
+/// Raise `command` and click when the button is activated. For a command
+/// whose handler reports no result, so the press is its one cue.
+pub(crate) fn raise_clicked<M: Message + Clone>(
+    command: M,
+) -> impl FnMut(On<Activate>, MessageWriter<M>, Option<Res<SoundBank<UiSfx>>>, Commands) {
+    move |_activate, mut writer, bank, mut commands| {
+        writer.write(command.clone());
+        play_menu_select(&mut commands, bank.as_deref());
     }
 }
 

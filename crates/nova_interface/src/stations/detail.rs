@@ -3,6 +3,7 @@
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
+use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
@@ -113,10 +114,22 @@ fn kv_list() -> Node {
     }
 }
 
-/// Switch to `pane` when the button is activated.
-fn open_pane(pane: InterfacePaneType) -> impl FnMut(On<Activate>, ResMut<InterfacePaneType>) {
-    move |_activate, mut shown| {
+/// The press cue of a verb whose action reports no result: the interface
+/// click. [`gated_verb`] leaves the cue to the handler.
+type Click<'w, 's> = (Option<Res<'w, SoundBank<UiSfx>>>, Commands<'w, 's>);
+
+/// Play the interface click of a [`Click`].
+fn click((bank, mut commands): Click) {
+    play_menu_select(&mut commands, bank.as_deref());
+}
+
+/// Switch to `pane`, with a click, when the button is activated.
+fn open_pane(
+    pane: InterfacePaneType,
+) -> impl FnMut(On<Activate>, ResMut<InterfacePaneType>, Click) {
+    move |_activate, mut shown, cue| {
         *shown = pane;
+        click(cue);
     }
 }
 
@@ -254,7 +267,8 @@ fn spawn_credits(panel: &mut ChildSpawnerCommands, view: &OwnedView, amount: u32
                         .observe(
                             move |_activate: On<Activate>,
                                   q_row: Query<&Amount, With<CreditsRow>>,
-                                  mut writer: MessageWriter<StationLedgerCommand>| {
+                                  mut writer: MessageWriter<StationLedgerCommand>,
+                                  cue: Click| {
                                 let Ok(amount) = q_row.single() else {
                                     return;
                                 };
@@ -263,6 +277,7 @@ fn spawn_credits(panel: &mut ChildSpawnerCommands, view: &OwnedView, amount: u32
                                     station: station.clone(),
                                     credits_cr: if inward { moved } else { -moved },
                                 });
+                                click(cue);
                             },
                         );
                 }
@@ -348,9 +363,11 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
             .observe(
                 move |_activate: On<Activate>,
                       mut production: ResMut<ProductionRuntime>,
-                      mut pane: ResMut<InterfacePaneType>| {
+                      mut pane: ResMut<InterfacePaneType>,
+                      cue: Click| {
                     production.show(Some(station.clone()));
                     *pane = InterfacePaneType::Production;
+                    click(cue);
                 },
             );
         });
@@ -414,10 +431,12 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                 )
                 .observe(
                     move |_activate: On<Activate>,
-                          mut writer: MessageWriter<StationLedgerCommand>| {
+                          mut writer: MessageWriter<StationLedgerCommand>,
+                          cue: Click| {
                         writer.write(StationLedgerCommand::BuySlot {
                             station: station.clone(),
                         });
+                        click(cue);
                     },
                 );
             });
@@ -524,9 +543,11 @@ fn spawn_ships(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
             .observe(
                 move |_activate: On<Activate>,
                       mut ships: ResMut<ShipsRuntime>,
-                      mut pane: ResMut<InterfacePaneType>| {
+                      mut pane: ResMut<InterfacePaneType>,
+                      cue: Click| {
                     ships.show(ShipJobFilterType::All, Some(station.clone()));
                     *pane = InterfacePaneType::Ships;
+                    click(cue);
                 },
             );
         });
@@ -675,9 +696,11 @@ fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
                             verb.observe(
                                 move |_activate: On<Activate>,
                                       mut ships: ResMut<ShipsRuntime>,
-                                      mut pane: ResMut<InterfacePaneType>| {
+                                      mut pane: ResMut<InterfacePaneType>,
+                                      cue: Click| {
                                     ships.show(job, None);
                                     *pane = InterfacePaneType::Ships;
+                                    click(cue);
                                 },
                             );
                         }

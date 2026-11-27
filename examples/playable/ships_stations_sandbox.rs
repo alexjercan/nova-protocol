@@ -49,7 +49,10 @@
 //! walk waits for the full cast, checks each pane's rows and shoots
 //! `ships-game.png`, `ships-forhire-game.png`, `stations-owned-game.png`,
 //! `stations-docked-game.png`, `ships-trader-game.png`, the trader's detail
-//! after a Remove in both themes (`ships-trader-removed-<theme>-game.png`)
+//! after a Remove in both themes (`ships-trader-removed-<theme>-game.png`),
+//! the Ships table under All and under For hire and HOME's Credits picker in
+//! both themes (`ships-polish-all-<theme>.png`,
+//! `ships-polish-forhire-<theme>.png`, `stations-polish-credits-<theme>.png`)
 //! and `ships-idle-game.png` with `NOVA_CAPTURE=1`, puts Salvaged parts back
 //! with Add item, puts the Home Lighter back on Patrol and Moves it to
 //! OUTPOST, and exits.
@@ -457,6 +460,45 @@ mod smoke {
         Some(world.get::<StationAssignment>(lighter)?.run.clone())
     }
 
+    /// Shoot the pane as it stands in each of [`THEMES`] as
+    /// `{prefix}-{theme}.png`, then go back to the default theme.
+    fn shoot_in_themes(
+        mut script: AutopilotPlugin<GameStates>,
+        prefix: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        for (theme, tag) in THEMES {
+            let shot = format!("{prefix}-{tag}.png");
+            let wait = shot.clone();
+            script = script
+                .step(format!("ships stations sandbox: {prefix} in {tag}"))
+                .on_enter(move |world: &mut World| {
+                    world.resource_mut::<SelectedUiTheme>().0 = theme.to_string();
+                })
+                .until(when(move |world| {
+                    world.resource::<ActiveUiTheme>().id() == theme
+                }))
+                .deadline(BEAT_SECS)
+                .add()
+                .step(format!("ships stations sandbox: settle {prefix} in {tag}"))
+                .until(frames(SETTLE_FRAMES))
+                .add()
+                .step(format!("ships stations sandbox: shoot {shot}"))
+                .on_enter(move |world: &mut World| shoot(world, &shot))
+                .until(shot_written(&wait))
+                .deadline(SHOT_DEADLINE_SECS)
+                .add();
+        }
+        script
+            .step(format!(
+                "ships stations sandbox: {prefix} back to the default theme"
+            ))
+            .on_enter(|world: &mut World| {
+                *world.resource_mut::<SelectedUiTheme>() = SelectedUiTheme::default();
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+    }
+
     /// Open `pane` with the Ships filter on `job`.
     fn open_ships(world: &mut World, job: ShipJobFilterType) {
         world.resource_mut::<ShipsRuntime>().show(job, None);
@@ -503,7 +545,8 @@ mod smoke {
             })
             .until(shot_written(SHIPS_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
-            .add()
+            .add();
+        let script = shoot_in_themes(script, "ships-polish-all")
             .step("ships stations sandbox: dismiss the Shop Guard")
             .on_enter(|world: &mut World| {
                 // The Escort and the Guard hold both fleet sides; dismissing
@@ -543,7 +586,8 @@ mod smoke {
             })
             .until(shot_written(FOR_HIRE_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
-            .add()
+            .add();
+        let script = shoot_in_themes(script, "ships-polish-forhire")
             .step("ships stations sandbox: open HOME on the Stations tab")
             .on_enter(|world: &mut World| {
                 open_stations(world, StationPickType::Owned(body_id(HOME_ID)));
@@ -570,7 +614,8 @@ mod smoke {
             })
             .until(shot_written(OWNED_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
-            .add()
+            .add();
+        let script = shoot_in_themes(script, "stations-polish-credits")
             .step("ships stations sandbox: pick SHOP")
             .on_enter(|world: &mut World| open_stations(world, StationPickType::Docked))
             .until(frames(SETTLE_FRAMES))

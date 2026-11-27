@@ -26,12 +26,13 @@ use bevy::{
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::WorkerDealType;
+use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::{FleetOrderCommand, FleetOrderType, StationLedgerCommand};
 
 use super::{
-    mass_pair, observe_repeat, raise, spawn_hull_info_button, targets::spawn_targets, ShipJobType,
-    ShipRow, ShipRowKindType, ShipsRuntime, HULL_SHORT,
+    mass_pair, observe_repeat, raise, raise_clicked, spawn_hull_info_button,
+    targets::spawn_targets, ShipJobType, ShipRow, ShipRowKindType, ShipsRuntime, HULL_SHORT,
 };
 use crate::{
     deals::{HullBuyCommand, ShipSwitchCommand, WorkerDealCommand},
@@ -409,7 +410,7 @@ fn spawn_worker(
                             option.insert(Selected);
                         }
                         Some(run) => {
-                            option.observe(raise(StationLedgerCommand::Job {
+                            option.observe(raise_clicked(StationLedgerCommand::Job {
                                 station: station.clone(),
                                 worker: worker.clone(),
                                 run: run.clone(),
@@ -456,7 +457,6 @@ fn spawn_worker_station(
                 line.spawn((
                     Name::new(SHIPS_MOVE_PICK),
                     select(labels, chosen, MENU_POPUP_Z),
-                    ButtonCueType::Owned,
                 ))
                 .entry::<Node>()
                 .and_modify(|mut node| node.flex_grow = 1.0)
@@ -478,7 +478,7 @@ fn spawn_worker_station(
                 ButtonSpec::control("Move"),
                 gate,
             )
-            .observe(raise(StationLedgerCommand::Move {
+            .observe(raise_clicked(StationLedgerCommand::Move {
                 station: station.clone(),
                 worker: worker.clone(),
                 to: picked.clone(),
@@ -489,7 +489,7 @@ fn spawn_worker_station(
                 ButtonSpec::control("Release"),
                 release.clone(),
             )
-            .observe(raise(StationLedgerCommand::Release {
+            .observe(raise_clicked(StationLedgerCommand::Release {
                 station: station.clone(),
                 worker: worker.clone(),
             }));
@@ -516,7 +516,7 @@ fn spawn_orders(
                     spec = spec.primary();
                 }
                 gated_verb(line, name.to_string(), spec, VerbGate::Ready)
-                    .observe(raise(FleetOrderCommand { ship, order: verb }));
+                    .observe(raise_clicked(FleetOrderCommand { ship, order: verb }));
             }
             let mut options = vec![DOCK_LABEL.to_string()];
             options.extend(docks.iter().map(|(_, name)| name.clone()));
@@ -528,26 +528,23 @@ fn spawn_orders(
                 _ => 0,
             };
             let stations: Vec<_> = docks.iter().map(|(id, _)| id.clone()).collect();
-            line.spawn((
-                Name::new(SHIPS_DOCK),
-                select(options, chosen, MENU_POPUP_Z),
-                ButtonCueType::Owned,
-            ))
-            .observe(
-                move |change: On<SelectChanged>, mut writer: MessageWriter<FleetOrderCommand>| {
-                    let Some(station) =
-                        change.chosen.checked_sub(1).and_then(|at| stations.get(at))
-                    else {
-                        return;
-                    };
-                    writer.write(FleetOrderCommand {
-                        ship,
-                        order: FleetOrderType::Dock {
-                            station: station.clone(),
-                        },
-                    });
-                },
-            );
+            line.spawn((Name::new(SHIPS_DOCK), select(options, chosen, MENU_POPUP_Z)))
+                .observe(
+                    move |change: On<SelectChanged>,
+                          mut writer: MessageWriter<FleetOrderCommand>| {
+                        let Some(station) =
+                            change.chosen.checked_sub(1).and_then(|at| stations.get(at))
+                        else {
+                            return;
+                        };
+                        writer.write(FleetOrderCommand {
+                            ship,
+                            order: FleetOrderType::Dock {
+                                station: station.clone(),
+                            },
+                        });
+                    },
+                );
         });
     });
 }
@@ -572,7 +569,6 @@ fn spawn_assign(
                 line.spawn((
                     Name::new(SHIPS_ASSIGN_PICK),
                     select(labels, pick.min(options.len() - 1), MENU_POPUP_Z),
-                    ButtonCueType::Owned,
                 ))
                 .entry::<Node>()
                 .and_modify(|mut node| node.flex_grow = 1.0)
@@ -594,7 +590,7 @@ fn spawn_assign(
                 gate,
             );
             if let Some(option) = picked {
-                verb.observe(raise(StationLedgerCommand::Assign {
+                verb.observe(raise_clicked(StationLedgerCommand::Assign {
                     station: option.station.clone(),
                     ship,
                     run: option.run.clone(),
@@ -609,10 +605,12 @@ fn spawn_hire_terms(panel: &mut ChildSpawnerCommands, ship: Entity, repeat: bool
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Hire", ""));
         block.spawn(start_row()).with_children(|line| {
-            spawn_check(line, SHIPS_REPEAT, repeat, true).observe(raise(HireContractCommand {
-                escort: ship,
-                order: HireOrderType::Repeat(!repeat),
-            }));
+            spawn_check(line, SHIPS_REPEAT, repeat, true).observe(raise_clicked(
+                HireContractCommand {
+                    escort: ship,
+                    order: HireOrderType::Repeat(!repeat),
+                },
+            ));
             line.spawn(Node {
                 flex_grow: 1.0,
                 ..default()
@@ -623,7 +621,7 @@ fn spawn_hire_terms(panel: &mut ChildSpawnerCommands, ship: Entity, repeat: bool
                 ButtonSpec::control("Dismiss").danger(),
                 VerbGate::Ready,
             )
-            .observe(raise(HireContractCommand {
+            .observe(raise_clicked(HireContractCommand {
                 escort: ship,
                 order: HireOrderType::Dismiss,
             }));
@@ -650,8 +648,12 @@ fn spawn_offer_hire(
         });
         block.spawn(start_row()).with_children(|line| {
             spawn_check(line, SHIPS_HIRE_REPEAT, repeat, true).observe(
-                |_activate: On<bevy::ui_widgets::Activate>, mut runtime: ResMut<ShipsRuntime>| {
+                |_activate: On<bevy::ui_widgets::Activate>,
+                 mut runtime: ResMut<ShipsRuntime>,
+                 bank: Option<Res<SoundBank<UiSfx>>>,
+                 mut commands: Commands| {
                     runtime.hire_repeat = !runtime.hire_repeat;
+                    play_menu_select(&mut commands, bank.as_deref());
                 },
             );
             line.spawn(Node {

@@ -150,3 +150,82 @@ fn only_an_allies_refusal_tags_an_offer_row_allies() {
     assert!(!offer(Some(WorkerDealRefusalType::FleetFull { cap: 2 })).allies_only());
     assert!(!offer(None).allies_only());
 }
+
+/// The look of the row named `name` in the table under `job`: every word,
+/// ink and paint in its subtree, in tree order, once the theme painted it.
+fn painted_row(rows: &[ShipRow], job: ShipJobFilterType, name: &str) -> Vec<String> {
+    use bevy::ecs::system::RunSystemOnce;
+    use nova_ui::{
+        prelude::TableRow,
+        theme::{base::base_ui_themes, GameUiThemes, SelectedUiTheme, PHOSPHOR_THEME_ID},
+        NovaUiPlugin,
+    };
+
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, NovaUiPlugin));
+    app.insert_resource(GameUiThemes(base_ui_themes()));
+    app.insert_resource(SelectedUiTheme(PHOSPHOR_THEME_ID.to_string()));
+    app.update();
+    let shown: Vec<ShipRow> = shown_rows(rows, &filter(job), None)
+        .into_iter()
+        .cloned()
+        .collect();
+    let root = app.world_mut().spawn(Node::default()).id();
+    app.world_mut()
+        .run_system_once(move |mut commands: Commands| {
+            commands
+                .entity(root)
+                .with_children(|scroll| spawn_table(scroll, &shown, None, None));
+        })
+        .expect("the table spawns");
+    app.update();
+    app.update();
+    let world = app.world_mut();
+    let row_name = format!("{SHIPS_ROW_PREFIX}{name}");
+    let row = world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find(|(_, each)| each.as_str() == row_name)
+        .map(|(entity, _)| entity)
+        .unwrap_or_else(|| panic!("{name} shows under {job:?}"));
+    let mut look = Vec::new();
+    let mut stack = vec![row];
+    while let Some(entity) = stack.pop() {
+        let at = world.entity(entity);
+        look.push(format!(
+            "{:?} {:?} {:?} {:?} {:?}",
+            at.get::<TableRow>(),
+            at.get::<Text>(),
+            at.get::<TextColor>(),
+            at.get::<BackgroundColor>(),
+            at.get::<BorderColor>(),
+        ));
+        if let Some(children) = at.get::<Children>() {
+            stack.extend(children.iter().rev());
+        }
+    }
+    look
+}
+
+#[test]
+fn a_filter_never_changes_a_rows_content() {
+    let rows = rows();
+    for (name, filters) in [
+        (
+            "Zeta offer",
+            [ShipJobFilterType::All, ShipJobFilterType::ForHire],
+        ),
+        (
+            "Alpha offer",
+            [ShipJobFilterType::All, ShipJobFilterType::ForHire],
+        ),
+        ("Miner", [ShipJobFilterType::All, ShipJobFilterType::Mine]),
+    ] {
+        let [first, second] = filters.map(|job| painted_row(&rows, job, name));
+        assert_eq!(
+            first, second,
+            "{name} reads the same under {:?} and {:?}",
+            filters[0], filters[1]
+        );
+    }
+}

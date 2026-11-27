@@ -233,7 +233,6 @@ pub(crate) fn spawn_targets(
                 row.spawn((
                     Name::new(SHIPS_TARGET_ADD),
                     select(options, 0, MENU_POPUP_Z),
-                    ButtonCueType::Owned,
                 ))
                 .entry::<Node>()
                 .and_modify(|mut node| node.flex_grow = 1.0)

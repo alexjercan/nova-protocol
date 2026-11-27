@@ -1,6 +1,7 @@
-//! The voice of every button: the press cue and the hover tick.
+//! The voice of every button and amount row: the press cue, the hover tick
+//! and the amount row's detent tick.
 //!
-//! One owner, so a new button is heard without opting in. The cue a press plays
+//! One owner, so a new button or amount row is heard without opting in. The cue a press plays
 //! is a property of the BUTTON, read off its
 //! [`ButtonCueType`](nova_ui::widget::ButtonCueType), not of its label:
 //! matching on text would put "Back to Main Menu" in the wrong voice the first
@@ -20,7 +21,7 @@ use bevy::{
     ui_widgets::{Activate, Button},
 };
 use nova_sound::prelude::{PlaySound, SoundBank, SoundCategoryType, UiSfx};
-use nova_ui::widget::{ButtonCueMute, ButtonCueType};
+use nova_ui::widget::{AmountDetentCrossed, ButtonCueMute, ButtonCueType};
 
 /// Glob-import surface: `use nova_gameplay::button_cue::prelude::*`.
 pub mod prelude {
@@ -40,7 +41,8 @@ pub mod prelude {
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ButtonCueSystems;
 
-/// Plays every button's press cue and hover tick.
+/// Plays every button's press cue and hover tick, and every amount row's
+/// detent tick.
 /// [`NovaGameplayPlugin`](crate::plugin::NovaGameplayPlugin) adds it; a test
 /// rig that hears cues without the gameplay layer adds it alone.
 pub struct ButtonCuePlugin;
@@ -48,6 +50,7 @@ pub struct ButtonCuePlugin;
 impl Plugin for ButtonCuePlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(on_button_activate);
+        app.add_observer(on_amount_detent_crossed);
         app.add_systems(Update, play_button_focus_cue.in_set(ButtonCueSystems));
     }
 }
@@ -111,6 +114,23 @@ fn on_button_activate(
         ButtonCueType::Select => play_menu_select(&mut commands, bank.as_deref()),
         ButtonCueType::Back => play_menu_back(&mut commands, bank.as_deref()),
         ButtonCueType::Owned => {}
+    }
+}
+
+/// Tick when a player move takes an amount row onto a new detent: the field,
+/// the slider or the wheel. Global, like the press cue, so a row whose caller
+/// plays nothing of its own is still heard. A missing [`SoundBank`] is
+/// silence.
+fn on_amount_detent_crossed(
+    _crossed: On<AmountDetentCrossed>,
+    bank: Option<Res<SoundBank<UiSfx>>>,
+    mut commands: Commands,
+) {
+    if let Some(bank) = bank {
+        commands.trigger(PlaySound::ui(
+            bank.get(UiSfx::UiTick),
+            SoundCategoryType::UiTick,
+        ));
     }
 }
 
