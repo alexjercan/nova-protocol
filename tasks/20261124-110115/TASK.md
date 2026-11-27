@@ -1,6 +1,6 @@
 # Fleet overview: manage owned ships and stations from anywhere
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 43
 - TAGS: v0.19.0, interface, fleet
 
@@ -189,3 +189,10 @@ a long selection pushes it down the panel.
   Fleet block goes); credits move by slider or typed amount; one
   crafting look in Inventory and station production; plain names
   (Sectors, not Chart).
+
+## Closed (2026-11-27)
+- Delivered by the interface overhaul (20261126-124741) slices 2 and 3:
+  the Ships and Stations pages manage owned ships and stations from
+  anywhere, and the Production page runs station slots. Playable
+  examples `ships_stations_sandbox` and `production_sandbox`. Owner
+  accepted the frames.

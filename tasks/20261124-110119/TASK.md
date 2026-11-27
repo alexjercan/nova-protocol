@@ -1,8 +1,8 @@
 # Lessons for the open world
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 39
-- TAGS: v0.19.0,lessons,onboarding
+- TAGS: v0.19.0, lessons, onboarding
 
 Planned 2026-11-24 from the owner's answer to the post-v0.19.0 review
 directions.
@@ -149,3 +149,9 @@ Open limits:
   it "as a notification to press Tab but it should disappear after you go
   into Tab the first time". The chip names the Tab key and leaves on the
   first interface open of that game; a resumed save does not bring it back.
+
+## Closed (2026-11-27)
+- The owner dropped in-game lesson cards. The twelve Open World lessons
+  stay in the handbook, read only. The Take a job chip names Tab and
+  leaves on the first interface open (443e6114f, example
+  `system_interface_chip`). Owner accepted the frames.

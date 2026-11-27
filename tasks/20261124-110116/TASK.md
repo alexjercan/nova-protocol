@@ -1,6 +1,6 @@
 # Station docking ports: free ports for the player
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 42
 - TAGS: v0.19.0, stations, docking
 
@@ -536,3 +536,14 @@ of each other; sale spots are not checked against rocks and stand up to
   with numbers. Change in `parked_hulls.rs`: a thawed owned hull now gets
   `velocity + spin x arm`, as a hull for sale already did. The give-up
   warning now prints the nearest pair's gap, opposition, speed and spin.
+
+## Closed (2026-11-27)
+- Owner accepted the frames. Ports on arms landed in 1ac253ba7.
+- The worker gap above is fixed in 9307f6dcc: workers start past the
+  farthest point of the station or a hull for sale, plus a 400 m hull
+  and the 500 m margin. Test
+  `a_station_worker_starts_clear_of_the_station_and_its_hulls_for_sale`.
+- system_station_buy passed 3 of 3 on 1ac253ba7; the intermittent
+  refusal did not recur.
+- SOS docks at a clear port (fb719c88c), test module
+  `tests::rescue_berth` and example `system_sos_docked_station`.
