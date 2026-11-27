@@ -320,6 +320,25 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
 .legend-g { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 11px; color: var(--g-dim); }
 .legend-g span { display: inline-flex; gap: 6px; align-items: center; }
 .legend-g .sw { width: 12px; height: 12px; border: 1px solid; }
+/* Hardware theme on a mockup: the base/hardware palette (assets/base/ui_themes/base.content.ron:1015-1052), 2 px corners, gradient buttons, accent fill on the lit tab. An approximation for the page; the theme RON owns the real looks. */
+.scr.hw, .kitbox.hw { --g-bg: #05070a; --g-surface: #161b20; --g-raised: #232a31;
+  --g-ink: #dcefe0; --g-body: #c3d2d8; --g-dim: #8b9aa3; --g-mute: #69777f; --g-lit: #ffffff; --g-inv: #0a0d10;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(195,210,216,.07); --g-l15: rgba(195,210,216,.12); --g-l16: rgba(195,210,216,.12); --g-l25: rgba(195,210,216,.18);
+  --g-l32: rgba(195,210,216,.22); --g-l35: rgba(195,210,216,.32); --g-l40: rgba(195,210,216,.26);
+  --g-w035: rgba(255,255,255,.02); --g-w05: rgba(255,255,255,.03); --g-w06: rgba(255,255,255,.05); --g-w12: rgba(255,255,255,.08); --g-w14: rgba(255,184,74,.07);
+  --g-rule: rgba(139,154,163,.3); --g-glow: transparent; --g-well: rgba(0,0,0,.45); }
+.scr.hw { background: var(--g-bg); }
+.hw .g-panel { background: linear-gradient(180deg, #1b2127, #11161a); border-color: #05070a; border-radius: 2px; }
+.hw .g-tab, .hw .g-btn { background: linear-gradient(180deg, #2f383f 0%, #161b20 55%, #0a0d10 100%); border-color: #05070a; border-radius: 2px; color: var(--g-ink); box-shadow: 0 2px 8px rgba(0,0,0,.77); }
+.hw .g-tab.on, .hw .g-btn.pri { background: linear-gradient(180deg, #ffd07a 0%, #ffb84a 55%, #e6952f 100%); color: #0a0d10; border-color: #05070a; }
+.hw .g-btn.dis { background: none; border-color: #2f383f; color: #69777f; box-shadow: none; }
+.hw .g-sel, .hw .g-fld, .hw .g-seg, .hw .g-key { border-radius: 2px; }
+.hw .g-seg span.on { background: #ffb84a; color: #0a0d10; }
+.hw .g-tag.box { border-radius: 2px; }
+.hw .g-st::before { background: #36ff79; box-shadow: none; }
+.hw .g-tb tr.sel td { border-color: #ffb84a; }
+.hw .g-tb tr.sel td:first-child, .hw .g-tb tr.sel td:last-child { border-color: #ffb84a; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
 </style>
 </head>
@@ -334,6 +353,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
     <li>Task <b>20261124-110115</b></li>
     <li>Code at <b>c04966a86</b> + unstaged</li>
     <li>Built <b>Nothing</b></li>
+    <li>Version <b>29</b></li>
   </ul>
   <p class="note">Design pass, 2026-11-26, from the owner's review of the same day. Game screens below are HTML mockups at 1600 x 900 in the real phosphor tokens, the in-game face (Iosevka Term) and the kit metrics (<code>crates/nova_ui/src/widget/layout.rs</code>). Press <b>1:1</b> under a mockup to see it at game size. Data in mockups comes from <code>management_tab_sandbox</code> (SHOP, HOME, the Escort) and is an example.</p>
   <div class="spike"><b>OWNER BRIEF 2026-11-26</b>
@@ -353,6 +373,13 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li>Craft: inputs come from the ship, Storage, own ships docked here and the docked station; station items you do not own are bought, with the cost per input (decisions 22, 23). One Make queues the craftable prerequisites first. In progress is a queue of up to 8 (decision 24). Can make 0 reads 0 and disables Make.</li>
       <li>Craft lists only what can be made here (owner, 2026-11-27): the ship's recipes, plus the docked station's when it offers Craft and reaches each recipe's floor. A missing input shows 0; a missing capability hides the recipe. The Where filter and Where column die.</li>
       <li>Code findings: <a href="#invcode">Inventory and Craft: code today</a>. Section 8 slice 4 splits into 4a, 4b, 4c; 4c breaks the save format.</li>
+    </ul>
+  </div>
+  <div class="spike"><b>REVISION 2026-11-27 (VERSION 29): FACTIONS TAB</b>
+    <ul class="plain">
+      <li>Owner feedback of 2026-11-27 after slices 5 to 8: no diplomacy verbs on the Map, and not the word "fine". The verb is <b>Ceasefire</b> ("Make peace" also works). It lives in a new <b>Factions</b> tab. The Map keeps Standing read only.</li>
+      <li>New page: <a href="#factions">Factions</a> in section 5, with the mechanics it reads (<a href="#factions-code">Factions: code today</a>). Names in section 6, decisions 26 to 34 in section 7, slice 9 in section 8.</li>
+      <li>The mockups show the Phosphor and the Hardware theme. Each Factions figure has a Theme button.</li>
     </ul>
   </div>
 </header>
@@ -409,17 +436,18 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
 <section id="pages" aria-labelledby="h-pages">
   <h2 id="h-pages">3. Page set</h2>
   <div class="body">
-    <div class="tabstrip" aria-label="New tab row"><span>Map</span><span>Ship</span><span>Inventory</span><span>Jobs</span><span class="on new">Ships</span><span class="new">Stations</span><span class="new">Production</span></div>
+    <div class="tabstrip" aria-label="New tab row"><span>Map</span><span>Ship</span><span>Inventory</span><span>Jobs</span><span class="on new">Ships</span><span class="new">Stations</span><span class="new">Production</span><span class="new">Factions</span></div>
     <div class="scroll"><table class="mid-t">
       <thead><tr><th>Page</th><th>Owns</th><th>Views</th><th>Layout</th></tr></thead>
       <tbody>
-        <tr><td class="new">Map</td><td>Where things are. Contacts, sectors, Go to, objectives, standing with each civilization.</td><td class="n">Local / Sectors</td><td class="n">view + detail</td></tr>
+        <tr><td class="new">Map</td><td>Where things are. Contacts, sectors, Go to, objectives, standing with each civilization (read only).</td><td class="n">Local / Sectors</td><td class="n">view + detail</td></tr>
         <tr><td class="new">Ship</td><td>The ship you fly now. Sections, repair, rebuild, controls, salvage, refit parts.</td><td class="n">Sections / Catalogue</td><td class="n">view + detail</td></tr>
         <tr><td class="new">Inventory</td><td>What you carry, what the picked Target holds, trade with a market, moves to and from anything you own, and crafting from every stock at the dock.</td><td class="n">Items / Craft</td><td class="n">table + detail</td></tr>
         <tr><td class="new">Jobs</td><td>Jobs you can take, jobs you hold, your start goal.</td><td class="n">one</td><td class="n">table + detail</td></tr>
         <tr><td class="new">Ships</td><td>Every ship you own or hire. Job, station, fleet orders, hire terms, trade targets of a trader.</td><td class="n">one</td><td class="n">table + detail</td></tr>
         <tr><td class="new">Stations</td><td>The docked station and every station you own: a summary of each with Show in links to Ships, Production, Inventory and Jobs. Credits In / Out, Buy slot and Buy station are its only verbs.</td><td class="n">one</td><td class="n">list + detail</td></tr>
         <tr><td class="new">Production</td><td>Every production slot of every station you own. Recipe, state, missing items, Change recipe, Stop. Bought slots only.</td><td class="n">one</td><td class="n">table + detail</td></tr>
+        <tr><td class="new">Factions</td><td>Every civilization you have met: standing, what moves it next, its neighbours and their edges, and Ceasefire. Ceasefire is its only verb.</td><td class="n">one</td><td class="n">table + detail</td></tr>
       </tbody>
     </table></div>
     <h3>What moves where</h3>
@@ -429,7 +457,8 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr class="group"><td colspan="3">Map</td></tr>
         <tr><td>Chart button (Map footer)</td><td class="n">Map view switch: Local / Sectors</td><td>Same <code>map_chart</code> key.</td></tr>
         <tr><td>Chart side panel: SECTOR, OBJECTIVES, Discovery log</td><td class="n">Map detail panel: head, key values, Open in links</td><td>Discovery log dies; stock seen moves to Stations (decision 8).</td></tr>
-        <tr><td>STANCES block</td><td class="n">Map detail: Standing (nothing picked); a station's Standing row</td><td>Pay fine stays docked-only.</td></tr>
+        <tr><td>STANCES block</td><td class="n">Map detail: Standing (nothing picked); a station's Standing row</td><td>Read only (owner, 2026-11-27). The detail lines move to Factions.</td></tr>
+        <tr><td>Fines block and Pay fine (Map station detail)</td><td class="n">Factions detail: Ceasefire section</td><td>No diplomacy on the Map (owner, 2026-11-27). The Map gets an Open in row: Faction (decision 30).</td></tr>
         <tr class="group"><td colspan="3">Ship</td></tr>
         <tr><td>Fleet block (Follow, Hold, Dock at, Assign to)</td><td class="n">Ships page detail: Orders, Station</td><td>Ship page shows the flown ship only.</td></tr>
         <tr><td>Catalogue overlay (3D tile gallery)</td><td class="n">Ship view: Catalogue (table + one preview)</td><td>Click the view switch; Tab only closes the interface.</td></tr>
@@ -616,7 +645,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
           <div class="g-btns" style="margin-top:auto"><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Map.</b> Sectors view. Stays a 3D scene like Local, with the same orbit camera. Layer - / + step the focused Y layer one at a time (Z / X, the keys today); Reframe returns to your layer. Local has no layers, so it has no stepper. Flat cell fills, one tone per type; marks are a glyph and a code that face the camera. The detail panel is short: head, four key values, then Open in rows that jump to the owning page with this thing already picked (Stations, Jobs filtered to this board, Ships filtered to here), then Go to. Same panel in the Local view. With nothing picked it shows Objectives and Standing.</span><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Map.</b> Sectors view. Stays a 3D scene like Local, with the same orbit camera. Layer - / + step the focused Y layer one at a time (Z / X, the keys today); Reframe returns to your layer. Local has no layers, so it has no stepper. Flat cell fills, one tone per type; marks are a glyph and a code that face the camera. The detail panel is short: head, four key values, then Open in rows that jump to the owning page with this thing already picked (Stations, Jobs filtered to this board, Ships filtered to here), then Go to. Same panel in the Local view. With nothing picked it shows Objectives and Standing, read only; Ceasefire is on the Factions page (version 29).</span><button type="button" data-native>1:1</button></figcaption></figure>
 
     <!-- SHIP -->
     <h3>Ship: Sections view</h3>
@@ -1215,6 +1244,149 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         </div>
       </div>
     </div></div><figcaption><span class="cap"><b>Production.</b> Every slot of every station you own on one table; Station and State filters sit in the section head. A Blocked row names its missing input in red. An Empty row has Pick recipe. Only bought slots are listed; more slots are bought on the Stations page. The detail panel is the slot's recipe card with the recipe select and Stop in the row above it, then Open in Stations and Inventory. Production takes station stock only and never uses your Craft queue.</span><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <!-- FACTIONS (version 29) -->
+    <h3 id="factions">Factions</h3>
+    <p class="note">New 8th tab, after Production (decision 26). It lists every civilization you have met (decision 27). Ceasefire is its only verb (decisions 28, 29, 34). Data is an example; prices follow the real rule, 1,000 + 9,000 x advancement.</p>
+    <figure class="mfig" id="factions-undocked"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab on">Factions</span><span class="g-fillrule"></span><span style="color:var(--g-ink)">12,400 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
+        <div class="g-panel">
+          <div class="g-sec"><div class="g-sh"><span class="t">Factions</span><span class="n">7</span><span class="r"><span class="lbl">Standing</span><span class="g-seg"><span class="on">All</span><span>Ally</span><span>Neutral</span><span>Enemy</span></span></span></div>
+            <table class="g-tb"><colgroup><col><col style="width:170px"><col style="width:110px"><col style="width:90px"><col style="width:90px"><col style="width:90px"><col style="width:80px"><col style="width:150px"></colgroup>
+              <thead><tr><th>Name</th><th class="s up">Standing</th><th class="num">Clears</th><th class="num">Offences</th><th class="num">Merits</th><th class="num">Stations</th><th class="num">Adv</th><th class="num">Ceasefire</th></tr></thead>
+              <tbody>
+                <tr><td>Vel</td><td><span class="g-tag blue">Ally</span></td><td class="num dim">-</td><td class="num dim">0 / 3</td><td class="num">2 <span class="u">/ 3</span></td><td class="num">3</td><td class="num">18 <span class="u">%</span></td><td class="num dim">-</td></tr>
+                <tr><td>Zouran</td><td><span class="g-tag blue">Ally</span></td><td class="num dim">-</td><td class="num dim">0 / 3</td><td class="num dim">0 / 3</td><td class="num">1</td><td class="num">12 <span class="u">%</span></td><td class="num dim">-</td></tr>
+                <tr><td>Halcor</td><td><span class="g-tag dim">Neutral</span> <span class="g-tag red">Hostile</span></td><td class="num">0:12:40</td><td class="num">2 <span class="u">/ 3</span></td><td class="num dim">0 / 3</td><td class="num">1</td><td class="num">24 <span class="u">%</span></td><td class="num dim">-</td></tr>
+                <tr><td>Fenvasbel</td><td><span class="g-tag dim">Neutral</span></td><td class="num dim">-</td><td class="num dim">0 / 3</td><td class="num">1 <span class="u">/ 3</span></td><td class="num">2</td><td class="num">30 <span class="u">%</span></td><td class="num dim">-</td></tr>
+                <tr><td>Orvane</td><td><span class="g-tag dim">Neutral</span></td><td class="num dim">-</td><td class="num dim">0 / 3</td><td class="num dim">0 / 3</td><td class="num">1</td><td class="num">9 <span class="u">%</span></td><td class="num dim">-</td></tr>
+                <tr><td>Bellun</td><td><span class="g-tag red">Enemy</span></td><td class="num">Never</td><td class="num dim">0 / 3</td><td class="num dim">0 / 3</td><td class="num">1</td><td class="num">21 <span class="u">%</span></td><td class="num">2,890 <span class="u">cr</span></td></tr>
+                <tr class="sel"><td>Maranren</td><td><span class="g-tag red">Enemy</span></td><td class="num">1:42:10</td><td class="num dim">0 / 3</td><td class="num dim">0 / 3</td><td class="num">2</td><td class="num">35 <span class="u">%</span></td><td class="num">4,150 <span class="u">cr</span></td></tr>
+              </tbody></table></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">Maranren</span><span class="g-tag red">Enemy</span><span class="sub">Adv 35 %</span></div>
+          <dl class="g-kv"><dt>Clears</dt><dd>1:42:10</dd><dt>Offences</dt><dd>0 <span class="u">/ 3</span></dd><dt>Merits</dt><dd>0 <span class="u">/ 3</span></dd><dt>Stations</dt><dd>2</dd><dt>Contraband</dt><dd>Refused</dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Neighbours</span><span class="n">4</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:84px"><col style="width:132px"></colgroup>
+              <thead><tr><th>Name</th><th>Edge</th><th>Standing</th></tr></thead>
+              <tbody>
+                <tr><td>Vel</td><td><span class="g-tag dim">Neutral</span></td><td><span class="g-tag blue">Ally</span></td></tr>
+                <tr><td>Halcor</td><td><span class="g-tag blue">Ally</span></td><td><span class="g-tag dim">Neutral</span> <span class="g-tag red">Hostile</span></td></tr>
+                <tr><td>Bellun</td><td><span class="g-tag red">Enemy</span></td><td><span class="g-tag red">Enemy</span></td></tr>
+                <tr class="mut"><td>Kesh</td><td><span class="g-tag dim">Neutral</span></td><td>-</td></tr>
+              </tbody></table></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Ceasefire</span></div>
+            <dl class="g-kv"><dt>Price</dt><dd>4,150 <span class="u">cr</span></dd><dt>At</dt><dd>SHOP, STN-2</dd><dt>You have</dt><dd>12,400 <span class="u">cr</span></dd></dl>
+            <div class="g-btns"><span class="g-btn dis">Ceasefire</span></div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:96px"></colgroup><tbody>
+              <tr><td>Ceasefire at</td><td class="num">STN-2</td><td class="act"><span class="g-btn sm">Map</span></td></tr></tbody></table></div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Factions, undocked.</b> One table of every civilization you have met, Standing filter in the head (a filter only changes rows). Clears is the time until the standing changes on its own: a Hostile provocation, an Enemy you made, or Never for an Enemy from the seed. Offences and Merits count toward the next step (3 each). Ceasefire holds the price for an Enemy only. The detail adds the neighbours, each with the seeded edge to this civilization; a neighbour you have not met is muted and has no standing. The Ceasefire section names the charted stations that take it (At). Here you are not docked at one, so Ceasefire is disabled. Halcor's STN-1 is not listed: Halcor reads Hostile, so it refuses the dock for 0:12:40.</span><button type="button" data-hw>Theme: Phosphor</button><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <figure class="mfig" id="factions-docked"><div class="shot fit"><div class="scr hw">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab on">Factions</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">12,400 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
+        <div class="g-panel">
+          <div class="g-sec"><div class="g-sh"><span class="t">Factions</span><span class="n">7</span><span class="r"><span class="lbl">Standing</span><span class="g-seg"><span class="on">All</span><span>Ally</span><span>Neutral</span><span>Enemy</span></span></span></div>
+            <table class="g-tb"><colgroup><col><col style="width:170px"><col style="width:110px"><col style="width:90px"><col style="width:90px"><col style="width:90px"><col style="width:80px"><col style="width:150px"></colgroup>
+              <thead><tr><th>Name</th><th class="s up">Standing</th><th class="num">Clears</th><th class="num">Offences</th><th class="num">Merits</th><th class="num">Stations</th><th class="num">Adv</th><th class="num">Ceasefire</th></tr></thead>
+              <tbody>
+                <tr><td>Vel</td><td><span class="g-tag blue">Ally</span></td><td class="num dim">-</td><td class="num dim">0 / 3</td><td class="num">2 <span class="u">/ 3</span></td><td class="num">3</td><td class="num">18 <span class="u">%</span></td><td class="num dim">-</td></tr>
+                <tr><td>Zouran</td><td><span class="g-tag blue">Ally</span></td><td class="num dim">-</td><td class="num dim">0 / 3</td><td class="num dim">0 / 3</td><td class="num">1</td><td class="num">12 <span class="u">%</span></td><td class="num dim">-</td></tr>
+                <tr><td>Halcor</td><td><span class="g-tag dim">Neutral</span> <span class="g-tag red">Hostile</span></td><td class="num">0:12:40</td><td class="num">2 <span class="u">/ 3</span></td><td class="num dim">0 / 3</td><td class="num">1</td><td class="num">24 <span class="u">%</span></td><td class="num dim">-</td></tr>
+                <tr><td>Fenvasbel</td><td><span class="g-tag dim">Neutral</span></td><td class="num dim">-</td><td class="num dim">0 / 3</td><td class="num">1 <span class="u">/ 3</span></td><td class="num">2</td><td class="num">30 <span class="u">%</span></td><td class="num dim">-</td></tr>
+                <tr><td>Orvane</td><td><span class="g-tag dim">Neutral</span></td><td class="num dim">-</td><td class="num dim">0 / 3</td><td class="num dim">0 / 3</td><td class="num">1</td><td class="num">9 <span class="u">%</span></td><td class="num dim">-</td></tr>
+                <tr><td>Bellun</td><td><span class="g-tag red">Enemy</span></td><td class="num">Never</td><td class="num dim">0 / 3</td><td class="num dim">0 / 3</td><td class="num">1</td><td class="num">21 <span class="u">%</span></td><td class="num">2,890 <span class="u">cr</span></td></tr>
+                <tr class="sel"><td>Maranren</td><td><span class="g-tag red">Enemy</span></td><td class="num">1:42:10</td><td class="num dim">0 / 3</td><td class="num dim">0 / 3</td><td class="num">2</td><td class="num">35 <span class="u">%</span></td><td class="num"><span class="g-tag dim">here</span> 4,150 <span class="u">cr</span></td></tr>
+              </tbody></table></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">Maranren</span><span class="g-tag red">Enemy</span><span class="sub">Adv 35 %</span></div>
+          <dl class="g-kv"><dt>Clears</dt><dd>1:42:10</dd><dt>Offences</dt><dd>0 <span class="u">/ 3</span></dd><dt>Merits</dt><dd>0 <span class="u">/ 3</span></dd><dt>Stations</dt><dd>2</dd><dt>Contraband</dt><dd>Refused</dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Neighbours</span><span class="n">4</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:84px"><col style="width:132px"></colgroup>
+              <thead><tr><th>Name</th><th>Edge</th><th>Standing</th></tr></thead>
+              <tbody>
+                <tr><td>Vel</td><td><span class="g-tag dim">Neutral</span></td><td><span class="g-tag blue">Ally</span></td></tr>
+                <tr><td>Halcor</td><td><span class="g-tag blue">Ally</span></td><td><span class="g-tag dim">Neutral</span> <span class="g-tag red">Hostile</span></td></tr>
+                <tr><td>Bellun</td><td><span class="g-tag red">Enemy</span></td><td><span class="g-tag red">Enemy</span></td></tr>
+                <tr class="mut"><td>Kesh</td><td><span class="g-tag dim">Neutral</span></td><td>-</td></tr>
+              </tbody></table></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Ceasefire</span></div>
+            <dl class="g-kv"><dt>Price</dt><dd>4,150 <span class="u">cr</span></dd><dt>At</dt><dd><span class="g-tag dim">here</span> SHOP, STN-2</dd><dt>You have</dt><dd>12,400 <span class="u">cr</span></dd></dl>
+            <div class="g-btns"><span class="g-btn pri">Ceasefire</span></div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:96px"></colgroup><tbody>
+              <tr><td>Ceasefire at</td><td class="num">SHOP</td><td class="act"><span class="g-btn sm">Map</span></td></tr></tbody></table></div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>Factions, docked at SHOP (a Vel station).</b> Vel is a neighbour of Maranren, so SHOP takes the Ceasefire: the row's Ceasefire cell and the At value carry the tag here, and Ceasefire is live. Press it: 4,150 cr move from you to SHOP, Maranren turns Neutral, its offences and provocation clear, and the row stays picked with its new tag. One click sound, no text line. Bellun is not a neighbour of Vel, so its price has no here tag.</span><button type="button" data-hw>Theme: Hardware</button><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <h3>Factions: the Ceasefire section, every state</h3>
+    <div class="kitbox" id="factions-states">
+      <div class="kc"><div class="cap">Not docked at a station that takes it</div>
+        <div class="g-panel"><div class="g-sec"><div class="g-sh"><span class="t">Ceasefire</span></div>
+          <dl class="g-kv"><dt>Price</dt><dd>4,150 <span class="u">cr</span></dd><dt>At</dt><dd>SHOP, STN-2</dd><dt>You have</dt><dd>12,400 <span class="u">cr</span></dd></dl>
+          <div class="g-btns"><span class="g-btn dis">Ceasefire</span></div></div></div></div>
+      <div class="kc"><div class="cap">Docked at one, enough credits</div>
+        <div class="g-panel"><div class="g-sec"><div class="g-sh"><span class="t">Ceasefire</span></div>
+          <dl class="g-kv"><dt>Price</dt><dd>4,150 <span class="u">cr</span></dd><dt>At</dt><dd><span class="g-tag dim">here</span> SHOP, STN-2</dd><dt>You have</dt><dd>12,400 <span class="u">cr</span></dd></dl>
+          <div class="g-btns"><span class="g-btn pri">Ceasefire</span></div></div></div></div>
+      <div class="kc"><div class="cap">Docked at one, short</div>
+        <div class="g-panel"><div class="g-sec"><div class="g-sh"><span class="t">Ceasefire</span></div>
+          <dl class="g-kv"><dt>Price</dt><dd class="short">4,150 <span class="u">cr</span></dd><dt>At</dt><dd><span class="g-tag dim">here</span> SHOP, STN-2</dd><dt>You have</dt><dd>3,020 <span class="u">cr</span></dd></dl>
+          <div class="g-btns"><span class="g-btn dis">Ceasefire</span></div></div></div></div>
+      <div class="kc"><div class="cap">No charted station takes it</div>
+        <div class="g-panel"><div class="g-sec"><div class="g-sh"><span class="t">Ceasefire</span></div>
+          <dl class="g-kv"><dt>Price</dt><dd>2,890 <span class="u">cr</span></dd><dt>At</dt><dd><span class="dim">-</span></dd><dt>You have</dt><dd>12,400 <span class="u">cr</span></dd></dl>
+          <div class="g-btns"><span class="g-btn dis">Ceasefire</span></div></div></div></div>
+      <div class="kc"><div class="cap">Not Enemy <span>(Ally, Neutral, or Neutral and Hostile)</span></div>
+        <div class="g-panel"><dl class="g-kv"><dt>Clears</dt><dd>0:12:40</dd><dt>Offences</dt><dd>2 <span class="u">/ 3</span></dd><dt>Merits</dt><dd>0 <span class="u">/ 3</span></dd></dl>
+          <p class="dim" style="margin:0;font-size:11px">No Ceasefire section.</p></div></div>
+    </div>
+    <p class="note">Ceasefire steps only a table Enemy (<code>stance.rs:205-210</code>). A provocation makes a Neutral or Ally read Hostile for 15 minutes, but the table stance does not change, so it has no Ceasefire section; it clears on its own. The verb is disabled, not hidden, so the section always says where to go (decision 34). The note "No Ceasefire section." is for this page only; the game shows nothing there.</p>
+
+    <h3 id="factions-code">Factions: code today</h3>
+    <p class="note"><b>Agent findings 2026-11-27.</b> What the Factions tab reads. Every row is built and shipped unless it says Proposal.</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Claim</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>Standing is closed: Ally, Neutral, Enemy. It is never a number. A step saturates at both ends.</td><td class="ev">nova_gameplay/src/civilization.rs:195, :237</td></tr>
+        <tr><td>The seed draws each civilization's standing to you (one in three each) and its lawful flag (one half). Neither is saved.</td><td class="ev">nova_world_base/src/civilizations.rs:176-181, :75; stance.rs:67, :75</td></tr>
+        <tr><td>Offence: 3 intact hulls of it neutralized by you or your escorts inside 3,600 s step it down one. The step reaches its living neighbours, one hop: an Ally edge steps down, an Enemy edge steps up, a Neutral edge does nothing.</td><td class="ev">civilization.rs:169, :174; stance.rs:112-133, :260</td></tr>
+        <tr><td>Merit: 3 jobs handed in at its stations step it up one. A merit never spreads. A job handed in at a station you own gives no merit.</td><td class="ev">civilization.rs:177; stance.rs:137-143; nova_interface/src/jobs.rs:1824-1838</td></tr>
+        <tr><td>Provocation: firing on a Neutral or Ally past its patience makes it read Enemy (effective) for 900 s. The table stance does not change.</td><td class="ev">civilization.rs:184; stance.rs:289</td></tr>
+        <tr><td>Decay: an Enemy you made returns to Neutral 7,200 s after its last offence. An Enemy from the seed never decays.</td><td class="ev">civilization.rs:188; stance.rs:343; nova_gameplay/src/market.rs:755-783</td></tr>
+        <tr><td>The save keeps counts and times only (offence stamps, merits, provoked at, enemy since). No log of what moved a standing exists.</td><td class="ev">civilization.rs:256; save/mod.rs:337-339; save/session.rs:264</td></tr>
+        <tr><td>Neighbours: every living civilization whose centre is closer than 340 km, inside the 3 x 3 x 3 block of nodes. The edge is seeded (25% Ally, 25% Enemy, plus one rival each) and never changes. Two civilizations on an Enemy edge fight.</td><td class="ev">civilizations.rs:93-100, :298-339; stance.rs:84-97, :398</td></tr>
+        <tr><td>Price: 1,000 + 9,000 x the Enemy's advancement, so 1,000 to 10,000 cr.</td><td class="ev">stance.rs:64, :101-107</td></tr>
+        <tr><td>Gate: docked at a living station you do not own; its civilization has the target as a neighbour whose table stance is Enemy; your balance covers the price. The credits go to that station (cause <code>Settle</code>). The target turns Neutral; its offences and provocation clear.</td><td class="ev">nova_interface/src/map/settle.rs:37-124; stance.rs:147-153, :211-224; civilization.rs:528</td></tr>
+        <tr><td>The edge between the station's civilization and the target does not matter: a rival on an Enemy edge also takes it.</td><td class="ev">stance.rs:211-224 (filters on your stance only)</td></tr>
+        <tr><td>A station whose civilization reads Enemy to you (also while Hostile) refuses the dock, so it never takes a Ceasefire.</td><td class="ev">map/stance.rs:60-92; nova_ship/src/sections/docking_section/admission.rs:91-112</td></tr>
+        <tr><td>"Met" today: every civilization with a stance record, plus the civilization of every charted living station.</td><td class="ev">map/stance.rs:156-173; nova_gameplay/src/chart.rs:94-110</td></tr>
+        <tr><td>Map today: Standing list with detail lines (Hostile, Clears, Seeded, Fine X cr at codes, Offences, Merits); a station pick adds Fines rows with Pay fine, shown only docked there.</td><td class="ev">map/stance.rs:97-130, :178-212; map/detail.rs:58, :690-694, :758-779, :784-883</td></tr>
+        <tr><td>A standing step raises <code>StanceChanged</code>, which only the scenario bridge reads (<code>OnStanceChanged</code>). No HUD notice shows a step today. Pay fine plays one click.</td><td class="ev">civilization.rs:311; nova_scenario/src/loader/bridges.rs:120; nova_events/src/lib.rs:1598</td></tr>
+        <tr><td>The credit cause <code>Settle</code> is a name in scenario event payloads. No shipped content or doc matches it.</td><td class="ev">nova_events/src/lib.rs:996-998, :1027</td></tr>
+        <tr><td>Tags: Ally Info (blue), Neutral TextSecondary, Enemy Danger. Only an Ally sells its workers or its stations.</td><td class="ev">stations/view.rs:184-188; nova_ship/src/sections/escort_hire.rs:184-200; station_buy.rs:3</td></tr>
+        <tr><td>Seven tabs in one array; <code>next()</code> steps them in a ring.</td><td class="ev">nova_interface/src/pane.rs:61-119</td></tr>
+      </tbody>
+    </table></div>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Proposal</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td>Factions tab: <code>InterfacePaneType::Factions</code>, 8th in the row and in <code>next()</code>.</td><td>New pane module (table, detail, Ceasefire). Eight tabs: fit at 1280 px not yet checked in game.</td></tr>
+        <tr><td>Clears, Offences, Merits, Stations, Adv and Ceasefire columns; here tag.</td><td>UI only. Reads <code>standing()</code>, the chart and <code>enemy_neighbours</code>, as the Map does now.</td></tr>
+        <tr><td>Neighbours table with the edge.</td><td>UI only. <code>CivilizationField::edge</code> recomputes the 3 x 3 x 3 block per call; compute once per rebuild.</td></tr>
+        <tr><td>Contraband row (Refused for a lawful civilization).</td><td>UI only. Reads <code>seeded_lawful</code>.</td></tr>
+        <tr><td>Open in: Ceasefire at the nearest taking station, opens the Map with it picked.</td><td>UI only. Nearest by distance from your ship.</td></tr>
+        <tr><td>Ceasefire names end to end (decision 31).</td><td>Rename only, plus the payload name <code>Settle</code> -> <code>Ceasefire</code>: <b>(breaking)</b> for scenario payloads. No save change.</td></tr>
+        <tr><td>Not proposed: a log of what moved a standing; a HUD notice on a step.</td><td>A log is a save change (decision 32). A notice is decision 33.</td></tr>
+      </tbody>
+    </table></div>
   </div>
 </section>
 
@@ -1235,10 +1407,23 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr><td class="old">Finds</td><td class="new">(removed; the grid shows finds)</td><td>section</td></tr>
         <tr><td class="old">Stored (stock seen)</td><td class="new">Prices seen, on Stations</td><td>section moves to the Stations page</td></tr>
         <tr><td class="old">(none)</td><td class="new">Open in</td><td>Map detail: link rows to Stations, Jobs, Ships</td></tr>
-        <tr><td class="old">STANCES</td><td class="new">Standing</td><td>section</td></tr>
+        <tr><td class="old">STANCES</td><td class="new">Standing</td><td>section, read only (version 29)</td></tr>
         <tr><td class="old">Discovery log</td><td class="new">(removed)</td><td>decision 8</td></tr>
         <tr><td class="old">GOTO, CANCEL</td><td class="new">Go to, Stop</td><td>buttons; the GOTO tag on the view stays a tag</td></tr>
         <tr><td class="old">LIVING STATION, DEAD STATION</td><td class="new">Station + chip Living / Dead</td><td>detail head</td></tr>
+        <tr class="group"><td colspan="3">Factions (version 29)</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Factions</td><td>tab row, 8th, after Production</td></tr>
+        <tr><td class="old">Fines (Map section)</td><td class="new">Ceasefire</td><td>Factions detail section; the table column</td></tr>
+        <tr><td class="old">Pay fine</td><td class="new">Ceasefire</td><td>Factions detail button</td></tr>
+        <tr><td class="old">Fine 1,090 cr at STN-1</td><td class="new">Price, At, You have</td><td>Ceasefire section key values; tag here</td></tr>
+        <tr><td class="old">Hostile 0:12:40</td><td class="new">tag Hostile + Clears 0:12:40</td><td>Standing cell, Clears column</td></tr>
+        <tr><td class="old">Clears 1:42:10, Seeded</td><td class="new">Clears 1:42:10, Never</td><td>Clears column and key value</td></tr>
+        <tr><td class="old">Offences 2/3, Merits 1/3</td><td class="new">Offences 2 / 3, Merits 1 / 3</td><td>columns and key values</td></tr>
+        <tr><td class="old">15 % adv</td><td class="new">Adv 15 %</td><td>column, detail head</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Neighbours, Edge</td><td>Factions detail section and column</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Contraband: Refused</td><td>key value of a lawful civilization</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Ceasefire at</td><td>Factions Open in row to the Map</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Faction</td><td>Map Open in row to Factions</td></tr>
         <tr class="group"><td colspan="3">Ship</td></tr>
         <tr><td class="old">Salvage, Delete</td><td class="new">Remove, Gives back, Remove section</td><td>section, button</td></tr>
         <tr><td class="old">Lost, Rebuild</td><td class="new">Missing, Rebuild</td><td>section</td></tr>
@@ -1316,6 +1501,18 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li><span class="q">Queue rules: size, clock, undock</span><ul class="opts"><li><b>A 8 entries</b> (one per Make; each up to 999 batches, <code>CRAFT_BATCHES_MAX</code>). Runs on the game clock, so the open interface holds it, as today. A station step runs only docked at a station that offers Craft and reaches its floor; undocked it waits (chip Dock) and later entries that do not need it run on; it resumes at the next such station. The fee goes to the station where the batch ends.</li><li><b>B as today</b>: undocking stops every station step and cancels its chain.</li></ul><span class="rec"><b>Rec</b>A. A queue that dies on undock loses the inputs Make took; waiting keeps them held and visible.</span></li>
       <li><span class="q">An output that more than one recipe makes (mods)</span><ul class="opts"><li><b>A lint refuses it</b>: one recipe per output item, so a prerequisite has one answer. Base content already holds this (<code>recipes.rs:52-133</code>).</li><li><b>B pick at run time</b>: the ship recipe first, then the lowest id.</li></ul><span class="rec"><b>Rec</b>A. Explicit authoring; no hidden pick. A mod that wants another way to make an item makes another item.</span></li>
     </ol>
+    <p class="note" style="margin-top:var(--s2)"><b>Owner feedback 2026-11-27: Factions tab (version 29).</b> Open; each has a recommendation. Mechanics: <a href="#factions-code">Factions: code today</a>.</p>
+    <ol class="decisions" style="counter-reset:d 25">
+      <li><span class="q">Where the Factions tab sits</span><ul class="opts"><li><b>A 8th, after Production</b>: the row and the M Next ring end with it. No tab a player has learned moves.</li><li><b>B after Jobs</b>: next to the pages a player opens while docked; Ships, Stations and Production each move one place.</li><li><b>C after Map</b>: next to the read-only Standing; every page after Map moves.</li></ul><span class="rec"><b>Rec</b>A. Standing changes slowly, so the page is opened least. Cost: the pane array and <code>next()</code> grow to 8 (<code>pane.rs:84</code>, <code>:109</code>); fit of eight tabs at 1280 px is not yet checked in game.</span></li>
+      <li><span class="q">Which civilizations the table lists</span><ul class="opts"><li><b>A met only</b>: a stance record or a charted living station (today's Map rule, <code>map/stance.rs:156-173</code>).</li><li><b>B met plus their neighbours</b>: more rows, most of them out of reach and with nothing to do.</li><li><b>C every civilization in reach of a visited sector</b>: the field is unbounded; many rows have no station you know.</li></ul><span class="rec"><b>Rec</b>A. You can act only on a civilization you have met. A neighbour you have not met shows in the Neighbours table, muted and with no standing, because a step reaches it.</span></li>
+      <li><span class="q">Name of the verb</span><ul class="opts"><li><b>A Ceasefire</b>: one word, button and section.</li><li><b>B Make peace</b>: two words; reads like a move to Ally.</li></ul><span class="rec"><b>Rec</b>A. It moves Enemy to Neutral only, which is a ceasefire, not peace. The owner named it first.</span></li>
+      <li><span class="q">Do the price and the gate stay?</span><ul class="opts"><li><b>A keep both as built</b>: 1,000 + 9,000 x the Enemy's advancement; paid docked at a living station you do not own whose civilization is a neighbour of the Enemy; the credits go to that station.</li><li><b>B any station that docks you</b>: easy to find, but the neighbour web stops mattering.</li><li><b>C A, but only a neighbour on an Ally or Neutral edge takes it</b>: today a rival on an Enemy edge also takes it (<code>stance.rs:211-224</code>). Cost: one filter, one test, the At list gets shorter.</li></ul><span class="rec"><b>Rec</b>A. It is built, tested and on the wiki; the page only moves the verb. C is an open question for the owner.</span></li>
+      <li><span class="q">What the Map keeps</span><ul class="opts"><li><b>A Standing read only, plus an Open in row Faction</b>: the station pick keeps its Standing value; with nothing picked the Standing list keeps name, Adv and tag, and its detail lines move to Factions. A new Open in row, Faction, opens Factions with that civilization picked.</li><li><b>B station value only</b>: the nothing-picked Standing list dies; Factions is the one list.</li></ul><span class="rec"><b>Rec</b>A, as the owner said ("the Map keeps Standing as read-only"). The Open in row is the only link; no verb on the Map.</span></li>
+      <li><span class="q">What dies, and the renames</span><ul class="opts"><li><b>A one word end to end</b>: the Map Fines block, <code>FineRowView</code>, <code>fine_rows</code>, <code>FINE_COLUMNS</code>, <code>on_pay_fine_button</code> and the "Fine X cr at" line die. Renames: <code>FINE_CR</code> -> <code>CEASEFIRE_CR</code>, <code>fine_cr</code> -> <code>ceasefire_cr</code>, <code>StanceSettleCommand</code> -> <code>CeasefireCommand</code>, <code>settle</code> -> <code>ceasefire</code>, <code>map/settle.rs</code> -> <code>factions/ceasefire.rs</code>, <code>CreditChangeCauseType::Settle</code> -> <code>Ceasefire</code>.</li><li><b>B UI words only</b>: code keeps fine and settle.</li></ul><span class="rec"><b>Rec</b>A. One name in code, UI, wiki and payloads. The payload name <code>Settle</code> becomes <code>Ceasefire</code>: changelog entry marked <b>(breaking)</b>; no shipped content matches it.</span></li>
+      <li><span class="q">Save and format impact</span><ul class="opts"><li><b>A no save change</b>: the page reads <code>CivilizationStances</code> as saved (counts and times) and the seed (edges, advancement, lawful).</li><li><b>B add a last-step record</b> per civilization (from, to, cause, time) to show what moved it last: a new cause enum, a save format break.</li></ul><span class="rec"><b>Rec</b>A. Clears, Offences and Merits already say what moves it next. The only format break is the payload rename in decision 31.</span></li>
+      <li><span class="q">HUD notice</span><ul class="opts"><li><b>A none</b>: the Ceasefire result is the new tag in the open pane and one click (today's rule). The interface hides the HUD while open.</li><li><b>B a notice after Ceasefire</b>: hidden behind the open interface, so seen only after Tab.</li><li><b>C a notice on every step in flight</b>, as <code>MARANREN ENEMY</code>: today an offence step is silent and you find out at the dock. Cost: one HUD observer on <code>StanceChanged</code>, one text, one test.</li></ul><span class="rec"><b>Rec</b>A in slice 9. C is a separate proposal for the owner; it does not block the tab.</span></li>
+      <li><span class="q">Ceasefire when not docked at a station that takes it</span><ul class="opts"><li><b>A disabled</b>, with At naming the charted stations that take it, and Open in Ceasefire at to the Map.</li><li><b>B hidden</b> (today's Pay fine, <code>VerbGate::Hidden</code>, <code>map/stance.rs:188-189</code>).</li></ul><span class="rec"><b>Rec</b>A. The disabled button and the At list say what to do with no text line. Short credits: price red, button disabled.</span></li>
+    </ol>
   </div>
 </section>
 
@@ -1332,9 +1529,10 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr><td class="n">4b</td><td>Craft list and zero state: only recipes that run here (ship recipes; station recipes only at a Craft station that reaches each floor); Can make 0 reads 0 / 0 with Max and Make disabled; Cost column. No save change.</td><td>Where filter and column (<code>craft.rs:123-150</code>), the undocked station-recipe rows (<code>craft.rs:383-387</code>), the four 1 lifts (<code>craft.rs:223</code>, <code>:1086</code>, <code>:1253</code>, <code>:1296</code>).</td><td>Low.</td><td>Unit tests: a recipe short of inputs reads 0 / 0 and gates Make and Max; a station recipe is not listed undocked or below its floor. <code>inventory_sandbox</code> craft frames docked and undocked.</td></tr>
         <tr><td class="n">4c</td><td>Craft sources, queue and chains (decisions 22 to 25): a chain planner (own stocks, sub-crafts, buys); Make takes and holds the inputs and pays the buys; a queue of 8 entries replaces the one job; Takes table; Cancel returns held items; lint refuses two recipes of one output.</td><td><code>ShipCraftJob</code> and its one-job rule (<code>CraftRefusalType::Running</code>), <code>stop_station_craft_on_undock</code>, the hold-only input count.</td><td>Medium to high. <b>Save format break</b>: the spaceship record's <code>craft</code> field (<code>spaceship.rs:692</code>) becomes the queue with held items, marked <b>(breaking)</b>. The HUD flight status reads the job (<code>flight_status.rs:771</code>). Repairs and the queue share the hold.</td><td>Unit tests: planner order and depth, buy cost from the quote, short at a leaf; sub-steps run before their parent; a station step waits undocked; Cancel returns held items; freeze and thaw keep the queue. A craft walk in <code>inventory_sandbox</code> with frames.</td></tr>
         <tr><td class="n">5</td><td>Ship Sections / Catalogue views; Repair as a recipe card.</td><td>Gallery tile render and its camera (<code>GALLERY_LAYER</code>), catalogue head row.</td><td>Medium. Place and Swap hand-off to the ghost; the view switch at a refit dock.</td><td><code>shipyard_sandbox</code> frames at a refit dock.</td></tr>
-        <tr><td class="n">6</td><td>Map Local / Sectors; flat sector fills; short detail panel with Open in links; Stations Known switch with Prices seen.</td><td><code>ChartTileTextures</code> and the tile assets, Discovery log block, STANCES block.</td><td>Low to medium. Go to and Pay fine paths stay.</td><td>A small <code>map_sectors_sandbox</code> with a seeded chart; frames with and without a pick.</td></tr>
+        <tr><td class="n">6</td><td>Map Local / Sectors; flat sector fills; short detail panel with Open in links; Stations Known switch with Prices seen.</td><td><code>ChartTileTextures</code> and the tile assets, Discovery log block, STANCES block.</td><td>Low to medium. Go to and Pay fine paths stay (Pay fine moves to Factions in slice 9).</td><td>A small <code>map_sectors_sandbox</code> with a seeded chart; frames with and without a pick.</td></tr>
         <tr><td class="n">7</td><td>Jobs restyle: three tables of one shape; detail panel.</td><td>Hand-built job rows and their inline confirm layout.</td><td>Low.</td><td><code>job_board_sandbox</code> frames.</td></tr>
         <tr><td class="n">8</td><td>Names pass (section 6) for any label the slices left, wiki interface page, changelog.</td><td>Old labels in <code>web/src/wiki/interface.md</code>.</td><td>Low.</td><td>grep for each old label; frames already taken.</td></tr>
+        <tr><td class="n">9</td><td>Factions tab (version 29, decisions 26 to 34): <code>InterfacePaneType::Factions</code> as the 8th tab; table with the Standing filter; detail with key values, Neighbours and Ceasefire; Map Standing read only with an Open in row Faction; the ceasefire renames.</td><td>Map Fines block and Pay fine (<code>map/detail.rs:58</code>, <code>:690-694</code>, <code>:758-779</code>), <code>FineRowView</code>, <code>fine_rows</code>, <code>on_pay_fine_button</code>, the Map detail lines (<code>map/stance.rs:97-130</code>), <code>map/settle.rs</code> (moves to <code>factions/ceasefire.rs</code>), every fine and settle name, the payload name <code>Settle</code>. Wiki lines on Pay fine (<code>interface.md:98</code>, <code>:100</code>, <code>scenarios.md:29</code>, <code>create/events.md:1118</code>, <code>create/actions.md:1774</code>).</td><td>Low to medium. Payload rename is <b>(breaking)</b>. Eight tabs at 1280 px. The gate must not change: the Pay fine tests (<code>map/tests.rs:1499-1744</code>) move to Factions, not away.</td><td>A small <code>factions_sandbox</code> playable example: a seeded world with a met Enemy and a charted station that takes it. Frames undocked, docked short, docked ready and after Ceasefire, in phosphor and hardware, beside renders of these mockups. Unit tests: rows list met civilizations only; the five Ceasefire states; a Hostile Neutral has no Ceasefire; the Map shows no verb.</td></tr>
       </tbody>
     </table></div>
     <p class="note">Each slice ships its playable example change, its wiki lines and one changelog entry. Proof is small examples and inspected frames only; no full-game runs. Kit first so every page slice is a recomposition, not a restyle.</p>
@@ -1439,6 +1637,14 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
   }
   var part = document.getElementById('partsvg');
   if (part) { iso(part, 167, 62, 70, [[0, 0, 0, HULL, false]]); }
+
+  // Theme button on a Factions mockup: phosphor or hardware tokens on the same markup.
+  document.querySelectorAll('[data-hw]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var hw = btn.closest('figure').querySelector('.scr').classList.toggle('hw');
+      btn.textContent = 'Theme: ' + (hw ? 'Hardware' : 'Phosphor');
+    });
+  });
 
   // Fit each mockup to its frame; 1:1 shows it at game size with scroll.
   var shots = [].slice.call(document.querySelectorAll('.shot'));
