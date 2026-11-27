@@ -47,7 +47,7 @@ use crate::{
 };
 
 /// Marks a Ship page node the wheel scrolls while the pointer is over it:
-/// the Section panel, the parts table and the part detail.
+/// the side column, the parts table and the part detail.
 #[derive(Component)]
 pub(crate) struct ShipScrollMarker;
 
@@ -70,6 +70,10 @@ pub(crate) fn scroll_ship_panel(
     }
     drive_wheel_scroll(wheel, q_panel);
 }
+
+/// The name of the Sections view's side column, the viewport the wheel
+/// scrolls, for driven runs.
+pub const SHIP_SIDE_COLUMN: &str = "ShipSideColumn";
 
 /// The name prefix of the Sections and Catalogue options of the view switch:
 /// `ShipView-Sections`, `ShipView-Catalogue`.
@@ -244,17 +248,24 @@ pub(crate) fn ship_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                         .observe(on_ship_reset_button);
                 });
             });
+        // One viewport, as every page's detail panel: the Missing and In
+        // progress tables, and a section's Repair, Rebuild and Remove, can
+        // each run past a short window, and the column scrolls them all.
         split
             .spawn((
-                Name::new("ShipSideColumn"),
+                ShipScrollMarker,
+                Name::new(SHIP_SIDE_COLUMN),
                 Node {
                     width: Val::Px(metrics::SIDE_PANEL_W),
                     flex_shrink: 0.0,
                     min_height: Val::Px(0.0),
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(metrics::GAP_L),
+                    overflow: Overflow::scroll_y(),
                     ..default()
                 },
+                ScrollPosition::default(),
+                Hovered::default(),
             ))
             .with_children(|column| {
                 column
@@ -267,23 +278,7 @@ pub(crate) fn ship_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                         spawn_ship_rescue(panel);
                     });
                 column
-                    .spawn((
-                        ShipPanelMarker,
-                        ShipScrollMarker,
-                        Name::new("ShipPanel"),
-                        side_panel(true),
-                        ScrollPosition::default(),
-                        Hovered::default(),
-                    ))
-                    // Scrolls: a section's Repair, Rebuild and Remove run
-                    // past a short window. A zero basis lets it take the
-                    // column's rest, not its content's height.
-                    .entry::<Node>()
-                    .and_modify(|mut node| {
-                        node.overflow = Overflow::scroll_y();
-                        node.flex_basis = Val::Px(0.0);
-                    })
-                    .entity()
+                    .spawn((ShipPanelMarker, Name::new("ShipPanel"), side_panel(true)))
                     .with_children(|panel| {
                         spawn_ship_held_block(panel, icons);
                         panel

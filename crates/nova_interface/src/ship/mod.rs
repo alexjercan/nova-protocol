@@ -68,8 +68,8 @@
 //! The player's fleet and its orders are in the Ships pane (`crate::ships`);
 //! what the station sells as a whole is in the Ships and Stations panes
 //! (`crate::stations`); stripping a docked wreck is in the Inventory pane
-//! (`crate::inventory`). The Section panel scrolls with the wheel while the
-//! pointer is over it.
+//! (`crate::inventory`). The side column scrolls as one viewport with the
+//! wheel while the pointer is over it.
 //!
 //! # Module layout
 //!
@@ -147,7 +147,7 @@ pub mod prelude {
         },
         held::SHIP_HELD_PANEL,
         refit::{SectionAddCommand, SectionSwapCommand},
-        app::SHIP_VIEW_PREFIX,
+        app::{SHIP_SIDE_COLUMN, SHIP_VIEW_PREFIX},
         catalogue::{
             SHIP_BUILD_CARD, SHIP_PART_FILTER_PREFIX, SHIP_PART_PREFIX, SHIP_PART_PREVIEW_SCENE,
         },

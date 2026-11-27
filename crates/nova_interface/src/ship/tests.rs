@@ -544,9 +544,10 @@ fn the_desk_turn_keys_do_not_turn_the_ship_view() {
 /// The wheel that zooms the Map leaves the Ship view's zoom alone. The
 /// interface pauses `Time<Virtual>`, so the fixed step that ages messages
 /// stops, and wheel travel the Ship pane did not read under the Map would
-/// zoom it the moment its tab opens.
+/// zoom it the moment its tab opens. On the Ship tab the wheel zooms only
+/// while the pointer is off the side column, which it scrolls.
 #[test]
-fn the_map_wheel_does_not_zoom_the_ship_view() {
+fn the_wheel_zooms_the_ship_view_only_on_its_tab_off_the_side_column() {
     use bevy::input::{
         mouse::{MouseScrollUnit, MouseWheel},
         touch::TouchPhase,
@@ -600,6 +601,34 @@ fn the_map_wheel_does_not_zoom_the_ship_view() {
         ship_orbit(&mut app).radius,
         before,
         "the Map's wheel must not zoom the Ship view"
+    );
+
+    let column = app
+        .world_mut()
+        .spawn((ShipScrollMarker, bevy::picking::hover::Hovered(false)))
+        .id();
+    let notch = |app: &mut App| {
+        app.world_mut().write_message(MouseWheel {
+            unit: MouseScrollUnit::Line,
+            x: 0.0,
+            y: 3.0,
+            window: Entity::PLACEHOLDER,
+            phase: TouchPhase::Moved,
+        });
+        app.update();
+    };
+    notch(&mut app);
+    let zoomed = ship_orbit(&mut app).radius;
+    assert_ne!(zoomed, before, "off the side column the wheel zooms");
+
+    app.world_mut()
+        .entity_mut(column)
+        .insert(bevy::picking::hover::Hovered(true));
+    notch(&mut app);
+    assert_eq!(
+        ship_orbit(&mut app).radius,
+        zoomed,
+        "the wheel over the side column must not zoom the Ship view"
     );
 }
 

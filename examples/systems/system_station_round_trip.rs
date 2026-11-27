@@ -170,8 +170,8 @@ mod walk {
     const BEAT_SECS: f32 = 60.0;
     /// Frames the Ship pane gets to build its panel and list.
     const SETTLE_FRAMES: u32 = 10;
-    /// The Ship pane's side panel, which scrolls under the wheel.
-    const SHIP_PANEL: &str = "ShipPanel";
+    /// The Ship pane's side column, which scrolls under the wheel.
+    const SHIP_PANEL: &str = "ShipSideColumn";
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
 
@@ -559,7 +559,7 @@ mod walk {
         })
     }
 
-    /// Whether the named node lies inside the Ship panel's box, where a
+    /// Whether the named node lies inside the Ship side column's box, where a
     /// click lands on it.
     fn in_panel(world: &World, name: &str) -> bool {
         match (ui_node_rect(world, name), ui_node_rect(world, SHIP_PANEL)) {
@@ -568,7 +568,7 @@ mod walk {
         }
     }
 
-    /// Whether the named node sits below the Ship panel's bottom edge.
+    /// Whether the named node sits below the Ship side column's bottom edge.
     fn below_panel(world: &World, name: &str) -> bool {
         match (ui_node_rect(world, name), ui_node_rect(world, SHIP_PANEL)) {
             (Some(node), Some(panel)) => node.max.y > panel.max.y,
@@ -1310,8 +1310,8 @@ mod walk {
             ui_node_present(format!("ShipRebuild-{LOST_CODE}")),
             SESSION_SECS,
         )
-        // The Section panel scrolls; should the Rebuild block start below it,
-        // the wheel over the panel scrolls it into view.
+        // The side column scrolls; should the Rebuild block start below it,
+        // the wheel over the column scrolls it into view.
         .step("station round trip: scroll the Rebuild button into view")
         .each(|world, _, frame| {
             let name = format!("ShipRebuild-{LOST_CODE}");

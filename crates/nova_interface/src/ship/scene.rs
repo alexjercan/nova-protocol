@@ -826,7 +826,7 @@ pub fn ease_orbit_center(center: Vec3, target: Vec3, dt: f32) -> Vec3 {
 
 /// Read the keyboard/mouse while the Ship pane is showing: orbit, cycle the
 /// selection, and raise repair on the selected section. The wheel zooms
-/// only while the pointer is off the side panel, which scrolls under it.
+/// only while the pointer is off the side column, which scrolls under it.
 ///
 /// Runs in every input mode and acts only under [`InputMode::Normal`] in the
 /// Sections view: a focused repair field types the pane's keys, and the
@@ -853,7 +853,7 @@ pub(crate) fn ship_input(
     q_inventory: Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
     mut q_camera: Query<&mut ShipOrbit, With<ShipCameraMarker>>,
     mut q_mates: Query<&mut Visibility, With<ShipMateOverlay>>,
-    q_panel: Query<&bevy::picking::hover::Hovered, With<ShipPanelMarker>>,
+    q_panel: Query<&bevy::picking::hover::Hovered, With<ShipScrollMarker>>,
     mode: Option<Res<InputMode>>,
 ) {
     let Some((motion_delta, wheel_delta)) = input.active_pointer(InterfacePaneType::Ship) else {

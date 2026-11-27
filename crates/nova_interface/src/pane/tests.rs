@@ -7,8 +7,8 @@ use nova_ui::{prelude::metrics, widget::button_on_setting};
 
 use super::*;
 use crate::pointer_rig::{
-    click_at, hear_ui_cues, pane_pointer_rig, resize_window, settle, take_churn, take_cues,
-    track_node_churn, NodeChurn, PanePointerRig,
+    click_at, hear_ui_cues, move_cursor_to, pane_pointer_rig, resize_window, settle, take_churn,
+    take_cues, track_node_churn, NodeChurn, PanePointerRig,
 };
 
 /// The interface's lasting entities: the top row, the card, the pane body
@@ -452,13 +452,13 @@ fn tab_typed_into_a_focused_field_does_not_close_the_interface() {
     );
 }
 
-/// The Ship pane's side panel scrolled so its nested rows run up past the
-/// panel's top edge, under the tabs. A row nested in a non-clipping wrapper
-/// must stay clipped by the panel for picking too: a tab click there that
+/// The Ship pane's side column scrolled so its nested rows run up past the
+/// column's top edge, under the tabs. A row nested in a non-clipping wrapper
+/// must stay clipped by the column for picking too: a tab click there that
 /// lands on the hidden row does not switch the pane, the bug the owner saw
 /// after a placement until the HUD was reopened.
 #[test]
-fn a_tab_click_lands_while_the_ship_panel_is_scrolled_under_the_head() {
+fn a_tab_click_lands_while_the_ship_column_is_scrolled_under_the_head() {
     let mut rig = card_rig();
     *rig.app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Ship;
     settle(&mut rig.app);
@@ -466,9 +466,9 @@ fn a_tab_click_lands_while_the_ship_panel_is_scrolled_under_the_head() {
     let panel = world
         .query::<(Entity, &Name)>()
         .iter(world)
-        .find(|(_, name)| name.as_str() == "ShipPanel")
+        .find(|(_, name)| name.as_str() == crate::ship::prelude::SHIP_SIDE_COLUMN)
         .map(|(entity, _)| entity)
-        .expect("the Ship pane has its side panel");
+        .expect("the Ship pane has its side column");
     let row = world
         .spawn((
             Node {
@@ -510,6 +510,90 @@ fn a_tab_click_lands_while_the_ship_panel_is_scrolled_under_the_head() {
         *rig.app.world().resource::<InterfacePaneType>(),
         InterfacePaneType::Map,
         "a click on the Map tab must switch panes over the hidden row"
+    );
+}
+
+/// The owner's report: with many sections lost, the Ship page's side column
+/// ran past the window and the wheel did not move it. The Missing table
+/// here is the real one, drawn from a design whose forty plates are all
+/// lost; the wheel over the column must bring its last row into view.
+#[test]
+fn the_ship_page_column_scrolls_when_its_tables_overflow() {
+    use bevy::input::{
+        mouse::{MouseScrollUnit, MouseWheel},
+        touch::TouchPhase,
+    };
+    use nova_ship::prelude::{
+        BaseSectionConfig, DesignSection, HullSectionConfig, SectionConfig, SectionKind,
+        ShipDesignSections,
+    };
+
+    use crate::ship::{scroll_ship_panel, update_ship_missing, ShipRuntime, ShipViewSubject};
+
+    /// Lost plates: far more rows than the column holds at the rig's size.
+    const LOST: usize = 40;
+    /// Wheel notches the test may spend before it gives up.
+    const NOTCHES: usize = 60;
+
+    let mut rig = card_rig();
+    let app = &mut rig.app;
+    app.init_resource::<ShipRuntime>();
+    app.init_resource::<ShipViewSubject>();
+    app.add_systems(Update, (update_ship_missing, scroll_ship_panel).chain());
+    app.world_mut().resource_mut::<ShipRuntime>().active = true;
+    let design = (0..LOST)
+        .map(|index| {
+            let id = format!("plate_{index:02}");
+            DesignSection {
+                id: id.clone(),
+                position: Vec3::new(index as f32, 0.0, 0.0),
+                rotation: Quat::IDENTITY,
+                config: SectionConfig {
+                    base: BaseSectionConfig {
+                        id: id.clone(),
+                        name: id,
+                        ..default()
+                    },
+                    kind: SectionKind::Hull(HullSectionConfig::default()),
+                },
+            }
+        })
+        .collect();
+    app.world_mut().spawn((
+        SpaceshipRootMarker,
+        PlayerSpaceshipMarker,
+        ShipDesignSections(design),
+    ));
+    *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Ship;
+    settle(app);
+
+    let last = format!("ShipMissing-HULL-{LOST}");
+    let world = rig.app.world_mut();
+    let column = rect_named(world, crate::ship::prelude::SHIP_SIDE_COLUMN);
+    let row = rect_named(world, &last);
+    assert!(
+        row.min.y > column.max.y,
+        "the last Missing row {row:?} must start below the column {column:?}"
+    );
+
+    move_cursor_to(&mut rig, column.center());
+    let mut notches = 0;
+    while !inside(rect_named(rig.app.world_mut(), &last), column) && notches < NOTCHES {
+        rig.app.world_mut().write_message(MouseWheel {
+            unit: MouseScrollUnit::Line,
+            x: 0.0,
+            y: -1.0,
+            window: Entity::PLACEHOLDER,
+            phase: TouchPhase::Moved,
+        });
+        settle(&mut rig.app);
+        notches += 1;
+    }
+    let world = rig.app.world_mut();
+    let row = rect_named(world, &last);
+    assert!(
+        inside(row, column),
+        "after {notches} notches the last Missing row {row:?} must lie in the column {column:?}"
     );
 }
 

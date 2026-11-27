@@ -45,10 +45,15 @@
 //! progress, closes the interface until the job ends and checks the plate
 //! healed, then selects the bow again, opens the Catalogue, filters it to
 //! Structure, picks the Light Hull Section and checks its Source, its Build
-//! card and Swap for the bow.
+//! card and Swap for the bow. Last, back in Sections, it adds [`LOST_PLATES`]
+//! plates to the ship's design that have no live section, as a ship that
+//! lost them carries (disclosed walk state), checks that the Missing table
+//! runs past the side column, and turns the wheel over the column until
+//! the last Missing row is in view.
 //! `NOVA_CAPTURE=1` shoots each view in Phosphor and Hardware:
 //! `ship-sections-*.png`, `ship-repair-zero-*.png`,
-//! `ship-repair-running-*.png` and `ship-catalogue-*.png`.
+//! `ship-repair-running-*.png`, `ship-catalogue-*.png`,
+//! `ship-scroll-overflow-*.png` and `ship-scroll-end-*.png`.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -79,6 +84,9 @@ const HELD_PART: &str = LIGHT_HULL_SECTION_ID;
 const CREDITS: u32 = 20_000;
 /// The hull plates the walk puts in the hold after the `0 / 0` check.
 const PLATES: u32 = 4;
+/// The plates the walk's last beat adds to the design as lost: more Missing
+/// rows than the side column holds at the capture size.
+const LOST_PLATES: usize = 30;
 
 /// The intro line.
 const INTRO: &str =
@@ -246,9 +254,10 @@ mod smoke {
         nova_interface::{
             pane::InterfacePaneType,
             ship::prelude::{
-                SectionCode, ShipRuntime, ShipViewType, SHIP_BUILD_CARD, SHIP_PART_FILTER_PREFIX,
-                SHIP_PART_PREFIX, SHIP_PART_PREVIEW_SCENE, SHIP_REPAIR_CARD, SHIP_REPAIR_JOBS,
-                SHIP_SECTION_HEAD, SHIP_SUMMARY, SHIP_VIEW_PREFIX,
+                design_section_code, SectionCode, ShipRuntime, ShipViewType, SHIP_BUILD_CARD,
+                SHIP_PART_FILTER_PREFIX, SHIP_PART_PREFIX, SHIP_PART_PREVIEW_SCENE,
+                SHIP_REPAIR_CARD, SHIP_REPAIR_JOBS, SHIP_SECTION_HEAD, SHIP_SIDE_COLUMN,
+                SHIP_SUMMARY, SHIP_VIEW_PREFIX,
             },
         },
     };
@@ -276,6 +285,10 @@ mod smoke {
     /// The Repair verb, and its amount row's Max.
     const REPAIR_BUTTON: &str = "ShipRepair";
     const REPAIR_MAX: &str = "ShipRepairMax";
+    /// The design section the lost plates copy, and the prefix of their ids,
+    /// which sort after every live plate's so the live codes hold.
+    const LOST_FROM: &str = "shoulder_starboard";
+    const LOST_PREFIX: &str = "wing_";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -530,6 +543,67 @@ mod smoke {
         info!("ship_page_sandbox: PASS the Build card and Swap {code}: {card:?}");
     }
 
+    /// Add [`LOST_PLATES`] copies of [`LOST_FROM`] to the player's design,
+    /// a cell apart past its starboard side, with no live section: the
+    /// Missing table lists each.
+    fn lose_the_wing(world: &mut World) {
+        let player = station_void::player_root(world).expect("ship_page_sandbox: a player");
+        let mut design = world
+            .get_mut::<ShipDesignSections>(player)
+            .expect("ship_page_sandbox: an authored ship has its design");
+        let from = design
+            .get(LOST_FROM)
+            .cloned()
+            .unwrap_or_else(|| panic!("ship_page_sandbox: the design has '{LOST_FROM}'"));
+        for index in 0..LOST_PLATES {
+            let mut plate = from.clone();
+            plate.id = format!("{LOST_PREFIX}{index:02}");
+            plate.config.base.id = plate.id.clone();
+            plate.position += Vec3::X * (index + 1) as f32;
+            design.0.push(plate);
+        }
+    }
+
+    /// The Missing row of the last lost plate.
+    fn last_lost_row(world: &World) -> String {
+        let player = player(world).expect("ship_page_sandbox: a player");
+        let design = world
+            .get::<ShipDesignSections>(player)
+            .expect("ship_page_sandbox: an authored ship has its design");
+        let id = format!("{LOST_PREFIX}{:02}", LOST_PLATES - 1);
+        let code = design_section_code(design, &id)
+            .unwrap_or_else(|| panic!("ship_page_sandbox: the design has '{id}'"));
+        format!("ShipMissing-{code}")
+    }
+
+    /// Whether the last Missing row lies in the side column, to half a pixel.
+    fn last_row_shown(world: &World) -> bool {
+        match (
+            ui_node_rect(world, &last_lost_row(world)),
+            ui_node_rect(world, SHIP_SIDE_COLUMN),
+        ) {
+            (Some(row), Some(column)) => {
+                row.min.y >= column.min.y - 0.5 && row.max.y <= column.max.y + 0.5
+            }
+            _ => false,
+        }
+    }
+
+    /// The Missing table runs past the side column: its last row starts
+    /// below the column's foot.
+    fn assert_the_overflow(world: &mut World) {
+        let name = last_lost_row(world);
+        let row = ui_node_rect(world, &name)
+            .unwrap_or_else(|| panic!("ship_page_sandbox: the Missing table has {name}"));
+        let column =
+            ui_node_rect(world, SHIP_SIDE_COLUMN).expect("ship_page_sandbox: the side column");
+        assert!(
+            row.min.y > column.max.y,
+            "ship_page_sandbox: {name} {row:?} starts below the column {column:?}"
+        );
+        info!("ship_page_sandbox: PASS {LOST_PLATES} lost plates run past the column: {name} at {row:?}, the column {column:?}");
+    }
+
     /// Settle, shoot `{stem}-phosphor.png`, then `{stem}-hardware.png` in
     /// Hardware, then go back to Phosphor.
     fn shots(
@@ -730,6 +804,66 @@ mod smoke {
             .step("ship page sandbox: check the Catalogue")
             .on_enter(assert_the_catalogue)
             .add();
-        shots(script, "ship-catalogue")
+        let script = shots(script, "ship-catalogue")
+            .click_named(
+                "ship page sandbox: back to Sections",
+                &format!("{SHIP_VIEW_PREFIX}Sections"),
+                when(|world| world.resource::<ShipRuntime>().view() == ShipViewType::Sections),
+                BEAT_SECS,
+            )
+            .step("ship page sandbox: lose the wing plates")
+            .on_enter(lose_the_wing)
+            .until(when(|world| {
+                ui_node_rect(world, &last_lost_row(world)).is_some()
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ship page sandbox: let the Missing table fill")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ship page sandbox: check the column overflows")
+            .on_enter(assert_the_overflow)
+            .add();
+        let script = shots(script, "ship-scroll-overflow")
+            // The pointer settles over the column before the first notch, as
+            // a player's does: a notch on the frame the pointer arrives finds
+            // no hover yet and zooms the view.
+            .step("ship page sandbox: point at the side column")
+            .each(|world, _, _| keep_hovering_named(SHIP_SIDE_COLUMN)(world))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ship page sandbox: scroll the column to the last Missing row")
+            .each(|world, _, frame| {
+                keep_hovering_named(SHIP_SIDE_COLUMN)(world);
+                if frame % 2 == 1 && !last_row_shown(world) {
+                    scroll_lines(-1.0)(world);
+                }
+            })
+            .until(when(last_row_shown))
+            .diagnose(|world| {
+                format!(
+                    "row {:?}, column {:?}",
+                    ui_node_rect(world, &last_lost_row(world)),
+                    ui_node_rect(world, SHIP_SIDE_COLUMN)
+                )
+            })
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ship page sandbox: settle the scroll")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ship page sandbox: check the last Missing row shows")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    last_row_shown(world),
+                    "ship_page_sandbox: the last Missing row stays in the column"
+                );
+                info!(
+                    "ship_page_sandbox: PASS the wheel brought {} into the column",
+                    last_lost_row(world)
+                );
+            })
+            .add();
+        shots(script, "ship-scroll-end")
     }
 }
