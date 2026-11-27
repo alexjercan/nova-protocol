@@ -722,13 +722,13 @@ pub fn hardware_theme() -> UiThemeConfig {
                         None,
                     ),
                 ),
-                danger_disabled(0.74, 0.63),
+                danger_disabled(0.5, 0.35),
             )),
             // Ghost stays fill-less by contract, so its press cannot be a
             // bevel: it is a dark wash under a brightening border instead.
-            // Its frame is in the legend's ink and draws at near three times
-            // the disabled frame's alpha: a faint highlight frame read as a
-            // dead verb beside Cancel and Max.
+            // Its frame is in the legend's ink, far above the disabled
+            // frame's: a faint highlight frame read as a dead verb beside
+            // Cancel and Max.
             button_ghost: Some(hardware_button(
                 state(Fill::none(), va(C::Text, 0.68), var(C::Text), None),
                 state(
@@ -957,9 +957,10 @@ fn hardware_button(normal: StatePaint, hovered: StatePaint, pressed: StatePaint)
 
 /// Disabled: no face at all - no fill, bevel or shadow - only a faint frame
 /// round a dim legend, so a dead control reads apart from every moulded live
-/// one at a glance. A sunken flat face read as one more dark button.
+/// one at a glance. A sunken flat face read as one more dark button, and a
+/// 0.42 frame round a 0.63 legend read as a live ghost.
 fn hardware_disabled() -> StatePaint {
-    state(Fill::none(), va(C::Text, 0.42), va(C::Text, 0.63), None)
+    state(Fill::none(), va(C::Text, 0.15), va(C::Text, 0.35), None)
 }
 
 fn hardware_amber() -> StatePaint {

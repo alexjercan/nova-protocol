@@ -1279,11 +1279,11 @@
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.42,
+                        alpha: 0.15,
                     ),
                     text: (
                         value: Variable(text),
-                        alpha: 0.63,
+                        alpha: 0.35,
                     ),
                     effect: None,
                 ),
@@ -1522,11 +1522,11 @@
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.42,
+                        alpha: 0.15,
                     ),
                     text: (
                         value: Variable(text),
-                        alpha: 0.63,
+                        alpha: 0.35,
                     ),
                     effect: None,
                 ),
@@ -1744,11 +1744,11 @@
                     )),
                     border: (
                         value: Variable(danger),
-                        alpha: 0.74,
+                        alpha: 0.5,
                     ),
                     text: (
                         value: Variable(text),
-                        alpha: 0.63,
+                        alpha: 0.35,
                     ),
                     effect: None,
                 ),
@@ -1895,11 +1895,11 @@
                     )),
                     border: (
                         value: Variable(text),
-                        alpha: 0.42,
+                        alpha: 0.15,
                     ),
                     text: (
                         value: Variable(text),
-                        alpha: 0.63,
+                        alpha: 0.35,
                     ),
                     effect: None,
                 ),

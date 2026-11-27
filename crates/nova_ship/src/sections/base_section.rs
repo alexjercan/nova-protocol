@@ -35,9 +35,14 @@ pub mod prelude {
         base_section, preview_section, section_body, section_colliders_overlap, BaseSectionConfig,
         DestroySound, GameSections, PlacedSectionCollider, RenderMeshTransform, SectionBuildConfig,
         SectionCollider, SectionConfig, SectionFootprint, SectionKind, SectionRenderMeshTransform,
-        SectionRenderOf, SECTION_OVERLAP_EPSILON,
+        SectionRenderOf, SECTION_DENSITY, SECTION_OVERLAP_EPSILON,
     };
 }
+
+/// The density [`base_section`] hands avian for every section. Never
+/// authorable: a section is solid ship, so its mass is the volume of its
+/// [`SectionCollider`], counted in cells.
+pub const SECTION_DENSITY: f32 = 1.0;
 
 /// Authorable physics collider for a section. Content omits it and gets the unit
 /// cube every section carried before this was configurable, so existing files
@@ -47,8 +52,9 @@ pub mod prelude {
 /// authored is what avian builds: `Cuboid.size` is the FULL side length on each
 /// axis (not half-extents), and `Capsule`/`Cylinder` extend along local Y.
 ///
-/// Physical note: a section is solid ship, so [`base_section`] hands avian a
-/// density of 1 and the volume of the shape here IS the section's mass. A
+/// Physical note: a section is solid ship, so [`base_section`] hands avian
+/// [`SECTION_DENSITY`] and the volume of the shape here IS the section's mass
+/// ([`SectionCollider::mass`]). A
 /// larger collider therefore makes a heavier section - intended, but worth
 /// knowing when tuning handling, and the reason the box is authored rather than
 /// taken from the render mesh.
@@ -98,6 +104,22 @@ impl SectionCollider {
             Self::Capsule { radius, length } => Collider::capsule(radius, length),
             Self::Cylinder { radius, height } => Collider::cylinder(radius, height),
         }
+    }
+
+    /// The mass avian gives a section with this collider: its volume at
+    /// [`SECTION_DENSITY`], in cells. Closed form, so a caller that measures
+    /// many sections builds no avian shape.
+    pub fn mass(self) -> f32 {
+        use std::f32::consts::PI;
+        let volume = match self {
+            Self::Cuboid { size } => size.x * size.y * size.z,
+            Self::Sphere { radius } => 4.0 / 3.0 * PI * radius.powi(3),
+            Self::Capsule { radius, length } => {
+                PI * radius * radius * (length + 4.0 / 3.0 * radius)
+            }
+            Self::Cylinder { radius, height } => PI * radius * radius * height,
+        };
+        volume * SECTION_DENSITY
     }
 
     /// Half-extents of the axis-aligned bounding box in collider-local space.
@@ -682,11 +704,11 @@ pub fn base_section(config: BaseSectionConfig) -> impl Bundle {
         // (`aabb_half_extents`) without decoding the avian collider.
         collider,
         SectionFootprint::from_collider(collider),
-        // Density 1, never authorable: a section is solid ship, so its mass IS
-        // the volume of the authored collider above. Exactly, not roughly - the
+        // Never authorable: a section is solid ship, so its mass IS the
+        // volume of the authored collider above. Exactly, not roughly - the
         // shape is the authored box, never the render mesh - so nothing can
         // make one part denser than another.
-        destructible_body(config.health, 1.0),
+        destructible_body(config.health, SECTION_DENSITY),
         // destructible_body is the generic Health + density + visibility bundle;
         // ExplodableEntity is what puts the section into the explode pipeline.
         ExplodableEntity,
@@ -905,6 +927,34 @@ mod tests {
             *SectionFootprint::from_collider(SectionCollider::Sphere { radius: 2.0 }),
             UVec3::ONE,
         );
+    }
+
+    /// The mass the Ship page and the thrust floor read is the mass physics
+    /// gives the section, for every shape.
+    #[test]
+    fn a_section_collider_masses_what_avian_gives_it() {
+        for collider in [
+            SectionCollider::Cuboid {
+                size: Vec3::new(3.0, 2.0, 1.0),
+            },
+            SectionCollider::Sphere { radius: 0.5 },
+            SectionCollider::Capsule {
+                radius: 0.4,
+                length: 1.5,
+            },
+            SectionCollider::Cylinder {
+                radius: 0.5,
+                height: 2.0,
+            },
+        ] {
+            let physics =
+                ColliderMassProperties::from_shape(&collider.to_collider(), SECTION_DENSITY).mass;
+            assert!(
+                (collider.mass() - physics).abs() <= physics * 1e-4,
+                "{collider:?}: {} against avian's {physics}",
+                collider.mass()
+            );
+        }
     }
 
     #[test]

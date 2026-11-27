@@ -100,8 +100,8 @@ fn a_theme_that_sets_a_size_is_refused() {
 }
 
 /// A disabled button must read as dead in every theme: both shipped themes
-/// pass the lint, and a theme whose disabled ghost wears its live face is
-/// refused by name.
+/// pass the lint, and a theme whose disabled ghost wears its live face, or a
+/// legend above half the live one's authored coverage, is refused by name.
 #[test]
 fn a_disabled_button_that_looks_live_fails_the_lint() {
     let themes = base_ui_themes();
@@ -134,6 +134,26 @@ fn a_disabled_button_that_looks_live_fails_the_lint() {
     );
     registered.push(live.clone());
     let issues = lint_theme(&live, &registered);
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert!(issues[0].message.contains("button_ghost"), "{}", issues[0]);
+
+    // 0.63 resolves near 0.36 of linear alpha, under half; the lint judges
+    // the authored 0.63, which drew a dead Max as a live one.
+    let mut bright = phosphor
+        .roles
+        .button_ghost
+        .clone()
+        .expect("phosphor paints a ghost");
+    bright.disabled.text = ThemeColor::var_alpha(UiColorType::Text, 0.63);
+    let bright = derived(
+        "t/bright_disabled",
+        UiRoles {
+            button_ghost: Some(bright),
+            ..UiRoles::default()
+        },
+    );
+    registered.push(bright.clone());
+    let issues = lint_theme(&bright, &registered);
     assert_eq!(issues.len(), 1, "{issues:?}");
     assert!(issues[0].message.contains("button_ghost"), "{}", issues[0]);
 }

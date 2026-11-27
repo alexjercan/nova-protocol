@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_input::prelude::InputBindings;
-use nova_ship::prelude::{collider_mass, DesignSection, RepairJobKey, ShipRepairJobs};
+use nova_ship::prelude::{section_mass, DesignSection, RepairJobKey, ShipRepairJobs};
 use nova_ui::{prelude::*, theme::UiColorType};
 
 use super::{
@@ -351,19 +351,31 @@ fn status_chip(view: &ShipSectionView) -> Option<(&'static str, StateChipType)> 
 /// A size in cells, `1 x 1 x 2`: whole cells as integers, a part cell to
 /// one place.
 pub(crate) fn cells_text(size: Vec3) -> String {
-    let cell = |value: f32| {
-        if (value - value.round()).abs() < 0.05 {
-            format!("{:.0}", value.round())
-        } else {
-            format!("{value:.1}")
-        }
-    };
-    format!("{} x {} x {}", cell(size.x), cell(size.y), cell(size.z))
+    format!(
+        "{} x {} x {}",
+        cell_count_text(size.x),
+        cell_count_text(size.y),
+        cell_count_text(size.z)
+    )
 }
 
-/// A section's mass as the panel shows it, before its `kg` unit.
+/// A count of cells: whole bare (`3`), else to the tenth (`4.2`).
+fn cell_count_text(value: f32) -> String {
+    if (value - value.round()).abs() < 0.05 {
+        format!("{:.0}", value.round())
+    } else {
+        format!("{value:.1}")
+    }
+}
+
+/// The unit a section's mass shows in. A section's mass is its collider's
+/// volume at `SECTION_DENSITY` (one), so the game counts it in cells: the
+/// thrust floor is `MIN_THRUST_PER_CELL`. No kilogram scale exists.
+pub(crate) const MASS_UNIT: &str = "cells";
+
+/// A section's mass as the panel shows it, before its [`MASS_UNIT`].
 pub(crate) fn mass_text(mass: f32) -> String {
-    format!("{mass:.1}")
+    cell_count_text(mass)
 }
 
 /// The plates a Repair card asks for: the draft while the hold covers at
@@ -418,7 +430,7 @@ pub(crate) fn spawn_section_head(parent: &mut ChildSpawnerCommands, view: &Secti
     }
     spawn_kv(parent, "Type", text(view.family.label(), TextRole::Value));
     spawn_kv(parent, "Size", value_unit(view.size.clone(), "cells"));
-    spawn_kv(parent, "Mass", value_unit(view.mass.clone(), "kg"));
+    spawn_kv(parent, "Mass", value_unit(view.mass.clone(), MASS_UNIT));
 }
 
 /// The head of the live section `view`.
@@ -444,7 +456,7 @@ pub(crate) fn lost_head(code: String, section: &DesignSection) -> SectionHeadVie
         integrity: None,
         family: SectionIconType::of(section.config.kind.class()),
         size: cells_text(collider.aabb_half_extents() * 2.0),
-        mass: mass_text(collider_mass(collider)),
+        mass: mass_text(section_mass(&section.config)),
     }
 }
 

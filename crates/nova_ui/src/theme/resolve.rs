@@ -883,13 +883,26 @@ pub fn lint_theme(config: &UiThemeConfig, registered: &[UiThemeConfig]) -> Vec<T
     }
 }
 
-/// The most a disabled legend's alpha may be, as a share of the idle legend's.
+/// The most a disabled legend's coverage may be, as a share of the idle
+/// legend's.
 const DISABLED_LEGEND_SHARE: f32 = 0.5;
+
+/// The authored CSS coverage of a resolved alpha: the inverse of
+/// [`css_alpha`]. The share is judged on what the author wrote and the page
+/// shows, not on the linear alpha Bevy draws with, which [`css_alpha`] pulls
+/// far below the authored value: a 0.63 legend resolves near 0.36 and read
+/// as live on the hardware look.
+fn css_coverage(alpha: f32) -> f32 {
+    if alpha <= 0.0 || alpha >= 1.0 {
+        return alpha;
+    }
+    bevy::color::Srgba::gamma_function_inverse(alpha)
+}
 
 /// Every button table whose disabled face could pass for a live one: its
 /// legend must be at most [`DISABLED_LEGEND_SHARE`] of the idle legend's
-/// alpha, and its face flat - no gradient and no cast shadow. A gated verb
-/// says nothing else, so its paint is the whole message.
+/// coverage, and its face flat - no gradient and no cast shadow. A gated
+/// verb says nothing else, so its paint is the whole message.
 fn disabled_issues(theme: &ActiveUiTheme) -> Vec<ThemeIssue> {
     [
         (ThemeButton::Default, "button"),
@@ -901,14 +914,15 @@ fn disabled_issues(theme: &ActiveUiTheme) -> Vec<ThemeIssue> {
     .filter_map(|(table, role)| {
         let normal = theme.button(table, ButtonState::Normal);
         let disabled = theme.button(table, ButtonState::Disabled);
-        let dim = disabled.text.alpha() <= normal.text.alpha() * DISABLED_LEGEND_SHARE;
+        let dim = css_coverage(disabled.text.alpha())
+            <= css_coverage(normal.text.alpha()) * DISABLED_LEGEND_SHARE;
         let flat = disabled.fill.gradient.is_none() && disabled.shadow.is_none();
         (!dim || !flat).then(|| {
             issue(
                 theme.id(),
                 format!(
-                    "role '{role}': the disabled state must read as dead - a legend alpha at \
-                     most {DISABLED_LEGEND_SHARE} of the normal legend's, no gradient and no \
+                    "role '{role}': the disabled state must read as dead - a legend coverage \
+                     at most {DISABLED_LEGEND_SHARE} of the normal legend's, no gradient and no \
                      shadow"
                 ),
             )

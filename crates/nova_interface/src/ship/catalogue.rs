@@ -40,7 +40,7 @@ use nova_ui::{
 
 use super::{
     app::{spawn_ship_view_switch, ShipCataloguePage, ShipScrollMarker},
-    panel::{cells_text, mass_text},
+    panel::{cells_text, mass_text, MASS_UNIT},
     rebuild::{ResolvedSite, StationSite},
     refit::{swap_refusal_gate, SectionSwapCommand},
     scene::{ShipCameraMarker, ShipRuntime, ShipViewType},
@@ -208,7 +208,7 @@ pub(crate) fn part_row(
         family: SectionIconType::of(offered.kind.class()),
         category: GalleryCategory::of(&offered.kind),
         size: cells_text(collider.aabb_half_extents() * 2.0),
-        mass: collider_mass(collider),
+        mass: section_mass(offered),
         armor: offered.base.health,
         sockets: offered.base.link_points.len(),
         price_cr,
@@ -555,11 +555,10 @@ fn against_view(
         Ok(_) => VerbGate::Ready,
         Err(refusal) => swap_refusal_gate(&refusal),
     };
-    let collider = section.config.base.collider.unwrap_or_default();
     Some(AgainstView {
         section: section.id.clone(),
         code,
-        mass: collider_mass(collider),
+        mass: section_mass(&section.config),
         armor: section.config.base.health,
         gate,
     })
@@ -686,7 +685,7 @@ fn spawn_part_row(
             .spawn(table_cell(&cols[2]))
             .with_child(cell_text(row.size.clone(), CellInkType::Body));
         cells.spawn(table_cell(&cols[3])).with_child((
-            value_unit_toned(mass_text(row.mass), "kg", UiColorType::TextBody),
+            value_unit_toned(mass_text(row.mass), MASS_UNIT, UiColorType::TextBody),
             CellInkType::Body,
         ));
         cells
@@ -756,7 +755,7 @@ fn spawn_part_detail(
         })
         .with_children(|facts| {
             spawn_kv(facts, "Size", value_unit(row.size.clone(), "cells"));
-            spawn_kv(facts, "Mass", value_unit(mass_text(row.mass), "kg"));
+            spawn_kv(facts, "Mass", value_unit(mass_text(row.mass), MASS_UNIT));
             spawn_kv(
                 facts,
                 "Armor",
@@ -858,8 +857,8 @@ fn spawn_against(panel: &mut ChildSpawnerCommands, against: &AgainstView, row: &
             for (label, this, that) in [
                 (
                     "Mass",
-                    (mass_text(against.mass), "kg"),
-                    (mass_text(row.mass), "kg"),
+                    (mass_text(against.mass), MASS_UNIT),
+                    (mass_text(row.mass), MASS_UNIT),
                 ),
                 (
                     "Armor",

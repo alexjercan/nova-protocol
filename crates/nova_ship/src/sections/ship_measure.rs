@@ -9,12 +9,12 @@
 //! binds an authored hull (`ship_build_fault`) and the generator only: a
 //! refit keeps one working computer, not the count.
 
-use crate::sections::base_section::prelude::{SectionCollider, SectionConfig, SectionKind};
+use crate::sections::base_section::prelude::{SectionConfig, SectionKind};
 
 /// The measure, its floors and the shortfall a ship can show.
 pub mod prelude {
     pub use super::{
-        collider_mass, section_mass, ShipMeasure, ShipMeasureShortfallType, CELLS_PER_CONTROLLER,
+        section_mass, ShipMeasure, ShipMeasureShortfallType, CELLS_PER_CONTROLLER,
         MIN_THRUST_PER_CELL,
     };
 }
@@ -25,24 +25,12 @@ pub const MIN_THRUST_PER_CELL: f32 = 0.06;
 /// The most cells of mass one flight computer turns.
 pub const CELLS_PER_CONTROLLER: f32 = 50.0;
 
-/// A section's mass: its collider's volume, at the density 1 every section
-/// spawns with.
+/// A section's mass: [`SectionCollider::mass`] of its collider, the mass
+/// avian gives it.
+///
+/// [`SectionCollider::mass`]: crate::prelude::SectionCollider::mass
 pub fn section_mass(config: &SectionConfig) -> f32 {
-    collider_mass(config.base.collider.unwrap_or_default())
-}
-
-/// The mass of a section with `collider`: its volume, at the density 1 every
-/// section spawns with. A live section reads it from its own collider.
-pub fn collider_mass(collider: SectionCollider) -> f32 {
-    use std::f32::consts::PI;
-    match collider {
-        SectionCollider::Cuboid { size } => size.x * size.y * size.z,
-        SectionCollider::Sphere { radius } => 4.0 / 3.0 * PI * radius.powi(3),
-        SectionCollider::Capsule { radius, length } => {
-            PI * radius * radius * (length + 4.0 / 3.0 * radius)
-        }
-        SectionCollider::Cylinder { radius, height } => PI * radius * radius * height,
-    }
+    config.base.collider.unwrap_or_default().mass()
 }
 
 /// What a ship's sections add up to.
