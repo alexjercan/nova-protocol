@@ -510,14 +510,14 @@ fn delete_asks_first_then_removes_the_world_and_its_row() {
     );
 }
 
-/// A world's row draws its start role's icon and reads its play time, how
-/// long ago it was saved and how many objectives it holds open; its details
+/// A world's row draws its start role's icon and reads its play time and how
+/// long ago it was saved; its details
 /// draw the save's chart, name the hull in a FLEET block that lists only the
 /// fleet counts the save holds, and list the open objectives, the goal by
 /// its next unmet count only. A role a mod reload dropped keeps the icon slot empty and the
 /// row names the role by id.
 #[test]
-fn a_load_row_reads_play_time_save_age_and_open_count_and_its_details_the_fleet_and_objectives() {
+fn a_load_row_reads_play_time_and_save_age_and_its_details_the_fleet_and_objectives() {
     let mut app = menu();
     let root = tempfile::tempdir().expect("a scratch worlds root");
     app.insert_resource(WorldsRoot(Some(root.path().to_path_buf())));
@@ -528,7 +528,6 @@ fn a_load_row_reads_play_time_save_age_and_open_count_and_its_details_the_fleet_
 
     assert_eq!(text_of(&mut app, "Load World Row Play Time"), "0:01:30");
     assert_eq!(text_of(&mut app, "Load World Row Saved"), "just now");
-    assert_eq!(text_of(&mut app, "Load World Row Open"), "1 open");
     let role_icon = app
         .world()
         .resource::<GameStartRoles>()

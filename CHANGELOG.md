@@ -141,6 +141,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - One spacing scale of 4, 8, 12, 16 and 20 px runs through menus, Tab panes, HUD and editor: buttons 8 px apart, groups 12 px, windows pad 20 px, HUD blocks sit 16 px from the screen edge.
 - A menu window (Settings, Lessons, Load, Scenarios, Mods, New Game) hides the menu card and the corner cards, so no window lies half over them. Subtitles that only explained a screen are gone.
 - Menus drop their hint, empty-list and reason lines. A world that cannot load wears a tag such as `CATALOG` and the full reason goes to the log. Load is greyed until a world is saved.
+- Load list rows drop the open objectives count: a row shows the world, play time and save age. `CHECKING` and `INVALID` sit under the world name.
 - Controls: a refused key plays a deny buzz and turns its holder's chip red, and that group's tab when it is another. A failed UI theme is a greyed red choice. Reset Defaults greys until a row moves.
 - Reset Defaults, mod Uninstall and Load's Delete arm a Cancel in place beside a red Confirm and no sentence; Reset's reads `Reset 3`. Hardware danger buttons are red at rest.
 - New Game: the seed field takes digits only, and a seed with no start outlines it red and greys Next. Mods: an unreachable portal reads `OFFLINE`, and Install and Update grey.

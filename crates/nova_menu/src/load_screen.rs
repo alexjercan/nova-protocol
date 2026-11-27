@@ -1,10 +1,10 @@
 //! The Load picker: a two-pane overlay in the Mods style listing every
 //! world folder under [`WorldsRoot`], that resumes the selected one through
 //! the New Game handoff. A row reads the world's name over its start role,
-//! its play time, how long ago it was saved and how many objectives stand
-//! open; the details draw the save's chart, the fleet it holds and its open
-//! objectives. The menu's Continue button opens the newest save the same
-//! way the Load button does ([`open_world_task`]).
+//! its play time and how long ago it was saved; the details draw the save's
+//! chart, the fleet it holds and its open objectives. The menu's Continue
+//! button opens the newest save the same way the Load button does
+//! ([`open_world_task`]).
 //!
 //! The list reads only each world's header. Each world whose header reads is
 //! then checked whole off the main thread with [`check_world`]: its state
@@ -42,7 +42,7 @@ use nova_ui::{
     theme::UiColorType,
     widget::{
         button, button_stack, divider, group_stack, list_row,
-        metrics::{CONTROL_H, GAP_L, GAP_S},
+        metrics::{CONTROL_H, GAP, GAP_L, GAP_S, PAD_X},
         tag, ButtonCueType, ButtonSpec, ButtonVariant, Selected, ThemedBorder, ThemedRadius,
         ThemedText, UiText,
     },
@@ -58,7 +58,7 @@ use crate::{
     scenarios::NewGameScenario,
     widgets::{
         button_variant, close_screen, danger_button, detail_row, fitted_action_row,
-        fitted_button_slot, row_group, LABEL_LINE_GAP, LIST_ROW_INSET_X, MAIN_SLOT_W, SIDE_SLOT_W,
+        fitted_button_slot, row_group, LABEL_LINE_GAP, MAIN_SLOT_W, SIDE_SLOT_W,
     },
     world_setup::{new_game_button, WorldsRoot, ROLE_ICON_PX},
 };
@@ -828,24 +828,30 @@ pub(crate) fn saved_ago_text(now_unix: u64, saved_at_unix: u64) -> String {
     }
 }
 
-/// The column heads over the world rows: the name, the play time, the save
-/// age and the open objectives.
+/// The column heads over the world rows: the name, the play time and the save
+/// age. The head repeats a [`list_row`]'s side inset (its border and
+/// [`PAD_X`]), its [`GAP`] between cells and the icon slot, so each head
+/// stands over its cells.
 fn spawn_load_head(list: &mut ChildSpawnerCommands) {
     list.spawn((
         Name::new("Load World List Head"),
         Node {
             flex_direction: FlexDirection::Row,
             align_items: AlignItems::Center,
-            column_gap: px(GAP_L),
-            padding: UiRect::axes(px(LIST_ROW_INSET_X), px(GAP_S)),
+            column_gap: px(GAP),
+            padding: UiRect::axes(px(theme::BORDER_W + PAD_X), px(GAP_S)),
             ..default()
         },
     ))
     .with_children(|head| {
+        head.spawn(Node {
+            width: px(ROLE_ICON_PX),
+            flex_shrink: 0.0,
+            ..default()
+        });
         head.spawn(head_cell("World", None));
         head.spawn(head_cell("Play time", Some(ROW_TIME_W)));
         head.spawn(head_cell("Saved", Some(ROW_TIME_W)));
-        head.spawn(head_cell("Open", Some(ROW_BADGE_SLOT_W)));
     });
 }
 
@@ -893,29 +899,18 @@ fn row_cell(name: &'static str, text: String, width: f32, color: UiColorType) ->
     )
 }
 
-/// How many objectives a save holds open, as its row says it.
-fn open_count_text(header: &WorldSaveHeader) -> String {
-    match header.objectives.len() {
-        0 => "none open".to_string(),
-        n => format!("{n} open"),
-    }
-}
-
 /// Every world row's height. Fixed, so a row never grows with its state:
-/// the name sits over one status line, and the state reads as a badge in a
-/// fixed trailing slot.
+/// the name sits over one status line, and the state reads as a badge on
+/// that line.
 const ROW_H: f32 = 58.0;
 
-/// The trailing badge slot width, sized for the longest badge (`CHECKING`).
-const ROW_BADGE_SLOT_W: f32 = 84.0;
-
 /// Spawn one clickable world row at [`ROW_H`]: the start role's icon, then
-/// the world's name (or slug,
-/// when the header did not read) over the start role's name when the header
-/// read - a refused row has no second line, its badge says it - then, when
-/// the header read, its play time, how long ago it was saved and how many
-/// objectives it holds open, and a trailing badge: `CHECKING` while the
-/// state check runs, `INVALID` when it refused.
+/// the world's name (or slug, when the header did not read) over a status
+/// line, then, when the header read, its play time and how long ago it was
+/// saved. The status line holds the start role's name when the header read,
+/// then a badge: `CHECKING` while the state check runs, `INVALID` when it
+/// refused. The badge sits under the name so the time columns stay under
+/// their heads.
 fn spawn_load_row(
     list: &mut ChildSpawnerCommands,
     listing: &WorldListing,
@@ -1004,9 +999,42 @@ fn spawn_load_row(
                 TextColor(Color::NONE),
                 ThemedText::new(UiColorType::TextBody),
             ));
-            if let Some(status) = status {
-                info.spawn(row_line("Load World Row Status", status));
-            }
+            let badge = if checking {
+                Some((
+                    "Load World Row Checking",
+                    "Checking",
+                    UiColorType::TextSecondary,
+                ))
+            } else if listing.header.is_err() {
+                Some(("Load World Row Invalid", "Invalid", UiColorType::Accent))
+            } else {
+                None
+            };
+            info.spawn((
+                Name::new("Load World Row Status Line"),
+                Node {
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: px(GAP),
+                    ..default()
+                },
+            ))
+            .with_children(|line| {
+                if let Some(status) = status {
+                    line.spawn((
+                        row_line("Load World Row Status", status),
+                        // A shrinking text in a row lays out at zero width;
+                        // the info column clips a long role name instead.
+                        Node {
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                    ));
+                }
+                if let Some((name, word, tone)) = badge {
+                    line.spawn((Name::new(name), tag(word, tone)));
+                }
+            });
         });
         if let Ok(header) = &listing.header {
             row.spawn(row_cell(
@@ -1022,40 +1050,6 @@ fn spawn_load_row(
                 UiColorType::TextBody,
             ));
         }
-        row.spawn((
-            Name::new("Load World Row Badge Slot"),
-            Node {
-                width: px(ROW_BADGE_SLOT_W),
-                flex_shrink: 0.0,
-                justify_content: JustifyContent::FlexEnd,
-                ..default()
-            },
-        ))
-        .with_children(|slot| {
-            if checking {
-                slot.spawn((
-                    Name::new("Load World Row Checking"),
-                    tag("Checking", UiColorType::TextSecondary),
-                ));
-            } else {
-                match &listing.header {
-                    Ok(header) => {
-                        slot.spawn(row_cell(
-                            "Load World Row Open",
-                            open_count_text(header),
-                            ROW_BADGE_SLOT_W,
-                            UiColorType::TextBody,
-                        ));
-                    }
-                    Err(_) => {
-                        slot.spawn((
-                            Name::new("Load World Row Invalid"),
-                            tag("Invalid", UiColorType::Accent),
-                        ));
-                    }
-                }
-            }
-        });
     });
 }
 

@@ -100,14 +100,6 @@ fn save_view(save: &SaveCard) -> ChartView {
     seeded_view(save.seed, 0, save.explored, 2, "YOU")
 }
 
-/// The row's objectives cell: how many are still open.
-fn open_summary(save: &SaveCard) -> String {
-    match save.open_count() {
-        0 => "none open".to_string(),
-        n => format!("{n} open"),
-    }
-}
-
 pub fn load_page(
     body: &mut ChildSpawnerCommands,
     icons: &GalleryIcons,
@@ -145,7 +137,6 @@ pub fn load_page(
                         (0.0, "World"),
                         (90.0, "Play time"),
                         (90.0, "Saved"),
-                        (0.0, "Open"),
                     ],
                 );
                 for (i, save) in SAVES.iter().enumerate() {
@@ -173,7 +164,6 @@ pub fn load_page(
                             UiColorType::TextBody,
                             false,
                         ));
-                        r.spawn(grow_cell(&open_summary(save), 12.0, UiColorType::TextMuted));
                     });
                 }
             });

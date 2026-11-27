@@ -122,14 +122,6 @@ const CONTINUE_BUTTON: &str = "Continue Button";
 #[cfg(feature = "debug")]
 const LOAD_PREVIEW: &str = "Load World Details Preview";
 
-/// A Load row's open objectives count.
-#[cfg(feature = "debug")]
-const LOAD_ROW_OPEN: &str = "Load World Row Open";
-
-/// A Load row's play time, the column the open count must read like.
-#[cfg(feature = "debug")]
-const LOAD_ROW_PLAY_TIME: &str = "Load World Row Play Time";
-
 /// The Load details' FLEET line naming the hull flown.
 #[cfg(feature = "debug")]
 const LOAD_FLEET_SHIP: &str = "Load World Details Fleet Ship";
@@ -457,21 +449,14 @@ fn menu_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStat
             ui_node_present(LOAD_PREVIEW),
             BEAT_DEADLINE_SECS,
         )
-        .step("the Load row and details show the open objectives and the fleet")
+        .step("the Load details show the open objectives and the fleet")
         .on_enter(|world: &mut World| {
-            for name in [LOAD_ROW_OPEN, LOAD_FLEET_SHIP, LOAD_OBJECTIVE] {
+            for name in [LOAD_FLEET_SHIP, LOAD_OBJECTIVE] {
                 assert!(
                     named_node(world, name),
                     "screenshot_menu: the Load details lack '{name}'"
                 );
             }
-            let objectives = named_nodes(world, LOAD_OBJECTIVE);
-            let open = node_text(world, LOAD_ROW_OPEN);
-            assert_eq!(
-                open,
-                format!("{objectives} open"),
-                "screenshot_menu: the Load row's open count does not match the {objectives} open objectives in its details"
-            );
         })
         .add()
         .step("settle the Load screen")
@@ -488,18 +473,6 @@ fn menu_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStat
                     "screenshot_menu: the Load preview does not show '{label}', it shows {labels:?}"
                 );
             }
-        })
-        .add()
-        .step("the Load row's open count reads in the other columns' ink")
-        .on_enter(|world: &mut World| {
-            // The selected row's fill is the label ink, so an open count in
-            // label colour drew but did not read.
-            let open = node_text_color(world, LOAD_ROW_OPEN);
-            let play_time = node_text_color(world, LOAD_ROW_PLAY_TIME);
-            assert_eq!(
-                open, play_time,
-                "screenshot_menu: the Load row's open count is not in the play time's colour"
-            );
         })
         .add()
         .step("capture the Load screen")
@@ -990,16 +963,6 @@ fn named_node(world: &mut World, name: &str) -> bool {
     query.iter(world).any(|node| node.as_str() == name)
 }
 
-/// How many nodes are called `name`.
-#[cfg(feature = "debug")]
-fn named_nodes(world: &mut World, name: &str) -> usize {
-    let mut query = world.query::<&Name>();
-    query
-        .iter(world)
-        .filter(|node| node.as_str() == name)
-        .count()
-}
-
 /// The text of every chart preview label shown, sorted.
 #[cfg(feature = "debug")]
 fn shown_chart_labels(world: &mut World) -> Vec<String> {
@@ -1012,28 +975,6 @@ fn shown_chart_labels(world: &mut World) -> Vec<String> {
         .collect();
     labels.sort();
     labels
-}
-
-/// The text of the one node called `name`.
-#[cfg(feature = "debug")]
-fn node_text(world: &mut World, name: &str) -> String {
-    let mut query = world.query::<(&Name, &Text)>();
-    query
-        .iter(world)
-        .find(|(node, _)| node.as_str() == name)
-        .map(|(_, text)| text.0.clone())
-        .unwrap_or_else(|| panic!("screenshot_menu: no text node '{name}'"))
-}
-
-/// The resolved text colour of the one node called `name`.
-#[cfg(feature = "debug")]
-fn node_text_color(world: &mut World, name: &str) -> Color {
-    let mut query = world.query::<(&Name, &TextColor)>();
-    query
-        .iter(world)
-        .find(|(node, _)| node.as_str() == name)
-        .map(|(_, color)| color.0)
-        .unwrap_or_else(|| panic!("screenshot_menu: no text node '{name}'"))
 }
 
 /// Advance once the seed field reads `seed`.

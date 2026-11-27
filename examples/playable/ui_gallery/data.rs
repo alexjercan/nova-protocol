@@ -153,13 +153,6 @@ pub struct SaveCard {
     pub explored: u32,
 }
 
-impl SaveCard {
-    /// How many objectives are still open.
-    pub fn open_count(&self) -> usize {
-        self.objectives.iter().filter(|o| o.open()).count()
-    }
-}
-
 pub const RUNNING_VERSION: &str = "v0.14.0";
 
 pub const SAVES: [SaveCard; 4] = [
