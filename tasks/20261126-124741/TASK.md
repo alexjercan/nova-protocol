@@ -106,7 +106,9 @@ version 28).
 ## Owner feedback (2026-11-27, after slices 5-8)
 - Map: no "Pay fine" and no diplomacy verbs on the Map: "you shouldn't be
   able to do "diplomacy" related things from the map". The word "fine" is
-  not good either. Fines need a new home and a better name (open).
+  not good either. Owner, same day: the verb is "Ceasefire" ("Make
+  peace" also works); it moves to a new Factions tab, designed first on
+  the design page before any build. The Map keeps Standing as read-only.
 - Sectors view shows only stations and jobs; wrecks go. Jobs stack: one
   mark per sector that has one or more jobs; a click on it shows the
   jobs' details.
