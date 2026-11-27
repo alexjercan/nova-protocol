@@ -20,9 +20,9 @@
 //!
 //! The walk opens the interface with the real key and the Ship tab with a
 //! click, then the loop records, one beat after another: the Ship pane; a
-//! click on the footer's Catalogue button; the Weapons chip; the kinetic
-//! PDC's tile and its focus card; Place, which empties the gallery into the
-//! hand and shows the panel's Placing block; the pointer over the free
+//! click on the view switch's Catalogue; the Weapons filter; the kinetic
+//! PDC's row and its detail; Place, which puts the part in hand, returns to
+//! the Sections view and shows the panel's Placing block; the pointer over the free
 //! dorsal sockets in turn until the ghost stands valid at one; the real
 //! `ship_part_roll` key (R), the Placing block's roll stepping to 90 deg;
 //! the click that fits the part; and, with the pointer moved off the view
@@ -57,7 +57,7 @@ use nova_protocol::{
         pane::InterfacePaneType,
         ship::prelude::{
             ship_ghost_aim, ship_placement, ship_view_window_px, SectionCode, ShipRuntime,
-            SHIP_HELD_PANEL,
+            ShipViewType, SHIP_HELD_PANEL,
         },
     },
     prelude::*,
@@ -241,9 +241,9 @@ fn pdc(world: &World) -> &SectionConfig {
         .expect("refit catalogue: the catalogue lists the kinetic PDC")
 }
 
-/// The kinetic PDC's tile in the catalogue gallery.
+/// The kinetic PDC's row in the Catalogue view's parts table.
 fn pdc_tile(world: &World) -> String {
-    format!("Gallery Tile {}", pdc(world).base.name)
+    format!("ShipPart-{}", pdc(world).base.id)
 }
 
 /// The live section `id` of `root`.
@@ -474,7 +474,7 @@ fn list_the_dorsal_sockets(world: &mut World) {
 fn pdc_in_hand() -> Arc<Predicate> {
     when(|world| {
         world.resource::<HeldPart>().id() == Some(PDC_KINETIC_TURRET_SECTION_ID)
-            && !world.resource::<GalleryState>().open
+            && world.resource::<ShipRuntime>().view() == ShipViewType::Sections
     })
 }
 
@@ -785,7 +785,7 @@ fn script() -> AutopilotPlugin<GameStates> {
             "InterfaceTabShip",
             and(
                 the_interface_shows(InterfacePaneType::Ship),
-                ui_node_present("ShipCatalogue"),
+                ui_node_present("ShipView-Catalogue"),
             ),
             BEAT_SECS,
         )
@@ -803,49 +803,45 @@ fn script() -> AutopilotPlugin<GameStates> {
         .add()
         .click_named(
             "refit catalogue: open the Catalogue",
-            "ShipCatalogue",
-            ui_node_present("Gallery Grid"),
+            "ShipView-Catalogue",
+            ui_node_present("ShipPartFilter-All"),
             BEAT_SECS,
         )
         .step("refit catalogue: hold the catalogue")
         .until(frames(HOLD_FRAMES))
         .add()
-        .step("refit catalogue: press the Weapons chip")
-        .on_enter(click_named(format!(
-            "Gallery Category {}",
-            GalleryCategory::Weapons.label()
-        )))
-        .until(pointer_pressed())
-        .deadline(BEAT_SECS)
-        .add()
-        .step("refit catalogue: let the Weapons chip up")
-        .on_enter(release_mouse(MouseButton::Left))
-        .until(when(|world| {
-            world.resource::<GalleryState>().category == GalleryCategory::Weapons
-        }))
-        .deadline(BEAT_SECS)
-        .add()
-        .step("refit catalogue: hold the Weapons grid")
+        .click_named(
+            "refit catalogue: the Weapons filter",
+            &format!("ShipPartFilter-{}", GalleryCategory::Weapons.label()),
+            when(|world| {
+                world.resource::<ShipRuntime>().catalogue_filter() == GalleryCategory::Weapons
+            }),
+            BEAT_SECS,
+        )
+        .step("refit catalogue: hold the Weapons table")
         .until(frames(HOLD_FRAMES))
         .add()
-        .step("refit catalogue: press the kinetic PDC's tile")
+        .step("refit catalogue: press the kinetic PDC's row")
         .on_enter(|world: &mut World| click_named(pdc_tile(world))(world))
         .until(pointer_pressed())
         .deadline(BEAT_SECS)
         .add()
-        .step("refit catalogue: let the kinetic PDC's tile up")
+        .step("refit catalogue: let the kinetic PDC's row up")
         .on_enter(release_mouse(MouseButton::Left))
-        .until(ui_node_present("Gallery Place Button"))
+        .until(when(|world| {
+            world.resource::<ShipRuntime>().catalogue_picked()
+                == Some(PDC_KINETIC_TURRET_SECTION_ID)
+        }))
         .deadline(BEAT_SECS)
         .add()
-        .step("refit catalogue: hold the focus card")
+        .step("refit catalogue: hold the part detail")
         .until(frames(HOLD_FRAMES))
         .add()
         // A part the station cannot build or the holds cannot pay for keeps
-        // the hand empty, so this beat stalls on a muted tile and names it.
+        // the hand empty, so this beat stalls on a disabled Place and names it.
         .click_named(
             "refit catalogue: take the kinetic PDC in hand",
-            "Gallery Place Button",
+            "ShipPlace",
             and(pdc_in_hand(), ui_node_present(SHIP_HELD_PANEL)),
             BEAT_SECS,
         )

@@ -4,9 +4,7 @@
 //! button opens the
 //! Craft view over it (`crate::craft`).
 //!
-//! TAB opens it from flight (`Unpaused -> Interface`) and closes it again;
-//! in the Ship pane at a refit dock TAB is the catalogue's key instead
-//! ([`InterfaceToggleType`]) and Esc closes the interface.
+//! TAB opens it from flight (`Unpaused -> Interface`) and closes it again.
 //! Keyboard M and gamepad Y step Map -> Ship -> Inventory -> Jobs ->
 //! Ships -> Stations -> Production -> Map, and the buttons in the card's title
 //! row pick a pane. The first open shows Map; after that TAB reopens the
@@ -33,7 +31,7 @@ use nova_gameplay::{
 use nova_input::prelude::{
     ActionContext, ActiveContexts, InputBindings, InputDeviceType, InputSources,
 };
-use nova_ship::prelude::{DockedShip, DockingConnection, GalleryState, HeldPart};
+use nova_ship::prelude::{DockedShip, DockingConnection, HeldPart};
 use nova_sound::prelude::{PlaySound, SoundBank, SoundCategoryType, UiSfx};
 use nova_ui::{
     prelude::*,
@@ -41,7 +39,7 @@ use nova_ui::{
 };
 
 use crate::{
-    icons::{icon_node, InterfaceIcons, SectionIconType},
+    icons::{icon_node, InterfaceIcons},
     inventory::{category_color, inventory_body},
     jobs::jobs_body,
     map::{
@@ -49,12 +47,7 @@ use crate::{
         MapViewportMarker,
     },
     production::production_body,
-    ship::{
-        on_ship_catalogue_button, on_ship_fit_button, on_ship_reset_button, on_ship_viewport_click,
-        on_ship_viewport_enter, on_ship_viewport_leave, on_ship_viewport_move, spawn_ship_panel,
-        spawn_ship_rebind_click_guard, spawn_ship_rebind_prompt, toggle_ship_catalogue,
-        ShipCatalogueButton, ShipRuntime, ShipSplitMarker, ShipViewportMarker,
-    },
+    ship::{ship_body, spawn_ship_rebind_click_guard, ShipRuntime},
     ships::ships_body,
     stations::stations_body,
     terminal::NovaOsCloseTransition,
@@ -131,33 +124,8 @@ impl InterfacePaneType {
 #[derive(Component)]
 pub(crate) struct InterfaceRootMarker;
 
-/// What `interface_toggle` (TAB) acts on in the current state.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum InterfaceToggleType {
-    /// Open the interface from flight, or close it.
-    Interface,
-    /// Open or close the Ship pane's catalogue: the interface is up on the
-    /// Ship pane, docked at a station that refits, where the footer shows the
-    /// Catalogue button (`ShipRuntime::refits`).
-    Catalogue,
-}
-
-impl InterfaceToggleType {
-    /// The one rule for what TAB does, read by the toggle and by the top bar's
-    /// Close chip, which names the key that closes the interface.
-    pub(crate) fn of(current: PauseStates, ship: Option<&ShipRuntime>) -> Self {
-        if current == PauseStates::Interface && ship.is_some_and(|ship| ship.refits) {
-            Self::Catalogue
-        } else {
-            Self::Interface
-        }
-    }
-}
-
-/// `interface_toggle` opens the interface from flight and closes it again,
-/// except in the Ship pane at a refit dock, where it opens and closes the
-/// catalogue (see [`InterfaceToggleType`]) and leaves the interface open.
-/// This is the only reader of the key, so one press does one of the two.
+/// `interface_toggle` opens the interface from flight and closes it again.
+/// This is the only reader of the key.
 ///
 /// Opening needs a ship: `Playing` also covers the editor's build mode, and an
 /// interface over a scene with no ship would have nothing to show. Closing is
@@ -165,11 +133,8 @@ impl InterfaceToggleType {
 /// refuses the toggle rather than lose the capture. Under the command modal the
 /// desk key is the prompt's completion, so `Commands` is left alone.
 ///
-/// The keyboard mode gates it here rather than in a run condition, because the
-/// two targets answer under different modes: the interface only under
-/// [`InputMode::Normal`] (TAB typed into a focused field is a character, not a
-/// close), the catalogue also under the [`InputMode::Browse`] it claims while
-/// open, so TAB closes what TAB opened.
+/// It answers only under [`InputMode::Normal`]: TAB typed into a focused
+/// field is a character, not a close.
 pub(crate) fn toggle_interface(
     sources: InputSources,
     bindings: Res<InputBindings>,
@@ -178,8 +143,6 @@ pub(crate) fn toggle_interface(
     current: Res<State<PauseStates>>,
     mut next: ResMut<NextState<PauseStates>>,
     ship: Option<Res<ShipRuntime>>,
-    gallery: Option<ResMut<GalleryState>>,
-    held: Option<ResMut<HeldPart>>,
 ) {
     let Some(action) = bindings.get("interface_toggle") else {
         return;
@@ -187,29 +150,15 @@ pub(crate) fn toggle_interface(
     if !sources.just_pressed(action) {
         return;
     }
-    let mode = mode.as_deref().copied().unwrap_or_default();
-    match InterfaceToggleType::of(*current.get(), ship.as_deref()) {
-        InterfaceToggleType::Catalogue => {
-            if mode > InputMode::Browse || ship.is_some_and(|ship| ship.rebind_armed()) {
-                return;
-            }
-            let (Some(mut gallery), Some(mut held)) = (gallery, held) else {
-                panic!("the Ship pane's catalogue runs without the parts gallery's resources");
-            };
-            toggle_ship_catalogue(&mut gallery, &mut held);
-        }
-        InterfaceToggleType::Interface => {
-            if mode != InputMode::Normal {
-                return;
-            }
-            toggle_interface_state(
-                *current.get(),
-                !player.is_empty(),
-                ship.is_some_and(|ship| ship.rebind_armed()),
-                &mut next,
-            );
-        }
+    if mode.as_deref().copied().unwrap_or_default() != InputMode::Normal {
+        return;
     }
+    toggle_interface_state(
+        *current.get(),
+        !player.is_empty(),
+        ship.is_some_and(|ship| ship.rebind_armed()),
+        &mut next,
+    );
 }
 
 /// The one open-or-close step the toggle key and the card's Close button
@@ -489,12 +438,9 @@ fn on_interface_close_click(
 }
 
 /// Write the live key names into the chips that name the interface's own
-/// keys: the Close chip, the Next chip `interface_next_tab` and the Ship
-/// pane's Catalogue chip `interface_toggle`, for the device the player
-/// pressed last. The Close chip names the key that closes the interface now:
-/// `interface_toggle`, or Esc where TAB is the catalogue's
-/// ([`InterfaceToggleType`]). Repaints when the bindings, the device or that
-/// rule change and on a new chip.
+/// keys: the Close chip `interface_toggle` and the Next chip
+/// `interface_next_tab`, for the device the player pressed last. Repaints
+/// when the bindings or the device change and on a new chip.
 ///
 /// # Panics
 ///
@@ -502,52 +448,29 @@ fn on_interface_close_click(
 pub(crate) fn refresh_card_head_keys(
     bindings: Res<InputBindings>,
     device: Res<InputDeviceType>,
-    current: Res<State<PauseStates>>,
-    ship: Option<Res<ShipRuntime>>,
-    q_new: Query<
-        (),
-        Or<(
-            Added<InterfaceCloseButton>,
-            Added<InterfaceNextKey>,
-            Added<ShipCatalogueButton>,
-        )>,
-    >,
+    q_new: Query<(), Or<(Added<InterfaceCloseButton>, Added<InterfaceNextKey>)>>,
     q_close: Query<Entity, With<InterfaceCloseButton>>,
     q_next: Query<Entity, With<InterfaceNextKey>>,
-    q_catalogue: Query<Entity, With<ShipCatalogueButton>>,
     q_children: Query<&Children>,
     mut q_label: Query<&mut Text, With<KeyChipLabel>>,
-    mut painted: Local<Option<InterfaceToggleType>>,
 ) {
-    let target = InterfaceToggleType::of(*current.get(), ship.as_deref());
-    if !bindings.is_changed()
-        && !device.is_changed()
-        && q_new.is_empty()
-        && *painted == Some(target)
-    {
+    if !bindings.is_changed() && !device.is_changed() && q_new.is_empty() {
         return;
     }
-    *painted = Some(target);
     let shown = |action: &str| {
         bindings
             .get(action)
             .unwrap_or_else(|| panic!("the card head names `{action}`, which is not registered"))
             .hint_display(*device)
     };
-    // Esc stays off the registry (see `close_surface_from_menu_keys`).
-    let close = match target {
-        InterfaceToggleType::Interface => shown("interface_toggle"),
-        InterfaceToggleType::Catalogue => "Esc".to_string(),
-    };
     for (chips, key) in [
-        (q_close.iter().collect::<Vec<_>>(), close),
+        (
+            q_close.iter().collect::<Vec<_>>(),
+            shown("interface_toggle"),
+        ),
         (
             q_next.iter().collect::<Vec<_>>(),
             shown("interface_next_tab"),
-        ),
-        (
-            q_catalogue.iter().collect::<Vec<_>>(),
-            shown("interface_toggle"),
         ),
     ] {
         for chip in chips {
@@ -1185,7 +1108,7 @@ pub(crate) fn gated_verb<'a>(
 
 /// A pane's 3D view: the node its scene image fills and its blips ride on.
 /// It takes what the side panel leaves of the row.
-fn viewport_node() -> Node {
+pub(crate) fn viewport_node() -> Node {
     Node {
         flex_grow: 1.0,
         flex_basis: px(0),
@@ -1208,37 +1131,7 @@ pub(crate) fn view_split() -> Node {
     }
 }
 
-/// Height of the Map and Ship footer, in logical px. Fixed, so a legend or a
-/// hint that wraps cannot push the view up.
-const PANE_FOOTER_PX: f32 = 96.0;
-
-/// UI width ([`ui_width`]), in logical px, from which the Map and Ship footer lays out
-/// on one row: the legend, the hints at half the width and the buttons. Under
-/// it the hints take a second row, because at 640 px the legend and the
-/// buttons leave them 79 px.
-const PANE_FOOTER_SPLIT_PX: f32 = 800.0;
-
-/// Height of the footer under [`PANE_FOOTER_SPLIT_PX`], in logical px: the
-/// three legend rows beside the buttons, then up to three lines of hints.
-/// Fixed per window width, so a hint set cannot push the view up.
-const PANE_FOOTER_NARROW_PX: f32 = 144.0;
-
-/// Which footer zone a node is, so [`fit_pane_footer`] can place it on the
-/// footer grid for the window width.
-#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PaneFooterZoneType {
-    Legend,
-    Hints,
-    Controls,
-}
-
-/// The footer under the Map and Ship panes: the legend, the key hints and the
-/// view controls, on one row or with the hints on a second row by the window
-/// width ([`fit_pane_footer`]).
-#[derive(Component)]
-pub(crate) struct InterfacePaneFooter;
-
-/// One footer hint of a key a pane answers to, read from the live
+/// One view hint of a key a pane answers to, read from the live
 /// [`InputBindings`] by [`refresh_pane_input_hints`]: a verb and the actions
 /// whose keyboard binds it names. One node per hint, so a wrapping row breaks
 /// between hints and never between a key and its verb.
@@ -1252,8 +1145,8 @@ pub(crate) struct PaneInputHint {
     when: HintWhenType,
 }
 
-/// When a footer hint shows: only while its key or gesture does something,
-/// so the footer is one short line of what applies now.
+/// When a view hint shows: only while its key or gesture does something,
+/// so the hint row is one short line of what applies now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum HintWhenType {
     /// Shown always.
@@ -1277,14 +1170,14 @@ pub(crate) enum HintWhenType {
     MapChart,
 }
 
-/// A pointer gesture in a footer: the raw left click, right drag and wheel
-/// both viewers read outside [`InputBindings`], with when it shows.
+/// A pointer gesture in a view hint row: the raw click, drag or wheel a
+/// viewer reads outside [`InputBindings`], with when it shows.
 #[derive(Component)]
 pub(crate) struct PanePointerHint(HintWhenType);
 
-/// One footer hint: a verb, the actions whose keys it names, a raw key named
+/// One view hint: a verb, the actions whose keys it names, a raw key named
 /// after them, and when it shows.
-type PaneKeyHint = (
+pub(crate) type PaneKeyHint = (
     &'static str,
     &'static [&'static str],
     Option<&'static str>,
@@ -1301,16 +1194,16 @@ const MAP_KEY_HINTS: &[PaneKeyHint] = &[
 ];
 
 /// The pointer gestures the Map view reads raw, outside [`InputBindings`].
-const MAP_POINTER_HINTS: [(&str, HintWhenType); 2] = [
+const MAP_POINTER_HINTS: &[(&str, HintWhenType)] = &[
     ("Wheel zoom", HintWhenType::Always),
     ("Right-drag orbit", HintWhenType::Always),
 ];
 
 /// The keys the Ship pane answers to. Every name must be registered. The
 /// view keys, the mate overlay and the reframe stay bound but unlisted: the
-/// footer names the keys that act on the selection or the part in hand, and
+/// hint row names the keys that act on the selection or the part in hand, and
 /// the Fit and Reset buttons sit beside it.
-const SHIP_KEY_HINTS: &[PaneKeyHint] = &[
+pub(crate) const SHIP_KEY_HINTS: &[PaneKeyHint] = &[
     ("Pick part", &["ship_pick"], None, HintWhenType::Refitting),
     (
         "Roll part",
@@ -1345,234 +1238,17 @@ const SHIP_KEY_HINTS: &[PaneKeyHint] = &[
     ("Remove", &["ship_delete"], None, HintWhenType::Deletable),
 ];
 
-/// The pointer gestures both viewers read raw, outside [`InputBindings`]:
+/// The pointer gestures the Ship view reads raw, outside [`InputBindings`]:
 /// a left click selects or places the part in hand, the right button drags
 /// the orbit and the wheel zooms.
-const POINTER_HINTS: [(&str, HintWhenType); 4] = [
+pub(crate) const SHIP_POINTER_HINTS: &[(&str, HintWhenType)] = &[
     ("Click select", HintWhenType::Selecting),
     ("Click place", HintWhenType::Placing),
     ("Right-drag look", HintWhenType::Always),
     ("Wheel zoom", HintWhenType::Always),
 ];
 
-/// The footer's own node for the window band: a grid, so each zone sits by
-/// `grid_column` and `grid_row` and the band changes fields only, never the
-/// spawn order. Wide is one row, legend | hints | buttons; narrow is legend |
-/// buttons over the hints.
-fn footer_node(narrow: bool) -> Node {
-    let (height, columns, rows) = if narrow {
-        (
-            PANE_FOOTER_NARROW_PX,
-            vec![GridTrack::fr(1.0), GridTrack::fr(1.0)],
-            vec![GridTrack::auto(), GridTrack::auto()],
-        )
-    } else {
-        (
-            PANE_FOOTER_PX,
-            // The hints track caps at half the footer here, not by a
-            // `max_width` on the zone: taffy resolves an item's percent
-            // against its own track, a track's fit-content limit against
-            // the footer.
-            vec![
-                GridTrack::fr(1.0),
-                GridTrack::fit_content_percent(50.0),
-                GridTrack::fr(1.0),
-            ],
-            vec![GridTrack::auto()],
-        )
-    };
-    Node {
-        display: Display::Grid,
-        height: px(height),
-        flex_shrink: 0.0,
-        grid_template_columns: columns,
-        grid_template_rows: rows,
-        align_items: AlignItems::Center,
-        align_content: AlignContent::Center,
-        column_gap: px(metrics::GAP_L),
-        row_gap: px(metrics::GAP),
-        // No side padding: the legend starts and the buttons end on the
-        // pane's content edges, under the view and the side panel.
-        padding: UiRect::vertical(px(metrics::GAP)),
-        border: UiRect::top(px(BORDER_W)),
-        ..default()
-    }
-}
-
-/// A footer zone's node for the window band. The legend and the buttons keep
-/// their content width; the hints wrap in their track instead: at most half
-/// the footer wide, or the whole second row when narrow. The legend clips at
-/// its track, so a legend wider than it never draws over the hints. The
-/// buttons do not clip: they never shrink, and a clip on their zone cut the
-/// right border of the last one when it stood 1 px past the zone.
-fn footer_zone_node(zone: PaneFooterZoneType, narrow: bool) -> Node {
-    // No `height: percent(100)`: on the two-row grid that would size the
-    // first row to the whole footer and push the hints out of it.
-    let side = || Node {
-        flex_direction: FlexDirection::Row,
-        flex_wrap: FlexWrap::Wrap,
-        align_items: AlignItems::Center,
-        align_content: AlignContent::Center,
-        column_gap: px(metrics::GAP_L),
-        row_gap: px(metrics::GAP_S),
-        ..default()
-    };
-    match zone {
-        PaneFooterZoneType::Legend => Node {
-            grid_column: GridPlacement::start(1),
-            grid_row: GridPlacement::start(1),
-            overflow: Overflow::clip(),
-            ..side()
-        },
-        PaneFooterZoneType::Hints => {
-            let (grid_column, grid_row) = if narrow {
-                (GridPlacement::start_span(1, 2), GridPlacement::start(2))
-            } else {
-                (GridPlacement::start(2), GridPlacement::start(1))
-            };
-            Node {
-                grid_column,
-                grid_row,
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Center,
-                row_gap: px(metrics::GAP_S),
-                ..default()
-            }
-        }
-        PaneFooterZoneType::Controls => Node {
-            grid_column: GridPlacement::start(if narrow { 2 } else { 3 }),
-            grid_row: GridPlacement::start(1),
-            // As wide as its buttons, at the end of its track. Stretched
-            // over a track that starts on a half pixel, the zone and the
-            // button row in it each round up, and the last button stands
-            // 1 px past the footer's edge.
-            justify_self: JustifySelf::End,
-            justify_content: JustifyContent::FlexEnd,
-            ..side()
-        },
-    }
-}
-
-/// The footer under a viewer pane: legend left, live key hints center, and
-/// clickable view controls right. Selection identity stays in the side panel.
-/// Spawned in the wide band; [`fit_pane_footer`] places it for the window.
-fn pane_footer(
-    body: &mut ChildSpawnerCommands,
-    legend: impl FnOnce(&mut ChildSpawnerCommands),
-    controls: impl FnOnce(&mut ChildSpawnerCommands),
-    keys: &'static [PaneKeyHint],
-) {
-    body.spawn((
-        InterfacePaneFooter,
-        footer_node(false),
-        BorderColor::all(Color::NONE),
-        ThemedBorder::alpha(UiColorType::TextSecondary, 0.5),
-    ))
-    .with_children(|footer| {
-        footer
-            .spawn((
-                PaneFooterZoneType::Legend,
-                footer_zone_node(PaneFooterZoneType::Legend, false),
-            ))
-            .with_children(legend);
-        footer
-            .spawn((
-                PaneFooterZoneType::Hints,
-                footer_zone_node(PaneFooterZoneType::Hints, false),
-            ))
-            .with_children(|centre| {
-                centre
-                    .spawn(Node {
-                        flex_direction: FlexDirection::Row,
-                        flex_wrap: FlexWrap::Wrap,
-                        justify_content: JustifyContent::Center,
-                        column_gap: px(metrics::GAP_L),
-                        row_gap: px(metrics::GAP_S),
-                        ..default()
-                    })
-                    .with_children(|hints| {
-                        // A hint that waits for its state starts hidden
-                        // ([`show_pane_input_hints`]).
-                        let display = |when| {
-                            if when == HintWhenType::Always {
-                                Display::Flex
-                            } else {
-                                Display::None
-                            }
-                        };
-                        for &(verb, actions, raw_key, when) in keys {
-                            hints.spawn((
-                                PaneInputHint {
-                                    verb,
-                                    actions,
-                                    raw_key,
-                                    when,
-                                },
-                                text("", TextRole::Body),
-                                Node {
-                                    display: display(when),
-                                    ..default()
-                                },
-                            ));
-                        }
-                        for (pointer, when) in POINTER_HINTS {
-                            hints.spawn((
-                                PanePointerHint(when),
-                                text(pointer, TextRole::Label),
-                                Node {
-                                    display: display(when),
-                                    ..default()
-                                },
-                            ));
-                        }
-                    });
-            });
-        footer
-            .spawn((
-                PaneFooterZoneType::Controls,
-                footer_zone_node(PaneFooterZoneType::Controls, false),
-            ))
-            .with_children(|right| {
-                right
-                    .spawn(control_row(JustifyContent::FlexEnd))
-                    .with_children(controls);
-            });
-    });
-}
-
-/// Place the Map and Ship footer for the window: one row at
-/// [`PANE_FOOTER_SPLIT_PX`] and up, else the legend and the buttons on the
-/// first row and the hints across the second at [`PANE_FOOTER_NARROW_PX`].
-/// Keyed on the window alone, never on a hint set, so the view never jumps
-/// on a pick. Writes a `Node` only when a field differs, so an idle frame
-/// causes no relayout. Skips when there is no primary window (a headless
-/// probe), which leaves the footer in the wide band it spawned in.
-pub(crate) fn fit_pane_footer(
-    q_window: Query<&Window, With<PrimaryWindow>>,
-    scale: Res<UiScale>,
-    mut q_footer: Query<(&mut Node, &Children), With<InterfacePaneFooter>>,
-    mut q_zone: Query<(&PaneFooterZoneType, &mut Node), Without<InterfacePaneFooter>>,
-) {
-    let Ok(window) = q_window.single() else {
-        return;
-    };
-    let narrow = ui_width(window, &scale) < PANE_FOOTER_SPLIT_PX;
-    for (mut node, zones) in &mut q_footer {
-        let target = footer_node(narrow);
-        if *node != target {
-            *node = target;
-        }
-        let mut zones = q_zone.iter_many_mut(zones).matched();
-        while let Some((zone, mut node)) = zones.fetch_next() {
-            let target = footer_zone_node(*zone, narrow);
-            if *node != target {
-                *node = target;
-            }
-        }
-    }
-}
-
-/// Write each footer hint from the live bindings, for the device the player
+/// Write each view hint from the live bindings, for the device the player
 /// pressed last, when the hint is new or the bindings or the device change,
 /// so a rebind or a pad press moves the hint with the key.
 ///
@@ -1597,7 +1273,7 @@ pub(crate) fn refresh_pane_input_hints(
                 bindings
                     .get(name)
                     .unwrap_or_else(|| {
-                        panic!("footer hint names `{name}`, which is not registered")
+                        panic!("view hint names `{name}`, which is not registered")
                     })
                     .hint_display(*device)
             })
@@ -1611,40 +1287,33 @@ pub(crate) fn refresh_pane_input_hints(
     }
 }
 
-/// Show each footer hint by its [`HintWhenType`], from the part in hand,
+/// Show each view hint by its [`HintWhenType`], from the part in hand,
 /// what the Ship pane cached for its selection and its dock, and whether the
-/// Map shows its chart. All hide while the parts gallery is open: it holds
-/// the keys and names its own.
+/// Map shows its chart.
 pub(crate) fn show_pane_input_hints(
     held: Option<Res<HeldPart>>,
     ship: Option<Res<ShipRuntime>>,
-    gallery: Option<Res<GalleryState>>,
     map: Option<Res<MapRuntime>>,
     mut q_key: Query<(&PaneInputHint, &mut Node), Without<PanePointerHint>>,
     mut q_pointer: Query<(&PanePointerHint, &mut Node), Without<PaneInputHint>>,
 ) {
     let placing = held.is_some_and(|held| held.0.is_some());
-    // The open gallery holds the keys and names its own.
-    let browsing = gallery.is_some_and(|gallery| gallery.open);
     let ship = ship.as_deref();
     // The chart view selects by click.
     let contacts = map.as_ref().is_some_and(|map| !map.chart);
     let chart = map.is_some_and(|map| map.chart);
-    let shown = |when: HintWhenType| {
-        !browsing
-            && match when {
-                HintWhenType::Always => true,
-                HintWhenType::Placing => placing,
-                HintWhenType::Selecting => !placing,
-                HintWhenType::Refitting => ship.is_some_and(|ship| ship.refits),
-                HintWhenType::Repairable => ship.is_some_and(|ship| ship.panel_repairable),
-                HintWhenType::Rebindable => ship.is_some_and(|ship| ship.panel_rebind_enabled),
-                HintWhenType::Deletable => {
-                    ship.is_some_and(|ship| matches!(ship.delete_verdict(), Some(Ok(_))))
-                }
-                HintWhenType::MapContacts => contacts,
-                HintWhenType::MapChart => chart,
-            }
+    let shown = |when: HintWhenType| match when {
+        HintWhenType::Always => true,
+        HintWhenType::Placing => placing,
+        HintWhenType::Selecting => !placing,
+        HintWhenType::Refitting => ship.is_some_and(|ship| ship.refits),
+        HintWhenType::Repairable => ship.is_some_and(|ship| ship.panel_repairable),
+        HintWhenType::Rebindable => ship.is_some_and(|ship| ship.panel_rebind_enabled),
+        HintWhenType::Deletable => {
+            ship.is_some_and(|ship| matches!(ship.delete_verdict(), Some(Ok(_))))
+        }
+        HintWhenType::MapContacts => contacts,
+        HintWhenType::MapChart => chart,
     };
     let nodes = q_key
         .iter_mut()
@@ -1662,10 +1331,14 @@ pub(crate) fn show_pane_input_hints(
     }
 }
 
-/// The Map's hint row over its view: one hint per entry of `keys`, then
-/// the pointer gestures. A hint that waits for its state starts hidden
-/// ([`show_pane_input_hints`]).
-fn spawn_map_hints(hints: &mut ChildSpawnerCommands, keys: &'static [PaneKeyHint]) {
+/// Spawn a row over a 3D view: one hint per entry of `keys`, then the
+/// `pointers` gestures. A hint that waits for its state starts hidden
+/// ([`show_pane_input_hints`]). The row lets clicks through to the view.
+pub(crate) fn spawn_pane_hints(
+    parent: &mut ChildSpawnerCommands,
+    keys: &'static [PaneKeyHint],
+    pointers: &'static [(&'static str, HintWhenType)],
+) {
     let display = |when| {
         if when == HintWhenType::Always {
             Display::Flex
@@ -1673,9 +1346,10 @@ fn spawn_map_hints(hints: &mut ChildSpawnerCommands, keys: &'static [PaneKeyHint
             Display::None
         }
     };
-    hints
+    parent
         .spawn((
             Node {
+                align_items: AlignItems::Center,
                 column_gap: px(metrics::GAP_L),
                 ..default()
             },
@@ -1690,7 +1364,7 @@ fn spawn_map_hints(hints: &mut ChildSpawnerCommands, keys: &'static [PaneKeyHint
                         raw_key,
                         when,
                     },
-                    text("", TextRole::Label),
+                    text("", TextRole::Body),
                     Node {
                         display: display(when),
                         ..default()
@@ -1698,7 +1372,7 @@ fn spawn_map_hints(hints: &mut ChildSpawnerCommands, keys: &'static [PaneKeyHint
                     Pickable::IGNORE,
                 ));
             }
-            for (pointer, when) in MAP_POINTER_HINTS {
+            for &(pointer, when) in pointers {
                 row.spawn((
                     PanePointerHint(when),
                     text(pointer, TextRole::Label),
@@ -1725,79 +1399,13 @@ fn map_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
                 ImageNode::default(),
             ))
             .with_children(|view| {
-                spawn_map_overlays(view, |hints| spawn_map_hints(hints, MAP_KEY_HINTS));
+                spawn_map_overlays(view, |hints| {
+                    spawn_pane_hints(hints, MAP_KEY_HINTS, MAP_POINTER_HINTS);
+                });
             })
             .observe(on_map_viewport_click);
         spawn_map_panel(split, icons);
     });
-}
-
-/// The ship: the scene and section panel beside it, then legend, hints, the
-/// Catalogue and the view controls.
-fn ship_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
-    body.spawn((ShipSplitMarker, view_split()))
-        .with_children(|split| {
-            split
-                .spawn((
-                    ShipViewportMarker,
-                    Name::new("ShipViewport"),
-                    viewport_node(),
-                    ImageNode::default(),
-                ))
-                .with_children(spawn_ship_rebind_prompt)
-                .observe(on_ship_viewport_enter)
-                .observe(on_ship_viewport_move)
-                .observe(on_ship_viewport_leave)
-                .observe(on_ship_viewport_click);
-            spawn_ship_panel(split, icons);
-        });
-    pane_footer(
-        body,
-        |legend| {
-            legend
-                .spawn(Node {
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(metrics::GAP_S),
-                    ..default()
-                })
-                .with_children(|rows| {
-                    for icons_in_row in SectionIconType::ALL.chunks(3) {
-                        rows.spawn(legend_row()).with_children(|row| {
-                            for &icon in icons_in_row {
-                                row.spawn(legend_entry()).with_children(|entry| {
-                                    entry.spawn(icon_node(
-                                        icons.section(icon),
-                                        icon.color(),
-                                        LEGEND_ICON_PX,
-                                    ));
-                                    entry.spawn(text(icon.label(), TextRole::Body));
-                                });
-                            }
-                        });
-                    }
-                });
-        },
-        |controls| {
-            // First of the three: it shows only at a refit dock, and Fit and
-            // Reset keep their places at the right edge with or without it.
-            // Its key chip is `interface_toggle`'s, written by
-            // `refresh_card_head_keys`.
-            controls
-                .spawn((
-                    ShipCatalogueButton,
-                    button(ButtonSpec::control("Catalogue").key("")),
-                    Name::new("ShipCatalogue"),
-                ))
-                .observe(on_ship_catalogue_button);
-            controls
-                .spawn((button(ButtonSpec::control("Fit")), Name::new("ShipFit")))
-                .observe(on_ship_fit_button);
-            controls
-                .spawn((button(ButtonSpec::control("Reset")), Name::new("ShipReset")))
-                .observe(on_ship_reset_button);
-        },
-        SHIP_KEY_HINTS,
-    );
 }
 
 /// Vertical padding of a label plate over a 3D view, in logical px. Off the
@@ -1809,17 +1417,6 @@ const VIEW_LABEL_PAD_Y: f32 = 1.0;
 /// mark's name.
 pub(crate) fn view_label_pad() -> UiRect {
     UiRect::axes(px(metrics::GAP_S), px(VIEW_LABEL_PAD_Y))
-}
-
-/// One line of a legend: its entries [`metrics::GAP`] apart. Both footers
-/// use it, so the Map and the Ship legend space their entries alike.
-fn legend_row() -> Node {
-    Node {
-        flex_direction: FlexDirection::Row,
-        align_items: AlignItems::Center,
-        column_gap: px(metrics::GAP),
-        ..default()
-    }
 }
 
 /// Side of a legend's icon, in logical px: one size in the Map, the chart and

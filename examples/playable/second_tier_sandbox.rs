@@ -544,7 +544,7 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Ship);
             })
-            .until(ui_node_present("ShipCatalogue"))
+            .until(ui_node_present("ShipView-Catalogue"))
             .deadline(BEAT_SECS)
             .add()
             .step("second tier sandbox: settle the pane")

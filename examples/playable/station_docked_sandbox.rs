@@ -19,8 +19,9 @@
 //! - the TAB interface opens on the Ship tab.
 //!
 //! From there it is yours: nothing closes the interface and nothing ends the
-//! run. On the Ship tab TAB opens and closes the Catalogue and Esc closes the
-//! interface; on another tab TAB closes it. Fly, dock again, or reopen it.
+//! run. On the Ship tab the view switch opens the Catalogue view and Esc
+//! steps back to Sections, then closes the interface; TAB closes it on any
+//! tab. Fly, dock again, or reopen it.
 //!
 //! What to try:
 //!
@@ -31,9 +32,9 @@
 //!    right button to the docked station (dim outlines, on the ship's -X
 //!    side) and aim a Cargo Intake end-on (F) at a plate facing it to see it
 //!    refused, rebind a gun or a thruster with B (Backspace sends a
-//!    thruster back to the Main Drive), and delete a selected section with Delete
-//!    (the Salvage block under it lists what goes back in the hold, or why the
-//!    disabled button is refused);
+//!    thruster back to the Main Drive), and remove a selected section with
+//!    Delete (the Remove block lists what goes back in the hold; a tag or a
+//!    disabled button says it is refused);
 //! 2. the Ships tab, For hire: buy a hull or hire an escort; the Stations
 //!    tab: buy the station;
 //! 3. switch tabs after a change, and check the schematic, the plating and
@@ -43,7 +44,7 @@
 //! nix develop --command cargo run --example station_docked_sandbox --features debug
 //! ```
 //!
-//! The Ship pane's footer names the keys that apply now. The diagnostics
+//! The key hints over the Ship view name the keys that apply now. The diagnostics
 //! layer (`nova_debug::diagnostics`, F3, on at start) in the Ship view draws the free sockets near the target (green rings,
 //! a grey cross where the lane is closed), the target socket, the part in
 //! hand's bounds (green valid, red refused) with its roll as a cyan arrow,
@@ -55,34 +56,19 @@
 //!
 //! It needs `--features debug`, which owns the diagnostics layer. Under
 //! `NOVA_AUTOPILOT=1` a smoke walk waits for
-//! the docked Ship tab, opens the Catalogue on the kinetic PDC's category and
-//! places it in hand,
+//! the docked Ship tab, opens the Catalogue, filters it to the kinetic PDC's
+//! type, picks its row and places it in hand,
 //! points at free sockets until the ghost stands valid, rolls the part and
 //! steps its socket, steps the socket back and rolls until it fits, clicks the
 //! view and checks the view eases onto the placed section and that the panel
 //! shows the part in hand under Placing, presses Esc and checks the hand is
 //! empty, the panel back on the selection and the interface still open, rebinds the new
-//! gun to `T` and checks the selection did not step, opens the Catalogue for
-//! the cards, counts the muted tiles, clicks Gallery Stock Available and
-//! checks it keeps only the placeable listed parts of the category with the
-//! narrowed count on the Gallery Page line, shoots it, clicks Gallery Stock
-//! Available again and checks the full count is back, at 640x600 in the first theme
-//! shows the muted card's tile and checks its `Tooltip` is its note, hovers
-//! it until the note shows and shoots it, shows the twin's tile and checks
-//! it carries no `Tooltip`, rests the pointer, then reads the focus card of
-//! the twin kinetic PDC, of the twin buying a barrel, of the twin short of a
-//! panel and of a part the station does not build in the Phosphor and
-//! Hardware themes at 640x600 and 1024x768 (Place, Swap and Back and the
-//! Stock chip inside the card or the header, a muted part's Place off
-//! with its note as the tooltip, every recipe row whole with its covered
-//! count and, when it bought anything, the bought total, the bought row's
-//! split on hover), presses Enter and clicks the muted Place and
-//! checks the hand stays empty, then puts the capture shape and theme back,
-//! checks the Salvage block lists the gun's yield, deletes the gun with
+//! gun to `T` and checks the selection did not step,
+//! checks the Remove block lists the gun's yield, deletes the gun with
 //! Delete and checks it came off, selects the port the dock holds by and
 //! checks its Delete is tagged `PORT` and that the Delete key leaves it on,
 //! cycles to a section whose delete would split the ship and checks the
-//! verdict names the sections that would lose the dock and disables Delete,
+//! verdict names the sections that would lose the dock and disables Remove,
 //! then in the Phosphor and Hardware themes at 640x600 and 1024x768 shoots
 //! it, cycles on to a section that may come off and shoots its enabled
 //! Delete in each theme, puts the shape
@@ -108,8 +94,6 @@
 //! `sandbox-ship.png`,
 //! `sandbox-catalogue-all.png`, `sandbox-catalogue.png`, `sandbox-ghost.png`, `sandbox-mount.png`, `sandbox-placed.png`, `sandbox-esc-put-away.png`,
 //! `sandbox-rebind-armed.png`, `sandbox-rebind.png`,
-//! `sandbox-catalogue-available.png`, `sandbox-tile-muted-tooltip-640.png`,
-//! `sandbox-card-<twin|muted|muted-tooltip>-<phosphor|hardware>-<640|1024>.png`,
 //! `sandbox-delete-yield.png`,
 //! `sandbox-delete.png`,
 //! `sandbox-delete-refused.png`,
@@ -155,9 +139,6 @@ const PARTS_PER_ITEM: u32 = 4;
 /// The three-cell intake the walk aims into the docked station. `nova_ship`
 /// exports no id for it: fixture ids stay local.
 const CARGO_INTAKE_SECTION_ID: &str = "cargo_intake_section";
-/// The twin kinetic PDC, whose focus card the walk reads: a four-item recipe
-/// and a swap for the placed PDC. Local for the same reason.
-const PDC_TWIN_KINETIC_TURRET_SECTION_ID: &str = "pdc_twin_kinetic_turret_section";
 /// The parts the walk takes from the Catalogue. The chosen station must
 /// build every one: a muted tile cannot be placed.
 const WALK_PARTS: [&str; 2] = [PDC_KINETIC_TURRET_SECTION_ID, CARGO_INTAKE_SECTION_ID];
@@ -624,7 +605,7 @@ fn open_the_ship_tab(world: &mut World) {
         .resource_mut::<NextState<PauseStates>>()
         .set(PauseStates::Interface);
     info!(
-        "station sandbox: the Ship tab is open; TAB opens the Catalogue, Esc closes the interface"
+        "station sandbox: the Ship tab is open; the view switch opens the Catalogue, Esc steps back"
     );
 }
 
@@ -958,7 +939,6 @@ mod smoke {
     use nova_ui::{
         prelude::VerbGate,
         theme::{ActiveUiTheme, SelectedUiTheme},
-        widget::{Tooltip, TooltipPanel},
     };
 
     use super::*;
@@ -1075,19 +1055,16 @@ mod smoke {
     const EMPTY_INSET_PX: f32 = 24.0;
     /// The Ship pane's 3D view.
     const SHIP_VIEWPORT: &str = "ShipViewport";
-    /// The window shapes the focus cards are read at: the smallest the Ship
-    /// pane supports, then the editor's stock shape.
+    /// The window shapes the split is shot at: the smallest the Ship pane
+    /// supports, then the editor's stock shape.
     const CARD_SIZES: [(f32, f32); 2] = [(640.0, 600.0), (1024.0, 768.0)];
-    /// The themes the focus cards are read in, with the name their PNGs use.
+    /// The themes the split is shot in, with the name their PNGs use.
     const CARD_THEMES: [(&str, &str); 2] = [
         (nova_ui::theme::PHOSPHOR_THEME_ID, "phosphor"),
         (nova_ui::theme::HARDWARE_THEME_ID, "hardware"),
     ];
-    /// Frames a theme switch gets to re-tint the open gallery.
+    /// Frames a theme switch gets to re-tint the page.
     const THEME_FRAMES: u32 = 10;
-    /// How far a card control may stand past the card's edge and count as
-    /// inside it, in logical pixels: layout rounding.
-    const CARD_SLACK_PX: f32 = 0.5;
 
     /// The part in hand before the pipette, and the section it picked from
     /// once Q is pressed.
@@ -1190,22 +1167,15 @@ mod smoke {
             .is_some_and(|binding| binding.0.contains(&InputSource::from(REBIND_KEY)))
     }
 
-    /// The Ship panel's Catalogue button, which opens the parts gallery.
-    const CATALOGUE_BUTTON: &str = "ShipCatalogue";
+    /// The Ship page's view switch option that opens the Catalogue view.
+    const CATALOGUE_BUTTON: &str = "ShipView-Catalogue";
 
-    /// The gallery tile of `part`, named by its display name.
-    fn part_tile(world: &World, part: &str) -> String {
-        let name = &world
-            .resource::<GameSections>()
-            .get_section(part)
-            .expect("the walk's parts are in the catalog")
-            .base
-            .name;
-        format!("Gallery Tile {name}")
+    /// The parts table row of `part`.
+    fn part_tile(part: &str) -> String {
+        format!("ShipPart-{part}")
     }
 
-    /// The category chip `part` lives under: the station lists more parts
-    /// than the All page shows on a small window.
+    /// The type filter option `part` lives under.
     fn part_category(world: &World, part: &str) -> GalleryCategory {
         GalleryCategory::of(
             &world
@@ -1216,8 +1186,8 @@ mod smoke {
         )
     }
 
-    /// Open the Catalogue, narrow it to the category of `part`, shoot it as
-    /// `shot`, focus the tile of `part` and press Place, so `part` is in
+    /// Open the Catalogue, filter it to the type of `part`, shoot it as
+    /// `shot`, pick the row of `part` and press Place, so `part` is in
     /// hand. Records the section count and the free socket aims the first
     /// time.
     fn take_the_part(
@@ -1246,7 +1216,7 @@ mod smoke {
             .click_named(
                 &format!("station sandbox: open the Catalogue for {part}"),
                 CATALOGUE_BUTTON,
-                ui_node_present("Gallery Grid"),
+                ui_node_present("ShipPartFilter-All"),
                 BEAT_SECS,
             );
         let script = match opened_shot {
@@ -1266,29 +1236,37 @@ mod smoke {
             None => script,
         };
         script
-            .step(format!("station sandbox: narrow the Catalogue to {part}"))
+            .step(format!("station sandbox: filter the Catalogue to {part}"))
             .on_enter(move |world: &mut World| {
-                let chip = format!("Gallery Category {}", part_category(world, part).label());
-                click_named(chip)(world);
+                let option = format!("ShipPartFilter-{}", part_category(world, part).label());
+                click_named(option)(world);
             })
             .until(pointer_pressed())
             .deadline(BEAT_SECS)
             .add()
-            .step(format!("station sandbox: let the {part} chip up"))
+            .step(format!("station sandbox: let the {part} filter up"))
             .on_enter(release_mouse(MouseButton::Left))
             .until(Arc::new(move |world: &World| {
-                world.resource::<GalleryState>().category == part_category(world, part)
-                    && ui_node_present(part_tile(world, part))(world)
+                world.resource::<ShipRuntime>().catalogue_filter() == part_category(world, part)
+                    && ui_node_present(part_tile(part))(world)
             }))
             .diagnose(move |world| {
                 format!(
-                    "{:?}, tile {}",
-                    world.resource::<GalleryState>(),
-                    part_tile(world, part)
+                    "filter {:?}, row {}",
+                    world.resource::<ShipRuntime>().catalogue_filter(),
+                    part_tile(part)
                 )
             })
             .deadline(BEAT_SECS)
             .add()
+            .click_named(
+                &format!("station sandbox: pick the {part} row"),
+                &part_tile(part),
+                Arc::new(move |world: &World| {
+                    world.resource::<ShipRuntime>().catalogue_picked() == Some(part)
+                }),
+                BEAT_SECS,
+            )
             .step(format!("station sandbox: settle the Catalogue for {part}"))
             .until(frames(SETTLE_FRAMES))
             .add()
@@ -1297,19 +1275,9 @@ mod smoke {
             .until(shot_written(shot))
             .deadline(SHOT_SECS)
             .add()
-            .step(format!("station sandbox: press the {part} tile"))
-            .on_enter(move |world: &mut World| click_named(part_tile(world, part))(world))
-            .until(pointer_pressed())
-            .deadline(BEAT_SECS)
-            .add()
-            .step(format!("station sandbox: let the {part} tile up"))
-            .on_enter(release_mouse(MouseButton::Left))
-            .until(ui_node_present("Gallery Place Button"))
-            .deadline(BEAT_SECS)
-            .add()
             .click_named(
                 &format!("station sandbox: place {part}"),
-                "Gallery Place Button",
+                "ShipPlace",
                 Arc::new(move |world: &World| world.resource::<HeldPart>().id() == Some(part)),
                 BEAT_SECS,
             )
@@ -1770,6 +1738,15 @@ mod smoke {
         Some((label, enabled))
     }
 
+    /// The first entity called `name`.
+    fn named_entity(world: &World, name: &str) -> Option<Entity> {
+        world
+            .try_query::<(Entity, &Name)>()?
+            .iter(world)
+            .find(|(_, each)| each.as_str() == name)
+            .map(|(entity, _)| entity)
+    }
+
     /// The Delete button's gate: ready while the delete holds.
     fn delete_gate(world: &World) -> Option<VerbGate> {
         world
@@ -2177,7 +2154,7 @@ mod smoke {
     /// rig and the Ship tab opens again.
     fn berth_shots(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let script = script
-            // TAB in the Ship pane at this refit dock is the catalogue's key.
+            // The top bar's Close closes the interface.
             .click_named(
                 "station sandbox: close the interface for the berth shots",
                 "InterfaceClose",
@@ -2275,579 +2252,6 @@ mod smoke {
         })
     }
 
-    /// The open Catalogue's listing.
-    fn listing(world: &mut World) -> GalleryListing {
-        world
-            .query::<&GalleryListing>()
-            .single(world)
-            .expect("the open Catalogue carries one listing")
-            .clone()
-    }
-
-    /// The chosen station's [`StationBuilds`].
-    fn station_builds(world: &mut World) -> Vec<String> {
-        let (station, ..) = world
-            .resource::<Sandbox>()
-            .station
-            .clone()
-            .expect("the sandbox chose a station");
-        world
-            .query::<(&GeneratedBodyId, &StationBuilds)>()
-            .iter(world)
-            .find(|(id, _)| **id == station)
-            .map(|(_, builds)| builds.0.clone())
-            .expect("the chosen station carries StationBuilds")
-    }
-
-    /// The card the sweep reads `card` on: the twin kinetic PDC, a four-item
-    /// recipe and, with the rebound PDC selected, a Swap button; or the first
-    /// listed part the station does not build, muted. The seed-10 station
-    /// builds a subset, so a station with no such part fails here.
-    fn card_part(world: &mut World, card: &str) -> String {
-        if card != "muted" {
-            return PDC_TWIN_KINETIC_TURRET_SECTION_ID.to_string();
-        }
-        let builds = station_builds(world);
-        listing(world)
-            .0
-            .into_iter()
-            .find(|entry| !builds.contains(&entry.id))
-            .expect("the sandbox station does not build some part")
-            .id
-    }
-
-    /// The text of the tooltip panel under the focus card's Place, when the
-    /// panel shows.
-    fn place_tooltip(world: &World) -> Option<String> {
-        shown_tooltip(world, named_entity(world, "Gallery Place Button")?)
-    }
-
-    /// The text of the tooltip panel under `node`, when the panel shows.
-    fn shown_tooltip(world: &World, node: Entity) -> Option<String> {
-        let panel = world
-            .get::<Children>(node)?
-            .iter()
-            .find(|child| world.get::<TooltipPanel>(*child).is_some())?;
-        if world.get::<Node>(panel)?.display == Display::None {
-            return None;
-        }
-        world
-            .get::<Children>(panel)?
-            .iter()
-            .find_map(|line| world.get::<Text>(line).map(|text| text.0.clone()))
-    }
-
-    /// The first entity called `name`.
-    fn named_entity(world: &World, name: &str) -> Option<Entity> {
-        world
-            .try_query::<(Entity, &Name)>()?
-            .iter(world)
-            .find(|(_, named)| named.as_str() == name)
-            .map(|(entity, _)| entity)
-    }
-
-    /// The text of the header's `Gallery Page` line.
-    fn gallery_page_text(world: &World) -> Option<String> {
-        world
-            .get::<Text>(named_entity(world, "Gallery Page")?)
-            .map(|text| text.0.clone())
-    }
-
-    /// The muted card's Place took nothing: the hand is empty and the card
-    /// still up. `gesture` names what was tried, for the failure.
-    fn muted_card_stays(gesture: &'static str) -> impl Fn(&mut World) + Send + Sync {
-        move |world: &mut World| {
-            let held = world.resource::<HeldPart>().id().map(str::to_string);
-            let state = world.resource::<GalleryState>().clone();
-            info!(
-                "station sandbox: {gesture} on the muted card: hand {held:?}, open {}, focused {}",
-                state.open, state.focused
-            );
-            assert_eq!(
-                held, None,
-                "{gesture} on the muted card leaves the hand empty"
-            );
-            assert!(
-                state.open && state.focused,
-                "{gesture} on the muted card keeps the card up"
-            );
-        }
-    }
-
-    /// The hold the buy and short cards read the twin under: one recipe
-    /// item and its count in the player's hold and in the station's stock.
-    /// The twin needs two of each.
-    fn card_hold(card: &str) -> Option<(ItemDesignId, u32, u32)> {
-        match card {
-            // One barrel from the hold and one bought.
-            "buy" => Some(("TurretBarrel".into(), 1, 1)),
-            // One panel from the hold and one short: the twin cannot be placed.
-            "short" => Some(("SectionPanel".into(), 1, 0)),
-            _ => None,
-        }
-    }
-
-    /// The item and its counts in the player's hold and the station's stock
-    /// before a card's [`card_hold`], put back after the card.
-    #[derive(Resource)]
-    struct CardHoldBefore(ItemDesignId, u32, u32);
-
-    /// How many parts of the current category [`Gallery Stock Available`]
-    /// narrowed from, read before the click.
-    #[derive(Resource)]
-    struct CatalogueStockBefore(usize);
-
-    /// The muted card's part id, read once: [`card_part`] needs `&mut
-    /// World`, which a step's `until` predicate never gets.
-    #[derive(Resource)]
-    struct SmokeMutedTile(String);
-
-    /// Set `item`'s count in the player's hold and in the station's stock,
-    /// and return the counts it replaced.
-    fn set_hold_counts(
-        world: &mut World,
-        item: &ItemDesignId,
-        player_count: u32,
-        station_count: u32,
-    ) -> (u32, u32) {
-        let items = world.resource::<GameItems>().clone();
-        let player = the_player(world).expect("the player ship stands");
-        let station = station_root(world).expect("the sandbox station stands");
-        let mut before = Vec::new();
-        for (ship, count) in [(player, player_count), (station, station_count)] {
-            let mut hold = world
-                .get_mut::<ShipInventory>(ship)
-                .expect("the player ship and the station carry a hold");
-            let held = hold.count(item);
-            if held > count {
-                hold.remove(item, held - count);
-            } else if count > held {
-                hold.add(&items, item, count - held);
-            }
-            before.push(held);
-        }
-        (before[0], before[1])
-    }
-
-    /// Open the focus card of `card`'s part, as a tile click under its
-    /// category does: the page that holds the tile depends on the shape.
-    fn focus_the_card(card: &'static str) -> impl Fn(&mut World) + Send + Sync {
-        move |world: &mut World| {
-            let part = card_part(world, card);
-            let listing = listing(world);
-            let sections = world.resource::<GameSections>();
-            let category = GalleryCategory::of(
-                &sections
-                    .get_section(&part)
-                    .expect("a listed part is in the catalog")
-                    .kind,
-            );
-            let index = sections
-                .iter()
-                .position(|section| section.base.id == part)
-                .expect("a listed part is in the catalog");
-            let selected = browsable(sections, Some(&listing), category, "", false)
-                .iter()
-                .position(|listed| *listed == index)
-                .expect("the Catalogue lists every part");
-            *world.resource_mut::<GalleryState>() = GalleryState {
-                open: true,
-                category,
-                filter: String::new(),
-                filter_focused: false,
-                available_only: false,
-                selected,
-                focused: true,
-            };
-        }
-    }
-
-    /// Put `card`'s part's grid tile on the shown page: the grid and the
-    /// focus card are mutually exclusive, so a card's tile only exists while
-    /// no card is focused.
-    fn show_the_grid_tile(card: &'static str) -> impl Fn(&mut World) + Send + Sync {
-        move |world: &mut World| {
-            let part = card_part(world, card);
-            let listing = listing(world);
-            let sections = world.resource::<GameSections>();
-            let category = GalleryCategory::of(
-                &sections
-                    .get_section(&part)
-                    .expect("a listed part is in the catalog")
-                    .kind,
-            );
-            let index = sections
-                .iter()
-                .position(|section| section.base.id == part)
-                .expect("a listed part is in the catalog");
-            let selected = browsable(sections, Some(&listing), category, "", false)
-                .iter()
-                .position(|listed| *listed == index)
-                .expect("the Catalogue lists every part");
-            *world.resource_mut::<GalleryState>() = GalleryState {
-                open: true,
-                category,
-                filter: String::new(),
-                filter_focused: false,
-                available_only: false,
-                selected,
-                focused: false,
-            };
-        }
-    }
-
-    /// Every text under `node` but its tooltip panel's, in tree order.
-    fn texts_under(world: &World, node: Entity) -> Vec<String> {
-        let mut texts = Vec::new();
-        if world.get::<TooltipPanel>(node).is_some() {
-            return texts;
-        }
-        if let Some(text) = world.get::<Text>(node) {
-            texts.push(text.0.clone());
-        }
-        for child in world.get::<Children>(node).into_iter().flatten() {
-            texts.extend(texts_under(world, *child));
-        }
-        texts
-    }
-
-    /// The recipe row tooltip for `item`, as [`recipe_row`] in `nova_ship`
-    /// builds it: the count required, then the hold, the bought cost and the
-    /// missing count, each only when it applies. `None` when the host does
-    /// not sell the item.
-    fn recipe_row_tooltip(item: &GalleryRecipeItem) -> Option<String> {
-        let supply = item.supply?;
-        let mut lines = vec![format!("Required {}", item.count)];
-        if supply.held() > 0 {
-            lines.push(format!("From the hold {}", supply.held()));
-        }
-        if supply.bought() > 0 {
-            lines.push(format!(
-                "Bought {} at {}, {}",
-                supply.bought(),
-                lot_cr_text(supply.price().ask_cr, supply.price().lot),
-                cr_text(supply.total_cr())
-            ));
-        }
-        if supply.short() > 0 {
-            lines.push(format!("Missing {}", supply.short()));
-        }
-        Some(lines.join("\n"))
-    }
-
-    /// Each recipe row on the card reads `[covered/count, name]` for an item
-    /// the station sells (`count` alone for one it does not), then, only
-    /// when the row bought an item, the bought total as a third text. Its
-    /// tooltip names the split exactly when the station sells the item,
-    /// `None` otherwise. `rows` are the card's `Gallery Recipe Line` nodes.
-    fn read_the_rows(
-        world: &World,
-        shape: &str,
-        part: &str,
-        entry: &GalleryEntry,
-        rows: &[Entity],
-    ) {
-        for (row, item) in rows.iter().zip(&entry.recipe) {
-            let texts = texts_under(world, *row);
-            let tooltip = world.get::<Tooltip>(*row).map(|tooltip| tooltip.0.clone());
-            info!("station sandbox: {shape} {part} recipe row {texts:?}, tooltip {tooltip:?}");
-            let quantity = match item.supply {
-                Some(supply) => format!("{}/{}", supply.covered(), item.count),
-                None => item.count.to_string(),
-            };
-            let mut want = vec![quantity, item.name.clone()];
-            if let Some(supply) = item.supply.filter(|supply| supply.bought() > 0) {
-                want.push(cr_text(supply.total_cr()));
-            }
-            assert_eq!(
-                texts, want,
-                "at {shape} the {part} {} row reads {want:?}: {texts:?}",
-                item.name
-            );
-            assert_eq!(
-                tooltip,
-                recipe_row_tooltip(item),
-                "at {shape} the {part} {} row's tooltip names its split exactly when \
-                 the station sells it",
-                item.name
-            );
-        }
-    }
-
-    /// The focus card keeps Place, Swap and Back inside it at `shape`, a
-    /// muted part's Place is off, and the clipping details column shows
-    /// every recipe row whole, each with its marks and price. Logs every rect
-    /// and the entry.
-    fn read_the_card(shape: String, card: &'static str) -> impl Fn(&mut World) + Send + Sync {
-        move |world: &mut World| {
-            let part = card_part(world, card);
-            let entry = listing(world)
-                .entry(&part)
-                .cloned()
-                .expect("the Catalogue lists every part");
-            // The twin card exists to hold the longest recipe and a Swap button;
-            // a muted twin would read only Place and Back and still pass.
-            if card == "twin" {
-                assert!(
-                    entry.placeable && entry.alternate.is_some(),
-                    "at {shape} the twin card offers Place and Swap: {entry:?}"
-                );
-            }
-            let supplies: Vec<_> = entry.recipe.iter().map(|item| item.supply).collect();
-            match card {
-                "buy" => assert!(
-                    entry.placeable
-                        && supplies
-                            .iter()
-                            .any(|supply| supply.is_some_and(|supply| supply.bought() > 0)),
-                    "at {shape} the buy card can be placed and buys an item: {entry:?}"
-                ),
-                "short" => assert!(
-                    !entry.placeable
-                        && supplies
-                            .iter()
-                            .any(|supply| supply.is_some_and(|supply| supply.short() > 0)),
-                    "at {shape} the short card cannot be placed and is short of an item: \
-                     {entry:?}"
-                ),
-                "muted" => assert!(
-                    supplies.iter().all(Option::is_none),
-                    "at {shape} the muted card's rows carry no supply: {entry:?}"
-                ),
-                _ => {}
-            }
-            let card_rect =
-                ui_node_rect(world, "Gallery Focus Card").expect("the focus card is laid out");
-            let mut controls = vec!["Gallery Place Button", "Gallery Back Button"];
-            if entry.alternate.is_some() {
-                controls.push("Gallery Alternate Button");
-            }
-            for name in controls {
-                let rect = ui_node_rect(world, name)
-                    .unwrap_or_else(|| panic!("at {shape} the {part} card draws `{name}`"));
-                let inside = rect.min.x >= card_rect.min.x - CARD_SLACK_PX
-                    && rect.min.y >= card_rect.min.y - CARD_SLACK_PX
-                    && rect.max.x <= card_rect.max.x + CARD_SLACK_PX
-                    && rect.max.y <= card_rect.max.y + CARD_SLACK_PX;
-                info!("station sandbox: {shape} {part} `{name}` {rect:?} in card {card_rect:?}");
-                assert!(
-                    inside,
-                    "at {shape} the {part} card's `{name}` {rect:?} leaves the card {card_rect:?}"
-                );
-            }
-            // Only at the stock shape: the header stays this wide at every
-            // theme, so one shape is enough to catch the stock chip that
-            // wrapped off the header.
-            if shape.starts_with("640x600") {
-                let header_rect =
-                    ui_node_rect(world, "Gallery Header").expect("the header is laid out");
-                for name in ["Gallery Stock Available"] {
-                    let rect = ui_node_rect(world, name)
-                        .unwrap_or_else(|| panic!("at {shape} the header draws `{name}`"));
-                    let inside = rect.min.x >= header_rect.min.x - CARD_SLACK_PX
-                        && rect.min.y >= header_rect.min.y - CARD_SLACK_PX
-                        && rect.max.x <= header_rect.max.x + CARD_SLACK_PX
-                        && rect.max.y <= header_rect.max.y + CARD_SLACK_PX;
-                    info!("station sandbox: {shape} `{name}` {rect:?} in header {header_rect:?}");
-                    assert!(
-                        inside,
-                        "at {shape} the header's `{name}` {rect:?} leaves the header \
-                         {header_rect:?}"
-                    );
-                }
-            }
-            let disabled = world
-                .query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()
-                .iter(world)
-                .find(|(name, _)| name.as_str() == "Gallery Place Button")
-                .map(|(_, disabled)| disabled)
-                .expect("the focus card draws Place");
-            assert_eq!(
-                disabled, !entry.placeable,
-                "at {shape} the {part} card's Place is off exactly when the part cannot be placed"
-            );
-            let details =
-                ui_node_rect(world, "Gallery Focus Details").expect("the focus card has details");
-            // In the card's order, which is the recipe's.
-            let rows: Vec<Entity> = named_entity(world, "Gallery Recipe")
-                .and_then(|recipe| world.get::<Children>(recipe))
-                .map(|rows| rows.to_vec())
-                .unwrap_or_default();
-            let lines: Vec<(Rect, f32)> = rows
-                .iter()
-                .map(|row| {
-                    let rect = node_rect(world, *row).expect("a recipe row is laid out");
-                    let shown =
-                        (rect.max.y.min(details.max.y) - rect.min.y.max(details.min.y)).max(0.0);
-                    (rect, shown)
-                })
-                .collect();
-            let whole = lines
-                .iter()
-                .filter(|(rect, shown)| *shown >= rect.height() - CARD_SLACK_PX)
-                .count();
-            // A muted part's note is only its Place tooltip, and its tile
-            // line is gone with it.
-            let note = ui_node_rect(world, "Gallery Note");
-            assert_eq!(
-                note.is_some(),
-                entry.placeable,
-                "at {shape} the {part} card draws its note line exactly when it can be placed"
-            );
-            assert_eq!(
-                entry.tile.is_some(),
-                entry.placeable,
-                "at {shape} the {part} tile has a line exactly when it can be placed"
-            );
-            let tooltip = world
-                .query::<(&Name, &Tooltip)>()
-                .iter(world)
-                .find(|(name, _)| name.as_str() == "Gallery Place Button")
-                .map(|(_, tooltip)| tooltip.0.clone());
-            assert_eq!(
-                tooltip,
-                (!entry.placeable).then(|| entry.note.clone()),
-                "at {shape} the {part} card's Place says why exactly when it is off"
-            );
-            info!(
-                "station sandbox: {shape} {part} card: placeable {}, tile {:?}, note {:?} \
-                 {note:?}, alternate {:?}, recipe {:?}, details {details:?}, recipe lines {} \
-                 of {} whole, shown px {:?}",
-                entry.placeable,
-                entry.tile,
-                entry.note,
-                entry.alternate,
-                entry.recipe,
-                whole,
-                lines.len(),
-                lines.iter().map(|(_, shown)| *shown).collect::<Vec<_>>()
-            );
-            assert_eq!(
-                lines.len(),
-                entry.recipe.len(),
-                "at {shape} the {part} card draws one line per recipe item"
-            );
-            // The twin's four items are the most any base part's recipe has.
-            if card == "twin" {
-                assert_eq!(
-                    lines.len(),
-                    4,
-                    "at {shape} the twin card lists its four recipe items"
-                );
-            }
-            assert_eq!(
-                whole,
-                lines.len(),
-                "at {shape} the {part} card shows every recipe line whole"
-            );
-            read_the_rows(world, &shape, &part, &entry, &rows);
-        }
-    }
-
-    /// Before the first card is focused, at the 640x600 shape in the first
-    /// theme: the muted card's tile carries its note as a `Tooltip`, and
-    /// shows it on hover, which is shot; the twin's placeable tile carries
-    /// none. The pointer then rests on the grid's title, which has no
-    /// tooltip, so the twin card's own shot shows none left over. Tiles only
-    /// exist while no card is focused, so this is the walk's one window on
-    /// them.
-    fn hover_the_muted_tile(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let shot = "sandbox-tile-muted-tooltip-640.png";
-        script
-            .step("station sandbox: show the muted tile")
-            .on_enter(|world: &mut World| {
-                let part = card_part(world, "muted");
-                world.insert_resource(SmokeMutedTile(part));
-                show_the_grid_tile("muted")(world);
-            })
-            .until(Arc::new(|world: &World| {
-                let part = &world.resource::<SmokeMutedTile>().0;
-                ui_node_present(part_tile(world, part))(world)
-            }))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("station sandbox: the muted tile carries its note as a tooltip")
-            .on_enter(|world: &mut World| {
-                let part = world.resource::<SmokeMutedTile>().0.clone();
-                let entry = listing(world)
-                    .entry(&part)
-                    .cloned()
-                    .expect("the Catalogue lists every part");
-                let tile = named_entity(world, &part_tile(world, &part))
-                    .expect("the muted tile is laid out");
-                let carried = world.get::<Tooltip>(tile).map(|tooltip| tooltip.0.clone());
-                info!("station sandbox: the muted tile carries {carried:?}");
-                assert_eq!(
-                    carried,
-                    Some(entry.note.clone()),
-                    "the muted tile's Tooltip is its note"
-                );
-            })
-            .add()
-            .step("station sandbox: point at the muted tile")
-            .each(|world, _, _| {
-                let part = world.resource::<SmokeMutedTile>().0.clone();
-                keep_hovering_named(part_tile(world, &part))(world);
-            })
-            .until(Arc::new(|world: &World| {
-                let part = &world.resource::<SmokeMutedTile>().0;
-                named_entity(world, &part_tile(world, part))
-                    .is_some_and(|tile| shown_tooltip(world, tile).is_some())
-            }))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("station sandbox: read the muted tile's shown tooltip")
-            .on_enter(|world: &mut World| {
-                let part = world.resource::<SmokeMutedTile>().0.clone();
-                let entry = listing(world)
-                    .entry(&part)
-                    .cloned()
-                    .expect("the Catalogue lists every part");
-                let tile = named_entity(world, &part_tile(world, &part))
-                    .expect("the muted tile is laid out");
-                let shown = shown_tooltip(world, tile);
-                info!("station sandbox: the muted tile's shown tooltip reads {shown:?}");
-                assert_eq!(
-                    shown.as_deref(),
-                    Some(entry.note.as_str()),
-                    "the hovered muted tile shows its note"
-                );
-            })
-            .add()
-            .step("station sandbox: shoot the muted tile's tooltip")
-            .on_enter(move |world: &mut World| shoot(world, shot))
-            .until(shot_written(shot))
-            .deadline(SHOT_SECS)
-            .add()
-            .step("station sandbox: show the twin's tile")
-            .on_enter(|world: &mut World| {
-                world.remove_resource::<SmokeMutedTile>();
-                show_the_grid_tile("twin")(world);
-            })
-            .until(Arc::new(|world: &World| {
-                ui_node_present(part_tile(world, PDC_TWIN_KINETIC_TURRET_SECTION_ID))(world)
-            }))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("station sandbox: the twin's placeable tile carries no tooltip")
-            .on_enter(|world: &mut World| {
-                let tile =
-                    named_entity(world, &part_tile(world, PDC_TWIN_KINETIC_TURRET_SECTION_ID))
-                        .expect("the twin's tile is laid out");
-                let carried = world.get::<Tooltip>(tile).map(|tooltip| tooltip.0.clone());
-                info!("station sandbox: the twin's tile carries {carried:?}");
-                assert_eq!(carried, None, "a placeable tile carries no Tooltip");
-            })
-            .add()
-            .step("station sandbox: rest the pointer after the muted tile")
-            .on_enter(|world: &mut World| {
-                let title = ui_node_rect(world, "Gallery Title").expect("the grid has a title");
-                move_cursor(title.center())(world);
-            })
-            .until(frames(2))
-            .add()
-    }
-
     /// After the docked port: cycle to a section whose delete would split the
     /// ship and check the verdict names the sections that would lose the dock
     /// (live sections of the player ship, not the selection) under a muted
@@ -2910,7 +2314,7 @@ mod smoke {
                 );
                 assert_eq!(
                     delete_button(world),
-                    Some(("Delete".to_string(), false)),
+                    Some(("Remove section".to_string(), false)),
                     "a split mutes Delete"
                 );
                 assert_eq!(
@@ -3062,382 +2466,6 @@ mod smoke {
                 "station sandbox: settle the {theme_name} theme for {what}"
             ))
             .until(frames(THEME_FRAMES))
-            .add()
-    }
-
-    /// With the rebound PDC selected, read two focus cards in each theme at
-    /// each of [`CARD_SIZES`], and shoot each; then close the Catalogue and
-    /// put the theme and the capture shape back for the shots after.
-    fn read_the_cards(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let mut script = script
-            .click_named(
-                "station sandbox: open the Catalogue for the cards",
-                CATALOGUE_BUTTON,
-                ui_node_present("Gallery Grid"),
-                BEAT_SECS,
-            )
-            .step("station sandbox: count the muted tiles")
-            .on_enter(|world: &mut World| {
-                let builds = station_builds(world);
-                let listing = listing(world);
-                let muted = listing.0.iter().filter(|entry| !entry.placeable).count();
-                let not_built = listing
-                    .0
-                    .iter()
-                    .filter(|entry| !builds.contains(&entry.id))
-                    .count();
-                info!(
-                    "station sandbox: the Catalogue lists {} parts, {muted} muted, {not_built} \
-                     not built here",
-                    listing.0.len()
-                );
-                let category = world.resource::<GalleryState>().category;
-                let sections = world.resource::<GameSections>();
-                let full = browsable(sections, Some(&listing), category, "", false).len();
-                world.insert_resource(CatalogueStockBefore(full));
-            })
-            .until(frames(1))
-            .add()
-            .click_named(
-                "station sandbox: keep only the available parts",
-                "Gallery Stock Available",
-                Arc::new(|world: &World| world.resource::<GalleryState>().available_only),
-                BEAT_SECS,
-            )
-            .step("station sandbox: Available keeps only the placeable listed parts")
-            .on_enter(|world: &mut World| {
-                let listing = listing(world);
-                let category = world.resource::<GalleryState>().category;
-                let sections = world.resource::<GameSections>();
-                let narrowed = browsable(sections, Some(&listing), category, "", true);
-                let placeable = listing
-                    .0
-                    .iter()
-                    .filter(|entry| {
-                        entry.placeable
-                            && sections
-                                .get_section(&entry.id)
-                                .is_some_and(|section| category.accepts(&section.kind))
-                    })
-                    .count();
-                let stocked =
-                    browsable(sections, Some(&listing), GalleryCategory::All, "", false).len();
-                let page = gallery_page_text(world);
-                info!(
-                    "station sandbox: Available lists {} of {stocked} parts, page {page:?}",
-                    narrowed.len()
-                );
-                assert_eq!(
-                    narrowed.len(),
-                    placeable,
-                    "Available keeps only the placeable listed parts of this category"
-                );
-                assert!(
-                    page.is_some_and(|page| {
-                        page.starts_with(&format!("{} of {stocked} parts", narrowed.len()))
-                    }),
-                    "the Gallery Page line opens with the narrowed count"
-                );
-            })
-            .add()
-            .step("station sandbox: shoot the available stock")
-            .on_enter(|world: &mut World| shoot(world, "sandbox-catalogue-available.png"))
-            .until(shot_written("sandbox-catalogue-available.png"))
-            .deadline(SHOT_SECS)
-            .add()
-            .click_named(
-                "station sandbox: show every stocked part again",
-                "Gallery Stock Available",
-                Arc::new(|world: &World| !world.resource::<GalleryState>().available_only),
-                BEAT_SECS,
-            )
-            .step("station sandbox: Available off brings every listed part of this category back")
-            .on_enter(|world: &mut World| {
-                let before = world
-                    .remove_resource::<CatalogueStockBefore>()
-                    .expect("the stock was counted before Available")
-                    .0;
-                let listing = listing(world);
-                let category = world.resource::<GalleryState>().category;
-                let sections = world.resource::<GameSections>();
-                let listed = browsable(sections, Some(&listing), category, "", false).len();
-                info!("station sandbox: Available off lists {listed} parts, {before} before");
-                assert_eq!(
-                    listed, before,
-                    "Available off brings back every listed part it narrowed"
-                );
-            })
-            .add();
-        for (theme, theme_name) in CARD_THEMES {
-            script = script
-                .step(format!("station sandbox: switch to the {theme_name} theme"))
-                .on_enter(move |world: &mut World| {
-                    world.resource_mut::<SelectedUiTheme>().0 = theme.to_string();
-                })
-                .until(Arc::new(move |world: &World| {
-                    world.resource::<ActiveUiTheme>().id() == theme
-                }))
-                .deadline(BEAT_SECS)
-                .add()
-                .step(format!("station sandbox: settle the {theme_name} theme"))
-                .until(frames(THEME_FRAMES))
-                .add();
-            for (width, height) in CARD_SIZES {
-                let shape = format!("{width}x{height} {theme_name}");
-                script = script
-                    .step(format!("station sandbox: reshape to {shape}"))
-                    .on_enter(move |world: &mut World| set_size(world, width, height))
-                    .until(window_size_is(width, height))
-                    .deadline(BEAT_SECS)
-                    .add();
-                if theme_name == CARD_THEMES[0].1 && width == CARD_SIZES[0].0 {
-                    script = hover_the_muted_tile(script);
-                }
-                for card in ["twin", "buy", "short", "muted"] {
-                    let shot = format!("sandbox-card-{card}-{theme_name}-{width}.png");
-                    script = script
-                        .step(format!("station sandbox: focus the {card} card at {shape}"))
-                        .on_enter(move |world: &mut World| {
-                            if let Some((item, player, station)) = card_hold(card) {
-                                let (player, station) =
-                                    set_hold_counts(world, &item, player, station);
-                                world.insert_resource(CardHoldBefore(item, player, station));
-                            }
-                            focus_the_card(card)(world);
-                        })
-                        .until(ui_node_present("Gallery Back Button"))
-                        .deadline(BEAT_SECS)
-                        .add()
-                        .step(format!(
-                            "station sandbox: settle the {card} card at {shape}"
-                        ))
-                        .until(frames(SETTLE_FRAMES))
-                        .add()
-                        .step(format!("station sandbox: read the {card} card at {shape}"))
-                        .on_enter(read_the_card(shape.clone(), card))
-                        .add()
-                        .step(format!("station sandbox: shoot the {card} card at {shape}"))
-                        .on_enter({
-                            let shot = shot.clone();
-                            move |world: &mut World| shoot(world, &shot)
-                        })
-                        .until(shot_written(shot))
-                        .deadline(SHOT_SECS)
-                        .add();
-                    if card == "buy" {
-                        script = point_at_the_bought_row(script, &shape, theme_name, width);
-                    }
-                    if card_hold(card).is_some() {
-                        script = script
-                            .step(format!(
-                                "station sandbox: put the hold back after the {card} card at \
-                                 {shape}"
-                            ))
-                            .on_enter(|world: &mut World| {
-                                let CardHoldBefore(item, player, station) = world
-                                    .remove_resource::<CardHoldBefore>()
-                                    .expect("the card changed the hold");
-                                set_hold_counts(world, &item, player, station);
-                            })
-                            .until(frames(2))
-                            .add();
-                    }
-                    if card == "muted" {
-                        script = try_the_muted_place(script, &shape, theme_name, width);
-                    }
-                }
-            }
-        }
-        let (width, height) = CAPTURE_RESOLUTION;
-        let (width, height) = (width as f32, height as f32);
-        // The Tab top bar's Close and Esc close the Catalogue; it draws no
-        // Close of its own. Esc steps back off a focus card first.
-        script
-            .step("station sandbox: close the Catalogue after the cards with Esc")
-            .each(|world, _, frame| {
-                if frame % 2 == 0 && world.resource::<GalleryState>().open {
-                    press_key(KeyCode::Escape)(world);
-                } else {
-                    release_key(KeyCode::Escape)(world);
-                }
-            })
-            .until(Arc::new(|world: &World| {
-                !world.resource::<GalleryState>().open
-            }))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("station sandbox: let Esc up after the Catalogue")
-            .on_enter(release_key(KeyCode::Escape))
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("station sandbox: back to the capture shape and theme")
-            .on_enter(move |world: &mut World| {
-                *world.resource_mut::<SelectedUiTheme>() = SelectedUiTheme::default();
-                set_size(world, width, height);
-            })
-            .until(window_size_is(width, height))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("station sandbox: settle the capture shape")
-            .until(frames(SETTLE_FRAMES))
-            .add()
-    }
-
-    /// The first recipe row on the card that prices a bought item: the row
-    /// carrying three texts, the quantity, the name and the bought total.
-    fn bought_row(world: &World) -> Option<Entity> {
-        let recipe = named_entity(world, "Gallery Recipe")?;
-        world
-            .get::<Children>(recipe)?
-            .iter()
-            .find(|row| texts_under(world, *row).len() == 3)
-    }
-
-    /// `node`'s laid-out rect, in logical pixels.
-    fn node_rect(world: &World, node: Entity) -> Option<Rect> {
-        let transform = world.get::<UiGlobalTransform>(node)?;
-        let computed = world.get::<ComputedNode>(node)?;
-        let scale = computed.inverse_scale_factor();
-        Some(Rect::from_center_size(
-            transform.translation * scale,
-            computed.size() * scale,
-        ))
-    }
-
-    /// On the focused buy card: the pointer on the bought row shows its
-    /// split as its tooltip, which is shot. The pointer then rests on the
-    /// card title, which has no tooltip, so the next card's shot shows none.
-    fn point_at_the_bought_row(
-        script: AutopilotPlugin<GameStates>,
-        shape: &str,
-        theme_name: &str,
-        width: f32,
-    ) -> AutopilotPlugin<GameStates> {
-        let shot = format!("sandbox-card-buy-tooltip-{theme_name}-{width}.png");
-        script
-            .step(format!(
-                "station sandbox: point at the bought row at {shape}"
-            ))
-            .on_enter(|world: &mut World| {
-                let row = bought_row(world).expect("the buy card marks a bought row");
-                let rect = node_rect(world, row).expect("the bought row is laid out");
-                move_cursor(rect.center())(world);
-            })
-            .until(Arc::new(|world: &World| {
-                bought_row(world).is_some_and(|row| shown_tooltip(world, row).is_some())
-            }))
-            .deadline(BEAT_SECS)
-            .add()
-            .step(format!(
-                "station sandbox: read the bought row's tooltip at {shape}"
-            ))
-            .on_enter(|world: &mut World| {
-                let part = card_part(world, "buy");
-                let entry = listing(world)
-                    .entry(&part)
-                    .cloned()
-                    .expect("the Catalogue lists every part");
-                let item = entry
-                    .recipe
-                    .iter()
-                    .find(|item| item.supply.is_some_and(|supply| supply.bought() > 0))
-                    .expect("the buy card buys an item");
-                let want = recipe_row_tooltip(item);
-                let shown = bought_row(world).and_then(|row| shown_tooltip(world, row));
-                info!("station sandbox: the bought row's tooltip reads {shown:?}");
-                assert_eq!(shown, want, "the bought row's tooltip names its split");
-            })
-            .add()
-            .step(format!(
-                "station sandbox: shoot the bought row's tooltip at {shape}"
-            ))
-            .on_enter({
-                let shot = shot.clone();
-                move |world: &mut World| shoot(world, &shot)
-            })
-            .until(shot_written(shot))
-            .deadline(SHOT_SECS)
-            .add()
-            .step(format!("station sandbox: rest the pointer at {shape}"))
-            .on_enter(|world: &mut World| {
-                let title =
-                    ui_node_rect(world, "Gallery Focus Title").expect("the card has a title");
-                move_cursor(title.center())(world);
-            })
-            .until(frames(2))
-            .add()
-    }
-
-    /// On the focused muted card: Enter and a click on the disabled Place
-    /// take nothing, and the pointer on Place shows the note as its tooltip,
-    /// which is shot.
-    fn try_the_muted_place(
-        script: AutopilotPlugin<GameStates>,
-        shape: &str,
-        theme_name: &str,
-        width: f32,
-    ) -> AutopilotPlugin<GameStates> {
-        let shot = format!("sandbox-card-muted-tooltip-{theme_name}-{width}.png");
-        script
-            .step(format!(
-                "station sandbox: press Enter on the muted card at {shape}"
-            ))
-            .on_enter(press_key(KeyCode::Enter))
-            .until(frames(2))
-            .add()
-            .step(format!("station sandbox: let Enter up at {shape}"))
-            .on_enter(release_key(KeyCode::Enter))
-            .until(frames(2))
-            .add()
-            .step(format!("station sandbox: Enter took nothing at {shape}"))
-            .on_enter(muted_card_stays("Enter"))
-            .add()
-            .step(format!(
-                "station sandbox: point at the muted Place at {shape}"
-            ))
-            .each(|world, _, _| keep_hovering_named("Gallery Place Button")(world))
-            .until(Arc::new(|world: &World| place_tooltip(world).is_some()))
-            .deadline(BEAT_SECS)
-            .add()
-            .step(format!(
-                "station sandbox: read the muted Place tooltip at {shape}"
-            ))
-            .on_enter(|world: &mut World| {
-                let part = card_part(world, "muted");
-                let note = listing(world)
-                    .entry(&part)
-                    .expect("the Catalogue lists every part")
-                    .note
-                    .clone();
-                let shown = place_tooltip(world);
-                info!("station sandbox: the muted Place tooltip reads {shown:?}");
-                assert_eq!(shown, Some(note), "the muted Place's tooltip is its note");
-            })
-            .add()
-            .step(format!(
-                "station sandbox: shoot the muted Place tooltip at {shape}"
-            ))
-            .on_enter({
-                let shot = shot.clone();
-                move |world: &mut World| shoot(world, &shot)
-            })
-            .until(shot_written(shot))
-            .deadline(SHOT_SECS)
-            .add()
-            .step(format!("station sandbox: click the muted Place at {shape}"))
-            .on_enter(press_mouse(MouseButton::Left))
-            .until(frames(2))
-            .add()
-            .step(format!(
-                "station sandbox: let the muted Place up at {shape}"
-            ))
-            .on_enter(release_mouse(MouseButton::Left))
-            .until(frames(2))
-            .add()
-            .step(format!(
-                "station sandbox: the click took nothing at {shape}"
-            ))
-            .on_enter(muted_card_stays("a click on Place"))
             .add()
     }
 
@@ -3724,7 +2752,7 @@ mod smoke {
             .until(shot_written(REBIND_SHOT))
             .deadline(SHOT_SECS)
             .add();
-        let script = read_the_cards(script)
+        let script = script
             .step("station sandbox: the rebound gun can come off")
             .until(Arc::new(|world: &World| {
                 world
@@ -3744,7 +2772,8 @@ mod smoke {
             .add()
             .step("station sandbox: the Salvage block names the yield")
             .until(Arc::new(|world: &World| {
-                delete_button(world).is_some_and(|(label, enabled)| enabled && label == "Delete")
+                delete_button(world)
+                    .is_some_and(|(label, enabled)| enabled && label == "Remove section")
                     && delete_gate(world) == Some(VerbGate::Ready)
                     && salvage_texts(world).is_some_and(|texts| {
                         texts.iter().any(|text| text == "+1")
@@ -3833,10 +2862,11 @@ mod smoke {
             .add()
             .step("station sandbox: the docked port's Delete is muted")
             .until(Arc::new(|world: &World| {
-                delete_button(world).is_some_and(|(label, enabled)| !enabled && label == "Delete")
+                delete_button(world)
+                    .is_some_and(|(label, enabled)| !enabled && label == "Remove section")
                     && delete_gate(world) == Some(DOCKED_PORT_GATE)
                     && salvage_texts(world)
-                        .is_some_and(|texts| !texts.iter().any(|text| text.starts_with('+')))
+                        .is_some_and(|texts| !texts.iter().any(|text| text == "Gives back"))
             }))
             .diagnose(|world| {
                 format!(
@@ -4182,7 +3212,7 @@ mod smoke {
             // The world is frozen while the interface is open, and a docked
             // hull's own throttle is inert without the helm, which a station
             // keeps: the ship lets go of the dock to fly.
-            // TAB in the Ship pane at this refit dock is the catalogue's key.
+            // The top bar's Close closes the interface.
             .click_named(
                 "station sandbox: close the interface to fly",
                 "InterfaceClose",

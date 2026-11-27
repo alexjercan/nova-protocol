@@ -325,6 +325,15 @@ name = "craft_sandbox"
 path = "examples/playable/craft_sandbox.rs"
 required-features = ["debug"]
 
+# The Ship page by hand: the Sections view, Repair as a recipe card and the
+# Catalogue view, docked at the waystation with two hurt plates. Nothing ends
+# it; under NOVA_AUTOPILOT a smoke walk checks the Ship panel, a Repair at
+# 0 / 0, a Repair that runs and the Catalogue Build card, in both themes.
+[[example]]
+name = "ship_page_sandbox"
+path = "examples/playable/ship_page_sandbox.rs"
+required-features = ["debug"]
+
 # Consumables by hand: fly with repair kits aboard and a damaged hull, and use
 # a kit from the Inventory pane's Use button. Nothing ends it; under
 # NOVA_AUTOPILOT a smoke walk uses a kit and captures the Use button, the KIT
@@ -1159,14 +1168,6 @@ required-features = ["debug"]
 [[example]]
 name = "system_station_add"
 path = "examples/systems/system_station_add.rs"
-required-features = ["debug"]
-
-# TAB opens and closes the Ship pane's catalogue at a refit dock and returns
-# to it as it was left after a Place; the wheel pages the grid; Esc steps back
-# one layer per press.
-[[example]]
-name = "system_catalogue_keys"
-path = "examples/systems/system_catalogue_keys.rs"
 required-features = ["debug"]
 
 # A generated trader's stock drifts back toward its spawn stock by the play

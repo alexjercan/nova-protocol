@@ -16,10 +16,10 @@
 //! What to do:
 //!
 //! 1. press Tab and open the Ship tab;
-//! 2. click a hurt hull plate, press All, then Repair: the Repairs block
-//!    shows the job, its bar and its time left;
-//! 3. under the lost list, click Rebuild on `DOCK-1`: a field rebuild job
-//!    holds the parts and takes them when its time is up;
+//! 2. click a hurt hull plate, press Max, then Repair: In progress shows
+//!    the job, its bar and its time left;
+//! 3. click `DOCK-1` under Missing, then Rebuild: a field rebuild job holds
+//!    the parts and takes them when its time is up;
 //! 4. close Tab. The jobs run while you fly: the chip under the RCS chip
 //!    shows the first one, and a notice says when each ends. The open
 //!    interface holds them.
@@ -33,8 +33,9 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk checks the staging, opens the Ship pane, clicks Rebuild on `DOCK-1`,
-//! closes the interface, waits for the port to come back, checks that the
+//! walk checks the staging, opens the Ship pane, picks `DOCK-1` under
+//! Missing, clicks Rebuild, closes the interface, waits for the port to
+//! come back, checks that the
 //! recipe left the hold, then berths at the waystation and docks on the
 //! rebuilt port. `NOVA_CAPTURE=1` shoots the flight view, the pane with the
 //! job and the flight view with the port back.
@@ -291,6 +292,9 @@ mod smoke {
     /// Frames the Ship pane gets to build its schematic and its lists.
     const SETTLE_FRAMES: u32 = 10;
 
+    /// The Missing row of the lost port, and the Rebuild its pick shows in
+    /// the Section panel.
+    const MISSING_ROW: &str = "ShipMissing-DOCK-1";
     const REBUILD_BUTTON: &str = "ShipRebuild-DOCK-1";
 
     /// The frames the capture path writes.
@@ -462,12 +466,18 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Ship);
             })
-            .until(ui_node_present(REBUILD_BUTTON))
+            .until(ui_node_present(MISSING_ROW))
             .deadline(BEAT_SECS)
             .add()
             .step("field repair sandbox: settle the pane")
             .until(frames(SETTLE_FRAMES))
             .add()
+            .click_named(
+                "field repair sandbox: pick the lost DOCK-1",
+                MISSING_ROW,
+                ui_node_present(REBUILD_BUTTON),
+                BEAT_SECS,
+            )
             .click_named(
                 "field repair sandbox: rebuild DOCK-1 in the field",
                 REBUILD_BUTTON,

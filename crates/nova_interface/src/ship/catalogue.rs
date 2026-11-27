@@ -1,508 +1,987 @@
-//! The Ship pane's station catalogue: the parts gallery (`nova_ship::gallery`)
-//! over the pane while the ship is docked at a station that refits.
+//! The Ship page's Catalogue view: the parts the docked station builds, as
+//! a kit table beside the part detail. A view of the page, not an overlay;
+//! it opens only while the ship is docked at a living station that refits.
 //!
-//! `interface_toggle` (TAB) and the footer's Catalogue button open it, on the
-//! category, filter and page the last visit left ([`open_ship_catalogue`]);
-//! TAB closes it again (`crate::pane::toggle_interface` owns the key).
-//! [`manage_ship_gallery`] then puts a [`GalleryHost`] node over the view, the
-//! panel and the footer, with its own camera on [`GALLERY_LAYER`] rendering
-//! the part tiles into an image the node shows 1:1, and takes both away when
-//! the gallery closes or the pane goes: a tab switch or the interface closing
-//! closes the gallery.
+//! The list panel's head holds the view switch, the part count and the type
+//! filter. Each row is one part the station builds: its family icon and
+//! name, its type, size, mass, armor, price and Source. Source says where
+//! the parts come from: In hold (all from the ship's hold), Buy (some bought
+//! from the station on Place), Out of stock (neither hold covers a recipe
+//! item; the row is muted). A price the ship cannot pay paints Danger. The
+//! table sorts by a head press; the filter only filters rows. A legend at
+//! the panel's foot names the three Source chips.
 //!
-//! [`update_ship_gallery_listing`] lists every part not hidden from the editor
-//! palette, each with its recipe items. A part the station does not build, or
-//! whose recipe the player's hold and the station's stock together cannot
-//! carry ([`plan_recipe_payment`] finds a missing part), is listed muted with
-//! one tag word and cannot be placed. Credits do not mute: a part the ship
-//! cannot pay for and a payable one both show the price, the short one in
-//! Danger over a disabled Place. A placeable part
-//! that can replace the selected section offers Swap with its price as the
-//! focus card's second verb, or, when the swap is refused for a cause of its
-//! own, a second note line with the section and the tag word.
+//! The detail panel shows the picked part: its turning 3D preview, its type,
+//! Size, Mass, Armor and Sockets, the Build recipe card (the recipe parts,
+//! counted from the hold and the station's stock, and the price), and, when
+//! the part can replace the selected section, a table of the two against
+//! each other. Place puts the part in hand ([`HeldPart`]) and returns to the
+//! Sections view, where the placement ghost (`super::ghost`) shows where a
+//! click adds it. Swap raises a [`SectionSwapCommand`] for the selected
+//! section. Place is disabled for a part out of stock or past the balance.
 //!
-//! Place puts the part in hand ([`HeldPart`]) and closes the gallery; the
-//! placement ghost (`super::ghost`) shows where a click adds it, and TAB puts
-//! the part away and returns to the gallery. Swap raises a
-//! [`SectionSwapCommand`] for the selected section
-//! ([`apply_ship_gallery_alternates`]).
-//!
-//! Touch this module when changing what the catalogue lists or how the Ship
-//! pane hosts the gallery.
+//! Touch this module when changing what the catalogue lists or shows.
 
 use bevy::{
-    camera::{visibility::RenderLayers, ImageRenderTarget, RenderTarget},
-    prelude::*,
-    ui::ComputedNode,
+    app::Propagate, camera::visibility::RenderLayers, picking::hover::Hovered, prelude::*,
     ui_widgets::Activate,
 };
 use nova_gameplay::prelude::*;
-use nova_input::prelude::{InputBindings, InputDeviceType};
+use nova_hud::prelude::{
+    spawn_hull_preview_scene, sync_hull_preview_lights, HullPreviewCamera, HullPreviewLight,
+    HullPreviewOwnerType, HullPreviewScene,
+};
 use nova_ship::prelude::*;
-use nova_ui::theme::{ActiveUiTheme, UiColorType};
+use nova_sound::prelude::*;
+use nova_ui::{
+    prelude::*,
+    theme::{ActiveUiTheme, UiColorType, BORDER_W},
+};
 
 use super::{
-    rebuild::StationSite,
-    refit::{payment_refusal_tag, swap_refusal_tag, SectionSwapCommand},
-    scene::ShipRuntime,
-    sections::{design_section_code, ShipViewSubject},
+    app::{spawn_ship_view_switch, ShipCataloguePage, ShipScrollMarker},
+    panel::{cells_text, mass_text},
+    rebuild::{ResolvedSite, StationSite},
+    refit::{swap_refusal_gate, SectionSwapCommand},
+    scene::{ShipCameraMarker, ShipRuntime, ShipViewType},
+    sections::design_section_code,
 };
-use crate::{icons::InterfaceIcons, inventory::category_color};
+use crate::{
+    icons::{InterfaceIcons, SectionIconType},
+    inventory::category_color,
+    pane::gated_verb,
+};
 
-/// The render layer of the catalogue's part tiles. Above the interface's own
-/// layers (20 to 22) and the menu's (23), below the hull cards' (26 on).
-const GALLERY_LAYER: usize = 24;
+/// The render layer of the part preview: above the interface's own layers
+/// (20 to 22) and the menu's (23), below the hull cards' (26 on).
+const PART_PREVIEW_LAYER: usize = 24;
 
-/// The catalogue camera's order: before the interface's render-to-texture
+/// The part preview camera's order: before the interface's render-to-texture
 /// pass (-20), and apart from the ship camera (-31) and the map's (-30).
-const GALLERY_CAMERA_ORDER: isize = -32;
+const PART_PREVIEW_ORDER: isize = -32;
 
-/// How far in front of the catalogue camera its tiles stand, in scene units.
-const GALLERY_STAGE_DISTANCE: f32 = 8.0;
+/// The height of the part preview in the detail panel, in logical px.
+const PART_PREVIEW_H: f32 = 180.0;
 
-/// The key and rim lights' bearings and illuminance (lux) and the camera's
-/// ambient brightness: the editor's part turntable rig, which the hull cards
-/// use too, so a tile reads as the part does on the editor's stage.
-const GALLERY_KEY: (Vec3, f32) = (Vec3::new(-6.0, 8.0, 6.0), 9_000.0);
-const GALLERY_RIM: (Vec3, f32) = (Vec3::new(5.0, -2.0, -7.0), 2_500.0);
-const GALLERY_AMBIENT: f32 = 220.0;
+/// The Price column's index: the table opens sorted by it.
+const PRICE_COLUMN: usize = 5;
 
-/// Marks the Ship pane's split. The catalogue covers the split's parent, the
-/// pane body, so the view, the panel and the footer while it is open.
-#[derive(Component)]
-pub(crate) struct ShipSplitMarker;
+/// The prefix of a part row's name: `ShipPart-<id>`.
+pub const SHIP_PART_PREFIX: &str = "ShipPart-";
+/// The prefix of a filter option's name: `ShipPartFilter-<label>`.
+pub const SHIP_PART_FILTER_PREFIX: &str = "ShipPartFilter-";
+/// The name of the detail panel's Build card, for driven runs.
+pub const SHIP_BUILD_CARD: &str = "ShipBuildCard";
+/// The name of the part preview's scene root, for driven runs: one while the
+/// Catalogue view shows a part, none once the view or the pane goes.
+pub const SHIP_PART_PREVIEW_SCENE: &str = "ShipPartPreviewScene";
 
-/// Marks the footer's Catalogue button, shown while the station builds parts.
-/// It carries the `interface_toggle` key chip: the key opens what the button
-/// opens.
-#[derive(Component)]
-pub(crate) struct ShipCatalogueButton;
+/// The parts table's columns.
+const PART_COLUMNS: &[TableColumn] = &[
+    TableColumn::new("Part", ColumnWidthType::Share(2.7)).sortable(),
+    TableColumn::new("Type", ColumnWidthType::Share(1.2)).sortable(),
+    TableColumn::new("Size", ColumnWidthType::Share(1.0)),
+    TableColumn::new("Mass", ColumnWidthType::Share(1.0))
+        .end()
+        .sortable(),
+    TableColumn::new("Armor", ColumnWidthType::Share(1.0))
+        .end()
+        .sortable(),
+    TableColumn::new("Price", ColumnWidthType::Share(1.0))
+        .end()
+        .sortable(),
+    TableColumn::new("Source", ColumnWidthType::Px(120.0)).sortable(),
+];
 
-/// Open the catalogue where the last visit left it, with the hand empty: the
-/// player opens it to choose a part, and the part in hand is the one they are
-/// done with. TAB and the Catalogue button share it.
-pub(crate) fn open_ship_catalogue(state: &mut GalleryState, held: &mut HeldPart) {
-    if held.0.is_some() {
-        held.0 = None;
-    }
-    *state = state.resumed();
+/// The Against table's columns: the value's name, the selected section's
+/// value and the part's. The block's head names the section's code.
+const AGAINST_COLUMNS: [TableColumn; 3] = [
+    TableColumn::new("", ColumnWidthType::Share(1.0)),
+    TableColumn::new("Fitted", ColumnWidthType::Px(80.0)).end(),
+    TableColumn::new("This", ColumnWidthType::Px(80.0)).end(),
+];
+
+/// The Catalogue view's filter, sort and picked part. Kept while the pane
+/// is open; the pick is dropped when it closes.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct CatalogueState {
+    pub(crate) filter: GalleryCategory,
+    pub(crate) sort: Option<TableSort>,
+    pub(crate) picked: Option<String>,
 }
 
-/// TAB at a refit dock: close the open catalogue back to the ship view, or
-/// open it by [`open_ship_catalogue`].
-pub(crate) fn toggle_ship_catalogue(state: &mut GalleryState, held: &mut HeldPart) {
-    if state.open {
-        state.open = false;
-        state.focused = false;
-        state.filter_focused = false;
-    } else {
-        open_ship_catalogue(state, held);
-    }
-}
-
-/// The Catalogue button's click: the open half of TAB.
-pub(crate) fn on_ship_catalogue_button(
-    _activate: On<Activate>,
-    mut state: ResMut<GalleryState>,
-    mut held: ResMut<HeldPart>,
-) {
-    open_ship_catalogue(&mut state, &mut held);
-}
-
-/// The catalogue's close keys as the gallery's hint row shows them: Esc and
-/// `interface_toggle` for the device in use.
-///
-/// # Panics
-///
-/// When `interface_toggle` is not registered in [`InputBindings`].
-fn catalogue_close_keys(bindings: &InputBindings, device: InputDeviceType) -> String {
-    let toggle = bindings
-        .get("interface_toggle")
-        .expect("the catalogue names `interface_toggle`, which is not registered")
-        .hint_display(device);
-    format!("Esc/{toggle}")
-}
-
-/// Marks the catalogue's own camera, which holds its lights. The camera is a
-/// root entity: a despawn of the pane body takes the host node, not the
-/// camera, so [`manage_ship_gallery`] finds an orphan camera by this marker.
-#[derive(Component)]
-pub(crate) struct ShipCatalogueCameraMarker;
-
-/// The image the catalogue's camera renders the tiles into. Worn by the host
-/// node, whose [`GalleryHost`] names the camera.
-#[derive(Component)]
-pub(crate) struct ShipGalleryHost {
-    image: Handle<Image>,
-}
-
-/// The listing for the docked refit station: each part with its price or
-/// refusal, and Swap when it can replace the selected section. `None` while
-/// the ship is not docked at a living station that refits.
-fn station_listing(
-    runtime: &ShipRuntime,
-    items: &GameItems,
-    icons: &InterfaceIcons,
-    sections: &GameSections,
-    site: &StationSite,
-    q_holds: &Query<(&ShipInventory, &ShipCredits)>,
-) -> Option<GalleryListing> {
-    if !site.gate(StationServiceType::Refit) {
-        return None;
-    }
-    let resolved = site.resolve(StationServiceType::Refit)?;
-    let (own, own_cr) = q_holds
-        .get(resolved.player)
-        .expect("the player ship carries a ShipInventory and ShipCredits");
-    let partner = resolved
-        .partner
-        .and_then(|(partner, ..)| q_holds.get(partner).ok())
-        .map(|(stock, credits)| (stock, credits.0));
-    let (stock, stock_cr) = partner?;
-    let (_, _, builds) = resolved.partner.expect("a partner with a hold is docked");
-    // Station lint refuses an unknown id; a record that skipped lint fails
-    // here rather than listing nothing for it.
-    for id in builds {
-        assert!(
-            sections.get_section(id).is_some(),
-            "station builds '{id}', which GameSections lacks; station lint refuses this"
-        );
-    }
-    let selected = resolved.selected_section(runtime.selected);
-    let mut entries = Vec::new();
-    for offered in sections
-        .iter()
-        .filter(|offered| !offered.base.hide_in_editor)
-    {
-        let mut entry = offered_entry(
-            items, icons, offered, builds, stock, stock_cr, own, own_cr.0,
-        );
-        // A muted part's swap could only refuse with the reason it already
-        // shows, so it offers none.
-        if let Some(section) = selected.filter(|section| {
-            entry.placeable && section_swap_family(&section.config, offered).is_ok()
-        }) {
-            let code = design_section_code(resolved.design, &section.id)
-                .expect("a live design section has a code");
-            match resolved.plan_swap(items, section, offered, own, own_cr.0, partner) {
-                Ok(payment) => {
-                    entry.alternate = Some(format!("Swap {code}, {}", cr_text(payment.price_cr)));
-                }
-                Err(refusal) => {
-                    if let Some(tag) = swap_refusal_tag(&refusal) {
-                        entry.note.push_str(&format!("\nSwap {code}  {tag}"));
-                    }
-                }
-            }
+impl Default for CatalogueState {
+    fn default() -> Self {
+        Self {
+            filter: GalleryCategory::All,
+            sort: Some(TableSort::ascending(PRICE_COLUMN)),
+            picked: None,
         }
-        entries.push(entry);
     }
-    Some(GalleryListing(entries))
 }
 
-/// One catalogue entry for `offered` at a station that builds `builds` with
-/// stock `stock`/`stock_cr`, against the ship's `own`/`own_cr`, without a
-/// swap. Reasons in `SectionAddRefusalType` order: not built, then payment.
-/// A part not built or short of a recipe item cannot be placed and has no
-/// tile line; its tag word is the disabled Place's tooltip. A credit refusal
-/// is not muted: its price is on its tile, marked short, and the gallery
-/// disables Place for it.
-fn offered_entry(
+/// Where a part's recipe items come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum PartSourceType {
+    /// Every item is in the ship's hold.
+    InHold,
+    /// Some items are bought from the station on Place.
+    Buy,
+    /// The hold and the station's stock together miss an item.
+    OutOfStock,
+}
+
+impl PartSourceType {
+    /// The chip word and state.
+    fn chip(self) -> (&'static str, StateChipType) {
+        match self {
+            Self::InHold => ("In hold", StateChipType::Working),
+            Self::Buy => ("Buy", StateChipType::Waiting),
+            Self::OutOfStock => ("Out of stock", StateChipType::Fault),
+        }
+    }
+
+    /// What the legend says the chip means.
+    fn meaning(self) -> &'static str {
+        match self {
+            Self::InHold => "parts you own",
+            Self::Buy => "bought from the station when you place",
+            Self::OutOfStock => "none in your hold or at the station",
+        }
+    }
+}
+
+/// One part the station builds, as the table and the detail show it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PartRow {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) family: SectionIconType,
+    pub(crate) category: GalleryCategory,
+    pub(crate) size: String,
+    pub(crate) mass: f32,
+    pub(crate) armor: f32,
+    pub(crate) sockets: usize,
+    /// The price with every bought item at the station's ask; `None` while
+    /// it is out of stock.
+    pub(crate) price_cr: Option<u32>,
+    /// The ship's balance does not cover the price.
+    pub(crate) short: bool,
+    pub(crate) source: PartSourceType,
+    /// Each recipe item: its name, category, count, and what the hold and
+    /// the station's stock have together.
+    pub(crate) needs: Vec<(String, ItemCategoryType, u32, u32)>,
+}
+
+impl PartRow {
+    /// Place works: the parts are there and the balance covers the price.
+    pub(crate) fn ready(&self) -> bool {
+        self.source != PartSourceType::OutOfStock && !self.short
+    }
+}
+
+/// The row for `offered` against the station's `stock`/`stock_cr` and the
+/// ship's `own`/`own_cr`, by [`plan_recipe_payment`]'s split, the ship's
+/// hold first. The split is planned against an unbounded balance, so a
+/// part the ship cannot pay for still shows its price and its source.
+pub(crate) fn part_row(
     items: &GameItems,
-    icons: &InterfaceIcons,
     offered: &SectionConfig,
-    builds: &[String],
     stock: &ShipInventory,
     stock_cr: u32,
     own: &ShipInventory,
     own_cr: u32,
-) -> GalleryEntry {
+) -> PartRow {
     let recipe = &offered.base.build;
-    let built = builds.contains(&offered.base.id);
-    let rows = recipe_items(items, icons, recipe, built.then_some((stock, own)));
-    let (tile, note, placeable, short) = if !built {
-        (None, "NOT BUILT".to_string(), false, false)
-    } else {
-        match plan_recipe_payment(items, recipe, stock, stock_cr, own, own_cr) {
-            Ok(payment) => (
-                Some(cr_text(payment.price_cr)),
-                cr_text(payment.price_cr),
-                true,
-                false,
-            ),
-            Err(refusal) => {
-                let placeable = !matches!(refusal, RecipePaymentRefusalType::MissingParts { .. });
-                let short = matches!(
-                    refusal,
-                    RecipePaymentRefusalType::InsufficientCredits { .. }
-                );
-                let tag = payment_refusal_tag(&refusal);
-                (placeable.then(|| tag.clone()), tag, placeable, short)
+    let (price_cr, source) =
+        match plan_recipe_payment(items, recipe, stock, stock_cr, own, u32::MAX) {
+            Ok(payment) if payment.bought.is_empty() => {
+                (Some(payment.price_cr), PartSourceType::InHold)
             }
-        }
-    };
-    GalleryEntry {
+            Ok(payment) => (Some(payment.price_cr), PartSourceType::Buy),
+            Err(_) => (None, PartSourceType::OutOfStock),
+        };
+    let collider = offered.base.collider.unwrap_or_default();
+    PartRow {
         id: offered.base.id.clone(),
-        tile,
-        short,
-        note,
-        recipe: rows,
-        alternate: None,
-        placeable,
-        own: false,
+        name: offered.base.name.clone(),
+        family: SectionIconType::of(offered.kind.class()),
+        category: GalleryCategory::of(&offered.kind),
+        size: cells_text(collider.aabb_half_extents() * 2.0),
+        mass: collider_mass(collider),
+        armor: offered.base.health,
+        sockets: offered.base.link_points.len(),
+        price_cr,
+        short: price_cr.is_some_and(|price| price > own_cr),
+        source,
+        needs: recipe
+            .parts
+            .iter()
+            .map(|(item, &count)| {
+                let design = items.design(item);
+                (
+                    design.name.clone(),
+                    design.category,
+                    count,
+                    own.count(item) + stock.count(item),
+                )
+            })
+            .collect(),
     }
 }
 
-/// One row per recipe item, in id order, with the item's category icon. With
-/// the station's `stock` and the ship's `own` hold, each row says how many
-/// come from the hold, how many are bought at the item's ask and how many
-/// are short: [`plan_recipe_payment`]'s split, the ship's hold first. A part
-/// the station does not build passes `None`: nothing is bought for it, so
-/// its rows carry no supply.
-fn recipe_items(
-    items: &GameItems,
-    icons: &InterfaceIcons,
-    recipe: &BuildRecipe,
-    holds: Option<(&ShipInventory, &ShipInventory)>,
-) -> Vec<GalleryRecipeItem> {
-    recipe
-        .parts
-        .iter()
-        .map(|(item, &count)| {
-            let design = items.design(item);
-            let supply = holds.map(|(stock, own)| {
-                let held = own.count(item).min(count);
-                let bought = (count - held).min(stock.count(item));
-                GalleryRecipeSupply::new(
-                    count,
-                    held,
-                    bought,
-                    count - held - bought,
-                    design.reference_price(),
-                )
-            });
-            GalleryRecipeItem {
-                icon: icons.category(design.category),
-                tint: category_color(design.category),
-                name: design.name.clone(),
-                count,
-                supply,
-            }
-        })
-        .collect()
+/// The sort key of `row` in `column`: a figure column sorts by its figure,
+/// a word column by its word.
+fn sort_key(row: &PartRow, column: usize) -> (u64, String) {
+    match column {
+        0 => (0, row.name.clone()),
+        1 => (0, row.category.label().to_string()),
+        2 => (0, row.size.clone()),
+        3 => ((row.mass * 1000.0) as u64, String::new()),
+        4 => (row.armor as u64, String::new()),
+        // Out of stock has no price: it sorts after every priced part.
+        5 => (row.price_cr.map_or(u64::MAX, u64::from), String::new()),
+        _ => (row.source as u64, String::new()),
+    }
 }
 
-/// Show the Catalogue button while the ship is docked at a living station
-/// that refits and the view shows the player ship, not a
-/// [`ShipViewSubject`] (cached as `ShipRuntime::refits` for the footer), and
-/// keep the open gallery's listing current: a price, a refusal, the stock or
-/// the selection's swap offers change it.
-pub(crate) fn update_ship_gallery_listing(
+/// The rows the table shows: those `filter` takes, in `sort`'s order.
+pub(crate) fn shown_rows(
+    rows: &[PartRow],
+    filter: GalleryCategory,
+    sort: Option<TableSort>,
+) -> Vec<PartRow> {
+    let kept: Vec<&PartRow> = rows
+        .iter()
+        .filter(|row| filter == GalleryCategory::All || row.category == filter)
+        .collect();
+    match sort {
+        Some(sort) => {
+            let keys: Vec<(u64, String)> =
+                kept.iter().map(|row| sort_key(row, sort.column)).collect();
+            sort.order(&keys)
+                .into_iter()
+                .map(|index| kept[index].clone())
+                .collect()
+        }
+        None => kept.into_iter().cloned().collect(),
+    }
+}
+
+/// The station's parts, one row each in its builds order, or `None` while
+/// the ship is not docked at a living station that refits.
+fn station_rows(
+    items: &GameItems,
+    sections: &GameSections,
+    site: &StationSite,
+    q_holds: &Query<(&ShipInventory, &ShipCredits)>,
+) -> Option<Vec<PartRow>> {
+    if !site.gate(StationServiceType::Refit) {
+        return None;
+    }
+    let resolved = site.resolve(StationServiceType::Refit)?;
+    let (own, own_cr) = q_holds.get(resolved.player).ok()?;
+    let (partner, _, builds) = resolved.partner?;
+    let (stock, stock_cr) = q_holds.get(partner).ok()?;
+    Some(
+        builds
+            .iter()
+            .map(|id| {
+                // Station lint refuses an unknown id; a record that skipped
+                // lint fails here rather than listing nothing for it.
+                sections.get_section(id).unwrap_or_else(|| {
+                    panic!("station builds '{id}', which GameSections lacks; station lint refuses this")
+                })
+            })
+            .filter(|offered| !offered.base.hide_in_editor)
+            .map(|offered| part_row(items, offered, stock, stock_cr.0, own, own_cr.0))
+            .collect(),
+    )
+}
+
+/// The parts list panel's head, with what it last drew.
+#[derive(Component, Default)]
+pub(crate) struct ShipCatalogueList(Option<ListView>);
+
+/// The parts table's scroll node, with what it last drew.
+#[derive(Component, Default)]
+pub(crate) struct ShipCatalogueTable(Option<ListView>);
+
+/// What the list panel shows.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ListView {
+    rows: Vec<PartRow>,
+    count: usize,
+    filter: GalleryCategory,
+    sort: Option<TableSort>,
+    picked: Option<String>,
+}
+
+/// The detail panel, with what it last drew.
+#[derive(Component, Default)]
+pub(crate) struct ShipCatalogueDetail(Option<DetailView>);
+
+/// What the detail panel shows.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct DetailView {
+    row: PartRow,
+    against: Option<AgainstView>,
+}
+
+/// The selected section the picked part can replace, against the part.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct AgainstView {
+    section: String,
+    code: String,
+    mass: f32,
+    armor: f32,
+    gate: VerbGate,
+}
+
+/// Marks the detail panel's preview, which shows [`ShipPartPreview`]'s image.
+#[derive(Component)]
+pub(crate) struct ShipPartPreviewImage;
+
+/// The picked part's 3D preview scene, and the part it shows.
+#[derive(Resource, Default)]
+pub(crate) struct ShipPartPreview {
+    part: Option<String>,
+    scene: Option<HullPreviewScene>,
+}
+
+/// Build the Catalogue view's page into the pane body, hidden until the
+/// view shows: the list panel beside the detail panel.
+pub(crate) fn spawn_ship_catalogue(body: &mut ChildSpawnerCommands) {
+    body.spawn((
+        ShipCataloguePage,
+        Name::new("ShipCataloguePage"),
+        Node {
+            display: Display::None,
+            ..page_split()
+        },
+    ))
+    .with_children(|page| {
+        page.spawn((
+            Name::new("ShipCatalogueList"),
+            page_panel(Val::Auto, Overflow::clip()),
+        ))
+        .with_children(|panel| {
+            panel.spawn((
+                ShipCatalogueList::default(),
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
+            panel.spawn((
+                ShipCatalogueTable::default(),
+                ShipScrollMarker,
+                Name::new("ShipPartTable"),
+                Node {
+                    flex_grow: 1.0,
+                    min_height: Val::Px(0.0),
+                    flex_direction: FlexDirection::Column,
+                    overflow: Overflow::scroll_y(),
+                    ..default()
+                },
+                ScrollPosition::default(),
+                Hovered::default(),
+            ));
+            spawn_source_legend(panel);
+        });
+        page.spawn((
+            ShipCatalogueDetail::default(),
+            ShipScrollMarker,
+            Name::new("ShipCatalogueDetail"),
+            detail_panel(Overflow::scroll_y()),
+            ScrollPosition::default(),
+            Hovered::default(),
+        ));
+    });
+}
+
+/// The list panel's foot: each Source chip with what it means.
+fn spawn_source_legend(panel: &mut ChildSpawnerCommands) {
+    panel
+        .spawn((
+            Node {
+                padding: UiRect::top(Val::Px(metrics::GAP)),
+                border: UiRect::top(Val::Px(BORDER_W)),
+                flex_direction: FlexDirection::Row,
+                flex_wrap: FlexWrap::Wrap,
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(metrics::GAP_L),
+                row_gap: Val::Px(metrics::GAP_S),
+                flex_shrink: 0.0,
+                ..default()
+            },
+            BorderColor::all(Color::NONE),
+            ThemedRoleBorder(UiPaintType::BlockRule),
+        ))
+        .with_children(|legend| {
+            for source in [
+                PartSourceType::InHold,
+                PartSourceType::Buy,
+                PartSourceType::OutOfStock,
+            ] {
+                legend
+                    .spawn(Node {
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: Val::Px(metrics::GAP_S),
+                        ..default()
+                    })
+                    .with_children(|entry| {
+                        let (word, state) = source.chip();
+                        entry.spawn(state_chip(word, state));
+                        entry.spawn(text(source.meaning(), TextRole::Label));
+                    });
+            }
+        });
+}
+
+/// Keep the Catalogue view current while it shows: rebuild the list when a
+/// row, the filter, the sort or the pick changes, and the detail when the
+/// picked part, its price or source, or its swap against the selected
+/// section changes. With no valid pick the first shown row is picked.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the listing, both panels and the swap plan"
+)]
+pub(crate) fn update_ship_catalogue(
+    mut commands: Commands,
     mut runtime: ResMut<ShipRuntime>,
-    subject: Res<ShipViewSubject>,
     items: Option<Res<GameItems>>,
     sections: Option<Res<GameSections>>,
     icons: Res<InterfaceIcons>,
     site: StationSite,
     q_holds: Query<(&ShipInventory, &ShipCredits)>,
-    mut q_button: Query<&mut Node, With<ShipCatalogueButton>>,
-    mut q_host: Query<&mut GalleryListing, With<ShipGalleryHost>>,
+    mut q_list: Query<(Entity, &mut ShipCatalogueList)>,
+    mut q_table: Query<(Entity, &mut ShipCatalogueTable)>,
+    mut q_detail: Query<(Entity, &mut ShipCatalogueDetail)>,
 ) {
-    let refits = runtime.active && subject.0.is_none() && site.gate(StationServiceType::Refit);
-    if runtime.refits != refits {
-        runtime.refits = refits;
-    }
-    let display = if refits { Display::Flex } else { Display::None };
-    for mut node in &mut q_button {
-        if node.display != display {
-            node.display = display;
-        }
-    }
-    let Ok(mut shown) = q_host.single_mut() else {
+    if !runtime.active || runtime.view != ShipViewType::Catalogue {
         return;
-    };
+    }
     let (Some(items), Some(sections)) = (items, sections) else {
         return;
     };
-    let Some(listing) = station_listing(&runtime, &items, &icons, &sections, &site, &q_holds)
-    else {
+    let Some(rows) = station_rows(&items, &sections, &site, &q_holds) else {
         return;
     };
-    if *shown != listing {
-        *shown = listing;
+    let state = runtime.catalogue.clone();
+    let shown = shown_rows(&rows, state.filter, state.sort);
+    let picked = state
+        .picked
+        .filter(|id| shown.iter().any(|row| &row.id == id))
+        .or_else(|| shown.first().map(|row| row.id.clone()));
+    if runtime.catalogue.picked != picked {
+        runtime.catalogue.picked.clone_from(&picked);
+    }
+    let list = ListView {
+        count: shown.len(),
+        rows: shown,
+        filter: state.filter,
+        sort: state.sort,
+        picked: picked.clone(),
+    };
+    for (entity, mut drawn) in &mut q_list {
+        if drawn.0.as_ref() == Some(&list) {
+            continue;
+        }
+        commands.entity(entity).despawn_children();
+        commands
+            .entity(entity)
+            .with_children(|panel| spawn_part_head(panel, &list));
+        drawn.0 = Some(list.clone());
+    }
+    for (entity, mut drawn) in &mut q_table {
+        if drawn.0.as_ref() == Some(&list) {
+            continue;
+        }
+        commands.entity(entity).despawn_children();
+        commands
+            .entity(entity)
+            .with_children(|panel| spawn_part_table(panel, &list, &icons));
+        drawn.0 = Some(list.clone());
+    }
+
+    let detail = picked
+        .and_then(|id| rows.into_iter().find(|row| row.id == id))
+        .map(|row| {
+            let against = site
+                .resolve(StationServiceType::Refit)
+                .and_then(|resolved| {
+                    against_view(&resolved, &runtime, &items, &sections, &row, &q_holds)
+                });
+            DetailView { row, against }
+        });
+    for (entity, mut drawn) in &mut q_detail {
+        if drawn.0 == detail {
+            continue;
+        }
+        commands.entity(entity).despawn_children();
+        if let Some(detail) = &detail {
+            commands
+                .entity(entity)
+                .with_children(|panel| spawn_part_detail(panel, detail, &icons));
+        }
+        drawn.0.clone_from(&detail);
     }
 }
 
-/// Put the gallery over the pane while it is open and the ship is docked at
-/// a station that refits, and take it away otherwise: the host node over the
-/// pane body, showing the image its camera renders the tiles into. A gallery
-/// this pane left open when the pane went away, or the dock ended, is closed,
-/// and its camera goes with it when the host went first.
+/// The selected section `row`'s part can replace, with Swap's gate, or
+/// `None` when nothing is selected or the part is of another kind or
+/// footprint.
+fn against_view(
+    resolved: &ResolvedSite<'_>,
+    runtime: &ShipRuntime,
+    items: &GameItems,
+    sections: &GameSections,
+    row: &PartRow,
+    q_holds: &Query<(&ShipInventory, &ShipCredits)>,
+) -> Option<AgainstView> {
+    let offered = sections.get_section(&row.id)?;
+    let section = resolved.selected_section(runtime.selected)?;
+    section_swap_family(&section.config, offered).ok()?;
+    let code = design_section_code(resolved.design, &section.id)?;
+    let (own, own_cr) = q_holds.get(resolved.player).ok()?;
+    let partner = resolved
+        .partner
+        .and_then(|(partner, ..)| q_holds.get(partner).ok())
+        .map(|(stock, credits)| (stock, credits.0));
+    let gate = match resolved.plan_swap(items, section, offered, own, own_cr.0, partner) {
+        Ok(_) => VerbGate::Ready,
+        Err(refusal) => swap_refusal_gate(&refusal),
+    };
+    let collider = section.config.base.collider.unwrap_or_default();
+    Some(AgainstView {
+        section: section.id.clone(),
+        code,
+        mass: collider_mass(collider),
+        armor: section.config.base.health,
+        gate,
+    })
+}
+
+/// Spawn the list panel's head from `list`: the view switch, the part
+/// count and the type filter.
+fn spawn_part_head(panel: &mut ChildSpawnerCommands, list: &ListView) {
+    panel
+        .spawn(Node {
+            flex_direction: FlexDirection::Row,
+            flex_wrap: FlexWrap::Wrap,
+            align_items: AlignItems::Center,
+            column_gap: Val::Px(metrics::GAP),
+            row_gap: Val::Px(metrics::GAP_S),
+            min_height: Val::Px(metrics::ROW_H),
+            flex_shrink: 0.0,
+            ..default()
+        })
+        .with_children(|head| {
+            spawn_ship_view_switch(head, ShipViewType::Catalogue);
+            head.spawn(Node {
+                width: Val::Px(metrics::GAP),
+                ..default()
+            });
+            head.spawn((
+                text("Parts", TextRole::Heading),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+            ));
+            head.spawn((
+                text(list.count.to_string(), TextRole::Label),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+            ));
+            head.spawn(Node {
+                flex_grow: 1.0,
+                justify_content: JustifyContent::FlexEnd,
+                ..default()
+            })
+            .with_children(|slot| spawn_part_filter(slot, list.filter));
+        });
+}
+
+/// Spawn the parts table from `list`.
+fn spawn_part_table(panel: &mut ChildSpawnerCommands, list: &ListView, icons: &InterfaceIcons) {
+    let cols = PART_COLUMNS;
+    panel
+        .spawn(data_table(cols, list.sort))
+        .observe(
+            |changed: On<TableSortChanged>, mut runtime: ResMut<ShipRuntime>| {
+                runtime.catalogue.sort = Some(changed.sort);
+            },
+        )
+        .with_children(|table| {
+            for row in &list.rows {
+                spawn_part_row(table, row, list.picked.as_deref() == Some(&row.id), icons);
+            }
+        });
+}
+
+/// The type filter: one option per [`GalleryCategory::ROW`] entry, `filter`
+/// selected.
+fn spawn_part_filter(slot: &mut ChildSpawnerCommands, filter: GalleryCategory) {
+    slot.spawn(segmented_container()).with_children(|seg| {
+        for category in GalleryCategory::ROW {
+            let mut option = seg.spawn((
+                Name::new(format!("{SHIP_PART_FILTER_PREFIX}{}", category.label())),
+                segmented_option_fit(category.label()),
+                ButtonCueType::Owned,
+            ));
+            if category == filter {
+                option.insert(Selected);
+            }
+            option.observe(
+                move |_activate: On<Activate>,
+                      mut runtime: ResMut<ShipRuntime>,
+                      bank: Option<Res<SoundBank<UiSfx>>>,
+                      mut commands: Commands| {
+                    runtime.catalogue.filter = category;
+                    play_menu_select(&mut commands, bank.as_deref());
+                },
+            );
+        }
+    });
+}
+
+/// One parts table row; a click picks the part.
+fn spawn_part_row(
+    table: &mut ChildSpawnerCommands,
+    row: &PartRow,
+    picked: bool,
+    icons: &InterfaceIcons,
+) {
+    let cols = PART_COLUMNS;
+    let mut line = table.spawn((
+        Name::new(format!("{SHIP_PART_PREFIX}{}", row.id)),
+        table_row(),
+        ButtonCueType::Owned,
+    ));
+    line.insert(TableRow {
+        muted: row.source == PartSourceType::OutOfStock,
+    });
+    if picked {
+        line.insert(Selected);
+    }
+    let id = row.id.clone();
+    line.observe(
+        move |_activate: On<Activate>,
+              mut runtime: ResMut<ShipRuntime>,
+              bank: Option<Res<SoundBank<UiSfx>>>,
+              mut commands: Commands| {
+            runtime.catalogue.picked = Some(id.clone());
+            play_menu_select(&mut commands, bank.as_deref());
+        },
+    );
+    line.with_children(|cells| {
+        cells.spawn(table_cell(&cols[0])).with_children(|cell| {
+            cell.spawn(cell_icon(icons.section(row.family), row.family.color()));
+            cell.spawn(cell_text(row.name.clone(), CellInkType::Body));
+        });
+        cells
+            .spawn(table_cell(&cols[1]))
+            .with_child(cell_text(row.category.label(), CellInkType::Body));
+        cells
+            .spawn(table_cell(&cols[2]))
+            .with_child(cell_text(row.size.clone(), CellInkType::Body));
+        cells.spawn(table_cell(&cols[3])).with_child((
+            value_unit_toned(mass_text(row.mass), "kg", UiColorType::TextBody),
+            CellInkType::Body,
+        ));
+        cells
+            .spawn(table_cell(&cols[4]))
+            .with_child(cell_text(format!("{:.0}", row.armor), CellInkType::Body));
+        cells
+            .spawn(table_cell(&cols[5]))
+            .with_children(|cell| match row.price_cr {
+                // A short price takes the danger ink, so it carries no cell
+                // ink of its own: the table paints a cell ink over a tone.
+                Some(price) if row.short => {
+                    cell.spawn(value_unit_toned(
+                        cr_digits(u64::from(price)),
+                        "cr",
+                        UiColorType::Danger,
+                    ));
+                }
+                Some(price) => {
+                    cell.spawn((
+                        value_unit_toned(cr_digits(u64::from(price)), "cr", UiColorType::TextBody),
+                        CellInkType::Body,
+                    ));
+                }
+                None => {
+                    cell.spawn(cell_text("-", CellInkType::Dim));
+                }
+            });
+        cells.spawn(table_cell(&cols[6])).with_children(|cell| {
+            let (word, state) = row.source.chip();
+            cell.spawn(state_chip(word, state));
+        });
+    });
+}
+
+/// Spawn the detail panel from `detail`: the preview, the head, the facts,
+/// the Build card, the Against table and the verbs.
+fn spawn_part_detail(
+    panel: &mut ChildSpawnerCommands,
+    detail: &DetailView,
+    icons: &InterfaceIcons,
+) {
+    let row = &detail.row;
+    panel.spawn((
+        ShipPartPreviewImage,
+        Name::new("ShipPartPreview"),
+        Node {
+            width: Val::Percent(100.0),
+            height: Val::Px(PART_PREVIEW_H),
+            border: UiRect::all(Val::Px(BORDER_W)),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        BorderColor::all(Color::NONE),
+        ThemedRoleBorder(UiPaintType::BlockRule),
+        ImageNode::default(),
+    ));
+    panel
+        .spawn(detail_head(&row.name, ""))
+        .with_children(|head| {
+            head.spawn(tag(row.category.label(), UiColorType::TextSecondary));
+        });
+    panel
+        .spawn(Node {
+            flex_direction: FlexDirection::Column,
+            flex_shrink: 0.0,
+            ..default()
+        })
+        .with_children(|facts| {
+            spawn_kv(facts, "Size", value_unit(row.size.clone(), "cells"));
+            spawn_kv(facts, "Mass", value_unit(mass_text(row.mass), "kg"));
+            spawn_kv(
+                facts,
+                "Armor",
+                text(format!("{:.0}", row.armor), TextRole::Value),
+            );
+            spawn_kv(
+                facts,
+                "Sockets",
+                text(row.sockets.to_string(), TextRole::Value),
+            );
+        });
+    spawn_block(panel, "Build", Name::new(SHIP_BUILD_CARD)).with_children(|block| {
+        block.spawn(recipe_card(RecipeSpec {
+            needs: row
+                .needs
+                .iter()
+                .map(|(name, category, need, have)| RecipeNeed {
+                    name: name.clone(),
+                    icon: icons.category(*category),
+                    tone: category_color(*category),
+                    need: *need,
+                    have: *have,
+                })
+                .collect(),
+            over: row.price_cr.map_or_else(|| "-".to_string(), cr_text),
+            under: String::new(),
+            progress: None,
+            out_label: "Makes",
+            outs: vec![RecipeOut::make(
+                &row.name,
+                icons.section(row.family),
+                row.family.color(),
+                1,
+            )],
+        }));
+    });
+    if let Some(against) = &detail.against {
+        spawn_against(panel, against, row);
+    }
+    let place = if row.ready() {
+        VerbGate::Ready
+    } else {
+        VerbGate::Disabled
+    };
+    panel.spawn(detail_verbs()).with_children(|verbs| {
+        if let Some(against) = &detail.against {
+            let (section, prototype) = (against.section.clone(), row.id.clone());
+            // The swap's apply plays the cue.
+            gated_verb(
+                verbs,
+                "ShipSwap".to_string(),
+                ButtonSpec::control(&format!("Swap {}", against.code)),
+                against.gate.clone(),
+            )
+            .observe(
+                move |_activate: On<Activate>, mut swaps: MessageWriter<SectionSwapCommand>| {
+                    swaps.write(SectionSwapCommand {
+                        section: section.clone(),
+                        prototype: prototype.clone(),
+                    });
+                },
+            );
+        }
+        let id = row.id.clone();
+        gated_verb(
+            verbs,
+            "ShipPlace".to_string(),
+            ButtonSpec::control("Place").primary(),
+            place,
+        )
+        .observe(
+            move |activate: On<Activate>,
+                  q_gate: Query<&VerbGate>,
+                  mut held: ResMut<HeldPart>,
+                  mut runtime: ResMut<ShipRuntime>,
+                  bank: Option<Res<SoundBank<UiSfx>>>,
+                  mut commands: Commands| {
+                if q_gate
+                    .get(activate.entity)
+                    .is_ok_and(|gate| *gate != VerbGate::Ready)
+                {
+                    play_menu_deny(&mut commands, bank.as_deref());
+                    return;
+                }
+                held.0 = Some(id.clone());
+                runtime.view = ShipViewType::Sections;
+                play_menu_select(&mut commands, bank.as_deref());
+            },
+        );
+    });
+}
+
+/// The Against block: the selected section's Mass and Armor beside the
+/// part's.
+fn spawn_against(panel: &mut ChildSpawnerCommands, against: &AgainstView, row: &PartRow) {
+    let cols = &AGAINST_COLUMNS;
+    spawn_block(panel, &format!("Against {}", against.code), ()).with_children(|block| {
+        block.spawn(data_table(cols, None)).with_children(|table| {
+            for (label, this, that) in [
+                (
+                    "Mass",
+                    (mass_text(against.mass), "kg"),
+                    (mass_text(row.mass), "kg"),
+                ),
+                (
+                    "Armor",
+                    (format!("{:.0}", against.armor), ""),
+                    (format!("{:.0}", row.armor), ""),
+                ),
+            ] {
+                table.spawn(table_row()).with_children(|cells| {
+                    cells
+                        .spawn(table_cell(&cols[0]))
+                        .with_child(cell_text(label, CellInkType::Body));
+                    for (index, (value, unit)) in [(1, this), (2, that)] {
+                        cells.spawn(table_cell(&cols[index])).with_child((
+                            value_unit_toned(value, unit, UiColorType::TextBody),
+                            CellInkType::Body,
+                        ));
+                    }
+                });
+            }
+        });
+    });
+}
+
+/// Keep the picked part's 3D preview while the Catalogue view shows: a
+/// scene of the part alone on [`PART_PREVIEW_LAYER`], made when the pick
+/// changes and taken away when the view or the pane goes; its image fills
+/// the detail panel's preview at the node's size.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one system owning the host node, its camera and its image"
+    reason = "the scene, its lights, its image and the preview node"
 )]
-pub(crate) fn manage_ship_gallery(
+pub(crate) fn manage_ship_part_preview(
     mut commands: Commands,
     runtime: Res<ShipRuntime>,
-    subject: Res<ShipViewSubject>,
-    mut state: ResMut<GalleryState>,
+    sections: Option<Res<GameSections>>,
     theme: Res<ActiveUiTheme>,
-    bindings: Res<InputBindings>,
-    device: Res<InputDeviceType>,
-    site: StationSite,
     images: Option<ResMut<Assets<Image>>>,
-    q_split: Query<&ChildOf, With<ShipSplitMarker>>,
-    q_cam: Query<Entity, With<ShipCatalogueCameraMarker>>,
-    mut q_host: Query<(
-        Entity,
-        &ShipGalleryHost,
-        &mut GalleryHost,
-        &ComputedNode,
-        &mut ImageNode,
-    )>,
-    mut q_camera: Query<&mut Projection>,
+    mut preview: ResMut<ShipPartPreview>,
+    mut q_lights: Query<(Entity, &HullPreviewLight, &mut RenderLayers)>,
+    mut q_node: Query<(&ComputedNode, &mut ImageNode), With<ShipPartPreviewImage>>,
+    mut q_projection: Query<&mut Projection, With<HullPreviewCamera>>,
 ) {
-    // The gallery state is shared with the editor's host, so only a gallery
-    // this pane's camera draws is closed here: the editor's browse is not the
-    // pane's. A tab switch or the interface closing despawns the host with
-    // the pane body and leaves the camera, so the camera alone closes it.
-    let refits = runtime.active && subject.0.is_none() && site.gate(StationServiceType::Refit);
-    if !q_cam.is_empty() && (q_host.is_empty() || !state.open || !refits) {
-        if state.open {
-            state.open = false;
-            state.focused = false;
-        }
-        for camera in &q_cam {
-            commands.entity(camera).despawn();
-        }
-        for (host, ..) in &q_host {
-            commands.entity(host).despawn();
-        }
-        return;
-    }
-    if !state.open || !refits {
-        return;
-    }
+    let want = runtime
+        .catalogue
+        .picked
+        .clone()
+        .filter(|_| runtime.active && runtime.view == ShipViewType::Catalogue);
+    // A host with no render assets builds no scene and draws nothing.
     let Some(mut images) = images else {
         return;
     };
-    let close_keys = catalogue_close_keys(&bindings, *device);
-    if let Ok((_, owned, mut gallery, computed, mut node)) = q_host.single_mut() {
-        // A rebind or a device switch moves the hint row with it.
-        if gallery.close_keys != close_keys {
-            gallery.close_keys = close_keys;
+    if preview.part != want {
+        if let Some(scene) = preview.scene.take() {
+            commands.entity(scene.root).despawn();
+        }
+        let offered = want
+            .as_ref()
+            .zip(sections.as_deref())
+            .and_then(|(id, sections)| sections.get_section(id));
+        if let Some(offered) = offered {
+            let layer = RenderLayers::layer(PART_PREVIEW_LAYER);
+            let part = [DesignSection {
+                id: offered.base.id.clone(),
+                position: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                config: offered.clone(),
+            }];
+            let scene = spawn_hull_preview_scene(
+                &mut commands,
+                &mut images,
+                &theme,
+                &part,
+                layer.clone(),
+                PART_PREVIEW_ORDER,
+                true,
+            );
+            commands
+                .entity(scene.root)
+                .insert(Name::new(SHIP_PART_PREVIEW_SCENE));
+            // The part's meshes arrive as children over the next frames;
+            // the propagated layer reaches them when they do.
+            commands.entity(scene.model).insert(Propagate(layer));
+            let mut entity = commands.spawn((
+                Name::new(format!("Ship Part Preview {}", offered.base.id)),
+                Transform::default(),
+                Visibility::Inherited,
+                ChildOf(scene.model),
+            ));
+            insert_preview_section(&mut entity, offered, PreviewRole::Display);
+            preview.scene = Some(scene);
+        }
+        preview.part = want;
+    }
+    let layers = if preview.scene.is_some() {
+        RenderLayers::layer(PART_PREVIEW_LAYER)
+    } else {
+        RenderLayers::none()
+    };
+    sync_hull_preview_lights(
+        &mut commands,
+        HullPreviewOwnerType::ShipCatalogue,
+        &layers,
+        &mut q_lights,
+    );
+    let Some(scene) = &preview.scene else {
+        return;
+    };
+    for (computed, mut node) in &mut q_node {
+        if node.image != scene.image {
+            node.image = scene.image.clone();
         }
         // A node not laid out yet measures zero; the image keeps its size.
         let desired = computed.size().round().as_uvec2();
         if desired.cmpeq(UVec2::ZERO).any() {
-            return;
-        }
-        if node.image != owned.image {
-            node.image = owned.image.clone();
+            continue;
         }
         resize_render_target(
             &mut images,
-            &owned.image,
+            &scene.image,
             desired,
-            q_camera.get_mut(gallery.camera).ok(),
+            q_projection.get_mut(scene.camera).ok(),
         );
-        return;
-    }
-    let Ok(split) = q_split.single() else {
-        return;
-    };
-    let body = split.parent();
-    let image = images.add(new_render_target_image(UVec2::splat(64)));
-    let layers = RenderLayers::layer(GALLERY_LAYER);
-    let eye = Transform::default();
-    let camera = commands
-        .spawn((
-            Name::new("ShipCatalogueCamera"),
-            ShipCatalogueCameraMarker,
-            Camera3d::default(),
-            Camera {
-                order: GALLERY_CAMERA_ORDER,
-                clear_color: ClearColorConfig::Custom(theme.color(UiColorType::Surface)),
-                ..default()
-            },
-            RenderTarget::Image(ImageRenderTarget {
-                handle: image.clone(),
-                scale_factor: 1.0,
-            }),
-            AmbientLight {
-                brightness: GALLERY_AMBIENT,
-                ..default()
-            },
-            eye,
-            layers.clone(),
-        ))
-        .with_children(|camera| {
-            for (name, (bearing, illuminance)) in [
-                ("ShipCatalogueKeyLight", GALLERY_KEY),
-                ("ShipCatalogueRimLight", GALLERY_RIM),
-            ] {
-                camera.spawn((
-                    Name::new(name),
-                    DirectionalLight {
-                        illuminance,
-                        shadow_maps_enabled: false,
-                        ..default()
-                    },
-                    Transform::from_translation(bearing).looking_at(Vec3::ZERO, Vec3::Y),
-                    layers.clone(),
-                ));
-            }
-        })
-        .id();
-    commands.spawn((
-        Name::new("ShipCatalogueGallery"),
-        ShipGalleryHost {
-            image: image.clone(),
-        },
-        GalleryHost {
-            camera,
-            stage: eye.translation + eye.forward() * GALLERY_STAGE_DISTANCE,
-            layers,
-            close_keys,
-            // Esc and TAB close it; the top bar's Close is the interface's.
-            close_verb: false,
-        },
-        GalleryListing::default(),
-        Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(0.0),
-            right: Val::Px(0.0),
-            top: Val::Px(0.0),
-            bottom: Val::Px(0.0),
-            ..default()
-        },
-        ImageNode::new(image),
-        // Above the split and the footer, its siblings.
-        ZIndex(10),
-        ChildOf(body),
-    ));
-}
-
-/// Raise a [`SectionSwapCommand`] for the selected section when the
-/// gallery's Swap verb is pressed for a part.
-pub(crate) fn apply_ship_gallery_alternates(
-    mut alternates: MessageReader<GalleryAlternate>,
-    runtime: Res<ShipRuntime>,
-    site: StationSite,
-    mut swaps: MessageWriter<SectionSwapCommand>,
-) {
-    for alternate in alternates.read() {
-        let Some(section) = site
-            .resolve(StationServiceType::Refit)
-            .and_then(|resolved| resolved.selected_section(runtime.selected).cloned())
-        else {
-            continue;
-        };
-        swaps.write(SectionSwapCommand {
-            section: section.id,
-            prototype: alternate.id.clone(),
-        });
     }
 }
 
@@ -519,6 +998,7 @@ mod tests {
             base: BaseSectionConfig {
                 id: "pdc".to_string(),
                 name: "PDC".to_string(),
+                health: 110.0,
                 build: BuildRecipe {
                     credits: 100,
                     parts: [
@@ -545,164 +1025,142 @@ mod tests {
         )
     }
 
-    fn builds_pdc() -> Vec<String> {
-        vec!["pdc".to_string()]
-    }
-
-    /// Blank masks: the rows' icons are not under test.
-    fn icons() -> InterfaceIcons {
-        InterfaceIcons {
-            sections: default(),
-            bodies: default(),
-            categories: default(),
-            charts: default(),
-            jobs: default(),
-            roles: default(),
-            credit: default(),
-        }
-    }
-
-    /// Each row's name, count and supply.
-    fn rows(entry: &GalleryEntry) -> Vec<(&str, u32, Option<GalleryRecipeSupply>)> {
-        entry
-            .recipe
-            .iter()
-            .map(|item| (item.name.as_str(), item.count, item.supply))
-            .collect()
-    }
-
-    /// A part the station does not build is listed muted with no tile line,
-    /// whatever both holds carry, and its note is one tag word. Nothing
-    /// is ever bought for it, so its recipe rows carry no supply.
+    /// A part whose every recipe item is in the ship's hold is In hold, and
+    /// its price is the work alone.
     #[test]
-    fn a_part_the_station_does_not_build_is_listed_muted_with_its_reason() {
+    fn a_part_the_hold_covers_is_in_hold() {
         let items = test_items();
-        let stock = hold(
+        let own = hold(
             &items,
             &[("TurretBody", 1), ("TurretBarrel", 1), ("SectionPanel", 2)],
         );
-        let entry = offered_entry(
-            &items,
-            &icons(),
-            &pdc(),
-            &["hull".to_string()],
-            &stock,
-            0,
-            &stock,
-            10_000,
-        );
+        let stock = hold(&items, &[]);
+        let row = part_row(&items, &pdc(), &stock, 0, &own, 10_000);
 
-        assert!(!entry.placeable);
-        assert_eq!(entry.tile, None);
-        assert_eq!(entry.note, "NOT BUILT");
-        assert_eq!(
-            rows(&entry),
-            [
-                ("Section panel", 2, None),
-                ("Turret barrel", 1, None),
-                ("Turret body", 1, None),
-            ]
-        );
+        assert_eq!(row.source, PartSourceType::InHold);
+        assert_eq!(row.price_cr, Some(100));
+        assert!(row.ready());
     }
 
-    /// A built part neither hold covers is muted with no tile line and the
-    /// `PARTS` tag, and its rows say which item is short and by how many.
+    /// A part the station's stock completes is Buy, and its price adds the
+    /// bought items at the station's ask.
     #[test]
-    fn a_part_short_of_a_recipe_item_is_muted_and_its_row_shows_the_shortfall() {
-        let items = test_items();
-        let own = hold(&items, &[("SectionPanel", 1)]);
-        let stock = hold(&items, &[("TurretBody", 1), ("TurretBarrel", 1)]);
-        let entry = offered_entry(
-            &items,
-            &icons(),
-            &pdc(),
-            &builds_pdc(),
-            &stock,
-            0,
-            &own,
-            10_000,
-        );
-
-        assert!(!entry.placeable);
-        assert_eq!(entry.tile, None);
-        assert_eq!(entry.note, "PARTS");
-        let panel_ask = items.design(&"SectionPanel".into()).reference_price();
-        assert_eq!(
-            rows(&entry)[0],
-            (
-                "Section panel",
-                2,
-                Some(GalleryRecipeSupply::new(2, 1, 0, 1, panel_ask))
-            )
-        );
-    }
-
-    /// A payable part's tile is its price alone, its recipe rows split the
-    /// parts as the payment does, and a bought row carries the item's ask.
-    #[test]
-    fn a_payable_part_splits_each_recipe_item_as_the_payment_does() {
+    fn a_part_the_station_completes_is_bought() {
         let items = test_items();
         let own = hold(&items, &[("SectionPanel", 2), ("TurretBarrel", 1)]);
         let stock = hold(&items, &[("TurretBody", 3)]);
-        let entry = offered_entry(
-            &items,
-            &icons(),
-            &pdc(),
-            &builds_pdc(),
-            &stock,
-            0,
-            &own,
-            10_000,
-        );
+        let row = part_row(&items, &pdc(), &stock, 0, &own, 10_000);
 
-        assert!(entry.placeable);
-        let ask = |item: &str| items.design(&item.into()).reference_price();
+        assert_eq!(row.source, PartSourceType::Buy);
+        assert_eq!(row.price_cr, Some(300));
+        assert!(row.ready());
         assert_eq!(
-            rows(&entry),
+            row.needs,
             [
                 (
-                    "Section panel",
+                    "Section panel".to_string(),
+                    items.design(&"SectionPanel".into()).category,
                     2,
-                    Some(GalleryRecipeSupply::new(2, 2, 0, 0, ask("SectionPanel")))
+                    2
                 ),
                 (
-                    "Turret barrel",
+                    "Turret barrel".to_string(),
+                    items.design(&"TurretBarrel".into()).category,
                     1,
-                    Some(GalleryRecipeSupply::new(1, 1, 0, 0, ask("TurretBarrel")))
+                    1
                 ),
                 (
-                    "Turret body",
+                    "Turret body".to_string(),
+                    items.design(&"TurretBody".into()).category,
                     1,
-                    Some(GalleryRecipeSupply::new(1, 0, 1, 0, ask("TurretBody")))
+                    3
                 ),
             ]
         );
-        let payment = plan_recipe_payment(&items, &pdc().base.build, &stock, 0, &own, 10_000)
-            .expect("the holds carry the recipe and the ship the price");
-        assert_eq!(
-            payment.from_hold,
-            [("SectionPanel".into(), 2), ("TurretBarrel".into(), 1)].into()
-        );
-        assert_eq!(payment.bought, [("TurretBody".into(), 1)].into());
-        assert_eq!(entry.tile.as_deref(), Some("300 cr"));
-        assert_eq!(entry.note, "300 cr");
-        assert_eq!(payment.price_cr, 300);
     }
 
-    /// Credits do not mute: a part the ship cannot pay for shows the price
-    /// alone, marked short so it paints Danger and Place is disabled.
+    /// A part neither hold covers is Out of stock: no price, Place refused.
     #[test]
-    fn a_credit_short_part_shows_its_price_and_is_not_ready() {
+    fn a_part_neither_hold_covers_is_out_of_stock() {
+        let items = test_items();
+        let own = hold(&items, &[("SectionPanel", 1)]);
+        let stock = hold(&items, &[("TurretBody", 1), ("TurretBarrel", 1)]);
+        let row = part_row(&items, &pdc(), &stock, 0, &own, 10_000);
+
+        assert_eq!(row.source, PartSourceType::OutOfStock);
+        assert_eq!(row.price_cr, None);
+        assert!(!row.ready());
+    }
+
+    /// A part past the balance keeps its price and source, marked short so
+    /// it paints Danger and Place is refused.
+    #[test]
+    fn a_part_past_the_balance_shows_its_price_and_is_not_ready() {
         let items = test_items();
         let own = hold(&items, &[("SectionPanel", 2), ("TurretBarrel", 1)]);
         let stock = hold(&items, &[("TurretBody", 1)]);
-        let entry = offered_entry(&items, &icons(), &pdc(), &builds_pdc(), &stock, 0, &own, 50);
+        let row = part_row(&items, &pdc(), &stock, 0, &own, 50);
 
-        assert!(entry.placeable, "a short part is not muted");
-        assert!(entry.short, "the short price paints Danger");
-        assert!(!entry.ready(), "Place, Enter and Q refuse a short part");
-        assert_eq!(entry.tile.as_deref(), Some("300 cr"));
-        assert_eq!(entry.note, "300 cr");
-        assert_eq!(entry.recipe.len(), 3);
+        assert_eq!(row.source, PartSourceType::Buy);
+        assert_eq!(row.price_cr, Some(300));
+        assert!(row.short);
+        assert!(!row.ready());
+    }
+
+    /// The filter keeps one type's rows; the Price sort puts an out of stock
+    /// part, which has no price, last.
+    #[test]
+    fn the_filter_only_filters_and_price_sorts_out_of_stock_last() {
+        let items = test_items();
+        let stock = hold(&items, &[]);
+        let full = hold(
+            &items,
+            &[("TurretBody", 1), ("TurretBarrel", 1), ("SectionPanel", 2)],
+        );
+        let mut hull = pdc();
+        hull.base.id = "hull".to_string();
+        hull.kind = SectionKind::Hull(default());
+        let rows = [
+            part_row(&items, &pdc(), &stock, 0, &hold(&items, &[]), 10_000),
+            part_row(&items, &hull, &stock, 0, &full, 10_000),
+        ];
+
+        let sorted = shown_rows(
+            &rows,
+            GalleryCategory::All,
+            Some(TableSort::ascending(PRICE_COLUMN)),
+        );
+        assert_eq!(
+            sorted.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(),
+            ["hull", "pdc"]
+        );
+        let weapons = shown_rows(&rows, GalleryCategory::Weapons, None);
+        assert_eq!(
+            weapons
+                .iter()
+                .map(|row| row.id.as_str())
+                .collect::<Vec<_>>(),
+            ["pdc"]
+        );
+    }
+}
+
+/// Repaint the ship camera's and the part preview's ground when the theme
+/// changes. Both read the theme only when they spawn, so a switch with the
+/// Ship pane open kept the old theme's ground behind the blocks.
+pub(crate) fn restyle_ship_cameras(
+    theme: Res<ActiveUiTheme>,
+    preview: Res<ShipPartPreview>,
+    mut q_camera: Query<(Entity, &mut Camera, Has<ShipCameraMarker>)>,
+) {
+    if !theme.is_changed() {
+        return;
+    }
+    let ground = ClearColorConfig::Custom(theme.color(UiColorType::Surface));
+    let part = preview.scene.as_ref().map(|scene| scene.camera);
+    for (entity, mut camera, ship) in &mut q_camera {
+        if ship || part == Some(entity) {
+            camera.clear_color = ground;
+        }
     }
 }

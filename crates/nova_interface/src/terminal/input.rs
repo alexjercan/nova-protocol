@@ -28,8 +28,12 @@ use nova_ui::{
 
 use super::{components::*, sound::*};
 use crate::{
-    craft::CraftRuntime, deals::DealsRuntime, jobs::JobsRuntime, pane::InterfacePaneType,
-    ship::ShipViewSubject, ships::close_hull_info,
+    craft::CraftRuntime,
+    deals::DealsRuntime,
+    jobs::JobsRuntime,
+    pane::InterfacePaneType,
+    ship::{ShipRuntime, ShipViewSubject, ShipViewType},
+    ships::close_hull_info,
 };
 
 /// Whether either Control key is down. The prompt reads it to tell a readline
@@ -43,6 +47,7 @@ pub(crate) fn control_held(keys: &ButtonInput<KeyCode>) -> bool {
 pub(crate) struct InterfaceLevels<'w> {
     pane: Option<ResMut<'w, InterfacePaneType>>,
     held: Option<ResMut<'w, HeldPart>>,
+    ship: Option<ResMut<'w, ShipRuntime>>,
     jobs: Option<ResMut<'w, JobsRuntime>>,
     subject: Option<Res<'w, ShipViewSubject>>,
     craft: Option<ResMut<'w, CraftRuntime>>,
@@ -50,8 +55,14 @@ pub(crate) struct InterfaceLevels<'w> {
 }
 
 impl InterfaceLevels<'_> {
-    /// Leave the innermost level the open pane has: a part in hand, a Jobs
-    /// confirm, the hull Info, the Inventory's Craft view, or an armed
+    /// Whether an armed rebind capture keeps the key.
+    fn rebind_armed(&self) -> bool {
+        self.ship.as_ref().is_some_and(|ship| ship.rebind_armed())
+    }
+
+    /// Leave the innermost level the open pane has: a part in hand, the
+    /// Ship page's Catalogue view, a Jobs confirm, the hull Info, the
+    /// Inventory's Craft view, or an armed
     /// station buy. Returns whether one was left. Each level
     /// belongs to one pane, so a stale one on another pane does not eat the
     /// press.
@@ -63,6 +74,14 @@ impl InterfaceLevels<'_> {
             InterfacePaneType::Ship => {
                 if let Some(held) = self.held.as_mut().filter(|held| held.0.is_some()) {
                     held.0 = None;
+                    return true;
+                }
+                if let Some(ship) = self
+                    .ship
+                    .as_mut()
+                    .filter(|ship| ship.view == ShipViewType::Catalogue)
+                {
+                    ship.view = ShipViewType::Sections;
                     return true;
                 }
                 if self
@@ -93,8 +112,7 @@ impl InterfaceLevels<'_> {
 /// The ONE owner of the back-out gesture for both surfaces (per the
 /// `context-key-handled-in-one-owner` lesson), so one press never closes two
 /// layers. Precedence: an armed rebind capture keeps the key, then a browse
-/// surface over a pane (the Ship pane's catalogue, in [`InputMode::Browse`])
-/// closes itself, then a focused text field reverts and blurs itself, then the
+/// surface that claims [`InputMode::Browse`] closes itself, then a focused text field reverts and blurs itself, then the
 /// open pane leaves its innermost level (see [`InterfaceLevels`]) and the press
 /// ends there, then the modal closes to the state it covered, then the pane
 /// closes to flight. The pause
@@ -113,7 +131,6 @@ pub(crate) fn close_surface_from_menu_keys(
     current: Res<State<PauseStates>>,
     mut next: ResMut<NextState<PauseStates>>,
     mut close: ResMut<NovaOsCloseTransition>,
-    ship: Option<Res<crate::ship::ShipRuntime>>,
     mode: Option<Res<InputMode>>,
     mut levels: InterfaceLevels,
 ) {
@@ -123,7 +140,7 @@ pub(crate) fn close_surface_from_menu_keys(
     if !(keys.just_pressed(KeyCode::Escape) || start) {
         return;
     }
-    if ship.is_some_and(|ship| ship.rebind_armed()) || mode.as_deref() == Some(&InputMode::Browse) {
+    if levels.rebind_armed() || mode.as_deref() == Some(&InputMode::Browse) {
         return;
     }
     let interface = *current.get() == PauseStates::Interface;

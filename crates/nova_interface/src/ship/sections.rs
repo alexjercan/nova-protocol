@@ -223,6 +223,8 @@ pub struct ShipSectionView {
     pub local: Transform,
     /// Half the authored collider size, in engine units.
     pub half_extents: Vec3,
+    /// The section's mass ([`collider_mass`] of its collider).
+    pub(crate) mass: f32,
     pub(crate) link_points: Vec<LinkPoint>,
     pub(crate) health: Option<Health>,
     pub(crate) bindings: Option<Vec<InputSource>>,
@@ -406,6 +408,7 @@ impl ShipSections<'_, '_> {
                             .unwrap_or_else(|| code.0.clone()),
                         local: *local,
                         half_extents: collider.copied().unwrap_or_default().aabb_half_extents(),
+                        mass: collider_mass(collider.copied().unwrap_or_default()),
                         link_points: link_points
                             .map(|points| points.0.clone())
                             .unwrap_or_default(),

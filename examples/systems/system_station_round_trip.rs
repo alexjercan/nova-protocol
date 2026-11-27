@@ -1304,8 +1304,14 @@ mod walk {
         .step("station round trip: settle the schematic")
         .until(frames(SETTLE_FRAMES))
         .add()
-        // The scavenger's section tree is long, so the Rebuild row starts
-        // below the panel: the wheel over the panel scrolls it into view.
+        .click_named(
+            "station round trip: pick the lost section",
+            &format!("ShipMissing-{LOST_CODE}"),
+            ui_node_present(format!("ShipRebuild-{LOST_CODE}")),
+            SESSION_SECS,
+        )
+        // The Section panel scrolls; should the Rebuild block start below it,
+        // the wheel over the panel scrolls it into view.
         .step("station round trip: scroll the Rebuild button into view")
         .each(|world, _, frame| {
             let name = format!("ShipRebuild-{LOST_CODE}");
@@ -1331,8 +1337,7 @@ mod walk {
         );
         // The pane pushed its reports under the interface pause; the tracker
         // drains them once the clock runs again.
-        // At a refit dock TAB in the Ship pane is the catalogue's key; the top
-        // bar's Close closes the interface.
+        // The top bar's Close closes the interface.
         script
             .click_named(
                 "station round trip: close the interface",

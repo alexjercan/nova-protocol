@@ -130,12 +130,13 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Every Tab pane and editor control is one height in both themes. The pane head holds its tabs, mode tags, balance in cr, clock and Close; a growing balance moves nothing.
 - The Tab interface fills the screen with the theme background, so the frozen world no longer shows round the card. Pane head groups stand 20 px apart; a `+N` gain keeps the head rule.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
-- Ship, Inventory and Craft blocks share one layout: heading, rows, verbs at the bottom right. Repair, a trade and craft batches are one amount row with Max. Delete hides away from a refit dock.
+- Ship, Inventory and Craft blocks share one layout: heading, rows, verbs at the bottom right. Repair, a trade and craft batches are one amount row with Max. Remove hides away from a refit dock.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
 - Jobs and Map panes share that layout: Go to and Stop sit side by side, and the tooltips that explained a tag or button are gone.
-- The parts catalogue shares it too: category chips, one Available chip, key chips for the hints, no second Close, and the last tile row in full. A price you cannot pay is red and disables Place.
-- At a refit dock TAB in the Ship pane opens and closes the parts catalogue on the category, filter and page you left, and Esc closes the interface. Before, TAB shut it and dropped a held part.
+- Ship page shows only the ship you fly: a Ship panel (Hull %, Damaged, Missing, In progress) over a Section panel with the picked section's head, Repair and Remove.
+- Repair is a recipe card: plates needed and held, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
+- The parts catalogue is the Ship page's Catalogue view: a sortable parts table with a type filter and Source, one 3D preview, a Build card, Swap and Place. TAB closes the interface.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
 - The job detail lists each part of the reward that pays: Base, Goods or Cargo, Range with the km, Threat with the weapon count.
 - The Jobs pane is three tables, Available, Assigned and Goal, beside a detail panel that holds the verbs. A done job reads a Done chip in its row, docked or not.
@@ -192,8 +193,6 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - World sounds no longer crackle or jump in level when the camera turns or moves fast, as in a hard turn or a burn. Before, the drive hum and RCS hiss stepped by several dB a frame.
 - The menu duel no longer ends half a second after the first hit: the interceptor breaks the raider as the two ships cross, and the siege torpedo still fires at a winner that has lost its guns.
 - Jobs, Inventory, Scenarios and Load lists: a hovered row on the list's top or bottom edge shows its whole outline. Before, the list's edge cut that line.
-- Parts catalogue: every tile keeps its bottom border. Before, at some window sizes the name strip covered it on a row, often the last one.
-- The wheel turned in the parts catalogue no longer zooms the Ship view when the catalogue closes. Before, all that travel zoomed it at once.
 - The Map panel names a GOTO on a body it does not plot, such as a scenario beacon, and its range. Before, it read `GOTO target lost` while the ship flew there.
 - The RCS magazine now refills while you hold Shift with your hand resting on the mouse. Before, each one-count tick of a resting mouse pushed the ship and restarted the 2 s refill delay.
 - Generated ships stay inside the 2,000-section limit. Before, a few large armored and industrial hulls at high advancement carried more.

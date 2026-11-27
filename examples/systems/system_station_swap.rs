@@ -19,7 +19,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 0 | `outcome: a tab switch closes the catalogue and its camera` | on the Map tab and back on the Ship pane: no catalogue camera, no gallery host, the gallery state is closed |
+//! | 0 | `outcome: a tab switch closes the catalogue and its camera` | on the Map tab and back on the Ship pane: no part preview, and the Ship page is on Sections |
 //! | 1 | `outcome: a cross-family swap is refused` | the design, the section, the holds and the balances are as they were |
 //! | 2 | `outcome: a section is swapped at a station` | `pdc_a` is a twin kinetic PDC at full health under its old code and its rebound key; the design is inline and names the new prototype; the parts and the price moved; `OnSwapped` fired once |
 //! | 3 | `outcome: a swapped section survives a freeze and thaw` | the thawed hull has `pdc_a` as a twin kinetic PDC at full health on the same key |
@@ -34,7 +34,7 @@
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 //! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the swap offer, the
-//! twin kinetic PDC's card in the catalogue gallery, as `station-swap-offer.png`.
+//! twin kinetic PDC's detail in the Catalogue view, as `station-swap-offer.png`.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -118,7 +118,7 @@ fn main() -> bevy::app::AppExit {
                 bevy::ecs::error::panic,
             ));
         }
-        // The fleet's 1920x1080, the size the catalogue gallery is walked at.
+        // The fleet's 1920x1080, the size the Catalogue view is walked at.
         app.add_systems(
             Startup,
             nova_protocol::nova_debug::harness::force_capture_resolution,
@@ -288,7 +288,10 @@ mod walk {
         nova_events::engine::GameEvent,
         nova_interface::{
             pane::InterfacePaneType,
-            ship::{SectionCode, SectionSwapCommand, ShipRuntime},
+            ship::{
+                prelude::SHIP_PART_PREVIEW_SCENE, SectionCode, SectionSwapCommand, ShipRuntime,
+                ShipViewType,
+            },
         },
     };
     use nova_world::prelude::{
@@ -631,49 +634,42 @@ mod walk {
         );
     }
 
-    /// The catalogue's cameras, by name: the Ship pane's marker is crate
-    /// private. A renamed camera fails the open assert, not the closed one.
-    fn catalogue_cameras(world: &World) -> usize {
+    /// The part preview scenes, by name: the Ship pane's resource is crate
+    /// private. A renamed scene fails the open assert, not the closed one.
+    fn part_previews(world: &World) -> usize {
         world.try_query::<&Name>().map_or(0, |mut names| {
             names
                 .iter(world)
-                .filter(|name| name.as_str() == "ShipCatalogueCamera")
+                .filter(|name| name.as_str() == SHIP_PART_PREVIEW_SCENE)
                 .count()
         })
     }
 
-    fn gallery_hosts(world: &World) -> usize {
-        world
-            .try_query_filtered::<(), With<GalleryHost>>()
-            .map_or(0, |mut hosts| hosts.iter(world).count())
-    }
-
-    /// The open catalogue has one camera and one host.
+    /// The open Catalogue view draws one part preview.
     fn assert_the_catalogue_open(world: &mut World) {
         assert_eq!(
-            catalogue_cameras(world),
+            part_previews(world),
             1,
-            "station swap probe: the open catalogue has one camera"
+            "station swap probe: the open catalogue has one part preview"
         );
-        assert_eq!(gallery_hosts(world), 1);
-        assert!(world.resource::<GalleryState>().open);
+        assert_eq!(
+            world.resource::<ShipRuntime>().view(),
+            ShipViewType::Catalogue
+        );
     }
 
-    /// A tab switch closed the catalogue: no camera, no host, a closed state.
+    /// A tab switch left the Catalogue view: no part preview, and the Ship
+    /// page back on Sections.
     fn assert_the_catalogue_closed(world: &mut World) {
         let pane = *world.resource::<InterfacePaneType>();
         assert_eq!(
-            catalogue_cameras(world),
+            part_previews(world),
             0,
-            "station swap probe: no catalogue camera on the {pane:?} pane"
+            "station swap probe: no part preview on the {pane:?} pane"
         );
         assert_eq!(
-            gallery_hosts(world),
-            0,
-            "station swap probe: no gallery host on the {pane:?} pane"
-        );
-        assert!(
-            !world.resource::<GalleryState>().open,
+            world.resource::<ShipRuntime>().view(),
+            ShipViewType::Sections,
             "station swap probe: the catalogue is closed on the {pane:?} pane"
         );
     }
@@ -690,14 +686,13 @@ mod walk {
         );
     }
 
-    /// The twin kinetic PDC's tile in the catalogue gallery, named by its
-    /// catalogue name.
+    /// The twin kinetic PDC's row in the Catalogue view's parts table.
     fn twin_kinetic_tile(world: &World) -> String {
         let sections = world.resource::<GameSections>();
         let twin_kinetic = sections
             .get_section(PDC_TWIN_KINETIC_TURRET_SECTION_ID)
             .expect("station swap: the catalogue lists the twin kinetic PDC");
-        format!("Gallery Tile {}", twin_kinetic.base.name)
+        format!("ShipPart-{}", twin_kinetic.base.id)
     }
 
     fn pdc_selected(world: &World) -> bool {
@@ -997,10 +992,13 @@ mod walk {
         .add()
         .click_named(
             "station swap: open the catalogue",
-            "ShipCatalogue",
-            ui_node_present("Gallery Grid"),
+            "ShipView-Catalogue",
+            ui_node_present("ShipPartPreview"),
             SESSION_SECS,
         )
+        .step("station swap: settle the catalogue")
+        .until(frames(SETTLE_FRAMES))
+        .add()
         .step("station swap: assert the catalogue is open")
         .on_enter(assert_the_catalogue_open)
         .until(frames(1))
@@ -1040,36 +1038,29 @@ mod walk {
         .add()
         .click_named(
             "station swap: reopen the catalogue",
-            "ShipCatalogue",
-            ui_node_present("Gallery Grid"),
+            "ShipView-Catalogue",
+            ui_node_present("ShipPartFilter-All"),
             SESSION_SECS,
         )
-        .step("station swap: narrow the catalogue to Weapons")
-        .on_enter(click_named(format!(
-            "Gallery Category {}",
-            GalleryCategory::Weapons.label()
-        )))
-        .until(pointer_pressed())
-        .deadline(SESSION_SECS)
-        .add()
-        .step("station swap: let the Weapons chip up")
-        .on_enter(release_mouse(MouseButton::Left))
-        .until(when(|world| {
-            world.resource::<GalleryState>().category == GalleryCategory::Weapons
-        }))
-        .deadline(SESSION_SECS)
-        .add()
+        .click_named(
+            "station swap: narrow the catalogue to Weapons",
+            &format!("ShipPartFilter-{}", GalleryCategory::Weapons.label()),
+            when(|world| {
+                world.resource::<ShipRuntime>().catalogue_filter() == GalleryCategory::Weapons
+            }),
+            SESSION_SECS,
+        )
         .step("station swap: settle the Weapons catalogue")
         .until(frames(SETTLE_FRAMES))
         .add()
-        .step("station swap: press the twin kinetic PDC's tile")
+        .step("station swap: pick the twin kinetic PDC")
         .on_enter(|world: &mut World| click_named(twin_kinetic_tile(world))(world))
         .until(pointer_pressed())
         .deadline(SESSION_SECS)
         .add()
-        .step("station swap: release the twin kinetic PDC's tile")
+        .step("station swap: release the twin kinetic PDC's row")
         .on_enter(release_mouse(MouseButton::Left))
-        .until(ui_node_present("Gallery Alternate Button"))
+        .until(ui_node_present("ShipSwap"))
         .deadline(SESSION_SECS)
         .add()
         .step("station swap: settle the card")
@@ -1082,14 +1073,13 @@ mod walk {
         .add()
         .click_named(
             "station swap: swap pdc_a for the twin kinetic PDC",
-            "Gallery Alternate Button",
+            "ShipSwap",
             pdc_swapped(),
             SESSION_SECS,
         );
         // The pane pushed its reports under the interface pause; the tracker
         // drains them on the first fixed tick after the clock runs again.
-        // At a refit dock TAB in the Ship pane is the catalogue's key; the top
-        // bar's Close closes the interface.
+        // The top bar's Close closes the interface.
         script
             .click_named(
                 "station swap: close the interface",

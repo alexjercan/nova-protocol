@@ -145,7 +145,7 @@ pub(crate) fn delete_gate(refusal: &SectionDeleteRefusalType) -> VerbGate {
         | SectionDeleteRefusalType::Hold(_) => VerbGate::Disabled,
         SectionDeleteRefusalType::DockedPort => VerbGate::Tagged("PORT"),
         SectionDeleteRefusalType::Build(RefitBuildFaultType::NoController) => {
-            VerbGate::Tagged("LAST CTL")
+            VerbGate::Tagged("LAST CONTROLLER")
         }
         SectionDeleteRefusalType::Build(RefitBuildFaultType::LastWeapon) => {
             VerbGate::Tagged("LAST WPN")
@@ -162,7 +162,7 @@ pub(crate) fn build_fault_tag(fault: &RefitBuildFaultType) -> &'static str {
         RefitBuildFaultType::InvalidSockets => "SOCKETS",
         RefitBuildFaultType::BlockedExit => "LANE",
         RefitBuildFaultType::Underpowered { .. } => "THRUST",
-        RefitBuildFaultType::NoController => "NO CTL",
+        RefitBuildFaultType::NoController => "NO CONTROLLER",
         RefitBuildFaultType::LastWeapon => "NO WPN",
         RefitBuildFaultType::Undercontrolled { .. } => "CTL COUNT",
     }
@@ -733,7 +733,7 @@ mod tests {
         assert_eq!(severed(&app), cut);
         assert_eq!(
             verdict(&mut app, ship.computer),
-            Some(Err(VerbGate::Tagged("LAST CTL")))
+            Some(Err(VerbGate::Tagged("LAST CONTROLLER")))
         );
         assert!(
             severed(&app).is_empty(),

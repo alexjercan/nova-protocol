@@ -831,6 +831,7 @@ mod tests {
             local: Transform::from_translation(at)
                 .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
             half_extents: half,
+            mass: 1.0,
             link_points: Vec::new(),
             health: None,
             bindings: None,

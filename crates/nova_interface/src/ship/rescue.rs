@@ -5,7 +5,7 @@
 //! with no station berth under way, and is stranded ([`rescue_quote`]): no
 //! working thruster, flight computer or free docking port. A ship that lost
 //! only its guns flies and docks, so it is not stranded. The block tags why
-//! (`NO DRIVE`, `NO CTL`, `NO PORT`), gives what the rescue would charge now,
+//! (`NO DRIVE`, `NO CONTROLLER`, `NO PORT`), gives what the rescue would charge now,
 //! the rebuilds it carries and its time, and Call SOS. A click asks
 //! [`find_rescue_station`] for the nearest station that answers and places
 //! the [`ShipRescueCall`]; no station answering tags Call SOS `NO STATION`. A
@@ -104,7 +104,7 @@ pub(crate) fn spawn_ship_rescue(panel: &mut ChildSpawnerCommands) {
                     .with_children(|tags| {
                         for (reason, word) in [
                             (StrandedType::NoThruster, "NO DRIVE"),
-                            (StrandedType::NoFlightComputer, "NO CTL"),
+                            (StrandedType::NoFlightComputer, "NO CONTROLLER"),
                             (StrandedType::NoDockingPort, "NO PORT"),
                         ] {
                             tags.spawn((ShipRescueReason(reason), tag(word, UiColorType::Danger)));

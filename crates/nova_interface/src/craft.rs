@@ -867,7 +867,7 @@ fn player_site(
 
 /// A panel of the side column: the panel surface, [`metrics::GAP_L`]
 /// padding and gaps; `grow` takes the column's height the others leave.
-fn side_panel(grow: bool) -> impl Bundle {
+pub(crate) fn side_panel(grow: bool) -> impl Bundle {
     (
         Node {
             flex_grow: if grow { 1.0 } else { 0.0 },

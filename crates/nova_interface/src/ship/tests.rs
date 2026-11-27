@@ -603,78 +603,6 @@ fn the_map_wheel_does_not_zoom_the_ship_view() {
     );
 }
 
-/// The wheel that pages the open catalogue leaves the Ship view's zoom
-/// alone, also once the catalogue closes. The catalogue
-/// holds [`InputMode::Browse`], and the interface pauses `Time<Virtual>`, so
-/// no fixed step ages the wheel messages: travel the view did not read under
-/// the catalogue would zoom it on the first frame after.
-#[test]
-fn the_catalogue_wheel_does_not_zoom_the_ship_view() {
-    use bevy::input::{
-        mouse::{MouseScrollUnit, MouseWheel},
-        touch::TouchPhase,
-    };
-    use nova_ui::input_mode::prelude::InputMode;
-
-    let mut app = App::new();
-    app.add_plugins((
-        MinimalPlugins,
-        StatesPlugin,
-        AssetPlugin::default(),
-        InputPlugin,
-    ));
-    app.init_asset::<Image>();
-    app.init_asset::<Mesh>();
-    app.init_asset::<StandardMaterial>();
-    app.insert_state(PauseStates::Interface);
-    app.register_input_actions(crate::bindings::interface_bindings());
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
-    app.init_resource::<HeldPart>();
-    app.init_resource::<ActiveUiTheme>();
-    app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
-    app.insert_resource(InputMode::Normal);
-    app.add_message::<SectionRepairCommand>();
-    app.add_message::<SectionDeleteCommand>();
-    app.add_systems(Update, ship_input);
-    spawn_scripted_ship(app.world_mut());
-    app.world_mut()
-        .run_system_once(assign_section_codes)
-        .unwrap();
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
-    app.world_mut().resource_mut::<Time<Virtual>>().pause();
-    app.update();
-    let before = ship_orbit(&mut app).radius;
-
-    // The catalogue opens and claims the keyboard; the wheel is its.
-    *app.world_mut().resource_mut::<InputMode>() = InputMode::Browse;
-    for _ in 0..4 {
-        app.world_mut().write_message(MouseWheel {
-            unit: MouseScrollUnit::Line,
-            x: 0.0,
-            y: -1.0,
-            window: Entity::PLACEHOLDER,
-            phase: TouchPhase::Moved,
-        });
-        app.update();
-    }
-    assert_eq!(
-        ship_orbit(&mut app).radius,
-        before,
-        "the wheel under the catalogue must not zoom the Ship view"
-    );
-    // The catalogue closes.
-    *app.world_mut().resource_mut::<InputMode>() = InputMode::Normal;
-    app.update();
-
-    assert_eq!(
-        ship_orbit(&mut app).radius,
-        before,
-        "the catalogue's wheel must not zoom the Ship view once it closes"
-    );
-}
-
 /// A rebind owns the key it captures. `T` resets the view, so binding a
 /// section to `T` must not reset a turned view on the capture frame, nor
 /// while the key is still held after the capture closes. `T` is free of the
@@ -1118,6 +1046,7 @@ fn view_fixture(kind: SectionClass, health: Option<Health>) -> ShipSectionView {
         name: "Bow gun".to_string(),
         local: Transform::default(),
         half_extents: Vec3::ONE,
+        mass: 8.0,
         link_points: Vec::new(),
         health,
         bindings: None,
@@ -1726,11 +1655,11 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
             hold: None,
         }));
     };
-    refuse(&mut app, VerbGate::Tagged("LAST CTL"));
+    refuse(&mut app, VerbGate::Tagged("LAST CONTROLLER"));
     app.update();
     assert_eq!(
         app.world().get::<VerbGate>(delete),
-        Some(&VerbGate::Tagged("LAST CTL")),
+        Some(&VerbGate::Tagged("LAST CONTROLLER")),
         "a refused delete tags the button with its word"
     );
     assert_eq!(salvage_display(&mut app), Display::Flex);
@@ -1795,7 +1724,11 @@ fn update_ship_panel_reflects_selection() {
     app.insert_resource(nova_input::prelude::InputBindings::from_actions(
         flight_bindings(),
     ));
-    app.add_systems(Update, update_ship_panel);
+    app.insert_resource(test_items());
+    app.add_systems(
+        Update,
+        (update_ship_panel, update_ship_section_views).chain(),
+    );
     let (ship, hull, turret, thruster) = spawn_scripted_ship(app.world_mut());
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
@@ -1847,8 +1780,10 @@ fn update_ship_panel_reflects_selection() {
             .map(|(_, node)| node.display != Display::None)
             .expect("panel part")
     };
-    let title = field_text(&mut app, ShipPanelField::Title);
-    assert!(title.contains("HULL-1"), "title reflects the code: {title}");
+    assert!(
+        texts_under::<ShipSectionHead>(&mut app).contains(&"HULL-1".to_string()),
+        "the head names the code"
+    );
     assert!(
         !shown(&mut app, ShipPanelField::Control),
         "a hull has no control row"
@@ -1886,8 +1821,8 @@ fn update_ship_panel_reflects_selection() {
     assert_eq!(field_text(&mut app, ShipPanelField::Control), "K / LMB");
     assert!(shown(&mut app, ShipPanelField::Control));
 
-    // A move of the amount row is the draft; one past the free plates
-    // disables Repair.
+    // A move of the amount row is the draft; one past the free plates drops
+    // to the most the row shows, so Repair asks what the row reads.
     let row = app
         .world_mut()
         .query_filtered::<Entity, With<ShipRepairQuantity>>()
@@ -1906,12 +1841,10 @@ fn update_ship_panel_reflects_selection() {
         .resource_mut::<ShipRuntime>()
         .requested_plates = Some(2);
     app.update();
-    assert!(!app.world().resource::<ShipRuntime>().panel_repair_enabled);
     assert_eq!(
-        app.world().get::<VerbGate>(repair),
-        Some(&VerbGate::Disabled)
+        app.world().resource::<ShipRuntime>().requested_plates,
+        Some(1)
     );
-    assert_eq!(field_text(&mut app, ShipPanelField::RepairPreview), "");
     app.world_mut().trigger(AmountChanged {
         entity: row,
         value: 1,
@@ -1923,9 +1856,12 @@ fn update_ship_panel_reflects_selection() {
     );
     assert!(app.world().resource::<ShipRuntime>().panel_repair_enabled);
     assert_eq!(app.world().get::<VerbGate>(repair), Some(&VerbGate::Ready));
-    assert_eq!(
-        field_text(&mut app, ShipPanelField::RepairPreview),
-        "100/100 HP, 4 s"
+    let card = texts_under::<ShipRepairCard>(&mut app);
+    assert!(
+        ["1", "4 s", "80%", "100%"]
+            .iter()
+            .all(|want| card.iter().any(|text| text == want)),
+        "the card asks one plate for 4 s, 80% to 100%: {card:?}"
     );
 
     // A section selected at full integrity has no draft of its own yet. The
@@ -1995,6 +1931,38 @@ fn update_ship_panel_reflects_selection() {
     );
 }
 
+/// The Section panel as the page builds it: the Placing block over the
+/// selection's blocks.
+fn spawn_ship_panel(parent: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
+    spawn_ship_held_block(parent, icons);
+    parent
+        .spawn((ShipSelectionBlock, Node::default()))
+        .with_children(spawn_ship_section_panel);
+}
+
+/// Every text and text span under the one node carrying `T`, in no order.
+fn texts_under<T: Component>(app: &mut App) -> Vec<String> {
+    let root = app
+        .world_mut()
+        .query_filtered::<Entity, With<T>>()
+        .single(app.world())
+        .expect("one node carries the marker");
+    let mut texts = Vec::new();
+    let mut stack = vec![root];
+    while let Some(entity) = stack.pop() {
+        if let Some(text) = app.world().get::<Text>(entity) {
+            texts.push(text.0.clone());
+        }
+        if let Some(span) = app.world().get::<TextSpan>(entity) {
+            texts.push(span.0.clone());
+        }
+        if let Some(children) = app.world().get::<Children>(entity) {
+            stack.extend(children.iter());
+        }
+    }
+    texts
+}
+
 /// Build the same panel subtree as [`update_ship_panel_reflects_selection`],
 /// but without a `PlayerSpaceshipMarker` entity: `SpaceshipRootMarker`
 /// requires `ShipInventory`, so the only way to lack one is to lack the
@@ -2043,23 +2011,22 @@ fn update_ship_panel_shows_no_section_without_a_player_inventory() {
 
     app.world_mut().run_system_once(update_ship_panel).unwrap();
 
-    let field_text = |app: &mut App, want: ShipPanelField| -> String {
-        app.world_mut()
-            .query::<(&ShipPanelField, &Text)>()
-            .iter(app.world())
-            .find(|(field, _)| **field == want)
-            .map(|(_, text)| text.0.clone())
-            .expect("panel field text")
-    };
-    assert_eq!(field_text(&mut app, ShipPanelField::Title), "--");
+    let form = app
+        .world_mut()
+        .query_filtered::<(&ShipPanelField, &Node), Without<Text>>()
+        .iter(app.world())
+        .find(|(field, _)| **field == ShipPanelField::RepairForm)
+        .map(|(_, node)| node.display)
+        .expect("repair form");
+    assert_eq!(form, Display::None, "no hold, no repair form");
     assert!(!app.world().resource::<ShipRuntime>().panel_repair_enabled);
 }
 
+/// A section already at full integrity has no repair form. A damaged one
+/// with no free plate keeps its form: the amount reads 0 / 0 and Repair is
+/// disabled, while the card still asks for the plate a full repair takes.
 #[test]
-fn update_ship_panel_blanks_the_preview_of_a_refused_draft() {
-    // A section already at full integrity has no repair form; a damaged one
-    // whose draft is refused keeps its form with a blank summary and Repair
-    // disabled.
+fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() {
     let items = test_items();
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
@@ -2071,11 +2038,12 @@ fn update_ship_panel_blanks_the_preview_of_a_refused_draft() {
     app.insert_resource(nova_input::prelude::InputBindings::from_actions(
         flight_bindings(),
     ));
+    app.insert_resource(test_items());
     let (ship, hull, _turret, thruster) = spawn_scripted_ship(app.world_mut());
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from(ItemRoleType::HullPlate), 1)],
+        Vec::<(ItemDesignId, u32)>::new(),
     ));
     app.world_mut()
         .run_system_once(assign_section_codes)
@@ -2111,20 +2079,65 @@ fn update_ship_panel_blanks_the_preview_of_a_refused_draft() {
     {
         let mut runtime = app.world_mut().resource_mut::<ShipRuntime>();
         runtime.selected = Some(hull);
-        runtime.repair_target = Some(hull);
-        runtime.requested_plates = Some(2);
     }
     app.world_mut().run_system_once(update_ship_panel).unwrap();
+    app.world_mut()
+        .run_system_once(update_ship_section_views)
+        .unwrap();
+    app.world_mut().flush();
     assert_eq!(form_display(&mut app), Display::Flex);
-    let preview = app
+    let amount = *app
         .world_mut()
-        .query::<(&ShipPanelField, &Text)>()
+        .query_filtered::<&Amount, With<ShipRepairQuantity>>()
+        .single(app.world())
+        .unwrap();
+    assert_eq!(
+        amount,
+        crate::craft::craft_amount(0, 0),
+        "the amount reads 0 / 0"
+    );
+    assert!(amount.is_short());
+    let repair = app
+        .world_mut()
+        .query::<(&ShipPanelButton, &VerbGate)>()
         .iter(app.world())
-        .find(|(field, _)| **field == ShipPanelField::RepairPreview)
-        .map(|(_, text)| text.0.clone())
-        .expect("preview field text");
-    assert_eq!(preview, "", "a refused draft writes no summary");
+        .find(|(button, _)| **button == ShipPanelButton::Repair)
+        .map(|(_, gate)| gate.clone())
+        .expect("repair button");
+    assert_eq!(repair, VerbGate::Disabled);
     assert!(!app.world().resource::<ShipRuntime>().panel_repair_enabled);
+    let card = texts_under::<ShipRepairCard>(&mut app);
+    assert!(
+        ["1", "0", "80%", "100%"]
+            .iter()
+            .all(|want| card.iter().any(|text| text == want)),
+        "the card asks the one plate a full repair takes, 0 in hold: {card:?}"
+    );
+
+    // Plates bought while the section stays picked open the row at Max,
+    // with Repair ready, as a selection with plates aboard does.
+    app.world_mut().get_mut::<ShipInventory>(ship).unwrap().add(
+        &items,
+        &ItemDesignId::from(ItemRoleType::HullPlate),
+        4,
+    );
+    app.world_mut().run_system_once(update_ship_panel).unwrap();
+    let amount = *app
+        .world_mut()
+        .query_filtered::<&Amount, With<ShipRepairQuantity>>()
+        .single(app.world())
+        .unwrap();
+    assert_eq!(
+        amount,
+        crate::craft::craft_amount(1, 1),
+        "the amount reads 1 / 1"
+    );
+    assert_eq!(
+        app.world().resource::<ShipRuntime>().requested_plates,
+        Some(1),
+        "the draft is the count the row shows"
+    );
+    assert!(app.world().resource::<ShipRuntime>().panel_repair_enabled);
 }
 
 #[test]
@@ -2255,6 +2268,7 @@ fn rig_section_view(entity: Entity, code: &str) -> ShipSectionView {
         name: code.to_string(),
         local: Transform::IDENTITY,
         half_extents: Vec3::splat(0.5),
+        mass: 1.0,
         link_points: Vec::new(),
         health: None,
         bindings: None,
@@ -2473,8 +2487,7 @@ fn only_the_selected_section_spells_out_its_code() {
 /// The section panel laid out by bevy_ui under both shipped themes, around a
 /// damaged hull docked at a refit with one plate free: the repair amount row
 /// is one line, every shown verb is one control high, and a hidden block (the
-/// hull's Control, the Distress of a ship that is not stranded, Salvage away
-/// from a refit) takes no space.
+/// hull's Control, Remove away from a refit) takes no space.
 #[test]
 fn ship_panel_blocks_lay_out_on_the_kit() {
     use bevy::{
@@ -2551,7 +2564,10 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
         app.insert_resource(nova_input::prelude::InputBindings::from_actions(
             flight_bindings(),
         ));
-        app.add_systems(Update, (update_ship_panel, update_ship_panel_head).chain());
+        app.add_systems(
+            Update,
+            (update_ship_panel, update_ship_section_views).chain(),
+        );
         let (ship, hull, _turret, _thruster) = spawn_scripted_ship(app.world_mut());
         app.world_mut().entity_mut(ship).insert(ShipInventory::new(
             &items,
@@ -2670,10 +2686,8 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
             Vec2::ZERO,
             "{theme}: a hull has no Control"
         );
-        let distress = named(&mut app, "ShipRescue");
-        assert_eq!(size(&app, distress), Vec2::ZERO, "{theme}: no Distress");
         let salvage = block(&mut app, ShipPanelField::Salvage);
-        assert!(size(&app, salvage).y > 0.0, "{theme}: Salvage shows docked");
+        assert!(size(&app, salvage).y > 0.0, "{theme}: Remove shows docked");
 
         app.world_mut().resource_mut::<ShipRuntime>().delete_verdict =
             Some(Err(SectionDeleteRefusal {
@@ -2687,7 +2701,7 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
         assert_eq!(
             size(&app, salvage),
             Vec2::ZERO,
-            "{theme}: away from a refit Salvage takes no space"
+            "{theme}: away from a refit Remove takes no space"
         );
     }
 }

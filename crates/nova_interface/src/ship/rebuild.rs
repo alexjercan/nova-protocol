@@ -1,15 +1,17 @@
-//! The Ship pane's lost-section list and the Rebuild action.
+//! The Ship panel's Missing table and the Section panel's Rebuild block.
 //!
 //! A lost section is a section of the player ship's design with no live
-//! section of that id. The panel's Lost block lists each lost section on one
-//! line: its design code, what a rebuild takes (the price docked, the seconds
-//! in the field) and Rebuild. A short part reads as have / need and a short
-//! balance as the price, both in Danger over a disabled Rebuild; a section
-//! with nothing to mount on tags Rebuild `NO MOUNT`; a part the station does
-//! not build has no Rebuild. At a dock that offers no rebuild the block
-//! hides. A click raises a [`SectionRebuildCommand`];
-//! [`apply_ship_rebuild_commands`] plans it with [`plan_section_rebuild`] at
-//! the site the ship is at:
+//! section of that id. The Missing table lists each lost section by its
+//! design code and part name, and hides while nothing is lost. A row's
+//! click picks it: the Section panel shows its head and the Rebuild block,
+//! a recipe card of what a rebuild takes (the recipe parts in, counted from
+//! the hold and, docked, the station's stock; the price docked or the
+//! seconds in the field over the arrow; the section out) over Rebuild. A
+//! short part or balance disables Rebuild; a section with nothing to mount
+//! on tags it `NO MOUNT`; a part the station does not build, a dock that
+//! offers no rebuild and a running field rebuild hide it. A click raises a
+//! [`SectionRebuildCommand`]; [`apply_ship_rebuild_commands`] plans it with
+//! [`plan_section_rebuild`] at the site the ship is at:
 //!
 //! - Docked: the station rebuilds at once. The handler takes the parts and
 //!   the credits and raises the [`SectionRebuildRequest`] the scenario crate
@@ -18,8 +20,8 @@
 //!   the recipe's parts from the hold when its time is up and raises the same
 //!   request. The parts other jobs hold back are not free for it.
 //!
-//! Touch this module when changing what the lost list shows or what Rebuild
-//! takes.
+//! Touch this module when changing what the Missing table or the Rebuild
+//! block shows or what Rebuild takes.
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -28,12 +30,17 @@ use nova_events::prelude::{CreditChangeCauseType, EntityId};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
-use nova_ui::{
-    prelude::{button, control_row, metrics, spawn_block, text, Short, TextRole, VerbGate},
-    widget::{ButtonCueType, ButtonSpec},
-};
+use nova_ui::prelude::*;
 
-use super::sections::design_section_code;
+use super::{
+    scene::ShipRuntime,
+    sections::{design_section_code, ShipViewSubject},
+};
+use crate::{
+    icons::{InterfaceIcons, SectionIconType},
+    inventory::category_color,
+    pane::gated_verb,
+};
 
 /// A request to rebuild one lost section of the player ship, raised by a
 /// lost-list Rebuild button.
@@ -43,25 +50,45 @@ pub struct SectionRebuildCommand {
     pub section: String,
 }
 
-/// The lost-section list container, hidden while nothing is lost.
-#[derive(Component)]
-pub(crate) struct ShipRebuildList;
+/// The name of the Missing block, for driven runs.
+pub const SHIP_MISSING: &str = "ShipMissing";
 
-/// The rows inside [`ShipRebuildList`], and the row texts they were built
-/// from, so the rows respawn only when one changes.
+/// The Missing block: its head and table, with the rows they were built
+/// from, so they respawn only when one changes.
 #[derive(Component, Default)]
-pub(crate) struct ShipRebuildRows(Vec<RebuildRow>);
+pub(crate) struct ShipMissingRows(Option<Vec<MissingRow>>);
 
-/// One lost section as the list shows it.
+/// One lost section as the Missing table shows it.
 #[derive(Clone, Debug, PartialEq)]
-struct RebuildRow {
+pub(crate) struct MissingRow {
     section: String,
     code: String,
-    /// What a rebuild takes, or the short count; empty when there is none.
-    value: String,
-    /// The value is a short count or price, painted in the danger tone.
-    short: bool,
-    /// The row's Rebuild.
+    name: String,
+    family: SectionIconType,
+    picked: bool,
+}
+
+/// The Missing table's columns: the design code and the part.
+const MISSING_COLUMNS: &[TableColumn] = &[
+    TableColumn::new("Section", ColumnWidthType::Px(80.0)),
+    TableColumn::new("Part", ColumnWidthType::Share(1.0)),
+];
+
+/// The Rebuild block's card and verb, with what they last drew.
+#[derive(Component, Default)]
+pub(crate) struct ShipRebuildCard(Option<RebuildCardView>);
+
+/// What the Rebuild block shows for the picked lost section.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct RebuildCardView {
+    section: String,
+    code: String,
+    family: SectionIconType,
+    /// Each recipe part: its name, category, count and what the hold (and,
+    /// docked, the station) has.
+    needs: Vec<(String, ItemCategoryType, u32, u32)>,
+    /// The price docked, the seconds in the field.
+    over: String,
     gate: VerbGate,
 }
 
@@ -297,7 +324,7 @@ impl StationSite<'_, '_> {
 
 impl ResolvedSite<'_> {
     /// The design sections with no live section of that id, in design order.
-    fn lost(&self) -> impl Iterator<Item = &DesignSection> {
+    pub(crate) fn lost(&self) -> impl Iterator<Item = &DesignSection> {
         let live: HashSet<&str> = self
             .live
             .iter()
@@ -312,7 +339,7 @@ impl ResolvedSite<'_> {
     /// Plan rebuilding design section `section` against the hold `own`: at
     /// the docked partner with the balance `own_cr` and the partner's
     /// `stock` and balance, or in the field while the ship is not docked.
-    fn plan(
+    pub(crate) fn plan(
         &self,
         items: &GameItems,
         section: &DesignSection,
@@ -364,205 +391,281 @@ impl ResolvedSite<'_> {
 
     /// Whether the ship is in the field: not docked, so a rebuild is a
     /// field rebuild job.
-    fn in_field(&self) -> bool {
+    pub(crate) fn in_field(&self) -> bool {
         self.partner.is_none()
     }
 }
 
-/// The lost row for a refused rebuild: its value, whether it is short, and
-/// Rebuild's gate. A short part reads as have / need and a short balance as
-/// the price, both short over a disabled Rebuild. `field` is true for a field
-/// rebuild, whose parts come from the hold alone.
-fn rebuild_row_refusal(
-    items: &GameItems,
-    field: bool,
-    holds: (&ShipInventory, Option<&ShipInventory>),
-    refusal: &SectionRebuildRefusalType,
-) -> (String, bool, VerbGate) {
+/// Rebuild's gate for a refused rebuild: disabled while a part or the
+/// balance is short, tagged `NO MOUNT` with nothing to mount on, hidden
+/// where the station does not rebuild it.
+pub(crate) fn rebuild_refusal_gate(refusal: &SectionRebuildRefusalType) -> VerbGate {
     match refusal {
-        SectionRebuildRefusalType::Payment(RecipePaymentRefusalType::MissingParts {
-            item,
-            short,
-        }) => {
-            let (own, partner) = holds;
-            let have = own.count(item)
-                + partner
-                    .filter(|_| !field)
-                    .map_or(0, |partner| partner.count(item));
-            (
-                format!(
-                    "{} {have} / {}",
-                    items.design(item).name,
-                    have.saturating_add(*short)
-                ),
-                true,
-                VerbGate::Disabled,
-            )
-        }
-        SectionRebuildRefusalType::Payment(RecipePaymentRefusalType::InsufficientCredits {
-            need,
-            ..
-        }) => (cr_text(*need), true, VerbGate::Disabled),
-        SectionRebuildRefusalType::Payment(RecipePaymentRefusalType::CreditOverflow) => {
-            (String::new(), false, VerbGate::Disabled)
-        }
-        SectionRebuildRefusalType::Unanchored => {
-            (String::new(), false, VerbGate::Tagged("NO MOUNT"))
-        }
+        SectionRebuildRefusalType::Payment(_) => VerbGate::Disabled,
+        SectionRebuildRefusalType::Unanchored => VerbGate::Tagged("NO MOUNT"),
         SectionRebuildRefusalType::NoRebuildService
         | SectionRebuildRefusalType::NotBuilt
-        | SectionRebuildRefusalType::SectionNotLost => (String::new(), false, VerbGate::Hidden),
+        | SectionRebuildRefusalType::SectionNotLost => VerbGate::Hidden,
     }
 }
 
-/// Build the Lost block: its rows [`update_ship_rebuild_list`] fills.
-pub(crate) fn spawn_ship_rebuild_list(panel: &mut ChildSpawnerCommands) {
-    spawn_block(panel, "Lost", ShipRebuildList).with_children(|block| {
-        block.spawn((
-            ShipRebuildRows::default(),
-            Node {
-                flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(metrics::GAP_S),
-                ..default()
-            },
-        ));
-    });
+/// Build the Missing block, hidden while nothing is lost:
+/// [`update_ship_missing`] fills it.
+pub(crate) fn spawn_ship_missing(panel: &mut ChildSpawnerCommands) {
+    panel
+        .spawn((ShipMissingRows::default(), Name::new(SHIP_MISSING), block()))
+        .entry::<Node>()
+        .and_modify(|mut node| node.display = Display::None);
 }
 
-/// Show the Lost block while a section is lost, and respawn its rows when a
-/// code, a price, a refusal or a running field rebuild changes. A section a
-/// field rebuild job works on has no row: its Repairs row has its progress.
-/// At a dock that offers no rebuild the block hides.
-pub(crate) fn update_ship_rebuild_list(
+/// Respawn the Missing table when a lost section or the pick changes, and
+/// hide it while nothing is lost or the view shows a hull read-only. A
+/// picked lost section that is lost no more is unpicked.
+pub(crate) fn update_ship_missing(
     mut commands: Commands,
-    items: Option<Res<GameItems>>,
+    mut runtime: ResMut<ShipRuntime>,
+    subject: Res<ShipViewSubject>,
+    icons: Res<InterfaceIcons>,
     site: StationSite,
-    q_holds: Query<(&ShipInventory, &ShipCredits, Option<&ShipRepairJobs>)>,
-    mut q_list: Query<&mut Node, With<ShipRebuildList>>,
-    mut q_rows: Query<(Entity, &mut ShipRebuildRows)>,
+    mut q_rows: Query<(Entity, &mut ShipMissingRows, &mut Node)>,
 ) {
-    let Ok(mut list) = q_list.single_mut() else {
+    if !runtime.active {
         return;
-    };
-    let Ok((rows_entity, mut shown)) = q_rows.single_mut() else {
-        return;
-    };
-    let rows = match (site.resolve(StationServiceType::Rebuild), items) {
-        (Some(resolved), _) if matches!(resolved.partner, Some((_, false, _))) => Vec::new(),
-        (Some(resolved), Some(items)) => {
-            let (own, own_cr, jobs) = q_holds
-                .get(resolved.player)
-                .expect("the player ship carries a ShipInventory and ShipCredits");
-            let jobs = jobs.cloned().unwrap_or_default();
-            let free = jobs.free_hold(own);
-            let partner = resolved
-                .partner
-                .and_then(|(partner, ..)| q_holds.get(partner).ok())
-                .map(|(stock, credits, _)| (stock, credits.0));
+    }
+    let lost: Vec<(String, String, String, SectionIconType)> = site
+        .resolve(StationServiceType::Rebuild)
+        .filter(|_| subject.0.is_none())
+        .map(|resolved| {
             resolved
                 .lost()
-                // A running field rebuild shows on its Repairs row only.
-                .filter(|section| jobs.get(&RepairJobKey::Lost(section.id.clone())).is_none())
                 .map(|section| {
                     let code = design_section_code(resolved.design, &section.id)
                         .expect("a lost section is a design section");
-                    let (value, short, gate) =
-                        match resolved.plan(&items, section, &free, own_cr.0, partner) {
-                            Ok(_) if resolved.in_field() => (
-                                format!(
-                                    "{:.0} s",
-                                    field_rebuild_duration_secs(&section.config.base.build)
-                                ),
-                                false,
-                                VerbGate::Ready,
-                            ),
-                            Ok(rebuild) => (cr_text(rebuild.price_cr), false, VerbGate::Ready),
-                            Err(refusal) => rebuild_row_refusal(
-                                &items,
-                                resolved.in_field(),
-                                (&free, partner.map(|(stock, _)| stock)),
-                                &refusal,
-                            ),
-                        };
-                    RebuildRow {
-                        section: section.id.clone(),
+                    (
+                        section.id.clone(),
                         code,
-                        value,
-                        short,
-                        gate,
-                    }
+                        section.config.base.name.clone(),
+                        SectionIconType::of(section.config.kind.class()),
+                    )
                 })
                 .collect()
+        })
+        .unwrap_or_default();
+    if let Some(picked) = &runtime.selected_lost {
+        if !lost.iter().any(|(section, ..)| section == picked) {
+            runtime.selected_lost = None;
         }
-        _ => Vec::new(),
+    }
+    let rows: Vec<MissingRow> = lost
+        .into_iter()
+        .map(|(section, code, name, family)| MissingRow {
+            picked: runtime.selected_lost.as_ref() == Some(&section),
+            section,
+            code,
+            name,
+            family,
+        })
+        .collect();
+    let Ok((entity, mut shown, mut node)) = q_rows.single_mut() else {
+        return;
     };
     let display = if rows.is_empty() {
         Display::None
     } else {
         Display::Flex
     };
-    if list.display != display {
-        list.display = display;
+    if node.display != display {
+        node.display = display;
     }
-    if shown.0 == rows {
+    if shown.0.as_ref() == Some(&rows) {
         return;
     }
-    commands.entity(rows_entity).despawn_children();
-    // One line a row: the code, what a rebuild takes, then Rebuild at the
-    // row's end, or the tag before a refused one.
-    commands.entity(rows_entity).with_children(|parent| {
-        for row in &rows {
-            parent
-                .spawn(Node {
-                    min_height: Val::Px(metrics::CONTROL_H),
-                    ..control_row(JustifyContent::FlexStart)
-                })
-                .with_children(|line| {
-                    // The code takes the slack, so the value sits against
-                    // Rebuild at the row's end.
-                    line.spawn((
-                        text(&row.code, TextRole::Value),
-                        TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                        Node {
-                            flex_grow: 1.0,
-                            flex_basis: Val::Px(0.0),
-                            min_width: Val::Px(0.0),
-                            overflow: Overflow::clip(),
-                            ..default()
-                        },
-                    ));
-                    line.spawn((
-                        text(&row.value, TextRole::Value),
-                        Short(row.short),
-                        TextLayout::new(Justify::Right, LineBreak::NoWrap),
-                        Node {
-                            flex_shrink: 0.0,
-                            ..default()
-                        },
-                    ));
-                    line.spawn((
-                        Name::new(format!("ShipRebuild-{}", row.code)),
-                        button(ButtonSpec::control("Rebuild")),
-                        row.gate.clone(),
-                        ButtonCueType::Owned,
-                    ))
-                    .observe(on_ship_rebuild_button(row.section.clone()));
+    commands.entity(entity).despawn_children();
+    let drawn = rows.clone();
+    commands.entity(entity).with_children(|block| {
+        spawn_block_header(block, "Missing", drawn.len().to_string(), |_| {});
+        let cols = MISSING_COLUMNS;
+        block.spawn(data_table(cols, None)).with_children(|table| {
+            for row in &drawn {
+                let mut line = table.spawn((
+                    Name::new(format!("ShipMissing-{}", row.code)),
+                    table_row(),
+                    ButtonCueType::Owned,
+                ));
+                if row.picked {
+                    line.insert(Selected);
+                }
+                let section = row.section.clone();
+                line.observe(
+                    move |_activate: On<Activate>,
+                          mut runtime: ResMut<ShipRuntime>,
+                          bank: Option<Res<SoundBank<UiSfx>>>,
+                          mut commands: Commands| {
+                        runtime.selected = None;
+                        runtime.selected_lost = Some(section.clone());
+                        play_menu_select(&mut commands, bank.as_deref());
+                    },
+                );
+                line.with_children(|cells| {
+                    cells
+                        .spawn(table_cell(&cols[0]))
+                        .with_child(cell_text(row.code.clone(), CellInkType::Bright));
+                    cells.spawn(table_cell(&cols[1])).with_children(|cell| {
+                        cell.spawn(cell_icon(icons.section(row.family), row.family.color()));
+                        cell.spawn(cell_text(row.name.clone(), CellInkType::Body));
+                    });
                 });
-        }
+            }
+        });
     });
-    shown.0 = rows;
+    shown.0 = Some(rows);
 }
 
-/// Raise a [`SectionRebuildCommand`] for design section `section` when its
-/// Rebuild button is clicked.
-fn on_ship_rebuild_button(
-    section: String,
-) -> impl FnMut(On<Activate>, MessageWriter<SectionRebuildCommand>) {
-    move |_activate, mut rebuilds| {
-        rebuilds.write(SectionRebuildCommand {
-            section: section.clone(),
-        });
+/// Respawn the Rebuild block's card and verb when the picked lost section,
+/// what its rebuild takes or its gate change.
+pub(crate) fn update_ship_rebuild_card(
+    mut commands: Commands,
+    runtime: Res<ShipRuntime>,
+    items: Option<Res<GameItems>>,
+    icons: Res<InterfaceIcons>,
+    site: StationSite,
+    q_holds: Query<(&ShipInventory, &ShipCredits, Option<&ShipRepairJobs>)>,
+    mut q_card: Query<(Entity, &mut ShipRebuildCard)>,
+) {
+    if !runtime.active {
+        return;
     }
+    let view = match (
+        runtime.selected_lost.as_deref(),
+        site.resolve(StationServiceType::Rebuild),
+        items.as_deref(),
+    ) {
+        (Some(lost), Some(resolved), Some(items)) => {
+            rebuild_card_view(&resolved, items, lost, &q_holds)
+        }
+        _ => None,
+    };
+    for (entity, mut shown) in &mut q_card {
+        if shown.0 == view {
+            continue;
+        }
+        commands.entity(entity).despawn_children();
+        if let Some(view) = &view {
+            commands
+                .entity(entity)
+                .with_children(|block| spawn_rebuild_card(block, view, &icons));
+        }
+        shown.0.clone_from(&view);
+    }
+}
+
+/// What the Rebuild block shows for lost section `lost` at `resolved`.
+fn rebuild_card_view(
+    resolved: &ResolvedSite<'_>,
+    items: &GameItems,
+    lost: &str,
+    q_holds: &Query<(&ShipInventory, &ShipCredits, Option<&ShipRepairJobs>)>,
+) -> Option<RebuildCardView> {
+    let section = resolved.design.get(lost)?;
+    let code = design_section_code(resolved.design, lost)?;
+    let (own, own_cr, jobs) = q_holds.get(resolved.player).ok()?;
+    let jobs = jobs.cloned().unwrap_or_default();
+    let free = jobs.free_hold(own);
+    let partner = resolved
+        .partner
+        .and_then(|(partner, ..)| q_holds.get(partner).ok())
+        .map(|(stock, credits, _)| (stock, credits.0));
+    let field = resolved.in_field();
+    let build = &section.config.base.build;
+    let needs = build
+        .parts
+        .iter()
+        .map(|(item, &count)| {
+            let design = items.design(item);
+            let have = free.count(item)
+                + partner
+                    .filter(|_| !field)
+                    .map_or(0, |(stock, _)| stock.count(item));
+            (design.name.clone(), design.category, count, have)
+        })
+        .collect();
+    let planned = resolved.plan(items, section, &free, own_cr.0, partner);
+    let over = if field {
+        format!("{:.0} s", field_rebuild_duration_secs(build))
+    } else {
+        match &planned {
+            Ok(rebuild) => cr_text(rebuild.price_cr),
+            Err(SectionRebuildRefusalType::Payment(
+                RecipePaymentRefusalType::InsufficientCredits { need, .. },
+            )) => cr_text(*need),
+            Err(_) => "-".to_string(),
+        }
+    };
+    let gate = if jobs.get(&RepairJobKey::Lost(section.id.clone())).is_some() {
+        // The In progress row has the running field rebuild.
+        VerbGate::Hidden
+    } else {
+        match &planned {
+            Ok(_) => VerbGate::Ready,
+            Err(refusal) => rebuild_refusal_gate(refusal),
+        }
+    };
+    Some(RebuildCardView {
+        section: section.id.clone(),
+        code,
+        family: SectionIconType::of(section.config.kind.class()),
+        needs,
+        over,
+        gate,
+    })
+}
+
+/// Spawn the Rebuild block's card and verb from `view`.
+fn spawn_rebuild_card(
+    block: &mut ChildSpawnerCommands,
+    view: &RebuildCardView,
+    icons: &InterfaceIcons,
+) {
+    block.spawn(recipe_card(RecipeSpec {
+        needs: view
+            .needs
+            .iter()
+            .map(|(name, category, need, have)| RecipeNeed {
+                name: name.clone(),
+                icon: icons.category(*category),
+                tone: category_color(*category),
+                need: *need,
+                have: *have,
+            })
+            .collect(),
+        over: view.over.clone(),
+        under: String::new(),
+        progress: None,
+        out_label: "Gives",
+        outs: vec![RecipeOut::make(
+            &view.code,
+            icons.section(view.family),
+            view.family.color(),
+            1,
+        )],
+    }));
+    block.spawn(verb_row(RowAlign::End)).with_children(|row| {
+        // The rebuild's apply plays the cue.
+        let section = view.section.clone();
+        gated_verb(
+            row,
+            format!("ShipRebuild-{}", view.code),
+            ButtonSpec::control("Rebuild").primary(),
+            view.gate.clone(),
+        )
+        .observe(
+            move |_activate: On<Activate>, mut rebuilds: MessageWriter<SectionRebuildCommand>| {
+                rebuilds.write(SectionRebuildCommand {
+                    section: section.clone(),
+                });
+            },
+        );
+    });
 }
 
 /// Apply [`SectionRebuildCommand`]s by the [`plan_section_rebuild`] rule.
@@ -643,7 +746,7 @@ pub(crate) fn apply_ship_rebuild_commands(
                 code.clone(),
                 &section.config.base.build,
             );
-            // The job row in the Repairs block shows the job.
+            // The In progress row shows the job.
             match q_jobs.get_mut(resolved.player) {
                 Ok(mut jobs) => jobs.push(job),
                 Err(_) => {

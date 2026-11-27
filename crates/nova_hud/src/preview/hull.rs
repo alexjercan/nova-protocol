@@ -75,6 +75,8 @@ pub fn orbit_eye(radius: f32, theta: f32, phi: f32) -> Vec3 {
 pub enum HullPreviewOwnerType {
     /// The main menu's New Game role step.
     Menu,
+    /// The Ship pane's Catalogue part preview.
+    ShipCatalogue,
 }
 
 /// Marks a view's camera.

@@ -1,97 +1,85 @@
-//! The Ship pane's Repairs block: one row per running repair job of the
-//! player ship, with its progress bar, its time left and Cancel.
+//! The Ship panel's In progress table: one row per running repair job of
+//! the player ship, with its section code, its work, its progress bar, its
+//! time left and Cancel.
 //!
 //! The jobs themselves live in `nova_ship` ([`ShipRepairJobs`]) and run on
-//! the game clock, so the TAB interface that shows this block holds them. A
+//! the game clock, so the TAB interface that shows this table holds them. A
 //! Cancel raises a [`RepairJobCancelRequest`] and the row goes; plates a
 //! plate job already fitted stay fitted.
 //!
-//! Touch this module when changing how the pane shows or cancels a job.
+//! Touch this module when changing how the Ship panel shows or cancels a
+//! job.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
-use nova_ui::{
-    prelude::{bar, button, control_row, metrics, spawn_block, text, Bar, TextRole},
-    theme::UiColorType,
-    widget::ButtonSpec,
-};
+use nova_sound::prelude::*;
+use nova_ui::{prelude::*, theme::UiColorType};
 
-/// The Repairs block, hidden while the player ship runs no job.
-#[derive(Component)]
-pub(crate) struct ShipRepairJobsBlock;
+use crate::pane::gated_verb;
 
-/// The rows inside [`ShipRepairJobsBlock`], and the job keys they were built
-/// for, so the rows respawn only when a job starts or ends.
+/// The name of the In progress block, for driven runs.
+pub const SHIP_REPAIR_JOBS: &str = "ShipRepairJobs";
+
+/// The In progress block: its head and table, and the job keys they were
+/// built for, so they respawn only when a job starts or ends.
 #[derive(Component, Default)]
-pub(crate) struct ShipRepairJobRows(Vec<RepairJobKey>);
+pub(crate) struct ShipRepairJobRows(Option<Vec<RepairJobKey>>);
 
-/// A row's live part, by the index of its job in [`ShipRepairJobs`].
-#[derive(Component, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ShipRepairJobField {
-    /// The section code and what the job does (`HULL-3  plate 2/5`).
-    Label(usize),
-    /// The game seconds left.
-    Time(usize),
-}
+/// A row's time left, by the index of its job in [`ShipRepairJobs`].
+#[derive(Component, Clone, Copy)]
+pub(crate) struct ShipRepairJobTime(usize);
 
 /// A row's progress bar, by the index of its job.
 #[derive(Component, Clone, Copy)]
 pub(crate) struct ShipRepairJobBar(usize);
 
-/// Build the Repairs block: the rows [`update_ship_repair_jobs`] fills.
+/// The In progress table's columns: the section, the work, the bar, the
+/// seconds left and Cancel.
+const JOB_COLUMNS: &[TableColumn] = &[
+    TableColumn::new("Section", ColumnWidthType::Px(62.0)),
+    TableColumn::new("Work", ColumnWidthType::Px(64.0)),
+    TableColumn::new("Progress", ColumnWidthType::Share(1.0)),
+    TableColumn::new("Left", ColumnWidthType::Px(44.0)).end(),
+    TableColumn::new("", ColumnWidthType::Px(66.0)).end(),
+];
+
+/// Build the In progress block: [`update_ship_repair_jobs`] fills it.
 pub(crate) fn spawn_ship_repair_jobs(panel: &mut ChildSpawnerCommands) {
-    let mut block = spawn_block(
-        panel,
-        "Repairs",
-        (ShipRepairJobsBlock, Name::new("ShipRepairJobs")),
-    );
-    block
-        .entry::<Node>()
-        .and_modify(|mut node| node.display = Display::None);
-    block.with_children(|block| {
-        block.spawn((
-            ShipRepairJobRows::default(),
-            Node {
-                flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(metrics::GAP),
-                ..default()
-            },
-        ));
-    });
+    panel.spawn((
+        ShipRepairJobRows::default(),
+        Name::new(SHIP_REPAIR_JOBS),
+        block(),
+    ));
 }
 
-/// The row label of `job`: its code and what it does, such as
-/// `HULL-3  plate 2/5` or `DOCK-1  field rebuild`.
-pub(crate) fn repair_job_label(job: &RepairJob) -> String {
+/// The work word of `job`: `Repair` for plates, `Rebuild` for a field
+/// rebuild.
+pub(crate) fn repair_job_work(job: &RepairJob) -> &'static str {
     match &job.work {
-        RepairWorkType::Plates { queued, spent, .. } => {
-            format!("{}  plate {}/{queued}", job.code, (spent + 1).min(*queued))
-        }
-        RepairWorkType::FieldRebuild { .. } => format!("{}  field rebuild", job.code),
+        RepairWorkType::Plates { .. } => "Repair",
+        RepairWorkType::FieldRebuild { .. } => "Rebuild",
     }
 }
 
-/// Show the Repairs block while the player ship runs a job, respawn its rows
-/// when a job starts or ends, and fill each row's label, bar and time.
-#[expect(
-    clippy::type_complexity,
-    reason = "the block, its rows, their texts and their fills"
-)]
+/// The seconds left of `job`, as its row shows them.
+fn job_left(job: &RepairJob) -> String {
+    format!("{:.0} s", job.remaining_secs().ceil())
+}
+
+/// Respawn the In progress block when a job starts or ends, and fill each
+/// row's bar and time left. With no job the table keeps its heads and the
+/// head counts 0.
 pub(crate) fn update_ship_repair_jobs(
     mut commands: Commands,
     q_player: Query<
         (Entity, Option<&ShipRepairJobs>),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
-    mut q_block: Query<&mut Node, With<ShipRepairJobsBlock>>,
     mut q_rows: Query<(Entity, &mut ShipRepairJobRows)>,
-    mut q_text: Query<(&ShipRepairJobField, &mut Text)>,
+    mut q_time: Query<(&ShipRepairJobTime, &mut Text)>,
     mut q_bar: Query<(&ShipRepairJobBar, &mut Bar)>,
 ) {
-    let Ok(mut block) = q_block.single_mut() else {
-        return;
-    };
     let Ok((rows_entity, mut shown)) = q_rows.single_mut() else {
         return;
     };
@@ -99,36 +87,27 @@ pub(crate) fn update_ship_repair_jobs(
         Ok((player, jobs)) => (Some(player), jobs.map_or(&[][..], |jobs| jobs.0.as_slice())),
         Err(_) => (None, &[][..]),
     };
-    let display = if jobs.is_empty() {
-        Display::None
-    } else {
-        Display::Flex
-    };
-    if block.display != display {
-        block.display = display;
-    }
     let keys: Vec<RepairJobKey> = jobs.iter().map(RepairJob::key).collect();
-    if shown.0 != keys {
+    if shown.0.as_ref() != Some(&keys) {
         commands.entity(rows_entity).despawn_children();
-        if let Some(player) = player {
-            commands.entity(rows_entity).with_children(|parent| {
+        commands.entity(rows_entity).with_children(|block| {
+            spawn_block_header(block, "In progress", jobs.len().to_string(), |_| {});
+            let cols = JOB_COLUMNS;
+            block.spawn(data_table(cols, None)).with_children(|table| {
+                let Some(player) = player else {
+                    return;
+                };
                 for (index, job) in jobs.iter().enumerate() {
-                    spawn_job_row(parent, player, index, job);
+                    spawn_job_row(table, player, index, job);
                 }
             });
-        }
-        shown.0 = keys;
+        });
+        shown.0 = Some(keys);
         // The new rows are filled on the next frame, once they exist.
         return;
     }
-    for (field, mut text) in &mut q_text {
-        let value = match *field {
-            ShipRepairJobField::Label(index) => jobs.get(index).map(repair_job_label),
-            ShipRepairJobField::Time(index) => jobs
-                .get(index)
-                .map(|job| format!("{:.0} s", job.remaining_secs().ceil())),
-        };
-        if let Some(value) = value {
+    for (index, mut text) in &mut q_time {
+        if let Some(value) = jobs.get(index.0).map(job_left) {
             if text.0 != value {
                 text.0 = value;
             }
@@ -144,58 +123,48 @@ pub(crate) fn update_ship_repair_jobs(
     }
 }
 
-/// One job row: the label, the time left and Cancel over the progress bar.
-fn spawn_job_row(parent: &mut ChildSpawnerCommands, player: Entity, index: usize, job: &RepairJob) {
-    parent
-        .spawn(Node {
-            flex_direction: FlexDirection::Column,
-            row_gap: Val::Px(metrics::GAP_S),
-            ..default()
-        })
-        .with_children(|row| {
-            row.spawn(control_row(JustifyContent::FlexStart))
-                .with_children(|line| {
-                    line.spawn((
-                        ShipRepairJobField::Label(index),
-                        text(&repair_job_label(job), TextRole::Value),
-                        TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                        Node {
-                            flex_grow: 1.0,
-                            flex_basis: Val::Px(0.0),
-                            min_width: Val::Px(0.0),
-                            overflow: Overflow::clip(),
-                            ..default()
-                        },
-                    ));
-                    line.spawn((
-                        ShipRepairJobField::Time(index),
-                        text("", TextRole::Body),
-                        TextLayout::new(Justify::Right, LineBreak::NoWrap),
-                        Node {
-                            flex_shrink: 0.0,
-                            ..default()
-                        },
-                    ));
-                    line.spawn((
-                        Name::new(format!("ShipRepairCancel-{}", job.code)),
-                        button(ButtonSpec::control("Cancel").ghost()),
-                    ))
-                    .observe(on_cancel_button(player, job.key()));
-                });
-            row.spawn((
-                ShipRepairJobBar(index),
-                bar(job.progress(), UiColorType::Accent),
-            ));
+/// One job row: the section code, the work, the bar, the time left and
+/// Cancel.
+fn spawn_job_row(table: &mut ChildSpawnerCommands, player: Entity, index: usize, job: &RepairJob) {
+    let cols = JOB_COLUMNS;
+    table.spawn(table_row()).with_children(|cells| {
+        cells
+            .spawn(table_cell(&cols[0]))
+            .with_child(cell_text(job.code.clone(), CellInkType::Bright));
+        cells
+            .spawn(table_cell(&cols[1]))
+            .with_child(cell_text(repair_job_work(job), CellInkType::Body));
+        cells.spawn(table_cell(&cols[2])).with_child((
+            ShipRepairJobBar(index),
+            bar(job.progress(), UiColorType::Accent),
+        ));
+        cells.spawn(table_cell(&cols[3])).with_child((
+            ShipRepairJobTime(index),
+            cell_text(job_left(job), CellInkType::Body),
+        ));
+        cells.spawn(table_cell(&cols[4])).with_children(|cell| {
+            gated_verb(
+                cell,
+                format!("ShipRepairCancel-{}", job.code),
+                ButtonSpec::control("Cancel"),
+                VerbGate::Ready,
+            )
+            .observe(on_cancel_button(player, job.key()));
         });
+    });
 }
 
 /// Cancel the job on `key`'s section of `player` when its Cancel button is
 /// clicked.
-fn on_cancel_button(player: Entity, key: RepairJobKey) -> impl FnMut(On<Activate>, Commands) {
-    move |_activate, mut commands| {
+fn on_cancel_button(
+    player: Entity,
+    key: RepairJobKey,
+) -> impl FnMut(On<Activate>, Option<Res<SoundBank<UiSfx>>>, Commands) {
+    move |_activate, bank, mut commands| {
         commands.trigger(RepairJobCancelRequest {
             entity: player,
             key: key.clone(),
         });
+        play_menu_select(&mut commands, bank.as_deref());
     }
 }

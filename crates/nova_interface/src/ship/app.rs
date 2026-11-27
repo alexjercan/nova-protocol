@@ -1,53 +1,64 @@
-//! The Ship pane's side panel layout and the handler that starts a plate
-//! repair job from the `SectionRepairCommand` its key and panel button raise.
+//! The Ship page's layout: the Sections view (the 3D view, its overlays and
+//! the side column) and the Catalogue view's page, the view switch, and the
+//! handler that starts a plate repair job from the `SectionRepairCommand`
+//! its key and the Repair verb raise.
 //!
-//! Touch this module when changing the ship panel or how a repair starts.
+//! Touch this module when changing where the Ship page's parts stand or how
+//! a repair starts.
 
 use bevy::{
     input::mouse::MouseWheel,
     picking::hover::Hovered,
-    prelude::{
-        default, BackgroundColor, ChildOf, ChildSpawnerCommands, Color, Commands, Component,
-        ComputedNode, DetectChangesMut, Display, Entity, FlexDirection, Has, JustifyContent,
-        MessageReader, Name, Node, Overflow, Pickable, PositionType, Query, Res, ScrollPosition,
-        UiRect, Val, Visibility, With, ZIndex,
-    },
+    prelude::*,
     ui::Pressed,
-    ui_widgets::Button,
+    ui_widgets::{Activate, Button},
 };
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::{RepairJobKey, ShipRepairJobs};
 use nova_sound::prelude::*;
 use nova_ui::{
-    prelude::{
-        amount_row, bar, detail_panel, key_chip, metrics, preview_frame, spawn_block, tag, text,
-        text_toned, verb_row, AmountSpec, RowAlign, TextRole, VerbGate,
-    },
+    prelude::*,
     screen::drive_wheel_scroll,
-    theme::UiColorType,
-    widget::{button, ButtonCueType, ButtonSpec, ThemedFill, ThemedRadius},
+    theme::{UiColorType, BORDER_W},
 };
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::rescue::spawn_ship_rescue;
 use super::{
-    delete::on_ship_delete_button,
+    catalogue::spawn_ship_catalogue,
+    ghost::{
+        on_ship_viewport_click, on_ship_viewport_enter, on_ship_viewport_leave,
+        on_ship_viewport_move,
+    },
     held::{spawn_ship_held_block, ShipSelectionBlock},
-    rebuild::spawn_ship_rebuild_list,
+    panel::{spawn_ship_section_panel, spawn_ship_summary},
+    rebuild::{spawn_ship_missing, StationSite},
     repair_jobs::spawn_ship_repair_jobs,
     scene::*,
     sections::*,
 };
-use crate::icons::{icon_node, InterfaceIcons, SectionIconType};
+use crate::{
+    craft::side_panel,
+    icons::{icon_node, InterfaceIcons, SectionIconType},
+    pane::{
+        legend_entry, spawn_pane_hints, view_split, viewport_node, LEGEND_ICON_PX, SHIP_KEY_HINTS,
+        SHIP_POINTER_HINTS,
+    },
+};
 
-/// Wheel-scroll the section panel while the pointer is over it, through the
-/// shared driver; `ship_input` leaves the camera zoom alone then. A wheel
-/// notch away from the panel is the camera's.
+/// Marks a Ship page node the wheel scrolls while the pointer is over it:
+/// the Section panel, the parts table and the part detail.
+#[derive(Component)]
+pub(crate) struct ShipScrollMarker;
+
+/// Wheel-scroll the Ship page node under the pointer, through the shared
+/// driver; `ship_input` leaves the camera zoom alone then. A wheel notch
+/// over the Sections view, off the panel, is the camera's.
 pub(crate) fn scroll_ship_panel(
     mut wheel: MessageReader<MouseWheel>,
     q_panel: Query<
         (&mut ScrollPosition, Option<&ComputedNode>, Option<&Hovered>),
-        With<ShipPanelMarker>,
+        With<ShipScrollMarker>,
     >,
 ) {
     if !q_panel
@@ -60,128 +71,294 @@ pub(crate) fn scroll_ship_panel(
     drive_wheel_scroll(wheel, q_panel);
 }
 
-/// Build the section panel beside the view: the selected section's icon over
-/// its code, name and condition bar, then one kit block per thing the
-/// selection can do, each with its verbs at its bottom right. Control holds
-/// the binding and Rebind; Repair the amount row, the summary and Repair;
-/// then the Repairs block with the running jobs, the Distress block, the
-/// lost sections, and Salvage with what Delete gives back over Delete. While
-/// a part is in hand the Placing block (`super::held`) stands in place of all
-/// of it. The parts a station builds are in the gallery the footer's
-/// Catalogue button opens (`super::catalogue`). [`update_ship_panel`] fills
-/// it: a block that cannot work here hides and takes no space, and each verb
-/// carries a [`VerbGate`]. The buttons carry a [`ShipPanelButton`] and route
-/// through their command seams via `Activate` observers.
-pub(crate) fn spawn_ship_panel(parent: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
-    parent
-        // Scrolls: a ship with many lost sections runs past a 1080p panel.
-        .spawn((
-            ShipPanelMarker,
-            Name::new("ShipPanel"),
-            detail_panel(Overflow::scroll_y()),
-            ScrollPosition::default(),
-            Hovered::default(),
-        ))
-        .with_children(|root| {
-            spawn_ship_held_block(root, icons);
-            root.spawn((
-                ShipSelectionBlock,
+/// The name prefix of the Sections and Catalogue options of the view switch:
+/// `ShipView-Sections`, `ShipView-Catalogue`.
+pub const SHIP_VIEW_PREFIX: &str = "ShipView-";
+
+/// The Sections view's page: the 3D view beside the side column.
+#[derive(Component)]
+pub(crate) struct ShipSectionsPage;
+
+/// The Catalogue view's page: the parts table beside the part detail.
+#[derive(Component)]
+pub(crate) struct ShipCataloguePage;
+
+/// The view switch over the 3D view, shown only at a station that refits.
+#[derive(Component)]
+pub(crate) struct ShipViewSwitch;
+
+/// The overlay corners of the 3D view, [`metrics::GAP_L`] in from its edges.
+#[derive(Clone, Copy)]
+enum OverlayCornerType {
+    TopLeft,
+    BottomLeft,
+    BottomRight,
+}
+
+/// An overlay over the 3D view: absolute in `corner`, above the section
+/// badges, and transparent to the pointer outside its own controls.
+fn overlay(corner: OverlayCornerType) -> impl Bundle {
+    let inset = Val::Px(metrics::GAP_L);
+    let (top, bottom, left, right) = match corner {
+        OverlayCornerType::TopLeft => (inset, Val::Auto, inset, Val::Auto),
+        OverlayCornerType::BottomLeft => (Val::Auto, inset, inset, Val::Auto),
+        OverlayCornerType::BottomRight => (Val::Auto, inset, Val::Auto, inset),
+    };
+    (
+        Node {
+            position_type: PositionType::Absolute,
+            top,
+            bottom,
+            left,
+            right,
+            flex_direction: FlexDirection::Row,
+            flex_wrap: FlexWrap::Wrap,
+            align_items: AlignItems::Center,
+            column_gap: Val::Px(metrics::GAP_L),
+            row_gap: Val::Px(metrics::GAP_S),
+            ..default()
+        },
+        Pickable::IGNORE,
+        ZIndex(2),
+    )
+}
+
+/// The Sections and Catalogue switch: the option of `view` selected. Both
+/// views' heads carry one.
+pub(crate) fn spawn_ship_view_switch(parent: &mut ChildSpawnerCommands, view: ShipViewType) {
+    parent.spawn(segmented_container()).with_children(|seg| {
+        for (label, option) in [
+            ("Sections", ShipViewType::Sections),
+            ("Catalogue", ShipViewType::Catalogue),
+        ] {
+            let mut entity = seg.spawn((
+                Name::new(format!("{SHIP_VIEW_PREFIX}{label}")),
+                segmented_option_fit(label),
+                ButtonCueType::Owned,
+            ));
+            if option == view {
+                entity.insert(Selected);
+            }
+            entity.observe(
+                move |_activate: On<Activate>,
+                      mut runtime: ResMut<ShipRuntime>,
+                      bank: Option<Res<SoundBank<UiSfx>>>,
+                      mut commands: Commands| {
+                    if runtime.view == option
+                        || (!runtime.refits && option == ShipViewType::Catalogue)
+                    {
+                        return;
+                    }
+                    runtime.view = option;
+                    play_menu_select(&mut commands, bank.as_deref());
+                },
+            );
+        }
+    });
+}
+
+/// The Ship page: the Sections view and the Catalogue view, one shown at a
+/// time ([`update_ship_view`]).
+///
+/// Sections is the 3D view beside a side column. Over the view stand the
+/// view switch (top left), the section legend (bottom left), and the key
+/// hints with Fit and Reset (bottom right). The column holds the Ship panel
+/// (the hull summary, In progress, Missing, Distress) over the Section
+/// panel (the picked section: its head, Controls, Repair, Rebuild, Remove;
+/// or the Placing block while a part is in hand). The panels' systems fill
+/// them (`super::panel`, `super::rebuild`, `super::repair_jobs`).
+///
+/// Catalogue is the parts table beside the part detail (`super::catalogue`).
+pub(crate) fn ship_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
+    body.spawn((
+        ShipSectionsPage,
+        Name::new("ShipSectionsPage"),
+        view_split(),
+    ))
+    .with_children(|split| {
+        split
+            .spawn((
+                Name::new("ShipViewArea"),
                 Node {
+                    border: UiRect::all(Val::Px(BORDER_W)),
+                    ..viewport_node()
+                },
+                panel(),
+                ThemedRadius::panel(),
+            ))
+            .with_children(|area| {
+                // The overlays are the view's siblings, not its children: a
+                // click on Fit must not bubble into the view's place click.
+                area.spawn((
+                    ShipViewportMarker,
+                    Name::new("ShipViewport"),
+                    Node {
+                        position_type: PositionType::Absolute,
+                        top: Val::Px(0.0),
+                        bottom: Val::Px(0.0),
+                        left: Val::Px(0.0),
+                        right: Val::Px(0.0),
+                        overflow: Overflow::clip(),
+                        ..default()
+                    },
+                    ImageNode::default(),
+                ))
+                .with_children(spawn_ship_rebind_prompt)
+                .observe(on_ship_viewport_enter)
+                .observe(on_ship_viewport_move)
+                .observe(on_ship_viewport_leave)
+                .observe(on_ship_viewport_click);
+                area.spawn((
+                    ShipViewSwitch,
+                    Name::new("ShipViewSwitch"),
+                    overlay(OverlayCornerType::TopLeft),
+                ))
+                .with_children(|corner| spawn_ship_view_switch(corner, ShipViewType::Sections));
+                area.spawn((
+                    Name::new("ShipLegend"),
+                    overlay(OverlayCornerType::BottomLeft),
+                ))
+                .with_children(|legend| {
+                    for icon in SectionIconType::ALL {
+                        legend.spawn(legend_entry()).with_children(|entry| {
+                            entry.spawn(icon_node(
+                                icons.section(icon),
+                                icon.color(),
+                                LEGEND_ICON_PX,
+                            ));
+                            entry.spawn(text(icon.label(), TextRole::Body));
+                        });
+                    }
+                });
+                area.spawn((
+                    Name::new("ShipViewControls"),
+                    overlay(OverlayCornerType::BottomRight),
+                ))
+                .with_children(|corner| {
+                    spawn_pane_hints(corner, SHIP_KEY_HINTS, SHIP_POINTER_HINTS);
+                    corner
+                        .spawn((button(ButtonSpec::control("Fit")), Name::new("ShipFit")))
+                        .observe(on_ship_fit_button);
+                    corner
+                        .spawn((button(ButtonSpec::control("Reset")), Name::new("ShipReset")))
+                        .observe(on_ship_reset_button);
+                });
+            });
+        split
+            .spawn((
+                Name::new("ShipSideColumn"),
+                Node {
+                    width: Val::Px(metrics::SIDE_PANEL_W),
+                    flex_shrink: 0.0,
+                    min_height: Val::Px(0.0),
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(metrics::GAP_L),
-                    flex_shrink: 0.0,
                     ..default()
                 },
             ))
-            .with_children(|panel| {
-                panel
-                    .spawn(Node {
-                        flex_direction: FlexDirection::Column,
-                        row_gap: Val::Px(metrics::GAP),
-                        flex_shrink: 0.0,
-                        ..default()
-                    })
-                    .with_children(|head| {
-                        head.spawn(preview_frame()).with_children(|frame| {
-                            frame.spawn((
-                                ShipPreviewIcon,
-                                icon_node(
-                                    icons.section(SectionIconType::Hull),
-                                    SectionIconType::Hull.color(),
-                                    metrics::PREVIEW * 0.75,
-                                ),
-                            ));
-                        });
-                        head.spawn((ShipPanelField::Title, text("", TextRole::Title)));
-                        head.spawn((ShipConditionBar, bar(1.0, UiColorType::Nominal)));
+            .with_children(|column| {
+                column
+                    .spawn((Name::new("ShipSummaryPanel"), side_panel(false)))
+                    .with_children(|panel| {
+                        spawn_ship_summary(panel);
+                        spawn_ship_repair_jobs(panel);
+                        spawn_ship_missing(panel);
+                        #[cfg(not(target_arch = "wasm32"))]
+                        spawn_ship_rescue(panel);
                     });
-                spawn_block(panel, "Control", ShipPanelField::Control).with_children(|block| {
-                    block.spawn((
-                        ShipPanelField::Control,
-                        Name::new("ShipControl"),
-                        text("", TextRole::Value),
-                    ));
-                    block.spawn(verb_row(RowAlign::End)).with_children(|row| {
-                        row.spawn((
-                            ShipPanelButton::Rebind,
-                            Name::new("ShipRebind"),
-                            button(ButtonSpec::control("Rebind")),
-                            VerbGate::Hidden,
-                        ))
-                        .observe(on_ship_rebind_button);
-                    });
-                });
-                spawn_block(panel, "Repair", ShipPanelField::RepairForm).with_children(|form| {
-                    form.spawn((
-                        ShipRepairQuantity,
-                        amount_row(AmountSpec::new("ShipRepair")),
+                column
+                    .spawn((
+                        ShipPanelMarker,
+                        ShipScrollMarker,
+                        Name::new("ShipPanel"),
+                        side_panel(true),
+                        ScrollPosition::default(),
+                        Hovered::default(),
                     ))
-                    .observe(on_ship_repair_amount);
-                    form.spawn((ShipPanelField::RepairPreview, text("", TextRole::Body)));
-                    form.spawn(verb_row(RowAlign::End)).with_children(|row| {
-                        row.spawn((
-                            Name::new("ShipRepair"),
-                            ShipPanelButton::Repair,
-                            button(ButtonSpec::control("Repair").primary()),
-                            VerbGate::Disabled,
-                            ButtonCueType::Owned,
-                        ))
-                        .observe(on_ship_repair_button);
+                    // Scrolls: a section's Repair, Rebuild and Remove run
+                    // past a short window. A zero basis lets it take the
+                    // column's rest, not its content's height.
+                    .entry::<Node>()
+                    .and_modify(|mut node| {
+                        node.overflow = Overflow::scroll_y();
+                        node.flex_basis = Val::Px(0.0);
+                    })
+                    .entity()
+                    .with_children(|panel| {
+                        spawn_ship_held_block(panel, icons);
+                        panel
+                            .spawn((
+                                ShipSelectionBlock,
+                                Node {
+                                    flex_direction: FlexDirection::Column,
+                                    row_gap: Val::Px(metrics::GAP_L),
+                                    flex_shrink: 0.0,
+                                    ..default()
+                                },
+                            ))
+                            .with_children(spawn_ship_section_panel);
                     });
-                });
-                spawn_ship_repair_jobs(panel);
-                #[cfg(not(target_arch = "wasm32"))]
-                spawn_ship_rescue(panel);
-                spawn_ship_rebuild_list(panel);
-                // Delete's block: the parts it gives back, one per line so two
-                // never read as one, over Delete. Last, as the one verb that
-                // takes a section away.
-                spawn_block(
-                    panel,
-                    "Salvage",
-                    (ShipPanelField::Salvage, Name::new("ShipSalvage")),
-                )
-                .with_children(|block| {
-                    block.spawn((
-                        ShipSalvageTiles::default(),
-                        Node {
-                            flex_direction: FlexDirection::Column,
-                            row_gap: Val::Px(metrics::GAP_S),
-                            ..default()
-                        },
-                    ));
-                    block.spawn(verb_row(RowAlign::End)).with_children(|row| {
-                        row.spawn((
-                            ShipPanelButton::Delete,
-                            Name::new("ShipDelete"),
-                            button(ButtonSpec::control("Delete").danger()),
-                            VerbGate::Hidden,
-                        ))
-                        .observe(on_ship_delete_button);
-                    });
-                });
             });
-        });
+    });
+    spawn_ship_catalogue(body);
+}
+
+/// Cache whether the ship is docked at a living station that refits and
+/// the view shows the player ship, not a [`ShipViewSubject`]
+/// (`ShipRuntime::refits`). Show the page of the current view, and the
+/// switch only while it refits: away from a refit the view is Sections. The
+/// ship camera renders only while its view shows.
+pub(crate) fn update_ship_view(
+    mut runtime: ResMut<ShipRuntime>,
+    subject: Res<ShipViewSubject>,
+    site: StationSite,
+    mut q_sections: Query<&mut Node, (With<ShipSectionsPage>, Without<ShipCataloguePage>)>,
+    mut q_catalogue: Query<&mut Node, (With<ShipCataloguePage>, Without<ShipSectionsPage>)>,
+    mut q_switch: Query<
+        &mut Node,
+        (
+            With<ShipViewSwitch>,
+            Without<ShipSectionsPage>,
+            Without<ShipCataloguePage>,
+        ),
+    >,
+    mut q_camera: Query<&mut Camera, With<ShipCameraMarker>>,
+) {
+    let refits = runtime.active && subject.0.is_none() && site.gate(StationServiceType::Refit);
+    if runtime.refits != refits {
+        runtime.refits = refits;
+    }
+    if !runtime.active {
+        return;
+    }
+    if !runtime.refits && runtime.view != ShipViewType::Sections {
+        runtime.view = ShipViewType::Sections;
+    }
+    let shown = |on: bool| if on { Display::Flex } else { Display::None };
+    let sections = runtime.view == ShipViewType::Sections;
+    for mut node in &mut q_sections {
+        let display = shown(sections);
+        if node.display != display {
+            node.display = display;
+        }
+    }
+    for mut node in &mut q_catalogue {
+        let display = shown(!sections);
+        if node.display != display {
+            node.display = display;
+        }
+    }
+    for mut node in &mut q_switch {
+        let display = shown(runtime.refits);
+        if node.display != display {
+            node.display = display;
+        }
+    }
+    for mut camera in &mut q_camera {
+        if camera.is_active != sections {
+            camera.is_active = sections;
+        }
+    }
 }
 
 /// The banner across the top of the view while a rebind is armed, hidden

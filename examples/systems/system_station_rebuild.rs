@@ -756,6 +756,12 @@ mod walk {
         .until(frames(SETTLE_FRAMES))
         .add()
         .click_named(
+            "station rebuild: pick the lost pdc_a",
+            &format!("ShipMissing-{LOST_CODE}"),
+            ui_node_present(lost_button.clone()),
+            SESSION_SECS,
+        )
+        .click_named(
             "station rebuild: rebuild pdc_a",
             &lost_button,
             pdc_live(),
@@ -763,8 +769,7 @@ mod walk {
         );
         // The pane pushed its reports under the interface pause; the tracker
         // drains them on the first fixed tick after the clock runs again.
-        // At a refit dock TAB in the Ship pane is the catalogue's key; the top
-        // bar's Close closes the interface.
+        // The top bar's Close closes the interface.
         script
             .click_named(
                 "station rebuild: close the interface",

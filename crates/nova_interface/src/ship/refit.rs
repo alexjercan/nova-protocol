@@ -12,8 +12,9 @@
 //! and the credits, and raises the [`SectionAddRequest`] the scenario crate
 //! adds the section from.
 //!
-//! A refusal is one tag word ([`payment_refusal_tag`], [`swap_refusal_tag`],
-//! [`add_refusal_tag`]); a refused command changes nothing and buzzes.
+//! A refusal is one tag word ([`payment_refusal_tag`], [`add_refusal_tag`])
+//! or Swap's gate ([`swap_refusal_gate`]); a refused command changes nothing
+//! and buzzes.
 //!
 //! Touch this module when changing what Swap or Add takes or how a refusal
 //! reads.
@@ -29,6 +30,7 @@ use nova_gameplay::prelude::*;
 use nova_input::prelude::InputSource;
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
+use nova_ui::prelude::VerbGate;
 
 use super::{
     delete::build_fault_tag,
@@ -58,16 +60,17 @@ pub(crate) fn payment_refusal_tag(refusal: &RecipePaymentRefusalType) -> String 
     }
 }
 
-/// The word for a refused swap, or `None` when the part cannot replace the
-/// section at all: the catalogue then offers no Swap and says nothing.
-pub(crate) fn swap_refusal_tag(refusal: &SectionSwapRefusalType) -> Option<String> {
+/// Swap's gate for a refused swap: disabled while a part or the balance is
+/// short, tagged with the fault word when the swapped ship would not hold,
+/// hidden when the part cannot replace the section here at all.
+pub(crate) fn swap_refusal_gate(refusal: &SectionSwapRefusalType) -> VerbGate {
     match refusal {
-        SectionSwapRefusalType::Payment(refusal) => Some(payment_refusal_tag(refusal)),
-        SectionSwapRefusalType::Build(fault) => Some(build_fault_tag(fault).to_string()),
+        SectionSwapRefusalType::Payment(_) => VerbGate::Disabled,
+        SectionSwapRefusalType::Build(fault) => VerbGate::Tagged(build_fault_tag(fault)),
         SectionSwapRefusalType::NotDocked
         | SectionSwapRefusalType::NoRefitService
         | SectionSwapRefusalType::NotBuilt
-        | SectionSwapRefusalType::Family(_) => None,
+        | SectionSwapRefusalType::Family(_) => VerbGate::Hidden,
     }
 }
 

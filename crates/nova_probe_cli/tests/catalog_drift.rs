@@ -1421,20 +1421,10 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "station holds its orbit",
         ],
     ),
-    (
-        "system_catalogue_keys",
-        &[
-            "the catalogue keys are named",
-            "tab opens and the wheel pages the catalogue",
-            "tab returns to the catalogue as it was left",
-            "escape steps back one layer per press",
-            "tab elsewhere closes only the interface",
-        ],
-    ),
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 706;
+const SYSTEMS_INVARIANTS: usize = 701;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

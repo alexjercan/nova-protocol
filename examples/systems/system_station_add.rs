@@ -271,7 +271,7 @@ mod walk {
         nova_interface::{
             pane::InterfacePaneType,
             ship::{
-                ship_ghost_aim, ship_view_window_px, SectionAddCommand, SectionCode,
+                ship_ghost_aim, ship_view_window_px, SectionAddCommand, SectionCode, ShipRuntime,
                 SHIP_GHOST_CALLOUT,
             },
         },
@@ -299,14 +299,9 @@ mod walk {
     /// How far the aim sits from the socket toward its section's centre, as
     /// a share of the way: on the section's face, beside the socket.
     const AIM_INSET: f32 = 0.15;
-    /// The kinetic PDC's tile in the catalogue gallery, named by its
-    /// catalogue name.
-    fn pdc_tile(world: &World) -> String {
-        let sections = world.resource::<GameSections>();
-        let pdc = sections
-            .get_section(PDC_KINETIC_TURRET_SECTION_ID)
-            .expect("station add: the catalogue lists the kinetic PDC");
-        format!("Gallery Tile {}", pdc.base.name)
+    /// The kinetic PDC's row in the Catalogue view's parts table.
+    fn pdc_row() -> String {
+        format!("ShipPart-{PDC_KINETIC_TURRET_SECTION_ID}")
     }
     /// The PNG of the Map pane the tab click opens after the add.
     const MAP_AFTER_SHOT: &str = "station-add-map-after.png";
@@ -1225,28 +1220,21 @@ mod walk {
         .add()
         .click_named(
             "station add: open the catalogue",
-            "ShipCatalogue",
-            ui_node_present("Gallery Grid"),
+            "ShipView-Catalogue",
+            ui_node_present("ShipPartFilter-All"),
             SESSION_SECS,
         )
         .step("station add: settle the catalogue")
         .until(frames(SETTLE_FRAMES))
         .add()
-        .step("station add: narrow the catalogue to Weapons")
-        .on_enter(click_named(format!(
-            "Gallery Category {}",
-            GalleryCategory::Weapons.label()
-        )))
-        .until(pointer_pressed())
-        .deadline(SESSION_SECS)
-        .add()
-        .step("station add: let the Weapons chip up")
-        .on_enter(release_mouse(MouseButton::Left))
-        .until(when(|world| {
-            world.resource::<GalleryState>().category == GalleryCategory::Weapons
-        }))
-        .deadline(SESSION_SECS)
-        .add()
+        .click_named(
+            "station add: narrow the catalogue to Weapons",
+            &format!("ShipPartFilter-{}", GalleryCategory::Weapons.label()),
+            when(|world| {
+                world.resource::<ShipRuntime>().catalogue_filter() == GalleryCategory::Weapons
+            }),
+            SESSION_SECS,
+        )
         .step("station add: settle the Weapons catalogue")
         .until(frames(SETTLE_FRAMES))
         .add();
@@ -1256,19 +1244,21 @@ mod walk {
             .until(shot_written(OFFER_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
-            .step("station add: press the kinetic PDC's tile")
-            .on_enter(|world: &mut World| click_named(pdc_tile(world))(world))
-            .until(pointer_pressed())
-            .deadline(SESSION_SECS)
-            .add()
-            .step("station add: release the kinetic PDC's tile")
-            .on_enter(release_mouse(MouseButton::Left))
-            .until(ui_node_present("Gallery Place Button"))
-            .deadline(SESSION_SECS)
+            .click_named(
+                "station add: pick the kinetic PDC",
+                &pdc_row(),
+                when(|world| {
+                    world.resource::<ShipRuntime>().catalogue_picked()
+                        == Some(PDC_KINETIC_TURRET_SECTION_ID)
+                }),
+                SESSION_SECS,
+            )
+            .step("station add: settle the part detail")
+            .until(frames(SETTLE_FRAMES))
             .add()
             .click_named(
                 "station add: take the kinetic PDC in hand",
-                "Gallery Place Button",
+                "ShipPlace",
                 pdc_in_hand(),
                 SESSION_SECS,
             )

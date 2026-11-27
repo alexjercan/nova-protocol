@@ -1,0 +1,735 @@
+//! ship_page_sandbox: start docked at a station that refits, with two hurt
+//! plates and no hull plates aboard, and try the Ship page by hand: the
+//! Sections view, Repair as a recipe card, and the Catalogue view.
+//!
+//! The shipped waystation (`block_waystation`) stands in a void; it offers
+//! Refit, so the Sections | Catalogue switch shows over the view. The
+//! player's hull is the tender from `shared/docking_pair.rs`. THE DAMAGE,
+//! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE:
+//!
+//! | What | Fixture |
+//! | - | - |
+//! | `bow`, `shoulder_port` | at 40 % of their max integrity |
+//! | hold | one Light Hull Section recipe, no hull plates |
+//! | balance | 20,000 cr |
+//!
+//! What to do:
+//!
+//! 1. press Tab and open the Ship tab: the Ship panel shows the hull
+//!    integrity and the damaged count;
+//! 2. click a hurt plate: the Section panel shows its head and Repair as a
+//!    recipe card. With no plates aboard the amount reads `0 / 0` and
+//!    Repair is disabled;
+//! 3. buy hull plates on the Inventory tab, then come back: the amount
+//!    reads `1 / N`; Max, then Repair. The job shows under In progress;
+//! 4. close Tab: the job runs on the game clock and the plate heals;
+//! 5. Tab, Ship, click the plate again, then Catalogue in the switch: the
+//!    parts table with its
+//!    type filter and its Source column; the Light Hull Section reads In
+//!    hold, the rest Buy. Click a row: the detail shows its preview, the
+//!    Build card counted from the hold and the station, Against the picked
+//!    section, Swap and Place.
+//!
+//! The diagnostics layer (F3) is on at start: in flight, the hull plates
+//! aboard and the running jobs.
+//!
+//! ```text
+//! nix develop --command cargo run --example ship_page_sandbox --features debug
+//! ```
+//!
+//! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
+//! walk checks the staging, opens the Ship tab and checks the Ship panel,
+//! selects the bow plate and checks its head and its Repair at `0 / 0`,
+//! disabled, puts [`PLATES`] hull plates in the hold the way a buy on the
+//! Inventory tab does, presses Max and Repair and checks the job under In
+//! progress, closes the interface until the job ends and checks the plate
+//! healed, then selects the bow again, opens the Catalogue, filters it to
+//! Structure, picks the Light Hull Section and checks its Source, its Build
+//! card and Swap for the bow.
+//! `NOVA_CAPTURE=1` shoots each view in Phosphor and Hardware:
+//! `ship-sections-*.png`, `ship-repair-zero-*.png`,
+//! `ship-repair-running-*.png` and `ship-catalogue-*.png`.
+
+#[expect(dead_code, reason = "this example flies the tender and moors no spar")]
+#[path = "shared/docking_pair.rs"]
+mod docking_pair;
+#[path = "shared/open_world_stage.rs"]
+mod open_world_stage;
+#[path = "shared/station_void.rs"]
+mod station_void;
+
+use bevy::prelude::*;
+use diagnostics::{DiagnosticsPanel, DiagnosticsSystems};
+use nova_protocol::{nova_debug::diagnostics, prelude::*};
+
+/// The waystation's park, meters.
+const STATION_POSITION: Meters3 = Meters3::new(0.0, 0.0, -150.0);
+/// The station's scenario id and name.
+const STATION_ID: &str = "waystation";
+const STATION_NAME: &str = "WAYSTATION";
+/// The player's ship name.
+const PLAYER_NAME: &str = "Tender";
+/// The design ids of the plates the fixture hurts.
+const HURT_SECTIONS: [&str; 2] = ["bow", "shoulder_port"];
+/// The share of max integrity a hurt section keeps.
+const HURT_SHARE: f32 = 0.4;
+/// The part whose recipe the hold carries, so its Source reads In hold.
+const HELD_PART: &str = LIGHT_HULL_SECTION_ID;
+/// The fixture balance.
+const CREDITS: u32 = 20_000;
+/// The hull plates the walk puts in the hold after the `0 / 0` check.
+const PLATES: u32 = 4;
+
+/// The intro line.
+const INTRO: &str =
+    "Docked and hurt: Tab, Ship, click a hurt plate, Repair; Catalogue in the switch.";
+
+fn main() -> bevy::app::AppExit {
+    let mut app = AppBuilder::new()
+        .with_game_plugins(ship_page_plugin)
+        .build();
+    app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(INTRO));
+    app.add_systems(
+        PostUpdate,
+        draw_the_ship
+            .in_set(DiagnosticsSystems)
+            .after(TransformSystems::Propagate)
+            .run_if(in_state(GameStates::Playing)),
+    );
+
+    if std::env::var_os("NOVA_AUTOPILOT").is_some() {
+        app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
+            bevy::ecs::error::panic,
+        ));
+        app.add_systems(Startup, force_capture_resolution);
+    }
+    app.add_plugins(smoke::script());
+
+    app.run()
+}
+
+fn ship_page_plugin(app: &mut App) {
+    app.init_resource::<Staging>();
+    app.add_systems(OnEnter(GameAssetsStates::Loaded), load_the_void);
+    app.add_systems(Update, stage_the_dock.run_if(in_state(GameStates::Playing)));
+}
+
+/// Load the void with the tender on the waystation's berth, carrying one
+/// recipe of [`HELD_PART`].
+///
+/// # Panics
+///
+/// When the catalog has no [`HELD_PART`].
+fn load_the_void(
+    mut commands: Commands,
+    game_assets: Res<GameAssets>,
+    sections: Res<GameSections>,
+) {
+    let held = sections
+        .get_section(HELD_PART)
+        .unwrap_or_else(|| panic!("ship_page_sandbox: the catalog has no '{HELD_PART}'"));
+    let player = station_void::player(
+        PLAYER_NAME,
+        station_void::tender_berth(STATION_POSITION),
+        SpaceshipConfig {
+            controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            design: ShipDesignSource::Inline(docking_pair::tender()),
+            inventory: ShipInventoryStock::new(held.base.build.parts.clone()),
+            credits: CREDITS,
+            ..default()
+        },
+    );
+    commands.trigger(LoadScenario(station_void::void(
+        "ship_page_sandbox",
+        "Ship Page Sandbox",
+        vec![
+            station_void::waystation(STATION_ID, STATION_NAME, STATION_POSITION),
+            player,
+        ],
+        &[(STATION_POSITION, 1.0)],
+        &game_assets,
+    )));
+}
+
+/// Whether the damage was put on the hull and the first dock staged. The
+/// staging stops there, so a repair is never undone and the player can
+/// undock and fly.
+#[derive(Resource, Default)]
+struct Staging {
+    damaged: bool,
+    docked: bool,
+}
+
+/// The live section of `player` with design id `id`.
+fn section_of(world: &mut World, player: Entity, id: &str) -> Option<Entity> {
+    let mut sections = world.query_filtered::<(Entity, &EntityId, &ChildOf), With<SectionMarker>>();
+    sections
+        .iter(world)
+        .find(|(_, found, child)| found.0 == id && child.parent() == player)
+        .map(|(entity, ..)| entity)
+}
+
+/// Hurt the plates once their health is up, then put the player on the
+/// waystation's berth and ask to dock, each frame until the dock takes.
+fn stage_the_dock(world: &mut World) {
+    if !world.resource::<Staging>().damaged {
+        let Some(player) = station_void::player_root(world) else {
+            return;
+        };
+        let mut targets = Vec::new();
+        for id in HURT_SECTIONS {
+            match section_of(world, player, id) {
+                Some(section) if world.get::<Health>(section).is_some() => targets.push(section),
+                _ => return,
+            }
+        }
+        for section in targets {
+            let mut health = world
+                .get_mut::<Health>(section)
+                .expect("ship_page_sandbox: a section carries its health");
+            health.current = health.max * HURT_SHARE;
+        }
+        world.resource_mut::<Staging>().damaged = true;
+    }
+    if world.resource::<Staging>().docked {
+        return;
+    }
+    if station_void::berth_and_dock_at(world, STATION_ID) {
+        world.resource_mut::<Staging>().docked = true;
+        info!("ship_page_sandbox: hurt {HURT_SECTIONS:?}, docked at {STATION_NAME}; TAB opens the interface");
+    }
+}
+
+/// The panel: the hull plates aboard and the running jobs.
+fn draw_the_ship(
+    mut panel: ResMut<DiagnosticsPanel>,
+    pause: Option<Res<State<PauseStates>>>,
+    q_player: Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
+) {
+    let Ok((hold, jobs)) = q_player.single() else {
+        return;
+    };
+    // The Ship pane's legend stands where the panel drops to while the
+    // interface is up, so the lines show in flight only.
+    if station_void::interface_up(pause.as_deref()) {
+        panel.hint(
+            "Ship",
+            "click a hurt plate, Repair; Catalogue in the switch",
+        );
+        return;
+    }
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    panel.line(format!("Hold: {} hull plates", hold.count(&plate)));
+    let jobs = jobs.map_or(&[][..], |jobs| jobs.0.as_slice());
+    if jobs.is_empty() {
+        panel.line("Jobs: none".to_string());
+    }
+    for job in jobs {
+        panel.line(format!(
+            "Job {}: {:.0} %, {:.0} s left",
+            job.code,
+            job.progress() * 100.0,
+            job.remaining_secs()
+        ));
+    }
+    panel.hint("TAB", "Ship");
+    panel.hint("D", "undock");
+}
+
+mod smoke {
+    use std::sync::Arc;
+
+    use nova_protocol::{
+        nova_debug::harness::{
+            press_action, release_action, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
+        },
+        nova_interface::{
+            pane::InterfacePaneType,
+            ship::prelude::{
+                SectionCode, ShipRuntime, ShipViewType, SHIP_BUILD_CARD, SHIP_PART_FILTER_PREFIX,
+                SHIP_PART_PREFIX, SHIP_PART_PREVIEW_SCENE, SHIP_REPAIR_CARD, SHIP_REPAIR_JOBS,
+                SHIP_SECTION_HEAD, SHIP_SUMMARY, SHIP_VIEW_PREFIX,
+            },
+        },
+    };
+    use nova_ui::{
+        prelude::{Amount, VerbGate},
+        theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
+    };
+
+    use super::*;
+
+    /// Game seconds of flight past which the diagnostics intro has faded:
+    /// it holds 6 s and fades over 1.5 s.
+    const INTRO_GONE_SECS: f32 = 8.0;
+
+    /// Seconds the walk gives the void to load and the dock to take.
+    const LOAD_SECS: f32 = 120.0;
+    /// Seconds any later beat may stall before the walk fails it.
+    const BEAT_SECS: f32 = 60.0;
+    /// Real seconds the plate job may take under a software renderer.
+    const REPAIR_SECS: f32 = 600.0;
+    /// Frames a view gets to build its rows and cards.
+    const SETTLE_FRAMES: u32 = 10;
+    /// Frames a theme switch gets to re-tint.
+    const THEME_FRAMES: u32 = 30;
+    /// The Repair verb, and its amount row's Max.
+    const REPAIR_BUTTON: &str = "ShipRepair";
+    const REPAIR_MAX: &str = "ShipRepairMax";
+
+    fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
+        Arc::new(check)
+    }
+
+    fn player(world: &World) -> Option<Entity> {
+        world
+            .try_query_filtered::<Entity, With<PlayerSpaceshipMarker>>()?
+            .iter(world)
+            .next()
+    }
+
+    /// The bow plate, the section the walk repairs.
+    fn bow(world: &World) -> Option<Entity> {
+        let player = player(world)?;
+        world
+            .try_query_filtered::<(Entity, &EntityId, &ChildOf), With<SectionMarker>>()?
+            .iter(world)
+            .find(|(_, id, child)| id.0 == HURT_SECTIONS[0] && child.parent() == player)
+            .map(|(entity, ..)| entity)
+    }
+
+    fn bow_share(world: &World) -> f32 {
+        let health = bow(world)
+            .and_then(|bow| world.get::<Health>(bow))
+            .expect("ship_page_sandbox: the bow carries its health");
+        health.current / health.max
+    }
+
+    fn bow_code(world: &World) -> String {
+        bow(world)
+            .and_then(|bow| world.get::<SectionCode>(bow))
+            .map(|code| code.0.clone())
+            .expect("ship_page_sandbox: the bow has a code")
+    }
+
+    fn jobs(world: &World) -> Vec<RepairJob> {
+        player(world)
+            .and_then(|player| world.get::<ShipRepairJobs>(player))
+            .map_or_else(Vec::new, |jobs| jobs.0.clone())
+    }
+
+    fn named(world: &World, name: &str) -> Option<Entity> {
+        world
+            .try_query::<(Entity, &Name)>()?
+            .iter(world)
+            .find(|(_, each)| each.as_str() == name)
+            .map(|(entity, _)| entity)
+    }
+
+    /// Every text and span under the UI node named `name`, depth first.
+    fn texts_under(world: &World, name: &str) -> Vec<String> {
+        let root =
+            named(world, name).unwrap_or_else(|| panic!("ship_page_sandbox: a node named {name}"));
+        let mut texts = Vec::new();
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            if let Some(text) = world.get::<Text>(entity) {
+                texts.push(text.0.clone());
+            }
+            if let Some(span) = world.get::<TextSpan>(entity) {
+                texts.push(span.0.clone());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        texts
+    }
+
+    fn gate(world: &World, name: &str) -> Option<VerbGate> {
+        named(world, name).and_then(|entity| world.get::<VerbGate>(entity).cloned())
+    }
+
+    /// The Repair amount row's [`Amount`].
+    fn repair_amount(world: &World) -> Amount {
+        let mut entity = named(world, &format!("{REPAIR_BUTTON}Field"))
+            .expect("ship_page_sandbox: the repair amount field");
+        loop {
+            if let Some(amount) = world.get::<Amount>(entity) {
+                return *amount;
+            }
+            entity = world
+                .get::<ChildOf>(entity)
+                .expect("ship_page_sandbox: the field sits in an amount row")
+                .parent();
+        }
+    }
+
+    /// Docked at the waystation, which refits, both plates hurt, no plates
+    /// aboard and no job.
+    fn assert_the_staging(world: &mut World) {
+        let station = station_void::station_root(world, STATION_ID)
+            .expect("ship_page_sandbox: the waystation is up");
+        assert!(
+            station_void::docked_at(world, STATION_ID),
+            "ship_page_sandbox: the player starts docked"
+        );
+        let services = world
+            .get::<StationServices>(station)
+            .expect("ship_page_sandbox: a station root carries its services");
+        assert!(
+            services.0.contains(&StationServiceType::Refit),
+            "ship_page_sandbox: the waystation must refit: {services:?}"
+        );
+        let player = station_void::player_root(world).expect("ship_page_sandbox: a player");
+        for id in HURT_SECTIONS {
+            let section = section_of(world, player, id)
+                .unwrap_or_else(|| panic!("ship_page_sandbox: {id} is live"));
+            let health = world.get::<Health>(section).expect("a section has health");
+            assert!(
+                health.current < health.max,
+                "ship_page_sandbox: {id} is hurt: {health:?}"
+            );
+        }
+        let plates = world
+            .get::<ShipInventory>(player)
+            .expect("ship_page_sandbox: a hold")
+            .count(&ItemDesignId::from(ItemRoleType::HullPlate));
+        assert_eq!(plates, 0, "ship_page_sandbox: no plates aboard");
+        assert!(
+            jobs(world).is_empty(),
+            "ship_page_sandbox: no job at the start"
+        );
+        station_void::assert_at_rest(world, player, station);
+        info!("ship_page_sandbox: PASS staged docked, two plates hurt, no plates aboard");
+    }
+
+    /// The Ship panel: the hull integrity under 100 % and two sections
+    /// damaged; the view switch offers Catalogue.
+    fn assert_the_ship_panel(world: &mut World) {
+        let summary = texts_under(world, SHIP_SUMMARY);
+        assert!(
+            summary.iter().any(|text| text == "Damaged"),
+            "ship_page_sandbox: the summary counts the damage: {summary:?}"
+        );
+        assert!(
+            summary
+                .windows(2)
+                .any(|pair| pair[0] == "Damaged" && pair[1] == "2"),
+            "ship_page_sandbox: two sections are damaged: {summary:?}"
+        );
+        let hull = summary
+            .iter()
+            .find_map(|text| text.strip_suffix('%')?.parse::<u32>().ok())
+            .unwrap_or_else(|| panic!("ship_page_sandbox: the summary shows hull %: {summary:?}"));
+        assert!(hull < 100, "ship_page_sandbox: the hull reads {hull}%");
+        assert!(
+            ui_node_present(format!("{SHIP_VIEW_PREFIX}Catalogue"))(world),
+            "ship_page_sandbox: a refit dock offers the Catalogue view"
+        );
+        info!("ship_page_sandbox: PASS the Ship panel: {summary:?}");
+    }
+
+    /// The bow's head names it at 40 %, and with no plates its Repair reads
+    /// `0 / 0`, disabled.
+    fn assert_the_zero_repair(world: &mut World) {
+        let code = bow_code(world);
+        let head = texts_under(world, SHIP_SECTION_HEAD);
+        assert!(
+            head.contains(&code) && head.iter().any(|text| text == "40%"),
+            "ship_page_sandbox: the head names {code} at 40%: {head:?}"
+        );
+        let card = texts_under(world, SHIP_REPAIR_CARD);
+        assert!(
+            card.windows(4)
+                .any(|four| four[0].trim() == "need" && four[3] == "0"),
+            "ship_page_sandbox: the card has no plates: {card:?}"
+        );
+        assert_eq!(
+            repair_amount(world),
+            Amount {
+                value: 0,
+                min: 1,
+                max: 0
+            },
+            "ship_page_sandbox: no plates reads 0 / 0"
+        );
+        assert_eq!(
+            gate(world, REPAIR_BUTTON),
+            Some(VerbGate::Disabled),
+            "ship_page_sandbox: Repair is disabled at 0 / 0"
+        );
+        info!("ship_page_sandbox: PASS {code} reads 0 / 0 with Repair disabled: {card:?}");
+    }
+
+    /// Put [`PLATES`] hull plates in the hold, as a buy on the Inventory
+    /// tab does.
+    fn hand_the_plates(world: &mut World) {
+        let player = station_void::player_root(world).expect("ship_page_sandbox: a player");
+        let items = world.resource::<GameItems>().clone();
+        world
+            .get_mut::<ShipInventory>(player)
+            .expect("ship_page_sandbox: a hold")
+            .add(&items, &ItemRoleType::HullPlate.into(), PLATES);
+    }
+
+    /// One plate job on the bow, listed under In progress.
+    fn assert_the_job(world: &mut World) {
+        let code = bow_code(world);
+        let jobs = jobs(world);
+        assert!(
+            matches!(jobs.as_slice(), [job] if job.code == code),
+            "ship_page_sandbox: one job runs on {code}: {jobs:?}"
+        );
+        let listed = texts_under(world, SHIP_REPAIR_JOBS);
+        assert!(
+            listed.contains(&code),
+            "ship_page_sandbox: In progress lists {code}: {listed:?}"
+        );
+        info!("ship_page_sandbox: PASS the repair runs: {listed:?}");
+    }
+
+    /// Under All, the Light Hull Section's row reads In hold and the PDC,
+    /// whose recipe is not aboard, reads Buy.
+    fn assert_the_sources(world: &mut World) {
+        let held = texts_under(world, &format!("{SHIP_PART_PREFIX}{HELD_PART}"));
+        assert!(
+            held.iter().any(|text| text == "In hold"),
+            "ship_page_sandbox: the held recipe reads In hold: {held:?}"
+        );
+        let bought = texts_under(
+            world,
+            &format!("{SHIP_PART_PREFIX}{PDC_KINETIC_TURRET_SECTION_ID}"),
+        );
+        assert!(
+            bought.iter().any(|text| text == "Buy"),
+            "ship_page_sandbox: a part with no recipe aboard reads Buy: {bought:?}"
+        );
+        info!("ship_page_sandbox: PASS the Source column: {held:?}, {bought:?}");
+    }
+
+    /// The picked Light Hull Section's Build card counts each part from the
+    /// hold and the station, and the detail renders one preview.
+    fn assert_the_catalogue(world: &mut World) {
+        let card = texts_under(world, SHIP_BUILD_CARD);
+        assert!(
+            card.iter().any(|text| text.trim() == "need")
+                && card.iter().any(|text| text.trim() == "have"),
+            "ship_page_sandbox: the Build card counts each part: {card:?}"
+        );
+        assert!(
+            named(world, SHIP_PART_PREVIEW_SCENE).is_some(),
+            "ship_page_sandbox: the detail renders one preview"
+        );
+        let code = bow_code(world);
+        let swap = texts_under(world, "ShipSwap");
+        assert!(
+            swap.iter().any(|text| text.contains(&code)),
+            "ship_page_sandbox: Swap names the selected {code}: {swap:?}"
+        );
+        info!("ship_page_sandbox: PASS the Build card and Swap {code}: {card:?}");
+    }
+
+    /// Settle, shoot `{stem}-phosphor.png`, then `{stem}-hardware.png` in
+    /// Hardware, then go back to Phosphor.
+    fn shots(
+        script: AutopilotPlugin<GameStates>,
+        stem: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        let phosphor: &'static str = Box::leak(format!("{stem}-phosphor.png").into_boxed_str());
+        let hardware: &'static str = Box::leak(format!("{stem}-hardware.png").into_boxed_str());
+        script
+            .step(format!("ship page sandbox: settle {stem}"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(format!("ship page sandbox: shoot {stem}"))
+            .on_enter(move |world: &mut World| shoot(world, phosphor))
+            .until(shot_written(phosphor))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step(format!("ship page sandbox: {stem} in Hardware"))
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<SelectedUiTheme>().0 = HARDWARE_THEME_ID.to_string();
+            })
+            .until(frames(THEME_FRAMES))
+            .add()
+            .step(format!("ship page sandbox: shoot {stem} in Hardware"))
+            .on_enter(move |world: &mut World| shoot(world, hardware))
+            .until(shot_written(hardware))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step(format!("ship page sandbox: {stem} back in Phosphor"))
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<SelectedUiTheme>().0 = PHOSPHOR_THEME_ID.to_string();
+            })
+            .until(frames(THEME_FRAMES))
+            .add()
+    }
+
+    /// Tap the select key until the bow plate is the selected section.
+    fn select_the_bow(
+        script: AutopilotPlugin<GameStates>,
+        beat: &str,
+    ) -> AutopilotPlugin<GameStates> {
+        script
+            .step(format!("ship page sandbox: select {beat}"))
+            .each(|world, _, frame| {
+                let selected = world.resource::<ShipRuntime>().selected();
+                if frame % 2 == 0 && selected != bow(world) {
+                    press_action("viewer_next")(world);
+                } else {
+                    release_action("viewer_next")(world);
+                }
+            })
+            .until(when(|world| {
+                world.resource::<ShipRuntime>().selected() == bow(world)
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step(format!(
+                "ship page sandbox: let the select key up after {beat}"
+            ))
+            .on_enter(release_action("viewer_next"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+    }
+
+    /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
+    pub(super) fn script() -> AutopilotPlugin<GameStates> {
+        let script = AutopilotPlugin::<GameStates>::new()
+            .step("ship page sandbox: load the void, hurt the plates and dock")
+            .enter(GameStates::Loading)
+            .until(when(|world| {
+                world
+                    .get_resource::<Staging>()
+                    .is_some_and(|staging| staging.damaged && staging.docked)
+            }))
+            .deadline(LOAD_SECS)
+            .add()
+            .step("ship page sandbox: check the staging")
+            .on_enter(assert_the_staging)
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            // The intro fades on the game clock, which the interface holds:
+            // opened first, it would stand over the Ship legend in the shots.
+            .step("ship page sandbox: let the intro fade")
+            .until(elapsed(INTRO_GONE_SECS))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ship page sandbox: open the Ship tab")
+            .on_enter(|world: &mut World| {
+                station_void::open_pane(world, InterfacePaneType::Ship);
+            })
+            .until(ui_node_present(format!("{SHIP_VIEW_PREFIX}Catalogue")))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ship page sandbox: settle the Ship tab")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ship page sandbox: check the Ship panel")
+            .on_enter(assert_the_ship_panel)
+            .add();
+        let script = select_the_bow(shots(script, "ship-sections"), "the hurt bow");
+        let script = script
+            .step("ship page sandbox: wait for the Repair block")
+            .until(ui_node_present(REPAIR_BUTTON))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ship page sandbox: check the Repair at 0 / 0")
+            .on_enter(assert_the_zero_repair)
+            .add();
+        let script = shots(script, "ship-repair-zero")
+            .step("ship page sandbox: put plates in the hold")
+            .on_enter(hand_the_plates)
+            .until(when(|world| {
+                gate(world, REPAIR_BUTTON) == Some(VerbGate::Ready) && repair_amount(world).max > 0
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "ship page sandbox: press Max",
+                REPAIR_MAX,
+                when(|world| {
+                    let amount = repair_amount(world);
+                    amount.max > 1 && amount.value == amount.max
+                }),
+                BEAT_SECS,
+            )
+            .click_named(
+                "ship page sandbox: press Repair",
+                REPAIR_BUTTON,
+                when(|world| !jobs(world).is_empty()),
+                BEAT_SECS,
+            )
+            .step("ship page sandbox: let In progress list the job")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ship page sandbox: check the job")
+            .on_enter(assert_the_job)
+            .add();
+        let script = shots(script, "ship-repair-running")
+            .step("ship page sandbox: close the interface until the job ends")
+            .on_enter(|world: &mut World| {
+                world
+                    .resource_mut::<NextState<PauseStates>>()
+                    .set(PauseStates::Unpaused);
+            })
+            .until(when(|world| jobs(world).is_empty() && bow_share(world) > HURT_SHARE))
+            .diagnose(|world| format!("jobs {:?}, bow {:.2}", jobs(world), bow_share(world)))
+            .deadline(REPAIR_SECS)
+            .add()
+            .step("ship page sandbox: check the bow healed")
+            .on_enter(|world: &mut World| {
+                info!(
+                    "ship_page_sandbox: PASS the repair ran: the bow went from {HURT_SHARE:.2} to {:.2}",
+                    bow_share(world)
+                );
+            })
+            .add()
+            .step("ship page sandbox: open the Ship tab again")
+            .on_enter(|world: &mut World| {
+                station_void::open_pane(world, InterfacePaneType::Ship);
+            })
+            .until(ui_node_present(format!("{SHIP_VIEW_PREFIX}Catalogue")))
+            .deadline(BEAT_SECS)
+            .add();
+        let script = select_the_bow(script, "the healed bow")
+            .click_named(
+                "ship page sandbox: open the Catalogue",
+                &format!("{SHIP_VIEW_PREFIX}Catalogue"),
+                when(|world| {
+                    world.resource::<ShipRuntime>().view() == ShipViewType::Catalogue
+                        && ui_node_present(format!("{SHIP_PART_FILTER_PREFIX}Structure"))(world)
+                }),
+                BEAT_SECS,
+            )
+            .step("ship page sandbox: let the parts table fill")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ship page sandbox: check the Source column")
+            .on_enter(assert_the_sources)
+            .add()
+            .click_named(
+                "ship page sandbox: filter to Structure",
+                &format!("{SHIP_PART_FILTER_PREFIX}Structure"),
+                when(|world| ui_node_present(format!("{SHIP_PART_PREFIX}{HELD_PART}"))(world)),
+                BEAT_SECS,
+            )
+            .click_named(
+                "ship page sandbox: pick the Light Hull Section",
+                &format!("{SHIP_PART_PREFIX}{HELD_PART}"),
+                when(|world| {
+                    world.resource::<ShipRuntime>().catalogue_picked() == Some(HELD_PART)
+                        && ui_node_present(SHIP_BUILD_CARD)(world)
+                }),
+                BEAT_SECS,
+            )
+            .step("ship page sandbox: let the preview render")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ship page sandbox: check the Catalogue")
+            .on_enter(assert_the_catalogue)
+            .add();
+        shots(script, "ship-catalogue")
+    }
+}

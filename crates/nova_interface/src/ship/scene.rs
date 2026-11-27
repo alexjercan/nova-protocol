@@ -1,7 +1,6 @@
 //! The ship's 3D view: the block model built from the live section tree, its
 //! camera and orbit controls, and the badges and outlines drawn over it; plus
-//! the observers of the view and panel buttons and the per-frame panel
-//! refresh.
+//! the observers of the view and panel buttons.
 //!
 //! Blocks are placed in the ship's LOCAL space so the view is identical
 //! wherever the ship is in the world.
@@ -18,23 +17,16 @@ use bevy::{
     ui_widgets::{Activate, Button},
 };
 use nova_gameplay::prelude::*;
-use nova_input::prelude::InputBindings;
 use nova_ship::prelude::{
-    derive_link_point_graph, GameSections, HeldPart, MountPose, PlacedSectionCollider,
-    PlacedSectionLinkPoints, RepairJobKey, ShipRepairJobs,
+    derive_link_point_graph, GalleryCategory, GameSections, HeldPart, MountPose,
+    PlacedSectionCollider, PlacedSectionLinkPoints, ShipRepairJobs,
 };
 use nova_sound::prelude::*;
 use nova_ui::{
     input_mode::prelude::InputMode,
-    prelude::{
-        spawn_kv, text, Amount, AmountChanged, AmountField, AmountTop, Bar, BarFill, Short,
-        TextRole, VerbGate,
-    },
+    prelude::{text, AmountChanged, TextRole, VerbGate},
     theme::{ActiveUiTheme, UiColorType},
-    widget::{
-        ButtonCueType, Selected, TextFieldFocused, ThemedBorder, ThemedFill, ThemedImageTint,
-        ThemedRadius,
-    },
+    widget::{ButtonCueType, ThemedBorder, ThemedFill, ThemedRadius},
 };
 
 use super::{
@@ -46,7 +38,7 @@ use super::{
 };
 use crate::{
     icons::{icon_node, InterfaceIcons, SectionIconType},
-    pane::{interface_shown, spawn_part_tile, view_label_pad, InterfacePaneType},
+    pane::{interface_shown, view_label_pad, InterfacePaneType},
     terminal::{NovaOsAppInput, NovaOsCloseTransition},
     viewer::{cycle_index, orbit_eye, solid, unlit, zoom_radius, OrbitGesture},
 };
@@ -61,17 +53,16 @@ pub(crate) struct ShipPanelMarker;
 /// is the part that holds that text, shown only while the selection has it.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ShipPanelField {
-    Title,
     /// The section's input binding.
     Control,
-    /// The repair form, shown only while the selection has repairable damage.
+    /// The Repair block, shown only while the selection has repairable damage.
     RepairForm,
-    /// The integrity and the seconds the drafted plates give.
-    RepairPreview,
+    /// The Rebuild block, shown while a lost section is picked.
+    Rebuild,
     /// The banner over the view while a rebind is armed. The banner row and
     /// its text both carry it: the row is shown or hidden, the text is set.
     RebindPrompt,
-    /// The Salvage block, shown while Delete works at this dock.
+    /// The Remove block, shown while Delete works at this dock.
     Salvage,
 }
 
@@ -89,26 +80,6 @@ pub(crate) struct ShipRebindRefusal(pub(crate) &'static str);
 pub(crate) const REBIND_IN_USE: &str = "IN USE";
 /// The rebind refusal of the pointer's own button.
 pub(crate) const REBIND_RESERVED: &str = "RESERVED";
-/// What the Salvage tiles show: the parts a delete gives back, or the hold
-/// a full hold cannot fit them in.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum SalvageShown {
-    /// The positive parts; an empty map draws `None`.
-    Parts(BTreeMap<ItemDesignId, u32>),
-    /// The grams the parts need and the grams the hold has free.
-    Hold { need_g: u64, free_g: u64 },
-}
-
-/// The Salvage tiles, with what they last drew so they rebuild only on a
-/// change: `None` while they draw nothing.
-#[derive(Component, Default)]
-pub(crate) struct ShipSalvageTiles(Option<SalvageShown>);
-/// The selected section's family icon in the panel head.
-#[derive(Component)]
-pub(crate) struct ShipPreviewIcon;
-/// The panel's condition bar, as full as the selected section's integrity.
-#[derive(Component)]
-pub(crate) struct ShipConditionBar;
 /// The repair draft's amount row: whole plates, up to what the hold and the
 /// missing integrity allow.
 #[derive(Component)]
@@ -234,8 +205,8 @@ pub struct ShipRuntime {
     /// the repair key apply. Cached by `update_ship_panel` for the footer.
     pub(crate) panel_repairable: bool,
     /// Whether the ship is docked at a living station that refits, so the
-    /// Catalogue opens and a picked part can be placed. Cached by
-    /// `update_ship_gallery_listing` for the footer.
+    /// Catalogue view opens and a picked part can be placed. Cached by
+    /// `update_ship_view` for the switch and the key hints.
     pub(crate) refits: bool,
     /// Whether the selection can be deleted now, cached by
     /// `update_ship_delete_verdict`: `None` while there is no selection,
@@ -284,9 +255,38 @@ pub struct ShipRuntime {
     /// The docked station's colliders the outlines draw, in ship-local
     /// space: the volume the add fit refuses a part against.
     pub(crate) station_colliders: Vec<PlacedSectionCollider>,
+    /// Which view of the page shows. Back to Sections when the pane closes
+    /// or the ship leaves a station that refits.
+    pub(crate) view: ShipViewType,
+    /// The lost design section the Section panel shows, picked in the
+    /// Missing table. A live selection clears it.
+    pub(crate) selected_lost: Option<String>,
+    /// The Catalogue view's filter, sort and picked part.
+    pub(crate) catalogue: CatalogueState,
+}
+
+/// Which view the Ship page shows: the ship's sections over its 3D view, or
+/// the parts the docked station builds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ShipViewType {
+    /// The 3D view, the Ship panel and the Section panel.
+    #[default]
+    Sections,
+    /// The parts table and the part detail. Only at a station that refits.
+    Catalogue,
 }
 
 impl ShipRuntime {
+    /// Which view of the page shows.
+    pub fn view(&self) -> ShipViewType {
+        self.view
+    }
+
+    /// The lost design section the Section panel shows, if any.
+    pub fn selected_lost(&self) -> Option<&str> {
+        self.selected_lost.as_deref()
+    }
+
     /// Whether a section rebind capture owns the keys: waiting for its key,
     /// or holding the key it just took until it is released. While it does,
     /// global keys such as `;` and the view's own keys must refuse it.
@@ -297,6 +297,16 @@ impl ShipRuntime {
     /// The selected section, if any.
     pub fn selected(&self) -> Option<Entity> {
         self.selected
+    }
+
+    /// The Catalogue view's type filter.
+    pub fn catalogue_filter(&self) -> GalleryCategory {
+        self.catalogue.filter
+    }
+
+    /// The part the Catalogue view's detail shows, if any.
+    pub fn catalogue_picked(&self) -> Option<&str> {
+        self.catalogue.picked.as_deref()
     }
 
     /// How the part in hand mates its socket.
@@ -412,6 +422,9 @@ pub(crate) fn manage_ship_scene(
         runtime.station_blocks.clear();
         runtime.station_drawn = None;
         runtime.station_colliders.clear();
+        runtime.view = ShipViewType::Sections;
+        runtime.selected_lost = None;
+        runtime.catalogue.picked = None;
         return;
     }
 
@@ -815,11 +828,12 @@ pub fn ease_orbit_center(center: Vec3, target: Vec3, dt: f32) -> Vec3 {
 /// selection, and raise repair on the selected section. The wheel zooms
 /// only while the pointer is off the side panel, which scrolls under it.
 ///
-/// Runs in every input mode and acts only under [`InputMode::Normal`]: a
-/// focused repair field types the pane's keys, and the open catalogue owns
-/// the letters, the arrows and the wheel. The pointer is drained either way,
-/// because the interface pauses the fixed step that ages messages, and wheel
-/// travel the catalogue paged with would zoom the view once it closes.
+/// Runs in every input mode and acts only under [`InputMode::Normal`] in the
+/// Sections view: a focused repair field types the pane's keys, and the
+/// Catalogue view's wheel scrolls its panels. The pointer is drained either
+/// way, because the interface pauses the fixed step that ages messages, and
+/// wheel travel the Catalogue scrolled with would zoom the view once it
+/// returns to Sections.
 ///
 /// With a part in hand the tilt keys roll it and cycle its mating socket
 /// instead (`ship_part_roll` and `ship_part_socket` follow them), as the
@@ -845,7 +859,8 @@ pub(crate) fn ship_input(
     let Some((motion_delta, wheel_delta)) = input.active_pointer(InterfacePaneType::Ship) else {
         return;
     };
-    if mode.is_some_and(|mode| *mode != InputMode::Normal) {
+    if mode.is_some_and(|mode| *mode != InputMode::Normal) || runtime.view != ShipViewType::Sections
+    {
         return;
     }
     let dt = input.dt();
@@ -1383,317 +1398,6 @@ pub(crate) fn on_ship_rebind_button(
     runtime.rebinding = runtime.selected;
     runtime.rebind_awaiting_release = runtime.rebinding.is_some();
     runtime.rebind_refused = None;
-}
-
-/// Refresh the section panel from the current selection: the title, the
-/// Control block, the Repair block, the Salvage block and
-/// each verb's [`VerbGate`]. Caches the enabled flags for the observers and
-/// the footer.
-///
-/// A block shows only while its verb works at this place: Control while the
-/// section takes a binding, Repair while the selection has repairable damage
-/// and no job, Salvage while the ship is docked at a station that refits.
-/// Inside a shown block a verb is ready, disabled (the short value painted
-/// Danger) or tagged with one word.
-///
-/// The Repair block's amount row runs from 1 to what the hold and the missing
-/// integrity allow; its "/ max" paints Danger while the hold has no free
-/// plate. A selection change, damage to a full selected section or the
-/// player ship's inventory arriving resets the draft to Max. A hidden block's
-/// field lets go of the keyboard.
-#[expect(
-    clippy::too_many_arguments,
-    clippy::type_complexity,
-    reason = "one system writing every live part of the panel"
-)]
-pub(crate) fn update_ship_panel(
-    mut commands: Commands,
-    mut runtime: ResMut<ShipRuntime>,
-    sections: ShipSections,
-    icons: Res<InterfaceIcons>,
-    items: Option<Res<GameItems>>,
-    input_bindings: Res<InputBindings>,
-    mut q_text: Query<(&ShipPanelField, &mut Text)>,
-    mut q_part: Query<(&ShipPanelField, &mut Node), Without<Text>>,
-    mut q_verb: Query<(Entity, &ShipPanelButton, &mut VerbGate, Has<Selected>)>,
-    mut q_tiles: Query<(Entity, &mut ShipSalvageTiles)>,
-    mut q_amount: Query<(Entity, &mut Amount), With<ShipRepairQuantity>>,
-    q_children: Query<&Children>,
-    q_top: Query<Option<&Short>, With<AmountTop>>,
-    q_focused: Query<(), (With<AmountField>, With<TextFieldFocused>)>,
-    q_inventory: Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
-) {
-    if !runtime.active {
-        return;
-    }
-    let selected = runtime
-        .selected
-        .and_then(|sel| sections.collect().into_iter().find(|v| v.entity == sel));
-
-    // Mid-transition (e.g. a fresh spawn or a ship swap) the pane can be
-    // active a frame before the player ship's ShipInventory exists; render the
-    // no-section state rather than panicking on a query the scene hasn't
-    // caught up to yet.
-    let inventory = q_inventory.single().ok();
-    let stock = inventory.map_or(0, |(inventory, jobs)| free_plates(inventory, jobs));
-    // A section under repair takes no second job: its form hides and the
-    // Repairs block shows the running one.
-    let busy = |view: &ShipSectionView| {
-        inventory
-            .and_then(|(_, jobs)| jobs)
-            .is_some_and(|jobs| jobs.get(&RepairJobKey::Section(view.entity)).is_some())
-    };
-    let selected = inventory.and(selected);
-    if runtime.repair_target != runtime.selected {
-        runtime.requested_plates = selected
-            .as_ref()
-            .map(|view| plate_repair_limit(view.health.as_ref(), view.disabled, stock));
-        if runtime.selected.is_none()
-            || (inventory.is_some()
-                && selected.as_ref().is_none_or(|view| {
-                    plate_repair_limit(view.health.as_ref(), view.disabled, u32::MAX) > 0
-                }))
-        {
-            runtime.repair_target = runtime.selected;
-        }
-    }
-    let requested = runtime.requested_plates;
-    let limit = selected.as_ref().map_or(0, |view| {
-        plate_repair_limit(view.health.as_ref(), view.disabled, stock)
-    });
-    let actions = match (&selected, requested) {
-        (Some(view), Some(requested)) => panel_action_state(view, requested, stock),
-        _ => PanelActions::none(),
-    };
-    // The form's summary, while the selection has repairable damage: the
-    // integrity the plates restore and the seconds they take. A refused
-    // draft shows none: the disabled Repair and the Danger "/ max" carry it.
-    // A hull shown read-only names its section and its condition, no more.
-    let read_only = sections.read_only();
-    let form = selected
-        .as_ref()
-        .filter(|_| !read_only)
-        .filter(|view| !busy(view))
-        .filter(|view| plate_repair_limit(view.health.as_ref(), view.disabled, u32::MAX) > 0)
-        .map(|view| {
-            requested
-                .and_then(|requested| {
-                    plan_plate_repair(view.health.as_ref(), view.disabled, requested, stock).ok()
-                })
-                .map(|repair| {
-                    format!(
-                        "{:.0}/{:.0} HP, {:.0} s",
-                        repair.current,
-                        view.health.as_ref().map_or(0.0, |h| h.max),
-                        PLATE_REPAIR_SECS * repair.plates as f32
-                    )
-                })
-                .unwrap_or_default()
-        });
-    let title = match &selected {
-        Some(view) => format!("{}  {}", view.code, view.name),
-        None => "--".to_string(),
-    };
-    // An UNBOUND weapon is the one that most needs a key, so a section that
-    // takes a binding offers Rebind with or without one.
-    let rebind = !read_only
-        && selected
-            .as_ref()
-            .is_some_and(|view| view.bindings.is_some());
-    let control = selected
-        .as_ref()
-        .filter(|_| !read_only)
-        .and_then(|view| view.binding_text(&input_bindings))
-        .or_else(|| rebind.then(|| "--".to_string()));
-    runtime.panel_repair_enabled = actions.repair_enabled;
-    runtime.panel_repairable = form.is_some();
-    runtime.panel_rebind_enabled = rebind;
-    let delete_gate = runtime.delete_gate();
-
-    for (field, mut node) in &mut q_part {
-        let shown = match field {
-            ShipPanelField::Control => control.is_some(),
-            ShipPanelField::RepairForm => form.is_some(),
-            ShipPanelField::Salvage => delete_gate != VerbGate::Hidden,
-            // `update_ship_rebind_prompt` owns the banner.
-            ShipPanelField::RebindPrompt => continue,
-            ShipPanelField::Title | ShipPanelField::RepairPreview => true,
-        };
-        let display = if shown { Display::Flex } else { Display::None };
-        if node.display != display {
-            node.display = display;
-        }
-    }
-
-    for (field, mut text) in &mut q_text {
-        let value = match field {
-            ShipPanelField::Title => title.as_str(),
-            ShipPanelField::Control => control.as_deref().unwrap_or_default(),
-            ShipPanelField::RepairPreview => form.as_deref().unwrap_or_default(),
-            ShipPanelField::RepairForm | ShipPanelField::Salvage | ShipPanelField::RebindPrompt => {
-                continue
-            }
-        };
-        if text.0 != value {
-            text.0 = value.to_string();
-        }
-    }
-
-    for (entity, button, mut gate, lit) in &mut q_verb {
-        let wanted = match button {
-            ShipPanelButton::Repair if actions.repair_enabled => VerbGate::Ready,
-            ShipPanelButton::Repair => VerbGate::Disabled,
-            ShipPanelButton::Rebind if rebind => VerbGate::Ready,
-            ShipPanelButton::Rebind => VerbGate::Hidden,
-            ShipPanelButton::Delete => delete_gate.clone(),
-        };
-        gate.set_if_neq(wanted);
-        if *button == ShipPanelButton::Rebind {
-            // Lit while the capture waits, so the panel shows what owns the keys.
-            let armed = runtime.rebinding.is_some();
-            if armed && !lit {
-                commands.entity(entity).insert(Selected);
-            } else if !armed && lit {
-                commands.entity(entity).remove::<Selected>();
-            }
-        }
-    }
-
-    // `GameItems` is absent only before content loads, when there is no
-    // verdict to draw either (`update_ship_delete_verdict`).
-    if let Some(items) = items.as_deref() {
-        let salvage = match &runtime.delete_verdict {
-            Some(Ok(parts)) => Some(SalvageShown::Parts(
-                parts
-                    .iter()
-                    .filter(|(_, count)| **count > 0)
-                    .map(|(item, count)| (item.clone(), *count))
-                    .collect(),
-            )),
-            Some(Err(refusal)) => refusal
-                .hold
-                .map(|(need_g, free_g)| SalvageShown::Hold { need_g, free_g }),
-            None => None,
-        };
-        for (entity, mut drawn) in &mut q_tiles {
-            if drawn.0 == salvage {
-                continue;
-            }
-            commands
-                .entity(entity)
-                .despawn_related::<Children>()
-                .with_children(|row| match &salvage {
-                    Some(SalvageShown::Parts(parts)) if parts.is_empty() => {
-                        row.spawn(text("None", TextRole::Body));
-                    }
-                    Some(SalvageShown::Parts(parts)) => {
-                        for (item, count) in parts {
-                            spawn_part_tile(row, &icons, items, item, &format!("+{count}"));
-                        }
-                    }
-                    Some(SalvageShown::Hold { need_g, free_g }) => {
-                        spawn_kv(
-                            row,
-                            "Hold",
-                            text(
-                                format!("{} / {}", kg_text(*free_g), kg_text(*need_g)),
-                                TextRole::Value,
-                            ),
-                        )
-                        .insert(Short(true));
-                    }
-                    None => {}
-                });
-            drawn.0.clone_from(&salvage);
-        }
-    }
-
-    for (row, mut amount) in &mut q_amount {
-        let wanted = Amount {
-            value: requested.unwrap_or(1).clamp(1, limit.max(1)),
-            min: 1,
-            max: limit,
-        };
-        if *amount != wanted {
-            *amount = wanted;
-        }
-        for part in q_children.iter_descendants(row) {
-            if form.is_none() && q_focused.contains(part) {
-                commands.entity(part).remove::<TextFieldFocused>();
-            }
-            if let Ok(short) = q_top.get(part) {
-                let wanted = Short(form.is_some() && limit == 0);
-                if short != Some(&wanted) {
-                    commands.entity(part).insert(wanted);
-                }
-            }
-        }
-    }
-}
-
-/// Fill the panel head from the selection: its family icon and its
-/// condition bar in its status colour. With no selection the head shows no
-/// icon and an empty bar.
-#[expect(
-    clippy::type_complexity,
-    reason = "the preview icon, the bar and its fill"
-)]
-pub(crate) fn update_ship_panel_head(
-    runtime: Res<ShipRuntime>,
-    sections: ShipSections,
-    icons: Res<InterfaceIcons>,
-    mut q_preview: Query<
-        (&mut ImageNode, &mut ThemedImageTint, &mut Visibility),
-        With<ShipPreviewIcon>,
-    >,
-    mut q_bar: Query<(&mut Bar, &Children), With<ShipConditionBar>>,
-    mut q_bar_fill: Query<&mut ThemedFill, With<BarFill>>,
-) {
-    if !runtime.active {
-        return;
-    }
-    let selected = runtime
-        .selected
-        .and_then(|sel| sections.collect().into_iter().find(|v| v.entity == sel));
-    let wanted = if selected.is_some() {
-        Visibility::Inherited
-    } else {
-        Visibility::Hidden
-    };
-    for (_, _, mut visibility) in &mut q_preview {
-        if *visibility != wanted {
-            *visibility = wanted;
-        }
-    }
-    let (fraction, status_color) = match &selected {
-        Some(view) => (view.integrity().unwrap_or(1.0), view.status_color()),
-        None => (0.0, UiColorType::Nominal),
-    };
-    for (mut bar, children) in &mut q_bar {
-        if bar.0 != fraction {
-            bar.0 = fraction;
-        }
-        for &child in children {
-            if let Ok(mut fill) = q_bar_fill.get_mut(child) {
-                if fill.color != status_color {
-                    fill.color = status_color;
-                }
-            }
-        }
-    }
-    let Some(view) = selected else {
-        return;
-    };
-    let icon = SectionIconType::of(view.kind);
-    for (mut image, mut tint, _) in &mut q_preview {
-        let wanted = icons.section(icon);
-        if image.image != wanted {
-            image.image = wanted;
-        }
-        if tint.color != icon.color() {
-            tint.color = icon.color();
-        }
-    }
 }
 
 /// Fill the rebind banner while a capture is armed: `Bind` and the section,

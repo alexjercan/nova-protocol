@@ -1,89 +1,99 @@
-//! The TAB interface's Ship pane: a schematic 3D viewer of the player ship.
+//! The TAB interface's Ship pane: the flown ship's sections and the parts
+//! the docked station builds.
 //!
 //! Every section is addressed by a short [`SectionCode`] (`HULL-3`, `PDC-1`,
 //! `TRB-1`), assigned stably per session from the section kind + a stable
 //! index - the real ships use auto grid-coord `EntityId`s (`engine_port`,
 //! `fuselage`) that can be long, so the code is the label handle.
 //!
-//! The viewer follows the Map pane pattern: a dedicated [`Camera3d`] on its own
-//! `RenderLayers` renders proxy BLOCKS (built from each section's authored
-//! [`SectionCollider`](nova_ship::prelude::SectionCollider) + local transform)
-//! into an offscreen image shown in the pane. Each block is filled in its
-//! section family's tint and wrapped in a box outline (a `cuboid_edges`
-//! wireframe) with a gap, so adjacent sections read apart; an arrow past the
-//! foremost block marks the bow. The interactive SECTIONS ride on top as
-//! projected clickable badges: the family icon, a status pip and the code.
-//! The section panel beside the view shows the selection's code, name and
-//! condition bar over kit blocks (`nova_ui::widget::layout`), each a heading,
-//! a body and its verbs at the bottom right: Control with the binding and
-//! Rebind, Repair with the plate amount row and Repair, the running Repairs,
-//! Distress, the Lost sections and Salvage with Delete. A block whose verb
-//! cannot work here hides and takes no space; a verb short of a resource is
-//! disabled with the short number in Danger; another cause tags it with one
-//! word ([`VerbGate`](nova_ui::prelude::VerbGate)). Orbit the camera as the
-//! editor's looks, with the right-button drag
-//! (the pad's D-pad) + wheel; `Q` picks the part of the section under the
-//! pointer; `[`/`]` cycle the selection; Fit frames the whole ship at the
-//! current angles, and Reset also restores the opening angles; `G` toggles
-//! structural mates; `P` repairs, `B` replaces the selected bindable
-//! section's input, and Delete takes the selected section off while docked
-//! at a station that refits, its parts back in the hold. The Salvage block
-//! lists what it gives back over the Delete button and hides away from a
-//! refit; a delete that would split the ship disables Delete and fills and
-//! outlines the sections that would lose the dock in red. While the repair
-//! amount field has the caret, these keys type into it instead. The footer
-//! names only the keys that apply now.
+//! The page has two views, one shown at a time ([`ShipViewType`]); the
+//! Sections | Catalogue switch over the view shows only while the ship is
+//! docked at a living station that refits.
 //!
-//! While [`ShipViewSubject`] names a hull (an offer's Info on the Ships pane),
-//! the view draws that hull in place of the player ship, read-only: it turns, zooms
-//! and selects, and every edit above is off.
+//! Sections is a schematic 3D view beside a side column. The viewer follows
+//! the Map pane pattern: a dedicated [`Camera3d`] on its own `RenderLayers`
+//! renders proxy BLOCKS (built from each section's authored
+//! [`SectionCollider`](nova_ship::prelude::SectionCollider) + local
+//! transform) into an offscreen image shown in the pane. Each block is
+//! filled in its section family's tint and wrapped in a box outline (a
+//! `cuboid_edges` wireframe) with a gap, so adjacent sections read apart; an
+//! arrow past the foremost block marks the bow. The interactive SECTIONS
+//! ride on top as projected clickable badges: the family icon, a status pip
+//! and the code. Over the view stand the switch (top left), the family
+//! legend (bottom left), and the key hints with Fit and Reset (bottom
+//! right). Orbit the camera as the editor's looks, with the right-button
+//! drag (the pad's D-pad) + wheel; `Q` picks the part of the section under
+//! the pointer; `[`/`]` cycle the selection; Fit frames the whole ship at
+//! the current angles, and Reset also restores the opening angles; `G`
+//! toggles structural mates; `P` repairs, `B` replaces the selected
+//! bindable section's input, and Delete removes the selected section while
+//! docked at a station that refits, its parts back in the hold. A removal
+//! that would split the ship disables Remove section and fills and outlines
+//! the sections that would lose the dock in red. While the repair amount
+//! field has the caret, these keys type into it instead. The hints name
+//! only the keys that apply now.
 //!
-//! Repair applies at once through a single `SectionRepairCommand` seam (pane
-//! key or panel button -> message), spending hull plates from the player
-//! ship's `ShipInventory`.
+//! The side column holds the Ship panel over the Section panel. The Ship
+//! panel (`panel`) is the hull summary, the In progress table of running
+//! repair jobs (`repair_jobs`), the Missing table of lost sections
+//! (`rebuild`) and Distress. The Section panel shows the picked section:
+//! its head, Controls, Repair as a recipe card over the plate amount line,
+//! and Remove; or a picked lost section's head and Rebuild. A block whose
+//! verb cannot work here hides and takes no space; a verb short of a
+//! resource is disabled; another cause tags it with one word
+//! ([`VerbGate`](nova_ui::prelude::VerbGate)). Section verbs never sit in
+//! the Ship panel.
 //!
-//! The panel lists the design sections the ship has lost, each under its
-//! design code, with a Rebuild button that raises a `SectionRebuildCommand`:
-//! at once at a docked station that offers Rebuild, or as a timed field
-//! rebuild from the hold's parts while the ship is undocked. Repair and field
-//! rebuild run as jobs on the game clock; the Repairs block shows each with
-//! its progress bar and Cancel. While
-//! it is docked at a living station that offers Refit, the footer's Catalogue
-//! button opens the parts gallery over the pane: the parts the station can
-//! build, each with its price, and Swap on the focus card for a part of the
-//! selected section's kind and footprint, which raises a
-//! `SectionSwapCommand`. Place puts the part in hand (`HeldPart`): a ghost
-//! block follows the pointer over the view, snapped to the free socket
-//! nearest it, with its price or refusal tag beside it, and a click on a valid
-//! ghost raises a `SectionAddCommand`. While the part is in hand the panel
-//! shows it in a Placing block in place of the selection. With no part in
-//! hand, a click on a block selects its section. The player's fleet and its
-//! orders are in the Ships pane (`crate::ships`); what the station sells as a
-//! whole (ships, workers and the station itself) is in the Ships and Stations
-//! panes (`crate::stations`); stripping a docked wreck is in the Inventory pane (`crate::inventory`).
-//! The panel scrolls with the wheel while the pointer is over it.
+//! Repair runs as a job on the game clock through a single
+//! `SectionRepairCommand` seam (pane key or Repair -> message), spending
+//! hull plates from the player ship's `ShipInventory`. Rebuild raises a
+//! `SectionRebuildCommand`: at once at a docked station that offers
+//! Rebuild, or as a timed field rebuild from the hold's parts while the
+//! ship is undocked.
+//!
+//! Catalogue (`catalogue`) is a parts table beside the part detail. Swap
+//! raises a `SectionSwapCommand` for the selected section; Place puts the
+//! part in hand (`HeldPart`) and returns to Sections: a ghost block follows
+//! the pointer over the view, snapped to the free socket nearest it, with
+//! its price or refusal tag beside it, and a click on a valid ghost raises a
+//! `SectionAddCommand`. While the part is in hand the Section panel shows it
+//! in a Placing block in place of the selection. With no part in hand, a
+//! click on a block selects its section. Esc in Catalogue returns to
+//! Sections.
+//!
+//! While [`ShipViewSubject`] names a hull (an offer's Info on the Ships
+//! pane), the view draws that hull in place of the player ship, read-only:
+//! it turns, zooms and selects, and every edit above is off.
+//!
+//! The player's fleet and its orders are in the Ships pane (`crate::ships`);
+//! what the station sells as a whole is in the Ships and Stations panes
+//! (`crate::stations`); stripping a docked wreck is in the Inventory pane
+//! (`crate::inventory`). The Section panel scrolls with the wheel while the
+//! pointer is over it.
 //!
 //! # Module layout
 //!
 //! | Module | Concern |
 //! | --- | --- |
 //! | `sections` | Section codes, the live section view and the repair seam. |
-//! | `app` | The side panel layout and the repair action handler. |
-//! | `rebuild` | The Lost block and the rebuild action handler. |
-//! | `repair_jobs` | The Repairs block: running repair jobs, their bars and Cancel. |
+//! | `app` | The page layout, the view switch and the repair action handler. |
+//! | `panel` | The Ship panel summary and the Section panel's head, Repair card and Remove table. |
+//! | `rebuild` | The Missing table, the Rebuild block and the rebuild action handler. |
+//! | `repair_jobs` | The In progress table: running repair jobs, their bars and Cancel. |
 //! | `rescue` | The Distress block: the SOS call a stranded ship places, its bar and Cancel. |
 //! | `refit` | The Swap and Add action handlers and their refusal tags. |
 //! | `delete` | The Delete action: its rule, handler and gate. |
-//! | `catalogue` | The station catalogue: the gallery host, its listing and Swap. |
+//! | `catalogue` | The Catalogue view: the parts table, the part detail and its preview. |
 //! | `ghost` | The placement ghost, its callout, and the view's pointer and click. |
-//! | `held` | The panel's Placing block for the part in hand. |
-//! | `scene` | The schematic 3D scene, its camera, the projected badges, the button observers and the panel refresh. |
+//! | `held` | The Section panel's Placing block for the part in hand. |
+//! | `scene` | The schematic 3D scene, its camera, the projected badges and the button observers. |
 
 mod app;
 mod catalogue;
 mod delete;
 mod ghost;
 mod held;
+mod panel;
 mod rebind;
 mod rebuild;
 mod refit;
@@ -99,14 +109,15 @@ mod sections;
 mod tests;
 
 use bevy::prelude::*;
-use nova_ship::prelude::{PartsGalleryPlugin, PartsGallerySystems};
+use nova_hud::prelude::PreviewPlugin;
+use nova_ship::prelude::HeldPart;
 use nova_ui::input_mode::prelude::{in_input_mode, InputMode};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use self::rescue::*;
 pub(crate) use self::{
-    app::*, catalogue::*, delete::*, ghost::*, held::*, rebind::*, rebuild::*, refit::*,
-    repair_jobs::*, scene::*, sections::*,
+    app::*, catalogue::*, delete::*, ghost::*, held::*, panel::*, rebind::*, rebuild::*,
+    refit::*, repair_jobs::*, scene::*, sections::*,
 };
 pub use self::{
     delete::{delete_yield_lines, SectionDeleteCommand},
@@ -116,7 +127,10 @@ pub use self::{
     },
     held::SHIP_HELD_PANEL,
     refit::{SectionAddCommand, SectionSwapCommand},
-    scene::{cuboid_edges, ease_orbit_center, ship_framing, ShipRuntime, SHIP_BLOCK_FILL_SCALE},
+    scene::{
+        cuboid_edges, ease_orbit_center, ship_framing, ShipRuntime, ShipViewType,
+        SHIP_BLOCK_FILL_SCALE,
+    },
     sections::{design_section_code, SectionCode, ShipSectionView, ShipSections, ShipViewSubject},
 };
 
@@ -133,8 +147,16 @@ pub mod prelude {
         },
         held::SHIP_HELD_PANEL,
         refit::{SectionAddCommand, SectionSwapCommand},
+        app::SHIP_VIEW_PREFIX,
+        catalogue::{
+            SHIP_BUILD_CARD, SHIP_PART_FILTER_PREFIX, SHIP_PART_PREFIX, SHIP_PART_PREVIEW_SCENE,
+        },
+        panel::{SHIP_REPAIR_CARD, SHIP_SECTION_HEAD, SHIP_SUMMARY},
+        rebuild::SHIP_MISSING,
+        repair_jobs::SHIP_REPAIR_JOBS,
         scene::{
-            cuboid_edges, ease_orbit_center, ship_framing, ShipRuntime, SHIP_BLOCK_FILL_SCALE,
+            cuboid_edges, ease_orbit_center, ship_framing, ShipRuntime, ShipViewType,
+            SHIP_BLOCK_FILL_SCALE,
         },
         sections::{
             design_section_code, SectionCode, ShipSectionView, ShipSections, ShipViewSubject,
@@ -164,10 +186,12 @@ pub(crate) struct ShipPanePlugin;
 
 impl Plugin for ShipPanePlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<PartsGalleryPlugin>() {
-            app.add_plugins(PartsGalleryPlugin);
+        if !app.is_plugin_added::<PreviewPlugin>() {
+            app.add_plugins(PreviewPlugin);
         }
+        app.init_resource::<HeldPart>();
         app.init_resource::<ShipRuntime>();
+        app.init_resource::<ShipPartPreview>();
         app.init_resource::<ShipViewSubject>();
         app.init_resource::<ShipPlacementPreview>();
         app.add_message::<SectionRepairCommand>();
@@ -181,7 +205,6 @@ impl Plugin for ShipPanePlugin {
                 // Split in two: one tuple holds at most twenty systems.
                 (
                     assign_section_codes,
-                    apply_ship_gallery_alternates,
                     apply_ship_section_commands,
                     apply_ship_rebuild_commands,
                     apply_ship_swap_commands,
@@ -189,6 +212,7 @@ impl Plugin for ShipPanePlugin {
                     apply_ship_delete_commands,
                     reselect_swapped_section,
                     manage_ship_scene,
+                    update_ship_view,
                     sync_ship_station_blocks.run_if(ship_view_editable),
                     reconcile_ship_target,
                     apply_ship_rebind,
@@ -212,29 +236,27 @@ impl Plugin for ShipPanePlugin {
                     project_ship_blips,
                     label_the_selected_section,
                     update_ship_panel,
-                    update_ship_panel_head,
                     update_ship_rebind_prompt,
                     sync_ship_rebind_click_guard,
                     update_ship_held_block,
-                    update_ship_rebuild_list.run_if(ship_view_editable),
+                )
+                    .chain(),
+                (
+                    update_ship_summary,
+                    update_ship_section_views,
+                    update_ship_missing.run_if(ship_view_editable),
+                    update_ship_rebuild_card.run_if(ship_view_editable),
                     update_ship_repair_jobs.run_if(ship_view_editable),
                     #[cfg(not(target_arch = "wasm32"))]
                     update_ship_rescue.run_if(ship_view_editable),
+                    update_ship_catalogue,
+                    manage_ship_part_preview,
+                    restyle_ship_cameras,
                 )
                     .chain(),
             )
                 .chain()
                 .in_set(ShipPaneSystems),
-        );
-        // The host and its listing are ready before the gallery lays out
-        // and draws its tiles in the same frame.
-        app.add_systems(
-            Update,
-            (manage_ship_gallery, update_ship_gallery_listing)
-                .chain()
-                .after(update_ship_panel)
-                .in_set(ShipPaneSystems)
-                .before(PartsGallerySystems),
         );
     }
 }

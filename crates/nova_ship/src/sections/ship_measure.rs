@@ -14,7 +14,7 @@ use crate::sections::base_section::prelude::{SectionCollider, SectionConfig, Sec
 /// The measure, its floors and the shortfall a ship can show.
 pub mod prelude {
     pub use super::{
-        section_mass, ShipMeasure, ShipMeasureShortfallType, CELLS_PER_CONTROLLER,
+        collider_mass, section_mass, ShipMeasure, ShipMeasureShortfallType, CELLS_PER_CONTROLLER,
         MIN_THRUST_PER_CELL,
     };
 }
@@ -28,8 +28,14 @@ pub const CELLS_PER_CONTROLLER: f32 = 50.0;
 /// A section's mass: its collider's volume, at the density 1 every section
 /// spawns with.
 pub fn section_mass(config: &SectionConfig) -> f32 {
+    collider_mass(config.base.collider.unwrap_or_default())
+}
+
+/// The mass of a section with `collider`: its volume, at the density 1 every
+/// section spawns with. A live section reads it from its own collider.
+pub fn collider_mass(collider: SectionCollider) -> f32 {
     use std::f32::consts::PI;
-    match config.base.collider.unwrap_or_default() {
+    match collider {
         SectionCollider::Cuboid { size } => size.x * size.y * size.z,
         SectionCollider::Sphere { radius } => 4.0 / 3.0 * PI * radius.powi(3),
         SectionCollider::Capsule { radius, length } => {

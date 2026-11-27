@@ -95,7 +95,6 @@ use bevy::prelude::*;
 use nova_gameplay::{GameStates, PauseStates};
 use nova_hud::NovaHudSystems;
 use nova_input::prelude::RegisterInputActions;
-use nova_ship::prelude::PartsGallerySystems;
 use nova_ui::{
     input_mode::prelude::{in_input_mode, InputMode},
     theme::UiThemeSystems,
@@ -109,7 +108,7 @@ use crate::{
     jobs::JobsPaneSystems,
     map::MapPaneSystems,
     pane::{
-        add_interface_clock_hold, fit_card_head, fit_pane_footer, next_interface_pane,
+        add_interface_clock_hold, fit_card_head, next_interface_pane,
         play_interface_toggle, rebuild_interface_body, refresh_card_head_keys,
         refresh_pane_input_hints, show_pane_balance, show_pane_clock, show_pane_input_hints,
         show_pane_mode_tags, spawn_interface_root, sync_nova_os_contexts, toggle_interface,
@@ -174,12 +173,6 @@ impl Plugin for InterfacePlugin {
                 .before(StationsPaneSystems)
                 .before(ProductionPaneSystems),
         );
-        // TAB is read once, by `toggle_interface`, before the parts gallery
-        // reads its keys: a TAB that opens the catalogue is seen open by the
-        // gallery's keyboard in the same frame, and a TAB that closes it
-        // leaves the gallery nothing to answer. The gallery reads no TAB of
-        // its own in the game.
-        app.configure_sets(Update, InterfaceSystems.before(PartsGallerySystems));
         // A hull buy clears the Ship pane's selection before the Ship pane
         // reads it, and every deal lands before the Ships, Stations and
         // Production panes read the world it changed.
@@ -213,14 +206,12 @@ impl Plugin for InterfacePlugin {
         app.add_systems(
             Update,
             (
-                // Gated on the keyboard mode inside: the catalogue's TAB
-                // answers under the Browse it claims, the interface's only
-                // under Normal.
+                // Gated on the keyboard mode inside: it answers only under
+                // Normal.
                 toggle_interface.run_if(in_state(GameStates::Playing)),
                 next_interface_pane.run_if(in_input_mode(InputMode::Normal)),
                 spawn_interface_root,
                 rebuild_interface_body,
-                fit_pane_footer,
                 fit_card_head,
                 refresh_card_head_keys,
                 refresh_pane_input_hints,

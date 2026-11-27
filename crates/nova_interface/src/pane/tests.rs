@@ -3,8 +3,6 @@
 
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use nova_input::prelude::{BindingSpec, InputSource, RegisterInputActions};
-use nova_ship::prelude::{GameSections, PartsGalleryPlugin};
-use nova_sound::prelude::{PlaySound, SoundAt};
 use nova_ui::{prelude::metrics, widget::button_on_setting};
 
 use super::*;
@@ -103,7 +101,6 @@ fn card_rig() -> PanePointerRig {
         Update,
         (
             rebuild_interface_body,
-            fit_pane_footer,
             fit_card_head,
             refresh_card_head_keys,
             refresh_pane_input_hints,
@@ -193,88 +190,13 @@ fn rect_of(world: &World, entity: Entity) -> Rect {
     Rect::from_center_size(centre, node.size())
 }
 
-/// The one footer, if the shown pane has one.
-fn footer(world: &mut World) -> Option<Entity> {
-    let footers: Vec<Entity> = world
-        .query_filtered::<Entity, With<InterfacePaneFooter>>()
-        .iter(world)
-        .collect();
-    assert!(footers.len() <= 1, "one footer at most: {footers:?}");
-    footers.first().copied()
-}
-
-/// The footer's key hints, in spawn order.
+/// The pane's key hints, in spawn order.
 fn key_hints(world: &mut World) -> Vec<String> {
     world
         .query_filtered::<&Text, With<PaneInputHint>>()
         .iter(world)
         .map(|text| text.0.clone())
         .collect()
-}
-
-#[test]
-fn the_ship_has_a_fixed_footer_under_the_view_and_inventory_has_none() {
-    let mut rig = card_rig();
-    for pane in [InterfacePaneType::Ship] {
-        *rig.app.world_mut().resource_mut::<InterfacePaneType>() = pane;
-        settle(&mut rig.app);
-        let world = rig.app.world_mut();
-        let body_id = card_ids(world).body;
-        let body = rect_of(world, body_id);
-        let footer = footer(world).unwrap_or_else(|| panic!("{pane:?} has a footer"));
-        let foot = rect_of(world, footer);
-        assert_eq!(foot.height(), PANE_FOOTER_PX, "{pane:?} footer height");
-        assert!(
-            foot.max.y <= body.max.y && foot.width() >= body.width() - 24.0 - 0.5,
-            "{pane:?} footer {foot:?} spans the bottom of the body {body:?}"
-        );
-        let zones = world.get::<Children>(footer).map_or(0, |c| c.len());
-        assert_eq!(zones, 3, "{pane:?} footer has legend, controls and summary");
-        // The split is the body child that grows to fill it; the Map's
-        // notice row above it does not.
-        let split = world
-            .get::<Children>(body_id)
-            .unwrap()
-            .iter()
-            .find(|child| {
-                world
-                    .get::<Node>(*child)
-                    .is_some_and(|node| node.flex_grow > 0.0)
-            })
-            .unwrap_or_else(|| panic!("{pane:?} has a growing split"));
-        let [view, panel] = world.get::<Children>(split).unwrap()[..] else {
-            panic!("{pane:?} splits into a view and a panel");
-        };
-        let (view, panel) = (rect_of(world, view), rect_of(world, panel));
-        assert!(
-            view.max.y <= foot.min.y && panel.max.y <= foot.min.y,
-            "{pane:?} view {view:?} and panel {panel:?} sit above the footer {foot:?}"
-        );
-        assert!(
-            (panel.width() - metrics::SIDE_PANEL_W).abs() <= 0.5,
-            "{pane:?} panel is {} wide",
-            panel.width()
-        );
-        let hints = key_hints(world);
-        assert!(
-            !hints.is_empty() && hints.iter().all(|hint| !hint.is_empty()),
-            "{pane:?} names its keys: {hints:?}"
-        );
-    }
-    *rig.app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Inventory;
-    settle(&mut rig.app);
-    assert_eq!(footer(rig.app.world_mut()), None, "Inventory has no footer");
-}
-
-/// The rect of every footer hint that is shown.
-fn shown_hint_rects(world: &mut World) -> Vec<Rect> {
-    let shown: Vec<Entity> = world
-        .query_filtered::<(Entity, &Node), Or<(With<PaneInputHint>, With<PanePointerHint>)>>()
-        .iter(world)
-        .filter(|(_, node)| node.display == Display::Flex)
-        .map(|(entity, _)| entity)
-        .collect();
-    shown.into_iter().map(|hint| rect_of(world, hint)).collect()
 }
 
 /// The rect of the node named `name`.
@@ -288,262 +210,12 @@ fn rect_named(world: &mut World, name: &str) -> Rect {
     rect_of(world, entity)
 }
 
-/// The footer zone of `kind`.
-fn zone(world: &mut World, kind: PaneFooterZoneType) -> Entity {
-    world
-        .query::<(Entity, &PaneFooterZoneType)>()
-        .iter(world)
-        .find(|(_, z)| **z == kind)
-        .map(|(entity, _)| entity)
-        .unwrap_or_else(|| panic!("a {kind:?} footer zone"))
-}
-
-/// The rect of every text label under `root`.
-fn label_rects(world: &mut World, root: Entity) -> Vec<Rect> {
-    let mut labels = Vec::new();
-    let mut stack = vec![root];
-    while let Some(entity) = stack.pop() {
-        if world.get::<Text>(entity).is_some() {
-            labels.push(rect_of(world, entity));
-        }
-        if let Some(children) = world.get::<Children>(entity) {
-            stack.extend(children.iter());
-        }
-    }
-    labels
-}
-
 /// Whether `inner` lies in `outer`, to half a pixel.
 fn inside(inner: Rect, outer: Rect) -> bool {
     inner.min.x >= outer.min.x - 0.5
         && inner.min.y >= outer.min.y - 0.5
         && inner.max.x <= outer.max.x + 0.5
         && inner.max.y <= outer.max.y + 0.5
-}
-
-/// Whether two rects share any area.
-fn overlap(a: Rect, b: Rect) -> bool {
-    let shared = a.intersect(b);
-    shared.width() > 0.5 && shared.height() > 0.5
-}
-
-#[test]
-fn a_narrow_window_puts_the_footer_hints_under_the_legend_and_nothing_overlaps() {
-    let mut rig = card_rig();
-    // Ship pane, 640x600, a part in hand at a refit dock with a repairable,
-    // rebindable, deletable selection: the widest hint set the footer shows.
-    *rig.app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Ship;
-    rig.app
-        .insert_resource(HeldPart(Some("pdc_pierce_turret_section".into())));
-    rig.app.insert_resource(ShipRuntime {
-        refits: true,
-        panel_repairable: true,
-        panel_rebind_enabled: true,
-        delete_verdict: Some(Ok(std::collections::BTreeMap::new())),
-        ..default()
-    });
-    resize_window(&mut rig.app, UVec2::new(640, 600));
-    settle(&mut rig.app);
-    let world = rig.app.world_mut();
-    let footer_id = footer(world).expect("Ship has a footer");
-    let foot = rect_of(world, footer_id);
-    assert_eq!(foot.height(), PANE_FOOTER_NARROW_PX, "narrow footer height");
-    let legend_id = zone(world, PaneFooterZoneType::Legend);
-    let legend = rect_of(world, legend_id);
-    let hints = shown_hint_rects(world);
-    let placing = SHIP_KEY_HINTS
-        .iter()
-        .filter(|(.., when)| *when != HintWhenType::Selecting)
-        .count()
-        + POINTER_HINTS
-            .iter()
-            .filter(|(_, when)| *when != HintWhenType::Selecting)
-            .count();
-    assert_eq!(
-        hints.len(),
-        placing,
-        "every hint but the Selecting ones shows"
-    );
-    for hint in &hints {
-        assert!(inside(*hint, foot), "hint {hint:?} in the footer {foot:?}");
-        assert!(
-            hint.min.y >= legend.max.y - 0.5,
-            "hint {hint:?} under the legend {legend:?}"
-        );
-    }
-    let labels = label_rects(world, legend_id);
-    assert_eq!(
-        labels.len(),
-        SectionIconType::ALL.len(),
-        "one word per legend icon"
-    );
-    for label in &labels {
-        assert!(
-            inside(*label, legend),
-            "legend word {label:?} in its zone {legend:?}"
-        );
-    }
-    let buttons: Vec<Rect> = ["ShipCatalogue", "ShipFit", "ShipReset"]
-        .into_iter()
-        .map(|name| rect_named(world, name))
-        .collect();
-    for button in &buttons {
-        assert!(
-            inside(*button, foot),
-            "button {button:?} in the footer {foot:?}"
-        );
-    }
-    let rects: Vec<Rect> = hints
-        .iter()
-        .chain(&labels)
-        .chain(&buttons)
-        .copied()
-        .collect();
-    for (i, a) in rects.iter().enumerate() {
-        for b in &rects[i + 1..] {
-            assert!(!overlap(*a, *b), "{a:?} overlaps {b:?}");
-        }
-    }
-    let body_id = card_ids(world).body;
-    let split = world.get::<Children>(body_id).unwrap()[0];
-    let [view, panel] = world.get::<Children>(split).unwrap()[..] else {
-        panic!("the Ship pane splits into a view and a panel");
-    };
-    let (view, panel) = (rect_of(world, view), rect_of(world, panel));
-    assert!(
-        view.max.y <= foot.min.y + 0.5 && panel.max.y <= foot.min.y + 0.5,
-        "view {view:?} and panel {panel:?} sit above the footer {foot:?}"
-    );
-    assert!(
-        (panel.width() - metrics::SIDE_PANEL_W).abs() <= 0.5,
-        "panel is {} wide",
-        panel.width()
-    );
-
-    // Back to a wide window: one row, and the legend's longest word whole.
-    resize_window(&mut rig.app, UVec2::new(1024, 768));
-    settle(&mut rig.app);
-    let world = rig.app.world_mut();
-    let foot = rect_of(world, footer_id);
-    assert_eq!(foot.height(), PANE_FOOTER_PX, "wide footer height");
-    let legend_id = zone(world, PaneFooterZoneType::Legend);
-    let legend = rect_of(world, legend_id);
-    let controller = world
-        .query::<(Entity, &Text)>()
-        .iter(world)
-        .find(|(_, text)| text.0 == "Controller")
-        .map(|(entity, _)| entity)
-        .expect("the legend names the Controller");
-    let controller = rect_of(world, controller);
-    assert!(
-        inside(controller, legend),
-        "Controller {controller:?} whole in the legend {legend:?}"
-    );
-}
-
-/// A click on the Ship pane's Catalogue button opens the parts gallery, as
-/// TAB does there, putting a part in hand away, and plays one interface
-/// click, as Fit and Reset do, after the pointer's tick.
-#[test]
-fn the_catalogue_button_opens_the_gallery_and_clicks_once() {
-    #[derive(Resource, Default)]
-    struct HeardPlaces(Vec<SoundAt>);
-
-    let mut rig = card_rig();
-    rig.app.add_plugins(PartsGalleryPlugin);
-    rig.app.init_resource::<GameSections>();
-    rig.app.init_resource::<HeardPlaces>();
-    rig.app
-        .add_observer(|sfx: On<PlaySound>, mut heard: ResMut<HeardPlaces>| {
-            heard.0.push(sfx.at);
-        });
-    *rig.app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Ship;
-    rig.app.insert_resource(ShipRuntime {
-        refits: true,
-        ..default()
-    });
-    settle(&mut rig.app);
-    take_cues(&mut rig.app);
-    rig.app.world_mut().resource_mut::<HeardPlaces>().0.clear();
-
-    rig.app.insert_resource(HeldPart(Some("pdc".to_string())));
-    let catalogue = rect_named(rig.app.world_mut(), "ShipCatalogue").center();
-    click_at(&mut rig, catalogue);
-
-    assert!(
-        rig.app.world().resource::<GalleryState>().open,
-        "the Catalogue button opens the gallery"
-    );
-    assert_eq!(
-        rig.app.world().resource::<HeldPart>().0,
-        None,
-        "and puts the part in hand away"
-    );
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect]
-    );
-    assert_eq!(
-        rig.app.world().resource::<HeardPlaces>().0,
-        [SoundAt::Ui, SoundAt::Ui]
-    );
-}
-
-/// The key chip text inside the node called `name`.
-fn chip_of(world: &mut World, name: &str) -> String {
-    let node = world
-        .query::<(Entity, &Name)>()
-        .iter(world)
-        .find(|(_, found)| found.as_str() == name)
-        .map(|(entity, _)| entity)
-        .unwrap_or_else(|| panic!("the card has a {name}"));
-    let labels: Vec<Entity> = world
-        .query_filtered::<Entity, With<KeyChipLabel>>()
-        .iter(world)
-        .collect();
-    let mut stack = vec![node];
-    while let Some(at) = stack.pop() {
-        if labels.contains(&at) {
-            return world
-                .get::<Text>(at)
-                .expect("a chip label is text")
-                .0
-                .clone();
-        }
-        stack.extend(world.get::<Children>(at).into_iter().flatten().copied());
-    }
-    panic!("{name} carries no key chip");
-}
-
-/// The Catalogue button carries the interface toggle's key chip, the key
-/// that opens it. The Close chip names the key that closes the interface:
-/// Esc while the toggle key is the catalogue's, the toggle key again once the
-/// Ship pane has no refit.
-#[test]
-fn the_catalogue_button_carries_the_toggle_key_and_the_close_chip_names_the_closing_key() {
-    let mut rig = card_rig();
-    rig.app.add_plugins(PartsGalleryPlugin);
-    rig.app.init_resource::<GameSections>();
-    *rig.app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Ship;
-    rig.app.insert_resource(ShipRuntime {
-        refits: true,
-        ..default()
-    });
-    settle(&mut rig.app);
-    let toggle = rig
-        .app
-        .world()
-        .resource::<InputBindings>()
-        .get("interface_toggle")
-        .expect("the toggle is registered")
-        .hint_display(*rig.app.world().resource::<InputDeviceType>());
-
-    assert_eq!(chip_of(rig.app.world_mut(), "ShipCatalogue"), toggle);
-    assert_eq!(chip_of(rig.app.world_mut(), "InterfaceClose"), "Esc");
-
-    rig.app.world_mut().resource_mut::<ShipRuntime>().refits = false;
-    settle(&mut rig.app);
-    assert_eq!(chip_of(rig.app.world_mut(), "InterfaceClose"), toggle);
 }
 
 #[test]
@@ -1509,51 +1181,4 @@ fn a_gain_shows_beside_the_balance_moves_nothing_and_ends_with_the_title_row() {
     let world = rig.app.world_mut();
     assert_eq!(balance_of(world), "5,000");
     assert_eq!(gain_of(world), "");
-}
-
-/// The footer's buttons end on its right edge, which is the side panel's.
-/// Stretched over a track that starts on a half pixel, the button zone and
-/// the row in it each rounded up, and the last button stood 1 px past the
-/// footer, where the zone's clip cut its right border.
-#[test]
-fn the_footer_buttons_end_on_the_footer_s_right_edge() {
-    let mut rig = card_rig();
-    for pane in [InterfacePaneType::Ship] {
-        *rig.app.world_mut().resource_mut::<InterfacePaneType>() = pane;
-        settle(&mut rig.app);
-        settle(&mut rig.app);
-        let world = rig.app.world_mut();
-        let footer = footer(world).unwrap_or_else(|| panic!("{pane:?} has a footer"));
-        let foot = rect_of(world, footer);
-        let zone = world
-            .get::<Children>(footer)
-            .expect("the footer has zones")
-            .iter()
-            .find(|zone| {
-                world.get::<PaneFooterZoneType>(*zone) == Some(&PaneFooterZoneType::Controls)
-            })
-            .unwrap_or_else(|| panic!("{pane:?} footer has a button zone"));
-        let mut buttons = Vec::new();
-        let mut stack = vec![zone];
-        while let Some(entity) = stack.pop() {
-            if world
-                .get::<nova_ui::prelude::ThemedButton>(entity)
-                .is_some()
-            {
-                buttons.push(rect_of(world, entity));
-            }
-            if let Some(children) = world.get::<Children>(entity) {
-                stack.extend(children.iter());
-            }
-        }
-        let last = buttons
-            .iter()
-            .map(|button| button.max.x)
-            .fold(f32::MIN, f32::max);
-        assert!(
-            !buttons.is_empty() && (last - foot.max.x).abs() <= 0.5,
-            "{pane:?} buttons {buttons:?} end on the footer edge {}",
-            foot.max.x
-        );
-    }
 }

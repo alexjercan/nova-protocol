@@ -19,7 +19,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 0 | `outcome: a generated station offers the wide intake as a swap` | the station's build list names the wide intake; its catalogue entry is placeable and offers `Swap <code>` at the price the payment rule plans |
+//! | 0 | `outcome: a generated station offers the wide intake as a swap` | the station's build list names the wide intake; its Catalogue detail offers `Swap <code>`, enabled, and its Build card reads the price the payment rule plans |
 //! | 1 | `outcome: an intake swap keeps the hold` | the hold's stacks and capacity are as they were; the mounted section is the wide intake at full health under its old code; the player's credits fell by the quoted price, which reached the station; `OnSwapped` fired once |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
@@ -32,7 +32,7 @@
 //!
 //! With `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` the walk also shoots
 //! `station-swap-intake-card.png`: the Structure catalogue with the wide
-//! intake's card open, before `Swap` is pressed.
+//! intake's detail open, before `Swap` is pressed.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -94,7 +94,7 @@ fn main() -> bevy::app::AppExit {
                 bevy::ecs::error::panic,
             ));
         }
-        // The fleet's 1920x1080, the size the catalogue gallery is walked at.
+        // The fleet's 1920x1080, the size the Catalogue view is walked at.
         app.add_systems(
             Startup,
             nova_protocol::nova_debug::harness::force_capture_resolution,
@@ -242,7 +242,7 @@ mod walk {
         nova_events::engine::GameEvent,
         nova_interface::{
             pane::InterfacePaneType,
-            ship::{SectionCode, ShipRuntime},
+            ship::{prelude::SHIP_BUILD_CARD, SectionCode, ShipRuntime},
         },
     };
 
@@ -540,14 +540,34 @@ mod walk {
         }
     }
 
-    /// The wide intake's tile in the catalogue gallery, named by its
-    /// catalogue name.
-    fn wide_intake_tile(world: &World) -> String {
-        let sections = world.resource::<GameSections>();
-        let wide = sections
-            .get_section(WIDE_INTAKE_SECTION_ID)
-            .expect("station swap intake: the catalogue lists the wide intake");
-        format!("Gallery Tile {}", wide.base.name)
+    /// The wide intake's row in the Catalogue view's parts table.
+    fn wide_intake_tile() -> String {
+        format!("ShipPart-{WIDE_INTAKE_SECTION_ID}")
+    }
+
+    /// The laid-out node called `name`, if one shows.
+    fn shown_named(world: &mut World, name: &str) -> Option<Entity> {
+        world
+            .query::<(Entity, &Name, &ComputedNode)>()
+            .iter(world)
+            .find(|(_, found, node)| found.as_str() == name && node.size() != Vec2::ZERO)
+            .map(|(entity, ..)| entity)
+    }
+
+    /// Every text and text span under `root`.
+    fn texts_under(world: &World, root: Entity) -> Vec<String> {
+        let mut texts = Vec::new();
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            if let Some(text) = world.get::<Text>(entity) {
+                texts.push(text.0.clone());
+            }
+            if let Some(span) = world.get::<TextSpan>(entity) {
+                texts.push(span.0.clone());
+            }
+            stack.extend(world.get::<Children>(entity).into_iter().flatten().copied());
+        }
+        texts
     }
 
     /// Claim 0: the station builds the wide intake and its catalogue entry
@@ -572,24 +592,24 @@ mod walk {
         let quoted = watch
             .quoted_cr
             .expect("station swap intake probe: the price was recorded");
-        let entry = world
-            .query::<&GalleryListing>()
-            .iter(world)
-            .next()
-            .expect("station swap intake probe: the open catalogue has a listing")
-            .entry(WIDE_INTAKE_SECTION_ID)
-            .expect("station swap intake probe: the catalogue lists the wide intake")
-            .clone();
+        let swap = shown_named(world, "ShipSwap")
+            .expect("station swap intake probe: the wide intake's detail offers Swap");
         assert!(
-            entry.placeable,
-            "station swap intake probe: the wide intake is on offer: {entry:?}"
+            !world
+                .entity(swap)
+                .contains::<bevy::ui::InteractionDisabled>(),
+            "station swap intake probe: Swap is enabled"
         );
-        let offer = format!("Swap {code}, {}", cr_text(quoted));
-        assert_eq!(
-            entry.alternate.as_deref(),
-            Some(offer.as_str()),
-            "station swap intake probe: the card offers the swap at the planned price"
+        let label = texts_under(world, swap);
+        let card = shown_named(world, SHIP_BUILD_CARD)
+            .expect("station swap intake probe: the detail has its Build card");
+        let card = texts_under(world, card);
+        let (swap_label, price) = (format!("Swap {code}"), cr_text(quoted));
+        assert!(
+            label.contains(&swap_label) && card.contains(&price),
+            "station swap intake probe: the detail offers '{swap_label}' at {price}: {label:?} {card:?}"
         );
+        let offer = format!("{swap_label}, {price}");
         info!("station swap intake probe: PASS the catalogue offers the wide intake: '{offer}'");
         let elapsed = world.resource::<Time>().elapsed_secs();
         nova_probe::probe_marker(
@@ -758,45 +778,36 @@ mod walk {
         .add()
         .click_named(
             "station swap intake: open the catalogue",
-            "ShipCatalogue",
-            ui_node_present("Gallery Grid"),
+            "ShipView-Catalogue",
+            ui_node_present("ShipPartFilter-All"),
             SESSION_SECS,
         )
-        .step("station swap intake: narrow the catalogue to Structure")
-        .on_enter(click_named(format!(
-            "Gallery Category {}",
-            GalleryCategory::Structure.label()
-        )))
-        .until(pointer_pressed())
-        .deadline(SESSION_SECS)
-        .add()
-        .step("station swap intake: let the Structure chip up")
-        .on_enter(release_mouse(MouseButton::Left))
-        .until(when(|world| {
-            world.resource::<GalleryState>().category == GalleryCategory::Structure
-                && ui_node_present(wide_intake_tile(world))(world)
-        }))
-        .deadline(SESSION_SECS)
-        .add()
+        .click_named(
+            "station swap intake: narrow the catalogue to Structure",
+            &format!("ShipPartFilter-{}", GalleryCategory::Structure.label()),
+            when(|world| {
+                world.resource::<ShipRuntime>().catalogue_filter() == GalleryCategory::Structure
+                    && ui_node_present(wide_intake_tile())(world)
+            }),
+            SESSION_SECS,
+        )
         .step("station swap intake: settle the Structure catalogue")
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .click_named(
+            "station swap intake: pick the wide intake",
+            &wide_intake_tile(),
+            when(|world| {
+                world.resource::<ShipRuntime>().catalogue_picked() == Some(WIDE_INTAKE_SECTION_ID)
+            }),
+            SESSION_SECS,
+        )
+        .step("station swap intake: settle the detail")
         .until(frames(SETTLE_FRAMES))
         .add()
         .step("station swap intake: assert the offer")
         .on_enter(assert_the_offer)
         .until(frames(1))
-        .add()
-        .step("station swap intake: press the wide intake's tile")
-        .on_enter(|world: &mut World| click_named(wide_intake_tile(world))(world))
-        .until(pointer_pressed())
-        .deadline(SESSION_SECS)
-        .add()
-        .step("station swap intake: release the wide intake's tile")
-        .on_enter(release_mouse(MouseButton::Left))
-        .until(ui_node_present("Gallery Alternate Button"))
-        .deadline(SESSION_SECS)
-        .add()
-        .step("station swap intake: settle the card")
-        .until(frames(SETTLE_FRAMES))
         .add()
         .step("station swap intake: shoot the card")
         .on_enter(|world: &mut World| shoot(world, CARD_SHOT))
@@ -805,14 +816,13 @@ mod walk {
         .add()
         .click_named(
             "station swap intake: swap the intake for the wide intake",
-            "Gallery Alternate Button",
+            "ShipSwap",
             intake_swapped(),
             SESSION_SECS,
         );
         // The pane pushed its report under the interface pause; the tracker
         // drains it on the first fixed tick after the clock runs again.
-        // At a refit dock TAB in the Ship pane is the catalogue's key; the top
-        // bar's Close closes the interface.
+        // The top bar's Close closes the interface.
         script
             .click_named(
                 "station swap intake: close the interface",
