@@ -1,50 +1,43 @@
-//! The inspector's `Use` button: one click on the player's own row of an item
+//! The detail's `Use` verb: one click on the player's own row of an item
 //! that has a `Consumable` uses one, docked or not.
 //!
 //! The click writes a [`ConsumableUseRequest`], which passes or refuses by
-//! `use_consumables`. The verb sits at the right end of its own row, hidden
-//! unless the selected row is the player's own row of a consumable item, and
-//! disabled while that rule would refuse, read off the same facts
-//! ([`ConsumableFactsQuery`]), so a press never does nothing. The row's count drops by one on a use. The interface holds the
-//! game clock, so a repair started here runs once the interface closes.
+//! `use_consumables`. The verb sits in the detail's verb row, hidden (and
+//! taking no space) unless the picked row is the player's own row of a
+//! consumable item, and disabled while that rule would refuse, read off the
+//! same facts ([`ConsumableFactsQuery`]), so a press never does nothing. The
+//! row's count drops by one on a use. The interface holds the game clock, so
+//! a repair started here runs once the interface closes.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::{
     plan_consumable_use, GameConsumables, ItemDesignId, PlayerSpaceshipMarker, ShipInventory,
 };
 use nova_ship::prelude::{ConsumableFactsQuery, ConsumableUseRequest};
-use nova_ui::prelude::{button, verb_row, ButtonCueType, ButtonSpec, RowAlign, VerbGate};
+use nova_ui::prelude::{ButtonSpec, VerbGate};
 
 use super::{InventoryRuntime, InventorySideType};
+use crate::pane::gated_verb;
 
-/// The name of the inspector's Use button.
+/// The name of the detail's Use verb.
 pub const INVENTORY_USE_BUTTON: &str = "InventoryUse";
 
-/// Marker for the inspector's Use button.
+/// Marker for the detail's Use verb.
 #[derive(Component, Clone, Copy, Debug)]
 pub(crate) struct InventoryUseButton;
 
-/// Spawn the Use verb's row into the inspector's item part. The row takes no
-/// space while [`update_inventory_use_button`] hides the verb.
-pub(crate) fn spawn_inventory_use_button(item: &mut ChildSpawnerCommands) {
-    let mut row = item.spawn((InventoryUseRow, verb_row(RowAlign::End)));
-    row.entry::<Node>()
-        .and_modify(|mut node| node.display = Display::None);
-    row.with_children(|row| {
-        row.spawn((
-            Name::new(INVENTORY_USE_BUTTON),
-            InventoryUseButton,
-            button(ButtonSpec::control("Use")),
-            ButtonCueType::Owned,
-            VerbGate::Hidden,
-        ))
-        .observe(on_inventory_use_button);
-    });
+/// Spawn the Use verb into the detail's verb row, hidden until
+/// [`update_inventory_use_button`] reads the picked row.
+pub(crate) fn spawn_inventory_use_button(verbs: &mut ChildSpawnerCommands) {
+    gated_verb(
+        verbs,
+        INVENTORY_USE_BUTTON.to_string(),
+        ButtonSpec::control("Use"),
+        VerbGate::Hidden,
+    )
+    .insert(InventoryUseButton)
+    .observe(on_inventory_use_button);
 }
-
-/// The Use verb's row, out of the layout while the verb is hidden.
-#[derive(Component)]
-pub(crate) struct InventoryUseRow;
 
 /// The consumable item of the selected row, while it is the player's own row
 /// and the item has a consumable.
@@ -64,7 +57,6 @@ pub(crate) fn update_inventory_use_button(
     player: Option<Single<(Entity, &ShipInventory), With<PlayerSpaceshipMarker>>>,
     q_facts: ConsumableFactsQuery,
     mut q_button: Query<&mut VerbGate, With<InventoryUseButton>>,
-    mut q_row: Query<&mut Node, With<InventoryUseRow>>,
 ) {
     let usable = consumables.as_deref().and_then(|consumables| {
         let item = selected_consumable(&runtime, consumables)?;
@@ -73,16 +65,6 @@ pub(crate) fn update_inventory_use_button(
         let facts = q_facts.facts(ship, design, hold)?;
         Some(plan_consumable_use(design, &facts).is_ok())
     });
-    let display = if usable.is_some() {
-        Display::Flex
-    } else {
-        Display::None
-    };
-    for mut node in &mut q_row {
-        if node.display != display {
-            node.display = display;
-        }
-    }
     let wanted = match usable {
         None => VerbGate::Hidden,
         Some(false) => VerbGate::Disabled,

@@ -561,19 +561,13 @@ fn trade_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
         .add();
     let script = shoot_result(script, "Buy", BUY_SHOT);
 
-    // SELL: the tender's row opens Give; the chip switches it to Sell and Max
-    // takes the whole stock of four.
+    // SELL: the tender's row opens Sell to the trader's Market, and Max takes
+    // the whole stock of four.
     let script = script
         .click_named(
             "sell: pick Hull plate",
             "InventoryRowOwnHullPlate",
-            ui_node_present("InventoryDraftSell"),
-            STEP_DEADLINE,
-        )
-        .click_named(
-            "sell: switch to Sell",
-            "InventoryDraftSell",
-            pointer_released(),
+            ui_node_present("InventoryDraftConfirm"),
             STEP_DEADLINE,
         )
         .click_named(

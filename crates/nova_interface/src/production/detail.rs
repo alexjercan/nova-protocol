@@ -9,8 +9,9 @@ use nova_world_base::prelude::StationLedgerCommand;
 
 use super::{SlotDetail, SlotKey, SlotRun};
 use crate::{
+    craft::CraftRuntime,
     icons::InterfaceIcons,
-    inventory::category_color,
+    inventory::{category_color, InventoryRuntime},
     pane::{gated_verb, InterfacePaneType},
     stations::{StationPickType, StationsRuntime},
 };
@@ -199,8 +200,8 @@ fn make(key: &SlotKey, recipe: Option<RecipeDesignId>) -> StationLedgerCommand {
     }
 }
 
-/// Open in: the station on the Stations page, its stock in Inventory while
-/// docked there.
+/// Open in: the station on the Stations page, its stock in Inventory: the
+/// partner table while docked there, read only otherwise.
 fn spawn_open_in(panel: &mut ChildSpawnerCommands, view: &SlotDetail) {
     let station = view.row.key.station.clone();
     panel.spawn(block()).with_children(|block| {
@@ -238,19 +239,20 @@ fn spawn_open_in(panel: &mut ChildSpawnerCommands, view: &SlotDetail) {
                 .spawn(table_cell(&cols[1]))
                 .with_child(cell_text(view.stock.to_string(), CellInkType::Body));
             cells.spawn(table_cell(&cols[2])).with_children(|cell| {
-                let gate = if view.docked {
-                    VerbGate::Ready
-                } else {
-                    VerbGate::Disabled
-                };
+                let station = view.row.key.station.clone();
                 gated_verb(
                     cell,
                     PRODUCTION_OPEN_INVENTORY.to_string(),
                     ButtonSpec::row("Inventory"),
-                    gate,
+                    VerbGate::Ready,
                 )
                 .observe(
-                    |_activate: On<Activate>, mut pane: ResMut<InterfacePaneType>| {
+                    move |_activate: On<Activate>,
+                          mut inventory: ResMut<InventoryRuntime>,
+                          mut craft: ResMut<CraftRuntime>,
+                          mut pane: ResMut<InterfacePaneType>| {
+                        inventory.show_station(station.clone());
+                        craft.close();
                         *pane = InterfacePaneType::Inventory;
                     },
                 );

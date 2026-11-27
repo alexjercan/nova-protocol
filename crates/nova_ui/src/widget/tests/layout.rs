@@ -369,6 +369,29 @@ fn a_top_under_the_least_marks_the_row_short() {
     assert!(!app.world().entity(max).contains::<InteractionDisabled>());
 }
 
+/// A row the caller turns short at `0 / 0` holds 0 in its field over many
+/// frames: the slider value the row writes itself is not a player move, so
+/// nothing clamps it back to the least and the field never flickers to 1.
+#[test]
+fn a_row_turned_short_at_zero_holds_zero_and_fires_nothing() {
+    let (mut app, row, fired, _) = amount_fixture(3, 1, 6);
+    *app.world_mut().get_mut::<Amount>(row).unwrap() = Amount {
+        value: 0,
+        min: 1,
+        max: 0,
+    };
+    let mut seen = Vec::new();
+    for _ in 0..6 {
+        app.update();
+        seen.push((app.world().get::<Amount>(row).unwrap().value, field_text(&mut app)));
+    }
+    assert!(
+        seen.iter().all(|(value, text)| *value == 0 && text == "0"),
+        "a short row holds 0: {seen:?}"
+    );
+    assert_eq!(fired.load(Ordering::SeqCst), 0, "the caller's write is not a move");
+}
+
 /// A typed amount past the range lands on its edge, the field is rewritten to
 /// it, and the row fires once.
 #[test]

@@ -75,6 +75,7 @@ td.nw { white-space: nowrap; }
 td.old { font: 12.5px/1.45 var(--mono); color: var(--danger); white-space: nowrap; text-decoration: line-through; text-decoration-thickness: 1px; }
 td.new { font: 700 12.5px/1.45 var(--mono); color: var(--ink-hi); white-space: nowrap; }
 td.n { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+td.ev { font: 12px/1.45 var(--mono); color: var(--ink-dim); overflow-wrap: anywhere; }
 tr.group td { font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-hi); background: color-mix(in srgb, var(--ink-hi) 8%, var(--bg)); border-bottom: 1px solid var(--rule); }
 .wide { min-width: 860px; }
 .mid-t { min-width: 600px; }
@@ -272,6 +273,16 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
 .g-hint { display: flex; gap: 16px; align-items: center; color: var(--g-dim); font-size: 11px; white-space: nowrap; }
 .g-hint b { font-weight: 400; color: var(--g-body); }
 .g-card { border: 1px solid var(--g-l16); background: rgba(0,0,0,.22); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+/* Select, open: one list, grouped by place; each option names its verb pair at the right. */
+.g-sel.open { border-color: var(--g-ink); background: var(--g-w12); }
+.g-menu { display: flex; flex-direction: column; padding: 2px; border: 1px solid var(--g-l40); background: var(--g-surface); box-shadow: 0 6px 16px rgba(0,0,0,.6); min-width: 0; }
+.g-menu .grp { font-size: 11px; color: var(--g-dim); padding: 6px 8px 2px; white-space: nowrap; }
+.g-menu .op { height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 8px; color: var(--g-ink); border: 1px solid transparent; white-space: nowrap; }
+.g-menu .op.on { background: var(--g-w14); border-color: var(--g-ink); color: var(--g-lit); }
+.g-menu .op.ro { color: var(--g-dim); }
+.g-menu .op .r { margin-left: auto; display: flex; gap: 8px; align-items: center; color: var(--g-dim); font-size: 11px; }
+/* Queue: a chain's sub-crafts sit indented over the step that needs them. */
+.g-tb tr.sub td:first-child { padding-left: 24px; background-image: linear-gradient(var(--g-l25), var(--g-l25)), linear-gradient(var(--g-l25), var(--g-l25)); background-size: 1px 100%, 8px 1px; background-position: 12px 0, 12px 50%; background-repeat: no-repeat; }
 .g-scrollbar { position: absolute; right: 2px; top: 40px; width: 4px; height: 160px; background: var(--g-l07); }
 .g-scrollbar i { display: block; height: 60px; background: var(--g-l35); }
 
@@ -335,6 +346,15 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li>Credits move with a slider or a typed amount, then In or Out. Station stock reads as plain inventory.</li>
     </ul>
   </div>
+  <div class="spike"><b>REVISION 2026-11-27: INVENTORY AND CRAFT</b>
+    <ul class="plain">
+      <li>Owner feedback of 2026-11-27 on the slice 4 build: two ways to pick the other side (the partner source switch and the Sell / Store switch); the verb and the station credits sit far from the amount; Craft shows 1 / 1 with a full slider for a recipe that cannot be made; Craft must use station items too, show a queue and queue prerequisites (Factorio).</li>
+      <li>Inventory: one <b>Target</b> select replaces both switches (decision 20). The verb sits at the right end of the amount row; the balance it moves against sits in the same section head. Storage uses Give / Take (decision 21).</li>
+      <li>Craft: inputs come from the ship, Storage, own ships docked here and the docked station; station items you do not own are bought, with the cost per input (decisions 22, 23). One Make queues the craftable prerequisites first. In progress is a queue of up to 8 (decision 24). Can make 0 reads 0 and disables Make.</li>
+      <li>Craft lists only what can be made here (owner, 2026-11-27): the ship's recipes, plus the docked station's when it offers Craft and reaches each recipe's floor. A missing input shows 0; a missing capability hides the recipe. The Where filter and Where column die.</li>
+      <li>Code findings: <a href="#invcode">Inventory and Craft: code today</a>. Section 8 slice 4 splits into 4a, 4b, 4c; 4c breaks the save format.</li>
+    </ul>
+  </div>
 </header>
 
 <section id="now" aria-labelledby="h-now">
@@ -395,7 +415,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <tbody>
         <tr><td class="new">Map</td><td>Where things are. Contacts, sectors, Go to, objectives, standing with each civilization.</td><td class="n">Local / Sectors</td><td class="n">view + detail</td></tr>
         <tr><td class="new">Ship</td><td>The ship you fly now. Sections, repair, rebuild, controls, salvage, refit parts.</td><td class="n">Sections / Catalogue</td><td class="n">view + detail</td></tr>
-        <tr><td class="new">Inventory</td><td>What you carry, what the docked partner holds, trade, storage, and crafting on your ship.</td><td class="n">Items / Craft</td><td class="n">table + detail</td></tr>
+        <tr><td class="new">Inventory</td><td>What you carry, what the picked Target holds, trade with a market, moves to and from anything you own, and crafting from every stock at the dock.</td><td class="n">Items / Craft</td><td class="n">table + detail</td></tr>
         <tr><td class="new">Jobs</td><td>Jobs you can take, jobs you hold, your start goal.</td><td class="n">one</td><td class="n">table + detail</td></tr>
         <tr><td class="new">Ships</td><td>Every ship you own or hire. Job, station, fleet orders, hire terms, trade targets of a trader.</td><td class="n">one</td><td class="n">table + detail</td></tr>
         <tr><td class="new">Stations</td><td>The docked station and every station you own: a summary of each with Show in links to Ships, Production, Inventory and Jobs. Credits In / Out, Buy slot and Buy station are its only verbs.</td><td class="n">one</td><td class="n">list + detail</td></tr>
@@ -416,7 +436,10 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr class="group"><td colspan="3">Inventory</td></tr>
         <tr><td>Craft button at the end of the filter row</td><td class="n">Inventory view switch: Items / Craft</td><td>Craft view uses the recipe card.</td></tr>
         <tr><td>Market strip under the columns</td><td class="n">Partner table: Price and vs Ref columns</td><td>REFUSED becomes a tag on the partner head.</td></tr>
-        <tr><td>Several partner sections stacked (market, storage, own holds)</td><td class="n">Partner table with a source switch</td><td>One table, one switch.</td></tr>
+        <tr><td>Several partner sections stacked (market, storage, own holds)</td><td class="n">Target table with one Target select</td><td>One table, one select (decision 20).</td></tr>
+        <tr><td>Detail destination switch (Sell / Store / To Mule-3)</td><td class="n">(removed)</td><td>The Target select picks the other side; the verb follows from it.</td></tr>
+        <tr><td>Partner balance in the table foot</td><td class="n">Move section head, beside the verb</td><td>One balance, next to the amount it moves.</td></tr>
+        <tr><td>Craft: one job per ship, inputs from the hold</td><td class="n">Craft: queue of 8, inputs from every stock at the dock</td><td>Make queues craftable prerequisites first (decisions 22 to 24).</td></tr>
         <tr class="group"><td colspan="3">Management</td></tr>
         <tr><td>Management tab</td><td class="n">Ships, Stations and Production tabs</td><td>Management dies.</td></tr>
         <tr><td>Station Ships table (Job, State, Cargo, Fee, Repeat)</td><td class="n">Ships page, filter Station = HOME</td><td>Stations shows a short ship list with Show in Ships.</td></tr>
@@ -495,7 +518,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
               <div class="g-it out"><span class="ic c-part"></span><span class="nm">Alloy plate</span><span class="ct">make <b>1</b></span></div></div>
           </div>
         </div>
-        <div class="g-amt"><span class="g-fld">1</span><span class="of short">/ 0</span><span class="g-meter" data-lit="0"></span><span class="g-btn sm dis">Max</span><span class="g-btn dis">Make</span></div></div>
+        <div class="g-amt"><span class="g-fld">0</span><span class="of short">/ 0</span><span class="g-meter" data-lit="0"></span><span class="g-btn sm dis">Max</span><span class="g-btn dis">Make</span></div></div>
       </div>
 
       <div class="kc"><div class="cap">Recipe card, running <span>same card; a Production slot puts the recipe select and Stop in the row above it</span></div>
@@ -542,14 +565,13 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
           <table class="g-tb"><thead><tr><th>Ship</th><th>Offer</th><th class="num">Shift</th><th class="num">Price</th></tr></thead><tbody></tbody></table></div>
       </div>
 
-      <div class="kc"><div class="cap">Detail panel <span>NEW detail_panel: head, key values, sections, verbs at the bottom</span></div>
+      <div class="kc"><div class="cap">Detail panel <span>NEW detail_panel: head, key values, then sections; a section's verb ends its amount row, the balance it moves against sits in its head</span></div>
         <div class="g-panel">
           <div class="g-dh"><span class="name">Iron ore</span><span class="g-tag dim">Raw</span></div>
           <dl class="g-kv"><dt>Each</dt><dd>10 <span class="u">kg</span></dd><dt>SHOP pays</dt><dd>46 <span class="u">cr</span> <span class="dim">+15%</span></dd></dl>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Sell</span></div>
-            <div class="g-amt"><span class="g-fld">20</span><span class="of">/ 60</span><span class="g-meter" data-lit="8"></span><span class="g-btn sm">Max</span></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Sell</span><span class="n">SHOP Market</span><span class="r"><span class="lbl">SHOP</span><span style="color:var(--g-ink)">31,400 <span class="u">cr</span></span></span></div>
+            <div class="g-amt"><span class="g-fld">20</span><span class="of">/ 60</span><span class="g-meter" data-lit="8"></span><span class="g-btn sm">Max</span><span class="g-btn pri">Sell</span></div>
             <dl class="g-kv"><dt>You get</dt><dd>920 <span class="u">cr</span></dd></dl></div>
-          <div class="g-btns"><span class="g-btn">Store</span><span class="g-btn pri">Sell 920 cr</span></div>
         </div>
       </div>
 
@@ -702,6 +724,35 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
     </div></div><figcaption><span class="cap"><b>Catalogue.</b> A view of the Ship page, not an overlay. A kit table of the parts this dock can fit, with sort and type filter; parts it does not sell are not listed. Source says where the parts come from: In hold (green, yours), Buy (amber, bought from the station on Place), Out of stock (red, Place disabled); one 3D preview in the detail panel instead of a gallery of renders. The build cost is the recipe card, counted from your hold and the station's stock.</span><button type="button" data-native>1:1</button></figcaption></figure>
 
     <!-- INVENTORY -->
+    <h3 id="invcode">Inventory and Craft: code today</h3>
+    <p class="note">Read 2026-11-27 from the uncommitted slice 4 build in the tree (it compiles; <code>inventory/{verbs,items,act,mod}.rs</code> replace the deleted <code>app.rs</code> and <code>market.rs</code>; <code>examples/playable/inventory_sandbox.rs</code>). The build lane continues from it. <span class="tag ok">Keep</span> stays as built, <span class="tag mid">Change</span> is this revision, <span class="tag nav">New</span> does not exist yet.</p>
+    <div class="scroll"><table class="wide">
+      <colgroup><col style="width:44%"><col style="width:24%"><col></colgroup>
+      <thead><tr><th>Claim</th><th>Evidence</th><th>Revision</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="3">Inventory</td></tr>
+        <tr><td>The verb rule is by ownership: a trader Sells and Buys; an owned station, an own ship and a lootable wreck Give and Take; an unowned station's Storage Stores and Withdraws; an owned station away reads only.</td><td class="ev">inventory/verbs.rs:76-113, :118-132</td><td><span class="tag ok">Keep</span> the rule. <span class="tag mid">Change</span> Store / Withdraw read Give / Take (decision 21; <code>verbs.rs:129-130</code>).</td></tr>
+        <tr><td>The other side's places, in order: the docked partner's hold (Market while it trades, else Hold), its Storage, each own ship docked at the same station, each owned station away.</td><td class="ev">verbs.rs:44-65; act.rs:149-170; items.rs:569-589</td><td><span class="tag ok">Keep</span> as the Target select's list, in this order.</td></tr>
+        <tr><td>Two controls pick the other side: the partner head's source switch, and the detail's destination switch (Sell / Store / To Mule-3), which also sets the source.</td><td class="ev">items.rs:1228-1270 (head); items.rs:1490-1515 (detail)</td><td><span class="tag mid">Change</span> one Target select in the target head (kit <code>select</code>). The detail switch dies.</td></tr>
+        <tr><td>The verb sits in the detail foot (<code>detail_verbs</code>), at the panel bottom, under the amount row and its figures.</td><td class="ev">items.rs:1469-1486</td><td><span class="tag mid">Change</span> the verb ends the amount row, as Make and Repair do. Use stays in the foot.</td></tr>
+        <tr><td>The partner balance shows twice: the table foot ("SHOP credits") and "SHOP has" under the amount.</td><td class="ev">items.rs:852-876, :1536-1551</td><td><span class="tag mid">Change</span> once, in the move section head, beside the verb. At a wreck, Take credits and Take all move to the target head.</td></tr>
+        <tr><td>Storage is one store per station, shared, with the player the only depositor: it holds only the player's items.</td><td class="ev">nova_gameplay/src/inventory.rs:545-561</td><td>Reason for decision 21.</td></tr>
+        <tr><td>An owned station never trades; its stock moves for no credits.</td><td class="ev">inventory.rs:988-996; verbs.rs:23-26</td><td><span class="tag ok">Keep</span>.</td></tr>
+        <tr class="group"><td colspan="3">Craft</td></tr>
+        <tr><td>A ship runs one craft job: N batches of one recipe. A second Make is refused while it runs. No queue.</td><td class="ev">nova_ship/src/sections/craft_job.rs:1-8, :62-71; nova_gameplay/src/crafting.rs:391</td><td><span class="tag nav">New</span> a queue of up to 8 entries (decision 24).</td></tr>
+        <tr><td>Inputs come from the ship hold only, less what repairs hold back. Each batch end takes its inputs; nothing is held, so nothing is refunded.</td><td class="ev">crafting.rs:452-481, :540-575; craft_job.rs:9-28; craft.rs:557-575</td><td><span class="tag nav">New</span> every stock at the dock, taken at Make (decisions 22, 23).</td></tr>
+        <tr><td>Can make counts the hold and the balance only.</td><td class="ev">crafting.rs:486-503; craft.rs:432-437</td><td><span class="tag mid">Change</span> counts own stocks, sub-crafts and buys.</td></tr>
+        <tr><td>The 1 / 1 full slider: a Can make of 0 is lifted to 1 in four places, so the amount row reads 1 / 1.</td><td class="ev">craft.rs:223, :1086, :1253, :1296</td><td><span class="tag mid">Change</span> 0 reads 0 / 0, empty meter, Max and Make disabled.</td></tr>
+        <tr><td>The station capability is the Craft service: a generated station offers it from advancement 0.25; each station recipe also has its own floor (Rail slug 0.5). There is no separate refine service; "refine" recipes are the station recipes (Alloy plate, Rail slug, Torpedo).</td><td class="ev">nova_world_base/src/station_layout.rs:221, :801; nova_gameplay/src/markers.rs:195-198, :263-269; crafting.rs:115-122; craft_job.rs:125-148</td><td>The rule for showing a recipe.</td></tr>
+        <tr><td>Station recipes show undocked and at a station without Craft, with Can make 0. Only a recipe above the floor of a Craft station is hidden. A Where filter (All / Ship / Station) and a Where column list them.</td><td class="ev">craft.rs:383-387, :412-430, :123-150</td><td><span class="tag mid">Change</span> (owner 2026-11-27): a recipe the place cannot run is hidden. Where filter and Where column die.</td></tr>
+        <tr><td>The job runs on the game clock; the open interface holds it.</td><td class="ev">craft_job.rs:4-7; craft.rs:27-30</td><td><span class="tag ok">Keep</span>.</td></tr>
+        <tr><td>Undocking stops a station job.</td><td class="ev">craft_job.rs:344-379</td><td><span class="tag mid">Change</span> station steps wait for the next Craft station (decision 24).</td></tr>
+        <tr><td>Nine base recipes, six ship and three station. Craftable inputs: Repair kit (Hull plate, Section panel), Docking collar (Alloy plate, station), Torpedo (Alloy plate, station; Actuator pack). Depth is two at most, and each output has one recipe.</td><td class="ev">nova_authoring/src/base_content/recipes.rs:52-133</td><td>A base chain is two levels; mods can go deeper (decision 25).</td></tr>
+        <tr><td>A station price: a generated trader quotes from its market and live stock, any other trader at reference, by the lot; a trade moves whole at one lot price.</td><td class="ev">inventory/act.rs:229-245; inventory.rs:998-1009, :1029</td><td>A craft buy uses the same quote and <code>plan_item_trade</code>.</td></tr>
+        <tr><td>The save keeps <code>craft: Option&lt;ShipCraftJob&gt;</code> in the spaceship record; the HUD flight status reads the job.</td><td class="ev">nova_scenario/src/objects/spaceship.rs:692, :1125; nova_hud/src/flight_status.rs:771</td><td>Save format break in slice 4c.</td></tr>
+      </tbody>
+    </table></div>
+
     <h3>Inventory: Items view</h3>
     <figure class="mfig"><div class="shot fit"><div class="scr">
       <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab on">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
@@ -728,7 +779,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
                   <tr><td><span class="g-ic c-part"></span>Turret barrel</td><td class="num">1</td><td class="num">60 <span class="u">kg</span></td><td class="num">420 <span class="u">cr</span></td></tr>
                   <tr><td><span class="g-ic c-raw"></span>Water ice</td><td class="num">30</td><td class="num">300 <span class="u">kg</span></td><td class="num">390 <span class="u">cr</span></td></tr>
                 </tbody></table></div>
-            <div class="g-sec"><div class="g-sh"><span class="t">SHOP</span><span class="n">14 items</span><span class="r"><span class="g-seg"><span class="on">Market</span><span>Storage</span><span>Mule-3</span><span>HOME</span></span></span></div>
+            <div class="g-sec"><div class="g-sh"><span class="t">Target</span><span class="g-sel sm" style="min-width:150px">SHOP Market</span><span class="n">14 items</span></div>
               <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:84px"><col style="width:72px"></colgroup>
                 <thead><tr><th>Item</th><th class="num">Stock</th><th class="num s">Price</th><th class="num">vs Ref</th></tr></thead>
                 <tbody>
@@ -744,22 +795,60 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
                   <tr><td><span class="g-ic c-amm"></span>Rail slug</td><td class="num">600</td><td class="num">32 <span class="u">cr</span></td><td class="num dim">0%</td></tr>
                   <tr><td><span class="g-ic c-food"></span>Rations</td><td class="num">80</td><td class="num">17 <span class="u">cr</span></td><td class="num">+13%</td></tr>
                   <tr><td><span class="g-ic c-raw"></span>Water ice</td><td class="num">300</td><td class="num">14 <span class="u">cr</span></td><td class="num">+8%</td></tr>
-                  <tr><td><span class="g-ic c-raw"></span>Stone ore</td><td class="num">180</td><td class="num">9 <span class="u">cr</span></td><td class="num dim">-10%</td></tr>
+                  <tr><td><span class="g-ic c-raw"></span>Stone ore</td><td class="num">0</td><td class="num">9 <span class="u">cr</span></td><td class="num dim">-10%</td></tr>
                   <tr><td><span class="g-ic c-amm"></span>PDC round</td><td class="num">2,000</td><td class="num">2 <span class="u">cr</span></td><td class="num dim">0%</td></tr>
-                </tbody></table>
-              <div class="g-sh"><span class="dim" style="font-size:11px">SHOP credits</span><span style="color:var(--g-ink)">31,400 <span class="u">cr</span></span></div></div>
+                </tbody></table></div>
           </div>
         </div>
         <div class="g-panel">
           <div class="g-dh"><span class="name">Iron ore</span><span class="g-tag dim">Raw</span><span class="sub">Your ship</span></div>
           <dl class="g-kv"><dt>Have</dt><dd>60</dd><dt>Each</dt><dd>10 <span class="u">kg</span></dd><dt>Ref price</dt><dd>40 <span class="u">cr</span></dd><dt>SHOP pays</dt><dd>46 <span class="u">cr</span></dd></dl>
-          <div class="g-sec rule"><div class="g-sh"><span class="g-seg"><span class="on">Sell</span><span>Store</span><span>To Mule-3</span></span></div>
-            <div class="g-amt"><span class="g-fld focus">20</span><span class="of">/ 60</span><span class="g-meter" data-lit="8"></span><span class="g-btn sm">Max</span></div>
-            <dl class="g-kv"><dt>Weight</dt><dd>200 <span class="u">kg</span></dd><dt>You get</dt><dd>920 <span class="u">cr</span></dd><dt>SHOP has</dt><dd>31,400 <span class="u">cr</span></dd></dl></div>
-          <div class="g-btns" style="margin-top:auto"><span class="g-btn">Use</span><span class="g-btn pri">Sell</span></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Sell</span><span class="n">SHOP Market</span><span class="r"><span class="lbl">SHOP</span><span style="color:var(--g-ink)">31,400 <span class="u">cr</span></span></span></div>
+            <div class="g-amt"><span class="g-fld focus">20</span><span class="of">/ 60</span><span class="g-meter" data-lit="8"></span><span class="g-btn sm">Max</span><span class="g-btn pri">Sell</span></div>
+            <dl class="g-kv"><dt>You get</dt><dd>920 <span class="u">cr</span></dd><dt>Weight</dt><dd>200 <span class="u">kg</span></dd></dl></div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Inventory.</b> Items and Craft are two views behind one switch. Your ship and the partner are two tables of the same shape. Storage, your own ship holds and your stations are sources of the partner table. A station you are not docked at reads only: its table shows, and Sell, Store and Transfer are hidden. Market figures are columns, not a strip.</span><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Inventory, option A (recommended, decision 20).</b> One <b>Target</b> select in the right table's head picks the other side: the docked station's Market, its Storage, an own ship docked at the same station, or an owned station away (read only). Both tables keep one shape; market figures are columns. The detail panel has no destination switch: its move section names the verb the Target gives (Sell / Buy with a market you do not own, Give / Take with anything you own) and the Target; the verb ends the amount row, and the balance it moves against sits in the same head. A double click moves the stack to or from the Target. Undocked, the select lists owned stations only, and a row of your ship with a live intake shows a Jettison section.</span><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px">
+      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">A: Target select, open <span>kit select; places in verbs.rs order, grouped</span></div>
+        <div class="g-sh"><span class="t">Target</span><span class="g-sel sm open" style="min-width:150px">SHOP Market</span><span class="n">14 items</span></div>
+        <div class="g-menu" style="width:290px">
+          <span class="grp">SHOP</span>
+          <span class="op on">SHOP Market<span class="r"><span>Sell / Buy</span></span></span>
+          <span class="op">SHOP Storage<span class="r"><span class="g-tag nav">Yours</span><span>Give / Take</span></span></span>
+          <span class="grp">Docked at SHOP</span>
+          <span class="op">Mule-3<span class="r"><span class="g-tag nav">Owned</span><span>Give / Take</span></span></span>
+          <span class="grp">Away</span>
+          <span class="op ro">HOME<span class="r"><span class="g-tag nav">Owned</span><span>Read only</span></span></span>
+          <span class="op ro">OUTPOST<span class="r"><span class="g-tag nav">Owned</span><span>Read only</span></span></span>
+        </div>
+        <p class="dim" style="font-size:11px;margin:0">Docked at HOME (owned), the first group is HOME with Give / Take and no Market. At a wreck it is the wreck's Hold with Give / Take.</p>
+      </div></div>
+      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">A: the move section by Target <span>same section, verb and balance follow the Target</span></div>
+        <div class="g-sec"><div class="g-sh"><span class="t">Give</span><span class="n">Mule-3</span><span class="r"><span class="lbl">Room</span><span style="color:var(--g-ink)">280 <span class="u">kg</span></span></span></div>
+          <div class="g-amt"><span class="g-fld">20</span><span class="of">/ 60</span><span class="g-meter" data-lit="8"></span><span class="g-btn sm">Max</span><span class="g-btn pri">Give</span></div>
+          <dl class="g-kv"><dt>Weight</dt><dd>200 <span class="u">kg</span></dd></dl></div>
+        <div class="g-sec rule"><div class="g-sh"><span class="t">Buy</span><span class="n">SHOP Market</span><span class="r"><span class="lbl">You</span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span></span></div>
+          <div class="g-amt"><span class="g-fld">20</span><span class="of">/ 140</span><span class="g-meter" data-lit="3"></span><span class="g-btn sm">Max</span><span class="g-btn dis">Buy</span></div>
+          <dl class="g-kv"><dt>You pay</dt><dd>1,040 <span class="u">cr</span></dd><dt>Weight</dt><dd class="short">200 <span class="u">kg</span></dd></dl></div>
+        <p class="dim" style="font-size:11px;margin:0">Top: a row of your ship, Target Mule-3. Bottom: a row of the Target table, Target SHOP Market; Weight past the hold room turns red and Buy disables. Target HOME away: no move section.</p>
+      </div></div>
+      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">B: Storage as a third view <span>sketch, not recommended</span></div>
+        <div class="g-sh"><span class="g-seg"><span>Items</span><span>Craft</span><span class="on">Storage</span></span></div>
+        <div class="g-sec"><div class="g-sh"><span class="t">Holder</span><span class="g-seg"><span class="on">SHOP Storage</span><span>Mule-3</span><span>HOME</span></span></div>
+          <table class="g-tb"><thead><tr><th>Item</th><th class="num">Have</th><th class="num">Weight</th></tr></thead><tbody>
+            <tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">40</td><td class="num">400 <span class="u">kg</span></td></tr>
+            <tr><td><span class="g-ic c-raw"></span>Carbon ore</td><td class="num">6</td><td class="num">60 <span class="u">kg</span></td></tr></tbody></table></div>
+        <p class="dim" style="font-size:11px;margin:0">Items keeps Market only (Sell / Buy); Storage holds everything you own (Give / Take). It still needs a holder switch inside the view, so the second control comes back one level down. Docked at an owned station, Items has no market and its right table is empty.</p>
+      </div></div>
+      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">C: Target in the detail only <span>sketch, not recommended</span></div>
+        <div class="g-sec"><div class="g-sh"><span class="t">Move</span></div>
+          <div class="g-amt"><span class="g-sel" style="flex:1">Sell to SHOP</span></div>
+          <div class="g-amt"><span class="g-fld">20</span><span class="of">/ 60</span><span class="g-meter" data-lit="8"></span><span class="g-btn sm">Max</span><span class="g-btn pri">Sell</span></div></div>
+        <p class="dim" style="font-size:11px;margin:0">The right table always shows the docked station; a select in the detail picks where a row of your ship goes. One control, but you cannot see what Mule-3 or Storage holds, so you cannot Take from them.</p>
+      </div></div>
+    </div>
 
     <!-- CRAFT -->
     <h3>Inventory: Craft view</h3>
@@ -767,48 +856,98 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab on">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag">SHOP</span><span class="g-gap"></span><span style="color:var(--g-ink)">49,990,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
       <div class="g-two">
         <div class="g-panel">
-          <div class="g-sh"><span class="g-seg"><span>Items</span><span class="on">Craft</span></span><span class="g-gap"></span><span class="g-seg"><span class="on">All</span><span>Repair</span><span>Parts</span><span>Ammo</span></span><span class="r"><span class="lbl">Where</span><span class="g-seg"><span class="on">All</span><span>Ship</span><span>Station</span></span></span></div>
+          <div class="g-sh"><span class="g-seg"><span>Items</span><span class="on">Craft</span></span><span class="g-gap"></span><span class="g-seg"><span class="on">All</span><span>Repair</span><span>Parts</span><span>Ammo</span></span></div>
           <div class="g-sec"><div class="g-sh"><span class="t">Recipes</span><span class="n">9</span></div>
-            <table class="g-tb"><colgroup><col style="width:22%"><col style="width:34%"><col><col><col><col></colgroup>
-              <thead><tr><th class="s up">Makes</th><th>Needs</th><th class="num">Time</th><th>Where</th><th class="num">Fee</th><th class="num">Can make</th></tr></thead>
+            <table class="g-tb"><colgroup><col style="width:22%"><col style="width:40%"><col><col><col></colgroup>
+              <thead><tr><th class="s up">Makes</th><th>Needs</th><th class="num">Time</th><th class="num">Cost</th><th class="num">Can make</th></tr></thead>
               <tbody>
-                <tr><td><span class="g-ic c-part"></span>Actuator pack</td><td>4 Iron ore</td><td class="num">10 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num">15</td></tr>
-                <tr class="sel"><td><span class="g-ic c-part"></span>Docking collar</td><td>1 Alloy plate, 5 Iron ore</td><td class="num">20 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num">3</td></tr>
-                <tr><td><span class="g-ic c-rep"></span>Hull plate</td><td>2 Iron ore</td><td class="num">8 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num">30</td></tr>
-                <tr class="hov"><td><span class="g-ic c-amm"></span>PDC round x100</td><td>1 Iron ore, 1 Stone ore</td><td class="num">8 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num short">0</td></tr>
-                <tr><td><span class="g-ic c-rep"></span>Repair kit</td><td>2 Hull plate, 1 Section panel</td><td class="num">12 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num short">0</td></tr>
-                <tr><td><span class="g-ic c-part"></span>Section panel</td><td>2 Carbon ore</td><td class="num">6 <span class="u">s</span></td><td>Ship</td><td class="num dim">-</td><td class="num">10</td></tr>
-                <tr><td><span class="g-ic c-part"></span>Alloy plate</td><td>2 Iron ore, 1 Carbon ore</td><td class="num">10 <span class="u">s</span></td><td>Station</td><td class="num">30 <span class="u">cr</span></td><td class="num">20</td></tr>
-                <tr><td><span class="g-ic c-amm"></span>Rail slug</td><td>2 Iron ore</td><td class="num">10 <span class="u">s</span></td><td>Station</td><td class="num">10 <span class="u">cr</span></td><td class="num">30</td></tr>
-                <tr><td><span class="g-ic c-amm"></span>Torpedo</td><td>2 Alloy plate, 1 Actuator pack, 9 Carbon ore</td><td class="num">30 <span class="u">s</span></td><td>Station</td><td class="num">40 <span class="u">cr</span></td><td class="num short">0</td></tr>
+                <tr><td><span class="g-ic c-part"></span>Actuator pack</td><td>4 Iron ore</td><td class="num">10 <span class="u">s</span></td><td class="num dim">-</td><td class="num">60</td></tr>
+                <tr><td><span class="g-ic c-part"></span>Alloy plate</td><td>2 Iron ore, 1 Carbon ore</td><td class="num">10 <span class="u">s</span></td><td class="num">30 <span class="u">cr</span></td><td class="num">44</td></tr>
+                <tr><td><span class="g-ic c-part"></span>Docking collar</td><td>1 Alloy plate, 5 Iron ore</td><td class="num">20 <span class="u">s</span></td><td class="num dim">-</td><td class="num">34</td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Hull plate</td><td>2 Iron ore</td><td class="num">8 <span class="u">s</span></td><td class="num dim">-</td><td class="num">120</td></tr>
+                <tr class="hov"><td><span class="g-ic c-amm"></span>PDC round x100</td><td>1 Iron ore, 1 Stone ore</td><td class="num">8 <span class="u">s</span></td><td class="num dim">-</td><td class="num short">0</td></tr>
+                <tr><td><span class="g-ic c-amm"></span>Rail slug</td><td>2 Iron ore</td><td class="num">10 <span class="u">s</span></td><td class="num">10 <span class="u">cr</span></td><td class="num">120</td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Repair kit</td><td>2 Hull plate, 1 Section panel</td><td class="num">12 <span class="u">s</span></td><td class="num dim">-</td><td class="num">40</td></tr>
+                <tr><td><span class="g-ic c-part"></span>Section panel</td><td>2 Carbon ore</td><td class="num">6 <span class="u">s</span></td><td class="num dim">-</td><td class="num">22</td></tr>
+                <tr class="sel"><td><span class="g-ic c-amm"></span>Torpedo</td><td>2 Alloy plate, 1 Actuator pack, 9 Carbon ore</td><td class="num">30 <span class="u">s</span></td><td class="num">40 <span class="u">cr</span></td><td class="num">4</td></tr>
               </tbody></table></div>
         </div>
         <div class="g-stack">
         <div class="g-panel" style="flex:none">
-          <div class="g-sec"><div class="g-sh"><span class="t">In progress</span><span class="n">3</span><span class="r"><span class="lbl">Done in</span><span style="color:var(--g-ink)">1 min 44 s</span></span></div>
-            <table class="g-tb"><colgroup><col style="width:22px"><col><col style="width:58px"><col style="width:80px"><col style="width:40px"></colgroup><tbody>
-              <tr><td class="dim">1</td><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">2 <span class="u">/ 5</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:45%"></i></span></div></td><td class="num">20 s</td></tr>
-              <tr><td class="dim">2</td><td><span class="g-ic c-part"></span>Section panel</td><td class="num">0 <span class="u">/ 4</span></td><td><span class="g-st wait">Waiting</span></td><td class="num">24 s</td></tr>
-              <tr><td class="dim">3</td><td><span class="g-ic c-amm"></span>Rail slug</td><td class="num">0 <span class="u">/ 6</span></td><td><span class="g-st wait">Waiting</span></td><td class="num">60 s</td></tr></tbody></table></div>
+          <div class="g-sec"><div class="g-sh"><span class="t">In progress</span><span class="n">2 / 8</span><span class="r"><span class="lbl">Done in</span><span style="color:var(--g-ink)">2 min 16 s</span></span></div>
+            <table class="g-tb"><colgroup><col><col style="width:52px"><col style="width:84px"><col style="width:64px"></colgroup><tbody>
+              <tr><td><span class="g-ic c-amm"></span>Rail slug</td><td class="num">2 <span class="u">/ 6</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:40%"></i></span></div></td><td class="act"><span class="g-btn sm">Cancel</span></td></tr>
+              <tr class="sub"><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">0 <span class="u">/ 4</span></td><td><span class="g-st wait">Waiting</span></td><td class="act"></td></tr>
+              <tr class="sub"><td><span class="g-ic c-part"></span>Section panel</td><td class="num">0 <span class="u">/ 2</span></td><td><span class="g-st wait">Waiting</span></td><td class="act"></td></tr>
+              <tr><td><span class="g-ic c-rep"></span>Repair kit</td><td class="num">0 <span class="u">/ 4</span></td><td><span class="g-st wait">Waiting</span></td><td class="act"><span class="g-btn sm">Cancel</span></td></tr></tbody></table></div>
         </div>
         <div class="g-panel" style="flex:1">
-          <div class="g-sec"><div class="g-sh"><span class="t">Craft</span><span class="n">Docking collar</span><span class="r"><span class="g-tag dim">Ship</span></span></div>
+          <div class="g-sec"><div class="g-sh"><span class="t">Craft</span><span class="n">Torpedo</span><span class="r"><span class="g-tag dim">Station</span><span class="dim">40 cr each</span></span></div>
           <div class="g-rc">
             <div class="g-rf">
               <div class="side"><span class="lbl">Needs x3</span>
-                <div class="g-it"><span class="ic c-part"></span><span class="nm">Alloy plate</span><span class="ct">need <b>3</b> have <b class="h">3</b></span></div>
-                <div class="g-it"><span class="ic c-raw"></span><span class="nm">Iron ore</span><span class="ct">need <b>15</b> have <b class="h">60</b></span></div></div>
-              <div class="g-arr"><span>60 s</span><span class="ln"></span><span class="sub">20 s each</span></div>
+                <div class="g-it"><span class="ic c-part"></span><span class="nm">Alloy plate</span><span class="ct">need <b>6</b> have <b class="h">3</b></span></div>
+                <div class="g-it"><span class="ic c-part"></span><span class="nm">Actuator pack</span><span class="ct">need <b>3</b> have <b class="h">2</b></span></div>
+                <div class="g-it"><span class="ic c-raw"></span><span class="nm">Carbon ore</span><span class="ct">need <b>27</b> have <b class="h">22</b></span></div></div>
+              <div class="g-arr"><span>90 s</span><span class="ln"></span><span class="sub">30 s each</span></div>
               <div class="side"><span class="lbl">Makes x3</span>
-                <div class="g-it out"><span class="ic c-part"></span><span class="nm">Docking collar</span><span class="ct">make <b>3</b></span></div></div>
+                <div class="g-it out"><span class="ic c-amm"></span><span class="nm">Torpedo</span><span class="ct">make <b>3</b></span></div></div>
             </div>
-          </div>
-          <div class="g-amt"><span class="g-fld focus">3</span><span class="of">/ 3</span><span class="g-meter" data-lit="24"></span><span class="g-btn sm">Max</span><span class="g-btn pri">Make</span></div></div>
-          <dl class="g-kv"><dt>Weight after</dt><dd>1.08 <span class="u">/ 1.6 t</span></dd><dt>Queue place</dt><dd>4 <span class="u">starts in 1 min 44 s</span></dd></dl>
+          </div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Takes</span><span class="n">2 crafts first</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:44px"><col style="width:62px"><col style="width:46px"><col style="width:40px"></colgroup>
+              <thead><tr><th>Item</th><th class="num">Ship</th><th class="num">Storage</th><th class="num">Make</th><th class="num">Buy</th></tr></thead>
+              <tbody>
+                <tr><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">3</td><td class="num dim">-</td><td class="num">3</td><td class="num dim">-</td></tr>
+                <tr><td><span class="g-ic c-part"></span>Actuator pack</td><td class="num">2</td><td class="num dim">-</td><td class="num">1</td><td class="num dim">-</td></tr>
+                <tr><td><span class="g-ic c-raw"></span>Carbon ore</td><td class="num">16</td><td class="num">6</td><td class="num dim">-</td><td class="num">8</td></tr>
+                <tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">10</td><td class="num dim">-</td><td class="num dim">-</td><td class="num dim">-</td></tr>
+              </tbody></table></div>
+          <div class="g-sec rule">
+            <dl class="g-kv"><dt>Time</dt><dd>2 min 10 <span class="u">s</span></dd><dt>Weight after</dt><dd>1.25 <span class="u">/ 1.6 t</span></dd><dt>Cost</dt><dd>498 <span class="u">cr, fees 210, buy 288</span></dd><dt>You have</dt><dd>49,990,000 <span class="u">cr</span></dd></dl>
+            <div class="g-amt"><span class="g-fld focus">3</span><span class="of">/ 4</span><span class="g-meter" data-lit="18"></span><span class="g-btn sm">Max</span><span class="g-btn pri">Make</span></div></div>
         </div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Craft.</b> Recipes as a table: what it makes, what it needs, how long, where, how many you can make now. The side column splits like the Ship page: In progress on top is the craft queue in start order (the running job with its bar, then Waiting jobs, and the time until the queue is done); the picked recipe card is below, and Make adds it to the end of the queue. No Cancel in this pass. Stations Production shows the same card.</span><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Craft.</b> The list shows only what can be made here: the ship's recipes, plus the docked station's recipes when that station offers Craft and reaches each recipe's floor (owner 2026-11-27). A recipe short of inputs stays, with Can make 0 in red; a recipe the place cannot run is not listed, so the Where filter and Where column are gone. Cost is the fee of one, plus what one would buy. In progress is the queue, up to 8 entries in run order; a chain's sub-crafts sit indented over the step that needs them, and Cancel sits on the top step only. Under the card, Takes lists every item the whole chain uses and where each count comes from: Ship, Storage (and own ships or an owned station docked here, as more columns when present), made first, or bought from the docked market. Cost beside Make is the fees plus the buys. Make takes it all at once, pays, and adds the chain to the end of the queue. Production takes station stock only and never uses this queue.</span><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px">
+      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">Craft panel: cannot make <span>missing input, not missing capability: 0, disabled, no prose</span></div>
+        <div class="g-panel" style="overflow:visible">
+          <div class="g-sec"><div class="g-sh"><span class="t">Craft</span><span class="n">PDC round x100</span><span class="r"><span class="g-tag dim">Ship</span></span></div>
+          <div class="g-rc">
+            <div class="g-rf">
+              <div class="side"><span class="lbl">Needs</span>
+                <div class="g-it"><span class="ic c-raw"></span><span class="nm">Iron ore</span><span class="ct">need <b>1</b> have <b class="h">100</b></span></div>
+                <div class="g-it short"><span class="ic c-raw"></span><span class="nm">Stone ore</span><span class="ct">need <b>1</b> have <b class="h">0</b></span></div></div>
+              <div class="g-arr"><span>8 s</span><span class="ln"></span></div>
+              <div class="side"><span class="lbl">Makes</span>
+                <div class="g-it out"><span class="ic c-amm"></span><span class="nm">PDC round</span><span class="ct">make <b>100</b></span></div></div>
+            </div>
+          </div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Takes</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:44px"><col style="width:62px"><col style="width:46px"><col style="width:40px"></colgroup>
+              <thead><tr><th>Item</th><th class="num">Ship</th><th class="num">Storage</th><th class="num">Make</th><th class="num">Buy</th></tr></thead>
+              <tbody><tr><td><span class="g-ic c-raw"></span>Stone ore</td><td class="num short">0</td><td class="num short">0</td><td class="num dim">-</td><td class="num short">0</td></tr></tbody></table></div>
+          <div class="g-amt"><span class="g-fld">0</span><span class="of short">/ 0</span><span class="g-meter" data-lit="0"></span><span class="g-btn sm dis">Max</span><span class="g-btn dis">Make</span></div>
+        </div>
+        <p class="dim" style="font-size:11px;margin:0">No stone in the hold, in Storage or in SHOP's stock, and no recipe makes it: 0 / 0, an empty meter, Max and Make disabled. Today this reads 1 / 1 with a full meter.</p>
+      </div></div>
+      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">In progress after Make <span>the Torpedo chain lands at the end of the queue</span></div>
+        <div class="g-panel" style="overflow:visible">
+          <div class="g-sec"><div class="g-sh"><span class="t">In progress</span><span class="n">3 / 8</span><span class="r"><span class="lbl">Done in</span><span style="color:var(--g-ink)">4 min 26 s</span></span></div>
+            <table class="g-tb"><colgroup><col><col style="width:52px"><col style="width:84px"><col style="width:64px"></colgroup><tbody>
+              <tr><td><span class="g-ic c-amm"></span>Rail slug</td><td class="num">2 <span class="u">/ 6</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:40%"></i></span></div></td><td class="act"><span class="g-btn sm">Cancel</span></td></tr>
+              <tr class="sub"><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">0 <span class="u">/ 4</span></td><td><span class="g-st wait">Waiting</span></td><td class="act"></td></tr>
+              <tr class="sub"><td><span class="g-ic c-part"></span>Section panel</td><td class="num">0 <span class="u">/ 2</span></td><td><span class="g-st wait">Waiting</span></td><td class="act"></td></tr>
+              <tr><td><span class="g-ic c-rep"></span>Repair kit</td><td class="num">0 <span class="u">/ 4</span></td><td><span class="g-st wait">Waiting</span></td><td class="act"><span class="g-btn sm">Cancel</span></td></tr>
+              <tr class="sub"><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">0 <span class="u">/ 3</span></td><td><span class="g-st wait">Waiting</span></td><td class="act"></td></tr>
+              <tr class="sub"><td><span class="g-ic c-part"></span>Actuator pack</td><td class="num">0 <span class="u">/ 1</span></td><td><span class="g-st wait">Waiting</span></td><td class="act"></td></tr>
+              <tr class="sel"><td><span class="g-ic c-amm"></span>Torpedo</td><td class="num">0 <span class="u">/ 3</span></td><td><span class="g-st wait">Waiting</span></td><td class="act"><span class="g-btn sm">Cancel</span></td></tr></tbody></table></div>
+        </div>
+        <p class="dim" style="font-size:11px;margin:0">One entry per Make; the count (3 / 8) is entries, not rows. Sub-crafts run first, top to bottom. Their output is held for the step under them and never counts as free stock. Undocked, a station step reads <span class="g-st wait">Dock</span> and the queue runs on past it (decision 24).</p>
+      </div></div>
+    </div>
 
     <!-- JOBS -->
     <h3>Jobs</h3>
@@ -1116,7 +1255,13 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr><td class="old">MAKE</td><td class="new">Production, Change recipe</td><td>Production page</td></tr>
         <tr><td class="old">Qty, Stock (own)</td><td class="new">Have</td><td>tables (Stock stays for a partner's market)</td></tr>
         <tr><td class="old">MARKET strip, Asks, Pays, Scarcity</td><td class="new">Price, vs Ref</td><td>partner table columns</td></tr>
-        <tr><td class="old">Deal</td><td class="new">Sell / Buy / Store / Take / Give</td><td>detail verb switch</td></tr>
+        <tr><td class="old">Deal</td><td class="new">Sell / Buy / Give / Take</td><td>detail move section; the verb follows the Target</td></tr>
+        <tr><td class="old">Store, Withdraw</td><td class="new">Give, Take</td><td>Storage holds only your items (decision 21)</td></tr>
+        <tr><td class="old">Market / Hold / Storage / Mule-3 / HOME (source switch)</td><td class="new">Target (select)</td><td>target table head; one control for the other side</td></tr>
+        <tr><td class="old">SHOP credits (table foot), SHOP has</td><td class="new">SHOP (section head value)</td><td>move section head, beside the verb</td></tr>
+        <tr><td class="old">Where (Craft filter and column)</td><td class="new">(removed)</td><td>the list shows only what runs here</td></tr>
+        <tr><td class="old">Fee (Craft column)</td><td class="new">Cost</td><td>fee plus what one would buy</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Takes: Ship, Storage, Make, Buy, Cost</td><td>Craft panel, under the recipe card</td></tr>
         <tr class="group"><td colspan="3">Jobs</td></tr>
         <tr><td class="old">Your jobs</td><td class="new">Assigned</td><td>section</td></tr>
         <tr><td class="old">Hand-in, HAND IN HERE</td><td class="new">Hand in at, tag here</td><td>column, tag</td></tr>
@@ -1162,6 +1307,15 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li><span class="q">Where do Ships for sale and Hire live?</span><ul class="opts"><li><b>A Ships page, For hire filter</b>: shows only while docked, scoped to the docked station; rows have Info, Buy and Hire. Stations shows the count with Show in Ships.</li><li><b>B Stations, docked-only section</b>: today's place, as kit tables.</li></ul><span class="rec"><b>Rec</b>A. Stations keeps one verb set (Credits, Buy station); every ship, owned or offered, is on one page.</span></li>
       <li><span class="q">Detail panel width</span><ul class="opts"><li><b>A 360 px</b> on every page (<code>SIDE_PANEL_W</code> 300 -> 360).</li><li><b>B 300 px</b>: the recipe card and Trade targets wrap.</li></ul><span class="rec"><b>Rec</b>A.</span></li>
     </ol>
+    <p class="note" style="margin-top:var(--s2)"><b>Owner feedback 2026-11-27: Inventory and Craft.</b> Open; each has a recommendation.</p>
+    <ol class="decisions" style="counter-reset:d 19">
+      <li><span class="q">One way to pick the other side in Inventory</span><ul class="opts"><li><b>A Target select</b> in the right table's head: the docked station's Market, its Storage, own ships docked at the same station, owned stations away (read only). The verb follows the Target: Sell / Buy with a market you do not own, Give / Take with anything you own. The detail's destination switch dies.</li><li><b>B Storage as a third view</b>, Items | Craft | Storage: Items is your ship and the Market only; Storage is your ship and everything you own. Storage still needs a holder switch inside it, and at an owned station Items has no market.</li><li><b>C Target in the detail only</b>: the right table is always the docked station; a select in the move section picks where a row goes. You cannot see or Take from Storage or Mule-3.</li></ul><span class="rec"><b>Rec</b>A. One control, the table always shows what the verb moves to or from, and it keeps the built source list and order (<code>verbs.rs:44-65</code>). The select (not a segmented switch) holds any number of owned ships and stations.</span></li>
+      <li><span class="q">Storage verbs at a station you do not own</span><ul class="opts"><li><b>A Give / Take</b>, as for anything you own: Storage holds only your items (<code>inventory.rs:545-561</code>). Two verb pairs in the game: Sell / Buy for a market, Give / Take for the rest.</li><li><b>B keep Store / Withdraw</b> for that one place (today, <code>verbs.rs:129-130</code>).</li></ul><span class="rec"><b>Rec</b>A. The place name in the move section head (SHOP Storage) already says where it goes; a third verb pair adds nothing.</span></li>
+      <li><span class="q">Where craft inputs come from, in what order</span><ul class="opts"><li><b>A own stocks, then craft, then buy</b>: the ship hold, then Storage, then own ships docked at the same station, then a docked owned station's stock; what is still short is crafted from those if a recipe runs here; what is still short after that is bought from the docked market at its ask. No confirm: Cost and You have sit beside Make.</li><li><b>B buy before craft</b>: faster, spends credits on what your ore could make.</li><li><b>C A, with a Buy checkbox</b> in the head that takes the market out.</li></ul><span class="rec"><b>Rec</b>A. Factorio order: your own stock first, raw buys last. No checkbox keeps the view simple; a buy is always visible in the Takes table and the Cost line, and Make disables when You have is short.</span></li>
+      <li><span class="q">When inputs leave, and what Cancel returns</span><ul class="opts"><li><b>A all at Make</b>: the whole chain's inputs leave every source at once, buys are paid at the shown price, and the queue holds them (they leave the hold mass). Fees are paid per batch, as today. Cancel on a chain's top step cancels the steps not done; their held inputs and any made sub-outputs go to the ship hold, as far as it has room, then to Storage while docked. Bought items come back as items, never credits. Finished batches stay.</li><li><b>B at each batch end</b> (today, <code>crafting.rs:540</code>): nothing held, but a queued step can find its inputs gone (sold, used by a repair) and the price can move after Make.</li></ul><span class="rec"><b>Rec</b>A. What Make shows is what happens; the queue never stalls on stock you spent elsewhere. Output lands in the ship hold; Weight after turns red and Make disables when it would not fit.</span></li>
+      <li><span class="q">Queue rules: size, clock, undock</span><ul class="opts"><li><b>A 8 entries</b> (one per Make; each up to 999 batches, <code>CRAFT_BATCHES_MAX</code>). Runs on the game clock, so the open interface holds it, as today. A station step runs only docked at a station that offers Craft and reaches its floor; undocked it waits (chip Dock) and later entries that do not need it run on; it resumes at the next such station. The fee goes to the station where the batch ends.</li><li><b>B as today</b>: undocking stops every station step and cancels its chain.</li></ul><span class="rec"><b>Rec</b>A. A queue that dies on undock loses the inputs Make took; waiting keeps them held and visible.</span></li>
+      <li><span class="q">An output that more than one recipe makes (mods)</span><ul class="opts"><li><b>A lint refuses it</b>: one recipe per output item, so a prerequisite has one answer. Base content already holds this (<code>recipes.rs:52-133</code>).</li><li><b>B pick at run time</b>: the ship recipe first, then the lowest id.</li></ul><span class="rec"><b>Rec</b>A. Explicit authoring; no hidden pick. A mod that wants another way to make an item makes another item.</span></li>
+    </ol>
   </div>
 </section>
 
@@ -1174,7 +1328,9 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr><td class="n">1</td><td>Kit: <code>data_table</code>, <code>detail_panel</code>, <code>recipe_card</code>, <code>state_chip</code>; pane head without title and service tags; panel width 360; colour roles.</td><td>Per-pane row paint (<code>inventory/app.rs:375</code> row fill and stripe), hand-built tables in management and jobs.</td><td>Low. New parts only; no page uses them yet.</td><td><code>ui_gallery</code> shows every part in phosphor and hardware; frames of both themes.</td></tr>
         <tr><td class="n">2</td><td>Ships and the Stations hub replace Management. Ship page loses Fleet. Credits amount picker. Trade targets on a trader. Idle, Move, Release. Ships For hire filter.</td><td><code>InterfacePaneType::Management</code>, <code>management/detail.rs</code> Stock, Ships and Production blocks, credit steps, sale and hire cards, <code>ship/fleet.rs</code>.</td><td>Medium. Ledger commands and saves; the docked-only rules must stay as they are.</td><td><code>management_tab_sandbox</code> becomes <code>ships_stations_sandbox</code> with frames of both pages; ledger unit tests for Idle, Move, Release.</td></tr>
                 <tr><td class="n">3</td><td>Production page; bought slots (decision 16).</td><td><code>StationLedger.make</code> and <code>line_seconds</code> (save format break), the one-line production block.</td><td>Medium. Save break; settle over several slots; frozen stations.</td><td>Ledger unit tests for settle over slots and slot buy; a small <code>production_sandbox</code> with frames.</td></tr>
-<tr><td class="n">4</td><td>Inventory Items / Craft views; recipe card in Craft; owned stations as partner sources, read-only away; market columns.</td><td>Craft overlay host and its head row, Craft button, Market strip, stacked partner sections.</td><td>Medium. Double-click trade and the craft slider must keep their behaviour.</td><td><code>craft_sandbox</code> and <code>storage_quick_loop</code> frames; the existing inventory and craft tests.</td></tr>
+<tr><td class="n">4a</td><td>Inventory Target: one Target select in the target head (decision 20); move section with the verb ending the amount row and the balance in its head; Store / Withdraw read Give / Take (decision 21); market columns; owned stations away read only. No save change.</td><td>Head source switch (<code>items.rs:1228-1270</code>), detail destination switch (<code>items.rs:1490-1515</code>), the verb in <code>detail_verbs</code> (<code>items.rs:1469-1486</code>), the balance foot and "SHOP has" (<code>items.rs:852-876</code>, <code>:1536-1551</code>), Market strip.</td><td>Low to medium. Double-click moves and the slider flicker on Sell or Store (owner 2026-11-27) must be fixed, not carried.</td><td><code>inventory_sandbox</code> frames at SHOP, with Mule-3 and at HOME; <code>verbs.rs</code> tests updated to two verb pairs.</td></tr>
+        <tr><td class="n">4b</td><td>Craft list and zero state: only recipes that run here (ship recipes; station recipes only at a Craft station that reaches each floor); Can make 0 reads 0 / 0 with Max and Make disabled; Cost column. No save change.</td><td>Where filter and column (<code>craft.rs:123-150</code>), the undocked station-recipe rows (<code>craft.rs:383-387</code>), the four 1 lifts (<code>craft.rs:223</code>, <code>:1086</code>, <code>:1253</code>, <code>:1296</code>).</td><td>Low.</td><td>Unit tests: a recipe short of inputs reads 0 / 0 and gates Make and Max; a station recipe is not listed undocked or below its floor. <code>inventory_sandbox</code> craft frames docked and undocked.</td></tr>
+        <tr><td class="n">4c</td><td>Craft sources, queue and chains (decisions 22 to 25): a chain planner (own stocks, sub-crafts, buys); Make takes and holds the inputs and pays the buys; a queue of 8 entries replaces the one job; Takes table; Cancel returns held items; lint refuses two recipes of one output.</td><td><code>ShipCraftJob</code> and its one-job rule (<code>CraftRefusalType::Running</code>), <code>stop_station_craft_on_undock</code>, the hold-only input count.</td><td>Medium to high. <b>Save format break</b>: the spaceship record's <code>craft</code> field (<code>spaceship.rs:692</code>) becomes the queue with held items, marked <b>(breaking)</b>. The HUD flight status reads the job (<code>flight_status.rs:771</code>). Repairs and the queue share the hold.</td><td>Unit tests: planner order and depth, buy cost from the quote, short at a leaf; sub-steps run before their parent; a station step waits undocked; Cancel returns held items; freeze and thaw keep the queue. A craft walk in <code>inventory_sandbox</code> with frames.</td></tr>
         <tr><td class="n">5</td><td>Ship Sections / Catalogue views; Repair as a recipe card.</td><td>Gallery tile render and its camera (<code>GALLERY_LAYER</code>), catalogue head row.</td><td>Medium. Place and Swap hand-off to the ghost; the view switch at a refit dock.</td><td><code>shipyard_sandbox</code> frames at a refit dock.</td></tr>
         <tr><td class="n">6</td><td>Map Local / Sectors; flat sector fills; short detail panel with Open in links; Stations Known switch with Prices seen.</td><td><code>ChartTileTextures</code> and the tile assets, Discovery log block, STANCES block.</td><td>Low to medium. Go to and Pay fine paths stay.</td><td>A small <code>map_sectors_sandbox</code> with a seeded chart; frames with and without a pick.</td></tr>
         <tr><td class="n">7</td><td>Jobs restyle: three tables of one shape; detail panel.</td><td>Hand-built job rows and their inline confirm layout.</td><td>Low.</td><td><code>job_board_sandbox</code> frames.</td></tr>

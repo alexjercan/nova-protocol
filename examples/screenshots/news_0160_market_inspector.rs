@@ -15,11 +15,13 @@
 //!
 //! The walk opens the Inventory tab and clicks the hold's Iron ore row
 //! through the real pointer path. Before the shot it asserts what the frame
-//! must read: the station's market is planet-heavy; the row's Price is the
-//! bid `price` computes, over the reference, so its Deal badge favours the
-//! player; the inspector reads Reference, Pays, Asks, Scarcity, Cluster,
-//! Civilization and Total from the same quote; and the MARKET strip names
-//! what the station Buys and Sells.
+//! must read: the station's market is planet-heavy, and the bid `price`
+//! computes is over the reference; the item detail reads the Ref price and
+//! the station's pay from the same quote, and offers Sell.
+//!
+//! The old inspector's Deal badge, Scarcity, Cluster, Civilization and
+//! Total lines and its MARKET strip are gone from the Items view, so the
+//! still no longer shows or checks them.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
 //! - `NOVA_AUTOPILOT=1` alone: the smoke path - the whole walk with its
@@ -42,7 +44,7 @@ use bevy::prelude::*;
 use clap::Parser;
 use nova_protocol::{
     nova_debug::harness::{AutopilotPlugin, Predicate},
-    nova_interface::{inventory::prelude::INVENTORY_MARKET_STRIP, pane::InterfacePaneType},
+    nova_interface::pane::InterfacePaneType,
     prelude::*,
 };
 use open_world_stage::{
@@ -299,63 +301,18 @@ fn the_station(world: &mut World) -> (Entity, TraderMarket) {
 struct Expected {
     quote: PriceQuote,
     reference: ItemPrice,
-    market: TraderMarket,
+    station: String,
 }
 
 impl Expected {
-    /// The texts the row, the inspector and the strip draw for this quote,
-    /// in the pane's own formats.
+    /// The texts the item detail draws for this quote, in the pane's own
+    /// formats: the Ref price and what the station pays.
     fn texts(&self) -> Vec<String> {
-        let factor = |factor: PriceFactor| {
-            if factor.ask == factor.bid {
-                format!("x{:.2}", factor.ask)
-            } else {
-                format!("x{:.2} / x{:.2}", factor.ask, factor.bid)
-            }
-        };
-        let priced = |price_cr: u32, reference_cr: u32| {
-            format!(
-                "{} ({:+}%)",
-                cr_text(price_cr),
-                delta_percent(price_cr, reference_cr)
-            )
-        };
-        let total = if self.quote.clamped {
-            format!("{} clamped", factor(self.quote.total))
-        } else {
-            factor(self.quote.total)
-        };
         vec![
-            // The row's Deal badge, bracketed as the terminal look draws it.
-            format!(
-                "[{:+}%]",
-                delta_percent(self.quote.price.bid_cr, self.reference.bid_cr)
-            ),
-            // Reference, Pays and Asks.
-            format!(
-                "{} / {}",
-                cr_text(self.reference.ask_cr),
-                cr_text(self.reference.bid_cr)
-            ),
-            priced(self.quote.price.bid_cr, self.reference.bid_cr),
-            priced(self.quote.price.ask_cr, self.reference.ask_cr),
-            // Scarcity, Cluster, Civilization and Total.
-            factor(self.quote.scarcity),
-            format!(
-                "{} {}",
-                self.market.cluster.label(),
-                factor(self.quote.cluster)
-            ),
-            format!(
-                "{} {}",
-                self.market.leading_role().label(),
-                factor(self.quote.civilization)
-            ),
-            total,
-            // The MARKET strip.
-            "MARKET".to_string(),
-            "Buys".to_string(),
-            "Sells".to_string(),
+            "Ref price".to_string(),
+            cr_digits(self.reference.bid_cr.into()),
+            format!("{} pays", self.station),
+            cr_digits(self.quote.price.bid_cr.into()),
         ]
     }
 }
@@ -384,8 +341,7 @@ fn expect_the_quote(world: &mut World) {
     );
     assert!(
         quote.price.bid_cr > reference.bid_cr,
-        "market inspector: the {} bid for iron ore, {} cr, is not over the reference {} cr, so \
-         the Deal badge would not favour the player",
+        "market inspector: the {} bid for iron ore, {} cr, is not over the reference {} cr",
         CLUSTER.label(),
         quote.price.bid_cr,
         reference.bid_cr
@@ -395,10 +351,13 @@ fn expect_the_quote(world: &mut World) {
          market led by {}",
         market.leading_role().label()
     );
+    let station = world
+        .get::<Name>(station)
+        .map_or_else(|| "Docked".to_string(), |name| name.as_str().to_string());
     world.insert_resource(Expected {
         quote,
         reference,
-        market,
+        station,
     });
 }
 
@@ -421,7 +380,7 @@ fn texts_drawn(world: &World, wanted: &[String]) -> bool {
         })
 }
 
-/// The pane draws everything [`Expected`] names.
+/// The item detail draws everything [`Expected`] names.
 fn the_pane_reads_the_quote() -> Arc<Predicate> {
     when(|world| {
         world
@@ -458,15 +417,12 @@ fn script() -> AutopilotPlugin<GameStates> {
         .click_named(
             "market inspector: select the hold's Iron ore",
             ORE_ROW,
-            ui_node_present("InventoryDraftSell"),
+            ui_node_present("InventoryDraftConfirm"),
             CLICK_SECS,
         )
-        .step("market inspector: the row, the inspector and the strip read the quote")
+        .step("market inspector: the item detail reads the quote")
         .on_enter(expect_the_quote)
-        .until(and(
-            the_pane_reads_the_quote(),
-            ui_node_present(INVENTORY_MARKET_STRIP),
-        ))
+        .until(the_pane_reads_the_quote())
         .diagnose(|world| format!("{:?}", world.get_resource::<Expected>()))
         .deadline(CLICK_SECS)
         .add()

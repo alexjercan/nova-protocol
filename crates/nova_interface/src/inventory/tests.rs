@@ -1,16 +1,15 @@
-//! Live-tree tests for the Inventory pane: the rows drawn from the player's
-//! and the docked partner's real inventories, the blank partner slot, and
-//! filter and row selection through window picking.
+//! Tests for the Inventory pane: the moves the action handlers apply, and
+//! live-tree tests of the Items view through window picking: the two tables
+//! and their filter, the verb rule by ownership, a double click, a refused
+//! verb and a station read away.
 
 use std::{collections::VecDeque, time::Duration};
 
 use bevy::{
     ecs::system::RunSystemOnce,
     state::app::StatesPlugin,
-    text::TextLayoutInfo,
     time::TimeUpdateStrategy,
-    ui::{ComputedNode, InteractionDisabled, UiGlobalTransform},
-    ui_widgets::{Activate, ValueChange},
+    ui::{ComputedNode, UiGlobalTransform},
 };
 use nova_gameplay::{prelude::*, test_support::test_items};
 use nova_input::prelude::RegisterInputActions;
@@ -20,10 +19,9 @@ use nova_ship::prelude::{
 };
 use nova_sound::prelude::*;
 use nova_ui::{
-    prelude::{metrics, Amount, AmountField, AmountSlider},
-    screen::EllipsisText,
+    prelude::{AmountSlider, Select, SliderBlock, VerbGate},
     theme::UiColorType,
-    widget::{TextFieldValue, ThemedButton, ThemedText},
+    widget::ThemedText,
 };
 
 use super::*;
@@ -31,8 +29,8 @@ use crate::{
     icons::InterfaceIcons,
     pane::InterfacePaneType,
     pointer_rig::{
-        click_at, double_click_at, hear_ui_cues, move_cursor_to, pane_pointer_rig, resize_window,
-        settle, take_churn, take_cues, track_node_churn, PanePointerRig, RIG_CONTENT,
+        click_at, double_click_at, hear_ui_cues, pane_pointer_rig, settle, take_cues,
+        track_node_churn, PanePointerRig,
     },
 };
 
@@ -103,61 +101,6 @@ fn dock_partner(world: &mut World, player: Entity, name: &str, plates: u32) -> E
 /// Every text one side's column shows, in tree order. A badge's legend is
 /// empty until a theme writes it, which this rig has none of, so empty texts
 /// are left out.
-fn column_texts(world: &mut World, side: InventorySideType) -> Vec<String> {
-    let column = world
-        .query::<(Entity, &InventoryColumn)>()
-        .iter(world)
-        .find(|(_, column)| column.side == side)
-        .map(|(entity, _)| entity)
-        .expect("the pane has a column per side");
-    let mut texts = Vec::new();
-    let mut stack = vec![column];
-    while let Some(entity) = stack.pop() {
-        if let Some(text) = world.get::<Text>(entity).filter(|text| !text.0.is_empty()) {
-            texts.push(text.0.clone());
-        }
-        if let Some(children) = world.get::<Children>(entity) {
-            stack.extend(children.iter().rev());
-        }
-    }
-    texts
-}
-
-/// The text of one side's column title.
-fn column_title(world: &mut World, side: InventorySideType) -> String {
-    world
-        .query::<(&InventoryColumnTitle, &Text)>()
-        .iter(world)
-        .find(|(title, _)| title.0 == side)
-        .map(|(_, text)| text.0.clone())
-        .expect("the pane has a title per side")
-}
-
-/// The value of one labelled fact under a column title.
-fn column_fact(world: &mut World, fact: InventoryColumnFact) -> String {
-    world
-        .query::<(&InventoryColumnFact, &Text)>()
-        .iter(world)
-        .find(|(each, _)| **each == fact)
-        .map(|(_, text)| text.0.clone())
-        .expect("the column shows the fact")
-}
-
-/// Press `key` for one run of the pane's key system, then release it and run
-/// a frame so the panel shows the result. The frame's own input pass clears
-/// a press written into `ButtonInput` before any Update system reads it.
-fn press_key(app: &mut App, key: KeyCode) {
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .press(key);
-    app.world_mut()
-        .run_system_once(inventory_keys)
-        .expect("running the Inventory pane's keys");
-    app.world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .release(key);
-    app.update();
-}
 
 /// The window-space centre of the first node matching `pick`.
 fn centre_of<C: Component>(world: &mut World, pick: impl Fn(&C) -> bool) -> Vec2 {
@@ -171,94 +114,6 @@ fn centre_of<C: Component>(world: &mut World, pick: impl Fn(&C) -> bool) -> Vec2
     xf
 }
 
-#[test]
-fn inventory_columns_show_the_player_and_docked_partner_stacks() {
-    let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
-    app.insert_resource(InterfaceIcons::blank());
-    app.insert_resource(test_items());
-    app.init_resource::<InventoryRuntime>();
-    app.add_systems(Update, update_inventory_panel);
-    let root = app.world_mut().spawn(Node::default()).id();
-    spawn_inventory_body(&mut app, root);
-    let player = spawn_player(app.world_mut(), 12);
-
-    // Undocked: the player's own stack, and no partner to read.
-    app.update();
-    let world = app.world_mut();
-    // The player's title is its name; its load against its capacity is a
-    // labelled fact under it.
-    assert_eq!(column_title(world, InventorySideType::Own), "NOVA");
-    assert_eq!(
-        column_fact(
-            world,
-            InventoryColumnFact(InventorySideType::Own, InventoryColumnFactType::Cargo)
-        ),
-        "120 kg / 400 kg"
-    );
-    assert_eq!(
-        column_texts(world, InventorySideType::Own),
-        ["Hull plate", "x12"]
-    );
-    assert!(column_texts(world, InventorySideType::Partner).is_empty());
-
-    // Docked: the partner column reads the partner's own inventory.
-    dock_partner(app.world_mut(), player, "Picket", 40);
-    app.update();
-    let world = app.world_mut();
-    assert_eq!(column_title(world, InventorySideType::Partner), "Picket");
-    assert_eq!(
-        column_fact(
-            world,
-            InventoryColumnFact(InventorySideType::Partner, InventoryColumnFactType::Credits)
-        ),
-        "0"
-    );
-    // A ship partner trades at reference: its row carries the ask of one and
-    // a deal tag of no change.
-    assert_eq!(
-        column_texts(world, InventorySideType::Partner),
-        ["Hull plate", "x40", "40", "+0%"]
-    );
-
-    // A ship with no stacks says so rather than drawing nothing.
-    app.world_mut()
-        .entity_mut(player)
-        .insert(ShipInventory::default());
-    app.update();
-    assert_eq!(
-        column_texts(app.world_mut(), InventorySideType::Own),
-        ["Empty"]
-    );
-}
-
-/// Every row entity, in no order.
-fn row_entities(world: &mut World) -> Vec<Entity> {
-    let mut rows: Vec<Entity> = world
-        .query_filtered::<Entity, With<InventoryRow>>()
-        .iter(world)
-        .collect();
-    rows.sort();
-    rows
-}
-
-/// The window-space x and width of one side's panel, and whether it is drawn.
-fn panel_of(world: &mut World, side: InventorySideType) -> (f32, f32, bool) {
-    world
-        .query::<(
-            &InventoryColumnPanel,
-            &ComputedNode,
-            &UiGlobalTransform,
-            &InheritedVisibility,
-        )>()
-        .iter(world)
-        .find(|(panel, ..)| panel.0 == side)
-        .map(|(_, node, xf, visible)| (xf.translation.x, node.size().x, visible.get()))
-        .expect("the pane has a panel per side")
-}
-
-/// The pane body in the pointer rig with a player carrying 12 hull plates,
-/// the cue capture and the churn counter.
 fn inventory_rig() -> (PanePointerRig, Entity) {
     inventory_rig_with(|_| {})
 }
@@ -286,6 +141,9 @@ fn inventory_rig_with(before: impl FnOnce(&mut App)) -> (PanePointerRig, Entity)
         .register_input_actions(crate::bindings::interface_bindings());
     rig.app.insert_resource(InterfaceIcons::blank());
     rig.app.insert_resource(test_items());
+    rig.app.init_resource::<crate::craft::CraftRuntime>();
+    rig.app
+        .init_resource::<crate::terminal::NovaOsCloseTransition>();
     rig.app.add_plugins(InventoryPanePlugin);
     hear_ui_cues(&mut rig.app);
     track_node_churn(&mut rig.app);
@@ -294,516 +152,6 @@ fn inventory_rig_with(before: impl FnOnce(&mut App)) -> (PanePointerRig, Entity)
     let player = spawn_player(rig.app.world_mut(), 12);
     settle(&mut rig.app);
     (rig, player)
-}
-
-#[test]
-fn undocked_the_partner_slot_is_blank_and_both_columns_keep_equal_width() {
-    let (mut rig, player) = inventory_rig();
-
-    let (own_x, own_w, own_drawn) = panel_of(rig.app.world_mut(), InventorySideType::Own);
-    let (partner_x, partner_w, partner_drawn) =
-        panel_of(rig.app.world_mut(), InventorySideType::Partner);
-    assert!(
-        own_drawn && !partner_drawn,
-        "undocked, only the player panel draws"
-    );
-    assert!(partner_x > own_x, "the blank slot stays on the right");
-    assert!(own_w > 0.0 && own_w == partner_w, "{own_w} != {partner_w}");
-    assert!(column_texts(rig.app.world_mut(), InventorySideType::Partner).is_empty());
-
-    // The inspector is as wide as every pane's side panel.
-    let world = rig.app.world_mut();
-    let inspector_w = world
-        .query::<(&Name, &ComputedNode)>()
-        .iter(world)
-        .find(|(name, _)| name.as_str() == "InventoryInspector")
-        .map(|(_, node)| node.size().x)
-        .expect("the pane has an inspector");
-    assert!(
-        (inspector_w - metrics::SIDE_PANEL_W).abs() <= 0.5,
-        "inspector {inspector_w} is not {}",
-        metrics::SIDE_PANEL_W
-    );
-
-    // Idle: nothing is spawned, despawned or rewritten.
-    take_churn(&mut rig.app);
-    settle(&mut rig.app);
-    assert_eq!(take_churn(&mut rig.app), Default::default());
-
-    dock_partner(rig.app.world_mut(), player, "Picket", 40);
-    settle(&mut rig.app);
-    let (_, docked_own_w, _) = panel_of(rig.app.world_mut(), InventorySideType::Own);
-    let (_, docked_partner_w, partner_drawn) =
-        panel_of(rig.app.world_mut(), InventorySideType::Partner);
-    assert!(partner_drawn, "docked, the partner panel draws");
-    assert_eq!((docked_own_w, docked_partner_w), (own_w, partner_w));
-}
-
-/// Row-name writes counted by a `Last` detector: `Changed<Text>` read inside
-/// a system, since an `EntityRef` reports no change outside one.
-#[derive(Resource, Default)]
-struct NameWrites(usize);
-
-/// A row name wider than its cell ends in `...` through the shared fitter at
-/// UI scales 2 and 0.8, rewrites nothing while idle, and shows whole once the
-/// cell widens.
-#[test]
-fn an_overflowing_row_name_ends_in_an_ellipsis_and_shows_whole_once_its_cell_widens() {
-    const FULL: &str = "Long-range capacitor bank assembly";
-    let long = ItemDesignId::from("fixture_long_name");
-    let items = GameItems::new(test_items().iter().cloned().chain([ItemDesign {
-        id: long.clone(),
-        name: FULL.to_string(),
-        about: "An item with a long name for tests.".to_string(),
-        category: ItemCategoryType::Parts,
-        mass_g: 1_000,
-        price_lot: 1,
-        ask_cr: 10,
-        bid_cr: 5,
-    }]));
-    // The shown name, its laid-out width and its cell's content width, both
-    // in physical px.
-    let row_name = |world: &mut World| {
-        let mut names =
-            world.query_filtered::<(&Text, &TextLayoutInfo, &ChildOf), With<EllipsisText>>();
-        let (text, layout, child_of) = names.single(world).expect("the hold has one row");
-        let cell = world
-            .get::<ComputedNode>(child_of.parent())
-            .expect("a row name sits in its cell");
-        (text.0.clone(), layout.size.x, cell.content_box().size().x)
-    };
-    for scale in [2.0, 0.8] {
-        // The shared fitter lives in `NovaUiPlugin`, which goes in before any
-        // button, as in the game: it adds a required component to `Button`.
-        let (mut rig, player) = inventory_rig_with(|app| {
-            app.add_plugins(nova_ui::NovaUiPlugin);
-        });
-        rig.app.init_resource::<NameWrites>();
-        rig.app.add_systems(
-            Last,
-            |names: Query<(), (Changed<Text>, With<EllipsisText>)>,
-             mut writes: ResMut<NameWrites>| {
-                writes.0 += names.iter().count();
-            },
-        );
-        rig.app.insert_resource(UiScale(scale));
-        rig.app.insert_resource(items.clone());
-        rig.app
-            .world_mut()
-            .entity_mut(player)
-            .insert(ShipInventory::new(&items, 400_000, [(long.clone(), 1)]));
-        let content_root = rig.content_root;
-        let set_content_width = |app: &mut App, width: f32| {
-            app.world_mut()
-                .get_mut::<Node>(content_root)
-                .expect("the rig has a content root")
-                .width = Val::Px(width);
-            settle(app);
-        };
-
-        // The detail panel and a row too narrow for the whole name.
-        set_content_width(&mut rig.app, metrics::SIDE_PANEL_W + 316.0);
-        let (shown, shown_px, cell_px) = row_name(rig.app.world_mut());
-        assert!(
-            shown.len() > "...".len()
-                && FULL.starts_with(shown.trim_end_matches("..."))
-                && shown.ends_with("..."),
-            "scale {scale}: {shown:?} is not a shortened {FULL:?}"
-        );
-        assert!(
-            shown_px > 0.0 && shown_px <= cell_px,
-            "scale {scale}: {shown:?} lays out {shown_px} px in a {cell_px} px cell"
-        );
-        rig.app.world_mut().resource_mut::<NameWrites>().0 = 0;
-        settle(&mut rig.app);
-        assert_eq!(
-            rig.app.world().resource::<NameWrites>().0,
-            0,
-            "scale {scale}: a fitted name is not rewritten while idle"
-        );
-
-        set_content_width(&mut rig.app, RIG_CONTENT.x as f32);
-        let (shown, shown_px, cell_px) = row_name(rig.app.world_mut());
-        assert_eq!(shown, FULL, "scale {scale}: a {cell_px} px cell");
-        assert!(
-            shown_px <= cell_px,
-            "scale {scale}: {shown_px} px in a {cell_px} px cell"
-        );
-        rig.app.world_mut().resource_mut::<NameWrites>().0 = 0;
-        settle(&mut rig.app);
-        assert_eq!(rig.app.world().resource::<NameWrites>().0, 0);
-    }
-}
-
-#[test]
-fn a_narrow_window_stacks_storage_under_the_partner() {
-    let (mut rig, player) = inventory_rig();
-    dock_station(&mut rig, player, vec![StationServiceType::Storage], 100_000);
-    let rects = |world: &mut World| {
-        [
-            InventorySideType::Own,
-            InventorySideType::Partner,
-            InventorySideType::Storage,
-        ]
-        .map(|side| {
-            world
-                .query::<(&InventoryColumnPanel, &ComputedNode, &UiGlobalTransform)>()
-                .iter(world)
-                .find(|(panel, ..)| panel.0 == side)
-                .map(|(_, node, xf)| Rect::from_center_size(xf.translation, node.size()))
-                .expect("the pane has a panel per side")
-        })
-    };
-
-    resize_window(&mut rig.app, UVec2::new(1024, 768));
-    settle(&mut rig.app);
-    let [own, partner, storage] = rects(rig.app.world_mut());
-    assert!(
-        (storage.min.x - partner.min.x).abs() <= 0.5
-            && (storage.width() - partner.width()).abs() <= 0.5
-            && storage.min.y >= partner.max.y,
-        "Storage {storage:?} stacks under Partner {partner:?}"
-    );
-    assert!(
-        (own.width() - partner.width()).abs() <= 0.5
-            && (own.min.y - partner.min.y).abs() <= 0.5
-            && (own.max.y - storage.max.y).abs() <= 0.5,
-        "Own {own:?} is as wide as Partner and spans both rows"
-    );
-    assert!(
-        (partner.height() - 2.0 * storage.height()).abs() <= 1.0,
-        "Partner {} takes twice Storage's {}",
-        partner.height(),
-        storage.height()
-    );
-    let world = rig.app.world_mut();
-    let heights: Vec<f32> = world
-        .query_filtered::<&ComputedNode, With<InventoryRow>>()
-        .iter(world)
-        .map(|node| node.size().y)
-        .collect();
-    assert!(
-        !heights.is_empty()
-            && heights
-                .iter()
-                .all(|height| (height - metrics::LIST_ROW_H).abs() <= 0.5),
-        "every row stays one {} px line: {heights:?}",
-        metrics::LIST_ROW_H
-    );
-
-    resize_window(&mut rig.app, UVec2::new(1280, 720));
-    settle(&mut rig.app);
-    let [own, partner, storage] = rects(rig.app.world_mut());
-    assert!(
-        storage.min.x >= partner.max.x && (storage.min.y - partner.min.y).abs() <= 0.5,
-        "three columns: Storage {storage:?} is right of Partner {partner:?}"
-    );
-    assert!(
-        (own.width() - partner.width()).abs() <= 1.0
-            && (storage.width() - partner.width()).abs() <= 1.0,
-        "three equal thirds: Own {}, Partner {}, Storage {}",
-        own.width(),
-        partner.width(),
-        storage.width()
-    );
-}
-
-/// A dock that ends with a trade form open, as the player's hit on a docked
-/// Neutral ends it, hides the partner column and closes its Buy form.
-#[test]
-fn a_dock_ending_mid_trade_hides_the_partner_column_and_closes_its_form() {
-    let (mut rig, player) = inventory_rig();
-    let partner = dock_partner(rig.app.world_mut(), player, "Picket", 40);
-    settle(&mut rig.app);
-    let partner_row = centre_of::<InventoryRow>(rig.app.world_mut(), |row| {
-        *row == InventoryRow {
-            side: InventorySideType::Partner,
-            item: ItemDesignId::from(ItemRoleType::HullPlate),
-        }
-    });
-    click_at(&mut rig, partner_row);
-    let runtime = rig.app.world().resource::<InventoryRuntime>();
-    assert_eq!(
-        runtime.draft.as_ref().map(|draft| draft.action),
-        Some(InventoryActionType::Buy),
-        "the trading partner's row opens Buy"
-    );
-
-    // The release despawns the connection and drops both roots' DockedShip.
-    let connection = rig
-        .app
-        .world()
-        .get::<DockedShip>(player)
-        .expect("docked")
-        .connection;
-    let world = rig.app.world_mut();
-    world.entity_mut(connection).despawn();
-    for ship in [player, partner] {
-        world.entity_mut(ship).remove::<DockedShip>();
-    }
-    settle(&mut rig.app);
-
-    let (_, _, partner_drawn) = panel_of(rig.app.world_mut(), InventorySideType::Partner);
-    assert!(!partner_drawn, "the partner column is hidden");
-    assert!(column_texts(rig.app.world_mut(), InventorySideType::Partner).is_empty());
-    let runtime = rig.app.world().resource::<InventoryRuntime>();
-    assert_eq!(
-        (runtime.selected.clone(), runtime.draft.clone()),
-        (None, None)
-    );
-}
-
-#[test]
-fn the_filters_read_all_food_ammo_repair_raw_parts_contraband_left_to_right() {
-    let (mut rig, _) = inventory_rig();
-    let world = rig.app.world_mut();
-    let mut chips: Vec<(f32, Option<ItemCategoryType>)> = world
-        .query::<(&InventoryFilterChip, &UiGlobalTransform)>()
-        .iter(world)
-        .map(|(chip, xf)| (xf.translation.x, chip.0))
-        .collect();
-    chips.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let order: Vec<Option<ItemCategoryType>> = chips.into_iter().map(|(_, chip)| chip).collect();
-    assert_eq!(
-        order,
-        [
-            None,
-            Some(ItemCategoryType::Food),
-            Some(ItemCategoryType::Ammo),
-            Some(ItemCategoryType::Repair),
-            Some(ItemCategoryType::Raw),
-            Some(ItemCategoryType::Parts),
-            Some(ItemCategoryType::Contraband),
-        ]
-    );
-}
-
-#[test]
-fn clicking_a_row_inspects_it_and_a_filter_chip_hides_other_categories() {
-    let (mut rig, player) = inventory_rig();
-    let partner = dock_partner(rig.app.world_mut(), player, "Picket", 39);
-    rig.app
-        .world_mut()
-        .get_mut::<ShipInventory>(partner)
-        .expect("the partner has a hold")
-        .add(
-            &test_items(),
-            &ItemDesignId::from(ItemRoleType::PdcRound),
-            7,
-        );
-    settle(&mut rig.app);
-    take_churn(&mut rig.app);
-    let rows = row_entities(rig.app.world_mut());
-
-    // The partner's row selects the partner's stack, not the player's.
-    let partner_row = centre_of::<InventoryRow>(rig.app.world_mut(), |row| {
-        *row == InventoryRow {
-            side: InventorySideType::Partner,
-            item: ItemDesignId::from(ItemRoleType::HullPlate),
-        }
-    });
-    click_at(&mut rig, partner_row);
-    assert_eq!(
-        rig.app.world().resource::<InventoryRuntime>().selected,
-        Some((
-            InventorySideType::Partner,
-            ItemDesignId::from(ItemRoleType::HullPlate)
-        ))
-    );
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect]
-    );
-    // Selecting repaints the rows in place: none is spawned or despawned.
-    let churn = take_churn(&mut rig.app);
-    assert_eq!((churn.spawned, churn.despawned), (0, 0), "{churn:?}");
-    assert_eq!(row_entities(rig.app.world_mut()), rows);
-
-    // The selected row again changes nothing and stays silent.
-    click_at(&mut rig, partner_row);
-    assert!(take_cues(&mut rig.app).is_empty());
-    assert_eq!(take_churn(&mut rig.app), Default::default());
-    let inspector = |world: &mut World, wanted: InventoryInspectorField| {
-        world
-            .query::<(&InventoryInspectorField, &Text)>()
-            .iter(world)
-            .find(|(field, _)| **field == wanted)
-            .map(|(_, text)| text.0.clone())
-    };
-    let total_weight_shown = |world: &mut World| {
-        world
-            .query::<(&InspectorPart, &Node)>()
-            .iter(world)
-            .find(|(part, _)| **part == InspectorPart::TotalWeight)
-            .map(|(_, node)| node.display)
-            .expect("the inspector has a total weight row")
-            != Display::None
-    };
-    let world = rig.app.world_mut();
-    assert_eq!(
-        inspector(world, InventoryInspectorField::Stock).as_deref(),
-        Some("x39 in Picket")
-    );
-    assert_eq!(
-        inspector(world, InventoryInspectorField::Weight).as_deref(),
-        Some("10 kg")
-    );
-    // Picket is not lootable, so it trades: its row opens a one-unit Buy.
-    assert!(total_weight_shown(world));
-    assert_eq!(
-        world
-            .resource::<InventoryRuntime>()
-            .draft
-            .as_ref()
-            .map(|draft| draft.action),
-        Some(InventoryActionType::Buy)
-    );
-
-    // The player's row opens a Sell to a trader, not a Give.
-    let own_row = centre_of::<InventoryRow>(rig.app.world_mut(), |row| {
-        row.side == InventorySideType::Own
-    });
-    click_at(&mut rig, own_row);
-    assert_eq!(
-        rig.app
-            .world()
-            .resource::<InventoryRuntime>()
-            .draft
-            .as_ref()
-            .map(|draft| draft.action),
-        Some(InventoryActionType::Sell)
-    );
-    take_cues(&mut rig.app);
-    take_churn(&mut rig.app);
-
-    // The keyboard reaches the same rows: the next row after the player's
-    // plates is the partner's plates, opened as its click would.
-    press_key(&mut rig.app, KeyCode::BracketRight);
-    let runtime = rig.app.world().resource::<InventoryRuntime>().clone();
-    assert_eq!(
-        runtime.selected,
-        Some((
-            InventorySideType::Partner,
-            ItemDesignId::from(ItemRoleType::HullPlate)
-        ))
-    );
-    assert_eq!(
-        runtime.draft.map(|draft| draft.action),
-        Some(InventoryActionType::Buy)
-    );
-    assert_eq!(take_cues(&mut rig.app), [UiSfx::MenuSelect]);
-    // I opens the full description without the pointer, and a new selection
-    // closes it.
-    let full_shown = |world: &mut World| {
-        world
-            .query::<(&InspectorPart, &Node)>()
-            .iter(world)
-            .find(|(part, _)| **part == InspectorPart::AboutFull)
-            .map(|(_, node)| node.display)
-            .expect("the inspector has a full description")
-            != Display::None
-    };
-    assert!(!full_shown(rig.app.world_mut()));
-    press_key(&mut rig.app, KeyCode::KeyI);
-    assert!(full_shown(rig.app.world_mut()));
-    assert_eq!(
-        inspector(rig.app.world_mut(), InventoryInspectorField::AboutFull).as_deref(),
-        Some("Hull plate for tests.")
-    );
-    press_key(&mut rig.app, KeyCode::BracketLeft);
-    assert_eq!(
-        rig.app.world().resource::<InventoryRuntime>().selected,
-        Some((
-            InventorySideType::Own,
-            ItemDesignId::from(ItemRoleType::HullPlate)
-        ))
-    );
-    assert!(!full_shown(rig.app.world_mut()));
-    take_cues(&mut rig.app);
-    take_churn(&mut rig.app);
-
-    // Ammo hides the hull plates and drops the selection with them.
-    let ammo = centre_of::<InventoryFilterChip>(rig.app.world_mut(), |chip| {
-        chip.0 == Some(ItemCategoryType::Ammo)
-    });
-    click_at(&mut rig, ammo);
-    let runtime = rig.app.world().resource::<InventoryRuntime>().clone();
-    assert_eq!(runtime.filter, Some(ItemCategoryType::Ammo));
-    assert_eq!(runtime.selected, None);
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect]
-    );
-    assert_eq!(
-        column_texts(rig.app.world_mut(), InventorySideType::Own),
-        ["Empty"]
-    );
-    take_churn(&mut rig.app);
-
-    // A round weighs a fraction of a kilogram.
-    let rounds_row = centre_of::<InventoryRow>(rig.app.world_mut(), |row| {
-        *row == InventoryRow {
-            side: InventorySideType::Partner,
-            item: ItemDesignId::from(ItemRoleType::PdcRound),
-        }
-    });
-    click_at(&mut rig, rounds_row);
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect]
-    );
-    take_churn(&mut rig.app);
-    let world = rig.app.world_mut();
-    assert_eq!(
-        inspector(world, InventoryInspectorField::Weight).as_deref(),
-        Some("0.2 kg")
-    );
-    assert!(total_weight_shown(world));
-
-    // The current filter again rebuilds nothing and plays no select cue,
-    // only the hover cue of the pointer coming back onto it.
-    click_at(&mut rig, ammo);
-    assert_eq!(take_cues(&mut rig.app), [UiSfx::MenuFocus]);
-    let churn = take_churn(&mut rig.app);
-    assert_eq!((churn.spawned, churn.despawned), (0, 0), "{churn:?}");
-
-    // Repair shows them again.
-    let repair = centre_of::<InventoryFilterChip>(rig.app.world_mut(), |chip| {
-        chip.0 == Some(ItemCategoryType::Repair)
-    });
-    click_at(&mut rig, repair);
-    assert_eq!(
-        rig.app.world().resource::<InventoryRuntime>().filter,
-        Some(ItemCategoryType::Repair)
-    );
-    assert_eq!(
-        column_texts(rig.app.world_mut(), InventorySideType::Own),
-        ["Hull plate", "x12", "30", "+0%"]
-    );
-}
-
-#[test]
-#[should_panic(expected = "has no ShipInventory")]
-fn a_player_ship_without_an_inventory_panics_the_panel() {
-    let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
-    app.insert_resource(InterfaceIcons::blank());
-    app.insert_resource(test_items());
-    app.init_resource::<InventoryRuntime>();
-    app.add_systems(Update, update_inventory_panel);
-    let root = app.world_mut().spawn(Node::default()).id();
-    spawn_inventory_body(&mut app, root);
-    let player = app
-        .world_mut()
-        .spawn((
-            SpaceshipRootMarker,
-            PlayerSpaceshipMarker,
-            Name::new("NOVA"),
-        ))
-        .id();
-    app.world_mut().entity_mut(player).remove::<ShipInventory>();
-
-    app.update();
 }
 
 /// Every hull plate `ship` carries.
@@ -1032,12 +380,17 @@ fn a_living_station_stores_and_withdraws_and_a_derelict_one_only_loots() {
             .run_system_once(|ships: InventoryShips| {
                 let pair = ships.pair().expect("one player ship");
                 let terms = ships.partner_terms(pair);
+                let toward = if terms.as_ref().is_some_and(|terms| terms.stores) {
+                    InventorySideType::Storage
+                } else {
+                    InventorySideType::Partner
+                };
                 [
-                    InventorySideType::Own,
-                    InventorySideType::Partner,
-                    InventorySideType::Storage,
+                    (InventorySideType::Own, toward),
+                    (InventorySideType::Partner, InventorySideType::Partner),
+                    (InventorySideType::Storage, InventorySideType::Storage),
                 ]
-                .map(|side| offered_action(side, terms.as_ref(), false))
+                .map(|(side, source)| offered_action(&side, Some(&source), terms.as_ref(), false))
             })
             .expect("reading the offers")
     };
@@ -1153,216 +506,6 @@ fn row_at(rig: &mut PanePointerRig, side: InventorySideType, item: &ItemDesignId
     })
 }
 
-/// What `ship` holds of `item`, and what `station` stores of it.
-fn held_and_stored(
-    world: &World,
-    ship: Entity,
-    station: Entity,
-    item: &ItemDesignId,
-) -> (u32, u32) {
-    (
-        world
-            .get::<ShipInventory>(ship)
-            .expect("a ship root carries a ShipInventory")
-            .count(item),
-        world
-            .get::<StationStorage>(station)
-            .expect("a station root carries StationStorage")
-            .count(item),
-    )
-}
-
-/// At a lawful station the Sell form of a contraband item shows no price, in
-/// the danger tone, with Confirm disabled; a double click on the row refuses
-/// with the deny cue and moves nothing, and the Store chip still stores it.
-/// At a station that is not lawful the same form prices and sells it.
-#[test]
-fn a_lawful_station_refuses_a_contraband_sale_and_still_stores_the_item() {
-    use InventorySideType::Own;
-
-    let (mut rig, player) = inventory_rig();
-    let cores = ItemDesignId::from("UnmarkedCores");
-    load(&mut rig.app, player, &cores, 2);
-    let station = dock_station(
-        &mut rig,
-        player,
-        vec![StationServiceType::Trade, StationServiceType::Storage],
-        1_000_000,
-    );
-    rig.app
-        .world_mut()
-        .entity_mut(station)
-        .insert(LawfulStationMarker);
-    settle(&mut rig.app);
-    let credits = |rig: &PanePointerRig| rig.app.world().get::<ShipCredits>(player).unwrap().0;
-
-    let at = row_at(&mut rig, Own, &cores);
-    click_at(&mut rig, at);
-    assert_eq!(
-        draft_form(&mut rig.app),
-        (("--".to_string(), UiColorType::Danger), false)
-    );
-    take_cues(&mut rig.app);
-    double_click_at(&mut rig, at);
-    assert_eq!(
-        held_and_stored(rig.app.world(), player, station, &cores),
-        (2, 0)
-    );
-    assert_eq!(credits(&rig), 100, "no credit moved");
-    assert!(take_cues(&mut rig.app).contains(&UiSfx::EditorDeny));
-
-    // The cores bid 240 cr and the double click left the draft at the whole
-    // stack of two; the station that is not lawful buys them.
-    rig.app
-        .world_mut()
-        .entity_mut(station)
-        .remove::<LawfulStationMarker>();
-    settle(&mut rig.app);
-    assert_eq!(
-        draft_form(&mut rig.app),
-        (("480 cr".to_string(), UiColorType::Text), true)
-    );
-
-    rig.app
-        .world_mut()
-        .entity_mut(station)
-        .insert(LawfulStationMarker);
-    settle(&mut rig.app);
-    let store_chip = centre_of::<InventoryDraftActionChip>(rig.app.world_mut(), |chip| {
-        chip.0 == InventoryActionType::Store(InventoryStoreType::Station)
-    });
-    click_at(&mut rig, store_chip);
-    let confirm = centre_of::<InventoryDraftConfirm>(rig.app.world_mut(), |_| true);
-    click_at(&mut rig, confirm);
-    assert_eq!(
-        held_and_stored(rig.app.world(), player, station, &cores),
-        (0, 2),
-        "the lawful station stores what its market refuses"
-    );
-}
-
-/// A double click on a hold row confirms the form the row opens at the whole
-/// stack: Store once the Store chip is picked, which sticks from row to row
-/// over the Sell a trading station opens with. A double click on a storage
-/// row withdraws the stack, and with Shift held one unit. Each goes through
-/// the pane's own command, so it reports `Stored` and `Withdrawn` like
-/// Confirm, and never touches credits.
-#[test]
-fn a_double_click_stores_a_hold_stack_and_withdraws_a_storage_stack() {
-    use InventorySideType::{Own, Storage};
-
-    let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    let round = ItemDesignId::from(ItemRoleType::PdcRound);
-    rig.app
-        .world_mut()
-        .get_mut::<ShipInventory>(player)
-        .expect("the player has a hold")
-        .add(&test_items(), &round, 50);
-    let station = dock_station(
-        &mut rig,
-        player,
-        vec![StationServiceType::Trade, StationServiceType::Storage],
-        1_000_000,
-    );
-    let draft_action = |rig: &PanePointerRig| {
-        rig.app
-            .world()
-            .resource::<InventoryRuntime>()
-            .draft
-            .as_ref()
-            .map(|draft| draft.action)
-    };
-
-    // A trading station opens Sell; picking Store keeps Store for the next row.
-    let at = row_at(&mut rig, Own, &plate);
-    click_at(&mut rig, at);
-    assert_eq!(draft_action(&rig), Some(InventoryActionType::Sell));
-    let store_chip = centre_of::<InventoryDraftActionChip>(rig.app.world_mut(), |chip| {
-        chip.0 == InventoryActionType::Store(InventoryStoreType::Station)
-    });
-    click_at(&mut rig, store_chip);
-    assert_eq!(
-        draft_action(&rig),
-        Some(InventoryActionType::Store(InventoryStoreType::Station))
-    );
-    take_cues(&mut rig.app);
-
-    let at = row_at(&mut rig, Own, &round);
-    double_click_at(&mut rig, at);
-    assert_eq!(
-        held_and_stored(rig.app.world(), player, station, &round),
-        (0, 50)
-    );
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect, UiSfx::MenuSelect],
-        "one select, one move"
-    );
-
-    let at = row_at(&mut rig, Own, &plate);
-    double_click_at(&mut rig, at);
-    assert_eq!(
-        held_and_stored(rig.app.world(), player, station, &plate),
-        (0, 12)
-    );
-
-    // Shift withdraws one unit; a plain double click the rest of the stack.
-    rig.app
-        .world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .press(KeyCode::ShiftLeft);
-    let at = row_at(&mut rig, Storage, &plate);
-    double_click_at(&mut rig, at);
-    assert_eq!(
-        held_and_stored(rig.app.world(), player, station, &plate),
-        (1, 11)
-    );
-    rig.app
-        .world_mut()
-        .resource_mut::<ButtonInput<KeyCode>>()
-        .release(KeyCode::ShiftLeft);
-    // Far from the last click, so this one starts a new double.
-    settle(&mut rig.app);
-    let at = row_at(&mut rig, Storage, &plate);
-    double_click_at(&mut rig, at);
-    assert_eq!(
-        held_and_stored(rig.app.world(), player, station, &plate),
-        (12, 0)
-    );
-    assert_eq!(
-        rig.app
-            .world()
-            .get::<ShipInventoryReports>(player)
-            .expect("a ship root carries ShipInventoryReports")
-            .0,
-        vec![
-            ShipInventoryReport::Stored {
-                station,
-                item: round.clone(),
-                count: 50,
-            },
-            ShipInventoryReport::Stored {
-                station,
-                item: plate.clone(),
-                count: 12,
-            },
-            ShipInventoryReport::Withdrawn {
-                station,
-                item: plate.clone(),
-                count: 1,
-            },
-            ShipInventoryReport::Withdrawn {
-                station,
-                item: plate.clone(),
-                count: 11,
-            },
-        ]
-    );
-    let credits = |entity| rig.app.world().get::<ShipCredits>(entity).unwrap().0;
-    assert_eq!((credits(player), credits(station)), (100, 1_000));
-}
-
 /// Add `count` of `item` to the hold of `ship`.
 fn load(app: &mut App, ship: Entity, item: &ItemDesignId, count: u32) {
     app.world_mut()
@@ -1371,97 +514,7 @@ fn load(app: &mut App, ship: Entity, item: &ItemDesignId, count: u32) {
         .add(&test_items(), item, count);
 }
 
-/// The text of the inspector's `field` and its tone.
-fn form_field(app: &mut App, field: InventoryInspectorField) -> (String, UiColorType) {
-    let world = app.world_mut();
-    world
-        .query::<(&InventoryInspectorField, &Text, &ThemedText)>()
-        .iter(world)
-        .find(|(each, ..)| **each == field)
-        .map(|(_, text, themed)| (text.0.clone(), themed.color))
-        .expect("the inspector has every field")
-}
-
-/// The open form's price and its tone, and whether Confirm is enabled.
-fn draft_form(app: &mut App) -> ((String, UiColorType), bool) {
-    let price = form_field(app, InventoryInspectorField::DraftPrice);
-    let world = app.world_mut();
-    let confirm = only::<InventoryDraftConfirm>(world);
-    (price, world.get::<InteractionDisabled>(confirm).is_none())
-}
-
-/// A double click whose whole stack would overfill the station's storage, or
-/// the player's hold, refuses exactly as Confirm does: the form's total
-/// weight in the danger tone beside the room left, the deny cue, and no
-/// item, credit or report moved.
-#[test]
-fn a_double_click_that_would_overfill_refuses_and_changes_nothing() {
-    use InventorySideType::{Own, Storage};
-
-    let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    // 100 kg of storage cannot take the hold's 12 plates of 10 kg.
-    let station = dock_station(&mut rig, player, vec![StationServiceType::Storage], 100_000);
-    let reports = |rig: &PanePointerRig| {
-        rig.app
-            .world()
-            .get::<ShipInventoryReports>(player)
-            .map(|reports| reports.0.len())
-            .unwrap_or_default()
-    };
-    let draft = |rig: &PanePointerRig| rig.app.world().resource::<InventoryRuntime>().draft.clone();
-
-    let at = row_at(&mut rig, Own, &plate);
-    double_click_at(&mut rig, at);
-    assert_eq!(
-        held_and_stored(rig.app.world(), player, station, &plate),
-        (12, 0)
-    );
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect, UiSfx::EditorDeny]
-    );
-    assert_eq!(
-        draft(&rig),
-        Some(InventoryDraft {
-            action: InventoryActionType::Store(InventoryStoreType::Station),
-            item: plate.clone(),
-            quantity: 12,
-        }),
-        "the form keeps the refused stack open"
-    );
-    assert_eq!(
-        form_field(&mut rig.app, InventoryInspectorField::TotalWeight),
-        ("100 kg / 120 kg".to_string(), UiColorType::Danger)
-    );
-    assert_eq!(reports(&rig), 0);
-
-    // 50 stored plates are 500 kg; the 400 kg hold has 280 kg free.
-    rig.app
-        .world_mut()
-        .entity_mut(station)
-        .insert(StationStorage::new(1_000_000));
-    rig.app
-        .world_mut()
-        .get_mut::<StationStorage>(station)
-        .expect("the station stores")
-        .add(&test_items(), &plate, 50);
-    settle(&mut rig.app);
-    let at = row_at(&mut rig, Storage, &plate);
-    double_click_at(&mut rig, at);
-    assert_eq!(
-        held_and_stored(rig.app.world(), player, station, &plate),
-        (12, 50)
-    );
-    assert_eq!(reports(&rig), 0);
-    let credits = |entity| rig.app.world().get::<ShipCredits>(entity).unwrap().0;
-    assert_eq!((credits(player), credits(station)), (100, 1_000));
-}
-
-/// Spawn one of the player's own ships, `name` with `owned` as the marker
-/// that makes it the player's, with a 400 kg hold carrying `plates` hull
-/// plates, docked at `station` through a connection of its own, as a
-/// multi-dock station holds it.
+/// Dock an own ship named `name` with `plates` hull plates at `station`.
 fn dock_own_ship_at(
     world: &mut World,
     station: Entity,
@@ -1495,175 +548,6 @@ fn dock_own_ship_at(
     escort
 }
 
-/// An own ship docked at the same station is a section of the storage column,
-/// headed by its name and its load against its own capacity: a bought escort
-/// and an own hull parked there alike. A double click
-/// on its row withdraws the stack into the player's hold, the `To Escort`
-/// chip stores into it, and a withdraw into a full hold refuses with no
-/// change. The station's own storage is not touched.
-#[test]
-fn a_docked_own_ship_hold_is_listed_in_storage_and_moves_stacks_both_ways() {
-    let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    let station = dock_station(&mut rig, player, vec![StationServiceType::Storage], 100_000);
-    let escort = dock_own_ship_at(
-        rig.app.world_mut(),
-        station,
-        "Escort",
-        (PlayerFleetMarker, OwnedShipMarker),
-        20,
-    );
-    dock_own_ship_at(rig.app.world_mut(), station, "Old hull", OwnedShipMarker, 5);
-    settle(&mut rig.app);
-    take_cues(&mut rig.app);
-    let texts = column_texts(rig.app.world_mut(), InventorySideType::Storage);
-    assert!(
-        texts.contains(&"Escort  200 kg / 400 kg".to_string())
-            && texts.contains(&"x20".to_string())
-            && texts.contains(&"Old hull  50 kg / 400 kg".to_string())
-            && texts.contains(&"x5".to_string()),
-        "the storage column lists the escort's and the parked hull's holds: {texts:?}"
-    );
-    let stored = |rig: &PanePointerRig| {
-        rig.app
-            .world()
-            .get::<StationStorage>(station)
-            .expect("a station root carries StationStorage")
-            .count(&plate)
-    };
-
-    let at = row_at(&mut rig, InventorySideType::Hold(escort), &plate);
-    double_click_at(&mut rig, at);
-    assert_eq!(
-        (
-            plates(rig.app.world(), player),
-            plates(rig.app.world(), escort)
-        ),
-        (32, 0)
-    );
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect, UiSfx::MenuSelect]
-    );
-
-    // The player's row opens the station's Store; the escort's chip switches
-    // it, and the double click stores the whole stack there.
-    let at = row_at(&mut rig, InventorySideType::Own, &plate);
-    click_at(&mut rig, at);
-    let to_escort = InventoryActionType::Store(InventoryStoreType::Ship(escort));
-    let chip =
-        centre_of::<InventoryDraftActionChip>(rig.app.world_mut(), |chip| chip.0 == to_escort);
-    click_at(&mut rig, chip);
-    settle(&mut rig.app);
-    let at = row_at(&mut rig, InventorySideType::Own, &plate);
-    double_click_at(&mut rig, at);
-    assert_eq!(
-        (
-            plates(rig.app.world(), player),
-            plates(rig.app.world(), escort)
-        ),
-        (0, 32)
-    );
-    assert_eq!(stored(&rig), 0, "the station's storage is not touched");
-
-    // A full 100 kg hold of 10 plates takes nothing more.
-    rig.app
-        .world_mut()
-        .entity_mut(player)
-        .insert(ShipInventory::new(
-            &test_items(),
-            100_000,
-            [(plate.clone(), 10)],
-        ));
-    settle(&mut rig.app);
-    take_cues(&mut rig.app);
-    let at = row_at(&mut rig, InventorySideType::Hold(escort), &plate);
-    double_click_at(&mut rig, at);
-    assert_eq!(
-        (
-            plates(rig.app.world(), player),
-            plates(rig.app.world(), escort)
-        ),
-        (10, 32)
-    );
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect, UiSfx::EditorDeny]
-    );
-    let credits = |entity| rig.app.world().get::<ShipCredits>(entity).unwrap().0;
-    assert_eq!((credits(player), credits(station)), (100, 1_000));
-}
-
-/// Docked directly with one of the player's own ships, its hold is the
-/// storage column's one section and the partner column gives up its slot:
-/// the player's row stores into it and its row withdraws, with no trade and
-/// no Give.
-#[test]
-fn an_own_ship_partner_is_storage_not_a_trader() {
-    let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    let escort = dock_partner(rig.app.world_mut(), player, "Escort", 3);
-    rig.app
-        .world_mut()
-        .entity_mut(escort)
-        .insert((PlayerFleetMarker, OwnedShipMarker));
-    settle(&mut rig.app);
-    let offers = rig
-        .app
-        .world_mut()
-        .run_system_once(move |ships: InventoryShips| {
-            let pair = ships.pair().expect("one player ship");
-            let terms = ships.partner_terms(pair);
-            [
-                InventorySideType::Own,
-                InventorySideType::Partner,
-                InventorySideType::Hold(escort),
-            ]
-            .map(|side| offered_action(side, terms.as_ref(), false))
-        })
-        .expect("reading the offers");
-    assert_eq!(
-        offers,
-        [
-            Some(InventoryActionType::Store(InventoryStoreType::Ship(escort))),
-            None,
-            Some(InventoryActionType::Withdraw(InventoryStoreType::Ship(
-                escort
-            ))),
-        ]
-    );
-    let shown = |world: &mut World, side| {
-        world
-            .query::<(&InventoryColumnPanel, &Node)>()
-            .iter(world)
-            .find(|(panel, _)| panel.0 == side)
-            .map(|(_, node)| node.display)
-            .expect("the pane has a panel per side")
-    };
-    assert_eq!(
-        shown(rig.app.world_mut(), InventorySideType::Partner),
-        Display::None
-    );
-    assert_eq!(
-        shown(rig.app.world_mut(), InventorySideType::Storage),
-        Display::Flex
-    );
-
-    let at = row_at(&mut rig, InventorySideType::Own, &plate);
-    double_click_at(&mut rig, at);
-    assert_eq!(
-        (
-            plates(rig.app.world(), player),
-            plates(rig.app.world(), escort)
-        ),
-        (0, 15)
-    );
-}
-
-/// A click moves the docked partner's whole credit balance in one
-/// confirmation and zeros it; an intact, non-neutralized partner is never
-/// robbed; repeating the action against a zeroed balance refuses again; and
-/// an overflowing balance refuses without moving anything.
 #[test]
 fn take_credits_moves_the_whole_balance_once_and_a_refusal_changes_nothing() {
     let mut app = App::new();
@@ -1714,47 +598,6 @@ fn take_credits_moves_the_whole_balance_once_and_a_refusal_changes_nothing() {
 /// The partner column's Take credits button shows only while the partner is
 /// eligible (neutralized or lootable) and holds a credit above zero, even
 /// with an empty hold, and never for an intact trading partner.
-#[test]
-fn take_credits_button_shows_only_for_an_eligible_nonzero_balance() {
-    let (mut rig, player) = inventory_rig();
-    let partner = dock_partner(rig.app.world_mut(), player, "Derelict", 8);
-    rig.app
-        .world_mut()
-        .entity_mut(partner)
-        .insert((ShipCredits(500), ShipInventory::default()));
-    settle(&mut rig.app);
-    let shown = |app: &mut App| {
-        app.world_mut()
-            .query_filtered::<&Node, With<InventoryTakeCreditsButton>>()
-            .single(app.world())
-            .expect("the pane spawns one Take credits button")
-            .display
-            != Display::None
-    };
-
-    // An intact, non-neutralized partner with credits: hidden.
-    assert!(!shown(&mut rig.app));
-
-    // Lootable with a nonzero balance and an empty hold: shown.
-    rig.app
-        .world_mut()
-        .entity_mut(partner)
-        .insert(LootableShipMarker);
-    settle(&mut rig.app);
-    assert!(shown(&mut rig.app));
-
-    // A zero balance hides it again, even while still lootable.
-    rig.app
-        .world_mut()
-        .entity_mut(partner)
-        .insert(ShipCredits(0));
-    settle(&mut rig.app);
-    assert!(!shown(&mut rig.app));
-}
-
-/// A Take all app: the handler alone, with a player carrying `plates` hull
-/// plates and 100 cr docked with "Derelict", which carries `stacks` and
-/// `credits`.
 fn take_all_app(
     plates: u32,
     stacks: &[(ItemDesignId, u32)],
@@ -1846,184 +689,6 @@ fn take_all_with_a_nearly_full_hold_takes_what_fits_and_names_what_stayed() {
 /// The strip block over the partner column and its Take all button show
 /// only while docked with a wreck the player may loot: never at an intact
 /// ship or a living station, and again once that station is derelict.
-#[test]
-fn the_strip_block_and_take_all_show_only_at_a_wreck() {
-    let (mut rig, player) = inventory_rig();
-    let shown = |app: &mut App| {
-        let world = app.world_mut();
-        let block = world
-            .query_filtered::<&Node, With<StripBlock>>()
-            .single(world)
-            .expect("the partner column has one strip block")
-            .display
-            != Display::None;
-        let take_all = world
-            .query_filtered::<&Node, With<InventoryTakeAllButton>>()
-            .single(world)
-            .expect("the partner column has one Take all button")
-            .display
-            != Display::None;
-        (block, take_all)
-    };
-    assert_eq!(shown(&mut rig.app), (false, false), "undocked");
-
-    let partner = dock_partner(rig.app.world_mut(), player, "Derelict", 8);
-    settle(&mut rig.app);
-    assert_eq!(shown(&mut rig.app), (false, false), "an intact ship");
-
-    rig.app
-        .world_mut()
-        .entity_mut(partner)
-        .insert(LootableShipMarker);
-    settle(&mut rig.app);
-    assert_eq!(shown(&mut rig.app), (true, true), "a lootable wreck");
-
-    // A living station is never salvage, even carrying the loot marker.
-    rig.app
-        .world_mut()
-        .entity_mut(partner)
-        .insert((StationMarker, StationStorage::new(0)));
-    settle(&mut rig.app);
-    assert!(!shown(&mut rig.app).0, "a living station");
-
-    rig.app
-        .world_mut()
-        .entity_mut(partner)
-        .insert(DerelictShipMarker);
-    settle(&mut rig.app);
-    assert_eq!(shown(&mut rig.app), (true, true), "a dead station");
-
-    // A dead station with an empty hold and stored items still offers Take
-    // all, which takes the stored items; emptied, it offers only the strip.
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    {
-        let mut station = rig.app.world_mut().entity_mut(partner);
-        let held = station.get::<ShipInventory>().unwrap().count(&plate);
-        station
-            .get_mut::<ShipInventory>()
-            .unwrap()
-            .remove(&plate, held);
-        let mut storage = StationStorage::new(100_000);
-        storage.add(&test_items(), &plate, 2);
-        station.insert(storage);
-    }
-    settle(&mut rig.app);
-    assert_eq!(
-        shown(&mut rig.app),
-        (true, true),
-        "a dead station with only stored items"
-    );
-    let before = plates(rig.app.world(), player);
-    take_cues(&mut rig.app);
-    assert_eq!(take_all(&mut rig.app), vec![UiSfx::MenuSelect]);
-    assert_eq!(plates(rig.app.world(), player), before + 2);
-    assert!(rig
-        .app
-        .world()
-        .get::<StationStorage>(partner)
-        .expect("the station keeps its storage")
-        .is_empty());
-    settle(&mut rig.app);
-    assert_eq!(
-        shown(&mut rig.app),
-        (true, false),
-        "an emptied dead station"
-    );
-}
-
-/// Confirm follows the live plan: disabled on each refusal, with the number
-/// that blocks it in the danger tone, so neither a click nor a triggered
-/// `Activate` sends it, and enabled again once the quantity, room or credits
-/// allow the trade. A Buy that fills the
-/// hold and spends every credit exactly is allowed.
-#[test]
-fn confirm_is_disabled_while_the_draft_is_refused_and_enabled_at_exact_room_and_credits() {
-    let (mut rig, player) = inventory_rig();
-    // 380 of 400 kg: room for two 10 kg plates; 80 cr buys two at 40 cr.
-    rig.app
-        .world_mut()
-        .entity_mut(player)
-        .insert((hold(38), ShipCredits(80)));
-    let partner = dock_partner(rig.app.world_mut(), player, "Trader", 8);
-    rig.app
-        .world_mut()
-        .entity_mut(partner)
-        .insert(ShipCredits(1_000));
-    settle(&mut rig.app);
-    let state = |app: &App| {
-        let credits = |ship| app.world().get::<ShipCredits>(ship).unwrap().0;
-        (
-            plates(app.world(), player),
-            credits(player),
-            plates(app.world(), partner),
-            credits(partner),
-        )
-    };
-    let confirm = only::<InventoryDraftConfirm>(rig.app.world_mut());
-    let field = only::<AmountField>(rig.app.world_mut());
-    let form = |app: &mut App| {
-        let (price, enabled) = draft_form(app);
-        (
-            price,
-            form_field(app, InventoryInspectorField::TotalWeight),
-            enabled,
-        )
-    };
-    let text = |text: &str| (text.to_string(), UiColorType::Text);
-    let danger = |text: &str| (text.to_string(), UiColorType::Danger);
-    let set_field = |app: &mut App, text: &str| {
-        app.world_mut().get_mut::<TextFieldValue>(field).unwrap().0 = text.to_string();
-        settle(app);
-    };
-
-    let partner_row = centre_of::<InventoryRow>(rig.app.world_mut(), |row| {
-        row.side == InventorySideType::Partner
-    });
-    click_at(&mut rig, partner_row);
-    assert_eq!(form(&mut rig.app), (text("40 cr"), text("10 kg"), true));
-
-    // Three plates overfill the hold: the weight turns red beside the room
-    // left, Confirm is disabled, and neither a click nor a triggered
-    // Activate moves anything.
-    set_field(&mut rig.app, "3");
-    assert_eq!(
-        form(&mut rig.app),
-        (text("120 cr"), danger("20 kg / 30 kg"), false)
-    );
-    take_cues(&mut rig.app);
-    let confirm_at = centre_of::<InventoryDraftConfirm>(rig.app.world_mut(), |_| true);
-    click_at(&mut rig, confirm_at);
-    rig.app.world_mut().trigger(Activate { entity: confirm });
-    settle(&mut rig.app);
-    assert_eq!(state(&rig.app), (38, 80, 8, 1_000));
-    assert!(take_cues(&mut rig.app).is_empty());
-    assert_eq!(draft_quantity(&rig.app), 3);
-
-    // Two plates fill the hold and spend every credit exactly: allowed.
-    set_field(&mut rig.app, "2");
-    assert_eq!(form(&mut rig.app), (text("80 cr"), text("20 kg"), true));
-
-    // A credit short turns the price red and disables Confirm; the credit
-    // back enables it.
-    rig.app
-        .world_mut()
-        .entity_mut(player)
-        .insert(ShipCredits(79));
-    settle(&mut rig.app);
-    assert_eq!(form(&mut rig.app), (danger("80 cr"), text("20 kg"), false));
-    rig.app
-        .world_mut()
-        .entity_mut(player)
-        .insert(ShipCredits(80));
-    settle(&mut rig.app);
-    assert!(form(&mut rig.app).2);
-
-    let confirm_at = centre_of::<InventoryDraftConfirm>(rig.app.world_mut(), |_| true);
-    click_at(&mut rig, confirm_at);
-    assert_eq!(state(&rig.app), (40, 0, 6, 1_080));
-    assert_eq!(rig.app.world().resource::<InventoryRuntime>().draft, None);
-}
-
 #[test]
 fn confirm_jettisons_through_the_intake_and_a_refusal_changes_nothing() {
     let mut app = App::new();
@@ -2126,24 +791,6 @@ fn confirm_jettisons_through_the_intake_and_a_refusal_changes_nothing() {
     assert_eq!(confirm(&mut app, &[1]), refused());
     assert_eq!(plates(app.world(), player), 12);
     assert_eq!(queue(&app, intake), None);
-}
-
-/// The one entity carrying `C`.
-fn only<C: Component>(world: &mut World) -> Entity {
-    world
-        .query_filtered::<Entity, With<C>>()
-        .single(world)
-        .expect("the form has one of each control")
-}
-
-/// The open draft's quantity.
-fn draft_quantity(app: &App) -> u32 {
-    app.world()
-        .resource::<InventoryRuntime>()
-        .draft
-        .as_ref()
-        .expect("a draft is open")
-        .quantity
 }
 
 /// Before the mod merge publishes the item catalog, the pane's systems wait
@@ -2280,193 +927,6 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
     assert_eq!(held(&app, player), (3, 15_000, 115));
     assert_eq!(held(&app, partner), (5, 25_000, 985));
     assert_eq!(queued(&app), [(vec![(core.clone(), 2)], 10_000)]);
-}
-
-#[test]
-fn a_selected_row_opens_a_one_unit_draft_that_every_quantity_control_sets() {
-    let (mut rig, player) = inventory_rig();
-    let partner = dock_partner(rig.app.world_mut(), player, "Derelict", 8);
-    rig.app
-        .world_mut()
-        .entity_mut(partner)
-        .insert(LootableShipMarker);
-    settle(&mut rig.app);
-    take_cues(&mut rig.app);
-
-    // The derelict's row opens a Take of one.
-    let partner_row = centre_of::<InventoryRow>(rig.app.world_mut(), |row| {
-        row.side == InventorySideType::Partner
-    });
-    click_at(&mut rig, partner_row);
-    assert_eq!(
-        rig.app.world().resource::<InventoryRuntime>().draft,
-        Some(InventoryDraft {
-            action: InventoryActionType::Take,
-            item: ItemDesignId::from(ItemRoleType::HullPlate),
-            quantity: 1,
-        })
-    );
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect]
-    );
-    // The total weighs the draft's quantity, never the source stack of 8.
-    let total_weight = |world: &mut World| {
-        let shown = world
-            .query::<(&InspectorPart, &Node)>()
-            .iter(world)
-            .any(|(part, node)| {
-                *part == InspectorPart::TotalWeight && node.display != Display::None
-            });
-        let text = world
-            .query::<(&InventoryInspectorField, &Text)>()
-            .iter(world)
-            .find(|(each, _)| **each == InventoryInspectorField::TotalWeight)
-            .map(|(_, text)| text.0.clone());
-        shown.then(|| text.expect("the total weight row has a value"))
-    };
-    assert_eq!(total_weight(rig.app.world_mut()).as_deref(), Some("10 kg"));
-    let world = rig.app.world_mut();
-    let (row, field, slider) = (
-        only::<InventoryDraftAmount>(world),
-        only::<AmountField>(world),
-        only::<AmountSlider>(world),
-    );
-    // The amount row runs from one to the source stack of 8.
-    assert_eq!(
-        *world.get::<Amount>(row).unwrap(),
-        Amount {
-            value: 1,
-            min: 1,
-            max: 8
-        }
-    );
-    take_churn(&mut rig.app);
-
-    // The wheel over the amount row steps by one, one tick each.
-    let over_wheel = centre_of::<InventoryDraftAmount>(rig.app.world_mut(), |_| true);
-    move_cursor_to(&mut rig, over_wheel);
-    for _ in 0..2 {
-        let window = rig
-            .app
-            .world_mut()
-            .query_filtered::<Entity, With<bevy::window::PrimaryWindow>>()
-            .single(rig.app.world())
-            .unwrap();
-        rig.app
-            .world_mut()
-            .write_message(bevy::window::WindowEvent::MouseWheel(
-                bevy::input::mouse::MouseWheel {
-                    unit: bevy::input::mouse::MouseScrollUnit::Line,
-                    x: 0.0,
-                    y: 1.0,
-                    window,
-                    phase: bevy::input::touch::TouchPhase::Moved,
-                },
-            ));
-        settle(&mut rig.app);
-    }
-    assert_eq!(draft_quantity(&rig.app), 3);
-    assert_eq!(total_weight(rig.app.world_mut()).as_deref(), Some("30 kg"));
-    assert_eq!(take_cues(&mut rig.app), [UiSfx::UiTick, UiSfx::UiTick]);
-    assert_eq!(rig.app.world().get::<TextFieldValue>(field).unwrap().0, "3");
-
-    // The slider sets it; the same value again is silent.
-    for _ in 0..2 {
-        rig.app.world_mut().trigger(ValueChange {
-            source: slider,
-            value: 6.0_f32,
-            is_final: true,
-        });
-        settle(&mut rig.app);
-    }
-    assert_eq!(draft_quantity(&rig.app), 6);
-    assert_eq!(total_weight(rig.app.world_mut()).as_deref(), Some("60 kg"));
-    assert_eq!(take_cues(&mut rig.app), [UiSfx::UiTick]);
-
-    // Typed text sets it.
-    rig.app
-        .world_mut()
-        .get_mut::<TextFieldValue>(field)
-        .unwrap()
-        .0 = "4".to_string();
-    settle(&mut rig.app);
-    assert_eq!(draft_quantity(&rig.app), 4);
-    assert_eq!(total_weight(rig.app.world_mut()).as_deref(), Some("40 kg"));
-    assert_eq!(take_cues(&mut rig.app), [UiSfx::UiTick]);
-
-    // Max takes the whole source stack and rewrites the field.
-    let max = centre_of::<Name>(rig.app.world_mut(), |name| {
-        name.as_str() == "InventoryDraftMax"
-    });
-    click_at(&mut rig, max);
-    assert_eq!(draft_quantity(&rig.app), 8);
-    assert_eq!(total_weight(rig.app.world_mut()).as_deref(), Some("80 kg"));
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect, UiSfx::UiTick]
-    );
-    assert_eq!(rig.app.world().get::<TextFieldValue>(field).unwrap().0, "8");
-
-    // A typed number over the stock clamps back to it, silently.
-    rig.app
-        .world_mut()
-        .get_mut::<TextFieldValue>(field)
-        .unwrap()
-        .0 = "20".to_string();
-    settle(&mut rig.app);
-    assert_eq!(draft_quantity(&rig.app), 8);
-    assert_eq!(rig.app.world().get::<TextFieldValue>(field).unwrap().0, "8");
-    assert!(take_cues(&mut rig.app).is_empty());
-
-    // Every change rewrote the form in place: no node came or went.
-    let churn = take_churn(&mut rig.app);
-    assert_eq!((churn.spawned, churn.despawned), (0, 0), "{churn:?}");
-    let world = rig.app.world_mut();
-    assert_eq!(
-        (
-            only::<InventoryDraftAmount>(world),
-            only::<AmountField>(world),
-            only::<AmountSlider>(world),
-        ),
-        (row, field, slider)
-    );
-
-    // Confirm moves the stack and closes the form.
-    let confirm = centre_of::<Name>(rig.app.world_mut(), |name| {
-        name.as_str() == "InventoryDraftConfirm"
-    });
-    click_at(&mut rig, confirm);
-    assert_eq!(
-        (
-            plates(rig.app.world(), player),
-            plates(rig.app.world(), partner)
-        ),
-        (20, 0)
-    );
-    assert_eq!(rig.app.world().resource::<InventoryRuntime>().draft, None);
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect]
-    );
-
-    // A source of one runs the row from one to one.
-    rig.app.world_mut().entity_mut(player).insert(hold(1));
-    settle(&mut rig.app);
-    let own_row = centre_of::<InventoryRow>(rig.app.world_mut(), |row| {
-        row.side == InventorySideType::Own
-    });
-    click_at(&mut rig, own_row);
-    assert_eq!(
-        rig.app
-            .world()
-            .resource::<InventoryRuntime>()
-            .draft
-            .as_ref()
-            .map(|draft| draft.action),
-        Some(InventoryActionType::Give)
-    );
-    assert_eq!(rig.app.world().get::<Amount>(row).unwrap().max, 1);
 }
 
 /// A generated wreck as the open world spawns it, docked through the real
@@ -2807,361 +1267,492 @@ mod generated_wreck {
     }
 }
 
-/// A price table that doubles raw prices in a planet-heavy cluster, doubles
-/// a starved item's price and pays four fifths for an unkept one, with a
-/// 20 min restock.
-fn market_table() -> PriceTable {
-    let factor = |ask: f32, bid: f32| PriceFactor { ask, bid };
-    PriceTable {
-        clamp: PriceClamp {
-            min: 0.25,
-            max: 3.0,
-        },
-        scarcity: ScarcityRule {
-            starved: factor(2.0, 2.0),
-            glut: factor(0.9, 0.5),
-            glut_share: 3.0,
-            unkept: factor(1.0, 0.8),
-        },
-        restock: RestockRule {
-            recovery_seconds: 1_200.0,
-        },
-        jobs: JobOfferRule {
-            offer_seconds: 1_200.0,
-            escort_offer_seconds: 3_600.0,
-        },
-        stations: StationEconomyRule {
-            fee_share_per_run: 0.02,
-            patrol_shift_seconds: 3_600.0,
-            settle_step_seconds: 60.0,
-            mine_seconds: 600.0,
-            unload_seconds: 60.0,
-            worker_cruise_mps: 100.0,
-            unkept_target: 1_000_000,
-            slot_prices_cr: vec![10_000, 15_000, 25_000],
-        },
-        clusters: vec![ClusterPriceRule {
-            cluster: ClusterType::PlanetHeavy,
-            category: ItemCategoryType::Raw,
-            factor: factor(2.0, 2.0),
-        }],
-        roles: Vec::new(),
-    }
+/// The entity named `name`.
+fn named(world: &mut World, name: &str) -> Entity {
+    world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find(|(_, each)| each.as_str() == name)
+        .map(|(entity, _)| entity)
+        .unwrap_or_else(|| panic!("no node named {name}"))
 }
 
+/// Click the centre of the node named `name`.
+fn click_named(rig: &mut PanePointerRig, name: &str) {
+    let entity = named(rig.app.world_mut(), name);
+    let at = rig
+        .app
+        .world()
+        .get::<UiGlobalTransform>(entity)
+        .expect("the node is laid out")
+        .translation;
+    click_at(rig, at);
+}
+
+/// Every text under `root`, in tree order, each with its spans joined: a
+/// figure and its unit read `40 kg`.
+fn texts_under(world: &mut World, root: Entity) -> Vec<String> {
+    let mut texts = Vec::new();
+    let mut stack = vec![root];
+    while let Some(entity) = stack.pop() {
+        if let Some(text) = world.get::<Text>(entity) {
+            let mut line = text.0.clone();
+            if let Some(children) = world.get::<Children>(entity) {
+                for child in children {
+                    if let Some(span) = world.get::<TextSpan>(*child) {
+                        line.push_str(&span.0);
+                    }
+                }
+            }
+            if !line.is_empty() {
+                texts.push(line);
+            }
+        }
+        if let Some(children) = world.get::<Children>(entity) {
+            stack.extend(children.iter().rev());
+        }
+    }
+    texts
+}
+
+/// One table's rows, each as the texts of its cells.
+fn table_rows(world: &mut World, side: TableSideType) -> Vec<Vec<String>> {
+    let scroll = world
+        .query::<(Entity, &SectionScroll)>()
+        .iter(world)
+        .find(|(_, scroll)| scroll.0 == side)
+        .map(|(entity, _)| entity)
+        .expect("the pane has a table per side");
+    let mut rows = Vec::new();
+    let mut stack = vec![scroll];
+    while let Some(entity) = stack.pop() {
+        if world.get::<InventoryRow>(entity).is_some() {
+            rows.push(texts_under(world, entity));
+            continue;
+        }
+        if let Some(children) = world.get::<Children>(entity) {
+            stack.extend(children.iter().rev());
+        }
+    }
+    rows
+}
+
+/// One table's column heads.
+fn table_heads(world: &mut World, side: TableSideType) -> Vec<String> {
+    let scroll = world
+        .query::<(Entity, &SectionScroll)>()
+        .iter(world)
+        .find(|(_, scroll)| scroll.0 == side)
+        .map(|(entity, _)| entity)
+        .expect("the pane has a table per side");
+    let head = world
+        .query_filtered::<(Entity, &ChildOf), With<nova_ui::prelude::TableHead>>()
+        .iter(world)
+        .find(|(_, parent)| {
+            world
+                .get::<ChildOf>(parent.parent())
+                .is_some_and(|table| table.parent() == scroll)
+        })
+        .map(|(entity, _)| entity)
+        .expect("the table has a head row");
+    texts_under(world, head)
+}
+
+/// Whether the partner table shows.
+fn partner_shown(world: &mut World) -> bool {
+    world
+        .query::<(&ItemsSection, &Node)>()
+        .iter(world)
+        .find(|(section, _)| section.0 == TableSideType::Partner)
+        .is_some_and(|(_, node)| node.display != Display::None)
+}
+
+/// Every text of the detail panel.
+fn detail_texts(world: &mut World) -> Vec<String> {
+    let panel = named(world, INVENTORY_DETAIL);
+    texts_under(world, panel)
+}
+
+/// The detail's verb label and whether it is ready.
+fn verb(world: &mut World) -> Option<(String, VerbGate)> {
+    let confirm = world
+        .query_filtered::<Entity, With<InventoryDraftConfirm>>()
+        .iter(world)
+        .next()?;
+    let gate = world.get::<VerbGate>(confirm).cloned()?;
+    Some((texts_under(world, confirm).join(" "), gate))
+}
+
+/// Pick the row of `item` on `side`, as a click does.
+fn pick(rig: &mut PanePointerRig, side: InventorySideType, item: &ItemDesignId) {
+    let at = row_at(rig, side, item);
+    click_at(rig, at);
+}
+
+/// The Target select's options, in the order it drops.
+fn target_options(world: &mut World) -> Vec<String> {
+    let select = named(world, INVENTORY_TARGET);
+    world
+        .get::<Select>(select)
+        .expect("the Target select carries its options")
+        .options
+        .clone()
+}
+
+/// Open the Target select and click its option `label`, as the player does.
+fn choose_target(rig: &mut PanePointerRig, label: &str) {
+    click_named(rig, INVENTORY_TARGET);
+    click_named(rig, &format!("Select Option {label}"));
+}
+
+/// Your ship's table and the partner's keep their columns under every
+/// filter; a filter changes the rows only, and undocked the partner table
+/// is out of the layout.
 #[test]
-fn a_market_trader_prices_its_rows_against_the_reference_and_sells_the_whole_stack() {
+fn a_filter_changes_the_rows_and_never_the_columns() {
+    let (mut rig, player) = inventory_rig();
+    let rations = ItemDesignId::from(ItemRoleType::Rations);
+    load(&mut rig.app, player, &rations, 5);
+    settle(&mut rig.app);
+
+    let world = rig.app.world_mut();
+    assert!(!partner_shown(world), "undocked, no partner table");
+    assert_eq!(
+        table_heads(world, TableSideType::Own),
+        ["Item ^", "Have", "Weight", "Value"]
+    );
+    assert_eq!(
+        table_rows(world, TableSideType::Own)
+            .iter()
+            .map(|row| row[0].clone())
+            .collect::<Vec<_>>(),
+        ["Hull plate", "Rations"]
+    );
+
+    dock_partner(rig.app.world_mut(), player, "Picket", 40);
+    settle(&mut rig.app);
+    let world = rig.app.world_mut();
+    assert!(partner_shown(world));
+    assert_eq!(
+        table_heads(world, TableSideType::Partner),
+        ["Item ^", "Stock", "Price", "vs Ref"]
+    );
+    assert_eq!(
+        table_rows(world, TableSideType::Partner)[0][..2],
+        ["Hull plate".to_string(), "40".to_string()]
+    );
+
+    click_named(&mut rig, &format!("{INVENTORY_FILTER_PREFIX}Food"));
+    let world = rig.app.world_mut();
+    assert_eq!(
+        table_heads(world, TableSideType::Own),
+        ["Item ^", "Have", "Weight", "Value"]
+    );
+    assert_eq!(
+        table_rows(world, TableSideType::Own)
+            .iter()
+            .map(|row| row[0].clone())
+            .collect::<Vec<_>>(),
+        ["Rations"]
+    );
+    assert!(table_rows(world, TableSideType::Partner).is_empty());
+    assert_eq!(
+        table_heads(world, TableSideType::Partner),
+        ["Item ^", "Stock", "Price", "vs Ref"]
+    );
+}
+
+/// At a station the player does not own, the Target select lists its
+/// Market and its Storage: a row of the player's ship sells to the Market
+/// and gives to the Storage, and the Market's row buys. Once the player owns
+/// the station, the same rows read Give and Take, and no word of a trade is
+/// left in the detail.
+#[test]
+fn an_owned_station_shows_give_and_take_and_never_sell_or_buy() {
     use InventorySideType::{Own, Partner};
 
     let (mut rig, player) = inventory_rig();
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    let ore = ItemDesignId::from(ItemRoleType::IronOre);
-    rig.app.insert_resource(GamePriceTable(market_table()));
+    let station = dock_station(
+        &mut rig,
+        player,
+        vec![StationServiceType::Trade, StationServiceType::Storage],
+        100_000,
+    );
+    assert_eq!(
+        target_options(rig.app.world_mut()),
+        ["Waystation Market", "Waystation Storage"]
+    );
+    pick(&mut rig, Own, &plate);
+    assert_eq!(
+        verb(rig.app.world_mut()).map(|(word, _)| word),
+        Some("Sell".to_string())
+    );
+    choose_target(&mut rig, "Waystation Storage");
+    assert_eq!(
+        verb(rig.app.world_mut()).map(|(word, _)| word),
+        Some("Give".to_string())
+    );
+    choose_target(&mut rig, "Waystation Market");
+    pick(&mut rig, Partner, &plate);
+    assert_eq!(
+        verb(rig.app.world_mut()).map(|(word, _)| word),
+        Some("Buy".to_string())
+    );
+
     rig.app
         .world_mut()
-        .get_mut::<ShipInventory>(player)
-        .expect("the player has a hold")
-        .add(&test_items(), &ore, 10);
-    let station = dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);
-    // The station keeps one of two plates (starved, x2) and forty of forty
-    // iron ore (at target, raw in a planet-heavy cluster, x2).
+        .entity_mut(station)
+        .insert(OwnedStationMarker);
+    settle(&mut rig.app);
+    assert_eq!(
+        target_options(rig.app.world_mut()),
+        ["Waystation", "Waystation Storage"]
+    );
+    pick(&mut rig, Own, &plate);
     let world = rig.app.world_mut();
-    world.entity_mut(station).insert(ShipInventory::new(
-        &test_items(),
-        1_000_000,
-        [(plate.clone(), 1), (ore.clone(), 40)],
-    ));
-    world.entity_mut(station).insert(TraderMarket {
-        profile: None,
-        cluster: ClusterType::PlanetHeavy,
-        civilization: CivilizationId {
-            world_seed: 1,
-            node: [0, 0, 0],
-        },
-        role_preference: [1.0, 0.0, 0.0, 0.0],
-        target: [(plate.clone(), 2), (ore.clone(), 40)]
-            .into_iter()
-            .collect(),
-    });
-    settle(&mut rig.app);
-    take_cues(&mut rig.app);
-
-    // The player's rows show the bid a Sell earns, the partner's the ask a
-    // Buy pays, with the heading over each.
-    let own = column_texts(rig.app.world_mut(), Own);
-    assert!(own.windows(2).any(|pair| pair == ["x12", "45"]), "{own:?}");
-    assert!(own.windows(2).any(|pair| pair == ["x10", "24"]), "{own:?}");
-    let partner = column_texts(rig.app.world_mut(), Partner);
-    assert!(
-        partner.windows(2).any(|pair| pair == ["x1", "60"]),
-        "{partner:?}"
-    );
-    assert!(
-        partner.windows(2).any(|pair| pair == ["x40", "32"]),
-        "{partner:?}"
-    );
-    let heading_shown = |world: &mut World, side: InventorySideType| {
-        world
-            .query::<(&InventoryPriceHeadings, &Node)>()
-            .iter(world)
-            .find(|(heading, _)| heading.0 == side)
-            .map(|(_, node)| node.display != Display::None)
-            .expect("each trading side has a price heading")
-    };
-    assert!(heading_shown(rig.app.world_mut(), Own));
-    assert!(heading_shown(rig.app.world_mut(), Partner));
-
-    // The strip leads with the ore the station pays double for, sells the
-    // starved plate dearest and the ore cheapest among what it holds, and
-    // counts the plate gap down in play minutes.
-    let drawn = rig
-        .app
-        .world_mut()
-        .query::<&MarketStrip>()
-        .single(rig.app.world())
-        .expect("the pane has one market strip")
-        .drawn()
-        .cloned()
-        .expect("a market trader draws the strip");
+    let texts = detail_texts(world);
+    assert_eq!(verb(world).map(|(word, _)| word), Some("Give".to_string()));
+    for word in ["Sell", "Buy", "Store", "Withdraw", "You get", "You pay"] {
+        assert!(
+            !texts.iter().any(|text| text == word),
+            "{word} in {texts:?}"
+        );
+    }
+    pick(&mut rig, Partner, &plate);
     assert_eq!(
-        drawn.pays_most.first(),
-        Some(&LeadDraw {
-            name: "Iron ore".to_string(),
-            delta_percent: 100
-        }),
-        "{drawn:?}"
+        verb(rig.app.world_mut()).map(|(word, _)| word),
+        Some("Take".to_string())
     );
-    assert_eq!(drawn.pays_most.len(), MARKET_LEADS);
+    choose_target(&mut rig, "Waystation Storage");
+    pick(&mut rig, Own, &plate);
     assert_eq!(
-        drawn.sells_cheapest,
-        [
-            LeadDraw {
-                name: "Hull plate".to_string(),
-                delta_percent: 50
-            },
-            LeadDraw {
-                name: "Iron ore".to_string(),
-                delta_percent: 100
-            },
-        ]
+        verb(rig.app.world_mut()).map(|(word, _)| word),
+        Some("Give".to_string())
     );
-    assert_eq!(
-        drawn.restock,
-        Some(RestockDraw {
-            name: "Hull plate".to_string(),
-            stock: 1,
-            target: 2,
-            minutes_away: 10,
-            fraction: 0.5,
-        })
-    );
-    assert_eq!(drawn.refused, None, "no stances and no clock: no refusal");
-    let strip_texts = |world: &mut World| {
-        let strip = world
-            .query_filtered::<Entity, With<MarketStrip>>()
-            .single(world)
-            .expect("the pane has one market strip");
-        let mut texts = Vec::new();
-        let mut stack = vec![strip];
-        while let Some(entity) = stack.pop() {
-            if let Some(text) = world.get::<Text>(entity) {
-                texts.push(text.0.clone());
-            }
-            if let Some(children) = world.get::<Children>(entity) {
-                stack.extend(children.iter().rev());
-            }
-        }
-        texts
-    };
-    let texts = strip_texts(rig.app.world_mut());
-    assert!(
-        texts.contains(&"Hull plate 1 / 2, 10 min".to_string()),
-        "{texts:?}"
-    );
-
-    // The inspector shows the reference, what the station pays and asks
-    // against it, and Sell all sells the whole stack at the shown bid.
-    let at = row_at(&mut rig, Own, &ore);
-    click_at(&mut rig, at);
-    let inspector = |world: &mut World, wanted: InventoryInspectorField| {
-        world
-            .query::<(&InventoryInspectorField, &Text)>()
-            .iter(world)
-            .find(|(field, _)| **field == wanted)
-            .map(|(_, text)| text.0.clone())
-    };
-    assert_eq!(
-        inspector(rig.app.world_mut(), InventoryInspectorField::PriceReference).as_deref(),
-        Some("16 cr / 12 cr")
-    );
-    assert_eq!(
-        inspector(rig.app.world_mut(), InventoryInspectorField::PricePays).as_deref(),
-        Some("24 cr (+100%)")
-    );
-    assert_eq!(
-        inspector(rig.app.world_mut(), InventoryInspectorField::PriceAsks).as_deref(),
-        Some("32 cr (+100%)")
-    );
-    let trade_all = |world: &mut World, trade: ItemTradeType| {
-        world
-            .query::<(
-                Entity,
-                &InventoryTradeAllButton,
-                &Node,
-                Has<InteractionDisabled>,
-            )>()
-            .iter(world)
-            .find(|(_, button, ..)| button.0 == trade)
-            .map(|(entity, _, node, disabled)| (entity, node.display != Display::None, disabled))
-            .expect("the form has a Buy all and a Sell all")
-    };
-    let (sell_all, shown, disabled) = trade_all(rig.app.world_mut(), ItemTradeType::Sell);
-    assert!(shown && !disabled, "Sell all is up for a Sell draft");
-    let (_, buy_shown, _) = trade_all(rig.app.world_mut(), ItemTradeType::Buy);
-    assert!(!buy_shown, "Buy all stays down for a Sell draft");
-    take_cues(&mut rig.app);
-    rig.app.world_mut().trigger(Activate { entity: sell_all });
-    settle(&mut rig.app);
-    let world = rig.app.world();
-    assert_eq!(
-        world
-            .get::<ShipInventory>(player)
-            .map(|hold| hold.count(&ore)),
-        Some(0)
-    );
-    assert_eq!(
-        world
-            .get::<ShipInventory>(station)
-            .map(|hold| hold.count(&ore)),
-        Some(50)
-    );
-    assert_eq!(world.get::<ShipCredits>(player), Some(&ShipCredits(340)));
-    assert_eq!(world.get::<ShipCredits>(station), Some(&ShipCredits(760)));
 }
 
-/// The pane laid out by bevy_ui under both shipped themes, docked at a
-/// trader with a Buy draft open: the draft's amount row is one line, every
-/// shown verb and chip is one control high, and every hidden part (the Use
-/// row, Take all, Take credits, Sell all) takes no space.
+/// A double click on a row of the player's ship sells the whole stack to the
+/// market and moves its price in credits; the verb sells the amount row's
+/// count.
 #[test]
-fn the_inventory_draft_lays_out_on_the_kit() {
-    use nova_ui::{
-        prelude::{
-            metrics::{CONTROL_H, ROW_H},
-            AmountMax, AmountTop,
-        },
-        theme::{
-            base::base_ui_themes, GameUiThemes, SelectedUiTheme, HARDWARE_THEME_ID,
-            PHOSPHOR_THEME_ID,
-        },
-    };
+fn a_double_click_sells_the_whole_stack_and_the_verb_sells_the_amount() {
+    use InventorySideType::Own;
 
-    for theme in [PHOSPHOR_THEME_ID, HARDWARE_THEME_ID] {
-        let (mut rig, player) = inventory_rig_with(|app| {
-            app.insert_resource(GameUiThemes(base_ui_themes()));
-            app.insert_resource(SelectedUiTheme(theme.to_string()));
-        });
-        rig.app
-            .world_mut()
-            .entity_mut(player)
-            .insert(ShipCredits(1_000));
-        let partner = dock_partner(rig.app.world_mut(), player, "Trader", 8);
-        rig.app
-            .world_mut()
-            .entity_mut(partner)
-            .insert(ShipCredits(1_000));
-        settle(&mut rig.app);
-        let partner_row = centre_of::<InventoryRow>(rig.app.world_mut(), |row| {
-            row.side == InventorySideType::Partner
-        });
-        click_at(&mut rig, partner_row);
-        assert_eq!(
-            rig.app
-                .world()
-                .resource::<InventoryRuntime>()
-                .draft
-                .as_ref()
-                .map(|draft| draft.action),
-            Some(InventoryActionType::Buy),
-            "{theme}"
-        );
-        let world = rig.app.world_mut();
-        let size = |world: &World, entity: Entity| {
-            world
-                .get::<ComputedNode>(entity)
-                .expect("a laid-out node")
-                .size()
-        };
-        let centre_y = |world: &World, entity: Entity| {
-            let node = world.get::<ComputedNode>(entity).unwrap();
-            world
-                .get::<UiGlobalTransform>(entity)
-                .unwrap()
-                .translation
-                .y
-                * node.inverse_scale_factor()
-        };
+    let (mut rig, player) = inventory_rig();
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let station = dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);
+    let bid = test_items().design(&plate).reference_price().bid_cr;
+    pick(&mut rig, Own, &plate);
+    click_named(&mut rig, "InventoryDraftConfirm");
+    let world = rig.app.world();
+    assert_eq!(plates(world, player), 11);
+    assert_eq!(world.get::<ShipCredits>(player).unwrap().0, 100 + bid);
 
-        let row = only::<InventoryDraftAmount>(world);
-        let row_centre = centre_y(world, row);
-        assert!(size(world, row).y > 0.0, "{theme}: the amount row shows");
-        for (name, part) in [
-            ("field", only::<AmountField>(world)),
-            ("top", only::<AmountTop>(world)),
-            ("slider", only::<AmountSlider>(world)),
-            ("max", only::<AmountMax>(world)),
-        ] {
-            let centre = centre_y(world, part);
-            assert!(
-                (centre - row_centre).abs() <= 0.5,
-                "{theme}: the {name} centres at {centre}, the row at {row_centre}"
-            );
+    let at = row_at(&mut rig, Own, &plate);
+    double_click_at(&mut rig, at);
+    let world = rig.app.world();
+    assert_eq!(plates(world, player), 0);
+    assert_eq!(plates(world, station), 13);
+    assert_eq!(world.get::<ShipCredits>(player).unwrap().0, 100 + 12 * bid);
+}
+
+/// The verb is disabled, and the figure that blocks it turns to the danger
+/// tone, while the move would be refused: a buy the balance cannot pay.
+#[test]
+fn the_verb_is_disabled_while_the_move_would_be_refused() {
+    use InventorySideType::Partner;
+
+    let (mut rig, player) = inventory_rig();
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let station = dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);
+    rig.app.world_mut().entity_mut(station).insert(hold(30));
+    settle(&mut rig.app);
+    pick(&mut rig, Partner, &plate);
+    assert_eq!(
+        verb(rig.app.world_mut()),
+        Some(("Buy".to_string(), VerbGate::Ready))
+    );
+    rig.app
+        .world_mut()
+        .entity_mut(player)
+        .insert(ShipCredits(0));
+    settle(&mut rig.app);
+    let world = rig.app.world_mut();
+    assert_eq!(verb(world), Some(("Buy".to_string(), VerbGate::Disabled)));
+    let price = named(world, INVENTORY_DRAFT_PRICE);
+    assert_eq!(
+        world.get::<ThemedText>(price).map(|themed| themed.color),
+        Some(UiColorType::Danger)
+    );
+}
+
+/// A station the player owns and is not docked at closes the Target list
+/// and reads only: its rows show, and they offer no verb.
+#[test]
+fn a_station_the_player_owns_away_is_a_read_only_source() {
+    use std::collections::BTreeMap;
+
+    use nova_events::prelude::{GeneratedBodyId, SectorCoord};
+    use nova_world_base::prelude::{StationLedger, StationLedgers};
+
+    let (mut rig, player) = inventory_rig();
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let home = GeneratedBodyId::new(SectorCoord::ORIGIN, "home", 0);
+    let mut ledgers = StationLedgers::default();
+    ledgers.open(home.clone(), StationLedger::open(0.0, BTreeMap::new()));
+    rig.app.insert_resource(ledgers);
+    rig.app.world_mut().spawn((
+        SpaceshipRootMarker,
+        StationMarker,
+        OwnedStationMarker,
+        home.clone(),
+        Name::new("HOME"),
+        ShipCredits(900),
+        hold(7),
+        GlobalTransform::default(),
+    ));
+    dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);
+    rig.app
+        .world_mut()
+        .resource_mut::<InventoryRuntime>()
+        .show_station(home.clone());
+    settle(&mut rig.app);
+    let world = rig.app.world_mut();
+    assert_eq!(target_options(world), ["Waystation Market", "HOME"]);
+    let rows = table_rows(world, TableSideType::Partner);
+    assert_eq!(rows[0][..2], ["Hull plate".to_string(), "7".to_string()]);
+    pick(&mut rig, InventorySideType::Station(home), &plate);
+    assert_eq!(verb(rig.app.world_mut()), None);
+    pick(&mut rig, InventorySideType::Own, &plate);
+    assert_eq!(verb(rig.app.world_mut()), None, "nothing moves toward it");
+}
+
+/// An own ship docked beside the player is a Target: picked in the select,
+/// the move of a row of the player's ship into it reads Give, and its row
+/// brings the stack back by Take.
+#[test]
+fn an_own_ship_docked_beside_the_player_gives_and_takes() {
+    use InventorySideType::{Hold, Own};
+
+    let (mut rig, player) = inventory_rig();
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let station = dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);
+    let mule = dock_own_ship_at(rig.app.world_mut(), station, "Mule-3", OwnedShipMarker, 4);
+    settle(&mut rig.app);
+    assert_eq!(
+        target_options(rig.app.world_mut()),
+        ["Waystation Market", "Mule-3"]
+    );
+    choose_target(&mut rig, "Mule-3");
+    pick(&mut rig, Own, &plate);
+    assert!(detail_texts(rig.app.world_mut()).contains(&"Mule-3".to_string()));
+    assert_eq!(
+        verb(rig.app.world_mut()).map(|(word, _)| word),
+        Some("Give".to_string())
+    );
+    click_named(&mut rig, "InventoryDraftConfirm");
+    assert_eq!(
+        (
+            plates(rig.app.world(), player),
+            plates(rig.app.world(), mule)
+        ),
+        (11, 5)
+    );
+    pick(&mut rig, Hold(mule), &plate);
+    assert_eq!(
+        verb(rig.app.world_mut()).map(|(word, _)| word),
+        Some("Take".to_string())
+    );
+}
+
+/// The meter of the move section's amount row, as each frame ends: the
+/// colour of every block of the slider, in order. A frame with no amount
+/// row records nothing.
+#[derive(Resource, Default)]
+struct DraftMeterFrames(Vec<Vec<Color>>);
+
+fn record_draft_meter(
+    sliders: Query<(&Name, &Children), With<AmountSlider>>,
+    blocks: Query<(&SliderBlock, &BackgroundColor)>,
+    mut frames: ResMut<DraftMeterFrames>,
+) {
+    for (name, kids) in &sliders {
+        if name.as_str() != "InventoryDraftSlider" {
+            continue;
         }
-
-        let buttons: Vec<(Entity, Option<String>, bool)> = world
-            .query_filtered::<(Entity, Option<&Name>, Has<AmountMax>), With<ThemedButton>>()
-            .iter(world)
-            .map(|(entity, name, max)| (entity, name.map(|name| name.to_string()), max))
+        let mut meter: Vec<(usize, Color)> = kids
+            .iter()
+            .filter_map(|kid| blocks.get(kid).ok())
+            .map(|(block, colour)| (block.0, colour.0))
             .collect();
-        let mut shown = Vec::new();
-        for (button, name, max) in buttons {
-            let height = size(world, button).y;
-            if height > 0.0 {
-                assert!(
-                    // An amount row's Max is a row-size verb.
-                    (height - if max { ROW_H } else { CONTROL_H }).abs() <= 0.5,
-                    "{theme}: verb {name:?} is {height} px high"
-                );
-                shown.extend(name);
-            }
-        }
-        for name in [
-            "InventoryFilterAll",
-            "InventoryCraft",
-            "InventoryDraftMax",
-            "InventoryDraftConfirm",
-            "InventoryBuyAll",
-        ] {
-            assert!(
-                shown.iter().any(|shown| shown == name),
-                "{theme}: {name} is laid out ({shown:?})"
-            );
-        }
+        meter.sort_by_key(|(index, _)| *index);
+        frames
+            .0
+            .push(meter.into_iter().map(|(_, colour)| colour).collect());
+    }
+}
 
-        let use_row = only::<InventoryUseRow>(world);
-        assert_eq!(size(world, use_row), Vec2::ZERO, "{theme}: no Use row");
-        for (name, hidden) in [
-            ("Take all", only::<InventoryTakeAllButton>(world)),
-            ("Take credits", only::<InventoryTakeCreditsButton>(world)),
-        ] {
-            assert_eq!(size(world, hidden), Vec2::ZERO, "{theme}: {name}");
-        }
-        let sell_all = world
-            .query::<(Entity, &InventoryTradeAllButton)>()
-            .iter(world)
-            .find(|(_, button)| button.0 == ItemTradeType::Sell)
-            .map(|(entity, _)| entity)
-            .expect("the form has a Sell all");
-        assert_eq!(size(world, sell_all), Vec2::ZERO, "{theme}: no Sell all");
+/// Owner report 2026-11-27: a click on Sell or Store made the amount meter
+/// flicker full. A new Target or a confirmed move rebuilds the move section,
+/// and the rebuilt amount row must show the amount it holds from its first
+/// frame: one of twelve plates is an empty meter on every frame.
+#[test]
+fn a_new_target_or_a_confirmed_move_never_flickers_the_amount_meter_full() {
+    use InventorySideType::Own;
+
+    let (mut rig, player) = inventory_rig();
+    rig.app.init_resource::<DraftMeterFrames>();
+    rig.app.add_systems(Last, record_draft_meter);
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    dock_station(
+        &mut rig,
+        player,
+        vec![StationServiceType::Trade, StationServiceType::Storage],
+        100_000,
+    );
+    pick(&mut rig, Own, &plate);
+    settle(&mut rig.app);
+    let steady = rig
+        .app
+        .world()
+        .resource::<DraftMeterFrames>()
+        .0
+        .last()
+        .cloned()
+        .expect("the move section shows an amount row");
+    assert!(
+        steady.len() > 1 && steady.first() == steady.last(),
+        "one of twelve lights no block: {steady:?}"
+    );
+    rig.app
+        .world_mut()
+        .resource_mut::<DraftMeterFrames>()
+        .0
+        .clear();
+
+    choose_target(&mut rig, "Waystation Storage");
+    settle(&mut rig.app);
+    choose_target(&mut rig, "Waystation Market");
+    settle(&mut rig.app);
+    click_named(&mut rig, INVENTORY_DRAFT_CONFIRM);
+    settle(&mut rig.app);
+    assert_eq!(plates(rig.app.world(), player), 11, "the Sell went through");
+
+    let frames = &rig.app.world().resource::<DraftMeterFrames>().0;
+    assert!(!frames.is_empty());
+    for (index, frame) in frames.iter().enumerate() {
+        let lit = frame
+            .iter()
+            .zip(&steady)
+            .filter(|(shown, unlit)| shown != unlit)
+            .count();
+        assert_eq!(
+            (frame.len(), lit),
+            (steady.len(), 0),
+            "frame {index} of {} lights {lit} of {} blocks",
+            frames.len(),
+            frame.len()
+        );
     }
 }

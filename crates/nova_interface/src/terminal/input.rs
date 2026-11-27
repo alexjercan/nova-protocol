@@ -28,13 +28,8 @@ use nova_ui::{
 
 use super::{components::*, sound::*};
 use crate::{
-    craft::CraftRuntime,
-    deals::DealsRuntime,
-    inventory::InventoryRuntime,
-    jobs::JobsRuntime,
-    pane::InterfacePaneType,
-    ship::ShipViewSubject,
-    ships::close_hull_info,
+    craft::CraftRuntime, deals::DealsRuntime, jobs::JobsRuntime, pane::InterfacePaneType,
+    ship::ShipViewSubject, ships::close_hull_info,
 };
 
 /// Whether either Control key is down. The prompt reads it to tell a readline
@@ -50,15 +45,14 @@ pub(crate) struct InterfaceLevels<'w> {
     held: Option<ResMut<'w, HeldPart>>,
     jobs: Option<ResMut<'w, JobsRuntime>>,
     subject: Option<Res<'w, ShipViewSubject>>,
-    inventory: Option<ResMut<'w, InventoryRuntime>>,
     craft: Option<ResMut<'w, CraftRuntime>>,
     deals: Option<ResMut<'w, DealsRuntime>>,
 }
 
 impl InterfaceLevels<'_> {
     /// Leave the innermost level the open pane has: a part in hand, a Jobs
-    /// confirm, the hull Info, the Craft view over the Inventory, an Inventory
-    /// draft, or an armed station buy. Returns whether one was left. Each level
+    /// confirm, the hull Info, the Inventory's Craft view, or an armed
+    /// station buy. Returns whether one was left. Each level
     /// belongs to one pane, so a stale one on another pane does not eat the
     /// press.
     fn leave_one(&mut self) -> bool {
@@ -84,13 +78,7 @@ impl InterfaceLevels<'_> {
                 false
             }
             InterfacePaneType::Jobs => self.jobs.as_mut().is_some_and(|jobs| jobs.clear_ask()),
-            InterfacePaneType::Inventory => {
-                self.craft.as_mut().is_some_and(|craft| craft.close())
-                    || self
-                        .inventory
-                        .as_mut()
-                        .is_some_and(|inventory| inventory.draft.take().is_some())
-            }
+            InterfacePaneType::Inventory => self.craft.as_mut().is_some_and(|craft| craft.close()),
             InterfacePaneType::Stations => self
                 .deals
                 .as_mut()

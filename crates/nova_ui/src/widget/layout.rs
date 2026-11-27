@@ -1221,6 +1221,16 @@ pub(super) fn sync_amount_rows(
         let Ok((_, mut amount, _)) = q_rows.get_mut(row) else {
             continue;
         };
+        // A short row has nothing to pick: its slider is disabled, and the
+        // value the row writes to it is not a move. Clamping it would lift
+        // a caller's `0 / 0` to the least, and the caller writes 0 back the
+        // next frame, so the field would flicker. A typed field is rewritten.
+        if amount.is_short() {
+            if from_field {
+                amount.set_changed();
+            }
+            continue;
+        }
         let next = amount.clamped(typed);
         if next != amount.value {
             let crossed = amount.detent(amount.value) != amount.detent(next);

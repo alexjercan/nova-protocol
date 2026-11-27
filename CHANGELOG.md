@@ -50,7 +50,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A station's free workers are on offer: Buy one at its hull price, or Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance holds the worker docked.
 - An owned station's production slots craft station recipes from its hold for free; buy up to 3 more. Its traders sell stock over its keep targets and buy the shortfall. Frozen workers keep running.
-- Trade at a station you own is free both ways, and its station recipes charge no fee. Before, its hold sold to you at bid.
+- Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its hold sold to you at bid.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, Assign to its runs for one fee, and a hired escort's Repeat and Dismiss.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
@@ -117,8 +117,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Ship pane lists running repairs with a bar, the time left and Cancel. In flight a chip under the RCS pips shows the first job, and a notice says how each one ends.
 - The Ship pane's Distress block tags why the ship is stranded and shows what a rescue costs, then shows the call with Cancel. The HUD chip reads `SOS 14 S`; a notice says how it ends.
 - Low-ammo warning: when the hold has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- The Inventory pane's Craft button opens a Craft view: recipe tiles, a card with have / need for the chosen batches and the fee, the running job with Cancel. A HUD chip and notice follow it.
-- The status chip shows `KIT 6 S` while a repair kit runs. The Inventory inspector gains Use; it is greyed while a use would be refused.
+- Inventory Craft view: only the recipes that run where you are, with Cost and Can make (0 / 0, Make disabled, when you have none), In progress and the recipe card. A HUD chip follows the job.
+- The status chip shows `KIT 6 S` while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Ship, Jobs and Inventory panes drop lines that repeat what a row, count, badge or bar shows, such as a job's hold count, its hand-in rule and the Inventory result line.
 - The keybind dock along the bottom of the flight HUD is centred on the screen, one gap between chips. On a narrow screen each wrapped line is centred too.
 - The HUD notice box is centred on the screen above the keybind dock for a line of any length, and comms cards stand above it. Before, its left edge sat on the screen centre.
@@ -166,6 +166,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, buys slots and sums its slots, stock and ships. Buy station when docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks or stops a slot's recipe over its recipe card.
+- Inventory Items view: your ship and a Target table picked by one select: Market, Storage, own ships, owned stations. Sell and Buy only with a partner you do not own; else Give and Take.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, buying, the fleet, stance, SOS, crafting, stripping and docking.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
 - **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.

@@ -33,14 +33,16 @@ fn station_slug() -> RecipeDesign {
     }
 }
 
-/// Docked at a Craft station below a station recipe's advancement, the
-/// recipe has no tile; at the floor and undocked it shows.
+/// Craft lists only the recipes that run where the ship is: a ship recipe
+/// always; a station recipe only docked at a Craft station that reaches its
+/// floor. Below the floor and undocked it has no row.
 #[test]
-fn a_station_recipe_the_docked_station_cannot_craft_is_hidden() {
+fn a_station_recipe_shows_only_docked_at_a_craft_station_that_reaches_its_floor() {
     let items = test_items();
     let recipes = GameRecipes::new([ship_rounds(), station_slug()]);
     let site = |station: Option<f32>| CraftSite {
         hold: ShipInventory::new(&items, 400_000, []),
+        load_g: (0, 400_000),
         own_cr: 100,
         station: station.map(|advancement| CraftStationAt {
             advancement,
@@ -56,7 +58,8 @@ fn a_station_recipe_the_docked_station_cannot_craft_is_hidden() {
     };
     assert_eq!(ids(&site(Some(0.25))), [ship_rounds().id]);
     assert_eq!(ids(&site(Some(0.5))), [ship_rounds().id, station_slug().id]);
-    assert_eq!(ids(&site(None)), [ship_rounds().id, station_slug().id]);
+    assert_eq!(ids(&site(Some(0.9))), [ship_rounds().id, station_slug().id]);
+    assert_eq!(ids(&site(None)), [ship_rounds().id]);
 }
 
 /// An undocked player ship with 4 iron ore, 2 stone ore and 100 cr.
@@ -89,13 +92,21 @@ fn craft_app() -> App {
     app.add_message::<CraftStartCommand>();
     app.add_systems(
         Update,
-        (apply_craft_start_commands, update_craft_view).chain(),
+        (
+            apply_craft_start_commands,
+            update_craft_view,
+            sync_craft_view,
+        )
+            .chain(),
     );
+    app.world_mut().resource_mut::<CraftRuntime>().open();
     let root = app.world_mut().spawn(Node::default()).id();
     app.world_mut()
         .run_system_once_with(
-            |parent: In<Entity>, mut commands: Commands| {
-                commands.entity(*parent).with_children(craft_body);
+            |parent: In<Entity>, mut commands: Commands, icons: Res<InterfaceIcons>| {
+                commands
+                    .entity(*parent)
+                    .with_children(|pane| craft_body(pane, &icons));
             },
             root,
         )
@@ -103,14 +114,24 @@ fn craft_app() -> App {
     app
 }
 
-/// Every text under the entity named `name`, depth first.
-fn texts_under(world: &mut World, name: &str) -> Vec<String> {
-    let root = world
-        .query::<(Entity, &Name)>()
-        .iter(world)
-        .find(|(_, each)| each.as_str() == name)
-        .map(|(entity, _)| entity)
-        .unwrap_or_else(|| panic!("a node named {name}"));
+/// The Recipes rows of the view as drawn: Makes and Can make.
+fn rows(world: &mut World) -> Vec<(String, String)> {
+    let table = named(world, CRAFT_RECIPES);
+    let mut rows = Vec::new();
+    for child in world.get::<Children>(table).unwrap().to_vec() {
+        if world
+            .get::<Name>(child)
+            .is_some_and(|name| name.starts_with("CraftRow-"))
+        {
+            let texts = texts_of(world, child);
+            rows.push((texts[0].clone(), texts.last().unwrap().clone()));
+        }
+    }
+    rows
+}
+
+/// Every text under `root`, depth first.
+fn texts_of(world: &mut World, root: Entity) -> Vec<String> {
     let mut texts = Vec::new();
     let mut stack = vec![root];
     while let Some(entity) = stack.pop() {
@@ -118,44 +139,29 @@ fn texts_under(world: &mut World, name: &str) -> Vec<String> {
             texts.push(text.0.clone());
         }
         if let Some(children) = world.get::<Children>(entity) {
-            stack.extend(children.iter());
+            stack.extend(children.iter().rev());
         }
     }
     texts
 }
 
-/// Undocked, the ship recipe's tile is live and the station recipe's tile is
-/// muted under its `STATION` tag; the first tile is picked.
+/// Undocked, the ship recipe's row reads the batches the hold covers, the
+/// station recipe has no row, and the first row is picked. The columns
+/// carry no Where.
 #[test]
-fn an_undocked_ship_sees_its_ship_recipe_live_and_a_station_recipe_greyed() {
+fn undocked_only_ship_recipes_show_and_the_first_is_picked() {
     let mut app = craft_app();
     spawn_player(app.world_mut());
     app.update();
+    app.update();
     let world = app.world_mut();
-    let refused = |world: &mut World, recipe: &RecipeDesignId| {
-        let tiles = world
-            .query::<&CraftTileGrid>()
-            .single(world)
-            .expect("one grid");
-        tiles
-            .0
-            .as_ref()
-            .and_then(|tiles| tiles.iter().find(|tile| tile.recipe == *recipe))
-            .map(|tile| tile.refused)
-            .expect("the recipe's tile")
-    };
-    assert!(
-        !refused(world, &ship_rounds().id),
-        "the ship recipe runs in flight"
-    );
-    assert!(
-        refused(world, &station_slug().id),
-        "the station recipe is greyed undocked"
+    assert_eq!(
+        rows(world),
+        [("PDC round x100".to_string(), "2".to_string())]
     );
     assert_eq!(
         world.resource::<CraftRuntime>().selected(),
         Some(&ship_rounds().id),
-        "ship recipes sort first and the first tile is picked"
     );
 }
 
@@ -196,17 +202,19 @@ fn named(world: &mut World, name: &str) -> Entity {
 }
 
 /// The batch amount row runs from 1 to the batches the hold covers; a move
-/// of it sets the count, the card's totals and the batches Craft starts.
+/// of it sets the count, the card's totals and the batches Make starts.
+/// While the job runs, it is the In progress row and Make is disabled.
 #[test]
-fn the_batch_amount_sets_the_batches_a_craft_click_starts() {
+fn the_batch_amount_sets_the_batches_make_starts_and_a_running_job_disables_make() {
     let mut app = craft_app();
     let ship = spawn_player(app.world_mut());
+    app.update();
     app.update();
     let row = app
         .world_mut()
         .query_filtered::<Entity, With<CraftBatchAmount>>()
         .single(app.world())
-        .expect("the Batches block has one amount row");
+        .expect("the Craft panel has one amount row");
     assert_eq!(
         app.world().get::<Amount>(row),
         Some(&Amount {
@@ -222,265 +230,65 @@ fn the_batch_amount_sets_the_batches_a_craft_click_starts() {
         value: 2,
     });
     app.update();
+    app.update();
     assert_eq!(app.world().resource::<CraftRuntime>().batches(), 2);
-    assert_eq!(
-        app.world().get::<Amount>(row).map(|amount| amount.value),
-        Some(2)
-    );
-    let form = texts_under(app.world_mut(), "CraftCard");
-    for line in ["PDC round x200", "4 / 2", "2 / 2", "16 s"] {
-        assert!(form.contains(&line.to_string()), "{line:?} in {form:?}");
+    let card = named(app.world_mut(), "CraftCardPanel");
+    let texts = texts_of(app.world_mut(), card);
+    for line in ["16 s", "8 s each"] {
+        assert!(texts.contains(&line.to_string()), "{line:?} in {texts:?}");
     }
+    let make = named(app.world_mut(), CRAFT_BUTTON);
+    assert_eq!(app.world().get::<VerbGate>(make), Some(&VerbGate::Ready));
 
-    let craft = named(app.world_mut(), CRAFT_BUTTON);
-    app.world_mut().trigger(Activate { entity: craft });
+    app.world_mut().trigger(Activate { entity: make });
+    app.update();
     app.update();
     assert_eq!(
         app.world().get::<ShipCraftJob>(ship),
         Some(&ShipCraftJob::new(ship_rounds().id, 2))
     );
-}
-
-/// The Craft view laid out by bevy_ui under both shipped themes: the batch
-/// amount row is one line, every shown verb and chip is one control high,
-/// the tiles share the grid's width evenly, and the Running block takes no
-/// space until a job runs, then shows inside the card.
-#[test]
-fn the_craft_view_lays_out_on_the_kit() {
-    use bevy::ui::{ComputedNode, UiGlobalTransform};
-    use nova_ui::{
-        prelude::{
-            metrics::{CONTROL_H, ROW_H},
-            AmountMax, AmountSlider, AmountTop,
-        },
-        theme::{
-            base::base_ui_themes, GameUiThemes, SelectedUiTheme, HARDWARE_THEME_ID,
-            PHOSPHOR_THEME_ID,
-        },
-        widget::ThemedButton,
-        NovaUiPlugin,
-    };
-
-    use crate::pointer_rig::{pane_pointer_rig, settle};
-
-    for theme in [PHOSPHOR_THEME_ID, HARDWARE_THEME_ID] {
-        let mut rig = pane_pointer_rig();
-        rig.app.add_plugins(NovaUiPlugin);
-        rig.app.insert_resource(GameUiThemes(base_ui_themes()));
-        rig.app.insert_resource(SelectedUiTheme(theme.to_string()));
-        rig.app.insert_resource(InterfaceIcons::blank());
-        rig.app.insert_resource(test_items());
-        rig.app
-            .insert_resource(GameRecipes::new([ship_rounds(), station_slug()]));
-        rig.app.init_resource::<CraftRuntime>();
-        rig.app.add_message::<CraftStartCommand>();
-        rig.app.add_systems(
-            Update,
-            (
-                apply_craft_start_commands,
-                update_craft_job_row,
-                update_craft_view,
-            )
-                .chain(),
-        );
-        let ship = spawn_player(rig.app.world_mut());
-        let root = rig.content_root;
-        rig.app
-            .world_mut()
-            .run_system_once_with(
-                |parent: In<Entity>, mut commands: Commands| {
-                    commands.entity(*parent).with_children(craft_body);
-                },
-                root,
-            )
-            .expect("building the Craft view");
-        settle(&mut rig.app);
-
-        let size = |world: &World, entity: Entity| {
-            world
-                .get::<ComputedNode>(entity)
-                .expect("a laid-out node")
-                .size()
-        };
-        let centre_y = |world: &World, entity: Entity| {
-            let node = world.get::<ComputedNode>(entity).unwrap();
-            world
-                .get::<UiGlobalTransform>(entity)
-                .unwrap()
-                .translation
-                .y
-                * node.inverse_scale_factor()
-        };
-        let only = |world: &mut World, name: &str| named(world, name);
-        let control_high = |world: &mut World| {
-            let buttons: Vec<(Entity, Option<String>, bool)> = world
-                .query_filtered::<(Entity, Option<&Name>, Has<AmountMax>), With<ThemedButton>>()
-                .iter(world)
-                .map(|(entity, name, max)| (entity, name.map(|name| name.to_string()), max))
-                .collect();
-            let mut shown = Vec::new();
-            for (button, name, max) in buttons {
-                let height = size(world, button).y;
-                if height > 0.0 {
-                    assert!(
-                        // An amount row's Max is a row-size verb.
-                        (height - if max { ROW_H } else { CONTROL_H }).abs() <= 0.5,
-                        "{theme}: verb {name:?} is {height} px high"
-                    );
-                    shown.extend(name);
-                }
-            }
-            shown
-        };
-
-        let world = rig.app.world_mut();
-        let row = world
-            .query_filtered::<Entity, With<CraftBatchAmount>>()
-            .single(world)
-            .unwrap();
-        let row_centre = centre_y(world, row);
-        assert!(size(world, row).y > 0.0, "{theme}: the amount row shows");
-        for part in [
-            world
-                .query_filtered::<Entity, With<AmountField>>()
-                .single(world)
-                .unwrap(),
-            world
-                .query_filtered::<Entity, With<AmountTop>>()
-                .single(world)
-                .unwrap(),
-            world
-                .query_filtered::<Entity, With<AmountSlider>>()
-                .single(world)
-                .unwrap(),
-            world
-                .query_filtered::<Entity, With<AmountMax>>()
-                .single(world)
-                .unwrap(),
-        ] {
-            let centre = centre_y(world, part);
-            assert!(
-                (centre - row_centre).abs() <= 0.5,
-                "{theme}: a part centres at {centre}, the row at {row_centre}"
-            );
-        }
-        let shown = control_high(world);
-        for name in [CRAFT_BACK, CRAFT_BUTTON, CRAFT_MAX, "CraftFilterAll"] {
-            assert!(
-                shown.iter().any(|shown| shown == name),
-                "{theme}: {name} is laid out ({shown:?})"
-            );
-        }
-
-        let widths: Vec<f32> = [ship_rounds().id, station_slug().id]
-            .iter()
-            .map(|recipe| {
-                let tile = only(world, &craft_tile_name(recipe));
-                size(world, tile).x
-            })
-            .collect();
-        assert!(
-            widths
-                .iter()
-                .all(|width| (width - widths[0]).abs() <= 1.0 && *width >= TILE_PX),
-            "{theme}: tiles share one width of at least {TILE_PX}: {widths:?}"
-        );
-
-        let running = only(world, CRAFT_JOB_ROW);
-        assert_eq!(
-            size(world, running),
-            Vec2::ZERO,
-            "{theme}: no job, no block"
-        );
-        world
-            .entity_mut(ship)
-            .insert(ShipCraftJob::new(ship_rounds().id, 2));
-        settle(&mut rig.app);
-        let world = rig.app.world_mut();
-        assert!(
-            size(world, running).y > 0.0,
-            "{theme}: a job shows its block"
-        );
-        let shown = control_high(world);
-        assert!(
-            shown.iter().any(|shown| shown == CRAFT_CANCEL),
-            "{theme}: Cancel is laid out ({shown:?})"
-        );
-    }
-}
-
-/// A Craft view closed and opened again shows the batch count picked
-/// before: the new amount row's spawn values are not a move of it.
-#[test]
-fn the_batch_count_survives_a_craft_view_reopen() {
-    use nova_ui::{
-        theme::{base::base_ui_themes, GameUiThemes, SelectedUiTheme, PHOSPHOR_THEME_ID},
-        widget::WidgetSystems,
-        NovaUiPlugin,
-    };
-
-    use crate::pointer_rig::{pane_pointer_rig, settle};
-
-    let mut rig = pane_pointer_rig();
-    rig.app.add_plugins(NovaUiPlugin);
-    rig.app.insert_resource(GameUiThemes(base_ui_themes()));
-    rig.app
-        .insert_resource(SelectedUiTheme(PHOSPHOR_THEME_ID.to_string()));
-    rig.app.insert_resource(InterfaceIcons::blank());
-    rig.app.insert_resource(test_items());
-    rig.app
-        .insert_resource(GameRecipes::new([ship_rounds(), station_slug()]));
-    rig.app.init_resource::<CraftRuntime>();
-    rig.app.add_message::<CraftStartCommand>();
-    // As in the app: the view writes the amount before the kit syncs it.
-    rig.app.add_systems(
-        Update,
-        (apply_craft_start_commands, update_craft_view)
-            .chain()
-            .before(WidgetSystems),
+    assert_eq!(app.world().get::<VerbGate>(make), Some(&VerbGate::Disabled));
+    let job = named(app.world_mut(), CRAFT_JOB_ROW);
+    let texts = texts_of(app.world_mut(), job);
+    assert_eq!(
+        texts[..3],
+        [
+            "1".to_string(),
+            "PDC round x100".to_string(),
+            "0".to_string()
+        ]
     );
-    spawn_player(rig.app.world_mut());
-    let open = |app: &mut App, root: Entity| {
-        app.world_mut()
-            .run_system_once_with(
-                |parent: In<Entity>, mut commands: Commands| {
-                    commands
-                        .spawn((Node::default(), ChildOf(*parent)))
-                        .with_children(craft_body)
-                        .id()
-                },
-                root,
-            )
-            .expect("building the Craft view")
-    };
-    let amount = |app: &mut App| {
-        let world = app.world_mut();
-        let row = world
-            .query_filtered::<Entity, With<CraftBatchAmount>>()
-            .single(world)
-            .expect("the Batches block has one amount row");
-        world.get::<Amount>(row).map(|amount| amount.value)
-    };
-    let root = rig.content_root;
-    let view = open(&mut rig.app, root);
-    settle(&mut rig.app);
-    let row = rig
-        .app
+}
+
+/// Owner report 2026-11-27: a recipe the player cannot make read 1 / 1 with
+/// a full meter. With no ore aboard the picked recipe can make none: its
+/// amount row reads 0 / 0, a short row with an empty meter and Max
+/// disabled, and Make is disabled.
+#[test]
+fn a_recipe_the_ship_can_make_none_of_reads_zero_of_zero_and_make_is_disabled() {
+    let mut app = craft_app();
+    let ship = spawn_player(app.world_mut());
+    app.world_mut()
+        .entity_mut(ship)
+        .insert(ShipInventory::new(&test_items(), 400_000, []));
+    app.update();
+    app.update();
+    let row = app
         .world_mut()
         .query_filtered::<Entity, With<CraftBatchAmount>>()
-        .single(rig.app.world())
-        .unwrap();
-    rig.app.world_mut().trigger(AmountChanged {
-        entity: row,
-        value: 2,
-    });
-    settle(&mut rig.app);
-    assert_eq!(rig.app.world().resource::<CraftRuntime>().batches(), 2);
-
-    rig.app.world_mut().entity_mut(view).despawn();
-    rig.app.update();
-    open(&mut rig.app, root);
-    settle(&mut rig.app);
-    assert_eq!(rig.app.world().resource::<CraftRuntime>().batches(), 2);
-    assert_eq!(amount(&mut rig.app), Some(2));
+        .single(app.world())
+        .expect("the Craft panel has one amount row");
+    let amount = *app.world().get::<Amount>(row).unwrap();
+    assert_eq!(
+        amount,
+        Amount {
+            value: 0,
+            min: 1,
+            max: 0
+        }
+    );
+    assert!(amount.is_short());
+    assert_eq!(app.world().resource::<CraftRuntime>().batches(), 0);
+    let make = named(app.world_mut(), CRAFT_BUTTON);
+    assert_eq!(app.world().get::<VerbGate>(make), Some(&VerbGate::Disabled));
 }

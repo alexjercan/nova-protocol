@@ -75,7 +75,7 @@ The kit gives its health evenly over its 10 s. Each moment's share goes to the l
 | Rail slug | 2 iron ore, 10 cr | 1 rail slug | 10 s | Station, advancement 0.5 |
 | Torpedo | 2 alloy plates, 1 actuator pack, 9 carbon ore, 40 cr | 1 torpedo | 30 s | Station, advancement 0.25 |
 
-A station crafts a Station recipe only at or above its advancement. Rail slugs need 0.5, where railguns open: a station that cannot build a railgun cannot make its slugs. A station below a recipe hides its tile. Every Craft station is at 0.25 or more, so alloy plates and torpedoes craft at all of them.
+A station crafts a Station recipe only at or above its advancement. Rail slugs need 0.5, where railguns open: a station that cannot build a railgun cannot make its slugs. Undocked, or docked at a station below it, the Craft view hides the recipe. Every Craft station is at 0.25 or more, so alloy plates and torpedoes craft at all of them.
 
 ## Fixing the ship
 

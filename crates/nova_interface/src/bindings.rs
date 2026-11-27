@@ -40,7 +40,7 @@ use nova_input::prelude::*;
 /// A pad runs out before the pane verbs do. `InterfacePane` overlaps `Viewer`, so
 /// only the two face buttons the camera does not use are left: Y switches the
 /// pane, and A goes to what each pane does MOST. `map_chart`, `ship_repair`,
-/// `ship_rebind`, `ship_delete` and `inventory_details` stay keyboard-only
+/// `ship_rebind` and `ship_delete` stay keyboard-only
 /// rather than take a camera verb's button away.
 pub fn interface_bindings() -> Vec<ActionBinding> {
     use InputSource::{Gamepad, Keyboard};
@@ -154,8 +154,5 @@ pub fn interface_bindings() -> Vec<ActionBinding> {
             .context(ActionContext::InterfacePane("ship"))
             .keyboard([Keyboard(KeyCode::KeyQ)])
             .gamepad([Gamepad(GamepadButton::DPadLeft)]),
-        ActionBinding::new("inventory_details", "INVENTORY", "Item Details")
-            .context(ActionContext::InterfacePane("inventory"))
-            .keyboard([Keyboard(KeyCode::KeyI)]),
     ]
 }

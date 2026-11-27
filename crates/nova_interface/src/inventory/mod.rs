@@ -1,114 +1,93 @@
-//! The TAB interface's Inventory pane: what the player ship carries and, while
-//! it is docked, what the docked ship carries and, at a living station that
-//! offers Storage, what the station stores for the player.
+//! The TAB interface's Inventory pane: what the player ship carries, what
+//! a partner source holds, and the moves between them; the Craft view sits
+//! behind the same pane (`crate::craft`).
 //!
-//! The pane reads the live [`ShipInventory`](nova_gameplay::prelude::ShipInventory)
-//! of the player ship and of the partner its `DockingConnection` names: category
-//! filters, one column per ship with its credits, the player's load against its
-//! capacity, and an inspector for the clicked row. While docked, the inspector
-//! opens an action form. A ship partner trades while it is neither neutralized
-//! nor lootable; a station partner trades only while it is living and offers
-//! Trade, by [`station_offers`](nova_gameplay::prelude::station_offers). The
-//! player's row opens Give when the partner is neutralized or lootable, Sell
-//! when it trades, Store when it is a living station that offers Storage, and
-//! Give otherwise; the form switches between Give, Sell and each Store where
-//! the partner takes them. The partner's row opens Take when the partner is
-//! neutralized or lootable, Buy when it trades, and nothing otherwise. A
-//! storage column lists the station's [`StationStorage`](nova_gameplay::prelude::StationStorage)
-//! while it offers Storage, and its row opens Withdraw. Under it, one section
-//! per own ship hold: the player's own ships docked at the station, or the
-//! docked partner itself when it is one of them, each with its own capacity.
-//! Its row opens Withdraw from that hold, and the player's row switches to a
-//! `To <ship>` Store into it. A partner that is an own ship shows no partner
-//! column and does not trade. The Craft button at the right end of the
-//! filter row opens the Craft view over the pane (`crate::craft`), docked or
-//! not. A derelict station is lootable and offers no service. The player's
-//! row of an item that has a `Consumable` shows a Use verb in the
-//! inspector, docked or not: one click uses one, and it is disabled while
-//! a use would refuse (`use_item`). While undocked
-//! with a live cargo intake, the player's row opens a Jettison form. The form
-//! is a block titled by its action: the action chips, one amount row (the
-//! field, "/ stock", the slider and Max), the total weight, the price of a
-//! trade, and the verbs at its bottom right. Confirm writes an
-//! [`InventoryActionCommand`], and [`apply_inventory_action_commands`] moves
-//! the items, and for a trade the credits, by the
+//! The Items view splits into the table panel and the detail panel. The
+//! table panel's head holds the Items and Craft switch and the category
+//! filter; a filter changes the rows, never the columns. Under it stand two
+//! tables: Your ship (Item, Have, Weight, Value at the reference bid) with
+//! its hold meter, and the Target (Item, Stock, Price, vs Ref). The Target
+//! table's head holds one select that picks the other side
+//! ([`verbs::partner_sources`]): the docked partner's hold (Market while it
+//! trades), its Storage, each own ship hold docked beside the player, and
+//! each station the player owns and is not docked at, read live or frozen
+//! ([`OwnedStocks`]). A station read away is read only. At a wreck the
+//! player may loot, the head also holds Take credits and Take all.
+//!
+//! Every verb is in the detail panel. A row of your ship shows the verb that
+//! moves it to the Target; a row of the Target shows the verb that brings it
+//! aboard. The rule is by ownership (`verbs`): a partner the player does not
+//! own trades, Sell and Buy; everything else, an owned station, an own ship,
+//! any Storage and a wreck, moves stock by Give and Take. The move section
+//! heads with the verb, the Target and the balance the move acts against
+//! (the buyer's credits, or the room it fills). Under it: one amount row
+//! (field, "/ stock", meter, Max, the verb), the price a trade moves and
+//! Weight. Use for a consumable of your ship sits in the detail's verbs
+//! (`use_item`). The verb writes an [`InventoryActionCommand`];
+//! [`apply_inventory_action_commands`] moves the items, and for a trade the
+//! credits, by the
 //! [`plan_item_transfer`](nova_gameplay::prelude::plan_item_transfer),
 //! [`plan_item_trade`](nova_gameplay::prelude::plan_item_trade),
 //! [`plan_item_storage`](nova_gameplay::prelude::plan_item_storage) or
 //! [`plan_item_jettison`](nova_gameplay::prelude::plan_item_jettison) rule, or
-//! refuses with no change.
+//! refuses with no change. Undocked with a live cargo intake, a row of your
+//! ship offers Jettison.
 //!
 //! The pane writes no result or refusal line. A move shows in the rows and
-//! the balances and closes the form. The form names no refusal: Confirm is
-//! greyed and the number that blocks it turns to the danger tone, the "/
-//! stock" of the amount row, the target's free room over the total weight,
-//! or the price of a trade the buyer cannot pay or the partner does not deal
-//! in. A verb that does not apply is hidden and takes no space.
-//! Confirm and a refusal play the outcome cue. The partner column's Credits
-//! row also carries a
-//! separate Take credits button, shown only while the partner is neutralized
-//! or lootable and holds a credit above zero, even with an empty hold; one
-//! click writes a [`CreditTakeCommand`] and
-//! [`apply_credit_take_commands`] moves its whole balance by the
-//! [`plan_credit_take`](nova_gameplay::prelude::plan_credit_take) rule, or
-//! refuses with no change.
+//! the balances. The verb is disabled while the move would be refused, and
+//! the figure that blocks it turns to the danger tone: the "/ stock" of the
+//! amount row, the Weight past the target's room, or the price a buyer
+//! cannot pay.
 //!
-//! A double click on a row selects it and confirms the form it opens, at the
-//! whole stack, or one unit with Shift held: Sell or Store (whichever chip
-//! the form shows) or Give from the hold, Withdraw from storage, Buy or Take
-//! from the partner. It writes the same [`InventoryActionCommand`] Confirm
-//! does, so
-//! it refuses exactly as Confirm would. Jettison has no double click.
+//! A double click on a row picks it and moves the whole stack by its verb,
+//! or one unit with Shift held; it writes the same command the verb does.
+//! Jettison has no double click. `viewer_next` and `viewer_prev` step the
+//! pick through the shown rows, your ship's first.
 //!
-//! The keyboard reaches the same selection: `viewer_next` and `viewer_prev`
-//! step through the shown rows as a click would, and `inventory_details`
-//! opens the full description the inspector clips to four lines.
-//!
-//! Docked with a wreck the player may loot (neutralized, or a derelict
-//! carrying `LootableShipMarker`) that is not a living station, the partner
-//! column carries two more controls. Take all, in its Credits row, writes a
+//! Docked with a wreck the player may loot, Take all writes a
 //! [`TakeAllCommand`]: [`apply_take_all_commands`] takes as much of every
-//! stack as the hold has room for through the Take path, then as much of a
-//! dead station's storage (one `Withdrawn` report per stack), then the
-//! credits; what stayed stays listed. The button is disabled while none of
-//! it fits. Over the column, the strip block strips the whole hull (see the
-//! `strip` module).
+//! stack as the hold has room for, then as much of a dead station's
+//! storage, then the credits. Over the tables, the strip block strips the
+//! whole hull (see the `strip` module).
 //!
 //! # Module layout
 //!
 //! | Module | Concern |
 //! | --- | --- |
-//! | `app` | The pane body, its refresh, the action form and its handler. |
+//! | `verbs` | The verb rule by ownership and the Target select's order. |
+//! | `items` | The Items view: head, tables, detail panel and their sync. |
+//! | `act` | The resolver and the handlers that apply a move. |
 //! | `strip` | The strip block, the strip action handler and the strip timer. |
-//! | `market` | The MARKET strip: the trader's leads, restock and refusal. |
-//! | `use_item` | The inspector's Use button for a consumable item. |
+//! | `use_item` | The detail's Use verb for a consumable item. |
 
-mod app;
-mod market;
+mod act;
+mod items;
 mod strip;
 mod use_item;
+mod verbs;
 
 #[cfg(test)]
 mod tests;
 
 use bevy::prelude::*;
+use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     GameItems, ItemCategoryType, ItemDesignId, ItemStorageType, ItemTradeType, ItemTransferType,
 };
 use nova_ship::prelude::ConsumableUseRequest;
 use nova_ui::{
     input_mode::prelude::{in_input_mode, InputMode},
-    screen::clamp_stored_scroll,
+    prelude::TableSort,
     widget::DoubleClick,
 };
 
-pub(crate) use self::{app::*, market::*, strip::*, use_item::*};
+pub(crate) use self::{act::*, items::*, strip::*, use_item::*, verbs::*};
 pub use self::{
-    app::{
-        INVENTORY_BUY_ALL, INVENTORY_DRAFT_PRICE, INVENTORY_SELL_ALL, INVENTORY_TAKE_ALL,
-        INVENTORY_TOTAL_WEIGHT,
+    items::{
+        INVENTORY_DETAIL, INVENTORY_DRAFT_CONFIRM, INVENTORY_DRAFT_PRICE, INVENTORY_FILTER_PREFIX,
+        INVENTORY_PANE, INVENTORY_TAKE_ALL, INVENTORY_TAKE_CREDITS, INVENTORY_TARGET,
+        INVENTORY_TOTAL_WEIGHT, INVENTORY_VIEW_PREFIX,
     },
-    market::{INVENTORY_MARKET_REFUSED, INVENTORY_MARKET_STRIP},
     strip::{
         HullStripCommand, INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON, INVENTORY_STRIP_PROGRESS,
     },
@@ -118,11 +97,11 @@ pub use self::{
 /// Glob-import surface: `use nova_interface::inventory::prelude::*`.
 pub mod prelude {
     pub use super::{
-        app::{
-            category_color, INVENTORY_BUY_ALL, INVENTORY_DRAFT_PRICE, INVENTORY_SELL_ALL,
-            INVENTORY_TAKE_ALL, INVENTORY_TOTAL_WEIGHT,
+        items::{
+            category_color, INVENTORY_DETAIL, INVENTORY_DRAFT_CONFIRM, INVENTORY_DRAFT_PRICE,
+            INVENTORY_FILTER_PREFIX, INVENTORY_PANE, INVENTORY_TAKE_ALL, INVENTORY_TAKE_CREDITS,
+            INVENTORY_TARGET, INVENTORY_TOTAL_WEIGHT, INVENTORY_VIEW_PREFIX,
         },
-        market::{INVENTORY_MARKET_REFUSED, INVENTORY_MARKET_STRIP},
         strip::{
             HullStripCommand, INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON,
             INVENTORY_STRIP_PROGRESS,
@@ -151,6 +130,7 @@ impl Plugin for InventoryPanePlugin {
             Update,
             InventoryPaneSystems.run_if(resource_exists::<GameItems>),
         );
+        app.init_resource::<OwnedStocks>();
         app.add_systems(
             Update,
             (
@@ -161,17 +141,13 @@ impl Plugin for InventoryPanePlugin {
                 apply_hull_strip_commands,
                 // Runs with the pane shut too: a strip goes on in flight.
                 advance_hull_strip,
-                update_inventory_panel,
-                title_inventory_draft,
+                read_owned_stocks,
+                update_inventory_view,
+                sync_inventory_draft,
                 update_inventory_use_button,
-                fit_inventory_columns,
-                // Last frame's layout, before the wheel subtracts from it.
-                clamp_stored_scroll::<InventoryColumn>,
-                scroll_inventory_columns,
-                update_inventory_trade_controls,
-                update_market_strip,
+                scroll_inventory_pane,
                 update_strip_block,
-                update_inventory_about,
+                crate::ships::close_pane_popups(crate::pane::InterfacePaneType::Inventory),
             )
                 .chain()
                 .in_set(InventoryPaneSystems),
@@ -183,19 +159,20 @@ impl Plugin for InventoryPanePlugin {
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct InventoryPaneSystems;
 
-/// Which column a row belongs to, and for the storage column which section.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// Which table a row belongs to, and for the partner table which source.
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) enum InventorySideType {
     /// The player ship.
     Own,
-    /// The ship the player ship is docked with.
+    /// The hold of the ship or station the player ship is docked with.
     Partner,
     /// The storage of the living station the player ship is docked with.
     Storage,
-    /// The hold of one of the player's own ships, listed in the storage
-    /// column (see `InventoryShips::own_holds`). Names a row's section, never
-    /// a column.
+    /// The hold of one of the player's own ships docked beside the player
+    /// (see `InventoryShips::own_holds`).
     Hold(Entity),
+    /// A station the player owns and is not docked at, read only.
+    Station(GeneratedBodyId),
 }
 
 /// Where a Store puts items and a Withdraw takes them from.
@@ -207,28 +184,54 @@ pub(crate) enum InventoryStoreType {
     Ship(Entity),
 }
 
-/// What the Inventory pane shows: the category filter, the selected row and
-/// the open action form.
+/// What the Inventory pane shows: the category filter, the partner source,
+/// the picked row and the open draft.
 ///
-/// Kept while the interface is closed, like the pane itself. A selection that
-/// no longer names a shown row, and a draft the selection no longer offers, are
-/// cleared by [`update_inventory_panel`].
-#[derive(Resource, Clone, PartialEq, Debug, Default)]
+/// Kept while the interface is closed, like the pane itself. A pick that no
+/// longer names a shown row, a source no longer listed, and a draft the pick
+/// no longer offers, are cleared by [`update_inventory_view`].
+#[derive(Resource, Clone, PartialEq, Debug)]
 pub struct InventoryRuntime {
     /// The one category the rows show; `None` shows every category.
     pub(crate) filter: Option<ItemCategoryType>,
-    /// The row the inspector shows.
+    /// The partner table's source; `None`, or a source no longer listed,
+    /// takes the first. A verb on a row of the player's ship moves to it.
+    pub(crate) source: Option<InventorySideType>,
+    /// The row the detail panel shows.
     pub(crate) selected: Option<(InventorySideType, ItemDesignId)>,
-    /// The action form the selected row opened, if it offers one.
+    /// The move the picked row offers, with its amount.
     pub(crate) draft: Option<InventoryDraft>,
-    /// Whether `inventory_details` holds the selected item's full description
-    /// open. A new selection closes it.
-    pub(crate) details: bool,
-    /// The Give, Sell or Store chip last clicked; a player's row
-    /// opens it while the partner takes it, else the action the row offers.
-    pub(crate) own_action: Option<InventoryActionType>,
+    /// The sort of Your ship's table.
+    pub(crate) own_sort: Option<TableSort>,
+    /// The sort of the partner table.
+    pub(crate) partner_sort: Option<TableSort>,
     /// The row the last click landed on, for a double click.
     pub(crate) click: DoubleClick<(InventorySideType, ItemDesignId)>,
+    /// The parts last built.
+    pub(crate) view: ItemsView,
+}
+
+impl Default for InventoryRuntime {
+    fn default() -> Self {
+        Self {
+            filter: None,
+            source: None,
+            selected: None,
+            draft: None,
+            own_sort: Some(TableSort::ascending(0)),
+            partner_sort: Some(TableSort::ascending(0)),
+            click: DoubleClick::default(),
+            view: ItemsView::default(),
+        }
+    }
+}
+
+impl InventoryRuntime {
+    /// Show the stock of the station the player owns, `station`, in the
+    /// partner table: its hold while docked there, else read only.
+    pub fn show_station(&mut self, station: GeneratedBodyId) {
+        self.source = Some(InventorySideType::Station(station));
+    }
 }
 
 /// What an Inventory pane form does with its items.
@@ -294,8 +297,8 @@ pub(crate) struct InventoryDraft {
     pub(crate) quantity: u32,
 }
 
-/// A confirmed action on the player ship's inventory, written only by the
-/// form's Confirm and applied by [`apply_inventory_action_commands`].
+/// A confirmed action on the player ship's inventory, written by the
+/// detail's verb and a double click, and applied by [`apply_inventory_action_commands`].
 #[derive(Message, Clone, PartialEq, Eq, Debug)]
 pub(crate) struct InventoryActionCommand {
     /// What the draft or command does with its items.
@@ -307,14 +310,14 @@ pub(crate) struct InventoryActionCommand {
 }
 
 /// Take the docked partner's whole credit balance, written only by the
-/// partner column's Take credits button and applied by
+/// partner table's Take credits verb and applied by
 /// [`apply_credit_take_commands`]. No item and no quantity: the balance moves
 /// whole on one click, unlike an item Take or Give.
 #[derive(Message, Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct CreditTakeCommand;
 
 /// Take everything the docked lootable partner holds, written only by the
-/// partner column's Take all button and applied by
+/// partner table's Take all verb and applied by
 /// [`apply_take_all_commands`]: as much of each stack as fits, of the hold
 /// then of a dead station's storage, then the credits.
 #[derive(Message, Clone, Copy, PartialEq, Eq, Debug)]

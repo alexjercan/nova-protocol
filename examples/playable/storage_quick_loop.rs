@@ -20,16 +20,14 @@
 //!
 //! The Inventory pane opens once both docks hold. What to try:
 //!
-//! 1. double-click Hull plate in the Hauler's section: the whole stack comes
-//!    into your hold;
-//! 2. click Hull plate in your column, then **Store**, then double-click it:
-//!    the whole stack goes into the Depot's storage;
-//! 3. Shift+double-click it in the storage column: one comes back;
-//! 4. click **To Hauler** on your row and double-click: the stack goes into
-//!    the Hauler's hold;
-//! 5. double-click Rations in the Depot's column: you buy the stack; with
-//!    **Sell** on your row, a double click sells yours;
-//! 6. a move that does not fit is refused whole, with the deny cue.
+//! 1. pick **Hauler** in the Target select and double-click its Hull plate:
+//!    the whole stack comes into your hold;
+//! 2. pick **Depot Storage** and double-click Hull plate in your column: the
+//!    whole stack goes into the Depot's storage by Give;
+//! 3. Shift+double-click it in the Storage table: one comes back by Take;
+//! 4. pick **Depot Market** and double-click Rations there: you buy the
+//!    stack; a double click on your own row sells yours;
+//! 5. a move that does not fit is refused whole, with the deny cue.
 //!
 //! The diagnostics layer (F3) is on at start: a line from your ship to each
 //! own ship whose hold is offered as storage, labelled with its name and its
@@ -694,6 +692,29 @@ mod smoke {
         )
     }
 
+    /// Open the Target select and pick its option `label`.
+    fn choose_target(
+        script: AutopilotPlugin<GameStates>,
+        label: &str,
+    ) -> AutopilotPlugin<GameStates> {
+        script
+            .click_named(
+                "open the Target select",
+                "InventoryTarget",
+                ui_node_present(&format!("Select Option {label}")),
+                STEP_DEADLINE,
+            )
+            .click_named(
+                &format!("target: {label}"),
+                &format!("Select Option {label}"),
+                pointer_released(),
+                STEP_DEADLINE,
+            )
+            .step("settle the new Target")
+            .until(frames(3))
+            .add()
+    }
+
     /// `AutopilotPlugin::double_click_named` on the Hauler's row, whose name
     /// holds an entity the script cannot know up front.
     fn double_click_hauler_row(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
@@ -759,7 +780,8 @@ mod smoke {
             .until(frames(5))
             .add();
 
-        // 1. The Hauler's row withdraws its whole stack.
+        // 1. The Hauler as the Target: its row takes its whole stack.
+        let script = choose_target(script, HAULER_NAME);
         let script = double_click_hauler_row(script);
         let script = result(
             script,
@@ -768,19 +790,13 @@ mod smoke {
             WITHDRAW_OWN_SHOT,
         );
 
-        // 2. At a trader the own row opens Sell; the Store chip sticks, and
-        // the double click stores the stack.
-        let script = script
+        // 2. The Depot's Storage as the Target: the own row gives, and the
+        // double click stores the stack.
+        let script = choose_target(script, &format!("{DEPOT_NAME} Storage"))
             .click_named(
                 "station: pick Hull plate",
                 "InventoryRowOwnHullPlate",
-                ui_node_present("InventoryDraftStore"),
-                STEP_DEADLINE,
-            )
-            .click_named(
-                "station: switch to Store",
-                "InventoryDraftStore",
-                pointer_released(),
+                ui_node_present("InventoryDraftConfirm"),
                 STEP_DEADLINE,
             )
             .step("let the pick's double-click window pass")

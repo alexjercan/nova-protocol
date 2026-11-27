@@ -1019,13 +1019,7 @@ mod walk {
             .click_named(
                 "sell: pick Stone ore",
                 "InventoryRowOwnStoneOre",
-                ui_node_present("InventoryDraftSell"),
-                STEP_DEADLINE,
-            )
-            .click_named(
-                "sell: switch to Sell",
-                "InventoryDraftSell",
-                pointer_released(),
+                ui_node_present("InventoryDraftConfirm"),
                 STEP_DEADLINE,
             )
             .click_named(

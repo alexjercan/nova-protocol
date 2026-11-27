@@ -251,6 +251,15 @@ name = "jobs_sandbox"
 path = "examples/playable/jobs_sandbox.rs"
 required-features = ["debug"]
 
+# The Inventory tab by hand: Items and Craft at SHOP, a trader you do not
+# own, then Give and Take docked at HOME, a station you own. Nothing ends it;
+# under NOVA_AUTOPILOT a smoke walk checks the verbs by ownership, a filter
+# and the Craft view and shoots each view in both themes.
+[[example]]
+name = "inventory_sandbox"
+path = "examples/playable/inventory_sandbox.rs"
+required-features = ["debug"]
+
 # Computed prices by hand: New Game on a pinned seed, docked at a living
 # generated station of one cluster type with iron ore in the hold and the
 # Inventory tab open. Nothing ends it; under NOVA_AUTOPILOT a smoke walk sells

@@ -628,61 +628,6 @@ pub(crate) fn show_pane_clock(
     }
 }
 
-/// The `Name` of a credit figure's digits, for tests and captures.
-pub const CREDIT_FIGURE: &str = "CreditFigure";
-
-/// The share of a credit figure's `size` that the mask rises, so its centre
-/// meets the digits' centre. Measured on Iosevka Term at 12, 13 and 15 px:
-/// the centred mask sat 0 to 2 px under the digits, by the row's rounding,
-/// and a larger lift put the 15 px Station price mask 2 px high.
-const CREDIT_MASK_LIFT: f32 = 0.10;
-
-/// The credit mask, then `credits` as [`cr_digits`], both at `role`'s size in `tone`.
-/// `marker` goes on the digits node for callers that rewrite it in place; a
-/// `Name` in it replaces [`CREDIT_FIGURE`]. The figure ignores the pointer, so
-/// a row under it keeps its clicks.
-pub(crate) fn spawn_credit_figure(
-    parent: &mut ChildSpawnerCommands,
-    icons: &InterfaceIcons,
-    credits: u64,
-    role: TextRole,
-    tone: UiColorType,
-    marker: impl Bundle,
-) {
-    let size = role.size();
-    parent
-        .spawn((
-            Node {
-                align_items: AlignItems::Center,
-                column_gap: px(size * 0.3),
-                flex_shrink: 0.0,
-                ..default()
-            },
-            Pickable::IGNORE,
-        ))
-        .with_children(|figure| {
-            figure
-                .spawn((
-                    Node {
-                        top: px(-size * CREDIT_MASK_LIFT),
-                        ..default()
-                    },
-                    Pickable::IGNORE,
-                ))
-                .with_children(|lift| {
-                    lift.spawn(icon_node(icons.credit(), tone, size));
-                });
-            figure
-                .spawn((
-                    text_toned(cr_digits(credits), role, tone),
-                    TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                    Name::new(CREDIT_FIGURE),
-                    Pickable::IGNORE,
-                ))
-                .insert(marker);
-        });
-}
-
 /// The digits of the player balance in the title row, with a dim ` cr`
 /// span, left of the play clock.
 #[derive(Component)]
@@ -1122,15 +1067,8 @@ fn spawn_head_row(head: &mut ChildSpawnerCommands, pane: InterfacePaneType) {
     .observe(on_interface_close_click);
 }
 
-/// The frame every card of a pane wears: the kit [`card`]'s padding, border
-/// and paint on `node`, for a card that sets more of its node than the kit
-/// card does. Spread [`card_node`] into `node`.
-pub(crate) fn card_frame(node: Node) -> impl Bundle {
-    (node, panel_paint(), ThemedRadius::control())
-}
-
-/// The node of a [`card_frame`]: a column, [`metrics::GAP_L`] padding inside
-/// a [`BORDER_W`] border, [`metrics::GAP`] between its rows.
+/// The node of a pane card: a column, [`metrics::GAP_L`] padding inside a
+/// [`BORDER_W`] border, [`metrics::GAP`] between its rows.
 pub(crate) fn card_node() -> Node {
     Node {
         flex_direction: FlexDirection::Column,

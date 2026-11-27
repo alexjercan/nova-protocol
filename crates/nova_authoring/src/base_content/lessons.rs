@@ -181,7 +181,7 @@ fn open_world_lessons() -> Vec<Lesson> {
                  reward and Accept",
             ),
             "Docked at a station, the Jobs pane lists its jobs under Available. Select one to \
-             read its reward and its mark, then press Accept. It moves to Your jobs.",
+             read its reward and its mark, then press Accept. It moves to Assigned.",
             &["interface_toggle", "interface_next_tab"],
             "wiki/interface#jobs",
             &["Docked at a station, take a job from the Jobs pane."],
@@ -192,13 +192,13 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Flying to a job",
             still(
                 "world_jobs_goto",
-                "the Map's chart view on a held job's mark, with GOTO set on it",
+                "the Map's chart view on an assigned job's mark, with GOTO set on it",
             ),
-            "Select a held job and press Show on Map: the chart opens on its mark. Set GOTO to \
-             fly there. In flight, a gold chip marks where the job sends you.",
+            "Select an assigned job and press Show on map: the chart opens on its mark. Set \
+             GOTO to fly there. In flight, a gold chip marks where the job sends you.",
             &["map_goto"],
             "wiki/interface#jobs",
-            &["Show on Map opens the chart on a held job's mark."],
+            &["Show on map opens the chart on an assigned job's mark."],
         ),
         world_lesson(
             "world_jobs_hand_in",
@@ -206,10 +206,11 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Handing in a job",
             still(
                 "world_jobs_hand_in",
-                "a done job under Your jobs, tagged HAND IN HERE, with Hand in lit",
+                "a done job under Assigned with its Done chip and HERE tag, Hand in lit in \
+                 the detail panel",
             ),
-            "A done job hands in at the station that posted it. Dock there: the row reads \
-             HAND IN HERE. Press Hand in to take the reward.",
+            "A done job reads Done and hands in at the station that posted it. Dock there: \
+             its row is tagged HERE. Select it and press Hand in to take the reward.",
             &["dock", "interface_toggle"],
             "wiki/interface#jobs",
             &["A done job pays when you hand it in where it was posted."],
@@ -313,12 +314,12 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Crafting",
             still(
                 "world_craft",
-                "the Craft view over the Inventory pane: recipe tiles, one picked, its Batches \
-                 and Craft",
+                "the Craft view of the Inventory pane: the recipe table, one row picked, its \
+                 recipe card, batches and Make",
             ),
             "Craft in the Inventory pane turns your hold into ammunition, parts and repair kits. \
-             Select a recipe, set Batches and press Craft. SHIP recipes run anywhere. STATION \
-             recipes need a dock.",
+             Select a recipe, set the batches and press Make. SHIP recipes run anywhere. \
+             STATION recipes need a dock.",
             &["interface_toggle", "interface_next_tab"],
             "wiki/interface#crafting",
             &["Craft in the Inventory pane turns your hold into ammunition."],

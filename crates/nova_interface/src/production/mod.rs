@@ -13,8 +13,8 @@
 //!
 //! Every verb is in the detail panel (`detail`): the recipe select and Stop
 //! ([`StationLedgerCommand::Make`]) above the slot's recipe card, then Open
-//! in, which opens the station on the Stations page and its stock in
-//! Inventory while docked there. A slot takes its station's stock only and
+//! in, which opens the station on the Stations page or its stock in
+//! Inventory (read only while the player is away). A slot takes its station's stock only and
 //! never uses the ship's Craft queue. More slots are bought on the Stations
 //! page ([`StationLedgerCommand::BuySlot`]).
 //!

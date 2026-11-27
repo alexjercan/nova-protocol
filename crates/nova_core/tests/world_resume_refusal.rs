@@ -123,9 +123,9 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
     let worlds_root = config_root.path().join("worlds");
 
     let mut app = App::new();
-    // The role icon and Load row draws need a real `AssetServer`;
-    // `init_interface_icons` below panics on its hard `Res<AssetServer>`
-    // without it (`AppBuilder` orders this ahead of the menu in production).
+    // `init_interface_icons` below draws its masks into `Assets<Image>`,
+    // which `AssetPlugin` adds (`AppBuilder` orders it ahead of the menu in
+    // production).
     app.add_plugins(bevy::asset::AssetPlugin::default());
     app.add_plugins(TimePlugin);
     app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(

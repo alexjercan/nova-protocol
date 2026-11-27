@@ -1,0 +1,734 @@
+//! inventory_sandbox: the Inventory tab by hand, its Items and Craft views,
+//! docked at SHOP, a station you do not own, with HOME, a station you own,
+//! 4 km off.
+//!
+//! The void is `shared/ships_stations_void.rs`, whose module doc lists the
+//! DISCLOSED FIXTURE STATE, with this example's hold on top: once docked,
+//! [`HOLD`] goes into the tender's hold, each stack as far as the hold has
+//! room.
+//!
+//! What to try:
+//!
+//! 1. `Tab`, then the Inventory tab: Your ship and the Target are two
+//!    tables of one shape. The Target select in the right table's head
+//!    picks SHOP Market, SHOP Storage or HOME. A filter changes the rows of
+//!    both tables, never the columns;
+//! 2. pick a row: the detail shows the item and its price, then the move
+//!    section: the verb, the Target and the balance it moves against, the
+//!    amount row ending in the verb, the price and the Weight. At SHOP
+//!    Market an own row sells and a Market row buys; at SHOP Storage they
+//!    Give and Take. HOME reads only: its rows offer nothing;
+//! 3. Craft in the head's switch: the recipe table, In progress and the
+//!    recipe card with its batches and Make;
+//! 4. press `D` to undock, fly to HOME and dock: every verb there is Give or
+//!    Take, never Sell or Buy, and no credits move.
+//!
+//! ```text
+//! nix develop --command cargo run --example inventory_sandbox --features debug
+//! ```
+//!
+//! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
+//! walk checks the Target list, the Sell and Buy verbs, Give to SHOP
+//! Storage, a filter, the read-only HOME Target and the Craft view at SHOP, then undocks, docks at HOME and
+//! checks Give and Take with a Give that moves no credits. With
+//! `NOVA_CAPTURE=1` it shoots `inventory-items.png`, `inventory-craft.png`
+//! and `inventory-owned.png`, each again in the Hardware theme
+//! (`-hardware.png`), and exits.
+
+#[expect(dead_code, reason = "this example flies the tender and moors no spar")]
+#[path = "shared/docking_pair.rs"]
+mod docking_pair;
+#[path = "../screenshots/shared/kit.rs"]
+mod kit;
+#[path = "shared/open_world_stage.rs"]
+mod open_world_stage;
+#[path = "shared/ships_stations_void.rs"]
+mod ships_stations_void;
+#[path = "shared/station_void.rs"]
+mod station_void;
+
+use bevy::prelude::*;
+use clap::Parser;
+use nova_protocol::prelude::*;
+use ships_stations_void::{staged, Staging, HOME_ID};
+
+#[derive(Parser)]
+#[command(name = "inventory_sandbox")]
+#[command(version = "1.0.0")]
+#[command(
+    about = "The Inventory tab by hand: Items and Craft at a trader, Give and Take at your own station",
+    long_about = None
+)]
+struct Cli;
+
+/// The fixture hold, put aboard once docked, each stack as far as it fits.
+const HOLD: [(&str, u32); 10] = [
+    ("IronOre", 60),
+    ("CarbonOre", 20),
+    ("WaterIce", 30),
+    ("HullPlate", 4),
+    ("SectionPanel", 4),
+    ("PdcRound", 400),
+    ("Rations", 12),
+    ("Medkit", 3),
+    ("AlloyPlate", 3),
+    ("RailSlug", 10),
+];
+
+/// Whether [`HOLD`] is aboard.
+#[derive(Resource, Default, Debug)]
+struct HoldStaging {
+    stocked: bool,
+}
+
+fn main() -> bevy::app::AppExit {
+    let _ = Cli::parse();
+    let mut app = AppBuilder::new()
+        .with_game_plugins(ships_stations_void::plugin)
+        .build();
+    app.init_resource::<HoldStaging>();
+    app.add_systems(Update, stock_the_hold.run_if(in_state(GameStates::Playing)));
+    if std::env::var_os("NOVA_AUTOPILOT").is_none() {
+        app.add_plugins(
+            nova_protocol::nova_debug::diagnostics::DiagnosticsHintPlugin::new(
+                "Tab, then Inventory: Items and Craft at SHOP; dock at HOME for Give and Take.",
+            ),
+        );
+    } else {
+        app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
+            bevy::ecs::error::panic,
+        ));
+        app.add_systems(
+            Startup,
+            nova_protocol::nova_debug::harness::force_capture_resolution,
+        );
+    }
+    app.add_plugins(smoke::script());
+    app.run()
+}
+
+/// Once docked at SHOP, put [`HOLD`] aboard, each stack as far as it fits.
+fn stock_the_hold(world: &mut World) {
+    let docked = world
+        .get_resource::<Staging>()
+        .is_some_and(|staging| staging.docked);
+    if !docked || world.resource::<HoldStaging>().stocked {
+        return;
+    }
+    let Some(player) = station_void::player_root(world) else {
+        return;
+    };
+    world.resource_mut::<HoldStaging>().stocked = true;
+    let items = world.resource::<GameItems>().clone();
+    let Some(mut hold) = world.get_mut::<ShipInventory>(player) else {
+        return;
+    };
+    for (id, count) in HOLD {
+        let item = ItemDesignId::from(id);
+        let each = items.design(&item).stack_mass_g(1).max(1);
+        let fits = (u64::from(hold.free_g(&items)) / each).min(u64::from(count));
+        if fits > 0 {
+            hold.add(&items, &item, fits as u32);
+        }
+    }
+    let stacks: Vec<String> = hold
+        .stacks()
+        .map(|(item, count)| format!("{count} {item}"))
+        .collect();
+    info!(
+        "inventory_sandbox: the hold is stocked: {} of {} g: {}",
+        hold.used_g(&items),
+        hold.capacity_g(),
+        stacks.join(", ")
+    );
+}
+
+mod smoke {
+    use std::sync::Arc;
+
+    use nova_protocol::{
+        nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
+        nova_interface::{
+            craft::prelude::*,
+            inventory::{
+                INVENTORY_DETAIL, INVENTORY_FILTER_PREFIX, INVENTORY_TARGET, INVENTORY_VIEW_PREFIX,
+            },
+            pane::InterfacePaneType,
+        },
+    };
+    use nova_ui::{
+        prelude::{Select, Selected, TableHead, VerbGate},
+        theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
+    };
+
+    use super::*;
+
+    /// Seconds the walk gives the void to load, land and dock.
+    const LOAD_SECS: f32 = 240.0;
+    /// Seconds one beat gets.
+    const BEAT_SECS: f32 = 120.0;
+    /// Frames a view gets to settle before its check and its shot.
+    const SETTLE_FRAMES: u32 = 20;
+    /// Frames a theme switch gets to repaint.
+    const THEME_FRAMES: u32 = 30;
+    /// The draft's verb button.
+    const VERB: &str = "InventoryDraftConfirm";
+    /// The rows the walk picks.
+    const OWN_ORE: &str = "InventoryRowOwnIronOre";
+    const PARTNER_ORE: &str = "InventoryRowPartnerIronOre";
+    /// The recipe the walk picks on the Craft view.
+    const PICKED_RECIPE: &str = "base/hull_plate";
+
+    fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
+        Arc::new(check)
+    }
+
+    fn named(prefix: &str, label: &str) -> String {
+        format!("{prefix}{label}")
+    }
+
+    /// The entity named `name`.
+    fn node(world: &mut World, name: &str) -> Option<Entity> {
+        world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find(|(_, each)| each.as_str() == name)
+            .map(|(entity, _)| entity)
+    }
+
+    /// The texts and spans under `root`, in tree order.
+    fn texts_of(world: &mut World, root: Entity) -> Vec<String> {
+        let mut stack = vec![root];
+        let mut out = Vec::new();
+        while let Some(entity) = stack.pop() {
+            if let Some(text) = world.get::<Text>(entity) {
+                out.push(text.0.clone());
+            }
+            if let Some(span) = world.get::<TextSpan>(entity) {
+                out.push(span.0.clone());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        out
+    }
+
+    fn texts_under(world: &mut World, name: &str) -> Vec<String> {
+        node(world, name).map_or_else(Vec::new, |root| texts_of(world, root))
+    }
+
+    /// The names under every node named with `prefix`, in tree order.
+    fn names_with(world: &mut World, prefix: &str) -> Vec<String> {
+        let mut roots = world.query_filtered::<Entity, (With<Node>, Without<ChildOf>)>();
+        let mut stack: Vec<Entity> = roots.iter(world).collect();
+        stack.reverse();
+        let mut out = Vec::new();
+        while let Some(entity) = stack.pop() {
+            if let Some(rest) = world
+                .get::<Name>(entity)
+                .and_then(|name| name.as_str().strip_prefix(prefix))
+            {
+                out.push(rest.to_string());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        out
+    }
+
+    /// The draft verb's word and gate, while one shows.
+    fn verb(world: &mut World) -> Option<(String, VerbGate)> {
+        let entity = node(world, VERB)?;
+        let gate = world.get::<VerbGate>(entity).cloned()?;
+        if gate == VerbGate::Hidden {
+            return None;
+        }
+        let word = texts_of(world, entity).into_iter().next()?;
+        Some((word, gate))
+    }
+
+    /// The column heads of both tables, in query order.
+    fn heads(world: &mut World) -> Vec<String> {
+        let mut heads = world.query_filtered::<Entity, With<TableHead>>();
+        let entities: Vec<Entity> = heads.iter(world).collect();
+        entities
+            .into_iter()
+            .flat_map(|entity| texts_of(world, entity))
+            .collect()
+    }
+
+    fn player(world: &mut World) -> Entity {
+        station_void::player_root(world).expect("inventory_sandbox: a player")
+    }
+
+    fn held(world: &mut World, entity: Entity, id: &str) -> u32 {
+        world
+            .get::<ShipInventory>(entity)
+            .map_or(0, |hold| hold.count(&ItemDesignId::from(id)))
+    }
+
+    fn credits(world: &World, entity: Entity) -> u32 {
+        world
+            .get::<ShipCredits>(entity)
+            .map_or(0, |credits| credits.0)
+    }
+
+    /// Whether the option named `name` is the selected one.
+    fn chosen(world: &World, name: &str) -> bool {
+        world
+            .try_query_filtered::<&Name, With<Selected>>()
+            .is_some_and(|mut names| names.iter(world).any(|each| each.as_str() == name))
+    }
+
+    /// The Target select's options, in the order it drops.
+    fn targets(world: &mut World) -> Vec<String> {
+        node(world, INVENTORY_TARGET)
+            .and_then(|select| world.get::<Select>(select))
+            .map_or_else(Vec::new, |select| select.options.clone())
+    }
+
+    /// Open the Target select and click its option `label`.
+    fn choose_target(
+        script: AutopilotPlugin<GameStates>,
+        label: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        let option: &'static str = Box::leak(format!("Select Option {label}").into_boxed_str());
+        script
+            .click_named(
+                "inventory sandbox: open the Target select",
+                INVENTORY_TARGET,
+                ui_node_present(option),
+                BEAT_SECS,
+            )
+            .click_named(
+                &format!("inventory sandbox: Target {label}"),
+                option,
+                when(move |world| {
+                    world
+                        .try_query::<(&Name, &Select)>()
+                        .is_some_and(|mut selects| {
+                            selects.iter(world).any(|(name, select)| {
+                                name.as_str() == INVENTORY_TARGET
+                                    && select.options.get(select.chosen).map(String::as_str)
+                                        == Some(label)
+                            })
+                        })
+                }),
+                BEAT_SECS,
+            )
+            .step(format!("inventory sandbox: settle the {label} Target"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+    }
+
+    /// The name of the Target row of Iron ore, whatever the Target: a row
+    /// name holds its side, and a station read away is named by its id.
+    fn target_ore(world: &mut World) -> Option<String> {
+        names_with(world, "InventoryRow")
+            .into_iter()
+            .find(|rest| !rest.starts_with("Own") && rest.ends_with("IronOre"))
+            .map(|rest| format!("InventoryRow{rest}"))
+    }
+
+    /// At SHOP: the Target list, the Sell verb, the detail's quote.
+    fn assert_the_trader(world: &mut World) {
+        assert_eq!(
+            targets(world),
+            ["SHOP Market", "SHOP Storage", "HOME"],
+            "inventory_sandbox: SHOP's Market, its Storage, then HOME away"
+        );
+        let detail = texts_under(world, INVENTORY_DETAIL);
+        assert!(
+            detail.iter().any(|text| text == "SHOP pays"),
+            "inventory_sandbox: the detail reads SHOP's bid: {detail:?}"
+        );
+        assert_eq!(
+            verb(world).map(|(word, _)| word),
+            Some("Sell".to_string()),
+            "inventory_sandbox: an own row at a trader sells"
+        );
+        info!("inventory_sandbox: PASS SHOP's Target list and Sell on an own row");
+    }
+
+    /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
+    pub(super) fn script() -> AutopilotPlugin<GameStates> {
+        let script = AutopilotPlugin::<GameStates>::new()
+            .step("inventory sandbox: load the void, dock at SHOP and stock the hold")
+            .enter(GameStates::Loading)
+            .until(when(|world| {
+                world
+                    .get_resource::<HoldStaging>()
+                    .is_some_and(|staging| staging.stocked)
+                    && world
+                        .get_resource::<Staging>()
+                        .is_some_and(|staging| staging.booked)
+            }))
+            .diagnose(|world| format!("{:?}", world.get_resource::<Staging>()))
+            .deadline(LOAD_SECS)
+            .add()
+            .step("inventory sandbox: open the Inventory tab")
+            .on_enter(|world: &mut World| {
+                station_void::open_pane(world, InterfacePaneType::Inventory);
+            })
+            .until(ui_node_present(OWN_ORE))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "inventory sandbox: pick SHOP's Iron ore",
+                PARTNER_ORE,
+                ui_node_present(VERB),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: settle SHOP's row")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("inventory sandbox: a partner row at a trader buys")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    verb(world).map(|(word, _)| word),
+                    Some("Buy".to_string()),
+                    "inventory_sandbox: SHOP's row buys"
+                );
+                info!("inventory_sandbox: PASS Buy on SHOP's row");
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "inventory sandbox: pick the hold's Iron ore",
+                OWN_ORE,
+                frames(SETTLE_FRAMES),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: check SHOP's Target list and Sell")
+            .on_enter(|world: &mut World| {
+                assert_the_trader(world);
+                let heads = heads(world);
+                world.insert_resource(Heads(heads));
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "inventory sandbox: filter Raw",
+                &named(INVENTORY_FILTER_PREFIX, "Raw"),
+                when(|world| chosen(world, &named(INVENTORY_FILTER_PREFIX, "Raw"))),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: settle Raw")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("inventory sandbox: Raw changes the rows, never the columns")
+            .on_enter(|world: &mut World| {
+                let own = names_with(world, "InventoryRowOwn");
+                assert!(
+                    own.iter()
+                        .all(|item| ["IronOre", "CarbonOre", "WaterIce", "StoneOre"]
+                            .contains(&item.as_str())),
+                    "inventory_sandbox: Raw shows raw rows only: {own:?}"
+                );
+                assert!(own.contains(&"IronOre".to_string()));
+                let before = world.resource::<Heads>().0.clone();
+                assert_eq!(heads(world), before, "inventory_sandbox: the columns stay");
+                info!("inventory_sandbox: PASS a filter changes the rows only");
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "inventory sandbox: filter All",
+                &named(INVENTORY_FILTER_PREFIX, "All"),
+                when(|world| chosen(world, &named(INVENTORY_FILTER_PREFIX, "All"))),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: the hold's Iron ore stays picked")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    verb(world).map(|(word, _)| word),
+                    Some("Sell".to_string()),
+                    "inventory_sandbox: the pick survives the filter"
+                );
+            })
+            .until(frames(1))
+            .add();
+        let script = shots(script, "inventory-items");
+        let script = choose_target(script, "SHOP Storage")
+            .click_named(
+                "inventory sandbox: pick the hold's Iron ore for Storage",
+                OWN_ORE,
+                frames(SETTLE_FRAMES),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: an own row gives to SHOP Storage")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    verb(world).map(|(word, _)| word),
+                    Some("Give".to_string()),
+                    "inventory_sandbox: an own row gives to a Storage"
+                );
+                let detail = texts_under(world, INVENTORY_DETAIL);
+                for word in ["Store", "Sell", "You get"] {
+                    assert!(
+                        !detail.iter().any(|text| text == word),
+                        "inventory_sandbox: no {word} toward Storage: {detail:?}"
+                    );
+                }
+                info!("inventory_sandbox: PASS Give to SHOP Storage");
+            })
+            .until(frames(1))
+            .add();
+        let script = shots(script, "inventory-storage");
+        let script = choose_target(script, "HOME")
+            .step("inventory sandbox: pick HOME's Iron ore")
+            .on_enter(|world: &mut World| {
+                let row = target_ore(world).expect("inventory_sandbox: HOME holds Iron ore");
+                click_named(row)(world);
+            })
+            .each(|world: &mut World, _, frame| {
+                if frame == 1 {
+                    release_mouse(MouseButton::Left)(world);
+                }
+            })
+            .until(and(frames(SETTLE_FRAMES), pointer_released()))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("inventory sandbox: HOME away reads only")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    verb(world),
+                    None,
+                    "inventory_sandbox: HOME's rows offer nothing"
+                );
+                let detail = texts_under(world, INVENTORY_DETAIL);
+                assert!(
+                    detail.iter().any(|text| text == "HOME"),
+                    "inventory_sandbox: the detail names HOME: {detail:?}"
+                );
+                info!("inventory_sandbox: PASS a station you own away reads only");
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "inventory sandbox: open the Craft view",
+                &named(INVENTORY_VIEW_PREFIX, "Craft"),
+                ui_node_present(craft_row_name(&RecipeDesignId::from(PICKED_RECIPE))),
+                BEAT_SECS,
+            )
+            .click_named(
+                "inventory sandbox: pick Hull plate",
+                &craft_row_name(&RecipeDesignId::from(PICKED_RECIPE)),
+                when(|world| {
+                    world.resource::<CraftRuntime>().selected()
+                        == Some(&RecipeDesignId::from(PICKED_RECIPE))
+                }),
+                BEAT_SECS,
+            )
+            .click_named(
+                "inventory sandbox: Max batches",
+                CRAFT_MAX,
+                when(|world| world.resource::<CraftRuntime>().batches() > 1),
+                BEAT_SECS,
+            )
+            .click_named(
+                "inventory sandbox: make the batches",
+                CRAFT_BUTTON,
+                ui_node_present(CRAFT_JOB_ROW),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: check the Craft view")
+            .on_enter(|world: &mut World| {
+                let job = texts_under(world, CRAFT_JOB_ROW);
+                assert!(
+                    job.iter().any(|text| text == "Hull plate"),
+                    "inventory_sandbox: In progress holds the Hull plate job: {job:?}"
+                );
+                let rows = names_with(world, "CraftRow-");
+                assert!(
+                    rows.len() > 3,
+                    "inventory_sandbox: the recipe table: {rows:?}"
+                );
+                info!("inventory_sandbox: PASS the Craft view: rows, a job and the card");
+            })
+            .until(frames(1))
+            .add();
+        let script = shots(script, "inventory-craft");
+        let script = script
+            .click_named(
+                "inventory sandbox: back to Items",
+                &named(INVENTORY_VIEW_PREFIX, "Items"),
+                when(|world| !world.resource::<CraftRuntime>().is_open()),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: close the interface and undock")
+            .on_enter(|world: &mut World| {
+                world
+                    .resource_mut::<NextState<PauseStates>>()
+                    .set(PauseStates::Unpaused);
+                let player = player(world);
+                world.trigger(DockingReleaseRequest { entity: player });
+            })
+            .until(when(|world| {
+                world
+                    .try_query_filtered::<(), (With<PlayerSpaceshipMarker>, With<DockedShip>)>()
+                    .is_some_and(|mut docked| docked.iter(world).next().is_none())
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("inventory sandbox: dock at HOME")
+            .each(|world, _, _| {
+                if station_void::berth_and_dock_at(world, HOME_ID) {
+                    world.insert_resource(AtHome);
+                }
+            })
+            .until(when(|world| world.contains_resource::<AtHome>()))
+            .deadline(LOAD_SECS)
+            .add()
+            .step("inventory sandbox: open the Inventory tab at HOME")
+            .on_enter(|world: &mut World| {
+                station_void::open_pane(world, InterfacePaneType::Inventory);
+            })
+            .until(ui_node_present(PARTNER_ORE))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "inventory sandbox: pick the hold's Iron ore at HOME",
+                OWN_ORE,
+                frames(SETTLE_FRAMES),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: an owned station gives, never sells")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    verb(world).map(|(word, _)| word),
+                    Some("Give".to_string()),
+                    "inventory_sandbox: an own row at HOME gives"
+                );
+                let detail = texts_under(world, INVENTORY_DETAIL);
+                assert!(
+                    !detail
+                        .iter()
+                        .any(|text| text == "Sell" || text == "You get"),
+                    "inventory_sandbox: no Sell at a station you own: {detail:?}"
+                );
+                let targets = targets(world);
+                assert_eq!(
+                    targets.first().map(String::as_str),
+                    Some("HOME"),
+                    "inventory_sandbox: an owned station is its own Target, never a Market: \
+                     {targets:?}"
+                );
+                let player = player(world);
+                let home = staged(world, HOME_ID).expect("inventory_sandbox: HOME stands");
+                let before = (
+                    held(world, player, "IronOre"),
+                    held(world, home, "IronOre"),
+                    credits(world, player),
+                    credits(world, home),
+                );
+                world.insert_resource(Before(before));
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "inventory sandbox: give one Iron ore",
+                VERB,
+                when(|world| {
+                    let Before((ore, home_ore, _, _)) = *world.resource::<Before>();
+                    let (Some(player), Some(home)) = (
+                        world
+                            .try_query_filtered::<Entity, With<PlayerSpaceshipMarker>>()
+                            .and_then(|mut query| query.iter(world).next()),
+                        staged(world, HOME_ID),
+                    ) else {
+                        return false;
+                    };
+                    let count = |entity: Entity| {
+                        world
+                            .get::<ShipInventory>(entity)
+                            .map_or(0, |hold| hold.count(&ItemDesignId::from("IronOre")))
+                    };
+                    count(player) + 1 == ore && count(home) == home_ore + 1
+                }),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: the Give moved no credits")
+            .on_enter(|world: &mut World| {
+                let Before((_, _, own_cr, home_cr)) = *world.resource::<Before>();
+                let player = player(world);
+                let home = staged(world, HOME_ID).expect("inventory_sandbox: HOME stands");
+                assert_eq!(
+                    (credits(world, player), credits(world, home)),
+                    (own_cr, home_cr),
+                    "inventory_sandbox: a Give at a station you own is free"
+                );
+                info!("inventory_sandbox: PASS Give at HOME moves the ore and no credits");
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "inventory sandbox: pick HOME's Iron ore at HOME",
+                PARTNER_ORE,
+                frames(SETTLE_FRAMES),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: an owned station's row takes, never buys")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    verb(world).map(|(word, _)| word),
+                    Some("Take".to_string()),
+                    "inventory_sandbox: HOME's row takes"
+                );
+                info!("inventory_sandbox: PASS Take on HOME's row");
+            })
+            .until(frames(1))
+            .add();
+        shots(script, "inventory-owned")
+    }
+
+    /// The player is docked at HOME.
+    #[derive(Resource)]
+    struct AtHome;
+
+    /// The column heads at the start of the filter check.
+    #[derive(Resource)]
+    struct Heads(Vec<String>);
+
+    /// The hold, HOME's hold and the two balances before the Give.
+    #[derive(Resource, Clone, Copy)]
+    struct Before((u32, u32, u32, u32));
+
+    /// Settle, shoot `{stem}.png` in Phosphor, then `{stem}-hardware.png` in
+    /// Hardware, then go back to Phosphor.
+    fn shots(
+        script: AutopilotPlugin<GameStates>,
+        stem: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        let phosphor: &'static str = Box::leak(format!("{stem}.png").into_boxed_str());
+        let hardware: &'static str = Box::leak(format!("{stem}-hardware.png").into_boxed_str());
+        script
+            .step(format!("inventory sandbox: settle {stem}"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(format!("inventory sandbox: shoot {stem}"))
+            .on_enter(move |world: &mut World| shoot(world, phosphor))
+            .until(shot_written(phosphor))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step(format!("inventory sandbox: {stem} in Hardware"))
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<SelectedUiTheme>().0 = HARDWARE_THEME_ID.to_string();
+            })
+            .until(frames(THEME_FRAMES))
+            .add()
+            .step(format!("inventory sandbox: shoot {stem} in Hardware"))
+            .on_enter(move |world: &mut World| shoot(world, hardware))
+            .until(shot_written(hardware))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step(format!("inventory sandbox: {stem} back in Phosphor"))
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<SelectedUiTheme>().0 = PHOSPHOR_THEME_ID.to_string();
+            })
+            .until(frames(THEME_FRAMES))
+            .add()
+    }
+}

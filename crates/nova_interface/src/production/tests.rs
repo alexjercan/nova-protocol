@@ -292,7 +292,10 @@ fn the_station_and_recipe_selects_click_when_they_open() {
     app.add_message::<StationLedgerCommand>();
     let head = HeadView {
         count: "3 slots".to_string(),
-        stations: vec![(None, "All".to_string()), (Some(body("home")), "HOME".to_string())],
+        stations: vec![
+            (None, "All".to_string()),
+            (Some(body("home")), "HOME".to_string()),
+        ],
         station_at: 0,
         state: None,
     };

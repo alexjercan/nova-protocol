@@ -504,13 +504,7 @@ mod smoke {
             .click_named(
                 &format!("market sandbox: pick iron ore at the {label} station"),
                 ORE_ROW,
-                ui_node_present("InventoryDraftSell"),
-                BEAT_SECS,
-            )
-            .click_named(
-                &format!("market sandbox: switch to Sell at the {label} station"),
-                "InventoryDraftSell",
-                pointer_released(),
+                ui_node_present("InventoryDraftConfirm"),
                 BEAT_SECS,
             )
             .click_named(

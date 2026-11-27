@@ -1336,7 +1336,7 @@
             image: "self://training/world_jobs_take.webp",
             alt: "the Jobs pane docked at a station: three jobs under Available, each with its reward and Accept",
         ),
-        body: "Docked at a station, the Jobs pane lists its jobs under Available. Select one to read its reward and its mark, then press Accept. It moves to Your jobs.",
+        body: "Docked at a station, the Jobs pane lists its jobs under Available. Select one to read its reward and its mark, then press Accept. It moves to Assigned.",
         actions: [
             "interface_toggle",
             "interface_next_tab",
@@ -1353,15 +1353,15 @@
         title: "Flying to a job",
         media: Image(
             image: "self://training/world_jobs_goto.webp",
-            alt: "the Map\'s chart view on a held job\'s mark, with GOTO set on it",
+            alt: "the Map\'s chart view on an assigned job\'s mark, with GOTO set on it",
         ),
-        body: "Select a held job and press Show on Map: the chart opens on its mark. Set GOTO to fly there. In flight, a gold chip marks where the job sends you.",
+        body: "Select an assigned job and press Show on map: the chart opens on its mark. Set GOTO to fly there. In flight, a gold chip marks where the job sends you.",
         actions: [
             "map_goto",
         ],
         wiki_path: "wiki/interface#jobs",
         field_notes: [
-            "Show on Map opens the chart on a held job\'s mark.",
+            "Show on map opens the chart on an assigned job\'s mark.",
         ],
     )),
     Lesson((
@@ -1371,9 +1371,9 @@
         title: "Handing in a job",
         media: Image(
             image: "self://training/world_jobs_hand_in.webp",
-            alt: "a done job under Your jobs, tagged HAND IN HERE, with Hand in lit",
+            alt: "a done job under Assigned with its Done chip and HERE tag, Hand in lit in the detail panel",
         ),
-        body: "A done job hands in at the station that posted it. Dock there: the row reads HAND IN HERE. Press Hand in to take the reward.",
+        body: "A done job reads Done and hands in at the station that posted it. Dock there: its row is tagged HERE. Select it and press Hand in to take the reward.",
         actions: [
             "dock",
             "interface_toggle",
@@ -1499,9 +1499,9 @@
         title: "Crafting",
         media: Image(
             image: "self://training/world_craft.webp",
-            alt: "the Craft view over the Inventory pane: recipe tiles, one picked, its Batches and Craft",
+            alt: "the Craft view of the Inventory pane: the recipe table, one row picked, its recipe card, batches and Make",
         ),
-        body: "Craft in the Inventory pane turns your hold into ammunition, parts and repair kits. Select a recipe, set Batches and press Craft. SHIP recipes run anywhere. STATION recipes need a dock.",
+        body: "Craft in the Inventory pane turns your hold into ammunition, parts and repair kits. Select a recipe, set the batches and press Make. SHIP recipes run anywhere. STATION recipes need a dock.",
         actions: [
             "interface_toggle",
             "interface_next_tab",

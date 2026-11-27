@@ -22,8 +22,8 @@
 //! | `terminal` | The command modal: casing, CRT, prompt, input, sound. |
 //! | `map` | The Map pane: a schematic 3D view of local space. |
 //! | `ship` | The Ship pane: a schematic 3D viewer of the player ship. |
-//! | `inventory` | The Inventory pane: the player and docked-ship inventories. |
-//! | `craft` | The Craft view over the Inventory pane: the recipes the player ship runs and its craft job. |
+//! | `inventory` | The Inventory pane's Items view: the player hold, partner sources and the item detail with its verbs. |
+//! | `craft` | The Inventory pane's Craft view: the recipe table, the running job and the recipe card. |
 //! | `jobs` | The Jobs pane: the held jobs and the docked station's board. |
 //! | `ships` | The Ships pane: every ship the player owns or hires, and the docked station's offers. |
 //! | `stations` | The Stations pane: the docked station and every owned station's books. |

@@ -38,9 +38,9 @@
 //! | # | marker | claim |
 //! | - | - | - |
 //! | 1 | `outcome: the docked player buys and sells at a living station` | a Buy and a Sell through the pane move items and credits by the item's ask and bid, and fire `OnTraded` once each |
-//! | 2 | `outcome: the player stores parts in the station's storage` | a Store through the pane moves the stacks from the hold to the station's storage with no credits, and fires `OnStored` once per stack with the station as subject |
+//! | 2 | `outcome: the player stores parts in the station's storage` | a Give to the Storage Target moves the stacks from the hold to the station's storage with no credits, and fires `OnStored` once per stack with the station as subject |
 //! | 3 | `outcome: the retired station's record holds its storage` | the retired cell's record holds the station with the stored stacks |
-//! | 4 | `outcome: the thawed station gives back the same stacks` | the thawed station is a new entity holding the stored stacks; a Withdraw of each moves it back, the hold counts are the ones before the store, and `OnWithdrawn` fires once per stack |
+//! | 4 | `outcome: the thawed station gives back the same stacks` | the thawed station is a new entity holding the stored stacks; a Take of each from the Storage Target moves it back, the hold counts are the ones before the store, and `OnWithdrawn` fires once per stack |
 //! | 5 | `outcome: a store past the cap refuses on the form` | one panel more than the empty storage's cap takes shows the total weight beside `<cap> free` in the danger tone with Confirm disabled, and nothing moves |
 //! | 6 | `outcome: the leave save holds the station's storage` | the leave save, read with [`open_world`], holds the station in its cell with the two stored panels |
 //! | 7 | `outcome: a loaded world gives the station its storage back` | after Load, the station stands under its id with the two stored panels |
@@ -818,19 +818,47 @@ mod walk {
         )
     }
 
-    /// Switch the open own-row draft to Store and type `quantity`.
+    /// Open the Target select and click the docked station's Storage, whose
+    /// option holds the generated station's name.
+    fn show_storage(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        fn storage_option(world: &mut World) -> String {
+            let mut names = world.query::<&Name>();
+            names
+                .iter(world)
+                .map(|name| name.as_str().to_string())
+                .find(|name| name.starts_with("Select Option ") && name.ends_with(" Storage"))
+                .expect("station storage: the Target select lists the station's Storage")
+        }
+        script
+            .click_named(
+                "station storage: open the Target select",
+                "InventoryTarget",
+                frames(SETTLE_FRAMES),
+                BEAT_SECS,
+            )
+            .step("station storage: pick the Storage as the Target")
+            .on_enter(|world: &mut World| {
+                let option = storage_option(world);
+                click_named(option)(world);
+            })
+            .each(|world: &mut World, _, frame| {
+                if frame == 1 {
+                    release_mouse(MouseButton::Left)(world);
+                }
+            })
+            .until(and(frames(SETTLE_FRAMES), pointer_released()))
+            .deadline(BEAT_SECS)
+            .add()
+    }
+
+    /// Make the docked Storage the Target of the open own-row draft, which
+    /// then reads Give, and type `quantity`.
     fn store_draft(
         script: AutopilotPlugin<GameStates>,
         label: &str,
         quantity: impl Fn(&World) -> u32 + Send + Sync + 'static,
     ) -> AutopilotPlugin<GameStates> {
-        script
-            .click_named(
-                "station storage: switch the draft to Store",
-                "InventoryDraftStore",
-                frames(SETTLE_FRAMES),
-                BEAT_SECS,
-            )
+        show_storage(script)
             .step(format!("station storage: type {label}"))
             .on_enter(move |world: &mut World| {
                 let quantity = quantity(world);
@@ -1256,7 +1284,7 @@ mod walk {
             .until(player_docked())
             .deadline(SESSION_SECS)
             .add();
-        let script = open_inventory(script);
+        let script = show_storage(open_inventory(script));
         let script = pick_row(script, &format!("InventoryRowStorage{PANEL}"));
         let script = script.click_named(
             "station storage: withdraw every panel",

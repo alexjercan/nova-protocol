@@ -125,7 +125,8 @@ pub(crate) fn app() -> App {
 /// the tests that assert on what reaches the file.
 pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> App {
     // The rig has no `TaskPoolPlugin` (no `MinimalPlugins`/`DefaultPlugins`),
-    // so without this `init_interface_icons`'s `AssetServer::load` panics with
+    // so without this an `AssetServer::load` (the scenario and training
+    // cards' images) panics with
     // "the IoTaskPool has not been initialized yet" whenever this is the
     // first test on its thread to reach that call - order-dependent, since
     // the pool is a process-global `OnceLock` another thread's fixture may

@@ -63,6 +63,46 @@ version 27).
   row reorder (bf959bc58); fix it against the design head in a real
   game window.
 
+- Owner, 2026-11-27: design page version 28 decisions 20-25 approved as
+  recommended: one Target select (20); Give/Take for all owned holders,
+  Store/Withdraw die (21); craft sources own stocks, then sub-crafts,
+  then buys from the docked market, no confirm (22); inputs leave at
+  Make, Cancel refunds items not credits (23); queue of 8 on the game
+  clock, a station step waits undocked (24); lint refuses two recipes
+  for one output (25). Slice 4 splits into 4a, 4b, 4c (4c breaks the
+  save format).
+
+## Owner feedback (2026-11-27)
+- A filter only filters: it never changes a row's content (the For hire
+  filter made the FOR HIRE chip accent). Rows look the same under every
+  filter.
+- Ships legend: no "0 + 3 for hire" count text.
+- Stations credit slider makes no sound: use the kit widgets, so their
+  required components (sound, focus) come with them. No ad-hoc sliders.
+- Inventory: clicking Sell or Store makes the slider flicker full.
+- Craft: a recipe the player cannot make shows 0 and is disabled, never
+  1/1 with a full slider.
+- Inventory needs a design pass before the build. One way to pick the
+  other side, not two (the Market/Storage buttons and the Sell/Store
+  verbs). Owner ideas: Storage as a third view beside Items and Craft,
+  since storage moves items to any owned ship or owned station; or a
+  target dropdown (Market of a station, Storage, an owned station, a
+  docked owned ship). The verb button sits next to the amount it acts
+  on, and the station credits line moves next to it.
+- Craft draws inputs from the ship, storage and the docked station;
+  station items the player does not own cost credits. The player sees a
+  craft queue, and a craft queues its craftable prerequisites
+  automatically, as in Factorio.
+- Craft lists only recipes the player can run where they are: "if a
+  station cannot refine why the fuck does it show the refine recipes in
+  crafting? make it simple". A missing capability hides the recipe; a
+  missing input shows it at 0, disabled.
+- Jobs: a rescue job turns green before it is done, so the player
+  cannot tell when it is done. Green means done only. The Jobs tab shows
+  a done job as Done while undocked, not only as Hand in at the dock.
+- Jobs page is not built yet (slice 7): the draft separates Goal from
+  Assigned.
+
 ## Delivery
 Slices, in order, from section 8 of the design page:
 1. Kit: data_table, detail_panel, recipe_card, state_chip, amount row,

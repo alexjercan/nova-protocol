@@ -264,8 +264,6 @@ pub(crate) struct SlotDetail {
     pub(crate) makes: Option<(String, ItemCategoryType, u32)>,
     /// The item stacks in the station's hold.
     pub(crate) stock: usize,
-    /// The player is docked at the station: its Inventory opens.
-    pub(crate) docked: bool,
 }
 
 /// What the pane reads: the rows, each slot's run, and the picked slot's
@@ -372,9 +370,6 @@ impl StationsReads<'_, '_> {
         let makes = recipe
             .zip(row.recipe.as_ref())
             .map(|(recipe, each)| (each.name.clone(), each.category, recipe.output.1));
-        let docked = self
-            .docked()
-            .is_some_and(|(_, owned)| owned.as_ref() == Some(&row.key.station));
         Some(SlotDetail {
             range: self.range_from_player(station.at),
             slots: (ledger.slots.len(), self.max_slots()),
@@ -382,7 +377,6 @@ impl StationsReads<'_, '_> {
             needs,
             makes,
             stock: station.hold.stacks().count(),
-            docked,
             row: row.clone(),
         })
     }
