@@ -70,7 +70,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - New look for the six start hulls, each in its own style and colour: a pusher tug with a bow boom, a fork-bowed hauler, a necked freighter, a dart interceptor, a hammerhead raider and a tower picket.
 - The new start hull shapes reach further from their centre and turn slower. Sustained deg/s: hauler 71 to 59, freighter 75 to 67, interceptor 86 to 76, raider 82 to 73, picket 78 to 76, tug 64 to 63.
 - Industrial plating is now ochre, armoured plating dark blue-grey and salvage plating rust, on every ship, wreck and station in those styles.
-- A cargo intake pulls a canister its hold has room for: 120 m at 8 m/s, wide intake 160 m at 10 m/s. Each canister in reach shows its tag and a pickup line. A jettisoned one is not pulled back.
+- A cargo intake's tractor beam pulls a canister its hold has room for through any hull: 120 m, up to 8 m/s (wide: 160 m, 10 m/s). Outrun it and it lags out of reach. A tag and line mark each.
 - Each civilization paints its generated ships, wrecks and stations in one of 15 palettes, reds included; the role sets the tone. Neighbours never share one. A bought hull keeps the seller's colours.
 - A civilization's palette also sets how many greebles its hulls carry and adds its own accent pieces. Civilian stripes, fins and doors now match their hull.
 - Each civilization builds its generated ships its own way: longer or stouter hulls, a waist or a shoulder, a pointed or a blunt bow, its own plating pattern. Smaller escort raiders keep their shape.

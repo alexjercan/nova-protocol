@@ -20,15 +20,15 @@
 
 A cargo intake is a **hold mouth**: a 30 x 20 m box, three cells across, two high and one deep, with an accordion door on one face. Bring a canister within 120 m in front of the door and the intake pulls it in and takes every whole item of it that your hold has room for. Pick an item in the Inventory pane and the intake drops it out through the same door, packed into canisters.
 
-The intake pulls by distance. A canister in front of the door, within 120 m, with an item your hold has room for, comes straight at the opening at 8 m/s, whatever its own drift, and goes in when it touches the thin slab in front of the opening. The door folds open as it comes. A pickup is turning the door toward the canisters, within 120 m: from the edge one takes about 15 s.
+The intake pulls by distance. A canister in front of the door, within 120 m, with an item your hold has room for, is drawn toward the opening like a tractor beam: the beam speeds it up by 4 m/s each second, to 8 m/s relative to your ship, and slows it again near the opening. It goes in when it touches the thin slab in front of the opening. The door folds open as it comes. A pickup is turning the door toward the canisters, within 120 m: from the edge one takes about 16 s.
 
-<!-- Values from crates/nova_authoring/src/base_content/sections/cargo_intake.rs: health 90 (CARGO_INTAKE_BASE_HEALTH), INTAKE_CELLS 3 x 2 x 1, door open_seconds 1.2, capture_gap 1 m, aperture 22.2 x 15.3 m, eject_speed 3 m/s, pull_range 120 m, pull_speed 8 m/s. Reach: `in_pull_reach`, published as `CargoPickupPair::in_reach`; pull: `pull_canisters_to_intakes` in crates/nova_ship/src/sections/cargo_intake_section.rs. The pickup sight (crates/nova_hud/src/pickup_sight.rs) and the canister tags (crates/nova_hud/src/cargo_canister_chips.rs) show for every pair in reach. -->
+<!-- Values from crates/nova_authoring/src/base_content/sections/cargo_intake.rs: health 90 (CARGO_INTAKE_BASE_HEALTH), INTAKE_CELLS 3 x 2 x 1, door open_seconds 1.2, capture_gap 1 m, aperture 22.2 x 15.3 m, eject_speed 3 m/s, pull_range 120 m, pull_speed 8 m/s; beam acceleration 4 m/s2 (CARGO_BEAM_ACCELERATION in crates/nova_ship/src/sections/cargo_intake_section.rs). Reach: `in_pull_reach`, published as `CargoPickupPair::in_reach`; pull: `pull_canisters_to_intakes` in crates/nova_ship/src/sections/cargo_intake_section.rs. The pickup sight (crates/nova_hud/src/pickup_sight.rs) and the canister tags (crates/nova_hud/src/cargo_canister_chips.rs) show for every pair in reach. -->
 
 | The cargo intake at a glance | |
 |---|---|
 | Size | **30 x 20 x 10 m**: three cells across, two high, one deep |
 | Opening | **22.2 x 15.3 m**, centred on the door face |
-| Pull | a canister within **120 m** in front of the door that your hold has room for comes in at **8 m/s** |
+| Pull | a canister within **120 m** in front of the door that your hold has room for comes in at up to **8 m/s**, gaining **4 m/s** each second, through any hull in its way |
 | Door | opens for the same canister, in **1.2 s** |
 | Take | any part of a canister within **1 m** in front of the opening |
 | Drop | one canister at a time, at **3 m/s** away from your ship |
@@ -38,7 +38,7 @@ The intake pulls by distance. A canister in front of the door, within 120 m, wit
 <!-- Widget values: crates/nova_authoring/src/base_content/sections/cargo_intake.rs:23 (INTAKE_CELLS 3 x 2 x 1),  (pull_range 120 m, capture_gap 1 m), :117-119 (aperture 22.2 x 15.3 m, eject_speed 3 m/s); crates/nova_ship/src/sections/cargo_intake_section.rs:73 (CARGO_CANISTER_SIZE 9.4 x 5.8 x 5.8 m), `in_pull_reach` (reach by the canister centre from the face centre, front half only), `run_cargo_intakes` (door: in reach and room for one whole item; take: contact penetration >= 0 and room for one whole item, then `CargoCanister::take_fitting` in crates/nova_gameplay/src/inventory.rs), :602-606 (birth 2.9 + 1 + 0.5 = 4.4 m off the face). -->
 
 <div class="widget" data-widget="cargo-intake-take">
-<p>The intake's door face is 30 by 20 m, and the clear opening in it is 22.2 by 15.3 m, wider than a 9.4 by 5.8 by 5.8 m canister is long. The intake pulls a canister whose centre is in front of the face and within 120 m of the face centre and that holds at least one item the hold's free room fits, so an end-on canister whose near end is inside 120 m can still be left out. The canister moves straight at the opening at 8 m/s relative to your ship, and the door opens for it. The intake takes every whole item that fits the hold when part of the canister is in contact with the 1 m slab in front of the opening. A dropped canister is born 4.4 m off the face and leaves at 3 m/s.</p>
+<p>The intake's door face is 30 by 20 m, and the clear opening in it is 22.2 by 15.3 m, wider than a 9.4 by 5.8 by 5.8 m canister is long. The intake pulls a canister whose centre is in front of the face and within 120 m of the face centre and that holds at least one item the hold's free room fits, so an end-on canister whose near end is inside 120 m can still be left out. The beam speeds the canister toward the opening by 4 m/s each second, up to 8 m/s relative to your ship, and the door opens for it. The intake takes every whole item that fits the hold when part of the canister is in contact with the 1 m slab in front of the opening. A dropped canister is born 4.4 m off the face and leaves at 3 m/s.</p>
 </div>
 
 ## Taking a canister in
@@ -47,7 +47,7 @@ The intake pulls by distance. A canister in front of the door, within 120 m, wit
 
 | Canister | What the intake does |
 | --- | --- |
-| In front of the door and within 120 m of it | Shows its tag and a pickup line. If your hold has room for at least one of its items, comes straight at the opening at 8 m/s relative to your ship, tumbling as it was, and opens the door. |
+| In front of the door and within 120 m of it | Shows its tag and a pickup line. If your hold has room for at least one of its items, is drawn to the opening at up to 8 m/s relative to your ship, through any hull in its way, tumbling as it was, and opens the door. |
 | Any part of it within 1 m in front of the 22.2 x 15.3 m opening | Takes every whole item your hold has room for at once, at any speed and any angle, open door or not. |
 | Touching your ship anywhere else | Is not taken. |
 | Heavier than your hold has room for | Takes what fits, item by item in a fixed item order, and leaves the rest in the same canister. Its tag reads what is left, and a travel lock stays on it. |
@@ -56,7 +56,7 @@ The intake pulls by distance. A canister in front of the door, within 120 m, wit
 
 For every canister in the pull range, the **pickup sight** draws a cross on your intake's face and a cyan line from it to the canister, with no lock needed. A canister in the reach of two of your intakes draws one line, to the nearer face. A line shows what the intake reaches: turn the door until the canisters you want have lines. The take sound confirms a take, the intake blinks warm, and the HUD prints a [pickup tick](../../hud/#pickup-sight-and-canister-tags) naming each stack that came aboard. A canister taken whole goes through the door, and its line goes with it. A canister with items left over keeps its line while it is in reach. An unavailable intake, or no canister in reach, draws no sight.
 
-The take ignores speed, but a canister is a free body: one that meets your hull beside the opening is knocked aside, not taken. The pull aims at the opening, so keep the door, not the hull, between you and the canister. After a take that fills the hold, the rest of the canister stops being pulled and drifts off the door.
+The take ignores speed. A canister in the beam passes through any hull, yours or another ship's, and pushes none. The beam is not instant: fly away faster than it can speed the canister up and the canister falls behind, out of the 120 m, and drifts on. Out of the beam a canister is a free body again: one that meets your hull beside the opening is knocked aside, not taken. After a take that fills the hold, the rest of the canister stops being pulled and drifts off the door.
 
 Every ship's intake pulls the same way, so a ship that passes within 120 m with its door toward a canister can take it.
 

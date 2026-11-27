@@ -1264,10 +1264,13 @@ kind: CargoIntake((
   has room for, is pulled to the trigger and opens the door; the pull does not
   wait for the door. The HUD tags every canister in reach and draws a pickup
   line to it. More than `capture_gap`. Required.
-- `pull_speed` (meters per second) - the speed a pulled canister moves straight
-  at the trigger centre, relative to the intake's own point velocity. The pull
-  sets the canister's velocity each physics tick, so its mass plays no part and
-  its spin is kept. Required.
+- `pull_speed` (meters per second) - the top speed the pull draws a canister
+  at toward the trigger centre, relative to the intake's own point velocity.
+  The pull is a tractor beam: it changes that relative velocity by at most
+  4 m/s each second, the same for every intake and every canister, slows the
+  canister near the trigger, and drags off any other drift. A ship that pulls
+  away faster leaves the canister behind, out of reach. A pulled canister
+  passes through hulls and keeps its spin. Required.
 
 The trigger is measured from the `-Z` face of the section's `Cuboid`
 collider, so an intake must author one; it is a detached sensor, not a child

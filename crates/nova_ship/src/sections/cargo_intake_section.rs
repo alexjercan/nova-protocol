@@ -4,9 +4,9 @@
 //! Each live intake owns a trigger: a detached static avian [`Sensor`] box
 //! that fills the capture gap in front of the authored collider's local -Z
 //! face ([`cargo_intake_face`]), `aperture_width` by `aperture_height` across
-//! it. It is not a child collider of the ship: the workspace has no collision
-//! layers, so a sensor in the ship's compound would join it for mass, bullets,
-//! locks and overlap reads. Weapons and sight lines already pass through every
+//! it. It is not a child collider of the ship: hulls have no collision layer
+//! of their own, so a sensor in the ship's compound would join it for mass,
+//! bullets, locks and overlap reads. Weapons and sight lines already pass through every
 //! `Sensor`. The fixed pass writes the trigger's pose from the ship's
 //! physics pose before physics steps, so a take reads the pose the step
 //! detects with, and again after avian's writeback, so the step ends with the
@@ -27,19 +27,25 @@
 //!   and the door play no part. The report is one physics step old, and a
 //!   canister that closes on the face ends its step against the face, inside
 //!   the trigger, so a fast head-on canister is still reported.
-//! - pull: a canister in reach with at least one whole item that fits the
-//!   hold's free mass after this pass's takes moves straight at the trigger
-//!   centre at `pull_speed` relative to the intake, from the tick it comes in
-//!   reach. The door does not gate it: the door starts to open on the same
-//!   tick, and a canister that reaches the trigger before the door is open
-//!   is taken through the shut door, as any take is. A remainder the hold
-//!   has no room for is no longer pulled and keeps its last velocity onto
-//!   the face. The pass sets the canister's linear velocity every fixed
-//!   tick, so its mass plays no part and its relative speed never exceeds
-//!   `pull_speed`; its spin is kept. A canister in reach of two intakes goes
-//!   to the nearer face centre, then the lower intake entity. A canister the
-//!   intake dropped carries [`CargoCanisterJettisoned`] and is not pulled
-//!   until it is out of every intake's `pull_range`.
+//! - pull: a tractor beam on a canister in reach with at least one whole
+//!   item that fits the hold's free mass after this pass's takes, from the
+//!   tick it comes in reach. Each fixed tick it steers the canister's
+//!   velocity relative to the intake toward `pull_speed` straight at the
+//!   trigger centre, slowed near the centre so it stops there, and changes
+//!   it by at most [`CARGO_BEAM_ACCELERATION`] times the tick. The same
+//!   bound drags off any other relative drift, so the canister converges
+//!   without overshoot; a ship that pulls away faster leaves it behind, out
+//!   of reach, where the beam lets it go on its last velocity. Its spin is
+//!   kept. A pulled canister is on [`CARGO_BEAM_LAYER`] and touches only the
+//!   triggers, so it passes through any hull on its way and pushes none; a
+//!   canister the beam lets go is back on the default layer and collides
+//!   again. The door does not gate the pull: the door starts to open on the
+//!   same tick, and a canister that reaches the trigger before the door is
+//!   open is taken through the shut door, as any take is. A remainder the
+//!   hold has no room for is no longer pulled. A canister in reach of two
+//!   intakes goes to the nearer face centre, then the lower intake entity. A
+//!   canister the intake dropped carries [`CargoCanisterJettisoned`] and is
+//!   not pulled until it is out of every intake's `pull_range`.
 //!
 //! The same fixed pass publishes [`CargoPickupReadiness`] for every live
 //! intake/canister pair, including canisters out of reach. Each pair's
@@ -105,6 +111,26 @@ const CARGO_CANISTER_LOCK_SIGNATURE: f32 = 0.34;
 /// units, so the drop starts outside it.
 const CARGO_CANISTER_CLEARANCE: f32 = 0.05;
 
+/// The most a pull changes a canister's velocity relative to its intake in
+/// one second: the beam's strength. Under any ship's flat-out acceleration,
+/// so a ship that pulls away faster leaves the canister behind; at 8 m/s a
+/// pull is up to speed in 2 s.
+pub const CARGO_BEAM_ACCELERATION: MetersPerSecondSquared = MetersPerSecondSquared(4.0);
+
+/// The collision layer of a canister in an intake's beam. Nothing else is a
+/// member of it but the intake triggers, so a pulled canister passes through
+/// hulls, rocks, rounds and other canisters and touches only a trigger.
+const CARGO_BEAM_LAYER: u32 = 1 << 1;
+
+/// A canister in a beam: in and filtering only [`CARGO_BEAM_LAYER`].
+const CARGO_BEAM_LAYERS: CollisionLayers =
+    CollisionLayers::from_bits(CARGO_BEAM_LAYER, CARGO_BEAM_LAYER);
+
+/// A trigger: on the default layer every other body is on, for free
+/// canisters, and on [`CARGO_BEAM_LAYER`], for pulled ones.
+const CARGO_INTAKE_TRIGGER_LAYERS: CollisionLayers =
+    CollisionLayers::from_bits(LayerMask::DEFAULT.0 | CARGO_BEAM_LAYER, LayerMask::ALL.0);
+
 /// Authorable config for a cargo intake section. Every field is required.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -143,8 +169,9 @@ pub struct CargoIntakeSectionConfig {
     /// of the face is pulled to the trigger, opens the door, and shows its
     /// label and pickup line. More than `capture_gap`.
     pub pull_range: Meters,
-    /// The speed a pulled canister moves at toward the trigger, relative to
-    /// the intake's own point velocity.
+    /// The top speed the beam pulls a canister at toward the trigger,
+    /// relative to the intake's own point velocity. The beam reaches it at
+    /// [`CARGO_BEAM_ACCELERATION`].
     pub pull_speed: MetersPerSecond,
 }
 
@@ -545,6 +572,7 @@ fn sync_cargo_intake_triggers(
                         config.capture_gap.to_engine(),
                     ),
                     Sensor,
+                    CARGO_INTAKE_TRIGGER_LAYERS,
                     TransformInterpolation,
                     Transform::from_translation(translation).with_rotation(rotation),
                 ));
@@ -793,15 +821,16 @@ struct PullingIntake {
     normal: Vec3,
     trigger_centre: Vec3,
     range: f32,
+    /// The beam's top speed toward the trigger, relative to the intake.
     speed: f32,
     /// The intake's point velocity at its trigger centre.
     velocity: Vec3,
 }
 
-/// Steer every canister in an intake's reach whose hold has room for it
-/// straight at that intake's trigger centre, at its `pull_speed` relative to
-/// the intake, and clear the jettison mark of every canister out of every
-/// reach.
+/// Pull every canister in an intake's reach whose hold has room for it
+/// toward that intake's trigger centre with a bounded beam, put it on the
+/// beam layer, put every other canister on the default layer, and clear the
+/// jettison mark of every canister out of every reach.
 ///
 /// Runs after [`run_cargo_intakes`]: the chain's sync point has despawned
 /// each canister taken whole, and the hold's free mass is the one after this
@@ -844,13 +873,17 @@ fn pull_canisters_to_intakes(
             &Position,
             &Health,
             &mut LinearVelocity,
+            &CollisionLayers,
             Has<CargoCanisterJettisoned>,
         ),
         (Without<HealthZeroMarker>, Without<SpaceshipRootMarker>),
     >,
     q_chain: Query<(&Transform, &ChildOf)>,
     items: Res<GameItems>,
+    time: Res<Time>,
 ) {
+    let acceleration = CARGO_BEAM_ACCELERATION.to_engine();
+    let max_change = acceleration * time.delta_secs();
     let mut pulling: Vec<PullingIntake> = Vec::new();
     for (intake, &ChildOf(ship), config, collider) in &q_intakes {
         let Ok((position, rotation, lin_vel, ang_vel, center, _)) = q_ships.get(ship) else {
@@ -883,12 +916,15 @@ fn pull_canisters_to_intakes(
     }
     pulling.sort_by_key(|pull| pull.intake);
 
-    for (canister, contents, position, health, mut velocity, jettisoned) in &mut q_canisters {
+    for (canister, contents, position, health, mut velocity, &layers, jettisoned) in
+        &mut q_canisters
+    {
         if health.current <= 0.0 {
             continue;
         }
         let at = position.0;
         if jettisoned {
+            set_canister_layers(&mut commands, canister, layers, CollisionLayers::default());
             if pulling
                 .iter()
                 .all(|pull| at.distance(pull.face_centre) > pull.range)
@@ -917,10 +953,31 @@ fn pull_canisters_to_intakes(
             }
         }
         let Some((pull, _)) = best else {
+            set_canister_layers(&mut commands, canister, layers, CollisionLayers::default());
             continue;
         };
-        let toward = (pull.trigger_centre - at).normalize_or_zero();
-        velocity.0 = pull.velocity + toward * pull.speed;
+        set_canister_layers(&mut commands, canister, layers, CARGO_BEAM_LAYERS);
+        // The speed it can still shed before the centre, so it stops there.
+        let offset = pull.trigger_centre - at;
+        let speed = pull
+            .speed
+            .min((2.0 * acceleration * offset.length()).sqrt());
+        let wanted = pull.velocity + offset.normalize_or_zero() * speed;
+        let change = (wanted - velocity.0).clamp_length_max(max_change);
+        velocity.0 += change;
+    }
+}
+
+/// Put `canister`, now on `layers`, on `wanted`. `CollisionLayers` is
+/// immutable in avian, so this replaces it, and only on a change.
+fn set_canister_layers(
+    commands: &mut Commands,
+    canister: Entity,
+    layers: CollisionLayers,
+    wanted: CollisionLayers,
+) {
+    if layers != wanted {
+        commands.entity(canister).insert(wanted);
     }
 }
 

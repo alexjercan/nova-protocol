@@ -12,7 +12,10 @@
 //! 1. press `1`: the raider loses its flight computer and is neutralized;
 //! 2. its hold leaves in a canister off the top of its hull, and the
 //!    computer's parts share drops where the computer died;
-//! 3. the canisters are in the intake's reach, so the intake pulls them in;
+//! 3. the canisters are in the intake's reach, so the intake's beam pulls
+//!    them in. The raider's top faces away from the door, so the hold's
+//!    canister comes in straight through the raider: a pulled canister
+//!    touches no hull, and the raider stays where it is;
 //! 4. the raider keeps every other section: shoot them off for more.
 //!
 //! ```text
@@ -24,9 +27,11 @@
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk presses the same neutralize, waits
 //! for the raider's hold to leave as a canister, shoots
-//! `surrender-canister.png`, waits for the intake to take the ore and the
-//! rounds, and shoots `surrender-taken.png`. Unset, no walk and no deadline
-//! run.
+//! `surrender-canister.png`, lets the beam pull for 5 s of game time and
+//! shoots `surrender-crossing.png`, waits for the intake to take the ore and
+//! the rounds, and shoots `surrender-taken.png`. It fails loudly if the
+//! raider's velocity changed by more than 0.1 m/s from the canister's birth
+//! to the take. Unset, no walk and no deadline run.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -52,11 +57,9 @@ const RAIDER_COMPUTER: &str = "surrender_computer";
 /// The start role the player flies.
 const PLAYER_ROLE: &str = "industrial";
 /// How far out from the intake door the raider stands, in cells (10 m). Its
-/// canisters are born about 25 m off its top, inside the 120 m pull range.
-/// Its top, where the hold leaves, and its nose, where the computer's parts
-/// leave, both lean 45 degrees toward the door, so the pull's straight line
-/// from a canister to the door does not cross the raider: a pulled canister
-/// shoves a hull in its way.
+/// hold's canister is born about 25 m off its top, 85 m from the door, inside
+/// the 120 m pull range. Its top faces straight away from the door, so the
+/// pull's line from that canister to the door runs through the raider's hull.
 const RAIDER_STANDOFF: f32 = 6.0;
 /// The raider's hold: 5 iron ore and 200 PDC rounds, 90 kg of its one hull's
 /// 100 kg.
@@ -196,8 +199,8 @@ fn object(
 fn sandbox(world: &World) -> ScenarioConfig {
     let (player_name, player, door, normal) = role_ship(world, PLAYER_ROLE);
     let at = Meters3::from_engine(door + normal * RAIDER_STANDOFF);
-    let side = normal.any_orthonormal_vector();
-    let (top, nose) = ((-normal - side).normalize(), (-normal + side).normalize());
+    // Top away from the door, nose across the line to it.
+    let (top, nose) = (normal, normal.any_orthonormal_vector());
     let facing = Quat::from_mat3(&Mat3::from_cols(top.cross(nose), top, nose));
     let objects = vec![
         object(
@@ -303,6 +306,7 @@ fn draw_the_panel(world: &mut World) {
 mod smoke {
     use std::sync::Arc;
 
+    use avian3d::prelude::LinearVelocity;
     use bevy::prelude::*;
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate},
@@ -320,10 +324,24 @@ mod smoke {
     const BEAT_DEADLINE: f32 = 300.0;
     /// Frames the scene gets to settle before a shot.
     const SETTLE_FRAMES: u32 = 6;
+    /// Game seconds the beam pulls before the crossing shot: up to speed in
+    /// 2 s, then into the raider's hull at 8 m/s.
+    const CROSSING_SECS: f32 = 5.0;
+    /// The most the raider's velocity may change while the beam pulls its
+    /// hold through it, in m/s. A shove was the beam's 8 m/s.
+    const RAIDER_SHOVE_BOUND: f32 = 0.1;
 
     /// The player's ore and rounds when the walk pressed `1`.
     #[derive(Resource, Clone, Copy)]
     struct Before((u32, u32));
+
+    /// The raider's velocity and the game clock when its hold's canister was
+    /// born.
+    #[derive(Resource, Clone, Copy)]
+    struct AtBirth {
+        raider_velocity: Vec3,
+        elapsed: f32,
+    }
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -376,7 +394,26 @@ mod smoke {
         neutralize_the_raider(world);
     }
 
+    /// The raider's velocity now.
+    fn raider_velocity(world: &World) -> Vec3 {
+        let raider = ship_by_id(world, RAIDER_ID).expect("the raider stays in the world");
+        world
+            .get::<LinearVelocity>(raider)
+            .expect("the raider is a body")
+            .0
+    }
+
+    /// The beam has pulled for [`CROSSING_SECS`] of game time.
+    fn crossing_reached(world: &World) -> bool {
+        let AtBirth { elapsed, .. } = *world.resource::<AtBirth>();
+        world.resource::<Time<Virtual>>().elapsed_secs() - elapsed >= CROSSING_SECS
+    }
+
     fn report_the_surrender(world: &mut World) {
+        world.insert_resource(AtBirth {
+            raider_velocity: raider_velocity(world),
+            elapsed: world.resource::<Time<Virtual>>().elapsed_secs(),
+        });
         let raider = ship_by_id(world, RAIDER_ID).expect("the raider stays in the world");
         let sections = world.get::<Children>(raider).map_or(0, |children| {
             children
@@ -401,12 +438,26 @@ mod smoke {
     fn report_the_take(world: &mut World) {
         let player = ship_by_id(world, PLAYER_ID);
         let (ore, rounds) = raider_items(world, player);
+        let AtBirth {
+            raider_velocity: before,
+            ..
+        } = *world.resource::<AtBirth>();
+        let shove = MetersPerSecond3::from_engine(raider_velocity(world) - before)
+            .0
+            .length();
         nova_probe::probe_marker(
             world,
             "outcome: the intake takes the jettisoned hold",
-            serde_json::json!({ "ore": ore, "rounds": rounds }),
+            serde_json::json!({ "ore": ore, "rounds": rounds, "raider_shove_mps": shove }),
         );
-        info!("surrender sandbox: PASS the intake took the hold: {ore} ore, {rounds} rounds");
+        assert!(
+            shove <= RAIDER_SHOVE_BOUND,
+            "surrender_sandbox: the pulled canister shoved the raider by {shove} m/s"
+        );
+        info!(
+            "surrender sandbox: PASS the intake took the hold: {ore} ore, {rounds} rounds; \
+             the raider's velocity changed by {shove:.4} m/s"
+        );
     }
 
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
@@ -434,6 +485,15 @@ mod smoke {
             .step("surrender sandbox: shoot the canister")
             .on_enter(|world: &mut World| shoot(world, "surrender-canister.png"))
             .until(shot_written("surrender-canister.png".to_string()))
+            .deadline(BEAT_DEADLINE)
+            .add()
+            .step("surrender sandbox: the beam pulls through the raider")
+            .until(when(crossing_reached))
+            .deadline(BEAT_DEADLINE)
+            .add()
+            .step("surrender sandbox: shoot the crossing")
+            .on_enter(|world: &mut World| shoot(world, "surrender-crossing.png"))
+            .until(shot_written("surrender-crossing.png".to_string()))
             .deadline(BEAT_DEADLINE)
             .add()
             .step("surrender sandbox: the intake takes the hold")

@@ -1273,3 +1273,121 @@ fn a_moving_ship_renders_its_trigger_on_its_rendered_intake_face() {
         "the trigger renders {worst} units off the rendered intake face"
     );
 }
+
+/// A free hull, 20 m across, at rest at `at`: a plain body, no intake.
+fn spawn_blocking_hull(app: &mut App, at: Vec3) -> Entity {
+    let hull = app
+        .world_mut()
+        .spawn((
+            Name::new("blocking hull"),
+            SpaceshipRootMarker,
+            RigidBody::Dynamic,
+            Transform::from_translation(at),
+        ))
+        .id();
+    app.world_mut().spawn((
+        ChildOf(hull),
+        Transform::default(),
+        Collider::cuboid(2.0, 2.0, 2.0),
+        ColliderDensity(1.0),
+    ));
+    hull
+}
+
+/// A canister at rest with a free hull square across its straight line to
+/// the trigger: the beam carries it through the hull and into the door, and
+/// the hull does not move.
+#[test]
+fn a_pulled_canister_does_not_push_a_hull_in_its_path() {
+    let (mut app, ship, _) = intake_app(12);
+    let blocker_at = Vec3::new(0.0, 0.0, FACE_Z - 4.0);
+    let blocker = spawn_blocking_hull(&mut app, blocker_at);
+    settle(&mut app);
+    let canister = drifting_canister(
+        &mut app,
+        4,
+        Vec3::new(0.0, 0.0, FACE_Z - 8.0),
+        Quat::IDENTITY,
+        Vec3::ZERO,
+    );
+
+    for _ in 0..PULL_FRAME_CAP {
+        app.update();
+        let velocity = app.world().get::<LinearVelocity>(blocker).unwrap().0;
+        assert!(
+            velocity.length() < 1e-3,
+            "the canister pushed the hull: {velocity}"
+        );
+        if app.world().get_entity(canister).is_err() {
+            break;
+        }
+    }
+    let at = app.world().get::<Position>(blocker).unwrap().0;
+    assert!(at.distance(blocker_at) < 1e-3, "the hull moved: {at}");
+    assert!(
+        app.world().get_entity(canister).is_err(),
+        "the pulled canister was never taken"
+    );
+    assert_eq!(plates(&app, ship), 16);
+}
+
+/// The ship moves away from a canister at rest 50 m off its door at 30 m/s:
+/// the beam cannot accelerate the canister to that speed before it is out of
+/// reach, so it lags out of the pull range, is let go, and coasts. No step
+/// changes its velocity by more than the beam's acceleration allows.
+#[test]
+fn a_canister_lags_out_of_reach_when_the_ship_outruns_the_beam() {
+    let (mut app, ship, _) = intake_app(12);
+    let ship_velocity = Vec3::Z * 3.0;
+    app.world_mut().get_mut::<LinearVelocity>(ship).unwrap().0 = ship_velocity;
+    let canister = drifting_canister(
+        &mut app,
+        4,
+        Vec3::new(0.0, 0.0, FACE_Z - 5.0),
+        Quat::IDENTITY,
+        Vec3::ZERO,
+    );
+    // A 1/60 s update runs at most two ticks of the faster fixed clock.
+    let tick = app
+        .world()
+        .resource::<Time<Fixed>>()
+        .timestep()
+        .as_secs_f32();
+    let step_bound = CARGO_BEAM_ACCELERATION.to_engine() * tick * 2.0 + 1e-4;
+
+    let mut last = Vec3::ZERO;
+    let mut pulled = false;
+    for _ in 0..300 {
+        app.update();
+        let velocity = app
+            .world()
+            .get::<LinearVelocity>(canister)
+            .expect("never taken")
+            .0;
+        let change = (velocity - last).length();
+        assert!(change <= step_bound, "one step changed it by {change}");
+        pulled |= change > 0.0;
+        last = velocity;
+    }
+    assert!(pulled, "the beam never pulled it");
+    assert!(
+        last.dot(Vec3::Z) < ship_velocity.dot(Vec3::Z),
+        "it matched the ship: {last}"
+    );
+    assert!(app
+        .world()
+        .resource::<CargoPickupReadiness>()
+        .pairs
+        .iter()
+        .any(|pair| pair.canister == canister && !pair.in_reach));
+    for _ in 0..60 {
+        app.update();
+        let velocity = app.world().get::<LinearVelocity>(canister).unwrap().0;
+        assert!(
+            (velocity - last).length() < 1e-5,
+            "the beam still holds it: {velocity}"
+        );
+    }
+    assert_eq!(plates(&app, ship), 12);
+    assert_eq!(takes(&app), 0);
+}
