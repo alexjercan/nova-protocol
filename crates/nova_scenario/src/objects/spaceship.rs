@@ -602,6 +602,17 @@ pub struct FrozenShip {
     market: Option<TraderMarket>,
     /// Absent on a ship that is no station's worker.
     assignment: Option<StationAssignment>,
+    /// Where the worker stands on its run; absent with the assignment.
+    worker_run: Option<WorkerRunProgress>,
+    /// The order outcomes the ship queued that the scenario layer had not
+    /// drained yet; absent on a ship that never took a helm order.
+    order_reports: Option<Vec<ShipOrderReport>>,
+    /// Who last hit the ship and how long before the freeze; absent on a
+    /// ship never hit, or hit by a ship that is gone.
+    last_attacker: Option<FrozenLastAttacker>,
+    /// Seconds since the player's last hit reached the ship, while its kill
+    /// credit is fresh.
+    kill_credit: Option<f32>,
     state: FrozenShipState,
 }
 
@@ -628,6 +639,12 @@ impl FrozenShip {
     /// every other ship.
     pub fn assignment_mut(&mut self) -> Option<&mut StationAssignment> {
         self.assignment.as_mut()
+    }
+
+    /// Where the station worker stands on its run; `None` on every other
+    /// ship.
+    pub fn worker_run(&self) -> Option<&WorkerRunProgress> {
+        self.worker_run.as_ref()
     }
 
     /// Delta-v spent in the RCS magazine the ship froze with, engine units
@@ -834,6 +851,11 @@ impl FrozenShip {
             credits: 0,
             market: held.market.clone(),
             assignment: held.assignment.clone(),
+            // A new worker on `held`'s roster place starts its run fresh.
+            worker_run: held
+                .assignment
+                .as_ref()
+                .map(|_| WorkerRunProgress::default()),
             ..self
         }
     }
@@ -848,6 +870,7 @@ impl FrozenShip {
         Self {
             market: None,
             assignment: None,
+            worker_run: None,
             ..self.hired(controller)
         }
     }
@@ -1101,6 +1124,15 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
             .0,
         market: root.get::<TraderMarket>().cloned(),
         assignment: root.get::<StationAssignment>().cloned(),
+        worker_run: root
+            .get::<StationAssignment>()
+            .and(root.get::<WorkerRunProgress>())
+            .copied(),
+        order_reports: root
+            .get::<ShipOrderReports>()
+            .map(|reports| reports.0.clone()),
+        last_attacker: freeze_last_attacker(world, ship),
+        kill_credit: freeze_kill_credit(world, ship),
         state: FrozenShipState {
             sections,
             inventory: root
@@ -1283,6 +1315,10 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
         credits,
         market,
         assignment,
+        worker_run,
+        order_reports,
+        last_attacker,
+        kill_credit,
         state,
     } = frozen;
     if let Some(market) = market {
@@ -1290,6 +1326,18 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
     }
     if let Some(assignment) = assignment {
         entity.insert(assignment);
+    }
+    if let Some(progress) = worker_run {
+        entity.insert(progress);
+    }
+    if let Some(reports) = order_reports {
+        entity.insert(ShipOrderReports(reports));
+    }
+    if let Some(last) = last_attacker {
+        thaw_last_attacker(entity, last);
+    }
+    if let Some(seconds_ago) = kill_credit {
+        thaw_kill_credit(entity, seconds_ago);
     }
     // Before the root marker: the section spawn reads it to spawn a
     // derelict's systems inactive.
@@ -3062,6 +3110,94 @@ mod tests {
             Some(&NeutralizedBrakeType::RcsEmpty),
             "the real observer's try_insert_if_new must not restart the brake at Braking"
         );
+    }
+
+    /// A hull keeps who last hit it, the player's fresh kill credit, and an
+    /// armed Neutral the ship it answers, through freeze, the save RON and
+    /// thaw: the thawed hull names the same live ship by its id, with the
+    /// same seconds left of [`LAST_ATTACKER_WINDOW`], so kill credit inside
+    /// the window is the shooter's after a Load. A second freeze writes the
+    /// same record.
+    #[test]
+    fn a_frozen_ship_keeps_its_last_attacker_and_retaliation_through_freeze_and_thaw() {
+        let mut app = App::new();
+        app.add_plugins((
+            bevy::time::TimePlugin,
+            SpaceshipAIInputPlugin,
+            NovaFlightPlugin,
+        ));
+        let world = app.world_mut();
+        world.init_resource::<GameSections>();
+        world.init_resource::<GameShipDesigns>();
+        // The AI's line-of-sight checks read the collider trees.
+        world.init_resource::<avian3d::collider_tree::ColliderTrees>();
+        world.insert_resource(test_items());
+        world.add_observer(insert_spaceship_sections);
+        let ai_ship = |world: &mut World, id: &str| {
+            world
+                .spawn((
+                    Transform::default(),
+                    EntityId(id.to_string()),
+                    spaceship_scenario_object(SpaceshipConfig {
+                        controller: SpaceshipController::AI(AIControllerConfig::default()),
+                        allegiance: Some(Allegiance::Neutral),
+                        ..default()
+                    }),
+                ))
+                .id()
+        };
+        let shooter = ai_ship(world, "shooter");
+        let ship = ai_ship(world, "hull");
+        world.flush();
+        app.update();
+        let world = app.world_mut();
+        let now = world.resource::<Time<Virtual>>().elapsed_secs_f64();
+        world.entity_mut(ship).insert((
+            LastAttacker {
+                attacker: shooter,
+                at: now - 12.0,
+            },
+            PlayerKillCredit {
+                at_secs: now as f32 - 0.25,
+            },
+            RetaliationTarget(Some(shooter)),
+        ));
+
+        let frozen = freeze_ship(world, ship).expect("a settled ship freezes");
+        let written = ron::to_string(&frozen).expect("a frozen ship writes");
+        let frozen: FrozenShip = ron::from_str(&written).expect("a frozen ship reads back");
+        world.entity_mut(ship).despawn();
+        let mut commands = world.commands();
+        let mut thawed = commands.spawn((Transform::default(), EntityId("hull".to_string())));
+        thaw_ship(&mut thawed, frozen);
+        let thawed = thawed.id();
+        world.flush();
+        // As a Load names them once its window stands, on a held clock.
+        resolve_thawed_ship_refs(world, true);
+
+        let now = world.resource::<Time<Virtual>>().elapsed_secs_f64();
+        let last = world
+            .get::<LastAttacker>(thawed)
+            .expect("the thawed hull remembers who hit it");
+        assert_eq!(last.attacker, shooter, "the same live shooter");
+        assert!(
+            (now - last.at - 12.0).abs() < 1e-6,
+            "twelve seconds since the hit, as at the freeze: {}",
+            now - last.at
+        );
+        assert_eq!(
+            now as f32 - world.get::<PlayerKillCredit>(thawed).unwrap().at_secs,
+            0.25,
+            "the player's kill credit keeps the rest of its window"
+        );
+        assert_eq!(
+            world.get::<RetaliationTarget>(thawed),
+            Some(&RetaliationTarget(Some(shooter))),
+            "the Neutral still answers the ship that provoked it"
+        );
+        let again = ron::to_string(&freeze_ship(world, thawed).expect("a settled ship freezes"))
+            .expect("a frozen ship writes");
+        assert_eq!(again, written, "a second freeze writes the same record");
     }
 
     /// A thruster the player gave its own key in the Ship pane keeps that

@@ -19,7 +19,7 @@ use avian3d::prelude::{
 };
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
-    AssetRef, Health, HealthZeroMarker, IntegrityDestroyMarker, IntegrityDisabledMarker,
+    AssetRef, Cooldown, Health, HealthZeroMarker, IntegrityDestroyMarker, IntegrityDisabledMarker,
     ItemDesignId, SectionInactiveMarker, TransientFreezeFault, UnsettledBody,
 };
 
@@ -35,8 +35,10 @@ use super::{
     shell_skin::{frozen_plate_body, ShipSkinMarker},
     skin_decor::{frozen_decor_body, DecorColliderSize, ShipDecorMarker},
     skin_style::{DecorTintType, ShipStyle},
+    torpedo_section::{TorpedoSectionSpawnerEntity, TorpedoSectionSpawnerFireState},
     turret_section::prelude::{FrozenTurretHinges, TurretStow},
 };
+use crate::input::ai::prelude::AIRailgun;
 
 /// `FrozenSection`, `freeze_section`, `thaw_section`, and the shed-fixture
 /// transient pair.
@@ -87,6 +89,10 @@ pub struct FrozenSection {
     ejection_queue: Option<CargoIntakeEjectionQueue>,
     turret_stow: Option<TurretStow>,
     railgun_charge: Option<RailgunCharge>,
+    /// An AI lance's pacing between commits.
+    ai_railgun: Option<AIRailgun>,
+    /// A torpedo bay's launch cooldown, kept on its spawner.
+    bay_cooldown: Option<Cooldown>,
     animations: FrozenSectionAnimations,
     hinges: FrozenTurretHinges,
     fixtures: Vec<FrozenFixture>,
@@ -251,6 +257,11 @@ pub fn freeze_section(world: &World, section: Entity) -> Result<FrozenSection, U
         ejection_queue: world.get::<CargoIntakeEjectionQueue>(section).cloned(),
         turret_stow: world.get::<TurretStow>(section).copied(),
         railgun_charge: world.get::<RailgunCharge>(section).copied(),
+        ai_railgun: world.get::<AIRailgun>(section).cloned(),
+        bay_cooldown: world
+            .get::<TorpedoSectionSpawnerEntity>(section)
+            .and_then(|spawner| world.get::<TorpedoSectionSpawnerFireState>(spawner.0))
+            .map(|fire| fire.0),
         animations: animations.freeze(),
         hinges: FrozenTurretHinges::freeze(world, section),
         fixtures: freeze_fixtures(world, section)?,
@@ -331,15 +342,33 @@ pub fn thaw_section(section: &mut EntityCommands, frozen: FrozenSection) {
     if let Some(charge) = frozen.railgun_charge {
         section.insert(charge);
     }
+    if let Some(pacing) = frozen.ai_railgun {
+        section.insert(pacing);
+    }
     let animations = frozen.animations;
     let hinges = frozen.hinges;
+    let bay_cooldown = frozen.bay_cooldown;
     section.queue(move |mut entity: EntityWorldMut| {
         let Some(mut thawed) = entity.get_mut::<SectionAnimations>() else {
             panic!("thaw_section: section carries no SectionAnimations");
         };
         thawed.thaw(&animations);
         let id = entity.id();
-        entity.world_scope(|world| hinges.thaw(world, id));
+        // The bay's own spawn built its spawner by now, as it froze with one.
+        let spawner = bay_cooldown.map(|cooldown| {
+            let Some(spawner) = entity.get::<TorpedoSectionSpawnerEntity>() else {
+                panic!("thaw_section: a bay frozen with a launch cooldown thawed with no spawner");
+            };
+            (spawner.0, cooldown)
+        });
+        entity.world_scope(|world| {
+            hinges.thaw(world, id);
+            if let Some((spawner, cooldown)) = spawner {
+                world
+                    .entity_mut(spawner)
+                    .insert(TorpedoSectionSpawnerFireState(cooldown));
+            }
+        });
     });
     section.with_children(|children| {
         for fixture in frozen.fixtures {

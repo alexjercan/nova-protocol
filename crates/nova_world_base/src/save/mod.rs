@@ -68,8 +68,8 @@ use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
     kg_text, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType, Encounters,
     GameConsumables, GameEncounters, GameItems, GameRecipes, GameTradeProfiles, GoalRecord,
-    ItemDesignId, JobPostings, JobSourceType, Jobs, SavedBodyRef, SavedOwner, SavedSectionRef,
-    SavedTargetRef, StationServiceType, StationVisits, CARGO_CANISTER_MAX_MASS_G,
+    ItemDesignId, JobPostings, JobSourceType, Jobs, RunCheats, SavedBodyRef, SavedOwner,
+    SavedSectionRef, SavedTargetRef, StationServiceType, StationVisits, CARGO_CANISTER_MAX_MASS_G,
     PLATE_REPAIR_SECS, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
@@ -346,6 +346,9 @@ pub struct WorldSaveState {
     /// The allied station the player started docked at: the one board that
     /// posts starter jobs.
     pub start: StartingStation,
+    /// Whether the run's cheats are armed and the run is marked: a Load
+    /// carries the same attempt on.
+    pub cheats: RunCheats,
     /// The encounters: how many fired, the travel counted toward the next,
     /// the standing hail offer and the live encounter's bodies.
     pub encounters: Encounters,
@@ -992,6 +995,7 @@ pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), Stri
                 }
             }
             FrozenBodyType::Ship(ship) => {
+                check_worker_run(ship, body.id().unwrap_or_default())?;
                 if let Some(assignment) = ship.assignment() {
                     workers.push((body.id().unwrap_or_default(), assignment));
                 }
@@ -1001,6 +1005,7 @@ pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), Stri
     }
     // A hired escort keeps its station's assignment in the fleet.
     for escort in &state.player.fleet {
+        check_worker_run(&escort.ship, &escort.id.0)?;
         if let Some(assignment) = escort.ship.assignment() {
             workers.push((escort.id.0.as_str(), assignment));
         }
@@ -1014,6 +1019,23 @@ pub(crate) fn check_saved_assignments(state: &WorldSaveState) -> Result<(), Stri
         }
     }
     Ok(())
+}
+
+/// A worker's run progress rides with its assignment, and its times are
+/// finite: the driver writes both together and no session writes another.
+fn check_worker_run(ship: &FrozenShip, worker: &str) -> Result<(), String> {
+    match (ship.assignment(), ship.worker_run()) {
+        (Some(_), Some(progress)) => progress
+            .validate()
+            .map_err(|fault| format!("the worker '{worker}' run progress: {fault}")),
+        (None, None) => Ok(()),
+        (Some(_), None) => Err(format!(
+            "the worker '{worker}' carries an assignment with no run progress"
+        )),
+        (None, Some(_)) => Err(format!(
+            "the ship '{worker}' carries run progress with no assignment"
+        )),
+    }
 }
 
 /// Every saved ledger books a saved owned station and every saved owned

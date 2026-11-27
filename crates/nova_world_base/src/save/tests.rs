@@ -26,11 +26,11 @@ use nova_gameplay::prelude::{
     ImpactSparks, IntegrityDestroyMarker, ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType,
     Job, JobField, JobId, JobMixType, JobPostings, JobSpawns, JobType, Jobs, NeutralizedMarker,
     OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PointRotationOutput,
-    ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker, RoundRake, SavedBodyRef,
-    SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef, SectionMarker, ShipCredits,
-    ShipInventory, SpaceshipRootMarker, StanceType, StationServiceType, StationSummary,
-    StationVisits, TempEntity, TorpedoProjectileMarker, TradeProfileDesign, TraderMarket,
-    TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
+    ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker, RoundRake, RunCheats,
+    SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef, SectionMarker,
+    ShipCredits, ShipInventory, SpaceshipRootMarker, StanceType, StationServiceType,
+    StationSummary, StationVisits, TempEntity, TorpedoProjectileMarker, TradeProfileDesign,
+    TraderMarket, TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
     freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station,
@@ -300,6 +300,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
             spawn: Meters3::new(41_000.0, 0.0, 0.0),
         },
         encounters: Encounters::default(),
+        cheats: RunCheats::default(),
     }
 }
 
@@ -1112,6 +1113,7 @@ fn a_load_restores_the_goto_order_locks_and_focus() {
         .hold_floor(target, 42.0);
     let digest = leave_and_save(&mut world);
     drop(world);
+    let saved = saved_autopilot(root.path(), digest);
 
     // The production targeting pass, ordered before the restore as the
     // game orders it; its line-of-sight check reads the collider trees.
@@ -1141,9 +1143,9 @@ fn a_load_restores_the_goto_order_locks_and_focus() {
             action: AutopilotAction::Goto { target },
             phase: AutopilotPhase::Burn,
             flip_marker_consumed: true,
-            // The corner is transient: a loaded leg replans it.
-            detour: None,
-        })
+            detour: Some(Vec3::new(1.0, 2.0, 3.0)),
+        }),
+        "the leg flies the same detour corner, not a replanned one"
     );
     assert_eq!(world.get::<TravelLock>(player).unwrap().0, Some(target));
     assert_eq!(world.get::<CombatLock>(player).unwrap().0, Some(target));
@@ -1185,6 +1187,53 @@ fn a_load_restores_the_goto_order_locks_and_focus() {
         "the targeting pass keeps the restored floor of a held lock"
     );
     assert_eq!(world.get::<LockFocus>(player).unwrap().target, Some(target));
+    leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_autopilot(root.path(), digest),
+        saved,
+        "a save of the loaded world writes the same order and corner"
+    );
+}
+
+/// A run whose cheats were armed loads armed and marked: the Load carries
+/// the same attempt on, and the scenario load's new run does not clear it.
+#[test]
+fn a_load_keeps_the_run_s_armed_cheats_and_mark() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let mut cheats = RunCheats::default();
+    cheats.arm();
+    world.insert_resource(cheats);
+    let digest = leave_and_save(&mut world);
+    drop(world);
+
+    let mut app = App::new();
+    app.init_resource::<RunCheats>();
+    let mut world = load_in(app, root.path(), digest, &roles());
+    frame(&mut world);
+    assert_eq!(*world.resource::<RunCheats>(), cheats);
+}
+
+/// The saved player autopilot of the world under `root`, as text.
+fn saved_autopilot(root: &Path, digest: u64) -> String {
+    let (_, lock, _, state) = open_world(
+        root,
+        "session",
+        &catalog(digest),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+    )
+    .unwrap();
+    drop(lock);
+    format!("{:#?}", state.player.controls.autopilot)
 }
 
 /// STOP, an ORBIT with its insertion plan, a held velocity and a MATCH each
@@ -1339,6 +1388,7 @@ fn a_world_whose_waypoint_the_chart_or_the_order_does_not_hold_is_refused_on_ope
             action: SavedAutopilotAction::GotoPos { position },
             phase: AutopilotPhase::Align,
             flip_marker_consumed: false,
+            detour: None,
         })
     };
     let cases: [(SavedControls, String); 3] = [
@@ -1771,6 +1821,7 @@ fn a_world_whose_saved_controls_name_what_it_does_not_keep_is_refused_on_open() 
                     },
                     phase: AutopilotPhase::Align,
                     flip_marker_consumed: false,
+                    detour: None,
                 }),
                 ..free_flight()
             },
@@ -7466,6 +7517,75 @@ fn a_fleet_escort_s_hold_order_loads_as_it_stood() {
         saved_fleet_orders(root.path(), digest),
         saved,
         "a save of the loaded world writes the same order"
+    );
+}
+
+/// A fleet escort's order outcome that the scenario layer has not drained
+/// yet comes back queued from a Load: a cancel in `Update` reports on the
+/// next fixed tick, and a save between the two keeps the report for that
+/// tick. A save of the loaded world writes the same escort record again.
+#[test]
+fn a_fleet_escort_s_undrained_order_report_loads_queued() {
+    use nova_events::prelude::ShipOrderKind;
+    use nova_ship::prelude::{ShipOrderOutcome, ShipOrderReport, ShipOrderReports, FLEET_SIDES};
+
+    use crate::FLEET_HOLD_KEY;
+
+    let saved_fleet = |root: &Path, digest: u64| {
+        let (_, lock, _, state) = open_world(
+            root,
+            "session",
+            &catalog(digest),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &profiles(),
+            &recipes(),
+            &GameConsumables::default(),
+            &GameEncounters::default(),
+        )
+        .unwrap();
+        drop(lock);
+        format!("{:#?}", state.player.fleet)
+    };
+    let report = || ShipOrderReport {
+        key: FLEET_HOLD_KEY.to_string(),
+        kind: ShipOrderKind::Stop,
+        outcome: ShipOrderOutcome::Canceled,
+    };
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let pose = Transform::from_xyz(25.0, 0.0, -10.0);
+    let (escort, _) = spawn_escort(&mut world, player, "escort_told", FLEET_SIDES[0], pose);
+    world
+        .entity_mut(escort)
+        .insert(ShipOrderReports(vec![report()]));
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let saved = saved_fleet(root.path(), digest);
+
+    let mut world = load(root.path(), digest);
+    let player = loaded_player(&mut world);
+    let [(escort, _)] = thaw_saved_fleet(&mut world, player)[..] else {
+        panic!("one escort is saved");
+    };
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+    assert_eq!(
+        world
+            .get::<ShipOrderReports>(escort)
+            .map(|reports| format!("{:?}", reports.0)),
+        Some(format!("{:?}", vec![report()])),
+        "the cancel the scenario layer had not drained yet is still queued"
+    );
+    leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_fleet(root.path(), digest),
+        saved,
+        "a save of the loaded world writes the same escort"
     );
 }
 

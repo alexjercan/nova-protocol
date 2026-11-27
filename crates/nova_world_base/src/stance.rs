@@ -241,12 +241,14 @@ impl PlayerTakedown<'_, '_> {
     /// [`LAST_ATTACKER_WINDOW`](nova_ship::prelude::LAST_ATTACKER_WINDOW)
     /// ([`LastAttacker::recent`]). A hull the player hit once and left, taken
     /// out later by a rock or by fire nobody owns, is not the player's. A
-    /// hull thawed already neutralized carries no attacker.
+    /// hull thawed already neutralized names its attacker only after its
+    /// neutralization latched (`resolve_thawed_ship_refs`), so its thaw is
+    /// no takedown.
     pub(crate) fn took_out(&self, hull: Entity) -> bool {
         self.attackers
             .get(hull)
             .ok()
-            .and_then(|last| last.recent(self.time.elapsed()))
+            .and_then(|last| last.recent(self.time.elapsed_secs_f64()))
             .is_some_and(|attacker| self.player.contains(attacker))
     }
 }
@@ -257,7 +259,7 @@ impl PlayerTakedown<'_, '_> {
 /// the player's ship or a fleet escort took it out
 /// ([`PlayerTakedown::took_out`]). A station the player owns left its
 /// civilization: its loss is no offence. A hull thawed already neutralized
-/// carries no attacker and records nothing. Every step the offence made
+/// records nothing. Every step the offence made
 /// raises one [`StanceChanged`], the civilization's own first.
 pub(crate) fn record_offence(
     add: On<Add<NeutralizedMarker>>,
@@ -807,7 +809,7 @@ mod tests {
     /// The player neutralizes one intact hull of `civilization`.
     fn neutralize_a_hull(app: &mut App, player: Entity, civilization: CivilizationId) {
         let hull = station_of(app, civilization);
-        let at = app.world().resource::<Time<Virtual>>().elapsed();
+        let at = app.world().resource::<Time<Virtual>>().elapsed_secs_f64();
         app.world_mut().entity_mut(hull).insert((
             LastAttacker {
                 attacker: player,
@@ -858,7 +860,7 @@ mod tests {
         let player = app.world_mut().spawn(PlayerSpaceshipMarker).id();
         for _ in 0..OFFENCE_STEP {
             let station = station_of(&mut app, civilization);
-            let at = app.world().resource::<Time<Virtual>>().elapsed();
+            let at = app.world().resource::<Time<Virtual>>().elapsed_secs_f64();
             app.world_mut().entity_mut(station).insert((
                 OwnedStationMarker,
                 LastAttacker {

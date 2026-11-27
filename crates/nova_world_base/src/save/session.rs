@@ -22,8 +22,8 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_gameplay::prelude::{
     open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationStances,
     Encounters, GameEncounters, GameTradeProfiles, GoalProgress, GoalRecord, JobPostings, Jobs,
-    OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker, PlayerSpaceshipMarker, ShipCredits,
-    StationVisits, UnsettledBody,
+    OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker, PlayerSpaceshipMarker, RunCheats,
+    ShipCredits, StationVisits, UnsettledBody,
 };
 use nova_scenario::prelude::{
     freeze_fleet, freeze_ship, CurrentScenario, GameShipDesigns, GameStartRoles, GeneratedMarks,
@@ -268,6 +268,8 @@ pub struct ResumedWorld {
     pub goal: GoalRecord,
     /// The encounter record the save holds.
     pub encounters: Encounters,
+    /// The run's cheat arming and mark the save holds.
+    pub cheats: RunCheats,
 }
 
 /// Seed `world` with everything a Load resumes: the session, the saved
@@ -302,6 +304,7 @@ pub fn resume_world(
         goal,
         start,
         encounters,
+        cheats,
         ..
     } = state;
     world.insert_resource(WorldSaveSession::opened(folder, lock, header));
@@ -316,6 +319,7 @@ pub fn resume_world(
         stances,
         goal,
         encounters,
+        cheats,
     });
     world.insert_resource(ResumedScenario(scenario));
     world.insert_resource(ResumedCameraView {
@@ -378,6 +382,7 @@ pub(crate) fn restore_resumed_world(world: &mut World) {
         stances,
         goal,
         encounters,
+        cheats,
     } = world
         .remove_resource::<ResumedWorld>()
         .expect("run only with a ResumedWorld");
@@ -391,6 +396,9 @@ pub(crate) fn restore_resumed_world(world: &mut World) {
     *world.resource_mut::<CivilizationStances>() = stances;
     *world.resource_mut::<GoalRecord>() = goal;
     *world.resource_mut::<Encounters>() = encounters;
+    // After the scenario load's teardown began a new run: the Load is the
+    // same run.
+    world.insert_resource(cheats);
 }
 
 /// Want a save when the world first arms and when the player crosses into
@@ -613,6 +621,11 @@ pub(crate) fn snapshot_world(world: &mut World) {
         .map_or(0, |role| role.goal.steps.len());
     let start = world.resource::<OpenWorldSession>().start.clone();
     let encounters = world.resource::<Encounters>().clone();
+    // A build with no command shell arms nothing: its run is clean.
+    let cheats = world
+        .get_resource::<RunCheats>()
+        .copied()
+        .unwrap_or_default();
     let encounter_designs = world.resource::<GameEncounters>().clone();
     let saved_at_unix = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -708,6 +721,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         goal,
         start,
         encounters,
+        cheats,
     };
     let checked = check_saved_ids(&state)
         .map_err(|fault| match fault {

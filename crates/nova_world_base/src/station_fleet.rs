@@ -67,11 +67,13 @@
 //! [`WORKER_RETRY`] of play. A script order on a worker is left alone until
 //! it is gone.
 //!
-//! Nothing of a run is saved but the assignment, the hold and the balance.
-//! A thawed or loaded worker carries no helm order, so the next frame
-//! derives its leg again: a full miner flies home and an empty one to its
-//! site; a trader with cargo flies to a market, with credits home; a patrol
-//! starts a fresh shift; a restored dock hands in or sells, then departs.
+//! A run is saved as the assignment, the hold, the balance and its
+//! [`WorkerRunProgress`]: the dwell, the shift, the retry and the trip, on
+//! the play clock. A thawed or loaded worker carries no helm order, so the
+//! next frame derives its leg again: a full miner flies home and an empty
+//! one to its site; a trader with cargo flies to a market, with credits
+//! home; a patrol flies on with the shift it began; a restored dock hands
+//! in or sells, or waits out the rest of its dwell, then departs.
 //! A frozen worker flies nothing, and a trip whose market the window does
 //! not hold is not flown. Only an owned station's runs go on off the
 //! window, on its books (`station_ledger`).
@@ -99,8 +101,8 @@ use nova_gameplay::prelude::{
     ItemTradeType, LawfulStationMarker, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker,
     PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, ShipCredits, ShipInventory,
     SpaceshipRootMarker, StationAssignment, StationDelivered, StationMarker, StationServiceType,
-    StationServices, TradeIntent, TradeKeepType, TraderMarket, WorkerRunType, WorkerTradeType,
-    WorkerTraded, WorldClock,
+    StationServices, TradeIntent, TradeKeepType, TraderMarket, WorkerRunProgress, WorkerRunType,
+    WorkerTradeType, WorkerTraded, WorldClock,
 };
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, SpaceshipController,
@@ -161,31 +163,6 @@ pub(crate) fn trade_key(worker: &GeneratedBodyId) -> String {
 /// Whether `key` is one of the keys a worker's run orders carry.
 pub(crate) fn run_owns(worker: &GeneratedBodyId, key: &str) -> bool {
     key == mine_key(worker) || key == home_key(worker) || key == trade_key(worker)
-}
-
-/// What the driver remembers of one live worker between frames. Not saved:
-/// a thawed or loaded worker starts with none and derives its leg again.
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct WorkerMemory {
-    /// When the docked worker finished its business, in play seconds: its
-    /// dwell counts from here.
-    dwell_from: Option<f64>,
-    /// It asked to be let go and has not undocked yet.
-    leaving: bool,
-    /// A failed order is not taken again, and a trader with no trip does
-    /// not look again, before this, in play seconds.
-    retry_at: Option<f64>,
-    /// The station's full hold is already logged for this stay.
-    logged_full: bool,
-    /// A trader sold at a market this trip: it flies home next.
-    sold: bool,
-    /// A trader's lack of a trip is already logged.
-    logged_idle: bool,
-    /// When a patrol's shift began, in play seconds.
-    shift_from: Option<f64>,
-    /// An owned station's gate that held the worker home is already logged
-    /// for this stay.
-    logged_gate: bool,
 }
 
 /// One live station a worker may work for or trade at.
@@ -256,6 +233,7 @@ impl Plugin for StationFleetPlugin {
                 .before(StationFleetSystems),
         );
         app.add_observer(unassign_workers_on_loss);
+        app.add_observer(drop_run_progress_with_assignment);
         crate::station_ledger::build(app);
         crate::fleet_orders::build(app);
         app.configure_sets(
@@ -265,10 +243,22 @@ impl Plugin for StationFleetPlugin {
     }
 }
 
+/// A worker that drops its assignment drops its run progress: a later
+/// assignment starts its run fresh.
+fn drop_run_progress_with_assignment(
+    remove: On<Remove<StationAssignment>>,
+    mut commands: Commands,
+) {
+    // A despawned worker takes its progress with it.
+    commands
+        .entity(remove.entity)
+        .try_remove::<WorkerRunProgress>();
+}
+
 /// Fly every live worker's run. See the module docs for the rules.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one system owning every worker's run, the holds, the balances and the memory"
+    reason = "one system owning every worker's run, the holds, the balances and the progress"
 )]
 #[expect(
     clippy::type_complexity,
@@ -286,6 +276,7 @@ pub(crate) fn drive_worker_runs(
                 Entity,
                 &GeneratedBodyId,
                 &mut StationAssignment,
+                &mut WorkerRunProgress,
                 Has<ShipInventory>,
                 Option<&AIThreat>,
                 Option<&ShipDesignSections>,
@@ -332,7 +323,6 @@ pub(crate) fn drive_worker_runs(
     mut holds: Query<&mut ShipInventory>,
     mut balances: Query<&mut ShipCredits>,
     mut ledgers: ResMut<StationLedgers>,
-    mut memory: Local<HashMap<Entity, WorkerMemory>>,
 ) {
     let now = clock.play_seconds;
     let table = &table.0;
@@ -363,10 +353,9 @@ pub(crate) fn drive_worker_runs(
         .iter()
         .map(|(entity, id, kind, at)| (id, (entity, kind, Meters3::from_engine(at.translation()))))
         .collect();
-    memory.retain(|worker, _| workers.contains(*worker));
 
     for (
-        (worker, id, mut assignment, settled, threat, sections),
+        (worker, id, mut assignment, mut progress, settled, threat, sections),
         (order, reported, authority, docked, has_reports),
         (ai, neutralized, derelict, player, fleet, owned),
     ) in &mut workers
@@ -456,7 +445,7 @@ pub(crate) fn drive_worker_runs(
                 TradeKeepType::Market(keep)
             }
         });
-        let state = memory.entry(worker).or_default();
+        let state = &mut *progress;
         let markets: Vec<(&GeneratedBodyId, &LiveStation)> = match assignment.run {
             WorkerRunType::Trade => live_stations
                 .iter()
@@ -617,10 +606,10 @@ pub(crate) fn drive_worker_runs(
                     "nova_world_base: worker '{id}' leaves {} at {now:.1} s of play",
                     if at_home { "home" } else { "its market" }
                 );
-                *state = WorkerMemory {
+                *state = WorkerRunProgress {
                     leaving: true,
                     sold: !at_home && state.sold,
-                    ..WorkerMemory::default()
+                    ..WorkerRunProgress::default()
                 };
                 commands.queue(move |world: &mut World| {
                     cancel_ship_order(world, worker);
@@ -960,7 +949,7 @@ fn hand_in(
         Entity,
         &GeneratedBodyId,
         &StationAssignment,
-        &mut WorkerMemory,
+        &mut WorkerRunProgress,
     ),
     (station, keep, gate): (&LiveStation, Option<TradeKeepType<'_>>, Option<OwnedGate>),
     markets: &[(&GeneratedBodyId, &LiveStation)],
@@ -1808,6 +1797,90 @@ mod tests {
             order_of(&app, patrol),
             home_order,
             "the new shift ends home"
+        );
+    }
+
+    /// A patrol saved mid-shift loads mid-shift: the record the save writes
+    /// (`freeze_ship`, the save RON, `thaw_ship`) keeps when the shift began,
+    /// so the loaded patrol turns home on the same play second it would have
+    /// with no Load, and a save of the loaded patrol writes the same record.
+    #[test]
+    fn a_patrol_saved_mid_shift_loads_mid_shift() {
+        use nova_gameplay::prelude::DamageMarks;
+        use nova_scenario::prelude::{
+            freeze_ship, spaceship_scenario_object, thaw_ship, FrozenShip, SpaceshipConfig,
+        };
+        use nova_ship::prelude::RcsBudget;
+
+        let items = nova_gameplay::test_support::test_items();
+        let coord = SectorCoord::new(0, 0, 0);
+        let home_id = GeneratedBodyId::new(coord, "home", 0);
+        let patrol_id = GeneratedBodyId::new(coord, "patrol", 0);
+        let mut app = driver_app(&items);
+        let home = spawn_station(
+            &mut app,
+            &home_id,
+            0.0,
+            (ShipInventory::new(&items, 1_000, []), 0, keeps_rations(0)),
+        );
+        let worker = |app: &mut App| {
+            app.world_mut()
+                .spawn((
+                    patrol_id.clone(),
+                    nova_events::prelude::EntityId(patrol_id.to_string()),
+                ))
+                .id()
+        };
+        let patrol = worker(&mut app);
+        app.world_mut().entity_mut(patrol).insert((
+            spaceship_scenario_object(SpaceshipConfig::default()),
+            AISpaceshipMarker,
+            StationAssignment {
+                station: home_id.clone(),
+                run: WorkerRunType::Patrol,
+            },
+            ShipInventory::new(&items, 1_000, []),
+            DamageMarks::default(),
+            RcsBudget::default(),
+        ));
+        clock_at(&mut app, 0.0);
+        clock_at(&mut app, 60.0);
+        assert_eq!(order_of(&app, patrol), None, "mid-shift, free");
+
+        let saved = |app: &App, patrol: Entity| {
+            ron::to_string(&freeze_ship(app.world(), patrol).expect("a bare ship is settled"))
+                .expect("a frozen ship writes")
+        };
+        let written = saved(&app, patrol);
+        let frozen: FrozenShip = ron::from_str(&written).expect("a frozen ship reads back");
+        app.world_mut().entity_mut(patrol).despawn();
+        let patrol = worker(&mut app);
+        let mut commands = app.world_mut().commands();
+        thaw_ship(&mut commands.entity(patrol), frozen);
+        app.world_mut().flush();
+        // What the section pass this driver app does not run would add.
+        app.world_mut().entity_mut(patrol).insert((
+            AISpaceshipMarker,
+            ShipInventory::new(&items, 1_000, []),
+            DamageMarks::default(),
+            RcsBudget::default(),
+        ));
+        assert_eq!(
+            saved(&app, patrol),
+            written,
+            "a second save writes the same record"
+        );
+
+        clock_at(&mut app, SHIFT - 1.0);
+        assert_eq!(order_of(&app, patrol), None, "the same shift is not over");
+        clock_at(&mut app, SHIFT);
+        assert_eq!(
+            order_of(&app, patrol),
+            Some((
+                home_key(&patrol_id),
+                ShipOrderDirective::Dock { station: home }
+            )),
+            "the shift that began before the save ends home on time"
         );
     }
 

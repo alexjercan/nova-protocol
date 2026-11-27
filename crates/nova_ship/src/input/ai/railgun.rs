@@ -42,9 +42,12 @@ const AI_RAILGUN_REACH_FACTOR: f32 = 0.6;
 /// Per-gun AI commit state. Lazily inserted by
 /// [`update_railgun_section_input`] on lances whose ship is AI-controlled -
 /// an Add-observer would race the root's `AISpaceshipMarker`, which lands
-/// after the child sections spawn.
+/// after the child sections spawn. Frozen with its section, so a thawed or
+/// loaded lance waits out the rest of its pacing.
 #[derive(Component, Debug, Clone, Reflect)]
 #[reflect(Component)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct AIRailgun {
     /// Time until this gun may commit again. A fresh [`Cooldown`] is READY, so
     /// the first shot of a fight comes as soon as the envelope opens.
@@ -318,6 +321,61 @@ mod tests {
         assert!(
             !ai_railgun_envelope(to_target, bore, reach, 4.8),
             "a skiff is not"
+        );
+    }
+
+    /// A section frozen mid-pacing and mid-launch-cooldown thaws with the
+    /// same time left on both: a Load does not hand an AI lance a free
+    /// commit, nor a bay a free launch.
+    #[test]
+    fn a_thawed_section_keeps_its_ai_lance_pacing_and_bay_cooldown() {
+        use nova_gameplay::prelude::Health;
+
+        use crate::sections::{
+            frozen::prelude::{freeze_section, thaw_section},
+            section_animation::prelude::SectionAnimations,
+            torpedo_section::{TorpedoSectionSpawnerEntity, TorpedoSectionSpawnerFireState},
+        };
+
+        let mut world = World::new();
+        let spawn_section = |world: &mut World| {
+            let spawner = world
+                .spawn(TorpedoSectionSpawnerFireState(Cooldown::new(1.0)))
+                .id();
+            world
+                .spawn((
+                    Health::new(100.0),
+                    SectionAnimations::new(Vec::new()),
+                    TorpedoSectionSpawnerEntity(spawner),
+                ))
+                .id()
+        };
+        let section = spawn_section(&mut world);
+        let mut pacing = AIRailgun::default();
+        pacing.cooldown.trigger_for(9.5);
+        world.entity_mut(section).insert(pacing);
+        let spawner = world.get::<TorpedoSectionSpawnerEntity>(section).unwrap().0;
+        world
+            .get_mut::<TorpedoSectionSpawnerFireState>(spawner)
+            .unwrap()
+            .trigger_for(0.25);
+
+        let frozen = freeze_section(&world, section).expect("a settled section freezes");
+        let thawed = spawn_section(&mut world);
+        thaw_section(&mut world.commands().entity(thawed), frozen);
+        world.flush();
+
+        assert_eq!(
+            world.get::<AIRailgun>(thawed).unwrap().cooldown.remaining(),
+            9.5
+        );
+        let spawner = world.get::<TorpedoSectionSpawnerEntity>(thawed).unwrap().0;
+        assert_eq!(
+            world
+                .get::<TorpedoSectionSpawnerFireState>(spawner)
+                .unwrap()
+                .remaining(),
+            0.25
         );
     }
 }

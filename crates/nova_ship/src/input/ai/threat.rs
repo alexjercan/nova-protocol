@@ -6,6 +6,7 @@ use core::time::Duration;
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
+use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
 
 #[cfg(test)]
@@ -69,8 +70,10 @@ pub struct AIThreat {
     /// through [`ProjectileOwner`]). May be despawned by read time; the
     /// picker simply no longer finds it, while the memory still evades.
     ///
-    /// Skipped by serde: an `Entity` does not survive a save, so a thaw
-    /// always starts with `None` (`freeze_ai` already clears it this way too).
+    /// Skipped by serde: an `Entity` does not survive a save. `freeze_ai`
+    /// keeps the attacker by its id beside this record, and the thaw names
+    /// the live ship with that id again
+    /// ([`resolve_thawed_ship_refs`](super::resolve_thawed_ship_refs)).
     #[cfg_attr(feature = "serde", serde(skip))]
     pub(crate) attacker: Option<Entity>,
 }
@@ -134,8 +137,10 @@ pub(crate) const NEUTRAL_PROVOCATION_DRAIN: f32 = 10.0;
 ///
 /// Each tally drains at [`NEUTRAL_PROVOCATION_DRAIN`], applied when the next
 /// hit lands rather than every frame, so a ship nobody touches costs nothing.
-/// Not frozen with the rest of the AI state: it names attackers by `Entity`,
-/// which does not survive a freeze, so a thawed ship starts with no grudges.
+/// Frozen with the rest of the AI state by each attacker's id
+/// ([`FrozenProvocationTally`]); the thaw names the live ship with that id
+/// again, with the tally's age kept
+/// ([`resolve_thawed_ship_refs`](super::resolve_thawed_ship_refs)).
 #[derive(Component, Debug, Clone, Default, Reflect)]
 #[reflect(Component)]
 pub struct AIProvocation {
@@ -151,6 +156,36 @@ struct ProvocationTally {
 }
 
 impl AIProvocation {
+    /// Every tally, its attacker by id, aged against `now` (virtual
+    /// seconds). A tally whose attacker is gone or has no id names nothing a
+    /// thaw could find, as the live tally no longer meets a live attacker.
+    pub(super) fn freeze(&self, world: &World, now: f32) -> Vec<FrozenProvocationTally> {
+        self.tallies
+            .iter()
+            .filter_map(|tally| {
+                Some(FrozenProvocationTally {
+                    attacker: ship_id(world, tally.attacker)?,
+                    damage: tally.damage,
+                    seconds_ago: now - tally.at,
+                })
+            })
+            .collect()
+    }
+
+    /// Whether no attacker has a tally.
+    pub(super) fn is_empty(&self) -> bool {
+        self.tallies.is_empty()
+    }
+
+    /// Put back a frozen tally on its live `attacker`, aged against `now`.
+    pub(super) fn thaw(&mut self, attacker: Entity, frozen: &FrozenProvocationTally, now: f32) {
+        self.tallies.push(ProvocationTally {
+            attacker,
+            damage: frozen.damage,
+            at: now - frozen.seconds_ago,
+        });
+    }
+
     /// Add `amount` hit points from `attacker` at `now` (virtual seconds) and
     /// return whether that attacker's tally has reached the threshold.
     ///
@@ -315,26 +350,98 @@ pub const LAST_ATTACKER_WINDOW: Duration = Duration::from_secs(30);
 /// for the rules that ask who beat a hull: the open world records an
 /// offence and a hull taken off it. Stamped by
 /// [`on_damage_stamp_attacker`] on every attributed hit, so it names the
-/// last hitter and not the one that did the most. Not frozen: a hull that
-/// thaws starts with none.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+/// last hitter and not the one that did the most. Frozen by the attacker's
+/// id and the hit's age ([`FrozenLastAttacker`]): a hull that thaws, or
+/// comes back from a Load, names the same live ship with the same time left
+/// in its window.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Reflect)]
 #[reflect(Component)]
 pub struct LastAttacker {
     /// The ship root behind the last attributed hit.
     pub attacker: Entity,
-    /// `Time<Virtual>::elapsed` when that hit landed.
-    pub at: Duration,
+    /// `Time<Virtual>::elapsed_secs_f64` when that hit landed. Negative on a
+    /// hull thawed into a virtual clock that has run less than the hit's age.
+    pub at: f64,
 }
 
 impl LastAttacker {
     /// The attacker, while its last hit landed at most
-    /// [`LAST_ATTACKER_WINDOW`] before `now` on the virtual clock: the ship
+    /// [`LAST_ATTACKER_WINDOW`] before `now` (virtual seconds): the ship
     /// root a defeat at `now` is credited to. `None` once the window has
     /// passed.
-    pub fn recent(&self, now: Duration) -> Option<Entity> {
-        (now.saturating_sub(self.at) <= LAST_ATTACKER_WINDOW).then_some(self.attacker)
+    pub fn recent(&self, now: f64) -> Option<Entity> {
+        ((now - self.at).max(0.0) <= LAST_ATTACKER_WINDOW.as_secs_f64()).then_some(self.attacker)
     }
 }
+
+/// A [`LastAttacker`] in a frozen ship record: the attacker by its id, and
+/// how long before the freeze its hit landed, virtual seconds.
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct FrozenLastAttacker {
+    /// The attacking ship root's id.
+    pub attacker: EntityId,
+    /// Virtual seconds from the hit to the freeze.
+    pub seconds_ago: f64,
+}
+
+/// One [`AIProvocation`] tally in a frozen AI record: the attacker by its
+/// id, the undrained damage and its age at the freeze, virtual seconds.
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct FrozenProvocationTally {
+    /// The attacking ship root's id.
+    pub attacker: EntityId,
+    /// The damage not yet drained when the tally was last updated.
+    pub damage: f32,
+    /// Virtual seconds from that update to the freeze.
+    pub seconds_ago: f32,
+}
+
+/// The id of the live ship root `ship`; `None` when it is gone or has no
+/// id. A frozen record names a ship by this: no `Entity` survives a freeze.
+pub(super) fn ship_id(world: &World, ship: Entity) -> Option<EntityId> {
+    world.get_entity(ship).ok()?.get::<EntityId>().cloned()
+}
+
+/// `ship`'s [`LastAttacker`] as its frozen record keeps it, or the one its
+/// thaw has not resolved yet. `None` when it was never hit, or when its
+/// attacker is gone or has no id: no thaw could name that attacker again,
+/// as no live hull meets it again.
+///
+/// # Panics
+///
+/// When the ship carries a [`LastAttacker`] in a world with no
+/// `Time<Virtual>`: the stamp read that clock.
+pub fn freeze_last_attacker(world: &World, ship: Entity) -> Option<FrozenLastAttacker> {
+    let root = world.entity(ship);
+    if let Some(ThawedLastAttacker(pending)) = root.get::<ThawedLastAttacker>() {
+        return Some(pending.clone());
+    }
+    let last = root.get::<LastAttacker>()?;
+    let now = world
+        .get_resource::<Time<Virtual>>()
+        .expect("a stamped hull lives in a world with a virtual clock")
+        .elapsed_secs_f64();
+    Some(FrozenLastAttacker {
+        attacker: ship_id(world, last.attacker)?,
+        seconds_ago: now - last.at,
+    })
+}
+
+/// Give a thawing ship root its frozen [`LastAttacker`]. It names its
+/// attacker once a live ship root with that id stands
+/// ([`resolve_thawed_ship_refs`](super::resolve_thawed_ship_refs)).
+pub fn thaw_last_attacker(ship: &mut EntityCommands, frozen: FrozenLastAttacker) {
+    ship.insert(ThawedLastAttacker(frozen));
+}
+
+/// A thawed ship root's [`LastAttacker`] whose attacker is not named by a
+/// live entity yet.
+#[derive(Component, Debug, Clone)]
+pub(crate) struct ThawedLastAttacker(pub(crate) FrozenLastAttacker);
 
 /// Stamp the damaged ship root with the ship root that hit it and the
 /// virtual clock ([`LastAttacker`]), resolved as [`on_damage_track_threat`]
@@ -367,7 +474,7 @@ pub(super) fn on_damage_stamp_attacker(
     };
     let stamp = LastAttacker {
         attacker,
-        at: time.elapsed(),
+        at: time.elapsed_secs_f64(),
     };
     match stamped {
         // In place: a stream of rounds would otherwise queue an insert per
@@ -607,7 +714,7 @@ mod threat_tests {
         let hull = world.spawn(SpaceshipRootMarker).id();
         let first = world.spawn(SpaceshipRootMarker).id();
         let second = world.spawn(SpaceshipRootMarker).id();
-        let now = |world: &World| world.resource::<Time<Virtual>>().elapsed();
+        let now = |world: &World| world.resource::<Time<Virtual>>().elapsed_secs_f64();
         let stamp = |world: &World| *world.get::<LastAttacker>(hull).expect("the hull was hit");
 
         let round = world.spawn(ProjectileOwner(first)).id();

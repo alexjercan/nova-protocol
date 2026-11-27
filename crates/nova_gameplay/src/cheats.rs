@@ -11,7 +11,8 @@
 //!   content never accuses the player of anything.
 //!
 //! A fresh scenario is a fresh run, so loading one clears both the arming and
-//! the mark.
+//! the mark. A Load of a saved open world is the same run: the save keeps
+//! both and the Load puts them back.
 
 use bevy::prelude::*;
 
@@ -28,6 +29,8 @@ pub mod prelude {
 /// what makes the mark honest.
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq, Reflect)]
 #[reflect(Resource)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct RunCheats {
     armed: bool,
     marked: bool,

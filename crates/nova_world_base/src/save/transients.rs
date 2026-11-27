@@ -12,9 +12,11 @@
 //! saved reference resolves, the player's saved controls
 //! ([`super::controls`]) and the fleet's saved orders
 //! ([`super::fleet_orders`]) with them. It then spawns them all on one
-//! frame, restores the controls and the orders and releases the clocks. A Load that cannot get there within
-//! [`WORLD_RESUME_SECONDS_MAX`] real seconds is refused
-//! ([`WorldResumeRefused`]).
+//! frame, restores the controls and the orders, names the ship each thawed
+//! ship record names by id (its last attacker, an AI's threat, grudges and
+//! retaliation: `resolve_thawed_ship_refs`) and releases the clocks. A Load
+//! that cannot get there within [`WORLD_RESUME_SECONDS_MAX`] real seconds is
+//! refused ([`WorldResumeRefused`]).
 
 use std::{collections::HashMap, time::Duration};
 
@@ -38,10 +40,10 @@ use nova_scenario::prelude::{
     freeze_rock_chunk, thaw_rock_chunk, AsteroidSurfaceMaterial, FrozenRockChunk,
 };
 use nova_ship::prelude::{
-    freeze_detached_piece, freeze_round, freeze_shed_fixture, freeze_torpedo, thaw_detached_piece,
-    thaw_round, thaw_shed_fixture, thaw_torpedo, DamageSparkMarker, FrozenDetachedPiece,
-    FrozenRound, FrozenShedFixture, FrozenTorpedo, PlaceholderArt, SavedTorpedoTarget,
-    ShedFixtureMarker, SkinAssets, TorpedoTargetEntity,
+    freeze_detached_piece, freeze_round, freeze_shed_fixture, freeze_torpedo,
+    resolve_thawed_ship_refs, thaw_detached_piece, thaw_round, thaw_shed_fixture, thaw_torpedo,
+    DamageSparkMarker, FrozenDetachedPiece, FrozenRound, FrozenShedFixture, FrozenTorpedo,
+    PlaceholderArt, SavedTorpedoTarget, ShedFixtureMarker, SkinAssets, TorpedoTargetEntity,
 };
 use nova_world::prelude::{
     desired_sectors, live_sectors, CurrentSector, SectorCoord, SectorRoot, SectorSnapshotError,
@@ -460,6 +462,9 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                     let spawned = spawn_resumed(world, refs);
                     apply_controls(world, controls, &spawned);
                     apply_saved_fleet_orders(world, orders);
+                    // Every ship a thawed record names stands now: the window
+                    // is live and the player and its fleet are spawned.
+                    resolve_thawed_ship_refs(world, true);
                     end_resume(world);
                     return;
                 }

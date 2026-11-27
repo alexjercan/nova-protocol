@@ -109,6 +109,9 @@ pub struct SavedAutopilot {
     pub phase: AutopilotPhase,
     /// Whether the arrival leg's flip is behind the ship.
     pub flip_marker_consumed: bool,
+    /// The detour corner the leg flies round a body, world engine units;
+    /// `None` while the direct leg is clear.
+    pub detour: Option<Vec3>,
 }
 
 /// A saved [`AutopilotAction`], its bodies by durable key. Engine units.
@@ -205,8 +208,8 @@ impl SavedControls {
     /// # Errors
     ///
     /// A number no session wrote: a negative or non-finite focus or floor, a
-    /// pin that is not finite, a mark or velocity that is not finite, a
-    /// facing, orbit normal or joint basis that is not a unit.
+    /// pin, mark, velocity or detour corner that is not finite, a facing,
+    /// orbit normal or joint basis that is not a unit.
     /// A reference to a body, canister, transient or section the save does
     /// not keep. A body the save does not keep is good only when its id is
     /// one the generator mints, as a regenerated planet's is. A component
@@ -223,6 +226,14 @@ impl SavedControls {
             }
         };
         reading(self.focus_seconds, "focus dwell")?;
+        if self
+            .autopilot
+            .as_ref()
+            .and_then(|autopilot| autopilot.detour)
+            .is_some_and(|corner| !corner.is_finite())
+        {
+            return Err("the autopilot's detour corner is not finite".to_string());
+        }
         if let Some(pinned) = self
             .component_lock
             .pinned_seconds
@@ -499,6 +510,7 @@ pub(crate) fn freeze_controls(
                 action,
                 phase: autopilot.phase,
                 flip_marker_consumed: autopilot.flip_marker_consumed,
+                detour: autopilot.detour,
             })
         })
         .transpose()?;
@@ -995,13 +1007,11 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
                 rcs: *rcs,
             },
         };
-        // The detour corner is not saved: the loaded leg replans against the
-        // bodies it finds on its first tick.
         root.insert(Autopilot {
             action,
             phase: saved.phase,
             flip_marker_consumed: saved.flip_marker_consumed,
-            detour: None,
+            detour: saved.detour,
         });
     }
     if let Some(waypoint) = &controls.waypoint {

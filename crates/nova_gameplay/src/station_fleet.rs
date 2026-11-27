@@ -5,10 +5,11 @@
 //! station's civilization advances. Each worker carries a
 //! [`StationAssignment`] on its root: the station it works for and the run it
 //! flies. The assignment is planned with the ship, put on the root at spawn,
-//! frozen and thawed with it and saved in its record. Nothing else is saved:
-//! the live driver derives where a worker stands on its run from the ship
-//! itself, so a frozen or loaded worker picks its run up where its hold says
-//! it is.
+//! frozen and thawed with it and saved in its record, with the
+//! [`WorkerRunProgress`] the live driver keeps beside it (its dwell, shift,
+//! retry and trip). The driver derives the rest of where a worker stands on
+//! its run from the ship itself, so a frozen or loaded worker picks its run
+//! up where its hold and its progress say it is.
 //!
 //! Only the open world crate writes an assignment. A [`WorkerRunType::Mine`]
 //! worker flies to its site, cuts ore into its own hold, flies home, docks and
@@ -39,7 +40,8 @@ pub mod prelude {
     pub use super::{
         keep_shortfall, market_demand, station_roster, trade_load, HireContract,
         HireContractCommand, HireOrderType, StationAssignment, StationDelivered, StationRoster,
-        StationWorkerType, TradeKeepType, WorkerRunType, WorkerTradeType, WorkerTraded,
+        StationWorkerType, TradeKeepType, WorkerRunProgress, WorkerRunType, WorkerTradeType,
+        WorkerTraded,
     };
 }
 
@@ -155,8 +157,10 @@ pub enum WorkerRunType {
 }
 
 /// The station a worker works for and the run it flies, on the worker's
-/// root. Saved in its frozen record.
+/// root. Saved in its frozen record, with the [`WorkerRunProgress`] it
+/// requires.
 #[derive(Component, Clone, Debug, PartialEq)]
+#[require(WorkerRunProgress)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct StationAssignment {
@@ -164,6 +168,57 @@ pub struct StationAssignment {
     pub station: GeneratedBodyId,
     /// The run it flies.
     pub run: WorkerRunType,
+}
+
+/// Where a live worker stands on its run beyond what the ship itself shows:
+/// its dwell, its shift, its retry, its trip and the notes already logged.
+/// Times are play seconds (`WorldClock::play_seconds`). Written by the open
+/// world's run driver; frozen and saved with the worker's record, so a
+/// loaded worker carries on its run on the same play clock. It goes with
+/// the [`StationAssignment`] that requires it.
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct WorkerRunProgress {
+    /// When the docked worker finished its business: its dwell counts from
+    /// here.
+    pub dwell_from: Option<f64>,
+    /// It asked to be let go and has not undocked yet.
+    pub leaving: bool,
+    /// A failed order is not taken again, and a trader with no trip does
+    /// not look again, before this.
+    pub retry_at: Option<f64>,
+    /// The station's full hold is already logged for this stay.
+    pub logged_full: bool,
+    /// A trader sold at a market this trip: it flies home next.
+    pub sold: bool,
+    /// A trader's lack of a trip is already logged.
+    pub logged_idle: bool,
+    /// When a patrol's shift began.
+    pub shift_from: Option<f64>,
+    /// An owned station's gate that held the worker home is already logged
+    /// for this stay.
+    pub logged_gate: bool,
+}
+
+impl WorkerRunProgress {
+    /// Refuse a time that is not finite: no session writes one.
+    ///
+    /// # Errors
+    ///
+    /// Names the first time that is not finite.
+    pub fn validate(&self) -> Result<(), String> {
+        for (name, at) in [
+            ("dwell", self.dwell_from),
+            ("retry", self.retry_at),
+            ("shift", self.shift_from),
+        ] {
+            if at.is_some_and(|at| !at.is_finite()) {
+                return Err(format!("its {name} time is not finite"));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// The hire of a station worker into the player's fleet, on its root beside

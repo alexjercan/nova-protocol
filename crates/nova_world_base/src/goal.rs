@@ -163,7 +163,7 @@ fn step_line(kind: &RoleGoalType, facts: &GoalFacts<'_>) -> GoalLine {
 /// the player's ship, a fleet escort, an owned ship or a worker on the
 /// books of a station the player owns ([`StationLedgers`]); a hull the
 /// player hit once and left; a hull thawed already neutralized, which
-/// carries no attacker.
+/// names its attacker only after the thaw.
 pub(crate) fn count_hull_taken(
     add: On<Add<NeutralizedMarker>>,
     hulls: Query<
@@ -628,7 +628,7 @@ mod tests {
         let taken = |world: &World| world.resource::<GoalRecord>().hulls_taken;
         let hit_by = |world: &World, attacker: Entity| LastAttacker {
             attacker,
-            at: world.resource::<Time<Virtual>>().elapsed(),
+            at: world.resource::<Time<Virtual>>().elapsed_secs_f64(),
         };
 
         world.spawn((

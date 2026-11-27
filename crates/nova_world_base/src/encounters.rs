@@ -1258,9 +1258,10 @@ pub(crate) fn end_encounters(
 /// hailing hull wears [`HAIL_CHIP`] while its offer stands and a derelict
 /// find wears [`SIGNAL_CHIP`] while it is live. A chip this system put on
 /// comes off when its reason ends, before a held job marks the body. A
-/// thawed or loaded body is tagged again the frame it stands, and a thawed
-/// raider of a live ambush lies in wait again: a freeze keeps neither the
-/// chip nor the AI state.
+/// thawed or loaded body is tagged again the frame it stands: a freeze does
+/// not keep the chip. A raider of a live ambush that stood frozen for some
+/// play time lies in wait again; one a Load brings back stood frozen for
+/// none, and flies on in the AI state it froze in.
 pub(crate) fn mark_encounter_bodies(
     mut commands: Commands,
     record: Res<Encounters>,
@@ -1271,7 +1272,7 @@ pub(crate) fn mark_encounter_bodies(
         Entity,
         &GeneratedBodyId,
         Option<&ObjectiveMarkerTarget>,
-        Has<ThawedAfter>,
+        Option<&ThawedAfter>,
     )>,
 ) {
     if !record.is_changed() && added.is_empty() {
@@ -1316,7 +1317,7 @@ pub(crate) fn mark_encounter_bodies(
             }
             None => {}
         }
-        let waits = thawed
+        let waits = thawed.is_some_and(|thawed| thawed.play_seconds > 0.0)
             && added.contains(entity)
             && matches!(kind, Some(EncounterType::Ambush))
             && record
@@ -2112,6 +2113,32 @@ mod tests {
         app.world_mut().entity_mut(far).insert(NeutralizedMarker);
         app.update();
         assert!(record(&app).live.is_none(), "every raider is neutralized");
+    }
+
+    /// A raider that left the window and came back lies in wait again; one
+    /// a Load brings back (frozen for no play time) keeps the fight it froze
+    /// in.
+    #[test]
+    fn a_raider_thawed_after_play_time_waits_and_one_a_load_restores_keeps_fighting() {
+        let raiders = vec![body("raider", 0), body("raider", 1)];
+        let ambush = Encounters {
+            fired: 1,
+            live: Some(live("test/ambush", raiders.clone())),
+            ..Encounters::default()
+        };
+        let (mut app, _) = app(ambush);
+        app.add_systems(Update, mark_encounter_bodies);
+        let [streamed, loaded] = [(0, 45.0), (1, 0.0)].map(|(index, play_seconds)| {
+            let raider = stand(&mut app, &raiders[index], Meters3::new(8_000.0, 0.0, 0.0));
+            app.world_mut()
+                .entity_mut(raider)
+                .insert((ThawedAfter { play_seconds }, AIBehaviorState::Engage));
+            raider
+        });
+        app.update();
+        let state = |raider| *app.world().get::<AIBehaviorState>(raider).unwrap();
+        assert_eq!(state(streamed), AIBehaviorState::Idle);
+        assert_eq!(state(loaded), AIBehaviorState::Engage);
     }
 
     #[test]

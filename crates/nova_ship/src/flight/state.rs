@@ -347,9 +347,9 @@ pub struct Autopilot {
     /// would move every tick and reset the maneuver), replaced when its own
     /// leg is blocked, dropped when it is reached or the direct leg clears.
     /// A DOCK approach's leg A also holds it, and moves it with the station
-    /// each tick so it stands still in the station's frame. Transient: a
-    /// save does not keep it, and a loaded leg replans from scratch against
-    /// the bodies it finds.
+    /// each tick so it stands still in the station's frame. The player's
+    /// saved controls and a fleet order's saved leg keep it, so a loaded leg
+    /// flies the same corner.
     pub detour: Option<Vec3>,
 }
 

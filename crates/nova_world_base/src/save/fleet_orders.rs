@@ -9,9 +9,10 @@
 //! directive under the same key, the same engaged, completed and
 //! interrupted state, the same STOP or DOCK approach with its pair,
 //! deadline, clocks and detour corner, and the same dock with its ports,
-//! helm and joint frames. The restored dock fires no `OnDocked`. The order's
-//! report queue comes back empty: the scenario layer drains it on the frame
-//! the driver fills it, and a fleet key has no scenario handler.
+//! helm and joint frames. The restored dock fires no `OnDocked`. The
+//! escort's report queue rides its frozen ship record, so an outcome the
+//! scenario layer had not drained at the save is drained on the first tick
+//! after the Load.
 //!
 //! A save waits while an order is between two states: a failed order, which
 //! the fleet retires on the next frame, and a Dock whose station is gone or

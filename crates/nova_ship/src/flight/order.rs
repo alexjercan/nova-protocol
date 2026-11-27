@@ -254,6 +254,7 @@ pub struct AIOrderInterrupted;
 
 /// What happened to an order, for the layer that turns it into an event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ShipOrderOutcome {
     /// The physical completion condition was reached. Terminal.
     Complete,
@@ -273,6 +274,8 @@ pub enum ShipOrderOutcome {
 /// the two terminal-by-retirement outcomes report an order that is already
 /// gone by the time anything drains this.
 #[derive(Clone, Debug, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct ShipOrderReport {
     /// The order's authored key.
     pub key: String,
@@ -288,7 +291,9 @@ pub struct ShipOrderReport {
 /// two: a replacement order cancels the old one and the new one can fail on
 /// its first evaluation. Installed alongside the first order and left in
 /// place afterwards - an empty queue costs nothing and keeps the driver's
-/// query free of an `Option`.
+/// query free of an `Option`. Saved in the ship's frozen record, so an
+/// outcome a save took before the scenario layer drained it is drained on
+/// the first tick after the Load.
 #[derive(Component, Clone, Debug, Default, Reflect)]
 #[reflect(Component)]
 pub struct ShipOrderReports(pub Vec<ShipOrderReport>);

@@ -16,7 +16,9 @@ use crate::input::ai::resolve_damage_attacker;
 
 /// `PlayerKillCredit` and `PlayerKillCreditPlugin`.
 pub mod prelude {
-    pub use super::{PlayerKillCredit, PlayerKillCreditPlugin};
+    pub use super::{
+        freeze_kill_credit, thaw_kill_credit, PlayerKillCredit, PlayerKillCreditPlugin,
+    };
 }
 
 /// Seconds the player's credit stays on the hull it reached.
@@ -31,8 +33,9 @@ pub(crate) const KILL_CREDIT_WINDOW: f32 = 0.5;
 /// The last hit of the player's that reached this ship root, on the virtual
 /// clock. Stamped by [`on_damage_stamp_player_credit`] and spent by the first
 /// defeat signal inside [`KILL_CREDIT_WINDOW`]. Only the player's hits stamp
-/// it, so it carries no owner. Not frozen: a thawed hull starts with no
-/// credit.
+/// it, so it carries no owner. Frozen by its age while fresh
+/// ([`freeze_kill_credit`]): a hull a Load brings back keeps the rest of its
+/// window.
 #[derive(Component, Clone, Copy, Debug, Reflect)]
 #[reflect(Component)]
 pub struct PlayerKillCredit {
@@ -52,6 +55,35 @@ impl PlayerKillCredit {
         self.at_secs = f32::NEG_INFINITY;
         fresh
     }
+}
+
+/// Virtual seconds since the player's hit reached `ship`, while its
+/// [`PlayerKillCredit`] is fresh; `None` when it carries none, or a spent or
+/// stale one, which no defeat can take.
+///
+/// # Panics
+///
+/// When the ship carries a credit in a world with no `Time<Virtual>`: the
+/// stamp read that clock.
+pub fn freeze_kill_credit(world: &World, ship: Entity) -> Option<f32> {
+    let credit = world.get::<PlayerKillCredit>(ship)?;
+    let now = world
+        .get_resource::<Time<Virtual>>()
+        .expect("a credited hull lives in a world with a virtual clock")
+        .elapsed_secs();
+    let age = now - credit.at_secs;
+    (age <= KILL_CREDIT_WINDOW).then_some(age)
+}
+
+/// Give a thawing ship root the [`PlayerKillCredit`] that was `seconds_ago`
+/// old at its freeze, on the virtual clock it thaws into.
+pub fn thaw_kill_credit(ship: &mut EntityCommands, seconds_ago: f32) {
+    ship.queue(move |mut root: EntityWorldMut| {
+        let now = root.resource::<Time<Virtual>>().elapsed_secs();
+        root.insert(PlayerKillCredit {
+            at_secs: now - seconds_ago,
+        });
+    });
 }
 
 /// Stamp the ship root the player's hit reached with [`PlayerKillCredit`].
