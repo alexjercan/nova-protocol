@@ -1,5 +1,5 @@
-//! news_0160_stances_block: the v0.16.0 news still of the Map chart view's
-//! STANCES block with nothing selected (`news-0160-stances-block.png`).
+//! news_0160_stances_block: the v0.16.0 news still of the Map's Standing
+//! section with nothing selected (`news-0160-stances-block.png`).
 //!
 //! The world starts the way the Create World modal starts it, on
 //! [`WORLD_SEED`] as `pirate`, with no save folder, and the start docks the
@@ -14,24 +14,24 @@
 //!   step it;
 //! - Y, another civilization not S and not seeded Enemy, with one living
 //!   Neutral or Ally ship: the player's damage crosses its retaliation
-//!   threshold, the AI fires `ShipProvoked`, and Y reads HOSTILE for its
+//!   threshold, the AI fires `ShipProvoked`, and Y reads Hostile for its
 //!   window.
 //!
 //! The overview lists every civilization with a record or a charted living
 //! station. On seeds 1 to 40 the start charts its own station alone, so no
 //! seeded Enemy or fine stands in the overview. Seed 2 gives the three
-//! required rows. X may also read HOSTILE after the two damaging hits.
+//! required rows. X may also read Hostile after the two damaging hits.
 //! Another seed must pass the same assertions or the walk stops loudly.
 //!
 //! DISCLOSED FIXTURE STATE: the kills and the provocation are damage sourced
 //! from the player's ship through the production entry point,
 //! `HealthApplyDamage`, as `system_civilization_stance` drives its kills.
 //! The raider does not fly to them or fire a gun. Everything that follows,
-//! the offences, the provocation and the stance block, is the game's own.
+//! the offences, the provocation and the Standing section, is the game's own.
 //!
 //! The walk opens the interface with the real key, selects the Map tab,
-//! presses the real chart key and asserts the block draws the three names,
-//! `OFFENCES 2/3` and a `HOSTILE` countdown, with no `SEEDED`, no `FINE` and
+//! presses the real chart key and asserts the section draws the three names,
+//! `Offences 2/3` and a `Hostile` countdown, with no `Seeded`, no `Fine` and
 //! no Pay fine button, before the shot.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
@@ -64,7 +64,7 @@ use open_world_stage::{body_by_id, the_player, window_settled, OpenWorldStartPlu
 #[command(name = "news_0160_stances_block")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Capture the v0.16.0 STANCES overview with offences and a provocation",
+    about = "Capture the v0.16.0 Standing overview with offences and a provocation",
     long_about = None
 )]
 struct Cli {
@@ -462,10 +462,10 @@ fn the_block_reads_the_ledger() -> Arc<Predicate> {
         let has = |text: &str| texts.iter().any(|drawn| drawn == text);
         let starts = |prefix: &str| texts.iter().any(|drawn| drawn.starts_with(prefix));
         cast.civilizations().iter().all(|civ| has(&civ.name()))
-            && has(&format!("OFFENCES {OFFENCES}/{OFFENCE_STEP}"))
-            && starts("HOSTILE ")
-            && !has("SEEDED")
-            && !starts("FINE ")
+            && has(&format!("Offences {OFFENCES}/{OFFENCE_STEP}"))
+            && starts("Hostile ")
+            && !has("Seeded")
+            && !starts("Fine ")
             && !has("Pay fine")
     })
 }
@@ -551,7 +551,7 @@ fn script(seed: u32) -> AutopilotPlugin<GameStates> {
         script,
         "the chart key",
         "map_chart",
-        ui_node_present("MapStanceBlock"),
+        ui_node_present("MapStanding"),
     )
     .step("stances block: the block reads the ledger")
     .on_enter(hide_status_bar)

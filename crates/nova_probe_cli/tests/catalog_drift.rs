@@ -1284,7 +1284,6 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "the Jobs pane shows the goal's steps in flight",
             "the chart records the three entered cells",
             "the map's chart view reads the station by its code",
-            "the discovery log lists the station",
             "the leave save holds the chart and the start",
             "a loaded world restores the chart",
         ],
@@ -1435,7 +1434,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 707;
+const SYSTEMS_INVARIANTS: usize = 706;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

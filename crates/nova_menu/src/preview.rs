@@ -167,7 +167,6 @@ pub(crate) fn build_menu_previews(
     mut commands: Commands,
     theme: Res<ActiveUiTheme>,
     styles: Res<GameStyles>,
-    tiles: Option<Res<ChartTileTextures>>,
     images: Option<ResMut<Assets<Image>>>,
     meshes: Option<ResMut<Assets<Mesh>>>,
     materials: Option<ResMut<Assets<StandardMaterial>>>,
@@ -207,9 +206,6 @@ pub(crate) fn build_menu_previews(
         let order = MENU_PREVIEW_CAMERA_ORDER - slot as isize;
         let scene = match (chart, hull) {
             (Some(chart), _) => {
-                let Some(tiles) = tiles.as_deref() else {
-                    continue;
-                };
                 let orbit = turned
                     .copied()
                     .unwrap_or_else(|| MenuPreviewOrbit::chart(chart.0.reach));
@@ -249,7 +245,6 @@ pub(crate) fn build_menu_previews(
                     &mut commands,
                     &mut meshes,
                     &mut materials,
-                    tiles,
                     &theme,
                     &chart.0,
                     layer,

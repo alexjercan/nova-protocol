@@ -251,6 +251,16 @@ name = "jobs_sandbox"
 path = "examples/playable/jobs_sandbox.rs"
 required-features = ["debug"]
 
+# The Map tab by hand: Local and Sectors views and the short detail panel,
+# docked at SHOP with HOME, a station you own, 4 km off. Nothing ends it;
+# under NOVA_AUTOPILOT a smoke walk picks HOME in Local, a cell and SHOP in
+# Sectors, then undocks and checks that only the docked or an owned station
+# offers Station, and shoots each view in both themes.
+[[example]]
+name = "map_sectors_sandbox"
+path = "examples/playable/map_sectors_sandbox.rs"
+required-features = ["debug"]
+
 # The Inventory tab by hand: Items and Craft at SHOP, a trader you do not
 # own, then Give and Take docked at HOME, a station you own. Nothing ends it;
 # under NOVA_AUTOPILOT a smoke walk checks the verbs by ownership, a filter

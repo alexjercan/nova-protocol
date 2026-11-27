@@ -45,8 +45,8 @@ use crate::{
     inventory::{category_color, inventory_body},
     jobs::jobs_body,
     map::{
-        map_chart_button, on_map_chart_button, on_map_reframe_button, spawn_map_panel,
-        MapLegendMarker, MapRuntime, MapViewportMarker,
+        on_map_viewport_click, spawn_map_overlays, spawn_map_panel, MapRuntime,
+        MapViewportMarker,
     },
     production::production_body,
     ship::{
@@ -1291,47 +1291,19 @@ type PaneKeyHint = (
     HintWhenType,
 );
 
-/// The keys the Map pane answers to. Every name must be registered.
+/// The keys the Map view's hint overlay names. Every name must be
+/// registered. The view keys and the layer keys stay bound but unlisted: the
+/// overlay's buttons carry the layer and Reframe keys.
 const MAP_KEY_HINTS: &[PaneKeyHint] = &[
-    (
-        "Turn",
-        &["viewer_orbit_left", "viewer_orbit_right"],
-        None,
-        HintWhenType::Always,
-    ),
-    (
-        "Tilt",
-        &["viewer_orbit_up", "viewer_orbit_down"],
-        None,
-        HintWhenType::Always,
-    ),
-    (
-        "Pan",
-        &[
-            "viewer_pan_forward",
-            "viewer_pan_left",
-            "viewer_pan_back",
-            "viewer_pan_right",
-        ],
-        None,
-        HintWhenType::Always,
-    ),
-    (
-        "Layer",
-        &["map_layer_down", "map_layer_up"],
-        None,
-        HintWhenType::MapChart,
-    ),
-    ("Reframe", &["viewer_reframe"], None, HintWhenType::Always),
-    (
-        "Select",
-        &["viewer_prev", "viewer_next"],
-        None,
-        HintWhenType::MapContacts,
-    ),
-    // The chart flies a station or a cell mark; the button gates the mark.
-    ("GOTO", &["map_goto"], None, HintWhenType::Always),
-    ("Chart", &["map_chart"], None, HintWhenType::Always),
+    ("Go to", &["map_goto"], None, HintWhenType::Always),
+    ("Sectors", &["map_chart"], None, HintWhenType::MapContacts),
+    ("Local", &["map_chart"], None, HintWhenType::MapChart),
+];
+
+/// The pointer gestures the Map view reads raw, outside [`InputBindings`].
+const MAP_POINTER_HINTS: [(&str, HintWhenType); 2] = [
+    ("Wheel zoom", HintWhenType::Always),
+    ("Right-drag orbit", HintWhenType::Always),
 ];
 
 /// The keys the Ship pane answers to. Every name must be registered. The
@@ -1690,38 +1662,74 @@ pub(crate) fn show_pane_input_hints(
     }
 }
 
-/// The map: the scene and contact panel beside it, then legend, hints,
-/// Reframe and Chart.
+/// The Map's hint row over its view: one hint per entry of `keys`, then
+/// the pointer gestures. A hint that waits for its state starts hidden
+/// ([`show_pane_input_hints`]).
+fn spawn_map_hints(hints: &mut ChildSpawnerCommands, keys: &'static [PaneKeyHint]) {
+    let display = |when| {
+        if when == HintWhenType::Always {
+            Display::Flex
+        } else {
+            Display::None
+        }
+    };
+    hints
+        .spawn((
+            Node {
+                column_gap: px(metrics::GAP_L),
+                ..default()
+            },
+            Pickable::IGNORE,
+        ))
+        .with_children(|row| {
+            for &(verb, actions, raw_key, when) in keys {
+                row.spawn((
+                    PaneInputHint {
+                        verb,
+                        actions,
+                        raw_key,
+                        when,
+                    },
+                    text("", TextRole::Label),
+                    Node {
+                        display: display(when),
+                        ..default()
+                    },
+                    Pickable::IGNORE,
+                ));
+            }
+            for (pointer, when) in MAP_POINTER_HINTS {
+                row.spawn((
+                    PanePointerHint(when),
+                    text(pointer, TextRole::Label),
+                    Node {
+                        display: display(when),
+                        ..default()
+                    },
+                    Pickable::IGNORE,
+                ));
+            }
+        });
+}
+
+/// The map: the view with its overlays (the view switch, the layer
+/// stepper, Reframe, the legend and the hints), and the detail panel beside
+/// it. No footer: the overlays carry what the footer did.
 fn map_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
     body.spawn(view_split()).with_children(|split| {
-        split.spawn((MapViewportMarker, viewport_node(), ImageNode::default()));
+        split
+            .spawn((
+                MapViewportMarker,
+                Name::new("MapViewport"),
+                viewport_node(),
+                ImageNode::default(),
+            ))
+            .with_children(|view| {
+                spawn_map_overlays(view, |hints| spawn_map_hints(hints, MAP_KEY_HINTS));
+            })
+            .observe(on_map_viewport_click);
         spawn_map_panel(split, icons);
     });
-    pane_footer(
-        body,
-        |legend| {
-            legend.spawn((
-                MapLegendMarker,
-                Node {
-                    flex_wrap: FlexWrap::Wrap,
-                    row_gap: px(metrics::GAP_S),
-                    ..legend_row()
-                },
-            ));
-        },
-        |controls| {
-            controls
-                .spawn((
-                    button(ButtonSpec::control("Reframe")),
-                    Name::new("MapReframe"),
-                ))
-                .observe(on_map_reframe_button);
-            controls
-                .spawn(map_chart_button())
-                .observe(on_map_chart_button);
-        },
-        MAP_KEY_HINTS,
-    );
 }
 
 /// The ship: the scene and section panel beside it, then legend, hints, the

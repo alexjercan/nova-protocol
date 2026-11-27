@@ -24,12 +24,11 @@
 //! the chart with the real `map_chart` key (C) and steps up to STN-1's layer
 //! with the real `map_layer_up` key (X). Then the loop records, one beat
 //! after another: the chart on STN-1's layer; the real `map_layer_down` key
-//! (Z) once per layer, the OBJECTIVES heading stepping down to the player's
-//! layer; that layer with STN-2 counting its posted jobs and every found
-//! wreck's mark; a click on STN-2's mark, the SECTOR block of its cell; and a
-//! second click on the same mark, the OBJECTIVES block and the discovery log
-//! back. Each beat waits on the drawn heading, block or label, and the log
-//! must list STN-2 and every found wreck before the loop closes.
+//! (Z) once per layer, the layer stepper's `Layer n` stepping down to the
+//! player's layer; that layer with STN-2 counting its posted jobs and every
+//! found wreck's mark; a click on STN-2's mark, the detail panel headed
+//! STN-2; and a second click on the same mark, the Objectives section back.
+//! Each beat waits on the drawn layer, head, section or label.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
 //! - `NOVA_AUTOPILOT=1` alone: the smoke path - the whole walk with its
@@ -115,17 +114,17 @@ const HOLD_FRAMES: u32 = 30;
 /// layer's heading reads apart.
 const LAYER_FRAMES: u32 = 36;
 
-/// Frames the SECTOR block and the returned overview hold: each has a panel
-/// to read.
+/// Frames the station's detail and the returned overview hold: each has a
+/// panel to read.
 const READ_FRAMES: u32 = 45;
 
 /// Real seconds the loop gets to encode once its last frame is in.
 const LOOP_CLOSE_SECS: f32 = 60.0;
 
 const MAP_TAB: &str = "InterfaceTabMap";
-const CHART_OBJECTIVES: &str = "MapChartObjectives";
-const CHART_LOG: &str = "MapChartLog";
-const CHART_SECTOR: &str = "MapChartSector";
+const MAP_OBJECTIVES: &str = "MapObjectives";
+const MAP_LAYER: &str = "MapLayer";
+const MAP_PANEL_BODY: &str = "MapPanelBody";
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -140,9 +139,9 @@ fn main() -> bevy::app::AppExit {
         role: ROLE.to_string(),
     });
     app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
-    // The OBJECTIVES heading's layer digit is 8 px of dim ink at 720p. At the
-    // fleet's CRF 34 VP9 keeps the previous digit through Y5, Y4, Y2 and Y1;
-    // CRF 10 encodes every layer's digit.
+    // The layer stepper's digit is small at 720p. At the fleet's CRF 34 VP9
+    // kept the previous digit through Y5, Y4, Y2 and Y1; CRF 10 encodes
+    // every layer's digit.
     app.add_plugins(LoopCapturePlugin::new(LoopProfile {
         crf: 10,
         ..LoopProfile::default()
@@ -185,9 +184,9 @@ fn mark_name(code: &str) -> String {
     format!("MapChartMark{code}")
 }
 
-/// The OBJECTIVES heading on Y layer `layer`.
+/// The layer stepper's text on Y layer `layer`.
 fn heading(layer: i32) -> String {
-    format!("OBJECTIVES  LAYER {layer}")
+    format!("Layer {layer}")
 }
 
 fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
@@ -403,12 +402,12 @@ fn read_the_finds(world: &mut World) {
     world.insert_resource(finds);
 }
 
-/// The chart view draws the overview on the player's layer, the second
-/// station's mark with its count and every wreck mark in its cell.
+/// The Sectors view draws the player's layer, the second station's mark
+/// with its count and every wreck mark in its cell.
 fn the_chart_shows() -> Arc<Predicate> {
     when(|world| {
         let finds = finds(world);
-        draws(world, CHART_OBJECTIVES, &heading(finds.cell.y))
+        draws(world, MAP_LAYER, &heading(finds.cell.y))
             && draws(world, &mark_name(SECOND_CODE), &station_label(world))
             && finds
                 .wreck_codes
@@ -417,48 +416,37 @@ fn the_chart_shows() -> Arc<Predicate> {
     })
 }
 
-/// The overview's heading reads Y layer `layer`.
+/// The layer stepper reads Y layer `layer`.
 fn the_heading_reads(layer: i32) -> Arc<Predicate> {
-    when(move |world| draws(world, CHART_OBJECTIVES, &heading(layer)))
+    when(move |world| draws(world, MAP_LAYER, &heading(layer)))
 }
 
-/// The overview's heading reads [`START_LAYER`] and STN-1's mark stands in
-/// the frame.
+/// The layer stepper reads [`START_LAYER`] and STN-1's mark stands in the
+/// frame.
 fn the_start_shows() -> Arc<Predicate> {
     when(|world| {
-        draws(world, CHART_OBJECTIVES, &heading(START_LAYER))
+        draws(world, MAP_LAYER, &heading(START_LAYER))
             && texts_under(world, &mark_name(START_CODE))
                 .iter()
                 .any(|text| text == START_CODE || text.starts_with(&format!("{START_CODE} (")))
     })
 }
 
-/// The SECTOR block shows the second station's cell and the overview hides.
-fn the_sector_shows() -> Arc<Predicate> {
+/// The detail panel heads with the second station and the overview hides.
+fn the_station_shows() -> Arc<Predicate> {
     when(|world| {
-        let finds = finds(world);
-        draws(world, CHART_SECTOR, &format!("SECTOR {}", finds.cell))
-            && texts_under(world, CHART_OBJECTIVES).is_empty()
-            && texts_under(world, CHART_LOG).is_empty()
+        draws(world, MAP_PANEL_BODY, SECOND_CODE) && texts_under(world, MAP_OBJECTIVES).is_empty()
     })
 }
 
-/// The SECTOR block hides and the overview and the discovery log are back,
-/// the log listing the second station and every wreck in its cell.
+/// The station's detail hides and the overview is back on the player's
+/// layer.
 fn the_overview_returns() -> Arc<Predicate> {
     when(|world| {
         let finds = finds(world);
-        let log = texts_under(world, CHART_LOG);
-        texts_under(world, CHART_SECTOR).is_empty()
-            && draws(world, CHART_OBJECTIVES, &heading(finds.cell.y))
-            && log.iter().any(|text| text == "DISCOVERY LOG")
-            && log
-                .iter()
-                .any(|text| text.starts_with(&format!("{SECOND_CODE} ")))
-            && finds
-                .wreck_codes
-                .iter()
-                .all(|code| log.iter().any(|text| text == code))
+        !draws(world, MAP_PANEL_BODY, SECOND_CODE)
+            && draws(world, MAP_OBJECTIVES, "Objectives")
+            && draws(world, MAP_LAYER, &heading(finds.cell.y))
     })
 }
 
@@ -482,7 +470,7 @@ fn tap(
                 "pause {:?}, pane {:?}, overview {:?}",
                 world.get_resource::<State<PauseStates>>().map(State::get),
                 world.get_resource::<InterfacePaneType>(),
-                texts_under(world, CHART_OBJECTIVES)
+                texts_under(world, MAP_PANEL_BODY)
             )
         })
         .deadline(BEAT_SECS)
@@ -599,17 +587,17 @@ fn script() -> AutopilotPlugin<GameStates> {
     let script = script.click_named(
         &format!("chart view: select {SECOND_CODE}"),
         &mark_name(SECOND_CODE),
-        the_sector_shows(),
+        the_station_shows(),
         BEAT_SECS,
     );
-    let script = hold(script, "the SECTOR block", READ_FRAMES);
+    let script = hold(script, "the station's detail", READ_FRAMES);
     let script = script.click_named(
         &format!("chart view: clear {SECOND_CODE}"),
         &mark_name(SECOND_CODE),
         the_overview_returns(),
         BEAT_SECS,
     );
-    hold(script, "the overview and the discovery log", READ_FRAMES)
+    hold(script, "the overview", READ_FRAMES)
         .step("chart view: close the loop")
         .on_enter(|world: &mut World| loop_end(world, LOOP_NAME))
         .until(loop_written(LOOP_NAME))

@@ -48,16 +48,16 @@ pub enum MapContactKind {
 }
 
 impl MapContactKind {
-    /// The upper-case kind word the contact panel prints.
+    /// The kind word the detail panel's head tag prints.
     pub fn label(self) -> &'static str {
         match self {
-            MapContactKind::OwnShip => "OWN SHIP",
-            MapContactKind::Ally => "ALLY",
-            MapContactKind::Hostile => "HOSTILE",
-            MapContactKind::Objective => "OBJECTIVE",
-            MapContactKind::Terrain => "TERRAIN",
-            MapContactKind::Neutral => "NEUTRAL",
-            MapContactKind::Planet => "PLANET",
+            MapContactKind::OwnShip => "Own ship",
+            MapContactKind::Ally => "Ally",
+            MapContactKind::Hostile => "Hostile",
+            MapContactKind::Objective => "Objective",
+            MapContactKind::Terrain => "Terrain",
+            MapContactKind::Neutral => "Neutral",
+            MapContactKind::Planet => "Planet",
         }
     }
 

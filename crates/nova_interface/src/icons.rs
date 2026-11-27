@@ -41,23 +41,22 @@ pub(crate) enum BodyIconType {
     Objective,
 }
 
-/// What the Map's chart view, its panel, its log and its legend draw a find
+/// What the Map's Sectors view, its detail panel and its legend draw a find
 /// as: a cell's contents by cluster type, a cell itself, the found marks and
-/// the own ship; and what the OBJECTIVES block and the Jobs pane's
-/// milestone row draw a milestone as.
+/// the own ship; and what the Objectives list draws a milestone as.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum ChartIconType {
     Asteroids,
     Rocks,
     Planet,
     Derelicts,
-    /// A visited cell with no cluster body, in the log.
+    /// A visited cell with no cluster body.
     Sector,
     Station,
     Wreck,
     Job,
     You,
-    /// A role milestone, in the OBJECTIVES block and the Jobs pane.
+    /// A role milestone, in the Objectives list.
     Milestone,
 }
 
@@ -441,19 +440,6 @@ impl ChartIconType {
         Self::Milestone,
     ];
 
-    /// What the chart's legend lists, in its order: the contents, the marks
-    /// and the own ship. A bare cell and a milestone need no legend entry.
-    pub(crate) const LEGEND: [Self; 8] = [
-        Self::Asteroids,
-        Self::Rocks,
-        Self::Planet,
-        Self::Derelicts,
-        Self::Station,
-        Self::Wreck,
-        Self::Job,
-        Self::You,
-    ];
-
     /// The icon of a cluster type: what the player finds there.
     pub(crate) const fn of(cluster: ClusterType) -> Self {
         match cluster {
@@ -480,9 +466,9 @@ impl ChartIconType {
         }
     }
 
-    /// The tint of the icon, and of the tile layer or the mark it stands
-    /// for: a living station's colour for the station icon, the Map's own
-    /// ship colour for you.
+    /// The tint of the icon, and of the cell fill or the mark it stands
+    /// for: a living station's ink for the station icon, the nav colour for
+    /// you. The shared chart builder paints the same tones.
     pub(crate) const fn color(self) -> UiColorType {
         match self {
             Self::Asteroids => UiColorType::Accent,
@@ -490,10 +476,10 @@ impl ChartIconType {
             Self::Planet => UiColorType::Info,
             Self::Derelicts => UiColorType::TextBody,
             Self::Sector => UiColorType::TextMuted,
-            Self::Station => UiColorType::Nominal,
-            Self::Wreck => UiColorType::AccentLight,
+            Self::Station => UiColorType::Text,
+            Self::Wreck => UiColorType::TextSecondary,
             Self::Job => UiColorType::Accent,
-            Self::You => UiColorType::Text,
+            Self::You => UiColorType::Nav,
             Self::Milestone => UiColorType::Nominal,
         }
     }

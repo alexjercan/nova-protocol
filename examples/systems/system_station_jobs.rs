@@ -1122,12 +1122,13 @@ mod walk {
             shown.contains(&title),
             "station jobs: the panel names the job: {shown:?}"
         );
-        // The Reward kv row: its label word and its value.
+        // The Reward key value: its label word and its figure; the ` cr`
+        // unit is a span under the figure.
         assert!(
             shown.contains(&"Reward".to_string()),
             "station jobs: the panel shows a Reward row: {shown:?}"
         );
-        let want = format!("{} cr", job.reward.total_cr());
+        let want = job.reward.total_cr().to_string();
         let reward = shown
             .iter()
             .find(|text| text.replace(',', "") == want)

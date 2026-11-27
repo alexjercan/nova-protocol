@@ -63,7 +63,7 @@ const JUMP_DISTANCE: Meters = Meters(128_000.0);
 const JUMP_AXIS: Vec3 = Vec3::X;
 
 /// The intro line.
-const INTRO: &str = "Tab, Map, C: click STN-1, then GOTO. Close Tab and follow the chip.";
+const INTRO: &str = "Tab, Map, C: click STN-1, then Go to. Close Tab and follow the chip.";
 
 fn main() -> bevy::app::AppExit {
     open_world_stage::isolate_the_profile(env!("CARGO_CRATE_NAME"));
@@ -275,7 +275,7 @@ fn draw_the_waypoint(world: &mut World) {
     let mut panel = world.resource_mut::<DiagnosticsPanel>();
     panel.line(waypoint.unwrap_or_else(|| "No waypoint".to_string()));
     panel.line(format!("Autopilot {order}"));
-    panel.hint("TAB", "Map, C, click STN-1, GOTO");
+    panel.hint("TAB", "Map, C, click STN-1, Go to");
 }
 
 mod smoke {

@@ -1,73 +1,71 @@
-//! The TAB interface's Map pane: a schematic 3D view of local space.
+//! The TAB interface's Map pane: a 3D view of local space or of the
+//! player's chart, beside a short detail panel.
 //!
-//! It reads the `MapContacts` model (player, allies, enemies, stations,
-//! asteroids, objective markers with live range/bearing). The pane renders a
-//! small schematic 3D scene - concentric distance rings and a central hub -
-//! through a dedicated [`Camera3d`] on its own `RenderLayers` into an
-//! offscreen image shown in the pane; the interactive CONTACTS ride on top as
-//! projected clickable UI blips.
+//! The Local view reads the `MapContacts` model (player, allies, enemies,
+//! stations, asteroids, objective markers with live range and bearing). It
+//! renders a small schematic 3D scene, concentric distance rings and a
+//! central hub, through a dedicated [`Camera3d`] on its own `RenderLayers`
+//! into an offscreen image shown in the pane; the contacts ride on top as
+//! projected clickable blips.
 //!
 //! The camera is a `MapOrbit` you drive with the `viewer_orbit_*` and
-//! `viewer_pan_*` actions plus the wheel (zoom); a wheel over the contact
-//! panel scrolls the panel instead. Selecting a contact fills the
-//! contact panel beside the view with its code, name, kind, range and bearing;
-//! a contact that wears an objective marker reads its label in the Note, then
-//! each held job that sends the player to that body. A scenario marker reads
-//! its label alone: no content field links it to an objective entry.
-//! `map_goto` or the panel's GOTO button sets a flight
-//! [`Autopilot`](nova_ship::prelude::Autopilot) GOTO and the travel lock on the
-//! player ship, which persist after the interface closes. While that GOTO is
-//! live, the view tags its target `GOTO`, draws the ship's
-//! [`FlightPrediction`](nova_ship::prelude::FlightPrediction) path from the
-//! player blip while one exists, and the panel names the destination.
-//! `map_goto` on that target cancels the GOTO, on another contact retargets
-//! it, and the panel's CANCEL button ends it in either view.
+//! `viewer_pan_*` actions plus the wheel (zoom); a wheel over the detail
+//! panel scrolls the panel instead. Overlays sit on the view: top left the
+//! Local / Sectors switch, the layer stepper (Sectors only) and Reframe;
+//! bottom left the legend; bottom right the key and pointer hints.
 //!
-//! In the chart view `map_goto` or GOTO on a selected station or cell sets a
-//! chart GOTO: the player ship wears a
+//! The detail panel reads the pick in either view ([`update_map_detail`]):
+//! a head, a few key values, Open in rows that switch to the page that owns
+//! the thing with it picked, and for a living station a Fines section whose
+//! Pay fine settles an Enemy while docked there. With nothing picked it
+//! reads Objectives and Standing. A Pay fine result, settled or refused,
+//! shows on the pane's notice line for four seconds, green or red, and
+//! plays one cue ([`ActionCue`](crate::pane::ActionCue)): the press itself
+//! is silent.
+//!
+//! `map_goto` or Go to sets a flight
+//! [`Autopilot`](nova_ship::prelude::Autopilot) GOTO and the travel lock on
+//! the player ship, which persist after the interface closes. While that
+//! GOTO is live, the view tags its target `GOTO`, draws the ship's
+//! [`FlightPrediction`](nova_ship::prelude::FlightPrediction) path from the
+//! player blip while one exists, and the panel foot names the destination.
+//! `map_goto` on that target cancels the GOTO, on another contact retargets
+//! it, and Stop ends it in either view.
+//!
+//! In the Sectors view `map_goto` or Go to on a selected station or cell
+//! sets a chart GOTO: the player ship wears a
 //! [`Waypoint`](nova_gameplay::prelude::Waypoint) and flies `GotoPos` at its
 //! mark, the frozen pose of a station out of the window or the cell centre,
 //! or a `Goto` of a live station at once. A wreck or a job has no GOTO. A
-//! mark that does not resolve plays the deny cue and sets nothing. The
-//! chart tags the waypoint's label `GOTO` and draws no route; the local view
-//! draws the `GotoPos` prediction like a `Goto`'s, and the panel names the
+//! mark that does not resolve plays the deny cue and sets nothing. The view
+//! tags the waypoint's label `GOTO` and draws no route; the Local view draws
+//! the `GotoPos` prediction like a `Goto`'s, and the panel names the
 //! waypoint by its chart code in both views.
 //!
-//! `map_chart` or the Chart button swaps the local scene for the chart view
+//! `map_chart` or the switch swaps the Local scene for the Sectors view
 //! while a streamed world runs: the player's [`Chart`] of visited cells,
 //! found stations and found wrecks at cell scale, and the player's held
-//! [`Jobs`] marked in their target's cell, with the discovery log of those
-//! finds as icon rows with relative play times in the panel. Selecting a
-//! find shows its cell's SECTOR block: its contents, when the player entered
-//! it, the finds there, the stock last seen at a docked station and the jobs
-//! held or posted there; a station's head shows when it was found; a job's
-//! its title, reward and where it hands in. A STANCES block stands below:
-//! with nothing selected, every civilization met and where it stands; a
-//! living, unowned Station mark selected, that civilization's entry and a
-//! Pay fine row per civilization it stands Enemy with, paid only while
-//! docked at that station. A Pay fine result, settled or refused, shows on
-//! the pane's notice line over the side panel for four seconds, green or
-//! red, and plays one cue ([`ActionCue`](crate::pane::ActionCue)): the
-//! press itself is silent.
+//! [`Jobs`] marked in their target's cell.
 //!
 //! # Module layout
 //!
 //! | Module | Concern |
 //! | --- | --- |
 //! | `contacts` | The shared contact model. |
-//! | `app` | The pane's components and runtime state. |
-//! | `chart` | The chart view of the player's visited cells and finds. |
-//! | `stance` | The STANCES block: civilization standing and the Pay fine button. |
+//! | `app` | The pane's components, panel and overlay layout, and runtime state. |
+//! | `chart` | The Sectors view of the player's chart, its picking and its legend. |
+//! | `detail` | The detail panel body for a pick, or Objectives and Standing. |
+//! | `stance` | The Standing and Fines facts and the Pay fine button. |
 //! | `settle` | The Settle action the Pay fine button raises, at the docked station. |
-//! | `scene` | The schematic 3D scene, its camera and the projected blips. |
+//! | `scene` | The Local 3D scene, its camera, the projected blips and the panel foot. |
 
 mod app;
 mod chart;
 mod contacts;
+mod detail;
 mod scene;
 mod settle;
 mod stance;
-mod tiles;
 
 #[cfg(test)]
 mod tests;
@@ -78,9 +76,11 @@ use nova_gameplay::prelude::{Chart, Encounters, JobPostings, Jobs, WorldClock};
 use nova_hud::prelude::PreviewPlugin;
 use nova_sound::prelude::{SoundBank, UiSfx};
 
-pub use self::contacts::{MapContactCode, MapContactKind, MapContacts};
-pub use self::settle::StanceSettleCommand;
-pub(crate) use self::{app::*, chart::*, contacts::*, scene::*, settle::*, stance::*};
+pub(crate) use self::{app::*, chart::*, contacts::*, detail::*, scene::*, settle::*, stance::*};
+pub use self::{
+    contacts::{MapContactCode, MapContactKind, MapContacts},
+    settle::StanceSettleCommand,
+};
 
 /// Glob-import surface: `use nova_interface::map::prelude::*`.
 pub mod prelude {
@@ -88,8 +88,12 @@ pub mod prelude {
     // `pub(crate)` (the module glob above), which rustc rejects as an
     // ambiguous import visibility through `super::`.
     pub use super::{
-        chart::stack_chart_labels,
+        chart::{map_sectors_cell_point, stack_chart_labels},
         contacts::{MapContactCode, MapContactKind, MapContacts},
+        detail::{
+            MAP_OBJECTIVES, MAP_OBJECTIVE_MET, MAP_OBJECTIVE_MILESTONE, MAP_OPEN_JOBS,
+            MAP_OPEN_SHIPS, MAP_OPEN_STATIONS, MAP_STANDING,
+        },
         map_radius_default, map_radius_max, map_ring_radii, map_spread,
         settle::StanceSettleCommand,
         MAP_RADIUS_MIN,
@@ -202,8 +206,9 @@ impl Plugin for MapPanePlugin {
         app.init_resource::<JobPostings>();
         app.init_resource::<WorldClock>();
         app.add_message::<StanceSettleCommand>();
-        // The chart's tile textures and mark meshes, shared with the menu's
-        // previews; the menu adds the same plugin, and one app keeps one.
+        // The chart's mark meshes and hull turntables, shared with the
+        // menu's previews; the menu adds the same plugin, and one app keeps
+        // one.
         if !app.is_plugin_added::<PreviewPlugin>() {
             app.add_plugins(PreviewPlugin);
         }
@@ -215,17 +220,17 @@ impl Plugin for MapPanePlugin {
             (
                 assign_map_contact_codes,
                 manage_map_scene,
+                restyle_map_scene,
                 reconcile_map_target,
-                gate_map_chart_button,
-                toggle_map_chart,
+                switch_map_view,
+                sync_map_view_controls,
+                refresh_map_key_chips,
                 scroll_map_panel,
                 map_input,
                 map_focus_follow,
                 manage_map_chart,
-                update_map_chart_sector,
-                update_map_chart_objectives,
-                update_map_chart_log,
-                (apply_station_settle_commands, update_map_stance_block).chain(),
+                apply_station_settle_commands,
+                update_map_detail,
                 play_map_cue,
                 drive_map_camera,
                 project_map_blips,

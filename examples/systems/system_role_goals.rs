@@ -30,7 +30,7 @@
 //! | 3 | `outcome: the goal step 1 hand-in pays 3,000 cr in flight` | undocked, with step 1's row `JobsGoalStep-0` picked, the Jobs pane's `GoalHandIn` raises the balance by 3,000 cr, fires `OnCreditsChanged` with cause `GoalReward` and `OnGoalStepHandedIn` with step 1, and stamps step 1 inside the play clock |
 //! | 4 | `outcome: buying a station readies goal step 2` | after the buy, step 2 reads `Stations owned 1 / 1`, current and ready, with one more `OnGoalStepDone` with step 2 |
 //! | 5 | `outcome: the goal step 2 hand-in meets the charter` | with step 2's row `JobsGoalStep-1` picked, the Jobs pane's `GoalHandIn` raises the balance by 10,000 cr with cause `GoalReward`; the goal is met at the second stamp, which does not move across two more frames |
-//! | 6 | `outcome: the map's chart view shows the charter met` | its OBJECTIVES block shows one row with the stamp as a clock face and no milestone row |
+//! | 6 | `outcome: the map's chart view shows the charter met` | its Objectives section shows one row with the stamp as a clock face and no milestone row |
 //! | 7 | `outcome: the leave save keeps both paid steps` | `open_world` reads the same two stamps from the leave save |
 //! | 8 | `outcome: a load restores both paid steps` | after Load and a frame, the same stamps and met progress return |
 //!
@@ -42,7 +42,7 @@
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 //! `NOVA_CAPTURE=1` also writes `role-goals-charter.png` of the chart view
-//! with the met goal's OBJECTIVES block.
+//! with the met goal's Objectives section.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -151,7 +151,7 @@ mod walk {
     const SETTLE_FRAMES: u32 = 10;
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
-    /// The frame the capture path writes of the chart view's OBJECTIVES block.
+    /// The frame the capture path writes of the Sectors view's Objectives section.
     const CHARTER_SHOT: &str = "role-goals-charter.png";
 
     /// What the chosen station was, the goal and credit events the walk
@@ -1008,7 +1008,7 @@ mod walk {
         info!("role goals: PASS goal step 2 meets the charter at {expected} s");
     }
 
-    /// Claim 6: the chart view's OBJECTIVES block holds the met goal's stamp
+    /// Claim 6: the Sectors view's Objectives section holds the met goal's stamp
     /// row in place of the current step.
     fn assert_map_charter(world: &mut World) {
         let expected = world
@@ -1018,9 +1018,9 @@ mod walk {
         let row = world
             .query::<(Entity, &Name)>()
             .iter(world)
-            .find(|(_, named)| named.as_str() == "MapChartObjectiveMet")
+            .find(|(_, named)| named.as_str() == "MapObjectiveMet")
             .map(|(entity, _)| entity)
-            .expect("role goals: the OBJECTIVES block holds the met row");
+            .expect("role goals: the Objectives section holds the met row");
         let mut q_children = world.query::<&Children>();
         let mut q_text = world.query::<&Text>();
         let mut open = vec![row];
@@ -1039,7 +1039,7 @@ mod walk {
             "role goals: the met row reads the stamp {met_row}: {texts:?}"
         );
         assert!(
-            !named_node(world, "MapChartObjectiveMilestone"),
+            !named_node(world, "MapObjectiveMilestone"),
             "role goals: a met role lists no milestone row"
         );
         nova_probe::probe_marker(
@@ -1351,7 +1351,7 @@ mod walk {
             script,
             "chart key",
             "map_chart",
-            ui_node_present("MapChartObjectiveMet"),
+            ui_node_present("MapObjectiveMet"),
         )
         .step("role goals: settle the objectives block")
         .until(frames(6))

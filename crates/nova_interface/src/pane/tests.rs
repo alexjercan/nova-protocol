@@ -213,9 +213,9 @@ fn key_hints(world: &mut World) -> Vec<String> {
 }
 
 #[test]
-fn map_and_ship_share_a_fixed_footer_under_the_view_and_inventory_has_none() {
+fn the_ship_has_a_fixed_footer_under_the_view_and_inventory_has_none() {
     let mut rig = card_rig();
-    for pane in [InterfacePaneType::Map, InterfacePaneType::Ship] {
+    for pane in [InterfacePaneType::Ship] {
         *rig.app.world_mut().resource_mut::<InterfacePaneType>() = pane;
         settle(&mut rig.app);
         let world = rig.app.world_mut();
@@ -547,10 +547,10 @@ fn the_catalogue_button_carries_the_toggle_key_and_the_close_chip_names_the_clos
 }
 
 #[test]
-fn a_rebound_key_moves_its_footer_hint() {
+fn a_rebound_key_moves_its_map_hint() {
     let mut rig = card_rig();
     let hints = key_hints(rig.app.world_mut());
-    assert!(hints.iter().any(|hint| hint == "G GOTO"), "{hints:?}");
+    assert!(hints.iter().any(|hint| hint == "G Go to"), "{hints:?}");
     rig.app.world_mut().resource_mut::<InputBindings>().rebind(
         "map_goto",
         BindingSpec {
@@ -561,7 +561,7 @@ fn a_rebound_key_moves_its_footer_hint() {
     settle(&mut rig.app);
     let hints = key_hints(rig.app.world_mut());
     assert!(
-        hints.iter().any(|hint| hint == "J GOTO") && !hints.iter().any(|hint| hint == "G GOTO"),
+        hints.iter().any(|hint| hint == "J Go to") && !hints.iter().any(|hint| hint == "G Go to"),
         "{hints:?}"
     );
 }
@@ -1518,7 +1518,7 @@ fn a_gain_shows_beside_the_balance_moves_nothing_and_ends_with_the_title_row() {
 #[test]
 fn the_footer_buttons_end_on_the_footer_s_right_edge() {
     let mut rig = card_rig();
-    for pane in [InterfacePaneType::Map, InterfacePaneType::Ship] {
+    for pane in [InterfacePaneType::Ship] {
         *rig.app.world_mut().resource_mut::<InterfacePaneType>() = pane;
         settle(&mut rig.app);
         settle(&mut rig.app);

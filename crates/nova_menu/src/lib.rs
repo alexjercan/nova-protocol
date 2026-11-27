@@ -337,7 +337,7 @@ impl Plugin for NovaMenuPlugin {
             )
                 .run_if(in_state(GameStates::MainMenu)),
         );
-        // The menu's 3D previews: the shared chart tiles and hull turntables,
+        // The menu's 3D previews: the shared hull turntables,
         // then the menu's own scenes, built the frame a preview node appears
         // or changes and sized to the node once it is laid out, and the chart
         // labels placed once the cameras stand where they render from. The

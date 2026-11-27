@@ -226,7 +226,7 @@ fn the_screen_reads(
 /// The kind line the contact panel draws for a picked hostile.
 #[cfg(feature = "debug")]
 fn is_the_hostile_kind(line: &str) -> bool {
-    line == "HOSTILE"
+    line == "Hostile"
 }
 
 /// The Bearing row's value the contact panel draws for a picked contact that

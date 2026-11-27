@@ -17,9 +17,10 @@ use bevy::{
 };
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
+use nova_input::prelude::{InputBindings, InputDeviceType};
 use nova_ship::prelude::*;
 use nova_ui::{
-    prelude::{metrics, text, TextRole, VerbGate},
+    prelude::{metrics, text, text_toned, KeyChipLabel, TextRole, VerbGate},
     theme::{ActiveUiTheme, UiColorType, BORDER_W},
     widget::{ButtonCueType, ThemedBorder, ThemedFill, ThemedImageTint, ThemedRadius, ThemedText},
 };
@@ -77,7 +78,7 @@ pub(crate) fn manage_map_scene(
         // The chart root went with the scene; its labels sit on the viewport.
         drop_map_chart(&mut commands, &mut runtime);
         runtime.chart = false;
-        runtime.chart_requested = false;
+        runtime.view_requested = None;
         runtime.chart_selected = None;
         runtime.chart_show = None;
         return;
@@ -111,11 +112,12 @@ pub(crate) fn manage_map_scene(
         .map(|r| meshes.add(Torus::new(r - half_width, r + half_width)))
         .collect();
     // Under the blips: the rings are a scale reference, not a contact.
-    let ring_mat = materials.add(unlit(theme.color_alpha(UiColorType::TextSecondary, 0.45)));
+    let (clear, ring_tint, hub_tint) = map_scene_colors(&theme);
+    let ring_mat = materials.add(unlit(ring_tint));
     // A UNIT sphere: `map_focus_follow` scales it to whatever is focused, and
     // a sphere is the one shape uniform scaling cannot distort.
     let hub_mesh = meshes.add(Sphere::new(1.0));
-    let hub_mat = materials.add(unlit(theme.color(UiColorType::Text)));
+    let hub_mat = materials.add(unlit(hub_tint));
 
     let scene_root = commands
         .spawn((
@@ -133,7 +135,7 @@ pub(crate) fn manage_map_scene(
             Camera3d::default(),
             Camera {
                 order: MAP_CAMERA_ORDER,
-                clear_color: ClearColorConfig::Custom(theme.color(UiColorType::Surface)),
+                clear_color: ClearColorConfig::Custom(clear),
                 is_active: true,
                 ..default()
             },
@@ -174,6 +176,7 @@ pub(crate) fn manage_map_scene(
         .id();
     for mesh in ring_mesh {
         commands.spawn((
+            MapFocusRing,
             Mesh3d(mesh),
             MeshMaterial3d(ring_mat.clone()),
             Transform::default(),
@@ -191,6 +194,46 @@ pub(crate) fn manage_map_scene(
     ));
 
     runtime.scene_root = Some(scene_root);
+}
+
+/// The scene's clear colour, ring tint and hub tint in `theme`.
+fn map_scene_colors(theme: &ActiveUiTheme) -> (Color, Color, Color) {
+    (
+        theme.color(UiColorType::Surface),
+        theme.color_alpha(UiColorType::TextSecondary, 0.45),
+        theme.color(UiColorType::Text),
+    )
+}
+
+/// Repaint the open scene's clear colour, rings and hub when the theme
+/// changes. [`manage_map_scene`] reads the theme only when it builds the
+/// scene, so a switch with the Map open kept the old theme's ground.
+pub(crate) fn restyle_map_scene(
+    theme: Res<ActiveUiTheme>,
+    materials: Option<ResMut<Assets<StandardMaterial>>>,
+    mut q_camera: Query<&mut Camera, With<MapCameraMarker>>,
+    q_rings: Query<&MeshMaterial3d<StandardMaterial>, With<MapFocusRing>>,
+    q_hub: Query<&MeshMaterial3d<StandardMaterial>, With<MapFocusHub>>,
+) {
+    if !theme.is_changed() {
+        return;
+    }
+    let (clear, ring, hub) = map_scene_colors(&theme);
+    for mut camera in &mut q_camera {
+        camera.clear_color = ClearColorConfig::Custom(clear);
+    }
+    let Some(mut materials) = materials else {
+        return;
+    };
+    let tints = q_rings
+        .iter()
+        .map(|handle| (handle, ring))
+        .chain(q_hub.iter().map(|handle| (handle, hub)));
+    for (handle, tint) in tints {
+        if let Some(mut material) = materials.get_mut(&handle.0) {
+            material.base_color = tint;
+        }
+    }
 }
 
 /// Keep the offscreen image sized 1:1 to the viewport node and the camera pass
@@ -394,16 +437,11 @@ pub(crate) fn map_input(
             let speed = orbit.radius * 0.8 * dt;
             orbit.center += (forward * pan.y + right * pan.x) * speed;
         }
-        // Chart layers step once per key press, independent of held pan.
+        // Sectors layers step once per key press, independent of held pan.
         if runtime.chart {
             let step = i32::from(input.just_pressed("map_layer_up"))
                 - i32::from(input.just_pressed("map_layer_down"));
-            let next = runtime.chart_layer.saturating_add(step);
-            if next != runtime.chart_layer {
-                runtime.chart_layer = next;
-                runtime.chart_selected = None;
-                orbit.center.y += step as f32 * MAP_CHART_CELL;
-            }
+            step_chart_layer(&mut runtime, Some(orbit.reborrow()), step);
         }
         // Re-frame on the selected object (or the player if nothing is picked);
         // on the chart, drop the selection and return to the overview.
@@ -1203,26 +1241,21 @@ enum GotoLegType {
     Mark(Vec3),
 }
 
-/// Fill the contact panel from the selection: the player's live GOTO
-/// destination in the contact view, GOTO ready on a contact other than the
-/// own ship and hidden on the docked partner, Cancel ready while a GOTO
-/// flies, and both hidden in the chart along with the icon frame. The
-/// [`MapPanelHeaderMarker`] node hides with nothing selected, on local Map
-/// and in the chart overview alike. A job selected on the chart hides the
-/// Kind and Range lines.
-/// Rewrites text, colour, the icon, the frame and the gates in place and
-/// only on a difference, so a held selection writes nothing.
+/// Write the panel foot from the selection and the player's GOTO: the
+/// destination line names the live GOTO and its range in either view, Go to
+/// is ready on a contact other than the own ship in the Local view and on a
+/// station or a cell in the Sectors view, hidden on the docked partner and
+/// on a Sectors mark it cannot fly to, and Stop shows only while a GOTO
+/// flies. Rewrites the line and the gates only on a difference, so a held
+/// selection writes nothing.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the panel's text, icon, frame and button, and the autopilot it reads"
+    reason = "the foot's line and buttons, and the autopilot, waypoint and dock they read"
 )]
 pub(crate) fn update_map_panel(
     runtime: Res<MapRuntime>,
-    icons: Res<InterfaceIcons>,
     contacts: MapContacts,
     (chart, edge): (Res<Chart>, Option<Res<ChartSectorEdge>>),
-    (jobs, encounters): (Res<Jobs>, Res<Encounters>),
-    items: Option<Res<GameItems>>,
     (q_autopilot, q_waypoint, q_goto_target): (
         Query<&Autopilot>,
         Query<&Waypoint>,
@@ -1230,33 +1263,7 @@ pub(crate) fn update_map_panel(
     ),
     q_docked: Query<&DockedShip>,
     q_connections: Query<&DockingConnection>,
-    mut q_field: Query<
-        (&MapPanelField, &mut Text, &mut ThemedText, &mut Node),
-        Without<MapPanelHeaderMarker>,
-    >,
-    mut q_icon: Query<
-        (
-            &ChildOf,
-            &mut ImageNode,
-            &mut ThemedImageTint,
-            &mut Visibility,
-        ),
-        With<MapPanelIcon>,
-    >,
-    mut q_frame: Query<
-        &mut Node,
-        (
-            Without<MapPanelIcon>,
-            Without<MapPanelHeaderMarker>,
-            Without<MapPanelField>,
-            Without<MapPanelSlot>,
-        ),
-    >,
-    (mut q_slot, mut q_label): (
-        Query<(&MapPanelSlot, &mut Node), (Without<MapPanelHeaderMarker>, Without<MapPanelField>)>,
-        Query<(&MapPanelLabel, &mut Text), Without<MapPanelField>>,
-    ),
-    mut q_header: Query<&mut Node, With<MapPanelHeaderMarker>>,
+    mut q_destination: Query<(&mut Text, &mut ThemedText), With<MapDestinationLine>>,
     mut q_goto_button: Query<&mut VerbGate, (With<MapGotoButton>, Without<MapCancelButton>)>,
     mut q_cancel_button: Query<&mut VerbGate, (With<MapCancelButton>, Without<MapGotoButton>)>,
 ) {
@@ -1287,11 +1294,11 @@ pub(crate) fn update_map_panel(
     // (despawned: destroyed, streamed out), the rule `arrival_target` in
     // `nova_ship` disengages the autopilot on. Not being plotted is not gone:
     // a scenario beacon locked in flight is no contact but flies all the
-    // same. A gone GOTO still reads as set, so CANCEL under it has something
+    // same. A gone GOTO still reads as set, so Stop under it has something
     // to end: docked without the helm the autopilot is held, and nothing
     // notices a lost target until the undock. A waypoint reads its chart code
     // in either view, and the range to where the leg flies.
-    let lost = || ("GOTO LOST".to_string(), UiColorType::Accent);
+    let lost = || "GOTO LOST".to_string();
     let range =
         |from: Vec3, to: Vec3| nova_ui::units::distance(Meters::from_engine(from.distance(to)));
     let destination = match (goto_target, waypoint) {
@@ -1304,10 +1311,7 @@ pub(crate) fn update_map_panel(
                 GotoLegType::Mark(position) => Some(position),
             };
             match (waypoint.target.chart_code(&chart), to) {
-                (Some(code), Some(to)) => (
-                    format!("GOTO {code}  {}", range(from, to)),
-                    UiColorType::Accent,
-                ),
+                (Some(code), Some(to)) => format!("GOTO {code}  {}", range(from, to)),
                 _ => lost(),
             }
         }
@@ -1323,151 +1327,20 @@ pub(crate) fn update_map_panel(
                     .or_else(|| name.map(|name| name.as_str().to_string()));
                 let range = range(from, transform.translation());
                 match label {
-                    Some(label) => (format!("GOTO {label}  {range}"), UiColorType::Accent),
-                    None => (format!("GOTO {range}"), UiColorType::Accent),
+                    Some(label) => format!("GOTO {label}  {range}"),
+                    None => format!("GOTO {range}"),
                 }
             }
             Err(_) => lost(),
         },
-        _ => (String::new(), UiColorType::TextMuted),
+        _ => String::new(),
     };
-    let note = match &selected {
-        Some(contact) => match &contact.marker {
-            // The marker label, then each held job that sends the player to
-            // this body. A scenario marker names no job and no objective
-            // entry, so it reads its label alone.
-            Some(label) => {
-                let body = contacts.generated.get(contact.entity).ok();
-                let lines = jobs
-                    .held()
-                    .iter()
-                    .filter(|job| body.is_some_and(|id| jobs.marked_body(job) == Some(id)))
-                    .map(|job| {
-                        let code = jobs.mark_code(&job.id).expect("a held job has a mark code");
-                        let state = if jobs.is_done(&job.id) {
-                            "done".to_string()
-                        } else {
-                            job.task(items.as_deref().unwrap_or(&GameItems::default()))
-                        };
-                        format!("{code} {}: {state}", job_title(job, items.as_deref()))
-                    });
-                (
-                    std::iter::once(format!("Objective: {label}"))
-                        .chain(lines)
-                        .collect::<Vec<_>>()
-                        .join("\n"),
-                    UiColorType::TextMuted,
-                )
-            }
-            // The Kind line names what an unmarked contact is.
-            None => (String::new(), UiColorType::TextMuted),
-        },
-        // The header is hidden.
-        None => (String::new(), UiColorType::TextMuted),
-    };
-
-    // A held job's `JOB-n` code and SECTOR block already say what it is and
-    // where, so its Kind and Range lines take no row instead of a blank gap.
-    let job_selected =
-        runtime.chart && matches!(runtime.chart_selected, Some(MapChartMarkType::Job(_)));
-
-    let mut slots_read = Vec::with_capacity(2);
-    for (field, mut text, mut themed, mut node) in &mut q_field {
-        let (value, color) = match (&selected, field) {
-            (_, MapPanelField::Destination) => destination.clone(),
-            _ if runtime.chart => chart_panel_field(
-                &chart,
-                &jobs,
-                &encounters,
-                items.as_deref(),
-                runtime.chart_selected.as_ref(),
-                *field,
-            ),
-            (_, MapPanelField::Note) => note.clone(),
-            (Some(contact), MapPanelField::Code) => (contact.code.clone(), UiColorType::Text),
-            (Some(contact), MapPanelField::Name) => (contact.name.clone(), UiColorType::TextBody),
-            (Some(contact), MapPanelField::Kind) => {
-                (contact.kind.label().to_string(), contact.kind.color())
-            }
-            (Some(contact), MapPanelField::Range) => (contact.range_text(), UiColorType::Text),
-            (Some(contact), MapPanelField::Bearing) => (
-                contact.bearing_text().unwrap_or_default(),
-                UiColorType::Text,
-            ),
-            (
-                None,
-                MapPanelField::Code
-                | MapPanelField::Name
-                | MapPanelField::Kind
-                | MapPanelField::Range
-                | MapPanelField::Bearing,
-            ) => (String::new(), UiColorType::TextBody),
-        };
-        if matches!(field, MapPanelField::Range | MapPanelField::Bearing) {
-            slots_read.push((*field, !value.is_empty()));
+    for (mut text, mut themed) in &mut q_destination {
+        if text.0 != destination {
+            text.0.clone_from(&destination);
         }
-        // A line that reads nothing takes no row: a shown empty line still
-        // costs its parent one gap, which stood the GOTO pair 24 px under
-        // the panel's top border with nothing selected.
-        let display = if value.is_empty()
-            || (job_selected && matches!(field, MapPanelField::Kind | MapPanelField::Range))
-        {
-            Display::None
-        } else {
-            Display::Flex
-        };
-        if node.display != display {
-            node.display = display;
-        }
-        if text.0 != value {
-            text.0 = value;
-        }
-        if themed.color != color {
-            themed.color = color;
-        }
-    }
-
-    // Range and Bearing are kv rows: the label names what the row reads in
-    // this view, and a row that reads nothing takes no room.
-    for (MapPanelLabel(field), mut text) in &mut q_label {
-        let label = if runtime.chart {
-            chart_slot_label(runtime.chart_selected.as_ref(), *field)
-        } else {
-            match field {
-                MapPanelField::Range => "Range",
-                MapPanelField::Bearing => "Bearing",
-                _ => "",
-            }
-        };
-        if text.0 != label {
-            text.0 = label.to_string();
-        }
-    }
-    for (MapPanelSlot(field), mut node) in &mut q_slot {
-        let reads = slots_read
-            .iter()
-            .any(|(read, shown)| read == field && *shown);
-        let display = if reads { Display::Flex } else { Display::None };
-        if node.display != display {
-            node.display = display;
-        }
-    }
-
-    // With nothing selected the header has nothing to read: hide it whole,
-    // frame included, on local Map and in the chart overview alike.
-    let header_shown = if runtime.chart {
-        runtime.chart_selected.is_some()
-    } else {
-        selected.is_some()
-    };
-    for mut node in &mut q_header {
-        let display = if header_shown {
-            Display::Flex
-        } else {
-            Display::None
-        };
-        if node.display != display {
-            node.display = display;
+        if themed.color != UiColorType::Accent {
+            themed.color = UiColorType::Accent;
         }
     }
 
@@ -1476,8 +1349,8 @@ pub(crate) fn update_map_panel(
         .player_frame()
         .and_then(|(player, _, _)| q_docked.get(player).ok())
         .and_then(|docked| q_connections.get(docked.connection).ok());
-    // The chart flies to a station or a cell, and to nothing over a fixed
-    // scene; a wreck or a job has no GOTO, nor has the docked partner.
+    // The Sectors view flies to a station or a cell, and to nothing over a
+    // fixed scene; a wreck or a job has no GOTO, nor has the docked partner.
     let chart_flies = runtime.chart
         && edge.is_some()
         && match &runtime.chart_selected {
@@ -1498,18 +1371,13 @@ pub(crate) fn update_map_panel(
             VerbGate::Hidden
         }
         Some(contact) if contact.kind != MapContactKind::OwnShip => VerbGate::Ready,
-        _ => VerbGate::Disabled,
+        Some(_) => VerbGate::Disabled,
+        None => VerbGate::Hidden,
     };
-    let cancel_gate = if runtime.chart
-        && !matches!(
-            runtime.chart_selected,
-            Some(MapChartMarkType::Station(_) | MapChartMarkType::Cell(_))
-        ) {
-        VerbGate::Hidden
-    } else if goto_target.is_some() {
+    let cancel_gate = if goto_target.is_some() {
         VerbGate::Ready
     } else {
-        VerbGate::Disabled
+        VerbGate::Hidden
     };
     for mut gate in &mut q_goto_button {
         if *gate != goto_gate {
@@ -1521,32 +1389,38 @@ pub(crate) fn update_map_panel(
             *gate = cancel_gate.clone();
         }
     }
+}
 
-    for (frame, mut image, mut tint, mut visibility) in &mut q_icon {
-        // The chart's marks are no live contact and the chart view shows no
-        // head frame, as the approved chart mock draws none.
-        let display = if runtime.chart {
-            Display::None
-        } else {
-            Display::Flex
-        };
-        if let Ok(mut node) = q_frame.get_mut(frame.parent()) {
-            if node.display != display {
-                node.display = display;
+/// Write each [`MapKeyChip`] button's chip with the key its action is
+/// bound to, for the device the player pressed last. Repaints when the
+/// bindings or the device change and on a new chip.
+///
+/// # Panics
+///
+/// When a chip names an action that is not registered in [`InputBindings`].
+pub(crate) fn refresh_map_key_chips(
+    bindings: Res<InputBindings>,
+    device: Res<InputDeviceType>,
+    q_new: Query<(), Added<MapKeyChip>>,
+    q_chip: Query<(Entity, &MapKeyChip)>,
+    q_children: Query<&Children>,
+    mut q_label: Query<&mut Text, With<KeyChipLabel>>,
+) {
+    if !bindings.is_changed() && !device.is_changed() && q_new.is_empty() {
+        return;
+    }
+    for (chip, MapKeyChip(action)) in &q_chip {
+        let key = bindings
+            .get(action)
+            .unwrap_or_else(|| panic!("a map key chip names `{action}`, which is not registered"))
+            .hint_display(*device);
+        for node in q_children.iter_descendants(chip) {
+            if let Ok(mut text) = q_label.get_mut(node) {
+                if text.0 != key {
+                    text.0.clone_from(&key);
+                }
             }
         }
-        let Some(contact) = selected.filter(|_| !runtime.chart) else {
-            visibility.set_if_neq(Visibility::Hidden);
-            continue;
-        };
-        let wanted = icons.body(contact.body);
-        if image.image != wanted {
-            image.image = wanted;
-        }
-        if tint.color != contact.kind.color() {
-            tint.color = contact.kind.color();
-        }
-        visibility.set_if_neq(Visibility::Inherited);
     }
 }
 
@@ -1612,7 +1486,10 @@ pub(crate) fn refresh_map_legend(
                         mark.1.color(),
                         LEGEND_ICON_PX,
                     ));
-                    entry.spawn(text(legend_label(*mark), TextRole::Body));
+                    entry.spawn((
+                        text_toned(legend_label(*mark), TextRole::Label, UiColorType::TextMuted),
+                        Pickable::IGNORE,
+                    ));
                 });
             }
         });
@@ -1629,8 +1506,9 @@ pub(crate) fn reframe_map(orbit: &mut MapOrbit, contacts: &MapContacts, runtime:
     runtime.focused_on = runtime.selected;
 }
 
-/// Reframe the map, or drop the chart selection and return to the chart's
-/// overview while it shows, when the Reframe button is activated.
+/// Reframe the map, or drop the Sectors selection and return to the
+/// player's layer while that view shows, when the Reframe button is
+/// activated.
 pub(crate) fn on_map_reframe_button(
     _activate: On<Activate>,
     contacts: MapContacts,

@@ -1,24 +1,27 @@
-//! The map pane's components, contact panel layout and runtime state.
+//! The map pane's components, its panel and overlay layout, and its runtime
+//! state.
 //!
 //! Touch this module when changing what the map pane remembers between frames
-//! or how its contact panel is laid out.
+//! or how its detail panel and the overlays on its view are laid out.
 
-use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*};
+use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
+use nova_gameplay::prelude::play_menu_select;
+use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{
     prelude::{
-        button, control_row, detail_panel, metrics, preview_frame, spawn_kv_slot, text, verb_row,
-        ButtonSpec, RowAlign, TextRole, VerbGate,
+        button, detail_panel, detail_verbs, dim_line, metrics, segmented_container,
+        segmented_option_fit, text, ButtonCueType, ButtonSpec, TextRole, VerbGate,
     },
     screen::drive_wheel_scroll,
 };
 
 use super::{
-    on_map_cancel_button, on_map_goto_button, spawn_map_chart_log, spawn_map_chart_objectives,
-    spawn_map_chart_sector, spawn_map_stance_block, ChartStationLive, MapContactKind,
+    on_map_cancel_button, on_map_goto_button, on_map_reframe_button, ChartStationLive,
+    MapContactKind,
 };
 use crate::{
-    icons::{icon_node, BodyIconType, InterfaceIcons},
+    icons::{BodyIconType, InterfaceIcons},
     pane::ActionCue,
 };
 
@@ -26,79 +29,63 @@ use crate::{
 #[derive(Component)]
 pub(crate) struct MapViewportMarker;
 
-/// Which live text line of the contact panel a node is, so
-/// [`update_map_panel`](super::update_map_panel) refreshes them all in place.
-#[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum MapPanelField {
-    /// The selected contact's code; blank with nothing selected.
-    Code,
-    /// Its display name.
-    Name,
-    /// Its kind word, in its stance colour.
-    Kind,
-    /// Its range from the player ship; a chart mark's cell. The value of a
-    /// [`MapPanelSlot`] row.
-    Range,
-    /// Its bearing and mark from the player ship; when a chart cell was
-    /// entered, or a held job's reward. The value of a [`MapPanelSlot`] row.
-    Bearing,
-    /// A marked contact's objective and the held jobs that send the player
-    /// to it.
-    Note,
-    /// The player ship's live GOTO destination, read from its autopilot and
-    /// its waypoint, not from the selection. Shown in both views.
-    Destination,
-}
-
-/// A kv row of the contact panel, [`MapPanelField::Range`] or
-/// [`MapPanelField::Bearing`]: its label word follows what the row reads
-/// (`Range` on the local map, `Cell` on a chart mark), and the row hides
-/// whole while it reads nothing.
-#[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) struct MapPanelSlot(pub(crate) MapPanelField);
-
-/// The label span of a [`MapPanelSlot`] row.
-#[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) struct MapPanelLabel(pub(crate) MapPanelField);
-
-/// The selected contact's body icon in the panel head, hidden with nothing
-/// selected.
-#[derive(Component)]
-pub(crate) struct MapPanelIcon;
-
-/// The icon frame with the Code/Name/Kind fields beside it, then the
-/// Range/Bearing and Note fields, as one node:
-/// [`update_map_panel`](super::update_map_panel) hides it with nothing
-/// selected, on local Map and in the chart overview alike.
-#[derive(Component)]
-pub(crate) struct MapPanelHeaderMarker;
-
-/// The contact panel beside the map view: the scrolling
-/// [`MapPanelBodyMarker`] over the destination line and the GOTO and Cancel
-/// row, which stay in the panel however long the body runs. A wheel notch
-/// over any of it scrolls the body.
+/// The detail panel beside the map view: the scrolling
+/// [`MapPanelBodyMarker`] over the destination line and the Stop and Go to
+/// row, which stay at the panel's foot however long the body runs. A wheel
+/// notch over any of it scrolls the body.
 #[derive(Component)]
 pub(crate) struct MapPanelMarker;
 
-/// The contact panel's scrolling body: a selected station's stock list
-/// pushes the STANCES block past a 720p panel, and past a 1080p one in the
-/// chart.
+/// The detail panel's scrolling body, which
+/// [`update_map_detail`](super::update_map_detail) fills: the selection's
+/// head, key values, Open in rows and fines, or with nothing picked the
+/// Objectives and Standing sections.
 #[derive(Component)]
 pub(crate) struct MapPanelBodyMarker;
 
-/// The contact panel's GOTO button. Its [`VerbGate`] hides it on the docked
-/// partner and, in the chart, unless a station or a cell is selected, and
-/// disables it with no contact or the own ship selected;
+/// The panel foot's line that names the player's live GOTO and its range,
+/// read from its autopilot and its waypoint, not from the selection.
+#[derive(Component)]
+pub(crate) struct MapDestinationLine;
+
+/// The Go to button. Its [`VerbGate`] hides it on the docked partner, on a
+/// Sectors mark that is no station or cell and with nothing a GOTO flies to;
 /// [`update_map_panel`](super::update_map_panel) writes it.
 #[derive(Component)]
 pub(crate) struct MapGotoButton;
 
-/// The contact panel's Cancel button. It is enabled while the player ship
-/// flies a GOTO or a waypoint, even if its target left the local map; in the
-/// chart it is hidden unless a station or a cell is selected.
+/// The Stop button: shown only while the player ship flies a GOTO or a
+/// waypoint, even if its target left the local view.
 /// [`update_map_panel`](super::update_map_panel) writes its [`VerbGate`].
 #[derive(Component)]
 pub(crate) struct MapCancelButton;
+
+/// A button whose key chip names the bound key of an action;
+/// [`refresh_map_key_chips`](super::refresh_map_key_chips) writes it.
+#[derive(Component, Clone, Copy, Debug)]
+pub(crate) struct MapKeyChip(pub(crate) &'static str);
+
+/// The Local / Sectors switch over the view, hidden in a scene with no
+/// streamed world, which has no chart.
+#[derive(Component)]
+pub(crate) struct MapViewSwitch;
+
+/// One option of [`MapViewSwitch`]: `true` for Sectors.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct MapViewOption(pub(crate) bool);
+
+/// The layer stepper beside the switch: `-`, the focused layer and `+`.
+/// Shown in the Sectors view only.
+#[derive(Component)]
+pub(crate) struct MapLayerControls;
+
+/// The focused layer's number in [`MapLayerControls`].
+#[derive(Component)]
+pub(crate) struct MapLayerText;
+
+/// A layer step button: `-1` or `+1`.
+#[derive(Component, Clone, Copy, Debug)]
+pub(crate) struct MapLayerStep(pub(crate) i32);
 
 /// One pooled stroke of the predicted GOTO path, drawn under the blips. The
 /// strokes are interchangeable; unused ones stay hidden. It takes no clicks.
@@ -111,7 +98,7 @@ pub(crate) struct MapRouteLine;
 #[derive(Component)]
 pub(crate) struct MapGotoMarker;
 
-/// Wheel-scroll the contact panel while the pointer is over it, through the
+/// Wheel-scroll the detail panel while the pointer is over it, through the
 /// shared driver; `map_input` leaves the view's zoom alone then. A wheel
 /// notch away from the panel is the view's.
 pub(crate) fn scroll_map_panel(
@@ -129,18 +116,12 @@ pub(crate) fn scroll_map_panel(
     drive_wheel_scroll(wheel, q_body);
 }
 
-/// Build the contact panel beside the map view: the
-/// [`MapPanelHeaderMarker`] node (the selection's icon in a frame the chart
-/// view hides, beside its code, name and kind; its range and bearing; its
-/// note), hidden with nothing selected; the SECTOR block, shown in the chart
-/// view with a find selected; the OBJECTIVES block and the discovery log
-/// under it, shown in the chart view with nothing selected; the STANCES
-/// block, shown in the chart view with nothing selected or a living, unowned
-/// Station mark selected. All of these scroll in the
-/// [`MapPanelBodyMarker`]; under it, outside the scroll, the GOTO
-/// destination over the GOTO and Cancel pair.
-/// [`update_map_panel`](super::update_map_panel) fills it.
-pub(crate) fn spawn_map_panel(parent: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
+/// Build the detail panel beside the map view: the
+/// [`MapPanelBodyMarker`] scroll that
+/// [`update_map_detail`](super::update_map_detail) fills, and under it, at
+/// the panel's foot, the GOTO destination over Stop and Go to.
+/// [`update_map_panel`](super::update_map_panel) writes the foot.
+pub(crate) fn spawn_map_panel(parent: &mut ChildSpawnerCommands, _icons: &InterfaceIcons) {
     parent
         .spawn((
             MapPanelMarker,
@@ -149,113 +130,217 @@ pub(crate) fn spawn_map_panel(parent: &mut ChildSpawnerCommands, icons: &Interfa
             Hovered::default(),
         ))
         .with_children(|frame| {
-            frame
-                .spawn((
-                    MapPanelBodyMarker,
-                    Name::new("MapPanelBody"),
-                    Node {
-                        flex_grow: 1.0,
-                        min_height: px(0),
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(metrics::GAP_L),
-                        overflow: Overflow::scroll_y(),
-                        ..default()
-                    },
-                    ScrollPosition::default(),
-                ))
-                .with_children(|panel| spawn_map_panel_body(panel, icons));
-            frame.spawn((MapPanelField::Destination, text("", TextRole::Label)));
-            // Disabled at spawn: the map opens with nothing selected.
+            frame.spawn((
+                MapPanelBodyMarker,
+                Name::new("MapPanelBody"),
+                Node {
+                    flex_grow: 1.0,
+                    min_height: px(0),
+                    flex_direction: FlexDirection::Column,
+                    row_gap: px(metrics::GAP_L),
+                    overflow: Overflow::scroll_y(),
+                    ..default()
+                },
+                ScrollPosition::default(),
+            ));
             frame
                 .spawn(Node {
-                    width: percent(100),
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::FlexEnd,
+                    row_gap: px(metrics::GAP),
                     flex_shrink: 0.0,
-                    ..verb_row(RowAlign::End)
+                    ..default()
                 })
-                .with_children(|verbs| {
-                    verbs
-                        .spawn((
-                            MapGotoButton,
-                            button(ButtonSpec::control("GOTO").fill()),
-                            VerbGate::Disabled,
-                            Name::new("MapGoto"),
-                        ))
-                        .observe(on_map_goto_button);
-                    verbs
-                        .spawn((
-                            MapCancelButton,
-                            button(ButtonSpec::control("Cancel").fill()),
-                            VerbGate::Disabled,
-                            Name::new("MapCancel"),
-                        ))
-                        .observe(on_map_cancel_button);
+                .with_children(|foot| {
+                    foot.spawn((
+                        MapDestinationLine,
+                        Name::new("MapDestination"),
+                        dim_line(""),
+                    ));
+                    foot.spawn(Node {
+                        margin: UiRect::ZERO,
+                        ..detail_verbs()
+                    })
+                    .with_children(|verbs| {
+                        // Hidden at spawn: the map opens with no GOTO flown
+                        // and nothing picked.
+                        verbs
+                            .spawn((
+                                MapCancelButton,
+                                Name::new("MapCancel"),
+                                button(ButtonSpec::control("Stop")),
+                                VerbGate::Hidden,
+                            ))
+                            .observe(on_map_cancel_button);
+                        verbs
+                            .spawn((
+                                MapGotoButton,
+                                MapKeyChip("map_goto"),
+                                Name::new("MapGoto"),
+                                button(ButtonSpec::control("Go to").primary().key("")),
+                                VerbGate::Hidden,
+                            ))
+                            .observe(on_map_goto_button);
+                    });
                 });
         });
 }
 
-/// The scrolling part of the contact panel: the header, the chart blocks and
-/// the STANCES block.
-fn spawn_map_panel_body(panel: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
-    panel
-        .spawn((
-            MapPanelHeaderMarker,
+/// The z-order of the overlays over the view: over the blips, the chart
+/// labels and the route.
+const MAP_OVERLAY_Z: i32 = 10;
+
+/// An overlay node over the view, pinned by `place` to a corner
+/// [`metrics::GAP_L`] in.
+fn map_overlay(place: impl FnOnce(&mut Node)) -> impl Bundle {
+    let mut node = Node {
+        position_type: PositionType::Absolute,
+        flex_direction: FlexDirection::Row,
+        align_items: AlignItems::Center,
+        column_gap: px(metrics::GAP),
+        ..default()
+    };
+    place(&mut node);
+    (node, ZIndex(MAP_OVERLAY_Z))
+}
+
+/// Spawn the overlays over the map view: top left the Local / Sectors switch,
+/// the layer stepper (Sectors only) and Reframe; bottom left the legend
+/// [`refresh_map_legend`](super::refresh_map_legend) fills; bottom right the
+/// hints `hints` spawns.
+pub(crate) fn spawn_map_overlays(
+    view: &mut ChildSpawnerCommands,
+    hints: impl FnOnce(&mut ChildSpawnerCommands),
+) {
+    let inset = px(metrics::GAP_L);
+    view.spawn(map_overlay(|node| {
+        node.left = inset;
+        node.top = inset;
+    }))
+    .with_children(|bar| {
+        bar.spawn((
+            MapViewSwitch,
+            Name::new("MapViewSwitch"),
+            segmented_container(),
+        ))
+        .with_children(|seg| {
+            for (sectors, label, name) in [
+                (false, "Local", "MapViewLocal"),
+                (true, "Sectors", "MapViewSectors"),
+            ] {
+                seg.spawn((
+                    MapViewOption(sectors),
+                    Name::new(name),
+                    segmented_option_fit(label),
+                    ButtonCueType::Owned,
+                ))
+                .observe(on_map_view_option);
+            }
+        });
+        bar.spawn((
+            MapLayerControls,
             Node {
                 display: Display::None,
-                flex_direction: FlexDirection::Column,
-                row_gap: px(metrics::GAP),
+                align_items: AlignItems::Center,
+                column_gap: px(metrics::GAP),
                 ..default()
             },
         ))
-        .with_children(|header| {
-            header
-                .spawn(control_row(JustifyContent::FlexStart))
-                .with_children(|head| {
-                    head.spawn(preview_frame()).with_children(|frame| {
-                        frame.spawn((
-                            MapPanelIcon,
-                            icon_node(
-                                icons.body(BodyIconType::Ship),
-                                MapContactKind::OwnShip.color(),
-                                metrics::PREVIEW * 0.75,
-                            ),
-                            Visibility::Hidden,
-                        ));
-                    });
-                    head.spawn(Node {
-                        flex_grow: 1.0,
-                        min_width: px(0),
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(metrics::GAP_S),
-                        ..default()
-                    })
-                    .with_children(|identity| {
-                        for (field, role) in [
-                            (MapPanelField::Code, TextRole::Title),
-                            (MapPanelField::Name, TextRole::Body),
-                            (MapPanelField::Kind, TextRole::Body),
-                        ] {
-                            identity.spawn((field, text("", role)));
-                        }
-                    });
-                });
-            for field in [MapPanelField::Range, MapPanelField::Bearing] {
-                spawn_kv_slot(
-                    header,
-                    MapPanelSlot(field),
-                    MapPanelLabel(field),
-                    (field, text("", TextRole::Value)),
-                );
+        .with_children(|layers| {
+            for (step, glyph, action, name) in [
+                (-1, "-", "map_layer_down", "MapLayerDown"),
+                (1, "+", "map_layer_up", "MapLayerUp"),
+            ] {
+                if step > 0 {
+                    layers.spawn((
+                        MapLayerText,
+                        Name::new("MapLayer"),
+                        text("Layer 0", TextRole::Value),
+                    ));
+                }
+                layers
+                    .spawn((
+                        MapLayerStep(step),
+                        MapKeyChip(action),
+                        Name::new(name),
+                        button(ButtonSpec::control(glyph).key("")),
+                        ButtonCueType::Owned,
+                    ))
+                    .observe(on_map_layer_step);
             }
-            header.spawn((MapPanelField::Note, text("", TextRole::Label)));
         });
-    spawn_map_chart_sector(panel);
-    spawn_map_chart_objectives(panel);
-    spawn_map_chart_log(panel);
-    spawn_map_stance_block(panel);
+        bar.spawn((
+            Name::new("MapReframe"),
+            button(ButtonSpec::control("Reframe")),
+        ))
+        .observe(on_map_reframe_button);
+    });
+    view.spawn((
+        map_overlay(|node| {
+            node.left = inset;
+            node.bottom = inset;
+            node.right = px(metrics::SIDE_PANEL_W);
+        }),
+        Pickable::IGNORE,
+    ))
+    .with_children(|corner| {
+        corner.spawn((
+            MapLegendMarker,
+            Name::new("MapLegend"),
+            Node {
+                flex_wrap: FlexWrap::Wrap,
+                align_items: AlignItems::Center,
+                column_gap: px(metrics::GAP_L),
+                row_gap: px(metrics::GAP_S),
+                ..default()
+            },
+            Pickable::IGNORE,
+        ));
+    });
+    view.spawn((
+        map_overlay(|node| {
+            node.right = inset;
+            node.bottom = inset;
+        }),
+        Pickable::IGNORE,
+    ))
+    .with_children(hints);
 }
 
-/// The slot [`refresh_map_legend`](super::refresh_map_legend) fills with the
-/// bodies and stances the map plots.
+/// Request the Local or the Sectors view when its switch option is
+/// activated; [`switch_map_view`](super::switch_map_view) takes it and cues.
+fn on_map_view_option(
+    activate: On<Activate>,
+    q_option: Query<&MapViewOption>,
+    mut runtime: ResMut<MapRuntime>,
+) {
+    if let Ok(MapViewOption(sectors)) = q_option.get(activate.entity) {
+        runtime.view_requested = Some(*sectors);
+    }
+}
+
+/// Step the focused Sectors layer when `-` or `+` is activated, as the
+/// layer keys do, with one click.
+fn on_map_layer_step(
+    activate: On<Activate>,
+    q_step: Query<&MapLayerStep>,
+    mut runtime: ResMut<MapRuntime>,
+    mut q_camera: Query<&mut MapOrbit, With<MapCameraMarker>>,
+    bank: Option<Res<SoundBank<UiSfx>>>,
+    mut commands: Commands,
+) {
+    let Ok(MapLayerStep(step)) = q_step.get(activate.entity) else {
+        return;
+    };
+    if runtime.chart {
+        super::step_chart_layer(&mut runtime, q_camera.single_mut().ok(), *step);
+        play_menu_select(&mut commands, bank.as_deref());
+    }
+}
+
+/// The slot [`refresh_map_legend`](super::refresh_map_legend) fills: the
+/// bodies and stances the Local view plots, or the Sectors view's cell tones
+/// and marks.
 #[derive(Component)]
 pub(crate) struct MapLegendMarker;
 
@@ -290,6 +375,10 @@ pub(crate) struct MapFocusAnchor;
 #[derive(Component)]
 pub(crate) struct MapFocusHub;
 
+/// One distance ring under the [`MapFocusAnchor`].
+#[derive(Component)]
+pub(crate) struct MapFocusRing;
+
 /// A projected contact blip (a clickable UI marker over the viewport image).
 #[derive(Component)]
 pub(crate) struct MapBlip {
@@ -321,36 +410,37 @@ pub(crate) struct MapRuntime {
     /// The selection the focus last recentered on, so selecting a NEW contact
     /// snaps the map onto it once (without fighting WASD panning after).
     pub(crate) focused_on: Option<Entity>,
-    /// The GOTO button was activated. [`map_input`](super::map_input) takes it
-    /// on its next run and validates it with the `map_goto` key.
+    /// The Go to button was activated. [`map_input`](super::map_input) takes
+    /// it on its next run and validates it with the `map_goto` key.
     pub(crate) goto_requested: bool,
-    /// The CANCEL button was activated. [`map_input`](super::map_input) takes
+    /// The Stop button was activated. [`map_input`](super::map_input) takes
     /// it on its next run.
     pub(crate) cancel_requested: bool,
-    /// The chart view shows instead of the local scene.
+    /// The Sectors view shows instead of the Local scene.
     pub(crate) chart: bool,
-    /// The Y coordinate of the chart's focused grid, in sector cells.
+    /// The Y coordinate of the Sectors view's focused grid, in sector cells.
     pub(crate) chart_layer: i32,
-    /// The Chart button was activated.
-    /// [`toggle_map_chart`](super::toggle_map_chart) takes it on its next run.
-    pub(crate) chart_requested: bool,
-    /// The cell, station, wreck or held job selected in the chart view.
+    /// The view a switch option, an Objectives row or a Show on map asked
+    /// for: `true` for Sectors. [`switch_map_view`](super::switch_map_view)
+    /// takes it on its next run.
+    pub(crate) view_requested: Option<bool>,
+    /// The cell, station, wreck or held job selected in the Sectors view.
     pub(crate) chart_selected: Option<super::MapChartMarkType>,
-    /// A mark to open the chart view on, selected, the next time the map
-    /// owns the screen: the Jobs pane's Show on Map. Taken with
-    /// [`chart_requested`](Self::chart_requested) by
-    /// [`toggle_map_chart`](super::toggle_map_chart).
+    /// A mark to open the Sectors view on, selected, the next time the map
+    /// owns the screen: the Jobs pane's Show on map. Taken with
+    /// [`view_requested`](Self::view_requested) by
+    /// [`switch_map_view`](super::switch_map_view).
     pub(crate) chart_show: Option<super::MapChartMarkType>,
-    /// The chart view's scene root, while it stands.
+    /// The Sectors view's scene root, while it stands.
     pub(crate) chart_root: Option<Entity>,
-    /// The chart view's labels over the viewport.
+    /// The Sectors view's mark labels over the viewport.
     pub(crate) chart_labels: Vec<Entity>,
-    /// The player's cell the chart view was built around, while it stands.
+    /// The player's cell the Sectors view was built around, while it stands.
     pub(crate) chart_player_cell: Option<SectorCoord>,
     /// The live facts of every found station standing in the streamed
-    /// window, in id order, as the chart view last drew them.
+    /// window, in id order, as the Sectors view last drew them.
     pub(crate) chart_live: Vec<(GeneratedBodyId, ChartStationLive)>,
-    /// The last action result's cue: the STANCES block's Pay fine, settled
-    /// or refused, and a GOTO key press the map refuses.
+    /// The last action result's cue: a Pay fine, settled or refused, and a
+    /// GOTO or view key press the map refuses.
     pub(crate) cue: ActionCue,
 }

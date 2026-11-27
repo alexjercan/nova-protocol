@@ -1569,7 +1569,7 @@ fn on_show_on_map(
         return;
     };
     map.chart_show = Some(mark.clone());
-    map.chart_requested = true;
+    map.view_requested = Some(true);
     *pane = InterfacePaneType::Map;
 }
 

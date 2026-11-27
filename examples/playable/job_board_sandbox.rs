@@ -28,7 +28,7 @@
 //! the boards lean to: the default `industrial` posts procurements and
 //! supply runs, `scavenger` recoveries, `bounty_hunter` neutralizations.
 //! The Goal section lists the role goal's steps; the Map's chart view
-//! (`M`, then `C`) lists it under OBJECTIVES. On the pinned seed the
+//! (`M`, then `C`) lists it under Objectives. On the pinned seed the
 //! `scavenger` and the `bounty_hunter` boards post a recovery and a
 //! neutralize that name their own target and the `pirate` board a recovery
 //! and two neutralizes at two legs: Accept puts the wreck or the raider in
@@ -859,7 +859,7 @@ mod smoke {
                     .is_some_and(|mut query| query.iter(world).any(|text| text.0 == wanted))
             };
             line.have < line.need
-                && named_count(world, "MapChartObjectiveMilestone") == 1
+                && named_count(world, "MapObjectiveMilestone") == 1
                 && reads(line.label.clone())
                 && reads(format!("{} / {}", line.have, line.need))
         })
@@ -1546,7 +1546,7 @@ mod smoke {
                         a_text_reads(|text| text == "JOB-2"),
                         a_text_reads(|text| text == "Reward"),
                     ),
-                    reads_the_second_reward_only("", " cr"),
+                    reads_the_second_reward_only("", ""),
                 ),
                 frames(SETTLE_FRAMES),
             ),
@@ -1578,7 +1578,7 @@ mod smoke {
         .step("job sandbox: the chart returns to its overview")
         .until(and(
             and(
-                a_text_reads(|text| text == "OBJECTIVES"),
+                a_text_reads(|text| text == "Objectives"),
                 no_text_reads(|text| text == "Reward"),
             ),
             frames(SETTLE_FRAMES),

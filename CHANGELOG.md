@@ -133,7 +133,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Ship, Inventory and Craft blocks share one layout: heading, rows, verbs at the bottom right. Repair, a trade and craft batches are one amount row with Max. Delete hides away from a refit dock.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
-- Jobs and Map panes share that layout: GOTO and Cancel sit side by side, and the tooltips that explained a tag or button are gone.
+- Jobs and Map panes share that layout: Go to and Stop sit side by side, and the tooltips that explained a tag or button are gone.
 - The parts catalogue shares it too: category chips, one Available chip, key chips for the hints, no second Close, and the last tile row in full. A price you cannot pay is red and disables Place.
 - At a refit dock TAB in the Ship pane opens and closes the parts catalogue on the category, filter and page you left, and Esc closes the interface. Before, TAB shut it and dropped a held part.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
@@ -158,9 +158,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - While Ctrl is held, a translucent white lock-on square at the screen centre shows where the radar picks. It closes in on the press and breathes while held.
 - The HUD and Map GOTO line is the predicted flight to the leg's arrival, also for a docked pair you helm or a beacon, and the Map zooms out to its end. Before, it ended 30 s out, then a straight guide.
 - Map chart GOTO: fly to a charted station or sector outside your window. A nav chip shows its code and range, the leg hands over to the station when it streams in, and saves keep it.
-- The Map panel keeps the GOTO destination and the GOTO and Cancel buttons at its foot; a long station stock list scrolls above them.
+- Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail panel heads a pick with key values and Open in rows; nothing picked, Objectives and Standing.
+- The Map drops the discovery log and the SECTOR block's contents, prices and jobs. Pay fine moves to a station's Fines. Open in Station shows only for the docked or an owned station.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
-- The Map contact panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
+- The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - **(breaking)** The Station tab is now Ships and Stations, both always shown after Jobs. The channel context `viewer:station` is `viewer:ships` or `viewer:stations`.
 - Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for sale and for hire end the list; the detail holds the verbs.
 - Ships pane: a station ship sets its job (Mine, Trade, Patrol, Idle), Moves to another owned station or Releases. A trader sets its station's Trade targets; a removed item is never traded.

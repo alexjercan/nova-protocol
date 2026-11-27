@@ -374,7 +374,7 @@ scenario places and a derelict are not for sale.
 | what stays | the station keeps its stock, credits, services and the hulls it sells. It opens its books with its market's target as its KEEP list |
 | its workers | every worker of the station joins its books with Repeat on, takes your side and leaves its civilization's market. A worker of it you hired stays in your fleet as your own ship, with no fee |
 | its civilization | a job handed in there earns its old civilization no merit, and taking it out is no offence. Its job board posts, renews and refreshes as any living station's does |
-| the Map | the chart holds it as yours: the chart view shows `OWNED STATION` in the ally colour |
+| the Map | the chart holds it as yours: its Map detail wears the `Owned` tag and offers **Station** |
 | sectors and saves | the station stays yours, on your side and under its new name, when its sector retires and thaws, and the world save keeps it so |
 | events | `OnStationBought` and one `OnCreditsChanged` for your ship with `cause: StationBuy`, see [Hold events](../events/#hold-events) |
 
@@ -576,7 +576,7 @@ read the side alone.
 | propagation | a step DOWN an offence makes reaches the civilization's living neighbours once, by their edge: an `Ally` edge follows one step down, an `Enemy` edge warms one step up, a `Neutral` edge moves nothing. Nothing reaches a neighbour's neighbour, and a merit, a settlement or the decay moves the one civilization alone |
 | a provocation | your fire or ram on a `Neutral` or `Ally` hull past its patience (30 hit points in quick succession, the same tally that makes a Neutral ship answer) makes its whole civilization read `Enemy` for 900 s of play; a later provocation restarts the window |
 | what the side does | an `Enemy` civilization's stations refuse your dock and its ships fight you; only an `Ally` civilization's station [sells itself](#buy-the-station) or [sells or hires out its workers](#buy-or-hire-a-worker); a `Neutral` one trades and posts jobs |
-| settling | with a charted living station selected, the Map chart's **STANCES** block lists every neighbour of its civilization that stands `Enemy` to you, with its fine and **Pay fine**, which works only while docked at that station: 1,000 cr at advancement 0 up to 10,000 cr at 1, so a backwater asks about 1,090 cr. Paying it returns that civilization to `Neutral`, clears its offences and provocation, and moves no neighbour. The fine goes to the station |
+| settling | with a charted living station selected, the Map detail's **Fines** section lists every neighbour of its civilization that stands `Enemy` to you, with its fine and **Pay fine**, which works only while docked at that station: 1,000 cr at advancement 0 up to 10,000 cr at 1, so a backwater asks about 1,090 cr. Paying it returns that civilization to `Neutral`, clears its offences and provocation, and moves no neighbour. The fine goes to the station |
 | decay | a civilization your deeds made `Enemy` returns to `Neutral` after 7200 s of play with no new offence; a seeded `Enemy` never decays |
 | merchandise | a station you own, an escort in your fleet and a neutralized hull keep their side: a bought station flies yours, a dead hull is loot |
 | arrival | a generated crew holds fire for 8 s after its cell streams in, whatever its side, so a civilization you turned `Enemy` arrives with the grace a seeded `Enemy` gets; a `Neutral` or `Ally` crew provoked inside that window answers once it passes |

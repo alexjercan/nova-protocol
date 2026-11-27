@@ -1,17 +1,17 @@
 //! system_world_chart: a fresh start docks the player at the allied starting
 //! station, the player's chart records the cells entered and a docked
-//! station's summary, the Map draws the chart and its discovery log, and a
-//! save and a Load keep the chart and the starting station.
+//! station's summary, the Map's Sectors view draws the chart, and a save and
+//! a Load keep the chart and the starting station.
 //!
 //! Boots the shipped app (via [`editor_app`]), starts New Game on a pinned
 //! seed the way the Create World modal does, and lets the window stream in
 //! around the start's cell: the start must dock the player at the session's
 //! starting station, an Ally one. The Stations pane is opened on the dock and
 //! shot. The walk picks the starting station's first job on the Jobs pane,
-//! accepts it from the detail panel and opens the Map's chart view: its OBJECTIVES block must list
-//! the held job with its `have / need` and the starting station's code, and
-//! only the role goal's current step; it is shot and the chart view
-//! closed. The walk undocks: in flight the interface's Jobs pane must show
+//! accepts it from the detail panel and opens the Map's Sectors view: with
+//! nothing picked its Objectives section must list the held job with its
+//! `have / need`, and only the role goal's current step; it is shot and the
+//! Local view shown again. The walk undocks: in flight the interface's Jobs pane must show
 //! the goal's steps beside the held job, each step picked in turn, and it is
 //! shot with the current step picked. Stations are a
 //! civilization apart, so no other one streams in round the start; the walk
@@ -24,11 +24,10 @@
 //!
 //! The chart must hold those three cells and the station with the summary
 //! seen on the undock: its name, services and the stock in its hold. The Map
-//! pane's chart view is opened with the `map_chart` key: the discovery log
-//! must list the station and the start's cell with how long ago. Then the
-//! station's label, which shows only its chart code, is clicked: the panel
-//! must show the last-seen name and its SECTOR block the stock seen on the
-//! dock. The player leaves to the main menu; the leave save is read back off
+//! pane's Sectors view is opened with the `map_chart` key, and the station's
+//! label, which shows only its chart code, is clicked: the detail panel must
+//! head with the code, the last-seen name and a Living chip. The player
+//! leaves to the main menu; the leave save is read back off
 //! disk through [`open_world`], and the world is loaded again in this
 //! process through the Load screen.
 //!
@@ -37,12 +36,11 @@
 //! | 1 | `outcome: the player starts docked at the allied starting station` | once the window streams in the player is docked with the station whose id the session's start names, a living station on the Player side |
 //! | 2 | `outcome: a docked station's summary reaches the chart` | after the undock the chart holds the station, living, with its name, services and hold stock |
 //! | 3 | `outcome: the chart records the three entered cells` | the chart's visited cells are exactly the start's cell, the station's cell and the third cell |
-//! | 4 | `outcome: the map's chart view reads the station by its code` | the chart view labels the station `STN-n`; a click shows its last-seen name and its SECTOR block lists the stock |
-//! | 5 | `outcome: the discovery log lists the station` | with nothing selected, the panel's log has an icon row reading `STN-n`, its cell and how long ago, and a row for the start's cell |
-//! | 6 | `outcome: the leave save holds the chart and the start` | the leave save, read with [`open_world`], holds the three cells, the station's summary and the starting station's id |
-//! | 7 | `outcome: a loaded world restores the chart` | after Load the live chart holds the same three cells and the same station summary, and the session names the same starting station |
-//! | 8 | `outcome: the chart's objectives list what the player has to do` | at the start, with a job held, the OBJECTIVES block displays `JOB-1` beside the job's title, `have / need` and the hand-in `STN-n`, plus the role goal's heading and its current step; no EMPTY, later goal step or `Goal reached at` row shows |
-//! | 9 | `outcome: the Jobs pane shows the goal's steps in flight` | after the undock, in flight, the interface's Jobs pane shows the `JobsGoal` section reading `0 / n` steps paid, one `JobsGoalStep-i` row per step reading `GOAL-i`, `<label>` and its `have / need`; picked in turn, only the current step's detail shows Hand in, and its detail reads the goal's title; the Assigned row `JobsAssignedRow-0` reads the job's title |
+//! | 4 | `outcome: the map's chart view reads the station by its code` | the Sectors view labels the station `STN-n`; a click heads the detail panel with the code, its last-seen name and a `Living` chip |
+//! | 5 | `outcome: the leave save holds the chart and the start` | the leave save, read with [`open_world`], holds the three cells, the station's summary and the starting station's id |
+//! | 6 | `outcome: a loaded world restores the chart` | after Load the live chart holds the same three cells and the same station summary, and the session names the same starting station |
+//! | 7 | `outcome: the chart's objectives list what the player has to do` | at the start, with a job held, the Objectives section displays `JOB-1` beside the job's title and `have / need`, plus the role goal's heading and its current step; no later goal step or met-goal row shows |
+//! | 8 | `outcome: the Jobs pane shows the goal's steps in flight` | after the undock, in flight, the interface's Jobs pane shows the `JobsGoal` section reading `0 / n` steps paid, one `JobsGoalStep-i` row per step reading `GOAL-i`, `<label>` and its `have / need`; picked in turn, only the current step's detail shows Hand in, and its detail reads the goal's title; the Assigned row `JobsAssignedRow-0` reads the job's title |
 //!
 //! ONE SUBJECT: the chart a streamed world keeps. The save's refusal of an
 //! unknown item named by a chart is unit-tested in `nova_world_base::save`.
@@ -55,9 +53,9 @@
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 //! `NOVA_CAPTURE=1` also writes `start-docked-station.png` of the Stations
-//! pane at the starting station, `map-objectives.png` of the chart view's
-//! OBJECTIVES block at the start, `jobs-goal.png` of the Jobs pane's
-//! Goal section in flight with the current step picked and `map-chart-view.png` of the chart view.
+//! pane at the starting station, `map-objectives.png` of the Sectors view's
+//! Objectives section at the start, `jobs-goal.png` of the Jobs pane's
+//! Goal section in flight with the current step picked and `map-chart-view.png` of the Sectors view.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -166,16 +164,16 @@ mod walk {
     const LOAD_BUTTON: &str = "Load Button";
     const LOAD_WORLD_BUTTON: &str = "Load World Button";
 
-    /// The frame the capture path writes of the chart view.
+    /// The frame the capture path writes of the Sectors view.
     const CHART_SHOT: &str = "map-chart-view.png";
     /// The shot of the Stations pane at the starting station.
     const START_SHOT: &str = "start-docked-station.png";
-    /// The shot of the chart view's OBJECTIVES block at the start.
+    /// The shot of the Sectors view's Objectives section at the start.
     const OBJECTIVES_SHOT: &str = "map-objectives.png";
     /// The shot of the Jobs pane's Goal section in flight.
     const JOBS_GOAL_SHOT: &str = "jobs-goal.png";
-    /// The `Name` prefix of the OBJECTIVES block's rows.
-    const OBJECTIVE_ROW_PREFIX: &str = "MapChartObjective";
+    /// The `Name` prefix of the Objectives section's rows.
+    const OBJECTIVE_ROW_PREFIX: &str = "MapObjective";
 
     /// How far from the station the player parks before the berth.
     const PARK_DISTANCE: Meters = Meters(2_000.0);
@@ -932,18 +930,16 @@ mod walk {
         when(move |world| world.resource::<Jobs>().held().len() == count)
     }
 
-    /// Whether the chart view's OBJECTIVES block shows.
-    fn objectives_show(shown: bool) -> Arc<Predicate> {
-        when(move |world| {
+    /// Whether the Map's view switch lights Local.
+    fn the_local_view_shows() -> Arc<Predicate> {
+        when(|world| {
             world
-                .try_query::<(&Name, &Node)>()
-                .and_then(|mut query| {
+                .try_query::<(&Name, Has<Selected>)>()
+                .is_some_and(|mut query| {
                     query
                         .iter(world)
-                        .find(|(name, _)| name.as_str() == "MapChartObjectives")
-                        .map(|(_, node)| (node.display != Display::None) == shown)
+                        .any(|(name, lit)| name.as_str() == "MapViewLocal" && lit)
                 })
-                .unwrap_or(false)
         })
     }
 
@@ -953,42 +949,24 @@ mod walk {
             .is_some_and(|(have, need)| have.parse::<u64>().is_ok() && need.parse::<u64>().is_ok())
     }
 
-    /// Claim 8: at the start, with the job held, the OBJECTIVES
-    /// block lists the job with `have / need` and its hand-in station's
-    /// code, and only the goal's current step.
+    /// Claim 7: at the start, with the job held, the Objectives section
+    /// lists the job with `have / need`, and only the goal's current step.
     fn assert_the_objectives(world: &mut World) {
-        let rows = named_row(world, "MapChartObjectives")
-            .expect("world chart: the panel holds the OBJECTIVES block");
+        let rows = named_row(world, "MapObjectives")
+            .expect("world chart: the panel holds the Objectives section");
         let job = world.resource::<Jobs>().held()[0].clone();
         let title = job.title(world.resource::<GameItems>());
-        let start = world
-            .resource::<ChartWatch>()
-            .start
-            .clone()
-            .expect("world chart: the start is recorded");
-        let index = world
-            .resource::<Chart>()
-            .stations()
-            .iter()
-            .position(|station| station.id == start)
-            .expect("world chart: the chart holds the starting station");
-        let hand_in = format!("STN-{}", index + 1);
         let job_row = named_row(world, &format!("{OBJECTIVE_ROW_PREFIX}JOB-1"))
-            .unwrap_or_else(|| panic!("world chart: the block lists JOB-1: {rows:?}"));
+            .unwrap_or_else(|| panic!("world chart: the section lists JOB-1: {rows:?}"));
         assert!(
             job_row.contains(&format!("JOB-1 {title}"))
-                && job_row.iter().any(|text| have_need(text))
-                && job_row.contains(&hand_in),
-            "world chart: the job row reads 'JOB-1 {title}', have / need and {hand_in}: {job_row:?}"
+                && job_row.iter().any(|text| have_need(text)),
+            "world chart: the job row reads 'JOB-1 {title}' and have / need: {job_row:?}"
         );
         let goal = world.resource::<GoalProgress>().clone();
         assert!(
             rows.contains(&goal.title),
             "world chart: the role goal heading is visible: {rows:?}"
-        );
-        assert!(
-            !rows.contains(&"EMPTY".to_string()),
-            "world chart: a milestone is not empty: {rows:?}"
         );
         let current = world.resource::<GoalRecord>().current();
         let next = goal
@@ -1030,7 +1008,7 @@ mod walk {
         info!("world chart: PASS the objectives read {rows:?}");
     }
 
-    /// Claim 9: in flight, the Jobs pane's Goal section lists every step in
+    /// Claim 8: in flight, the Jobs pane's Goal section lists every step in
     /// chain order, only the current step's detail shows Hand in, the
     /// current step's detail reads the goal's title, and Assigned lists the
     /// held job.
@@ -1147,8 +1125,8 @@ mod walk {
         format!("STN-{}", index + 1)
     }
 
-    /// Claim 4: the chart view labels the station by code, and its panel
-    /// shows the last-seen name and stock.
+    /// Claim 4: the Sectors view labels the station by code, and its
+    /// detail heads with the code, the last-seen name and a Living chip.
     fn assert_the_chart_view(world: &mut World) {
         let code = station_code(world);
         let summary = world
@@ -1165,27 +1143,19 @@ mod walk {
             shown.contains(&summary.name),
             "world chart: the panel names the station: {shown:?}"
         );
-        let last_seen = format!("{} LAST SEEN", summary.name.to_uppercase());
         assert!(
-            shown.contains(&last_seen),
-            "world chart: the panel shows the last dock: {shown:?}"
-        );
-        let (item, count) = summary.stock.first().expect("checked non-empty");
-        let item_name = world.resource::<GameItems>().design(item).name.clone();
-        let stock_row = sector_rows(world)
-            .into_iter()
-            .find(|row| row.contains(&item_name) && row.contains(&format!("x{count}")))
-            .unwrap_or_else(|| panic!("world chart: the SECTOR block lists the stock: {shown:?}"));
-        assert!(
-            shown.iter().any(|text| text == "LIVING STATION"),
+            shown.iter().any(|text| text == "Living"),
             "world chart: the panel says the station lives: {shown:?}"
         );
         nova_probe::probe_marker(
             world,
             "outcome: the map's chart view reads the station by its code",
-            serde_json::json!({ "code": code, "name": summary.name, "last_seen": last_seen, "stock_row": stock_row }),
+            serde_json::json!({ "code": code, "name": summary.name }),
         );
-        info!("world chart: the chart view shows {code}: {last_seen:?}, {stock_row:?}");
+        info!(
+            "world chart: the Sectors view shows {code}: {:?}",
+            summary.name
+        );
     }
 
     /// Every text under `root`, depth first.
@@ -1227,66 +1197,7 @@ mod walk {
         Some(texts_under(world, row))
     }
 
-    /// The icon rows of the SECTOR block.
-    fn sector_rows(world: &mut World) -> Vec<Vec<String>> {
-        let block = world
-            .query::<(Entity, &Name)>()
-            .iter(world)
-            .find(|(_, name)| name.as_str() == "MapChartSector")
-            .map(|(entity, _)| entity)
-            .expect("world chart: the panel holds the SECTOR block");
-        let Some(children) = world.get::<Children>(block) else {
-            return Vec::new();
-        };
-        let rows: Vec<Entity> = children.iter().collect();
-        rows.into_iter()
-            .map(|row| texts_under(world, row))
-            .collect()
-    }
-
-    /// Whether a text reads how long ago a find was.
-    fn relative(text: &str) -> bool {
-        text == "just now" || text.ends_with(" ago")
-    }
-
-    /// Claim 5: the discovery log in the panel lists the station's find and
-    /// the spawn's cell, each an icon row with its cell and how long ago.
-    fn assert_the_discovery_log(world: &mut World) {
-        let code = station_code(world);
-        let cell = world
-            .resource::<ChartWatch>()
-            .cell
-            .expect("world chart: the station's cell is chosen");
-        let rows = named_rows(world, "MapChartLog");
-        let station_row = rows
-            .iter()
-            .find(|row| {
-                row.iter().any(|text| text.starts_with(&code))
-                    && row.contains(&cell.to_string())
-                    && row.iter().any(|text| relative(text))
-            })
-            .unwrap_or_else(|| panic!("world chart: the log lists {code} in {cell}: {rows:?}"))
-            .clone();
-        let start_cell = world
-            .resource::<ChartWatch>()
-            .start_cell
-            .expect("world chart: the start's cell is recorded");
-        let origin_row = rows
-            .iter()
-            .find(|row| {
-                row.contains(&start_cell.to_string()) && row.iter().any(|text| relative(text))
-            })
-            .unwrap_or_else(|| panic!("world chart: the log lists the start's cell: {rows:?}"))
-            .clone();
-        nova_probe::probe_marker(
-            world,
-            "outcome: the discovery log lists the station",
-            serde_json::json!({ "station_row": station_row, "origin_row": origin_row }),
-        );
-        info!("world chart: the log reads {station_row:?} and {origin_row:?}");
-    }
-
-    /// Claim 6: the leave save holds the three cells, the summary and the
+    /// Claim 5: the leave save holds the three cells, the summary and the
     /// starting station.
     fn assert_the_saved_chart(world: &mut World) {
         let id = station_id(world);
@@ -1359,7 +1270,7 @@ mod walk {
         );
     }
 
-    /// Claim 7: the loaded chart holds the same cells and summary, and the
+    /// Claim 6: the loaded chart holds the same cells and summary, and the
     /// session the same starting station.
     fn assert_the_loaded_chart(world: &mut World) {
         let id = station_id(world);
@@ -1533,9 +1444,9 @@ mod walk {
         .add();
         let script = tap(
             script,
-            "the chart key to close the chart",
+            "the chart key to show the Local view",
             "map_chart",
-            objectives_show(false),
+            the_local_view_shows(),
         );
         let script = tap(script, "the interface key", "interface_toggle", unpaused())
             .step("world chart: undock from the starting station")
@@ -1659,9 +1570,6 @@ mod walk {
         .step("world chart: settle the chart view")
         .until(frames(SETTLE_FRAMES))
         .add()
-        .step("world chart: assert the discovery log")
-        .on_enter(assert_the_discovery_log)
-        .add()
         // The label's name holds the code minted from the found order; the
         // walk's station is not the first found if the spawn's window held
         // another station.
@@ -1677,7 +1585,7 @@ mod walk {
                 .unwrap_or_else(|| panic!("world chart: no label named '{target}'"));
             world.trigger(bevy::ui_widgets::Activate { entity: label });
         })
-        .until(a_text_reads(|text| text.ends_with(" LAST SEEN")))
+        .until(a_text_reads(|text| text == "Living"))
         .deadline(BEAT_SECS)
         .add()
         .step("world chart: settle the panel")

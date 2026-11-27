@@ -1100,7 +1100,7 @@ fn a_goto_set_on_the_map_stays_set_over_the_next_frames() {
     let flying = |app: &mut App| {
         (
             app.world().get::<Autopilot>(player).map(|a| a.action),
-            panel_text(app.world_mut(), MapPanelField::Destination),
+            destination_text(app.world_mut()),
         )
     };
     let set = (
@@ -1281,7 +1281,7 @@ fn the_goto_button_sets_the_goto_the_key_sets() {
     app.world_mut().resource_mut::<MapRuntime>().active = true;
     settle(app);
     assert_eq!(
-        panel_text(app.world_mut(), MapPanelField::Destination),
+        destination_text(app.world_mut()),
         "",
         "no GOTO set: the destination line reads nothing"
     );
@@ -1296,17 +1296,11 @@ fn the_goto_button_sets_the_goto_the_key_sets() {
         .query_filtered::<Entity, With<MapCancelButton>>()
         .single(app.world())
         .unwrap();
+    let gate =
+        |rig: &PanePointerRig, entity: Entity| rig.app.world().get::<VerbGate>(entity).cloned();
     let disabled = |rig: &PanePointerRig| {
-        rig.app.world().get::<VerbGate>(button) == Some(&VerbGate::Disabled)
+        gate(rig, button) == Some(VerbGate::Disabled)
             && rig.app.world().get::<InteractionDisabled>(button).is_some()
-    };
-    let cancel_disabled = |rig: &PanePointerRig| {
-        rig.app.world().get::<VerbGate>(cancel_button) == Some(&VerbGate::Disabled)
-            && rig
-                .app
-                .world()
-                .get::<InteractionDisabled>(cancel_button)
-                .is_some()
     };
     let goto = |rig: &PanePointerRig| {
         (
@@ -1314,10 +1308,15 @@ fn the_goto_button_sets_the_goto_the_key_sets() {
             rig.app.world().get::<TravelLock>(player).copied(),
         )
     };
-    assert!(disabled(&rig), "nothing selected: no GOTO to request");
-    assert!(
-        cancel_disabled(&rig),
-        "no GOTO flies: CANCEL has nothing to end"
+    assert_eq!(
+        gate(&rig, button),
+        Some(VerbGate::Hidden),
+        "nothing selected: no GOTO to request"
+    );
+    assert_eq!(
+        gate(&rig, cancel_button),
+        Some(VerbGate::Hidden),
+        "no GOTO flies: Stop has nothing to end"
     );
 
     rig.app.world_mut().resource_mut::<MapRuntime>().selected = Some(player);
@@ -1344,22 +1343,24 @@ fn the_goto_button_sets_the_goto_the_key_sets() {
             Some(TravelLock(Some(raider)))
         ),
     );
+    assert_eq!(destination_text(rig.app.world_mut()), "GOTO HOST-1  500 m");
     assert_eq!(
-        panel_text(rig.app.world_mut(), MapPanelField::Destination),
-        "GOTO HOST-1  500 m"
+        gate(&rig, cancel_button),
+        Some(VerbGate::Ready),
+        "a flying GOTO is Stop's to end"
     );
-    assert!(!cancel_disabled(&rig), "a flying GOTO is CANCEL's to end");
 
     // The target leaves the map (destroyed, docked, out of range - whatever
     // the reason, the flown-to entity is no longer a contact); the panel
     // still names the queued order, and CANCEL still has it to end.
     rig.app.world_mut().entity_mut(raider).despawn();
     settle(&mut rig.app);
+    assert_eq!(destination_text(rig.app.world_mut()), "GOTO LOST");
     assert_eq!(
-        panel_text(rig.app.world_mut(), MapPanelField::Destination),
-        "GOTO LOST"
+        gate(&rig, cancel_button),
+        Some(VerbGate::Ready),
+        "Stop still ends the lost GOTO"
     );
-    assert!(!cancel_disabled(&rig), "CANCEL still ends the lost GOTO");
 
     let cancel_at = rig_rect(&rig, cancel_button).center();
     click_at(&mut rig, cancel_at);
@@ -1368,90 +1369,49 @@ fn the_goto_button_sets_the_goto_the_key_sets() {
         None,
         "CANCEL removes the autopilot even with its target gone"
     );
+    assert_eq!(destination_text(rig.app.world_mut()), "");
     assert_eq!(
-        panel_text(rig.app.world_mut(), MapPanelField::Destination),
-        ""
+        gate(&rig, cancel_button),
+        Some(VerbGate::Hidden),
+        "nothing left to stop"
     );
-    assert!(cancel_disabled(&rig), "nothing left to cancel");
 }
 
-/// A charted civilization shows its seeded generation potential in both
-/// overview and the selected station's STANCES entry, never a ship rating.
+/// A charted civilization reads its seeded generation potential in the
+/// Standing section, never a ship rating.
 #[test]
-fn chart_stances_show_seeded_advancement_in_overview_and_selected_station() {
-    let mut rig = pane_pointer_rig();
-    let app = &mut rig.app;
-    app.add_plugins(nova_ui::NovaUiPlugin);
-    app.init_resource::<MapRuntime>();
-    app.init_resource::<Chart>();
-    app.init_resource::<Jobs>();
-    app.init_resource::<Encounters>();
-    app.init_resource::<WorldClock>();
-    app.init_resource::<CivilizationStances>();
-    app.add_systems(Update, update_map_stance_block);
-
+fn a_charted_civilization_reads_its_seeded_advancement_in_standing() {
     let civilization = CivilizationId {
         world_seed: 0,
         node: [4, 0, 0],
     };
     let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
-    app.world_mut().resource_mut::<Chart>().find_station(
-        &station_id,
-        false,
-        false,
-        Some(civilization),
+    let mut chart = Chart::default();
+    chart.find_station(&station_id, false, false, Some(civilization), 0.0);
+    let rows = standing_rows(
+        &chart,
+        &Jobs::default(),
+        &CivilizationStances::default(),
         0.0,
     );
-    let content = rig.content_root;
-    app.world_mut()
-        .commands()
-        .entity(content)
-        .with_children(spawn_map_stance_block);
-    {
-        let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
-        runtime.active = true;
-        runtime.chart = true;
-    }
-    settle(app);
-
-    let assert_chip = |app: &mut App| {
-        let world = app.world_mut();
-        let mut q = world.query::<(&Text, &ChildOf)>();
-        let chips: Vec<(String, Entity)> = q
-            .iter(world)
-            .filter(|(text, _)| text.0.starts_with("ADV "))
-            .map(|(text, parent)| (text.0.clone(), parent.parent()))
-            .collect();
-        assert_eq!(chips.len(), 1, "one advancement tag per entry");
-        assert_eq!(chips[0].0, "ADV 13%");
-        assert_eq!(
-            world.get::<Node>(chips[0].1).map(|node| node.height),
-            Some(Val::Px(metrics::TAG_H)),
-            "the advancement tag keeps its tag node"
-        );
-    };
-    assert_chip(app);
-
-    app.world_mut().resource_mut::<MapRuntime>().chart_selected =
-        Some(MapChartMarkType::Station(station_id));
-    settle(app);
-    assert_chip(app);
+    assert_eq!(rows.len(), 1, "one row per civilization met");
+    assert_eq!(rows[0].advancement, 13);
 }
 
-/// A STANCES detail line lays out at its text height in the overview, so it
-/// draws.
+/// A Standing detail line lays out at its text height in the overview, so
+/// it draws.
 #[test]
-fn chart_stance_details_lay_out_at_their_text_height() {
+fn standing_details_lay_out_at_their_text_height() {
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
     app.add_plugins(nova_ui::NovaUiPlugin);
+    app.insert_resource(InterfaceIcons::blank());
     app.init_resource::<MapRuntime>();
     app.init_resource::<Chart>();
     app.init_resource::<Jobs>();
     app.init_resource::<Encounters>();
-    app.init_resource::<WorldClock>();
-    app.init_resource::<CivilizationStances>();
-    app.add_systems(Update, update_map_stance_block);
+    detail_resources(app);
+    app.add_systems(Update, update_map_detail);
 
     let civilization = CivilizationId {
         world_seed: 0,
@@ -1464,7 +1424,7 @@ fn chart_stance_details_lay_out_at_their_text_height() {
     app.world_mut()
         .commands()
         .entity(content)
-        .with_children(spawn_map_stance_block);
+        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
     {
         let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
         runtime.active = true;
@@ -1476,13 +1436,13 @@ fn chart_stance_details_lay_out_at_their_text_height() {
     let mut q = world.query::<(&Text, &ComputedNode)>();
     let heights: Vec<f32> = q
         .iter(world)
-        .filter(|(text, _)| text.0.starts_with("HOSTILE "))
+        .filter(|(text, _)| text.0.starts_with("Hostile "))
         .map(|(_, node)| node.size().y)
         .collect();
-    assert_eq!(heights.len(), 1, "one HOSTILE detail line");
+    assert_eq!(heights.len(), 1, "one Hostile detail line");
     assert!(
         heights[0] > 0.0,
-        "the HOSTILE detail line laid out at zero height"
+        "the Hostile detail line laid out at zero height"
     );
 }
 
@@ -1525,16 +1485,16 @@ fn standing_table(rig: &PanePointerRig, civilization: CivilizationId) -> StanceT
     standing(stances, &civilization, now).table
 }
 
-/// The STANCES block's Pay fine button only moves the fine while the ship is
+/// The Fines section's Pay fine button only moves the fine while the ship is
 /// docked at the station that keeps the book, and each result plays one cue:
-/// undocked, the button is hidden and a Dock line says where to pay; docked
-/// with the balance short, the button is disabled, the fine reads red, and a
-/// settle command is refused with one deny buzz and moves nothing; docked
-/// with the fine in hand, no Dock line stands, and a click pays it both ways,
+/// undocked, the button is hidden; docked with the balance short, the button
+/// is disabled, the fine reads red, and a settle command is refused with one
+/// deny buzz and moves nothing; docked with the fine in hand, a click pays
+/// it both ways,
 /// reports a Settle credit change on each ship's reports, settles the
 /// civilization to Neutral and clicks once.
 #[test]
-fn the_chart_pays_a_fine_only_while_docked_at_the_selected_station() {
+fn the_detail_pays_a_fine_only_while_docked_at_the_selected_station() {
     let (civilization, enemy, fine) = civilization_with_enemy_neighbour();
     assert!(fine > 0, "a fine of nothing has no short balance to refuse");
 
@@ -1547,13 +1507,12 @@ fn the_chart_pays_a_fine_only_while_docked_at_the_selected_station() {
     app.init_resource::<Chart>();
     app.init_resource::<Jobs>();
     app.init_resource::<Encounters>();
-    app.init_resource::<WorldClock>();
-    app.init_resource::<CivilizationStances>();
+    detail_resources(app);
     app.add_message::<StanceSettleCommand>();
     app.add_systems(
         Update,
         (
-            update_map_stance_block,
+            update_map_detail,
             apply_station_settle_commands,
             play_map_cue,
         )
@@ -1582,9 +1541,7 @@ fn the_chart_pays_a_fine_only_while_docked_at_the_selected_station() {
     app.world_mut()
         .commands()
         .entity(content)
-        .with_children(|content| {
-            spawn_map_stance_block(content);
-        });
+        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
 
     let player = app
         .world_mut()
@@ -1633,18 +1590,21 @@ fn the_chart_pays_a_fine_only_while_docked_at_the_selected_station() {
             .query::<(&Text, &ChildOf)>()
             .iter(world)
             .find_map(|(text, parent)| (text.0 == enemy.name()).then_some(parent.parent()))
-            .expect("the enemy's Settle row names it");
+            .expect("the enemy's Fines row names it");
         let row = world.get::<ChildOf>(cell).unwrap().parent();
-        world
-            .get::<Children>(row)
-            .unwrap()
-            .iter()
-            .find(|child| {
-                world
-                    .get::<Name>(*child)
-                    .is_some_and(|name| name.as_str().starts_with("MapStancePayFine"))
-            })
-            .expect("the Pay fine button spawned")
+        let mut pending = vec![row];
+        while let Some(entity) = pending.pop() {
+            if world
+                .get::<Name>(entity)
+                .is_some_and(|name| name.as_str().starts_with("MapStancePayFine"))
+            {
+                return entity;
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                pending.extend(children.iter());
+            }
+        }
+        panic!("the Pay fine button spawned")
     };
     let gate = |rig: &mut PanePointerRig| {
         let button = find_button(rig);
@@ -1676,7 +1636,7 @@ fn the_chart_pays_a_fine_only_while_docked_at_the_selected_station() {
             .count()
     };
     let fine_tone = |rig: &mut PanePointerRig| {
-        let fine_text = cr_text(u64::from(fine));
+        let fine_text = cr_digits(u64::from(fine));
         rig.app
             .world_mut()
             .query::<(&Text, &ThemedText)>()
@@ -1684,23 +1644,12 @@ fn the_chart_pays_a_fine_only_while_docked_at_the_selected_station() {
             .find_map(|(text, themed)| (text.0 == fine_text).then_some(themed.color))
             .expect("the enemy's Settle row shows its fine")
     };
-    let dock_line = |rig: &mut PanePointerRig| {
-        rig.app
-            .world_mut()
-            .query::<&Text>()
-            .iter(rig.app.world())
-            .any(|text| text.0 == "DOCK STN-1")
-    };
     assert!(take_cues(&mut rig.app).is_empty(), "the rig starts silent");
 
     assert_eq!(
         gate(&mut rig).0,
         Display::None,
         "undocked: the Pay fine button is hidden"
-    );
-    assert!(
-        dock_line(&mut rig),
-        "undocked: the Dock line says where to pay"
     );
 
     // Dock the player at the station, as `SettleDock` reads it.
@@ -1799,7 +1748,6 @@ fn the_chart_pays_a_fine_only_while_docked_at_the_selected_station() {
         UiColorType::Danger,
         "the fine in hand: the fine no longer reads red"
     );
-    assert!(!dock_line(&mut rig), "docked: no Dock line stands");
     take_cues(&mut rig.app);
 
     let button = find_button(&mut rig);
@@ -2281,7 +2229,7 @@ fn a_goto_on_a_body_off_the_map_reads_its_name_and_range_until_it_is_gone() {
         .unwrap();
     assert!(!plotted, "the beacon is not a map contact");
     assert_eq!(
-        panel_text(app.world_mut(), MapPanelField::Destination),
+        destination_text(app.world_mut()),
         "GOTO Helm Beacon  2.10 km"
     );
 
@@ -2290,17 +2238,14 @@ fn a_goto_on_a_body_off_the_map_reads_its_name_and_range_until_it_is_gone() {
         .insert(GlobalTransform::from(Transform::from_xyz(0.0, 0.0, -90.0)));
     settle(app);
     assert_eq!(
-        panel_text(app.world_mut(), MapPanelField::Destination),
+        destination_text(app.world_mut()),
         "GOTO Helm Beacon  900 m",
         "the range is live"
     );
 
     app.world_mut().entity_mut(beacon).despawn();
     settle(app);
-    assert_eq!(
-        panel_text(app.world_mut(), MapPanelField::Destination),
-        "GOTO LOST"
-    );
+    assert_eq!(destination_text(app.world_mut()), "GOTO LOST");
 }
 
 /// The wheel pulls back far enough to see the end of the GOTO route, the
@@ -3201,36 +3146,56 @@ fn the_focus_hub_is_the_size_of_what_it_marks() {
     assert!(framed > empty);
 }
 
-/// The label a shown Range or Bearing kv row reads, or `None` while the row
-/// hides.
-fn slot_label(world: &mut World, field: MapPanelField) -> Option<String> {
-    let shown = world
-        .query::<(&MapPanelSlot, &Node)>()
-        .iter(world)
-        .find(|(slot, _)| slot.0 == field)
-        .map(|(_, node)| node.display != Display::None)
-        .unwrap_or_else(|| panic!("the panel has a {field:?} row"));
-    let label = world
-        .query::<(&MapPanelLabel, &Text)>()
-        .iter(world)
-        .find(|(label, _)| label.0 == field)
-        .map(|(_, text)| text.0.clone())
-        .unwrap_or_else(|| panic!("the {field:?} row has a label"));
-    shown.then_some(label)
-}
-
-/// The contact panel's text lines, by field.
-fn panel_text(world: &mut World, field: MapPanelField) -> String {
+/// The panel foot's destination line.
+fn destination_text(world: &mut World) -> String {
     world
-        .query::<(&MapPanelField, &Text)>()
-        .iter(world)
-        .find(|(each, _)| **each == field)
-        .map(|(_, text)| text.0.clone())
-        .unwrap_or_else(|| panic!("the panel has a {field:?} line"))
+        .query_filtered::<&Text, With<MapDestinationLine>>()
+        .single(world)
+        .expect("the panel has one destination line")
+        .0
+        .clone()
 }
 
+/// Every text under the detail body, in tree order.
+fn detail_texts(world: &mut World) -> Vec<String> {
+    let body = world
+        .query_filtered::<Entity, With<MapPanelBodyMarker>>()
+        .single(world)
+        .expect("the panel has one body");
+    let mut texts = Vec::new();
+    let mut pending = vec![body];
+    while let Some(entity) = pending.pop() {
+        if let Some(text) = world.get::<Text>(entity) {
+            texts.push(text.0.clone());
+        }
+        if let Some(children) = world.get::<Children>(entity) {
+            pending.extend(children.iter().rev());
+        }
+    }
+    texts
+}
+
+/// The entity named `name`, if one stands.
+fn named(world: &mut World, name: &str) -> Option<Entity> {
+    world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find_map(|(entity, each)| (each.as_str() == name).then_some(entity))
+}
+
+/// Add what the detail panel reads to a map rig.
+fn detail_resources(app: &mut App) {
+    app.init_resource::<WorldClock>();
+    app.init_resource::<CivilizationStances>();
+    app.init_resource::<GoalProgress>();
+    app.init_resource::<GoalRecord>();
+}
+
+/// A selected contact fills the detail panel with its head and key values,
+/// and nothing picked reads the Objectives overview; a held selection
+/// respawns nothing.
 #[test]
-fn a_selected_contact_fills_the_panel_in_place() {
+fn a_selected_contact_fills_the_detail_panel_and_a_held_selection_writes_nothing() {
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
     app.insert_resource(InterfaceIcons::blank());
@@ -3238,7 +3203,11 @@ fn a_selected_contact_fills_the_panel_in_place() {
     app.init_resource::<Chart>();
     app.init_resource::<Jobs>();
     app.init_resource::<Encounters>();
-    app.add_systems(Update, (assign_map_contact_codes, update_map_panel).chain());
+    detail_resources(app);
+    app.add_systems(
+        Update,
+        (assign_map_contact_codes, update_map_detail).chain(),
+    );
     track_node_churn(app);
     let content = rig.content_root;
     app.world_mut()
@@ -3258,393 +3227,38 @@ fn a_selected_contact_fills_the_panel_in_place() {
             Allegiance::Enemy,
             GlobalTransform::from(Transform::from_xyz(0.0, 0.0, -50.0)),
             Name::new("RAIDER"),
+            ObjectiveMarkerTarget {
+                label: "Disable".into(),
+            },
         ))
         .id();
     app.world_mut().resource_mut::<MapRuntime>().active = true;
     settle(app);
-    let world = app.world_mut();
-    assert_eq!(panel_text(world, MapPanelField::Code), "");
-    assert_eq!(panel_text(world, MapPanelField::Range), "");
-    assert_eq!(slot_label(world, MapPanelField::Range), None);
-    take_churn(app);
+    assert!(
+        named(app.world_mut(), MAP_OBJECTIVES).is_some(),
+        "nothing picked: the Objectives overview"
+    );
 
     app.world_mut().resource_mut::<MapRuntime>().selected = Some(raider);
     settle(app);
-    let churn = take_churn(app);
-    assert_eq!((churn.spawned, churn.despawned), (0, 0), "{churn:?}");
-    let world = app.world_mut();
-    for (field, want) in [
-        (MapPanelField::Code, "HOST-1"),
-        (MapPanelField::Name, "RAIDER"),
-        (MapPanelField::Kind, "HOSTILE"),
-        (MapPanelField::Range, "500 m"),
-        (MapPanelField::Bearing, "000 mark +00"),
-        (MapPanelField::Note, ""),
+    let texts = detail_texts(app.world_mut());
+    for want in [
+        "OBJ-1",
+        "RAIDER",
+        "Distance",
+        "500",
+        "Bearing",
+        "000 mark +00",
+        "Objective",
+        "Disable",
     ] {
-        assert_eq!(panel_text(world, field), want, "{field:?}");
+        assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
     }
-    // Range and Bearing are kv rows: the label is the row's, not the value's.
-    for (field, label) in [
-        (MapPanelField::Range, "Range"),
-        (MapPanelField::Bearing, "Bearing"),
-    ] {
-        assert_eq!(
-            slot_label(world, field).as_deref(),
-            Some(label),
-            "{field:?}"
-        );
-    }
-    let icon = world
-        .query_filtered::<&Visibility, With<MapPanelIcon>>()
-        .single(world)
-        .unwrap();
-    assert_eq!(*icon, Visibility::Inherited);
+    assert!(named(app.world_mut(), MAP_OBJECTIVES).is_none());
+    take_churn(app);
 
-    // A held selection writes nothing.
     settle(app);
     assert_eq!(take_churn(app), NodeChurn::default());
-}
-
-/// The chart overview's Code and Range fields read blank with nothing
-/// selected, since the contact panel header renders unreliably there; a
-/// selected station still reads its chart code and its cell in Range.
-#[test]
-fn chart_selection_fills_code_and_range_in_place() {
-    let mut rig = pane_pointer_rig();
-    let app = &mut rig.app;
-    app.insert_resource(InterfaceIcons::blank());
-    app.init_resource::<MapRuntime>();
-    app.init_resource::<Chart>();
-    app.init_resource::<Jobs>();
-    app.init_resource::<Encounters>();
-    app.add_systems(Update, update_map_panel);
-    let content = rig.content_root;
-    app.world_mut()
-        .commands()
-        .entity(content)
-        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
-    app.world_mut().spawn((
-        SpaceshipRootMarker,
-        PlayerSpaceshipMarker,
-        GlobalTransform::default(),
-        Name::new("NOVA"),
-    ));
-    {
-        let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
-        runtime.active = true;
-        runtime.chart = true;
-    }
-    settle(app);
-    let world = app.world_mut();
-    assert_eq!(panel_text(world, MapPanelField::Code), "");
-    assert_eq!(panel_text(world, MapPanelField::Range), "");
-
-    let station_id = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_0_0_0_station", 0);
-    app.world_mut()
-        .resource_mut::<Chart>()
-        .find_station(&station_id, false, false, None, 0.0);
-    app.world_mut().resource_mut::<MapRuntime>().chart_selected =
-        Some(MapChartMarkType::Station(station_id.clone()));
-    settle(app);
-    let world = app.world_mut();
-    assert_eq!(panel_text(world, MapPanelField::Code), "STN-1");
-    assert_eq!(
-        panel_text(world, MapPanelField::Range),
-        station_id.origin.to_string()
-    );
-    // The local view's Range row names the chart mark's cell here, and a
-    // station mark has nothing for the Bearing row.
-    assert_eq!(
-        slot_label(world, MapPanelField::Range).as_deref(),
-        Some("Cell")
-    );
-    assert_eq!(slot_label(world, MapPanelField::Bearing), None);
-
-    let mut q = world.query::<(&MapPanelField, &ThemedText, &ComputedNode)>();
-    for (field, themed, computed) in q.iter(world) {
-        if *field == MapPanelField::Code || *field == MapPanelField::Range {
-            assert_eq!(themed.color, UiColorType::Text, "{field:?}");
-            assert!((themed.alpha - 1.0).abs() < 1e-6, "{field:?}");
-            assert!(computed.size().y > 0.0, "{field:?} laid out at zero height");
-        }
-    }
-}
-
-/// The header node (icon frame, Code/Name/Kind, Range/Bearing and Note)
-/// hides as one with nothing selected, on local Map and in the chart
-/// overview alike, and shows on a selected contact or chart mark.
-#[test]
-fn map_header_hides_only_with_nothing_selected() {
-    let mut rig = pane_pointer_rig();
-    let app = &mut rig.app;
-    app.insert_resource(InterfaceIcons::blank());
-    app.init_resource::<MapRuntime>();
-    app.init_resource::<Chart>();
-    app.init_resource::<Jobs>();
-    app.init_resource::<Encounters>();
-    app.add_systems(Update, update_map_panel);
-    let content = rig.content_root;
-    app.world_mut()
-        .commands()
-        .entity(content)
-        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
-    let player = app
-        .world_mut()
-        .spawn((
-            SpaceshipRootMarker,
-            PlayerSpaceshipMarker,
-            GlobalTransform::default(),
-            Name::new("NOVA"),
-        ))
-        .id();
-    app.world_mut().resource_mut::<MapRuntime>().active = true;
-    settle(app);
-
-    fn header_display(world: &mut World) -> Display {
-        world
-            .query_filtered::<&Node, With<MapPanelHeaderMarker>>()
-            .single(world)
-            .unwrap()
-            .display
-    }
-    assert_eq!(
-        header_display(app.world_mut()),
-        Display::None,
-        "hidden on local Map with nothing selected"
-    );
-    app.world_mut().resource_mut::<MapRuntime>().selected = Some(player);
-    settle(app);
-    assert_eq!(
-        header_display(app.world_mut()),
-        Display::Flex,
-        "shown on local Map with a contact selected"
-    );
-
-    app.world_mut().resource_mut::<MapRuntime>().chart = true;
-    settle(app);
-    assert_eq!(
-        header_display(app.world_mut()),
-        Display::None,
-        "hidden in the chart overview with nothing selected"
-    );
-
-    let station_id = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_0_0_0_station", 0);
-    app.world_mut()
-        .resource_mut::<Chart>()
-        .find_station(&station_id, false, false, None, 0.0);
-    app.world_mut().resource_mut::<MapRuntime>().chart_selected =
-        Some(MapChartMarkType::Station(station_id));
-    settle(app);
-    assert_eq!(
-        header_display(app.world_mut()),
-        Display::Flex,
-        "shown again on a selected chart mark"
-    );
-}
-
-/// The OBJECTIVES heading carries the focused chart layer; stepping the
-/// layer alone, with no objective or goal change, still rebuilds the heading
-/// off the cached rows.
-#[test]
-fn chart_objectives_heading_follows_the_focused_layer() {
-    let mut rig = pane_pointer_rig();
-    let app = &mut rig.app;
-    app.insert_resource(InterfaceIcons::blank());
-    app.init_resource::<MapRuntime>();
-    app.init_resource::<Chart>();
-    app.init_resource::<Jobs>();
-    app.init_resource::<Encounters>();
-    app.init_resource::<GoalProgress>();
-    app.init_resource::<GoalRecord>();
-    app.add_systems(Update, update_map_chart_objectives);
-    let content = rig.content_root;
-    app.world_mut()
-        .commands()
-        .entity(content)
-        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
-    app.world_mut()
-        .resource_mut::<Chart>()
-        .visit(SectorCoord::new(0, 2, 0), vec![], 0.0);
-    {
-        let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
-        runtime.active = true;
-        runtime.chart = true;
-        runtime.chart_layer = 2;
-    }
-    settle(app);
-
-    /// The heading's title and the aside beside it in the head row.
-    fn heading(world: &mut World) -> (String, String) {
-        let (text, row) = world
-            .query::<(&Text, &ChildOf)>()
-            .iter(world)
-            .find_map(|(text, child_of)| {
-                (text.0 == "OBJECTIVES").then(|| (text.0.clone(), child_of.parent()))
-            })
-            .expect("the OBJECTIVES heading spawned");
-        let aside = world
-            .get::<Children>(row)
-            .expect("the heading sits in its head row")
-            .iter()
-            .filter_map(|child| world.get::<Text>(child))
-            .map(|text| text.0.clone())
-            .find(|aside| *aside != text)
-            .expect("the head row carries the layer");
-        (text, aside)
-    }
-    assert_eq!(
-        heading(app.world_mut()),
-        ("OBJECTIVES".to_string(), "Layer 2".to_string())
-    );
-
-    app.world_mut().resource_mut::<MapRuntime>().chart_layer = 3;
-    settle(app);
-    assert_eq!(
-        heading(app.world_mut()),
-        ("OBJECTIVES".to_string(), "Layer 3".to_string())
-    );
-}
-
-/// A marked contact's Note is its marker label, then one line per held job
-/// that sends the player to that body, in accept order: a poster lists each
-/// done job it pays, a caller its undone job. A scenario marker on a body
-/// with no generated id reads its label alone.
-#[test]
-fn a_marked_job_body_lists_every_matching_job() {
-    let mut rig = pane_pointer_rig();
-    let app = &mut rig.app;
-    app.insert_resource(InterfaceIcons::blank());
-    app.init_resource::<MapRuntime>();
-    app.init_resource::<Chart>();
-    app.init_resource::<Jobs>();
-    app.init_resource::<Encounters>();
-    app.add_systems(Update, (assign_map_contact_codes, update_map_panel).chain());
-    let content = rig.content_root;
-    app.world_mut()
-        .commands()
-        .entity(content)
-        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
-    app.world_mut().spawn((
-        SpaceshipRootMarker,
-        PlayerSpaceshipMarker,
-        GlobalTransform::default(),
-        Name::new("NOVA"),
-    ));
-    let poster = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
-    let caller = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_derelict", 0);
-    let job = |slot, kind| Job {
-        id: JobId::slot(poster.clone(), slot, 0),
-        kind,
-        target: poster.clone(),
-        leg_m: 0,
-        threat: 0,
-        reward: JobReward::flat(100),
-    };
-    let ore = |slot, count| {
-        job(
-            slot,
-            JobType::Procure {
-                item: ItemDesignId::from("CarbonOre"),
-                count,
-            },
-        )
-    };
-    let first = ore(0, 4);
-    let distress = job(
-        1,
-        JobType::Distress {
-            caller: caller.clone(),
-        },
-    );
-    let second = ore(2, 2);
-    let mut jobs = app.world_mut().resource_mut::<Jobs>();
-    for held in [&first, &distress, &second] {
-        jobs.accept(held.clone());
-    }
-    jobs.mark_done(&first.id);
-    jobs.mark_done(&second.id);
-
-    let station = app
-        .world_mut()
-        .spawn((
-            SpaceshipRootMarker,
-            StationMarker,
-            Allegiance::Neutral,
-            poster.clone(),
-            GlobalTransform::from(Transform::from_xyz(0.0, 0.0, -50.0)),
-            Name::new("KESTREL"),
-            ObjectiveMarkerTarget {
-                label: "JOB-1, JOB-3 Hand in".into(),
-            },
-        ))
-        .id();
-    let caller_ship = app
-        .world_mut()
-        .spawn((
-            SpaceshipRootMarker,
-            Allegiance::Neutral,
-            caller,
-            EntityId::new("caller"),
-            GlobalTransform::from(Transform::from_xyz(0.0, 0.0, 50.0)),
-            Name::new("CALLER"),
-            ObjectiveMarkerTarget {
-                label: "JOB-2 Answer".into(),
-            },
-        ))
-        .id();
-    let drone = app
-        .world_mut()
-        .spawn((
-            SpaceshipRootMarker,
-            Allegiance::Enemy,
-            EntityId::new("drone"),
-            GlobalTransform::from(Transform::from_xyz(50.0, 0.0, 0.0)),
-            Name::new("DRONE"),
-            ObjectiveMarkerTarget {
-                label: "Disable the drone".into(),
-            },
-        ))
-        .id();
-    app.world_mut().resource_mut::<MapRuntime>().active = true;
-
-    for (entity, code, name, note) in [
-        (
-            station,
-            "STN",
-            "KESTREL",
-            "Objective: JOB-1, JOB-3 Hand in\n\
-             JOB-1 Bring 4 CarbonOre: done\n\
-             JOB-3 Bring 2 CarbonOre: done"
-                .to_string(),
-        ),
-        (
-            caller_ship,
-            "OBJ-1",
-            "CALLER",
-            format!(
-                "Objective: JOB-2 Answer\nJOB-2 Answer a distress call: {}",
-                distress.task(&GameItems::default())
-            ),
-        ),
-        (
-            drone,
-            "OBJ-2",
-            "DRONE",
-            "Objective: Disable the drone".to_string(),
-        ),
-    ] {
-        app.world_mut().resource_mut::<MapRuntime>().selected = Some(entity);
-        settle(app);
-        let world = app.world_mut();
-        for (field, want) in [
-            (MapPanelField::Code, code),
-            (MapPanelField::Name, name),
-            (MapPanelField::Kind, "OBJECTIVE"),
-            (MapPanelField::Note, note.as_str()),
-        ] {
-            assert_eq!(panel_text(world, field), want, "{name} {field:?}");
-        }
-    }
 }
 
 /// Every label text under the map blips, read from the live tree.
@@ -4012,7 +3626,7 @@ fn chart_goto_gates_follow_the_mark_and_the_destination_reads_the_chart_code() {
     for mark in [station_mark.clone(), cell.clone()] {
         assert_eq!(
             gates(app, Some(mark.clone())),
-            (VerbGate::Ready, VerbGate::Disabled),
+            (VerbGate::Ready, VerbGate::Hidden),
             "{mark:?}"
         );
     }
@@ -4023,7 +3637,7 @@ fn chart_goto_gates_follow_the_mark_and_the_destination_reads_the_chart_code() {
             "{mark:?}"
         );
     }
-    assert_eq!(panel_text(app.world_mut(), MapPanelField::Destination), "");
+    assert_eq!(destination_text(app.world_mut()), "");
 
     // Flying a waypoint: CANCEL ends it, and the line reads the chart code.
     let mark = Vec3::new(0.0, 0.0, -12_840.0);
@@ -4038,14 +3652,11 @@ fn chart_goto_gates_follow_the_mark_and_the_destination_reads_the_chart_code() {
         gates(app, Some(cell.clone())),
         (VerbGate::Ready, VerbGate::Ready)
     );
-    assert_eq!(
-        panel_text(app.world_mut(), MapPanelField::Destination),
-        "GOTO STN-1  128.40 km"
-    );
+    assert_eq!(destination_text(app.world_mut()), "GOTO STN-1  128.40 km");
     app.world_mut().resource_mut::<MapRuntime>().chart = false;
     settle(app);
     assert_eq!(
-        panel_text(app.world_mut(), MapPanelField::Destination),
+        destination_text(app.world_mut()),
         "GOTO STN-1  128.40 km",
         "the local view reads the same line"
     );
@@ -4175,8 +3786,5 @@ fn the_map_names_an_asteroid_by_its_type_and_a_planet_by_its_name_as_the_lock_do
         name_of(rock),
         Some((MapContactKind::Terrain, "Ice asteroid"))
     );
-    assert_eq!(
-        name_of(planet),
-        Some((MapContactKind::Planet, "Halmar I"))
-    );
+    assert_eq!(name_of(planet), Some((MapContactKind::Planet, "Halmar I")));
 }
