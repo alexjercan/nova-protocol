@@ -26,20 +26,28 @@
 //! longer shown, the first row is picked; with no row at all the detail
 //! panel shows the page's counts. The detail panel reads the picked row:
 //! its head and kind, its bar, its key values, where to get a short item
-//! (a ship recipe, a charted station's stock), then its verbs at the foot.
-//! Every verb is there, none in a row:
+//! (a ship recipe, a charted station's stock), then its verbs at the foot:
 //!
-//! - A board offer: Drop <fee> cr, Show on map, Accept.
-//! - The hail offer: Decline, Show on map, Accept.
-//! - A held job: Drop, Show on map, Hand in.
+//! - An offer: Show on map.
+//! - A held job: Show on map, Hand in.
 //! - The current goal step: Hand in.
 //!
+//! Accept and Drop are kit icon buttons at the end of their own row, not in
+//! the detail, so the verb sits beside the job it acts on. Owner-directed
+//! for Jobs only. Each hover reads the credits the press moves:
+//!
+//! - An offer's Accept, a check: `Pays <reward> cr`.
+//! - A board offer's Drop, an X: `Costs <fee> cr`.
+//! - The hail offer's Decline and a held job's Drop, an X: `Costs 0 cr`.
+//!
 //! A verb that cannot work is hidden, disabled or tagged by its
-//! [`VerbGate`]: Accept is disabled while the hull lacks a part (Ship needs
-//! shows which) and tagged `GONE` when the target is gone; Hand in is hidden
-//! away from the hand-in place, disabled while the count is short and
-//! tagged `NO FUNDS` when the station cannot pay. Show on map opens the
-//! Map's chart view on the job's mark ([`MapRuntime::chart_show`]).
+//! [`VerbGate`], and a disabled icon keeps its hover: Accept is disabled
+//! while the hull lacks a part (Ship needs shows which) and tagged `GONE`
+//! when the target is gone; a board offer's Drop is disabled while the fee
+//! is short; Hand in is hidden away from the hand-in place, disabled while
+//! the count is short and tagged `NO FUNDS` when the station cannot pay.
+//! Show on map opens the Map's chart view on the job's mark
+//! ([`MapRuntime::chart_show`]).
 //!
 //! A goal step's Hand in raises a [`GoalHandInCommand`];
 //! [`apply_goal_hand_ins`] plans it with [`plan_goal_hand_in`], pays the
@@ -58,13 +66,13 @@
 //! payout cue in place of the click, and the pane head counts the balance
 //! up with the gain beside it ([`BalanceCountUp`]).
 //!
-//! Drop asks first. Back then takes Drop's box, so the second press of a
-//! double click lands on it, and Confirm stands before it. Picking another
-//! row or Escape cancels the ask. On a held job, Confirm raises a
-//! [`JobDropCommand`], and [`apply_job_commands`] drops the job
-//! ([`Jobs::drop`]) with no payout, whatever station it is docked at, and
-//! takes out the bodies its accept put in the world, as a loss does. A drop
-//! of a job no longer held is refused with the deny sound.
+//! Drop asks first and picks its row. Back then takes Drop's box, so the
+//! second press of a double click lands on it, and Confirm, the X lit red,
+//! stands before it. Picking another row or Escape cancels the ask. On a
+//! held job, Confirm raises a [`JobDropCommand`], and [`apply_job_commands`]
+//! drops the job ([`Jobs::drop`]) with no payout, whatever station it is
+//! docked at, and takes out the bodies its accept put in the world, as a
+//! loss does. A drop of a job no longer held is refused with the deny sound.
 //!
 //! On a board offer, docked at its issuing station, Drop costs the fee
 //! ([`JOB_OFFER_REFRESH_FEE_CR`]) and swaps the offer for a fresh one: it is
@@ -81,11 +89,11 @@
 //!
 //! The standing hail offer is the first Available row, in space and docked:
 //! its window counts down from [`HAIL_OFFER_SECONDS`], Accept is gated by
-//! [`plan_hail_accept`] and Decline declines at one press, with no fee and
-//! no confirm. Both raise a [`HailAnswerCommand`], which the open world's
-//! encounter director answers; its [`HailAnswered`] plays the one cue. The
-//! accept, by the press or by the dock with the caller, moves the offer to
-//! Assigned. A hail job names its caller as target and hand-in: the dock
+//! [`plan_hail_accept`] and its X, Decline, declines at one press, with no
+//! fee and no confirm. Both raise a [`HailAnswerCommand`], which the open
+//! world's encounter director answers; its [`HailAnswered`] plays the one
+//! cue. The accept, by the press or by the dock with the caller, moves the
+//! offer to Assigned. A hail job names its caller as target and hand-in: the dock
 //! with that hull does and pays it. While that dock holds, its row is tagged
 //! `here` and Hand in shows ([`plan_hail_hand_in`]), disabled while a supply
 //! job's goods are short: the press raises the hand-in answer, so goods that
@@ -127,8 +135,9 @@ pub mod prelude {
     pub use super::{
         GoalHandInCommand, JobAcceptCommand, JobHandInCommand, JobsRuntime, GOAL_HAND_IN,
         JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
-        JOBS_DETAIL, JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOBS_PANE, JOB_ACCEPT, JOB_ASK_BACK,
-        JOB_ASK_CONFIRM, JOB_DROP, JOB_HAIL_DECLINE, JOB_HAND_IN, JOB_REFRESH, JOB_SHOW_ON_MAP,
+        JOBS_DETAIL, JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_ASK_BACK,
+        JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN, JOB_REFRESH_PREFIX,
+        JOB_SHOW_ON_MAP,
     };
 }
 
@@ -149,21 +158,24 @@ pub const JOBS_ASSIGNED_ROW_PREFIX: &str = "JobsAssignedRow-";
 /// The `Name` prefix of a Goal row: `JobsGoalStep-<step>`, the step's index
 /// in the chain.
 pub const JOBS_GOAL_STEP_PREFIX: &str = "JobsGoalStep-";
-/// The `Name` of the detail's Accept, on an offer.
-pub const JOB_ACCEPT: &str = "JobAccept";
+/// The `Name` prefix of an Available row's Accept icon: `JobAccept-<row>`,
+/// the row's index as in [`JOBS_AVAILABLE_ROW_PREFIX`].
+pub const JOB_ACCEPT_PREFIX: &str = "JobAccept-";
 /// The `Name` of the detail's Hand in, on a held job.
 pub const JOB_HAND_IN: &str = "JobHandIn";
 /// The `Name` of the detail's Hand in, on the current goal step.
 pub const GOAL_HAND_IN: &str = "GoalHandIn";
-/// The `Name` of the detail's Drop, on a held job: it asks.
-pub const JOB_DROP: &str = "JobDrop";
-/// The `Name` of the detail's paid Drop, on a board offer: it asks.
-pub const JOB_REFRESH: &str = "JobRefresh";
-/// The `Name` of the Back that takes Drop's box while a drop asks.
+/// The `Name` prefix of an Assigned row's Drop icon: `JobDrop-<row>`, the
+/// row's index as in [`JOBS_ASSIGNED_ROW_PREFIX`]. It asks.
+pub const JOB_DROP_PREFIX: &str = "JobDrop-";
+/// The `Name` prefix of a board offer's paid Drop icon: `JobRefresh-<row>`,
+/// the Available row's index. It asks.
+pub const JOB_REFRESH_PREFIX: &str = "JobRefresh-";
+/// The `Name` of the Back that takes Drop's box in the asking row.
 pub const JOB_ASK_BACK: &str = "JobAskBack";
-/// The `Name` of the Confirm before Back while a drop asks.
+/// The `Name` of the Confirm before Back in the asking row.
 pub const JOB_ASK_CONFIRM: &str = "JobAskConfirm";
-/// The `Name` of the detail's Decline, on the hail offer.
+/// The `Name` of the hail offer row's Decline icon.
 pub const JOB_HAIL_DECLINE: &str = "JobHailDecline";
 /// The `Name` of the detail's Show on map.
 pub const JOB_SHOW_ON_MAP: &str = "JobShowOnMap";
@@ -632,6 +644,15 @@ pub(crate) struct AvailableRow {
     pub(crate) time_left: (f32, String),
     pub(crate) reward_cr: u64,
     pub(crate) needs: ShipNeeds,
+    /// The gate of the row's Accept.
+    pub(crate) accept: VerbGate,
+    /// The gate of the row's X: Decline on the hail offer, else the paid
+    /// Drop, hidden away from the board and on a visit posting.
+    pub(crate) drop: VerbGate,
+    /// The standing hail offer: its X declines at one press.
+    pub(crate) hail: bool,
+    /// Its paid Drop was pressed: the row asks Confirm or Back.
+    pub(crate) asking: bool,
 }
 
 /// One Assigned row: a held job.
@@ -654,6 +675,8 @@ pub(crate) struct AssignedRow {
     pub(crate) hand_in_at: String,
     /// Docked there: the cell is tagged `here`.
     pub(crate) here: bool,
+    /// Its Drop was pressed: the row asks Confirm or Back.
+    pub(crate) asking: bool,
 }
 
 /// Where a goal step stands in its chain.
@@ -793,23 +816,14 @@ pub(crate) struct DetailMeter {
     pub(crate) short: bool,
 }
 
-/// The verbs at the foot of a job's detail.
+/// The verbs at the foot of a job's detail, beside Show on map. Accept and
+/// Drop live in the job's row.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum JobVerbsType {
-    /// A board offer: the paid Drop (hidden away from the board), Accept.
-    Board {
-        accept: VerbGate,
-        refresh: VerbGate,
-        confirming: bool,
-    },
-    /// The standing hail offer: Decline, Accept.
-    Hail { accept: VerbGate },
-    /// A held job: Drop, Hand in.
-    Held {
-        hand_in: VerbGate,
-        hail: bool,
-        confirming: bool,
-    },
+    /// An offer: Show on map only.
+    Offer,
+    /// A held job: Hand in.
+    Held { hand_in: VerbGate, hail: bool },
 }
 
 /// A picked job as the detail panel reads it.
@@ -852,9 +866,15 @@ pub(crate) enum DetailView {
     Goal(GoalDetail),
 }
 
-/// The fee a board offer's Drop costs, as its label reads it.
-pub(crate) fn refresh_label() -> String {
-    format!("Drop {} cr", cr_digits(JOB_OFFER_REFRESH_FEE_CR.into()))
+/// The hover of an offer's Accept: the reward the job pays.
+pub(crate) fn accept_hint(reward_cr: u64) -> String {
+    format!("Pays {} cr", cr_digits(reward_cr))
+}
+
+/// The hover of a Drop or a Decline: the credits the press costs, `0` for
+/// a held job's Drop and the hail offer's Decline.
+pub(crate) fn cost_hint(cost_cr: u64) -> String {
+    format!("Costs {} cr", cr_digits(cost_cr))
 }
 
 /// The most of an item the sources list for a short job.
@@ -1093,14 +1113,28 @@ fn update_jobs_pane(
     });
     let available: Vec<AvailableRow> = offers
         .iter()
-        .map(|(job, _, left)| AvailableRow {
-            id: job.id.clone(),
-            icon: JobIconType::of(&job.kind),
-            kind: job.kind.name(),
-            title: job.title(&items),
-            time_left: left.clone(),
-            reward_cr: job.reward.total_cr().into(),
-            needs: needs(job),
+        .map(|(job, accept, left)| {
+            let hail = job.id.is_hail();
+            AvailableRow {
+                id: job.id.clone(),
+                icon: JobIconType::of(&job.kind),
+                kind: job.kind.name(),
+                title: job.title(&items),
+                time_left: left.clone(),
+                reward_cr: job.reward.total_cr().into(),
+                needs: needs(job),
+                accept: accept.clone(),
+                drop: if hail {
+                    VerbGate::Ready
+                } else if postings.slot(&job.id).is_some() {
+                    offer_refresh(job)
+                } else {
+                    VerbGate::Hidden
+                },
+                hail,
+                // Set once the asks are checked below.
+                asking: false,
+            }
         })
         .collect();
 
@@ -1147,6 +1181,7 @@ fn update_jobs_pane(
                 reward_cr: job.reward.total_cr().into(),
                 hand_in_at: hand_in_at(job),
                 here: here(job),
+                asking: false,
             }
         })
         .collect();
@@ -1190,6 +1225,12 @@ fn update_jobs_pane(
                 .is_none_or(|slot| slot.is_expired(rule, now))
     }) {
         runtime.confirm_refresh = None;
+    }
+    for row in &mut sections.available {
+        row.asking = runtime.confirm_refresh.as_ref() == Some(&row.id);
+    }
+    for row in &mut sections.assigned {
+        row.asking = runtime.confirm_drop.as_ref() == Some(&row.id);
     }
     sections.picked.clone_from(&picked);
 
@@ -1322,18 +1363,7 @@ fn update_jobs_pane(
                 _ => Vec::new(),
             };
             let verbs = match (&offer, job.id.is_hail()) {
-                (Some((accept, _)), true) => JobVerbsType::Hail {
-                    accept: accept.clone(),
-                },
-                (Some((accept, _)), false) => JobVerbsType::Board {
-                    accept: accept.clone(),
-                    refresh: if postings.slot(&job.id).is_some() {
-                        offer_refresh(job)
-                    } else {
-                        VerbGate::Hidden
-                    },
-                    confirming: runtime.confirm_refresh.as_ref() == Some(&job.id),
-                },
+                (Some(_), _) => JobVerbsType::Offer,
                 (None, hail) => JobVerbsType::Held {
                     hand_in: if hail {
                         hail_hand_in_gate(job)
@@ -1341,7 +1371,6 @@ fn update_jobs_pane(
                         station_hand_in_gate(job)
                     },
                     hail,
-                    confirming: runtime.confirm_drop.as_ref() == Some(&job.id),
                 },
             };
             let show = if offer.is_none() {
@@ -1492,8 +1521,8 @@ fn cue_hail_answers(
     }
 }
 
-/// Take a held job's drop step when it is activated: Drop asks for a
-/// confirm with one click; Back keeps the job with its own back cue;
+/// Take a held job's drop step when it is activated: Drop picks its row
+/// and asks for a confirm with one click; Back keeps the job with its own back cue;
 /// Confirm raises the [`JobDropCommand`] silently, as the result plays the
 /// one cue.
 fn on_job_drop_button(
@@ -1509,7 +1538,9 @@ fn on_job_drop_button(
     };
     match button.step {
         JobAskStepType::Ask => {
+            runtime.clear_ask();
             runtime.confirm_drop = Some(button.id.clone());
+            runtime.picked = Some(JobsPickType::Job(button.id.clone()));
             play_menu_select(&mut commands, bank.as_deref());
         }
         JobAskStepType::Back => {
@@ -1524,8 +1555,8 @@ fn on_job_drop_button(
     }
 }
 
-/// Take a board offer's paid drop step when it is activated: Drop asks for
-/// a confirm with one click; Back keeps the offer with its own back cue;
+/// Take a board offer's paid drop step when it is activated: Drop picks
+/// its row and asks for a confirm with one click; Back keeps the offer with its own back cue;
 /// Confirm raises the [`JobOfferRefreshCommand`] silently, as the result
 /// plays the one cue.
 fn on_job_refresh_button(
@@ -1541,7 +1572,9 @@ fn on_job_refresh_button(
     };
     match button.step {
         JobAskStepType::Ask => {
+            runtime.clear_ask();
             runtime.confirm_refresh = Some(button.id.clone());
+            runtime.picked = Some(JobsPickType::Job(button.id.clone()));
             play_menu_select(&mut commands, bank.as_deref());
         }
         JobAskStepType::Back => {

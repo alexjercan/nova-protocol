@@ -126,7 +126,7 @@ mod walk {
         nova_interface::{
             jobs::prelude::{
                 GOAL_HAND_IN, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOBS_DETAIL,
-                JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT,
+                JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX,
             },
             pane::InterfacePaneType,
         },
@@ -861,8 +861,8 @@ mod walk {
             .is_some_and(|mut query| query.iter(world).any(|found| found.as_str() == name))
     }
 
-    /// The starting station's first job's row is picked and the detail
-    /// shows its Accept.
+    /// The starting station's first job's row is picked and shows its
+    /// Accept.
     fn the_starter_row_is_picked() -> Arc<Predicate> {
         when(|world| {
             world
@@ -870,8 +870,8 @@ mod walk {
                 .starter_row
                 .is_some_and(|row| {
                     picked_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
+                        && stands(world, &format!("{JOB_ACCEPT_PREFIX}{row}"))
                 })
-                && stands(world, JOB_ACCEPT)
         })
     }
 
@@ -1397,7 +1397,10 @@ mod walk {
         .click_named(
             "world chart: open the Jobs pane",
             "InterfaceTabJobs",
-            and(ui_node_present(JOB_ACCEPT), frames(SETTLE_FRAMES)),
+            and(
+                ui_node_present(format!("{JOB_ACCEPT_PREFIX}0")),
+                frames(SETTLE_FRAMES),
+            ),
             BEAT_SECS,
         )
         // The rows can sit below the panel's fold: the row and the Accept
@@ -1412,7 +1415,10 @@ mod walk {
         .deadline(BEAT_SECS)
         .add()
         .step("world chart: accept the starting station's first job")
-        .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
+        .on_enter(|world: &mut World| {
+            let row = world.resource::<ChartWatch>().starter_row.expect("picked");
+            activate_named(world, &format!("{JOB_ACCEPT_PREFIX}{row}"));
+        })
         .until(and(held_count(1), frames(SETTLE_FRAMES)))
         .deadline(BEAT_SECS)
         .add()

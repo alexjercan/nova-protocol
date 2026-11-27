@@ -1,19 +1,21 @@
 //! The Jobs pane's parts as spawned: the Available, Assigned and Goal
-//! sections of the table panel, and the detail panel of the picked row.
+//! sections of the table panel, each job row ending in its Accept or Drop
+//! icon, and the detail panel of the picked row.
 
 use bevy::prelude::*;
-use nova_gameplay::prelude::cr_digits;
+use nova_gameplay::prelude::{cr_digits, JOB_OFFER_REFRESH_FEE_CR};
 use nova_ui::{prelude::*, theme::UiColorType};
 
 use super::{
-    on_goal_hand_in_button, on_hail_decline, on_job_button, on_job_drop_button,
-    on_job_refresh_button, on_job_row, on_show_on_map, refresh_label, AssignedRow, AvailableRow,
-    DetailMeter, DetailView, GoalDetail, GoalHandInButton, GoalStepRow, GoalStepStateType,
-    GoalView, HailDeclineButton, JobActionButton, JobAskStepType, JobDetail, JobDropButton,
-    JobListType, JobRefreshButton, JobRow, JobShowOnMap, JobVerbsType, JobsPickType, KvLine,
-    SectionsView, GOAL_HAND_IN, JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE,
-    JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT, JOB_ASK_BACK,
-    JOB_ASK_CONFIRM, JOB_DROP, JOB_HAIL_DECLINE, JOB_HAND_IN, JOB_REFRESH, JOB_SHOW_ON_MAP,
+    accept_hint, cost_hint, on_goal_hand_in_button, on_hail_decline, on_job_button,
+    on_job_drop_button, on_job_refresh_button, on_job_row, on_show_on_map, AssignedRow,
+    AvailableRow, DetailMeter, DetailView, GoalDetail, GoalHandInButton, GoalStepRow,
+    GoalStepStateType, GoalView, HailDeclineButton, JobActionButton, JobAskStepType, JobDetail,
+    JobDropButton, JobListType, JobRefreshButton, JobRow, JobShowOnMap, JobVerbsType, JobsPickType,
+    KvLine, SectionsView, GOAL_HAND_IN, JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE,
+    JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_ASK_BACK,
+    JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN, JOB_REFRESH_PREFIX,
+    JOB_SHOW_ON_MAP,
 };
 use crate::{icons::InterfaceIcons, pane::gated_verb};
 
@@ -28,9 +30,11 @@ const BAR_COLUMN_PX: f32 = 160.0;
 const CELL_BAR_PX: f32 = 80.0;
 /// Width of the Reward column: six digits and the unit.
 const REWARD_PX: f32 = 110.0;
-/// Width of the last column: Ship needs, Hand in at, or when a step was
-/// paid.
+/// Width of Ship needs, Hand in at, or when a step was paid.
 const LAST_PX: f32 = 140.0;
+/// Width of the verbs column: two icon buttons, room for a `GONE` tag
+/// before them, and the cell's sides.
+const VERBS_PX: f32 = 112.0;
 
 /// The Available table's columns.
 const AVAILABLE_COLUMNS: &[TableColumn] = &[
@@ -39,6 +43,7 @@ const AVAILABLE_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Time left", ColumnWidthType::Px(BAR_COLUMN_PX)),
     TableColumn::new("Reward", ColumnWidthType::Px(REWARD_PX)).end(),
     TableColumn::new("Ship needs", ColumnWidthType::Px(LAST_PX)),
+    TableColumn::new("", ColumnWidthType::Px(VERBS_PX)).end(),
 ];
 
 /// The Assigned table's columns: the same widths as Available.
@@ -48,6 +53,7 @@ const ASSIGNED_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Progress", ColumnWidthType::Px(BAR_COLUMN_PX)),
     TableColumn::new("Reward", ColumnWidthType::Px(REWARD_PX)).end(),
     TableColumn::new("Hand in at", ColumnWidthType::Px(LAST_PX)),
+    TableColumn::new("", ColumnWidthType::Px(VERBS_PX)).end(),
 ];
 
 /// The Goal rows' columns: the same widths again, with no head.
@@ -57,6 +63,7 @@ const GOAL_COLUMNS: &[TableColumn] = &[
     TableColumn::new("", ColumnWidthType::Px(BAR_COLUMN_PX)),
     TableColumn::new("", ColumnWidthType::Px(REWARD_PX)).end(),
     TableColumn::new("", ColumnWidthType::Px(LAST_PX)),
+    TableColumn::new("", ColumnWidthType::Px(VERBS_PX)).end(),
 ];
 
 /// The detail's "Where to get it" rows: the source, then its figure.
@@ -64,9 +71,6 @@ const SOURCE_COLUMNS: &[TableColumn] = &[
     TableColumn::new("", ColumnWidthType::Share(1.0)),
     TableColumn::new("", ColumnWidthType::Px(96.0)).end(),
 ];
-
-/// Width of the box Drop stands in, and Back after it while Drop asks.
-const DROP_BOX_PX: f32 = 104.0;
 
 /// Spawn the three sections into the table panel's scroll container.
 pub(super) fn spawn_sections(
@@ -248,7 +252,147 @@ fn spawn_available_row(
                 }
             }
         });
+        cells
+            .spawn(table_cell(&cols[5]))
+            .with_children(|cell| spawn_available_verbs(cell, index, row));
     });
+}
+
+/// An Available row's verbs: Accept, then the X in its box. The X is the
+/// hail offer's Decline, at one press, or a board offer's paid Drop, which
+/// asks: Confirm takes Accept's place and Back the X's box. A paid Drop that
+/// cannot happen here, such as on a visit posting, is not spawned, and its
+/// box stays empty so every Accept stands in one column.
+fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &AvailableRow) {
+    let id = &row.id;
+    let cost = cost_hint(if row.hail {
+        0
+    } else {
+        JOB_OFFER_REFRESH_FEE_CR.into()
+    });
+    let step = |step| JobRefreshButton {
+        step,
+        id: id.clone(),
+    };
+    if row.asking {
+        spawn_confirm(cell, cost, row.drop.clone(), step(JobAskStepType::Confirm))
+            .observe(on_job_refresh_button);
+        cell.spawn(drop_box()).with_children(|slot| {
+            spawn_back(slot, step(JobAskStepType::Back)).observe(on_job_refresh_button);
+        });
+        return;
+    }
+    cell.spawn((
+        Name::new(format!("{JOB_ACCEPT_PREFIX}{index}")),
+        icon_button(
+            IconButtonType::Confirm,
+            CHECK_GLYPH,
+            accept_hint(row.reward_cr),
+        ),
+        ButtonCueType::Owned,
+        row.accept.clone(),
+        JobActionButton {
+            list: if row.hail {
+                JobListType::Hail
+            } else {
+                JobListType::Posted
+            },
+            id: id.clone(),
+        },
+    ))
+    .observe(on_job_button);
+    cell.spawn(drop_box()).with_children(|slot| {
+        if row.hail {
+            slot.spawn((
+                Name::new(JOB_HAIL_DECLINE),
+                icon_button(IconButtonType::Delete, CLOSE_GLYPH, cost),
+                ButtonCueType::Owned,
+                row.drop.clone(),
+                HailDeclineButton,
+            ))
+            .observe(on_hail_decline);
+        } else if row.drop != VerbGate::Hidden {
+            slot.spawn((
+                Name::new(format!("{JOB_REFRESH_PREFIX}{index}")),
+                icon_button(IconButtonType::Delete, CLOSE_GLYPH, cost),
+                ButtonCueType::Owned,
+                row.drop.clone(),
+                step(JobAskStepType::Ask),
+            ))
+            .observe(on_job_refresh_button);
+        }
+    });
+}
+
+/// An Assigned row's verbs: the X, Drop, in its box. Drop asks: Confirm
+/// stands before the box and Back takes it.
+fn spawn_assigned_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &AssignedRow) {
+    let step = |step| JobDropButton {
+        step,
+        id: row.id.clone(),
+    };
+    let cost = cost_hint(0);
+    if row.asking {
+        spawn_confirm(
+            cell,
+            cost.clone(),
+            VerbGate::Ready,
+            step(JobAskStepType::Confirm),
+        )
+        .observe(on_job_drop_button);
+    }
+    cell.spawn(drop_box()).with_children(|slot| {
+        if row.asking {
+            spawn_back(slot, step(JobAskStepType::Back)).observe(on_job_drop_button);
+        } else {
+            slot.spawn((
+                Name::new(format!("{JOB_DROP_PREFIX}{index}")),
+                icon_button(IconButtonType::Delete, CLOSE_GLYPH, cost),
+                ButtonCueType::Owned,
+                step(JobAskStepType::Ask),
+            ))
+            .observe(on_job_drop_button);
+        }
+    });
+}
+
+/// The box the X stands in, and Back after it while its drop asks, so the
+/// second press of a double click lands on Back.
+fn drop_box() -> Node {
+    Node {
+        width: px(ICON_BUTTON_PX),
+        height: px(ICON_BUTTON_PX),
+        flex_shrink: 0.0,
+        ..default()
+    }
+}
+
+/// An ask's Confirm: the X lit red, its hover the credits it costs, gated
+/// as the X was.
+fn spawn_confirm<'a>(
+    cell: &'a mut ChildSpawnerCommands,
+    cost: String,
+    gate: VerbGate,
+    step: impl Bundle,
+) -> EntityCommands<'a> {
+    cell.spawn((
+        Name::new(JOB_ASK_CONFIRM),
+        icon_button(IconButtonType::Delete, CLOSE_GLYPH, cost),
+        IconButtonArmed,
+        ButtonCueType::Owned,
+        gate,
+        step,
+    ))
+}
+
+/// An ask's Back: it keeps the job or the offer, with its own back cue.
+fn spawn_back<'a>(slot: &'a mut ChildSpawnerCommands, step: impl Bundle) -> EntityCommands<'a> {
+    slot.spawn((
+        Name::new(JOB_ASK_BACK),
+        icon_button(IconButtonType::Dismiss, BACK_GLYPH, "Back"),
+        ButtonCueType::Back,
+        step,
+    ))
 }
 
 /// One Assigned row.
@@ -293,6 +437,9 @@ fn spawn_assigned_row(
                 cell.spawn(tag("here", UiColorType::TextSecondary));
             }
         });
+        cells
+            .spawn(table_cell(&cols[5]))
+            .with_children(|cell| spawn_assigned_verbs(cell, index, row));
     });
 }
 
@@ -377,6 +524,7 @@ fn spawn_goal_row(
         cells
             .spawn(table_cell(&cols[4]))
             .with_child(cell_text(step.place.clone(), CellInkType::Body));
+        cells.spawn(table_cell(&cols[5]));
     });
 }
 
@@ -495,154 +643,29 @@ fn spawn_job_detail(panel: &mut ChildSpawnerCommands, job: &JobDetail) {
         .with_children(|verbs| spawn_job_verbs(verbs, job));
 }
 
-/// A job's verbs, the primary last.
+/// A job's verbs, the primary last: Show on map, then Hand in on a held
+/// job.
 fn spawn_job_verbs(verbs: &mut ChildSpawnerCommands, job: &JobDetail) {
-    let id = &job.id;
-    match &job.verbs {
-        JobVerbsType::Board {
-            accept,
-            refresh,
-            confirming,
-        } => {
-            if *refresh != VerbGate::Hidden {
-                let step = |step| JobRefreshButton {
-                    step,
-                    id: id.clone(),
-                };
-                spawn_drop_ask(
-                    verbs,
-                    *confirming,
-                    (JOB_REFRESH, ButtonSpec::control(refresh_label()), refresh),
-                    (
-                        step(JobAskStepType::Ask),
-                        step(JobAskStepType::Confirm),
-                        step(JobAskStepType::Back),
-                    ),
-                    |entity| {
-                        entity.observe(on_job_refresh_button);
-                    },
-                );
-            }
-            spawn_show_on_map(verbs, job);
-            gated_verb(
-                verbs,
-                JOB_ACCEPT.to_string(),
-                ButtonSpec::control("Accept").primary(),
-                accept.clone(),
-            )
-            .insert(JobActionButton {
-                list: JobListType::Posted,
-                id: id.clone(),
-            })
-            .observe(on_job_button);
-        }
-        JobVerbsType::Hail { accept } => {
-            verbs
-                .spawn((
-                    Name::new(JOB_HAIL_DECLINE),
-                    HailDeclineButton,
-                    button(ButtonSpec::control("Decline")),
-                    ButtonCueType::Owned,
-                ))
-                .observe(on_hail_decline);
-            spawn_show_on_map(verbs, job);
-            gated_verb(
-                verbs,
-                JOB_ACCEPT.to_string(),
-                ButtonSpec::control("Accept").primary(),
-                accept.clone(),
-            )
-            .insert(JobActionButton {
-                list: JobListType::Hail,
-                id: id.clone(),
-            })
-            .observe(on_job_button);
-        }
-        JobVerbsType::Held {
-            hand_in,
-            hail,
-            confirming,
-        } => {
-            let step = |step| JobDropButton {
-                step,
-                id: id.clone(),
-            };
-            spawn_drop_ask(
-                verbs,
-                *confirming,
-                (
-                    JOB_DROP,
-                    ButtonSpec::control("Drop").danger(),
-                    &VerbGate::Ready,
-                ),
-                (
-                    step(JobAskStepType::Ask),
-                    step(JobAskStepType::Confirm),
-                    step(JobAskStepType::Back),
-                ),
-                |entity| {
-                    entity.observe(on_job_drop_button);
-                },
-            );
-            spawn_show_on_map(verbs, job);
-            let list = if *hail {
-                JobListType::HailHeld
-            } else {
-                JobListType::Held
-            };
-            gated_verb(
-                verbs,
-                JOB_HAND_IN.to_string(),
-                ButtonSpec::control("Hand in").primary(),
-                hand_in.clone(),
-            )
-            .insert(JobActionButton {
-                list,
-                id: id.clone(),
-            })
-            .observe(on_job_button);
-        }
-    }
-}
-
-/// Drop and its ask. At rest: Drop, in its box, gated by `gate`. Asking:
-/// Confirm, then Back in Drop's box, so the second press of a double click
-/// lands on Back. `steps` are the Drop, Confirm and Back components, and
-/// `observe` adds their handler to each; Back plays its own back cue, the
-/// others leave theirs to the handler.
-fn spawn_drop_ask<C: Component>(
-    verbs: &mut ChildSpawnerCommands,
-    confirming: bool,
-    (name, spec, gate): (&'static str, ButtonSpec, &VerbGate),
-    (ask, confirm, back): (C, C, C),
-    observe: fn(&mut EntityCommands),
-) {
-    let boxed = Node {
-        width: px(DROP_BOX_PX),
-        flex_shrink: 0.0,
-        ..default()
+    spawn_show_on_map(verbs, job);
+    let JobVerbsType::Held { hand_in, hail } = &job.verbs else {
+        return;
     };
-    if confirming {
-        observe(&mut verbs.spawn((
-            Name::new(JOB_ASK_CONFIRM),
-            confirm,
-            button(ButtonSpec::control("Confirm").danger()),
-            ButtonCueType::Owned,
-            gate.clone(),
-        )));
-        verbs.spawn(boxed).with_children(|slot| {
-            observe(&mut slot.spawn((
-                Name::new(JOB_ASK_BACK),
-                back,
-                button(ButtonSpec::control("Back").fill()),
-                ButtonCueType::Back,
-            )));
-        });
+    let list = if *hail {
+        JobListType::HailHeld
     } else {
-        verbs.spawn(boxed).with_children(|slot| {
-            observe(gated_verb(slot, name.to_string(), spec.fill(), gate.clone()).insert(ask));
-        });
-    }
+        JobListType::Held
+    };
+    gated_verb(
+        verbs,
+        JOB_HAND_IN.to_string(),
+        ButtonSpec::control("Hand in").primary(),
+        hand_in.clone(),
+    )
+    .insert(JobActionButton {
+        list,
+        id: job.id.clone(),
+    })
+    .observe(on_job_button);
 }
 
 /// Show on map, on the job's mark.

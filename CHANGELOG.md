@@ -135,7 +135,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Repair is a recipe card: plates needed and held, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
 - The job detail lists each part of the reward that pays: Base, Goods or Cargo, Range with the km, Threat with the weapon count.
-- The Jobs pane is three tables, Available, Assigned and Goal, beside a detail panel that holds the verbs. A done job reads a Done chip in its row, docked or not.
+- The Jobs pane is three tables, Available, Assigned and Goal, beside a detail panel. Rows end in Accept and Drop icons whose hover reads the credits. A done job reads a Done chip, docked or not.
 - A job hand-in plays its own payout sound, counts the pane head balance up with `+1,460` over the docked tags, and posts a silent `JOB-1 PAID 1,460 CR` HUD notice.
 - Phosphor draws every box square: buttons, fields, panels, windows, HUD chips and toggles. Hardware draws one 2 px corner on every box, down from 5 to 11 px, and its toggle is no longer a pill.
 - One spacing scale of 4, 8, 12, 16 and 20 px runs through menus, Tab panes, HUD and editor: buttons 8 px apart, groups 12 px, windows pad 20 px, HUD blocks sit 16 px from the screen edge.

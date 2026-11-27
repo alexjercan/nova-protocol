@@ -339,7 +339,7 @@ mod smoke {
         nova_interface::{
             jobs::prelude::{
                 JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
-                JOBS_PANE, JOB_ACCEPT, JOB_HAIL_DECLINE, JOB_HAND_IN,
+                JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN,
             },
             pane::InterfacePaneType,
         },
@@ -369,6 +369,12 @@ mod smoke {
     const AMBUSH_SHOT: &str = "sandbox-encounter-ambush.png";
     const HAIL_SHOT: &str = "sandbox-encounter-hail.png";
     const PANE_SHOT: &str = "sandbox-encounter-pane.png";
+
+    /// The hail offer's Accept: an icon on the first Available row, as the
+    /// offer stands first.
+    fn offer_accept() -> String {
+        format!("{JOB_ACCEPT_PREFIX}0")
+    }
     const HELD_SHOT: &str = "sandbox-encounter-held.png";
     const PAID_SHOT: &str = "sandbox-encounter-paid.png";
     const EMPTY_SHOT: &str = "sandbox-encounter-empty.png";
@@ -638,12 +644,12 @@ mod smoke {
             .deadline(BEAT_SECS)
             .add()
             // The pick stays on the row it held before the hail came, so
-            // the walk picks the offer for its Accept.
+            // the walk picks the offer for its detail.
             .step("encounter sandbox: select the offer row")
             .on_enter(|world: &mut World| {
                 activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}0"))
             })
-            .until(and(ui_node_present(JOB_ACCEPT), frames(SETTLE_FRAMES)))
+            .until(and(ui_node_present(offer_accept()), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()
     }
@@ -685,8 +691,8 @@ mod smoke {
             "encounter sandbox: the offer row is one line, not {} px high",
             row.height()
         );
-        for name in [JOB_ACCEPT, JOB_HAIL_DECLINE] {
-            let button = rect(name);
+        for name in [offer_accept(), JOB_HAIL_DECLINE.to_string()] {
+            let button = rect(&name);
             assert!(
                 pane.contains(button.min) && pane.contains(button.max),
                 "encounter sandbox: '{name}' {button:?} stands inside the pane {pane:?}"
@@ -946,7 +952,7 @@ mod smoke {
             .add();
         let script = shot(script, PANE_SHOT)
             .step("encounter sandbox: click Accept")
-            .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
+            .on_enter(|world: &mut World| activate_named(world, &offer_accept()))
             .until(and(
                 when(|world| {
                     record(world).offer.is_none()

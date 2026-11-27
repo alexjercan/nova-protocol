@@ -1078,9 +1078,9 @@ fn a_standing_offer_is_an_available_row_and_a_held_row_only_once_accepted() {
     assert_eq!(pane_rows(&mut app, JOBS_AVAILABLE), ["JobsAvailableRow-0"]);
     assert!(pane_rows(&mut app, JOBS_ASSIGNED).is_empty());
     assert_eq!(
-        pane_gate(&mut app, JOB_ACCEPT),
+        pane_gate(&mut app, &format!("{JOB_ACCEPT_PREFIX}0")),
         VerbGate::Ready,
-        "the first row is picked, and Accept works with no dock"
+        "the row's Accept works with no dock"
     );
 
     // What the director does with the accept, by the press or the dock.
@@ -1374,7 +1374,7 @@ fn the_goal_section_reads_paid_current_and_later_steps() {
 
 /// A row press picks its job and paints only that row lit; the detail then
 /// carries that job's verbs, so a held job's Hand in shows only while it is
-/// the pick.
+/// the pick. Accept and Drop stay in their rows whatever the pick.
 #[test]
 fn a_row_press_picks_its_job_and_the_detail_follows_it() {
     let mut app = pane_app();
@@ -1395,7 +1395,10 @@ fn a_row_press_picks_its_job_and_the_detail_follows_it() {
         Some(JobsPickType::Job(offer.id.clone())),
         "with no pick, the first row is the pick"
     );
-    assert!(pane_has(&mut app, JOB_ACCEPT) && !pane_has(&mut app, JOB_DROP));
+    let accept = format!("{JOB_ACCEPT_PREFIX}0");
+    let drop = format!("{JOB_DROP_PREFIX}0");
+    assert!(pane_has(&mut app, &accept) && pane_has(&mut app, &drop));
+    assert!(!pane_has(&mut app, JOB_HAND_IN), "an offer has no Hand in");
 
     pane_press(&mut app, &assigned);
     app.update();
@@ -1410,38 +1413,43 @@ fn a_row_press_picks_its_job_and_the_detail_follows_it() {
         .map(ToString::to_string)
         .collect();
     assert_eq!(lit, [assigned], "only the picked row is lit");
-    assert!(pane_has(&mut app, JOB_DROP) && !pane_has(&mut app, JOB_ACCEPT));
+    assert!(pane_has(&mut app, &accept) && pane_has(&mut app, &drop));
+    assert!(
+        pane_has(&mut app, JOB_HAND_IN),
+        "a held job's detail has Hand in"
+    );
     assert!(pane_has(&mut app, &available), "a pick filters no row out");
 }
 
-/// Drop in the detail only asks and Back only cancels the ask: the job
-/// stays held. Confirm after Drop drops it with no payout.
+/// A row's Drop only asks and Back only cancels the ask: the job stays
+/// held. Confirm after Drop drops it with no payout.
 #[test]
 fn only_confirm_after_drop_drops_a_held_job_and_back_keeps_it() {
     let mut app = pane_app();
     let (player, _, job) = drop_fixture(&mut app, 2_000, 0, false);
     app.update();
+    let drop = format!("{JOB_DROP_PREFIX}0");
     let kept = |app: &App| {
         app.world().resource::<Jobs>().holds(&job.id)
             && app.world().get::<ShipCredits>(player) == Some(&ShipCredits(2_000))
     };
     assert!(!pane_has(&mut app, JOB_ASK_CONFIRM));
 
-    pane_press(&mut app, JOB_DROP);
+    pane_press(&mut app, &drop);
     app.update();
     assert!(kept(&app), "Drop keeps the job and the balance");
     assert!(
         pane_has(&mut app, JOB_ASK_CONFIRM) && pane_has(&mut app, JOB_ASK_BACK),
         "Drop asks: Confirm and Back stand in its place"
     );
-    assert!(!pane_has(&mut app, JOB_DROP));
+    assert!(!pane_has(&mut app, &drop));
 
     pane_press(&mut app, JOB_ASK_BACK);
     app.update();
     assert!(kept(&app), "Back keeps the job and the balance");
-    assert!(pane_has(&mut app, JOB_DROP) && !pane_has(&mut app, JOB_ASK_CONFIRM));
+    assert!(pane_has(&mut app, &drop) && !pane_has(&mut app, JOB_ASK_CONFIRM));
 
-    pane_press(&mut app, JOB_DROP);
+    pane_press(&mut app, &drop);
     app.update();
     pane_press(&mut app, JOB_ASK_CONFIRM);
     let jobs = app.world().resource::<Jobs>();
@@ -1451,6 +1459,49 @@ fn only_confirm_after_drop_drops_a_held_job_and_back_keeps_it() {
         app.world().get::<ShipCredits>(player),
         Some(&ShipCredits(2_000)),
         "a drop pays nothing"
+    );
+}
+
+/// The tooltip on the verb named `name`.
+fn pane_hint(app: &mut App, name: &str) -> String {
+    let world = app.world_mut();
+    world
+        .query::<(&Name, &Tooltip)>()
+        .iter(world)
+        .find(|(each, _)| each.as_str() == name)
+        .map(|(_, hint)| hint.0.clone())
+        .unwrap_or_else(|| panic!("the pane draws the verb {name} with a hover"))
+}
+
+/// An offer row's Accept hover reads the reward and its paid Drop's the
+/// fee, and a disabled icon keeps its number: here the hull lacks the
+/// docking section a distress call asks for, and the balance is short of
+/// the fee. A held job's Drop and the hail offer's Decline cost nothing.
+#[test]
+fn a_row_icon_hover_reads_its_credits_even_while_the_icon_is_disabled() {
+    let mut app = pane_app();
+    let (_, station, job) = offer_fixture(&mut app, 50, 0);
+    app.world_mut()
+        .entity_mut(station)
+        .insert(JobBoard(vec![job.clone()]));
+    post_current(&mut app, &job);
+    app.update();
+    let accept = format!("{JOB_ACCEPT_PREFIX}0");
+    let refresh = format!("{JOB_REFRESH_PREFIX}0");
+    assert_eq!(pane_gate(&mut app, &accept), VerbGate::Disabled);
+    assert_eq!(pane_hint(&mut app, &accept), "Pays 146 cr");
+    assert_eq!(pane_gate(&mut app, &refresh), VerbGate::Disabled);
+    assert_eq!(pane_hint(&mut app, &refresh), "Costs 100 cr");
+
+    let mut app = pane_app();
+    let (record, _) = pane_hail(HailJobType::Distress);
+    app.insert_resource(record);
+    drop_fixture(&mut app, 2_000, 0, false);
+    app.update();
+    assert_eq!(pane_hint(&mut app, JOB_HAIL_DECLINE), "Costs 0 cr");
+    assert_eq!(
+        pane_hint(&mut app, &format!("{JOB_DROP_PREFIX}0")),
+        "Costs 0 cr"
     );
 }
 

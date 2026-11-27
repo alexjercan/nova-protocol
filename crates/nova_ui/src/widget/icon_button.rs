@@ -1,5 +1,5 @@
-//! The icon button: the one small glyph button every close, remove and delete
-//! uses.
+//! The icon button: the one small glyph button every close, remove, delete and
+//! row accept uses.
 //!
 //! The glyph is muted at rest and lights in the primary ink on hover, on press
 //! and on keyboard focus. A [`IconButtonType::Delete`] lights in the danger
@@ -27,6 +27,13 @@ use crate::theme::{ActiveUiTheme, UiColorType};
 /// U+00D7, which sits at x-height and reads as a letter at 16px.
 pub const CLOSE_GLYPH: &str = "\u{2715}";
 
+/// The accept mark: CHECK MARK (U+2713), in the cmap of the UI face.
+pub const CHECK_GLYPH: &str = "\u{2713}";
+
+/// The back mark of a two-press ask: LEFTWARDS ARROW WITH HOOK (U+21A9), in
+/// the cmap of the UI face.
+pub const BACK_GLYPH: &str = "\u{21a9}";
+
 /// The glyph size, in px.
 const GLYPH_PX: f32 = 16.0;
 
@@ -39,6 +46,8 @@ pub enum IconButtonType {
     /// Puts something away and loses no data: a window close, a dismiss, a
     /// reference taken off a list.
     Dismiss,
+    /// Takes something on, such as a row's offer. Lit in the primary ink.
+    Confirm,
     /// Deletes data. Lit in the danger colour.
     Delete,
 }
@@ -120,7 +129,7 @@ fn icon_paint(theme: &ActiveUiTheme, kind: IconButtonType, state: IconState) -> 
         };
     }
     let lit = match kind {
-        IconButtonType::Dismiss => UiColorType::Text,
+        IconButtonType::Dismiss | IconButtonType::Confirm => UiColorType::Text,
         IconButtonType::Delete => UiColorType::Danger,
     };
     let fill = if state.pressed {

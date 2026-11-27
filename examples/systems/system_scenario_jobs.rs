@@ -124,7 +124,7 @@ mod chain {
     use nova_protocol::{
         nova_debug::harness::{AutopilotPlugin, Predicate},
         nova_interface::jobs::prelude::{
-            JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOB_ACCEPT, JOB_HAND_IN,
+            JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOB_ACCEPT_PREFIX, JOB_HAND_IN,
         },
         prelude::*,
     };
@@ -991,15 +991,15 @@ mod chain {
                 let row = world.resource::<ChainWatch>().row.expect("found");
                 activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
             })
-            .until(and(
-                and(the_posted_row_is_picked(), ui_node_present(JOB_ACCEPT)),
-                frames(SETTLE_FRAMES),
-            ))
+            .until(and(the_posted_row_is_picked(), frames(SETTLE_FRAMES)))
             .diagnose(describe_the_board)
             .deadline(BEAT_SECS)
             .add()
             .step("scenario jobs: click Accept on the posted job")
-            .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
+            .on_enter(|world: &mut World| {
+                let row = world.resource::<ChainWatch>().row.expect("found");
+                activate_named(world, &format!("{JOB_ACCEPT_PREFIX}{row}"));
+            })
             .until(and(the_posted_job_is(Jobs::holds), frames(SETTLE_FRAMES)))
             .diagnose(describe_the_board)
             .deadline(BEAT_SECS)

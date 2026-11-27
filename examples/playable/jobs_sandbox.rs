@@ -22,10 +22,15 @@
 //!    Escort's Ship needs reads Weapon in red; Assigned lists the Hull plate
 //!    run, its `4 / 10` red and `here` beside SHOP, and the rescue reading
 //!    `Done` with HOME to hand in at; Goal lists three steps under the role;
-//! 2. pick a row: the detail panel reads it, with its verbs at the foot.
-//!    The Hull plate run lists where to get Hull plate; Hand in stands
-//!    disabled while the hold is short. Drop asks, Back keeps the job;
-//! 3. the rescue's detail reads `Done` and HOME: Hand in shows only once you
+//! 2. each offer row ends in a check, Accept, and an X, the paid Drop; each
+//!    held row in an X, Drop. Hover one: it reads `Pays <reward> cr` or
+//!    `Costs <fee> cr`. The Escort's check is disabled (no weapon) and
+//!    still reads its reward. Drop asks: Confirm, the X lit red, and Back,
+//!    in the X's place, keeps the job;
+//! 3. pick a row: the detail panel reads it, with Show on map and Hand in at
+//!    the foot. The Hull plate run lists where to get Hull plate; Hand in
+//!    stands disabled while the hold is short;
+//! 4. the rescue's detail reads `Done` and HOME: Hand in shows only once you
 //!    dock at HOME.
 //!
 //! ```text
@@ -34,11 +39,16 @@
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk opens the Jobs tab, reads the three sections, picks the Hull plate
-//! run and reads its detail, asks Drop and backs out, picks the done rescue
-//! and reads `Done` in its row and its detail with no Hand in, picks the
-//! current goal step, and with `NOVA_CAPTURE=1` shoots `jobs-phosphor.png`,
-//! `jobs-hardware.png`, `jobs-rescue-done-phosphor.png` and
-//! `jobs-rescue-done-hardware.png`, then exits.
+//! run and reads its detail, asks its row's Drop and backs out, picks the
+//! done rescue and reads `Done` in its row and its detail with no Hand in,
+//! picks the current goal step. Then, through the pointer, it hovers the
+//! Rations Accept and reads its reward, hovers the Escort's disabled Accept
+//! and reads its reward, clicks the Rations Accept and sees the job move to
+//! Assigned, hovers the Escort's paid Drop and the Rations Drop and reads
+//! their costs, clicks the Rations Drop, then Confirm, and sees it dropped.
+//! With `NOVA_CAPTURE=1` it shoots `jobs-phosphor.png`, `jobs-hardware.png`,
+//! `jobs-rescue-done-*.png` and, in both themes, `jobs-icons-accept-*.png`,
+//! `jobs-icons-disabled-*.png` and `jobs-icons-ask-*.png`, then exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -291,7 +301,7 @@ mod smoke {
         nova_interface::{jobs::prelude::*, pane::InterfacePaneType},
     };
     use nova_ui::{
-        prelude::{Selected, StateChipLabel},
+        prelude::{Selected, StateChipLabel, TooltipPanel},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -377,6 +387,100 @@ mod smoke {
             }
         }
         out
+    }
+
+    /// The names of the nodes under the node named `name`.
+    fn names_under(world: &mut World, name: &str) -> Vec<String> {
+        let Some(root) = named(world, name) else {
+            return Vec::new();
+        };
+        let mut stack = vec![root];
+        let mut out = Vec::new();
+        while let Some(entity) = stack.pop() {
+            if let Some(name) = world.get::<Name>(entity) {
+                out.push(name.to_string());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter());
+            }
+        }
+        out
+    }
+
+    /// The text of the hover hint the icon named `name` shows now: its
+    /// tooltip panel displayed, else `None`.
+    fn shown_hint(world: &World, name: &str) -> Option<String> {
+        let mut query = world.try_query::<(Entity, &Name)>()?;
+        let icon = query
+            .iter(world)
+            .find(|(_, each)| each.as_str() == name)
+            .map(|(entity, _)| entity)?;
+        let panel = world
+            .get::<Children>(icon)?
+            .iter()
+            .find(|child| world.get::<TooltipPanel>(*child).is_some())?;
+        if world.get::<Node>(panel)?.display == Display::None {
+            return None;
+        }
+        let text = world.get::<Children>(panel)?.iter().next()?;
+        world.get::<Text>(text).map(|text| text.0.clone())
+    }
+
+    /// Whether the icon named `name` is disabled.
+    fn disabled(world: &World, name: &str) -> bool {
+        world
+            .try_query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()
+            .is_some_and(|mut query| {
+                query
+                    .iter(world)
+                    .any(|(each, disabled)| each.as_str() == name && disabled)
+            })
+    }
+
+    /// Hold the pointer on the icon named `name` until its hover reads
+    /// `hint` and its disabled state is `dead`, then log the pass.
+    fn hover_reads(
+        script: AutopilotPlugin<GameStates>,
+        label: &'static str,
+        name: String,
+        hint: &'static str,
+        dead: bool,
+    ) -> AutopilotPlugin<GameStates> {
+        let aim = name.clone();
+        let read = name.clone();
+        script
+            .step(format!("jobs sandbox: hover {label}"))
+            .each(move |world: &mut World, _, _| keep_hovering_named(aim.clone())(world))
+            .until(and(
+                and(
+                    pointer_over_node(name.clone()),
+                    when(move |world| {
+                        shown_hint(world, &read).as_deref() == Some(hint)
+                            && disabled(world, &read) == dead
+                    }),
+                ),
+                frames(SETTLE_FRAMES),
+            ))
+            .diagnose(move |world| {
+                format!(
+                    "{name}: hint {:?}, disabled {}",
+                    shown_hint(world, &name),
+                    disabled(world, &name)
+                )
+            })
+            .deadline(BEAT_SECS)
+            .add()
+            .step(format!("jobs sandbox: {label} read"))
+            .on_enter(move |_: &mut World| {
+                info!("jobs_sandbox: PASS {label} reads '{hint}', disabled {dead}");
+            })
+            .until(frames(1))
+            .add()
+    }
+
+    /// The held Rations job: the board's slot 0, second posting.
+    fn rations() -> JobId {
+        JobId::slot(body_id(SHOP_ID), 0, 1)
     }
 
     /// The verb named `name` stands laid out, and whether it is live. A
@@ -492,7 +596,8 @@ mod smoke {
     }
 
     /// The Hull plate run's detail: short, where to get it, Hand in
-    /// disabled, Drop and Show on map live, no Accept.
+    /// disabled, Show on map live, no Accept or Drop: Drop stands live in
+    /// the run's row.
     fn assert_the_plate_detail(world: &mut World) {
         let detail = texts_under(world, JOBS_DETAIL);
         for word in [
@@ -513,9 +618,20 @@ mod smoke {
             Some(false),
             "short: Hand in is disabled"
         );
-        assert_eq!(verb(world, JOB_DROP), Some(true));
         assert_eq!(verb(world, JOB_SHOW_ON_MAP), Some(true));
-        assert_eq!(verb(world, JOB_ACCEPT), None, "a held job has no Accept");
+        let drop = format!("{JOB_DROP_PREFIX}0");
+        assert_eq!(verb(world, &drop), Some(true), "the run's row Drop is live");
+        assert!(
+            names_under(world, &assigned(0)).contains(&drop),
+            "jobs_sandbox: Drop stands in the run's row"
+        );
+        let in_detail = names_under(world, JOBS_DETAIL);
+        assert!(
+            !in_detail.iter().any(|name| {
+                name.starts_with(JOB_ACCEPT_PREFIX) || name.starts_with(JOB_DROP_PREFIX)
+            }),
+            "jobs_sandbox: the detail holds no Accept or Drop: {in_detail:?}"
+        );
         info!("jobs_sandbox: PASS the Hull plate run's detail lists sources and its verbs");
     }
 
@@ -594,7 +710,7 @@ mod smoke {
             .click_named(
                 "jobs sandbox: pick the Hull plate run",
                 &assigned(0),
-                and(picked(assigned(0)), ui_node_present(JOB_DROP)),
+                and(picked(assigned(0)), ui_node_present(JOB_SHOW_ON_MAP)),
                 BEAT_SECS,
             )
             .step("jobs sandbox: settle the Hull plate run")
@@ -609,7 +725,7 @@ mod smoke {
             .add()
             .click_named(
                 "jobs sandbox: Drop asks",
-                JOB_DROP,
+                &format!("{JOB_DROP_PREFIX}0"),
                 and(
                     ui_node_present(JOB_ASK_CONFIRM),
                     ui_node_present(JOB_ASK_BACK),
@@ -620,7 +736,7 @@ mod smoke {
                 "jobs sandbox: Back keeps the job",
                 JOB_ASK_BACK,
                 and(
-                    ui_node_present(JOB_DROP),
+                    ui_node_present(format!("{JOB_DROP_PREFIX}0")),
                     when(|world| world.resource::<Jobs>().held().len() == 2),
                 ),
                 BEAT_SECS,
@@ -642,7 +758,7 @@ mod smoke {
             .on_enter(assert_the_rescue_detail)
             .until(frames(1))
             .add();
-        shoot_both(
+        let script = shoot_both(
             script,
             "jobs-rescue-done-phosphor.png",
             "jobs-rescue-done-hardware.png",
@@ -664,6 +780,117 @@ mod smoke {
             );
         })
         .until(frames(1))
+        .add();
+        row_icons(script)
+    }
+
+    /// The row icons through the pointer: the Rations and Escort Accept
+    /// hovers, the Rations accept, the Escort's paid Drop and the Rations
+    /// Drop hovers, then the Rations drop through its ask.
+    fn row_icons(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let accept = |row: usize| format!("{JOB_ACCEPT_PREFIX}{row}");
+        // Rations pays 150 + 120 cr; the Escort 250 + 300 + 360 + 1,200 cr.
+        let script = hover_reads(
+            script,
+            "the Rations Accept",
+            accept(0),
+            "Pays 270 cr",
+            false,
+        );
+        let script = shoot_both(
+            script,
+            "jobs-icons-accept-phosphor.png",
+            "jobs-icons-accept-hardware.png",
+        );
+        let script = hover_reads(
+            script,
+            "the Escort's disabled Accept",
+            accept(1),
+            "Pays 2,110 cr",
+            true,
+        );
+        let script = shoot_both(
+            script,
+            "jobs-icons-disabled-phosphor.png",
+            "jobs-icons-disabled-hardware.png",
+        )
+        .click_named(
+            "jobs sandbox: accept the Rations",
+            &accept(0),
+            when(|world| {
+                world.resource::<Jobs>().holds(&rations())
+                    && rows_named_ref(world, JOBS_ASSIGNED_ROW_PREFIX) == 3
+                    && rows_named_ref(world, JOBS_AVAILABLE_ROW_PREFIX) == 2
+            }),
+            BEAT_SECS,
+        )
+        .step("jobs sandbox: the Rations moved to Assigned")
+        .on_enter(|_: &mut World| {
+            info!("jobs_sandbox: PASS the Rations Accept moved the job from Available to Assigned");
+        })
+        .until(frames(SETTLE_FRAMES))
+        .add();
+        // The Escort is now the first offer; the Rations the third held job.
+        let script = hover_reads(
+            script,
+            "the Escort's paid Drop",
+            format!("{JOB_REFRESH_PREFIX}0"),
+            "Costs 100 cr",
+            false,
+        );
+        let drop = format!("{JOB_DROP_PREFIX}2");
+        let script = hover_reads(
+            script,
+            "the Rations Drop",
+            drop.clone(),
+            "Costs 0 cr",
+            false,
+        )
+        .click_named(
+            "jobs sandbox: the Rations Drop asks",
+            &drop,
+            and(
+                ui_node_present(JOB_ASK_CONFIRM),
+                ui_node_present(JOB_ASK_BACK),
+            ),
+            BEAT_SECS,
+        );
+        let script = hover_reads(
+            script,
+            "the ask's Confirm",
+            JOB_ASK_CONFIRM.to_string(),
+            "Costs 0 cr",
+            false,
+        );
+        shoot_both(
+            script,
+            "jobs-icons-ask-phosphor.png",
+            "jobs-icons-ask-hardware.png",
+        )
+        .click_named(
+            "jobs sandbox: Confirm drops the Rations",
+            JOB_ASK_CONFIRM,
+            when(|world| {
+                world.resource::<Jobs>().is_dropped(&rations())
+                    && rows_named_ref(world, JOBS_ASSIGNED_ROW_PREFIX) == 2
+            }),
+            BEAT_SECS,
+        )
+        .step("jobs sandbox: the Rations dropped")
+        .on_enter(|_: &mut World| {
+            info!("jobs_sandbox: PASS the Rations Drop asked, and Confirm dropped the job");
+        })
+        .until(frames(1))
         .add()
+    }
+
+    /// How many nodes are named with `prefix`, read through a shared world.
+    fn rows_named_ref(world: &World, prefix: &str) -> usize {
+        world.try_query::<&Name>().map_or(0, |mut query| {
+            query
+                .iter(world)
+                .filter(|name| name.as_str().starts_with(prefix))
+                .count()
+        })
     }
 }

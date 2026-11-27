@@ -30,8 +30,8 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a docked station posts a seeded board` | the station root carries [`JOBS_PER_BOARD`] valid jobs of its own, one of them a procurement, and the Jobs tab lists every title; each escort or neutralize row reads `Weapon` red under Ship needs and, picked, its detail greys Accept; every other row's Accept stays live |
-//! | 2 | `outcome: an accept holds the job` | after the job's row is picked and the detail's Accept clicked, the job is held, gone from Available and listed once under Assigned |
+//! | 1 | `outcome: a docked station posts a seeded board` | the station root carries [`JOBS_PER_BOARD`] valid jobs of its own, one of them a procurement, and the Jobs tab lists every title; each escort or neutralize row reads `Weapon` red under Ship needs and, its row greys its Accept; every other row's Accept stays live |
+//! | 2 | `outcome: an accept holds the job` | after the job's row is picked and its row's Accept clicked, the job is held, gone from Available and listed once under Assigned |
 //! | 3 | `outcome: the chart view marks the held job` | undocked, the chart view labels the job `JOB-1`; a click shows JOB, its title and its reward |
 //! | 4 | `outcome: the leave save holds the job` | the leave save, read with [`open_world`], holds the one job, no completed id and each slot's offer as the board posted it |
 //! | 5 | `outcome: a loaded world restores the job and the board` | after the Load the job is held again and the station posts the same board, the saved offers |
@@ -51,7 +51,7 @@
 //! ```
 //! `NOVA_CAPTURE=1` also writes `station-jobs-board.png` of the Jobs tab,
 //! `station-jobs-refused.png` of the first refused row picked, its Ship
-//! needs red and the detail's Accept greyed, `station-jobs-terms.png` of the
+//! needs red and its row's Accept greyed, `station-jobs-terms.png` of the
 //! detail panel listing a reward's terms,
 //! `station-jobs-map.png` of the chart view and `station-jobs-renewed.png`
 //! of the Jobs tab after the passed-window renewal.
@@ -126,7 +126,7 @@ mod walk {
         nova_interface::{
             jobs::prelude::{
                 JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
-                JOBS_DETAIL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT, JOB_HAND_IN,
+                JOBS_DETAIL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_HAND_IN,
             },
             pane::InterfacePaneType,
         },
@@ -471,13 +471,29 @@ mod walk {
         }
     }
 
-    /// The detail's Accept: whether it is greyed, and its gate.
+    /// The Accept icon of the picked Available row.
+    fn picked_accept(world: &World) -> Option<String> {
+        picked_row(world)?
+            .strip_prefix(JOBS_AVAILABLE_ROW_PREFIX)
+            .map(|row| format!("{JOB_ACCEPT_PREFIX}{row}"))
+    }
+
+    /// The picked row's Accept: whether it is greyed, and its gate.
     fn accept_gate(world: &World) -> Option<(bool, VerbGate)> {
+        let accept = picked_accept(world)?;
         world
             .try_query::<(&Name, Has<InteractionDisabled>, &VerbGate)>()?
             .iter(world)
-            .find(|(name, ..)| name.as_str() == JOB_ACCEPT)
+            .find(|(name, ..)| name.as_str() == accept)
             .map(|(_, disabled, gate)| (disabled, gate.clone()))
+    }
+
+    /// The Accept icon of Available row `row` lies inside that row.
+    fn accept_in_row(world: &World, row: impl std::fmt::Display) -> bool {
+        let line = ui_node_rect(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
+        let accept = ui_node_rect(world, &format!("{JOB_ACCEPT_PREFIX}{row}"));
+        line.zip(accept)
+            .is_some_and(|(line, accept)| line.contains(accept.min) && line.contains(accept.max))
     }
 
     /// The Available row of the chosen job is picked and the detail shows
@@ -1034,33 +1050,25 @@ mod walk {
     }
 
     /// Every board row is one list row high, so no cell wrapped under its
-    /// title, and the picked row's Accept lies inside the detail panel.
+    /// title, and each row's Accept lies inside its row.
     fn board_rows_fit(world: &World) -> bool {
-        let Some(detail) = ui_node_rect(world, JOBS_DETAIL) else {
-            return false;
-        };
         (0..JOBS_PER_BOARD).all(|row| {
             ui_node_rect(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
                 .is_some_and(|line| line.height() <= ROW_LINE_PX)
-        }) && ui_node_rect(world, JOB_ACCEPT)
-            .is_some_and(|accept| detail.contains(accept.min) && detail.contains(accept.max))
+                && accept_in_row(world, row)
+        })
     }
 
     /// Whether the first refused row is picked, reads `Weapon` red under
-    /// Ship needs, and the detail lays its Accept out greyed inside the
-    /// detail panel.
+    /// Ship needs, and its row lays its Accept out greyed.
     fn refused_accept_shown(world: &World) -> bool {
         let Some(row) = world.resource::<JobWatch>().refused_row else {
-            return false;
-        };
-        let Some(detail) = ui_node_rect(world, JOBS_DETAIL) else {
             return false;
         };
         picked_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
             && needs_red(world, row, "Weapon")
             && accept_gate(world).is_some_and(|(disabled, _)| disabled)
-            && ui_node_rect(world, JOB_ACCEPT)
-                .is_some_and(|accept| detail.contains(accept.min) && detail.contains(accept.max))
+            && accept_in_row(world, row)
     }
 
     /// The texts under the Available and the Assigned sections.
@@ -1754,7 +1762,7 @@ mod walk {
             .add();
         let script = open_the_jobs_tab(script)
             .step("station jobs: the board shows")
-            .until(ui_node_present(JOB_ACCEPT))
+            .until(ui_node_present(format!("{JOB_ACCEPT_PREFIX}0")))
             .deadline(BEAT_SECS)
             .add()
             .step("station jobs: pick and read each board row")
@@ -1797,16 +1805,17 @@ mod walk {
             .until(shot_written(REFUSED_SHOT))
             .deadline(BEAT_SECS)
             .add()
-            .step("station jobs: every board row is one line and Accept stands in the detail")
+            .step("station jobs: every board row is one line and holds its Accept")
             .until(and(Arc::new(board_rows_fit), frames(SETTLE_FRAMES)))
             .diagnose(|world| {
                 format!(
-                    "detail {:?}, Accept {:?}, rows {:?}",
-                    ui_node_rect(world, JOBS_DETAIL),
-                    ui_node_rect(world, JOB_ACCEPT),
+                    "rows and Accepts {:?}",
                     (0..JOBS_PER_BOARD)
                         .map(|row| {
-                            ui_node_rect(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
+                            (
+                                ui_node_rect(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}")),
+                                ui_node_rect(world, &format!("{JOB_ACCEPT_PREFIX}{row}")),
+                            )
                         })
                         .collect::<Vec<_>>()
                 )
@@ -1841,7 +1850,11 @@ mod walk {
             .deadline(BEAT_SECS)
             .add()
             .step("station jobs: click Accept")
-            .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
+            .on_enter(|world: &mut World| {
+                let accept =
+                    picked_accept(world).expect("station jobs: an Available row is picked");
+                activate_named(world, &accept);
+            })
             .until(and(the_job_is_held(), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()

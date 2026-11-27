@@ -64,7 +64,8 @@ pub mod prelude {
         ThemedPanelHead, ThemedRadius, ThemedRoleBorder, ThemedRoleFill, ThemedSeparator,
         ThemedSurface, ThemedSwatch, ThemedTag, ThemedText, ThemedTextShadow, ThemedToggle,
         Tooltip, TooltipPanel, TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType, UiText,
-        VerbGate, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX, LIST_PANEL_W, TABLE_ICON_PX,
+        VerbGate, BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX,
+        LIST_PANEL_W, TABLE_ICON_PX,
     };
 }
 

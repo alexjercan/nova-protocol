@@ -1112,21 +1112,19 @@ mod smoke {
     }
 
     /// Every board row is one list row high, so no cell wrapped under its
-    /// title, and the picked row's Accept lies inside the detail panel.
+    /// title, and its Accept icon lies inside the row.
     fn board_rows_fit() -> Arc<Predicate> {
         when(|world| {
-            let Some(detail) = ui_node_rect(world, JOBS_DETAIL) else {
-                return false;
-            };
             let rows = named_count(world, JOBS_AVAILABLE_ROW_PREFIX);
-            let accept = ui_node_rect(world, JOB_ACCEPT);
             rows > 0
                 && (0..rows).all(|row| {
-                    ui_node_rect(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
-                        .is_some_and(|line| line.height() <= ROW_LINE_PX)
-                })
-                && accept.is_some_and(|accept| {
-                    detail.contains(accept.min) && detail.contains(accept.max)
+                    let line = ui_node_rect(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
+                    let accept = ui_node_rect(world, &format!("{JOB_ACCEPT_PREFIX}{row}"));
+                    line.zip(accept).is_some_and(|(line, accept)| {
+                        line.height() <= ROW_LINE_PX
+                            && line.contains(accept.min)
+                            && line.contains(accept.max)
+                    })
                 })
         })
     }
@@ -1380,7 +1378,10 @@ mod smoke {
             .deadline(SETUP_SECS)
             .add()
             .step("job sandbox: the board shows")
-            .until(and(ui_node_present(JOB_ACCEPT), frames(SETTLE_FRAMES)))
+            .until(and(
+                ui_node_present(format!("{JOB_ACCEPT_PREFIX}0")),
+                frames(SETTLE_FRAMES),
+            ))
             .deadline(BEAT_SECS)
             .add()
             // The job rows can sit below the panel's fold on a 1080p frame,
@@ -1399,14 +1400,13 @@ mod smoke {
             .until(shot_written(BOARD_SHOT))
             .deadline(SHOT_SECS)
             .add()
-            .step("job sandbox: every board row is one line and Accept stands in the detail")
+            .step("job sandbox: every board row is one line with its Accept in it")
             .until(and(board_rows_fit(), frames(SETTLE_FRAMES)))
             .diagnose(|world| {
                 format!(
-                    "detail {:?}, row 0 {:?}, Accept {:?}",
-                    ui_node_rect(world, JOBS_DETAIL),
+                    "row 0 {:?}, its Accept {:?}",
                     ui_node_rect(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}0")),
-                    ui_node_rect(world, JOB_ACCEPT)
+                    ui_node_rect(world, &format!("{JOB_ACCEPT_PREFIX}0"))
                 )
             })
             .deadline(BEAT_SECS)
@@ -1461,12 +1461,15 @@ mod smoke {
                             picked_row_is(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))(world)
                         })
                 }),
-                and(ui_node_present(JOB_ACCEPT), frames(SETTLE_FRAMES)),
+                frames(SETTLE_FRAMES),
             ))
             .deadline(BEAT_SECS)
             .add()
             .step("job sandbox: accept the first procurement")
-            .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
+            .on_enter(|world: &mut World| {
+                let row = procurement_row(world);
+                activate_named(world, &format!("{JOB_ACCEPT_PREFIX}{row}"));
+            })
             .until(and(held_count(1), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()

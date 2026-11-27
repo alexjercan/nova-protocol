@@ -33,8 +33,9 @@ pub struct TooltipPanel;
 /// The gap between the node and its panel.
 const TOOLTIP_GAP: f32 = 4.0;
 
-/// The panel width. Fixed, because an absolute child takes its node's width
-/// as the space to wrap in, and a button is narrower than its reason.
+/// The widest panel. Set, never auto, because an absolute child takes its
+/// node's width as the space to wrap in, and a button is narrower than its
+/// reason. A shorter text gets a narrower panel ([`tooltip_width`]).
 const TOOLTIP_W: f32 = 240.0;
 
 /// Give a new [`Tooltip`] node its hidden panel.
@@ -94,6 +95,19 @@ struct TooltipPlacement {
     end: bool,
 }
 
+/// The panel width a `text` needs, in logical px: its longest line and one
+/// spare char, up to [`TOOLTIP_W`], so a short hint such as a price does not
+/// sit in a wide empty panel. The UI font is monospace, so the width is
+/// exact, and the spare char keeps a rounding error from wrapping it.
+fn tooltip_width(text: &str) -> f32 {
+    let longest = text
+        .lines()
+        .map(|line| line.chars().count())
+        .max()
+        .unwrap_or(0) as f32;
+    ((longest + 1.0) * TOOLTIP_ADVANCE + TOOLTIP_CHROME_W).min(TOOLTIP_W)
+}
+
 /// The panel height a `text` needs, in logical px. An estimate: a hidden
 /// panel has no layout to read, and the side is chosen before it shows. It
 /// counts one line more than the chars fill, because word wrap breaks a line
@@ -130,8 +144,8 @@ fn tooltip_placement(
 }
 
 /// Show each panel while its node is hovered and its text is not empty, and
-/// keep the panel text equal to the node's [`Tooltip`]. The side is chosen on
-/// the frame the panel shows and held while it stays shown.
+/// keep the panel text equal to the node's [`Tooltip`]. The width and the side
+/// are chosen on the frame the panel shows and held while it stays shown.
 pub(super) fn sync_tooltips(
     q_owner: Query<(
         &Tooltip,
@@ -162,10 +176,12 @@ pub(super) fn sync_tooltips(
                 // Physical px throughout: the node box and the target are
                 // stored that way.
                 let scale = 1.0 / computed.inverse_scale_factor();
+                let width = tooltip_width(&tooltip.0);
+                node.width = Val::Px(width);
                 let placement = tooltip_placement(
                     transform.translation,
                     computed.size(),
-                    Vec2::new(TOOLTIP_W, tooltip_height(&tooltip.0)) * scale,
+                    Vec2::new(width, tooltip_height(&tooltip.0)) * scale,
                     TOOLTIP_GAP * scale,
                     target.physical_size().as_vec2(),
                 );
@@ -206,6 +222,14 @@ fn place_tooltip(node: &mut Node, placement: TooltipPlacement) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_short_tooltip_fits_its_text_and_a_long_one_stops_at_the_widest_panel() {
+        let short = tooltip_width("Pays 1,200 cr");
+        assert_eq!(short, 14.0 * TOOLTIP_ADVANCE + TOOLTIP_CHROME_W);
+        assert!(short < TOOLTIP_W);
+        assert_eq!(tooltip_width(&"x".repeat(80)), TOOLTIP_W);
+    }
 
     #[test]
     fn a_tooltip_near_the_bottom_or_right_edge_hangs_on_the_side_that_stays_on_screen() {

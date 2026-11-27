@@ -100,7 +100,7 @@ mod walk {
     use nova_protocol::{
         nova_debug::harness::{press_action, release_action, shoot, AutopilotPlugin, Predicate},
         nova_interface::{
-            jobs::prelude::{JOBS_AVAILABLE_ROW_PREFIX, JOB_ACCEPT},
+            jobs::prelude::{JOBS_AVAILABLE_ROW_PREFIX, JOB_ACCEPT_PREFIX},
             nova_command::prelude::CommandTerminal,
             pane::InterfacePaneType,
         },
@@ -762,7 +762,10 @@ mod walk {
             BEAT_SECS,
         )
         .step("encounters: the pane lists the offer undocked")
-        .until(and(ui_node_present(JOB_ACCEPT), frames(SETTLE_FRAMES)))
+        .until(and(
+            ui_node_present(format!("{JOB_ACCEPT_PREFIX}0")),
+            frames(SETTLE_FRAMES),
+        ))
         .deadline(BEAT_SECS)
         .add()
         // The hail offer is the first Available row.
@@ -770,10 +773,7 @@ mod walk {
         .on_enter(|world: &mut World| {
             activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}0"));
         })
-        .until(and(
-            and(the_offer_row_is_picked(), ui_node_present(JOB_ACCEPT)),
-            frames(SETTLE_FRAMES),
-        ))
+        .until(and(the_offer_row_is_picked(), frames(SETTLE_FRAMES)))
         .deadline(BEAT_SECS)
         .add()
         .step("encounters: shoot the pane")
@@ -785,7 +785,9 @@ mod walk {
         .deadline(BEAT_SECS)
         .add()
         .step("encounters: click Accept")
-        .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
+        .on_enter(|world: &mut World| {
+            activate_named(world, &format!("{JOB_ACCEPT_PREFIX}0"));
+        })
         .until(and(
             when(|world| world.resource::<Jobs>().holds(&the_job(world).id)),
             frames(SETTLE_FRAMES),

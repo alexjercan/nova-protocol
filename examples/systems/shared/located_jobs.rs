@@ -51,7 +51,7 @@ use nova_protocol::{
     nova_interface::{
         jobs::prelude::{
             JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOBS_DETAIL,
-            JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT, JOB_HAND_IN,
+            JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_HAND_IN,
         },
         pane::InterfacePaneType,
     },
@@ -676,16 +676,26 @@ pub fn picked_row(world: &World) -> Option<String> {
     }
 }
 
-/// The Available row of the chosen job is the picked row and the detail
-/// panel shows its Accept.
+/// The Available row of the chosen job is the picked row and shows its
+/// Accept.
 fn the_posted_job_is_picked() -> Arc<Predicate> {
     when(|world| {
         let (_, job) = the_job(world);
         let title = job.title(world.resource::<GameItems>());
         posted_row(world, &title).is_some_and(|(row, _)| {
             picked_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
-        }) && ui_node_named(JOB_ACCEPT)(world)
+                && ui_node_named(format!("{JOB_ACCEPT_PREFIX}{row}"))(world)
+        })
     })
+}
+
+/// The Accept icon of the chosen job's Available row.
+fn the_posted_accept(world: &World) -> String {
+    let (_, job) = the_job(world);
+    let title = job.title(world.resource::<GameItems>());
+    let (row, _) = posted_row(world, &title)
+        .unwrap_or_else(|| panic!("located jobs: the Jobs tab lists no row '{title}'"));
+    format!("{JOB_ACCEPT_PREFIX}{row}")
 }
 
 /// The held job's row, `JobsAssignedRow-0`, is the picked row and the detail
@@ -735,7 +745,8 @@ fn the_detail_reads_the_title() -> Arc<Predicate> {
     })
 }
 
-fn ui_node_named(name: &'static str) -> Arc<Predicate> {
+fn ui_node_named(name: impl Into<String>) -> Arc<Predicate> {
+    let name = name.into();
     when(move |world| {
         world
             .try_query::<&Name>()
@@ -2530,7 +2541,7 @@ pub fn walk_to_done(kind: LocatedKindType) -> AutopilotPlugin<GameStates> {
     let board_shot_name = board_shot.clone();
     let script = open_the_jobs_tab(script)
         .step("located jobs: the board shows")
-        .until(ui_node_present(JOB_ACCEPT))
+        .until(ui_node_present(format!("{JOB_ACCEPT_PREFIX}0")))
         .deadline(BEAT_SECS)
         .add()
         .step("located jobs: pick the job's row")
@@ -2545,7 +2556,10 @@ pub fn walk_to_done(kind: LocatedKindType) -> AutopilotPlugin<GameStates> {
         .deadline(BEAT_SECS)
         .add()
         .step("located jobs: click Accept")
-        .on_enter(|world: &mut World| activate_named(world, JOB_ACCEPT))
+        .on_enter(|world: &mut World| {
+            let accept = the_posted_accept(world);
+            activate_named(world, &accept);
+        })
         // The pick follows the job into Assigned, so the detail shows its
         // Hand in for the refusal assert.
         .until(and(

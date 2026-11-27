@@ -6,14 +6,14 @@
 //! [`WORLD_SEED`] as `transport`, with no save folder, and the start docks
 //! the freighter at its starting station. The walk opens the interface with
 //! the real key, selects the Jobs tab, clicks the starter board's first
-//! procurement and clicks Accept in the detail panel. Then the freighter
+//! procurement and clicks the Accept icon in its row. Then the freighter
 //! lets go, jumps to the origin, and docks at the nearest other living
 //! station that is not on the Enemy side and whose board posts three offers,
 //! an Escort among them.
 //!
 //! On that board the unarmed freighter cannot take the Escort: its row reads
-//! `Weapon` red under Ship needs, and the walk clicks it to read its Accept
-//! greyed in the detail panel; the starting station's board leaves such a
+//! `Weapon` red under Ship needs, and the walk clicks it to read its row's
+//! Accept greyed; the starting station's board leaves such a
 //! job out. Assigned holds the procurement with its `have / need` meter,
 //! over the role goal's section. The walk clicks the held row, so the detail
 //! panel reads it in full with Show on map, asserts what the frame must read
@@ -51,7 +51,7 @@ use nova_protocol::{
     nova_interface::{
         jobs::prelude::{
             JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX, JOBS_DETAIL,
-            JOBS_GOAL, JOB_ACCEPT, JOB_SHOW_ON_MAP,
+            JOBS_GOAL, JOB_ACCEPT_PREFIX, JOB_SHOW_ON_MAP,
         },
         pane::InterfacePaneType,
     },
@@ -142,8 +142,7 @@ struct SecondDock {
 #[derive(Resource)]
 struct StartReady;
 
-/// The second station's Escort, picked, read its Accept greyed in the
-/// detail panel.
+/// The second station's Escort, picked, read its row's Accept greyed.
 #[derive(Resource)]
 struct EscortGreyed;
 
@@ -239,9 +238,20 @@ fn picked(world: &World, name: &str) -> bool {
     named(world, name).is_some_and(|row| world.get::<Selected>(row).is_some())
 }
 
-/// The detail panel's Accept stands, greyed or live as `greyed` says.
-fn accept_is(world: &World, greyed: bool) -> bool {
-    named(world, JOB_ACCEPT)
+/// The Accept icon of the Available row named `row`.
+fn accept_of(row: &str) -> String {
+    row.replace(JOBS_AVAILABLE_ROW_PREFIX, JOB_ACCEPT_PREFIX)
+}
+
+/// The procurement row's Accept icon.
+fn procure_accept(world: &World) -> Option<String> {
+    procure_row(world).map(|row| accept_of(&row))
+}
+
+/// The Accept icon of the Available row named `row` stands, greyed or live
+/// as `greyed` says.
+fn accept_is(world: &World, row: &str, greyed: bool) -> bool {
+    named(world, &accept_of(row))
         .is_some_and(|accept| world.get::<InteractionDisabled>(accept).is_some() == greyed)
 }
 
@@ -616,18 +626,19 @@ fn script(seed: u32) -> AutopilotPlugin<GameStates> {
         "jobs pane: pick the procurement",
         procure_row,
         when(|world| {
-            procure_row(world).is_some_and(|row| picked(world, &row)) && accept_is(world, false)
+            procure_row(world)
+                .is_some_and(|row| picked(world, &row) && accept_is(world, &row, false))
         }),
-    )
-    .click_named(
+    );
+    let script = click_found(
+        script,
         "jobs pane: accept the procurement",
-        JOB_ACCEPT,
+        procure_accept,
         when(|world| {
             world
                 .get_resource::<HeldProcure>()
                 .is_some_and(|held| world.resource::<Jobs>().holds(&held.job.id))
         }),
-        BEAT_SECS,
     );
     let script = tap(script, "the interface key", "interface_toggle", unpaused())
         .step("jobs pane: dock at the second station")
@@ -649,15 +660,15 @@ fn script(seed: u32) -> AutopilotPlugin<GameStates> {
         "jobs pane: pick the Escort",
         escort_row,
         when(|world| {
-            escort_row(world).is_some_and(|row| picked(world, &row)) && accept_is(world, true)
+            escort_row(world).is_some_and(|row| picked(world, &row) && accept_is(world, &row, true))
         }),
     )
     .step("jobs pane: note the Escort's greyed Accept")
     .on_enter(|world: &mut World| {
         let row = escort_row(world).expect("jobs pane: the Escort row stands");
         assert!(
-            picked(world, &row) && accept_is(world, true),
-            "jobs pane: the Escort's detail greys Accept"
+            picked(world, &row) && accept_is(world, &row, true),
+            "jobs pane: the Escort row greys its Accept"
         );
         world.insert_resource(EscortGreyed);
     })
