@@ -132,8 +132,10 @@ pub enum ShipOrderDirective {
     /// is left only the port the station keeps for the player, or overruns
     /// the approach deadline.
     Dock {
-        /// The station. A live entity: the order is never saved or frozen,
-        /// and whoever installs it derives it again after a thaw or a load.
+        /// The station. A live entity: whoever installs the order saves it
+        /// by the station's id, or derives it again after a thaw or a load.
+        /// A fleet escort's Dock is saved (`nova_world_base::save`); a
+        /// station worker's is derived again.
         station: Entity,
     },
     /// Fly beside a rock, turn a live mining beam onto it and hold the beam

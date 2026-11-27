@@ -149,25 +149,27 @@ pub enum SavedAutopilotAction {
     },
 }
 
-/// The saved dock of the player ship: the connection `DOCK` built, by its
+/// The saved dock of one ship: the connection a dock built, by its
 /// partner's id and the two ports' section ids, and the fixed joint's local
-/// frames.
+/// frames. The player's controls keep the player ship's dock; a fleet
+/// escort's completed Dock order keeps the escort's dock at its station
+/// ([`super::fleet_orders`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedDock {
-    /// The hull the player ship is docked with.
+    /// The hull the ship is docked with.
     pub partner: SavedBodyRef,
-    /// Whether the player ship is the connection's first ship and the
-    /// joint's first body.
-    pub player_first: bool,
-    /// The player ship's port.
-    pub player_port: EntityId,
+    /// Whether the ship is the connection's first ship and the joint's
+    /// first body.
+    pub ship_first: bool,
+    /// The ship's port.
+    pub ship_port: EntityId,
     /// The partner's port.
     pub partner_port: EntityId,
     /// Who flies the pair.
     pub helm: SavedDockHelm,
-    /// The joint frame on the player ship, in its body frame.
-    pub player_frame: SavedJointFrame,
+    /// The joint frame on the ship, in its body frame.
+    pub ship_frame: SavedJointFrame,
     /// The joint frame on the partner, in its body frame.
     pub partner_frame: SavedJointFrame,
 }
@@ -312,7 +314,7 @@ impl SavedControls {
         }
         if let Some(dock) = &self.dock {
             let partner = &dock.partner.0 .0;
-            for frame in [dock.player_frame, dock.partner_frame] {
+            for frame in [dock.ship_frame, dock.partner_frame] {
                 if !(frame.anchor.is_finite()
                     && frame.basis.is_finite()
                     && frame.basis.is_normalized())
@@ -322,10 +324,10 @@ impl SavedControls {
                     ));
                 }
             }
-            if (saved.section)(player, &dock.player_port.0) != Some(true) {
+            if (saved.section)(player, &dock.ship_port.0) != Some(true) {
                 return Err(format!(
                     "the player ship's dock port '{}' is not saved",
-                    dock.player_port.0
+                    dock.ship_port.0
                 ));
             }
             match (saved.section)(partner, &dock.partner_port.0) {
@@ -575,11 +577,16 @@ pub(crate) fn freeze_controls(
     })
 }
 
-/// The player ship's dock through `connection`, frozen. `partner_ref` keys
-/// the partner.
-fn freeze_dock(
+/// The dock of `ship` through `connection`, frozen. `partner_ref` keys the
+/// partner.
+///
+/// # Panics
+///
+/// On a dock whose helm a ship other than `ship` holds, on a station helm
+/// that is not the partner's and on a port with no section id.
+pub(super) fn freeze_dock(
     world: &World,
-    player: Entity,
+    ship: Entity,
     connection: Entity,
     partner_ref: impl FnOnce(Entity) -> Result<SavedBodyRef, SectorSnapshotError>,
 ) -> Result<SavedDock, SectorSnapshotError> {
@@ -589,8 +596,8 @@ fn freeze_dock(
     let joint = world
         .get::<FixedJoint>(connection)
         .expect("a docking connection holds its fixed joint");
-    let player_first = record.first_ship == player;
-    let (partner, player_port, partner_port, player_frame, partner_frame) = if player_first {
+    let ship_first = record.first_ship == ship;
+    let (partner, ship_port, partner_port, ship_frame, partner_frame) = if ship_first {
         let frames = (&joint.frame1, &joint.frame2);
         (
             record.second_ship,
@@ -611,8 +618,11 @@ fn freeze_dock(
     };
     let helm = match record.helm {
         DockedHelmType::Neutral => SavedDockHelm::Neutral,
-        DockedHelmType::Held(ship) => {
-            assert_eq!(ship, player, "only the player ship holds a dock's helm");
+        DockedHelmType::Held(holder) => {
+            assert_eq!(
+                holder, ship,
+                "only the ship that saves a dock holds its helm"
+            );
             SavedDockHelm::Player
         }
         DockedHelmType::Station(station) => {
@@ -628,11 +638,11 @@ fn freeze_dock(
     };
     Ok(SavedDock {
         partner: partner_ref(partner)?,
-        player_first,
-        player_port: port(player_port),
+        ship_first,
+        ship_port: port(ship_port),
         partner_port: port(partner_port),
         helm,
-        player_frame: SavedJointFrame::of(player_frame),
+        ship_frame: SavedJointFrame::of(ship_frame),
         partner_frame: SavedJointFrame::of(partner_frame),
     })
 }
@@ -668,7 +678,7 @@ pub(crate) struct ResolvedControls {
 
 /// Collects the references that wait and the first that refuses.
 #[derive(Default)]
-struct Faults {
+pub(super) struct Faults {
     waiting: Vec<String>,
     refused: Option<String>,
 }
@@ -678,11 +688,22 @@ impl Faults {
         self.waiting.push(reason);
     }
 
-    fn refuse(&mut self, reason: String) {
+    pub(super) fn refuse(&mut self, reason: String) {
         self.refused.get_or_insert(reason);
     }
 
-    fn by_id(
+    /// The first refusal, else every wait.
+    pub(super) fn into_result(self) -> Result<(), Resolve> {
+        if let Some(reason) = self.refused {
+            return Err(Resolve::Refuse(reason));
+        }
+        if !self.waiting.is_empty() {
+            return Err(Resolve::Wait(self.waiting));
+        }
+        Ok(())
+    }
+
+    pub(super) fn by_id(
         &mut self,
         what: &str,
         id: &EntityId,
@@ -706,7 +727,11 @@ impl Faults {
 }
 
 /// The one live section with the id `id` on `ship`.
-fn live_section(world: &mut World, ship: Entity, id: &EntityId) -> Result<Entity, String> {
+pub(super) fn live_section(
+    world: &mut World,
+    ship: Entity,
+    id: &EntityId,
+) -> Result<Entity, String> {
     let matches: Vec<Entity> = world
         .query::<(Entity, &EntityId, &ChildOf)>()
         .iter(world)
@@ -827,16 +852,11 @@ pub(crate) fn resolve_controls(
         let id = &dock.partner.0;
         let found = live_by_id::<With<SpaceshipRootMarker>>(world, id);
         let partner = faults.by_id("the dock partner", id, found)?;
-        restorable_dock(world, player, partner, dock)
+        restorable_dock(world, (player, "the player ship", true), partner, dock)
             .map_err(|reason| faults.refuse(reason))
             .ok()
     });
-    if let Some(reason) = faults.refused {
-        return Err(Resolve::Refuse(reason));
-    }
-    if !faults.waiting.is_empty() {
-        return Err(Resolve::Wait(faults.waiting));
-    }
+    faults.into_result()?;
     Ok(ResolvedControls {
         player,
         controls: controls.clone(),
@@ -848,23 +868,25 @@ pub(crate) fn resolve_controls(
     })
 }
 
-/// The connection `dock` rebuilds between `player` and `partner`.
+/// The connection `dock` rebuilds between `ship` and `partner`. `ship` is
+/// `(entity, its name in a fault, whether it may hold the helm)`: only the
+/// player ship holds one.
 ///
 /// # Errors
 ///
-/// A port that is not live, is no live docking port or is taken, a player
-/// ship or ship partner that is docked already, a station helm on a partner
-/// that is no station.
-fn restorable_dock(
+/// A port that is not live, is no live docking port or is taken, a ship or
+/// ship partner that is docked already, a held helm on a ship that cannot
+/// hold one and a station helm on a partner that is no station.
+pub(super) fn restorable_dock(
     world: &mut World,
-    player: Entity,
+    (ship, owner, holds_helm): (Entity, &str, bool),
     partner: Entity,
     dock: &SavedDock,
 ) -> Result<(DockingConnection, [JointFrame; 2]), String> {
     let name = &dock.partner.0 .0;
     let station = world.entity(partner).contains::<StationMarker>();
-    if world.entity(player).contains::<DockedShip>() {
-        return Err("the player ship is docked already".to_string());
+    if world.entity(ship).contains::<DockedShip>() {
+        return Err(format!("{owner} is docked already"));
     }
     if !station && world.entity(partner).contains::<DockedShip>() {
         return Err(format!("the dock partner '{name}' is docked already"));
@@ -884,11 +906,12 @@ fn restorable_dock(
         }
         Ok(section)
     };
-    let player_port = port(player, &dock.player_port, "the player ship")?;
+    let ship_port = port(ship, &dock.ship_port, owner)?;
     let partner_port = port(partner, &dock.partner_port, &format!("'{name}'"))?;
     let helm = match dock.helm {
         SavedDockHelm::Neutral => DockedHelmType::Neutral,
-        SavedDockHelm::Player => DockedHelmType::Held(player),
+        SavedDockHelm::Player if holds_helm => DockedHelmType::Held(ship),
+        SavedDockHelm::Player => return Err(format!("{owner} holds a helm it cannot hold")),
         SavedDockHelm::Station if station => DockedHelmType::Station(partner),
         SavedDockHelm::Station => {
             return Err(format!(
@@ -897,10 +920,10 @@ fn restorable_dock(
         }
     };
     let ends = [
-        (player, player_port, dock.player_frame.frame()),
+        (ship, ship_port, dock.ship_frame.frame()),
         (partner, partner_port, dock.partner_frame.frame()),
     ];
-    let [first, second] = if dock.player_first {
+    let [first, second] = if dock.ship_first {
         ends
     } else {
         [ends[1], ends[0]]

@@ -10,8 +10,9 @@
 //! A Load keeps the records in [`ResumedTransients`] and holds the clocks
 //! ([`FreezeOwner::WorldResume`]) until every desired sector is live and every
 //! saved reference resolves, the player's saved controls
-//! ([`super::controls`]) with them. It then spawns them all on one frame,
-//! restores the controls and releases the clocks. A Load that cannot get there within
+//! ([`super::controls`]) and the fleet's saved orders
+//! ([`super::fleet_orders`]) with them. It then spawns them all on one
+//! frame, restores the controls and the orders and releases the clocks. A Load that cannot get there within
 //! [`WORLD_RESUME_SECONDS_MAX`] real seconds is refused
 //! ([`WorldResumeRefused`]).
 
@@ -50,6 +51,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     controls::{apply_controls, resolve_controls, SavedControls},
+    fleet_orders::{apply_saved_fleet_orders, resolve_saved_fleet_orders, SavedFleetOrder},
     ResumedWorld, WorldSaveSession,
 };
 use crate::{GameStyles, NovaLayeredWorld};
@@ -167,28 +169,31 @@ pub struct WorldResumeRefused {
     pub reason: String,
 }
 
-/// The saved transients and player controls of a Load, waiting for their
-/// window. Removed when they are back, when the Load is refused, or when the
+/// The saved transients, player controls and fleet orders of a Load,
+/// waiting for their window. Removed when they are back, when the Load is refused, or when the
 /// session ends.
 #[derive(Resource, Debug)]
 pub(crate) struct ResumedTransients {
     pub(super) transients: Vec<FrozenTransient>,
     pub(super) controls: SavedControls,
+    pub(super) fleet_orders: Vec<SavedFleetOrder>,
     /// `Time<Real>` elapsed when the Load began.
     started: Duration,
 }
 
-/// Keep `transients` and `controls` for the window this Load streams, and
-/// hold the clocks until they are back.
+/// Keep `transients`, `controls` and `fleet_orders` for the window this
+/// Load streams, and hold the clocks until they are back.
 pub(crate) fn hold_resumed_transients(
     world: &mut World,
     transients: Vec<FrozenTransient>,
     controls: SavedControls,
+    fleet_orders: Vec<SavedFleetOrder>,
 ) {
     let started = world.resource::<Time<Real>>().elapsed();
     world.insert_resource(ResumedTransients {
         transients,
         controls,
+        fleet_orders,
         started,
     });
     // The window is not known until the world arms.
@@ -444,19 +449,27 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
             vec![format!("the sectors {} are not live", cells.join(", "))]
         }
         Some(_) => {
-            let controls = world.resource::<ResumedTransients>().controls.clone();
-            match (resolve_all(world), resolve_controls(world, &controls)) {
-                (Ok(refs), Ok(controls)) => {
+            let resumed = world.resource::<ResumedTransients>();
+            let (controls, orders) = (resumed.controls.clone(), resumed.fleet_orders.clone());
+            match (
+                resolve_all(world),
+                resolve_controls(world, &controls),
+                resolve_saved_fleet_orders(world, &orders),
+            ) {
+                (Ok(refs), Ok(controls), Ok(orders)) => {
                     let spawned = spawn_resumed(world, refs);
                     apply_controls(world, controls, &spawned);
+                    apply_saved_fleet_orders(world, orders);
                     end_resume(world);
                     return;
                 }
-                (Err(Resolve::Refuse(reason)), _) | (_, Err(Resolve::Refuse(reason))) => {
+                (Err(Resolve::Refuse(reason)), ..)
+                | (_, Err(Resolve::Refuse(reason)), _)
+                | (.., Err(Resolve::Refuse(reason))) => {
                     refuse(world, slug, reason);
                     return;
                 }
-                (transients, controls) => [transients.err(), controls.err()]
+                (transients, controls, orders) => [transients.err(), controls.err(), orders.err()]
                     .into_iter()
                     .flatten()
                     .flat_map(|fault| match fault {

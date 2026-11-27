@@ -2734,3 +2734,38 @@ fn replacing_the_world_takes_the_bodies_waiting_top_level() {
         "the observer's ship stays with the scenario"
     );
 }
+
+/// A station with a fleet escort docked does not freeze with its retiring
+/// cell: it stays unsettled until the escort's owner lets go of the dock,
+/// so the pair never splits. A save copy still freezes it, without the
+/// escort, whose owner keeps the dock.
+#[test]
+fn a_retiring_station_with_a_fleet_escort_docked_waits_unsettled() {
+    use nova_gameplay::prelude::PlayerFleetMarker;
+
+    use crate::{freeze_body, DockPolicy};
+
+    let (mut app, visitor, station, _) = build_station_dock();
+    let world = app.world_mut();
+    // A fleet escort is top-level: no cell adopts it.
+    world
+        .entity_mut(visitor)
+        .insert(PlayerFleetMarker)
+        .remove::<ChildOf>();
+    let clock = world.resource::<WorldClock>().clone();
+    let held = freeze_body(world, station, DockPolicy::Refuse, &clock);
+    assert_eq!(
+        held.err().map(|unsettled| unsettled.reason),
+        Some("a fleet escort is docked at it"),
+        "the retire holds the station live"
+    );
+    let copied =
+        freeze_body(world, station, DockPolicy::Copy, &clock).expect("a save copies the station");
+    let FrozenBodyType::Station(_, docked) = copied.body() else {
+        panic!("a station freezes as a station: {copied:?}");
+    };
+    assert!(
+        docked.is_empty(),
+        "the escort is not in the station's record"
+    );
+}

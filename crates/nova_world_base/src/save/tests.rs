@@ -280,6 +280,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
             },
             fleet: Vec::new(),
             controls: free_flight(),
+            fleet_orders: Vec::new(),
         },
         sectors: FrozenSectors::default(),
         canister_ids_next: 12,
@@ -1734,11 +1735,11 @@ fn a_world_whose_saved_controls_name_what_it_does_not_keep_is_refused_on_open() 
     let body = |id: &str| SavedTargetRef::Body(SavedBodyRef(EntityId(id.to_string())));
     let dock = SavedDock {
         partner: SavedBodyRef(EntityId("rock_1".to_string())),
-        player_first: true,
-        player_port: EntityId("port".to_string()),
+        ship_first: true,
+        ship_port: EntityId("port".to_string()),
         partner_port: EntityId("port".to_string()),
         helm: SavedDockHelm::Neutral,
-        player_frame: SavedJointFrame {
+        ship_frame: SavedJointFrame {
             anchor: Vec3::ZERO,
             basis: Quat::IDENTITY,
         },
@@ -1796,7 +1797,7 @@ fn a_world_whose_saved_controls_name_what_it_does_not_keep_is_refused_on_open() 
         (
             SavedControls {
                 dock: Some(SavedDock {
-                    player_frame: SavedJointFrame {
+                    ship_frame: SavedJointFrame {
                         anchor: Vec3::ZERO,
                         basis: Quat::from_xyzw(0.0, 0.0, 0.0, 2.0),
                     },
@@ -7244,5 +7245,773 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
                 if reason.contains("the ship 'visitor' docked at the station 'station' has no port 'no_such_port'")
         ),
         "a ship_port the ship lacks refuses the Load, naming the missing port: {refused:?}"
+    );
+}
+
+/// The fleet escort `id` of `player` on `side` at `pose`: a scenario ship
+/// with its port `<id>_port`, flying the player's side.
+fn spawn_escort(
+    world: &mut World,
+    player: Entity,
+    id: &str,
+    side: Vec3,
+    pose: Transform,
+) -> (Entity, Entity) {
+    let escort = world
+        .spawn((
+            spaceship_scenario_object(SpaceshipConfig {
+                allegiance: Some(nova_gameplay::prelude::Allegiance::Player),
+                ..default()
+            }),
+            ShipInventory::default(),
+            DamageMarks::default(),
+            RcsBudget::default(),
+            EntityId(id.to_string()),
+            Name::new(id.to_string()),
+        ))
+        .id();
+    // The record reads the physics pose, as a live escort's.
+    world.entity_mut(escort).insert((
+        pose,
+        GlobalTransform::from(pose),
+        Position(pose.translation),
+        Rotation(pose.rotation),
+        PlayerFleetMarker,
+        AIFollow {
+            leader: player,
+            side,
+        },
+    ));
+    (escort, spawn_port(world, escort, &format!("{id}_port")))
+}
+
+/// Thaw the fleet a Load's player record keeps beside `player` through the
+/// production thaw, as the scenario's player spawn does, and give each
+/// escort its port and what the section pass this fixture does not run
+/// would add. Returns each escort and its port, in the record's id order.
+fn thaw_saved_fleet(world: &mut World, player: Entity) -> Vec<(Entity, Entity)> {
+    let resumed = world
+        .remove_resource::<nova_scenario::prelude::ResumedSpaceship>()
+        .expect("a Load keeps the player's record for its spawn");
+    let ids: Vec<String> = resumed
+        .fleet
+        .iter()
+        .map(|escort| escort.id.0.clone())
+        .collect();
+    let mut commands = world.commands();
+    for escort in resumed.fleet {
+        nova_scenario::prelude::thaw_fleet_escort(&mut commands, escort, player);
+    }
+    world.flush();
+    ids.iter()
+        .map(|id| {
+            let escort = world
+                .query_filtered::<(Entity, &EntityId), With<PlayerFleetMarker>>()
+                .iter(world)
+                .find(|(_, live)| live.0 == *id)
+                .map(|(escort, _)| escort)
+                .expect("the thaw spawns each saved escort");
+            let pose = *world.get::<Transform>(escort).unwrap();
+            world.entity_mut(escort).insert((
+                ShipInventory::default(),
+                DamageMarks::default(),
+                RcsBudget::default(),
+                Position(pose.translation),
+                Rotation(pose.rotation),
+            ));
+            (escort, spawn_port(world, escort, &format!("{id}_port")))
+        })
+        .collect()
+}
+
+/// A living station `id` the player owns at `position`, with its port
+/// `station_port`, under the cell root `cell`.
+fn spawn_owned_station(
+    world: &mut World,
+    id: &str,
+    position: Vec3,
+    cell: Entity,
+) -> (Entity, Entity) {
+    let station = world
+        .spawn((
+            spaceship_scenario_object(SpaceshipConfig::default()),
+            StationMarker,
+            OwnedStationMarker,
+            ShipInventory::default(),
+            DamageMarks::default(),
+            RcsBudget::default(),
+            EntityId(id.to_string()),
+            Transform::from_translation(position),
+            Rotation::default(),
+        ))
+        .id();
+    world.entity_mut(station).insert((
+        // What the section-build pass this fixture does not run derives.
+        StationPost::Fixed { position },
+        StationServices(Vec::new()),
+        StationBuilds(Vec::new()),
+        StationAdvancement(0.0),
+        StationKeptPort("port".to_string()),
+        StationStorage::new(0),
+        StationPdcReserve::full(),
+        ChildOf(cell),
+    ));
+    (station, spawn_port(world, station, "station_port"))
+}
+
+/// The id of the owned station the fleet order tests dock at, and the books
+/// a save needs for a station the player owns.
+fn open_home_books(world: &mut World) -> String {
+    let id = GeneratedBodyId::new(SectorCoord::ORIGIN, "home", 0);
+    world
+        .resource_mut::<crate::StationLedgers>()
+        .open(id.clone(), crate::StationLedger::open(0.0, BTreeMap::new()));
+    id.to_string()
+}
+
+/// Take the station `home` out of the loaded record of its cell, as the
+/// cell's materialize does when it spawns the station: these fixtures spawn
+/// it by hand.
+fn consume_home_record(world: &mut World, home: &str) {
+    let retired = world
+        .resource_mut::<FrozenSectors>()
+        .retire_bodies(&BTreeSet::from([home.to_string()]));
+    assert_eq!(retired, [home.to_string()], "the save keeps the station");
+}
+
+/// The fleet orders the world saved under `root` holds, read through the
+/// production open and RON decode, as text to compare.
+fn saved_fleet_orders(root: &Path, digest: u64) -> String {
+    let (_, lock, _, state) = open_world(
+        root,
+        "session",
+        &catalog(digest),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+    )
+    .unwrap();
+    drop(lock);
+    format!("{:#?}", state.player.fleet_orders)
+}
+
+/// A fleet escort's Hold, braking to rest, comes back from a Load as it
+/// stood: the order, its helm, its latches and its braking STOP, and a save
+/// of the loaded world writes the same order again.
+#[test]
+fn a_fleet_escort_s_hold_order_loads_as_it_stood() {
+    use nova_ship::prelude::{
+        ShipHelmOrder, ShipOrderDirective, ShipOrderEngaged, ShipOrderHelmAuthority,
+        ShipOrderReported, ShipOrderReports, FLEET_SIDES,
+    };
+
+    use crate::FLEET_HOLD_KEY;
+
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let pose = Transform::from_xyz(25.0, 0.0, -10.0);
+    let (escort, _) = spawn_escort(&mut world, player, "escort_hold", FLEET_SIDES[0], pose);
+    let braking = Autopilot {
+        action: AutopilotAction::Stop,
+        phase: AutopilotPhase::Burn,
+        flip_marker_consumed: true,
+        detour: Some(Vec3::new(30.0, 2.0, -12.0)),
+    };
+    world.entity_mut(escort).insert((
+        ShipHelmOrder::new(FLEET_HOLD_KEY.to_string(), ShipOrderDirective::Hold),
+        ShipOrderHelmAuthority,
+        ShipOrderEngaged,
+        ShipOrderReports::default(),
+        braking,
+    ));
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let saved = saved_fleet_orders(root.path(), digest);
+
+    let mut world = load(root.path(), digest);
+    let player = loaded_player(&mut world);
+    let [(escort, _)] = thaw_saved_fleet(&mut world, player)[..] else {
+        panic!("one escort is saved");
+    };
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+    let body = world.entity(escort);
+    assert_eq!(
+        body.get::<ShipHelmOrder>()
+            .map(|order| (order.key.as_str(), order.directive.clone())),
+        Some((FLEET_HOLD_KEY, ShipOrderDirective::Hold)),
+        "the escort holds again, not on Follow"
+    );
+    assert!(
+        body.contains::<ShipOrderHelmAuthority>()
+            && body.contains::<ShipOrderEngaged>()
+            && body.contains::<ShipOrderReports>()
+            && !body.contains::<ShipOrderReported>(),
+        "the order has the helm and is mid-brake"
+    );
+    assert_eq!(
+        body.get::<Autopilot>(),
+        Some(&braking),
+        "the same STOP, detour corner included"
+    );
+    leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_fleet_orders(root.path(), digest),
+        saved,
+        "a save of the loaded world writes the same order"
+    );
+}
+
+/// A fleet escort's Dock, mid-approach on its chosen pair, comes back from a
+/// Load at the same point of the approach: the pair, the deadline and its
+/// re-arm, both clocks and the detour corner, on the live station and ports.
+#[test]
+fn a_fleet_escort_s_dock_approach_loads_mid_approach() {
+    use nova_ship::prelude::{
+        DockPlan, ShipHelmOrder, ShipOrderDirective, ShipOrderEngaged, ShipOrderHelmAuthority,
+        ShipOrderReported, ShipOrderReports, FLEET_SIDES,
+    };
+
+    use crate::FLEET_DOCK_KEY;
+
+    let approach = |station: Entity, own_port: Entity, station_port: Entity| Autopilot {
+        action: AutopilotAction::DockApproach {
+            station,
+            plan: Some(DockPlan {
+                own_port,
+                station_port,
+                entry: 6.5,
+                lateral: 0.75,
+            }),
+            deadline: Some(42.5),
+            settled: true,
+            engaged_s: 12.25,
+            blocked_s: Some(3.0),
+        },
+        phase: AutopilotPhase::Burn,
+        flip_marker_consumed: false,
+        detour: Some(Vec3::new(38.0, 4.0, -9.0)),
+    };
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let home = open_home_books(&mut world);
+    let cell = world
+        .spawn((SectorRoot(SectorCoord::ORIGIN), Transform::default()))
+        .id();
+    let at = Vec3::new(40.0, 0.0, -20.0);
+    let (station, station_port) = spawn_owned_station(&mut world, &home, at, cell);
+    let pose = Transform::from_xyz(30.0, 0.0, -5.0);
+    let (escort, escort_port) =
+        spawn_escort(&mut world, player, "escort_dock", FLEET_SIDES[1], pose);
+    world.entity_mut(escort).insert((
+        ShipHelmOrder::new(
+            FLEET_DOCK_KEY.to_string(),
+            ShipOrderDirective::Dock { station },
+        ),
+        ShipOrderHelmAuthority,
+        ShipOrderEngaged,
+        ShipOrderReports::default(),
+        approach(station, escort_port, station_port),
+    ));
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let saved = saved_fleet_orders(root.path(), digest);
+
+    let mut world = load(root.path(), digest);
+    consume_home_record(&mut world, &home);
+    let player = loaded_player(&mut world);
+    let [(escort, escort_port)] = thaw_saved_fleet(&mut world, player)[..] else {
+        panic!("one escort is saved");
+    };
+    let cell = world.spawn(SectorRoot(SectorCoord::ORIGIN)).id();
+    frame(&mut world);
+    assert!(
+        world.contains_resource::<ResumedTransients>(),
+        "the Load waits for the station the Dock names"
+    );
+    let (station, station_port) = spawn_owned_station(&mut world, &home, at, cell);
+    frame(&mut world);
+    let body = world.entity(escort);
+    assert_eq!(
+        body.get::<ShipHelmOrder>()
+            .map(|order| (order.key.as_str(), order.directive.clone())),
+        Some((FLEET_DOCK_KEY, ShipOrderDirective::Dock { station })),
+        "the escort flies its Dock order at the live station"
+    );
+    assert!(
+        body.contains::<ShipOrderHelmAuthority>()
+            && body.contains::<ShipOrderEngaged>()
+            && !body.contains::<ShipOrderReported>(),
+        "the order has the helm and is not complete"
+    );
+    assert_eq!(
+        body.get::<Autopilot>(),
+        Some(&approach(station, escort_port, station_port)),
+        "the same approach on the live pair"
+    );
+    leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_fleet_orders(root.path(), digest),
+        saved,
+        "a save of the loaded world writes the same order"
+    );
+}
+
+/// A fleet escort docked at a station the player owns, under its completed
+/// Dock order, saves and comes back docked there under the order: the same
+/// ports, helm and joint frames.
+#[test]
+fn a_fleet_escort_docked_at_an_owned_station_saves_and_loads_docked() {
+    use nova_ship::prelude::{
+        ShipHelmOrder, ShipOrderDirective, ShipOrderEngaged, ShipOrderHelmAuthority,
+        ShipOrderReported, ShipOrderReports, FLEET_SIDES,
+    };
+
+    use crate::FLEET_DOCK_KEY;
+
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    world.init_resource::<JointGraph>();
+    let home = open_home_books(&mut world);
+    let cell = world
+        .spawn((SectorRoot(SectorCoord::ORIGIN), Transform::default()))
+        .id();
+    let at = Vec3::new(40.0, 0.0, -20.0);
+    let (station, station_port) = spawn_owned_station(&mut world, &home, at, cell);
+    // Turned to face the station's port, on joint bases whose cover a
+    // restore keeps as it stands.
+    let pose = Transform::from_xyz(40.0, 0.0, -18.5)
+        .with_rotation(Quat::from_rotation_y(std::f32::consts::PI));
+    let (escort, escort_port) =
+        spawn_escort(&mut world, player, "escort_dock", FLEET_SIDES[1], pose);
+    let frames = [
+        JointFrame {
+            anchor: JointAnchor::Local(Vec3::new(0.0, 0.0, -0.75)),
+            basis: JointBasis::Local(Quat::IDENTITY),
+        },
+        JointFrame {
+            anchor: JointAnchor::Local(Vec3::new(0.0, 0.0, 0.75)),
+            basis: JointBasis::Local(Quat::from_rotation_y(std::f32::consts::PI)),
+        },
+    ];
+    restore_docking_connection(
+        &mut world,
+        DockingConnection {
+            first_ship: escort,
+            first_section: escort_port,
+            second_ship: station,
+            second_section: station_port,
+            helm: DockedHelmType::Station(station),
+            measurement_fault: false,
+        },
+        frames,
+    );
+    world.entity_mut(escort).insert((
+        ShipHelmOrder::new(
+            FLEET_DOCK_KEY.to_string(),
+            ShipOrderDirective::Dock { station },
+        ),
+        ShipOrderHelmAuthority,
+        ShipOrderEngaged,
+        ShipOrderReported,
+        ShipOrderReports::default(),
+    ));
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let saved = saved_fleet_orders(root.path(), digest);
+
+    let mut world = load(root.path(), digest);
+    consume_home_record(&mut world, &home);
+    world.init_resource::<JointGraph>();
+    let player = loaded_player(&mut world);
+    let [(escort, escort_port)] = thaw_saved_fleet(&mut world, player)[..] else {
+        panic!("one escort is saved");
+    };
+    let cell = world.spawn(SectorRoot(SectorCoord::ORIGIN)).id();
+    let (station, station_port) = spawn_owned_station(&mut world, &home, at, cell);
+    frame(&mut world);
+    let body = world.entity(escort);
+    assert_eq!(
+        body.get::<ShipHelmOrder>()
+            .map(|order| (order.key.as_str(), order.directive.clone())),
+        Some((FLEET_DOCK_KEY, ShipOrderDirective::Dock { station })),
+        "the escort holds its Dock order at the live station"
+    );
+    assert!(
+        body.contains::<ShipOrderHelmAuthority>()
+            && body.contains::<ShipOrderEngaged>()
+            && body.contains::<ShipOrderReported>()
+            && !body.contains::<Autopilot>(),
+        "the order is complete and holds the dock"
+    );
+    let connections: Vec<(DockingConnection, JointFrame, JointFrame)> = world
+        .query::<(&DockingConnection, &FixedJoint)>()
+        .iter(&world)
+        .map(|(record, joint)| (*record, joint.frame1, joint.frame2))
+        .collect();
+    assert_eq!(
+        connections,
+        [(
+            DockingConnection {
+                first_ship: escort,
+                first_section: escort_port,
+                second_ship: station,
+                second_section: station_port,
+                helm: DockedHelmType::Station(station),
+                measurement_fault: false,
+            },
+            frames[0],
+            frames[1],
+        )],
+        "docked at its port again, on the saved joint frames"
+    );
+    leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_fleet_orders(root.path(), digest),
+        saved,
+        "a save of the loaded world writes the same order and dock"
+    );
+}
+
+/// A fleet escort docked at a station with no Dock order there fails the
+/// save, naming both hulls: no record keeps that dock, and a save never
+/// drops one.
+#[test]
+fn a_fleet_escort_docked_with_no_dock_order_fails_the_save() {
+    use nova_ship::prelude::FLEET_SIDES;
+
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    world.init_resource::<JointGraph>();
+    let home = open_home_books(&mut world);
+    let cell = world
+        .spawn((SectorRoot(SectorCoord::ORIGIN), Transform::default()))
+        .id();
+    let at = Vec3::new(40.0, 0.0, -20.0);
+    let (station, station_port) = spawn_owned_station(&mut world, &home, at, cell);
+    let pose = Transform::from_xyz(40.0, 0.0, -18.5);
+    let (escort, escort_port) =
+        spawn_escort(&mut world, player, "escort_dock", FLEET_SIDES[1], pose);
+    restore_docking_connection(
+        &mut world,
+        DockingConnection {
+            first_ship: escort,
+            first_section: escort_port,
+            second_ship: station,
+            second_section: station_port,
+            helm: DockedHelmType::Station(station),
+            measurement_fault: false,
+        },
+        [
+            JointFrame {
+                anchor: JointAnchor::Local(Vec3::new(0.0, 0.0, -0.75)),
+                basis: JointBasis::Local(Quat::from_rotation_y(std::f32::consts::PI)),
+            },
+            JointFrame {
+                anchor: JointAnchor::Local(Vec3::new(0.0, 0.0, 0.75)),
+                basis: JointBasis::Local(Quat::IDENTITY),
+            },
+        ],
+    );
+    world.resource_mut::<WorldSaveSession>().request_leave();
+    run_until_idle(&mut world);
+    let status = format!("{:?}", world.resource::<WorldSaveSession>().status());
+    assert!(
+        status.contains(&format!("'escort_dock' is docked with '{home}'")),
+        "the save fails on the dock: {status}"
+    );
+}
+
+/// The player docked to a fleet escort, the Switch case, captured through a
+/// real `DockingConnectionRequest`, saves and comes back docked through the
+/// production resume path, with the escort thawed from the fleet record and
+/// the player at its saved pose. Under real physics ticks the pair holds:
+/// one connection, the saved joint frames, no undock separation, the escort
+/// where the joint puts it, and no spin. A save of the loaded world writes
+/// the same dock again.
+#[test]
+fn a_player_docked_to_a_fleet_escort_loads_docked_through_real_physics() {
+    use avian3d::prelude::{AngularVelocity, Collider, ColliderDensity};
+    use nova_ship::prelude::{
+        DockingConnectionRequest, DockingSectionPlugin, HullRadius, UndockSeparation, FLEET_SIDES,
+    };
+
+    fn hull_collider(world: &mut World, ship: Entity) {
+        world.spawn((
+            ChildOf(ship),
+            Transform::default(),
+            Collider::cuboid(1.0, 1.0, 1.0),
+            ColliderDensity(1.0),
+        ));
+        world.entity_mut(ship).insert(HullRadius(1.0));
+    }
+
+    fn unfinished_physics_app() -> App {
+        let mut app = nova_gameplay::test_support::unfinished_integrity_physics_app();
+        app.add_plugins(DockingSectionPlugin { render: false });
+        app
+    }
+
+    /// The pose of `escort` in the frame of `player`.
+    fn relative(world: &World, player: Entity, escort: Entity) -> (Vec3, Quat) {
+        let at = |ship| {
+            (
+                world.get::<Position>(ship).unwrap().0,
+                world.get::<Rotation>(ship).unwrap().0,
+            )
+        };
+        let ((player_at, player_turn), (escort_at, escort_turn)) = (at(player), at(escort));
+        (
+            player_turn.inverse() * (escort_at - player_at),
+            player_turn.inverse() * escort_turn,
+        )
+    }
+
+    /// The player's saved controls, as the Load reads them.
+    fn saved_dock(root: &Path, digest: u64) -> String {
+        let (_, lock, _, state) = open_world(
+            root,
+            "session",
+            &catalog(digest),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &profiles(),
+            &recipes(),
+            &GameConsumables::default(),
+            &GameEncounters::default(),
+        )
+        .unwrap();
+        drop(lock);
+        format!("{:#?}", state.player.controls.dock)
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    let mut app = unfinished_physics_app();
+    app.add_plugins(crate::test_support::WorldSaveTestPlugin);
+    app.finish();
+    let mut world = std::mem::take(app.world_mut());
+    let player = crate::test_support::arm_save_fixture(&mut world);
+    let (folder, lock) = create_world(root.path(), "Session").unwrap();
+    world.insert_resource(WorldSaveSession::created(
+        folder,
+        lock,
+        "Session".to_string(),
+        42,
+        FIXTURE_ROLE_ID.into(),
+    ));
+    run_until_idle(&mut world);
+    hull_collider(&mut world, player);
+    spawn_port(&mut world, player, "player_port");
+    // Nose to nose with the player, half a cell down -Z, rolled so the
+    // joint basis product is far from the identity cover.
+    let pose = Transform::from_xyz(5.0, 0.0, -3.5)
+        .with_rotation(Quat::from_rotation_y(std::f32::consts::PI) * Quat::from_rotation_z(2.5));
+    let (escort, _) = spawn_escort(&mut world, player, "escort_switch", FLEET_SIDES[0], pose);
+    hull_collider(&mut world, escort);
+    for _ in 0..4 {
+        frame(&mut world);
+    }
+    world.trigger(DockingConnectionRequest {
+        entity: player,
+        target: escort,
+    });
+    for _ in 0..4 {
+        frame(&mut world);
+    }
+    let joints: Vec<FixedJoint> = world.query::<&FixedJoint>().iter(&world).cloned().collect();
+    let [joint] = &joints[..] else {
+        panic!("a real DOCK makes one connection, not {}", joints.len());
+    };
+    let joint = joint.clone();
+    assert!(
+        world.get::<DockedShip>(escort).is_some(),
+        "the escort is docked"
+    );
+    let before = relative(&world, player, escort);
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let saved = saved_dock(root.path(), digest);
+    assert!(
+        saved.starts_with("Some("),
+        "the player's dock is saved: {saved}"
+    );
+
+    // The save systems ride along so the loaded world can save again; the
+    // restore below runs by hand on the frame the bodies stand.
+    let mut app = unfinished_physics_app();
+    app.add_plugins(crate::test_support::WorldSaveTestPlugin);
+    app.finish();
+    let mut world = std::mem::take(app.world_mut());
+    crate::test_support::arm_save_fixture(&mut world);
+    let mut config = world
+        .remove_resource::<WorldConfig<NovaLayeredWorld>>()
+        .unwrap();
+    config.active_radius = 0;
+    let (folder, lock, header, state) = open_world(
+        root.path(),
+        "session",
+        &catalog(digest),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+    )
+    .unwrap();
+    resume_world(&mut world, folder, lock, &header, state);
+    world.insert_resource(config);
+    restore_resumed_world(&mut world);
+    // The window of the Load: one empty cell.
+    world.spawn((SectorRoot(SectorCoord::ORIGIN), Transform::default()));
+    // The player at its saved pose and motion, as the scenario's player
+    // spawn thaws it from the record.
+    let player = loaded_player(&mut world);
+    let (transform, (linear, angular)) = {
+        let record = world.resource::<nova_scenario::prelude::ResumedSpaceship>();
+        (record.transform, record.motion)
+    };
+    world.entity_mut(player).insert((
+        transform,
+        GlobalTransform::from(transform),
+        Position(transform.translation),
+        Rotation(transform.rotation),
+        LinearVelocity(linear),
+        AngularVelocity(angular),
+    ));
+    hull_collider(&mut world, player);
+    let player_port = spawn_port(&mut world, player, "player_port");
+    let [(escort, escort_port)] = thaw_saved_fleet(&mut world, player)[..] else {
+        panic!("one escort is saved");
+    };
+    hull_collider(&mut world, escort);
+    crate::save::restore_resumed_transients(&mut world);
+    assert!(
+        !world.contains_resource::<ResumedTransients>(),
+        "the restore resolves the dock in one call"
+    );
+    let restored: Vec<(DockingConnection, FixedJoint)> = world
+        .query::<(&DockingConnection, &FixedJoint)>()
+        .iter(&world)
+        .map(|(record, joint)| (*record, joint.clone()))
+        .collect();
+    let [(record, restored_joint)] = &restored[..] else {
+        panic!("the Load rebuilds one connection, not {}", restored.len());
+    };
+    assert!(
+        record.joins(player)
+            && record.joins(escort)
+            && [record.first_section, record.second_section]
+                .iter()
+                .all(|port| [player_port, escort_port].contains(port)),
+        "the restored connection joins the saved pair at their ports: {record:?}"
+    );
+    let anchors = |joint: &FixedJoint| (joint.frame1.anchor, joint.frame2.anchor);
+    assert_eq!(
+        anchors(restored_joint),
+        anchors(&joint),
+        "the saved anchors"
+    );
+    let restored_at = relative(&world, player, escort);
+    for _ in 0..120 {
+        frame(&mut world);
+    }
+    assert_eq!(
+        world.query::<&DockingConnection>().iter(&world).count(),
+        1,
+        "the dock holds through 120 physics frames"
+    );
+    assert!(
+        world
+            .query::<&UndockSeparation>()
+            .iter(&world)
+            .next()
+            .is_none(),
+        "nothing opens an undock separation"
+    );
+    let after = relative(&world, player, escort);
+    assert!(
+        restored_at.0.distance(before.0) < 1e-3 && restored_at.1.angle_between(before.1) < 1e-3,
+        "the escort thaws where it was docked: {before:?} vs {restored_at:?}"
+    );
+    assert!(
+        after.0.distance(before.0) < 0.05 && after.1.angle_between(before.1) < 0.01,
+        "the joint holds the pair as saved: {before:?} vs {after:?}"
+    );
+    for ship in [player, escort] {
+        let spin = world.get::<AngularVelocity>(ship).unwrap().0.length();
+        let drift = world.get::<LinearVelocity>(ship).unwrap().0.length();
+        assert!(
+            spin < 0.01 && drift < 0.05,
+            "no spin and no blast on {ship}: {spin} rad/s, {drift} u/s"
+        );
+    }
+    leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_dock(root.path(), digest),
+        saved,
+        "a save of the loaded world writes the same dock"
+    );
+}
+
+/// A fleet escort's Dock lets go when its station's cell leaves the window,
+/// and the escort flies formation again; a Dock at a station in the window
+/// stays. The retiring cell holds the station until the dock is gone.
+#[test]
+fn a_fleet_dock_order_comes_off_when_its_station_leaves_the_window() {
+    use nova_ship::prelude::{
+        ShipHelmOrder, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports, FLEET_SIDES,
+    };
+
+    use crate::FLEET_DOCK_KEY;
+
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let docking = |world: &mut World, coord: SectorCoord, id: &str, side: Vec3| {
+        let cell = world.spawn((SectorRoot(coord), Transform::default())).id();
+        let (station, _) = spawn_owned_station(world, &format!("{id}_station"), Vec3::ZERO, cell);
+        let pose = Transform::from_xyz(20.0, 0.0, 0.0);
+        let (escort, _) = spawn_escort(world, player, id, side, pose);
+        world.entity_mut(escort).insert((
+            ShipHelmOrder::new(
+                FLEET_DOCK_KEY.to_string(),
+                ShipOrderDirective::Dock { station },
+            ),
+            ShipOrderHelmAuthority,
+            ShipOrderReports::default(),
+        ));
+        escort
+    };
+    let far = docking(&mut world, SectorCoord::new(9, 0, 0), "far", FLEET_SIDES[0]);
+    let near = docking(&mut world, SectorCoord::ORIGIN, "near", FLEET_SIDES[1]);
+    world
+        .run_system_cached(crate::fleet_orders::retire_fleet_orders)
+        .unwrap();
+    assert!(
+        world.get::<ShipHelmOrder>(far).is_none(),
+        "the Dock at a station outside the window comes off"
+    );
+    assert!(world.entity(far).contains::<AIFollow>());
+    assert!(
+        world.get::<ShipHelmOrder>(near).is_some(),
+        "the Dock at a station in the window stays"
     );
 }

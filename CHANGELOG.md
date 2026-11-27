@@ -52,7 +52,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - An owned station's production slots craft station recipes from its hold for free; buy up to 3 more. Its traders sell stock over its Trade targets and buy the shortfall. Frozen workers keep running.
 - Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its hold sold to you at bid.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
-- The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, Assign to its runs for one fee, and a hired escort's Repeat and Dismiss.
+- The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, Assign to its runs for one fee, and a hired escort's Repeat and Dismiss. A save keeps each order and dock.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
 
 ### Combat & Weapons

@@ -5,9 +5,10 @@
 //! Repeat on and the leader's balance covers the fee, [`run_hire_shifts`]
 //! pays the next shift from the leader's balance, to no one, and the hire
 //! goes on. Otherwise, and at once on a Dismiss, the worker leaves the
-//! fleet: it loses [`PlayerFleetMarker`], its follow order and its
-//! contract, and keeps its [`StationAssignment`], so `drive_worker_runs`
-//! flies its run again while its station stands live. Its civilization
+//! fleet: it loses [`PlayerFleetMarker`], its follow order, its contract
+//! and a fleet Hold or Dock order with the Dock's dock, and keeps its
+//! [`StationAssignment`], so `drive_worker_runs` flies its run again while
+//! its station stands live. Its civilization
 //! sets its side again (`sync_civilization_sides`), and the streaming layer
 //! adopts it into the cell it stands in.
 //!
@@ -19,7 +20,12 @@ use nova_gameplay::prelude::{
     HireContract, HireContractCommand, HireOrderType, PlayerFleetMarker, ShipCredits,
     ShipInventoryReport, ShipInventoryReports, WorldClock,
 };
-use nova_ship::prelude::AIFollow;
+use nova_ship::prelude::{
+    cancel_ship_order, AIFollow, DockedShip, DockingConnection, DockingReleaseRequest,
+    ShipHelmOrder, ShipOrderDirective,
+};
+
+use crate::fleet_orders::is_fleet_key;
 
 /// Apply each [`HireContractCommand`], then end or renew each shift that is
 /// over. A command for a ship that is no hired escort changes nothing.
@@ -77,12 +83,34 @@ pub(crate) fn run_hire_shifts(
     }
 }
 
-/// Take the hired escort `escort` out of the fleet, back to its run.
+/// Take the hired escort `escort` out of the fleet, back to its run. A
+/// fleet order comes off with it, and a Dock's dock at its station is let
+/// go: a worker's run leaves another's order alone, so a kept fleet order
+/// would hold the worker for good.
 fn release(commands: &mut Commands, escort: Entity, id: &EntityId, why: &str) {
     info!("hire shifts: '{}' {why} and leaves the fleet", id.0);
     commands
         .entity(escort)
         .remove::<(PlayerFleetMarker, AIFollow, HireContract)>();
+    commands.queue(move |world: &mut World| {
+        let Some(order) = world.get::<ShipHelmOrder>(escort).cloned() else {
+            return;
+        };
+        if !is_fleet_key(&order.key) {
+            return;
+        }
+        let docked_there = match order.directive {
+            ShipOrderDirective::Dock { station } => world
+                .get::<DockedShip>(escort)
+                .and_then(|docked| world.get::<DockingConnection>(docked.connection))
+                .is_some_and(|connection| connection.joins(station)),
+            _ => false,
+        };
+        cancel_ship_order(world, escort);
+        if docked_there {
+            world.trigger(DockingReleaseRequest { entity: escort });
+        }
+    });
 }
 
 #[cfg(test)]
@@ -214,5 +242,27 @@ mod tests {
             app.world().get::<ShipCredits>(leader).unwrap().0,
             1_000 - FEE
         );
+    }
+
+    /// A hire that ends drops its fleet Hold with the fleet marker, so the
+    /// worker flies its run again; a script's order stays.
+    #[test]
+    fn a_hire_that_ends_drops_its_fleet_order() {
+        use nova_ship::prelude::ShipOrderHelmAuthority;
+
+        let mut app = app();
+        let leader = leader(&mut app, 0);
+        let holding = escort(&mut app, leader, "holding", false);
+        let scripted = escort(&mut app, leader, "scripted", false);
+        for (ship, key) in [(holding, crate::FLEET_HOLD_KEY), (scripted, "beat")] {
+            app.world_mut().entity_mut(ship).insert((
+                ShipHelmOrder::new(key.to_string(), ShipOrderDirective::Hold),
+                ShipOrderHelmAuthority,
+            ));
+        }
+        at(&mut app, SHIFT);
+        assert!(!hired(&app, holding) && !hired(&app, scripted));
+        assert!(app.world().get::<ShipHelmOrder>(holding).is_none());
+        assert!(app.world().get::<ShipHelmOrder>(scripted).is_some());
     }
 }

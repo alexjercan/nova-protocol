@@ -85,6 +85,7 @@ use serde::{Deserialize, Serialize};
 use crate::station_ledger::StationLedgers;
 
 mod controls;
+mod fleet_orders;
 mod session;
 #[cfg(test)]
 mod tests;
@@ -93,6 +94,9 @@ mod transients;
 pub use controls::{
     SavedAutopilot, SavedAutopilotAction, SavedComponentLock, SavedControls, SavedDock,
     SavedDockHelm, SavedLock, SavedWaypoint,
+};
+pub use fleet_orders::{
+    SavedDockPlan, SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType,
 };
 pub(crate) use session::{restore_resumed_world, save_systems};
 pub use session::{resume_world, ResumedWorld, SaveReason, WorldSaveSession, WorldSaveStatus};
@@ -370,6 +374,9 @@ pub struct SavedPlayer {
     pub fleet: Vec<FleetEscort>,
     /// The autopilot order, locks, RCS magazine and dock of the ship.
     pub controls: SavedControls,
+    /// The Hold and Dock orders of the escorts in `fleet`, in escort id
+    /// order. An escort on Follow has none.
+    pub fleet_orders: Vec<SavedFleetOrder>,
 }
 
 /// One world folder under the worlds root.
@@ -736,11 +743,12 @@ fn read_state(
     Ok(state)
 }
 
-/// The player's saved controls hold readings a session wrote and name only
-/// what the save keeps: a body by a saved or generated id, a saved canister
-/// or transient, and a section of a saved ship or station. A save checks
-/// before it writes; Load checks on open, so a save whose lock, order or
-/// dock lost its target refuses rather than drop it.
+/// The player's saved controls and the fleet's saved orders hold readings a
+/// session wrote and name only what the save keeps: a body by a saved or
+/// generated id, a saved canister or transient, a saved escort and station,
+/// and a section of a saved ship or station. A save checks before it writes;
+/// Load checks on open, so a save whose lock, order or dock lost its target
+/// refuses rather than drop it.
 fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
     let mut ships: BTreeMap<&str, &FrozenShip> =
         BTreeMap::from([(state.player.id.0.as_str(), &state.player.ship)]);
@@ -752,6 +760,7 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
             .map(|escort| (escort.id.0.as_str(), &escort.ship)),
     );
     let mut bodies = BTreeSet::new();
+    let mut stations = BTreeSet::new();
     let mut canisters = HashSet::new();
     for body in state
         .sectors
@@ -767,6 +776,7 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
             }
             (Some(id), FrozenBodyType::Station(station, _)) => {
                 ships.insert(id, station.ship());
+                stations.insert(id);
             }
             (_, FrozenBodyType::Canister(canister)) => {
                 canisters.insert(canister.id());
@@ -786,6 +796,16 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
             section: &section,
             transients: state.transients.len(),
             chart: &state.chart,
+        },
+    )?;
+    let escort = |id: &str| state.player.fleet.iter().any(|escort| escort.id.0 == id);
+    let station = |id: &str| stations.contains(id);
+    fleet_orders::validate_fleet_orders(
+        &state.player.fleet_orders,
+        &fleet_orders::SavedFleetReferents {
+            escort: &escort,
+            station: &station,
+            section: &section,
         },
     )
 }

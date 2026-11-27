@@ -728,11 +728,11 @@ pub enum DockPolicy {
     /// would release the dock and leave its partner flying alone.
     Refuse,
     /// The body stays live and a save copies it: a dock with the
-    /// [`WorldObserver`] stays live and the observer's owner saves it beside
-    /// the observer, so the copy freezes the partner as a plain body; a
-    /// station's parked hulls and the ships [`station_dock`] names freeze
-    /// inside the station's record; every other dock is refused before the
-    /// copy (see [`snapshot_sectors`]).
+    /// [`WorldObserver`] or a fleet escort stays live and the observer's
+    /// owner saves it beside the observer, so the copy freezes the partner as
+    /// a plain body; a station's parked hulls and the ships [`station_dock`]
+    /// names freeze inside the station's record; every other dock is refused
+    /// before the copy (see [`snapshot_sectors`]).
     Copy,
 }
 
@@ -749,7 +749,9 @@ pub enum DockPolicy {
 /// # Panics
 ///
 /// On a ship [`station_dock`] names: it freezes inside its station's record.
-/// On any other docked ship under [`DockPolicy::Refuse`]. On a docked ship
+/// On any other docked ship under [`DockPolicy::Refuse`]. A station with a
+/// fleet escort docked under [`DockPolicy::Refuse`] is unsettled, not a
+/// panic. On a docked ship
 /// under [`DockPolicy::Copy`] whose dock [`snapshot_sectors`] did not already
 /// confirm kept. On a station with a dock its record cannot keep. And on an
 /// entity that is no persistent body this module knows how to freeze.
@@ -789,6 +791,24 @@ pub fn freeze_body(
     // A station root also carries `SpaceshipRootMarker`, so its own marker
     // decides first.
     let frozen = if body.contains::<StationMarker>() {
+        let docked_ships = || {
+            world
+                .get::<StationDocks>(entity)
+                .into_iter()
+                .flat_map(|docks| docks.iter())
+                .filter_map(|connection| world.get::<DockingConnection>(connection))
+                .flat_map(|connection| [connection.first_ship, connection.second_ship])
+                .filter(|ship| *ship != entity)
+        };
+        // A fleet escort never freezes with a cell: its owner releases its
+        // dock first, and the station waits for that.
+        if docked == DockPolicy::Refuse
+            && docked_ships().any(|ship| world.entity(ship).contains::<PlayerFleetMarker>())
+        {
+            return Err(UnsettledBody {
+                reason: "a fleet escort is docked at it",
+            });
+        }
         let docks_kept = world.get::<StationDocks>(entity).is_none_or(|docks| {
             docks.iter().all(|connection| {
                 world
@@ -801,7 +821,8 @@ pub fn freeze_body(
                                 parked_at(world, ship, entity)
                                     || station_dock(world, ship) == Some(entity)
                                     || (docked == DockPolicy::Copy
-                                        && world.entity(ship).contains::<WorldObserver>())
+                                        && (world.entity(ship).contains::<WorldObserver>()
+                                            || world.entity(ship).contains::<PlayerFleetMarker>()))
                             })
                     })
             })
@@ -1044,17 +1065,18 @@ pub(crate) fn despawn_frozen(world: &mut World, entity: Entity) {
 }
 
 /// Whether a save keeps `connection`'s dock: one endpoint carries
-/// [`WorldObserver`] and its owner saves the dock beside it, one endpoint is
-/// a station and the other is a hull parked there, which freezes inside the
-/// station's record, or the dock is one [`station_dock`] names, which
-/// freezes inside the station's record as a [`FrozenDockedShip`]. Every
-/// other dock is refused rather than dropped (see
-/// [`SectorSnapshotError::UnsavedDock`]).
+/// [`WorldObserver`] or [`PlayerFleetMarker`] and the owner of the player's
+/// record saves the dock beside it, one endpoint is a station and the other
+/// is a hull parked there, which freezes inside the station's record, or the
+/// dock is one [`station_dock`] names, which freezes inside the station's
+/// record as a [`FrozenDockedShip`]. Every other dock is refused rather than
+/// dropped (see [`SectorSnapshotError::UnsavedDock`]).
 fn kept_dock(world: &World, connection: &DockingConnection) -> bool {
     let [first, second] = [connection.first_ship, connection.second_ship];
-    if world.entity(first).contains::<WorldObserver>()
-        || world.entity(second).contains::<WorldObserver>()
-    {
+    if [first, second].into_iter().any(|ship| {
+        let ship = world.entity(ship);
+        ship.contains::<WorldObserver>() || ship.contains::<PlayerFleetMarker>()
+    }) {
         return true;
     }
     [(first, second), (second, first)]
@@ -1441,10 +1463,11 @@ pub enum SectorSnapshotError {
         /// The body's name, or its entity.
         label: String,
     },
-    /// Two live hulls are docked and neither is the observer, a station's
-    /// parked hull nor a ship that freezes inside its station's record
-    /// (`station_dock`), so no save keeps their dock; the save refuses rather
-    /// than drop it.
+    /// Two live hulls are docked and neither is the observer, a fleet
+    /// escort, a station's parked hull nor a ship that freezes inside its
+    /// station's record (`station_dock`), so no save keeps their dock; the
+    /// save refuses rather than drop it. The owner of the player's record
+    /// returns it too, for a fleet escort's dock it does not keep.
     UnsavedDock {
         /// The first ship's name, or its entity.
         first: String,
@@ -1490,8 +1513,8 @@ impl std::fmt::Display for SectorSnapshotError {
             ),
             Self::UnsavedDock { first, second } => write!(
                 f,
-                "'{first}' is docked with '{second}', and a save keeps only the player's dock \
-                 and a station's docks"
+                "'{first}' is docked with '{second}', and a save keeps only the player's dock, \
+                 a fleet escort's dock at its Dock order's station and a station's docks"
             ),
             Self::NoDurableId { label } => {
                 write!(f, "{label} has no durable id, so no save can keep it")

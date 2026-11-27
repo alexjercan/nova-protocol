@@ -617,8 +617,12 @@ a `ShipOrderDirective::Hold` helm order under `FLEET_HOLD_KEY`, Dock a
 `ShipOrderDirective::Dock` at a live owned station under `FLEET_DOCK_KEY`,
 and Follow cancels the fleet order and releases a held dock. Follow flight
 pauses while a helm order holds the escort. A script's helm order is never
-overridden. Fleet orders are not saved: a Load flies every escort on Follow
-again. `StationLedgerCommand::Assign` puts an owned fleet ship
+overridden. A fleet order comes off when it fails, when its station is gone
+or leaves the active window, and when a hire ends. The world save keeps
+each escort's order in `SavedPlayer::fleet_orders`
+(`nova_world_base/src/save/fleet_orders.rs`): the order, its latches, its
+autopilot leg and a Dock's dock at its station, and a Load puts them back as
+they stood. `StationLedgerCommand::Assign` puts an owned fleet ship
 (`AssignableShips`) on an owned station's books with Repeat off and one fee
 paid from the station's balance; the ship leaves the fleet with a
 `StationAssignment` whose run data comes from the station (`StationSites`):

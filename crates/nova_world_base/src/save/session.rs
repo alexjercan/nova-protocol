@@ -41,6 +41,7 @@ use super::{
     check_saved_ids, check_saved_items, check_saved_ledgers, check_saved_markets, check_saved_rcs,
     check_saved_stock, check_saved_visits,
     controls::freeze_controls,
+    fleet_orders::freeze_fleet_orders,
     transients::{freeze_transients, hold_resumed_transients},
     write_world, SavedChart, SavedFleet, SavedIdFault, SavedObjective, SavedObjectiveLine,
     SavedObjectiveType, SavedPlayer, WorldFolder, WorldLock, WorldSaveHeader, WorldSaveState,
@@ -337,7 +338,7 @@ pub fn resume_world(
     world
         .resource_mut::<CargoCanisterIdAllocator>()
         .resume_after(CargoCanisterRuntimeId(canister_ids_next));
-    hold_resumed_transients(world, transients, player.controls);
+    hold_resumed_transients(world, transients, player.controls, player.fleet_orders);
 }
 
 /// The save systems in their order: the request, then the writer poll, so a
@@ -499,9 +500,20 @@ pub(crate) fn snapshot_world(world: &mut World) {
                     coord: world.resource::<CurrentSector>().0,
                     reason,
                 })?;
-            Ok((sectors, transients, scenario, ship, fleet, controls, view))
+            let fleet_orders = freeze_fleet_orders(world, player)?;
+            Ok((
+                sectors,
+                transients,
+                scenario,
+                ship,
+                fleet,
+                controls,
+                fleet_orders,
+                view,
+            ))
         });
-    let (sectors, transients, scenario, ship, fleet, controls, view) = match snapshot {
+    let (sectors, transients, scenario, ship, fleet, controls, fleet_orders, view) = match snapshot
+    {
         Ok(snapshot) => snapshot,
         Err(unsettled @ SectorSnapshotError::Unsettled { .. }) => {
             let advanced = world.resource::<Time<Virtual>>().delta() > Duration::ZERO;
@@ -680,6 +692,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
             view,
             fleet,
             controls,
+            fleet_orders,
         },
         sectors,
         canister_ids_next,

@@ -14,10 +14,15 @@
 //!   escort lets go of its dock, so it flies formation again.
 //!
 //! The escort keeps its slot, its fleet marker and its hire through each
-//! order. A helm order is not saved: a Load puts every escort back on
-//! Follow. A docked escort's dock is no station record's: when the station
-//! leaves the window the dock goes, the order retires and the escort flies
-//! formation again.
+//! order. A save keeps each escort's order with its leg and its dock, and a
+//! Load puts them back as they stood (`crate::save`).
+//!
+//! [`retire_fleet_orders`] takes an order off on the frame it can no longer
+//! hold, and the escort flies formation again: an order that failed, and a
+//! Dock whose station is gone or whose cell leaves the window. A docked
+//! escort lets go of its dock first: its dock is no station record's, so a
+//! station's cell does not freeze while a fleet escort is docked there
+//! (`nova_world::freeze_body`).
 //!
 //! Mining is a run, not an order: the player puts an owned escort on a
 //! station's roster (`StationLedgerCommand::Assign`), and the station pays
@@ -27,9 +32,12 @@ use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{OwnedStationMarker, PlayerFleetMarker, StationMarker};
 use nova_ship::prelude::{
-    cancel_ship_order, AIFollow, DockedShip, DockingReleaseRequest, ShipHelmOrder,
-    ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports,
+    cancel_ship_order, AIFollow, AIOrderInterrupted, DockedShip, DockingReleaseRequest,
+    ShipHelmOrder, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReported, ShipOrderReports,
 };
+use nova_world::prelude::{desired_sectors, CurrentSector, SectorRoot, WorldConfig};
+
+use crate::NovaLayeredWorld;
 
 /// The helm order key a fleet escort's Hold carries.
 pub const FLEET_HOLD_KEY: &str = "fleet_hold";
@@ -61,13 +69,73 @@ pub enum FleetOrderType {
     },
 }
 
-/// Register the command and its handler.
+/// Register the command, its handler and the retire pass after it.
 pub(crate) fn build(app: &mut App) {
     app.add_message::<FleetOrderCommand>();
     app.add_systems(
         Update,
-        apply_fleet_orders.run_if(on_message::<FleetOrderCommand>),
+        (
+            apply_fleet_orders.run_if(on_message::<FleetOrderCommand>),
+            retire_fleet_orders,
+        )
+            .chain(),
     );
+}
+
+/// Take off each fleet order that can no longer hold, and let go of the
+/// escort's dock: an order that failed (reported, with no helm and no AI
+/// interruption), and a Dock whose station is gone or stands in a cell
+/// outside the window. Without an armed world only the first two apply.
+pub(crate) fn retire_fleet_orders(
+    mut commands: Commands,
+    escorts: Query<
+        (
+            Entity,
+            &ShipHelmOrder,
+            (
+                Has<ShipOrderReported>,
+                Has<ShipOrderHelmAuthority>,
+                Has<AIOrderInterrupted>,
+                Has<DockedShip>,
+            ),
+        ),
+        With<PlayerFleetMarker>,
+    >,
+    stations: Query<Option<&ChildOf>, With<StationMarker>>,
+    roots: Query<&SectorRoot>,
+    window: Option<(Res<CurrentSector>, Res<WorldConfig<NovaLayeredWorld>>)>,
+) {
+    let desired = window.map(|(sector, config)| desired_sectors(sector.0, config.active_radius));
+    for (ship, order, (reported, authority, interrupted, docked)) in &escorts {
+        if !is_fleet_key(&order.key) {
+            continue;
+        }
+        let why = if reported && !authority && !interrupted {
+            Some("it failed")
+        } else if let ShipOrderDirective::Dock { station } = order.directive {
+            match stations.get(station) {
+                Err(_) => Some("its station is gone"),
+                Ok(cell) => cell
+                    .and_then(|parent| roots.get(parent.parent()).ok())
+                    .zip(desired.as_ref())
+                    .is_some_and(|(cell, desired)| !desired.contains(&cell.0))
+                    .then_some("its station leaves the window"),
+            }
+        } else {
+            None
+        };
+        let Some(why) = why else { continue };
+        info!(
+            "fleet orders: {ship:?} drops its {} order: {why}",
+            order.key
+        );
+        commands.queue(move |world: &mut World| {
+            cancel_ship_order(world, ship);
+            if docked {
+                world.trigger(DockingReleaseRequest { entity: ship });
+            }
+        });
+    }
 }
 
 /// Apply each [`FleetOrderCommand`]. A command for a ship that is no fleet
@@ -227,6 +295,50 @@ mod tests {
                 true
             ))
         );
+    }
+
+    /// A failed fleet order comes off on the next frame, so the escort
+    /// flies formation and shows Follow again; a held order and an order its
+    /// AI interrupted stay.
+    #[test]
+    fn a_failed_fleet_order_comes_off_and_the_escort_follows() {
+        let mut app = app();
+        let [failed, held_on, interrupted] = [(); 3].map(|()| escort(&mut app));
+        for ship in [failed, held_on, interrupted] {
+            order(&mut app, ship, FleetOrderType::Hold);
+        }
+        let world = app.world_mut();
+        world
+            .entity_mut(failed)
+            .insert(ShipOrderReported)
+            .remove::<ShipOrderHelmAuthority>();
+        world.entity_mut(held_on).insert(ShipOrderReported);
+        world
+            .entity_mut(interrupted)
+            .insert(AIOrderInterrupted)
+            .remove::<ShipOrderHelmAuthority>();
+        app.update();
+        assert_eq!(held(&app, failed), None);
+        assert!(app.world().entity(failed).contains::<AIFollow>());
+        assert!(held(&app, held_on).is_some());
+        assert!(held(&app, interrupted).is_some());
+    }
+
+    /// A Dock whose station is gone comes off.
+    #[test]
+    fn a_dock_order_at_a_gone_station_comes_off() {
+        let mut app = app();
+        let ship = escort(&mut app);
+        let id = GeneratedBodyId::new(nova_events::prelude::SectorCoord::ORIGIN, "home", 0);
+        let station = app
+            .world_mut()
+            .spawn((StationMarker, OwnedStationMarker, id.clone()))
+            .id();
+        order(&mut app, ship, FleetOrderType::Dock { station: id });
+        assert!(held(&app, ship).is_some());
+        app.world_mut().entity_mut(station).despawn();
+        app.update();
+        assert_eq!(held(&app, ship), None);
     }
 
     /// An escort under a script's order is the script's: no fleet order
