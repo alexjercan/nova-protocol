@@ -130,7 +130,6 @@ fn spawn_recipe(
                 line.spawn((
                     Name::new(PRODUCTION_RECIPE),
                     select(options, chosen, MENU_POPUP_Z),
-                    ButtonCueType::Owned,
                 ))
                 .entry::<Node>()
                 .and_modify(|mut node| node.flex_grow = 1.0)

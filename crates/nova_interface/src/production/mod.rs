@@ -380,7 +380,6 @@ fn spawn_head_slot(slot: &mut ChildSpawnerCommands, view: &HeadView) {
             view.station_at,
             MENU_POPUP_Z,
         ),
-        ButtonCueType::Owned,
     ))
     .observe(
         move |change: On<SelectChanged>, mut runtime: ResMut<ProductionRuntime>| {

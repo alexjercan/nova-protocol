@@ -262,3 +262,77 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
         "an empty slot has no run"
     );
 }
+
+/// Owner report 2026-11-27: the Production selects made no sound when they
+/// opened. The Station select of the head and the Recipe select of the
+/// detail click as they open, as every kit select does.
+#[test]
+fn the_station_and_recipe_selects_click_when_they_open() {
+    use bevy::{ecs::system::RunSystemOnce, ui_widgets::Activate};
+    use nova_sound::prelude::UiSfx;
+    use nova_ui::{
+        theme::{base::base_ui_themes, GameUiThemes, SelectedUiTheme, PHOSPHOR_THEME_ID},
+        NovaUiPlugin,
+    };
+    use nova_world_base::prelude::StationLedgerCommand;
+
+    use crate::{
+        icons::InterfaceIcons,
+        pointer_rig::{hear_ui_cues, take_cues},
+    };
+
+    let fixture = Fixture::new();
+    let row = fixture.rows().remove(0);
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), NovaUiPlugin));
+    app.insert_resource(GameUiThemes(base_ui_themes()));
+    app.insert_resource(SelectedUiTheme(PHOSPHOR_THEME_ID.to_string()));
+    hear_ui_cues(&mut app);
+    app.init_resource::<ProductionRuntime>();
+    app.add_message::<StationLedgerCommand>();
+    let head = HeadView {
+        count: "3 slots".to_string(),
+        stations: vec![(None, "All".to_string()), (Some(body("home")), "HOME".to_string())],
+        station_at: 0,
+        state: None,
+    };
+    let detail = SlotDetail {
+        row,
+        range: String::new(),
+        slots: (3, 3),
+        recipes: vec![(rounds_recipe().id, "PDC round".to_string())],
+        needs: Vec::new(),
+        makes: None,
+        stock: 1,
+    };
+    let root = app.world_mut().spawn(Node::default()).id();
+    app.world_mut()
+        .run_system_once(move |mut commands: Commands| {
+            commands.entity(root).with_children(|panel| {
+                spawn_head_slot(panel, &head);
+                let run = SlotRun {
+                    progress: 0.0,
+                    left_secs: None,
+                    duration_secs: None,
+                };
+                detail::spawn_detail(panel, &detail, &run, &InterfaceIcons::blank());
+            });
+        })
+        .expect("the head slot and the detail spawn");
+    for _ in 0..3 {
+        app.update();
+    }
+    let _ = take_cues(&mut app);
+    for name in [PRODUCTION_STATION_FILTER, PRODUCTION_RECIPE] {
+        let world = app.world_mut();
+        let select = world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find(|(_, each)| each.as_str() == name)
+            .map(|(entity, _)| entity)
+            .unwrap_or_else(|| panic!("{name} is up"));
+        app.world_mut().trigger(Activate { entity: select });
+        app.update();
+        assert_eq!(take_cues(&mut app), [UiSfx::MenuSelect], "{name} clicks");
+    }
+}
