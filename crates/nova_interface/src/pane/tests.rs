@@ -673,7 +673,7 @@ fn the_stations_tab_shows_docked_or_not_and_a_click_opens_it() {
 }
 
 #[test]
-fn the_next_tab_key_steps_through_every_pane_with_ships_stations_and_production_after_jobs() {
+fn the_next_tab_key_steps_through_every_pane_from_jobs_to_factions() {
     assert_eq!(InterfacePaneType::Inventory.next(), InterfacePaneType::Jobs);
     assert_eq!(InterfacePaneType::Jobs.next(), InterfacePaneType::Ships);
     assert_eq!(InterfacePaneType::Ships.next(), InterfacePaneType::Stations);
@@ -681,7 +681,11 @@ fn the_next_tab_key_steps_through_every_pane_with_ships_stations_and_production_
         InterfacePaneType::Stations.next(),
         InterfacePaneType::Production
     );
-    assert_eq!(InterfacePaneType::Production.next(), InterfacePaneType::Map);
+    assert_eq!(
+        InterfacePaneType::Production.next(),
+        InterfacePaneType::Factions
+    );
+    assert_eq!(InterfacePaneType::Factions.next(), InterfacePaneType::Map);
 }
 
 #[test]
@@ -843,11 +847,12 @@ fn the_tabs_hold_their_place_as_the_balance_grows_and_the_pane_switches() {
 }
 
 /// Docked, with the widest balance and a gain beside it, the head fits a
-/// 1024 px and a 1280 px window: Close and every tab lie whole inside it, the
-/// mode tags give way before the balance, the gain fits its slot and the
-/// station's name still shows after `Docked`.
+/// 1024 px, a 1280 px and a 1920 px window: Close and every tab lie whole
+/// inside it, the mode tags give way before the balance and the gain fits its
+/// slot. From 1280 px the station's name also shows whole after `Docked`; at
+/// 1024 px the eight tabs leave it too little room and it wraps.
 #[test]
-fn close_and_the_tabs_fit_the_head_from_1024_px_while_docked() {
+fn close_and_the_tabs_fit_the_head_from_1024_px_and_the_docked_name_from_1280_px() {
     let mut rig = card_rig();
     rig.app
         .add_systems(Update, (show_pane_balance, show_pane_mode_tags));
@@ -867,7 +872,7 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_while_docked() {
     // rig's fallback font, whose digits are a fifth wider than the UI font's.
     pay(rig.app.world_mut(), 99_999);
 
-    for width in [1024, 1280] {
+    for width in [1024, 1280, 1920] {
         resize_window(&mut rig.app, UVec2::new(width, 768));
         settle(&mut rig.app);
         let world = rig.app.world_mut();
@@ -883,6 +888,7 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_while_docked() {
             "InterfaceTabShips",
             "InterfaceTabStations",
             "InterfaceTabProduction",
+            "InterfaceTabFactions",
         ] {
             let rect = rect_named(world, name);
             assert!(rect.width() > 0.0, "{name} is shown at {width} px");
@@ -903,6 +909,9 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_while_docked() {
             "the gain {gain:?} stands over the mode tags {tags:?}, left of the balance \
              {balance:?}, at {width} px"
         );
+        if width < 1280 {
+            continue;
+        }
         for word in ["DOCKED", "KESTREL EXCHANGE"] {
             let tag = world
                 .query::<(Entity, &Text)>()
@@ -1207,7 +1216,7 @@ fn a_gain_shows_beside_the_balance_moves_nothing_and_ends_with_the_title_row() {
         "the balance keeps its right edge"
     );
     let gain = rect_named(world, INTERFACE_PANE_GAIN);
-    let tabs_end = rect_named(world, "InterfaceTabProduction").max.x;
+    let tabs_end = rect_named(world, "InterfaceTabFactions").max.x;
     assert!(
         gain.width() > 0.0 && gain.min.x >= tabs_end && gain.max.x <= balance.min.x,
         "the gain {gain:?} stands between the tabs and the balance {balance:?}"

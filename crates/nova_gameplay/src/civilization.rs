@@ -303,8 +303,8 @@ pub struct StanceStep {
 
 /// Raised by whatever moved a civilization's table stance, once per
 /// [`StanceStep`]: the open world for an offence, the neighbours it reaches
-/// and the decay; the Jobs pane for a merit; the station's settle for a paid
-/// fine; the open world again for a [`SetStanceRequest`] it applied. A
+/// and the decay; the Jobs pane for a merit; the Factions pane for a bought
+/// ceasefire; the open world again for a [`SetStanceRequest`] it applied. A
 /// provocation moves no table stance and raises none, and neither does a
 /// Load, which restores the table in place.
 #[derive(Event, Clone, Copy, Debug, PartialEq, Eq)]
@@ -430,8 +430,8 @@ impl CivilizationStances {
     /// later. `enemy_since` is `now`
     /// when `to` is Enemy and the seed drew another stance, and `None`
     /// otherwise. So a scripted Enemy is an Enemy by events: it decays to
-    /// Neutral after [`ENEMY_DECAY_SECONDS`] with no new offence and the paid
-    /// fine settles it. A script that
+    /// Neutral after [`ENEMY_DECAY_SECONDS`] with no new offence and a bought
+    /// ceasefire ends it. A script that
     /// wants it held sets it again on the `StanceChanged` the decay raises.
     /// A write of the seed's own stance leaves nothing the seed does not
     /// say, so the record is dropped: a seeded Enemy never decays.
@@ -522,10 +522,10 @@ impl CivilizationStances {
         self.entry(civilization, seeded).provoked_at = Some(now);
     }
 
-    /// Settle with `civilization`: the fine paid, an Enemy returns to
+    /// A ceasefire with `civilization`: its price paid, an Enemy returns to
     /// Neutral and every offence and provocation clears. The step, or `None`
     /// when it was not Enemy.
-    pub fn settle(
+    pub fn ceasefire(
         &mut self,
         civilization: CivilizationId,
         seeded: StanceType,
@@ -698,11 +698,11 @@ mod tests {
         assert_eq!(table.record(&x).unwrap().enemy_since, Some(42.0));
     }
 
-    /// Three merits step up once; a settled Enemy is Neutral with nothing
+    /// Three merits step up once; an Enemy after a ceasefire is Neutral with nothing
     /// pending; a civilization back on its seed with nothing pending has no
     /// record.
     #[test]
-    fn merits_step_up_and_a_settlement_returns_an_enemy_to_neutral() {
+    fn merits_step_up_and_a_ceasefire_returns_an_enemy_to_neutral() {
         let mut table = CivilizationStances::default();
         let x = civilization([0, 0, 0]);
         assert_eq!(table.merit(x, StanceType::Neutral, 1.0), None);
@@ -722,7 +722,7 @@ mod tests {
         let e = civilization([2, 0, 0]);
         table.provoke(e, StanceType::Enemy, 10.0);
         assert_eq!(
-            table.settle(e, StanceType::Enemy, 11.0).map(|step| step.to),
+            table.ceasefire(e, StanceType::Enemy, 11.0).map(|step| step.to),
             Some(StanceType::Neutral)
         );
         let record = table.record(&e).unwrap();
@@ -732,7 +732,7 @@ mod tests {
 
         let n = civilization([3, 0, 0]);
         table.provoke(n, StanceType::Neutral, 10.0);
-        assert_eq!(table.settle(n, StanceType::Neutral, 11.0), None);
+        assert_eq!(table.ceasefire(n, StanceType::Neutral, 11.0), None);
         assert_eq!(table.record(&n), None, "back on the seed, nothing pending");
     }
 

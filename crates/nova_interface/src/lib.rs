@@ -2,7 +2,8 @@
 //!
 //! TAB opens a themed full-screen interface with a Map pane, a Ship pane, an
 //! Inventory pane with its Craft view, a Jobs pane, a Ships pane, a
-//! Stations pane and a Production pane, over the frozen world. `;` opens `NOVA COMMANDS`, a
+//! Stations pane, a Production pane and a Factions pane, over the frozen
+//! world. `;` opens `NOVA COMMANDS`, a
 //! command-only modal on the retained CRT monitor, over any surface -
 //! including the interface, which it returns to on close. The flight HUD
 //! (`nova_hud`) hides while either is open; the two share only the
@@ -28,6 +29,7 @@
 //! | `ships` | The Ships pane: every ship the player owns or hires, and the docked station's offers. |
 //! | `stations` | The Stations pane: the docked station and every owned station's books. |
 //! | `production` | The Production pane: every production slot of every owned station. |
+//! | `factions` | The Factions pane: every met civilization and the Ceasefire. |
 //! | `deals` | The docked station's deals the Ships and Stations panes raise, and their handlers. |
 //! | `sector_notice` | The `SECTOR` HUD notice on a sector crossing. |
 //! | `viewer` | The orbit camera and selection cycle both panes run on. |
@@ -37,6 +39,7 @@
 pub mod bindings;
 pub mod craft;
 pub mod deals;
+pub mod factions;
 mod icons;
 pub mod inventory;
 pub mod jobs;
@@ -75,6 +78,7 @@ pub mod prelude {
         bindings::interface_bindings,
         craft::prelude::*,
         deals::prelude::*,
+        factions::prelude::*,
         icons::{icon_node, init_interface_icons, InterfaceIcons},
         inventory::prelude::*,
         jobs::prelude::*,
@@ -104,6 +108,7 @@ use nova_ui::{
 use crate::{
     craft::CraftViewSystems,
     deals::StationDealSystems,
+    factions::FactionsPaneSystems,
     inventory::InventoryPaneSystems,
     jobs::JobsPaneSystems,
     map::MapPaneSystems,
@@ -171,7 +176,8 @@ impl Plugin for InterfacePlugin {
                 .before(StationDealSystems)
                 .before(ShipsPaneSystems)
                 .before(StationsPaneSystems)
-                .before(ProductionPaneSystems),
+                .before(ProductionPaneSystems)
+                .before(FactionsPaneSystems),
         );
         // A hull buy clears the Ship pane's selection before the Ship pane
         // reads it, and every deal lands before the Ships, Stations and
@@ -200,6 +206,7 @@ impl Plugin for InterfacePlugin {
                 ShipsPaneSystems,
                 StationsPaneSystems,
                 ProductionPaneSystems,
+                FactionsPaneSystems,
             )
                 .before(UiThemeSystems),
         );
@@ -248,6 +255,7 @@ impl Plugin for InterfacePlugin {
         app.add_plugins(ships::ShipsPanePlugin);
         app.add_plugins(stations::StationsPanePlugin);
         app.add_plugins(production::ProductionPanePlugin);
+        app.add_plugins(factions::FactionsPanePlugin);
         app.add_plugins(sector_notice::SectorNoticePlugin);
     }
 }

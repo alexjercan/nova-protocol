@@ -1771,8 +1771,8 @@ No neighbour follows. A civilization already on the stance is left as it is
 and fires nothing.
 
 An `Enemy` the action makes is like one the player earned: it returns to
-`Neutral` after two hours of play with no new offence, and a paid fine
-settles it. To hold it, set it again from an `OnStanceChanged` handler. A
+`Neutral` after two hours of play with no new offence, and a bought
+Ceasefire ends it. To hold it, set it again from an `OnStanceChanged` handler. A
 civilization set back to the stance its world drew keeps that stance with no
 clock.
 

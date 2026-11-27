@@ -98,6 +98,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Station designs need `advancement` in [0, 1]. A station runs a Station recipe only at or above its `advancement`; lint refuses ammo below the weapons that fire it.
 - **(breaking)** Station designs need `kept_port`: the id of the Docking section kept for the player. No AI ship docks there or in its DOCK corridor; lint refuses an id that is no Docking section.
 - **(breaking)** The station service `Refine` is now `Craft`, and the `OnCreditsChanged` cause `Refine` is now `Craft`: one per party for each Station recipe batch.
+- **(breaking)** The `OnCreditsChanged` cause `Settle` is now `Ceasefire`: one per party when you buy a Ceasefire with an Enemy civilization.
 - New content kind `Encounter`: `id`, `weight`, `player` (`Any` or `Armed`) and `kind` (`Hail` with `job` and `line`, `Ambush` or `Derelict`). A mod adds one or replaces a base one by id.
 - A job hailed in space fires no job events: `OnJobAccepted`, `OnJobDone`, `OnJobHandedIn` and `OnJobDropped` follow station board and `PostJob` jobs only.
 - **(breaking)** A start role's `jobs` is `Mining`, `Salvage`, `Trade`, `Bounty`, `Patrol` or `Raid`. `Combat` is gone and `Trade` has new weights.
@@ -156,7 +157,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The HUD and Map GOTO line is the predicted flight to the leg's arrival, also for a docked pair you helm or a beacon, and the Map zooms out to its end. Before, it ended 30 s out, then a straight guide.
 - Map chart GOTO: fly to a charted station or sector outside your window. A nav chip shows its code and range, the leg hands over to the station when it streams in, and saves keep it.
 - Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with key values and Open in rows; Go to and Stop sit at its foot.
-- The Map drops the discovery log and the SECTOR block's contents, prices and jobs. Pay fine moves to a station's Fines. Open in Station shows only for the docked or an owned station.
+- The Map drops the discovery log, the SECTOR block's contents, prices and jobs, and Pay fine. Open in Station shows only for the docked or an owned station.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, always shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
@@ -165,6 +166,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, buys slots and sums its slots, stock and ships. Buy station when docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks or stops a slot's recipe over its recipe card.
+- Factions pane, the 8th tab: each civilization you have met with its standing, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory Items view: your ship and a Target table picked by one select: Market, Storage, own ships, owned stations. Sell and Buy only with a partner you do not own; else Give and Take.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, buying, the fleet, stance, SOS, crafting, stripping and docking.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.

@@ -261,6 +261,16 @@ name = "map_sectors_sandbox"
 path = "examples/playable/map_sectors_sandbox.rs"
 required-features = ["debug"]
 
+# The Factions tab by hand: the met civilizations, the picked one's detail
+# and the Ceasefire with an Enemy, docked at SHOP and away. Nothing ends it;
+# under NOVA_AUTOPILOT a smoke walk reads the Ceasefire undocked, follows its
+# Map link and back, reads it docked short and ready, presses it, and shoots
+# each step in both themes.
+[[example]]
+name = "factions_sandbox"
+path = "examples/playable/factions_sandbox.rs"
+required-features = ["debug"]
+
 # The Inventory tab by hand: Items and Craft at SHOP, a trader you do not
 # own, then Give and Take docked at HOME, a station you own. Nothing ends it;
 # under NOVA_AUTOPILOT a smoke walk checks the verbs by ownership, a filter
@@ -1838,11 +1848,6 @@ required-features = ["debug"]
 [[example]]
 name = "news_0160_market_inspector"
 path = "examples/screenshots/news_0160_market_inspector.rs"
-required-features = ["debug"]
-
-[[example]]
-name = "news_0160_stances_block"
-path = "examples/screenshots/news_0160_stances_block.rs"
 required-features = ["debug"]
 
 # The v0.16.0 news menu stills: the Load screen over three saved worlds and

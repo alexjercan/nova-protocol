@@ -1463,13 +1463,13 @@
         title: "Civilization stance",
         media: Image(
             image: "self://training/world_stance.webp",
-            alt: "the Map\'s chart view STANCES block: one civilization Enemy with Pay fine beside it",
+            alt: "the Factions pane: one civilization Enemy, its detail with the Ceasefire price and the stations that take it",
         ),
-        body: "Each civilization is Ally, Neutral or Enemy to you. Attacks on its ships drop it a step. Jobs handed in at its stations raise it. Docked at a neighbour\'s station, Pay fine on the Map settles an Enemy. Rival civilizations fight each other.",
+        body: "Each civilization is Ally, Neutral or Enemy to you. Attacks on its ships drop it a step. Jobs handed in at its stations raise it. Docked at a neighbour\'s station, Ceasefire in the Factions pane ends a war. Rival civilizations fight each other.",
         actions: [
             "interface_toggle",
         ],
-        wiki_path: "wiki/interface#the-map",
+        wiki_path: "wiki/interface#factions",
         field_notes: [
             "Jobs handed in at a civilization\'s stations raise its stance.",
         ],

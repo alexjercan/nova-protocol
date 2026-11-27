@@ -2135,6 +2135,141 @@ fn a_saved_stance_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
     );
 }
 
+/// A save mid-war resumes the Factions pane exactly: an Enemy by events with
+/// its decay running, offences in the window, a provocation running, and a
+/// charted station whose keeper takes the Ceasefire all come back on a Load,
+/// so every standing, Clears time, price and taker reads the same, and the
+/// times keep running from the saved clock.
+#[test]
+fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
+    use crate::prelude::{
+        apply_offence, ceasefire_cr, enemy_neighbours, seeded_stance, standing, CivilizationField,
+        CivilizationStatusType,
+    };
+
+    // A living keeper at the origin of a seed, with a seeded-Neutral living
+    // neighbour to make Enemy by events and another to provoke.
+    let (keeper, warring, provoked) = (0..256u32)
+        .find_map(|seed| {
+            let field = CivilizationField::new(seed);
+            let keeper = field.civilization([0, 0, 0]);
+            if keeper.status != CivilizationStatusType::Living || keeper.stance == StanceType::Enemy
+            {
+                return None;
+            }
+            let neutrals: Vec<CivilizationId> = field
+                .neighbours([0, 0, 0])
+                .into_iter()
+                .filter(|neighbour| neighbour.stance == StanceType::Neutral)
+                .map(|neighbour| neighbour.id)
+                .collect();
+            (neutrals.len() >= 2).then(|| (keeper.id, neutrals[0], neutrals[1]))
+        })
+        .expect("a seed in [0, 256) holds a keeper with two Neutral neighbours");
+
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _player) = armed_session(root.path());
+    frame(&mut world);
+    frame(&mut world);
+    run_until_idle(&mut world);
+
+    let now = 500.0;
+    let taker = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
+    world.insert_resource(WorldClock { play_seconds: now });
+    world
+        .resource_mut::<Chart>()
+        .find_station(&taker, false, false, Some(keeper), 120.0);
+    {
+        let mut stances = world.resource_mut::<CivilizationStances>();
+        stances.set(warring, seeded_stance(&warring), StanceType::Enemy, 300.0);
+        assert!(apply_offence(&mut stances, warring, 420.0).is_empty());
+        assert!(apply_offence(&mut stances, keeper, 450.0).is_empty());
+        stances.provoke(provoked, seeded_stance(&provoked), 480.0);
+    }
+    let civilizations = [keeper, warring, provoked];
+    let read = |world: &World, at: f64| {
+        let stances = world.resource::<CivilizationStances>();
+        let standings: Vec<_> = civilizations
+            .iter()
+            .map(|civilization| standing(stances, civilization, at))
+            .collect();
+        (standings, enemy_neighbours(keeper, stances))
+    };
+    let (before, takes) = read(&world, now);
+    assert_eq!(
+        before[0].offences, 1,
+        "the keeper's offence is in the window"
+    );
+    assert_eq!(before[1].table, StanceType::Enemy);
+    assert_eq!(before[1].offences, 1, "the war's offence is in the window");
+    assert!(before[1].decay_left.is_some(), "the war's decay is running");
+    assert!(
+        before[2].provoked_left.is_some(),
+        "the provocation is running"
+    );
+    assert!(
+        takes
+            .iter()
+            .any(|(enemy, price)| *enemy == warring && u64::from(*price) == ceasefire_cr(&warring)),
+        "the keeper takes the Ceasefire with the war at its price"
+    );
+    let saved_stances = world.resource::<CivilizationStances>().clone();
+    let saved_chart = world.resource::<Chart>().clone();
+
+    world.resource_mut::<WorldSaveSession>().request_leave();
+    run_until_idle(&mut world);
+    assert_eq!(
+        world.resource::<WorldSaveSession>().status(),
+        &WorldSaveStatus::Saved { generation: 2 }
+    );
+    let digest = world.resource::<LoadedSectionPacks>().digest.0;
+    world.remove_resource::<WorldSaveSession>();
+
+    let mut resumed = load(root.path(), digest);
+    assert_eq!(
+        *resumed.resource::<WorldClock>(),
+        WorldClock { play_seconds: now },
+        "the Load resumes the saved clock"
+    );
+    assert_eq!(
+        *resumed.resource::<CivilizationStances>(),
+        saved_stances,
+        "the Load restores the whole stance table"
+    );
+    assert_eq!(
+        resumed.resource::<Chart>().stations(),
+        saved_chart.stations(),
+        "the Load restores the charted stations and their keepers"
+    );
+    assert_eq!(
+        read(&resumed, now),
+        (before.clone(), takes.clone()),
+        "every standing and Ceasefire taker reads as before the save"
+    );
+
+    // The times keep running from the saved clock: both worlds a minute on
+    // read the same, a minute less.
+    let later = now + 60.0;
+    world.insert_resource(WorldClock {
+        play_seconds: later,
+    });
+    resumed.insert_resource(WorldClock {
+        play_seconds: later,
+    });
+    let (after, _) = read(&resumed, later);
+    assert_eq!(read(&resumed, later), read(&world, later));
+    assert_eq!(
+        after[1].decay_left,
+        before[1].decay_left.map(|left| left - 60.0),
+        "the war's decay runs on from the saved clock"
+    );
+    assert_eq!(
+        after[2].provoked_left,
+        before[2].provoked_left.map(|left| left - 60.0),
+        "the provocation runs on from the saved clock"
+    );
+}
+
 /// A ship's pending station visit is written with the world and comes back
 /// on a Load under the same id. A visit at a station the save lacks, a visit
 /// bound after the saved clock, a visit under a profile the catalog lacks,

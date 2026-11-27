@@ -269,7 +269,7 @@ scenario_events! {
     /// A ship's credits balance moved (`id` = the ship; `previous_cr`,
     /// `current_cr`, `delta_cr`, `cause` = `Trade`, `Take`, `Rebuild`,
     /// `Swap`, `Add`, `ShipBuy`, `EscortHire`, `EscortBuy`, `StationBuy`,
-    /// `JobReward`, `JobRefresh`, `Settle`, `Craft`, `Cheat`, `Scenario`,
+    /// `JobReward`, `JobRefresh`, `Ceasefire`, `Craft`, `Cheat`, `Scenario`,
     /// `Rescue` or `GoalReward`).
     /// Once per ship per change, so a trade raises one for each party.
     OnCreditsChanged => OnCreditsChangedEvent { label: "On Credits Changed", category: Trade },
@@ -340,7 +340,7 @@ scenario_events! {
     /// A civilization's stance toward the player moved
     /// (`civilization` = its id text, `from` and `to` = `Ally`, `Neutral` or
     /// `Enemy`). Once per step: an offence's, each neighbour's it reached, a
-    /// merit's, the decay's and a paid fine's, and once per `SetStance` that
+    /// merit's, the decay's and a bought ceasefire's, and once per `SetStance` that
     /// moved it; a provocation fires none.
     /// Generated worlds only.
     OnStanceChanged => OnStanceChangedEvent { label: "On Stance Changed", category: World },

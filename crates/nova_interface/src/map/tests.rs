@@ -17,11 +17,9 @@ use nova_ship::prelude::*;
 use nova_ui::{
     prelude::{metrics, VerbGate},
     theme::{ActiveUiTheme, UiColorType},
-    widget::{ThemedFill, ThemedText},
+    widget::ThemedFill,
 };
-use nova_world_base::prelude::{
-    enemy_neighbours, seeded_stance, standing, CivilizationField, CivilizationStatusType,
-};
+use nova_world_base::prelude::{enemy_neighbours, CivilizationField, CivilizationStatusType};
 
 use super::{app::*, contacts::*, scene::*, *};
 use crate::{
@@ -1123,9 +1121,9 @@ fn a_goto_set_on_the_map_stays_set_over_the_next_frames() {
 
 /// A wheel notch over the contact panel scrolls its body and leaves the
 /// view's zoom alone; a notch away from the panel zooms the view and leaves
-/// the body where it is. A selected station's stock list pushes the STANCES
-/// block past a 720p panel, so its Pay fine is reached by the wheel; the
-/// GOTO and Cancel row stays inside the panel over a body taller than it.
+/// the body where it is. A selected station's stock list pushes its lower
+/// rows past a 720p panel, so they are reached by the wheel; the GOTO and
+/// Cancel row stays inside the panel over a body taller than it.
 #[test]
 fn a_wheel_over_the_map_panel_scrolls_it_and_leaves_the_chart_zoom() {
     use bevy::input::{
@@ -1388,20 +1386,26 @@ fn a_charted_civilization_reads_its_seeded_advancement_in_standing() {
     let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
     let mut chart = Chart::default();
     chart.find_station(&station_id, false, false, Some(civilization), 0.0);
-    let rows = standing_rows(
-        &chart,
-        &Jobs::default(),
-        &CivilizationStances::default(),
-        0.0,
-    );
+    let rows = standing_rows(&chart, &CivilizationStances::default(), 0.0);
     assert_eq!(rows.len(), 1, "one row per civilization met");
     assert_eq!(rows[0].advancement, 13);
 }
 
-/// A Standing detail line lays out at its text height in the overview, so
-/// it draws.
+/// A station picked on the Map shows its Standing and an Open in Faction row,
+/// and no diplomacy verb: docked there with credits in hand, while its keeper
+/// has an Enemy neighbour, no Ceasefire or Pay fine button spawns.
 #[test]
-fn standing_details_lay_out_at_their_text_height() {
+fn the_map_shows_no_diplomacy_verb_and_opens_the_faction() {
+    let (keeper, enemy) = (0..64u32)
+        .find_map(|seed| {
+            let field = CivilizationField::new(seed);
+            let civilization = field.civilization([0, 0, 0]);
+            (civilization.status == CivilizationStatusType::Living)
+                .then(|| enemy_neighbours(civilization.id, &CivilizationStances::default()))
+                .and_then(|enemies| enemies.first().map(|(enemy, _)| (civilization.id, *enemy)))
+        })
+        .expect("a seed in [0, 64) holds a living origin with an Enemy neighbour");
+
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
     app.add_plugins(nova_ui::NovaUiPlugin);
@@ -1410,139 +1414,28 @@ fn standing_details_lay_out_at_their_text_height() {
     app.init_resource::<Chart>();
     app.init_resource::<Jobs>();
     app.init_resource::<Encounters>();
+    // The Open in rows' observer writes every pane's runtime.
+    app.init_resource::<crate::factions::FactionsRuntime>();
+    app.init_resource::<crate::jobs::JobsRuntime>();
+    app.init_resource::<crate::ships::ShipsRuntime>();
+    app.init_resource::<crate::stations::StationsRuntime>();
+    app.insert_resource(InterfacePaneType::Map);
     detail_resources(app);
     app.add_systems(Update, update_map_detail);
-
-    let civilization = CivilizationId {
-        world_seed: 0,
-        node: [4, 0, 0],
-    };
-    app.world_mut()
-        .resource_mut::<CivilizationStances>()
-        .provoke(civilization, seeded_stance(&civilization), 0.0);
-    let content = rig.content_root;
-    app.world_mut()
-        .commands()
-        .entity(content)
-        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
-    {
-        let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
-        runtime.active = true;
-        runtime.chart = true;
-    }
-    settle(app);
-
-    let world = app.world_mut();
-    let mut q = world.query::<(&Text, &ComputedNode)>();
-    let heights: Vec<f32> = q
-        .iter(world)
-        .filter(|(text, _)| text.0.starts_with("Hostile "))
-        .map(|(_, node)| node.size().y)
-        .collect();
-    assert_eq!(heights.len(), 1, "one Hostile detail line");
-    assert!(
-        heights[0] > 0.0,
-        "the Hostile detail line laid out at zero height"
-    );
-}
-
-/// A living civilization with a living neighbour its own seed drew Enemy,
-/// and the fine [`enemy_neighbours`] reads for it.
-fn civilization_with_enemy_neighbour() -> (CivilizationId, CivilizationId, u32) {
-    for seed in 0..64u32 {
-        let field = CivilizationField::new(seed);
-        for x in -2..=2i32 {
-            for y in -2..=2i32 {
-                for z in -2..=2i32 {
-                    let node = [x, y, z];
-                    let civilization = field.civilization(node);
-                    if civilization.status != CivilizationStatusType::Living {
-                        continue;
-                    }
-                    let Some(enemy) = field
-                        .neighbours(node)
-                        .into_iter()
-                        .find(|neighbour| neighbour.stance == StanceType::Enemy)
-                    else {
-                        continue;
-                    };
-                    let fine = enemy_neighbours(civilization.id, &CivilizationStances::default())
-                        .into_iter()
-                        .find_map(|(id, fine)| (id == enemy.id).then_some(fine))
-                        .expect("a found Enemy neighbour reads back from its own civilization");
-                    return (civilization.id, enemy.id, fine);
-                }
-            }
-        }
-    }
-    panic!("no seed in [0, 64) holds a living civilization with a living Enemy neighbour");
-}
-
-/// The table stance `civilization` reads in the rig's saved table.
-fn standing_table(rig: &PanePointerRig, civilization: CivilizationId) -> StanceType {
-    let stances = rig.app.world().resource::<CivilizationStances>();
-    let now = rig.app.world().resource::<WorldClock>().play_seconds;
-    standing(stances, &civilization, now).table
-}
-
-/// The Fines section's Pay fine button only moves the fine while the ship is
-/// docked at the station that keeps the book, and each result plays one cue:
-/// undocked, the button is hidden; docked with the balance short, the button
-/// is disabled, the fine reads red, and a settle command is refused with one
-/// deny buzz and moves nothing; docked with the fine in hand, a click pays
-/// it both ways,
-/// reports a Settle credit change on each ship's reports, settles the
-/// civilization to Neutral and clicks once.
-#[test]
-fn the_detail_pays_a_fine_only_while_docked_at_the_selected_station() {
-    let (civilization, enemy, fine) = civilization_with_enemy_neighbour();
-    assert!(fine > 0, "a fine of nothing has no short balance to refuse");
-
-    let mut rig = pane_pointer_rig();
-    let app = &mut rig.app;
-    // The kit's gate and short-tone reconcilers.
-    app.add_plugins(nova_ui::NovaUiPlugin);
-    app.insert_resource(InterfaceIcons::blank());
-    app.init_resource::<MapRuntime>();
-    app.init_resource::<Chart>();
-    app.init_resource::<Jobs>();
-    app.init_resource::<Encounters>();
-    detail_resources(app);
-    app.add_message::<StanceSettleCommand>();
-    app.add_systems(
-        Update,
-        (
-            update_map_detail,
-            apply_station_settle_commands,
-            play_map_cue,
-        )
-            .chain(),
-    );
-    hear_ui_cues(app);
-    #[derive(Resource, Default)]
-    struct StanceSteps(Vec<StanceStep>);
-    app.init_resource::<StanceSteps>();
-    app.add_observer(
-        |changed: On<StanceChanged>, mut steps: ResMut<StanceSteps>| {
-            steps.0.push(changed.0);
-        },
-    );
 
     let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
     app.world_mut().resource_mut::<Chart>().find_station(
         &station_id,
         false,
         false,
-        Some(civilization),
+        Some(keeper),
         0.0,
     );
-
     let content = rig.content_root;
     app.world_mut()
         .commands()
         .entity(content)
         .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
-
     let player = app
         .world_mut()
         .spawn((
@@ -1550,111 +1443,14 @@ fn the_detail_pays_a_fine_only_while_docked_at_the_selected_station() {
             PlayerSpaceshipMarker,
             GlobalTransform::default(),
             Name::new("NOVA"),
-            ShipCredits(fine),
-            ShipInventoryReports::default(),
+            ShipCredits(u32::MAX),
         ))
         .id();
     let station = app
         .world_mut()
-        .spawn((
-            StationMarker,
-            TraderMarket {
-                profile: None,
-                cluster: ClusterType::AsteroidRich,
-                civilization,
-                role_preference: [0.0; 4],
-                target: std::collections::BTreeMap::new(),
-            },
-            station_id.clone(),
-            ShipCredits(0),
-            ShipInventoryReports::default(),
-            Name::new("STATION"),
-        ))
+        .spawn((StationMarker, station_id.clone(), Name::new("STATION")))
         .id();
-
-    {
-        let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
-        runtime.active = true;
-        runtime.chart = true;
-        runtime.chart_selected = Some(MapChartMarkType::Station(station_id.clone()));
-    }
-    settle(&mut rig.app);
-
-    // The rows are rebuilt whenever what they show changes, so the button
-    // is looked up again after each change.
-    // A station can neighbour several Enemy civilizations; the button is the
-    // one on the row that names `enemy`.
-    let find_button = |rig: &mut PanePointerRig| {
-        let world = rig.app.world_mut();
-        let cell = world
-            .query::<(&Text, &ChildOf)>()
-            .iter(world)
-            .find_map(|(text, parent)| (text.0 == enemy.name()).then_some(parent.parent()))
-            .expect("the enemy's Fines row names it");
-        let row = world.get::<ChildOf>(cell).unwrap().parent();
-        let mut pending = vec![row];
-        while let Some(entity) = pending.pop() {
-            if world
-                .get::<Name>(entity)
-                .is_some_and(|name| name.as_str().starts_with("MapStancePayFine"))
-            {
-                return entity;
-            }
-            if let Some(children) = world.get::<Children>(entity) {
-                pending.extend(children.iter());
-            }
-        }
-        panic!("the Pay fine button spawned")
-    };
-    let gate = |rig: &mut PanePointerRig| {
-        let button = find_button(rig);
-        let world = rig.app.world();
-        (
-            world.get::<Node>(button).unwrap().display,
-            world.get::<InteractionDisabled>(button).is_some(),
-        )
-    };
-    let credits = |rig: &PanePointerRig, entity: Entity| {
-        rig.app.world().get::<ShipCredits>(entity).unwrap().0
-    };
-    let settle_reports = |rig: &PanePointerRig, entity: Entity| {
-        rig.app
-            .world()
-            .get::<ShipInventoryReports>(entity)
-            .unwrap()
-            .0
-            .iter()
-            .filter(|report| {
-                matches!(
-                    report,
-                    ShipInventoryReport::CreditsChanged {
-                        cause: CreditChangeCauseType::Settle,
-                        ..
-                    }
-                )
-            })
-            .count()
-    };
-    let fine_tone = |rig: &mut PanePointerRig| {
-        let fine_text = cr_digits(u64::from(fine));
-        rig.app
-            .world_mut()
-            .query::<(&Text, &ThemedText)>()
-            .iter(rig.app.world())
-            .find_map(|(text, themed)| (text.0 == fine_text).then_some(themed.color))
-            .expect("the enemy's Settle row shows its fine")
-    };
-    assert!(take_cues(&mut rig.app).is_empty(), "the rig starts silent");
-
-    assert_eq!(
-        gate(&mut rig).0,
-        Display::None,
-        "undocked: the Pay fine button is hidden"
-    );
-
-    // Dock the player at the station, as `SettleDock` reads it.
-    let connection = rig
-        .app
+    let connection = app
         .world_mut()
         .spawn(DockingConnection {
             first_ship: player,
@@ -1665,128 +1461,57 @@ fn the_detail_pays_a_fine_only_while_docked_at_the_selected_station() {
             measurement_fault: false,
         })
         .id();
-    rig.app.world_mut().entity_mut(player).insert(DockedShip {
+    app.world_mut().entity_mut(player).insert(DockedShip {
         connection,
         helm: Quat::IDENTITY,
         drives: false,
     });
-    settle(&mut rig.app);
-    assert_eq!(
-        gate(&mut rig),
-        (Display::Flex, false),
-        "docked at the station with the fine in hand: the button is live"
-    );
+    {
+        let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
+        runtime.active = true;
+        runtime.chart = true;
+        runtime.chart_selected = Some(MapChartMarkType::Station(station_id.clone()));
+    }
+    settle(app);
 
-    // Docked with the balance one short, the button is disabled with the
-    // fine in red, and a settle command raised past it is refused.
-    rig.app
-        .world_mut()
-        .get_mut::<ShipCredits>(player)
-        .unwrap()
-        .0 = fine - 1;
-    settle(&mut rig.app);
-    assert_eq!(
-        gate(&mut rig),
-        (Display::Flex, true),
-        "a short balance disables the button"
-    );
-    assert_eq!(
-        fine_tone(&mut rig),
-        UiColorType::Danger,
-        "a short balance paints the fine red"
-    );
-    take_cues(&mut rig.app);
-    rig.app.world_mut().write_message(StanceSettleCommand {
-        civilization: enemy,
-    });
-    rig.app.update();
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::EditorDeny],
-        "a refusal buzzes once"
-    );
-    settle(&mut rig.app);
-    assert!(
-        take_cues(&mut rig.app).is_empty(),
-        "the refusal's buzz plays once"
-    );
-    assert_eq!(
-        credits(&rig, player),
-        fine - 1,
-        "a refusal moves no credits"
-    );
-    assert_eq!(credits(&rig, station), 0, "a refusal moves no credits");
-    assert_eq!(
-        settle_reports(&rig, player),
-        0,
-        "a refusal reports no change"
-    );
-    assert_eq!(
-        settle_reports(&rig, station),
-        0,
-        "a refusal reports no change"
-    );
-    assert_eq!(
-        standing_table(&rig, enemy),
-        StanceType::Enemy,
-        "a refusal settles nothing"
-    );
-
-    rig.app
-        .world_mut()
-        .get_mut::<ShipCredits>(player)
-        .unwrap()
-        .0 = fine;
-    settle(&mut rig.app);
-    assert_eq!(
-        gate(&mut rig),
-        (Display::Flex, false),
-        "the fine in hand again: the button is live"
-    );
-    assert_ne!(
-        fine_tone(&mut rig),
-        UiColorType::Danger,
-        "the fine in hand: the fine no longer reads red"
-    );
-    take_cues(&mut rig.app);
-
-    let button = find_button(&mut rig);
-    let at = rig_rect(&rig, button).center();
-    click_at(&mut rig, at);
-    settle(&mut rig.app);
-
-    assert_eq!(credits(&rig, player), 0, "the ship pays the whole fine");
-    assert_eq!(credits(&rig, station), fine, "the station takes the fine");
-    for entity in [player, station] {
-        assert_eq!(
-            settle_reports(&rig, entity),
-            1,
-            "{entity:?} carries one Settle credit change"
+    let world = app.world_mut();
+    let texts: Vec<String> = world
+        .query::<&Text>()
+        .iter(world)
+        .map(|text| text.0.clone())
+        .collect();
+    assert!(texts.iter().any(|text| text == "Standing"));
+    assert!(texts.iter().any(|text| text == "Faction"));
+    for verb in ["Ceasefire", "Pay fine", "Fines"] {
+        assert!(
+            !texts.iter().any(|text| text == verb),
+            "the Map shows no {verb}"
         );
     }
-    assert_eq!(
-        standing_table(&rig, enemy),
-        StanceType::Neutral,
-        "the settled civilization reads Neutral"
-    );
-    assert_eq!(
-        rig.app.world().resource::<StanceSteps>().0,
-        [StanceStep {
-            civilization: enemy,
-            from: StanceType::Enemy,
-            to: StanceType::Neutral,
-        }],
-        "the paid fine raises one stance step and the refusals before it none"
-    );
-    assert_eq!(
-        take_cues(&mut rig.app),
-        [UiSfx::MenuFocus, UiSfx::MenuSelect],
-        "the pointer's hover tick, then one settlement click: the press is silent"
-    );
-    settle(&mut rig.app);
     assert!(
-        take_cues(&mut rig.app).is_empty(),
-        "the settlement's click plays once"
+        !texts.iter().any(|text| *text == enemy.name()),
+        "the Map lists no Enemy neighbour to buy off"
+    );
+
+    let open = world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find_map(|(entity, name)| (name.as_str() == MAP_OPEN_FACTIONS).then_some(entity))
+        .expect("the station pick has an Open in Faction row");
+    let at = rig_rect(&rig, open).center();
+    click_at(&mut rig, at);
+    settle(&mut rig.app);
+    assert_eq!(
+        *rig.app.world().resource::<InterfacePaneType>(),
+        InterfacePaneType::Factions
+    );
+    assert_eq!(
+        rig.app
+            .world()
+            .resource::<crate::factions::FactionsRuntime>()
+            .picked,
+        Some(keeper),
+        "Factions opens with the station's keeper picked"
     );
 }
 

@@ -15,13 +15,10 @@
 //! bottom left the legend; bottom right the key and pointer hints.
 //!
 //! The detail panel reads the pick in either view ([`update_map_detail`]):
-//! a head, a few key values, Open in rows that switch to the page that owns
-//! the thing with it picked, and for a living station a Fines section whose
-//! Pay fine settles an Enemy while docked there. With nothing picked it
-//! reads Objectives and Standing. A Pay fine result, settled or refused,
-//! shows on the pane's notice line for four seconds, green or red, and
-//! plays one cue ([`ActionCue`](crate::pane::ActionCue)): the press itself
-//! is silent.
+//! a head, a few key values, and Open in rows that switch to the page that
+//! owns the thing with it picked; a station a civilization keeps links its
+//! Faction. With nothing picked it reads Objectives and Standing, read only:
+//! the Map holds no diplomacy verb, the Factions pane does.
 //!
 //! `map_goto` or Go to sets a flight
 //! [`Autopilot`](nova_ship::prelude::Autopilot) GOTO and the travel lock on
@@ -55,8 +52,7 @@
 //! | `app` | The pane's components, panel and overlay layout, and runtime state. |
 //! | `chart` | The Sectors view of the player's chart, its picking and its legend. |
 //! | `detail` | The detail panel body for a pick, or Objectives and Standing. |
-//! | `stance` | The Standing and Fines facts and the Pay fine button. |
-//! | `settle` | The Settle action the Pay fine button raises, at the docked station. |
+//! | `stance` | The read-only Standing rows. |
 //! | `scene` | The Local 3D scene, its camera, the projected blips and the panel foot. |
 
 mod app;
@@ -64,7 +60,6 @@ mod chart;
 mod contacts;
 mod detail;
 mod scene;
-mod settle;
 mod stance;
 
 #[cfg(test)]
@@ -76,11 +71,8 @@ use nova_gameplay::prelude::{Chart, Encounters, JobPostings, Jobs, WorldClock};
 use nova_hud::prelude::PreviewPlugin;
 use nova_sound::prelude::{SoundBank, UiSfx};
 
-pub(crate) use self::{app::*, chart::*, contacts::*, detail::*, scene::*, settle::*, stance::*};
-pub use self::{
-    contacts::{MapContactCode, MapContactKind, MapContacts},
-    settle::StanceSettleCommand,
-};
+pub(crate) use self::{app::*, chart::*, contacts::*, detail::*, scene::*, stance::*};
+pub use self::contacts::{MapContactCode, MapContactKind, MapContacts};
 
 /// Glob-import surface: `use nova_interface::map::prelude::*`.
 pub mod prelude {
@@ -91,12 +83,10 @@ pub mod prelude {
         chart::{map_sectors_cell_point, stack_chart_labels},
         contacts::{MapContactCode, MapContactKind, MapContacts},
         detail::{
-            MAP_OBJECTIVES, MAP_OBJECTIVE_MET, MAP_OBJECTIVE_MILESTONE, MAP_OPEN_JOBS,
-            MAP_OPEN_SHIPS, MAP_OPEN_STATIONS, MAP_STANDING,
+            MAP_OBJECTIVES, MAP_OBJECTIVE_MET, MAP_OBJECTIVE_MILESTONE, MAP_OPEN_FACTIONS,
+            MAP_OPEN_JOBS, MAP_OPEN_SHIPS, MAP_OPEN_STATIONS, MAP_STANDING,
         },
-        map_radius_default, map_radius_max, map_ring_radii, map_spread,
-        settle::StanceSettleCommand,
-        MAP_RADIUS_MIN,
+        map_radius_default, map_radius_max, map_ring_radii, map_spread, MAP_RADIUS_MIN,
     };
 }
 
@@ -205,7 +195,6 @@ impl Plugin for MapPanePlugin {
         app.init_resource::<Encounters>();
         app.init_resource::<JobPostings>();
         app.init_resource::<WorldClock>();
-        app.add_message::<StanceSettleCommand>();
         // The chart's mark meshes and hull turntables, shared with the
         // menu's previews; the menu adds the same plugin, and one app keeps
         // one.
@@ -229,7 +218,6 @@ impl Plugin for MapPanePlugin {
                 map_input,
                 map_focus_follow,
                 manage_map_chart,
-                apply_station_settle_commands,
                 update_map_detail,
                 play_map_cue,
                 drive_map_camera,

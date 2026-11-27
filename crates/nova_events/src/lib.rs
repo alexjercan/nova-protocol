@@ -998,9 +998,9 @@ pub enum CreditChangeCauseType {
     /// A paid replacement of an unheld job offer at its issuing station:
     /// the fee moves from the player to the station.
     JobRefresh,
-    /// A fine paid at a docked station to settle with a civilization that
-    /// stood Enemy to the player.
-    Settle,
+    /// A ceasefire bought at a docked station from a civilization that
+    /// stood Enemy to the player: its price moves to the station.
+    Ceasefire,
     /// A station recipe's batch finished at a docked station and paid its
     /// fee: it moves from the ship to the station.
     Craft,
@@ -1031,7 +1031,7 @@ impl CreditChangeCauseType {
             CreditChangeCauseType::StationBuy => "StationBuy",
             CreditChangeCauseType::JobReward => "JobReward",
             CreditChangeCauseType::JobRefresh => "JobRefresh",
-            CreditChangeCauseType::Settle => "Settle",
+            CreditChangeCauseType::Ceasefire => "Ceasefire",
             CreditChangeCauseType::Craft => "Craft",
             CreditChangeCauseType::Cheat => "Cheat",
             CreditChangeCauseType::Scenario => "Scenario",
@@ -1660,7 +1660,7 @@ impl Default for JobDroppedEventInfo {
 /// (`onstancechanged`).
 ///
 /// One event per step: an offence's, each neighbour's it reached, a
-/// merit's, the decay's and a paid fine's. A provocation moves no table
+/// merit's, the decay's and a bought ceasefire's. A provocation moves no table
 /// stance and fires nothing, and neither does a Load.
 #[derive(Debug, Clone, EventKind, Reflect)]
 #[event_name("onstancechanged")]
@@ -1903,7 +1903,7 @@ mod inventory_event_tests {
             CreditChangeCauseType::StationBuy,
             CreditChangeCauseType::JobReward,
             CreditChangeCauseType::JobRefresh,
-            CreditChangeCauseType::Settle,
+            CreditChangeCauseType::Ceasefire,
             CreditChangeCauseType::Craft,
             CreditChangeCauseType::Cheat,
             CreditChangeCauseType::Scenario,

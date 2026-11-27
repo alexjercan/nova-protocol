@@ -1,13 +1,13 @@
 //! The TAB interface: one themed full-screen surface over the frozen world,
 //! with a Map pane, a Ship pane, an Inventory pane, a Jobs pane, a Ships
-//! pane, a Stations pane and a Production pane. The Inventory pane's Craft
-//! button opens the
-//! Craft view over it (`crate::craft`).
+//! pane, a Stations pane, a Production pane and a Factions pane. The
+//! Inventory pane's Craft button opens the Craft view over it
+//! (`crate::craft`).
 //!
 //! TAB opens it from flight (`Unpaused -> Interface`) and closes it again.
 //! Keyboard M and gamepad Y step Map -> Ship -> Inventory -> Jobs ->
-//! Ships -> Stations -> Production -> Map, and the buttons in the card's title
-//! row pick a pane. The first open shows Map; after that TAB reopens the
+//! Ships -> Stations -> Production -> Factions -> Map, and the buttons in the
+//! card's title row pick a pane. The first open shows Map; after that TAB reopens the
 //! last pane. The `;` command modal opens over the pane without tearing it
 //! down, so closing the modal returns to the same pane with its scene, camera
 //! and selection.
@@ -39,6 +39,7 @@ use nova_ui::{
 };
 
 use crate::{
+    factions::factions_body,
     icons::{icon_node, InterfaceIcons},
     inventory::{category_color, inventory_body},
     jobs::jobs_body,
@@ -77,11 +78,14 @@ pub enum InterfacePaneType {
     /// Every production slot of every station the player owns, from
     /// anywhere.
     Production,
+    /// Every civilization the player has met, and the Ceasefire with an
+    /// Enemy.
+    Factions,
 }
 
 impl InterfacePaneType {
     /// Every pane, in title-row order, with its button label.
-    const ALL: [(Self, &'static str); 7] = [
+    const ALL: [(Self, &'static str); 8] = [
         (Self::Map, "Map"),
         (Self::Ship, "Ship"),
         (Self::Inventory, "Inventory"),
@@ -89,6 +93,7 @@ impl InterfacePaneType {
         (Self::Ships, "Ships"),
         (Self::Stations, "Stations"),
         (Self::Production, "Production"),
+        (Self::Factions, "Factions"),
     ];
 
     /// The per-pane action context id its verbs are bound under.
@@ -101,11 +106,12 @@ impl InterfacePaneType {
             Self::Ships => "ships",
             Self::Stations => "stations",
             Self::Production => "production",
+            Self::Factions => "factions",
         }
     }
 
     /// The pane `interface_next_tab` steps to: Map -> Ship -> Inventory ->
-    /// Jobs -> Ships -> Stations -> Production -> Map.
+    /// Jobs -> Ships -> Stations -> Production -> Factions -> Map.
     fn next(self) -> Self {
         match self {
             Self::Map => Self::Ship,
@@ -114,7 +120,8 @@ impl InterfacePaneType {
             Self::Jobs => Self::Ships,
             Self::Ships => Self::Stations,
             Self::Stations => Self::Production,
-            Self::Production => Self::Map,
+            Self::Production => Self::Factions,
+            Self::Factions => Self::Map,
         }
     }
 }
@@ -333,8 +340,8 @@ pub(crate) struct InterfacePaneClockSlot;
 
 /// The narrowest UI, in logical px, that shows the next-pane hint. Under it
 /// the tabs, the docked tags of a long station name, the balance and
-/// Close fill the row, and the hint gives way first: a 1024 px window
-/// leaves the tags 22 px short of `DOCKED  KESTREL EXCHANGE` with it shown.
+/// Close fill the row, and the hint gives way first: with it shown, a
+/// 1024 px window leaves the tags short of `DOCKED  KESTREL EXCHANGE`.
 const NEXT_HINT_MIN_PX: f32 = 1120.0;
 
 /// The space between the top row's groups: the mode tags, the balance, the
@@ -1012,6 +1019,7 @@ fn pane_body(body: &mut ChildSpawnerCommands, pane: InterfacePaneType, icons: &I
         InterfacePaneType::Ships => ships_body(body),
         InterfacePaneType::Stations => stations_body(body),
         InterfacePaneType::Production => production_body(body),
+        InterfacePaneType::Factions => factions_body(body),
     }
 }
 

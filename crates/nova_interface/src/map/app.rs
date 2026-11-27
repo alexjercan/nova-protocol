@@ -38,7 +38,7 @@ pub(crate) struct MapPanelMarker;
 
 /// The detail panel's scrolling body, which
 /// [`update_map_detail`](super::update_map_detail) fills: the selection's
-/// head, key values, Open in rows and fines, or with nothing picked the
+/// head, key values and Open in rows, or with nothing picked the
 /// Objectives and Standing sections.
 #[derive(Component)]
 pub(crate) struct MapPanelBodyMarker;
@@ -440,7 +440,7 @@ pub(crate) struct MapRuntime {
     /// The live facts of every found station standing in the streamed
     /// window, in id order, as the Sectors view last drew them.
     pub(crate) chart_live: Vec<(GeneratedBodyId, ChartStationLive)>,
-    /// The last action result's cue: a Pay fine, settled or refused, and a
-    /// GOTO or view key press the map refuses.
+    /// The last action result's cue: a GOTO or view key press the map
+    /// refuses.
     pub(crate) cue: ActionCue,
 }

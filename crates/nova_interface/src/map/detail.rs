@@ -5,10 +5,10 @@
 //! Visited, a job's Reward, a contact's Bearing and Objective), then Open in
 //! rows that switch to the page that owns the thing with it already picked:
 //! Stations for the docked or an owned station only, Jobs for the jobs about
-//! it, Ships for the ships kept there. A living station a civilization keeps
-//! adds a Fines section with Pay fine ([`fine_rows`]). With nothing picked
-//! the body reads Objectives, whose job rows pick the job's mark in the
-//! Sectors view, and Standing ([`standing_rows`]).
+//! it, Ships for the ships kept there, Factions for the civilization that
+//! keeps a living station. The Map holds no diplomacy verb. With nothing
+//! picked the body reads Objectives, whose job rows pick the job's mark in
+//! the Sectors view, and Standing ([`standing_rows`]), read only.
 //!
 //! The sim is paused while the interface shows, so every value is static:
 //! the body is respawned only when what it reads differs
@@ -23,10 +23,10 @@ use nova_ship::prelude::{DockedShip, DockingConnection};
 use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{
     prelude::{
-        block, block_header, button, cell_text, detail_head, detail_sub, dim_line, metrics,
-        spawn_kv, state_chip, table_cell, table_row, tag, text, value_unit, value_unit_toned,
-        ButtonCueType, ButtonSpec, CellInkType, ColumnWidthType, Short, StateChipType, TableColumn,
-        TableRow, TextRole, VerbGate,
+        block, block_header, cell_text, detail_head, detail_sub, dim_line, metrics, spawn_kv,
+        state_chip, table_cell, table_row, tag, text, value_unit, value_unit_toned, ButtonCueType,
+        ButtonSpec, CellInkType, ColumnWidthType, StateChipType, TableColumn, TableRow, TextRole,
+        VerbGate,
     },
     theme::UiColorType,
 };
@@ -34,6 +34,7 @@ use nova_world_base::prelude::{standing, StationLedgers};
 
 use super::{app::*, contacts::*, *};
 use crate::{
+    factions::FactionsRuntime,
     icons::ChartIconType,
     jobs::{JobsPickType, JobsRuntime},
     pane::{gated_verb, InterfacePaneType},
@@ -54,13 +55,6 @@ const OBJECTIVE_COLUMNS: [TableColumn; 2] = [
     TableColumn::new("", ColumnWidthType::Px(72.0)).end(),
 ];
 
-/// The Fines table's columns: the civilization, the fine, Pay fine.
-const FINE_COLUMNS: [TableColumn; 3] = [
-    TableColumn::new("", ColumnWidthType::Share(1.0)),
-    TableColumn::new("", ColumnWidthType::Px(88.0)).end(),
-    TableColumn::new("", ColumnWidthType::Px(96.0)).end(),
-];
-
 /// The `Name` of the Objectives section, for tests and walks.
 pub const MAP_OBJECTIVES: &str = "MapObjectives";
 /// The `Name` of the Objectives row of the goal's current step.
@@ -75,6 +69,8 @@ pub const MAP_OPEN_STATIONS: &str = "MapOpenStations";
 pub const MAP_OPEN_JOBS: &str = "MapOpenJobs";
 /// The `Name` of the Open in row's Ships button.
 pub const MAP_OPEN_SHIPS: &str = "MapOpenShips";
+/// The `Name` of the Open in row's Factions button.
+pub const MAP_OPEN_FACTIONS: &str = "MapOpenFactions";
 
 /// One key value of a pick.
 #[derive(Clone, Debug, PartialEq)]
@@ -94,6 +90,8 @@ enum OpenLinkType {
     Jobs(Option<JobId>),
     /// Ships, filtered to the station.
     Ships(Option<GeneratedBodyId>),
+    /// Factions, with the civilization picked.
+    Factions(CivilizationId),
 }
 
 /// One Open in row.
@@ -117,7 +115,6 @@ pub(crate) struct PickView {
     chip: Option<(&'static str, StateChipType)>,
     facts: Vec<(&'static str, FactValueType)>,
     open: Vec<OpenRowView>,
-    fines: Vec<FineRowView>,
 }
 
 /// One Objectives row.
@@ -164,7 +161,6 @@ pub(crate) struct MapDetailBuild {
     chart_selected: Option<MapChartMarkType>,
     stances: CivilizationStances,
     docked_at: Option<GeneratedBodyId>,
-    own_credits: u32,
     second: u64,
 }
 
@@ -181,7 +177,6 @@ struct DetailFacts<'a> {
     from: Option<(Vec3, SectorCoord)>,
     edge: Option<Meters>,
     docked_at: Option<&'a GeneratedBodyId>,
-    own_credits: u32,
 }
 
 /// The Route figure: `3 sectors`, `1 sector`.
@@ -259,8 +254,8 @@ impl DetailFacts<'_> {
     }
 
     /// A station's pick: Living or Dead, Owned, its place, Standing and
-    /// Found, the Open in rows and, living and kept by a civilization, its
-    /// Fines.
+    /// Found, and the Open in rows, with Faction while living and kept by a
+    /// civilization.
     fn station(&self, id: &GeneratedBodyId, code: String, at: Option<Vec3>) -> PickView {
         let station = self.chart.station(id);
         let derelict = station.is_some_and(|station| station.derelict);
@@ -318,14 +313,16 @@ impl DetailFacts<'_> {
             link: OpenLinkType::Ships(Some(id.clone())),
             ready: ships > 0,
         });
-        let fines = civilization.map_or_else(Vec::new, |civilization| {
-            fine_rows(
-                self.stances,
-                civilization,
-                self.docked_at == Some(id),
-                self.own_credits,
-            )
-        });
+        if let Some(civilization) = civilization {
+            open.push(OpenRowView {
+                label: "Faction",
+                count: "-".to_string(),
+                verb: "Factions",
+                name: MAP_OPEN_FACTIONS,
+                link: OpenLinkType::Factions(civilization),
+                ready: true,
+            });
+        }
         PickView {
             code,
             name,
@@ -338,7 +335,6 @@ impl DetailFacts<'_> {
             }),
             facts,
             open,
-            fines,
         }
     }
 
@@ -378,7 +374,6 @@ impl DetailFacts<'_> {
                         .then_some(("Not visited", StateChipType::Off)),
                     facts,
                     open: Vec::new(),
-                    fines: Vec::new(),
                 }
             }
             MapChartMarkType::Wreck(id) => {
@@ -397,7 +392,6 @@ impl DetailFacts<'_> {
                     chip: None,
                     facts,
                     open: Vec::new(),
-                    fines: Vec::new(),
                 }
             }
             MapChartMarkType::Job(id) => {
@@ -425,7 +419,6 @@ impl DetailFacts<'_> {
                         link: OpenLinkType::Jobs(Some(id.clone())),
                         ready: true,
                     }],
-                    fines: Vec::new(),
                 }
             }
         })
@@ -446,7 +439,6 @@ impl DetailFacts<'_> {
                 chip: None,
                 facts: vec![("Distance", distance_fact(contact.range_text()))],
                 open: Vec::new(),
-                fines: Vec::new(),
             },
         };
         if view.name.is_empty() {
@@ -507,18 +499,18 @@ impl DetailFacts<'_> {
         MapDetailView::Overview {
             goal,
             objectives: rows,
-            standing: standing_rows(self.chart, self.jobs, self.stances, self.now),
+            standing: standing_rows(self.chart, self.stances, self.now),
         }
     }
 }
 
 /// Rebuild the detail body from the pick whenever what it reads changes:
 /// the Local contact or the Sectors mark, the chart, the jobs, the stances,
-/// the dock, the balance or the play second. Respawns the body only on a
+/// the dock or the play second. Respawns the body only on a
 /// difference.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the records the body reads, the dock and the balance its verbs read"
+    reason = "the records the body reads and the dock its Station row reads"
 )]
 pub(crate) fn update_map_detail(
     mut commands: Commands,
@@ -537,11 +529,7 @@ pub(crate) fn update_map_detail(
         Option<Res<GameItems>>,
     ),
     q_player: Query<
-        (
-            Option<&DockedShip>,
-            Option<&ShipCredits>,
-            Option<&ShipInventory>,
-        ),
+        (Option<&DockedShip>, Option<&ShipInventory>),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
     q_connections: Query<&DockingConnection>,
@@ -560,7 +548,7 @@ pub(crate) fn update_map_detail(
     let docked = player.and_then(|(entity, _, _)| q_player.get(entity).ok());
     let docked_at =
         player
-            .zip(docked.and_then(|(docked, ..)| docked))
+            .zip(docked.and_then(|(docked, _)| docked))
             .and_then(|((entity, _, _), docked)| {
                 let connection = q_connections.get(docked.connection).ok()?;
                 let station = if connection.first_ship == entity {
@@ -576,9 +564,6 @@ pub(crate) fn update_map_detail(
         chart_selected: runtime.chart_selected.clone(),
         stances: stances.clone(),
         docked_at,
-        own_credits: docked
-            .and_then(|(_, credits, _)| credits)
-            .map_or(0, |credits| credits.0),
         second: clock.play_seconds.max(0.0).floor() as u64,
     };
     if built.as_ref().is_some_and(|(last, _)| *last == build)
@@ -606,7 +591,6 @@ pub(crate) fn update_map_detail(
         }),
         edge,
         docked_at: build.docked_at.as_ref(),
-        own_credits: build.own_credits,
     };
     let pick = if runtime.chart {
         runtime
@@ -625,7 +609,7 @@ pub(crate) fn update_map_detail(
     };
     let view = match pick {
         Some(pick) => MapDetailView::Pick(pick),
-        None => facts.overview(docked.and_then(|(.., hold)| hold), &progress, &record),
+        None => facts.overview(docked.and_then(|(_, hold)| hold), &progress, &record),
     };
     if built.as_ref().is_some_and(|(_, last)| *last == view) {
         *built = Some((build, view));
@@ -645,7 +629,7 @@ pub(crate) fn update_map_detail(
     *built = Some((build, view));
 }
 
-/// A pick's head, key values, Open in rows and Fines.
+/// A pick's head, key values and Open in rows.
 fn spawn_pick(panel: &mut ChildSpawnerCommands, pick: &PickView) {
     panel
         .spawn(detail_head(&pick.code, ""))
@@ -687,14 +671,6 @@ fn spawn_pick(panel: &mut ChildSpawnerCommands, pick: &PickView) {
             }
         });
     }
-    if !pick.fines.is_empty() {
-        panel.spawn(block()).with_children(|block| {
-            block.spawn(block_header("Fines", ""));
-            for (index, row) in pick.fines.iter().enumerate() {
-                spawn_fine_row(block, index, row);
-            }
-        });
-    }
 }
 
 /// One Open in row: its label, its count and the verb that opens the page.
@@ -730,6 +706,7 @@ fn spawn_open_row(block: &mut ChildSpawnerCommands, row: &OpenRowView) {
                           mut stations: ResMut<StationsRuntime>,
                           mut jobs: ResMut<JobsRuntime>,
                           mut ships: ResMut<ShipsRuntime>,
+                          mut factions: ResMut<FactionsRuntime>,
                           bank: Option<Res<SoundBank<UiSfx>>>,
                           mut commands: Commands| {
                         match &link {
@@ -747,38 +724,16 @@ fn spawn_open_row(block: &mut ChildSpawnerCommands, row: &OpenRowView) {
                                 ships.show(ShipJobFilterType::All, station.clone());
                                 *pane = InterfacePaneType::Ships;
                             }
+                            OpenLinkType::Factions(civilization) => {
+                                factions.show(*civilization);
+                                *pane = InterfacePaneType::Factions;
+                            }
                         }
                         play_menu_select(&mut commands, bank.as_deref());
                     },
                 );
             });
     });
-}
-
-/// One Fines row: the civilization, its fine, red while short, and Pay fine.
-fn spawn_fine_row(block: &mut ChildSpawnerCommands, index: usize, row: &FineRowView) {
-    block
-        .spawn((Name::new(format!("MapStanceRow-{index}")), table_row()))
-        .with_children(|cells| {
-            cells
-                .spawn(table_cell(&FINE_COLUMNS[0]))
-                .with_child(cell_text(row.civilization.name(), CellInkType::Body));
-            cells.spawn(table_cell(&FINE_COLUMNS[1])).with_child((
-                value_unit_toned(cr_digits(u64::from(row.fine)), "cr", UiColorType::TextBody),
-                Short(row.short),
-            ));
-            cells
-                .spawn(table_cell(&FINE_COLUMNS[2]))
-                .with_children(|cell| {
-                    cell.spawn((
-                        Name::new(format!("MapStancePayFine-{index}")),
-                        button(ButtonSpec::row("Pay fine")),
-                        ButtonCueType::Owned,
-                        row.gate.clone(),
-                    ))
-                    .observe(on_pay_fine_button(row.civilization));
-                });
-        });
 }
 
 /// Nothing picked: Objectives, then Standing.
@@ -880,9 +835,6 @@ fn spawn_overview(
                         let (word, tone) = stance_tag(row.table);
                         line.spawn(tag(word, tone));
                     });
-                for detail in &row.details {
-                    block.spawn(dim_line(detail));
-                }
             }
         });
 }

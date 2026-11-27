@@ -11,7 +11,7 @@
 //! ([`record_provocation`], on [`ShipProvoked`]). A step an offence makes
 //! reaches the civilization's living neighbours once, by the seeded edge
 //! ([`CivilizationField::edge`]): an Ally follows one step down, an Enemy
-//! warms one step up, and nothing reaches further. A merit, a settlement
+//! warms one step up, and nothing reaches further. A merit, a ceasefire
 //! or the decay moves the one civilization alone. A scenario writes a
 //! stance outright ([`apply_stance_request`], on [`SetStanceRequest`]): the
 //! one civilization moves to the stance asked for and nothing propagates.
@@ -39,10 +39,10 @@
 //! a thaw and a Load restore it with no saved field. An authored station has
 //! no civilization and is never lawful.
 //!
-//! The fine a station of a neighbour takes to settle an Enemy
-//! ([`fine_cr`]) is flat by that civilization's advancement, between
-//! [`FINE_CR`]'s ends: a backwater forgives for about a start kit's third, a
-//! core world for several.
+//! The price a station of a neighbour takes for a ceasefire with an Enemy
+//! ([`ceasefire_cr`]) is flat by that civilization's advancement, between
+//! [`CEASEFIRE_CR`]'s ends: a backwater forgives for about a start kit's
+//! third, a core world for several.
 
 use std::collections::BTreeMap;
 
@@ -58,10 +58,10 @@ use nova_world::prelude::WorldClock;
 
 use crate::civilizations::CivilizationField;
 
-/// The fine to settle with a civilization, in credits, at advancement 0 and
-/// at advancement 1. Content: a backwater near 0.01 asks about 1,090 cr,
+/// The price of a ceasefire with a civilization, in credits, at advancement
+/// 0 and at advancement 1. Content: a backwater near 0.01 asks about 1,090 cr,
 /// below a 3,000 cr start kit; a core world near 1 asks 10,000 cr.
-pub const FINE_CR: (f32, f32) = (1_000.0, 10_000.0);
+pub const CEASEFIRE_CR: (f32, f32) = (1_000.0, 10_000.0);
 
 /// The stance the seed drew for `civilization` toward the player.
 pub fn seeded_stance(civilization: &CivilizationId) -> StanceType {
@@ -96,13 +96,13 @@ pub fn civilization_hostility(civilization: CivilizationId) -> CivilizationHosti
     }
 }
 
-/// The fine a station takes to settle the player with `civilization`:
-/// [`FINE_CR`] read at its advancement.
-pub fn fine_cr(civilization: &CivilizationId) -> u64 {
+/// The price a station takes for the player's ceasefire with
+/// `civilization`: [`CEASEFIRE_CR`] read at its advancement.
+pub fn ceasefire_cr(civilization: &CivilizationId) -> u64 {
     let advancement = CivilizationField::new(civilization.world_seed)
         .civilization(civilization.node)
         .advancement;
-    let (low, high) = FINE_CR;
+    let (low, high) = CEASEFIRE_CR;
     (low + (high - low) * advancement).round() as u64
 }
 
@@ -142,18 +142,18 @@ pub fn record_merit(
     stances.merit(civilization, seeded_stance(&civilization), now)
 }
 
-/// Settle the player with `civilization` at `now`: the fine is paid. The
-/// step it made, or `None` when it was not Enemy.
-pub fn settle(
+/// The player's ceasefire with `civilization` at `now`: its price is paid.
+/// The step it made, or `None` when it was not Enemy.
+pub fn ceasefire(
     stances: &mut CivilizationStances,
     civilization: CivilizationId,
     now: f64,
 ) -> Option<StanceStep> {
-    stances.settle(civilization, seeded_stance(&civilization), now)
+    stances.ceasefire(civilization, seeded_stance(&civilization), now)
 }
 
 /// Where one civilization stands with the player at a play time, and what
-/// moves it next, as the Map's stance block shows it.
+/// moves it next, as the Factions pane shows it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StanceStanding {
     /// The table stance: the seed's, moved by the player's events.
@@ -168,7 +168,7 @@ pub struct StanceStanding {
     pub provoked_left: Option<f64>,
     /// Play seconds with no new offence until an Enemy by events returns to
     /// Neutral. `None` while not Enemy, and for an Enemy by the seed alone,
-    /// which time never clears: only the fine does.
+    /// which time never clears: only a ceasefire does.
     pub decay_left: Option<f64>,
 }
 
@@ -204,10 +204,11 @@ pub fn standing(
 }
 
 /// The living neighbours of `civilization` whose table stance is Enemy,
-/// each with its fine ([`fine_cr`]) in the balance's unit: the fines a
-/// station of `civilization` takes. The table stance, not the effective
-/// one: a provocation reads Enemy for its window but [`settle`] steps only a
-/// true Enemy, and a fine must never move without a step.
+/// each with its ceasefire price ([`ceasefire_cr`]) in the balance's unit:
+/// the ceasefires a station of `civilization` sells. The table stance, not
+/// the effective one: a provocation reads Enemy for its window but
+/// [`ceasefire`] steps only a true Enemy, and a price must never move without
+/// a step.
 pub fn enemy_neighbours(
     civilization: CivilizationId,
     stances: &CivilizationStances,
@@ -217,8 +218,9 @@ pub fn enemy_neighbours(
         .into_iter()
         .filter(|neighbour| stances.stance(&neighbour.id, neighbour.stance) == StanceType::Enemy)
         .map(|neighbour| {
-            let fine = u32::try_from(fine_cr(&neighbour.id)).expect("FINE_CR's ends fit a balance");
-            (neighbour.id, fine)
+            let price = u32::try_from(ceasefire_cr(&neighbour.id))
+                .expect("CEASEFIRE_CR's ends fit a balance");
+            (neighbour.id, price)
         })
         .collect()
 }
@@ -725,7 +727,7 @@ mod tests {
 
     /// A civilization the player's offences made Enemy reads the time left
     /// on its decay, counted from the last offence; one the seed drew Enemy
-    /// reads none, since only the fine clears it.
+    /// reads none, since only a ceasefire clears it.
     #[test]
     fn an_enemy_by_events_reads_time_left_and_a_seeded_enemy_reads_none() {
         let living = |wanted: StanceType| {
@@ -964,33 +966,33 @@ mod tests {
         assert!(app.world().resource::<CivilizationStances>().is_empty());
     }
 
-    /// The fine reads the low end at advancement 0 and the high end at 1,
-    /// and a backwater's fine stays under a start kit.
+    /// The ceasefire price reads the low end at advancement 0 and the high
+    /// end at 1, and a backwater's price stays under a start kit.
     #[test]
-    fn the_fine_runs_between_its_ends_by_advancement() {
-        let mut fines: Vec<(f32, u64)> = SWEEP_SEEDS
+    fn the_ceasefire_price_runs_between_its_ends_by_advancement() {
+        let mut prices: Vec<(f32, u64)> = SWEEP_SEEDS
             .iter()
             .flat_map(|&seed| {
                 let field = CivilizationField::new(seed);
                 sweep_nodes().map(move |node| {
                     let civilization = field.civilization(node);
-                    (civilization.advancement, fine_cr(&civilization.id))
+                    (civilization.advancement, ceasefire_cr(&civilization.id))
                 })
             })
             .collect();
-        fines.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for pair in fines.windows(2) {
+        prices.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for pair in prices.windows(2) {
             assert!(
                 pair[0].1 <= pair[1].1,
-                "the fine rises with advancement: {pair:?}"
+                "the price rises with advancement: {pair:?}"
             );
         }
-        for (advancement, fine) in &fines {
-            assert!((1_000..=10_000).contains(fine), "{advancement}: {fine}");
+        for (advancement, price) in &prices {
+            assert!((1_000..=10_000).contains(price), "{advancement}: {price}");
             if *advancement < 0.05 {
                 assert!(
-                    *fine < 3_000,
-                    "a backwater's fine stays under the start kit: {fine}"
+                    *price < 3_000,
+                    "a backwater's price stays under the start kit: {price}"
                 );
             }
         }

@@ -1061,8 +1061,8 @@ gameplay events, so it fires none of these.
 `OnStanceChanged` crosses the same way. Every site that steps a civilization's
 table stance raises the gameplay event `StanceChanged(StanceStep)` once per
 step: `record_offence` and `expire_stances` (`nova_world_base/src/stance.rs`),
-the hand-in's merit (`nova_interface/src/jobs.rs`) and the paid fine
-(`nova_interface/src/station/settle.rs`). `loader/bridges.rs` observes it and
+the hand-in's merit (`nova_interface/src/jobs.rs`) and the bought Ceasefire
+(`nova_interface/src/factions/ceasefire.rs`). `loader/bridges.rs` observes it and
 fires `OnStanceChanged` with the civilization's id text and both stance names.
 A provocation moves no table stance and a Load restores the table in place, so
 neither raises it.

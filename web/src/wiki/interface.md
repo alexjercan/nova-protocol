@@ -1,6 +1,6 @@
 # Interface
 
-Every ship carries a second seat of control: the **interface**. Press <kbd>Tab</kbd> in flight and a full-screen panel opens over the frozen world with seven panes: **Map**, **Ship**, **Inventory**, **Jobs**, **Ships**, **Stations** and **Production**. Ships lists and orders every ship you own or hire and, docked at a living station, its ships for sale and for hire. Stations runs the stations you own from anywhere and, docked, sells the station itself. Production runs every production slot of the stations you own. Flight resumes the moment you close it.
+Every ship carries a second seat of control: the **interface**. Press <kbd>Tab</kbd> in flight and a full-screen panel opens over the frozen world with eight panes: **Map**, **Ship**, **Inventory**, **Jobs**, **Ships**, **Stations**, **Production** and **Factions**. Ships lists and orders every ship you own or hire and, docked at a living station, its ships for sale and for hire. Stations runs the stations you own from anywhere and, docked, sells the station itself. Production runs every production slot of the stations you own. Factions lists every civilization you have met and sells a Ceasefire with an Enemy. Flight resumes the moment you close it.
 
 <figure class="figure">
     <!-- Capture: assets/wiki-interface-map.png -->
@@ -35,8 +35,8 @@ Every ship carries a second seat of control: the **interface**. Press <kbd>Tab</
 | <kbd>Tab</kbd> (or click the right stick) | The interface opens on the Map pane, or on the pane you last used. It needs a live ship, and it does not open over the pause menu. |
 | <kbd>Tab</kbd> again, or click **Close** in the card's head | Close it and return to flight. The **Close** button and the **Next** hint beside it show the keys or pad buttons you would press now. Under 1120 px wide the **Next** hint hides, so the tabs and the docked station's name keep their room. |
 | <kbd>Esc</kbd> or gamepad Start | Back out one level: put away a held part, leave the Ship pane's Catalogue view for Sections, close the hull **Info**, cancel a Jobs confirm, leave the Inventory pane's Craft view for Items or cancel an armed station buy. With none of those open, close the interface. In a text field, <kbd>Esc</kbd> only leaves the field. |
-| <kbd>M</kbd> (or gamepad <kbd>Y</kbd>) | Step to the next pane: Map, Ship, Inventory, Jobs, Ships, Stations, Production, then Map again. While a text field has the caret, such as the Inventory quantity, <kbd>M</kbd> types instead. |
-| Click **Map**, **Ship**, **Inventory**, **Jobs**, **Ships**, **Stations** or **Production** | Switch to that pane. Every tab shows, docked or not. The lit tab names the open pane. |
+| <kbd>M</kbd> (or gamepad <kbd>Y</kbd>) | Step to the next pane: Map, Ship, Inventory, Jobs, Ships, Stations, Production, Factions, then Map again. While a text field has the caret, such as the Inventory quantity, <kbd>M</kbd> types instead. |
+| Click **Map**, **Ship**, **Inventory**, **Jobs**, **Ships**, **Stations**, **Production** or **Factions** | Switch to that pane. Every tab shows, docked or not. The lit tab names the open pane. |
 | <kbd>;</kbd> | Open the [command shell](../commands/) over the pane. Close it and you are back on the same pane, with its camera and selection as you left them. |
 
 <details class="explain">
@@ -67,7 +67,7 @@ The interface and the command shell share one freeze. Opening `;` over a pane, a
      tag: scene.rs `project_map_route`. Key hints: crates/nova_interface/src/pane.rs
      (`spawn_map_hints`, `refresh_pane_input_hints`). Icons:
      crates/nova_interface/src/icons.rs. Keys: crates/nova_interface/src/bindings.rs.
-     Sectors view: crates/nova_interface/src/map/chart.rs; Standing and fines:
+     Sectors view: crates/nova_interface/src/map/chart.rs; Standing:
      map/stance.rs; what feeds the chart: crates/nova_world_base/src/chart.rs
      (`Chart` in nova_gameplay). -->
 
@@ -95,9 +95,9 @@ The Map pane is a schematic 3D chart of local space: distance rings, a hub, and 
 
 In a generated world, the Sectors view draws your chart at sector scale: a grid of sectors on the focused Y layer, in the same 3D view and orbit camera as Local. <kbd>Z</kbd> / <kbd>X</kbd>, or **-** / **+** beside `Layer 6`, step down or up one layer and clear a selection; the grid and unvisited outlines follow the focus. Clicking a find focuses its layer. **Reframe** returns to your ship's layer. A sector you entered is a flat fill in one tone for its cluster type (asteroids, rocks, a planet, derelicts) or a faint outline when it is empty; a sector you never entered is a dim outline. Crossing into a sector posts its coordinate on the [HUD notice](../hud/#flight-readouts), with `- FIRST VISIT` while it is still an outline. The stations and wrecks your sensors found stand in their sectors. A mark's label shows a code: `STN-1` for a station, `WRK-1` for a wreck, numbered in the order you found them. A dead station fades, a station that refuses you docking because it is Enemy or hostile to you wears a red frame whatever its ports hold, and a station with open jobs adds their count to its code, as `STN-1 (3)`; a station with none stays `STN-1`. Every job you hold is marked `JOB-1`, `JOB-2` and so on, in accept order, in the sector of the body it sends you to (the wreck, the hauler, the caller or the hull), or of the posting station for a procurement; the mark stays there once the job is done, and a handed-in job has no mark. Click a sector or any mark to select it; the view centres on its sector, keeping your zoom and angle, the selected sector gets an accent outline and the selected label is lit. Click the selected label again to clear the selection and keep the view, or press **Reframe** to clear it and frame the whole grid. The legend names the cluster tones, `Visited` and `Not visited`, the station, your station, wreck and job marks, and you. A scene with no generated world has no Sectors view: the switch is hidden and <kbd>C</kbd> plays the deny buzz.
 
-The detail panel is short, in both views. A pick reads a head (its code, its name, a kind tag such as `Station`, `Owned` for a station you bought, and a `Living` or `Dead` chip), a few key values (**Sector**, **Distance**, **Route** in sectors from your cell, **Standing** for a living station a civilization keeps, **Found** or **Visited**, a job's **Reward**, or a contact's **Bearing**), then **Open in**: rows that jump to the page that owns the thing with it already picked. **Station** opens the [Stations](#stations) page on it, only for the station you are docked at or one you own. **Jobs here** opens the Jobs page on the jobs it posts or you hold for it, and **Your ships here** the Ships page on the ships you keep there. A row with nothing in it is muted. A sector you never entered reads `Not visited`. A living station a civilization keeps also lists **Fines**: each Enemy neighbour of it as a row with its name, its fine and **Pay fine**. The button shows only while you are docked at that station. While your balance is short of the fine, the button is disabled and the fine reads red. Paying moves the fine to that station and returns the civilization to Neutral. Each result plays one sound: the interface click for a result, the deny buzz for a refusal.
+The detail panel is short, in both views. A pick reads a head (its code, its name, a kind tag such as `Station`, `Owned` for a station you bought, and a `Living` or `Dead` chip), a few key values (**Sector**, **Distance**, **Route** in sectors from your cell, **Standing** for a living station a civilization keeps, **Found** or **Visited**, a job's **Reward**, or a contact's **Bearing**), then **Open in**: rows that jump to the page that owns the thing with it already picked. **Station** opens the [Stations](#stations) page on it, only for the station you are docked at or one you own. **Jobs here** opens the Jobs page on the jobs it posts or you hold for it, and **Your ships here** the Ships page on the ships you keep there, and **Faction** the [Factions](#factions) page on the civilization that keeps it. A row with nothing in it is muted. A sector you never entered reads `Not visited`.
 
-With nothing picked, the panel reads **Objectives** and **Standing**. Objectives lists each job you hold as a row with its `JOB-1` code, title and `have / need` (or a `Done` chip), then your start role's goal title over its current step. A paid step leaves the list. Once you hand in the last one, the section shows the play time it happened, which the save keeps. Meeting it ends nothing: the world plays on. The [Jobs](#jobs) pane lists every step. Click a job's row to select its `JOB` mark in the Sectors view. Standing lists each civilization you have moved or whose station you charted: its name, its seeded advancement as `15 % adv` and its stance tag, then a line each for `Hostile 0:12:40` while provoked, `Clears 1:42:10` for an Enemy due to thaw, `Seeded` for an Enemy from the start, `Fine 1,090 cr at STN-1` for the fine and a charted station that takes it, and `Offences 2/3` and `Merits 1/3` for the next stance step.
+With nothing picked, the panel reads **Objectives** and **Standing**. Objectives lists each job you hold as a row with its `JOB-1` code, title and `have / need` (or a `Done` chip), then your start role's goal title over its current step. A paid step leaves the list. Once you hand in the last one, the section shows the play time it happened, which the save keeps. Meeting it ends nothing: the world plays on. The [Jobs](#jobs) pane lists every step. Click a job's row to select its `JOB` mark in the Sectors view. Standing lists each civilization you have met: its name, its seeded advancement as `15 % adv` and its stance tag. What moves a stance, and the Ceasefire that ends a war, are on the [Factions](#factions) pane.
 
 <details class="explain">
 <summary>Show explanation</summary>
@@ -339,6 +339,28 @@ The **Production** pane lists every production slot of every station you own, fr
 The head's **Station** select and **State** filter narrow the rows; the columns stay. Click a row to pick it. Its detail shows the station and its range, the slot number of how many the station may run, then **Recipe**: a select of every station recipe the station can run, with **Stop** beside it, over the recipe card. The card counts what the station holds against what one batch needs, red where it is short, and what the batch makes. **Stop** empties the slot; it is disabled on an empty slot. **Open in** opens the station on the Stations pane, or its stock as a source of the Inventory pane; away from it, that stock reads only.
 
 All slots of a station take from its one hold, the first slot first. A new recipe starts its batch from zero. A slot runs for free at its station, apart from your ship's own [Craft](#crafting) queue. The pane holds the clock, so the bars stand still while it is open. In a saved Open World the slots and their recipes stay across a Load.
+
+## Factions
+
+<!-- Pane: crates/nova_interface/src/factions/mod.rs; rows and the
+     Ceasefire's takers: factions/view.rs; detail: factions/detail.rs; the
+     Ceasefire command: factions/ceasefire.rs. Stance table, price and
+     takers: crates/nova_world_base/src/stance.rs (`standing`,
+     `enemy_neighbours`, `CEASEFIRE_CR`). -->
+
+The **Factions** pane lists every civilization you have met: each one with a stance record, and the keeper of each living station you charted. A neighbour you never met is not listed. Each row is one civilization: its **Name**, its **Standing** tag, **Clears**, **Offences** and **Merits** toward the next step, its charted **Stations**, its seeded **Adv** and, for an Enemy, the **Ceasefire** price. The head's **Standing** filter (All, Ally, Neutral, Enemy) narrows the rows; the columns stay.
+
+| Standing | Clears |
+| --- | --- |
+| `Ally`, `Neutral` | `-`. |
+| `Neutral` `Hostile` | The time left of a provocation. Its ships and stations act Enemy until then. It has no Ceasefire: it clears on its own. |
+| `Enemy` | The time left until a war you made returns to Neutral with no new offence. `Never` for an Enemy from the start. |
+
+Click a row to pick it. Its detail shows the name, the standing tags and its advancement, then **Clears**, **Offences** as `1 / 3`, **Merits** as `0 / 3`, **Stations**, and **Contraband** `Refused` for a lawful civilization. **Neighbours** lists each living neighbour with the seeded **Edge** between them and, once you have met it, its **Standing**; one you never met is muted and reads `-`.
+
+An Enemy also shows **Ceasefire**: the **Price**, red while your balance is short of it; **At**, the codes of the charted stations that take it, with a dim `here` while you are docked at one, or `-` when none does; and **You have**, your balance. A station takes it when its civilization neighbours the Enemy and does not stand Enemy to you. The **Ceasefire** button is live only docked at such a station with the price in hand; otherwise it is disabled. It moves the price to that station and returns the civilization to Neutral, and every offence and provocation of it clears. Each result plays one sound: the interface click, or the deny buzz for a refusal. **Open in** **Ceasefire at** names the nearest station that takes it, and **Map** opens the Map's Sectors view with it picked.
+
+The Map's [station pick](#the-map) opens this pane on the station's civilization. In a saved Open World every stance, offence, provocation and the time left of each come back on a Load and keep running from the saved clock.
 
 ## Jobs
 
