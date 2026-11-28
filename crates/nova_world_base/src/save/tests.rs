@@ -6089,9 +6089,9 @@ fn a_save_over_a_physics_transient_with_no_record_fails_and_keeps_the_last_save(
     assert_eq!(std::fs::read(folder.join("state.1.ron")).unwrap(), saved);
 }
 
-/// A saved world whose player hold weighs more than its capacity, or whose
-/// ledger holds a canister over the canister cap, is refused on open with
-/// the holder and both masses; the same holds within their caps open.
+/// A saved world whose player hold or station storage weighs more than its
+/// capacity is refused on open with the holder and both masses; the same
+/// holds within their caps open, and so does a wreck canister of 4000 kg.
 /// The books of a station the player owns are written with the world and
 /// come back on a Load. A ledger whose station the save lacks, an owned
 /// station without a ledger, a ledger that keeps an item the catalog lacks
@@ -6230,7 +6230,7 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
 }
 
 #[test]
-fn a_world_whose_saved_stock_is_over_its_hold_canister_or_storage_cap_is_refused_on_open() {
+fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open() {
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Stock").unwrap();
     drop(lock);
@@ -6311,11 +6311,6 @@ fn a_world_whose_saved_stock_is_over_its_hold_canister_or_storage_cap_is_refused
         ),
         (
             player_with_hold(10_000),
-            canister_holding(110),
-            "the canister 5 holds 1100 kg over the canister cap of 1000 kg",
-        ),
-        (
-            player_with_hold(10_000),
             station_storing(2, 15_000),
             "'post' stores 20 kg in a storage of 15 kg",
         ),
@@ -6349,7 +6344,8 @@ fn a_world_whose_saved_stock_is_over_its_hold_canister_or_storage_cap_is_refused
         );
     }
 
-    for (generation, sectors) in [(4, canister_holding(100)), (5, station_storing(1, 10_000))] {
+    // A wreck drop's canister may weigh more than the 1000 kg jettison cap.
+    for (generation, sectors) in [(4, canister_holding(400)), (5, station_storing(1, 10_000))] {
         let within = WorldSaveState {
             player: player_with_hold(10_000),
             sectors,

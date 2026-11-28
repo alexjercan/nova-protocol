@@ -101,8 +101,9 @@ Every collider size, radius, length and height must be positive and finite.
 
 Every section carries a `build` recipe: the credits and `Parts` items a
 docked station takes to rebuild it after the ship lost it. A section without
-one fails to load. A destroyed section drops its `strip_yield` share of the
-parts as cargo canisters.
+one fails to load. A destroyed section drops no canister: its `strip_yield`
+share of the parts waits on its hull and leaves with the hull's next payout,
+when the ship is neutralized, destroyed or stripped.
 
 ```ron
 build: (
@@ -1282,7 +1283,10 @@ triggers goes to the first intake, and the next sees only what is left. A
 canister can hold several item types up to 1,000 kg total; hull plates weigh
 10 kg each, and lint refuses an item heavier than one canister. A canister has 20 HP;
 at zero it and its contents are lost. A wreck drop packs its stacks together
-into mixed canisters, filled in item id order up to 1,000 kg. A jettison fills
+into mixed canisters, filled in item id order up to 1,000 kg while that fits
+the ship's budget: three canisters over its life for its neutralize and
+destruction drops together, at least one a drop. A heavier drop makes exactly
+the budget's count, sharing its mass, each over 1,000 kg. A jettison fills
 canisters with whole items, topping up the last waiting one first, and queues
 them on the intake; the intake drops the front one once the door is fully open
 and no canister centre is within 12.5 m of the birth point. Waiting canisters

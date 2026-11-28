@@ -584,8 +584,9 @@ pub fn spaceship_scenario_object(config: SpaceshipConfig) -> impl Bundle {
 /// design derives - colliders, link points, the integrity graph, render
 /// dressing - is built the way the first spawn built it. The record carries
 /// only what the fight and the trade changed: which sections survive and
-/// their state, the plates still bolted on, the hold, the balance, the pinned
-/// health, the dents, the outcome markers and the AI's progress.
+/// their state, the plates still bolted on, the hold, the salvage pool, the
+/// balance, the pinned health, the dents, the outcome markers and the AI's
+/// progress.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -733,6 +734,10 @@ struct FrozenShipState {
     /// destroyed and is not spawned again.
     sections: BTreeMap<String, FrozenSection>,
     inventory: ShipInventory,
+    /// The parts its lost sections left, waiting for the hull's payout.
+    salvage: ShipSalvage,
+    /// Whether its neutralize payout already ran ([`SalvageReleasedMarker`]).
+    salvage_released: bool,
     /// The root's pinned pool. Absent when the ship froze before its first
     /// aggregation, which then pins it from the sections as it would have.
     health: Option<Health>,
@@ -783,13 +788,14 @@ struct FrozenRcs {
 }
 
 impl FrozenShip {
-    /// Every item id the ship holds: its hold's stacks, what each surviving
-    /// section holds, see [`FrozenSection::item_ids`], and the parts its
-    /// field rebuilds hold back.
+    /// Every item id the ship holds: its hold's stacks, its salvage pool,
+    /// what each surviving section holds, see [`FrozenSection::item_ids`],
+    /// and the parts its field rebuilds hold back.
     pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
         self.state
             .inventory
             .stacks()
+            .chain(self.state.salvage.stacks())
             .map(|(item, _)| item)
             .chain(
                 self.state
@@ -1044,12 +1050,14 @@ pub(crate) fn rehull_ship(
         ShipRepairJobs,
         ShipRescueCall,
         ShipConsumableEffect,
+        SalvageReleasedMarker,
     )>();
     root.insert((
         SpaceshipDesign(design),
         controller.clone(),
         hull_components(&resolved),
         std::mem::take(&mut state.inventory),
+        std::mem::take(&mut state.salvage),
         std::mem::take(&mut state.marks),
         ShipSkinRestored,
         ShipDesignSections(sections.clone()),
@@ -1060,6 +1068,9 @@ pub(crate) fn rehull_ship(
     ));
     if let Some(health) = state.health.take() {
         root.insert(health);
+    }
+    if state.salvage_released {
+        root.insert(SalvageReleasedMarker);
     }
     if state.neutralized {
         root.insert(NeutralizedMarker);
@@ -1213,6 +1224,11 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
                 .get::<ShipInventory>()
                 .cloned()
                 .unwrap_or_else(|| required("ShipInventory")),
+            salvage: root
+                .get::<ShipSalvage>()
+                .cloned()
+                .unwrap_or_else(|| required("ShipSalvage")),
+            salvage_released: root.contains::<SalvageReleasedMarker>(),
             health: root.get::<Health>().cloned(),
             marks: root
                 .get::<DamageMarks>()
@@ -2347,9 +2363,13 @@ fn insert_spaceship_sections(
         let mut root = commands.entity(entity);
         root.insert((
             std::mem::take(&mut state.inventory),
+            std::mem::take(&mut state.salvage),
             std::mem::take(&mut state.marks),
             ShipSkinRestored,
         ));
+        if state.salvage_released {
+            root.insert(SalvageReleasedMarker);
+        }
         if let Some(health) = state.health.take() {
             root.insert(health);
         }
@@ -2881,6 +2901,87 @@ mod tests {
             world.entity(thawed).contains::<AINonCombatant>(),
             "a thawed neutralized AI ship must stand down again"
         );
+    }
+
+    /// A ship's salvage pool and its neutralize latch are game state: after a
+    /// freeze, a RON round trip and a thaw the pool holds the same stacks and
+    /// the same count of canisters already dropped, and the latch is still
+    /// set, so a Load neither loses the parts its lost sections left, nor
+    /// drops them a second time, nor resets the ship's canister budget. A
+    /// fresh hull thaws with an empty pool, no count and no latch.
+    #[test]
+    fn a_ships_salvage_pool_and_its_release_latch_survive_a_save_and_load() {
+        let mut world = World::new();
+        world.init_resource::<GameSections>();
+        world.init_resource::<GameShipDesigns>();
+        world.insert_resource(test_items());
+        world.add_observer(insert_spaceship_sections);
+        let spawn = |world: &mut World| {
+            let ship = world
+                .spawn((
+                    Transform::default(),
+                    spaceship_scenario_object(SpaceshipConfig {
+                        design: ShipDesignSource::Inline(ShipDesign {
+                            sections: vec![SpaceshipSectionConfig {
+                                id: "hull".to_string(),
+                                position: Vec3::ZERO,
+                                rotation: Quat::IDENTITY,
+                                source: SectionSource::Inline(SectionConfig {
+                                    base: BaseSectionConfig {
+                                        id: "hull".to_string(),
+                                        ..default()
+                                    },
+                                    kind: SectionKind::Hull(HullSectionConfig::default()),
+                                }),
+                            }],
+                            ..default()
+                        }),
+                        ..default()
+                    }),
+                ))
+                .id();
+            world.flush();
+            ship
+        };
+        let round_trip = |world: &mut World, ship: Entity| {
+            let frozen = freeze_ship(world, ship).expect("a settled ship freezes");
+            let frozen: FrozenShip =
+                ron::from_str(&ron::to_string(&frozen).expect("a frozen ship writes"))
+                    .expect("a frozen ship reads back");
+            world.entity_mut(ship).despawn();
+            let mut commands = world.commands();
+            let mut thawed = commands.spawn(Transform::default());
+            thaw_ship(&mut thawed, frozen);
+            let thawed = thawed.id();
+            world.flush();
+            thawed
+        };
+
+        let ship = spawn(&mut world);
+        let mut pool = ShipSalvage::default();
+        pool.add(&ItemDesignId::from("FrameSpar"), 3);
+        pool.add(&ItemDesignId::from("DriveBell"), 1);
+        pool.record_drop(2);
+        world
+            .entity_mut(ship)
+            .insert((pool.clone(), SalvageReleasedMarker));
+        let thawed = round_trip(&mut world, ship);
+        assert_eq!(world.get::<ShipSalvage>(thawed), Some(&pool));
+        let back = world.get::<ShipSalvage>(thawed).expect("a pool");
+        assert_eq!(
+            (back.dropped_canisters(), back.canister_budget()),
+            (2, 1),
+            "the count came back with it"
+        );
+        assert!(world.entity(thawed).contains::<SalvageReleasedMarker>());
+
+        let fresh = spawn(&mut world);
+        let thawed = round_trip(&mut world, fresh);
+        assert_eq!(
+            world.get::<ShipSalvage>(thawed),
+            Some(&ShipSalvage::default())
+        );
+        assert!(!world.entity(thawed).contains::<SalvageReleasedMarker>());
     }
 
     /// A save keeps a running plate job by its section's design id, a

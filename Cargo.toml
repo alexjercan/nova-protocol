@@ -513,6 +513,13 @@ name = "surrender_sandbox"
 path = "examples/playable/surrender_sandbox.rs"
 required-features = ["debug"]
 
+# A section shot off a raider drops nothing; the destroyed raider drops its
+# hold and every section's parts in at most three canisters.
+[[example]]
+name = "loot_kill_sandbox"
+path = "examples/playable/loot_kill_sandbox.rs"
+required-features = ["debug"]
+
 # The ore loop in one session: the line warship's beam mines a rock, its
 # intake takes one canister, and that ore is sold to a docked demo trader
 # through the Inventory pane. The walk checks the ore and credit ledger at

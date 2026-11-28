@@ -910,6 +910,10 @@ mod walk {
             .expect("station strip: a generated wreck keeps its design")
             .clone();
         let live = live_sections(world, wreck);
+        let salvage = world
+            .get::<ShipSalvage>(wreck)
+            .expect("station strip: a ship root carries its salvage pool")
+            .clone();
         let sections = live
             .iter()
             .map(|(_, id, share, _)| StripTarget {
@@ -929,6 +933,7 @@ mod walk {
             owned_hulls: 0,
             sections,
             loot: LootTake::default(),
+            salvage: &salvage,
         }
         .plan();
         let mass_g: u64 = strip

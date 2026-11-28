@@ -32,8 +32,10 @@
 //! holds the job at that section until there is room. Before the berth's
 //! parts, the job takes what fits of anything put into the wreck's hold or
 //! balance during the strip, and holds there until the rest fits, so the
-//! wreck never despawns with loot in it. The berth's parts end the strip:
-//! the player lets go of the dock and the wreck despawns. The job
+//! wreck never despawns with loot in it. The berth brings the parts of
+//! every section the wreck lost before, its [`ShipSalvage`] pool, and holds
+//! the same way until they fit with its own. The berth's parts end the
+//! strip: the player lets go of the dock and the wreck despawns. The job
 //! stops when the player undocks or docks with another hull; every section
 //! already taken stays taken.
 //!
@@ -158,6 +160,8 @@ pub(crate) struct StripPartner<'a> {
     owned_hulls: u32,
     design: Option<&'a ShipDesignSections>,
     live: Vec<LiveSection<'a>>,
+    /// The parts the partner's lost sections left, which the berth brings.
+    salvage: &'a ShipSalvage,
 }
 
 impl StripPartner<'_> {
@@ -200,6 +204,7 @@ impl StripPartner<'_> {
                 .map(|section| self.target(section))
                 .collect(),
             loot,
+            salvage: self.salvage,
         }
     }
 
@@ -251,6 +256,7 @@ pub(crate) struct StripSite<'w, 's> {
             Has<DerelictShipMarker>,
             Has<OwnedStationMarker>,
             Option<&'static ParkedHulls>,
+            &'static ShipSalvage,
         ),
         With<SpaceshipRootMarker>,
     >,
@@ -293,8 +299,17 @@ impl StripSite<'_, '_> {
         } else {
             (connection.first_ship, connection.first_section)
         };
-        let (design, children, lootable, neutralized, station, derelict, owned_station, parked) =
-            self.partners.get(entity).ok()?;
+        let (
+            design,
+            children,
+            lootable,
+            neutralized,
+            station,
+            derelict,
+            owned_station,
+            parked,
+            salvage,
+        ) = self.partners.get(entity).ok()?;
         let owned_hulls = parked.map_or(0, |parked| parked.iter().count());
         let live = children
             .into_iter()
@@ -323,6 +338,7 @@ impl StripSite<'_, '_> {
             owned_hulls: u32::try_from(owned_hulls).expect("parked hulls fit in u32"),
             design,
             live,
+            salvage,
         })
     }
 }
@@ -964,7 +980,14 @@ pub(crate) fn advance_hull_strip(
         }
     }
     let (mut own, mut reports) = ships.hold_mut(player);
-    let parts = match plan_section_yield(&items, partner.target(section), &own) {
+    // The berth brings the hull's salvage pool, the parts of the sections it
+    // lost before: the hull leaves the world with the berth.
+    let planned = if step.section == partner.berth {
+        plan_berth_yield(&items, partner.target(section), partner.salvage, &own)
+    } else {
+        plan_section_yield(&items, partner.target(section), &own)
+    };
+    let parts = match planned {
         Ok(parts) => parts,
         Err(pause) => {
             if job.paused != Some(pause) {

@@ -19,7 +19,7 @@ use bevy::prelude::*;
 
 use crate::{
     integrity::prelude::{DamageMarks, IntegrityRoot},
-    inventory::prelude::{ShipCredits, ShipInventory, ShipInventoryReports},
+    inventory::prelude::{ShipCredits, ShipInventory, ShipInventoryReports, ShipSalvage},
     relations::prelude::Allegiance,
 };
 
@@ -49,13 +49,15 @@ pub mod prelude {
 /// Every ship carries a [`ShipInventory`], empty until something fills it,
 /// and [`ShipCredits`], zero until something pays it, and the
 /// [`ShipInventoryReports`] queue those two report their changes through.
+/// Its [`ShipSalvage`] pool holds the parts its lost sections leave.
 #[derive(Component, Clone, Debug, Default, Reflect)]
 #[require(
     IntegrityRoot,
     DamageMarks,
     ShipInventory,
     ShipCredits,
-    ShipInventoryReports
+    ShipInventoryReports,
+    ShipSalvage
 )]
 pub struct SpaceshipRootMarker;
 

@@ -72,8 +72,8 @@ use nova_gameplay::prelude::{
     kg_text, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType, Encounters,
     GameConsumables, GameEncounters, GameItems, GameRecipes, GameTradeProfiles, GoalRecord,
     ItemDesignId, JobPostings, JobSourceType, Jobs, RunCheats, SavedBodyRef, SavedOwner,
-    SavedSectionRef, SavedTargetRef, StationServiceType, StationVisits, CARGO_CANISTER_MAX_MASS_G,
-    PLATE_REPAIR_SECS, RESCUE_SECS,
+    SavedSectionRef, SavedTargetRef, StationServiceType, StationVisits, PLATE_REPAIR_SECS,
+    RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     FleetEscort, FrozenParkedBerthType, FrozenShip, GameScenarios, GameShipDesigns, GameStartRoles,
@@ -1443,9 +1443,8 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), St
 }
 
 /// Every saved hold is within its cap: the player's and every ledger ship's
-/// stock weighs at most its hull capacity, a ledger station's hull the same
-/// and its storage at most its own cap, and every ledger canister weighs
-/// at most [`CARGO_CANISTER_MAX_MASS_G`]. Runs after [`check_saved_items`],
+/// stock weighs at most its hull capacity, and a ledger station's hull the
+/// same and its storage at most its own cap. Runs after [`check_saved_items`],
 /// so every stacked id has a mass. A save checks before it writes; Load
 /// checks on open, as a thaw would otherwise spawn a hold the game never
 /// lets a ship take.
@@ -1506,19 +1505,11 @@ fn check_saved_stock(state: &WorldSaveState, items: &GameItems) -> Result<(), St
                         ));
                     }
                 }
-                FrozenBodyType::Canister(canister) => {
-                    let held = mass_g(&mut canister.contents().stacks());
-                    let cap = u64::from(CARGO_CANISTER_MAX_MASS_G);
-                    if held > cap {
-                        return Err(format!(
-                            "the canister {} holds {} over the canister cap of {}",
-                            canister.id().0,
-                            kg_text(held),
-                            kg_text(cap)
-                        ));
-                    }
-                }
-                FrozenBodyType::Asteroid(_)
+                // A wreck drop's canister may weigh more than the jettison
+                // cap (`CargoCanister::pack_wreck`), so no canister mass is
+                // a broken save.
+                FrozenBodyType::Canister(_)
+                | FrozenBodyType::Asteroid(_)
                 | FrozenBodyType::PendingShip { .. }
                 | FrozenBodyType::PendingStation { .. }
                 | FrozenBodyType::WreckFragment(_)

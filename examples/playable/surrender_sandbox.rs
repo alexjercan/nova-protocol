@@ -10,13 +10,14 @@
 //! What to try:
 //!
 //! 1. press `1`: the raider loses its flight computer and is neutralized;
-//! 2. its hold leaves in a canister off the top of its hull, and the
-//!    computer's parts share drops where the computer died;
-//! 3. the canisters are in the intake's reach, so the intake's beam pulls
-//!    them in. The raider's top faces away from the door, so the hold's
-//!    canister comes in straight through the raider: a pulled canister
-//!    touches no hull, and the raider stays where it is;
-//! 4. the raider keeps every other section: shoot them off for more.
+//! 2. its hold and the computer's parts share leave in one canister off the
+//!    top of its hull;
+//! 3. the canister is in the intake's reach, so the intake's beam pulls it
+//!    in. The raider's top faces away from the door, so the canister comes
+//!    in straight through the raider: a pulled canister touches no hull,
+//!    and the raider stays where it is;
+//! 4. the raider keeps every other section: their parts wait on its hull
+//!    until it is destroyed or stripped.
 //!
 //! ```text
 //! nix develop --command cargo run --example surrender_sandbox --features debug

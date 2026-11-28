@@ -46,8 +46,8 @@ pub mod prelude {
 
     pub use super::{
         cr_digits, cr_text, field_rebuild_duration_secs, kg_text, lot_cr_text, market_deals_in,
-        plan_credit_take, plan_hull_strip, plan_item_jettison, plan_item_storage, plan_item_trade,
-        plan_item_transfer, plan_loot_take, plan_plate_repair, plan_plate_step,
+        plan_berth_yield, plan_credit_take, plan_hull_strip, plan_item_jettison, plan_item_storage,
+        plan_item_trade, plan_item_transfer, plan_loot_take, plan_plate_repair, plan_plate_step,
         plan_recipe_payment, plan_section_rebuild, plan_section_yield, strip_duration_secs,
         trade_price_cr, BuildRecipe, CargoCanister, CargoCanisterIdAllocator,
         CargoCanisterRuntimeId, CreditTakeRefusalType, GameItems, HullStrip, HullStripPartner,
@@ -56,11 +56,11 @@ pub mod prelude {
         ItemStorageType, ItemTrade, ItemTradeRefusalType, ItemTransferRefusalType,
         ItemTransferType, ItemsTransferred, LootTake, LootableShipMarker, PlateRepair,
         PlateRepairRefusalType, RebuildSiteType, RecipePayment, RecipePaymentRefusalType,
-        SectionRebuildRefusalType, ShipCredits, ShipInventory, ShipInventoryReport,
-        ShipInventoryReports, ShipInventoryStock, StationPartner, StationStorage, StripTarget,
-        TradePriceType, CARGO_CANISTER_MAX_MASS_G, FIELD_REBUILD_MIN_SECS,
-        FIELD_REBUILD_SECS_PER_PART, HULL_PLATE_HEALTH, PLATE_REPAIR_SECS, STRIP_MIN_SECS,
-        STRIP_SECS_PER_PART,
+        SalvageReleasedMarker, SectionRebuildRefusalType, ShipCredits, ShipInventory,
+        ShipInventoryReport, ShipInventoryReports, ShipInventoryStock, ShipSalvage, StationPartner,
+        StationStorage, StripTarget, TradePriceType, CARGO_CANISTER_MAX_MASS_G,
+        FIELD_REBUILD_MIN_SECS, FIELD_REBUILD_SECS_PER_PART, HULL_PLATE_HEALTH, PLATE_REPAIR_SECS,
+        SHIP_DROP_MAX_CANISTERS, STRIP_MIN_SECS, STRIP_SECS_PER_PART,
     };
 }
 
@@ -1291,11 +1291,91 @@ pub fn plan_item_storage(
     Ok(quantity)
 }
 
-/// Maximum mass of a drifting canister, in grams.
+/// Maximum mass of a jettisoned or mined canister, in grams.
 pub const CARGO_CANISTER_MAX_MASS_G: u32 = 1_000_000;
 
-/// Item stacks drifting free in a canister. Every count is above zero and the
-/// total mass is at most [`CARGO_CANISTER_MAX_MASS_G`].
+/// The most canisters one ship drops over its life, its neutralize and
+/// destruction drops together, so a beaten ship leaves a few canisters,
+/// quick to loot. A drop past that budget still packs into one canister,
+/// see [`ShipSalvage::canister_budget`].
+pub const SHIP_DROP_MAX_CANISTERS: usize = 3;
+
+/// The parts a ship's lost sections left, held on its root: a lost section
+/// drops no canister. The pool pays out whole and only with the hull: a
+/// destroyed ship drops it with its hold, a neutralized AI ship drops it
+/// once ([`SalvageReleasedMarker`]), and a whole-hull strip puts it in the
+/// stripping hold with the berth's parts ([`plan_berth_yield`]). It has no
+/// mass cap: it never flies as one body. It also counts the canisters the
+/// ship already dropped, so its drops share one [`SHIP_DROP_MAX_CANISTERS`]
+/// budget. Saved with the ship.
+#[derive(Component, Clone, Debug, Default, PartialEq, Eq, Reflect)]
+#[reflect(Component)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct ShipSalvage {
+    stacks: BTreeMap<ItemDesignId, u32>,
+    /// Canisters this ship's earlier drops packed.
+    dropped: u32,
+}
+
+impl ShipSalvage {
+    /// Add `count` of `item`.
+    ///
+    /// # Panics
+    ///
+    /// On a count of zero: a part whose share rounds down to zero is left
+    /// out before it gets here.
+    pub fn add(&mut self, item: &ItemDesignId, count: u32) {
+        assert!(count > 0, "ShipSalvage adds 0 of '{item}'");
+        *self.stacks.entry(item.clone()).or_default() += count;
+    }
+
+    /// Every held stack in id order.
+    pub fn stacks(&self) -> impl Iterator<Item = (&ItemDesignId, u32)> + '_ {
+        self.stacks.iter().map(|(item, &count)| (item, count))
+    }
+
+    /// Whether the pool holds no stack.
+    pub fn is_empty(&self) -> bool {
+        self.stacks.is_empty()
+    }
+
+    /// Canisters this ship's earlier drops packed.
+    pub fn dropped_canisters(&self) -> u32 {
+        self.dropped
+    }
+
+    /// The most canisters the ship's next drop may pack into: what is left
+    /// of [`SHIP_DROP_MAX_CANISTERS`], and never less than one, so a drop
+    /// always has a canister to carry its items.
+    pub fn canister_budget(&self) -> usize {
+        let dropped = usize::try_from(self.dropped).unwrap_or(usize::MAX);
+        SHIP_DROP_MAX_CANISTERS.saturating_sub(dropped).max(1)
+    }
+
+    /// Count `canisters` more against the ship's budget.
+    pub fn record_drop(&mut self, canisters: usize) {
+        let canisters = u32::try_from(canisters).expect("a drop packs a few canisters");
+        self.dropped = self.dropped.saturating_add(canisters);
+    }
+
+    /// Take every stack out, leaving the pool empty.
+    pub fn take_all(&mut self) -> BTreeMap<ItemDesignId, u32> {
+        std::mem::take(&mut self.stacks)
+    }
+}
+
+/// Marks a neutralized ship root whose [`ShipSalvage`] already left in its
+/// neutralize drop: sections it loses later wait in the pool for its
+/// destruction or a strip. Saved with the ship, so a Load never drops the
+/// pool a second time.
+#[derive(Component, Clone, Copy, Debug, Default, Reflect)]
+#[reflect(Component)]
+pub struct SalvageReleasedMarker;
+
+/// Item stacks drifting free in a canister. Every count is above zero. A
+/// jettisoned or mined canister weighs at most [`CARGO_CANISTER_MAX_MASS_G`];
+/// a wreck drop's may weigh more, see [`CargoCanister::pack_wreck`].
 ///
 /// A canister entity is spawned with its [`CargoCanisterRuntimeId`] in the
 /// same bundle; adding this component to an entity without one panics. The
@@ -1370,9 +1450,66 @@ impl CargoCanister {
             let mut canister = Self {
                 stacks: BTreeMap::new(),
             };
-            canister.take_into(items, &mut rest, CARGO_CANISTER_MAX_MASS_G);
+            canister.take_into(items, &mut rest, u64::from(CARGO_CANISTER_MAX_MASS_G));
             canisters.push(canister);
         }
+        canisters
+    }
+
+    /// `stacks` packed for one wreck drop into at most `max_canisters`, so a
+    /// beaten ship leaves only a few canisters to loot: [`pack`](Self::pack)
+    /// while that makes at most `max_canisters`. Past that, exactly that
+    /// many: each but the last filled in id order to an even share of the
+    /// total mass (never less than [`CARGO_CANISTER_MAX_MASS_G`]), the last
+    /// taking the rest, so a wreck canister may weigh more than the cap.
+    /// Empty for no stacks.
+    ///
+    /// # Panics
+    ///
+    /// As [`pack`](Self::pack), and on a `max_canisters` of zero.
+    pub fn pack_wreck(
+        items: &GameItems,
+        stacks: &BTreeMap<ItemDesignId, u32>,
+        max_canisters: usize,
+    ) -> Vec<Self> {
+        assert!(max_canisters > 0, "a wreck drop packs into no canister");
+        let packed = Self::pack(items, stacks);
+        if packed.len() <= max_canisters {
+            return packed;
+        }
+        let mut rest: BTreeMap<ItemDesignId, u32> = stacks
+            .iter()
+            .filter(|(_, &count)| count > 0)
+            .map(|(item, &count)| (item.clone(), count))
+            .collect();
+        let total_g: u64 = rest
+            .iter()
+            .map(|(item, &count)| items.design(item).stack_mass_g(count))
+            .sum();
+        let share_g = total_g
+            .div_ceil(max_canisters as u64)
+            .max(u64::from(CARGO_CANISTER_MAX_MASS_G));
+        let mut canisters: Vec<Self> = (1..max_canisters)
+            .map(|_| {
+                let mut canister = Self {
+                    stacks: BTreeMap::new(),
+                };
+                canister.take_into(items, &mut rest, share_g);
+                canister
+            })
+            .collect();
+        let mut last = Self {
+            stacks: BTreeMap::new(),
+        };
+        last.take_into(items, &mut rest, u64::MAX);
+        canisters.push(last);
+        // A share of at least the cap fills each canister at least as far as
+        // `pack` did, and `pack` needed more than this many, so every one
+        // holds something.
+        assert!(
+            canisters.iter().all(|canister| !canister.is_empty()),
+            "a wreck drop packed an empty canister"
+        );
         canisters
     }
 
@@ -1386,7 +1523,7 @@ impl CargoCanister {
         let mut taken = Self {
             stacks: BTreeMap::new(),
         };
-        taken.take_into(items, &mut self.stacks, free_g);
+        taken.take_into(items, &mut self.stacks, u64::from(free_g));
         taken.stacks
     }
 
@@ -1409,13 +1546,14 @@ impl CargoCanister {
         &mut self,
         items: &GameItems,
         source: &mut BTreeMap<ItemDesignId, u32>,
-        mut room_g: u32,
+        mut room_g: u64,
     ) {
         source.retain(|item, count| {
-            let mass_g = items.design(item).mass_g;
-            let moved = (*count).min(room_g / mass_g);
+            let mass_g = u64::from(items.design(item).mass_g);
+            // At most `count`, so the cast back to u32 is exact.
+            let moved = u64::from(*count).min(room_g / mass_g) as u32;
             if moved > 0 {
-                room_g -= mass_g * moved;
+                room_g -= mass_g * u64::from(moved);
                 *self.stacks.entry(item.clone()).or_default() += moved;
                 *count -= moved;
             }
@@ -1810,13 +1948,20 @@ pub struct HullStripPartner<'a> {
     /// The Take all of the partner's hold, a dead station's storage and its
     /// balance a strip runs first, by [`plan_loot_take`].
     pub loot: LootTake,
+    /// The partner's [`ShipSalvage`] pool, which the berth brings with it.
+    pub salvage: &'a ShipSalvage,
 }
 
 impl HullStripPartner<'_> {
-    /// The parts and time a strip of every live section gives, with no rule
-    /// checked: what the strip block shows before a strip may start.
+    /// The parts and time a strip of every live section gives, the salvage
+    /// pool with them, with no rule checked: what the strip block shows
+    /// before a strip may start.
     pub fn plan(&self) -> HullStrip {
-        let mut parts = BTreeMap::new();
+        let mut parts: BTreeMap<ItemDesignId, u32> = self
+            .salvage
+            .stacks()
+            .map(|(item, count)| (item.clone(), count))
+            .collect();
         let mut duration_secs = 0.0;
         for section in &self.sections {
             for (item, count) in section.parts() {
@@ -1835,8 +1980,9 @@ impl HullStripPartner<'_> {
 /// and how long it takes, summed over every live section.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HullStrip {
-    /// Each live section's [`StripTarget::parts`], summed. A section that
-    /// yields no whole part adds nothing but still comes off.
+    /// Each live section's [`StripTarget::parts`] and the salvage pool,
+    /// summed. A section that yields no whole part adds nothing but still
+    /// comes off.
     pub parts: BTreeMap<ItemDesignId, u32>,
     /// Game seconds the strip takes: each section's
     /// [`strip_duration_secs`], summed.
@@ -1929,7 +2075,33 @@ pub fn plan_section_yield(
     target: StripTarget<'_>,
     own: &ShipInventory,
 ) -> Result<BTreeMap<ItemDesignId, u32>, HullStripPauseType> {
-    let parts = target.parts();
+    fit_strip_yield(items, target.parts(), own)
+}
+
+/// The parts the berth, the last section a strip takes, puts in the ship's
+/// `own` hold with the hull's whole `salvage` pool, or why the strip holds
+/// there: they do not fit together. The hull leaves the world with the
+/// berth, so the pool goes with it into the hold or not at all.
+pub fn plan_berth_yield(
+    items: &GameItems,
+    target: StripTarget<'_>,
+    salvage: &ShipSalvage,
+    own: &ShipInventory,
+) -> Result<BTreeMap<ItemDesignId, u32>, HullStripPauseType> {
+    let mut parts = target.parts();
+    for (item, count) in salvage.stacks() {
+        *parts.entry(item.clone()).or_default() += count;
+    }
+    fit_strip_yield(items, parts, own)
+}
+
+/// `parts`, or the pause they cause when they weigh more than `own` has
+/// room for.
+fn fit_strip_yield(
+    items: &GameItems,
+    parts: BTreeMap<ItemDesignId, u32>,
+    own: &ShipInventory,
+) -> Result<BTreeMap<ItemDesignId, u32>, HullStripPauseType> {
     let need_g: u64 = parts
         .iter()
         .map(|(item, &count)| items.design(item).stack_mass_g(count))
@@ -3070,6 +3242,58 @@ mod transfer_tests {
         assert!(CargoCanister::pack(&items, &BTreeMap::new()).is_empty());
     }
 
+    /// A wreck drop packs as a jettison does while that fits its budget; a
+    /// heavier one makes exactly the budget's count of canisters that share
+    /// its mass, over the cap, and loses no item. A budget of one takes it
+    /// all in one canister.
+    #[test]
+    fn a_wreck_drop_packs_into_its_canister_budget_and_keeps_every_item() {
+        let items = crate::test_support::test_items();
+        let three = SHIP_DROP_MAX_CANISTERS;
+        // 1300 kg: two canisters, as `pack` makes them.
+        let small: BTreeMap<ItemDesignId, u32> =
+            [("FrameSpar".into(), 20), ("IronOre".into(), 50)].into();
+        assert_eq!(
+            CargoCanister::pack_wreck(&items, &small, three),
+            CargoCanister::pack(&items, &small)
+        );
+        assert_eq!(CargoCanister::pack_wreck(&items, &small, three).len(), 2);
+        // 9 t: `pack` makes nine, the wreck three of about 3 t, or one.
+        let big: BTreeMap<ItemDesignId, u32> =
+            [("DriveBell".into(), 50), ("IronOre".into(), 500)].into();
+        assert_eq!(CargoCanister::pack(&items, &big).len(), 9);
+        for (budget, floor_g) in [(three, 2_900_000), (1, 9_000_000)] {
+            let packed = CargoCanister::pack_wreck(&items, &big, budget);
+            assert_eq!(packed.len(), budget);
+            let mut total = BTreeMap::<ItemDesignId, u32>::new();
+            for canister in &packed {
+                assert!(canister.total_mass_g(&items) >= floor_g, "{canister:?}");
+                for (item, count) in canister.stacks() {
+                    *total.entry(item.clone()).or_default() += count;
+                }
+            }
+            assert_eq!(total, big, "every item packs once");
+        }
+        assert!(CargoCanister::pack_wreck(&items, &BTreeMap::new(), three).is_empty());
+    }
+
+    /// A ship's drops share one budget of three canisters; once it is
+    /// spent, a drop still gets one.
+    #[test]
+    fn a_ships_canister_budget_shrinks_with_each_drop_and_never_reaches_zero() {
+        let mut salvage = ShipSalvage::default();
+        assert_eq!(salvage.canister_budget(), 3);
+        salvage.record_drop(1);
+        assert_eq!(salvage.canister_budget(), 2);
+        salvage.record_drop(2);
+        assert_eq!(salvage.canister_budget(), 1);
+        salvage.record_drop(1);
+        assert_eq!(
+            (salvage.dropped_canisters(), salvage.canister_budget()),
+            (4, 1)
+        );
+    }
+
     #[test]
     fn taking_from_a_canister_moves_only_whole_items_that_fit_and_keeps_the_rest() {
         let items = crate::test_support::test_items();
@@ -3397,6 +3621,7 @@ mod strip_tests {
     fn a_hull_strip_refuses_in_order_and_sums_every_section() {
         use HullStripRefusalType::*;
         let recipe = recipe();
+        let salvage = ShipSalvage::default();
         let partner = |living_station, lootable| HullStripPartner {
             living_station,
             owned_station: false,
@@ -3404,6 +3629,7 @@ mod strip_tests {
             owned_hulls: 0,
             sections: vec![target(&recipe, 1.0), target(&recipe, 0.1)],
             loot: LootTake::default(),
+            salvage: &salvage,
         };
         assert_eq!(plan_hull_strip(None, true), Err(NotDocked));
         assert_eq!(plan_hull_strip(Some(&partner(true, true)), true), Err(Busy));
@@ -3433,6 +3659,48 @@ mod strip_tests {
             [("FrameSpar".into(), 1), ("SectionPanel".into(), 3)].into()
         );
         assert_eq!(strip.duration_secs, 16.0);
+        let mut pooled = ShipSalvage::default();
+        pooled.add(&"FrameSpar".into(), 2);
+        pooled.add(&"DriveBell".into(), 1);
+        let shot = HullStripPartner {
+            salvage: &pooled,
+            ..partner(false, true)
+        };
+        assert_eq!(
+            shot.plan().parts,
+            [
+                ("DriveBell".into(), 1),
+                ("FrameSpar".into(), 3),
+                ("SectionPanel".into(), 3)
+            ]
+            .into(),
+            "the plan counts the parts of the sections the hull lost before"
+        );
+    }
+
+    /// The berth brings the hull's whole salvage pool with its own parts,
+    /// and holds the strip while the two together do not fit.
+    #[test]
+    fn the_berth_yields_its_parts_with_the_whole_salvage_pool_or_holds() {
+        let items = crate::test_support::test_items();
+        let recipe = recipe();
+        let mut pool = ShipSalvage::default();
+        pool.add(&"FrameSpar".into(), 2);
+        let berth = || target(&recipe, 1.0);
+        let parts = plan_berth_yield(&items, berth(), &pool, &hold(&items, 1_000_000))
+            .expect("a roomy hold takes the berth and the pool");
+        assert_eq!(
+            parts,
+            [("FrameSpar".into(), 3), ("SectionPanel".into(), 3)].into()
+        );
+        // The berth alone is 70 kg; with the pool's 80 kg it needs 150 kg.
+        assert_eq!(
+            plan_berth_yield(&items, berth(), &pool, &hold(&items, 100_000)),
+            Err(HullStripPauseType::HoldFull {
+                need_g: 150_000,
+                free_g: 100_000
+            })
+        );
     }
 
     /// A Take all moves each stack in id order while the hold has room and
@@ -3450,6 +3718,7 @@ mod strip_tests {
             [(spar.clone(), 1), (panel.clone(), 3), (plate.clone(), 6)],
         );
         let recipe = recipe();
+        let salvage = ShipSalvage::default();
         let partner = |own: &ShipInventory, own_cr| HullStripPartner {
             living_station: false,
             owned_station: false,
@@ -3457,6 +3726,7 @@ mod strip_tests {
             owned_hulls: 0,
             sections: vec![target(&recipe, 1.0)],
             loot: plan_loot_take(&items, own, own_cr, &wreck, 50, None),
+            salvage: &salvage,
         };
 
         // Room for everything: it all moves and the strip starts.

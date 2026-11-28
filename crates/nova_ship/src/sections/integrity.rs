@@ -112,8 +112,11 @@ pub struct ShipCollapseSound(#[reflect(ignore)] pub Option<AssetRef<AudioSource>
 
 /// An inert, persistent compound body made from structure severed from a ship.
 /// It is not a spaceship and owns no control, allegiance, or scenario identity.
+/// Its [`ShipSalvage`] pool holds the parts its lost sections leave, and pays
+/// out when its last section dies.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Reflect)]
 #[reflect(Component)]
+#[require(ShipSalvage)]
 pub struct ShipWreckFragmentMarker;
 
 /// Why a ship root's or a wreck fragment's structure cannot freeze on this
@@ -169,15 +172,20 @@ pub struct FrozenWreckFragment {
     /// The style the ship it was cut from wore, which its plates dress in.
     /// Absent when that ship wore none.
     style: Option<ShipStyle>,
+    /// The parts its lost sections left, waiting for its last section.
+    salvage: ShipSalvage,
     sections: Vec<FrozenWreckSection>,
 }
 
 impl FrozenWreckFragment {
-    /// Every item id its sections hold, see [`FrozenSection::item_ids`].
+    /// Every item id its salvage pool and its sections hold, see
+    /// [`FrozenSection::item_ids`].
     pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
-        self.sections
-            .iter()
-            .flat_map(|section| section.state.item_ids())
+        self.salvage.stacks().map(|(item, _)| item).chain(
+            self.sections
+                .iter()
+                .flat_map(|section| section.state.item_ids()),
+        )
     }
 }
 
@@ -259,6 +267,10 @@ pub fn freeze_wreck_fragment(
     }
     Ok(FrozenWreckFragment {
         style: root.get::<ShipStyle>().cloned(),
+        salvage: root
+            .get::<ShipSalvage>()
+            .cloned()
+            .expect("freeze_wreck_fragment: ShipWreckFragmentMarker requires ShipSalvage"),
         sections,
     })
 }
@@ -269,6 +281,7 @@ pub fn thaw_wreck_fragment(entity: &mut EntityCommands, frozen: FrozenWreckFragm
     let fragment = entity.id();
     entity.insert((
         ShipWreckFragmentMarker,
+        frozen.salvage,
         IntegrityRoot,
         RigidBody::Dynamic,
         TransformInterpolation,

@@ -2350,11 +2350,12 @@ fn wreck_cargo(world: &mut World) -> (Vec<(u64, CargoCanister)>, Vec<Vec<CargoCa
     (drifting, waiting)
 }
 
-/// A destroyed laden ship's cargo is persistent: its section's parts share
-/// and its hold, some already drifting and some still waiting in their drops,
-/// freeze with the cell, come back with the same ids and contents (through a
-/// written and read ledger where the save format is built), and then drain to
-/// exactly the hold plus `floor(0.5 * count)` of each recipe part.
+/// A destroyed laden ship's cargo is persistent: its section's parts share,
+/// pooled on the root, and its hold leave in one drop of two canisters, one
+/// already drifting and one still waiting when the cell freezes. They come
+/// back with the same ids and contents (through a written and read ledger
+/// where the save format is built), and then drain to exactly the hold plus
+/// `floor(0.5 * count)` of each recipe part.
 #[test]
 fn a_destroyed_ships_cargo_freezes_and_thaws_with_its_cell() {
     let mut app = unfinished_ship_app();
@@ -2368,7 +2369,8 @@ fn a_destroyed_ships_cargo_freezes_and_thaws_with_its_cell() {
         hull.health = 100.0;
         hull.build = BuildRecipe {
             credits: 80,
-            parts: [("FrameSpar", 4), ("SectionPanel", 3)]
+            // 15 bells and a panel, 1210 kg: with the hold, two canisters.
+            parts: [("DriveBell", 30), ("SectionPanel", 3)]
                 .into_iter()
                 .map(|(item, count)| (ItemDesignId::from(item), count))
                 .collect(),
@@ -2400,9 +2402,8 @@ fn a_destroyed_ships_cargo_freezes_and_thaws_with_its_cell() {
         source: None,
         amount,
     });
-    // Both drops stand where the one section was and leave along the same
-    // line, so the second waits on the first's canister: some cargo drifts
-    // and some still waits when the cell retires.
+    // The second canister waits at the drop until the first clears its birth
+    // point: some cargo drifts and some still waits when the cell retires.
     for _ in 0..120 {
         app.update();
         let world = app.world_mut();
@@ -2480,7 +2481,7 @@ fn a_destroyed_ships_cargo_freezes_and_thaws_with_its_cell() {
     assert_eq!(
         totals,
         vec![
-            ("FrameSpar".to_string(), 2),
+            ("DriveBell".to_string(), 15),
             ("IronOre".to_string(), 5),
             ("PdcRound".to_string(), 200),
             ("SectionPanel".to_string(), 1),

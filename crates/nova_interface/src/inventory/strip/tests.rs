@@ -265,6 +265,43 @@ fn a_whole_hull_strip_takes_the_berth_last_then_releases_the_player_and_demolish
     assert_eq!(sections, ["HULL-2", "PDC-1", "HULL-1", "DOCK-1"]);
 }
 
+/// The parts of the sections a wreck lost before it was docked wait in its
+/// pool and come off with the berth: the port's report carries them, the
+/// hold gains them once, and the wreck leaves with nothing in it.
+#[test]
+fn the_berth_brings_the_parts_of_the_sections_the_wreck_lost_before() {
+    let mut app = strip_app();
+    let (player, wreck) = dock_with_a_wreck(app.world_mut(), 1_000_000);
+    let spar = ItemDesignId::from("FrameSpar");
+    app.world_mut()
+        .get_mut::<ShipSalvage>(wreck.root)
+        .expect("a ship root carries its pool")
+        .add(&spar, 3);
+    app.world_mut().write_message(HullStripCommand);
+    run_until(&mut app, 200, |app| {
+        app.world().get_entity(wreck.root).is_err()
+    });
+
+    let hold = hold(&app, player);
+    assert_eq!(hold.count(&"SectionPanel".into()), 6);
+    assert_eq!(hold.count(&spar), 1 + 3, "the turret's spar and the pool's");
+    let reports = &app
+        .world()
+        .get::<ShipInventoryReports>(player)
+        .expect("the player keeps reports")
+        .0;
+    let port = reports
+        .iter()
+        .find_map(|report| match report {
+            ShipInventoryReport::Stripped { section, parts, .. } if section == "DOCK-1" => {
+                Some(parts.clone())
+            }
+            _ => None,
+        })
+        .expect("the port comes off last");
+    assert_eq!(port, [(spar, 3), ("SectionPanel".into(), 1)].into());
+}
+
 #[test]
 fn a_full_hold_holds_the_strip_at_a_finished_section_until_there_is_room() {
     let mut app = strip_app();

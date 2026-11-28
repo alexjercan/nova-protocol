@@ -27,17 +27,34 @@ merge lint runs it on every catalog section; the authoring walk and
 `check_design_sections` run it on bundle and inline sections. Base rows live
 in `crates/nova_authoring/src/base_content/sections/recipes.rs`.
 
-A destroyed section drops `BuildRecipe::strip_parts`, `floor(strip_yield *
-count)` of each part, as cargo canisters; a destroyed ship root drops its
-hold, and a destroyed station root its `StationStorage` with it. A section destroyed in its root's structural collapse adds its parts to
-the root's drop, so a ship destroyed whole leaves one drop. `CargoCanister::pack` packs one drop's stacks together into mixed canisters
-of whole items, filled in item id order up to `CARGO_CANISTER_MAX_MASS_G`
-(1,000 kg); separate drops never share a canister. The drop is a
-`MinedOreDrop` that the mining ejector drains, so it freezes, thaws and saves
-like mined ore (`nova_scenario/src/wreck_cargo.rs`). An Enemy AI ship with
-`NeutralizedMarker`, no live docking port and a non-empty hold surrenders the
-whole hold in one such drop off its top (`surrender_hold`); its sections and
-credits stay aboard, and the emptied hold keeps a Load from dropping twice.
+A destroyed section drops no canister. Its `BuildRecipe::strip_parts`,
+`floor(strip_yield * count)` of each part, go into the `ShipSalvage` pool
+(`nova_gameplay::inventory`) of the body it hangs off. `SpaceshipRootMarker`
+and `ShipWreckFragmentMarker` require the pool, and the frozen ship and the
+frozen fragment save it. A severed fragment drops its pool where its last
+section dies. A ship's pool pays out in three places, and each takes all of
+it. A destroyed ship root drops its hold, its pool, and for a station its
+`StationStorage`, in one drop. A neutralized AI ship (not a station) with a
+section standing drops its pool once, off its top, and gets
+`SalvageReleasedMarker`; an Enemy one with no live docking port also
+surrenders its whole hold into that drop (`release_salvage`), and a port lost
+later surrenders the hold then. A hull neutralized with no section standing
+is mid-kill and pays only in its destruction drop. The emptied hold and the
+saved marker keep a Load from paying twice. Sections lost after that wait in
+the pool for the destruction or the strip. A whole-hull
+strip puts the pool in the stripping hold with the berth's parts
+(`plan_berth_yield`). A ship's drops share one budget of
+`SHIP_DROP_MAX_CANISTERS` (3): the pool counts the canisters each neutralize
+drop packed, saved with it, and the next drop gets what is left, at least one
+(`ShipSalvage::canister_budget`), so a ship drops at most 3 canisters, or 4
+when a heavy surrender spent the budget before the kill.
+`CargoCanister::pack_wreck` packs one drop into mixed canisters of whole items
+in item id order: up to `CARGO_CANISTER_MAX_MASS_G` (1,000 kg) each while that
+fits the budget, else exactly the budget's count, sharing the mass, each
+possibly over the cap. The drop
+is a `MinedOreDrop` that the mining ejector drains one canister at a time from
+one birth point, so the canisters leave in a short line, and it freezes, thaws
+and saves like mined ore (`nova_scenario/src/wreck_cargo.rs`).
 
 ### Lost sections and the rebuild
 
@@ -466,8 +483,10 @@ freeze, a thaw and a save keep it stripped with no save field. Before the
 berth's parts, the job plans `plan_loot_take` again over what a Give put
 into the wreck during the strip, moves what fits through `take_loot`, folds
 it into `HullStripJob::looted` for the end note, and holds under `HoldFull`
-(`need_g` the mass that stayed) until the rest fits. The berth's parts end
-the strip: the job triggers `DockingReleaseRequest` for the player and
+(`need_g` the mass that stayed) until the rest fits. The berth's parts and
+the wreck's whole `ShipSalvage` pool, planned together by `plan_berth_yield`
+and held under `HoldFull` until both fit, end the strip: the job triggers
+`DockingReleaseRequest` for the player and
 despawns the wreck, its hold, storage and balance empty; a retiring cell freezes
 only the bodies still live in it, so the wreck stays gone. An undock, or a
 dock with another hull, stops the job and keeps what it took; the job is not
