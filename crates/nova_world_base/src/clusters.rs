@@ -96,7 +96,7 @@ use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, MetersPerSecondSqu
 use nova_gameplay::prelude::{
     circular_orbit_speed, seeded_name, station_roster, unit_sphere_point, Allegiance, AssetRef,
     CivilizationId, ClusterType, Fnv32, GameConsumables, GameItems, GravitySettings, GravityWell,
-    SeedStream, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
+    MineOreType, SeedStream, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
     asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetType,
@@ -2242,7 +2242,10 @@ fn assign_workers(bodies: &mut [PlannedBody]) {
                 // Miners come first in a roster, so a miner's roster index is
                 // its ordinal among the station's miners.
                 match sites.get(index % sites.len().max(1)) {
-                    Some((_, site, _)) => WorkerRunType::Mine { site: site.clone() },
+                    Some((_, site, _)) => WorkerRunType::Mine {
+                        site: site.clone(),
+                        ore: MineOreType::Nearest,
+                    },
                     None => WorkerRunType::Idle,
                 }
             }
@@ -2968,7 +2971,7 @@ mod tests {
                     .unwrap_or_else(|| panic!("{seed} {}: a placed worker is assigned", body.id));
                 assert_eq!(assignment.station, start.id, "{seed} {}", body.id);
                 match (worker, &assignment.run) {
-                    (StationWorkerType::Miner, WorkerRunType::Mine { site }) => {
+                    (StationWorkerType::Miner, WorkerRunType::Mine { site, .. }) => {
                         assert!(site_rocks.contains(site), "{seed} {}: {site}", body.id);
                         mining += 1;
                     }

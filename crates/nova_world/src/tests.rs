@@ -25,8 +25,8 @@ use nova_gameplay::{
     prelude::{
         Allegiance, AssetRef, CivilizationId, ClusterType, DerelictShipMarker, GravityAffected,
         GravityWell, IntegrityEnvelope, ItemDesignId, ItemRoleType, LootableShipMarker,
-        ShipCredits, ShipInventory, ShipInventoryStock, ShipRoleType, StationAssignment,
-        TraderMarket, WorkerRunType,
+        MineOreType, ShipCredits, ShipInventory, ShipInventoryStock, ShipRoleType,
+        StationAssignment, TraderMarket, WorkerRunType,
     },
     test_support::test_items,
 };
@@ -776,6 +776,7 @@ fn a_malformed_generator_answer_is_refused_before_preparation() {
                     station: station.id.clone(),
                     run: WorkerRunType::Mine {
                         site: sector_id(input.coord, "body", 0),
+                        ore: MineOreType::Nearest,
                     },
                 });
                 manifest.stations.push(station);

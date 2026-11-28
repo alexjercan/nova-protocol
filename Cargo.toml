@@ -253,6 +253,17 @@ name = "map_sectors_sandbox"
 path = "examples/playable/map_sectors_sandbox.rs"
 required-features = ["debug"]
 
+# A miner's Ore select by hand: HOME, a station you own, with rocks of
+# three ores near it. Nothing ends it; under NOVA_AUTOPILOT a smoke walk
+# puts the Home Lighter on Mine, reads the Ore select, picks Iron ore and
+# checks the run cuts at the nearer metal rock, then removes the metal
+# rocks one by one and checks the run moves to the next one, then turns
+# Idle, and shoots the open and picked select in both themes.
+[[example]]
+name = "miner_ore_sandbox"
+path = "examples/playable/miner_ore_sandbox.rs"
+required-features = ["debug"]
+
 # The Factions tab by hand: the met civilizations, the picked one's detail
 # and the Ceasefire with an Enemy, docked at SHOP and away. Nothing ends it;
 # under NOVA_AUTOPILOT a smoke walk reads the Ceasefire undocked, follows its

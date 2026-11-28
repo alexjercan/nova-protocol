@@ -73,9 +73,10 @@
 //!   under its contract.
 //!
 //! A run's data comes from its station, never from another worker
-//! ([`StationSites`]): a miner cuts at the station's nearest ore-bearing
-//! rock, a trader picks its market per trip, and a patrol flies a loop the
-//! live driver fits round the station ([`WorkerRecord::refit_patrol`]).
+//! ([`StationSites`]): a miner cuts at the station's nearest rock of its
+//! ore ([`MineOreType`]: any ore, or one the player picked), a trader picks
+//! its market per trip, and a patrol flies a loop the live driver fits
+//! round the station ([`WorkerRecord::refit_patrol`]).
 //!
 //! A hire homed at an owned station keeps its contract on its record
 //! ([`WorkerHire`]), so the wage runs on live or frozen and the save keeps
@@ -85,7 +86,7 @@
 //! worker leaves the books for the station it was hired from, its run and
 //! its civilization's market there.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{
@@ -93,11 +94,12 @@ use nova_events::prelude::{
 };
 use nova_gameplay::prelude::{
     apply_visit_trades, keep_shortfall, trade_load, Allegiance, GameItems, GamePriceTable,
-    GameRecipes, HireContract, HireOrderType, ItemDesignId, ItemTradeType, OwnedShipMarker,
-    OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, RecipeDesign,
-    RecipeDesignId, ShipCredits, ShipInventory, ShipInventoryReport, ShipInventoryReports,
-    SpaceshipRootMarker, StationAdvancement, StationAssignment, StationEconomyRule, StationMarker,
-    StationWorkerType, TradeIntent, TradeKeepType, TraderMarket, WorkerRunType, WorldClock,
+    GameRecipes, HireContract, HireOrderType, ItemDesignId, ItemTradeType, MineOreType,
+    OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable,
+    RecipeDesign, RecipeDesignId, ShipCredits, ShipInventory, ShipInventoryReport,
+    ShipInventoryReports, SpaceshipRootMarker, StationAdvancement, StationAssignment,
+    StationEconomyRule, StationMarker, StationWorkerType, TradeIntent, TradeKeepType, TraderMarket,
+    WorkerRunType, WorldClock,
 };
 use nova_scenario::prelude::{ore_for_asteroid_kind, AsteroidKind, AsteroidMarker};
 use nova_ship::prelude::{
@@ -979,7 +981,9 @@ pub enum StationLedgerCommand {
         ship: Entity,
     },
     /// Put worker `worker` of `station` on `run`, a run of the station's own
-    /// ([`StationSites::run`]). [`WorkerRunType::Idle`] is no run: the
+    /// ([`StationSites::run`], [`StationSites::mine_run`] for a miner's ore);
+    /// a mining run of an ore the catalog lacks is refused. A new ore is a
+    /// new job. [`WorkerRunType::Idle`] is no run: the
     /// worker waits docked at its station, starts nothing and pays no fee.
     /// Any other run starts once at the gate ([`start_run`]) even with
     /// Repeat off, so a miner or a patrol flies home first
@@ -998,8 +1002,8 @@ pub enum StationLedgerCommand {
     /// Move worker `worker` from `station` to the owned station `to`, free.
     /// Its record moves books with its Repeat and fee and no run started,
     /// and its run fits `to`: a trade stays a trade, a patrol flies a loop
-    /// fitted round `to`, a miner cuts at `to`'s own site
-    /// ([`StationSites::mine_site`]) or turns Idle when it has none. A
+    /// fitted round `to`, a miner keeps its ore and cuts at `to`'s own site
+    /// of it ([`StationSites::mine_site`]) or turns Idle when it has none. A
     /// miner or a patrol flies home to `to` first and starts there at the
     /// gate. A live trader out to a market with a load finishes its trip
     /// and hands in at `to`; a frozen worker moves on the books.
@@ -1893,6 +1897,15 @@ fn job_worker(
     world: SettleWorld<'_>,
 ) -> Result<(), String> {
     on_books(ledgers, station, worker)?;
+    if let WorkerRunType::Mine {
+        ore: MineOreType::Ore(ore),
+        ..
+    } = run
+    {
+        if world.items.get(ore).is_none() {
+            return Err(format!("no item '{ore}'"));
+        }
+    }
     let at = locate_worker(workers, frozen.as_deref_mut(), worker)?;
     finish_worker_run(
         (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
@@ -1963,10 +1976,11 @@ fn move_worker(
         }
         WorkerAtType::Frozen => frozen_assignment(frozen.as_deref_mut(), worker).run.clone(),
     };
-    // A miner cuts at the new station's own site; with none there it idles.
+    // A miner keeps its ore and cuts at the new station's own site of it;
+    // with none there it idles.
     let fitted = match current {
-        WorkerRunType::Mine { .. } => sites
-            .run(to, StationWorkerType::Miner, frozen.as_deref())
+        WorkerRunType::Mine { ore, .. } => sites
+            .mine_run(to, &ore, frozen.as_deref())
             .unwrap_or(WorkerRunType::Idle),
         run => run,
     };
@@ -2186,8 +2200,9 @@ pub struct StationSites<'w, 's> {
 
 impl StationSites<'_, '_> {
     /// The run a `worker` of station `station` flies: a miner cuts at
-    /// [`Self::mine_site`], a trader trades and a patrol patrols. `None` for
-    /// a miner when the station has no site.
+    /// [`Self::mine_site`] for any ore ([`MineOreType::Nearest`]), a trader
+    /// trades and a patrol patrols. `None` for a miner when the station has
+    /// no site.
     pub fn run(
         &self,
         station: &GeneratedBodyId,
@@ -2195,31 +2210,75 @@ impl StationSites<'_, '_> {
         frozen: Option<&FrozenSectors>,
     ) -> Option<WorkerRunType> {
         match worker {
-            StationWorkerType::Miner => self
-                .mine_site(station, frozen)
-                .map(|site| WorkerRunType::Mine { site }),
+            StationWorkerType::Miner => self.mine_run(station, &MineOreType::Nearest, frozen),
             StationWorkerType::Trader => Some(WorkerRunType::Trade),
             StationWorkerType::Patrol => Some(WorkerRunType::Patrol),
         }
     }
 
-    /// The rock a miner of station `station` cuts at ([`mine_site`]): from
-    /// the live rocks while the station is live, else from the rocks frozen
-    /// in its cell's record. `None` when neither holds the station.
+    /// A mining run of station `station` for `ore`, at [`Self::mine_site`].
+    /// `None` when the station has no rock of the ore in reach.
+    pub fn mine_run(
+        &self,
+        station: &GeneratedBodyId,
+        ore: &MineOreType,
+        frozen: Option<&FrozenSectors>,
+    ) -> Option<WorkerRunType> {
+        self.mine_site(station, ore, frozen)
+            .map(|site| WorkerRunType::Mine {
+                site,
+                ore: ore.clone(),
+            })
+    }
+
+    /// The rock a miner of station `station` cuts at for `ore`
+    /// ([`mine_site`]). `None` when the station has no such rock in reach,
+    /// or when neither the window nor a frozen record holds the station.
     pub fn mine_site(
         &self,
         station: &GeneratedBodyId,
+        ore: &MineOreType,
         frozen: Option<&FrozenSectors>,
     ) -> Option<GeneratedBodyId> {
+        let (at, rocks) = self.ore_rocks(station, frozen)?;
+        mine_site(at, rocks, ore)
+    }
+
+    /// Each ore a rock in reach of station `station` yields
+    /// ([`ores_in_reach`]). Empty when the station has none, or when neither
+    /// the window nor a frozen record holds the station.
+    pub fn mine_ores(
+        &self,
+        station: &GeneratedBodyId,
+        frozen: Option<&FrozenSectors>,
+    ) -> BTreeSet<ItemDesignId> {
+        self.ore_rocks(station, frozen)
+            .map(|(at, rocks)| ores_in_reach(at, rocks))
+            .unwrap_or_default()
+    }
+
+    /// Where station `station` stands and its cell's ore-bearing rocks: the
+    /// live rocks while the station is live, else the rocks frozen in its
+    /// cell's record. `None` when neither holds the station.
+    fn ore_rocks(
+        &self,
+        station: &GeneratedBodyId,
+        frozen: Option<&FrozenSectors>,
+    ) -> Option<(Meters3, Vec<OreRock>)> {
         if let Some((_, at)) = self.stations.iter().find(|(id, _)| *id == station) {
-            let at = Meters3::from_engine(at.translation());
-            return mine_site(
-                at,
-                self.rocks
-                    .iter()
-                    .filter(|(_, kind, _)| ore_for_asteroid_kind(&kind.0).is_some())
-                    .map(|(id, _, rock)| (id.clone(), Meters3::from_engine(rock.translation()))),
-            );
+            let rocks = self
+                .rocks
+                .iter()
+                .filter_map(|(id, kind, rock)| {
+                    let ore = ore_for_asteroid_kind(&kind.0)?;
+                    Some((
+                        id.clone(),
+                        Meters3::from_engine(rock.translation()),
+                        ore.into(),
+                    ))
+                })
+                .collect();
+            return Some((Meters3::from_engine(at.translation()), rocks));
         }
         let name = station.to_string();
         let (_, sector) = frozen?
@@ -2230,33 +2289,56 @@ impl StationSites<'_, '_> {
             .iter()
             .find(|body| body.id() == Some(&name))
             .map(|body| Meters3::from_engine(body.transform().translation))?;
-        mine_site(
-            at,
-            sector.bodies().iter().filter_map(|body| {
+        let rocks = sector
+            .bodies()
+            .iter()
+            .filter_map(|body| {
                 let FrozenBodyType::Asteroid(rock) = body.body() else {
                     return None;
                 };
-                ore_for_asteroid_kind(rock.kind())?;
+                let ore = ore_for_asteroid_kind(rock.kind())?;
                 let id = body.id()?.parse::<GeneratedBodyId>().ok()?;
-                Some((id, Meters3::from_engine(body.transform().translation)))
-            }),
-        )
+                Some((
+                    id,
+                    Meters3::from_engine(body.transform().translation),
+                    ore.into(),
+                ))
+            })
+            .collect();
+        Some((at, rocks))
     }
 }
 
-/// The rock a miner of a station at `at` cuts at: the nearest of the
-/// ore-bearing `rocks` within [`STATION_ROCK_REACH`] of it, first by id on a
-/// tie. `None` when no rock stands that near: the station has no site.
+/// An ore-bearing rock: its id, where it stands and the ore it yields.
+pub type OreRock = (GeneratedBodyId, Meters3, ItemDesignId);
+
+/// The rock a miner of a station at `at` cuts at for `ore`: the nearest of
+/// the `rocks` within [`STATION_ROCK_REACH`] of it whose ore `ore` allows,
+/// first by id on a tie. `None` when no such rock stands that near.
 pub fn mine_site(
     at: Meters3,
-    rocks: impl IntoIterator<Item = (GeneratedBodyId, Meters3)>,
+    rocks: impl IntoIterator<Item = OreRock>,
+    ore: &MineOreType,
 ) -> Option<GeneratedBodyId> {
     rocks
         .into_iter()
-        .map(|(id, rock)| (rock.distance(at).get(), id))
+        .filter(|(_, _, yields)| ore.allows(yields))
+        .map(|(id, rock, _)| (rock.distance(at).get(), id))
         .filter(|(distance, _)| *distance <= STATION_ROCK_REACH.get())
         .min_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)))
         .map(|(_, id)| id)
+}
+
+/// Each ore the `rocks` within [`STATION_ROCK_REACH`] of `at` yield.
+pub fn ores_in_reach(
+    at: Meters3,
+    rocks: impl IntoIterator<Item = OreRock>,
+) -> BTreeSet<ItemDesignId> {
+    rocks
+        .into_iter()
+        .filter(|(_, rock, _)| rock.distance(at).get() <= STATION_ROCK_REACH.get())
+        .map(|(_, _, ore)| ore)
+        .collect()
 }
 
 /// An owned station's hold, balance and advancement, live or in its frozen

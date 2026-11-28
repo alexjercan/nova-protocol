@@ -243,6 +243,7 @@ fn worker_kind(homes: Vec<HomeOption>) -> ShipRowKindType {
         hire: None,
         homes,
         jobs: Vec::new(),
+        ores: None,
         targets: None,
     }
 }
@@ -300,6 +301,50 @@ fn a_station_ship_s_job_lists_mine_trade_patrol_idle_and_a_run_its_station_canno
             (ShipJobType::Idle, Some(WorkerRunType::Idle)),
         ]
     );
+}
+
+#[test]
+fn a_miner_s_ore_select_lists_nearest_then_its_ores_by_item_name_with_its_own_picked() {
+    let rock = |index| GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "rock", index);
+    let ore = |id: &str| ItemDesignId::from(id);
+    let mine = |index, picked: MineOreType| WorkerRunType::Mine {
+        site: rock(index),
+        ore: picked,
+    };
+    let iron = MineOreType::Ore(ore("iron_ore"));
+    let ores = vec![
+        (
+            ore("water_ice"),
+            "Water ice".to_string(),
+            ItemCategoryType::Raw,
+            Some(mine(2, MineOreType::Ore(ore("water_ice")))),
+        ),
+        (
+            ore("iron_ore"),
+            "Iron ore".to_string(),
+            ItemCategoryType::Raw,
+            Some(mine(1, iron.clone())),
+        ),
+        (
+            ore("carbon_ore"),
+            "Carbon ore".to_string(),
+            ItemCategoryType::Raw,
+            Some(mine(3, MineOreType::Ore(ore("carbon_ore")))),
+        ),
+    ];
+
+    let choice = ore_choice(Some(mine(1, MineOreType::Nearest)), ores, &iron);
+
+    let labels: Vec<&str> = choice
+        .options
+        .iter()
+        .map(|option| option.label.as_str())
+        .collect();
+    assert_eq!(labels, ["Nearest", "Carbon ore", "Iron ore", "Water ice"]);
+    assert_eq!(choice.chosen, 2);
+    assert_eq!(choice.options[0].category, None);
+    assert_eq!(choice.options[0].run, Some(mine(1, MineOreType::Nearest)));
+    assert_eq!(choice.options[2].run, Some(mine(1, iron)));
 }
 
 #[test]

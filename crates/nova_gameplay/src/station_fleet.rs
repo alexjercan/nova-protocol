@@ -39,9 +39,9 @@ use crate::{
 pub mod prelude {
     pub use super::{
         keep_shortfall, market_demand, station_roster, trade_load, HireContract,
-        HireContractCommand, HireOrderType, StationAssignment, StationDelivered, StationRoster,
-        StationWorkerType, TradeKeepType, WorkerRunProgress, WorkerRunType, WorkerTradeType,
-        WorkerTraded,
+        HireContractCommand, HireOrderType, MineOreType, StationAssignment, StationDelivered,
+        StationRoster, StationWorkerType, TradeKeepType, WorkerRunProgress, WorkerRunType,
+        WorkerTradeType, WorkerTraded,
     };
 }
 
@@ -137,8 +137,11 @@ pub enum WorkerRunType {
     /// Cut ore at the rock `site` until the hold is full, fly home, dock and
     /// unload into the station's hold, then go again.
     Mine {
-        /// The rock the worker cuts.
+        /// The rock the worker cuts: the nearest rock in reach of its station
+        /// that `ore` allows.
         site: GeneratedBodyId,
+        /// The ore the worker cuts.
+        ore: MineOreType,
     },
     /// Load the station's surplus that a market in reach takes, fly to that
     /// market, dock, sell, fly home, dock, and hand in the credits and what
@@ -154,6 +157,30 @@ pub enum WorkerRunType {
     /// No run. A worker of a station the player owns waits docked home for
     /// free; any other behaves like any other generated ship of its role.
     Idle,
+}
+
+/// The ore a [`WorkerRunType::Mine`] worker cuts. The player picks it per
+/// ship on the Ships pane.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum MineOreType {
+    /// Any ore: the nearest ore-bearing rock. A worker whose rock is gone
+    /// turns Idle.
+    Nearest,
+    /// Only this ore: the nearest rock that yields it. A worker whose rock
+    /// is gone takes the next nearest one of the same ore in reach, and turns
+    /// Idle at once when none is left. It never changes ore by itself.
+    Ore(ItemDesignId),
+}
+
+impl MineOreType {
+    /// Whether a rock that yields `ore` fits the choice.
+    pub fn allows(&self, ore: &ItemDesignId) -> bool {
+        match self {
+            Self::Nearest => true,
+            Self::Ore(chosen) => chosen == ore,
+        }
+    }
 }
 
 /// The station a worker works for and the run it flies, on the worker's

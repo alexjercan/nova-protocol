@@ -71,9 +71,9 @@ use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
     kg_text, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType, Encounters,
     GameConsumables, GameEncounters, GameItems, GameRecipes, GameTradeProfiles, GoalRecord,
-    ItemDesignId, JobPostings, JobSourceType, Jobs, RunCheats, SavedBodyRef, SavedOwner,
-    SavedSectionRef, SavedTargetRef, StationServiceType, StationVisits, PLATE_REPAIR_SECS,
-    RESCUE_SECS,
+    ItemDesignId, JobPostings, JobSourceType, Jobs, MineOreType, RunCheats, SavedBodyRef,
+    SavedOwner, SavedSectionRef, SavedTargetRef, StationAssignment, StationServiceType,
+    StationVisits, WorkerRunType, PLATE_REPAIR_SECS, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     FleetEscort, FrozenParkedBerthType, FrozenShip, GameScenarios, GameShipDesigns, GameStartRoles,
@@ -1188,8 +1188,9 @@ pub(crate) fn check_saved_ledgers(state: &WorldSaveState) -> Result<(), String> 
     Ok(())
 }
 
-/// Every item a saved ledger keeps or remembers a market by, and every
-/// recipe its line makes, is in the loaded catalogs.
+/// Every item a saved ledger keeps or remembers a market by, every recipe
+/// its line makes and every ore a saved miner picked is in the loaded
+/// catalogs.
 fn check_saved_ledger_catalogs(
     state: &WorldSaveState,
     items: &GameItems,
@@ -1232,6 +1233,39 @@ fn check_saved_ledger_catalogs(
                 "the ledger of '{station}' makes the recipe '{recipe}', which is not in the \
                  catalog"
             ));
+        }
+    }
+    // A miner's picked ore is an item the catalog holds.
+    let ships = state
+        .sectors
+        .iter()
+        .flat_map(|(_, record)| record.each_body())
+        .filter_map(|body| match body.body() {
+            FrozenBodyType::Ship(ship) => Some((body.id().unwrap_or_default(), &**ship)),
+            _ => None,
+        })
+        .chain(
+            state
+                .player
+                .fleet
+                .iter()
+                .map(|escort| (escort.id.0.as_str(), &escort.ship)),
+        );
+    for (worker, ship) in ships {
+        if let Some(StationAssignment {
+            run:
+                WorkerRunType::Mine {
+                    ore: MineOreType::Ore(ore),
+                    ..
+                },
+            ..
+        }) = ship.assignment()
+        {
+            if items.get(ore).is_none() {
+                return Err(format!(
+                    "the miner '{worker}' cuts the ore '{ore}', which is not in the catalog"
+                ));
+            }
         }
     }
     Ok(())

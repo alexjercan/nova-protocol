@@ -12,7 +12,7 @@ use bevy::{
     ui_widgets::{Activate, Button},
 };
 
-use super::{panel, ListRow, ThemedRadius, ThemedText, UiText};
+use super::{panel, ListRow, ThemedImageTint, ThemedRadius, ThemedText, UiText};
 use crate::theme::{density, UiColorType, BORDER_W};
 
 /// The catcher behind an open popup.
@@ -26,6 +26,9 @@ pub struct PopupPanel(pub Vec2);
 /// A row of a popup. Pressing one closes the popup.
 #[derive(Component)]
 pub struct PopupRow;
+
+/// The side of the icon a [`popup_icon_row`] draws before its label.
+pub const POPUP_ICON_PX: f32 = 12.0;
 
 /// The narrowest a popup panel draws.
 const POPUP_MIN_W: f32 = 170.0;
@@ -248,4 +251,61 @@ mod tests {
             "the row press closes the popup"
         );
     }
+}
+
+/// A [`popup_row`] with `icon` before its label, tinted with the theme colour
+/// `tone`; `None` keeps the icon's room empty, so the labels of a list line
+/// up.
+pub fn popup_icon_row(label: &str, icon: Option<(Handle<Image>, UiColorType)>) -> impl Bundle {
+    let (image, tone, shown) = match icon {
+        Some((image, tone)) => (image, tone, Visibility::Inherited),
+        None => (Handle::default(), UiColorType::Text, Visibility::Hidden),
+    };
+    (
+        PopupRow,
+        ListRow,
+        Button,
+        Hovered::default(),
+        Node {
+            min_height: px(density::ROW_H),
+            flex_direction: FlexDirection::Row,
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::FlexStart,
+            column_gap: px(super::metrics::GAP),
+            padding: UiRect::axes(px(8), px(0)),
+            border: UiRect::all(px(BORDER_W)),
+            ..default()
+        },
+        ThemedRadius::control(),
+        BorderColor::all(Color::NONE),
+        BackgroundColor(Color::NONE),
+        children![
+            (
+                ImageNode::new(image),
+                shown,
+                Node {
+                    width: px(POPUP_ICON_PX),
+                    height: px(POPUP_ICON_PX),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                ThemedImageTint::new(tone),
+                Pickable::IGNORE,
+            ),
+            (
+                UiText,
+                Text::new(label.to_string()),
+                TextLayout {
+                    linebreak: LineBreak::NoWrap,
+                    ..default()
+                },
+                TextFont {
+                    font_size: FontSize::Px(density::TEXT),
+                    ..default()
+                },
+                TextColor(Color::NONE),
+                ThemedText::new(UiColorType::Text),
+            ),
+        ],
+    )
 }

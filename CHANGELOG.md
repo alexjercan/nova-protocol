@@ -174,6 +174,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Load preview's chart marks stations and one unlabelled job mark per sector, like Map Sectors. Before, it labelled each wreck `WRK-n` and each job `JOB-n`.
 - Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for hire end the list; the detail holds the verbs.
 - Ships pane: Assignment homes a ship you own or hire at an owned station or sets Follow; homed, it takes a Job. A trader sets its station's Trade targets; a removed item is never traded.
+- **(breaking)** Ships pane: a miner's Ore picks Nearest or one ore in reach of its station; it cuts only that ore and idles when none is left. A save keeps the choice.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, buys slots and sums its slots, stock and ships. Buy station when docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks or stops a slot's recipe over its recipe card.

@@ -1,7 +1,9 @@
 //! A select: a button that shows one choice and drops the list of all of them.
 //!
 //! The list is a [`popup`](super::spawn_popup). A pick writes [`Select::chosen`]
-//! and the button label, and triggers [`SelectChanged`] on the select.
+//! and the button label, and triggers [`SelectChanged`] on the select. A
+//! [`select_icons`] select also draws each option's icon, in the list and on
+//! the button.
 
 use bevy::{
     picking::hover::Hovered,
@@ -12,7 +14,8 @@ use bevy::{
 
 use super::{
     metrics::{CONTROL_H, ROW_H, TEXT},
-    popup_row, spawn_popup, ThemedRadius, ThemedText, UiText,
+    popup_icon_row, popup_row, spawn_popup, ThemedImageTint, ThemedRadius, ThemedText, UiText,
+    POPUP_ICON_PX,
 };
 use crate::theme::{ActiveUiTheme, FieldState, UiColorType, BORDER_W};
 
@@ -30,6 +33,25 @@ pub struct Select {
 /// The text of a [`select`] button.
 #[derive(Component)]
 pub struct SelectLabel;
+
+/// The icon of a [`select_icons`] option: a picture and the theme colour it
+/// is tinted with.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SelectIcon {
+    /// The picture.
+    pub image: Handle<Image>,
+    /// The theme colour it is tinted with.
+    pub tone: UiColorType,
+}
+
+/// The icons of a [`select_icons`] select, by option index; `None` for an
+/// option with no icon.
+#[derive(Component, Clone, Debug, PartialEq)]
+pub struct SelectIcons(pub Vec<Option<SelectIcon>>);
+
+/// The icon on a [`select_icons`] button: the shown option's.
+#[derive(Component)]
+pub struct SelectLabelIcon;
 
 /// A row of an open list: the select it belongs to, and the option it picks.
 #[derive(Component)]
@@ -66,26 +88,30 @@ const SELECT_PAD_RIGHT: f32 = 6.0;
 /// The gap between a select's label and its `v`.
 const SELECT_GAP: f32 = 10.0;
 
-fn select_sized(options: Vec<String>, chosen: usize, z: i32, height: f32) -> impl Bundle {
-    let label = options.get(chosen).cloned().unwrap_or_default();
-    let text = |line: String, colour: UiColorType| {
-        (
-            UiText,
-            Text::new(line),
-            TextLayout {
-                linebreak: LineBreak::NoWrap,
-                ..default()
-            },
-            TextFont {
-                font_size: FontSize::Px(TEXT),
-                ..default()
-            },
-            TextColor(Color::NONE),
-            ThemedText::new(colour),
-        )
-    };
+/// The gap between a [`select_icons`] button's icon and its label.
+const SELECT_ICON_GAP: f32 = 6.0;
+
+/// One line of a select button's text, in the theme colour `colour`.
+fn select_text(line: String, colour: UiColorType) -> impl Bundle {
     (
-        Select { options, chosen, z },
+        UiText,
+        Text::new(line),
+        TextLayout {
+            linebreak: LineBreak::NoWrap,
+            ..default()
+        },
+        TextFont {
+            font_size: FontSize::Px(TEXT),
+            ..default()
+        },
+        TextColor(Color::NONE),
+        ThemedText::new(colour),
+    )
+}
+
+/// The field of a select button `height` high.
+fn select_field(height: f32) -> impl Bundle {
+    (
         Button,
         Hovered::default(),
         Node {
@@ -109,10 +135,77 @@ fn select_sized(options: Vec<String>, chosen: usize, z: i32, height: f32) -> imp
         ThemedRadius::control(),
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
+    )
+}
+
+fn select_sized(options: Vec<String>, chosen: usize, z: i32, height: f32) -> impl Bundle {
+    let label = options.get(chosen).cloned().unwrap_or_default();
+    (
+        Select { options, chosen, z },
+        select_field(height),
         children![
-            (SelectLabel, text(label, UiColorType::Text)),
-            text("v".to_string(), UiColorType::TextSecondary),
+            (SelectLabel, select_text(label, UiColorType::Text)),
+            select_text("v".to_string(), UiColorType::TextSecondary),
         ],
+    )
+}
+
+/// A [`select`] whose options each carry an icon or none: the list draws
+/// each option's icon before its label, and the button the shown one's.
+pub fn select_icons(
+    options: Vec<(String, Option<SelectIcon>)>,
+    chosen: usize,
+    z: i32,
+) -> impl Bundle {
+    let (labels, icons): (Vec<String>, Vec<Option<SelectIcon>>) = options.into_iter().unzip();
+    let label = labels.get(chosen).cloned().unwrap_or_default();
+    let shown = icons.get(chosen).cloned().flatten();
+    (
+        Select {
+            options: labels,
+            chosen,
+            z,
+        },
+        SelectIcons(icons),
+        select_field(CONTROL_H),
+        children![
+            (
+                Node {
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: px(SELECT_ICON_GAP),
+                    ..default()
+                },
+                Pickable::IGNORE,
+                children![
+                    label_icon(shown),
+                    (SelectLabel, select_text(label, UiColorType::Text)),
+                ],
+            ),
+            select_text("v".to_string(), UiColorType::TextSecondary),
+        ],
+    )
+}
+
+/// The button icon of a [`select_icons`] select showing an option with
+/// `icon`: none draws no room.
+fn label_icon(icon: Option<SelectIcon>) -> impl Bundle {
+    let (image, tone, display) = match icon {
+        Some(icon) => (icon.image, icon.tone, Display::Flex),
+        None => (Handle::default(), UiColorType::Text, Display::None),
+    };
+    (
+        SelectLabelIcon,
+        ImageNode::new(image),
+        Node {
+            display,
+            width: px(POPUP_ICON_PX),
+            height: px(POPUP_ICON_PX),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        ThemedImageTint::new(tone),
+        Pickable::IGNORE,
     )
 }
 
@@ -146,11 +239,17 @@ pub(super) fn open_select(
     activate: On<Activate>,
     mut commands: Commands,
     scale: Option<Res<UiScale>>,
-    selects: Query<(&Select, &ComputedNode, &UiGlobalTransform)>,
+    selects: Query<(
+        &Select,
+        Option<&SelectIcons>,
+        &ComputedNode,
+        &UiGlobalTransform,
+    )>,
 ) {
-    let Ok((select, computed, at)) = selects.get(activate.entity) else {
+    let Ok((select, icons, computed, at)) = selects.get(activate.entity) else {
         return;
     };
+    let icons = icons.cloned();
     let scale = scale.map_or(1.0, |scale| scale.0);
     let bottom_left = at.translation + computed.size() * Vec2::new(-0.5, 0.5);
     let owner = activate.entity;
@@ -161,37 +260,66 @@ pub(super) fn open_select(
         select.z,
         |rows| {
             for (index, option) in options.iter().enumerate() {
-                rows.spawn((
-                    Name::new(format!("Select Option {option}")),
-                    popup_row(option, ""),
-                    SelectOption {
-                        select: owner,
-                        index,
-                    },
-                ));
+                let row = SelectOption {
+                    select: owner,
+                    index,
+                };
+                let name = Name::new(format!("Select Option {option}"));
+                match &icons {
+                    Some(icons) => {
+                        let icon = icons
+                            .0
+                            .get(index)
+                            .cloned()
+                            .flatten()
+                            .map(|icon| (icon.image, icon.tone));
+                        rows.spawn((name, popup_icon_row(option, icon), row));
+                    }
+                    None => {
+                        rows.spawn((name, popup_row(option, ""), row));
+                    }
+                }
             }
         },
     );
 }
 
-/// Commit a pick from an open list.
+/// Commit a pick from an open list: the label, and a [`select_icons`]
+/// button's icon.
+#[expect(
+    clippy::type_complexity,
+    reason = "the button icon's picture, room and tint, changed as one"
+)]
 pub(super) fn pick_select_option(
     activate: On<Activate>,
     mut commands: Commands,
     options: Query<&SelectOption>,
-    mut selects: Query<(&mut Select, &Children)>,
+    mut selects: Query<(&mut Select, Option<&SelectIcons>)>,
+    children: Query<&Children>,
     mut labels: Query<&mut Text, With<SelectLabel>>,
+    mut icons: Query<(&mut ImageNode, &mut Node, &mut ThemedImageTint), With<SelectLabelIcon>>,
 ) {
     let Ok(option) = options.get(activate.entity) else {
         return;
     };
-    let Ok((mut select, children)) = selects.get_mut(option.select) else {
+    let Ok((mut select, shown)) = selects.get_mut(option.select) else {
         return;
     };
     select.chosen = option.index;
-    for child in children {
-        if let Ok(mut text) = labels.get_mut(*child) {
+    let shown = shown.and_then(|icons| icons.0.get(option.index).cloned().flatten());
+    for child in children.iter_descendants(option.select) {
+        if let Ok(mut text) = labels.get_mut(child) {
             text.0.clone_from(&select.options[option.index]);
+        }
+        if let Ok((mut image, mut node, mut tint)) = icons.get_mut(child) {
+            match &shown {
+                Some(icon) => {
+                    image.image = icon.image.clone();
+                    tint.color = icon.tone;
+                    node.display = Display::Flex;
+                }
+                None => node.display = Display::None,
+            }
         }
     }
     commands.trigger(SelectChanged {
@@ -204,8 +332,14 @@ pub(super) fn pick_select_option(
 mod tests {
     use bevy::{prelude::*, ui_widgets::Activate};
 
-    use super::{select, Select, SelectChanged, SelectLabel, SelectOption};
-    use crate::widget::fixtures::themed_app;
+    use super::{
+        select, select_icons, Select, SelectChanged, SelectIcon, SelectLabel, SelectLabelIcon,
+        SelectOption,
+    };
+    use crate::{
+        theme::UiColorType,
+        widget::{fixtures::themed_app, ThemedImageTint},
+    };
 
     #[derive(Resource, Default)]
     struct Picked(Option<usize>);
@@ -241,5 +375,54 @@ mod tests {
             .single(world)
             .expect("the select draws one label");
         assert_eq!(label.0, "Hulls");
+    }
+
+    #[test]
+    fn picking_an_iconed_option_shows_its_icon_and_an_iconless_one_hides_it() {
+        let mut app = themed_app(crate::theme::config::PHOSPHOR_THEME_ID);
+        let icon = SelectIcon {
+            image: Handle::default(),
+            tone: UiColorType::Accent,
+        };
+        let owner = app
+            .world_mut()
+            .spawn(select_icons(
+                vec![("Nearest".into(), None), ("Iron ore".into(), Some(icon))],
+                0,
+                1,
+            ))
+            .id();
+        app.update();
+        let display = |app: &mut App| {
+            let world = app.world_mut();
+            let (node, tint) = world
+                .query_filtered::<(&Node, &ThemedImageTint), With<SelectLabelIcon>>()
+                .single(world)
+                .expect("the select draws one button icon");
+            (node.display, tint.color)
+        };
+        assert_eq!(display(&mut app).0, Display::None);
+        let pick = |app: &mut App, index: usize| {
+            let row = app
+                .world_mut()
+                .spawn(SelectOption {
+                    select: owner,
+                    index,
+                })
+                .id();
+            app.world_mut().trigger(Activate { entity: row });
+            app.world_mut().flush();
+        };
+
+        pick(&mut app, 1);
+        assert_eq!(display(&mut app), (Display::Flex, UiColorType::Accent));
+        pick(&mut app, 0);
+        assert_eq!(display(&mut app).0, Display::None);
+        let world = app.world_mut();
+        let label = world
+            .query_filtered::<&Text, With<SelectLabel>>()
+            .single(world)
+            .expect("the select draws one label");
+        assert_eq!(label.0, "Nearest");
     }
 }

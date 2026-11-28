@@ -246,7 +246,7 @@ fn pick_the_miner(world: &mut World, player: Entity) -> Option<Watched> {
     let mut miners: Vec<(f32, GeneratedBodyId, Watched)> = q_miners
         .iter(world)
         .filter_map(|(miner, id, assignment, position)| {
-            let WorkerRunType::Mine { site } = &assignment.run else {
+            let WorkerRunType::Mine { site, .. } = &assignment.run else {
                 return None;
             };
             let (station, _) = stations

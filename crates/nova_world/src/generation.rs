@@ -982,7 +982,9 @@ fn check_assignment(
         Some(_) => {}
     }
     match &assignment.run {
-        WorkerRunType::Mine { site } if !manifest.asteroids.iter().any(|rock| rock.id == *site) => {
+        WorkerRunType::Mine { site, .. }
+            if !manifest.asteroids.iter().any(|rock| rock.id == *site) =>
+        {
             Err(format!(
                 "a mining run at '{site}', which the manifest lacks"
             ))

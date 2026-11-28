@@ -14,7 +14,8 @@
 //! - A ship homed at a station: Hull, Where, Cargo; its Job, Mine, Trade,
 //!   Patrol or Idle ([`StationLedgerCommand::Job`]), a run its station
 //!   cannot fly off, with the fee per run and its Repeat
-//!   ([`StationLedgerCommand::Repeat`]); a trader's Trade targets
+//!   ([`StationLedgerCommand::Repeat`]); a miner's Ore under it, Nearest or
+//!   an ore a rock in reach of its station yields; a trader's Trade targets
 //!   (`targets`).
 //! - A hired ship, in the fleet or homed: From, Shift left, Next shift; Hire
 //!   with Repeat and Dismiss ([`HireContractCommand`] in the fleet,
@@ -34,12 +35,13 @@ use nova_world_base::prelude::{FleetOrderCommand, FleetOrderType, StationLedgerC
 
 use super::{
     assignment_command, mass_pair, observe_repeat, raise, raise_clicked, spawn_hull_info_button,
-    targets::spawn_targets, AssignmentCommandType, HireRead, HomeOption, ShipHomeType, ShipJobType,
-    ShipRow, ShipRowKindType, ShipsRuntime, HULL_SHORT,
+    targets::spawn_targets, AssignmentCommandType, HireRead, HomeOption, OreChoice, ShipHomeType,
+    ShipJobType, ShipRow, ShipRowKindType, ShipsRuntime, HULL_SHORT,
 };
 use crate::{
     deals::{ShipSwitchCommand, WorkerDealCommand},
     icons::InterfaceIcons,
+    inventory::category_color,
     pane::gated_verb,
 };
 
@@ -66,6 +68,8 @@ pub const SHIPS_SWITCH: &str = "ShipsSwitch";
 pub const SHIPS_INFO: &str = "ShipsInfo";
 /// The name prefix of a station ship's Job option; its word follows.
 pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
+/// The name of a miner's Ore select.
+pub const SHIPS_ORE: &str = "ShipsOre";
 
 /// The Switch to the fleet or owned ship `target`, while the rule allows it: no
 /// verb row at all while it is hidden.
@@ -335,6 +339,7 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
         hire,
         homes,
         jobs,
+        ores,
         targets,
     } = &row.kind
     else {
@@ -396,6 +401,11 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
             let mut check = spawn_check(line, SHIPS_REPEAT, *repeat && !idle, !idle);
             observe_repeat(&mut check, &row.kind, *repeat);
         });
+        if let Some(ores) = ores {
+            block
+                .spawn(start_row())
+                .with_children(|line| spawn_ore_select(line, station, worker, ores, icons));
+        }
     });
     if let Some(hire) = hire {
         spawn_hire_terms(
@@ -410,6 +420,59 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
     if let Some(targets) = targets {
         spawn_targets(panel, targets, icons);
     }
+}
+
+/// Ore: a miner's Ore select, Nearest and each ore in reach of its station
+/// with its item icon, the one it cuts picked; another pick raises the
+/// [`StationLedgerCommand::Job`] of its run.
+fn spawn_ore_select(
+    line: &mut ChildSpawnerCommands,
+    station: &GeneratedBodyId,
+    worker: &GeneratedBodyId,
+    ores: &OreChoice,
+    icons: &InterfaceIcons,
+) {
+    line.spawn((
+        text("Ore", TextRole::Label),
+        TextLayout::new(Justify::Left, LineBreak::NoWrap),
+        Pickable::IGNORE,
+    ));
+    let options = ores
+        .options
+        .iter()
+        .map(|option| {
+            let icon = option.category.map(|category| SelectIcon {
+                image: icons.category(category),
+                tone: category_color(category),
+            });
+            (option.label.clone(), icon)
+        })
+        .collect();
+    let runs: Vec<Option<WorkerRunType>> = ores
+        .options
+        .iter()
+        .map(|option| option.run.clone())
+        .collect();
+    let (station, worker, chosen) = (station.clone(), worker.clone(), ores.chosen);
+    line.spawn((
+        Name::new(SHIPS_ORE),
+        select_icons(options, ores.chosen, MENU_POPUP_Z),
+    ))
+    .observe(
+        move |change: On<SelectChanged>, mut writer: MessageWriter<StationLedgerCommand>| {
+            if change.chosen == chosen {
+                return;
+            }
+            let Some(Some(run)) = runs.get(change.chosen) else {
+                return;
+            };
+            writer.write(StationLedgerCommand::Job {
+                station: station.clone(),
+                worker: worker.clone(),
+                run: run.clone(),
+            });
+        },
+    );
 }
 
 /// Assignment: `Follow` and each owned station, `current` picked, an option

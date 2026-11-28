@@ -1242,22 +1242,75 @@ fn hire_orders_change_a_homed_hire_and_dismiss_sends_a_frozen_one_back() {
 fn a_miner_s_site_is_the_station_s_nearest_rock_in_reach() {
     let rock = |index: u32| GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", index);
     let at = |x: f32| Meters3::new(x, 0.0, 0.0);
+    let stone = ItemDesignId::from(ItemRoleType::StoneOre);
     let reach = crate::clusters::STATION_ROCK_REACH.get();
     let rocks = [
-        (rock(3), at(-2_000.0)),
-        (rock(1), at(900.0)),
-        (rock(2), at(-900.0)),
+        (rock(3), at(-2_000.0), stone.clone()),
+        (rock(1), at(900.0), stone.clone()),
+        (rock(2), at(-900.0), stone.clone()),
     ];
-    assert_eq!(mine_site(at(0.0), rocks.clone()), Some(rock(1)));
+    let nearest = MineOreType::Nearest;
+    assert_eq!(mine_site(at(0.0), rocks.clone(), &nearest), Some(rock(1)));
     assert_eq!(
-        mine_site(at(-1_500.0), rocks),
+        mine_site(at(-1_500.0), rocks, &nearest),
         Some(rock(3)),
         "the nearest wins"
     );
     assert_eq!(
-        mine_site(at(0.0), [(rock(4), at(reach + 1.0))]),
+        mine_site(at(0.0), [(rock(4), at(reach + 1.0), stone)], &nearest),
         None,
         "a rock out of reach is no site"
+    );
+}
+
+/// A miner set to one ore cuts at the nearest rock of that ore in reach,
+/// past nearer rocks of other ores; Nearest takes the nearest of any ore;
+/// with no rock of the ore in reach there is no site, so the miner idles
+/// rather than take another ore.
+#[test]
+fn a_miner_set_to_an_ore_cuts_only_its_nearest_rock_of_that_ore() {
+    let rock = |index: u32| GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", index);
+    let at = |x: f32| Meters3::new(x, 0.0, 0.0);
+    let (stone, iron, ice) = (
+        ItemDesignId::from(ItemRoleType::StoneOre),
+        ItemDesignId::from(ItemRoleType::IronOre),
+        ItemDesignId::from(ItemRoleType::WaterIce),
+    );
+    let reach = crate::clusters::STATION_ROCK_REACH.get();
+    let rocks = [
+        (rock(1), at(500.0), stone.clone()),
+        (rock(2), at(3_000.0), iron.clone()),
+        (rock(3), at(-1_200.0), iron.clone()),
+        (rock(4), at(reach + 1.0), ice.clone()),
+    ];
+    let iron_ore = MineOreType::Ore(iron.clone());
+    assert_eq!(
+        mine_site(at(0.0), rocks.clone(), &MineOreType::Nearest),
+        Some(rock(1))
+    );
+    assert_eq!(mine_site(at(0.0), rocks.clone(), &iron_ore), Some(rock(3)));
+    assert_eq!(
+        mine_site(at(0.0), rocks.clone(), &MineOreType::Ore(ice.clone())),
+        None,
+        "ice only out of reach: no site"
+    );
+    // The iron is cut out: no other ore stands in for it.
+    let left = rocks
+        .iter()
+        .filter(|(_, _, ore)| *ore != iron)
+        .cloned()
+        .collect::<Vec<_>>();
+    assert_eq!(mine_site(at(0.0), left, &iron_ore), None);
+    assert_eq!(
+        ores_in_reach(at(0.0), rocks)
+            .into_iter()
+            .collect::<Vec<_>>(),
+        {
+            let mut ores = vec![stone, iron];
+            ores.sort();
+            ores
+        },
+        "the ice out of reach is no ore of the station"
     );
 }
 
@@ -1324,6 +1377,7 @@ fn send(app: &mut App, commands: impl IntoIterator<Item = StationLedgerCommand>)
 fn mine_at(index: u32) -> WorkerRunType {
     WorkerRunType::Mine {
         site: GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", index),
+        ore: MineOreType::Nearest,
     }
 }
 
@@ -1655,6 +1709,80 @@ fn move_puts_a_worker_on_another_station_s_books_with_its_run_fitted_there() {
     );
 }
 
+/// Move keeps a miner's ore where the new station has a rock of it in
+/// reach, on that station's nearest rock of the ore; where none stands, the
+/// miner turns Idle and takes no other ore.
+#[test]
+fn move_keeps_a_miner_s_ore_where_the_new_station_reaches_it_and_idles_it_elsewhere() {
+    use nova_scenario::prelude::{KIND_METAL, KIND_ROCK};
+
+    let (home, there, stony) = (station_id(), other_station_id(1), other_station_id(2));
+    let mut app = ledger_app(0.0);
+    spawn_owned_station(&mut app, home.clone(), 500);
+    let there_entity = spawn_owned_station(&mut app, there.clone(), 500);
+    let stony_entity = spawn_owned_station(&mut app, stony.clone(), 500);
+    let reach = crate::clusters::STATION_ROCK_REACH.get();
+    let place = |x: f32| GlobalTransform::from_translation(Meters3::new(x, 0.0, 0.0).to_engine());
+    let rock = |index: u32| GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", index);
+    let (there_x, stony_x) = (reach * 3.0, reach * 6.0);
+    app.world_mut()
+        .entity_mut(there_entity)
+        .insert(place(there_x));
+    app.world_mut()
+        .entity_mut(stony_entity)
+        .insert(place(stony_x));
+    for (index, kind, x) in [
+        // HOME's iron, and THERE's stone nearer than its iron.
+        (1, KIND_METAL, 2_000.0),
+        (2, KIND_ROCK, there_x + 500.0),
+        (3, KIND_METAL, there_x + 4_000.0),
+        // STONY has stone only.
+        (4, KIND_ROCK, stony_x + 500.0),
+    ] {
+        app.world_mut().spawn((
+            rock(index),
+            AsteroidMarker,
+            AsteroidKind(kind.into()),
+            place(x),
+        ));
+    }
+    let iron_ore = MineOreType::Ore(iron());
+    let on_iron = WorkerRunType::Mine {
+        site: rock(1),
+        ore: iron_ore.clone(),
+    };
+    let kept = spawn_worker(&mut app, worker_id(0), home.clone(), on_iron.clone());
+    let idled = spawn_worker(&mut app, worker_id(1), home.clone(), on_iron);
+    app.update();
+
+    send(
+        &mut app,
+        [there.clone(), stony.clone()]
+            .into_iter()
+            .enumerate()
+            .map(|(worker, to)| StationLedgerCommand::Move {
+                station: home.clone(),
+                worker: worker_id(worker as u32),
+                to,
+            }),
+    );
+
+    assert_eq!(
+        assignment_of(&app, kept).map(|assignment| assignment.run),
+        Some(WorkerRunType::Mine {
+            site: rock(3),
+            ore: iron_ore,
+        }),
+        "the new station's nearest iron, past its nearer stone"
+    );
+    assert_eq!(
+        assignment_of(&app, idled).map(|assignment| assignment.run),
+        Some(WorkerRunType::Idle),
+        "no iron in reach there: it turns Idle, not onto the stone"
+    );
+    assert!(books(&app, &stony).workers.contains_key(&worker_id(1)));
+}
+
 /// Move of a frozen worker of a frozen station yields its run in flight
 /// into the old station and moves the worker on the books: its frozen
 /// record names the new station.
@@ -1957,7 +2085,8 @@ fn ship_of(app: &mut App, id: &GeneratedBodyId) -> Entity {
 
 /// Every Ships pane Assignment and Job change saves and loads exactly: a
 /// station ship to Follow, Follow back to a station, a hire homed at a
-/// station with its wage clock, a station to another, and a Job change.
+/// station with its wage clock, a station to another, a Job change, and a
+/// Job change to Mine on one ore.
 /// Each load then takes the next change.
 #[test]
 fn every_assignment_and_job_change_saves_and_loads_exactly() {
@@ -2060,11 +2189,31 @@ fn every_assignment_and_job_change_saves_and_loads_exactly() {
             run: WorkerRunType::Patrol,
         }],
     );
-    let (mut app, player) = round_trip(&mut app, 500);
+    let (mut app, _) = round_trip(&mut app, 500);
     let worker = ship_of(&mut app, &worker_id(0));
     assert_eq!(
         assignment_of(&app, worker).map(|assignment| assignment.run),
         Some(WorkerRunType::Patrol)
+    );
+
+    // A Job change to Mine on one ore: the ore saves with the run.
+    let on_iron = WorkerRunType::Mine {
+        site: GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", 1),
+        ore: MineOreType::Ore(iron()),
+    };
+    send(
+        &mut app,
+        [StationLedgerCommand::Job {
+            station: other.clone(),
+            worker: worker_id(0),
+            run: on_iron.clone(),
+        }],
+    );
+    let (mut app, player) = round_trip(&mut app, 500);
+    let worker = ship_of(&mut app, &worker_id(0));
+    assert_eq!(
+        assignment_of(&app, worker).map(|assignment| assignment.run),
+        Some(on_iron)
     );
 
     // The loaded hire's wage clock runs on from the save.

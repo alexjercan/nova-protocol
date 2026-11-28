@@ -81,8 +81,11 @@
 //! window, on its books (`station_ledger`).
 //!
 //! A site the window holds no rock for while its station is live is gone
-//! (cut out, or destroyed): the worker brings home what it carries, then its
-//! run turns [`WorkerRunType::Idle`] with a warning. A station that stops
+//! (cut out, or destroyed). A miner of one picked ore
+//! ([`MineOreType::Ore`]) takes the next nearest rock of that ore in reach
+//! of its station; any other, or one with no such rock left, brings home
+//! what it carries, then its run turns [`WorkerRunType::Idle`] with a
+//! warning. A miner never changes ore by itself. A station that stops
 //! living, or is destroyed ([`unassign_workers_on_loss`]), loses its
 //! workers: each drops its assignment with a warning and stays in the world
 //! as an ordinary generated ship, with what it carries. An Idle worker of a
@@ -100,11 +103,11 @@ use nova_gameplay::prelude::StationEconomyRule;
 use nova_gameplay::prelude::{
     apply_visit_trades, job_fee_cr, keep_shortfall, market_demand, station_offers, trade_load,
     DerelictShipMarker, GameItems, GamePriceTable, HireContract, HireContractCommand, ItemDesignId,
-    ItemTradeType, LawfulStationMarker, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker,
-    PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, ShipCredits, ShipInventory,
-    SpaceshipRootMarker, StationAssignment, StationDelivered, StationMarker, StationServiceType,
-    StationServices, TradeIntent, TradeKeepType, TraderMarket, WorkerRunProgress, WorkerRunType,
-    WorkerTradeType, WorkerTraded, WorldClock,
+    ItemTradeType, LawfulStationMarker, MineOreType, NeutralizedMarker, OwnedShipMarker,
+    OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, ShipCredits,
+    ShipInventory, SpaceshipRootMarker, StationAssignment, StationDelivered, StationMarker,
+    StationServiceType, StationServices, TradeIntent, TradeKeepType, TraderMarket,
+    WorkerRunProgress, WorkerRunType, WorkerTradeType, WorkerTraded, WorldClock,
 };
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, SpaceshipController,
@@ -124,8 +127,8 @@ use crate::{
     layered::CLEARANCE_MARGIN,
     sector_ships::{plan_patrol, worker_patrol_key},
     station_ledger::{
-        mine_run, patrol_run, start_run, trade_run, AbstractRun, MarketMemory, RunStartType,
-        StationLedger, StationLedgers,
+        mine_run, mine_site, patrol_run, start_run, trade_run, AbstractRun, MarketMemory, OreRock,
+        RunStartType, StationLedger, StationLedgers,
     },
 };
 
@@ -415,6 +418,43 @@ pub(crate) fn drive_worker_runs(
             // A script ordered the worker elsewhere: the run gives way.
             continue;
         }
+        if let WorkerRunType::Mine {
+            site,
+            ore: ore @ MineOreType::Ore(_),
+        } = &assignment.run
+        {
+            if !live_rocks.contains_key(site) {
+                // Its rock is gone: it takes the next nearest rock of its
+                // ore. With none left in reach it turns Idle at once, even
+                // on its way to the home gate: it never takes another ore.
+                match mine_site(station.at, ore_rocks(&live_rocks), ore) {
+                    Some(next) => {
+                        info!(
+                            "nova_world_base: miner '{id}' moves from its gone rock '{site}' to \
+                             '{next}'"
+                        );
+                        let ore = ore.clone();
+                        assignment.run = WorkerRunType::Mine { site: next, ore };
+                    }
+                    None => {
+                        warn!(
+                            "nova_world_base: miner '{id}' stops mining: no rock of its ore is \
+                             left in reach; its run turns Idle"
+                        );
+                        assignment.run = WorkerRunType::Idle;
+                        // As Job Idle leaves the books: no timetable and no
+                        // run due at the gate.
+                        if let Some(record) = ledgers
+                            .get_mut(&assignment.station)
+                            .and_then(|ledger| ledger.workers.get_mut(id))
+                        {
+                            record.run = None;
+                            record.due = false;
+                        }
+                    }
+                }
+            }
+        }
         let record = station
             .owned
             .then(|| ledgers.get(&assignment.station))
@@ -635,7 +675,7 @@ pub(crate) fn drive_worker_runs(
         };
         let under_fire = threat.is_some_and(AIThreat::under_fire);
         let leg = match &assignment.run {
-            WorkerRunType::Mine { site } => {
+            WorkerRunType::Mine { site, .. } => {
                 // A rock of a kind that yields no ore is no site: the planner
                 // never picks one, and the run treats it as gone.
                 let site_rock = live_rocks.get(site).and_then(|&(rock, kind, _)| {
@@ -907,6 +947,16 @@ fn fit_station_patrol(
     );
 }
 
+/// The ore-bearing rocks of `rocks`, each with the ore it yields.
+fn ore_rocks<'a>(
+    rocks: &'a HashMap<&GeneratedBodyId, (Entity, &AsteroidKind, Meters3)>,
+) -> impl Iterator<Item = OreRock> + 'a {
+    rocks.iter().filter_map(|(id, &(_, kind, at))| {
+        let ore = ore_for_asteroid_kind(&kind.0)?;
+        Some(((*id).clone(), at, ore.into()))
+    })
+}
+
 /// The timetable a frozen station counts `run` by, from what the window
 /// shows: a mining run to its live rock with a full hold of `room_g`, or a
 /// patrol shift. `None` for a trade run, timed by its trip, and for a site
@@ -920,7 +970,7 @@ fn own_run(
     room_g: u32,
 ) -> Option<AbstractRun> {
     match run {
-        WorkerRunType::Mine { site } => {
+        WorkerRunType::Mine { site, .. } => {
             let &(_, kind, at) = rocks.get(site)?;
             let ore = ore_for_asteroid_kind(&kind.0)?;
             let load = room_g / items.role(ore).mass_g.max(1);
@@ -1959,7 +2009,10 @@ mod tests {
             rig.miner = rig.spawn_miner(
                 StationAssignment {
                     station: station_id,
-                    run: WorkerRunType::Mine { site: rock_id },
+                    run: WorkerRunType::Mine {
+                        site: rock_id,
+                        ore: MineOreType::Nearest,
+                    },
                 },
                 hold,
             );
@@ -2508,6 +2561,85 @@ mod tests {
             Some(WorkerRunType::Idle),
             "a miner with no site flies no run"
         );
+    }
+
+    /// A miner set to one ore whose rock is gone takes the station's next
+    /// nearest rock of that ore, past a nearer rock of another ore. When the
+    /// last rock of its ore is gone, its run turns Idle: it never takes
+    /// another ore.
+    #[test]
+    fn a_miner_on_one_ore_takes_its_next_rock_of_it_and_idles_when_none_is_left() {
+        use nova_scenario::prelude::KIND_METAL;
+
+        let mut rig = Rig::new();
+        let coord = SectorCoord::new(0, 0, 0);
+        let rock = |index: u32| GeneratedBodyId::new(coord, "rock", index);
+        let place = |x: f32| GlobalTransform::from_translation(Vec3::new(x, 0.0, 0.0));
+        let metal = rig
+            .app
+            .world_mut()
+            .spawn((
+                AsteroidMarker,
+                rock(1),
+                AsteroidKind(KIND_METAL.into()),
+                place(10.0),
+            ))
+            .id();
+        let stone = rig
+            .app
+            .world_mut()
+            .spawn((
+                AsteroidMarker,
+                rock(2),
+                AsteroidKind(KIND_ROCK.into()),
+                place(50.0),
+            ))
+            .id();
+        let on_stone = MineOreType::Ore(ore());
+        rig.app
+            .world_mut()
+            .get_mut::<StationAssignment>(rig.miner)
+            .unwrap()
+            .run = WorkerRunType::Mine {
+            site: rock(0),
+            ore: on_stone.clone(),
+        };
+        let run = |rig: &Rig| {
+            rig.app
+                .world()
+                .get::<StationAssignment>(rig.miner)
+                .map(|assignment| assignment.run.clone())
+        };
+
+        rig.app.world_mut().despawn(rig.rock);
+        rig.at(0.0);
+        assert_eq!(
+            run(&rig),
+            Some(WorkerRunType::Mine {
+                site: rock(2),
+                ore: on_stone,
+            }),
+            "the next stone rock, past the nearer metal one"
+        );
+        assert_eq!(
+            rig.order(),
+            Some((
+                mine_key(&rig.miner_id),
+                ShipOrderDirective::Mine { rock: stone }
+            ))
+        );
+
+        rig.app.world_mut().despawn(stone);
+        for second in 1..4 {
+            rig.at(f64::from(second));
+        }
+        assert_eq!(
+            run(&rig),
+            Some(WorkerRunType::Idle),
+            "no stone left: Idle, not onto the metal"
+        );
+        assert_eq!(rig.order(), None);
+        assert!(rig.app.world().get_entity(metal).is_ok());
     }
 
     /// An owned station's patrol worker and its books, the worker on a hull

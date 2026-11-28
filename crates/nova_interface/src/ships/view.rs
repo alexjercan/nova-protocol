@@ -179,6 +179,68 @@ pub(crate) fn job_choices(
     ]
 }
 
+/// One option of a station miner's Ore select.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct OreOption {
+    /// `Nearest`, or the ore's item name.
+    pub(crate) label: String,
+    /// The ore's item category, for its icon; `None` for Nearest.
+    pub(crate) category: Option<ItemCategoryType>,
+    /// The ore the option picks.
+    pub(crate) ore: MineOreType,
+    /// The run it puts the miner on; `None` while its station has no rock
+    /// of the ore in reach.
+    pub(crate) run: Option<WorkerRunType>,
+}
+
+/// The Ore select of a station miner: its options and the one it cuts.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct OreChoice {
+    pub(crate) options: Vec<OreOption>,
+    /// The index of the option the miner cuts.
+    pub(crate) chosen: usize,
+}
+
+/// An ore of the Ore select: its id, item name and category, and the run
+/// that picks it.
+pub(crate) type OreEntry = (
+    ItemDesignId,
+    String,
+    ItemCategoryType,
+    Option<WorkerRunType>,
+);
+
+/// The Ore choice of a miner cutting `current`: Nearest, with its run, first,
+/// then each ore of `ores` by item name, `current` picked.
+pub(crate) fn ore_choice(
+    nearest: Option<WorkerRunType>,
+    mut ores: Vec<OreEntry>,
+    current: &MineOreType,
+) -> OreChoice {
+    ores.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+    let options: Vec<OreOption> = std::iter::once(OreOption {
+        label: "Nearest".to_string(),
+        category: None,
+        ore: MineOreType::Nearest,
+        run: nearest,
+    })
+    .chain(
+        ores.into_iter()
+            .map(|(id, label, category, run)| OreOption {
+                label,
+                category: Some(category),
+                ore: MineOreType::Ore(id),
+                run,
+            }),
+    )
+    .collect();
+    let chosen = options
+        .iter()
+        .position(|option| option.ore == *current)
+        .unwrap_or(0);
+    OreChoice { options, chosen }
+}
+
 /// What picking `home` on a row's Assignment asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum AssignmentCommandType {
@@ -265,6 +327,8 @@ pub(crate) enum ShipRowKindType {
         homes: Vec<HomeOption>,
         /// The Job choice ([`job_choices`]) its station can run.
         jobs: Vec<(ShipJobType, Option<WorkerRunType>)>,
+        /// Its Ore choice ([`ore_choice`]), while it flies a Mine run.
+        ores: Option<OreChoice>,
         /// Its station's Trade targets, while it flies a Trade run.
         targets: Option<TargetsView>,
     },
@@ -829,6 +893,10 @@ impl ShipsReads<'_, '_> {
                 let targets = (row.job == ShipJobType::Trade)
                     .then(|| self.targets(station_id, &station.name, ledger))
                     .flatten();
+                let ores = match self.worker_run(worker_id) {
+                    Some(WorkerRunType::Mine { ore, .. }) => self.ore_options(station_id, &ore),
+                    _ => None,
+                };
                 row.kind = ShipRowKindType::Worker {
                     station: station_id.clone(),
                     worker: worker_id.clone(),
@@ -840,6 +908,7 @@ impl ShipsReads<'_, '_> {
                         .map(|hire| self.hire_read(&hire.contract, Some(&hire.from.station), now)),
                     homes: home_options(&stations, live.is_some() && fleet_open),
                     jobs: jobs.clone(),
+                    ores,
                     targets,
                 };
                 rows.push(row);
@@ -857,6 +926,36 @@ impl ShipsReads<'_, '_> {
             run(StationWorkerType::Trader),
             run(StationWorkerType::Patrol),
         )
+    }
+
+    /// The Ore choice of a miner of the owned station `station` cutting
+    /// `current`: each ore a rock in reach of the station yields
+    /// ([`StationSites::mine_ores`]), and the ore it cuts while no rock in
+    /// reach yields it, so the select never shows another ore than the run.
+    /// `None` while the item catalog is not on hand.
+    fn ore_options(&self, station: &GeneratedBodyId, current: &MineOreType) -> Option<OreChoice> {
+        let items = self.items.as_deref()?;
+        let frozen = self.sectors.as_deref();
+        let mut ores = self.sites.mine_ores(station, frozen);
+        if let MineOreType::Ore(ore) = current {
+            ores.insert(ore.clone());
+        }
+        let ores = ores
+            .into_iter()
+            .map(|ore| {
+                let design = items.design(&ore);
+                let (name, category) = (design.name.clone(), design.category);
+                let run = self
+                    .sites
+                    .mine_run(station, &MineOreType::Ore(ore.clone()), frozen);
+                (ore, name, category, run)
+            })
+            .collect();
+        Some(ore_choice(
+            self.sites.mine_run(station, &MineOreType::Nearest, frozen),
+            ores,
+            current,
+        ))
     }
 
     /// The owned stations, live or frozen, by id and name.
