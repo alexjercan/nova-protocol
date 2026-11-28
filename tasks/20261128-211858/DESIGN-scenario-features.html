@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scenario Interface Features</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+/* The in-game face: SGr-IosevkaTerm-Medium.ttf, ASCII subset, inlined. */
+@font-face { font-family: "Nova Iosevka Term"; src: url(data:font/woff;base64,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) format("woff"); font-weight: 400 700; font-display: block; }
+
+/* Layout: a document column for prose and tables; game screens bleed wider than the column and scale to fit. */
+:root {
+  color-scheme: light;
+  --bg: #f3f7f2; --panel: #ffffff; --raised: #e4f2e7; --rule: #7fb894;
+  --ink: #123b20; --ink-hi: #0a7a35; --ink-dim: #4a7a5a; --ink-lit: #06210f; --ink-inverse: #ffffff;
+  --accent: #a35f00; --danger: #b3261e; --nav: #00658f;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+
+  /* Game screen tokens: the base/phosphor theme palette (crates/nova_ui/src/theme/base.rs). A game screen is always this look. */
+  --g-font: "Nova Iosevka Term", "Iosevka Term", "JetBrains Mono", ui-monospace, monospace;
+  --g-bg: #03060b; --g-surface: #001304; --g-raised: #002b0f;
+  --g-ink: #36ff79; --g-body: #b9ffc9; --g-dim: #19a64f; --g-mute: #0d6e35; --g-lit: #d6ffe4; --g-inv: #04140a;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(54,255,121,.07); --g-l15: rgba(54,255,121,.15); --g-l16: rgba(54,255,121,.16); --g-l25: rgba(54,255,121,.25);
+  --g-l32: rgba(54,255,121,.32); --g-l35: rgba(54,255,121,.35); --g-l40: rgba(54,255,121,.40);
+  --g-w035: rgba(54,255,121,.035); --g-w05: rgba(54,255,121,.05); --g-w06: rgba(54,255,121,.06); --g-w12: rgba(54,255,121,.12); --g-w14: rgba(54,255,121,.14);
+  --g-rule: rgba(13,110,53,.6); --g-glow: rgba(54,255,121,.45); --g-well: rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+    --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+    --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+  --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+  --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--sans); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: var(--s5) var(--s6); display: grid; gap: var(--s6); }
+h1, h2, h3 { font-family: var(--mono); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--ink-hi); letter-spacing: 0.04em; text-transform: uppercase; }
+h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-inverse); background: var(--ink-hi); padding: 6px 10px; }
+h3 { font-size: 15px; font-weight: 600; color: var(--ink-hi); letter-spacing: 0.02em; }
+p { margin: 0; max-width: 72ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+code { color: var(--ink-lit); }
+section { display: grid; gap: var(--s4); border: 1px solid var(--rule); background: var(--panel); min-width: 0; }
+section > h2 { margin: -1px -1px 0; }
+.body { display: grid; gap: var(--s4); padding: 0 var(--s4) var(--s4); min-width: 0; }
+.body > * { min-width: 0; }
+header { display: grid; gap: var(--s3); }
+.lead { font-size: 17px; color: var(--ink-lit); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: 0; }
+.chips li { font: 600 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--rule); padding: 6px 8px; color: var(--ink); }
+.chips b { color: var(--ink-hi); font-weight: 700; }
+.note { font-size: 13px; color: var(--ink-dim); }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--rule); background: var(--bg); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { font: 600 11px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; background: var(--panel); }
+td { padding: 7px 10px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+td.nw { white-space: nowrap; }
+td.old { font: 12.5px/1.45 var(--mono); color: var(--danger); white-space: nowrap; text-decoration: line-through; text-decoration-thickness: 1px; }
+td.new { font: 700 12.5px/1.45 var(--mono); color: var(--ink-hi); white-space: nowrap; }
+td.n { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+td.ev { font: 12px/1.45 var(--mono); color: var(--ink-dim); overflow-wrap: anywhere; }
+tr.group td { font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-hi); background: color-mix(in srgb, var(--ink-hi) 8%, var(--bg)); border-bottom: 1px solid var(--rule); }
+.wide { min-width: 860px; }
+.mid-t { min-width: 600px; }
+figure { margin: 0; display: grid; gap: var(--s2); }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); background: #000; }
+figcaption { font: 12px/1.45 var(--mono); color: var(--ink-dim); }
+figcaption b { color: var(--ink-hi); }
+ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 78ch; }
+.spike { border: 1px dashed var(--accent); padding: var(--s3) var(--s4); color: var(--ink-lit); display: grid; gap: 6px; }
+.spike b { color: var(--accent); font-family: var(--mono); letter-spacing: 0.08em; }
+.decisions { list-style: none; padding: 0; margin: 0; display: grid; border: 1px solid var(--rule); background: var(--bg); counter-reset: d; }
+.decisions > li { counter-increment: d; padding: var(--s3) var(--s4); border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); display: grid; gap: 6px; }
+.decisions > li:last-child { border-bottom: 0; }
+.decisions .q { font-weight: 600; color: var(--ink-lit); }
+.decisions .q::before { content: counter(d) ". "; font-family: var(--mono); color: var(--ink-dim); }
+.decisions .opts { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.decisions .opts b { font-family: var(--mono); color: var(--ink-hi); font-weight: 600; }
+.decisions .rec { font-size: 14px; }
+.decisions .rec b { font: 700 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+.tag { display: inline-block; font: 700 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 6px; border: 1px solid currentColor; }
+.tag.ok { color: var(--ink-hi); } .tag.bad { color: var(--danger); } .tag.mid { color: var(--accent); } .tag.nav { color: var(--nav); }
+
+/* Current-state rows. */
+.now { display: grid; gap: var(--s4); }
+.nowrow { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s4); align-items: start; border-top: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding-top: var(--s4); }
+.nowrow:first-child { border-top: 0; padding-top: 0; }
+.nowrow h3 { margin-bottom: 6px; }
+.nowrow ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.nowrow .imgs { display: grid; gap: var(--s2); }
+@media (max-width: 760px) { .nowrow { grid-template-columns: minmax(0, 1fr); } }
+.missing { border: 1px dashed var(--rule); padding: var(--s3); font: 12px var(--mono); color: var(--ink-dim); }
+
+/* Page set strip. */
+.tabstrip { display: flex; flex-wrap: wrap; gap: 4px; padding: var(--s3); background: var(--g-bg); border: 1px solid var(--rule); font: 13px/1 var(--g-font); }
+.tabstrip span { padding: 6px 12px; border: 1px solid var(--g-l40); background: var(--g-w05); color: var(--g-ink); }
+.tabstrip span.on { background: var(--g-ink); color: var(--g-inv); border-color: var(--g-ink); }
+.tabstrip span.new::after { content: " NEW"; color: var(--g-amber); font-size: 10px; letter-spacing: .08em; }
+.tabstrip span.on.new::after { color: var(--g-inv); }
+
+/* Mockup frames: a 1600 x 900 game screen, scaled to the frame width. */
+.mfig { width: min(1600px, calc(100vw - 48px)); margin-left: calc(50% - min(800px, 50vw - 24px)); }
+.mfig figcaption { width: min(100%, 1048px); margin: 0 auto; padding: 0 var(--s4); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.mfig figcaption .cap { flex: 1 1 320px; min-width: 0; }
+.mfig button { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-hi); background: var(--bg); border: 1px solid var(--rule); padding: 4px 8px; cursor: pointer; }
+.mfig button:focus-visible { outline: 2px solid var(--nav); outline-offset: 2px; }
+.shot { position: relative; overflow: auto; border: 1px solid var(--rule); background: #000; }
+.shot.fit { overflow: hidden; }
+.shot .scr { transform-origin: 0 0; }
+
+/* ---------- The game kit (mockups and kit gallery) ---------- */
+.scr, .kitbox { font: 400 12px/16px var(--g-font); color: var(--g-body); font-variant-numeric: tabular-nums; }
+.scr *, .kitbox * { box-sizing: border-box; }
+.scr { position: relative; width: 1600px; height: 900px; padding: 16px; display: grid; grid-template-rows: 24px minmax(0, 1fr); gap: 12px; overflow: hidden;
+  background: radial-gradient(ellipse 70% 40% at 50% 0%, rgba(54,255,121,.07), transparent 70%), var(--g-bg); }
+.g-top { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+.g-tab { height: 24px; padding: 0 14px; display: inline-flex; align-items: center; border: 1px solid var(--g-l40); background: var(--g-w05); color: var(--g-ink); }
+.g-tab.on { background: var(--g-ink); border-color: var(--g-ink); color: var(--g-inv); box-shadow: 0 0 8px var(--g-glow); }
+.g-tab.hov { background: var(--g-w12); border-color: var(--g-ink); color: var(--g-lit); }
+.g-fillrule { flex: 1; height: 1px; background: var(--g-rule); margin: 0 8px; }
+.g-gap { width: 12px; }
+.g-panel { border: 1px solid var(--g-l16); padding: 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; overflow: hidden;
+  background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(54,255,121,.06), transparent 70%), var(--g-surface); }
+.g-panel.view { padding: 0; position: relative; background: var(--g-bg); }
+.g-two { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; min-height: 0; }
+.g-ld { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; min-height: 0; }
+.g-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; min-height: 0; align-items: start; }
+.g-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.g-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.g-sec.rule { border-top: 1px solid var(--g-rule); padding-top: 12px; }
+.g-sh { display: flex; align-items: center; gap: 8px; min-height: 20px; white-space: nowrap; }
+.g-sh .t { color: var(--g-amber); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.g-sh .n { color: var(--g-dim); font-size: 11px; }
+.g-sh .r { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.g-sh .r .lbl { color: var(--g-dim); font-size: 11px; margin-left: 8px; }
+.g-dh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 24px; }
+.g-dh .name { font-size: 14px; color: var(--g-ink); }
+.g-dh .sub { color: var(--g-dim); }
+.g-tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--g-ink); white-space: nowrap; }
+.g-tag.dim { color: var(--g-dim); } .g-tag.amb { color: var(--g-amber); } .g-tag.red { color: var(--g-red); } .g-tag.blue { color: var(--g-blue); } .g-tag.nav { color: var(--g-nav); }
+.g-st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--g-body); }
+.g-st::before { content: ""; width: 6px; height: 6px; background: var(--g-ink); box-shadow: 0 0 4px var(--g-glow); flex: none; }
+.g-st.wait::before { background: var(--g-amber); box-shadow: none; }
+.g-st.bad::before { background: var(--g-red); box-shadow: none; }
+.g-st.off { color: var(--g-dim); }
+.g-st.off::before { background: var(--g-mute); box-shadow: none; }
+.g-st.nav::before { background: var(--g-nav); box-shadow: none; }
+.g-btn { height: 24px; min-width: 56px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  border: 1px solid var(--g-l40); background: var(--g-w05); color: var(--g-ink); }
+.g-btn.hov { background: var(--g-w12); border-color: var(--g-ink); color: var(--g-lit); }
+.g-btn.pri { background: var(--g-ink); border-color: var(--g-ink); color: var(--g-inv); box-shadow: 0 0 8px var(--g-glow); }
+.g-btn.dis { background: none; border-color: var(--g-l15); color: var(--g-l35); box-shadow: none; }
+.g-btn.dng { border-color: rgba(255,78,66,.5); background: rgba(255,78,66,.06); color: var(--g-red); }
+.g-btn.sm { height: 20px; min-width: 0; padding: 0 8px; }
+.g-btn .g-key { margin-right: -4px; }
+.g-btns { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.g-btns.start { justify-content: flex-start; }
+.g-key { display: inline-flex; align-items: center; height: 16px; padding: 0 4px; border: 1px solid rgba(255,184,74,.5); background: rgba(0,0,0,.3); color: var(--g-amber); font-size: 11px; }
+.g-fld { height: 24px; width: 64px; display: inline-flex; align-items: center; justify-content: flex-end; padding: 0 6px; border: 1px solid var(--g-l32); background: var(--g-w035); color: var(--g-ink); white-space: nowrap; flex: none; }
+.g-fld.focus { border-color: var(--g-amber); background: rgba(54,255,121,.08); }
+.g-fld.sm { height: 20px; width: 48px; }
+.g-sel { height: 24px; display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 6px 0 8px; border: 1px solid var(--g-l32); background: var(--g-w035); color: var(--g-ink); white-space: nowrap; }
+.g-sel::after { content: "v"; color: var(--g-dim); }
+.g-sel.sm { height: 20px; }
+.g-chk { display: inline-flex; align-items: center; gap: 6px; height: 24px; color: var(--g-ink); white-space: nowrap; }
+.g-chk::before { content: ""; width: 14px; height: 14px; flex: none; border: 1px solid var(--g-l40); background: var(--g-w035); }
+.g-chk.on::before { background: var(--g-ink); border-color: var(--g-ink); box-shadow: inset 0 0 0 2px var(--g-surface); }
+.g-chk.box { height: auto; }
+.g-seg { display: inline-flex; gap: 2px; padding: 1px; border: 1px solid var(--g-l25); background: var(--g-well); flex: none; }
+.g-seg span { height: 20px; padding: 0 10px; display: inline-flex; align-items: center; color: var(--g-ink); white-space: nowrap; }
+.g-seg span.on { background: var(--g-ink); color: var(--g-inv); }
+.g-seg span.dis { color: var(--g-l35); }
+.g-meter { display: flex; gap: 2px; height: 12px; padding: 1px; flex: 1; min-width: 80px; border: 1px solid var(--g-l32); background: rgba(0,0,0,.5); }
+.g-meter i { flex: 1; background: var(--g-l16); }
+.g-meter i.on { background: var(--g-ink); }
+.g-bar { position: relative; height: 6px; flex: 1; min-width: 40px; background: var(--g-l16); }
+.g-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--g-ink); }
+.g-bar.red > i { background: var(--g-red); }
+.g-bar.mute > i { background: var(--g-dim); }
+.g-barrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.g-barrow .v { white-space: nowrap; color: var(--g-ink); }
+.g-amt { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.g-amt .of { color: var(--g-dim); white-space: nowrap; }
+.g-amt .of.short, .short { color: var(--g-red) !important; }
+.g-kv { display: grid; grid-template-columns: 110px minmax(0, 1fr); margin: 0; }
+.g-kv dt { color: var(--g-dim); font-size: 11px; line-height: 20px; white-space: nowrap; }
+.g-kv dd { margin: 0; line-height: 20px; text-align: right; color: var(--g-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-kv dd .u, .u { color: var(--g-dim); }
+.g-stats { display: flex; gap: 24px; flex-wrap: wrap; }
+.g-stats div { display: flex; flex-direction: column; gap: 2px; }
+.g-stats .k { color: var(--g-dim); font-size: 11px; }
+.g-stats .v { color: var(--g-ink); font-size: 14px; }
+.g-tb { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.g-tb th { height: 20px; padding: 0 8px; font: 400 11px/20px var(--g-font); letter-spacing: 0; text-transform: none; color: var(--g-dim); background: none; text-align: left; border-bottom: 1px solid var(--g-l16); white-space: nowrap; overflow: hidden; }
+.g-tb th.s { color: var(--g-ink); }
+.g-tb th.s::after { content: " v"; color: var(--g-amber); }
+.g-tb th.s.up::after { content: " ^"; }
+.g-tb td { height: 28px; padding: 0 8px; border-bottom: 1px solid var(--g-l07); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; color: var(--g-body); }
+.g-tb tbody tr:last-child td { border-bottom: 1px solid var(--g-l07); }
+.g-tb .num { text-align: right; }
+.g-tb .act { text-align: right; overflow: visible; }
+.g-tb td.hi { color: var(--g-ink); }
+.g-tb td.dim, .g-tb td .dim, .dim { color: var(--g-dim); }
+.g-tb tr.hov td { background: var(--g-w06); }
+.g-tb tr.sel td { background: var(--g-w14); color: var(--g-lit); border-top: 1px solid var(--g-ink); border-bottom: 1px solid var(--g-ink); }
+.g-tb tr.sel td:first-child { border-left: 1px solid var(--g-ink); }
+.g-tb tr.sel td:last-child { border-right: 1px solid var(--g-ink); }
+.g-tb tr.mut td { color: var(--g-mute); }
+.g-tb tr.mut td .g-tag { color: var(--g-dim); }
+.g-tb .g-barrow { height: 28px; }
+.g-tb td .g-st, .g-tb td .g-tag { vertical-align: middle; }
+.g-lr { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 28px; padding: 5px 8px; border: 1px solid transparent; border-bottom-color: var(--g-l07); }
+.g-lr.hov { background: var(--g-w06); }
+.g-lr.sel { background: var(--g-w14); border-color: var(--g-ink); }
+.g-lr .l1 { display: flex; gap: 8px; align-items: center; color: var(--g-ink); }
+.g-lr .l1 .r { margin-left: auto; display: flex; gap: 8px; }
+.g-lr .l2 { display: flex; gap: 12px; color: var(--g-dim); font-size: 11px; }
+.g-lr .l2 b { font-weight: 400; color: var(--g-body); }
+.g-ic { width: 12px; height: 12px; display: inline-block; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 28%, transparent); vertical-align: -2px; margin-right: 6px; flex: none; }
+.c-raw { color: var(--g-dim); } .c-rep { color: var(--g-ink); } .c-amm { color: var(--g-blue); } .c-food { color: var(--g-amber); } .c-part { color: var(--g-amber-l); }
+.g-tb td .c-raw, .g-tb td .c-rep, .g-tb td .c-amm, .g-tb td .c-food, .g-tb td .c-part { }
+.g-rc { border: 1px solid var(--g-l16); background: rgba(0,0,0,.28); padding: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.g-rc .hd { display: flex; align-items: center; gap: 8px; }
+.g-rc .hd .name { color: var(--g-ink); font-size: 14px; }
+.g-rc .hd .r { margin-left: auto; display: flex; gap: 8px; }
+.g-slots { display: flex; flex-direction: column; gap: 8px; }
+.g-rc.lock { border-style: dashed; background: none; }
+.g-rc .flow { display: flex; align-items: center; gap: 8px; color: var(--g-dim); font-size: 11px; white-space: nowrap; }
+.g-rc .flow::before, .g-rc .flow::after { content: ""; flex: 1; height: 1px; background: var(--g-l16); }
+.g-rc .flow b { color: var(--g-ink); font-weight: 400; }
+.g-rc .g-tb td { height: 24px; }
+.g-rc .g-tb th:first-child, .g-rc .g-tb td:first-child { padding-left: 0; }
+.g-rc .g-tb th:last-child, .g-rc .g-tb td:last-child { padding-right: 0; }
+/* Recipe flow: input tiles -> arrow (time, or live progress) -> output tiles. */
+.g-rf { display: grid; grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); gap: 6px; align-items: start; }
+.g-rf > .g-arr { padding-top: 16px; }
+.g-rf .side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.g-rf .lbl { font-size: 11px; color: var(--g-dim); white-space: nowrap; }
+.g-it { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 6px; align-items: center; padding: 4px 6px; border: 1px solid var(--g-l25); background: var(--g-w05); min-width: 0; }
+.g-it .ic { grid-row: 1 / 3; width: 22px; height: 22px; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 28%, transparent); }
+.g-it .nm { color: var(--g-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 16px; }
+.g-it .ct { font-size: 11px; line-height: 14px; color: var(--g-dim); white-space: nowrap; }
+.g-it .ct b { font-weight: 400; color: var(--g-body); }
+.g-it.short { border-color: rgba(255,78,66,.6); background: rgba(255,78,66,.06); }
+.g-it.short .ct b.h { color: var(--g-red); }
+.g-it.out { border-color: var(--g-ink); background: var(--g-w12); box-shadow: 0 0 6px rgba(54,255,121,.25); }
+.g-it .gain { grid-column: 1 / 3; display: flex; height: 6px; margin-top: 4px; background: var(--g-l16); }
+.g-it .gain .b { background: var(--g-dim); }
+.g-it .gain .a { background: var(--g-ink); box-shadow: 0 0 4px var(--g-glow); }
+.g-arr { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--g-amber); white-space: nowrap; }
+.g-arr .ln { position: relative; width: calc(100% - 8px); height: 2px; margin-right: 8px; background: var(--g-l25); }
+.g-arr .ln::after { content: ""; position: absolute; right: -8px; top: -4px; border-left: 8px solid var(--g-l40); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.g-arr .ln > i { position: absolute; left: 0; top: -1px; bottom: -1px; background: var(--g-ink); box-shadow: 0 0 4px var(--g-glow); }
+.g-arr .ln.live::after { border-left-color: var(--g-ink); }
+.g-arr .sub { color: var(--g-dim); }
+.g-hint { display: flex; gap: 16px; align-items: center; color: var(--g-dim); font-size: 11px; white-space: nowrap; }
+.g-hint b { font-weight: 400; color: var(--g-body); }
+.g-card { border: 1px solid var(--g-l16); background: rgba(0,0,0,.22); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+/* Select, open: one list, grouped by place; each option names its verb pair at the right. */
+.g-sel.open { border-color: var(--g-ink); background: var(--g-w12); }
+.g-menu { display: flex; flex-direction: column; padding: 2px; border: 1px solid var(--g-l40); background: var(--g-surface); box-shadow: 0 6px 16px rgba(0,0,0,.6); min-width: 0; }
+.g-menu .grp { font-size: 11px; color: var(--g-dim); padding: 6px 8px 2px; white-space: nowrap; }
+.g-menu .op { height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 8px; color: var(--g-ink); border: 1px solid transparent; white-space: nowrap; }
+.g-menu .op.on { background: var(--g-w14); border-color: var(--g-ink); color: var(--g-lit); }
+.g-menu .op.ro { color: var(--g-dim); }
+.g-menu .op .r { margin-left: auto; display: flex; gap: 8px; align-items: center; color: var(--g-dim); font-size: 11px; }
+/* Queue: a chain's sub-crafts sit indented over the step that needs them. */
+.g-tb tr.sub td:first-child { padding-left: 24px; background-image: linear-gradient(var(--g-l25), var(--g-l25)), linear-gradient(var(--g-l25), var(--g-l25)); background-size: 1px 100%, 8px 1px; background-position: 12px 0, 12px 50%; background-repeat: no-repeat; }
+.g-scrollbar { position: absolute; right: 2px; top: 40px; width: 4px; height: 160px; background: var(--g-l07); }
+.g-scrollbar i { display: block; height: 60px; background: var(--g-l35); }
+
+/* Kit gallery. */
+.kitbox { background: var(--g-bg); border: 1px solid var(--rule); padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 24px 20px; }
+.kc { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.kc.w { grid-column: 1 / -1; }
+.kc > .cap { font: 11px/1.4 var(--g-font); color: var(--g-amber); letter-spacing: .08em; text-transform: uppercase; }
+.kc > .cap span { color: var(--g-dim); text-transform: none; letter-spacing: 0; }
+.kc .xs { overflow-x: auto; }
+.kc .xs > * { min-width: 560px; }
+.kc .g-panel { overflow: visible; }
+
+/* Sector grid (Map mockup). */
+/* The chart is a 3D scene with an orbit camera today (map/chart.rs); the mockup tilts the grid the same way and billboards the marks. */
+.sgrid { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; transform: translate(-50%, -46%) perspective(1600px) rotateX(52deg) rotateZ(-28deg); display: grid; gap: 0; }
+.sc { width: 62px; height: 62px; border: 1px dashed rgba(54,255,121,.12); position: relative; }
+.sc.v { border: 1px solid rgba(54,255,121,.20); background: rgba(54,255,121,.03); }
+.sc.r { border: 1px solid rgba(54,255,121,.26); background: rgba(54,255,121,.12); }
+.sc.i { border: 1px solid rgba(54,163,255,.35); background: rgba(54,163,255,.14); }
+.sc.p { border: 1px solid rgba(255,184,74,.35); background: rgba(255,184,74,.12); }
+.sc.sel { outline: 2px solid var(--g-ink); outline-offset: -2px; z-index: 2; box-shadow: 0 0 12px var(--g-glow); }
+.sc.you { outline: 1px solid var(--g-nav); outline-offset: -1px; }
+.mk { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 11px; color: var(--g-body); transform-origin: 6px 6px; transform: translate(-6px, -6px) rotateZ(28deg) rotateX(-52deg) translateZ(6px); z-index: 3; }
+.mk i { width: 10px; height: 10px; border: 1px solid currentColor; display: inline-block; flex: none; }
+.mk.stn { color: var(--g-ink); } .mk.stn i { background: rgba(54,255,121,.35); }
+.mk.own { color: var(--g-nav); } .mk.own i { background: rgba(77,230,255,.35); }
+.mk.dead { color: var(--g-red); opacity: .7; } .mk.dead i { background: none; }
+.mk.wrk { color: var(--g-dim); } .mk.wrk i { transform: rotate(45deg) scale(.8); }
+.mk.job { color: var(--g-amber); } .mk.job i { transform: rotate(45deg) scale(.8); background: rgba(255,184,74,.3); }
+.mk.you { color: var(--g-nav); } .mk.you i { border: 0; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid var(--g-nav); }
+.mk .lbl { padding: 0 3px; background: rgba(3,6,11,.75); }
+.mk.sel .lbl { background: var(--g-ink); color: var(--g-inv); }
+.ovl { position: absolute; display: flex; gap: 8px; align-items: center; z-index: 4; }
+.legend-g { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 11px; color: var(--g-dim); }
+.legend-g span { display: inline-flex; gap: 6px; align-items: center; }
+.legend-g .sw { width: 12px; height: 12px; border: 1px solid; }
+/* Hardware theme on a mockup: the base/hardware palette (assets/base/ui_themes/base.content.ron:1015-1052), 2 px corners, gradient buttons, accent fill on the lit tab. An approximation for the page; the theme RON owns the real looks. */
+.scr.hw, .kitbox.hw { --g-bg: #05070a; --g-surface: #161b20; --g-raised: #232a31;
+  --g-ink: #dcefe0; --g-body: #c3d2d8; --g-dim: #8b9aa3; --g-mute: #69777f; --g-lit: #ffffff; --g-inv: #0a0d10;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(195,210,216,.07); --g-l15: rgba(195,210,216,.12); --g-l16: rgba(195,210,216,.12); --g-l25: rgba(195,210,216,.18);
+  --g-l32: rgba(195,210,216,.22); --g-l35: rgba(195,210,216,.32); --g-l40: rgba(195,210,216,.26);
+  --g-w035: rgba(255,255,255,.02); --g-w05: rgba(255,255,255,.03); --g-w06: rgba(255,255,255,.05); --g-w12: rgba(255,255,255,.08); --g-w14: rgba(255,184,74,.07);
+  --g-rule: rgba(139,154,163,.3); --g-glow: transparent; --g-well: rgba(0,0,0,.45); }
+.scr.hw { background: var(--g-bg); }
+.hw .g-panel { background: linear-gradient(180deg, #1b2127, #11161a); border-color: #05070a; border-radius: 2px; }
+.hw .g-tab, .hw .g-btn { background: linear-gradient(180deg, #2f383f 0%, #161b20 55%, #0a0d10 100%); border-color: #05070a; border-radius: 2px; color: var(--g-ink); box-shadow: 0 2px 8px rgba(0,0,0,.77); }
+.hw .g-tab.on, .hw .g-btn.pri { background: linear-gradient(180deg, #ffd07a 0%, #ffb84a 55%, #e6952f 100%); color: #0a0d10; border-color: #05070a; }
+.hw .g-btn.dis { background: none; border-color: #2f383f; color: #69777f; box-shadow: none; }
+.hw .g-sel, .hw .g-fld, .hw .g-seg, .hw .g-key { border-radius: 2px; }
+.hw .g-seg span.on { background: #ffb84a; color: #0a0d10; }
+.hw .g-tag.box { border-radius: 2px; }
+.hw .g-st::before { background: #36ff79; box-shadow: none; }
+.hw .g-tb tr.sel td { border-color: #ffb84a; }
+.hw .g-tb tr.sel td:first-child, .hw .g-tb tr.sel td:last-child { border-color: #ffb84a; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+
+/* ---------- This page: Map detail panel ---------- */
+pre.graph { margin: 0; padding: var(--s3) var(--s4); border: 1px solid var(--rule); background: var(--bg); font: 12px/1.55 var(--mono); color: var(--ink); overflow-x: auto; white-space: pre; }
+pre.graph b { color: var(--ink-hi); font-weight: 700; }
+pre.graph i { color: var(--ink-dim); font-style: normal; }
+pre.graph em { color: var(--accent); font-style: normal; }
+/* Current frames: each frame is the full 1920 x 1080 capture, cropped by CSS to the detail panel column. */
+.nowgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: var(--s4); }
+.nowcard { display: grid; gap: var(--s2); align-content: start; border: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding: var(--s3); background: var(--bg); }
+.nowcard h3 { font-size: 13px; }
+.nowcard ul { margin: 0; padding-left: 1.1em; display: grid; gap: 3px; font-size: 13px; }
+.crops { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.crop { position: relative; overflow: hidden; aspect-ratio: 400 / 520; border: 1px solid var(--rule); background: #000; display: block; }
+.crop img { position: absolute; width: 480%; left: -377.5%; top: -12.5%; max-width: none; border: 0; }
+.crops figcaption { font-size: 11px; }
+/* Panel mockups: one detail panel at game size (360 px), Phosphor and Hardware side by side. */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+@media (max-width: 820px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.pbox { font: 400 12px/16px var(--g-font); color: var(--g-body); font-variant-numeric: tabular-nums; background: var(--g-bg); border: 1px solid var(--rule); padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; overflow-x: auto; }
+.pbox * { box-sizing: border-box; }
+.pbox .th { align-self: stretch; font: 11px/1.4 var(--g-font); color: var(--g-amber); letter-spacing: .08em; text-transform: uppercase; }
+.pbox.hw { --g-bg: #05070a; --g-surface: #161b20; --g-raised: #232a31;
+  --g-ink: #dcefe0; --g-body: #c3d2d8; --g-dim: #8b9aa3; --g-mute: #69777f; --g-lit: #ffffff; --g-inv: #0a0d10;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(195,210,216,.07); --g-l15: rgba(195,210,216,.12); --g-l16: rgba(195,210,216,.12); --g-l25: rgba(195,210,216,.18);
+  --g-l32: rgba(195,210,216,.22); --g-l35: rgba(195,210,216,.32); --g-l40: rgba(195,210,216,.26);
+  --g-w035: rgba(255,255,255,.02); --g-w05: rgba(255,255,255,.03); --g-w06: rgba(255,255,255,.05); --g-w12: rgba(255,255,255,.08); --g-w14: rgba(255,184,74,.07);
+  --g-rule: rgba(139,154,163,.3); --g-glow: transparent; --g-well: rgba(0,0,0,.45); }
+.mp { width: 360px; flex: none; height: 540px; }
+.mp.short { height: auto; min-height: 0; }
+.mp .foot { margin-top: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.mp .dest { color: var(--g-dim); font-size: 11px; }
+/* The head icon: the blip's own mask at 16 px, tinted by the pick's tone. */
+.hi { width: 16px; height: 16px; flex: none; fill: currentColor; }
+.t-ink { color: var(--g-ink); } .t-dim { color: var(--g-dim); } .t-amb { color: var(--g-amber); } .t-nav { color: var(--g-nav); } .t-blue { color: var(--g-blue); } .t-mute { color: var(--g-mute); }
+/* The image well: 336 x 168 (2:1) at the top of the body, under the head. The theme owns the frame, never the picture. */
+.g-img { position: relative; width: 100%; aspect-ratio: 2 / 1; border: 1px solid var(--g-l16); background: #000; overflow: hidden; display: flex; align-items: center; justify-content: center; flex: none; }
+.g-img img { width: 100%; height: 100%; object-fit: cover; display: block; border: 0; }
+.g-img svg { width: 64px; height: 64px; fill: currentColor; }
+.hw .g-img { border-radius: 2px; border-color: #05070a; box-shadow: inset 0 0 0 1px rgba(195,210,216,.10); }
+.g-img.new { outline: 1px dashed var(--g-amber); outline-offset: 3px; }
+.newmark { outline: 1px dashed var(--g-amber); outline-offset: 2px; }
+.pbox .g-dh .name { white-space: nowrap; }
+.g-dh .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mp .g-tb .ic { width: 12px; height: 12px; fill: currentColor; vertical-align: -2px; margin-right: 6px; }
+.wells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-self: stretch; }
+.wells .cap { font-size: 11px; color: var(--g-dim); margin-top: 4px; }
+@media (max-width: 820px) { .wells { grid-template-columns: minmax(0, 1fr); } }
+.legend-n { font-size: 13px; color: var(--ink-dim); }
+.legend-n span { display: inline-block; width: 14px; height: 10px; outline: 1px dashed var(--accent); outline-offset: 1px; margin-right: 6px; vertical-align: 0; }
+pre.graph, code, .mono { font-variant-ligatures: none; }
+/* ---------- This page: scenario interface features ---------- */
+pre.graph { margin: 0; padding: var(--s3) var(--s4); border: 1px solid var(--rule); background: var(--bg); font: 12px/1.55 var(--mono); color: var(--ink); overflow-x: auto; white-space: pre; }
+pre.graph b { color: var(--ink-hi); font-weight: 700; }
+pre.graph i { color: var(--ink-dim); font-style: normal; }
+pre.graph em { color: var(--accent); font-style: normal; }
+pre.graph s { color: var(--danger); }
+pre.graph, code, .mono { font-variant-ligatures: none; }
+.legend-n { font-size: 13px; color: var(--ink-dim); }
+.legend-n span { display: inline-block; width: 14px; height: 10px; outline: 1px dashed var(--accent); outline-offset: 1px; margin-right: 6px; vertical-align: 0; }
+/* Frames of today: whole 1920 x 1080 captures, two themes side by side. */
+.nowgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: var(--s4); }
+.nowcard { display: grid; gap: var(--s2); align-content: start; border: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding: var(--s3); background: var(--bg); }
+.nowcard h3 { font-size: 13px; }
+.nowcard ul { margin: 0; padding-left: 1.1em; display: grid; gap: 3px; font-size: 13px; }
+.crops { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.crops a { display: block; }
+.crops img { aspect-ratio: 16 / 9; object-fit: cover; }
+.crops figcaption { font-size: 11px; }
+/* Mockups at game size, Phosphor over Hardware. */
+.pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+.pbox { font: 400 12px/16px var(--g-font); color: var(--g-body); font-variant-numeric: tabular-nums; background: var(--g-bg); border: 1px solid var(--rule); padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; overflow-x: auto; }
+.pbox * { box-sizing: border-box; }
+.pbox .th { align-self: stretch; font: 11px/1.4 var(--g-font); color: var(--g-amber); letter-spacing: .08em; text-transform: uppercase; }
+.pbox.hw { --g-bg: #05070a; --g-surface: #161b20; --g-raised: #232a31;
+  --g-ink: #dcefe0; --g-body: #c3d2d8; --g-dim: #8b9aa3; --g-mute: #69777f; --g-lit: #ffffff; --g-inv: #0a0d10;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(195,210,216,.07); --g-l15: rgba(195,210,216,.12); --g-l16: rgba(195,210,216,.12); --g-l25: rgba(195,210,216,.18);
+  --g-l32: rgba(195,210,216,.22); --g-l35: rgba(195,210,216,.32); --g-l40: rgba(195,210,216,.26);
+  --g-w035: rgba(255,255,255,.02); --g-w05: rgba(255,255,255,.03); --g-w06: rgba(255,255,255,.05); --g-w12: rgba(255,255,255,.08); --g-w14: rgba(255,184,74,.07);
+  --g-rule: rgba(139,154,163,.3); --g-glow: transparent; --g-well: rgba(0,0,0,.45); }
+.trow { width: 100%; min-width: 900px; flex: none; }
+.trow .lbl { color: var(--g-dim); font-size: 11px; margin-bottom: 4px; }
+.g-top .bal { color: var(--g-ink); } .g-top .bal .u { color: var(--g-dim); }
+.g-top .nx { display: inline-flex; align-items: center; gap: 6px; color: var(--g-body); }
+.mapm { width: 100%; min-width: 900px; height: 460px; flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
+.mapm .view { position: relative; overflow: hidden; }
+.mapm .rings { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mapm .rings circle { fill: none; stroke: var(--g-l16); }
+.mapm .tl { position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; align-items: center; }
+.mapm .bl { position: absolute; left: 12px; bottom: 12px; }
+.mapm .br { position: absolute; right: 12px; bottom: 12px; }
+.blip { position: absolute; display: flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; }
+.blip i { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 10px solid currentColor; display: inline-block; }
+.blip .lbl { padding: 0 3px; background: rgba(3,6,11,.75); }
+.blip.sel .lbl { background: var(--g-ink); color: var(--g-inv); }
+.gone { outline: 1px dashed var(--g-red); outline-offset: 2px; opacity: .45; text-decoration: line-through; }
+.newmark { outline: 1px dashed var(--g-amber); outline-offset: 2px; }
+.mp .foot { margin-top: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.feat { display: inline-block; font: 600 11px var(--mono); padding: 1px 6px; border: 1px solid var(--rule); color: var(--ink-hi); white-space: nowrap; }
+td.y { color: var(--ink-hi); font-family: var(--mono); font-size: 12.5px; }
+td.x { color: var(--ink-dim); font-family: var(--mono); font-size: 12.5px; }
+td.bad { color: var(--danger); font-family: var(--mono); font-size: 12.5px; }
+td.mid { color: var(--accent); font-family: var(--mono); font-size: 12.5px; }
+.mapm .mp { height: auto; min-height: 0; }
+.g-tag-v { font: 600 11px var(--mono); color: var(--accent); margin-left: 6px; }
+.crops figure { margin: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Scenario Interface Features</h1>
+  <p class="lead">A scenario names the interface features it shows. The interface shows only those. A hidden tab is gone, its key skips it, and no link or chip opens it.</p>
+  <ul class="chips">
+    <li>Status <b>For review</b></li>
+    <li>Task <b>20261128-211858</b></li>
+    <li>Code at <b>f7615ba34</b></li>
+    <li>Built <b>Nothing</b></li>
+    <li>Version <b>1</b></li>
+  </ul>
+  <p class="note">Design pass, 2026-11-28. Tab row and Map mockups are HTML at game size in the real theme tokens and the in-game face. Frames of today come from a small lane example that loads the base scenario <code>season_one_chapter_one</code> under Xvfb and lavapipe, with no sound. All paths are under <code>crates/</code> unless they start with <code>assets/</code> or <code>examples/</code>.</p>
+  <div class="spike"><b>OWNER BRIEF 2026-11-28</b>
+    <ul class="plain">
+      <li>"in scenarios we should be able to disable somehow features from the UI; basically we don't need "factions" or "jobs" or "stations" (probably) like certain things will not be needed in scenarios (inventory might be needed + also the map but without sectors because there are no sectors in a scenario); I would say that it's a good idea to create a design document on this topic and let's figure out first which features and how to disable them in the scenarios"</li>
+      <li>Rules that apply: no Save in scenarios or tutorials; UI implies state with no prose; plain labels; the theme owns every look; explicit authoring, no silent defaults (a missing field or an unknown id fails at lint, then load); no backwards compatibility.</li>
+    </ul>
+  </div>
+</header>
+
+<section id="now" aria-labelledby="h-now">
+  <h2 id="h-now">1. The interface in a scenario now</h2>
+  <div class="body">
+    <p>The TAB interface has eight tabs in one fixed list: <code>InterfacePaneType::ALL</code> (<code>nova_interface/src/pane.rs:62-97</code>). Every tab is spawned in every run (<code>pane.rs:874-886</code>). <code>M</code> steps through all eight (<code>pane.rs:115-127</code>, binding <code>nova_interface/src/bindings.rs:54-57</code>). TAB opens the interface whenever a player ship exists (<code>pane.rs:145-196</code>). No scenario field changes any of this.</p>
+    <p>A scenario with a <code>Void</code> world has no generator. The Map plugin inits the open-world resources empty so the panes read nothing (<code>nova_interface/src/map/mod.rs:198-205</code>). So most tabs open on empty tables.</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Part</th><th>Owner</th><th>Reads</th><th>In a Void scenario today</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="5">Tabs</td></tr>
+        <tr><td class="nw">Map, Local view</td><td class="ev">map/scene.rs, map/contacts.rs, map/detail.rs:618-741</td><td>MapContacts (live bodies), Autopilot GOTO</td><td>Contacts, rings, GOTO work. A pick shows a still of its live body in the image well (<code>map/picture.rs</code>, <code>map/detail.rs:747-783</code>, landed at f7615ba34), so a scenario ship or rock gets a picture too. With nothing picked the panel reads Objectives and Standing, from jobs and the role goal only (<code>nova_gameplay/src/open_objectives.rs:59-90</code>, <code>map/detail.rs:558-607</code>): the scenario's own objectives never show there.</td><td class="mid">Works; panel misleading</td></tr>
+        <tr><td class="nw">Map, Sectors view</td><td class="ev">map/chart.rs:289-339, :347-391</td><td>Chart, ChartSectorEdge</td><td>The Local / Sectors switch hides with no <code>ChartSectorEdge</code> (<code>chart.rs:356-365</code>). But the hint row still shows <code>C Sectors</code> (<code>pane.rs:1198-1202</code>, <code>:1323</code>), and <code>C</code> plays the deny cue (<code>chart.rs:304-308</code>).</td><td class="bad">Misleading hint and key</td></tr>
+        <tr><td class="nw">Ship, Sections</td><td class="ev">ship/mod.rs, ship/panel.rs, ship/scene.rs</td><td>Player ship sections, hold plates, HeldPart</td><td>Sections, Repair, Rebind work. Distress is gated on <code>OpenWorldSession</code> already (<code>ship/rescue.rs:178</code>).</td><td class="y">Works</td></tr>
+        <tr><td class="nw">Ship, Catalogue</td><td class="ev">ship/catalogue.rs; ship/mod.rs:9-11</td><td>Docked station that refits</td><td>The Sections / Catalogue switch shows only when docked at a station that refits. No base scenario has one.</td><td class="x">Hidden by state</td></tr>
+        <tr><td class="nw">Inventory, Items</td><td class="ev">inventory/mod.rs, inventory/items.rs</td><td>ShipInventory, partner sources, wrecks</td><td>Hold, docked partner hold, loot work. Chapter one docks to the Gantry hulk.</td><td class="y">Works</td></tr>
+        <tr><td class="nw">Inventory, Craft</td><td class="ev">craft.rs:1-45</td><td>GameRecipes, ShipCraftQueue</td><td>Ship recipes run anywhere, so the table lists them. No base scenario uses crafting.</td><td class="mid">Works, unused</td></tr>
+        <tr><td class="nw">Jobs</td><td class="ev">jobs.rs:935-965</td><td>Jobs, JobPostings, Encounters, GoalProgress, Chart</td><td>Available, Assigned with zero rows. Only the generator posts boards (<code>nova_world_base/src/jobs.rs:299</code>).</td><td class="bad">Empty</td></tr>
+        <tr><td class="nw">Ships</td><td class="ev">ships/mod.rs:270-290, ships/view.rs:530-640</td><td>Fleet, StationLedgers, workers for hire</td><td>No fleet, no owned station: no rows.</td><td class="bad">Empty</td></tr>
+        <tr><td class="nw">Stations</td><td class="ev">stations/mod.rs:208-230, stations/view.rs:120-145</td><td>Docked station, StationLedgers</td><td>No station to dock at in any base scenario: no rows. A Void scenario can spawn a <code>Station</code> object (<code>nova_scenario/src/actions/spawn.rs:137</code>), so the tab can have content.</td><td class="bad">Empty</td></tr>
+        <tr><td class="nw">Production</td><td class="ev">production/mod.rs:245-265</td><td>StationLedgers of owned stations</td><td>No owned station: no rows.</td><td class="bad">Empty</td></tr>
+        <tr><td class="nw">Factions</td><td class="ev">factions/mod.rs:206-230</td><td>CivilizationStances, Chart</td><td>No civilization exists outside a generated world (<code>nova_scenario/src/lint/scenario.rs:2435-2437</code>): no rows.</td><td class="bad">Empty</td></tr>
+        <tr class="group"><td colspan="5">Links into a tab</td></tr>
+        <tr><td class="nw">Map Open in rows</td><td class="ev">map/detail.rs:346-394, :882-910</td><td>-</td><td>Station, Jobs here, Your ships here, Faction. Only on a station pick.</td><td class="x">Station picks only</td></tr>
+        <tr><td class="nw">Stations detail links</td><td class="ev">stations/detail.rs:207, :369, :482, :549, :685-702</td><td>-</td><td>Show in Jobs, Production, Inventory, Ships.</td><td class="x">Station only</td></tr>
+        <tr><td class="nw">Production detail links</td><td class="ev">production/detail.rs:229, :256</td><td>-</td><td>Open in Stations, Inventory.</td><td class="x">No rows, no links</td></tr>
+        <tr><td class="nw">Factions Ceasefire at</td><td class="ev">factions/detail.rs:255-260</td><td>-</td><td>Opens the Map Sectors view.</td><td class="x">No rows, no links</td></tr>
+        <tr><td class="nw">Jobs Show on map</td><td class="ev">jobs.rs:1581-1593</td><td>-</td><td>Opens the Map Sectors view on a job mark.</td><td class="x">No rows, no links</td></tr>
+        <tr><td class="nw">Ships Info</td><td class="ev">ships/hull_info.rs:51-62</td><td>-</td><td>Opens the Ship view on a hull for hire, back to Ships.</td><td class="x">No rows, no links</td></tr>
+        <tr class="group"><td colspan="5">HUD and keys</td></tr>
+        <tr><td class="nw">Ribbon INTERFACE chip</td><td class="ev">nova_ship/src/input/player/hints.rs:464-468; nova_hud/src/keybind_dock.rs:150-151</td><td>Flight rig exists</td><td>Shows <code>TAB</code> while the flight rig exists. No ribbon chip opens a single tab.</td><td class="y">Works</td></tr>
+        <tr><td class="nw">Objective stack TAB footer</td><td class="ev">nova_hud/src/objective_stack.rs:603-620</td><td>Posted objectives</td><td>Names the TAB key under posted objective chips.</td><td class="y">Works</td></tr>
+        <tr><td class="nw">Job chips, JOB PAID notice</td><td class="ev">nova_hud/src/hud_notice.rs:650-700; objective_markers.rs</td><td>Jobs</td><td>Never fire: no jobs.</td><td class="x">Silent</td></tr>
+        <tr><td class="nw">Keys</td><td class="ev">bindings.rs:50-57, :111-113</td><td>-</td><td><code>TAB</code> opens, <code>M</code> next tab, <code>C</code> Sectors. No key opens one tab directly. The <code>;</code> console has no tab command (<code>nova_command/src/commands.rs</code>).</td><td class="mid">M cycles empty tabs</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Verdict key: Works; Empty (the tab opens on zero rows); Misleading (it names a thing the scenario does not have); Hidden by state (the game already hides it). Empty-tab verdicts come from the reads listed, and the frames in section 2 confirm them for chapter one.</p>
+  </div>
+</section>
+
+<section id="frames" aria-labelledby="h-frames">
+  <h2 id="h-frames">2. Frames of today: chapter one</h2>
+  <div class="body">
+    <p>Lane example (not landed): loads <code>season_one_chapter_one</code> from <code>GameScenarios</code>, waits for the player ship, then opens each tab and shoots it in both themes. 1920 x 1080, Xvfb, lavapipe, empty ALSA config, sandboxed XDG dirs. Built at 7d3596659 (export base 6f67000), before the Map image well landed (f7615ba34); the well changes the panel under a pick, not the tabs. Open a frame to see it at full size.</p>
+    <div class="nowgrid">
+<div class="nowcard"><h3>Flight HUD <span class="g-tag-v">Works</span></h3><div class="crops">
+<figure><a href="frames/scenario-now-hud-phosphor.png"><img src="frames/scenario-now-hud-phosphor.png" alt="Flight HUD in chapter one, Phosphor theme" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+<figure><a href="frames/scenario-now-hud-hardware.png"><img src="frames/scenario-now-hud-hardware.png" alt="Flight HUD in chapter one, Hardware theme" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+</div><ul><li>Ribbon leads with <code>Tab INTERFACE</code>: it opens all eight tabs.</li><li>No ribbon chip opens one tab.</li></ul></div>
+<div class="nowcard"><h3>Map, nothing picked <span class="g-tag-v">Misleading</span></h3><div class="crops">
+<figure><a href="frames/scenario-now-map-phosphor.png"><img src="frames/scenario-now-map-phosphor.png" alt="Map, nothing picked in chapter one, Phosphor theme" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+<figure><a href="frames/scenario-now-map-hardware.png"><img src="frames/scenario-now-map-hardware.png" alt="Map, nothing picked in chapter one, Hardware theme" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+</div><ul><li>The panel shows the head <code>OBJECTIVES 0</code> and nothing else, while the scenario has live HUD objectives.</li><li>No Local / Sectors switch, but the hint row reads <code>C Sectors</code>. Pressing <code>C</code> changes nothing (logged).</li></ul></div>
+<div class="nowcard"><h3>Ship <span class="g-tag-v">Works</span></h3><div class="crops">
+<figure><a href="frames/scenario-now-ship-phosphor.png"><img src="frames/scenario-now-ship-phosphor.png" alt="Ship in chapter one, Phosphor theme" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+<figure><a href="frames/scenario-now-ship-hardware.png"><img src="frames/scenario-now-ship-hardware.png" alt="Ship in chapter one, Hardware theme" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+</div><ul><li>Sections, hull, In progress. No Distress block (already gated on <code>OpenWorldSession</code>).</li><li>No Catalogue switch: not docked at a station that refits.</li></ul></div>
+<div class="nowcard"><h3>Inventory, Items <span class="g-tag-v">Works</span></h3><div class="crops">
+<figure><a href="frames/scenario-now-inventory-phosphor.png"><img src="frames/scenario-now-inventory-phosphor.png" alt="Inventory, Items in chapter one, Phosphor theme" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+<figure><a href="frames/scenario-now-inventory-hardware.png"><img src="frames/scenario-now-inventory-hardware.png" alt="Inventory, Items in chapter one, Hardware theme" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+</div><ul><li>Hold: 0 items, 0 / 2.1 t. The Gantry hold joins it when docked.</li></ul></div>
+<div class="nowcard"><h3>Inventory, Craft <span class="g-tag-v">Works, unused</span></h3><div class="crops">
+<figure><a href="frames/scenario-now-craft-phosphor.png"><img src="frames/scenario-now-craft-phosphor.png" alt="Inventory, Craft in chapter one, Phosphor theme" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+<figure><a href="frames/scenario-now-craft-hardware.png"><img src="frames/scenario-now-craft-hardware.png" alt="Inventory, Craft in chapter one, Hardware theme" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+</div><ul><li>Six ship recipes listed, each Can make 0. Nothing in chapter one asks for crafting.</li></ul></div>
+<div class="nowcard"><h3>Jobs <span class="g-tag-v">Empty</span></h3><div class="crops">
+<figure><a href="frames/scenario-now-jobs-phosphor.png"><img src="frames/scenario-now-jobs-phosphor.png" alt="Jobs in chapter one, Phosphor theme" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+<figure><a href="frames/scenario-now-jobs-hardware.png"><img src="frames/scenario-now-jobs-hardware.png" alt="Jobs in chapter one, Hardware theme" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+</div><ul><li>Available 0, Assigned 0, header rows only.</li></ul></div>
+<div class="nowcard"><h3>Ships <span class="g-tag-v">Empty</span></h3><div class="crops">
+<figure><a href="frames/scenario-now-ships-phosphor.png"><img src="frames/scenario-now-ships-phosphor.png" alt="Ships in chapter one, Phosphor theme" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+<figure><a href="frames/scenario-now-ships-hardware.png"><img src="frames/scenario-now-ships-hardware.png" alt="Ships in chapter one, Hardware theme" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+</div><ul><li>Header and the Mine, Trade, Patrol, Idle, Fleet filters over zero rows.</li></ul></div>
+<div class="nowcard"><h3>Stations <span class="g-tag-v">Empty</span></h3><div class="crops">
+<figure><a href="frames/scenario-now-stations-phosphor.png"><img src="frames/scenario-now-stations-phosphor.png" alt="Stations in chapter one, Phosphor theme" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+<figure><a href="frames/scenario-now-stations-hardware.png"><img src="frames/scenario-now-stations-hardware.png" alt="Stations in chapter one, Hardware theme" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+</div><ul><li>Stations 0, Ships at work 0 / 0, Station credits 0 cr; empty detail.</li></ul></div>
+<div class="nowcard"><h3>Production <span class="g-tag-v">Empty</span></h3><div class="crops">
+<figure><a href="frames/scenario-now-production-phosphor.png"><img src="frames/scenario-now-production-phosphor.png" alt="Production in chapter one, Phosphor theme" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+<figure><a href="frames/scenario-now-production-hardware.png"><img src="frames/scenario-now-production-hardware.png" alt="Production in chapter one, Hardware theme" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+</div><ul><li>0 slots; Running, Blocked, Idle filters over zero rows.</li></ul></div>
+<div class="nowcard"><h3>Factions <span class="g-tag-v">Empty</span></h3><div class="crops">
+<figure><a href="frames/scenario-now-factions-phosphor.png"><img src="frames/scenario-now-factions-phosphor.png" alt="Factions in chapter one, Phosphor theme" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+<figure><a href="frames/scenario-now-factions-hardware.png"><img src="frames/scenario-now-factions-hardware.png" alt="Factions in chapter one, Hardware theme" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+</div><ul><li>Factions 0; Ally, Neutral, Enemy filters over zero rows.</li></ul></div>
+</div>
+  </div>
+</section>
+
+<section id="how" aria-labelledby="h-how">
+  <h2 id="h-how">3. How the game tells a scenario from the open world</h2>
+  <div class="body">
+    <p>There is no "scenario mode" flag. Three signals exist, and each reader picks one.</p>
+<pre class="graph"><b>ScenarioConfig.world</b>  Void | Generated((seed, bounds))      <i>nova_scenario/src/loader/mod.rs:266-305</i>
+  Void                  -> no generator, no chart, no stations, no jobs, no civilizations
+  Generated(seed: Some) -> fixed-seed world: generator runs     <i>example mod: example_bounds, example_survey</i>
+  Generated(seed: None) -> the open world; needs a session      <i>needs_session() :291-297</i>
+
+<b>CurrentScenario</b>(Option&lt;ScenarioConfig&gt;)                    <i>loader/mod.rs:749; set by on_load_scenario, lifecycle.rs:383</i>
+  generated_scenario_is_live -> arms the world                <i>nova_world_base/src/lib.rs:502-509</i>
+  ChartSectorEdge inserted / removed with the world config    <i>nova_world_base/src/chart.rs:77-78</i>
+    -> Map Local / Sectors switch shown or hidden             <i>nova_interface/src/map/chart.rs:356-365</i>
+
+<b>OpenWorldSession</b>  seed, role, start (New Game Create or Load)   <i>nova_scenario/src/objects/start_role.rs:47</i>
+  -> Ship Distress block                                      <i>nova_interface/src/ship/rescue.rs:178</i>
+<b>WorldSaveSession</b>  only Create and Load insert it               <i>nova_world_base/src/save/session.rs:321, :371-374</i>
+  -> autosave; pause Retry becomes Load last save             <i>nova_menu/src/pause.rs:446-452</i></pre>
+    <p><b>Content shape.</b> <code>ScenarioConfig</code> (<code>loader/mod.rs:358-424</code>) refuses unknown keys (<code>deny_unknown_fields</code>, <code>:358</code>). It has <code>id</code>, <code>name</code>, <code>description</code>, <code>cubemap</code>, <code>skybox_brightness</code>, <code>thumbnail</code>, <code>role</code>, <code>world</code>, <code>watches</code>, <code>events</code>. Base scenarios are generated by builders in <code>nova_authoring/src/base_content/scenarios/</code> (list at <code>mod.rs:29-44</code>) through <code>content gen</code> (<code>nova_authoring/src/generation.rs:409-414</code>); parity is checked by <code>nova_authoring/tests/content_ron_parity.rs:36</code>. The example mod is hand-authored RON in <code>assets/mods/example/example.content.ron</code>.</p>
+    <p><b>Lint.</b> <code>content lint</code> runs <code>lint_scenario</code> (<code>nova_scenario/src/lint/scenario.rs:140</code>) on base, every <code>assets/mods/*</code> and every webmod (<code>nova_authoring/src/lint_walk.rs:280-401</code>). The same lint runs again at start: <code>start_errors</code> refuses a scenario with an Error (<code>nova_scenario/src/loader/lifecycle.rs:213-273</code>), and it also sees Rust-built fixtures that never pass the merge. A precedent for this design: <code>GENERATED_WORLD_ONLY</code> (<code>lint/scenario.rs:2459</code>, check at <code>:2538</code>) already refuses job, goal, stance and sector vocabulary in a <code>Void</code> scenario as an Error.</p>
+    <p><b>Mods.</b> A mod scenario is a <code>Scenario((..))</code> item in a content file its <code>*.bundle.ron</code> lists (<code>nova_mod_format/src/lib.rs:89-116</code>). The merge treats it as base does (<code>nova_assets/src/merge.rs:1250</code>), and the same lint and start check run on it. So a mod declares the same field in the same place, and <code>content lint --target &lt;mod&gt;</code> checks it.</p>
+  </div>
+</section>
+
+<section id="use" aria-labelledby="h-use">
+  <h2 id="h-use">4. Features each scenario uses</h2>
+  <div class="body">
+    <p>Read from the builders and the generated RON. Objectives are HUD to-do entries (<code>nova_gameplay/src/objectives.rs:42</code>), not jobs. Every base scenario has exactly one player ship. In base, the only cargo a player starts with is PDC ammo.</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Scenario</th><th>Role, world</th><th>Inventory</th><th>Craft</th><th>Docking</th><th>Stations</th><th>Jobs</th><th>Factions</th><th>Fleet</th><th>Sectors</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="11">Base</td></tr>
+        <tr><td class="n">tutorial</td><td>Chapter, Void</td><td class="mid">ammo</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="ev">tutorial.content.ron:61-69; allegiance only :828, :2122</td></tr>
+        <tr><td class="n">season_one_chapter_one</td><td>Chapter, Void</td><td class="y">yes, empty hold; Gantry hold when docked</td><td class="x">no</td><td class="y">ship to ship</td><td class="x">no (Gantry is a ship)</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="ev">season_one_chapter_one.content.ron:58, :97; OnDocked :1413</td></tr>
+        <tr><td class="n">drill_momentum, drill_stop, drill_autopilot, drill_gunnery</td><td>Lesson, Void</td><td class="mid">ammo</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="ev">drill_autopilot.content.ron:61-65; drills.rs:248-578</td></tr>
+        <tr><td class="n">menu_waystation, menu_gauntlet, menu_weave, menu_duel</td><td>Backdrop, Void</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="ev">menu_waystation.content.ron:7, :263</td></tr>
+        <tr><td class="n">open_world</td><td>Chapter, Generated (no seed)</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="ev">open_world.content.ron:7-10, :227-251; all from the generator</td></tr>
+        <tr class="group"><td colspan="11">Example mod (assets/mods/example/example.content.ron)</td></tr>
+        <tr><td class="n">example_arena</td><td>Chapter, Void</td><td class="y">survey cores</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="ev">:272, :419</td></tr>
+        <tr><td class="n">example_prospect</td><td>Chapter, Void</td><td class="y">trade, jettison, pick up</td><td class="x">no</td><td class="mid">with a trader ship</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="ev">:1132, :1218-1244, :1271-1381</td></tr>
+        <tr><td class="n">example_menu</td><td>Backdrop, Void</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="ev">:720-873</td></tr>
+        <tr><td class="n">example_bounds, example_survey</td><td>Chapter, Generated (seed 1701)</td><td class="mid">unverified</td><td class="x">no</td><td class="mid">unverified</td><td class="mid">unverified</td><td class="mid">unverified</td><td class="mid">unverified</td><td class="x">no</td><td class="mid">yes (edge set)</td><td class="ev">:935-941, :1447, :1569</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Unverified: whether the fixed-seed worlds post station boards and spawn civilizations at runtime. <code>post_station_boards</code> needs only an armed world config (<code>nova_world_base/src/jobs.rs:299-305</code>), so they probably do. No base scenario authors a <code>Station</code>, <code>PostJob</code>, <code>SetStance</code> or a cargo item other than ammo.</p>
+  </div>
+</section>
+
+<section id="proposal" aria-labelledby="h-proposal">
+  <h2 id="h-proposal">5. The proposal</h2>
+  <div class="body">
+    <p>Every scenario names the interface features it shows, in a required field. The interface reads that list and nothing else decides which tabs exist. A hidden feature leaves no trace: no tab, no key stop, no hint, no link row, no chip.</p>
+<pre class="graph"><b>InterfaceFeatureType</b>  closed enum, <em>nova_gameplay</em> (lowest crate the four readers share)
+  Map  Sectors  Ship  Inventory  Craft  Jobs  Ships  Stations  Production  Factions
+  Sectors is a Map view; Craft is an Inventory view.
+
+<b>ScenarioConfig.interface</b>: Vec&lt;InterfaceFeatureType&gt;     required, no serde default
+  RON:  interface: [Map, Ship, Inventory],
+  Rust: ScenarioConfig::new(id, name, cubemap, &amp;[Map, Ship, Inventory])
+
+on_load_scenario  -> insert <b>InterfaceFeatures</b> (the shown set)     <i>lifecycle.rs:383</i>
+scenario unload   -> remove it
+   |-- nova_interface: tab strip, M order, contexts, links, Map switch, hints, C key
+   |-- nova_ship hints: INTERFACE verb shown only with a non-empty set      <i>hints.rs:464-468</i>
+   `-- nova_hud: objective stack TAB footer only with a non-empty set      <i>objective_stack.rs:603-606</i></pre>
+    <h3>Lint rules (Error at lint, then at start)</h3>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Rule</th><th>How it fails</th><th>Proof</th></tr></thead>
+      <tbody>
+        <tr><td>The field is missing</td><td>RON parse error at lint and at load (no serde default)</td><td>Unit test: a scenario without <code>interface</code> does not parse</td></tr>
+        <tr><td>An unknown id, for example <code>Fleet</code></td><td>RON parse error: unknown variant (closed enum)</td><td>Unit test per rule</td></tr>
+        <tr><td>An id listed twice</td><td>Error: "lists Jobs twice"</td><td>Unit test</td></tr>
+        <tr><td>A non-empty list without <code>Map</code></td><td>Error: the interface opens on Map first (<code>pane.rs:64</code>)</td><td>Unit test</td></tr>
+        <tr><td><code>Sectors</code> without <code>Map</code>; <code>Craft</code> without <code>Inventory</code></td><td>Error: a view needs its tab</td><td>Unit test</td></tr>
+        <tr><td>A Backdrop with a non-empty list</td><td>Error: the menu owns input over a backdrop</td><td>Unit test</td></tr>
+        <tr><td>A <code>Void</code> world that lists <code>Sectors</code>, <code>Jobs</code>, <code>Production</code> or <code>Factions</code></td><td>Warning (decision 5): only a generated world fills them</td><td>Unit test</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Base and mod migration</h3>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Scenario</th><th>interface</th></tr></thead>
+      <tbody>
+        <tr><td class="n">open_world</td><td><span class="feat">Map</span> <span class="feat">Sectors</span> <span class="feat">Ship</span> <span class="feat">Inventory</span> <span class="feat">Craft</span> <span class="feat">Jobs</span> <span class="feat">Ships</span> <span class="feat">Stations</span> <span class="feat">Production</span> <span class="feat">Factions</span></td></tr>
+        <tr><td class="n">tutorial, season_one_chapter_one, drill_*</td><td><span class="feat">Map</span> <span class="feat">Ship</span> <span class="feat">Inventory</span></td></tr>
+        <tr><td class="n">menu_*</td><td><code>[]</code></td></tr>
+        <tr><td class="n">example_arena, example_prospect</td><td><span class="feat">Map</span> <span class="feat">Ship</span> <span class="feat">Inventory</span></td></tr>
+        <tr><td class="n">example_bounds, example_survey</td><td><span class="feat">Map</span> <span class="feat">Sectors</span> <span class="feat">Ship</span> <span class="feat">Inventory</span></td></tr>
+        <tr><td class="n">example_menu</td><td><code>[]</code></td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">The Rust fixtures and tests build about 208 <code>ScenarioConfig::new</code> calls in 193 files (count at 7d3596659). The new argument makes the compiler list each one. Sandboxes that stage open-world state on a Void world list the tabs they test.</p>
+
+    <h3>Authoring snippet</h3>
+<pre class="graph"><i>// assets/base/scenarios/season_one_chapter_one.content.ron (generated; edit the builder)</i>
+Scenario((
+    id: "season_one_chapter_one",
+    name: "A Useful Job",
+    ...
+    <em>interface: [Map, Ship, Inventory],</em>
+    events: [ ... ],
+))
+
+<i>// nova_authoring/src/base_content/scenarios/season_one/mod.rs</i>
+use InterfaceFeatureType::{Inventory, Map, Ship};
+let mut scenario = ScenarioConfig::new(
+    "season_one_chapter_one", "A Useful Job", cubemap,
+    <em>&amp;[Map, Ship, Inventory],</em>
+);
+
+<i>// assets/mods/example/example.content.ron (hand-authored)</i>
+Scenario((
+    id: "example_prospect",
+    ...
+    <em>interface: [Map, Ship, Inventory],</em>
+))
+
+<i>// lint findings</i>
+<s>error</s> example_prospect: interface lists `Fleet`, which is not a feature
+      (Map, Sectors, Ship, Inventory, Craft, Jobs, Ships, Stations, Production, Factions)
+<s>error</s> example_arena: interface lists Sectors but not Map
+<s>warn </s> example_arena: interface lists Jobs on a Void world; only a generated world posts jobs</pre>
+  </div>
+</section>
+
+<section id="mockups" aria-labelledby="h-mockups">
+  <h2 id="h-mockups">6. Mockups</h2>
+  <div class="body">
+    <p class="legend-n"><span></span>Dashed amber: changed on this page. Data is chapter one. The open-world row is for comparison and does not change.</p>
+
+    <h3>Tab row: open world, then chapter one</h3>
+    <div class="pair">
+      <div class="pbox" id="m-tabs"><span class="th">Phosphor</span>
+        <div class="trow"><div class="lbl">Open world: all ten features</div>
+          <div class="g-top"><span class="g-tab on">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span class="bal">1,460 <span class="u">cr</span></span><span class="g-gap"></span><span class="mono">0:42:17</span><span class="g-gap"></span><span class="nx"><span class="g-key">M</span> Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+        </div>
+        <div class="trow"><div class="lbl">Chapter one: interface: [Map, Ship, Inventory]</div>
+          <div class="g-top newmark"><span class="g-tab on">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-fillrule"></span><span class="bal">2,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="nx"><span class="g-key">M</span> Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+        </div>
+      </div>
+      <div class="pbox hw" data-clone="m-tabs"><span class="th">Hardware</span></div>
+    </div>
+    <ul class="plain">
+      <li>Jobs, Ships, Stations, Production and Factions are not spawned. The row does not keep their space.</li>
+      <li><code>M</code> steps Map, Ship, Inventory, Map. With one tab shown, the Next hint and <code>M</code> are gone.</li>
+      <li>The balance stays: it is the player ship's <code>ShipCredits</code>, and Inventory trade uses it. The play clock already hides until a world arms (<code>pane.rs:316</code>, <code>:529-560</code>).</li>
+    </ul>
+
+    <h3>Map with no Sectors</h3>
+    <div class="pair">
+      <div class="pbox" id="m-map"><span class="th">Phosphor</span>
+        <div class="mapm">
+          <div class="g-panel view">
+            <svg class="rings" viewBox="0 0 744 460" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><circle cx="372" cy="230" r="60"/><circle cx="372" cy="230" r="120"/><circle cx="372" cy="230" r="180"/></svg>
+            <div class="tl newmark"><span class="g-btn">Reframe</span></div>
+            <div class="blip" style="left:362px;top:222px;color:var(--g-nav)"><i></i><span class="lbl">SELF</span></div>
+            <div class="blip sel" style="left:478px;top:150px;color:var(--g-ink)"><i></i><span class="lbl">NEU-1</span></div>
+            <div class="blip" style="left:250px;top:300px;color:var(--g-amber)"><i></i><span class="lbl">OBJ-1</span></div>
+            <div class="bl"><div class="legend-g"><span><span class="sw" style="border-color:var(--g-nav)"></span>Own</span><span><span class="sw" style="border-color:var(--g-ink)"></span>Neutral</span><span><span class="sw" style="border-color:var(--g-amber)"></span>Objective</span></div></div>
+            <div class="br newmark"><div class="g-hint"><span><b>G</b> Go to</span><span>Wheel zoom</span><span>Right-drag orbit</span></div></div>
+          </div>
+          <div class="g-panel mp">
+            <div class="g-dh"><span class="name">NEU-1</span><span class="sub">Gantry</span><span class="g-tag">Neutral</span></div>
+            <div class="g-img"><svg viewBox="-1 -1 2 2" class="t-dim" aria-label="Still of Gantry"><path d="M0 -0.9 L0.7 0.75 L0 0.4 L-0.7 0.75 Z"/></svg></div>
+            <dl class="g-kv"><dt>Distance</dt><dd>1.84 <span class="u">km</span></dd><dt>Bearing</dt><dd>042 mark +03</dd></dl>
+            <div class="foot"><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="pbox hw" data-clone="m-map"><span class="th">Hardware</span></div>
+    </div>
+    <ul class="plain">
+      <li>Gone: the Local / Sectors switch, the layer stepper, the <code>C Sectors</code> hint. <code>C</code> does nothing and plays no cue. Today the switch already hides here, but the hint and the deny cue stay (section 1).</li>
+      <li>The image well (master, f7615ba34) stays as it is: in the game it holds a still of the Gantry hulk; the mockup draws the icon.</li>
+      <li>Nothing picked: the Objectives block goes with Jobs, the Standing block goes with Factions (decision 9). The panel body is empty above Go to.</li>
+      <li>A picked station shows no Open in row for a hidden tab: no Jobs here, no Your ships here, no Faction (decision 7).</li>
+    </ul>
+  </div>
+</section>
+
+<section id="save" aria-labelledby="h-save">
+  <h2 id="h-save">7. Save</h2>
+  <div class="body">
+    <p>Nothing here changes the save format. Scenarios do not save: only Create and Load insert <code>WorldSaveSession</code> (<code>nova_world_base/src/save/session.rs:321</code>, <code>:371-374</code>), and the pause menu has no Save button (<code>nova_menu/src/pause.rs:497-526</code>). The feature list is content, not state. A Load reads it again from the scenario the save names, as it reads the rest of the config.</p>
+    <p>One check touches Load. The approved Map detail design saves the last tab in a new interface record (<code>tasks/20261128-194530/TASK.md</code>, decision 12). If that record names a tab the scenario hides, the Load fails loudly; it never opens on a hidden tab or picks another one. The open world shows every feature, so a real save never hits it; a unit test proves the refusal.</p>
+  </div>
+</section>
+
+<section id="decisions" aria-labelledby="h-decisions">
+  <h2 id="h-decisions">8. Decisions</h2>
+  <div class="body">
+    <ol class="decisions">
+      <li><span class="q">Where the switch lives</span><ul class="opts"><li><b>A an explicit required scenario field</b> that lists the shown features.</li><li><b>B derived from what the world holds</b>: a tab shows when its resource has rows (no stations, no Stations tab).</li><li><b>C a fixed profile by mode</b>: Void shows Map, Ship, Inventory; Generated shows everything.</li></ul><span class="rec"><b>Rec</b>A. It is the owner rule: explicit authoring, no silent defaults. B makes tabs pop in and out during play (a Stations tab appears on the first dock), and it cannot hide a tab that has data but no use, such as Craft in chapter one. C is a silent default by another name, and it is wrong for the fixed-seed generated scenarios in the example mod, which have sectors but no jobs to give. A keeps B as a lint warning (decision 5).</span></li>
+      <li><span class="q">Shown list or hidden list</span><ul class="opts"><li><b>A shown</b>: <code>interface: [Map, Ship, Inventory]</code>.</li><li><b>B hidden</b>: <code>hidden: [Jobs, Ships, Stations, Production, Factions]</code>.</li></ul><span class="rec"><b>Rec</b>A. A new feature added to the game later stays out of every old scenario until an author adds it. With B it appears in every scenario at once, unasked. A also reads as what the player gets.</span></li>
+      <li><span class="q">ID type and granularity</span><ul class="opts"><li><b>A <code>InterfaceFeatureType</code></b>, a closed enum of the eight tabs plus two views, <code>Sectors</code> and <code>Craft</code>, in <code>nova_gameplay</code>.</li><li><b>B tabs only</b>; Sectors stays derived from <code>ChartSectorEdge</code> as today.</li><li><b>C reuse <code>InterfacePaneType</code></b> from <code>nova_interface</code>.</li></ul><span class="rec"><b>Rec</b>A. The owner named Sectors as a thing to turn off, so it needs an id. C cannot work: <code>nova_scenario</code>, <code>nova_ship</code> and <code>nova_hud</code> do not depend on <code>nova_interface</code>, and <code>InterfacePaneType</code> is the current-tab resource, not an id. <code>nova_gameplay</code> is the lowest crate all four readers share. Closed enum: unknown ids fail at parse, at lint and at load.</span></li>
+      <li><span class="q">The open world</span><ul class="opts"><li><b>A it declares its set too</b>, all ten.</li><li><b>B it is always everything</b>, with no field.</li></ul><span class="rec"><b>Rec</b>A. One rule for every scenario, no special case for <code>Generated((seed: None))</code>. A mod's own open-world-like scenario can then drop Factions, for example.</span></li>
+      <li><span class="q">A Void world that lists a feature only the generator fills (Sectors, Jobs, Production, Factions)</span><ul class="opts"><li><b>A Error</b>, like <code>GENERATED_WORLD_ONLY</code>.</li><li><b>B Warning</b> at <code>content lint</code>; start does not refuse.</li><li><b>C no check</b>.</li></ul><span class="rec"><b>Rec</b>B. Many playable sandboxes stage open-world state (chart, jobs, ledgers) on a Void world and test those tabs; <code>start_errors</code> lints them at start, so A would refuse them, and moving them to a generated world costs minutes per run. The warning still tells a mod author the tab will be empty. Stations and Ships stay allowed on Void: a scenario can spawn a <code>Station</code> object.</span></li>
+      <li><span class="q">What a hidden feature looks like</span><ul class="opts"><li><b>A gone</b>: no tab, <code>M</code> skips it, its pane context never rises, its hints are gone.</li><li><b>B disabled</b>: the tab shows dim and does not open.</li></ul><span class="rec"><b>Rec</b>A. The owner asked for gone. B is prose by look: it names a feature the scenario does not have.</span></li>
+      <li><span class="q">Links into a hidden tab</span><ul class="opts"><li><b>A the link is not spawned</b>: Map Open in rows, Stations Show in, Production Open in, Factions Ceasefire at, Jobs Show on map (when Sectors is hidden).</li><li><b>B the link shows disabled</b>.</li><li><b>C the link opens the nearest shown tab</b>.</li></ul><span class="rec"><b>Rec</b>A. Same rule as the tab. C is a fallback that hides invalid state. Each link site reads the set; a link to a hidden tab that still fires is a bug and panics in debug.</span></li>
+      <li><span class="q">An empty list</span><ul class="opts"><li><b>A allowed</b>: the interface is off. TAB does nothing, the ribbon INTERFACE chip and the objective stack TAB footer are gone.</li><li><b>B refused</b> for any scenario with a player ship.</li></ul><span class="rec"><b>Rec</b>A. Backdrops need it (lint requires <code>[]</code> there), and a lesson range may want flight only. The rule is explicit in the content, not inferred.</span></li>
+      <li><span class="q">Map panel with nothing picked, in a scenario</span><ul class="opts"><li><b>A each block follows its feature</b>: Objectives (jobs and the role goal) goes with Jobs, Standing goes with Factions.</li><li><b>B show the scenario's own objectives</b> (<code>GameObjectives</code>) in the Objectives block.</li><li><b>C leave it</b>.</li></ul><span class="rec"><b>Rec</b>A now. Today the block reads only jobs and the goal, so a scenario shows an empty Objectives head while its HUD has live objectives. B is a new feature; if the owner wants it, it is its own task.</span></li>
+      <li><span class="q">Tutorials that turn features on step by step</span><ul class="opts"><li><b>A out of scope</b>: the list is fixed for the run.</li><li><b>B add a <code>SetInterfaceFeatures</code> action now</b>.</li></ul><span class="rec"><b>Rec</b>A. No base scenario reveals a tab mid-run, and Basic Training never opens the interface. The closed enum lets a later action reuse the same ids. Scenarios do not save, so a later action adds no save state either.</span></li>
+      <li><span class="q">Where the runtime reads the list</span><ul class="opts"><li><b>A a resource <code>InterfaceFeatures</code></b> in <code>nova_gameplay</code>, inserted by <code>on_load_scenario</code> and removed at unload.</li><li><b>B each reader reads <code>CurrentScenario</code></b>.</li></ul><span class="rec"><b>Rec</b>A. <code>nova_hud</code> and <code>nova_ship</code> cannot read <code>CurrentScenario</code>: <code>nova_scenario</code> depends on them. With no scenario loaded the resource is absent and TAB does nothing, which is the defined behavior of "no scenario".</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="delivery" aria-labelledby="h-delivery">
+  <h2 id="h-delivery">9. Build slices</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>#</th><th>Slice</th><th>What dies</th><th>Risk, fails loudly</th><th>Proof</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Content: <code>InterfaceFeatureType</code> and <code>InterfaceFeatures</code> in <code>nova_gameplay</code>; required <code>ScenarioConfig.interface</code>; <code>ScenarioConfig::new</code> takes it; loader inserts and removes the resource; lint rules; base builders and <code>content gen</code>; example mod by hand.</td><td>Every scenario without the field stops loading <b>(breaking)</b>.</td><td>Medium: about 208 Rust call sites. The compiler lists them. A missing field, an unknown id or a bad pair fails at lint, then at start.</td><td>One unit test per lint rule in <code>nova_scenario/src/lint</code>; content parity test; <code>content lint</code> clean on base and the example mod.</td></tr>
+        <tr><td class="n">2</td><td>Interface: tab strip and <code>M</code> order from the set; contexts; TAB refuses an empty set; links not spawned for hidden tabs; Map switch, stepper, <code>C Sectors</code> hint and <code>C</code> key gated on <code>Sectors</code> and on <code>ChartSectorEdge</code> (the world may not be armed yet); Objectives and Standing blocks follow Jobs and Factions.</td><td><code>InterfacePaneType::ALL</code> as the only source of tabs; the deny cue on <code>C</code> with no chart.</td><td>Medium. A hidden tab set as the current pane (by a link or a test) panics in debug.</td><td>ECS tests: a set of three spawns three tabs and <code>M</code> cycles three; an empty set refuses TAB; a station pick with Jobs hidden has no Jobs here row.</td></tr>
+        <tr><td class="n">3</td><td>HUD: INTERFACE verb hint and the objective stack TAB footer read the set.</td><td>Nothing.</td><td>Low.</td><td>Existing dock tests plus one: an empty set hides the INTERFACE chip.</td></tr>
+        <tr><td class="n">4</td><td>Playable example <code>scenario_interface_sandbox</code>: loads chapter one and a three-tab fixture; walk asserts tabs, M order, no Sectors hint; frames in both themes.</td><td>Nothing.</td><td>Low.</td><td>Frames <code>scenario-features-&lt;tab&gt;-{phosphor,hardware}.png</code>; README index row.</td></tr>
+        <tr><td class="n">5</td><td>Docs: modding scenario reference (the field, the ids, the lint), wiki interface page, one changelog entry <b>(breaking)</b> under the scenario heading.</td><td>Lines that say every tab is always there.</td><td>Low.</td><td>Frames from slice 4.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Each slice ships its playable example change, frames in both themes, wiki lines and one changelog entry. Small examples only; no full-game runs. Every example run sets an empty ALSA config.</p>
+  </div>
+</section>
+
+</div>
+<script>
+(function () {
+  // Hardware copies: the same mockup markup under the hardware tokens.
+  document.querySelectorAll('[data-clone]').forEach(function (box) {
+    var src = document.getElementById(box.getAttribute('data-clone'));
+    if (!src) return;
+    Array.prototype.forEach.call(src.children, function (child) {
+      if (!child.classList.contains('th')) box.appendChild(child.cloneNode(true));
+    });
+  });
+})();
+</script>
+</body>
+</html>
