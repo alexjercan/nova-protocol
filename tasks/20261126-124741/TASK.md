@@ -148,6 +148,7 @@ version 28).
 - Map detail panel (queued): an image at the top for a picked objective,
   asteroid, planet, ship, station and the rest; an objective links to
   its job, so the player knows which job it is.
+  Moved to task 20261128-194530 with its design page.
 
 ## Delivery
 Slices, in order, from section 8 of the design page:

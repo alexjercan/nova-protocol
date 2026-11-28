@@ -39,13 +39,14 @@ too much clutter.
 
 ## Decisions
 Design page `DESIGN-diegetic-hud.html` (Artifact
-https://claude.ai/artifact/JAzQ3MVzqae41bzHywaEhr). Build waits for every
-decision.
+https://claude.ai/artifact/JAzQ3MVzqae41bzHywaEhr, version 3).
+- Owner, 2026-11-28: "the diegetic HUD looks very good ... go ahead".
+  All 13 decisions in section 11 are approved as recommended (A). A plain
+  running job shows its icon on the speed chip (decision 5 as drawn).
 - Owner, 2026-11-28: the RTT lock lines are two lines at most; the
   `LOCK HULL-3` line dies ("kind of useless").
 - Owner, 2026-11-28: decision 5 is A, a job icon with a progress ring on
-  the speed chip, "like a check engine in a car". Open: whether a plain
-  running job always shows its icon.
+  the speed chip, "like a check engine in a car".
 
 ## Delivery
 1. Map the current HUD: every chip, ribbon and lock text, its owner
