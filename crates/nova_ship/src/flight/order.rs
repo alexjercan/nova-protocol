@@ -202,7 +202,7 @@ impl ShipOrderDirective {
 /// more fly every waypoint in order and then the first one again, which is
 /// what "one loop" means for a route that is not a closed list. Duplicate and
 /// coincident points are legal and simply arrive together.
-fn patrol_leg_count(waypoints: &[Vec3]) -> usize {
+pub(super) fn patrol_leg_count(waypoints: &[Vec3]) -> usize {
     match waypoints.len() {
         0 => 0,
         1 => 1,

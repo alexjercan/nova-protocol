@@ -7,7 +7,7 @@
 //! no leg would see the AI engage a fresh one from its turn, and the ship
 //! would fly differently from the one saved. The player's leg is its
 //! controls' ([`super::controls`]); a leg an order flies is the order's
-//! ([`super::ship_orders`], [`super::fleet_orders`], `FrozenMoveOrder`).
+//! ([`super::ship_orders`], [`super::fleet_orders`], `FrozenHelmOrder`).
 //! [`order_flies`] says which.
 //!
 //! A Load puts each leg back after the orders, on the frame the window and
@@ -46,16 +46,29 @@ pub struct SavedShipLeg {
 }
 
 /// Whether the [`Autopilot`] on `ship` is its helm order's leg: the order
-/// holds the helm, its AI does not, and a Move has engaged its leg. Any other
-/// leg on a ship is the ship's own.
+/// holds the helm, its AI does not, and an order the ship's frozen record
+/// keeps has engaged its leg. Any other leg on a ship is the ship's own.
+///
+/// `FrozenHelmOrder::freeze` keeps the leg of a Move, an Align, a Stop, a
+/// Patrol or an Orbit only once it engaged; before that the leg is the AI's,
+/// and this record keeps it.
 pub(crate) fn order_flies(ship: EntityRef<'_>) -> bool {
     let Some(order) = ship.get::<ShipHelmOrder>() else {
         return false;
     };
+    let engages_first = match order.directive {
+        ShipOrderDirective::Move { .. }
+        | ShipOrderDirective::Align { .. }
+        | ShipOrderDirective::Stop
+        | ShipOrderDirective::Patrol { .. }
+        | ShipOrderDirective::Orbit { .. } => true,
+        ShipOrderDirective::Hold
+        | ShipOrderDirective::Dock { .. }
+        | ShipOrderDirective::Mine { .. } => false,
+    };
     ship.contains::<ShipOrderHelmAuthority>()
         && !ship.contains::<AIOrderInterrupted>()
-        && (!matches!(order.directive, ShipOrderDirective::Move { .. })
-            || ship.contains::<ShipOrderEngaged>())
+        && (!engages_first || ship.contains::<ShipOrderEngaged>())
 }
 
 /// # Errors

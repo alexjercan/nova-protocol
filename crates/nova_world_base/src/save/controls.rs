@@ -32,7 +32,9 @@ use nova_gameplay::prelude::{
     PlayerSpaceshipMarker, SavedBodyRef, SavedTargetRef, SectionInactiveMarker,
     SpaceshipRootMarker, StationMarker, UnsettledBody, Waypoint, WaypointTargetType,
 };
-use nova_scenario::prelude::{echo_restored_dock, StationBerth, StationBerthType};
+use nova_scenario::prelude::{
+    echo_restored_dock, echo_restored_locks, StationBerth, StationBerthType,
+};
 use nova_ship::prelude::{
     restore_docking_connection, Autopilot, AutopilotAction, AutopilotPhase, CombatLock,
     ComponentLock, ComponentLockMode, DockedHelmType, DockedPort, DockedShip, DockingConnection,
@@ -1305,5 +1307,7 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
                 }),
         },
     ));
+    // The saved run reported both locks: the Load fires no lock start.
+    echo_restored_locks(world, player);
     info!("nova_world_base: the player's saved controls are back");
 }

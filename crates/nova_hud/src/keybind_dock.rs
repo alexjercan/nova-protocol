@@ -233,8 +233,8 @@ struct ChipLabel;
 
 /// The verbs the scenario wants the player's eyes on:
 /// names from [`DOCK_VERBS`], set/cleared by the `HintEmphasisSet`/
-/// `HintEmphasisClear` scenario actions and cleared wholesale on scenario
-/// teardown. Emphasis is a SPOTLIGHT, not a state change - it never alters
+/// `HintEmphasisClear` scenario actions, cleared wholesale on scenario
+/// teardown and kept by a world save. Emphasis is a SPOTLIGHT, not a state change - it never alters
 /// availability; an unavailable chip pulses from dim, still clearly "not yet".
 #[derive(Resource, Debug, Clone, Default, Reflect)]
 #[reflect(Resource)]
@@ -276,6 +276,11 @@ impl HintEmphasis {
     /// Whether nothing is emphasized (the pulse system's early-out).
     pub fn is_empty(&self) -> bool {
         self.verbs.is_empty()
+    }
+
+    /// The emphasized verbs, in no order.
+    pub fn verbs(&self) -> impl Iterator<Item = &String> {
+        self.verbs.iter()
     }
 }
 

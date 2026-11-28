@@ -13,8 +13,9 @@
 //! the player's first interface open completes it. It is a cue, not a gate:
 //! nothing waits on it. A Load restores it through the saved scenario state,
 //! so only `OnStart` posts it, and a save taken after the open carries
-//! neither the objective nor its spent `once` handler. The hold is not saved,
-//! so both openings set it; on a Load after the open there is nothing to hold.
+//! neither the objective nor its spent `once` handler. A Load restores the
+//! hold with the objective; `OnResume` sets it again, a no-op on a held chip
+//! and on a Load after the open, where there is nothing to hold.
 //! Station control speaks three times, once each per world: when the first
 //! job's work is done it sends the player back to the poster, on the first
 //! hand-in it pays [`FIRST_DELIVERY_BONUS_CR`] over the reward, and when the
@@ -256,12 +257,7 @@ mod tests {
     }
 
     fn save(app: &App) -> SavedScenario {
-        SavedScenario::capture(
-            &objective_handlers(),
-            app.world().resource::<NovaEventWorld>(),
-            app.world().resource::<SpentHandlers>(),
-            app.world().resource::<GeneratedMarks>(),
-        )
+        SavedScenario::capture(&objective_handlers(), app.world())
     }
 
     /// The Take a job chip stays up on a fresh world until the first

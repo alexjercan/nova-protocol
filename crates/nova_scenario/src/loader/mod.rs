@@ -32,8 +32,8 @@ pub mod preload;
 pub(crate) mod trackers;
 mod wake;
 
-pub(crate) use bridges::register_interface_opened;
 use bridges::register_bridged_events;
+pub(crate) use bridges::register_interface_opened;
 use camera::register_scripted_camera;
 pub use camera::{
     CameraEasing, CameraOffsetFrame, ScriptedCameraAnchor, ScriptedCameraBlend,
@@ -52,7 +52,10 @@ use lifecycle::{
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use lifecycle::{open_scenario_run, spawn_scenario_handlers};
 use preload::register_scenario_preload;
-pub use trackers::{echo_restored_dock, ORBIT_LAP_GRACE_SECS};
+pub use trackers::{
+    echo_restored_dock, echo_restored_locks, freeze_orbit_echo, thaw_orbit_echo, FrozenOrbitEcho,
+    ORBIT_LAP_GRACE_SECS,
+};
 use trackers::{
     track_docking_transitions, track_orbit_transitions, track_player_autopilot_completions,
     track_player_locks, track_ship_inventory_reports, track_ship_order_reports, DockEcho, LockEcho,
@@ -69,9 +72,10 @@ pub mod prelude {
     pub use nova_events::prelude::ScenarioAddressableMarker;
 
     pub use super::{
-        echo_restored_dock, gate::prelude::*, lifecycle::scenario_bindings, preload::prelude::*,
-        scenario_is_live, CameraEasing, CameraOffsetFrame, CampaignConfig, CampaignId,
-        ContentIssues, CurrentScenario, GameCampaigns, GameScenarios, GeneratedWorldConfig,
+        echo_restored_dock, echo_restored_locks, freeze_orbit_echo, gate::prelude::*,
+        lifecycle::scenario_bindings, preload::prelude::*, scenario_is_live, thaw_orbit_echo,
+        CameraEasing, CameraOffsetFrame, CampaignConfig, CampaignId, ContentIssues,
+        CurrentScenario, FrozenOrbitEcho, GameCampaigns, GameScenarios, GeneratedWorldConfig,
         LoadScenario, NewGameStart, RuntimeScenarioSystems, ScenarioBoundsConfig,
         ScenarioCameraMarker, ScenarioConfig, ScenarioEventConfig, ScenarioId, ScenarioLoaded,
         ScenarioLoaderPlugin, ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker,

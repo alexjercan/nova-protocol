@@ -14,12 +14,15 @@
 //! scenario layer had not drained at the save is drained on the first tick
 //! after the Load.
 //!
+//! A script's order on an escort rides the escort's frozen ship record
+//! ([`FrozenHelmOrder`](nova_ship::prelude::FrozenHelmOrder)), as it does on
+//! any AI ship, so this record keeps none.
+//!
 //! A save waits while an order is between two states: a failed order, which
 //! the fleet retires on the next frame, and a Dock whose station is gone or
-//! leaves the window, which the fleet releases on the next frame. A script's
-//! order on an escort also holds the save: no save keeps a script's order.
-//! An escort docked to anything but the player ship or its Dock order's
-//! station fails the save ([`SectorSnapshotError::UnsavedDock`]).
+//! leaves the window, which the fleet releases on the next frame. An escort
+//! docked to anything but the player ship or its Dock order's station fails
+//! the save ([`SectorSnapshotError::UnsavedDock`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -276,8 +279,8 @@ pub(crate) fn validate_fleet_orders(
 ///
 /// # Errors
 ///
-/// [`SectorSnapshotError::Unsettled`] while an order is between states or
-/// a script's order holds an escort's helm, see the module docs.
+/// [`SectorSnapshotError::Unsettled`] while an order is between states, see
+/// the module docs.
 /// [`SectorSnapshotError::UnsavedDock`] for an escort docked to anything
 /// but the player ship or its Dock order's station.
 ///
@@ -329,15 +332,16 @@ pub(crate) fn freeze_fleet_orders(
                 (docked.connection, *connection)
             })
             .filter(|(_, connection)| !connection.joins(player));
-        let Some(order) = body.get::<ShipHelmOrder>() else {
+        // A script's order rides the escort's frozen ship record.
+        let Some(order) = body
+            .get::<ShipHelmOrder>()
+            .filter(|order| is_fleet_key(&order.key))
+        else {
             if let Some((_, connection)) = dock {
                 return Err(unsaved_dock(&connection));
             }
             continue;
         };
-        if !is_fleet_key(&order.key) {
-            return Err(unsettled("a script's order holds its helm"));
-        }
         let interrupted = body.contains::<AIOrderInterrupted>();
         if !(interrupted || body.contains::<ShipOrderHelmAuthority>()) {
             return Err(unsettled("its failed order retires on the next frame"));

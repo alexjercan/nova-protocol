@@ -147,10 +147,13 @@ to another scenario.
   and fires `OnResume` instead of `OnStart`. A resumed id that does not match
   the loading scenario is dropped with an error log and `OnStart` fires. A
   save naming a scenario that is not in `GameScenarios` is refused at Load
-  (`WorldRefusal::Scenario`). The snapshot that writes the state waits (the
-  bounded settle) while a `Sequence` or cinematic is running, so a save is
-  never mid-beat; the `test_support::open_scenario_run` rig helper opens a
-  fresh or resumed run headlessly.
+  (`WorldRefusal::Scenario`). A save on any frame keeps every `Sequence` and
+  cinematic at its step with the seconds it waited there, the title card, the
+  emphasized dock chips, the held objective chips, `PlayerControlSuspended` and
+  the area occupants; a Load resumes each mid-step and fires no second
+  `OnEnter` for a body saved inside an area. The
+  `test_support::open_scenario_run` rig helper opens a fresh or resumed run
+  headlessly.
 - `UnloadScenario` - tears everything down and clears `CurrentScenario`.
 - `ScenarioScopedMarker` - any entity carrying it is despawned (recursively)
   on load/unload. Teardown also runs `NovaEventWorld::clear()` and clears all

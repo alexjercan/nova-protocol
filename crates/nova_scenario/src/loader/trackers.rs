@@ -48,6 +48,49 @@ pub(super) struct OrbitEcho {
     pub angular_travel: f32,
 }
 
+/// An [`OrbitEcho`] in a save or a frozen sector: the well by its id, as no
+/// `Entity` survives the despawn. A thaw puts it back unbound; the tracker
+/// binds it to the well its ORBIT maneuver names when that well has the same
+/// id, and fires no second `OnOrbitStart`.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct FrozenOrbitEcho {
+    well_id: String,
+    stable: bool,
+    inserted: bool,
+    off_ring: f32,
+    previous_radial: Option<Vec3>,
+    angular_travel: f32,
+}
+
+/// Capture `ship`'s reported ORBIT state, or `None` when it reports none.
+pub fn freeze_orbit_echo(world: &World, ship: Entity) -> Option<FrozenOrbitEcho> {
+    let echo = world.get::<OrbitEcho>(ship)?;
+    Some(FrozenOrbitEcho {
+        well_id: echo.well_id.clone(),
+        stable: echo.stable,
+        inserted: echo.inserted,
+        off_ring: echo.off_ring,
+        previous_radial: echo.previous_radial,
+        angular_travel: echo.angular_travel,
+    })
+}
+
+/// Put a frozen ORBIT state back on `ship`, unbound until the tracker meets
+/// the well with its id (see [`FrozenOrbitEcho`]).
+pub fn thaw_orbit_echo(ship: &mut EntityCommands, frozen: FrozenOrbitEcho) {
+    ship.insert(OrbitEcho {
+        well: Entity::PLACEHOLDER,
+        well_id: frozen.well_id,
+        stable: frozen.stable,
+        inserted: frozen.inserted,
+        off_ring: frozen.off_ring,
+        previous_radial: frozen.previous_radial,
+        angular_travel: frozen.angular_travel,
+    });
+}
+
 fn orbit_radial(
     ship: Entity,
     well: Entity,
@@ -104,11 +147,16 @@ pub(super) fn track_orbit_transitions(
     q_transforms: Query<&GlobalTransform>,
 ) {
     for (ship, echo, ship_id, ship_type_name) in &q_ended {
+        // A thawed echo waits for the maneuver a Load puts back after the
+        // ship: the player's autopilot lands with its controls.
+        if echo.well == Entity::PLACEHOLDER {
+            continue;
+        }
         commands.fire::<OnOrbitEndEvent>(orbit_info(&echo.well_id, ship_id, ship_type_name));
         commands.entity(ship).remove::<OrbitEcho>();
     }
 
-    for (ship, autopilot, echo, ship_id, ship_type_name) in &mut q_ships {
+    for (ship, autopilot, mut echo, ship_id, ship_type_name) in &mut q_ships {
         let AutopilotAction::Orbit { well, plan } = autopilot.action else {
             if let Some(echo) = echo {
                 commands.fire::<OnOrbitEndEvent>(orbit_info(
@@ -127,6 +175,15 @@ pub(super) fn track_orbit_transitions(
         // reachable in planetoid-strength gravity
         // (`a_strong_well_orbit_reaches_the_hold_phase_the_scenario_layer_reads`).
         let stable = autopilot.phase == AutopilotPhase::Hold;
+        // A thawed echo names its well by id: the same well is the same
+        // orbit, reported before the save.
+        if let Some(echo) = echo.as_mut() {
+            if echo.well == Entity::PLACEHOLDER
+                && q_ids.get(well).is_ok_and(|id| id.0 == echo.well_id)
+            {
+                echo.well = well;
+            }
+        }
 
         match echo {
             None => {
@@ -453,6 +510,25 @@ fn docking_info<'a>(
         other_id: asking_id.0.clone(),
         other_type_name: asking_type_name.0.clone(),
     })
+}
+
+/// Mark the locks a Load restored on the player's ship as already reported,
+/// so they fire no lock start: the saved run reported them. A release still
+/// fires its end.
+pub fn echo_restored_locks(world: &mut World, ship: Entity) {
+    let target = |entity: Option<Entity>| {
+        let entity = entity?;
+        let id = world.get::<EntityId>(entity)?;
+        Some(LockTargetEcho {
+            entity,
+            id: id.0.clone(),
+        })
+    };
+    let echo = LockEcho {
+        travel: target(world.get::<TravelLock>(ship).and_then(|lock| lock.0)),
+        combat: target(world.get::<CombatLock>(ship).and_then(|lock| lock.0)),
+    };
+    world.entity_mut(ship).insert(echo);
 }
 
 /// Mark the dock a Load restored as already reported, so it fires no
@@ -1971,5 +2047,157 @@ mod tests {
             "either hull may let go, and the pair keeps its docked roles"
         );
         assert_eq!(docking_count(&app, "docked"), 1.0);
+    }
+
+    /// A counting handler: `key += 1` on every `event`.
+    fn edge_counter(app: &mut App, event: EventConfig, key: &str) {
+        use nova_events::prelude::EventHandler;
+
+        let mut handler = EventHandler::<NovaEventWorld>::from(event);
+        handler.add_action(EventActionConfig::VariableSet(VariableSetActionConfig {
+            key: key.to_string(),
+            expression: VariableExpressionNode::new_add(
+                VariableTermNode::new_factor(VariableFactorNode::new_name(key)),
+                VariableExpressionNode::new_term(VariableTermNode::new_factor(
+                    VariableFactorNode::new_literal(VariableLiteral::Number(1.0)),
+                )),
+            ),
+        }));
+        app.world_mut().spawn(handler);
+        app.world_mut()
+            .resource_mut::<NovaEventWorld>()
+            .insert_variable(key.to_string(), VariableLiteral::Number(0.0));
+    }
+
+    fn edge_count(app: &App, key: &str) -> f64 {
+        match app.world().resource::<NovaEventWorld>().get_variable(key) {
+            Some(VariableLiteral::Number(value)) => *value,
+            other => panic!("{key} count missing: {other:?}"),
+        }
+    }
+
+    /// A Load puts the player's locks back on a fresh ship root. Both locks
+    /// were reported before the save, so the Load fires no lock start, and
+    /// a release after it fires the one end.
+    #[test]
+    fn a_restored_lock_reports_no_start_and_one_end() {
+        use nova_events::prelude::GameEventsPlugin;
+        use nova_gameplay::prelude::{GameObjectives, PlayerSpaceshipMarker, SpaceshipRootMarker};
+        use nova_ship::prelude::{CombatLock, TravelLock};
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<GameObjectives>();
+        app.add_systems(Update, track_player_locks);
+        for (event, key) in [
+            (EventConfig::OnTravelLockStart, "travel_start"),
+            (EventConfig::OnTravelLockEnd, "travel_end"),
+            (EventConfig::OnCombatLockStart, "combat_start"),
+            (EventConfig::OnCombatLockEnd, "combat_end"),
+        ] {
+            edge_counter(&mut app, event, key);
+        }
+
+        // The Load's controls restore: the locks land on the thawed ship
+        // with the target the save named.
+        let target = app.world_mut().spawn(EntityId::new("target")).id();
+        let player = app
+            .world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                PlayerSpaceshipMarker,
+                EntityId::new("player"),
+                EntityTypeName::new(SPACESHIP_TYPE_NAME),
+                TravelLock(Some(target)),
+                CombatLock(Some(target)),
+            ))
+            .id();
+        echo_restored_locks(app.world_mut(), player);
+        for _ in 0..6 {
+            app.update();
+        }
+        assert_eq!(
+            edge_count(&app, "travel_start"),
+            0.0,
+            "a restored travel lock fires no start"
+        );
+        assert_eq!(
+            edge_count(&app, "combat_start"),
+            0.0,
+            "a restored combat lock fires no start"
+        );
+
+        app.world_mut().get_mut::<TravelLock>(player).unwrap().0 = None;
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(
+            edge_count(&app, "travel_end"),
+            1.0,
+            "its release fires one end"
+        );
+        assert_eq!(edge_count(&app, "combat_end"), 0.0);
+    }
+
+    /// A ship saved three quarters round its ring loads still on it: the
+    /// Load fires no second `OnOrbitStart` and keeps the lap progress, so
+    /// the last quarter closes the lap. The well and the ship are new
+    /// entities after the Load, as a thaw makes them.
+    #[test]
+    fn a_ship_saved_mid_lap_loads_on_its_ring_with_its_lap_progress() {
+        use nova_gameplay::prelude::SpaceshipRootMarker;
+        use nova_ship::prelude::{Autopilot, AutopilotAction, AutopilotPhase};
+
+        let mut rig = LapRig::new();
+        edge_counter(&mut rig.app, EventConfig::OnOrbitStart, "starts");
+        rig.fly(AutopilotPhase::Hold, 270);
+        assert_eq!(rig.laps(), 0.0, "three quarters of the ring is not a lap");
+
+        // The Load: the well and the ship despawn and come back as new
+        // entities in the same pose, the ship still on its ring.
+        let world = rig.app.world_mut();
+        let saved = freeze_orbit_echo(world, rig.ship).expect("the ship reports its orbit");
+        let mut autopilot = *world.get::<Autopilot>(rig.ship).unwrap();
+        let pose = *world.get::<GlobalTransform>(rig.ship).unwrap();
+        let AutopilotAction::Orbit { well, plan } = autopilot.action else {
+            panic!("the rig ship orbits");
+        };
+        world.entity_mut(rig.ship).despawn();
+        world.entity_mut(well).despawn();
+        let well = world
+            .spawn((
+                EntityId::new("well"),
+                GlobalTransform::from_translation(Vec3::ZERO),
+            ))
+            .id();
+        autopilot.action = AutopilotAction::Orbit { well, plan };
+        autopilot.phase = AutopilotPhase::Hold;
+        let mut commands = world.commands();
+        let mut ship = commands.spawn((
+            SpaceshipRootMarker,
+            EntityId::new("ship"),
+            EntityTypeName::new(SPACESHIP_TYPE_NAME),
+            pose,
+            autopilot,
+        ));
+        thaw_orbit_echo(&mut ship, saved.clone());
+        rig.ship = ship.id();
+        world.flush();
+        assert_eq!(
+            freeze_orbit_echo(world, rig.ship),
+            Some(saved),
+            "a second save equals the first"
+        );
+
+        rig.fly(AutopilotPhase::Hold, TICKS_TO_CLOSE_A_LAP - 270);
+        assert_eq!(rig.laps(), 1.0, "the Load kept the lap progress");
+        // The rig's first frame fired the one start, before the counter.
+        assert_eq!(
+            edge_count(&rig.app, "starts"),
+            0.0,
+            "the Load fires no second OnOrbitStart"
+        );
     }
 }

@@ -227,10 +227,9 @@ impl EventAction<NovaEventWorld> for ObjectiveCompleteActionConfig {
 /// interface key in place of the diamond. Every other chip still fades on its
 /// dwell or when the interface opens.
 ///
-/// The hold is not saved, so a scenario that wants it across a Load runs this
-/// from `OnResume` too. That handler runs on every Load, including one after
-/// the objective ended, so an id with no active objective is a valid no-op; a
-/// hold that names no authored `Objective` is a lint error instead.
+/// A world save keeps the hold, so a Load shows the chip held with no
+/// `OnResume` work. An id with no active objective is a valid no-op; a hold
+/// that names no authored `Objective` is a lint error instead.
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ObjectiveChipHoldActionConfig {

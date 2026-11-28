@@ -1107,19 +1107,49 @@ impl NovaEventWorld {
             .map(|deadline| deadline - self.scenario_elapsed)
     }
 
-    /// The key of a sequence or cinematic still playing, or one whose ending
-    /// is not announced yet. A world save waits while this is `Some`: a
-    /// saved script is never mid-beat.
-    pub fn running_script(&self) -> Option<&str> {
+    /// Every run that holds its key, for a save: its step, the seconds it
+    /// has stood there and the scene part of a cinematic.
+    pub(crate) fn saved_sequences(&self) -> Vec<SavedSequence> {
+        let now = self.scenario_elapsed;
         self.sequences
             .iter()
-            .find(|run| !run.stopped && run.step < run.steps.len())
-            .map(|run| run.key.as_str())
-            .or_else(|| {
-                self.cinematic_endings
-                    .first()
-                    .map(|ending| ending.key.as_str())
+            .filter(|run| run.stopped || run.step < run.steps.len())
+            .map(|run| SavedSequence {
+                key: run.key.clone(),
+                steps: run.steps.as_ref().clone(),
+                step: run.step,
+                waited: now - run.since,
+                gate_open: run.gate_open,
+                stopped: run.stopped,
+                cinematic: run.cinematic.as_ref().map(|scene| SavedCinematic {
+                    skippable: scene.skippable,
+                    age: now - scene.armed_at,
+                    ended: scene.ended,
+                }),
             })
+            .collect()
+    }
+
+    /// The scene endings not announced yet, for a save.
+    pub(crate) fn saved_cinematic_endings(&self) -> Vec<SavedCinematicEnding> {
+        self.cinematic_endings
+            .iter()
+            .map(|ending| SavedCinematicEnding {
+                key: ending.key.clone(),
+                skipped: ending.skipped,
+            })
+            .collect()
+    }
+
+    /// The title card on screen with its age, for a save; `None` once its
+    /// hold ran out.
+    pub(crate) fn saved_cinematic_title(&self) -> Option<SavedCinematicTitle> {
+        let (config, posted_at) = self.cinematic_title.as_ref()?;
+        let age = self.scenario_elapsed - posted_at;
+        (age < f64::from(config.seconds)).then(|| SavedCinematicTitle {
+            config: config.clone(),
+            age,
+        })
     }
 
     /// Put a saved scenario's state back, after the scenario's shape
@@ -1128,7 +1158,9 @@ impl NovaEventWorld {
     ///
     /// The clock is set first, so every timer is rebased on it: a timer that
     /// had `remaining` seconds left ends `remaining` seconds of scenario
-    /// time after the resume. Variables go through [`Self::insert_variable`],
+    /// time after the resume. Each sequence and cinematic is rebased the
+    /// same way: its step has waited as long as it had, and a scene's skip
+    /// hold-off and the title card keep their ages. Variables go through [`Self::insert_variable`],
     /// so the restored names count as written and the first `OnUpdate` pulse
     /// wakes for them.
     pub fn restore(&mut self, saved: &SavedScenario) {
@@ -1152,6 +1184,36 @@ impl NovaEventWorld {
             .iter()
             .map(|(key, remaining)| (key.clone(), self.scenario_elapsed + remaining))
             .collect();
+        let now = self.scenario_elapsed;
+        self.sequences = saved
+            .sequences
+            .iter()
+            .map(|run| SequenceRun {
+                key: run.key.clone(),
+                steps: Arc::new(run.steps.clone()),
+                step: run.step,
+                since: now - run.waited,
+                gate_open: run.gate_open,
+                stopped: run.stopped,
+                cinematic: run.cinematic.map(|scene| CinematicRun {
+                    skippable: scene.skippable,
+                    armed_at: now - scene.age,
+                    ended: scene.ended,
+                }),
+            })
+            .collect();
+        self.cinematic_endings = saved
+            .cinematic_endings
+            .iter()
+            .map(|ending| CinematicEnding {
+                key: ending.key.clone(),
+                skipped: ending.skipped,
+            })
+            .collect();
+        self.cinematic_title = saved
+            .cinematic_title
+            .as_ref()
+            .map(|title| (title.config.clone(), now - title.age));
     }
 
     /// Advance the pause-frozen scenario time.
@@ -1953,5 +2015,90 @@ mod tests {
             "the fuse has a tenth of a second left"
         );
         assert_eq!(resumed.drain_ended_timers(40.0), vec!["fuse".to_string()]);
+    }
+
+    fn save(world: NovaEventWorld) -> (SavedScenario, NovaEventWorld) {
+        let mut app = World::new();
+        app.insert_resource(world);
+        app.init_resource::<SpentHandlers>();
+        app.init_resource::<GeneratedMarks>();
+        let scenario = ScenarioConfig::new("t", "T", nova_gameplay::prelude::AssetRef::default());
+        let saved = SavedScenario::capture(&scenario, &app);
+        (saved, app.remove_resource::<NovaEventWorld>().unwrap())
+    }
+
+    fn beats(afters: &[f64]) -> Arc<Vec<SequenceStepConfig>> {
+        Arc::new(
+            afters
+                .iter()
+                .map(|after| SequenceStepConfig {
+                    after: Some(*after),
+                    ..default()
+                })
+                .collect(),
+        )
+    }
+
+    /// A save while a sequence waits on its second beat keeps that beat and
+    /// the seconds it has waited, and a save inside a scene keeps the scene,
+    /// its skip hold-off and its title card. The resumed run plays beat 2 at
+    /// the scenario second the saved run would have. A second save equals
+    /// the first.
+    #[test]
+    fn a_sequence_saved_mid_step_resumes_on_the_same_step() {
+        let mut run = NovaEventWorld::default();
+        run.start_sequence("briefing".to_string(), beats(&[1.0, 5.0]));
+        run.advance_scenario_elapsed(0.5);
+        run.start_cinematic("scene".to_string(), beats(&[30.0]), true);
+        run.post_cinematic_title(CinematicTitleActionConfig {
+            corner: ScreenCornerConfig::default(),
+            location: "Meridian".to_string(),
+            date: "2481.114".to_string(),
+            note: String::new(),
+            seconds: 10.0,
+        });
+        run.advance_scenario_elapsed(0.5);
+        assert!(run.take_ready_sequence_step(1.0).is_some(), "beat 1 plays");
+        assert!(run.take_ready_sequence_step(1.0).is_none());
+        run.advance_scenario_elapsed(2.0);
+        let (saved, _) = save(run);
+
+        let mut resumed = NovaEventWorld::default();
+        resumed.restore(&saved);
+        assert_eq!(
+            resumed.sequence_step("briefing"),
+            Some(1),
+            "the Load stands on beat 2"
+        );
+        assert_eq!(resumed.playing_cinematic(), Some("scene"));
+        assert_eq!(
+            resumed.skippable_cinematic(),
+            Some("scene"),
+            "the skip hold-off ran out before the save"
+        );
+        assert_eq!(
+            resumed.cinematic_title().map(|(_, age)| age),
+            Some(2.5),
+            "the title card keeps its age"
+        );
+        let (again, mut resumed) = save(resumed);
+        assert_eq!(
+            ron::to_string(&again).unwrap(),
+            ron::to_string(&saved).unwrap(),
+            "a second save equals the first"
+        );
+
+        resumed.advance_scenario_elapsed(2.9);
+        assert!(
+            resumed.take_ready_sequence_step(5.9).is_none(),
+            "beat 2 waits its last tenth of a second"
+        );
+        resumed.advance_scenario_elapsed(0.1);
+        assert!(
+            resumed.take_ready_sequence_step(6.0).is_some(),
+            "beat 2 plays"
+        );
+        assert!(resumed.take_ready_sequence_step(6.0).is_none());
+        assert_eq!(resumed.sequence_step("briefing"), None, "and the run ends");
     }
 }

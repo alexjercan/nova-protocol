@@ -505,12 +505,10 @@ The open world completes its held objective from
 Post the `Objective` FIRST. The hold does nothing when no objective with that
 id is active, and it does not wait for one to appear.
 
-The hold is NOT saved. A scenario that wants it across a Load runs the action
-from [`OnResume`](../events/#onresume) as well as after the `Objective` in
-[`OnStart`](../events/#onstart). A Load after the objective ended runs the
-action against no active objective, which is a quiet no-op and the result you
-want. Teardown clears every hold, and only teardown: an `Objective` posted again
-under a held id in the same run is held with no second action.
+A world save keeps the hold, so a Load shows the chip held with no
+[`OnResume`](../events/#onresume) work. Teardown clears every hold, and only
+teardown: an `Objective` posted again under a held id in the same run is held
+with no second action.
 
 A hold naming an id that no `Objective` in the scenario posts is a lint
 Error, which fails lint and load.

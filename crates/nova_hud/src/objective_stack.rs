@@ -217,8 +217,7 @@ impl ObjectiveNotifications {
 /// A held chip leads with the interface key.
 ///
 /// Set by the `ObjectiveChipHold` scenario action, cleared wholesale on
-/// scenario teardown, and never saved: a resumed scenario sets it again from
-/// `OnResume`. The dwell and the interface sweep still run on a held chip;
+/// scenario teardown, and kept by a world save. The dwell and the interface sweep still run on a held chip;
 /// `keep_held_objective_chips` undoes them each frame, so a chip read before
 /// its hold arrived comes back too.
 #[derive(Resource, Debug, Clone, Default, Reflect)]
@@ -241,6 +240,11 @@ impl ObjectiveChipHolds {
     /// Drop every hold (scenario teardown).
     pub fn clear_all(&mut self) {
         self.ids.clear();
+    }
+
+    /// The held objective ids, in no order.
+    pub fn ids(&self) -> impl Iterator<Item = &String> {
+        self.ids.iter()
     }
 }
 

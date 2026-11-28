@@ -30,8 +30,10 @@
 //! web build has no saved worlds.
 //!
 //! The state carries the scenario ([`SavedScenario`]) beside the sectors: a
-//! Load resumes the same scenario with its objectives, variables, timers and
-//! spent handlers, and refuses a save naming a scenario the loaded content
+//! Load resumes the same scenario with its objectives, variables, timers,
+//! spent handlers, every sequence and cinematic at its step, the chips its
+//! beats hold up, a beat's hold on the helm and the area occupants, and
+//! refuses a save naming a scenario the loaded content
 //! does not register ([`WorldRefusal::Scenario`]). A persistent ship a
 //! handler spawned after the opening is not a sector's and makes the
 //! snapshot refuse (`nova_world::snapshot_sectors`, `UnownedBody`); a

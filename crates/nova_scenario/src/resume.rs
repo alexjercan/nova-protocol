@@ -4,28 +4,37 @@
 //! A saved world names the scenario it was running and what that scenario had
 //! done: the clock, the mutable variables, the objectives on the HUD, the
 //! story log, the HUD readouts, the keyed timers still running, the `once`
-//! handlers already spent and the objective marks on generated bodies. A Load
-//! inserts it as [`ResumedScenario`]; the loader restores it before it fires
-//! `OnResume` instead of `OnStart`.
+//! handlers already spent, the objective marks on generated bodies, every
+//! sequence and cinematic at its step, the title card, the dock chips and
+//! objective chips its beats hold up, whether a beat holds the player's helm
+//! and which bodies stand in which areas. A Load inserts it as
+//! [`ResumedScenario`]; the loader restores it before it fires `OnResume`
+//! instead of `OnStart`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, HandlerRetired};
+use nova_hud::prelude::{HintEmphasis, ObjectiveChipHolds};
+use nova_ship::prelude::PlayerControlSuspended;
 
 use crate::prelude::*;
 
 /// Glob-import surface: `use nova_scenario::resume::prelude::*` brings the
 /// saved scenario state and the resources around it into scope.
 pub mod prelude {
-    pub use super::{ResumedScenario, SavedScenario, ScenarioHandlerIndex, SpentHandlers};
+    pub use super::{
+        ResumedScenario, SavedAreaOccupant, SavedCinematic, SavedCinematicEnding,
+        SavedCinematicTitle, SavedScenario, SavedSequence, ScenarioHandlerIndex, SpentHandlers,
+    };
 }
 
 /// The scenario state one world save carries.
 ///
-/// Sequences and cinematics are NOT carried: a save waits for a running one
-/// to finish, so a save never holds a mid-beat script.
-#[derive(Debug, Clone, PartialEq, Default)]
+/// A save on any frame keeps a running sequence or cinematic at the step it
+/// stands on, with the seconds it has waited there, so a Load runs the rest of
+/// the script from that step.
+#[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct SavedScenario {
@@ -52,16 +61,115 @@ pub struct SavedScenario {
     pub spent_handlers: Vec<usize>,
     /// The objective marks on generated bodies, by body id.
     pub marks: Vec<(GeneratedBodyId, String)>,
+    /// Every sequence and cinematic run that holds its key, in start order:
+    /// a live run, and one a step deadline stopped.
+    pub sequences: Vec<SavedSequence>,
+    /// The scene endings not announced yet. A Load announces them on its
+    /// first frame.
+    pub cinematic_endings: Vec<SavedCinematicEnding>,
+    /// The title card on screen, with its age.
+    pub cinematic_title: Option<SavedCinematicTitle>,
+    /// Whether a beat holds the player's helm (`SuspendControl`).
+    pub control_suspended: bool,
+    /// The dock chips a beat emphasizes, by verb, sorted.
+    pub hint_emphasis: Vec<String>,
+    /// The objective chips a beat holds up, by objective id, sorted.
+    pub chip_holds: Vec<String>,
+    /// Every body inside an area, as the area tracker counts it. A Load
+    /// counts each one inside again with no second `OnEnter`.
+    pub areas: Vec<SavedAreaOccupant>,
+}
+
+/// One running [`SequenceActionConfig`] or [`CinematicActionConfig`] in a
+/// save.
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SavedSequence {
+    /// The authored key the run and its gates are filed under.
+    pub key: String,
+    /// The authored steps, as the run started them.
+    pub steps: Vec<SequenceStepConfig>,
+    /// The step waiting to run.
+    pub step: usize,
+    /// Scenario seconds the run has stood on `step`.
+    pub waited: f64,
+    /// Whether the step's `until` gate fired.
+    pub gate_open: bool,
+    /// Whether a step deadline stopped the run.
+    pub stopped: bool,
+    /// The scene part of a cinematic; `None` for a plain sequence.
+    pub cinematic: Option<SavedCinematic>,
+}
+
+/// The scene part of a [`SavedSequence`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SavedCinematic {
+    /// Whether the skip binding may end the scene.
+    pub skippable: bool,
+    /// Scenario seconds since the scene started, for the skip hold-off.
+    pub age: f64,
+    /// Whether the scene reported its ending.
+    pub ended: bool,
+}
+
+/// A scene ending waiting for its announcement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SavedCinematicEnding {
+    /// The scene's authored key.
+    pub key: String,
+    /// Whether the player skipped the scene.
+    pub skipped: bool,
+}
+
+/// The title card on screen.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SavedCinematicTitle {
+    /// The card as posted.
+    pub config: CinematicTitleActionConfig,
+    /// Scenario seconds since the card went up.
+    pub age: f64,
+}
+
+/// One body the area tracker counts inside one area, both by id.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SavedAreaOccupant {
+    /// The area's [`EntityId`](nova_events::prelude::EntityId).
+    pub area: String,
+    /// The body's [`EntityId`](nova_events::prelude::EntityId).
+    pub body: String,
 }
 
 impl SavedScenario {
-    /// Capture what `scenario` has done so far.
-    pub fn capture(
-        scenario: &ScenarioConfig,
-        world: &NovaEventWorld,
-        spent: &SpentHandlers,
-        marks: &GeneratedMarks,
-    ) -> Self {
+    /// Capture what `scenario` has done so far, from the app `app`.
+    ///
+    /// # Panics
+    ///
+    /// When `app` has no [`NovaEventWorld`], [`SpentHandlers`] or
+    /// [`GeneratedMarks`]: a scenario run always has them. The HUD and helm
+    /// resources are read when present; a rig without them holds none.
+    pub fn capture(scenario: &ScenarioConfig, app: &World) -> Self {
+        let world = app.resource::<NovaEventWorld>();
+        let spent = app.resource::<SpentHandlers>();
+        let marks = app.resource::<GeneratedMarks>();
+        let mut hint_emphasis: Vec<String> = app
+            .get_resource::<HintEmphasis>()
+            .map(|emphasis| emphasis.verbs().cloned().collect())
+            .unwrap_or_default();
+        hint_emphasis.sort();
+        let mut chip_holds: Vec<String> = app
+            .get_resource::<ObjectiveChipHolds>()
+            .map(|holds| holds.ids().cloned().collect())
+            .unwrap_or_default();
+        chip_holds.sort();
         Self {
             scenario_id: scenario.id.clone(),
             elapsed: world.scenario_elapsed(),
@@ -88,6 +196,15 @@ impl SavedScenario {
                 .iter()
                 .map(|(id, label)| (id.clone(), label.clone()))
                 .collect(),
+            sequences: world.saved_sequences(),
+            cinematic_endings: world.saved_cinematic_endings(),
+            cinematic_title: world.saved_cinematic_title(),
+            control_suspended: app
+                .get_resource::<PlayerControlSuspended>()
+                .is_some_and(|suspended| suspended.0),
+            hint_emphasis,
+            chip_holds,
+            areas: crate::objects::area::saved_area_occupants(app),
         }
     }
 }
@@ -156,10 +273,38 @@ mod tests {
                 GeneratedBodyId::new(SectorCoord::new(-1, 0, 2), "background_rock", 4),
                 "WRECK".to_string(),
             )],
+            sequences: vec![SavedSequence {
+                key: "briefing".to_string(),
+                steps: vec![SequenceStepConfig {
+                    after: Some(5.0),
+                    ..default()
+                }],
+                step: 0,
+                waited: 2.5,
+                gate_open: false,
+                stopped: false,
+                cinematic: Some(SavedCinematic {
+                    skippable: true,
+                    age: 2.5,
+                    ended: false,
+                }),
+            }],
+            cinematic_endings: vec![SavedCinematicEnding {
+                key: "intro".to_string(),
+                skipped: true,
+            }],
+            cinematic_title: None,
+            control_suspended: true,
+            hint_emphasis: vec!["STOP".to_string()],
+            chip_holds: vec!["dock".to_string()],
+            areas: vec![SavedAreaOccupant {
+                area: "ring".to_string(),
+                body: "player".to_string(),
+            }],
         };
         let text = ron::ser::to_string(&saved).unwrap();
         let back: SavedScenario = ron::from_str(&text).unwrap();
-        assert_eq!(back, saved);
+        assert_eq!(ron::ser::to_string(&back).unwrap(), text);
     }
 
     /// The capture lists a spent handler by its index, but never an
@@ -187,13 +332,11 @@ mod tests {
                 nova_gameplay::prelude::AssetRef::default(),
             )
         };
-        let spent = SpentHandlers(BTreeSet::from([0, 1, 2]));
-        let saved = SavedScenario::capture(
-            &scenario,
-            &NovaEventWorld::default(),
-            &spent,
-            &GeneratedMarks::default(),
-        );
+        let mut app = World::new();
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<GeneratedMarks>();
+        app.insert_resource(SpentHandlers(BTreeSet::from([0, 1, 2])));
+        let saved = SavedScenario::capture(&scenario, &app);
         assert_eq!(saved.spent_handlers, vec![0, 2]);
     }
 }

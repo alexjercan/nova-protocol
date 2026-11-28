@@ -8,8 +8,8 @@
 //! ship with no order: its installer orders it again on the next frame, the
 //! leg starts over from its turn and the dock approach picks its pair again,
 //! and the ship flies differently from the one saved. A fleet escort's order
-//! is the fleet's ([`super::fleet_orders`]); a Move is the ship's own record
-//! (`FrozenMoveOrder`).
+//! is the fleet's ([`super::fleet_orders`]); a Move, an Align, a Stop, a
+//! Patrol and an Orbit are the ship's own record (`FrozenHelmOrder`).
 //!
 //! A Load puts each order back on the frame the player's controls come back,
 //! when its ship and the station or rock it names are live: the same
@@ -340,8 +340,9 @@ pub(crate) fn freeze_ship_orders(
         let target = match order.directive {
             ShipOrderDirective::Dock { station } => station,
             ShipOrderDirective::Mine { rock } => rock,
-            // A Move is the ship's own record; open-world content gives the
-            // window's ships no other order.
+            // A Move, an Align, a Stop, a Patrol and an Orbit are the ship's
+            // own record (`FrozenHelmOrder`); a worker's shift Hold is
+            // derived again from its saved run.
             _ => continue,
         };
         let authority = body.contains::<ShipOrderHelmAuthority>();

@@ -4,6 +4,9 @@
 //! reports one collision per child collider - a bare start/stop would fire
 //! `on_enter` once per part.
 //!
+//! A world save keeps which body stands in which area, by id. A Load counts
+//! each one inside again on its first contact and fires no second `OnEnter`.
+//!
 //! Touch this module when changing when an area counts as entered or left.
 
 use avian3d::prelude::*;
@@ -52,6 +55,56 @@ struct AreaOccupancy(
     >,
 );
 
+/// The (area id, body id) pairs a Load put back inside, waiting for the
+/// contact that counts each one: that contact fires no `OnEnter`, as the
+/// saved run already reported the entry.
+///
+/// A pair waits until its contact comes or the next scenario run opens. A
+/// Load restores every body where it was saved, so a pair that never meets
+/// its contact names a body that loaded outside its area.
+#[derive(Resource, Default)]
+struct ResumedAreaOccupants(std::collections::BTreeSet<(String, String)>);
+
+/// Every body inside an area, by id, sorted: the counted ones and the ones a
+/// Load put back that wait for their contact. Empty in a world with no area
+/// tracker.
+pub(crate) fn saved_area_occupants(world: &World) -> Vec<crate::resume::SavedAreaOccupant> {
+    let mut pairs = std::collections::BTreeSet::new();
+    if let Some(occupancy) = world.get_resource::<AreaOccupancy>() {
+        for ((area, body), colliders) in &occupancy.0 {
+            if colliders.is_empty() {
+                continue;
+            }
+            if let (Some(area), Some(body)) =
+                (world.get::<EntityId>(*area), world.get::<EntityId>(*body))
+            {
+                pairs.insert((area.0.clone(), body.0.clone()));
+            }
+        }
+    }
+    if let Some(resumed) = world.get_resource::<ResumedAreaOccupants>() {
+        pairs.extend(resumed.0.iter().cloned());
+    }
+    pairs
+        .into_iter()
+        .map(|(area, body)| crate::resume::SavedAreaOccupant { area, body })
+        .collect()
+}
+
+/// Put a save's area occupants back to wait for their contacts, replacing the
+/// ones an earlier run left. A fresh run passes none.
+pub(crate) fn resume_area_occupants(
+    world: &mut World,
+    occupants: &[crate::resume::SavedAreaOccupant],
+) {
+    world.insert_resource(ResumedAreaOccupants(
+        occupants
+            .iter()
+            .map(|occupant| (occupant.area.clone(), occupant.body.clone()))
+            .collect(),
+    ));
+}
+
 /// Turns [`ScenarioAreaMarker`] sensor overlaps into scenario `OnEnter`/`OnExit`
 /// events, deduping a compound body's many section colliders to one enter/exit.
 /// Adds the per-area wiring observer plus the occupancy-cleanup observer (all
@@ -63,6 +116,7 @@ impl Plugin for ScenarioAreaPlugin {
         trace!("AreaPlugin: build");
 
         app.init_resource::<AreaOccupancy>();
+        app.init_resource::<ResumedAreaOccupants>();
         app.add_observer(wire_area_collisions);
         app.add_observer(forget_body_occupancy);
         app.add_observer(forget_collider_occupancy);
@@ -201,6 +255,7 @@ fn on_collision_start_event(
     collision: On<CollisionStart>,
     mut commands: Commands,
     mut occupancy: ResMut<AreaOccupancy>,
+    mut resumed: ResMut<ResumedAreaOccupants>,
     q_area: Query<&EntityId, With<ScenarioAreaMarker>>,
     q_other: Query<(&EntityId, &EntityTypeName)>,
 ) {
@@ -228,6 +283,10 @@ fn on_collision_start_event(
     // (area, body) pair is a real entry - record the rest without re-firing.
     let colliders = occupancy.0.entry((area, other)).or_default();
     if !colliders.insert(collision.collider2) || colliders.len() > 1 {
+        return;
+    }
+    // The saved run reported this entry before the save.
+    if !resumed.0.is_empty() && resumed.0.remove(&(area_id.0.clone(), other_id.0.clone())) {
         return;
     }
 
@@ -763,6 +822,143 @@ mod tests {
             enters(&app),
             1.0,
             "a compound body fires exactly one OnEnter, not one per section collider"
+        );
+    }
+
+    /// A count of one scenario event, `key += 1` on every `event` that names
+    /// the area `ring` and the body `ship`.
+    fn ring_counter(app: &mut App, event: crate::events::EventConfig, key: &str) {
+        let mut handler = EventHandler::<NovaEventWorld>::from(event);
+        handler.add_filter(EventFilterConfig::Entity(EntityFilterConfig {
+            id: Some("ring".to_string()),
+            other_id: Some("ship".to_string()),
+            ..Default::default()
+        }));
+        handler.add_action(EventActionConfig::VariableSet(VariableSetActionConfig {
+            key: key.to_string(),
+            expression: VariableExpressionNode::new_add(
+                VariableTermNode::new_factor(VariableFactorNode::new_name(key.to_string())),
+                VariableExpressionNode::new_term(VariableTermNode::new_factor(
+                    VariableFactorNode::new_literal(VariableLiteral::Number(1.0)),
+                )),
+            ),
+        }));
+        app.world_mut().spawn(handler);
+        app.world_mut()
+            .resource_mut::<NovaEventWorld>()
+            .insert_variable(key.to_string(), VariableLiteral::Number(0.0));
+    }
+
+    fn ring_count(app: &App, key: &str) -> f64 {
+        match app.world().resource::<NovaEventWorld>().get_variable(key) {
+            Some(VariableLiteral::Number(n)) => *n,
+            other => panic!("{key} count missing: {other:?}"),
+        }
+    }
+
+    /// The physics rig every occupancy proof runs on.
+    fn occupancy_rig() -> App {
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            TransformPlugin,
+            AssetPlugin::default(),
+            bevy::mesh::MeshPlugin,
+            PhysicsPlugins::default(),
+        ));
+        app.insert_resource(Gravity(Vec3::ZERO));
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
+            0.02,
+        )));
+        app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<GameObjectives>();
+        app.add_plugins(ScenarioAreaPlugin);
+        app.finish();
+        ring_counter(&mut app, crate::events::EventConfig::OnEnter, "enters");
+        ring_counter(&mut app, crate::events::EventConfig::OnExit, "exits");
+        app
+    }
+
+    /// The area `ring` and the body `ship` inside it, as a scenario spawns
+    /// them and as a Load spawns them back.
+    fn spawn_ring_and_ship(app: &mut App) -> Entity {
+        app.world_mut().spawn((
+            ScenarioAreaMarker,
+            EntityId::new("ring".to_string()),
+            RigidBody::Static,
+            Collider::sphere(50.0),
+            Sensor,
+            Transform::IDENTITY,
+        ));
+        app.world_mut()
+            .spawn((
+                EntityId::new("ship".to_string()),
+                EntityTypeName::new(SPACESHIP_TYPE_NAME),
+                RigidBody::Dynamic,
+                Collider::sphere(0.5),
+                ColliderDensity(1.0),
+                Transform::from_xyz(10.0, 0.0, 0.0),
+            ))
+            .id()
+    }
+
+    /// A body saved inside an area loads inside it: the entry was reported
+    /// before the save, so the Load fires no second `OnEnter`, and the body
+    /// leaving fires the one `OnExit`. A second save equals the first.
+    #[test]
+    fn a_body_saved_inside_an_area_loads_inside_it_without_a_second_enter() {
+        let mut app = occupancy_rig();
+        spawn_ring_and_ship(&mut app);
+        for _ in 0..25 {
+            app.update();
+        }
+        assert_eq!(ring_count(&app, "enters"), 1.0, "the run reports the entry");
+        let saved = saved_area_occupants(app.world());
+        assert_eq!(
+            saved,
+            vec![crate::resume::SavedAreaOccupant {
+                area: "ring".to_string(),
+                body: "ship".to_string(),
+            }]
+        );
+
+        // The Load: a fresh world, the same two bodies where they were.
+        let mut app = occupancy_rig();
+        app.world_mut()
+            .resource_mut::<NovaEventWorld>()
+            .insert_variable("enters".to_string(), VariableLiteral::Number(1.0));
+        resume_area_occupants(app.world_mut(), &saved);
+        assert_eq!(
+            saved_area_occupants(app.world()),
+            saved,
+            "a save before the contact keeps the pair"
+        );
+        let ship = spawn_ring_and_ship(&mut app);
+        for _ in 0..25 {
+            app.update();
+        }
+        assert_eq!(
+            ring_count(&app, "enters"),
+            1.0,
+            "a body loaded inside the area it was saved in fires no second OnEnter"
+        );
+        assert_eq!(
+            saved_area_occupants(app.world()),
+            saved,
+            "a second save equals the first"
+        );
+
+        app.world_mut()
+            .entity_mut(ship)
+            .insert(LinearVelocity(Vec3::new(200.0, 0.0, 0.0)));
+        for _ in 0..50 {
+            app.update();
+        }
+        assert_eq!(
+            ring_count(&app, "exits"),
+            1.0,
+            "and leaving fires one OnExit"
         );
     }
 }

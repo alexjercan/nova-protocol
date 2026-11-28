@@ -68,7 +68,7 @@ pub use self::{
     authority::prelude::FlightAuthority,
     dock_corridor::DockCorridors,
     dock_forecast::{DockForecast, DockForecasts, ForecastPath},
-    frozen_order::FrozenMoveOrder,
+    frozen_order::FrozenHelmOrder,
     guidance::orbit_radius_band,
     mine::{ShipMining, ShipMiningPhaseType},
     navigation::prelude::{plan_leg, DetourPolicy, LegPlan},
@@ -92,6 +92,7 @@ pub use self::{
 use self::{
     authority::publish_flight_authority,
     autopilot::{autopilot_system, on_autopilot_removed_cool_engines},
+    frozen_order::resolve_thawed_orbit_legs,
     manual::{decay_player_rcs_intent, manual_burn_system, rcs_burn_system},
     mine::drive_mine_orders,
     neutralized_brake::{neutralized_brake_system, on_neutralized_engage_brake},
@@ -123,7 +124,7 @@ pub mod prelude {
         AutopilotAction, AutopilotPhase, BodyRadius, DetourPolicy, DockCorridors, DockForecast,
         DockForecasts, DockPlan, FlightArrivalStandoff, FlightAuthority, FlightAvoidMargin,
         FlightCruiseCap, FlightIntent, FlightPrediction, FlightPredictionEndType, FlightSettings,
-        ForecastPath, FrozenMoveOrder, LegPlan, MainDriveCommanded, ManeuverTelemetry,
+        ForecastPath, FrozenHelmOrder, LegPlan, MainDriveCommanded, ManeuverTelemetry,
         MatchRefusal, MatchRefusalType, NeutralizedBrakeType, NovaFlightPlugin, NovaFlightSystems,
         OrbitPlan, PlayerAutopilotCompleted, RcsActive, RcsBudget, RcsIntent, RcsPuffMarker,
         RcsPuffPlugin, ScriptedAlign, ScriptedAlignSettled, ShipHelmOrder, ShipMining,
@@ -225,6 +226,9 @@ impl Plugin for NovaFlightPlugin {
                 // schedule later - all decide against the sections that are
                 // live NOW.
                 publish_flight_authority,
+                // Before the order layer judges a thawed Orbit order, so
+                // its leg is flown again rather than read as lost.
+                resolve_thawed_orbit_legs,
                 // Before the autopilot, so a maneuver this tick's order
                 // engages burns this tick rather than next: an order layer
                 // that lagged the physics by a frame would put every beat

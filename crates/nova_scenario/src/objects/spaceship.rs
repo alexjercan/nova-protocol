@@ -22,6 +22,7 @@ use nova_input::prelude::InputSource;
 use nova_ship::prelude::*;
 
 use crate::{
+    loader::{freeze_orbit_echo, thaw_orbit_echo, FrozenOrbitEcho},
     names::prelude::Names,
     objects::{
         ship_design::prelude::{
@@ -607,9 +608,13 @@ pub struct FrozenShip {
     /// The order outcomes the ship queued that the scenario layer had not
     /// drained yet; absent on a ship that never took a helm order.
     order_reports: Option<Vec<ShipOrderReport>>,
-    /// The helm Move order the ship flies, with its latches and leg; absent
-    /// on a ship with no order or another one ([`FrozenMoveOrder`]).
-    move_order: Option<FrozenMoveOrder>,
+    /// The helm order the ship flies, with its latches, cursor, aim and leg;
+    /// absent on a ship with no order or one saved elsewhere
+    /// ([`FrozenHelmOrder`]).
+    helm_order: Option<FrozenHelmOrder>,
+    /// The ORBIT state the scenario layer last reported for the ship, with
+    /// its lap progress; absent on a ship that orbits nothing.
+    orbit_echo: Option<FrozenOrbitEcho>,
     /// The cruise speed cap the ship flies under, engine units per second;
     /// absent on a ship with none ([`FlightCruiseCap`]).
     cruise_cap: Option<f32>,
@@ -657,10 +662,11 @@ impl FrozenShip {
 
     /// # Errors
     ///
-    /// A helm record no session wrote: a Move order [`FrozenMoveOrder::validate`]
-    /// refuses, or a cruise cap that is not a finite speed above zero.
+    /// A helm record no session wrote: a helm order
+    /// [`FrozenHelmOrder::validate`] refuses, or a cruise cap that is not a
+    /// finite speed above zero.
     pub fn validate_helm(&self) -> Result<(), String> {
-        if let Some(order) = &self.move_order {
+        if let Some(order) = &self.helm_order {
             order.validate()?;
         }
         match self.cruise_cap {
@@ -862,7 +868,8 @@ impl FrozenShip {
             lootable: false,
             credits: 0,
             // Nobody flies a parked hull.
-            move_order: None,
+            helm_order: None,
+            orbit_echo: None,
             cruise_cap: None,
             // Nobody runs a parked hull's jobs. Nothing a job holds was
             // spent yet, so dropping them loses nothing. A running
@@ -923,7 +930,8 @@ impl FrozenShip {
             capabilities: ShipCapabilities::default(),
             allegiance: Some(Allegiance::Player),
             // The old driver's order goes with it.
-            move_order: None,
+            helm_order: None,
+            orbit_echo: None,
             cruise_cap: None,
             state: FrozenShipState {
                 ai: None,
@@ -1172,7 +1180,8 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
         order_reports: root
             .get::<ShipOrderReports>()
             .map(|reports| reports.0.clone()),
-        move_order: FrozenMoveOrder::freeze(world, ship)?,
+        helm_order: FrozenHelmOrder::freeze(world, ship)?,
+        orbit_echo: freeze_orbit_echo(world, ship),
         cruise_cap: root.get::<FlightCruiseCap>().map(|cap| cap.0),
         last_attacker: freeze_last_attacker(world, ship),
         kill_credit: freeze_kill_credit(world, ship),
@@ -1364,7 +1373,8 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
         assignment,
         worker_run,
         order_reports,
-        move_order,
+        helm_order,
+        orbit_echo,
         cruise_cap,
         last_attacker,
         kill_credit,
@@ -1383,8 +1393,11 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
     if let Some(reports) = order_reports {
         entity.insert(ShipOrderReports(reports));
     }
-    if let Some(order) = move_order {
+    if let Some(order) = helm_order {
         order.thaw(entity);
+    }
+    if let Some(echo) = orbit_echo {
+        thaw_orbit_echo(entity, echo);
     }
     if let Some(cap) = cruise_cap {
         entity.insert(FlightCruiseCap(cap));
@@ -2939,11 +2952,9 @@ mod tests {
         let plate = ItemDesignId::from(ItemRoleType::HullPlate);
         let bow = section(world, ship, "bow");
         world.get_mut::<Health>(bow).unwrap().current = 50.0;
-        world.entity_mut(ship).insert(ShipInventory::new(
-            &items,
-            1_000_000,
-            [(plate.clone(), 1)],
-        ));
+        world
+            .entity_mut(ship)
+            .insert(ShipInventory::new(&items, 1_000_000, [(plate.clone(), 1)]));
         let mut job = RepairJob::plates(bow, "HULL-1".to_string(), 2);
         job.work = RepairWorkType::Plates {
             section: bow,
@@ -3205,6 +3216,132 @@ mod tests {
         let resaved =
             ron::to_string(&freeze_ship(world, thawed).expect("the loaded ship freezes")).unwrap();
         assert_eq!(resaved, saved, "a second save equals the first");
+    }
+
+    /// A script's helm orders on an AI ship survive a save: a Patrol on its
+    /// second leg flies that leg on, an Align keeps its aim and its settled
+    /// latch, a Stop keeps its brake, and the script's engage and
+    /// point-defence ranges stay retuned. A second save equals the first.
+    #[test]
+    fn a_ship_saved_under_a_script_order_loads_under_the_same_order() {
+        let mut app = App::new();
+        app.add_plugins((SpaceshipAIInputPlugin, NovaFlightPlugin));
+        let world = app.world_mut();
+        world.init_resource::<GameSections>();
+        world.init_resource::<GameShipDesigns>();
+        world.insert_resource(test_items());
+        world.add_observer(insert_spaceship_sections);
+
+        let waypoints = vec![Vec3::new(100.0, 0.0, 0.0), Vec3::new(0.0, 0.0, -300.0)];
+        let orders = [
+            (
+                ShipHelmOrder::new(
+                    "sweep".to_string(),
+                    ShipOrderDirective::Patrol {
+                        waypoints: waypoints.clone(),
+                        leg: 1,
+                    },
+                ),
+                Some(AutopilotAction::GotoPos {
+                    position: waypoints[1],
+                }),
+            ),
+            (
+                ShipHelmOrder::new(
+                    "face".to_string(),
+                    ShipOrderDirective::Align {
+                        look_at: Vec3::new(0.0, 50.0, -900.0),
+                        tolerance: 0.05,
+                    },
+                ),
+                None,
+            ),
+            (
+                ShipHelmOrder::new("halt".to_string(), ShipOrderDirective::Stop),
+                Some(AutopilotAction::Stop),
+            ),
+        ];
+        for (order, action) in orders {
+            let ship = world
+                .spawn((
+                    Transform::from_xyz(500.0, 0.0, 0.0),
+                    spaceship_scenario_object(SpaceshipConfig {
+                        controller: SpaceshipController::AI(AIControllerConfig::default()),
+                        ..default()
+                    }),
+                ))
+                .id();
+            world.flush();
+            let directive = order.directive.clone();
+            world.entity_mut(ship).insert((
+                order,
+                ShipOrderHelmAuthority,
+                ShipOrderEngaged,
+                ShipOrderReports::default(),
+                AIEngageRange(123.0),
+                AIPointDefenseRange(45.0),
+            ));
+            let autopilot = action.map(|action| Autopilot {
+                action,
+                phase: AutopilotPhase::Burn,
+                flip_marker_consumed: false,
+                detour: None,
+            });
+            if let Some(autopilot) = autopilot {
+                world.entity_mut(ship).insert(autopilot);
+            } else {
+                world.entity_mut(ship).insert((
+                    ScriptedAlign {
+                        look_at: Vec3::new(0.0, 50.0, -900.0),
+                        tolerance: 0.05,
+                    },
+                    ScriptedAlignSettled,
+                ));
+            }
+
+            let saved = ron::to_string(&freeze_ship(world, ship).expect("a settled ship freezes"))
+                .expect("a frozen ship writes");
+            world.entity_mut(ship).despawn();
+            let mut commands = world.commands();
+            let mut thawed = commands.spawn(Transform::from_xyz(500.0, 0.0, 0.0));
+            thaw_ship(
+                &mut thawed,
+                ron::from_str(&saved).expect("a frozen ship reads back"),
+            );
+            let thawed = thawed.id();
+            world.flush();
+
+            let loaded = world.entity(thawed);
+            assert_eq!(
+                loaded.get::<ShipHelmOrder>().map(|order| &order.directive),
+                Some(&directive),
+                "the script's order loads"
+            );
+            assert!(loaded.contains::<ShipOrderHelmAuthority>());
+            assert!(loaded.contains::<ShipOrderEngaged>());
+            assert_eq!(
+                loaded.get::<Autopilot>(),
+                autopilot.as_ref(),
+                "the leg flies on"
+            );
+            assert_eq!(
+                loaded.contains::<ScriptedAlignSettled>(),
+                autopilot.is_none(),
+                "an Align keeps its settled latch"
+            );
+            assert_eq!(
+                loaded.get::<AIEngageRange>().map(|range| range.0),
+                Some(123.0)
+            );
+            assert_eq!(
+                loaded.get::<AIPointDefenseRange>().map(|range| range.0),
+                Some(45.0)
+            );
+            let resaved =
+                ron::to_string(&freeze_ship(world, thawed).expect("it freezes again")).unwrap();
+            assert_eq!(resaved, saved, "a second save equals the first");
+            world.entity_mut(thawed).despawn();
+        }
     }
 
     /// A frozen ship keeps its RCS magazine's spent and idle readings, and

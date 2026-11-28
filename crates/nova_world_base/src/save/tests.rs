@@ -8267,3 +8267,103 @@ fn a_fleet_dock_order_comes_off_when_its_station_leaves_the_window() {
         "the Dock at a station in the window stays"
     );
 }
+
+/// A script's Patrol order on a fleet escort saves with the escort: the
+/// Load flies the same leg of the same route under the script's key, and a
+/// save of the loaded world writes the same escort again.
+#[test]
+fn a_fleet_escort_under_a_script_order_saves_and_loads_under_it() {
+    use nova_ship::prelude::{
+        ShipHelmOrder, ShipOrderDirective, ShipOrderEngaged, ShipOrderHelmAuthority,
+        ShipOrderReports, FLEET_SIDES,
+    };
+
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let pose = Transform::from_xyz(25.0, 0.0, -10.0);
+    let (escort, _) = spawn_escort(&mut world, player, "escort_beat", FLEET_SIDES[0], pose);
+    let waypoints = vec![Vec3::new(60.0, 0.0, 0.0), Vec3::new(0.0, 0.0, -80.0)];
+    let leg = Autopilot {
+        action: AutopilotAction::GotoPos {
+            position: waypoints[1],
+        },
+        phase: AutopilotPhase::Burn,
+        flip_marker_consumed: false,
+        detour: None,
+    };
+    let directive = ShipOrderDirective::Patrol { waypoints, leg: 1 };
+    world.entity_mut(escort).insert((
+        ShipHelmOrder::new("beat".to_string(), directive.clone()),
+        ShipOrderHelmAuthority,
+        ShipOrderEngaged,
+        ShipOrderReports::default(),
+        leg,
+    ));
+    let digest = leave_and_save(&mut world);
+    drop(world);
+
+    let mut world = load(root.path(), digest);
+    let player = loaded_player(&mut world);
+    let [(escort, _)] = thaw_saved_fleet(&mut world, player)[..] else {
+        panic!("one escort is saved");
+    };
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+    let body = world.entity(escort);
+    assert_eq!(
+        body.get::<ShipHelmOrder>()
+            .map(|order| (order.key.as_str(), order.directive.clone())),
+        Some(("beat", directive)),
+        "the escort flies the script's route again"
+    );
+    assert!(body.contains::<ShipOrderHelmAuthority>() && body.contains::<ShipOrderEngaged>());
+    assert_eq!(body.get::<Autopilot>(), Some(&leg), "on the same leg");
+}
+
+/// A save while a scenario sequence waits on a beat writes on that frame,
+/// and the save carries the sequence on that beat.
+#[test]
+fn a_save_mid_sequence_writes_with_the_sequence_on_its_step() {
+    use nova_events::prelude::{EventAction, GameEventInfo};
+    use nova_scenario::prelude::{NovaEventWorld, SequenceActionConfig, SequenceStepConfig};
+
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let step = |after: f64| SequenceStepConfig {
+        after: Some(after),
+        ..default()
+    };
+    SequenceActionConfig {
+        key: "briefing".to_string(),
+        steps: vec![step(1.0), step(600.0)],
+    }
+    .action(
+        &mut world.resource_mut::<NovaEventWorld>(),
+        &GameEventInfo::default(),
+    );
+    let digest = leave_and_save(&mut world);
+    drop(world);
+
+    let (_, _, _, state) = open_world(
+        root.path(),
+        "session",
+        &catalog(digest),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+    )
+    .unwrap();
+    let [saved] = &state.scenario.sequences[..] else {
+        panic!("one sequence is saved: {:?}", state.scenario.sequences);
+    };
+    assert_eq!(saved.key, "briefing");
+    assert_eq!(saved.step, 0, "the save stands on the first beat");
+    assert_eq!(saved.steps.len(), 2, "with the beats still to run");
+}

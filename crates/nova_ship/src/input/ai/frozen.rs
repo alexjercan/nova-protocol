@@ -20,7 +20,8 @@ use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{ClockFreeze, FreezeOwner, RetaliationTarget, SpaceshipRootMarker};
 
 use super::{
-    behavior::{AIBehaviorState, AILeash, AIPatrolRoute},
+    acquisition::AIPointDefenseRange,
+    behavior::{AIBehaviorState, AIEngageRange, AILeash, AIPatrolRoute},
     follow::FollowFeed,
     threat::{
         ship_id, AIEvade, AIProvocation, AIThreat, FrozenLastAttacker, FrozenProvocationTally,
@@ -43,6 +44,10 @@ use super::{
 /// undocked under the leader's lock. A thaw that dropped it would seed the
 /// speed from the follower's own, restart the trim settle and hold still
 /// for a dock the follower already left.
+///
+/// The engage range and the point-defence range come back as the ship had
+/// them, a script's retune or clear included: the fresh spawn wires the
+/// authored ones, and a thaw that kept those would undo the script.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -54,6 +59,10 @@ pub struct FrozenAI {
     evade: AIEvade,
     leash: Option<AILeash>,
     follow_feed: Option<FollowFeed>,
+    /// [`AIEngageRange`], engine units; `None` on a ship with none.
+    engage_range: Option<f32>,
+    /// [`AIPointDefenseRange`], engine units; `None` on a ship with none.
+    pd_range: Option<f32>,
     refs: FrozenAIRefs,
 }
 
@@ -138,6 +147,8 @@ pub fn freeze_ai(world: &World, ship: Entity) -> Option<FrozenAI> {
             .clone(),
         leash: world.get::<AILeash>(ship).cloned(),
         follow_feed: world.get::<FollowFeed>(ship).copied(),
+        engage_range: world.get::<AIEngageRange>(ship).map(|range| range.0),
+        pd_range: world.get::<AIPointDefenseRange>(ship).map(|range| range.0),
         refs,
     })
 }
@@ -162,6 +173,14 @@ pub fn thaw_ai(ship: &mut EntityCommands, frozen: FrozenAI) {
     if let Some(feed) = frozen.follow_feed {
         ship.insert(feed);
     }
+    match frozen.engage_range {
+        Some(range) => ship.insert(AIEngageRange(range)),
+        None => ship.remove::<AIEngageRange>(),
+    };
+    match frozen.pd_range {
+        Some(range) => ship.insert(AIPointDefenseRange(range)),
+        None => ship.remove::<AIPointDefenseRange>(),
+    };
     if !frozen.refs.is_empty() {
         ship.insert(ThawedAIRefs(frozen.refs));
     }

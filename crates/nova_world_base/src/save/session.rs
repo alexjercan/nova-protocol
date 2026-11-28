@@ -27,9 +27,8 @@ use nova_gameplay::prelude::{
     ShipCredits, StationVisits, UnsettledBody,
 };
 use nova_scenario::prelude::{
-    freeze_fleet, freeze_ship, CurrentScenario, GameShipDesigns, GameStartRoles, GeneratedMarks,
-    NovaEventWorld, OpenWorldSession, ResumedScenario, ResumedSpaceship, SavedScenario,
-    ShipDesignSource, SpentHandlers, StartRoleDesignId,
+    freeze_fleet, freeze_ship, CurrentScenario, GameShipDesigns, GameStartRoles, OpenWorldSession,
+    ResumedScenario, ResumedSpaceship, SavedScenario, ShipDesignSource, StartRoleDesignId,
 };
 use nova_ship::prelude::{CameraView, ResumedCameraView};
 use nova_world::prelude::{
@@ -566,8 +565,8 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 session.fail(reason);
             } else {
                 let waiting = WorldSaveStatus::Waiting(unsettled.to_string());
-                // Logged once per reason, not per frame: a script can hold
-                // a save for hundreds of frames.
+                // Logged once per reason, not per frame: an unsettled body
+                // can hold a save for hundreds of frames.
                 if session.status != waiting {
                     info!("nova_world_base: the save waits: {unsettled}");
                     session.status = waiting;
@@ -840,37 +839,18 @@ fn owned_ships(world: &mut World, sectors: &FrozenSectors) -> u32 {
     (live + frozen) as u32
 }
 
-/// The loaded scenario's state for the save, or why it cannot be taken this
-/// frame.
+/// The loaded scenario's state for the save, or why it cannot be taken.
 ///
-/// A sequence or cinematic still playing holds the save like an unsettled
-/// body does: the script's cursor is not saved, so a save taken mid-beat
-/// would resume with the beats that had not run yet lost. The settle bound
-/// above applies, so a script that never ends fails the save with its name.
-/// No loaded scenario is not a wait: a world save names its scenario, and an
-/// armed world without one is a fault.
+/// A save on any frame takes a running sequence or cinematic at its step
+/// ([`SavedScenario::sequences`]). No loaded scenario is a fault: a world
+/// save names its scenario, and an armed world without one is broken.
 fn capture_scenario(world: &World) -> Result<SavedScenario, SectorSnapshotError> {
     let Some(scenario) = world.resource::<CurrentScenario>().0.as_ref() else {
         return Err(SectorSnapshotError::InvalidSavedState {
             reason: "no scenario is loaded; a world save names its scenario".to_string(),
         });
     };
-    let events = world.resource::<NovaEventWorld>();
-    if let Some(key) = events.running_script() {
-        return Err(SectorSnapshotError::Unsettled {
-            label: format!("the scenario script '{key}'"),
-            coord: world.resource::<CurrentSector>().0,
-            reason: UnsettledBody {
-                reason: "a sequence or cinematic is running",
-            },
-        });
-    }
-    Ok(SavedScenario::capture(
-        scenario,
-        events,
-        world.resource::<SpentHandlers>(),
-        world.resource::<GeneratedMarks>(),
-    ))
+    Ok(SavedScenario::capture(scenario, world))
 }
 
 impl Drop for WorldSaveSession {

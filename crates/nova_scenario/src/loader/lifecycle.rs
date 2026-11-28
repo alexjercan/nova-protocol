@@ -587,14 +587,20 @@ pub(crate) fn spawn_scenario_handlers(
 /// A fresh load builds every handler and fires `OnStart`. A resumed load
 /// (`resumed` is the save's state for this scenario) skips the spent
 /// handlers, puts the clock, the variables, the objectives, the story, the
-/// readouts and the timers back into the event world, writes the HUD's
-/// objective mirror so the first frame draws them, seeds the spent record and
-/// the generated marks, and fires `OnResume` instead.
+/// readouts, the timers and every sequence and cinematic at its step back
+/// into the event world, writes the HUD's objective mirror so the first frame
+/// draws them, seeds the spent record and the generated marks, puts back the
+/// emphasized dock chips, the held objective chips, a beat's hold on the
+/// player's helm and the area occupants, and fires `OnResume` instead.
 pub(crate) fn open_scenario_run(
     world: &mut World,
     scenario: &ScenarioConfig,
     resumed: Option<SavedScenario>,
 ) {
+    crate::objects::area::resume_area_occupants(
+        world,
+        resumed.as_ref().map_or(&[], |saved| saved.areas.as_slice()),
+    );
     let Some(saved) = resumed else {
         spawn_scenario_handlers(world, scenario, &BTreeSet::new());
         world.trigger(GameEvent::new(
@@ -619,6 +625,21 @@ pub(crate) fn open_scenario_run(
     if let Some(mut marks) = world.get_resource_mut::<GeneratedMarks>() {
         marks.0 = saved.marks.iter().cloned().collect();
     }
+    if let Some(mut emphasis) = world.get_resource_mut::<HintEmphasis>() {
+        emphasis.clear_all();
+        for verb in &saved.hint_emphasis {
+            emphasis.set(verb);
+        }
+    }
+    if let Some(mut holds) = world.get_resource_mut::<ObjectiveChipHolds>() {
+        holds.clear_all();
+        for id in &saved.chip_holds {
+            holds.hold(id);
+        }
+    }
+    // The resource alone: the saved helm state lands on the ship as saved,
+    // and the suspend that cleared its intent ran before the save.
+    world.insert_resource(PlayerControlSuspended(saved.control_suspended));
     info!(
         "open_scenario_run: resumed '{}' at {:.1} s: {} variable(s), {} objective(s), {} story \
          line(s), {} readout(s), {} timer(s), {skipped} spent handler(s) skipped, {} mark(s); \
@@ -2445,12 +2466,7 @@ mod tests {
             BTreeSet::from([0, 2]),
             "both once OnStart handlers retired and were recorded by index"
         );
-        let saved = SavedScenario::capture(
-            &scenario,
-            app.world().resource::<NovaEventWorld>(),
-            app.world().resource::<SpentHandlers>(),
-            app.world().resource::<GeneratedMarks>(),
-        );
+        let saved = SavedScenario::capture(&scenario, app.world());
         assert_eq!(saved.spent_handlers, vec![0, 2]);
         assert_eq!(saved.objectives.len(), 1);
 
@@ -2508,16 +2524,91 @@ mod tests {
             BTreeSet::from([0, 1, 2]),
             "the resumed run's own OnResume handler retired too"
         );
-        let saved_again = SavedScenario::capture(
-            &scenario,
-            events,
-            world.resource::<SpentHandlers>(),
-            world.resource::<GeneratedMarks>(),
-        );
+        let saved_again = SavedScenario::capture(&scenario, world);
         assert_eq!(
             saved_again.spent_handlers,
             vec![0, 2],
             "a save of the resumed run never lists OnResume as spent: the next resume needs it"
+        );
+    }
+
+    /// A resumed run keeps what the scenario's beats set on the HUD and the
+    /// helm: the emphasized dock chips, the held objective chips and a
+    /// suspended player helm. A Load that dropped them would hand the
+    /// player the helm mid-scene and stop the pulse the scenario pointed
+    /// at. A second save equals the first.
+    #[test]
+    fn a_resumed_run_keeps_the_emphasis_the_chip_holds_and_a_suspended_helm() {
+        use nova_hud::prelude::{HintEmphasis, ObjectiveChipHolds};
+        use nova_ship::prelude::PlayerControlSuspended;
+
+        fn rig() -> App {
+            let mut app = App::new();
+            app.add_plugins(MinimalPlugins);
+            app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+            app.init_resource::<GameObjectives>();
+            app.init_resource::<SpentHandlers>();
+            app.init_resource::<GeneratedMarks>();
+            app.init_resource::<HintEmphasis>();
+            app.init_resource::<ObjectiveChipHolds>();
+            app.init_resource::<PlayerControlSuspended>();
+            app.add_observer(crate::resume::record_spent_handler);
+            app
+        }
+
+        let scenario = scenario_with(
+            "held",
+            vec![ScenarioEventConfig {
+                once: true,
+                name: EventConfig::OnStart,
+                ..event_with(vec![EventActionConfig::Objective(
+                    ObjectiveActionConfig::new("dock", "Dock at the station"),
+                )])
+            }],
+        );
+        let capture = |app: &App| SavedScenario::capture(&scenario, app.world());
+
+        let mut app = rig();
+        {
+            let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
+            super::super::configure_scenario_shape(&mut world, &scenario);
+        }
+        open_scenario_run(app.world_mut(), &scenario, None);
+        app.update();
+        app.update();
+        app.world_mut().resource_mut::<HintEmphasis>().set("DOCK");
+        app.world_mut()
+            .resource_mut::<ObjectiveChipHolds>()
+            .hold("dock");
+        app.world_mut()
+            .insert_resource(PlayerControlSuspended(true));
+        let saved = capture(&app);
+
+        let mut app = rig();
+        {
+            let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
+            super::super::configure_scenario_shape(&mut world, &scenario);
+        }
+        open_scenario_run(app.world_mut(), &scenario, Some(saved.clone()));
+        app.update();
+        app.update();
+        let world = app.world();
+        assert!(
+            world.resource::<HintEmphasis>().contains("DOCK"),
+            "the emphasized chip pulses on after the Load"
+        );
+        assert!(
+            world.resource::<ObjectiveChipHolds>().contains("dock"),
+            "the held objective chip stays up after the Load"
+        );
+        assert!(
+            world.resource::<PlayerControlSuspended>().0,
+            "the scene keeps the helm after the Load"
+        );
+        assert_eq!(
+            format!("{:?}", capture(&app)),
+            format!("{saved:?}"),
+            "a second save equals the first"
         );
     }
 }

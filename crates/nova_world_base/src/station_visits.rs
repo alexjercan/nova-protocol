@@ -489,7 +489,7 @@ pub(crate) fn drive_station_visits(
                     );
                 } else if let (None, None, Some((station, reach))) = (order, docked, reach) {
                     // Undocked with no order: fly clear. A thaw or a Load keeps
-                    // the Move this gives (`FrozenMoveOrder`), so its mark
+                    // the Move this gives (`FrozenHelmOrder`), so its mark
                     // stays where it was set.
                     let host_at = station.at.to_engine();
                     let out = (from - host_at).try_normalize().unwrap_or(Vec3::Y);
