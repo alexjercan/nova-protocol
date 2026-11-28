@@ -132,6 +132,16 @@ version 28).
   another fleet ship the player docks with it and Switches. This
   replaces "Buy = Hire without the shift fee" in Decisions.
 
+## Owner feedback (2026-11-28)
+- Hardware theme: Buy station glows green and is unreadable on the first
+  open of the Stations tab.
+- Section mass: show size and the real mass, e.g. "3x3x1 9 t". One mass
+  unit is one tonne; the physics mass does not change.
+- No Save in scenarios or tutorials; only the open world saves.
+- Map detail panel (queued): an image at the top for a picked objective,
+  asteroid, planet, ship, station and the rest; an objective links to
+  its job, so the player knows which job it is.
+
 ## Delivery
 Slices, in order, from section 8 of the design page:
 1. Kit: data_table, detail_panel, recipe_card, state_chip, amount row,
@@ -154,9 +164,10 @@ changelog entry.
 3. Production: 7b9040e1f, be68e09f2.
 4. Inventory Items / Craft views: aafc9581f; craft queue 7c5d468aa.
 5. Ship: b4ab9c61c, 5a13b2d44.
-6. Map: 1a2e47ce9.
-7. Jobs: 5dcecd5ca.
-8. Names, wiki, ui_gallery and changelog: uncommitted in the main checkout.
+6. Map: 1a2e47ce9; Sectors job marks and head icons a65ab5341.
+7. Jobs: 5dcecd5ca; Accept and Drop icons 7bb7a08bc.
+8. Names, wiki, ui_gallery and changelog: d93c92329.
+9. Factions with Ceasefire: 6dda1aa5e. No ship Buy: b0428eb18.
 
 ## Verification
 - Per slice: frames from a small Xvfb example under lavapipe, put beside
