@@ -32,6 +32,10 @@ too much clutter.
   sure yet ... to not take too much space").
 - "Entered sector", "objective completed" and similar notification chips
   move to the top of the screen, not the bottom.
+- Bug (owner, same day): the lock progress circle scales with the locked
+  target's size; on a very close target it grows, looks bad and is
+  pixelated, with no antialiasing. It keeps one screen size and draws
+  smooth.
 
 ## Decisions
 None yet. Design first on a design page, then the owner approves, then build.
