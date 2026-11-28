@@ -5,7 +5,7 @@
 //! clock, the dock and the balance ([`FactionsFacts`]), so a Load that
 //! restores those restores every row.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
@@ -139,24 +139,6 @@ pub(crate) struct FactionsFacts<'a> {
     pub(crate) distance: &'a dyn Fn(&GeneratedBodyId) -> Option<f32>,
 }
 
-/// The civilizations the player has met: every one with a stance record and
-/// the civilization of every charted living station, in [`CivilizationId`]
-/// order. The Map's Standing list reads the same set.
-pub(crate) fn met_civilizations(
-    chart: &Chart,
-    stances: &CivilizationStances,
-) -> BTreeSet<CivilizationId> {
-    let mut met: BTreeSet<CivilizationId> = stances.entries().map(|(id, _)| *id).collect();
-    met.extend(
-        chart
-            .stations()
-            .iter()
-            .filter(|station| !station.derelict)
-            .filter_map(|station| station.civilization),
-    );
-    met
-}
-
 /// A civilization's seeded advancement, in whole percent.
 pub(crate) fn advancement_percent(civilization: &CivilizationId) -> u32 {
     let advancement = CivilizationField::new(civilization.world_seed)
@@ -273,16 +255,17 @@ impl FactionsFacts<'_> {
     /// Every met civilization's row, in [`CivilizationId`] order.
     pub(crate) fn rows(&self) -> Vec<FactionRow> {
         let takers = self.takers();
-        met_civilizations(self.chart, self.stances)
-            .into_iter()
-            .map(|civilization| self.row(civilization, &takers))
+        self.stances
+            .met()
+            .iter()
+            .map(|civilization| self.row(*civilization, &takers))
             .collect()
     }
 
     /// The detail of `row`: its law, its neighbours and the balance.
     pub(crate) fn detail(&self, row: &FactionRow) -> FactionDetail {
         let field = CivilizationField::new(row.civilization.world_seed);
-        let met = met_civilizations(self.chart, self.stances);
+        let met = self.stances.met();
         let neighbours = field
             .neighbours(row.civilization.node)
             .into_iter()

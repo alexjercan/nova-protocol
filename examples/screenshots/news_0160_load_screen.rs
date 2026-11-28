@@ -1,7 +1,7 @@
 //! news_0160_load_screen: the v0.16.0 news Load still - the Load screen
 //! listing three saved worlds with their role icons, play times and save
-//! ages, the selected world's details drawing its chart with STN, WRK and
-//! YOU, a FLEET block naming the hull and one escort, and two open
+//! ages, the selected world's details drawing its chart with STN, a job mark
+//! and YOU, a FLEET block naming the hull and one escort, and two open
 //! objectives.
 //!
 //! The fresh profile is a first launch, so the menu's bottom-left corner
@@ -25,10 +25,7 @@
 //!   message the Ships tab's Hire button writes;
 //! - accepts the board's first Procure through [`JobAcceptCommand`], the
 //!   message the Jobs pane's Accept button writes, so a held job stands
-//!   open beside the role goal;
-//! - waits at most [`WRECK_SECS`] for the player's own sensors to find a
-//!   derelict hull, the chart's WRK. A seed whose start sees none stops the
-//!   run, naming it; nothing marks a wreck the sensors did not find.
+//!   open beside the role goal.
 //!
 //! The saved-ago column reads the wall clock, so it is shown, not asserted.
 //!
@@ -64,7 +61,7 @@ use ui_walk::{hide_menu_version, Gestures};
 #[command(name = "news_0160_load_screen")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Capture the v0.16.0 Load still: three saved worlds, the first with an escort, a held job and a found wreck",
+    about = "Capture the v0.16.0 Load still: three saved worlds, the first with an escort and a held job",
     long_about = None
 )]
 struct Cli;
@@ -77,8 +74,8 @@ struct WorldSpec {
     seed: u32,
     /// The start role clicked on the role step.
     role: &'static str,
-    /// The world Load selects: it hires an escort, holds a job and finds a
-    /// wreck before its leave.
+    /// The world Load selects: it hires an escort and holds a job before its
+    /// leave.
     showcase: bool,
 }
 
@@ -124,9 +121,6 @@ const STAY_FRAMES: [u32; 3] = [240, 90, 160];
 /// Real seconds a world gets to stream in, dock the start and post its board
 /// on a software rasterizer.
 const WORLD_SECS: f32 = 600.0;
-
-/// Real seconds the showcase world's sensors get to find a derelict hull.
-const WRECK_SECS: f32 = 120.0;
 
 /// Real seconds the leave save gets to land and the menu to come back.
 const LEAVE_SECS: f32 = 300.0;
@@ -490,10 +484,6 @@ fn play_world(
             .on_enter(move |world: &mut World| accept_a_procure(world, seed))
             .until(when(|world| world.resource::<Jobs>().held().len() == 1))
             .deadline(BEAT_DEADLINE_SECS)
-            .add()
-            .step(format!("{name}: the sensors find a derelict hull"))
-            .until(when(|world| !world.resource::<Chart>().wrecks().is_empty()))
-            .deadline(WRECK_SECS)
             .add();
     }
     script
@@ -636,12 +626,18 @@ fn assert_the_load_screen(world: &mut World) {
         "load screen: the details show another world"
     );
     let labels = shown_chart_labels(world);
-    for label in ["STN-1", "WRK-1", "YOU"] {
+    for label in ["STN-1", "YOU"] {
         assert!(
             labels.iter().any(|shown| shown == label),
             "load screen: the preview does not show '{label}', it shows {labels:?}"
         );
     }
+    assert!(
+        labels
+            .iter()
+            .all(|shown| !shown.starts_with("WRK") && !shown.starts_with("JOB")),
+        "load screen: the preview labels a wreck or a job: {labels:?}"
+    );
     assert_eq!(
         detail_value(world, "Load World Details Fleet Ship").as_deref(),
         Some(header.hull.as_str()),

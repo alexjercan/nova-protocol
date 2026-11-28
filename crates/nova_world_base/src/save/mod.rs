@@ -241,7 +241,8 @@ pub struct SavedObjectiveLine {
 pub struct SavedChart {
     /// Every cell the player entered, with its cluster types, in chart order.
     pub cells: Vec<SavedChartCell>,
-    /// Every find and held job, in the cell it is marked in, in chart order.
+    /// Every found station, then one mark per cell that holds a held job,
+    /// as the Map's Sectors view marks them, in chart order.
     pub marks: Vec<SavedChartMark>,
 }
 
@@ -275,17 +276,25 @@ pub enum SavedChartMarkType {
         /// The player's when last seen.
         owned: bool,
     },
-    /// A found derelict hull.
-    Wreck,
-    /// A held job, in its target's cell.
+    /// Every held job of one cell, in its targets' cell.
     Job,
 }
 
 impl SavedChart {
     /// The chart `chart` records with the jobs `jobs` holds: every visited
-    /// cell, then the stations and wrecks found and the held jobs, each in
-    /// the cell the Map's chart view marks it in.
+    /// cell, then the stations found and one mark per cell that holds a held
+    /// job, each in the cell the Map's Sectors view marks it in. Found wrecks
+    /// are not marked, as the Sectors view draws none.
     pub fn of(chart: &Chart, jobs: &Jobs) -> Self {
+        let mut job_cells: Vec<SectorCoord> = Vec::new();
+        for job in jobs.held() {
+            let at = job
+                .located_body()
+                .map_or(job.target.origin, |body| body.origin);
+            if !job_cells.contains(&at) {
+                job_cells.push(at);
+            }
+        }
         Self {
             cells: chart
                 .visited()
@@ -304,17 +313,9 @@ impl SavedChart {
                         owned: station.owned,
                     },
                 })
-                .chain(chart.wrecks().iter().map(|wreck| SavedChartMark {
-                    at: wreck.id.origin,
-                    kind: SavedChartMarkType::Wreck,
-                }))
-                .chain(jobs.held().iter().map(|job| {
-                    SavedChartMark {
-                        at: job
-                            .located_body()
-                            .map_or(job.target.origin, |body| body.origin),
-                        kind: SavedChartMarkType::Job,
-                    }
+                .chain(job_cells.into_iter().map(|at| SavedChartMark {
+                    at,
+                    kind: SavedChartMarkType::Job,
                 }))
                 .collect(),
         }

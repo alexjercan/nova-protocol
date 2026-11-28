@@ -262,6 +262,10 @@ fn stage_the_factions(world: &mut World) {
     );
     apply_offence(&mut stances, cast.keeper, now);
     stances.provoke(cast.provoked, seeded_stance(&cast.provoked), provoked_at);
+    // The void runs no open world to meet the charted keepers.
+    for civilization in [cast.keeper, cast.seeded_enemy, cast.war] {
+        stances.meet(civilization);
+    }
     info!(
         "factions_sandbox: the chart and stances are staged: keeper {}, war {} at {} cr, \
          provoked {}, seeded Enemy {}",

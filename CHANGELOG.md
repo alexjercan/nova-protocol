@@ -167,6 +167,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, always shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
+- The Load preview's chart marks stations and one unlabelled job mark per sector, like Map Sectors. Before, it labelled each wreck `WRK-n` and each job `JOB-n`.
 - Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for hire end the list; the detail holds the verbs.
 - Ships pane: Assignment homes a ship you own or hire at an owned station or sets Follow; homed, it takes a Job. A trader sets its station's Trade targets; a removed item is never traded.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.

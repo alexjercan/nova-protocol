@@ -13,10 +13,10 @@
 use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
-    Chart, ChartSectorEdge, CivilizationStances, DerelictShipMarker, Encounters, GoalProgress,
-    GoalRecord, JobPostings, Jobs, OwnedStationMarker, PlayerSpaceshipMarker, ShipInventory,
-    StationMarker, StationServices, StationStorage, StationSummary, StationVisits, TraderMarket,
-    WorldClock,
+    Chart, ChartSectorEdge, CivilizationId, CivilizationStances, DerelictShipMarker, Encounters,
+    GoalProgress, GoalRecord, JobPostings, Jobs, OwnedStationMarker, PlayerSpaceshipMarker,
+    ShipInventory, StationMarker, StationServices, StationStorage, StationSummary, StationVisits,
+    TraderMarket, WorldClock,
 };
 use nova_ship::prelude::{DockedShip, DockingConnection, SensorContacts};
 use nova_world::prelude::{CurrentSector, SectorClusterTypes, SectorRoot, WorldConfig};
@@ -105,8 +105,9 @@ pub(crate) fn chart_visited_cell(
 }
 
 /// Record every generated station and derelict hull the player's sensors
-/// see this frame. A wreck fragment and a destroyed root wear no generated
-/// id, so they are never found.
+/// see this frame, and meet the keeper of every living station seen. A
+/// wreck fragment and a destroyed root wear no generated id, so they are
+/// never found.
 pub(crate) fn chart_sensor_finds(
     player: Query<&SensorContacts, With<PlayerSpaceshipMarker>>,
     bodies: Query<
@@ -121,6 +122,7 @@ pub(crate) fn chart_sensor_finds(
     >,
     clock: Res<WorldClock>,
     mut chart: ResMut<Chart>,
+    mut stances: ResMut<CivilizationStances>,
 ) {
     let Ok(contacts) = player.single() else {
         return;
@@ -130,15 +132,27 @@ pub(crate) fn chart_sensor_finds(
             continue;
         };
         if station {
+            let civilization = market.map(|market| market.civilization);
             if chart.station(id).is_none() {
                 info!("nova_world_base: the chart finds the station '{id}'");
-                let civilization = market.map(|market| market.civilization);
                 chart.find_station(id, derelict, owned, civilization, clock.play_seconds);
+            }
+            if let Some(civilization) = civilization.filter(|_| !derelict) {
+                meet(&mut stances, civilization);
             }
         } else if chart.wreck(id).is_none() {
             info!("nova_world_base: the chart finds the wreck '{id}'");
             chart.find_wreck(id, clock.play_seconds);
         }
+    }
+}
+
+/// Meet `civilization`, touching the table only when it was not met, so a
+/// sensor sweep of known stations leaves it unchanged.
+fn meet(stances: &mut ResMut<CivilizationStances>, civilization: CivilizationId) {
+    if !stances.met().contains(&civilization) {
+        info!("nova_world_base: the player meets {}", civilization.name());
+        stances.meet(civilization);
     }
 }
 
@@ -148,7 +162,8 @@ pub(crate) struct LastDockedStation(Option<Entity>);
 
 /// Write the summary of the station the player is docked to: on the dock,
 /// whenever its hold or storage changes or the player buys it while docked,
-/// and once more on the undock from the station as it was left.
+/// and once more on the undock from the station as it was left. A dock at a
+/// living station meets its keeper.
 #[expect(
     clippy::type_complexity,
     reason = "a station's identity, services, ownership, hold and storage in one query"
@@ -172,6 +187,7 @@ pub(crate) fn chart_docked_station(
     mut last: Local<LastDockedStation>,
     clock: Res<WorldClock>,
     mut chart: ResMut<Chart>,
+    mut stances: ResMut<CivilizationStances>,
 ) {
     let Ok(docked) = player.single() else {
         last.0 = None;
@@ -199,6 +215,9 @@ pub(crate) fn chart_docked_station(
     else {
         return;
     };
+    if let Some(market) = market.filter(|_| !derelict) {
+        meet(&mut stances, market.civilization);
+    }
     // A buy lands the marker, the side and the name together, so a station
     // the chart does not yet hold as owned is recorded again.
     let bought = chart.station(id).is_some_and(|known| known.owned != owned);
@@ -246,10 +265,93 @@ pub(crate) fn chart_docked_station(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use nova_events::prelude::SectorCoord;
-    use nova_gameplay::prelude::{Job, JobId, JobReward, JobType};
+    use nova_gameplay::prelude::{ClusterType, Job, JobId, JobReward, JobType};
+    use nova_ship::prelude::DockedHelmType;
 
     use super::*;
+
+    /// A dock at a living station meets its keeper, and the keeper stays
+    /// met after the undock; a dock at a dead station meets no one.
+    #[test]
+    fn a_dock_at_a_living_station_meets_its_keeper_and_a_dead_one_meets_no_one() {
+        let mut app = App::new();
+        app.init_resource::<Chart>();
+        app.init_resource::<CivilizationStances>();
+        app.init_resource::<WorldClock>();
+        app.add_systems(Update, chart_docked_station);
+        let civilization = |x: i32| CivilizationId {
+            world_seed: 7,
+            node: [x, 0, 0],
+        };
+        let station = |app: &mut App, stem: &str, x: i32, dead: bool| {
+            let mut station = app.world_mut().spawn((
+                StationMarker,
+                GeneratedBodyId::new(SectorCoord::ORIGIN, stem, 0),
+                ShipInventory::default(),
+                StationStorage::default(),
+                TraderMarket {
+                    cluster: ClusterType::RockOnly,
+                    civilization: civilization(x),
+                    role_preference: [1.0; 4],
+                    target: BTreeMap::new(),
+                    profile: None,
+                },
+            ));
+            if dead {
+                station.insert(DerelictShipMarker);
+            }
+            station.id()
+        };
+        let living = station(&mut app, "living", 1, false);
+        let dead = station(&mut app, "dead", 2, true);
+        let player = app.world_mut().spawn(PlayerSpaceshipMarker).id();
+        let dock = |app: &mut App, station: Entity| {
+            let world = app.world_mut();
+            let connection = world
+                .spawn(DockingConnection {
+                    first_ship: player,
+                    first_section: player,
+                    second_ship: station,
+                    second_section: station,
+                    helm: DockedHelmType::Station(station),
+                    measurement_fault: false,
+                })
+                .id();
+            world.entity_mut(player).insert(DockedShip {
+                connection,
+                helm: Quat::IDENTITY,
+                drives: false,
+            });
+            app.update();
+            let world = app.world_mut();
+            world.entity_mut(player).remove::<DockedShip>();
+            world.despawn(connection);
+            app.update();
+        };
+
+        dock(&mut app, dead);
+        assert!(
+            app.world()
+                .resource::<CivilizationStances>()
+                .met()
+                .is_empty(),
+            "a dead station meets no one"
+        );
+        dock(&mut app, living);
+        assert_eq!(
+            app.world()
+                .resource::<CivilizationStances>()
+                .met()
+                .iter()
+                .copied()
+                .collect::<Vec<_>>(),
+            [civilization(1)],
+            "the living station's keeper is met and stays met after the undock"
+        );
+    }
 
     /// The frame `Cleanup` drops a world, as a New Game or a Retry does,
     /// the next one opens with an empty goal record and no dropped job:

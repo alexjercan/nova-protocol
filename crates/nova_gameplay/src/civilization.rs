@@ -22,7 +22,10 @@
 //! civilizations read as hostile to each other
 //! ([`crate::relations::ship_relation`]) whatever their sides.
 
-use std::{collections::BTreeMap, fmt};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
 
 use bevy::prelude::*;
 
@@ -326,13 +329,18 @@ pub struct SetStanceRequest {
 
 /// The player's table of civilization stances: sparse, one record per
 /// civilization whose standing differs from the seed or has something
-/// pending. The world layer moves it; admission never reads it, since the
-/// world layer writes each effective stance's side onto the bodies.
+/// pending, and every civilization the player has met. The world layer
+/// moves it; admission never reads it, since the world layer writes each
+/// effective stance's side onto the bodies.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct CivilizationStances {
     records: BTreeMap<CivilizationId, StanceRecord>,
+    /// Every civilization met: one that ever held a record, and the keeper
+    /// of every living station the player found ([`Self::meet`]). A record
+    /// that clears leaves its civilization met.
+    met: BTreeSet<CivilizationId>,
 }
 
 impl CivilizationStances {
@@ -371,7 +379,19 @@ impl CivilizationStances {
         self.records.get(civilization)
     }
 
+    /// Every civilization the player has met, in id order.
+    pub fn met(&self) -> &BTreeSet<CivilizationId> {
+        &self.met
+    }
+
+    /// Meet `civilization`: the player found a living station it keeps.
+    /// Whether it was not met before.
+    pub fn meet(&mut self, civilization: CivilizationId) -> bool {
+        self.met.insert(civilization)
+    }
+
     fn entry(&mut self, civilization: CivilizationId, seeded: StanceType) -> &mut StanceRecord {
+        self.met.insert(civilization);
         self.records
             .entry(civilization)
             .or_insert_with(|| StanceRecord::seeded(seeded))
@@ -450,6 +470,7 @@ impl CivilizationStances {
         if to == StanceType::Enemy && seeded != StanceType::Enemy {
             record.enemy_since = Some(now);
         }
+        self.met.insert(civilization);
         self.records.insert(civilization, record);
         self.prune(&civilization, seeded);
         Some(StanceStep {
@@ -588,20 +609,22 @@ impl CivilizationStances {
         self.records.iter()
     }
 
-    /// Whether nothing is recorded.
+    /// Whether nothing is recorded and no one is met.
     pub fn is_empty(&self) -> bool {
-        self.records.is_empty()
+        self.records.is_empty() && self.met.is_empty()
     }
 
     /// Forget everything.
     pub fn clear(&mut self) {
         self.records.clear();
+        self.met.clear();
     }
 
     /// Whether a saved table is one a session could have written: every
     /// stamp finite, at least zero and at most `clock_seconds`, the saved
     /// clock; offences oldest first and fewer than [`OFFENCE_STEP`]; merits
-    /// below [`MERIT_STEP`]; `enemy_since` only on an Enemy.
+    /// below [`MERIT_STEP`]; `enemy_since` only on an Enemy; every recorded
+    /// civilization met.
     ///
     /// # Errors
     ///
@@ -609,6 +632,9 @@ impl CivilizationStances {
     pub fn validate(&self, clock_seconds: f64) -> Result<(), String> {
         let in_clock = |at: f64| at.is_finite() && at >= 0.0 && at <= clock_seconds;
         for (id, record) in &self.records {
+            if !self.met.contains(id) {
+                return Err(format!("civilization {id} holds a record but is not met"));
+            }
             let stamps = record
                 .offences
                 .iter()
@@ -656,6 +682,35 @@ mod tests {
             world_seed: 7,
             node,
         }
+    }
+
+    /// A civilization met by a provocation stays met after the window
+    /// closes and its record is dropped; a cleared table meets no one, and
+    /// a saved record of a civilization not met is refused.
+    #[test]
+    fn met_stays_met_after_a_record_clears() {
+        let mut table = CivilizationStances::default();
+        let x = civilization([0, 0, 0]);
+        let y = civilization([1, 0, 0]);
+        table.provoke(x, StanceType::Neutral, 0.0);
+        assert!(table.meet(y), "y is met for the first time");
+        assert!(!table.meet(y), "y was already met");
+        table.expire(PROVOKED_WINDOW_SECONDS, |_| StanceType::Neutral);
+        assert!(
+            table.record(&x).is_none(),
+            "the provocation's record is dropped"
+        );
+        assert_eq!(table.met().iter().copied().collect::<Vec<_>>(), [x, y]);
+        assert!(!table.is_empty(), "a met civilization is recorded");
+        assert_eq!(table.validate(PROVOKED_WINDOW_SECONDS), Ok(()));
+
+        let mut unmet = table.clone();
+        unmet.provoke(y, StanceType::Neutral, 1.0);
+        unmet.met.remove(&y);
+        assert!(unmet.validate(PROVOKED_WINDOW_SECONDS).is_err());
+
+        table.clear();
+        assert!(table.is_empty() && table.met().is_empty());
     }
 
     /// Three offences inside the window step a Neutral civilization to
@@ -722,7 +777,9 @@ mod tests {
         let e = civilization([2, 0, 0]);
         table.provoke(e, StanceType::Enemy, 10.0);
         assert_eq!(
-            table.ceasefire(e, StanceType::Enemy, 11.0).map(|step| step.to),
+            table
+                .ceasefire(e, StanceType::Enemy, 11.0)
+                .map(|step| step.to),
             Some(StanceType::Neutral)
         );
         let record = table.record(&e).unwrap();

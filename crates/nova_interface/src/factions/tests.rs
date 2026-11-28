@@ -94,20 +94,20 @@ fn row_of(rows: &[FactionRow], civilization: CivilizationId) -> &FactionRow {
 }
 
 /// The table lists a civilization with a stance record and the keeper of a
-/// charted living station, and nothing else: not the keeper of a station
-/// found dead, not a neighbour the player never met.
+/// living station the player found, and nothing else: not the keeper of a
+/// station only charted, not a neighbour the player never met.
 #[test]
 fn the_table_lists_met_civilizations_only() {
     let (keeper, enemy, _) = civilization_with_enemy_neighbour();
     let recorded = seeded(StanceType::Neutral);
-    let dead = CivilizationId {
+    let charted = CivilizationId {
         world_seed: 7,
         node: [3, 3, 3],
     };
     let mut chart = Chart::default();
-    chart.find_station(&station_id("living"), false, false, Some(keeper), 0.0);
-    chart.find_station(&station_id("dead"), true, false, Some(dead), 0.0);
+    chart.find_station(&station_id("charted"), false, false, Some(charted), 0.0);
     let mut stances = CivilizationStances::default();
+    stances.meet(keeper);
     stances.provoke(recorded, StanceType::Neutral, 0.0);
 
     let listed: Vec<CivilizationId> = rows(&chart, &stances, 0.0, None, 0)
@@ -121,7 +121,27 @@ fn the_table_lists_met_civilizations_only() {
         !listed.contains(&enemy),
         "a neighbour of a met civilization is not met"
     );
-    assert!(!listed.contains(&dead), "a station found dead meets no one");
+    assert!(
+        !listed.contains(&charted),
+        "the chart alone meets no one; the world meets a found keeper"
+    );
+}
+
+/// A civilization met only by a provocation stays on the table after the
+/// window closes and its stance record is dropped.
+#[test]
+fn a_civilization_met_by_a_provocation_stays_listed_after_the_window() {
+    let provoked = seeded(StanceType::Neutral);
+    let chart = Chart::default();
+    let mut stances = CivilizationStances::default();
+    stances.provoke(provoked, StanceType::Neutral, 0.0);
+    stances.expire(PROVOKED_WINDOW_SECONDS, |_| StanceType::Neutral);
+
+    let listed: Vec<CivilizationId> = rows(&chart, &stances, PROVOKED_WINDOW_SECONDS, None, 0)
+        .into_iter()
+        .map(|row| row.civilization)
+        .collect();
+    assert_eq!(listed, [provoked], "met stays met");
 }
 
 /// The Ceasefire section's five states: not docked at a taker, docked with
@@ -134,7 +154,9 @@ fn the_ceasefire_section_reads_each_of_its_five_states() {
     let mut chart = Chart::default();
     chart.find_station(&taker, false, false, Some(keeper), 0.0);
     chart.find_station(&own, false, false, Some(enemy), 0.0);
-    let stances = CivilizationStances::default();
+    let mut stances = CivilizationStances::default();
+    stances.meet(keeper);
+    stances.meet(enemy);
     let ceasefire = |docked_at: Option<&GeneratedBodyId>, credits: u32| {
         row_of(&rows(&chart, &stances, 0.0, docked_at, credits), enemy)
             .ceasefire
@@ -234,7 +256,11 @@ fn the_standing_filter_only_filters_rows() {
     let mut chart = Chart::default();
     chart.find_station(&station_id("taker"), false, false, Some(keeper), 0.0);
     chart.find_station(&station_id("enemy_own"), false, false, Some(enemy), 0.0);
-    let all = rows(&chart, &CivilizationStances::default(), 0.0, None, 0);
+    let mut stances = CivilizationStances::default();
+    stances.meet(keeper);
+    stances.meet(enemy);
+    let all = rows(&chart, &stances, 0.0, None, 0);
+    assert_eq!(all.len(), 2);
     for (stance, _) in FactionsFilter::OPTIONS {
         let shown = shown_rows(&all, FactionsFilter(stance), None);
         assert!(shown.iter().all(|row| all.contains(row)));
@@ -325,6 +351,9 @@ fn the_ceasefire_pays_only_while_docked_at_a_station_that_takes_it() {
         let mut chart = app.world_mut().resource_mut::<Chart>();
         chart.find_station(&taker, false, false, Some(civilization), 0.0);
         chart.find_station(&station_id("enemy_own"), false, false, Some(enemy), 0.0);
+        let mut stances = app.world_mut().resource_mut::<CivilizationStances>();
+        stances.meet(civilization);
+        stances.meet(enemy);
     }
     app.world_mut().resource_mut::<FactionsRuntime>().picked = Some(enemy);
 

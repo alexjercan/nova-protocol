@@ -2,8 +2,9 @@
 //! where it stands, what moves it next, and the Ceasefire that ends a war.
 //!
 //! The page splits into the table panel and the detail panel of the picked
-//! row. The table lists one row per met civilization ([`met_civilizations`]:
-//! a stance record, or the keeper of a charted living station) under the
+//! row. The table lists one row per met civilization
+//! ([`CivilizationStances::met`]: one that ever held a stance record, or the
+//! keeper of a living station the player found; met stays met) under the
 //! columns Name, Standing, Clears, Offences, Merits, Stations, Adv and
 //! Ceasefire. The Standing filter in the section head changes rows only. One
 //! row is picked at a time ([`FactionsRuntime::picked`]); a row no longer

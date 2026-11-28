@@ -1054,12 +1054,13 @@ fn spawn_load_row(
 }
 
 /// The chart a save's details draw: every cell and mark the header records,
-/// round the cell the player was saved in, with the player at its middle.
-/// The header keeps each kind in the found or accept order, so counting each
-/// kind gives the code the Map labels it with.
+/// round the cell the player was saved in, with the player at its middle,
+/// labelled as the Map's Sectors view labels them. The header keeps the
+/// stations in found order, so counting them gives the code the Map labels
+/// each with; a job mark is the glyph alone.
 fn saved_chart_view(header: &WorldSaveHeader) -> ChartSceneView {
     let SavedChart { cells, marks } = &header.chart;
-    let (mut stations, mut wrecks, mut jobs) = (0, 0, 0);
+    let mut stations = 0;
     ChartSceneView {
         centre: header.player_sector,
         reach: LOAD_PREVIEW_REACH,
@@ -1085,14 +1086,7 @@ fn saved_chart_view(header: &WorldSaveHeader) -> ChartSceneView {
                             format!("STN-{stations}"),
                         )
                     }
-                    SavedChartMarkType::Wreck => {
-                        wrecks += 1;
-                        (ChartSceneMarkType::Wreck, format!("WRK-{wrecks}"))
-                    }
-                    SavedChartMarkType::Job => {
-                        jobs += 1;
-                        (ChartSceneMarkType::Job, format!("JOB-{jobs}"))
-                    }
+                    SavedChartMarkType::Job => (ChartSceneMarkType::Job, String::new()),
                 };
                 ChartSceneMark {
                     at: mark.at,

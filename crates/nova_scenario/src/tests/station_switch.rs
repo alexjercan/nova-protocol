@@ -100,7 +100,15 @@ fn ship_design() -> ShipDesign {
 }
 
 fn app() -> App {
+    app_with_ai(false)
+}
+
+/// The test app; `ai` adds the AI chain, as the game runs it.
+fn app_with_ai(ai: bool) -> App {
     let mut app = unfinished_integrity_physics_app();
+    if ai {
+        app.add_plugins(SpaceshipAIInputPlugin);
+    }
     app.add_plugins((
         SmoothLookRotationPlugin,
         PDControllerPlugin,
@@ -992,4 +1000,87 @@ fn a_switch_at_a_station_saves_and_loads_with_the_left_hull_parked() {
         (&mut loaded, loaded_ship),
         Some((station, loaded_station)),
     );
+}
+
+/// The player and an owned fleet escort are docked at the same station,
+/// the escort under a Dock order there. A Switch into the escort leaves the
+/// old hull in the escort's fleet slot: it follows the ship the player
+/// flies, docks again at the port the player held, though the station
+/// keeps that port for the player, and holds the slot's Dock order there,
+/// completed, as a save keeps a fleet escort's dock.
+#[test]
+fn a_switch_at_a_station_into_a_docked_escort_leaves_the_old_hull_docked_under_its_order() {
+    let mut app = app_with_ai(true);
+    let station = yard(&mut app);
+    let ship = dock_ship(
+        &mut app,
+        "Old hull",
+        (player(), None),
+        station,
+        (Vec3::NEG_Z, Quat::IDENTITY),
+    );
+    let turn = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
+    let escort = dock_ship(
+        &mut app,
+        "Escort",
+        (ai(), Some(Allegiance::Player)),
+        station,
+        (Vec3::X, turn),
+    );
+    let id = GeneratedBodyId::new(SectorCoord::ORIGIN, "escort", 0);
+    let order = ShipOrderDirective::Dock { station };
+    app.world_mut().entity_mut(escort).insert((
+        id.clone(),
+        EntityId::from(id.clone()),
+        OwnedShipMarker,
+        PlayerFleetMarker,
+        AIFollow {
+            leader: ship,
+            side: FLEET_SIDES[0],
+        },
+        ShipHelmOrder::new("fleet_dock".to_string(), order.clone()),
+        ShipOrderHelmAuthority,
+        ShipOrderReports::default(),
+    ));
+    settle(&mut app);
+    let (old_at, _) = pose(app.world(), ship);
+
+    switch(&mut app, ship, escort);
+
+    let world = app.world_mut();
+    assert!(
+        docked_with(world, ship, station),
+        "the player's new hull docks at the station"
+    );
+    let [(left, left_id, name, follow)] = &fleet(world)[..] else {
+        panic!("the old hull takes the escort's place once");
+    };
+    let left = *left;
+    assert_eq!(
+        (left_id, name.as_str(), follow.leader),
+        (&id, "Old hull", ship),
+        "the old hull holds the escort's slot and follows the player"
+    );
+    assert!(
+        docked_with(world, left, station),
+        "the old hull docks at the station again"
+    );
+    assert!(
+        pose(world, left).0.distance(old_at) < 0.5,
+        "at the port the player held, without flying off it"
+    );
+    let body = world.entity(left);
+    assert_eq!(
+        body.get::<ShipHelmOrder>()
+            .map(|held| (held.key.as_str(), held.directive.clone())),
+        Some(("fleet_dock", order)),
+        "under the slot's Dock order"
+    );
+    assert!(
+        body.contains::<ShipOrderHelmAuthority>()
+            && body.contains::<ShipOrderEngaged>()
+            && body.contains::<ShipOrderReported>(),
+        "the order is complete and holds the dock"
+    );
+    freeze_fleet(world).expect("the fleet is settled for a save");
 }

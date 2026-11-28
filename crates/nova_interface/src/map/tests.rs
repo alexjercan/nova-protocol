@@ -1375,18 +1375,17 @@ fn the_goto_button_sets_the_goto_the_key_sets() {
     );
 }
 
-/// A charted civilization reads its seeded generation potential in the
+/// A met civilization reads its seeded generation potential in the
 /// Standing section, never a ship rating.
 #[test]
-fn a_charted_civilization_reads_its_seeded_advancement_in_standing() {
+fn a_met_civilization_reads_its_seeded_advancement_in_standing() {
     let civilization = CivilizationId {
         world_seed: 0,
         node: [4, 0, 0],
     };
-    let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
-    let mut chart = Chart::default();
-    chart.find_station(&station_id, false, false, Some(civilization), 0.0);
-    let rows = standing_rows(&chart, &CivilizationStances::default(), 0.0);
+    let mut stances = CivilizationStances::default();
+    stances.meet(civilization);
+    let rows = standing_rows(&stances, 0.0);
     assert_eq!(rows.len(), 1, "one row per civilization met");
     assert_eq!(rows[0].advancement, 13);
 }

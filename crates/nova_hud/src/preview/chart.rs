@@ -6,8 +6,8 @@
 //! faint edge; a visited cell with no cluster body is a faint fill; a cell
 //! with a cluster body is filled and edged in its cluster type's tone
 //! ([`chart_cell_look`]). The selected cell wears a bright outline with a
-//! glow, the own ship's cell a nav outline. A station, a wreck or a held job
-//! stands as a mark in its cell: a living station in the ink, a dead one
+//! glow, the own ship's cell a nav outline. A station, and the held jobs of
+//! a cell together, stand as a mark in the cell: a living station in the ink, a dead one
 //! faint in the danger colour, the player's own in the nav colour, with a
 //! ring under one that refuses a dock. Chart space is its own frame: the
 //! centre cell's middle sits at the origin and one cell is [`CHART_CELL`]
@@ -34,9 +34,8 @@ pub mod prelude {
         chart_cell_look, chart_cell_position, chart_cell_tone, chart_cluster_color,
         chart_frame_mesh, chart_radius, chart_station_color, spawn_chart_scene, ChartCellLook,
         ChartMarkPlacement, ChartPainter, ChartSceneCell, ChartSceneMark, ChartSceneMarkType,
-        ChartSceneView, CHART_CELL, CHART_JOB_COLOR, CHART_LABEL_STACK, CHART_MARK_LIFT,
-        CHART_PHI, CHART_RADIUS_MAX, CHART_RADIUS_MIN, CHART_THETA, CHART_WRECK_COLOR,
-        CHART_YOU_COLOR,
+        ChartSceneView, CHART_CELL, CHART_JOB_COLOR, CHART_LABEL_STACK, CHART_MARK_LIFT, CHART_PHI,
+        CHART_RADIUS_MAX, CHART_RADIUS_MIN, CHART_THETA, CHART_YOU_COLOR,
     };
 }
 
@@ -81,8 +80,6 @@ const CHART_CLUSTER_FILL_ALPHA: f32 = 0.12;
 const CHART_CLUSTER_EDGE_ALPHA: f32 = 0.35;
 /// The alpha a dead station's mark fades to.
 const CHART_DEAD_STATION_ALPHA: f32 = 0.3;
-/// The colour of a wreck mark.
-pub const CHART_WRECK_COLOR: UiColorType = UiColorType::TextSecondary;
 /// The colour of a held job's mark.
 pub const CHART_JOB_COLOR: UiColorType = UiColorType::Accent;
 /// The colour of the own ship and its cell's outline.
@@ -168,11 +165,14 @@ pub fn chart_frame_mesh(side: f32, width: f32) -> Mesh {
         // Counter-clockwise seen from above, so the ring faces +Y.
         indices.extend_from_slice(&[side, side + 4, next, next, side + 4, next + 4]);
     }
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 8])
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; 8])
-        .with_inserted_indices(Indices::U32(indices))
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 8])
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; 8])
+    .with_inserted_indices(Indices::U32(indices))
 }
 
 /// The meshes and materials a chart's cells share, so a grid of cells draws
@@ -286,9 +286,7 @@ pub enum ChartSceneMarkType {
         /// Refusing the player a dock right now.
         refusing: bool,
     },
-    /// A derelict hull: a tetrahedron.
-    Wreck,
-    /// A held job: a post in its target's cell.
+    /// The held jobs of a cell: a post in their targets' cell.
     Job,
 }
 
@@ -297,7 +295,6 @@ impl ChartSceneMarkType {
     pub const fn color(self) -> UiColorType {
         match self {
             Self::Station { dead, owned, .. } => chart_station_color(dead, owned),
-            Self::Wreck => CHART_WRECK_COLOR,
             Self::Job => CHART_JOB_COLOR,
         }
     }
@@ -426,7 +423,6 @@ pub fn spawn_chart_scene(
     // The marks, side by side in their cell.
     let station_mesh = meshes.add(Cuboid::new(9.0, 9.0, 9.0));
     let refusal_ring = meshes.add(Torus::new(8.0, 9.5));
-    let wreck_mesh = meshes.add(Tetrahedron::default());
     let job_mesh = meshes.add(Cuboid::new(4.0, 14.0, 4.0));
     let mut placements = Vec::with_capacity(view.marks.len());
     for (index, mark) in view.marks.iter().enumerate() {
@@ -457,13 +453,6 @@ pub fn spawn_chart_scene(
                         Transform::from_translation(at - Vec3::Y * 4.0),
                     );
                 }
-            }
-            ChartSceneMarkType::Wreck => {
-                spawn_mesh(
-                    wreck_mesh.clone(),
-                    materials.add(unlit(theme.color(color))),
-                    Transform::from_translation(at).with_scale(Vec3::splat(10.0)),
-                );
             }
             ChartSceneMarkType::Job => {
                 spawn_mesh(

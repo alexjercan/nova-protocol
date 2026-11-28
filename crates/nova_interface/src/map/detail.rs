@@ -589,7 +589,7 @@ impl DetailFacts<'_> {
         MapDetailView::Overview {
             goal,
             objectives: rows,
-            standing: standing_rows(self.chart, self.stances, self.now),
+            standing: standing_rows(self.stances, self.now),
         }
     }
 }

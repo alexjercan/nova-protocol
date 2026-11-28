@@ -2189,6 +2189,57 @@ fn a_save_header_carries_the_play_time_hull_fleet_open_objectives_and_chart() {
     );
 }
 
+/// The header's chart marks what the Map's Sectors view marks: every found
+/// station, and one mark per cell for the held jobs there, never a found
+/// wreck.
+#[test]
+fn a_save_header_s_chart_marks_stations_and_one_job_mark_per_cell_and_no_wreck() {
+    let near = GeneratedBodyId::new(SectorCoord::ORIGIN, "near", 0);
+    let far = GeneratedBodyId::new(SectorCoord::new(2, 0, 0), "far", 0);
+    let mut chart = Chart::default();
+    chart.find_station(&near, false, false, None, 1.0);
+    chart.find_wreck(
+        &GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "wreck", 0),
+        2.0,
+    );
+    let mut jobs = Jobs::default();
+    for (index, target) in [&near, &near, &far].into_iter().enumerate() {
+        jobs.accept(Job {
+            id: JobId::slot(target.clone(), 0, index as u32),
+            kind: JobType::Procure {
+                item: "IronOre".into(),
+                count: 2,
+            },
+            target: target.clone(),
+            leg_m: 0,
+            threat: 0,
+            reward: nova_gameplay::prelude::JobReward::flat(40),
+        });
+    }
+    assert_eq!(jobs.held().len(), 3);
+
+    assert_eq!(
+        SavedChart::of(&chart, &jobs).marks,
+        [
+            SavedChartMark {
+                at: SectorCoord::ORIGIN,
+                kind: SavedChartMarkType::Station {
+                    dead: false,
+                    owned: false,
+                },
+            },
+            SavedChartMark {
+                at: SectorCoord::ORIGIN,
+                kind: SavedChartMarkType::Job,
+            },
+            SavedChartMark {
+                at: SectorCoord::new(2, 0, 0),
+                kind: SavedChartMarkType::Job,
+            },
+        ]
+    );
+}
+
 /// A met goal is not an open objective: the header lists none for it.
 #[test]
 fn a_met_goal_is_not_listed_among_a_save_header_s_open_objectives() {
@@ -2421,6 +2472,12 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
         assert!(apply_offence(&mut stances, keeper, 450.0).is_empty());
         stances.provoke(provoked, seeded_stance(&provoked), 480.0);
     }
+    // Met by a found station alone, with no record to carry it.
+    let found = CivilizationId {
+        world_seed: keeper.world_seed,
+        node: [9, 9, 9],
+    };
+    world.resource_mut::<CivilizationStances>().meet(found);
     let civilizations = [keeper, warring, provoked];
     let read = |world: &World, at: f64| {
         let stances = world.resource::<CivilizationStances>();
@@ -2470,6 +2527,16 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
         *resumed.resource::<CivilizationStances>(),
         saved_stances,
         "the Load restores the whole stance table"
+    );
+    assert_eq!(
+        resumed
+            .resource::<CivilizationStances>()
+            .met()
+            .iter()
+            .copied()
+            .collect::<std::collections::BTreeSet<_>>(),
+        [keeper, warring, provoked, found].into_iter().collect(),
+        "the Load restores every civilization met, a record or not"
     );
     assert_eq!(
         resumed.resource::<Chart>().stations(),

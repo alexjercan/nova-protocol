@@ -8,8 +8,9 @@
 //! for it, and [`redock_switched_hull`] docks it where the target was
 //! docked. The hull the player leaves takes the target's place and terms,
 //! its hold whole: a fleet ship's place is its fleet slot, so the hull left
-//! is that escort, under its id, side and hire; a parked hull's place is its
-//! berth, so the hull left parks there ([`ParkedHull`]), the player's own.
+//! is that escort, under its id, side, hire and helm order; a parked hull's
+//! place is its berth, so the hull left parks there ([`ParkedHull`]), the
+//! player's own.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
@@ -35,25 +36,42 @@ pub mod prelude {
 /// refuse that long will not pass them by waiting.
 const REDOCK_FRAMES: u32 = 30;
 
-/// Marks a ship that just switched hulls and whose new port has yet to dock
-/// with `partner`: the station, or the hull it left on a docked pair.
-/// `released` is the connection the old port held, which the old port's
-/// despawn lets go.
+/// Marks a ship whose port has yet to dock with `partner` after a Switch:
+/// the switched-to hull with the station or the hull it left on a docked
+/// pair, or the hull left at a station with that station. `released` is the
+/// connection the old port held, which the old port's despawn lets go; a
+/// left hull is a fresh root and released nothing.
 ///
 /// `partner_asks`: the partner raises the dock request, not the ship. A
-/// hull left on a docked pair is a fleet escort just spawned, whose AI
-/// behavior starts at `Engage` and refuses a dock it is asked for as
-/// Combat until its first behavior tick; the player's root has no AI to
-/// refuse with.
+/// hull left by a Switch is a fleet escort just spawned, whose AI behavior
+/// starts at `Engage` and refuses a dock it is asked for as Combat until its
+/// first behavior tick; the player's root has no AI to refuse with. A
+/// station that asks reserves no port against its own request, so a left
+/// hull docks at the port the player kept as well.
+///
+/// `order` is the fleet slot's helm order a left hull takes once the redock
+/// ends, docked or not: a Dock installed earlier would fly the hull off the
+/// port it lies on, and one installed on the dock holds it there.
 ///
 /// A save waits while it runs ([`freeze_ship`](super::spaceship::freeze_ship)):
 /// it lasts a few frames, and a Load could not rebuild it.
-#[derive(Component, Clone, Copy, Debug)]
+#[derive(Component, Clone, Debug)]
 pub(crate) struct SwitchRedock {
     partner: Entity,
     partner_asks: bool,
     released: Entity,
     frames: u32,
+    order: Option<(ShipHelmOrder, bool)>,
+}
+
+/// The fleet slot a fleet ship target holds, which the hull the player
+/// leaves takes: its id, follow order, hire, and helm order with whether
+/// that order holds the helm.
+struct FleetSlot {
+    id: GeneratedBodyId,
+    follow: AIFollow,
+    contract: Option<HireContract>,
+    order: Option<(ShipHelmOrder, bool)>,
 }
 
 /// Registers the Switch and the redock.
@@ -86,9 +104,11 @@ fn switch_ship(request: On<ShipSwitchRequest>, mut commands: Commands) {
 ///
 /// - a fleet ship target: as the fleet escort the target was, under its id,
 ///   on its side, under its hire and on its station's roster when it was
-///   hired ([`FrozenShip::left_in_place`]). On a docked pair the ship root
-///   docks with it; at a station it flies with the fleet from where it
-///   stood;
+///   hired ([`FrozenShip::left_in_place`]), and under the helm order the
+///   target held, its leg fresh. On a docked pair the ship root docks with
+///   it. At a station it docks at the port it lies on when the target held
+///   its dock there under a Dock order, and takes that order; else it flies
+///   with the fleet from where it stood;
 /// - any other target, docked at a station: as a parked hull of the station
 ///   ([`FrozenShip::parked`]), the player's own, that docks at the port the
 ///   ship held.
@@ -123,7 +143,9 @@ fn swap_hulls(world: &mut World, request: ShipSwitchRequest) {
                 .is_some_and(|connection| connection.joins(partner))
         })
     };
-    // The fleet slot the target holds, and its hire.
+    // The fleet slot the target holds: its id, follow, hire and helm order.
+    // A fleet escort docked at a station holds a Dock order there, which
+    // the frozen record does not keep.
     let fleet_place = world.get::<PlayerFleetMarker>(target).is_some().then(|| {
         let (Some(id), Some(follow)) = (
             world.get::<GeneratedBodyId>(target).cloned(),
@@ -131,7 +153,16 @@ fn swap_hulls(world: &mut World, request: ShipSwitchRequest) {
         ) else {
             panic!("swap_hulls: fleet ship {target:?} has no id or follow order");
         };
-        (id, follow, world.get::<HireContract>(target).copied())
+        let order = world
+            .get::<ShipHelmOrder>(target)
+            .cloned()
+            .map(|order| (order, world.get::<ShipOrderHelmAuthority>(target).is_some()));
+        FleetSlot {
+            id,
+            follow,
+            contract: world.get::<HireContract>(target).copied(),
+            order,
+        }
     });
     let place_motion = match place {
         SwitchPlaceType::Station(station) => {
@@ -220,12 +251,45 @@ fn swap_hulls(world: &mut World, request: ShipSwitchRequest) {
     let old_pose = Transform::from_translation(old_at).with_rotation(old_turn);
     let partner_asks = place == SwitchPlaceType::DockedPair;
     let partner = match (place, fleet_place) {
-        (_, Some((id, follow, contract))) => {
-            let escort = spawn_fleet_escort(world, (id, old_name), old_pose, old, follow, contract);
+        (_, Some(slot)) => {
+            let escort = spawn_fleet_escort(
+                world,
+                (slot.id, old_name),
+                old_pose,
+                old,
+                slot.follow,
+                slot.contract,
+            );
             world.entity_mut(escort).insert((velocity, spin));
             match place {
-                SwitchPlaceType::DockedPair => escort,
-                SwitchPlaceType::Station(station) => station,
+                SwitchPlaceType::DockedPair => {
+                    if let Some(order) = slot.order {
+                        install_slot_order(&mut world.commands(), escort, order);
+                        world.flush();
+                    }
+                    escort
+                }
+                SwitchPlaceType::Station(station) => {
+                    // The target held its dock here under its Dock order,
+                    // so the left hull docks at the port it lies on and
+                    // takes the order there.
+                    let docks_here = slot.order.as_ref().is_some_and(|(order, _)| {
+                        order.directive == ShipOrderDirective::Dock { station }
+                    });
+                    if docks_here {
+                        world.entity_mut(escort).insert(SwitchRedock {
+                            partner: station,
+                            partner_asks: true,
+                            released: Entity::PLACEHOLDER,
+                            frames: 0,
+                            order: slot.order,
+                        });
+                    } else if let Some(order) = slot.order {
+                        install_slot_order(&mut world.commands(), escort, order);
+                        world.flush();
+                    }
+                    station
+                }
             }
         }
         (SwitchPlaceType::Station(station), None) => {
@@ -243,6 +307,7 @@ fn swap_hulls(world: &mut World, request: ShipSwitchRequest) {
         partner_asks,
         released: docked.connection,
         frames: 0,
+        order: None,
     });
 }
 
@@ -266,9 +331,26 @@ fn switch_controller(
     SpaceshipController::Player(config)
 }
 
-/// Dock a switched-to hull's port with its partner, once the port is live
-/// and the old dock has let go. A pair the capture gates refuse for
-/// [`REDOCK_FRAMES`] is left to fly free, with a warning.
+/// Give the hull a Switch left the helm order of its fleet slot, `order`
+/// with whether it holds the helm, on a fresh leg.
+fn install_slot_order(
+    commands: &mut Commands,
+    ship: Entity,
+    (order, authority): (ShipHelmOrder, bool),
+) {
+    let mut entity = commands.entity(ship);
+    entity.insert(ShipHelmOrder::new(order.key, order.directive));
+    entity.insert_if_new(ShipOrderReports::default());
+    if authority {
+        entity.insert(ShipOrderHelmAuthority);
+    }
+}
+
+/// Dock a switched-to or left hull's port with its partner, once the port
+/// is live and the old dock has let go, then give a left hull its slot's
+/// order. A pair the capture gates refuse for [`REDOCK_FRAMES`] is left to
+/// fly free, with a warning; a left hull's Dock order then docks it at a
+/// free port.
 fn redock_switched_hull(
     mut commands: Commands,
     mut q_ships: Query<(Entity, &mut SwitchRedock, &Children, Option<&DockedShip>)>,
@@ -286,6 +368,9 @@ fn redock_switched_hull(
             Some(docked) if docked.connection != redock.released => {
                 debug!("redock_switched_hull: ship {ship:?} docked its new hull");
                 commands.entity(ship).remove::<SwitchRedock>();
+                if let Some(order) = redock.order.take() {
+                    install_slot_order(&mut commands, ship, order);
+                }
                 continue;
             }
             // The old connection has yet to let go.
@@ -301,6 +386,9 @@ fn redock_switched_hull(
                 redock.partner
             );
             commands.entity(ship).remove::<SwitchRedock>();
+            if let Some(order) = redock.order.take() {
+                install_slot_order(&mut commands, ship, order);
+            }
             continue;
         }
         redock.frames += 1;
