@@ -459,7 +459,7 @@ td.mid { color: var(--accent); font-family: var(--mono); font-size: 12.5px; }
     <li>Task <b>20261128-211858</b></li>
     <li>Code at <b>f7615ba34</b></li>
     <li>Built <b>Nothing</b></li>
-    <li>Version <b>2</b></li>
+    <li>Version <b>3</b></li>
   </ul>
   <p class="note">Design pass, 2026-11-28. Tab row and Map mockups are HTML at game size in the real theme tokens and the in-game face. Frames of today come from a small lane example that loads the base scenario <code>season_one_chapter_one</code> under Xvfb and lavapipe, with no sound. All paths are under <code>crates/</code> unless they start with <code>assets/</code> or <code>examples/</code>.</p>
   <div class="spike"><b>OWNER BRIEF 2026-11-28</b>
@@ -711,7 +711,7 @@ Scenario((
         <div class="mapm">
           <div class="g-panel view">
             <svg class="rings" viewBox="0 0 744 460" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><circle cx="372" cy="230" r="60"/><circle cx="372" cy="230" r="120"/><circle cx="372" cy="230" r="180"/></svg>
-            <div class="tl newmark"><span class="g-btn">Reframe</span></div>
+            <div class="tl"><span class="g-btn">Reframe</span></div>
             <div class="blip" style="left:362px;top:222px;color:var(--g-nav)"><i></i><span class="lbl">SELF</span></div>
             <div class="blip sel" style="left:478px;top:150px;color:var(--g-ink)"><i></i><span class="lbl">NEU-1</span></div>
             <div class="blip" style="left:250px;top:300px;color:var(--g-amber)"><i></i><span class="lbl">OBJ-1</span></div>
@@ -729,6 +729,7 @@ Scenario((
       <div class="pbox hw" data-clone="m-map"><span class="th">Hardware</span></div>
     </div>
     <ul class="plain">
+      <li>This is today's Map, unchanged except for the Sectors parts. Reframe stays top left, where it is now in a scenario (frame <code>scenario-now-map</code>).</li>
       <li>Gone: the Local / Sectors switch, the layer stepper, the <code>C Sectors</code> hint. <code>C</code> does nothing and plays no cue. Today the switch already hides here, but the hint and the deny cue stay (section 1).</li>
       <li>The image well (master, f7615ba34) stays as it is: in the game it holds a still of the Gantry hulk; the mockup draws the icon.</li>
       <li>Nothing picked: the Objectives block goes with Jobs, the Standing block goes with Factions (decision 9). The panel body is empty above Go to.</li>
