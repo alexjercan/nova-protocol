@@ -5,13 +5,15 @@
 //! the same ship a moment later. A code changes only across the objective
 //! boundary: a body that takes an objective marker reads `OBJ-n`, and one that
 //! loses it takes a fresh code of its kind. A station reads its chart code
-//! instead, `STN-n`, or a bare `STN` while the chart has not found it.
+//! instead, `STN-n`, or a bare `STN` while the chart has not found it. A body
+//! a held job marks ([`body_jobs`]) reads that job's `JOB-n`, the first by
+//! accept order, as the HUD chip and the Sectors rows call it.
 //!
-//! A ship or a piece of terrain that wears an [`ObjectiveMarkerTarget`] is one
-//! Objective contact that keeps its body icon and name and carries the marker
-//! label. A marked own ship stays the one `SELF` contact and carries the label.
-//! A scenario marker carries only that label: no content field links it
-//! to a [`GameObjectives`] entry, so the map names none.
+//! A ship or a piece of terrain that wears an [`ObjectiveMarkerTarget`], or
+//! that a held job marks, is one Objective contact that keeps its body icon
+//! and name. A marked own ship stays the one `SELF` contact. A standalone
+//! scenario marker is named by its label: no content field links it to a
+//! [`GameObjectives`] entry, so the map names none.
 //!
 //! Touch this module when adding a kind of thing the map can show.
 
@@ -132,6 +134,10 @@ pub struct MapContact {
     pub entity: Entity,
     /// What the contact is.
     pub kind: MapContactKind,
+    /// How the contact stands to the player apart from any objective: the
+    /// kind it reads once its marker and its jobs are gone. A job head's
+    /// Target row tags it.
+    pub(crate) stance: MapContactKind,
     /// What the contact is drawn as.
     pub(crate) body: BodyIconType,
     /// The label (`SELF`, `HOST-1`, ...), as `assign_map_contact_codes`
@@ -140,9 +146,6 @@ pub struct MapContact {
     pub code: String,
     /// The contact's display name.
     pub name: String,
-    /// The objective marker label on the entity, as the HUD chip shows it;
-    /// none when it wears no marker.
-    pub(crate) marker: Option<String>,
     /// The contact's live world position, in engine units.
     pub world_pos: Vec3,
     /// Range from the player ship in world units - it is measured off live
@@ -219,6 +222,8 @@ pub struct MapContacts<'w, 's> {
     pub(crate) markers: Query<'w, 's, &'static ObjectiveMarkerTarget>,
     /// The generated id the panel looks up held jobs by.
     pub(crate) generated: Query<'w, 's, &'static GeneratedBodyId>,
+    /// The held jobs, whose marks name a body by its generated id.
+    pub(crate) jobs: Res<'w, Jobs>,
     /// The minted label of any contact that has one; read-only. Minting itself
     /// happens in [`assign_map_contact_codes`] via `Commands`.
     pub(crate) codes: Query<'w, 's, &'static MapContactCode>,
@@ -244,6 +249,21 @@ impl MapContacts<'_, '_> {
             .ok()
             .or_else(|| self.bodies.get(entity).map(|body| **body).ok())
             .filter(|radius| *radius > 0.0)
+    }
+
+    /// The `JOB-n` of the first held job, by accept order, that marks
+    /// `entity`; none when no held job marks it.
+    fn job_code(&self, entity: Entity) -> Option<String> {
+        let id = self.generated.get(entity).ok()?;
+        body_jobs(&self.jobs, id)
+            .first()
+            .and_then(|job| self.jobs.mark_code(&job.id))
+    }
+
+    /// Whether `entity` reads as an Objective: it wears a marker or a held
+    /// job marks it.
+    fn is_objective(&self, entity: Entity) -> bool {
+        self.markers.contains(entity) || self.job_code(entity).is_some()
     }
 
     /// Whether the own-ship, stance or terrain loop plots `entity`, so the
@@ -302,7 +322,7 @@ impl MapContacts<'_, '_> {
             if station {
                 continue;
             }
-            let kind = if self.markers.contains(entity) {
+            let kind = if self.is_objective(entity) {
                 MapContactKind::Objective
             } else {
                 ship_contact_kind(
@@ -327,7 +347,7 @@ impl MapContacts<'_, '_> {
             if !is_terrain(type_name) {
                 continue;
             }
-            let kind = if self.markers.contains(entity) {
+            let kind = if self.is_objective(entity) {
                 MapContactKind::Objective
             } else {
                 terrain_kind(type_name)
@@ -378,14 +398,10 @@ impl MapContacts<'_, '_> {
             contacts.push(MapContact {
                 entity: player_entity,
                 kind: MapContactKind::OwnShip,
+                stance: MapContactKind::OwnShip,
                 body: BodyIconType::Ship,
                 code,
                 name,
-                marker: self
-                    .markers
-                    .get(player_entity)
-                    .ok()
-                    .map(|tag| tag.label.clone()),
                 world_pos: player_pos,
                 range: 0.0,
                 bearing_deg: 0.0,
@@ -395,19 +411,21 @@ impl MapContacts<'_, '_> {
         for (entity, gt, name, allegiance, retaliation, generated, station) in &self.ships {
             let world_pos = gt.translation();
             let (range, brg, mark) = bearing(world_pos);
-            let marker = self.markers.get(entity).ok().map(|tag| tag.label.clone());
-            let kind = if marker.is_some() {
+            let stance = ship_contact_kind(
+                player_entity,
+                RelationParty {
+                    entity,
+                    allegiance,
+                    retaliation,
+                    civilization: None,
+                },
+            );
+            // A station keeps its head and its code: its jobs read as tags.
+            let job = (!station).then(|| self.job_code(entity)).flatten();
+            let kind = if self.markers.contains(entity) || job.is_some() {
                 MapContactKind::Objective
             } else {
-                ship_contact_kind(
-                    player_entity,
-                    RelationParty {
-                        entity,
-                        allegiance,
-                        retaliation,
-                        civilization: None,
-                    },
-                )
+                stance
             };
             // A station keeps its stance colour but reads the chart's code.
             // An authored station has no generated id and the chart finds
@@ -418,6 +436,8 @@ impl MapContacts<'_, '_> {
                         chart_mark_code(&self.chart, &MapChartMarkType::Station(id.clone()))
                     })
                     .unwrap_or_else(|| "STN".to_string())
+            } else if let Some(job) = job {
+                job
             } else {
                 let Some(code) = self.code_for(entity, kind) else {
                     continue;
@@ -430,6 +450,7 @@ impl MapContacts<'_, '_> {
             contacts.push(MapContact {
                 entity,
                 kind,
+                stance,
                 body: if station {
                     BodyIconType::Station
                 } else {
@@ -437,7 +458,6 @@ impl MapContacts<'_, '_> {
                 },
                 code,
                 name,
-                marker,
                 world_pos,
                 range,
                 bearing_deg: brg,
@@ -457,10 +477,10 @@ impl MapContacts<'_, '_> {
             contacts.push(MapContact {
                 entity,
                 kind: MapContactKind::Objective,
+                stance: MapContactKind::Objective,
                 body: BodyIconType::Objective,
                 code,
                 name,
-                marker: Some(marker.label.clone()),
                 world_pos,
                 range,
                 bearing_deg: brg,
@@ -473,13 +493,14 @@ impl MapContacts<'_, '_> {
             }
             let world_pos = gt.translation();
             let (range, brg, mark) = bearing(world_pos);
-            let marker = self.markers.get(entity).ok().map(|tag| tag.label.clone());
-            let kind = if marker.is_some() {
+            let stance = terrain_kind(type_name);
+            let job = self.job_code(entity);
+            let kind = if self.markers.contains(entity) || job.is_some() {
                 MapContactKind::Objective
             } else {
-                terrain_kind(type_name)
+                stance
             };
-            let Some(code) = self.code_for(entity, kind) else {
+            let Some(code) = job.or_else(|| self.code_for(entity, kind)) else {
                 continue;
             };
             // The body's own name, as the target inset captions it: a
@@ -492,6 +513,7 @@ impl MapContacts<'_, '_> {
             contacts.push(MapContact {
                 entity,
                 kind,
+                stance,
                 body: if type_name.0 == PLANET_TYPE_NAME {
                     BodyIconType::Planet
                 } else {
@@ -499,7 +521,6 @@ impl MapContacts<'_, '_> {
                 },
                 code,
                 name,
-                marker,
                 world_pos,
                 range,
                 bearing_deg: brg,
@@ -508,6 +529,16 @@ impl MapContacts<'_, '_> {
         }
         contacts
     }
+}
+
+/// The held jobs whose mark stands on the body `id` ([`Jobs::marked_body`]),
+/// in accept order: the jobs a pick of that body links. An undone
+/// procurement marks no body, and a done job marks its poster.
+pub(crate) fn body_jobs<'a>(jobs: &'a Jobs, id: &GeneratedBodyId) -> Vec<&'a Job> {
+    jobs.held()
+        .iter()
+        .filter(|job| jobs.marked_body(job) == Some(id))
+        .collect()
 }
 
 /// Mint a stable [`MapContactCode`] for every contact that lacks one. Runs as a

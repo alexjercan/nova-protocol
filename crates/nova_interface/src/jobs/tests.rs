@@ -1687,3 +1687,59 @@ fn docked_at_its_hand_in_a_job_reads_done_only_once_its_work_is_done() {
     assert_eq!(chips_under(&mut app, &row), ["Done"]);
     assert_eq!(pane_gate(&mut app, &hand_in), VerbGate::Ready);
 }
+
+/// Every text under the node named `name`, in tree order.
+fn texts_under(app: &mut App, name: &str) -> Vec<String> {
+    let world = app.world_mut();
+    let root = world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find(|(_, each)| each.as_str() == name)
+        .map(|(entity, _)| entity)
+        .unwrap_or_else(|| panic!("the pane draws {name}"));
+    let mut texts = Vec::new();
+    let mut open = vec![root];
+    while let Some(node) = open.pop() {
+        if let Some(text) = world.get::<Text>(node) {
+            texts.push(text.0.clone());
+        }
+        if let Some(children) = world.get::<Children>(node) {
+            open.extend(children.iter().rev());
+        }
+    }
+    texts
+}
+
+/// A held job reads its `JOB-n` in its Assigned row and its detail head, as
+/// the Map and the HUD chip call it, and its Show on map opens the Map on
+/// its cell's job mark with its row lit.
+#[test]
+fn a_held_job_reads_its_code_and_show_on_map_lights_its_row_on_the_map() {
+    let mut app = pane_app();
+    app.init_resource::<MapRuntime>();
+    app.insert_resource(InterfacePaneType::Jobs);
+    let (_, _, job) = drop_fixture(&mut app, 2_000, 0, false);
+    app.world_mut().resource_mut::<JobsRuntime>().picked = Some(JobsPickType::Job(job.id.clone()));
+    app.update();
+    let title = job.title(&test_items());
+    let row = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
+    assert!(
+        texts_under(&mut app, &row).contains(&format!("JOB-1  {title}")),
+        "{:?}",
+        texts_under(&mut app, &row)
+    );
+    assert!(
+        texts_under(&mut app, JOBS_DETAIL).contains(&"JOB-1".to_string()),
+        "{:?}",
+        texts_under(&mut app, JOBS_DETAIL)
+    );
+
+    pane_press(&mut app, JOB_SHOW_ON_MAP);
+    let map = app.world().resource::<MapRuntime>();
+    assert_eq!(map.chart_show, Some(MapChartMarkType::Jobs(job_cell(&job))));
+    assert_eq!(map.chart_job, Some(job.id.clone()));
+    assert_eq!(
+        *app.world().resource::<InterfacePaneType>(),
+        InterfacePaneType::Map
+    );
+}

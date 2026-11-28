@@ -434,6 +434,11 @@ pub(crate) struct MapRuntime {
     /// [`view_requested`](Self::view_requested) by
     /// [`switch_map_view`](super::switch_map_view).
     pub(crate) chart_show: Option<super::MapChartMarkType>,
+    /// The held job whose row the selected job mark lights: the Jobs pane's
+    /// Show on map sets it with [`chart_show`](Self::chart_show), and it
+    /// goes once the selection leaves the job mark that holds the job
+    /// ([`manage_map_chart`](super::manage_map_chart)).
+    pub(crate) chart_job: Option<nova_gameplay::prelude::JobId>,
     /// The Sectors view's scene root, while it stands.
     pub(crate) chart_root: Option<Entity>,
     /// The Sectors view's mark labels over the viewport.

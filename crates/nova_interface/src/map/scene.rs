@@ -82,6 +82,7 @@ pub(crate) fn manage_map_scene(
         runtime.view_requested = None;
         runtime.chart_selected = None;
         runtime.chart_show = None;
+        runtime.chart_job = None;
         return;
     }
 

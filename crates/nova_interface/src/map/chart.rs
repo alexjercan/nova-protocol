@@ -305,6 +305,7 @@ pub(crate) fn switch_map_view(
     let Some(edge) = edge.filter(|_| wanted) else {
         if wanted {
             runtime.chart_show = None;
+            runtime.chart_job = None;
             runtime.cue.raise(ActionOutcomeType::Refused);
         } else if runtime.chart {
             runtime.chart = false;
@@ -522,6 +523,17 @@ pub(crate) fn manage_map_chart(
         if !stacks.iter().any(|stack| stack.cell == cell) {
             runtime.chart_selected = None;
         }
+    }
+    // The lit row goes once the selection leaves the job mark that holds
+    // its job, or the job leaves the mark.
+    let lit = match (&runtime.chart_job, &runtime.chart_selected) {
+        (Some(job), Some(MapChartMarkType::Jobs(cell))) => stacks.iter().any(|stack| {
+            stack.cell == *cell && stack.jobs.iter().any(|entry| entry.job.id == *job)
+        }),
+        (job, _) => job.is_none(),
+    };
+    if !lit {
+        runtime.chart_job = None;
     }
     if runtime.chart_jobs != stacks {
         runtime.chart_jobs = stacks;

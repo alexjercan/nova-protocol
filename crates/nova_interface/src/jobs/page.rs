@@ -436,9 +436,10 @@ fn spawn_assigned_row(
     )
     .with_children(|cells| {
         spawn_type_cell(cells, &cols[0], icons, row.icon, row.kind);
-        cells
-            .spawn(table_cell(&cols[1]))
-            .with_child(cell_text(row.title.clone(), CellInkType::Body));
+        cells.spawn(table_cell(&cols[1])).with_child(cell_text(
+            format!("{}  {}", row.code, row.title),
+            CellInkType::Body,
+        ));
         if row.done {
             cells
                 .spawn(table_cell(&cols[2]))
@@ -651,7 +652,7 @@ pub(super) fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &DetailView) 
 /// A job's detail: head, bar, key values, sources, verbs.
 fn spawn_job_detail(panel: &mut ChildSpawnerCommands, job: &JobDetail) {
     panel
-        .spawn(detail_head(&job.title, ""))
+        .spawn(detail_head(&job.title, job.code.as_deref().unwrap_or("")))
         .with_children(|head| {
             head.spawn(tag(job.kind, UiColorType::Text));
             if job.done {
@@ -699,7 +700,10 @@ fn spawn_show_on_map(verbs: &mut ChildSpawnerCommands, job: &JobDetail) {
     verbs
         .spawn((
             Name::new(JOB_SHOW_ON_MAP),
-            JobShowOnMap(job.show.clone()),
+            JobShowOnMap {
+                mark: job.show.clone(),
+                job: job.code.as_ref().map(|_| job.id.clone()),
+            },
             button(ButtonSpec::control("Show on map")),
         ))
         .observe(on_show_on_map);

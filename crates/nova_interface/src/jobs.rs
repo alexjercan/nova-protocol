@@ -339,9 +339,13 @@ pub(crate) struct JobRefreshButton {
 #[derive(Component, Clone, Copy, Debug)]
 pub(crate) struct GoalHandInButton(pub(crate) usize);
 
-/// Show on map: the mark it opens the chart on.
+/// Show on map: the mark it opens the chart on, and the held job whose row
+/// it lights there; none for an offer, whose mark is its poster.
 #[derive(Component, Clone, Debug)]
-pub(crate) struct JobShowOnMap(pub(crate) MapChartMarkType);
+pub(crate) struct JobShowOnMap {
+    pub(crate) mark: MapChartMarkType,
+    pub(crate) job: Option<JobId>,
+}
 
 /// Build the Jobs pane body: the table panel and the detail panel.
 pub(crate) fn jobs_body(body: &mut ChildSpawnerCommands) {
@@ -425,11 +429,20 @@ fn jobs_partner(
 }
 
 /// A found station's name, or its id while the chart has no name for it.
-fn station_name(chart: &Chart, id: &GeneratedBodyId) -> String {
+pub(crate) fn station_name(chart: &Chart, id: &GeneratedBodyId) -> String {
     chart
         .station(id)
         .and_then(|station| station.summary.as_ref())
         .map_or_else(|| id.to_string(), |summary| summary.name.clone())
+}
+
+/// Where the held `job` hands in, as its Assigned row and the Map read it: a
+/// hail job is paid docked with its caller, named while its encounter
+/// stands; any other job at the station it is sent to.
+pub(crate) fn hand_in_name(chart: &Chart, encounters: &Encounters, job: &Job) -> String {
+    encounters
+        .caller_name(&job.id)
+        .map_or_else(|| station_name(chart, &job.target), str::to_string)
 }
 
 /// The distance from the player's cell to `to`, cell centre to cell centre:
@@ -663,6 +676,8 @@ pub(crate) struct AvailableRow {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct AssignedRow {
     pub(crate) id: JobId,
+    /// Its `JOB-n`, as the Map and the HUD chip call it.
+    pub(crate) code: String,
     pub(crate) icon: JobIconType,
     pub(crate) kind: &'static str,
     pub(crate) title: String,
@@ -828,6 +843,8 @@ pub(crate) struct DetailMeter {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct JobDetail {
     pub(crate) id: JobId,
+    /// A held job's `JOB-n`; none for an offer.
+    pub(crate) code: Option<String>,
     pub(crate) kind: &'static str,
     pub(crate) title: String,
     pub(crate) done: bool,
@@ -1148,12 +1165,7 @@ fn update_jobs_pane(
             matches!(&partner, Some((_, _, station_id)) if *station_id == job.target)
         }
     };
-    // A hail job is paid docked with its caller.
-    let hand_in_at = |job: &Job| {
-        encounters
-            .caller_name(&job.id)
-            .map_or_else(|| station_name(&chart, &job.target), str::to_string)
-    };
+    let hand_in_at = |job: &Job| hand_in_name(&chart, &encounters, job);
     let assigned: Vec<AssignedRow> = jobs
         .held()
         .iter()
@@ -1163,6 +1175,7 @@ fn update_jobs_pane(
             let hail = job.id.is_hail();
             AssignedRow {
                 id: job.id.clone(),
+                code: jobs.mark_code(&job.id).expect("a held job has a mark code"),
                 icon: JobIconType::of(&job.kind),
                 kind: job.kind.name(),
                 title: job.title(&items),
@@ -1369,6 +1382,7 @@ fn update_jobs_pane(
             };
             DetailView::Job(Box::new(JobDetail {
                 id: job.id.clone(),
+                code: jobs.mark_code(&job.id),
                 kind: job.kind.name(),
                 title: job.title(&items),
                 done,
@@ -1576,18 +1590,19 @@ fn on_job_refresh_button(
 }
 
 /// Open the Map pane's chart view on the button's mark when it is
-/// activated: the map takes the mark as it activates
-/// ([`MapRuntime::chart_show`]).
+/// activated, with the held job's row lit: the map takes the mark as it
+/// activates ([`MapRuntime::chart_show`], [`MapRuntime::chart_job`]).
 fn on_show_on_map(
     activate: On<Activate>,
     q_button: Query<&JobShowOnMap>,
     mut map: ResMut<MapRuntime>,
     mut pane: ResMut<InterfacePaneType>,
 ) {
-    let Ok(JobShowOnMap(mark)) = q_button.get(activate.entity) else {
+    let Ok(JobShowOnMap { mark, job }) = q_button.get(activate.entity) else {
         return;
     };
     map.chart_show = Some(mark.clone());
+    map.chart_job.clone_from(job);
     map.view_requested = Some(true);
     *pane = InterfacePaneType::Map;
 }

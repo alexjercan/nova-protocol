@@ -16,9 +16,12 @@
 //!   for it;
 //! - the chart holds a found wreck in [`STONE_CELL`], which the Sectors view
 //!   does not draw;
-//! - the player holds [`HELD_JOBS`], two procurements whose poster's id
-//!   stands in [`STONE_CELL`], and SHOP's board posts [`POSTED_JOBS`]. No
-//!   body stands for that poster: a held job marks the cell its id names;
+//! - the player holds a recovery of SHOP's, `JOB-1`, on the Drifting spar,
+//!   a wreck standing [`WRECK_AT`] off SHOP that wears its generated id,
+//!   then [`HELD_JOBS`], two procurements whose poster's id stands in
+//!   [`STONE_CELL`], `JOB-2` and `JOB-3`. SHOP's board posts
+//!   [`POSTED_JOBS`]. No body stands for the procurements' poster: a held
+//!   job marks the cell its id names;
 //! - a real ice asteroid, `AST-1`, floats [`ROCK_AT`] off SHOP, and a real
 //!   planet, `PLN-1`, stands [`PLANET_AT`] off it, its well short of every
 //!   ship. Both spawn with the void through [`VoidExtras`];
@@ -37,12 +40,17 @@
 //!    the `-` and `+` of the layer stepper, step the focused layer. Click a
 //!    cell: its detail reads its sector and when you visited it, its well
 //!    the cell's icon. Click the job glyph north of SHOP: the detail lists
-//!    both held jobs, Assigned, with Jobs in Open in, its well the job icon.
-//!    Click the job glyph by SHOP: its two posted jobs, Available. Click
+//!    both held jobs by `JOB-n`, Assigned, each with a Jobs verb, its well
+//!    the job icon. Click the job glyph by SHOP: the recovery, Assigned,
+//!    and its two posted jobs, Available. Click
 //!    `STN-3`: FAR's well shows the station icon, as no body streams for it.
 //!    Click `STN-1`: SHOP's detail reads its Standing and offers Station,
 //!    since you are docked there, its well a still of SHOP;
-//! 3. undock and open the Map again: `STN-1` no longer offers Station.
+//! 3. undock and open the Map again: `STN-1` no longer offers Station;
+//! 4. in the Local view click the wreck's blip, `JOB-1`: the head names the
+//!    recovery, the wreck stands in its Target row, and Open in's `JOB-1`
+//!    row opens Jobs with the recovery picked. Its Show on map opens
+//!    Sectors on the job glyph by SHOP with the recovery's row lit.
 //!
 //! ```text
 //! nix develop --command cargo run --example map_sectors_sandbox --features debug
@@ -54,18 +62,23 @@
 //! one's icon in the head; switches to Sectors and finds no wreck label, no
 //! job code and one job mark in each of the two cells with jobs; clicks
 //! [`ROCK_CELL`] and reads its detail with no Station row; clicks the job
-//! mark of [`STONE_CELL`] and reads both held jobs and nothing more; picks
-//! `STN-3`; picks `STN-1` and reads its Standing and its Station row; then
-//! undocks, picks `STN-1` again and finds no Station row. At each pick it
+//! mark of [`STONE_CELL`] and reads both held jobs by code with no reward
+//! and nothing more; reads the recovery and SHOP's offers under SHOP's
+//! mark; picks `STN-3`; picks `STN-1` and reads its Standing and its
+//! Station row; then undocks, picks `STN-1` again and finds no Station row.
+//! Back in the Local view it picks `JOB-1`, reads the job head and its
+//! Target row, clicks Open in's Jobs and finds the recovery picked on the
+//! Jobs page, its row lit and its head reading `JOB-1`, then clicks Show on
+//! map and finds SHOP's job mark with the recovery's row lit. At each pick it
 //! asserts the image well's source: a still from the pick camera, which
 //! then stops, for HOME, the ship, the asteroid, the planet and SHOP; the
 //! pick's icon for the cell, the job mark and FAR. With `NOVA_CAPTURE=1` it
 //! shoots `mapdetail-station`, `mapdetail-asteroid`, `mapdetail-ship`,
 //! `mapdetail-planet`, `map-jobs-sectors`, `mapdetail-cell`,
-//! `mapdetail-jobmark`, `mapdetail-farstation` and `map-sectors-station`,
-//! each `-phosphor.png` and `-hardware.png`, then exits.
+//! `mapdetail-jobmark`, `mapdetail-farstation`, `map-sectors-station`,
+//! `mapjobs-wreck`, `mapjobs-jobs` and `mapjobs-showonmap`, each
+//! `-phosphor.png` and `-hardware.png`, then exits.
 
-#[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
 mod docking_pair;
 #[path = "../screenshots/shared/kit.rs"]
@@ -101,6 +114,12 @@ const STONE_CELL: SectorCoord = SectorCoord::new(0, 0, -1);
 /// The held procurements: item, count, reward. Their poster's id stands in
 /// [`STONE_CELL`].
 const HELD_JOBS: [(&str, u32, u32); 2] = [("IronOre", 4, 146), ("HullPlate", 3, 233)];
+/// The scenario id of the wreck the held recovery names.
+const WRECK_ID: &str = "map_wreck";
+/// Where the wreck drifts off SHOP, in the Local view's frame.
+const WRECK_AT: Meters3 = Meters3::new(-900.0, 300.0, 900.0);
+/// The Hull plate the recovery asks for, all of it aboard the wreck.
+const RECOVER_COUNT: u32 = 3;
 /// The procurements SHOP's board posts: item, count, reward.
 const POSTED_JOBS: [(&str, u32, u32); 2] = [("Rations", 6, 88), ("CarbonOre", 9, 120)];
 /// A visited cell west of the origin, where FAR stands out of the streamed
@@ -119,9 +138,25 @@ const PLANET_SEED: u32 = 4_711;
 /// every ship of the void.
 const PLANET_MASS: f32 = 60_000.0;
 
-/// The real asteroid and the planet, spawned with the void.
+/// The real asteroid, the planet and the wreck, spawned with the void.
 fn bodies() -> Vec<ScenarioObjectConfig> {
     vec![
+        ScenarioObjectConfig {
+            base: BaseScenarioObjectConfig {
+                id: WRECK_ID.to_string(),
+                name: "Drifting spar".to_string(),
+                position: WRECK_AT,
+                rotation: Quat::IDENTITY,
+            },
+            kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                controller: SpaceshipController::None,
+                design: ShipDesignSource::Inline(docking_pair::spar()),
+                allegiance: Some(Allegiance::Neutral),
+                inventory: station_void::stock(&[("HullPlate", RECOVER_COUNT)]),
+                lootable: true,
+                ..default()
+            }),
+        },
         ScenarioObjectConfig {
             base: BaseScenarioObjectConfig {
                 id: "ice_rock".to_string(),
@@ -224,8 +259,9 @@ fn neutral_civilization() -> CivilizationId {
 }
 
 /// Once the player is docked at SHOP and HOME is the player's: chart the
-/// four cells, the three stations and the wreck, hold [`HELD_JOBS`], post
-/// [`POSTED_JOBS`] on SHOP's board and set the cell edge.
+/// four cells, the three stations and the found wreck, give the standing
+/// wreck its generated id, hold SHOP's recovery on it and [`HELD_JOBS`],
+/// post [`POSTED_JOBS`] on SHOP's board and set the cell edge.
 fn stage_the_chart(world: &mut World) {
     let staging = world.resource::<Staging>();
     if !staging.docked || !staging.owned || world.resource::<MapStaging>().landed {
@@ -267,11 +303,28 @@ fn stage_the_chart(world: &mut World) {
         now,
     );
     let poster = GeneratedBodyId::new(STONE_CELL, "cluster_0_0_n1_station", 0);
+    let shop_id = body_id(SHOP_ID);
+    // The recovery names the wreck by the id the body wears.
+    let wreck = ships_stations_void::staged(world, WRECK_ID)
+        .expect("map_sectors_sandbox: the wreck stands once the player docks");
+    world.entity_mut(wreck).insert(body_id(WRECK_ID));
     let mut jobs = world.resource_mut::<Jobs>();
+    jobs.accept(Job {
+        id: JobId::slot(shop_id.clone(), POSTED_JOBS.len() as u32, 0),
+        kind: JobType::Recover {
+            wreck: body_id(WRECK_ID),
+            wreck_name: "Drifting spar".to_string(),
+            item: ItemDesignId::from(ItemRoleType::HullPlate),
+            count: RECOVER_COUNT,
+        },
+        target: shop_id.clone(),
+        leg_m: 0,
+        threat: 0,
+        reward: JobReward::flat(420),
+    });
     for (slot, job) in HELD_JOBS.into_iter().enumerate() {
         jobs.accept(procurement(&poster, slot as u32, job));
     }
-    let shop_id = body_id(SHOP_ID);
     let board = JobBoard(
         POSTED_JOBS
             .into_iter()
@@ -297,14 +350,16 @@ mod smoke {
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
+            jobs::prelude::{JOBS_ASSIGNED_ROW_PREFIX, JOBS_DETAIL, JOB_SHOW_ON_MAP},
             map::prelude::{
-                map_sectors_cell_point, MAP_DETAIL_WELL, MAP_OPEN_STATIONS, MAP_PICTURE_CAMERA,
+                map_sectors_cell_point, MAP_DETAIL_WELL, MAP_MARK_JOB_OPEN_PREFIX,
+                MAP_MARK_JOB_PREFIX, MAP_OPEN_JOB_PREFIX, MAP_OPEN_STATIONS, MAP_PICTURE_CAMERA,
             },
             pane::InterfacePaneType,
         },
     };
     use nova_ui::{
-        prelude::{ImageWellIcon, ImageWellPicture, Selected},
+        prelude::{ImageWellIcon, ImageWellPicture, Selected, VerbGate},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -410,6 +465,39 @@ mod smoke {
             "map_sectors_sandbox: {what}: the Station row stands only for the docked or an \
              owned station: {shown:?}"
         );
+    }
+
+    /// The codes of the texts in `shown` that open with `prefix` and go on
+    /// with a title: `JOB-2  Bring 4 Iron ore` reads `JOB-2`.
+    fn rows_opening_with(shown: &[String], prefix: &str) -> Vec<String> {
+        shown
+            .iter()
+            .filter(|text| text.starts_with(prefix))
+            .filter_map(|text| text.split_once("  ").map(|(code, _)| code.to_string()))
+            .collect()
+    }
+
+    /// The gate of the verb named `name`, if it stands.
+    fn verb_gate(world: &World, name: &str) -> Option<VerbGate> {
+        world
+            .try_query::<(&Name, &VerbGate)>()
+            .and_then(|mut verbs| {
+                verbs
+                    .iter(world)
+                    .find(|(each, _)| each.as_str() == name)
+                    .map(|(_, gate)| gate.clone())
+            })
+    }
+
+    /// Whether the node named `name` stands lit.
+    fn lit(world: &World, name: &str) -> bool {
+        world
+            .try_query::<(&Name, Has<Selected>)>()
+            .is_some_and(|mut nodes| {
+                nodes
+                    .iter(world)
+                    .any(|(each, lit)| each.as_str() == name && lit)
+            })
     }
 
     /// The names of every node whose name starts with `prefix`.
@@ -909,7 +997,10 @@ mod smoke {
         .click_named(
             "map sandbox: pick the held jobs' mark",
             HELD_MARK,
-            the_detail_reads(&["146", "233"]),
+            and(
+                when(|world| stands(world, &format!("{MAP_MARK_JOB_OPEN_PREFIX}1"))),
+                the_detail_reads(&["0, 0, -1"]),
+            ),
             BEAT_SECS,
         )
         .step("map sandbox: settle the held jobs' detail")
@@ -924,28 +1015,31 @@ mod smoke {
             assert_the_detail(
                 world,
                 "the held jobs' mark",
-                &[
-                    "0, 0, -1",
-                    "JOBS",
-                    "146",
-                    "233",
-                    "Assigned",
-                    "Jobs here",
-                    "2",
-                ],
+                &["0, 0, -1", "JOBS", "Assigned"],
                 false,
             );
             let shown = texts_under(world, MAP_PANEL_BODY);
-            assert!(
-                !shown.iter().any(|text| text == "88" || text == "120"),
-                "map_sectors_sandbox: SHOP's posted jobs stay off the held jobs' mark: {shown:?}"
+            assert_eq!(
+                rows_opening_with(&shown, "JOB-"),
+                vec!["JOB-2", "JOB-3"],
+                "map_sectors_sandbox: the held jobs' rows read their codes: {shown:?}"
             );
-            assert!(stands(world, "MapMarkJob-1") && !stands(world, "MapMarkJob-2"));
+            for gone in ["146", "233", "88", "120", "Jobs here"] {
+                assert!(
+                    !shown.iter().any(|text| text == gone),
+                    "map_sectors_sandbox: the held jobs' mark reads no {gone}: no reward, no \
+                     Jobs here row, no posted job: {shown:?}"
+                );
+            }
+            assert!(
+                stands(world, &format!("{MAP_MARK_JOB_PREFIX}1"))
+                    && !stands(world, &format!("{MAP_MARK_JOB_PREFIX}2"))
+            );
             assert!(stands(world, "MapDetailIconJob"));
             assert_the_well(world, "the held jobs' mark", WellSourceType::Icon, None);
             info!(
-                "map_sectors_sandbox: PASS one job mark for two held jobs lists both, Assigned, \
-                 its well the job icon"
+                "map_sectors_sandbox: PASS one job mark for two held jobs lists both by code, \
+                 Assigned, each with a Jobs verb and no reward, its well the job icon"
             );
         })
         .until(frames(1))
@@ -958,7 +1052,10 @@ mod smoke {
         .click_named(
             "map sandbox: pick SHOP's jobs' mark",
             POSTED_MARK,
-            the_detail_reads(&["88", "120"]),
+            and(
+                when(|world| stands(world, &format!("{MAP_MARK_JOB_OPEN_PREFIX}2"))),
+                the_detail_reads(&["0, 0, 0"]),
+            ),
             BEAT_SECS,
         )
         .step("map sandbox: settle SHOP's jobs' detail")
@@ -969,10 +1066,33 @@ mod smoke {
             assert_the_detail(
                 world,
                 "SHOP's jobs' mark",
-                &["0, 0, 0", "88", "120", "Available", "Jobs here", "2"],
+                &["0, 0, 0", "Assigned", "Available"],
                 false,
             );
-            info!("map_sectors_sandbox: PASS SHOP's posted jobs stack on one mark, Available");
+            let shown = texts_under(world, MAP_PANEL_BODY);
+            assert_eq!(
+                rows_opening_with(&shown, "JOB-"),
+                vec!["JOB-1"],
+                "map_sectors_sandbox: the held recovery reads its code, the offers none: \
+                 {shown:?}"
+            );
+            for gone in ["88", "120", "420", "Jobs here"] {
+                assert!(
+                    !shown.iter().any(|text| text == gone),
+                    "map_sectors_sandbox: SHOP's jobs' mark reads no {gone}: {shown:?}"
+                );
+            }
+            for row in 0..3 {
+                assert_eq!(
+                    verb_gate(world, &format!("{MAP_MARK_JOB_OPEN_PREFIX}{row}")),
+                    Some(VerbGate::Ready),
+                    "map_sectors_sandbox: docked at SHOP, row {row}'s Jobs verb is ready"
+                );
+            }
+            info!(
+                "map_sectors_sandbox: PASS SHOP's mark stacks the held recovery by code and its \
+                 posted jobs, Available, each with a ready Jobs verb"
+            );
         })
         .until(frames(1))
         .add()
@@ -1068,7 +1188,7 @@ mod smoke {
         ))
         .deadline(BEAT_SECS)
         .add();
-        open_the_sectors(script)
+        let script = open_the_sectors(script)
             .click_named(
                 "map sandbox: pick SHOP undocked",
                 &format!("MapChartMark{SHOP_CODE}"),
@@ -1092,6 +1212,168 @@ mod smoke {
                 );
             })
             .until(frames(1))
+            .add();
+        job_links(script)
+    }
+
+    /// The job links: pick the wreck's `JOB-1` blip in the Local view, read
+    /// the job head, open Jobs from its Open in row, then Show on map back
+    /// to SHOP's job mark with the recovery's row lit.
+    fn job_links(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let open_row = format!("{MAP_OPEN_JOB_PREFIX}JOB-1");
+        let lit_row = format!("{MAP_MARK_JOB_PREFIX}0");
+        let assigned = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
+        let script = tap(script, "map_chart", the_view_is("MapViewLocal"))
+            .step("map sandbox: pick the wreck's blip")
+            .on_enter(|world: &mut World| pick_the_blip(world, "JOB-1"))
+            .until(and(
+                and(
+                    the_detail_reads(&["JOB-1", "Target", "Drifting spar"]),
+                    the_well_settles(WellSourceType::Render),
+                ),
+                frames(SETTLE_FRAMES),
+            ))
+            .diagnose(|world| format!("{:?}", texts_under(world, MAP_PANEL_BODY)))
+            .deadline(BEAT_SECS)
             .add()
+            .step("map sandbox: check the wreck's job head")
+            .on_enter({
+                let open_row = open_row.clone();
+                move |world: &mut World| {
+                    assert_the_detail(
+                        world,
+                        "the wreck a held recovery marks",
+                        &[
+                            "JOB-1",
+                            "RECOVER",
+                            "Assigned",
+                            "Target",
+                            "Drifting spar",
+                            "NEUTRAL",
+                            "Distance",
+                            "Bearing",
+                            "Reward",
+                            "420",
+                            "Hand in at",
+                            "SHOP",
+                            "OPEN IN",
+                        ],
+                        false,
+                    );
+                    let shown = texts_under(world, MAP_PANEL_BODY);
+                    assert!(
+                        !shown.iter().any(|text| text == "Objective"),
+                        "map_sectors_sandbox: the Objective fact row is gone: {shown:?}"
+                    );
+                    assert_eq!(
+                        rows_opening_with(&shown, "JOB-"),
+                        vec!["JOB-1"],
+                        "map_sectors_sandbox: one Open in row per job: {shown:?}"
+                    );
+                    assert!(stands(world, &open_row));
+                    assert_the_well(world, "the wreck", WellSourceType::Render, Some(WRECK_ID));
+                    info!(
+                        "map_sectors_sandbox: PASS the wreck's blip reads JOB-1, its head names \
+                         the recovery, the wreck stands in its Target row, one Open in row links \
+                         the job"
+                    );
+                }
+            })
+            .until(frames(1))
+            .add();
+        let script = shoot_both(
+            script,
+            "mapjobs-wreck-phosphor.png",
+            "mapjobs-wreck-hardware.png",
+        )
+        .click_named(
+            "map sandbox: Open in's Jobs on the recovery",
+            &open_row,
+            and(
+                when({
+                    let assigned = assigned.clone();
+                    move |world| {
+                        world
+                            .get_resource::<InterfacePaneType>()
+                            .is_some_and(|pane| *pane == InterfacePaneType::Jobs)
+                            && lit(world, &assigned)
+                    }
+                }),
+                frames(SETTLE_FRAMES),
+            ),
+            BEAT_SECS,
+        )
+        .step("map sandbox: check the Jobs pick")
+        .on_enter(move |world: &mut World| {
+            let row = texts_under(world, &assigned);
+            assert!(
+                row.iter()
+                    .any(|text| text.starts_with("JOB-1  ") && text.contains("Drifting spar")),
+                "map_sectors_sandbox: the lit Assigned row is the recovery, by its code: {row:?}"
+            );
+            let detail = texts_under(world, JOBS_DETAIL);
+            assert!(
+                detail.iter().any(|text| text == "JOB-1"),
+                "map_sectors_sandbox: the Jobs detail head reads JOB-1: {detail:?}"
+            );
+            info!(
+                "map_sectors_sandbox: PASS Open in's Jobs opens the Jobs page with the recovery \
+                 picked, its row and its head reading JOB-1"
+            );
+        })
+        .until(frames(1))
+        .add();
+        let script = shoot_both(
+            script,
+            "mapjobs-jobs-phosphor.png",
+            "mapjobs-jobs-hardware.png",
+        )
+        .click_named(
+            "map sandbox: Show on map from the recovery",
+            JOB_SHOW_ON_MAP,
+            and(
+                and(
+                    the_view_is("MapViewSectors"),
+                    when({
+                        let lit_row = lit_row.clone();
+                        move |world| lit(world, &lit_row)
+                    }),
+                ),
+                frames(SETTLE_FRAMES),
+            ),
+            BEAT_SECS,
+        )
+        .step("map sandbox: check the lit row")
+        .on_enter(move |world: &mut World| {
+            let shown = texts_under(world, MAP_PANEL_BODY);
+            assert!(
+                shown.iter().any(|text| text == "0, 0, 0"),
+                "map_sectors_sandbox: Show on map opens SHOP's job mark: {shown:?}"
+            );
+            let row = texts_under(world, &lit_row);
+            assert!(
+                row.iter().any(|text| text.starts_with("JOB-1  ")),
+                "map_sectors_sandbox: the lit row is the recovery's: {row:?}"
+            );
+            let others: Vec<String> = (1..3)
+                .map(|row| format!("{MAP_MARK_JOB_PREFIX}{row}"))
+                .filter(|row| lit(world, row))
+                .collect();
+            assert!(
+                others.is_empty(),
+                "map_sectors_sandbox: only the recovery's row is lit: {others:?}"
+            );
+            info!(
+                "map_sectors_sandbox: PASS Show on map opens Sectors on SHOP's job mark with the \
+                 recovery's row lit"
+            );
+        })
+        .until(frames(1))
+        .add();
+        shoot_both(
+            script,
+            "mapjobs-showonmap-phosphor.png",
+            "mapjobs-showonmap-hardware.png",
+        )
     }
 }
