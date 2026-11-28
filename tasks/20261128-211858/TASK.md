@@ -24,7 +24,14 @@
   lost section is rebuilt only as the same section in its own slot, from
   a held part or hold plates. Fitting a different section or using a
   free slot is Refit only.
-- The rest waits for owner approval of the design page (version 4).
+- Owner, 2026-11-28: every other decision on the design page (version 4)
+  is approved as recommended. The world type in `ScenarioConfig.world`
+  sets the features. `world: Void((interface: [..]))` is required, lists
+  only Map, Ship, Inventory and Craft, and `[]` is valid. An open-world id
+  in a void list is an Error at lint and at start. One closed enum
+  `InterfaceFeatureType` (11 ids) in `nova_gameplay`; an
+  `InterfaceFeatures` resource from the loader. A hidden feature is gone
+  and no link opens it. A one-sector world is its own task, not this one.
 
 ## Delivery
 1. Map every interface tab, Map view and HUD part a scenario shows
