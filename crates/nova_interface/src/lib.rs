@@ -262,9 +262,11 @@ impl Plugin for InterfacePlugin {
         app.add_plugins(sector_notice::SectorNoticePlugin);
 
         // The world save reads the record in `Update`, as the frame before
-        // wrote it: every save is taken with the interface closed, so no pane
-        // changes in between. A Load's record goes back first, so the record
-        // written after it is the loaded one.
+        // wrote it. A record of an interface on screen holds the save until
+        // the record after the close, so no pane changes in between and the
+        // close's clears are in it: the window's close button asks for the
+        // leave save while the interface is open. A Load's record goes back
+        // first, so the record written after it is the loaded one.
         #[cfg(not(target_arch = "wasm32"))]
         {
             use nova_world_base::prelude::{InterfaceRecord, ResumedInterface};

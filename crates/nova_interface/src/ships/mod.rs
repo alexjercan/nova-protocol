@@ -309,6 +309,15 @@ pub(crate) fn update_ships_view(
     if runtime.filter.job == ShipJobFilterType::ForHire && !has_offers {
         runtime.filter.job = ShipJobFilterType::All;
     }
+    // A station the player lost shows every station, as its select does.
+    if runtime
+        .filter
+        .station
+        .as_ref()
+        .is_some_and(|station| !reads.ledger_ids().contains(station))
+    {
+        runtime.filter.station = None;
+    }
     let head_view = head_view(&reads, &rows, &runtime.filter, has_offers);
     let runtime = &mut *runtime;
     if runtime.filter.state.is_some() && head_view.state_at == 0 {

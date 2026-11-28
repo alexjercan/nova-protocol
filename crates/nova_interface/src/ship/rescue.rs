@@ -75,7 +75,7 @@ pub(crate) struct ShipSosCall;
 pub(crate) struct ShipRescueBar;
 
 /// Call SOS's tag when no station answers.
-const RESCUE_NO_STATION: &str = "NO STATION";
+pub(crate) const RESCUE_NO_STATION: &str = "NO STATION";
 
 /// Build the Distress block: the offer and the running call, filled by
 /// [`update_ship_rescue`].

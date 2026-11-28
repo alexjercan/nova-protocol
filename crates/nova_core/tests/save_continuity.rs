@@ -63,9 +63,12 @@ use nova_ship::prelude::{
 use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
 use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
 use nova_world_base::prelude::{
-    create_world, open_world, resume_world, starting_station, NovaLayeredWorld,
-    RegisteredScenarios, ResumedInterface, SavedInterfaceState, SavedJobsPane, SavedJobsPickType,
-    SavedMapMarkType, SavedMapOrbit, SavedMapPane, SavedPaneType, WorldSaveSession,
+    create_world, open_world, resume_world, starting_station, InterfaceRecord, NovaLayeredWorld,
+    RegisteredScenarios, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedInterfaceState,
+    SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
+    SavedJobsPane, SavedJobsPickType, SavedMapMarkType, SavedMapOrbit, SavedMapPane, SavedPaneType,
+    SavedProductionPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane,
+    SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort, WorldSaveSession,
     WorldSaveStatus,
 };
 
@@ -383,11 +386,15 @@ fn start_live_play(app: &mut App) {
     ));
 }
 
-/// Leave the interface as a player would before closing it: the Jobs tab
-/// with the first held job picked, and the Map picking the own ship over
-/// the Sectors view of the start station on layer 1, with its camera. Put
-/// in through the Load's hand-over, the one door that takes the whole
-/// record into the panes.
+/// Leave the interface as a player would before closing it, with every pane
+/// off its default: the Jobs tab with the first held job picked; the Map
+/// picking the own ship over the Sectors view of the start station on layer
+/// 1, with its camera; the Ship pane's Catalogue on Weapons with its SOS tag;
+/// the Inventory filtered on repair parts with a hull plate draft and the
+/// Craft view open on the first recipe; Ships, Production and Factions
+/// filtered and sorted, with the own ship and the first met civilization
+/// picked. Put in through the Load's hand-over, the one door that takes the
+/// whole record into the panes.
 fn stage_interface(app: &mut App) {
     let me = player(app).expect("the player flies");
     let job = app
@@ -399,6 +406,27 @@ fn stage_interface(app: &mut App) {
         .id
         .clone();
     let station = app.world().resource::<OpenWorldSession>().start.id.clone();
+    let plate: ItemDesignId = nova_gameplay::prelude::ItemRoleType::HullPlate.id().into();
+    let recipe = app
+        .world()
+        .resource::<GameRecipes>()
+        .iter()
+        .next()
+        .expect("the base catalog holds a recipe")
+        .id
+        .clone();
+    let met = app
+        .world()
+        .resource::<CivilizationStances>()
+        .met()
+        .first()
+        .copied();
+    let sort = |column| {
+        Some(SavedTableSort {
+            column,
+            descending: true,
+        })
+    };
     app.world_mut()
         .insert_resource(ResumedInterface(SavedInterfaceState {
             pane: SavedPaneType::Jobs,
@@ -415,10 +443,57 @@ fn stage_interface(app: &mut App) {
                     center: Vec3::new(1.0, 2.0, 3.0),
                 }),
             },
+            ship: SavedShipPane {
+                catalogue_filter: nova_ship::prelude::GalleryCategory::Weapons,
+                catalogue_sort: sort(1),
+                rescue_refused: true,
+            },
+            inventory: SavedInventoryPane {
+                filter: Some(nova_gameplay::prelude::ItemCategoryType::Repair),
+                source: Some(SavedInventorySideType::Partner),
+                selected: Some((SavedInventorySideType::Own, plate.clone())),
+                draft: Some(SavedInventoryDraft {
+                    action: SavedInventoryActionType::Jettison,
+                    item: plate,
+                    quantity: 1,
+                }),
+                own_sort: sort(1),
+                partner_sort: sort(2),
+            },
+            craft: SavedCraftPane {
+                open: true,
+                selected: Some(recipe),
+                batches: 2,
+                filter: None,
+                sort: sort(0),
+            },
             jobs: SavedJobsPane {
                 picked: Some(SavedJobsPickType::Job(job)),
                 confirm_drop: None,
                 confirm_refresh: None,
+            },
+            ships: SavedShipsPane {
+                picked: Some(SavedShipKeyType::Ship(me)),
+                job: SavedShipJobFilterType::Fleet,
+                station: None,
+                state: Some("Docked".to_string()),
+                sort: sort(3),
+                hire_repeat: true,
+            },
+            stations: SavedStationsPane {
+                picked: Some(SavedStationPickType::Docked),
+                amount: 120,
+            },
+            production: SavedProductionPane {
+                picked: None,
+                station: None,
+                state: Some(SavedSlotStateType::Blocked),
+                sort: sort(4),
+            },
+            factions: SavedFactionsPane {
+                picked: met,
+                standing: Some(nova_gameplay::prelude::StanceType::Neutral),
+                sort: sort(5),
             },
         }));
     app.update();
@@ -427,6 +502,15 @@ fn stage_interface(app: &mut App) {
             .resource::<nova_interface::pane::InterfacePaneType>(),
         nova_interface::pane::InterfacePaneType::Jobs,
         "the panes took the staged record"
+    );
+    assert_eq!(
+        app.world()
+            .resource::<InterfaceRecord>()
+            .state
+            .ship
+            .catalogue_filter,
+        nova_ship::prelude::GalleryCategory::Weapons,
+        "the record reads the staged panes back"
     );
 }
 

@@ -110,9 +110,12 @@ pub use fleet_orders::{
     SavedDockPlan, SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType,
 };
 pub use interface::{
-    InterfaceRecord, ResumedInterface, SavedInterface, SavedInterfaceState, SavedJobsPane,
-    SavedJobsPickType, SavedMapMarkType, SavedMapOrbit, SavedMapPane, SavedMapPickType,
-    SavedPaneType,
+    InterfaceRecord, ResumedInterface, SavedBodyPickType, SavedCraftPane, SavedFactionsPane,
+    SavedInterface, SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft,
+    SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
+    SavedJobsPickType, SavedMapMarkType, SavedMapOrbit, SavedMapPane, SavedPaneType,
+    SavedProductionPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane,
+    SavedSlotKey, SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
 pub(crate) use session::{restore_resumed_world, save_systems};
 pub use session::{resume_world, ResumedWorld, SaveReason, WorldSaveSession, WorldSaveStatus};
@@ -397,8 +400,8 @@ pub struct WorldSaveState {
     /// The music: the director, the scenario's song and the deck, each
     /// voice at its place in the song. The Load's release puts it back.
     pub music: SavedMusic,
-    /// The interface as the player left it: the tab, the Map's view, layer,
-    /// picks and camera, and the Jobs pane's pick and asks.
+    /// The interface as the player left it: the tab and what every pane
+    /// keeps while the interface is closed.
     pub interface: SavedInterface,
 }
 
@@ -786,6 +789,8 @@ fn read_state(
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     check_saved_jobs(&state, designs, recipes, consumables)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
+    interface::validate_interface_designs(&state.interface, items, recipes)
+        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     if !scenarios.0.contains(&state.scenario.scenario_id) {
         return Err(WorldRefusal::Scenario {
             saved: state.scenario.scenario_id.clone(),
@@ -885,7 +890,16 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
     };
     ship_legs::validate_ship_legs(&state.ship_legs, &own, &target)?;
     let picked = |id: &str| body(id) || escort(id);
-    interface::validate_interface(&state.interface, &picked, &state.chart, &state.jobs)
+    interface::validate_interface(
+        &state.interface,
+        &interface::SavedInterfaceReferents {
+            body: &picked,
+            chart: &state.chart,
+            jobs: &state.jobs,
+            ledgers: &state.ledgers,
+            stances: &state.stances,
+        },
+    )
 }
 
 /// The saved fleet fits the fleet: at most one escort on each of

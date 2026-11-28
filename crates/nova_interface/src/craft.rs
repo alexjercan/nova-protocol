@@ -173,20 +173,20 @@ const TAKES_COLUMNS: [&[TableColumn]; 8] = {
 pub struct CraftRuntime {
     /// The Craft view shows in place of the Items view. Set by the switch;
     /// cleared by the switch and Esc.
-    open: bool,
+    pub(crate) open: bool,
     /// The cue the last Make or Cancel owes: Done for a chain queued or
     /// cancelled, Refused for a Make [`plan_craft`] refused. Taken by
     /// [`play_craft_cue`] once the sound bank lands.
     cue: Option<ActionOutcomeType>,
     /// The picked recipe; the first shown row while none is.
-    selected: Option<RecipeDesignId>,
+    pub(crate) selected: Option<RecipeDesignId>,
     /// The batch count the amount row shows, from 1 to `max_batches`; 0
     /// while `max_batches` is.
-    batches: u32,
+    pub(crate) batches: u32,
     /// The category the rows show; `None` shows every one.
-    filter: Option<ItemCategoryType>,
+    pub(crate) filter: Option<ItemCategoryType>,
     /// The Recipes table's sort.
-    sort: Option<TableSort>,
+    pub(crate) sort: Option<TableSort>,
     /// The amount row's top: the batches [`craft_max`] covers for the
     /// picked recipe, at most [`CRAFT_BATCHES_MAX`]; 0 when it covers none.
     /// Written each frame the view draws.

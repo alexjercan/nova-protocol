@@ -14,6 +14,7 @@ use crate::prelude::*;
 /// kind plus [`GalleryCategory::All`]; the kinds are named for what the part
 /// DOES, which is how a builder looks for it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum GalleryCategory {
     /// Every browsable prototype.
     #[default]
