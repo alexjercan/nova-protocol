@@ -28,6 +28,7 @@ use bevy::{
     },
     prelude::*,
 };
+use bevy_rand::prelude::{GlobalRng, WyRand};
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
     resumed_lifetime, CargoCanisterRuntimeId, CarvedChunkMarker, Clocks, DetachedPieceMarker,
@@ -52,8 +53,12 @@ use nova_world::prelude::{
 use serde::{Deserialize, Serialize};
 
 use super::{
+    combat::{apply_combat, resolve_combat, SavedShipCombat},
     controls::{apply_controls, resolve_controls, SavedControls},
+    dock_forecasts::{apply_dock_forecasts, resolve_dock_forecasts, SavedDockForecast},
     fleet_orders::{apply_saved_fleet_orders, resolve_saved_fleet_orders, SavedFleetOrder},
+    ship_legs::{apply_ship_legs, resolve_ship_legs, SavedShipLeg},
+    ship_orders::{apply_ship_orders, resolve_ship_orders, SavedShipOrder},
     ResumedWorld, WorldSaveSession,
 };
 use crate::{GameStyles, NovaLayeredWorld};
@@ -179,23 +184,41 @@ pub(crate) struct ResumedTransients {
     pub(super) transients: Vec<FrozenTransient>,
     pub(super) controls: SavedControls,
     pub(super) fleet_orders: Vec<SavedFleetOrder>,
+    pub(super) combat: Vec<SavedShipCombat>,
+    pub(super) ship_orders: Vec<SavedShipOrder>,
+    pub(super) ship_legs: Vec<SavedShipLeg>,
+    pub(super) dock_forecasts: Vec<SavedDockForecast>,
+    /// The shared seeded random stream the save kept.
+    pub(super) rng: WyRand,
     /// `Time<Real>` elapsed when the Load began.
     started: Duration,
 }
 
-/// Keep `transients`, `controls` and `fleet_orders` for the window this
-/// Load streams, and hold the clocks until they are back.
+/// Keep `transients`, `controls`, `fleet_orders`, `ship_orders`,
+/// `ship_legs`, `combat`, `dock_forecasts` and `rng` for the window this Load streams, and hold the clocks until they
+/// are back.
 pub(crate) fn hold_resumed_transients(
     world: &mut World,
     transients: Vec<FrozenTransient>,
     controls: SavedControls,
-    fleet_orders: Vec<SavedFleetOrder>,
+    (fleet_orders, (ship_orders, ship_legs), combat, dock_forecasts): (
+        Vec<SavedFleetOrder>,
+        (Vec<SavedShipOrder>, Vec<SavedShipLeg>),
+        Vec<SavedShipCombat>,
+        Vec<SavedDockForecast>,
+    ),
+    rng: WyRand,
 ) {
     let started = world.resource::<Time<Real>>().elapsed();
     world.insert_resource(ResumedTransients {
         transients,
         controls,
         fleet_orders,
+        combat,
+        ship_orders,
+        ship_legs,
+        dock_forecasts,
+        rng,
         started,
     });
     // The window is not known until the world arms.
@@ -420,6 +443,26 @@ fn window_still_missing(world: &mut World) -> Option<(Vec<SectorCoord>, usize)> 
     Some((missing, desired.len()))
 }
 
+/// Both resolutions, or every reason either waits on, or the first refusal.
+fn both<A, B>(a: Result<A, Resolve>, b: Result<B, Resolve>) -> Result<(A, B), Resolve> {
+    match (a, b) {
+        (Ok(a), Ok(b)) => Ok((a, b)),
+        (Err(Resolve::Refuse(reason)), _) | (_, Err(Resolve::Refuse(reason))) => {
+            Err(Resolve::Refuse(reason))
+        }
+        (a, b) => Err(Resolve::Wait(
+            a.err()
+                .into_iter()
+                .chain(b.err())
+                .flat_map(|fault| match fault {
+                    Resolve::Wait(reasons) => reasons,
+                    Resolve::Refuse(_) => unreachable!("a refusal is matched above"),
+                })
+                .collect(),
+        )),
+    }
+}
+
 /// Spawn the saved transients and restore the player's saved controls once
 /// the exact desired window is live and every saved reference resolves, then
 /// release the clocks. Past
@@ -452,16 +495,52 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
         }
         Some(_) => {
             let resumed = world.resource::<ResumedTransients>();
-            let (controls, orders) = (resumed.controls.clone(), resumed.fleet_orders.clone());
+            let (controls, (orders, ship_orders, legs), (combat, forecasts), rng) = (
+                resumed.controls.clone(),
+                (
+                    resumed.fleet_orders.clone(),
+                    resumed.ship_orders.clone(),
+                    resumed.ship_legs.clone(),
+                ),
+                (resumed.combat.clone(), resumed.dock_forecasts.clone()),
+                resumed.rng.clone(),
+            );
             match (
                 resolve_all(world),
                 resolve_controls(world, &controls),
-                resolve_saved_fleet_orders(world, &orders),
+                both(
+                    resolve_saved_fleet_orders(world, &orders),
+                    both(
+                        resolve_ship_orders(world, &ship_orders),
+                        resolve_ship_legs(world, &legs),
+                    ),
+                ),
+                both(
+                    resolve_combat(world, &combat),
+                    resolve_dock_forecasts(world, &forecasts),
+                ),
             ) {
-                (Ok(refs), Ok(controls), Ok(orders)) => {
+                (
+                    Ok(refs),
+                    Ok(controls),
+                    Ok((orders, (ship_orders, legs))),
+                    Ok((combat, forecasts)),
+                ) => {
                     let spawned = spawn_resumed(world, refs);
                     apply_controls(world, controls, &spawned);
                     apply_saved_fleet_orders(world, orders);
+                    apply_ship_orders(world, ship_orders);
+                    // After every order: a leg the AI flies over an order
+                    // replaces the none the order put back.
+                    apply_ship_legs(world, legs, &spawned);
+                    apply_combat(world, combat, &spawned);
+                    apply_dock_forecasts(world, forecasts, &spawned);
+                    // The stream goes on from the draw the save stopped at,
+                    // on the frame play resumes.
+                    let mut global = world.query_filtered::<&mut WyRand, With<GlobalRng>>();
+                    *global
+                        .single_mut(world)
+                        .expect("a resumed world has its one seeded GlobalRng") = rng;
                     // Every ship a thawed record names stands now: the window
                     // is live and the player and its fleet are spawned.
                     resolve_thawed_ship_refs(world, true);
@@ -469,19 +548,22 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                     return;
                 }
                 (Err(Resolve::Refuse(reason)), ..)
-                | (_, Err(Resolve::Refuse(reason)), _)
+                | (_, Err(Resolve::Refuse(reason)), ..)
+                | (_, _, Err(Resolve::Refuse(reason)), _)
                 | (.., Err(Resolve::Refuse(reason))) => {
                     refuse(world, slug, reason);
                     return;
                 }
-                (transients, controls, orders) => [transients.err(), controls.err(), orders.err()]
-                    .into_iter()
-                    .flatten()
-                    .flat_map(|fault| match fault {
-                        Resolve::Wait(reasons) => reasons,
-                        Resolve::Refuse(_) => unreachable!("a refusal is matched above"),
-                    })
-                    .collect(),
+                (transients, controls, orders, combat) => {
+                    [transients.err(), controls.err(), orders.err(), combat.err()]
+                        .into_iter()
+                        .flatten()
+                        .flat_map(|fault| match fault {
+                            Resolve::Wait(reasons) => reasons,
+                            Resolve::Refuse(_) => unreachable!("a refusal is matched above"),
+                        })
+                        .collect()
+                }
             }
         }
     };

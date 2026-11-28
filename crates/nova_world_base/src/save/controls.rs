@@ -1,6 +1,7 @@
 //! The player's flight controls a save keeps: the autopilot order, the
-//! chart GOTO's waypoint, the travel, combat and component locks, the dock
-//! and the hull strip that runs on it. The RCS magazine is the
+//! chart GOTO's waypoint, the travel, combat and component locks, the dock,
+//! the hull strip that runs on it and the station berth the ship still has
+//! to take. The RCS magazine is the
 //! player ship's own [`FrozenShip`](nova_scenario::prelude::FrozenShip)
 //! record, not a control.
 //!
@@ -31,7 +32,7 @@ use nova_gameplay::prelude::{
     PlayerSpaceshipMarker, SavedBodyRef, SavedTargetRef, SectionInactiveMarker,
     SpaceshipRootMarker, StationMarker, UnsettledBody, Waypoint, WaypointTargetType,
 };
-use nova_scenario::prelude::echo_restored_dock;
+use nova_scenario::prelude::{echo_restored_dock, StationBerth, StationBerthType};
 use nova_ship::prelude::{
     restore_docking_connection, Autopilot, AutopilotAction, AutopilotPhase, CombatLock,
     ComponentLock, ComponentLockMode, DockedHelmType, DockedPort, DockedShip, DockingConnection,
@@ -68,6 +69,31 @@ pub struct SavedControls {
     /// The hull strip the player ship runs on its dock partner; `None` runs
     /// none.
     pub strip: Option<SavedHullStrip>,
+    /// The station berth the player ship still has to take
+    /// ([`StationBerth`]); `None` takes none.
+    pub berth: Option<SavedStationBerth>,
+}
+
+/// A saved [`StationBerth`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedStationBerth {
+    /// The station's generated body id.
+    pub station: GeneratedBodyId,
+    /// Why the ship berths there.
+    pub purpose: SavedStationBerthType,
+}
+
+/// A saved [`StationBerthType`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SavedStationBerthType {
+    /// The fresh start-role ship.
+    Start,
+    /// A rescued ship, with the running game frames left before it gives up.
+    Rescue {
+        /// Running game frames left.
+        frames_left: u32,
+    },
 }
 
 /// A saved [`HullStripJob`]: the strip of the dock partner. Game seconds.
@@ -474,6 +500,98 @@ impl SavedWaypoint {
     }
 }
 
+/// The saved form of `entity`, a body a live record points at: its id, a
+/// canister's runtime id, or its index among the saved `transients`.
+///
+/// # Errors
+///
+/// [`SectorSnapshotError::Unsettled`] for a body that is gone or in a cell
+/// leaving the window, which a Load could not resolve, and
+/// [`SectorSnapshotError::NoDurableId`] for a body with no durable key.
+pub(super) fn saved_target(
+    world: &World,
+    transients: &HashMap<Entity, usize>,
+    what: &str,
+    entity: Entity,
+) -> Result<SavedTargetRef, SectorSnapshotError> {
+    let coord = world.resource::<CurrentSector>().0;
+    let radius = world
+        .resource::<WorldConfig<NovaLayeredWorld>>()
+        .active_radius;
+    let unsettled = |reason: &'static str| SectorSnapshotError::Unsettled {
+        label: what.to_string(),
+        coord,
+        reason: UnsettledBody { reason },
+    };
+    let Ok(body) = world.get_entity(entity) else {
+        return Err(unsettled("its target is gone"));
+    };
+    // A Load streams only the window back, so a target in a cell that
+    // leaves it would never resolve.
+    let cell = body
+        .get::<ChildOf>()
+        .and_then(|parent| world.get::<SectorRoot>(parent.parent()));
+    if cell.is_some_and(|cell| !desired_sectors(coord, radius).contains(&cell.0)) {
+        return Err(unsettled("its target is leaving the window"));
+    }
+    if let Some(id) = body.get::<EntityId>() {
+        Ok(SavedTargetRef::Body(SavedBodyRef(id.clone())))
+    } else if let Some(&id) = body.get::<CargoCanisterRuntimeId>() {
+        Ok(SavedTargetRef::Canister(id))
+    } else if let Some(&index) = transients.get(&entity) {
+        Ok(SavedTargetRef::Transient(index))
+    } else {
+        Err(SectorSnapshotError::NoDurableId {
+            label: format!(
+                "{what}: '{}'",
+                body.get::<Name>()
+                    .map_or_else(|| entity.to_string(), ToString::to_string)
+            ),
+        })
+    }
+}
+
+/// Resolve a saved `target` against the live window: a body by its id, a
+/// canister by its runtime id, a transient by its index in the save's list,
+/// which the restore spawns on the same frame. A body not in the window yet
+/// waits; an ambiguous key refuses.
+pub(super) fn resolve_target(
+    world: &mut World,
+    faults: &mut Faults,
+    what: &str,
+    target: &SavedTargetRef,
+) -> Option<LiveRef> {
+    match target {
+        SavedTargetRef::Body(SavedBodyRef(id)) => faults
+            .by_id(what, id, live_by_id::<With<RigidBody>>(world, id))
+            .map(LiveRef::Entity),
+        SavedTargetRef::Canister(id) => {
+            let canisters: Vec<Entity> = world
+                .query::<(Entity, &CargoCanisterRuntimeId)>()
+                .iter(world)
+                .filter(|(_, live)| *live == id)
+                .map(|(entity, _)| entity)
+                .collect();
+            match canisters.as_slice() {
+                [canister] => Some(LiveRef::Entity(*canister)),
+                [] => {
+                    faults.wait(format!("{what} canister {} is not in the window", id.0));
+                    None
+                }
+                many => {
+                    faults.refuse(format!(
+                        "{} live canisters have the runtime id {} of {what}",
+                        many.len(),
+                        id.0
+                    ));
+                    None
+                }
+            }
+        }
+        SavedTargetRef::Transient(index) => Some(LiveRef::Transient(*index)),
+    }
+}
+
 /// The player ship's controls as they stand, frozen.
 ///
 /// `transients` maps each saved transient body to its index in the save's
@@ -497,43 +615,12 @@ pub(crate) fn freeze_controls(
     transients: &HashMap<Entity, usize>,
 ) -> Result<SavedControls, SectorSnapshotError> {
     let coord = world.resource::<CurrentSector>().0;
-    let radius = world
-        .resource::<WorldConfig<NovaLayeredWorld>>()
-        .active_radius;
-    let desired = desired_sectors(coord, radius);
     let unsettled = |what: &str, reason: &'static str| SectorSnapshotError::Unsettled {
         label: what.to_string(),
         coord,
         reason: UnsettledBody { reason },
     };
-    let target = |what: &str, entity: Entity| -> Result<SavedTargetRef, SectorSnapshotError> {
-        let Ok(body) = world.get_entity(entity) else {
-            return Err(unsettled(what, "its target is gone"));
-        };
-        // A Load streams only the window back, so a target in a cell that
-        // leaves it would never resolve.
-        let cell = body
-            .get::<ChildOf>()
-            .and_then(|parent| world.get::<SectorRoot>(parent.parent()));
-        if cell.is_some_and(|cell| !desired.contains(&cell.0)) {
-            return Err(unsettled(what, "its target is leaving the window"));
-        }
-        if let Some(id) = body.get::<EntityId>() {
-            Ok(SavedTargetRef::Body(SavedBodyRef(id.clone())))
-        } else if let Some(&id) = body.get::<CargoCanisterRuntimeId>() {
-            Ok(SavedTargetRef::Canister(id))
-        } else if let Some(&index) = transients.get(&entity) {
-            Ok(SavedTargetRef::Transient(index))
-        } else {
-            Err(SectorSnapshotError::NoDurableId {
-                label: format!(
-                    "{what}: '{}'",
-                    body.get::<Name>()
-                        .map_or_else(|| entity.to_string(), ToString::to_string)
-                ),
-            })
-        }
-    };
+    let target = |what: &str, entity: Entity| saved_target(world, transients, what, entity);
     let body = |what: &str, entity: Entity| match target(what, entity)? {
         SavedTargetRef::Body(body) => Ok(body),
         SavedTargetRef::Canister(_) | SavedTargetRef::Transient(_) => {
@@ -714,6 +801,17 @@ pub(crate) fn freeze_controls(
             })
         })
         .transpose()?;
+    let berth = world
+        .get::<StationBerth>(player)
+        .map(|berth| SavedStationBerth {
+            station: berth.station.clone(),
+            purpose: match berth.purpose {
+                StationBerthType::Start => SavedStationBerthType::Start,
+                StationBerthType::Rescue { frames_left } => {
+                    SavedStationBerthType::Rescue { frames_left }
+                }
+            },
+        });
     Ok(SavedControls {
         autopilot,
         waypoint,
@@ -723,6 +821,7 @@ pub(crate) fn freeze_controls(
         component_lock,
         dock,
         strip,
+        berth,
     })
 }
 
@@ -799,13 +898,13 @@ pub(super) fn freeze_dock(
 /// A saved reference resolved against the live window: a live entity, or
 /// the index of a saved transient the restore spawns on the same frame.
 #[derive(Clone, Copy, Debug)]
-enum LiveRef {
+pub(super) enum LiveRef {
     Entity(Entity),
     Transient(usize),
 }
 
 impl LiveRef {
-    fn entity(self, spawned: &[Entity]) -> Entity {
+    pub(super) fn entity(self, spawned: &[Entity]) -> Entity {
         match self {
             Self::Entity(entity) => entity,
             Self::Transient(index) => spawned[index],
@@ -935,37 +1034,7 @@ pub(crate) fn resolve_controls(
         }
     };
     let mut faults = Faults::default();
-    let resolve = |world: &mut World, faults: &mut Faults, what: &str, target: &SavedTargetRef| {
-        match target {
-            SavedTargetRef::Body(SavedBodyRef(id)) => faults
-                .by_id(what, id, live_by_id::<With<RigidBody>>(world, id))
-                .map(LiveRef::Entity),
-            SavedTargetRef::Canister(id) => {
-                let canisters: Vec<Entity> = world
-                    .query::<(Entity, &CargoCanisterRuntimeId)>()
-                    .iter(world)
-                    .filter(|(_, live)| *live == id)
-                    .map(|(entity, _)| entity)
-                    .collect();
-                match canisters.as_slice() {
-                    [canister] => Some(LiveRef::Entity(*canister)),
-                    [] => {
-                        faults.wait(format!("{what} canister {} is not in the window", id.0));
-                        None
-                    }
-                    many => {
-                        faults.refuse(format!(
-                            "{} live canisters have the runtime id {} of {what}",
-                            many.len(),
-                            id.0
-                        ));
-                        None
-                    }
-                }
-            }
-            SavedTargetRef::Transient(index) => Some(LiveRef::Transient(*index)),
-        }
-    };
+    let resolve = resolve_target;
     let goal = match controls
         .autopilot
         .as_ref()
@@ -1157,6 +1226,17 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
     let combat = combat.map(|target| target.entity(spawned));
     let now = world.resource::<Time>().elapsed_secs();
     let mut root = world.entity_mut(player);
+    if let Some(berth) = &controls.berth {
+        root.insert(StationBerth {
+            station: berth.station.clone(),
+            purpose: match berth.purpose {
+                SavedStationBerthType::Start => StationBerthType::Start,
+                SavedStationBerthType::Rescue { frames_left } => {
+                    StationBerthType::Rescue { frames_left }
+                }
+            },
+        });
+    }
     if let Some(saved) = &controls.autopilot {
         let resolved = "resolve_controls resolves every autopilot body";
         let action = match &saved.action {

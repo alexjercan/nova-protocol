@@ -304,14 +304,26 @@ fn hinge_identity(world: &World, hinge: Entity) -> (&str, Vec3) {
     (name.as_str(), look.axis)
 }
 
-/// Every muzzle's fire cooldown of a turret when its body froze: the time each
-/// [`TurretSectionBarrelFireState`] had run, in [`TurretSectionMuzzles`]
-/// order. Empty for a section that builds no turret. The interval is not
-/// kept: the thawed design builds it again from its fire rate.
+/// Every muzzle's fire cooldown of a turret when its body froze, in
+/// [`TurretSectionMuzzles`] order. Empty for a section that builds no turret.
+/// The interval is not kept: the thawed design builds it again from its fire
+/// rate.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub struct FrozenTurretMuzzles(Vec<Duration>);
+pub struct FrozenTurretMuzzles(Vec<FrozenMuzzleClock>);
+
+/// One muzzle's [`TurretSectionBarrelFireState`] when its body froze.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+struct FrozenMuzzleClock {
+    /// The time the timer had run.
+    elapsed: Duration,
+    /// Whether the timer reached its interval on the tick before the save
+    /// ([`Timer::just_finished`]).
+    just_finished: bool,
+}
 
 impl FrozenTurretMuzzles {
     /// Capture every muzzle cooldown of `section`.
@@ -331,7 +343,10 @@ impl FrozenTurretMuzzles {
                     let Some(fire) = world.get::<TurretSectionBarrelFireState>(muzzle) else {
                         panic!("FrozenTurretMuzzles::freeze: muzzle {muzzle:?} carries no timer");
                     };
-                    fire.elapsed()
+                    FrozenMuzzleClock {
+                        elapsed: fire.elapsed(),
+                        just_finished: fire.just_finished(),
+                    }
                 })
                 .collect(),
         )
@@ -339,7 +354,8 @@ impl FrozenTurretMuzzles {
 
     /// Run every muzzle timer of `section`'s freshly built tree to the time
     /// this snapshot recorded. A time at or past the interval leaves the
-    /// muzzle ready, as the tick that reached it did.
+    /// muzzle ready, and just ready only when the tick before the save
+    /// reached it.
     ///
     /// # Panics
     ///
@@ -356,15 +372,19 @@ impl FrozenTurretMuzzles {
             "FrozenTurretMuzzles::thaw: section {section:?} muzzle count differs from the frozen \
              tree"
         );
-        for (muzzle, &elapsed) in muzzles.into_iter().zip(&self.0) {
+        for (muzzle, clock) in muzzles.into_iter().zip(&self.0) {
             let Some(mut fire) = world.get_mut::<TurretSectionBarrelFireState>(muzzle) else {
                 panic!("FrozenTurretMuzzles::thaw: muzzle {muzzle:?} carries no timer");
             };
             fire.reset();
-            if elapsed >= fire.duration() {
+            if clock.elapsed >= fire.duration() {
                 fire.finish();
+                if !clock.just_finished {
+                    // A finished timer's next tick clears the latch only.
+                    fire.tick(Duration::ZERO);
+                }
             } else {
-                fire.set_elapsed(elapsed);
+                fire.set_elapsed(clock.elapsed);
             }
         }
     }

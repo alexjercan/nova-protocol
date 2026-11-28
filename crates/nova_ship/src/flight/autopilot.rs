@@ -21,7 +21,7 @@ use super::{
     capability::{ship_capabilities, LiveFlightComputers, ShipCapabilityQuery},
     dock_corridor::{DockBlocker, DockCorridors},
     dock_forecast::{
-        station_frame_sweep, swept_exit, DockForecast, FieldBody, ForecastPath,
+        station_frame_sweep, swept_exit, DockForecast, DockForecasts, FieldBody, ForecastPath,
         DOCK_FORECAST_REFRESH,
     },
     guidance::{
@@ -43,7 +43,7 @@ use crate::{
         docking_section::{
             dock_berth_gap, DOCK_FINAL_LEG_ANGLE, DOCK_FINAL_LEG_LATERAL, GAP_SLACK,
         },
-        thruster_section::{engine_direction, engine_direction_local},
+        thruster_section::{engine_direction, engine_direction_local, mount_key},
     },
 };
 
@@ -134,9 +134,9 @@ pub(super) struct HelmController {
 
 /// The actuator state one step reads and writes.
 pub(super) struct FlightHelm {
-    /// Every live thruster section, in query order.
+    /// Every live thruster section, in mount order.
     pub(super) engines: Vec<HelmEngine>,
-    /// Every controller section, in query order.
+    /// Every controller section, in mount order.
     pub(super) controllers: Vec<HelmController>,
     /// The torque-free RCS command, body frame, each axis `-1..1`.
     pub(super) rcs_intent: Vec3,
@@ -535,6 +535,7 @@ pub(super) type HelmControllerQuery<'w, 's> = Query<
         Entity,
         &'static mut ControllerSectionRotationInput,
         &'static ChildOf,
+        &'static Transform,
     ),
     With<ControllerSectionMarker>,
 >;
@@ -725,8 +726,13 @@ pub(super) fn flight_body(
     }
 }
 
-/// `ship`'s live thrusters and controller sections in query order, with its
-/// RCS command and magazine.
+/// `ship`'s live thrusters and its controller sections, each in mount
+/// order, with its RCS command and magazine.
+///
+/// The helm sums its engines' thrust and torque in list order, and `f32`
+/// addition rounds by order. Query order is table order, which a Load
+/// rebuilds, so the lists go in mount order: the same sums on every run, and
+/// the order `sync_controller_section_forces` applies the torques in.
 pub(super) fn flight_helm(
     ship: Entity,
     rcs_intent: Option<&RcsIntent>,
@@ -735,21 +741,27 @@ pub(super) fn flight_helm(
     q_rotation_input: &HelmControllerQuery,
     q_computer: &LiveFlightComputers,
 ) -> FlightHelm {
+    let mut engines: Vec<HelmEngine> = q_thruster
+        .iter()
+        .filter(|(.., &ChildOf(parent))| parent == ship)
+        .map(|(entity, input, magnitude, transform, _)| HelmEngine {
+            entity,
+            mount: *transform,
+            magnitude: **magnitude,
+            input: **input,
+        })
+        .collect();
+    engines.sort_unstable_by_key(|engine| mount_key(&engine.mount));
+    let mut controllers: Vec<_> = q_rotation_input
+        .iter()
+        .filter(|(_, _, &ChildOf(parent), _)| parent == ship)
+        .collect();
+    controllers.sort_unstable_by_key(|(.., mount)| mount_key(mount));
     FlightHelm {
-        engines: q_thruster
-            .iter()
-            .filter(|(.., &ChildOf(parent))| parent == ship)
-            .map(|(entity, input, magnitude, transform, _)| HelmEngine {
-                entity,
-                mount: *transform,
-                magnitude: **magnitude,
-                input: **input,
-            })
-            .collect(),
-        controllers: q_rotation_input
-            .iter()
-            .filter(|(.., &ChildOf(parent))| parent == ship)
-            .map(|(entity, command, _)| HelmController {
+        engines,
+        controllers: controllers
+            .into_iter()
+            .map(|(entity, command, ..)| HelmController {
                 entity,
                 live_pd: q_computer.get(entity).ok().map(|(pd, _)| *pd),
                 command: **command,
@@ -1174,7 +1186,6 @@ pub(super) fn dock_turns(
 fn dock_forecast(
     held: &mut EntityHashMap<DockForecast>,
     (ship, station): (Entity, Entity),
-    now: f32,
     corridors: &DockCorridors,
     (field, wells, gravity): (&[FieldBody], &[WellSample], &GravitySettings),
     center_of_mass: Vec3,
@@ -1189,7 +1200,7 @@ fn dock_forecast(
         return ((Vec::new(), Vec::new()), false, Vec3::ZERO);
     };
     let fresh = held.get(&ship).is_some_and(|forecast| {
-        forecast.station == station && now - forecast.made_at < DOCK_FORECAST_REFRESH
+        forecast.station == station && forecast.age < DOCK_FORECAST_REFRESH
     });
     if !fresh {
         let wells: Vec<(Entity, Vec3, GravityWell)> = wells
@@ -1201,13 +1212,13 @@ fn dock_forecast(
             .get(&ship)
             .filter(|earlier| earlier.station == station)
             .map_or(Vec3::ZERO, |earlier| {
-                DockForecast::mean_spin(earlier.rotation, earlier.made_at, rotation, now)
+                DockForecast::mean_spin(earlier.rotation, earlier.age, rotation)
             });
         held.insert(
             ship,
             DockForecast {
                 station,
-                made_at: now,
+                age: 0.0,
                 rotation,
                 spin,
                 paths: station_frame_sweep(
@@ -1322,10 +1333,7 @@ pub(super) fn autopilot_system(
     // How many maneuvers each live hull has ended each way, so the ending's
     // debug line is said at the first and every tenfold, not once per
     // engagement.
-    //
-    // Each DOCK approach's held field forecast, stepped again every
-    // DOCK_FORECAST_REFRESH seconds rather than every tick.
-    (mut endings, mut forecasts): (Local<EndingTally>, Local<EntityHashMap<DockForecast>>),
+    (mut endings, mut forecasts): (Local<EndingTally>, ResMut<DockForecasts>),
     (q_roots, q_motion, q_connections, mut match_refusals): (
         Query<(), With<SpaceshipRootMarker>>,
         Query<&LinearVelocity>,
@@ -1368,11 +1376,14 @@ pub(super) fn autopilot_system(
             })
             .map(|(ship, autopilot, ..)| (ship, autopilot.action)),
     );
-    forecasts.retain(|ship, _| {
+    forecasts.0.retain(|ship, _| {
         q_ship.get(*ship).is_ok_and(|(_, autopilot, ..)| {
             matches!(autopilot.action, AutopilotAction::DockApproach { .. })
         })
     });
+    for forecast in forecasts.0.values_mut() {
+        forecast.age += dt;
+    }
     for (
         ship,
         mut autopilot,
@@ -1433,9 +1444,8 @@ pub(super) fn autopilot_system(
         let arrival_standoff = resolved_arrival_standoff(standoff_override, &settings);
         let (forecast, refreshed, station_spin) = match autopilot.action {
             AutopilotAction::DockApproach { station, .. } => dock_forecast(
-                &mut forecasts,
+                &mut forecasts.0,
                 (ship, station),
-                time.elapsed_secs(),
                 &dock_corridors,
                 (&obstacles, &wells, &gravity_settings),
                 body.center_of_mass,
@@ -1684,7 +1694,7 @@ pub(super) fn autopilot_system(
         }
 
         for controller in &helm.controllers {
-            if let Ok((_, mut input, _)) = q_rotation_input.get_mut(controller.entity) {
+            if let Ok((_, mut input, ..)) = q_rotation_input.get_mut(controller.entity) {
                 **input = controller.command;
             }
         }

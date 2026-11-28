@@ -69,8 +69,10 @@
 //!
 //! A run is saved as the assignment, the hold, the balance and its
 //! [`WorkerRunProgress`]: the dwell, the shift, the retry and the trip, on
-//! the play clock. A thawed or loaded worker carries no helm order, so the
-//! next frame derives its leg again: a full miner flies home and an empty
+//! the play clock. A world save keeps a live worker's Dock or Mine order
+//! with its latches and its leg (`save::ship_orders`), so a loaded worker
+//! flies on as it flew. A thawed worker carries no helm order, so the next
+//! frame derives its leg again: a full miner flies home and an empty
 //! one to its site; a trader with cargo flies to a market, with credits
 //! home; a patrol flies on with the shift it began; a restored dock hands
 //! in or sells, or waits out the rest of its dwell, then departs.

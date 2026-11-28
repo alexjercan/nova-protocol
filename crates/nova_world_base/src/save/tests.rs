@@ -15,6 +15,7 @@ use avian3d::{
     },
 };
 use bevy::prelude::*;
+use bevy_rand::prelude::WyRand;
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack, LoadedSectionPacks};
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3};
 use nova_gameplay::prelude::{
@@ -50,10 +51,11 @@ use nova_ship::prelude::{
     NeutralizedBrakeType, OrbitPlan, RcsBudget, RoundSourceType, SavedJointFrame,
     SavedTorpedoTarget, SectionAnimations, SectionBuildConfig, SectionConfig, SectionKind,
     SectionReload, SectionReloadConfig, SensorContacts, ShipWreckFragmentMarker,
-    SpaceshipCameraController, SpaceshipCameraInputMarker, SpaceshipCameraNormalInputMarker,
-    SpaceshipTargetingPlugin, SpaceshipTargetingSystems, StationPdcReserve, StationPost,
-    SuspendedSectionAmmo, TorpedoArming, TorpedoControllerMarker, TorpedoSectionConfig,
-    TorpedoTargetChosen, TorpedoTargetEntity, TorpedoTargetPosition, TorpedoWeave, TravelLock,
+    SpaceshipCameraController, SpaceshipCameraFreeLookInputMarker, SpaceshipCameraInputMarker,
+    SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker, SpaceshipTargetingPlugin,
+    SpaceshipTargetingSystems, StationPdcReserve, StationPost, SuspendedSectionAmmo, TorpedoArming,
+    TorpedoControllerMarker, TorpedoSectionConfig, TorpedoTargetChosen, TorpedoTargetEntity,
+    TorpedoTargetPosition, TorpedoWeave, TravelLock,
 };
 use nova_world::{
     prelude::{CurrentSector, FrozenBodyType, FrozenSectors, SectorCoord, WorldClock, WorldConfig},
@@ -90,6 +92,7 @@ fn free_flight() -> SavedControls {
         },
         dock: None,
         strip: None,
+        berth: None,
     }
 }
 
@@ -276,7 +279,9 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
             view: CameraView {
                 position_from_ship: Vec3::new(0.0, 4.0, 12.0),
                 rotation_from_ship: Quat::from_rotation_x(-0.2),
-                steer_from_ship: Quat::from_rotation_y(0.1),
+                steer: Quat::from_rotation_y(0.4),
+                free_look: Quat::from_rotation_y(-0.2),
+                turret: Quat::from_rotation_x(0.1),
                 zoom: 2.0,
             },
             fleet: Vec::new(),
@@ -286,6 +291,11 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         sectors: FrozenSectors::default(),
         canister_ids_next: 12,
         transients: Vec::new(),
+        combat: Vec::new(),
+        ship_orders: Vec::new(),
+        ship_legs: Vec::new(),
+        dock_forecasts: Vec::new(),
+        rng: <WyRand as rand::SeedableRng>::from_seed(7u64.to_ne_bytes()),
         scenario: saved_scenario(),
         chart: Chart::default(),
         jobs: Jobs::default(),
@@ -3693,12 +3703,25 @@ fn a_save_waits_visibly_until_the_player_camera_is_ready() {
     assert!(reason.contains("player camera"), "{reason}");
     assert_eq!(files(&root.path().join("session")), ["world.lock"]);
 
+    let normal_steer = Quat::from_rotation_y(0.6);
+    let free_look = Quat::from_rotation_x(-0.3);
+    let turret_look = Quat::from_rotation_y(-1.1);
     let camera = world
         .spawn(SpaceshipCameraController)
         .with_child((
             SpaceshipCameraInputMarker,
             SpaceshipCameraNormalInputMarker,
-            PointRotationOutput::default(),
+            PointRotationOutput(normal_steer),
+        ))
+        .with_child((
+            SpaceshipCameraInputMarker,
+            SpaceshipCameraFreeLookInputMarker,
+            PointRotationOutput(free_look),
+        ))
+        .with_child((
+            SpaceshipCameraInputMarker,
+            SpaceshipCameraTurretInputMarker,
+            PointRotationOutput(turret_look),
         ))
         .id();
     frame(&mut world);
@@ -3708,22 +3731,13 @@ fn a_save_waits_visibly_until_the_player_camera_is_ready() {
     let ship_global = *world
         .get::<GlobalTransform>(player)
         .expect("fixture ship global transform");
-    let ship_rotation = world
-        .get::<Rotation>(player)
-        .expect("fixture ship rotation")
-        .0;
-    let normal = {
-        let mut rigs = world.query_filtered::<Entity, With<SpaceshipCameraNormalInputMarker>>();
-        rigs.single(&world).expect("fixture Normal rig")
-    };
-    let normal_steer = **world
-        .get::<PointRotationOutput>(normal)
-        .expect("fixture Normal rig output");
     let expected_view = CameraView {
         position_from_ship: ship_global.rotation().inverse()
             * (camera_transform.translation - ship_global.translation()),
         rotation_from_ship: ship_global.rotation().inverse() * camera_transform.rotation,
-        steer_from_ship: ship_rotation.inverse() * normal_steer,
+        steer: normal_steer,
+        free_look,
+        turret: turret_look,
         zoom: world.resource::<ChaseZoom>().manual(),
     };
 
@@ -7005,6 +7019,9 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
     fn unfinished_physics_app() -> App {
         let mut app = nova_gameplay::test_support::unfinished_integrity_physics_app();
         app.add_plugins(DockingSectionPlugin { render: false });
+        // The Load restores the dock forecasts NovaFlightPlugin keeps; this
+        // rig skips `WorldSaveTestPlugin`, which inits them.
+        app.init_resource::<nova_ship::prelude::DockForecasts>();
         app
     }
 

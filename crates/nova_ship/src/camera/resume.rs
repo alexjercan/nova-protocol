@@ -5,17 +5,23 @@
 //! pose come after the solve, so neither is saved. The Load shows that pose on
 //! the first frame that renders the player camera, then
 //! [`CameraResumeBlend`] eases it onto the live chase pose.
+//!
+//! The save also takes each look rig's output as it is, in world space: the
+//! Normal rig the ship steers by, the FreeLook rig, and the Turret rig whose
+//! ray the player's turrets aim along without a lock. A Load opens each rig
+//! there, so the ship steers and the turrets aim as in the saved world.
 
-use avian3d::prelude::Rotation;
 use bevy::prelude::*;
 use nova_gameplay::prelude::*;
 
 use super::{
     chase::ChaseCameraState,
-    rig::{SpaceshipCameraController, SpaceshipCameraNormalInputMarker},
+    rig::{
+        SpaceshipCameraController, SpaceshipCameraFreeLookInputMarker,
+        SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
+    },
     zoom::{ChaseZoom, CHASE_ZOOM_MAX},
 };
-use crate::prelude::Autopilot;
 
 #[cfg(test)]
 mod tests;
@@ -32,17 +38,20 @@ pub struct CameraView {
     pub position_from_ship: Vec3,
     /// The rendered camera rotation, in the ship's frame.
     pub rotation_from_ship: Quat,
-    /// The look the ship steers by, in the ship's frame. Identity while an
-    /// autopilot maneuver flies the ship.
-    pub steer_from_ship: Quat,
+    /// The Normal rig's look, the one the ship steers by, in world space.
+    pub steer: Quat,
+    /// The FreeLook rig's look, in world space.
+    pub free_look: Quat,
+    /// The Turret rig's look, in world space.
+    pub turret: Quat,
     /// The session zoom level, 1 to `CHASE_ZOOM_MAX`.
     pub zoom: f32,
 }
 
 impl CameraView {
     /// The player camera as the last displayed frame showed it, without
-    /// shake or a scripted pose, or `None` while the controller, its Normal
-    /// rig or a solved pose does not exist yet.
+    /// shake or a scripted pose, or `None` while the controller, one of its
+    /// look rigs or a solved pose does not exist yet.
     ///
     /// Run it in `Update`: the solved pose and the ship's `GlobalTransform`
     /// are then both the last displayed frame's.
@@ -52,13 +61,11 @@ impl CameraView {
             .single(world)
             .ok()?
             .solved?;
-        let steer = world
-            .query_filtered::<&PointRotationOutput, With<SpaceshipCameraNormalInputMarker>>()
-            .single(world)
-            .ok()?
-            .0;
-        let (ship, rotation, autopilot) = world
-            .query_filtered::<(&GlobalTransform, &Rotation, Has<Autopilot>), (
+        let steer = rig_output::<SpaceshipCameraNormalInputMarker>(world)?;
+        let free_look = rig_output::<SpaceshipCameraFreeLookInputMarker>(world)?;
+        let turret = rig_output::<SpaceshipCameraTurretInputMarker>(world)?;
+        let ship = world
+            .query_filtered::<&GlobalTransform, (
                 With<SpaceshipRootMarker>,
                 With<PlayerSpaceshipMarker>,
             )>()
@@ -69,27 +76,28 @@ impl CameraView {
         Some(Self {
             position_from_ship: to_ship * (solved.translation - ship.translation),
             rotation_from_ship: to_ship * solved.rotation,
-            // A Load is a disengage: the hull is the heading the maneuver
-            // left it on.
-            steer_from_ship: if autopilot {
-                Quat::IDENTITY
-            } else {
-                rotation.0.inverse() * steer
-            },
+            steer,
+            free_look,
+            turret,
             zoom: world.resource::<ChaseZoom>().manual,
         })
     }
 
     /// # Errors
     ///
-    /// A non-finite position, a rotation or steer that is not a finite unit
+    /// A non-finite position, a rotation or look that is not a finite unit
     /// quaternion, or a zoom that is not finite or is outside 1 to
     /// `CHASE_ZOOM_MAX`.
     pub fn validate(&self) -> Result<(), CameraViewFault> {
         if !self.position_from_ship.is_finite() {
             return Err(CameraViewFault::NonFinitePosition(self.position_from_ship));
         }
-        for rotation in [self.rotation_from_ship, self.steer_from_ship] {
+        for rotation in [
+            self.rotation_from_ship,
+            self.steer,
+            self.free_look,
+            self.turret,
+        ] {
             if !rotation.is_finite() || !rotation.is_normalized() {
                 return Err(CameraViewFault::NonUnitRotation(rotation));
             }
@@ -131,11 +139,18 @@ impl std::fmt::Display for CameraViewFault {
 /// The view the next player camera opens at. The first
 /// `insert_camera_controller` takes it; a later respawn opens the default.
 #[derive(Resource, Debug, Clone, Copy)]
-pub struct ResumedCameraView {
+pub struct ResumedCameraView(
     /// The saved view; its pose stays ship-relative until the blend shows it.
-    pub view: CameraView,
-    /// STEER in world space, composed from the saved physics rotation.
-    pub steer: Quat,
+    pub CameraView,
+);
+
+/// The output of the one look rig that carries `M`.
+fn rig_output<M: Component>(world: &mut World) -> Option<Quat> {
+    world
+        .query_filtered::<&PointRotationOutput, With<M>>()
+        .single(world)
+        .ok()
+        .map(|output| output.0)
 }
 
 /// Eases the camera from a resumed ship-relative pose onto the solved chase

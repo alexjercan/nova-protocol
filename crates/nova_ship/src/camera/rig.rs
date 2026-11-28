@@ -166,7 +166,9 @@ pub struct SpaceshipRotationInputActiveMarker;
 ///
 /// A Load opens it at the saved view instead: the [`ResumedCameraView`] sets
 /// the zoom, opens the Normal rig at the saved steer, and starts the
-/// [`CameraResumeBlend`] that shows the saved pose first.
+/// [`CameraResumeBlend`] that shows the saved pose first. The FreeLook and
+/// Turret observers open their rigs at the saved looks from the same view:
+/// all three observers run before this one's removal of it applies.
 pub(super) fn insert_camera_controller(
     add: On<Add<SpaceshipCameraController>>,
     mut commands: Commands,
@@ -188,10 +190,10 @@ pub(super) fn insert_camera_controller(
     };
 
     let envelope = q_player.iter().next().map_or(0.0, |envelope| **envelope);
-    let resumed = resumed.map(|resumed| *resumed);
+    let resumed = resumed.map(|resumed| resumed.0);
     if let Some(resumed) = resumed {
         commands.remove_resource::<ResumedCameraView>();
-        zoom.manual = resumed.view.zoom;
+        zoom.manual = resumed.zoom;
     }
     zoom.pending_lines = 0.0;
     let level = if matches!(*mode, SpaceshipCameraControlMode::Turret) {
@@ -219,8 +221,8 @@ pub(super) fn insert_camera_controller(
         });
     if let Some(resumed) = resumed {
         commands.entity(camera).insert(CameraResumeBlend {
-            position_from_ship: resumed.view.position_from_ship,
-            rotation_from_ship: resumed.view.rotation_from_ship,
+            position_from_ship: resumed.position_from_ship,
+            rotation_from_ship: resumed.rotation_from_ship,
             elapsed: 0.0,
         });
     }
@@ -230,6 +232,7 @@ pub(super) fn insert_camera_freelook(
     add: On<Add<SpaceshipCameraController>>,
     mut commands: Commands,
     q_camera: Query<Entity, (With<ChaseCamera>, With<SpaceshipCameraController>)>,
+    resumed: Option<Res<ResumedCameraView>>,
 ) {
     let entity = add.entity;
     trace!("insert_camera_controller: entity {:?}", entity);
@@ -246,7 +249,9 @@ pub(super) fn insert_camera_freelook(
         parent.spawn((
             SpaceshipCameraInputMarker,
             SpaceshipCameraFreeLookInputMarker,
-            PointRotation::default(),
+            PointRotation {
+                initial_rotation: resumed.map_or(Quat::IDENTITY, |resumed| resumed.0.free_look),
+            },
         ));
     });
 }
@@ -255,6 +260,7 @@ pub(super) fn insert_camera_turret(
     add: On<Add<SpaceshipCameraController>>,
     mut commands: Commands,
     q_camera: Query<Entity, (With<ChaseCamera>, With<SpaceshipCameraController>)>,
+    resumed: Option<Res<ResumedCameraView>>,
 ) {
     let entity = add.entity;
     trace!("insert_camera_turret: entity {:?}", entity);
@@ -271,7 +277,9 @@ pub(super) fn insert_camera_turret(
         parent.spawn((
             SpaceshipCameraInputMarker,
             SpaceshipCameraTurretInputMarker,
-            PointRotation::default(),
+            PointRotation {
+                initial_rotation: resumed.map_or(Quat::IDENTITY, |resumed| resumed.0.turret),
+            },
         ));
     });
 }

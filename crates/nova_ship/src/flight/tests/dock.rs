@@ -1120,19 +1120,19 @@ fn a_stations_mean_spin_keeps_a_steady_spin_and_drops_a_jitter_that_returns() {
     let steady = Vec3::new(0.0, 2.0_f32.to_radians(), 0.0);
     let start = Quat::from_rotation_x(0.7);
     let turned = Quat::from_scaled_axis(steady * 1.5) * start;
-    let spin = DockForecast::mean_spin(start, 10.0, turned, 11.5);
+    let spin = DockForecast::mean_spin(start, 1.5, turned);
     assert!(
         (spin - steady).length() < 1e-4,
         "a steady 2 deg/s spin is led at {spin:?} rad/s"
     );
     // The same turn written on the other quaternion cover is the same spin.
-    let spin = DockForecast::mean_spin(start, 10.0, -turned, 11.5);
+    let spin = DockForecast::mean_spin(start, 1.5, -turned);
     assert!(
         (spin - steady).length() < 1e-4,
         "the negated rotation is led at {spin:?} rad/s"
     );
     assert_eq!(
-        DockForecast::mean_spin(start, 10.0, start, 11.0),
+        DockForecast::mean_spin(start, 1.0, start),
         Vec3::ZERO,
         "a station back where it stood a second before leads with no spin"
     );

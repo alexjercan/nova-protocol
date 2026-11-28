@@ -86,9 +86,9 @@ pub struct StartingStation {
 /// `SpawnStartRole` inserts it on a ship it spawns fresh, never on one a
 /// Load thaws; an answered rescue call inserts it on the rescued ship.
 /// `nova_world_base` berths and docks the ship once the station stands and
-/// removes it when the ship is docked. It is not saved: a ship saved before
-/// its berth loads where it stood, undocked. A rescued ship paid at the
-/// answer, so it then loads fixed beside the station and docks by itself.
+/// removes it when the ship is docked. A world save keeps it with the
+/// player's controls, so a ship saved before its berth berths after the Load,
+/// and a rescued ship keeps the frames it had left.
 #[derive(Component, Clone, Debug, PartialEq)]
 pub struct StationBerth {
     /// The station to dock at.

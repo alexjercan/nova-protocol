@@ -14,7 +14,8 @@
 //! while its key is held and both tracks are at progress 0.
 //!
 //! The art rests deployed, which is what an editor preview shows. A live
-//! emitter starts stowed by snap, as a retractable turret does.
+//! emitter starts stowed by snap, as a retractable turret does; a thawed one
+//! keeps the tracks, deploy state and pulse clock it froze with.
 
 use bevy::prelude::*;
 use nova_events::units::prelude::*;
@@ -27,8 +28,9 @@ use crate::prelude::*;
 pub mod prelude {
     pub use super::{
         mining_emitter_face, mining_section, preview_mining_section, MiningDoorsMoved,
-        MiningEmitter, MiningSectionConfig, MiningSectionConfigFault, MiningSectionConfigHelper,
-        MiningSectionHeld, MiningSectionMarker, MiningSectionPlugin, MiningSectionSystems,
+        MiningEmitter, MiningPulseClock, MiningSectionConfig, MiningSectionConfigFault,
+        MiningSectionConfigHelper, MiningSectionHeld, MiningSectionMarker, MiningSectionPlugin,
+        MiningSectionSystems,
     };
 }
 
@@ -125,6 +127,9 @@ pub struct MiningSectionConfigHelper(MiningSectionConfig);
 #[reflect(Component)]
 pub struct MiningEmitter {
     deployed: bool,
+    /// The emitter's tracks are posed: snapped stowed on spawn, or restored
+    /// by a thaw. The spawn snap poses only an emitter that is not.
+    posed: bool,
 }
 
 impl MiningEmitter {
@@ -133,7 +138,25 @@ impl MiningEmitter {
     pub fn is_deployed(&self) -> bool {
         self.deployed
     }
+
+    /// The emitter a thaw puts back, `deployed` as it froze, over tracks the
+    /// thaw restores; the spawn snap leaves them.
+    pub fn thawed(deployed: bool) -> Self {
+        Self {
+            deployed,
+            posed: true,
+        }
+    }
 }
+
+/// Game seconds until a deployed emitter's next pulse; on the mining section
+/// while it is deployed. The beam in `nova_scenario` counts it down and
+/// pulses at zero; a deployed emitter with none pulses at once and starts
+/// one. A frozen section keeps it, so a thawed beam pulses on the cadence it
+/// froze on.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Reflect)]
+#[reflect(Component)]
+pub struct MiningPulseClock(pub f32);
 
 /// True while the player holds this emitter's own bound key. Only the
 /// section's input observers write it, so each emitter deploys alone.
@@ -199,9 +222,16 @@ pub fn mining_emitter_face(
     (position + normal * collider.aabb_half_extents().z, normal)
 }
 
-/// Land every new live emitter stowed, before its scene resolves.
-fn arm_mining_emitters(mut q_emitters: Query<&mut SectionAnimations, Added<MiningEmitter>>) {
-    for mut animations in &mut q_emitters {
+/// Land every new live emitter stowed, before its scene resolves. A thawed
+/// emitter keeps the tracks its thaw restored.
+fn arm_mining_emitters(
+    mut q_emitters: Query<(&mut MiningEmitter, &mut SectionAnimations), Added<MiningEmitter>>,
+) {
+    for (mut emitter, mut animations) in &mut q_emitters {
+        if emitter.posed {
+            continue;
+        }
+        emitter.posed = true;
         animations.snap_cue(SectionAnimationCue::StowLift, 1.0);
         animations.snap_cue(SectionAnimationCue::StowDoors, 1.0);
     }
@@ -310,6 +340,7 @@ impl Plugin for MiningSectionPlugin {
         app.register_type::<MiningSectionMarker>();
         app.register_type::<MiningEmitter>();
         app.register_type::<MiningSectionHeld>();
+        app.register_type::<MiningPulseClock>();
 
         app.configure_sets(Update, MiningSectionSystems.before(SectionAnimationSystems));
         app.add_systems(

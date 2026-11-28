@@ -42,6 +42,8 @@ nova_world = { path = "../nova_world" }
 nova_gameplay = { path = "../nova_gameplay", features = ["serde"] }
 # `serde` for the frozen player ship a saved world holds.
 nova_scenario = { path = "../nova_scenario", features = ["serde"] }
+# `serialize` for the seeded random stream a saved world holds.
+bevy_rand = { version = "0.16.0", default-features = false, features = ["wyrand", "serialize"] }
 # The saved-world header and state derive their RON form directly.
 serde = { version = "1", features = ["derive"] }
 # `serde` for the frozen ledger a saved world holds.
@@ -64,6 +66,8 @@ tempfile = "3"
 # `test_items`, the fixture item catalog the generator's tests and fixtures
 # arm over.
 nova_gameplay = { path = "../nova_gameplay", features = ["test-support"] }
+# `SeedableRng`, to seed the fixture save's random stream.
+rand = { version = "0.10.2" }
 
 [lints]
 workspace = true

@@ -23,7 +23,7 @@ use crate::{
         },
         zoom::{ChaseZoom, CHASE_ZOOM_MAX},
     },
-    prelude::{AutopilotAction, HullEnvelopeRadius},
+    prelude::HullEnvelopeRadius,
 };
 
 fn camera_app(with_shake: bool) -> App {
@@ -155,11 +155,12 @@ fn a_resumed_camera_renders_its_saved_pose_first_then_eases_onto_the_chase_pose(
     let view = CameraView {
         position_from_ship: Vec3::new(0.0, 5.0, 10.0),
         rotation_from_ship: Quat::from_euler(EulerRot::YXZ, -0.85, 0.3, -0.15),
-        steer_from_ship: Quat::from_rotation_y(0.65),
+        steer: ship_rotation * Quat::from_rotation_y(0.65),
+        free_look: Quat::from_euler(EulerRot::YXZ, 1.1, -0.3, 0.0),
+        turret: Quat::from_euler(EulerRot::YXZ, -0.7, 0.2, 0.0),
         zoom: 3.0,
     };
-    let steer = ship_rotation * view.steer_from_ship;
-    app.insert_resource(ResumedCameraView { view, steer });
+    app.insert_resource(ResumedCameraView(view));
     let camera = app.world_mut().spawn(SpaceshipCameraController).id();
 
     // The first update has zero delta. The saved pose is still composed from
@@ -175,15 +176,32 @@ fn a_resumed_camera_renders_its_saved_pose_first_then_eases_onto_the_chase_pose(
         .expect("ship global");
     let (position_from_ship, rotation_from_ship) = relative_pose(camera_global, ship_global);
     assert_pose_close(position_from_ship, rotation_from_ship, &view);
-    let normal = only_entity_with::<SpaceshipCameraNormalInputMarker>(app.world_mut());
-    assert_eq!(
-        app.world()
-            .get::<PointRotation>(normal)
-            .unwrap()
-            .initial_rotation,
-        steer,
-        "the Normal rig opens at the saved steer"
-    );
+    for (rig, look, what) in [
+        (
+            only_entity_with::<SpaceshipCameraNormalInputMarker>(app.world_mut()),
+            view.steer,
+            "the Normal rig opens at the saved steer",
+        ),
+        (
+            only_entity_with::<SpaceshipCameraFreeLookInputMarker>(app.world_mut()),
+            view.free_look,
+            "the FreeLook rig opens at the saved look",
+        ),
+        (
+            only_entity_with::<SpaceshipCameraTurretInputMarker>(app.world_mut()),
+            view.turret,
+            "the Turret rig opens at the saved look",
+        ),
+    ] {
+        assert_eq!(
+            app.world()
+                .get::<PointRotation>(rig)
+                .unwrap()
+                .initial_rotation,
+            look,
+            "{what}"
+        );
+    }
     assert_eq!(app.world().resource::<ChaseZoom>().manual(), 3.0);
     assert!(!app.world().contains_resource::<ResumedCameraView>());
 
@@ -270,16 +288,18 @@ fn a_captured_view_is_the_rendered_pose_without_shake_relative_to_a_rotated_ship
     let ship_global = app.world().get::<GlobalTransform>(ship).unwrap();
     let (normal_position, normal_rotation) = relative_pose(normal_global, ship_global);
     assert_pose_close(normal_position, normal_rotation, &normal_view);
-    let normal_output = **app.world().get::<PointRotationOutput>(normal).unwrap();
-    assert!(
-        quaternion_distance(
-            normal_view.steer_from_ship,
-            ship_rotation.inverse() * normal_output,
-        ) < 1e-4,
-        "steer is the Normal rig output relative to the physics rotation"
+    let output = |app: &App, rig: Entity| **app.world().get::<PointRotationOutput>(rig).unwrap();
+    assert_eq!(
+        (normal_view.steer, normal_view.free_look, normal_view.turret),
+        (
+            output(&app, normal),
+            output(&app, free),
+            output(&app, turret)
+        ),
+        "each look is its rig's output as it is"
     );
 
-    // FreeLook changes the solved pose but leaves the saved steer on Normal.
+    // FreeLook changes the solved pose.
     let free_look = Quat::from_euler(EulerRot::YXZ, 1.15, -0.4, 0.2);
     app.world_mut()
         .resource_mut::<SpaceshipCameraControlMode>()
@@ -419,14 +439,6 @@ fn a_captured_view_is_the_rendered_pose_without_shake_relative_to_a_rotated_ship
     let (solved_position, solved_rotation) = relative_pose(&solved_global, ship_global);
     assert_pose_close(solved_position, solved_rotation, &scripted_view);
 
-    // Autopilot is a Load disengage: STEER is identity while it owns the hull.
-    app.world_mut()
-        .entity_mut(ship)
-        .insert(Autopilot::engage(AutopilotAction::Stop));
-    app.update();
-    let autopilot_view = CameraView::capture(app.world_mut()).expect("autopilot camera is ready");
-    assert_eq!(autopilot_view.steer_from_ship, Quat::IDENTITY);
-
     // Each missing prerequisite is explicitly not ready.
     app.world_mut()
         .get_mut::<ChaseCameraState>(camera)
@@ -462,7 +474,9 @@ fn a_saved_view_refuses_a_non_finite_or_non_unit_view_or_an_out_of_range_zoom() 
     let valid = CameraView {
         position_from_ship: Vec3::new(1.0, 2.0, 3.0),
         rotation_from_ship: Quat::IDENTITY,
-        steer_from_ship: Quat::IDENTITY,
+        steer: Quat::IDENTITY,
+        free_look: Quat::IDENTITY,
+        turret: Quat::IDENTITY,
         zoom: 1.0,
     };
 
@@ -489,14 +503,25 @@ fn a_saved_view_refuses_a_non_finite_or_non_unit_view_or_an_out_of_range_zoom() 
             invalid_view.validate(),
             Err(CameraViewFault::NonUnitRotation(_))
         ));
-        let invalid_steer = CameraView {
-            steer_from_ship: rotation,
-            ..valid
-        };
-        assert!(matches!(
-            invalid_steer.validate(),
-            Err(CameraViewFault::NonUnitRotation(_))
-        ));
+        for invalid_look in [
+            CameraView {
+                steer: rotation,
+                ..valid
+            },
+            CameraView {
+                free_look: rotation,
+                ..valid
+            },
+            CameraView {
+                turret: rotation,
+                ..valid
+            },
+        ] {
+            assert!(matches!(
+                invalid_look.validate(),
+                Err(CameraViewFault::NonUnitRotation(_))
+            ));
+        }
     }
 
     for zoom in [0.5, f32::NAN, CHASE_ZOOM_MAX + 0.1] {

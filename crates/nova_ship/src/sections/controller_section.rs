@@ -493,9 +493,18 @@ pub(crate) fn sync_controller_section_forces(
     // applies it, so gating here is what actually stops the torque. Mirrors the
     // filter already on `update_controller_section_rotation_input` and the
     // flight systems.
-    q_controller: Query<(&PDControllerOutput, &PDControllerTarget), Without<SectionInactiveMarker>>,
+    q_controller: Query<
+        (&PDControllerOutput, &PDControllerTarget, &Transform),
+        Without<SectionInactiveMarker>,
+    >,
 ) {
-    for (output, target) in &q_controller {
+    // Torques sum into the root's step in call order, and `f32` addition
+    // rounds by order: apply them in mount order, not table order.
+    let mut controllers: Vec<_> = q_controller.iter().collect();
+    controllers.sort_by_key(|(_, target, transform)| {
+        (target.0, super::thruster_section::mount_key(transform))
+    });
+    for (output, target, _) in controllers {
         if let Ok(mut forces) = q_root.get_mut(**target) {
             forces.apply_torque(**output);
         }

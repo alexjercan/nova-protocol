@@ -339,6 +339,21 @@ pub struct TurretSectionTargetTrack {
 }
 
 impl TurretSectionTargetTrack {
+    /// The track a save kept: the body it follows, its filtered velocity and
+    /// its filtered acceleration.
+    pub fn restored(tracking: Option<Entity>, velocity: Option<Vec3>, acceleration: Vec3) -> Self {
+        Self {
+            tracking,
+            velocity,
+            acceleration,
+        }
+    }
+
+    /// The body the filter belongs to.
+    pub fn tracking(&self) -> Option<Entity> {
+        self.tracking
+    }
+
     /// The filtered velocity, or `None` when the track holds no sample yet.
     pub fn velocity(&self) -> Option<Vec3> {
         self.velocity

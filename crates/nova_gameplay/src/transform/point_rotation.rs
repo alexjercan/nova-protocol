@@ -102,6 +102,12 @@ fn point_rotation_update_system(
     >,
 ) {
     for (input, mut roll, mut out) in &mut q_point {
+        // No input keeps the look as it is. The rebuild from its axes is not
+        // exact: on a still look it can flip the last bit every frame, so the
+        // look would depend on how many frames ran, paused ones too.
+        if **input == Vec2::ZERO && **roll == 0.0 {
+            continue;
+        }
         let mut state = PointRotationState::from(**out);
         state = compute_point_rotation(&state, input, **roll);
         **out = point_rotation_quat(state);
@@ -307,10 +313,39 @@ mod test {
             app.update();
         }
         let held = **app.world().get::<PointRotationOutput>(point).unwrap();
-        assert!(
-            held.angle_between(rolled) < 1e-6,
-            "frames without a write roll nothing, drifted {}",
-            held.angle_between(rolled)
+        assert_eq!(
+            held.to_array(),
+            rolled.to_array(),
+            "frames without a write roll nothing"
         );
+    }
+    /// A point with no input keeps its look bit for bit, however many
+    /// frames run. The look a save keeps then plays on the same after a
+    /// Load, which runs another number of frames while the clock is paused.
+    #[test]
+    fn a_still_point_keeps_its_look_bit_for_bit() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugins(PointRotationPlugin);
+        // A look the open world's player camera held. Rebuilt from its own
+        // axes, it comes back one bit off, and the next rebuild undoes it.
+        let look = Quat::from_array([0.0, 0.823_612_33, -0.0, -0.567_153_3]);
+        let point = app
+            .world_mut()
+            .spawn(PointRotation {
+                initial_rotation: look,
+            })
+            .id();
+        for frame in 1..=4 {
+            app.update();
+            assert_eq!(
+                app.world()
+                    .get::<PointRotationOutput>(point)
+                    .unwrap()
+                    .to_array(),
+                look.to_array(),
+                "frame {frame}"
+            );
+        }
     }
 }

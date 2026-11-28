@@ -98,11 +98,11 @@ mod voice;
 /// them.
 pub mod prelude {
     pub use super::{
-        sounds_loaded, ClipLoudness, HarnessMute, InterfaceVolume, MasterVolume, MusicDeck,
-        MusicDeckStatusType, MusicVoice, MusicVolume, NovaSoundPlugin, PlaySound, SfxAudioMarker,
-        SfxListenerMarker, SoundAt, SoundBank, SoundBus, SoundCategoryType, SoundFreeze,
-        SoundListenerAnchor, SoundLoop, SoundLoudness, SoundSystems, SoundVoice, UiSfx, VoiceGroup,
-        VoiceMix, VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
+        sounds_loaded, ClipLoudness, HarnessMute, InterfaceVolume, LoopVoice, MasterVolume,
+        MusicDeck, MusicDeckStatusType, MusicVoice, MusicVolume, NovaSoundPlugin, PlaySound,
+        SfxAudioMarker, SfxListenerMarker, SoundAt, SoundBank, SoundBus, SoundCategoryType,
+        SoundFreeze, SoundListenerAnchor, SoundLoop, SoundLoudness, SoundSystems, SoundVoice,
+        UiSfx, VoiceGroup, VoiceMix, VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
     };
 }
 
@@ -120,8 +120,9 @@ pub use self::{
     },
     music::{MusicDeck, MusicDeckStatusType, MusicVoice},
     play::{
-        place_one_shot, sound_root, PlaySound, SfxAudioMarker, SoundAt, SoundGroupBoundary,
-        SoundLoop, SoundRefusal, SoundRepeat, SoundVoice, VoiceGroup, VoicePlace,
+        place_one_shot, sound_root, LoopVoice, PlaySound, SfxAudioMarker, SoundAt,
+        SoundGroupBoundary, SoundLoop, SoundRefusal, SoundRepeat, SoundVoice, VoiceGroup,
+        VoicePlace,
     },
     registry::{sounds_loaded, SoundBank},
     spatial::{

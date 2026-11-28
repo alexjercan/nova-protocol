@@ -222,3 +222,53 @@ fn a_mining_config_refuses_a_non_positive_or_non_finite_stat() {
         assert_eq!(broken.validate().map_err(|fault| fault.field), Err(field));
     }
 }
+
+/// A deployed emitter frozen and thawed onto a fresh section stays out: no
+/// frame snaps it stowed, it reports deployed from the first frame, and it
+/// keeps its held key and its pulse clock.
+#[test]
+fn a_thawed_deployed_emitter_stays_out_with_its_pulse_clock() {
+    use nova_gameplay::prelude::Health;
+
+    use crate::sections::frozen::prelude::{freeze_section, thaw_section};
+
+    let mut app = emitter_app();
+    let ship = app.world_mut().spawn_empty().id();
+    let emitter = app
+        .world_mut()
+        .spawn((
+            mining_section(config()),
+            ChildOf(ship),
+            tracks(),
+            Health::new(10.0),
+        ))
+        .id();
+    run(&mut app, emitter, 2);
+    app.world_mut()
+        .entity_mut(emitter)
+        .insert(MiningSectionHeld(true));
+    let deploy = run(&mut app, emitter, 20);
+    assert!(deploy.last().unwrap().deployed, "{deploy:?}");
+    app.world_mut()
+        .entity_mut(emitter)
+        .insert(MiningPulseClock(0.375));
+
+    let frozen = freeze_section(app.world(), emitter).expect("a settled emitter freezes");
+    app.world_mut().entity_mut(emitter).despawn();
+    let thawed = {
+        let mut commands = app.world_mut().commands();
+        let mut section = commands.spawn((mining_section(config()), ChildOf(ship), tracks()));
+        thaw_section(&mut section, frozen);
+        section.id()
+    };
+    app.world_mut().flush();
+
+    for frame in run(&mut app, thawed, 5) {
+        assert_eq!((frame.doors, frame.tip, frame.deployed), (0.0, 0.0, true));
+    }
+    assert!(app.world().get::<MiningSectionHeld>(thawed).unwrap().0);
+    assert_eq!(
+        app.world().get::<MiningPulseClock>(thawed),
+        Some(&MiningPulseClock(0.375))
+    );
+}

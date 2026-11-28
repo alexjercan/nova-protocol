@@ -18,16 +18,39 @@
 //!
 //! A position written outside the solver (a jump, a scripted pose) is a new
 //! pose. The carry of that body is dropped.
+//!
+//! A save keeps each body's physics state past its pose and velocity as a
+//! [`FrozenPhysicsBody`]: the carry, the sleep timer, whether the body
+//! sleeps and avian's computed mass, centre of mass and inertia. Its thaw
+//! also writes the saved pose into `Position` and `Rotation` bit for bit,
+//! places the body's colliders before the first fixed tick and holds the
+//! saved mass through the first step. Left to avian, a spawned body takes
+//! its rotation from the `GlobalTransform` matrix, which rounds it and can
+//! flip the quaternion's sign, and its first tick reads a mass that has its
+//! colliders at the body's origin. avian's own weighing then sums the
+//! colliders in the order they attached, which differs from the order of
+//! the saved world, and rounds the sum differently; the loaded world then
+//! drifts off the world that was saved.
 
 use avian3d::{
-    dynamics::solver::solver_body::{SolverBodies, SolverBodyIndex},
+    collision::collider::collider_transform::ColliderTransform,
+    dynamics::{
+        rigid_body::mass_properties::MassPropertySystems,
+        solver::{
+            apply_joint_graph_changes,
+            islands::{BodyIslandNode, SleepBody},
+            solver_body::{SolverBodies, SolverBodyIndex},
+        },
+    },
+    math::SymmetricTensor,
     prelude::*,
+    schedule::LastPhysicsTick,
 };
-use bevy::prelude::*;
+use bevy::{ecs::change_detection::DetectChangesMut, prelude::*};
 
 /// The position carry plugin.
 pub mod prelude {
-    pub use super::{PositionCarry, PositionCarryPlugin};
+    pub use super::{FrozenMass, FrozenPhysicsBody, PositionCarry, PositionCarryPlugin};
 }
 
 /// Carries the motion that `f32` rounding drops from one physics step to the
@@ -46,8 +69,28 @@ impl Plugin for PositionCarryPlugin {
                 carry_out_of_the_step
                     .after(SolverSystems::Finalize)
                     .before(SolverSystems::StoreContactImpulses),
+                sleep_thawed_bodies
+                    .after(apply_joint_graph_changes)
+                    .before(SolverSystems::PrepareSolverBodies),
             )
                 .in_set(PhysicsStepSystems::Solver),
+        );
+        // After avian weighs the body again for its new colliders, in the
+        // schedule `PhysicsPlugins` runs in.
+        app.add_systems(
+            FixedPostUpdate,
+            restore_thawed_mass
+                .in_set(PhysicsSystems::Prepare)
+                .after(MassPropertySystems::UpdateComputedMassProperties),
+        );
+        app.add_systems(
+            FixedFirst,
+            (
+                place_thawed_colliders,
+                weigh_thawed_bodies,
+                restore_thawed_sleep,
+            )
+                .chain(),
         );
     }
 }
@@ -70,6 +113,350 @@ pub struct PositionCarry {
     /// The step's start was kept for this body: the solver moves it this
     /// step.
     in_step: bool,
+}
+
+impl PositionCarry {
+    /// The carry of a body thawed at `position` and `rotation` with
+    /// `remainder` still to move: the next step adds it, as it would have in
+    /// the saved world. A body at rest started its last step where it is.
+    fn thawed(remainder: Vec3, position: Vec3, rotation: Quat) -> Self {
+        Self {
+            remainder,
+            written: position,
+            start: position,
+            start_rotation: Rotation(rotation),
+            in_step: false,
+        }
+    }
+}
+
+/// A rigid body's physics state past its pose and velocity, as a save keeps
+/// it. Every saved body record carries one, so a Load plays its next step as
+/// the saved world would have.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct FrozenPhysicsBody {
+    /// [`PositionCarry::remainder`]: the motion the last step rounded away,
+    /// engine units.
+    pub carry: Vec3,
+    /// avian's [`SleepTimer`], seconds the body has been still.
+    pub still_for: f32,
+    /// Whether the body sleeps ([`Sleeping`]).
+    pub asleep: bool,
+    /// avian's computed mass properties.
+    pub mass: FrozenMass,
+}
+
+/// avian's computed mass properties of a body, as a save keeps them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct FrozenMass {
+    /// [`ComputedMass::inverse`], per kilogram.
+    pub inverse_mass: f32,
+    /// [`ComputedCenterOfMass`], body frame, engine units.
+    pub center_of_mass: Vec3,
+    /// [`ComputedAngularInertia::inverse_tensor`]: `m00`, `m01`, `m02`,
+    /// `m11`, `m12`, `m22`.
+    pub inverse_inertia: [f32; 6],
+}
+
+impl FrozenMass {
+    fn of(body: EntityRef) -> Self {
+        let mass = body
+            .get::<ComputedMass>()
+            .expect("avian requires a computed mass on a rigid body");
+        let center = body
+            .get::<ComputedCenterOfMass>()
+            .expect("avian requires a computed centre of mass on a rigid body");
+        let inertia = body
+            .get::<ComputedAngularInertia>()
+            .expect("avian requires a computed inertia on a rigid body")
+            .inverse_tensor();
+        Self {
+            inverse_mass: mass.inverse(),
+            center_of_mass: center.0,
+            inverse_inertia: [
+                inertia.m00,
+                inertia.m01,
+                inertia.m02,
+                inertia.m11,
+                inertia.m12,
+                inertia.m22,
+            ],
+        }
+    }
+
+    fn components(self) -> (ComputedMass, ComputedCenterOfMass, ComputedAngularInertia) {
+        let [m00, m01, m02, m11, m12, m22] = self.inverse_inertia;
+        (
+            ComputedMass::from_inverse(self.inverse_mass),
+            ComputedCenterOfMass(self.center_of_mass),
+            ComputedAngularInertia::from_inverse_tensor(SymmetricTensor::new(
+                m00, m01, m02, m11, m12, m22,
+            )),
+        )
+    }
+}
+
+impl FrozenPhysicsBody {
+    /// The physics state of `body`, or `None` for a body avian does not
+    /// simulate (no [`RigidBody`]).
+    pub fn of(body: EntityRef) -> Option<Self> {
+        body.contains::<RigidBody>().then(|| Self {
+            carry: body
+                .get::<PositionCarry>()
+                .map_or(Vec3::ZERO, |carry| carry.remainder),
+            still_for: body.get::<SleepTimer>().map_or(0.0, |timer| timer.0),
+            asleep: body.contains::<Sleeping>(),
+            mass: FrozenMass::of(body),
+        })
+    }
+
+    /// Thaw onto a body spawned with its saved `Transform`, which holds
+    /// avian's pose, after its rigid body is in place: that pose as
+    /// `Position` and `Rotation` bit for bit, the `Transform` avian's
+    /// writeback gives it, the carry, the sleep state and the mass. The first
+    /// fixed tick places the body's colliders, puts its mass and its sleep
+    /// back before any fixed system reads them, and holds the mass through
+    /// the first step.
+    pub fn thaw(self) -> impl EntityCommand {
+        move |mut body: EntityWorldMut| {
+            let Some(&saved) = body.get::<Transform>() else {
+                return;
+            };
+            let (position, rotation) = (saved.translation, saved.rotation);
+            let transform = written_back(&body, saved);
+            body.insert((
+                Position(position),
+                Rotation(rotation),
+                transform,
+                PositionCarry::thawed(self.carry, position, rotation),
+                ThawedSleep {
+                    still_for: Some(self.still_for),
+                    asleep: self.asleep,
+                },
+                ThawedMass(self.mass),
+            ));
+        }
+    }
+}
+
+/// The `Transform` avian's writeback gives a child body at the pose
+/// `saved` holds: the pose put through the parent's frame, as avian's
+/// `position_to_transform` computes it. The round trip through the matrix
+/// rounds the rotation and can flip its sign, and the saved world's
+/// `Transform` carries that rounding; readers of the `Transform` and the
+/// `GlobalTransform` see it.
+fn written_back(body: &EntityWorldMut, saved: Transform) -> Transform {
+    let Some(parent) = body.get::<ChildOf>().map(ChildOf::parent) else {
+        return saved;
+    };
+    let world = body.world();
+    let Some(global) = world.get::<GlobalTransform>(parent) else {
+        return saved;
+    };
+    let parent_transform = global.compute_transform();
+    let parent_position = world
+        .get::<Position>(parent)
+        .map_or(parent_transform.translation, |position| position.0);
+    let parent_rotation = world
+        .get::<Rotation>(parent)
+        .map_or(parent_transform.rotation, |rotation| rotation.0);
+    let parent = GlobalTransform::from(
+        Transform::from_translation(parent_position)
+            .with_rotation(parent_rotation)
+            .with_scale(parent_transform.scale),
+    );
+    let local = GlobalTransform::from(
+        Transform::from_translation(saved.translation).with_rotation(saved.rotation),
+    )
+    .reparented_to(&parent);
+    Transform {
+        translation: local.translation,
+        rotation: local.rotation,
+        scale: saved.scale,
+    }
+}
+
+/// A thawed body's saved mass, held until avian has weighed the body for its
+/// first step.
+#[derive(Component, Clone, Copy, Debug)]
+struct ThawedMass(FrozenMass);
+
+/// A thawed body's sleep state, held until its first physics step.
+#[derive(Component, Clone, Copy, Debug)]
+struct ThawedSleep {
+    /// The saved [`SleepTimer`], until a pass has put it back.
+    still_for: Option<f32>,
+    asleep: bool,
+}
+
+/// Place each collider of a thawed body in the body's frame, as avian's
+/// collider transform pass would, before the first fixed tick reads the body.
+///
+/// avian weighs a body when its colliders attach, with each collider still at
+/// the body's origin, and places the colliders only in the physics step, after
+/// `FixedUpdate`. A loaded ship's first tick then read a wrong mass and centre
+/// of mass, and flew that tick on another thrust authority and hull radius
+/// than the saved world. The same arithmetic as avian keeps the two equal bit
+/// for bit.
+fn place_thawed_colliders(
+    q_thawed: Query<(&Transform, Option<&ChildOf>, &Children), With<ThawedSleep>>,
+    q_parent: Query<&Transform>,
+    q_node: Query<(&Transform, Option<&Children>, Has<RigidBody>)>,
+    mut q_collider: Query<&mut ColliderTransform>,
+) {
+    fn place(
+        frame: ColliderTransform,
+        children: &Children,
+        q_node: &Query<(&Transform, Option<&Children>, Has<RigidBody>)>,
+        q_collider: &mut Query<&mut ColliderTransform>,
+    ) {
+        for &child in children {
+            let Ok((transform, grandchildren, is_body)) = q_node.get(child) else {
+                continue;
+            };
+            if is_body {
+                continue;
+            }
+            let local = ColliderTransform::from(*transform);
+            let placed = ColliderTransform {
+                translation: frame.transform_point(local.translation),
+                rotation: frame.rotation * local.rotation,
+                scale: frame.scale * local.scale,
+            };
+            if let Ok(mut collider) = q_collider.get_mut(child) {
+                collider.set_if_neq(placed);
+            }
+            if let Some(grandchildren) = grandchildren {
+                place(placed, grandchildren, q_node, q_collider);
+            }
+        }
+    }
+    for (transform, parent, children) in &q_thawed {
+        let parent_scale = parent
+            .and_then(|parent| q_parent.get(parent.parent()).ok())
+            .map_or(Vec3::ONE, |parent| parent.scale);
+        let frame = ColliderTransform {
+            scale: parent_scale * transform.scale,
+            ..default()
+        };
+        place(frame, children, &q_node, &mut q_collider);
+    }
+}
+
+/// Put each thawed body's saved mass back, before the first fixed tick
+/// reads it.
+fn weigh_thawed_bodies(
+    mut q_thawed: Query<
+        (
+            &ThawedMass,
+            &mut ComputedMass,
+            &mut ComputedCenterOfMass,
+            &mut ComputedAngularInertia,
+        ),
+        With<ThawedSleep>,
+    >,
+) {
+    for (ThawedMass(saved), mut mass, mut center, mut inertia) in &mut q_thawed {
+        (*mass, *center, *inertia) = saved.components();
+    }
+}
+
+/// Put each thawed body's saved mass back over the weighing avian gave it in
+/// its first step, for its new colliders.
+fn restore_thawed_mass(
+    mut commands: Commands,
+    mut q_thawed: Query<(
+        Entity,
+        &ThawedMass,
+        &mut ComputedMass,
+        &mut ComputedCenterOfMass,
+        &mut ComputedAngularInertia,
+    )>,
+) {
+    for (entity, ThawedMass(saved), mut mass, mut center, mut inertia) in &mut q_thawed {
+        (*mass, *center, *inertia) = saved.components();
+        commands.entity(entity).remove::<ThawedMass>();
+    }
+}
+
+/// Put back each thawed body's sleep timer, where avian has given it one,
+/// and date its pose and velocity writes to the last step when it slept in
+/// the saved world, before any fixed system of the tick runs.
+///
+/// The timer goes back first: a force a fixed system applies in the tick
+/// resets it, as in the saved world. avian wakes a sleeping body whose pose
+/// or velocity changed since the last step, and a thaw writes both, so the
+/// writes are dated to the last step: in the saved world they are the state
+/// that step left. A fixed system that moves the body later in the tick
+/// wakes it, as in the saved world.
+fn restore_thawed_sleep(
+    last_step: Res<LastPhysicsTick>,
+    mut q_thawed: Query<(
+        &mut ThawedSleep,
+        Option<&mut SleepTimer>,
+        &mut Position,
+        &mut Rotation,
+        &mut LinearVelocity,
+        &mut AngularVelocity,
+    )>,
+) {
+    let last_step = last_step.0;
+    for (mut sleep, timer, mut position, mut rotation, mut linear, mut angular) in &mut q_thawed {
+        if let (Some(still_for), Some(mut timer)) = (sleep.still_for, timer) {
+            timer.0 = still_for;
+            timer.set_last_changed(last_step);
+            sleep.still_for = None;
+        }
+        if !sleep.asleep {
+            continue;
+        }
+        position.set_last_changed(last_step);
+        rotation.set_last_changed(last_step);
+        linear.set_last_changed(last_step);
+        angular.set_last_changed(last_step);
+    }
+}
+
+/// Put back the sleep timer of each thawed body that had none before its
+/// first step, and put a body that slept back to sleep, after the step has
+/// found its contacts and before the solver moves a body.
+///
+/// avian gives a body thawed since the last step its solver slot, island
+/// and [`SleepTimer`] in the step, when [`restore_thawed_sleep`] has run.
+/// The saved world's sleeping bodies keep their touching contacts in one
+/// sleeping island; a thaw brings them back with no contacts, and avian
+/// wakes a sleeping island that a new touching contact joins. So the body
+/// stays awake until the narrow phase and the island pass have joined its
+/// contacts, and then sleeps with them, as it slept in the saved world. The
+/// timer write is dated to the last step, as [`restore_thawed_sleep`] dates
+/// the pose.
+fn sleep_thawed_bodies(world: &mut World) {
+    let last_step = world.resource::<LastPhysicsTick>().0;
+    let thawed: Vec<(Entity, ThawedSleep)> = world
+        .query::<(Entity, &ThawedSleep)>()
+        .iter(world)
+        .map(|(entity, sleep)| (entity, *sleep))
+        .collect();
+    for (entity, sleep) in thawed {
+        let mut body = world.entity_mut(entity);
+        body.remove::<ThawedSleep>();
+        if let (Some(still_for), Some(mut timer)) = (sleep.still_for, body.get_mut::<SleepTimer>())
+        {
+            timer.0 = still_for;
+            timer.set_last_changed(last_step);
+        }
+        // A body avian gives no island never sleeps.
+        if !(sleep.asleep && body.contains::<BodyIslandNode>()) {
+            continue;
+        }
+        if let Err(error) = SleepBody(entity).apply(world) {
+            error!("sleep_thawed_bodies: {error}");
+        }
+    }
 }
 
 /// Add each body's carried motion to its solver body before the solver runs,
@@ -186,6 +573,73 @@ mod tests {
             (moved - expected).length() <= quantum,
             "moved {moved:?} in 10 s, expected {expected:?} within {quantum}"
         );
+    }
+
+    /// Two bodies that slept touching thaw asleep and stay asleep: the
+    /// thaw's first step finds their contact before it puts them to sleep,
+    /// so the new contact wakes nothing, and each keeps its saved timer.
+    #[test]
+    fn a_touching_pair_that_slept_thaws_asleep() {
+        let mut app = integrity_physics_app();
+        let poses = [Vec3::ZERO, Vec3::new(2.0, 0.0, 0.0)];
+        let spawn = |app: &mut App, at: Vec3| {
+            app.world_mut()
+                .spawn((
+                    RigidBody::Dynamic,
+                    Transform::from_translation(at),
+                    Collider::cuboid(2.0, 2.0, 2.0),
+                ))
+                .id()
+        };
+        let pair = poses.map(|at| spawn(&mut app, at));
+        for _ in 0..120 {
+            app.update();
+        }
+        let touching = |app: &App, [a, b]: [Entity; 2]| {
+            app.world()
+                .resource::<ContactGraph>()
+                .get(a, b)
+                .is_some_and(|(_, pair)| pair.is_touching())
+        };
+        assert!(
+            pair.iter()
+                .all(|&body| app.world().get::<Sleeping>(body).is_some()),
+            "the pair falls asleep"
+        );
+        assert!(touching(&app, pair), "the pair sleeps touching");
+        let saved = pair.map(|body| {
+            let world = app.world();
+            (
+                *world.get::<Transform>(body).unwrap(),
+                FrozenPhysicsBody::of(world.entity(body)).unwrap(),
+            )
+        });
+        for body in pair {
+            app.world_mut().despawn(body);
+        }
+        let thawed = saved.map(|(transform, physics)| {
+            let body = spawn(&mut app, transform.translation);
+            app.world_mut()
+                .commands()
+                .entity(body)
+                .queue(physics.thaw());
+            app.world_mut().flush();
+            body
+        });
+        for _ in 0..3 {
+            app.update();
+        }
+        assert!(touching(&app, thawed), "the thawed pair touches again");
+        for (body, (_, physics)) in thawed.into_iter().zip(saved) {
+            assert!(
+                app.world().get::<Sleeping>(body).is_some(),
+                "a thawed body that slept stays asleep"
+            );
+            assert_eq!(
+                app.world().get::<SleepTimer>(body).unwrap().0,
+                physics.still_for
+            );
+        }
     }
 
     /// A position written outside the solver drops the carry: the body

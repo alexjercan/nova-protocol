@@ -63,6 +63,7 @@ use std::{
 };
 
 use bevy::prelude::*;
+use bevy_rand::prelude::WyRand;
 use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
@@ -84,22 +85,33 @@ use serde::{Deserialize, Serialize};
 
 use crate::station_ledger::StationLedgers;
 
+mod combat;
 mod controls;
+mod dock_forecasts;
 mod fleet_orders;
 mod session;
+mod ship_legs;
+mod ship_orders;
 #[cfg(test)]
 mod tests;
 mod transients;
 
+pub use combat::{SavedAICombat, SavedShipCombat, SavedTurretAim};
 pub use controls::{
     SavedAutopilot, SavedAutopilotAction, SavedComponentLock, SavedControls, SavedDock,
-    SavedDockHelm, SavedLock, SavedWaypoint,
+    SavedDockHelm, SavedLock, SavedStationBerth, SavedStationBerthType, SavedWaypoint,
 };
+pub use dock_forecasts::SavedDockForecast;
 pub use fleet_orders::{
     SavedDockPlan, SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType,
 };
 pub(crate) use session::{restore_resumed_world, save_systems};
 pub use session::{resume_world, ResumedWorld, SaveReason, WorldSaveSession, WorldSaveStatus};
+pub use ship_legs::SavedShipLeg;
+pub use ship_orders::{
+    SavedMiningPhaseType, SavedOrderStandoff, SavedShipAutopilot, SavedShipLegType, SavedShipOrder,
+    SavedShipOrderType,
+};
 pub(crate) use transients::{restore_resumed_transients, ResumedTransients};
 pub use transients::{
     FrozenTransient, FrozenTransientType, WorldResumeProgress, WorldResumeRefused,
@@ -321,6 +333,24 @@ pub struct WorldSaveState {
     pub canister_ids_next: u64,
     /// Every combat transient in flight in the window.
     pub transients: Vec<FrozenTransient>,
+    /// What every live ship in the window was fighting: an AI ship's picks
+    /// and stance, each turret's defence pick and target track.
+    pub combat: Vec<SavedShipCombat>,
+    /// The Dock and Mine helm orders the window's own ships fly: a station
+    /// worker's run, a visitor's Dock.
+    pub ship_orders: Vec<SavedShipOrder>,
+    /// The autopilot legs the window's ships fly on their own: an AI's
+    /// patrol, follow, evade or STOP, and its leg over an order it holds the
+    /// helm of.
+    pub ship_legs: Vec<SavedShipLeg>,
+    /// Each DOCK approach's held field forecast, with its age: a Load
+    /// steps the next one on the tick the saved world would have.
+    pub dock_forecasts: Vec<SavedDockForecast>,
+    /// The shared seeded random stream
+    /// ([`GlobalRng`](bevy_rand::prelude::GlobalRng)) at the save: a Load
+    /// draws on from the same place, so a plate a hit sheds falls the way it
+    /// would have fallen.
+    pub rng: WyRand,
     /// The scenario that was running and what it had done.
     pub scenario: SavedScenario,
     /// The player's chart of the world.
@@ -810,7 +840,31 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
             station: &station,
             section: &section,
         },
-    )
+    )?;
+    let ship = |id: &str| ships.contains_key(id) && !stations.contains(id);
+    ship_orders::validate_ship_orders(
+        &state.ship_orders,
+        &ship_orders::SavedShipReferents {
+            ship: &ship,
+            station: &station,
+            body: &body,
+            section: &section,
+        },
+    )?;
+    let flown = |id: &str| ship(id) || state.player.id.0 == id || escort(id);
+    dock_forecasts::validate_dock_forecasts(&state.dock_forecasts, &flown)?;
+    let own = |id: &str| ship(id) || escort(id);
+    let target = |what: &str, target: &SavedTargetRef| match target {
+        SavedTargetRef::Body(SavedBodyRef(id))
+            if body(&id.0) || state.player.id.0 == id.0 || escort(&id.0) =>
+        {
+            Ok(())
+        }
+        SavedTargetRef::Canister(id) if canister(*id) => Ok(()),
+        SavedTargetRef::Transient(index) if *index < state.transients.len() => Ok(()),
+        _ => Err(format!("{what} {target:?} is not saved")),
+    };
+    ship_legs::validate_ship_legs(&state.ship_legs, &own, &target)
 }
 
 /// The saved fleet fits the fleet: at most one escort on each of
@@ -1679,6 +1733,11 @@ fn check_saved_rcs(state: &WorldSaveState, designs: &GameShipDesigns) -> Result<
             return Err(format!(
                 "{owner} carries an RCS magazine spent {spent} idle {idle} s, which no session \
                  wrote"
+            ));
+        }
+        if let Some(intent) = ship.rcs_intent().filter(|intent| !intent.is_finite()) {
+            return Err(format!(
+                "{owner} holds an RCS command {intent} no session wrote"
             ));
         }
         let sections = design_section_count(ship.design(), designs)

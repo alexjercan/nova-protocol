@@ -278,11 +278,6 @@ struct MinedCanister {
     normal: Vec3,
 }
 
-/// Seconds until a deployed emitter's next pulse; on the mining section while
-/// it is deployed.
-#[derive(Component, Clone, Copy, Debug)]
-struct MiningPulseClock(f32);
-
 /// Marks the entity a rock that ran out of material hands its queue to. It
 /// carries the rock's last pose and despawns once the queue drains. A
 /// destroyed ship or section leaves its cargo in one too (see

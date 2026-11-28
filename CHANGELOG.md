@@ -186,6 +186,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 - A Load resumes the moment you saved: a GOTO's detour corner, who last hit each hull, kill credit, Neutral grudges, the cheat mark, AI lance and bay cooldowns. Before, each reset on Load.
 - A Load also resumes a turret's wait to its next shot, the point-defence release grace, a follower's formation pace, a running hull strip and a hauler's flight leg. Before, each reset on Load.
+- A Load also keeps what each AI ship and turret aims at, a deployed mining beam, worker Dock and Mine orders, a pending berth, engine throttles, camera looks and random draws. Before, each reset.
 - A Load keeps the name of the ship you fly. Before, after a Switch the ship took back the start ship's name on Load.
 - A GOTO at a moving ship now arrives beside it at its speed. Before, a ship orbiting a planet was trailed 550 to 800 m back and never reached, so the GOTO never ended.
 - A neutralized player ship that is repaired is back in the fight: enemies target it again. Before, it stayed neutralized and was never targeted again. AI ships stay neutralized.

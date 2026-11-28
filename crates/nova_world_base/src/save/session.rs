@@ -18,6 +18,7 @@ use bevy::{
     prelude::*,
     tasks::{block_on, poll_once, IoTaskPool, Task},
 };
+use bevy_rand::prelude::{GlobalRng, WyRand};
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_gameplay::prelude::{
     open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationStances,
@@ -40,8 +41,12 @@ use super::{
     check_saved_assignments, check_saved_controls, check_saved_encounters, check_saved_fleet,
     check_saved_ids, check_saved_items, check_saved_ledgers, check_saved_markets, check_saved_rcs,
     check_saved_stock, check_saved_visits,
+    combat::freeze_combat,
     controls::freeze_controls,
+    dock_forecasts::freeze_dock_forecasts,
     fleet_orders::freeze_fleet_orders,
+    ship_legs::freeze_ship_legs,
+    ship_orders::freeze_ship_orders,
     transients::{freeze_transients, hold_resumed_transients},
     write_world, SavedChart, SavedFleet, SavedIdFault, SavedObjective, SavedObjectiveLine,
     SavedObjectiveType, SavedPlayer, WorldFolder, WorldLock, WorldSaveHeader, WorldSaveState,
@@ -293,6 +298,11 @@ pub fn resume_world(
         sectors,
         canister_ids_next,
         transients,
+        combat,
+        ship_orders,
+        ship_legs,
+        dock_forecasts,
+        rng,
         scenario,
         chart,
         jobs,
@@ -322,10 +332,7 @@ pub fn resume_world(
         cheats,
     });
     world.insert_resource(ResumedScenario(scenario));
-    world.insert_resource(ResumedCameraView {
-        view: player.view,
-        steer: player.transform.rotation * player.view.steer_from_ship,
-    });
+    world.insert_resource(ResumedCameraView(player.view));
     world.insert_resource(ResumedSpaceship {
         id: player.id,
         name: player.name,
@@ -342,7 +349,18 @@ pub fn resume_world(
     world
         .resource_mut::<CargoCanisterIdAllocator>()
         .resume_after(CargoCanisterRuntimeId(canister_ids_next));
-    hold_resumed_transients(world, transients, player.controls, player.fleet_orders);
+    hold_resumed_transients(
+        world,
+        transients,
+        player.controls,
+        (
+            player.fleet_orders,
+            (ship_orders, ship_legs),
+            combat,
+            dock_forecasts,
+        ),
+        rng,
+    );
 }
 
 /// The save systems in their order: the request, then the writer poll, so a
@@ -495,6 +513,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
             let sectors = snapshot_sectors::<NovaLayeredWorld>(world)?;
             let (transients, indices) = freeze_transients(world)?;
             let controls = freeze_controls(world, player, &indices)?;
+            let combat = freeze_combat(world, &indices)?;
             let scenario = capture_scenario(world)?;
             let ship =
                 freeze_ship(world, player).map_err(|reason| SectorSnapshotError::Unsettled {
@@ -509,9 +528,13 @@ pub(crate) fn snapshot_world(world: &mut World) {
                     reason,
                 })?;
             let fleet_orders = freeze_fleet_orders(world, player)?;
+            let ship_orders = freeze_ship_orders(world)?;
+            let dock_forecasts = freeze_dock_forecasts(world, &indices)?;
+            let ship_legs = freeze_ship_legs(world, &indices)?;
             Ok((
                 sectors,
                 transients,
+                (combat, (ship_orders, ship_legs), dock_forecasts),
                 scenario,
                 ship,
                 fleet,
@@ -520,8 +543,17 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 view,
             ))
         });
-    let (sectors, transients, scenario, ship, fleet, controls, fleet_orders, view) = match snapshot
-    {
+    let (
+        sectors,
+        transients,
+        (combat, (ship_orders, ship_legs), dock_forecasts),
+        scenario,
+        ship,
+        fleet,
+        controls,
+        fleet_orders,
+        view,
+    ) = match snapshot {
         Ok(snapshot) => snapshot,
         Err(unsettled @ SectorSnapshotError::Unsettled { .. }) => {
             let advanced = world.resource::<Time<Virtual>>().delta() > Duration::ZERO;
@@ -614,6 +646,11 @@ pub(crate) fn snapshot_world(world: &mut World) {
     let ledgers = world.resource::<StationLedgers>().clone();
     let clock = *world.resource::<WorldClock>();
     let stances = world.resource::<CivilizationStances>().clone();
+    let rng = world
+        .query_filtered::<&WyRand, With<GlobalRng>>()
+        .single(world)
+        .expect("an open world has its one seeded GlobalRng")
+        .clone();
     let goal = world.resource::<GoalRecord>().clone();
     let goal_steps = world
         .resource::<GameStartRoles>()
@@ -710,6 +747,11 @@ pub(crate) fn snapshot_world(world: &mut World) {
         sectors,
         canister_ids_next,
         transients,
+        combat,
+        ship_orders,
+        ship_legs,
+        dock_forecasts,
+        rng,
         scenario,
         chart,
         jobs,

@@ -30,7 +30,8 @@ use avian3d::prelude::{AngularVelocity, FixedJoint, LinearVelocity, Position, Ro
 use bevy::prelude::*;
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, ScenarioAddressableMarker};
 use nova_gameplay::prelude::{
-    CargoCanister, PlayerFleetMarker, SpaceshipRootMarker, TempEntity, UnsettledBody, WorldClock,
+    CargoCanister, FrozenPhysicsBody, PlayerFleetMarker, SpaceshipRootMarker, TempEntity,
+    UnsettledBody, WorldClock,
 };
 use nova_scenario::prelude::{
     echo_restored_dock, freeze_asteroid, freeze_ore_drop, freeze_ship, freeze_station,
@@ -517,6 +518,11 @@ pub struct FrozenBody {
     visibility: Option<Visibility>,
     /// Linear and angular velocity, in engine units.
     motion: Option<(Vec3, Vec3)>,
+    /// The rigid body's state past its pose and velocity. `None` for a body
+    /// avian does not simulate, and for a ship or a station: its ship record
+    /// keeps it, and a second thaw would read the pose the first one wrote
+    /// back.
+    physics: Option<FrozenPhysicsBody>,
     body: FrozenBodyType,
     /// The [`WorldClock`] reading when the body froze, in play seconds.
     frozen_at: f64,
@@ -771,6 +777,7 @@ pub fn freeze_body(
             transform: Transform::IDENTITY,
             visibility: None,
             motion: None,
+            physics: None,
             body: FrozenBodyType::PendingShip { id },
             frozen_at,
         });
@@ -783,6 +790,7 @@ pub fn freeze_body(
             transform: Transform::IDENTITY,
             visibility: None,
             motion: None,
+            physics: None,
             body: FrozenBodyType::PendingStation { id },
             frozen_at,
         });
@@ -913,6 +921,14 @@ fn frozen_body(
             .get::<LinearVelocity>()
             .map(|linear| linear.0)
             .zip(body.get::<AngularVelocity>().map(|angular| angular.0)),
+        physics: if matches!(
+            frozen,
+            FrozenBodyType::Ship(_) | FrozenBodyType::Station(..)
+        ) {
+            None
+        } else {
+            FrozenPhysicsBody::of(body)
+        },
         body: frozen,
         frozen_at,
     }
@@ -1129,6 +1145,7 @@ fn thaw_body(
         transform,
         visibility,
         motion,
+        physics,
         body,
         frozen_at,
     } = frozen;
@@ -1182,6 +1199,9 @@ fn thaw_body(
     // froze with.
     if let Some((linear, angular)) = motion {
         entity.insert((LinearVelocity(linear), AngularVelocity(angular)));
+    }
+    if let Some(physics) = physics {
+        entity.queue(physics.thaw());
     }
     if let Some(visibility) = visibility {
         entity.insert(visibility);

@@ -33,8 +33,10 @@ use super::{
 /// the config it was built from, which the fresh spawn already reapplies.
 ///
 /// [`AITarget`](super::AITarget) and [`AIPointDefenseTarget`](super::AIPointDefenseTarget)
-/// are deliberately absent: both are recomputed every frame from sensor
-/// contacts, so a thawed ship re-acquires them on its own within one frame.
+/// are absent: they name live bodies of the window. A ship that streams out
+/// leaves its fight behind, and picks again from sensor contacts when it
+/// streams back. A world save keeps the picks of every live ship in its own
+/// record (`nova_world_base`'s `SavedShipCombat`), which its Load puts back.
 ///
 /// A follower keeps what it saw of its leader ([`FollowFeed`]): the lagged
 /// leader speed, how long the leader has held its motion, and whether it

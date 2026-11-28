@@ -4967,6 +4967,7 @@ dependencies = [
 name = "nova_core"
 version = "0.18.0"
 dependencies = [
+ "avian3d",
  "bevy",
  "bevy_enhanced_input",
  "bevy_rand",
@@ -5343,6 +5344,7 @@ version = "0.18.0"
 dependencies = [
  "avian3d",
  "bevy",
+ "bevy_rand",
  "noise",
  "nova_assets",
  "nova_events",
@@ -5350,6 +5352,7 @@ dependencies = [
  "nova_scenario",
  "nova_ship",
  "nova_world",
+ "rand 0.10.2",
  "ron",
  "rustix 1.1.2",
  "serde",

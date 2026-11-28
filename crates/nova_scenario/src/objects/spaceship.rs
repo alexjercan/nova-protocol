@@ -619,6 +619,8 @@ pub struct FrozenShip {
     /// Seconds since the player's last hit reached the ship, while its kill
     /// credit is fresh.
     kill_credit: Option<f32>,
+    /// The root body's physics state past its pose and velocity.
+    physics: FrozenPhysicsBody,
     state: FrozenShipState,
 }
 
@@ -680,6 +682,13 @@ impl FrozenShip {
     #[must_use]
     pub fn rcs_idle(&self) -> f32 {
         self.state.rcs.idle
+    }
+
+    /// The RCS command the ship froze holding; `None` on a root that never
+    /// held one.
+    #[must_use]
+    pub fn rcs_intent(&self) -> Option<Vec3> {
+        self.state.rcs.intent
     }
 
     /// Whether the root froze with [`NeutralizedMarker`].
@@ -746,6 +755,10 @@ struct FrozenRcs {
     spent: f32,
     /// Seconds since the last nonzero RCS command.
     idle: f32,
+    /// The held [`RcsIntent`]: the player's decays from it, and an
+    /// autopilot leg's stays after the leg ends; `None` on a root that never
+    /// held one.
+    intent: Option<Vec3>,
 }
 
 impl FrozenShip {
@@ -1163,6 +1176,7 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
         cruise_cap: root.get::<FlightCruiseCap>().map(|cap| cap.0),
         last_attacker: freeze_last_attacker(world, ship),
         kill_credit: freeze_kill_credit(world, ship),
+        physics: FrozenPhysicsBody::of(root).unwrap_or_else(|| required("RigidBody")),
         state: FrozenShipState {
             sections,
             inventory: root
@@ -1187,6 +1201,7 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
                 FrozenRcs {
                     spent: rcs.spent,
                     idle: rcs.idle,
+                    intent: root.get::<RcsIntent>().map(|intent| intent.0),
                 }
             },
             brake: root.get::<NeutralizedBrakeType>().copied(),
@@ -1333,7 +1348,9 @@ fn remember_lost_section_binding(
 /// The original design spawns through the same section spawn every scenario
 /// ship takes, which skips the destroyed sections, applies each survivor's
 /// frozen state in the batch that builds it, and lays the record over the
-/// fresh root. The caller inserts the velocity after this.
+/// fresh root. The caller inserts the velocity after this. The root's
+/// `Position` and `Rotation` are the caller's `Transform` bit for bit
+/// ([`FrozenPhysicsBody::thaw`]).
 pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
     let FrozenShip {
         design,
@@ -1351,6 +1368,7 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
         cruise_cap,
         last_attacker,
         kill_credit,
+        physics,
         state,
     } = frozen;
     if let Some(market) = market {
@@ -1395,6 +1413,7 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
         }),
         ThawingShip(Some(state)),
     ));
+    entity.queue(physics.thaw());
 }
 
 /// Spawns spaceship scenario objects: resolves each ship's hull and section
@@ -2268,6 +2287,11 @@ fn insert_spaceship_sections(
         }
     }
 
+    // After the controller's marker: the player's marker gives its root a
+    // zero intent.
+    if let Some(intent) = thawing.as_ref().and_then(|state| state.rcs.intent) {
+        commands.entity(entity).insert(RcsIntent(intent));
+    }
     if let Some(state) = thawing.as_mut() {
         if let Some(id) = state.sections.keys().next() {
             panic!(

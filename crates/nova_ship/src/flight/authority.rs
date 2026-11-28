@@ -128,7 +128,18 @@ pub(super) fn publish_flight_authority(
         };
         drives.push((root, direction, (**magnitude).max(0.0)));
     }
-    drives.sort_unstable_by_key(|(root, _, _)| *root);
+    // By value within a hull too: the groups sum their engines in this
+    // order, and a float sum in entity order would differ by an ulp between
+    // a world and its Load, which number the sections differently.
+    drives.sort_unstable_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| {
+                a.1.to_array()
+                    .partial_cmp(&b.1.to_array())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .then_with(|| a.2.total_cmp(&b.2))
+    });
 
     computers.clear();
     for (pd, &ChildOf(root)) in &q_computer {

@@ -175,9 +175,9 @@ pub struct SoundRepeat(CueThrottle<(AssetId<AudioSource>, VoiceGroup)>);
 /// category's repeat interval.
 const SOUND_REPEAT_PRUNE_WINDOW: f32 = 2.0;
 
-/// A loop owner's engine voice.
+/// A [`SoundLoop`] owner's engine voice, linked while the loop plays.
 #[derive(Component, Clone, Copy, Debug)]
-pub(crate) struct LoopVoice(Entity);
+pub struct LoopVoice(Entity);
 
 /// Why a [`PlaySound`] was dropped.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

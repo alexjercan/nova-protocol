@@ -1,0 +1,850 @@
+//! The owner's save rule as a test: a world saved, exited and loaded plays
+//! on exactly as the world that never exited.
+//!
+//! Branch A is the shipped headless app on a New Game open world over the
+//! real base content: the player flies, station workers run, a hired escort
+//! follows, a raider encounter engages, turrets fire, a job runs. After
+//! `PLAY_BEFORE` fixed frames the player pauses and the leave save writes,
+//! then A unpauses and plays `PLAY_AFTER` more. Branch B is a second shipped
+//! app that boots to the menu and opens a copy of that save through the
+//! production Load path (`open_world`, `resume_world`, New Game handoff),
+//! then plays until its play clock reads what A's does. Both pause there and
+//! are read the same way: every reflected component of every body with a
+//! durable id and of everything under it, with each entity named by its id
+//! path, plus the session resources and the RNG.
+//!
+//! Each time step is exactly one fixed tick (`STEP` = 1 / 64 s), so the two
+//! branches step the same fixed ticks and a float that differs is state the
+//! save did not carry, never a timing slip.
+
+use std::{
+    any::TypeId,
+    collections::{BTreeMap, HashMap},
+    fmt::Write as _,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+use avian3d::prelude::{Position, RigidBody};
+use bevy::{prelude::*, time::TimeUpdateStrategy, window::PrimaryWindow};
+use bevy_rand::prelude::{GlobalRng, WyRand};
+use nova_assets::prelude::LoadedSectionPacks;
+use nova_core::AppBuilder;
+use nova_events::prelude::{EntityId, GeneratedBodyId};
+use nova_gameplay::prelude::{
+    Chart, CivilizationStances, EncounterFireCommand, Encounters, GameConsumables, GameEncounters,
+    GameItems, GameMode, GameRecipes, GameStates, GameTradeProfiles, GoalRecord, HireContract,
+    JobBoard, JobPostings, Jobs, PauseStates, PlayerFleetMarker, PlayerSpaceshipMarker, RunCheats,
+    ShipCredits, SpaceshipRootMarker, StationAssignment, StationMarker, StationVisits,
+};
+use nova_interface::jobs::JobAcceptCommand;
+use nova_menu::prelude::NewGameScenario;
+use nova_scenario::prelude::{GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession};
+use nova_ship::prelude::{
+    DockedShip, DockingReleaseRequest, FleetJoinRequest, GameStyles, NovaFlightSystems,
+    ShipHelmOrder, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports,
+    SpaceshipSectionSystems, FLEET_SIDES,
+};
+use nova_sound::prelude::{LoopVoice, SoundLoop};
+use nova_world::prelude::{ThawedAfter, WorldClock, WorldConfig};
+use nova_world_base::prelude::{
+    create_world, open_world, resume_world, starting_station, NovaLayeredWorld,
+    RegisteredScenarios, WorldSaveSession, WorldSaveStatus,
+};
+
+/// One update: one fixed tick of the default 64 Hz loop, exact in binary.
+const STEP: Duration = Duration::from_micros(15_625);
+
+/// The world seed and the role the New Game starts.
+const SEED: u32 = 42;
+const ROLE: &str = "bounty_hunter";
+
+/// Fixed frames played after the save before the two branches are compared.
+const PLAY_AFTER: u32 = 240;
+
+/// The shipped headless app, stepped by hand.
+fn shipped_app() -> App {
+    let mut app = AppBuilder::headless().build();
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(STEP));
+    app.world_mut().spawn((
+        Window {
+            resolution: (1280, 720).into(),
+            ..default()
+        },
+        PrimaryWindow,
+    ));
+    if std::env::var_os("CONTINUITY_TRACE").is_some() {
+        app.add_systems(FixedPreUpdate, trace_ship("pre"));
+        app.add_systems(
+            FixedUpdate,
+            (
+                trace_ship("flown")
+                    .after(NovaFlightSystems)
+                    .before(SpaceshipSectionSystems),
+                trace_ship("burnt").after(SpaceshipSectionSystems),
+            ),
+        );
+        app.add_systems(FixedLast, trace_ship("stepped"));
+    }
+    app.finish();
+    app.cleanup();
+    app
+}
+
+/// `CONTINUITY_TRACE=<id>`: every registered component of the bodies whose
+/// id holds `<id>`, and of their children, at `at` of each fixed tick from
+/// `CONTINUITY_TRACE_FROM` to `CONTINUITY_TRACE_TO` seconds of play (the
+/// save lands on 20 s; by default a few ticks around it), on stderr.
+fn trace_ship(at: &'static str) -> impl FnMut(&mut World) {
+    move |world: &mut World| {
+        let filter = std::env::var("CONTINUITY_TRACE").unwrap();
+        let clock = world.resource::<WorldClock>().play_seconds;
+        let bound = |name: &str, default: f64| {
+            std::env::var(name).map_or(default, |value| value.parse().unwrap())
+        };
+        let window = bound("CONTINUITY_TRACE_FROM", 19.98)..=bound("CONTINUITY_TRACE_TO", 20.04);
+        if !window.contains(&clock) {
+            return;
+        }
+        let ships: Vec<Entity> = world
+            .query_filtered::<(Entity, &EntityId), With<RigidBody>>()
+            .iter(world)
+            .filter(|(_, id)| id.0.contains(&filter))
+            .map(|(ship, _)| ship)
+            .collect();
+        let registry = world.resource::<AppTypeRegistry>().clone();
+        let registry = registry.read();
+        for ship in ships {
+            let mut bodies = vec![ship];
+            if let Some(children) = world.get::<Children>(ship) {
+                bodies.extend(children.iter());
+            }
+            for (index, body) in bodies.into_iter().enumerate() {
+                for (path, text) in components(world, &registry, body, &mut 0) {
+                    if path.contains("Aabb") || path.contains("Children") {
+                        continue;
+                    }
+                    eprintln!("trace {clock:.6} {at} {ship}/{index}: {path} {text}");
+                }
+            }
+        }
+    }
+}
+
+fn game_state(app: &App) -> GameStates {
+    app.world().resource::<State<GameStates>>().get().clone()
+}
+
+/// Step until `done`, sleeping a little so the asset and save tasks run.
+fn update_until(app: &mut App, what: &str, done: impl Fn(&mut App) -> bool) {
+    for _ in 0..20_000 {
+        if done(app) {
+            return;
+        }
+        app.update();
+        std::thread::sleep(Duration::from_micros(200));
+    }
+    panic!("{what} never happened");
+}
+
+/// Boot the shipped app to the main menu.
+fn boot() -> App {
+    let mut app = shipped_app();
+    update_until(&mut app, "the main menu", |app| {
+        game_state(app) == GameStates::MainMenu
+    });
+    app
+}
+
+fn play_seconds(app: &App) -> f64 {
+    app.world().resource::<WorldClock>().play_seconds
+}
+
+fn player(app: &mut App) -> Option<Entity> {
+    app.world_mut()
+        .query_filtered::<Entity, With<PlayerSpaceshipMarker>>()
+        .iter(app.world())
+        .next()
+}
+
+fn armed(app: &App) -> bool {
+    app.world()
+        .contains_resource::<WorldConfig<NovaLayeredWorld>>()
+}
+
+fn session_saved(app: &App) -> Option<u64> {
+    let session = app.world().get_resource::<WorldSaveSession>()?;
+    match session.status() {
+        WorldSaveStatus::Saved { generation } if session.is_idle() => Some(*generation),
+        _ => None,
+    }
+}
+
+/// New Game exactly as Create does it (`nova_menu::world_setup::on_create_world`).
+fn new_game(app: &mut App, worlds: &Path) {
+    let world = app.world();
+    let generator = NovaLayeredWorld::from_loaded(
+        world.resource::<LoadedSectionPacks>(),
+        world.resource::<GameStyles>(),
+        world.resource::<GameItems>(),
+        world.resource::<GameConsumables>(),
+        world.resource::<GameTradeProfiles>(),
+    )
+    .expect("the base content builds the generator");
+    let start = starting_station(SEED, &generator).expect("the seed has a start");
+    let (folder, lock) = create_world(worlds, "Continuity").unwrap();
+    app.insert_resource(WorldSaveSession::created(
+        folder,
+        lock,
+        "Continuity".to_string(),
+        SEED,
+        ROLE.into(),
+    ));
+    app.insert_resource(OpenWorldSession {
+        seed: SEED,
+        role: ROLE.into(),
+        start,
+    });
+    hand_off_to_play(app);
+}
+
+/// The menu's handoff to the scenario load, shared by Create and Load.
+fn hand_off_to_play(app: &mut App) {
+    app.world_mut().resource_mut::<NewGameScenario>().0 = None;
+    *app.world_mut().resource_mut::<GameMode>() = GameMode::NewGame;
+    app.world_mut()
+        .resource_mut::<NextState<GameStates>>()
+        .set(GameStates::Playing);
+}
+
+/// Load the world `slug` under `worlds` exactly as the Load screen does
+/// (`nova_menu::load_screen::poll_world_open`).
+fn load_game(app: &mut App, worlds: &Path, slug: &str) {
+    let world = app.world();
+    let opened = open_world(
+        worlds,
+        slug,
+        world.resource::<LoadedSectionPacks>(),
+        world.resource::<GameStartRoles>(),
+        world.resource::<GameItems>(),
+        &RegisteredScenarios::from(world.resource::<GameScenarios>()),
+        world.resource::<GameShipDesigns>(),
+        world.resource::<GameTradeProfiles>(),
+        world.resource::<GameRecipes>(),
+        world.resource::<GameConsumables>(),
+        world.resource::<GameEncounters>(),
+    );
+    let (folder, lock, header, state) = opened.unwrap_or_else(|refusal| {
+        panic!("the saved world opens: {refusal}");
+    });
+    resume_world(app.world_mut(), folder, lock, &header, state);
+    hand_off_to_play(app);
+}
+
+fn pause(app: &mut App, paused: bool) {
+    app.world_mut()
+        .resource_mut::<NextState<PauseStates>>()
+        .set(if paused {
+            PauseStates::Paused
+        } else {
+            PauseStates::Unpaused
+        });
+    app.update();
+}
+
+/// The start station's board has posted.
+fn start_board_posted(app: &mut App) -> bool {
+    let start_id = app.world().resource::<OpenWorldSession>().start.id.clone();
+    app.world_mut()
+        .query_filtered::<(&GeneratedBodyId, &JobBoard), With<StationMarker>>()
+        .iter(app.world())
+        .any(|(id, board)| *id == start_id && !board.0.is_empty())
+}
+
+/// The live play A sets up once the start docked the player: a held job, a
+/// hired escort, the undock, a flight out, and a raider encounter.
+fn start_live_play(app: &mut App) {
+    let me = player(app).unwrap();
+    // Disclosed fixture state: a purse deep enough for the hire.
+    app.world_mut()
+        .entity_mut(me)
+        .insert(ShipCredits(1_000_000));
+    let start_id = app.world().resource::<OpenWorldSession>().start.id.clone();
+    let stations: Vec<(Entity, GeneratedBodyId, Option<JobBoard>)> = app
+        .world_mut()
+        .query_filtered::<(Entity, &GeneratedBodyId, Option<&JobBoard>), With<StationMarker>>()
+        .iter(app.world())
+        .map(|(e, id, board)| (e, id.clone(), board.cloned()))
+        .collect();
+    let (_, _, board) = stations
+        .iter()
+        .find(|(_, id, _)| *id == start_id)
+        .expect("the start station is live");
+    let board = board.clone().expect("the start station posts a board");
+    for job in &board.0 {
+        app.world_mut()
+            .resource_mut::<Messages<JobAcceptCommand>>()
+            .write(JobAcceptCommand { id: job.id.clone() });
+    }
+    let workers: Vec<Entity> = app
+        .world_mut()
+        .query::<(Entity, &StationAssignment)>()
+        .iter(app.world())
+        .filter(|(_, assignment)| assignment.station == start_id)
+        .map(|(e, _)| e)
+        .collect();
+    eprintln!(
+        "continuity: {} job(s) offered, {} worker(s)",
+        board.0.len(),
+        workers.len()
+    );
+    // The hire as the Ships pane's deal ends it: the join request with the
+    // first shift. The pane's own price and side checks are its tests'.
+    let start = stations
+        .iter()
+        .find(|(_, id, _)| *id == start_id)
+        .map(|(e, ..)| *e)
+        .unwrap();
+    let now = app.world().resource::<WorldClock>().play_seconds;
+    if let Some(&worker) = workers.first() {
+        app.world_mut().trigger(FleetJoinRequest {
+            entity: me,
+            station: start,
+            ship: worker,
+            side: FLEET_SIDES[0],
+            contract: HireContract {
+                repeat: true,
+                ..HireContract::first_shift(100, 600.0, now)
+            },
+        });
+    }
+    app.update();
+    let held = app.world().resource::<Jobs>().held().len();
+    let escorts = app
+        .world_mut()
+        .query_filtered::<(), With<PlayerFleetMarker>>()
+        .iter(app.world())
+        .count();
+    eprintln!("continuity: {held} job(s) held, {escorts} escort(s)");
+    app.world_mut()
+        .trigger(DockingReleaseRequest { entity: me });
+    for _ in 0..120 {
+        app.update();
+    }
+    let at = app.world().get::<Position>(me).unwrap().0;
+    let ahead = app.world().get::<Transform>(me).unwrap().forward();
+    // As a scenario HELM order installs it: the order, its helm and an
+    // empty report queue.
+    app.world_mut().entity_mut(me).insert((
+        ShipHelmOrder::new(
+            "continuity_out".to_string(),
+            ShipOrderDirective::Move {
+                position: at + ahead * 3_000.0,
+                arrival_standoff: None,
+            },
+        ),
+        ShipOrderHelmAuthority,
+        ShipOrderReports::default(),
+    ));
+}
+
+/// Fire the first encounter of the catalog ahead of the player.
+fn fire_encounter(app: &mut App) {
+    let design = app
+        .world()
+        .resource::<GameEncounters>()
+        .0
+        .keys()
+        .next()
+        .cloned()
+        .expect("the base content has an encounter");
+    eprintln!("continuity: firing the encounter '{design}'");
+    app.world_mut()
+        .resource_mut::<Messages<EncounterFireCommand>>()
+        .write(EncounterFireCommand { design });
+}
+
+/// Every name an entity can be read by in both branches: its durable id
+/// path from its root, then its own `Name`, with a sibling count where two
+/// share one.
+fn entity_labels(world: &mut World) -> HashMap<Entity, String> {
+    let roots: Vec<(Entity, String)> = world
+        .query_filtered::<(Entity, &EntityId), Without<ChildOf>>()
+        .iter(world)
+        .map(|(e, id)| (e, id.0.clone()))
+        .collect();
+    let mut labels = HashMap::new();
+    let mut stack: Vec<(Entity, String)> = roots;
+    while let Some((entity, label)) = stack.pop() {
+        labels.insert(entity, label.clone());
+        let Some(children) = world.get::<Children>(entity) else {
+            continue;
+        };
+        let mut seen: HashMap<String, u32> = HashMap::new();
+        for &child in children {
+            let own = world
+                .get::<EntityId>(child)
+                .map(|id| id.0.clone())
+                .or_else(|| world.get::<Name>(child).map(|n| n.to_string()))
+                .unwrap_or_else(|| "_".to_string());
+            let n = seen.entry(own.clone()).or_insert(0);
+            *n += 1;
+            stack.push((child, format!("{label}/{own}#{n}")));
+        }
+    }
+    labels
+}
+
+/// Replace every `{index}v{generation}` entity handle in `text` with the
+/// label of that entity, or `E?` for one no label names.
+fn relabel(text: &str, by_handle: &HashMap<String, String>) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let boundary = i == 0 || !bytes[i - 1].is_ascii_alphanumeric();
+        if boundary && bytes[i].is_ascii_digit() {
+            let mut j = i;
+            while j < bytes.len() && bytes[j].is_ascii_digit() {
+                j += 1;
+            }
+            if j < bytes.len() && bytes[j] == b'v' {
+                let mut k = j + 1;
+                while k < bytes.len() && bytes[k].is_ascii_digit() {
+                    k += 1;
+                }
+                let end = k == bytes.len() || !bytes[k].is_ascii_alphanumeric();
+                if k > j + 1 && end {
+                    let handle = &text[i..k];
+                    out.push_str(by_handle.get(handle).map_or("E?", String::as_str));
+                    i = k;
+                    continue;
+                }
+            }
+        }
+        out.push(bytes[i] as char);
+        i += 1;
+    }
+    out
+}
+
+/// Components whose value is engine bookkeeping that two apps number
+/// differently, not world state: the hierarchy links (the labels already
+/// name each entity by its place), avian's slot in its solver array, handed
+/// out in query order each step, and its slots in the broadphase tree and
+/// the island graph.
+fn noise(type_path: &str) -> bool {
+    [
+        "bevy_ecs::hierarchy::Children",
+        "bevy_ecs::hierarchy::ChildOf",
+        "avian3d::dynamics::solver::solver_body::SolverBodyIndex",
+        "avian3d::collider_tree::proxy_key::ColliderTreeProxyKey",
+        "avian3d::dynamics::solver::islands::BodyIslandNode",
+    ]
+    .contains(&type_path)
+}
+
+/// Components that no sim system reads back, so a value a Load does not
+/// carry cannot change how the world plays on:
+///
+/// - `PreSolveDelta*`: the XPBD solver's scratch. avian writes it in each
+///   substep for a joint-bound body, before its one reader in that same
+///   substep. A body that left its joint keeps the last value, unread.
+/// - `EnlargedAabb`: the broadphase tree's loose bound, refitted when the
+///   collider's own bound leaves it. It sets only which pairs the
+///   broadphase hands on. The contacts come from the narrow phase, and the
+///   collider's own bound already holds the speculative margin.
+/// - `FlightPrediction`: the HUD's forecast of the player's leg, read only
+///   by `nova_hud`. A Load forecasts the same leg again from the loaded
+///   state, and its seed clock is the app's own `Time<Fixed>`.
+fn unread_by_the_sim(type_path: &str) -> bool {
+    [
+        "avian3d::physics_transform::transform::PreSolveDeltaPosition",
+        "avian3d::physics_transform::transform::PreSolveDeltaRotation",
+        "avian3d::collision::collider::EnlargedAabb",
+        "nova_ship::flight::prediction::FlightPrediction",
+    ]
+    .contains(&type_path)
+}
+
+/// Components that hold a set as a list in entity order, which a Load
+/// numbers differently: every reader treats them as sets (a section's
+/// neighbours, a body's colliders), so the digest sorts them.
+fn set_like(type_path: &str) -> bool {
+    [
+        "nova_gameplay::integrity::components::ConnectedTo",
+        "avian3d::collision::collider::collider_hierarchy::RigidBodyColliders",
+    ]
+    .contains(&type_path)
+}
+
+/// `Name([a, b, c])` with its list sorted.
+fn sorted_list(text: &str) -> String {
+    let (Some(open), Some(close)) = (text.find('['), text.rfind(']')) else {
+        return text.to_string();
+    };
+    let mut items: Vec<&str> = text[open + 1..close].split(", ").collect();
+    items.sort_unstable();
+    format!("{}{}{}", &text[..=open], items.join(", "), &text[close..])
+}
+
+/// Unregistered components that are not world state, by type:
+///
+/// - [`SoundLoop`] and [`LoopVoice`]: an engine hum and its voice, eased on
+///   `Time<Real>` by the ship audio passes. No sim system reads them, and a
+///   drive that burned once keeps its loop at zero. A Load opens each hum at
+///   silence and the pass eases it to the drive's throttle.
+/// - [`ThawedAfter`]: the play seconds a body stood frozen, stamped by the
+///   thaw. Every reader takes it under `Added<..>` on the thaw frame, so a
+///   stamp that stays has no reader after that frame.
+fn unread(type_id: TypeId) -> bool {
+    [
+        TypeId::of::<SoundLoop>(),
+        TypeId::of::<LoopVoice>(),
+        TypeId::of::<ThawedAfter>(),
+    ]
+    .contains(&type_id)
+}
+
+/// Every registered component of `entity` as `(type path, Debug text)`,
+/// counting the components no type is registered for into `blind`.
+///
+/// Read through `ReflectFromPtr`, which every reflected type registers, so
+/// a component without `#[reflect(Component)]` is compared too.
+fn components<'w>(
+    world: &'w World,
+    registry: &'w bevy::reflect::TypeRegistry,
+    entity: Entity,
+    blind: &mut usize,
+) -> Vec<(&'w str, String)> {
+    let entity_ref = world.entity(entity);
+    let mut out = Vec::new();
+    for (id, info) in world.inspect_entity(entity).unwrap() {
+        if info.type_id().is_some_and(unread) {
+            continue;
+        }
+        let Some(registration) = info.type_id().and_then(|type_id| registry.get(type_id)) else {
+            *blind += 1;
+            continue;
+        };
+        let Some(from_ptr) = registration.data::<bevy::reflect::ReflectFromPtr>() else {
+            *blind += 1;
+            continue;
+        };
+        if Some(from_ptr.type_id()) != info.type_id() {
+            *blind += 1;
+            continue;
+        }
+        let Ok(ptr) = entity_ref.get_by_id(id) else {
+            continue;
+        };
+        // SAFETY: `ptr` holds this component, of the type `from_ptr` casts.
+        let value = unsafe { from_ptr.ptr_as_reflect(ptr) };
+        out.push((registration.type_info().type_path(), format!("{value:?}")));
+    }
+    out
+}
+
+/// The world as both branches are compared: `key -> value`.
+fn digest(world: &mut World) -> BTreeMap<String, String> {
+    let labels = entity_labels(world);
+    let by_handle: HashMap<String, String> = labels
+        .iter()
+        .map(|(entity, label)| (entity.to_string(), label.clone()))
+        .collect();
+    let registry = world.resource::<AppTypeRegistry>().clone();
+    let registry = registry.read();
+    let mut out = BTreeMap::new();
+    for (&entity, label) in &labels {
+        let mut blind = 0usize;
+        for (path, value) in components(world, &registry, entity, &mut blind) {
+            if noise(path) || unread_by_the_sim(path) {
+                continue;
+            }
+            let key = format!("{label} :: {path}");
+            if out.contains_key(&key) {
+                panic!("two entities read as '{label}'");
+            }
+            let text = relabel(&value, &by_handle);
+            let text = if set_like(path) {
+                sorted_list(&text)
+            } else {
+                text
+            };
+            out.insert(key, text);
+        }
+        if blind > 0 {
+            out.insert(
+                format!("{label} :: @unregistered components"),
+                blind.to_string(),
+            );
+        }
+    }
+    let mut resource = |name: &str, value: String| {
+        out.insert(format!("@{name}"), relabel(&value, &by_handle));
+    };
+    resource(
+        "WorldClock",
+        format!("{:?}", world.resource::<WorldClock>()),
+    );
+    resource("Jobs", format!("{:?}", world.resource::<Jobs>()));
+    resource(
+        "JobPostings",
+        format!("{:?}", world.resource::<JobPostings>()),
+    );
+    resource(
+        "StationVisits",
+        format!("{:?}", world.resource::<StationVisits>()),
+    );
+    resource(
+        "CivilizationStances",
+        format!("{:?}", world.resource::<CivilizationStances>()),
+    );
+    resource(
+        "Encounters",
+        format!("{:?}", world.resource::<Encounters>()),
+    );
+    resource(
+        "GoalRecord",
+        format!("{:?}", world.resource::<GoalRecord>()),
+    );
+    resource("Chart", format!("{:?}", world.resource::<Chart>()));
+    resource("RunCheats", format!("{:?}", world.resource::<RunCheats>()));
+    let rng: Vec<String> = world
+        .query_filtered::<&WyRand, With<GlobalRng>>()
+        .iter(world)
+        .map(|rng| format!("{rng:?}"))
+        .collect();
+    resource("GlobalRng", format!("{rng:?}"));
+    out
+}
+
+/// The lines where `a` and `b` differ, and how many keys differ.
+fn diff(a: &BTreeMap<String, String>, b: &BTreeMap<String, String>) -> (usize, String) {
+    let mut text = String::new();
+    let mut count = 0;
+    let mut keys: Vec<&String> = a.keys().chain(b.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    for key in keys {
+        match (a.get(key), b.get(key)) {
+            (Some(x), Some(y)) if x == y => {}
+            (x, y) => {
+                count += 1;
+                let _ = writeln!(text, "{key}\n  A: {x:?}\n  B: {y:?}");
+            }
+        }
+    }
+    (count, text)
+}
+
+/// Play `frames` fixed frames.
+fn play(app: &mut App, frames: u32) {
+    for _ in 0..frames {
+        app.update();
+    }
+}
+
+/// What the live play has running, for the log.
+fn census(app: &mut App) -> String {
+    let world = app.world_mut();
+    let ships = world
+        .query_filtered::<(), With<SpaceshipRootMarker>>()
+        .iter(world)
+        .count();
+    let escorts = world
+        .query_filtered::<(), With<PlayerFleetMarker>>()
+        .iter(world)
+        .count();
+    let docked = world
+        .query_filtered::<(), With<DockedShip>>()
+        .iter(world)
+        .count();
+    let jobs = world.resource::<Jobs>().held().len();
+    let live = world.resource::<Encounters>().live.is_some();
+    format!(
+        "{ships} ship(s), {escorts} escort(s), {docked} docked, {jobs} job(s), encounter live \
+         {live}, clock {:.4}",
+        world.resource::<WorldClock>().play_seconds
+    )
+}
+
+/// Copy the world folder `from` into `to`, so the Load opens its own copy:
+/// A keeps the original's lock.
+fn copy_world(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name();
+        if name == "world.lock" {
+            continue;
+        }
+        std::fs::copy(entry.path(), to.join(&name)).unwrap();
+    }
+}
+
+fn report_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("save_continuity")
+}
+
+/// Play until the play clock reads `seconds`.
+fn play_to(app: &mut App, seconds: f64) {
+    update_until(app, "the play clock", |app| play_seconds(app) >= seconds);
+}
+
+/// Where branch A stood at its save and at the compare.
+struct BranchA {
+    saved_at: f64,
+    target: f64,
+    /// The world one fixed tick past the save.
+    first: BTreeMap<String, String>,
+    /// The world `PLAY_AFTER` fixed ticks past the save.
+    digest: BTreeMap<String, String>,
+}
+
+/// Branch A: a New Game with live play, a leave save copied to `loads`, and
+/// more play past it. Every input lands on a fixed play clock, so two runs
+/// of it see the same inputs on the same fixed tick.
+fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
+    let mut a = boot();
+    new_game(&mut a, worlds);
+    update_until(&mut a, "the armed world and its board", |app| {
+        armed(app) && player(app).is_some() && start_board_posted(app)
+    });
+    play_to(&mut a, 4.0);
+    start_live_play(&mut a);
+    play_to(&mut a, 11.0);
+    fire_encounter(&mut a);
+    play_to(&mut a, 20.0);
+    eprintln!("continuity A before the save: {}", census(&mut a));
+    pause(&mut a, true);
+    let saved_before = session_saved(&a).unwrap_or(0);
+    a.world_mut()
+        .resource_mut::<WorldSaveSession>()
+        .request_leave();
+    update_until(&mut a, "the leave save", |app| {
+        session_saved(app).is_some_and(|generation| generation > saved_before)
+    });
+    let saved_at = play_seconds(&a);
+    copy_world(&worlds.join("continuity"), &loads.join("continuity"));
+    a.world_mut()
+        .resource_mut::<NextState<PauseStates>>()
+        .set(PauseStates::Unpaused);
+    update_until(&mut a, "the first tick past the save", |app| {
+        play_seconds(app) > saved_at
+    });
+    assert_eq!(play_seconds(&a), saved_at + STEP.as_secs_f64());
+    let first = digest(a.world_mut());
+    play(&mut a, PLAY_AFTER);
+    pause(&mut a, true);
+    let target = play_seconds(&a);
+    eprintln!("continuity A at the compare: {}", census(&mut a));
+    let digest = digest(a.world_mut());
+    BranchA {
+        saved_at,
+        target,
+        first,
+        digest,
+    }
+}
+
+/// Branch B: a fresh shipped app that loads the copy of A's save through
+/// the production Load path and plays to A's compare clock. Returns the
+/// world one tick past the save and at the compare.
+fn branch_b(loads: &Path, a: &BranchA) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
+    // Its own copy: the loaded world saves into its folder as it plays.
+    let own = tempfile::tempdir().unwrap();
+    copy_world(&loads.join("continuity"), &own.path().join("continuity"));
+    let mut b = boot();
+    load_game(&mut b, own.path(), "continuity");
+    update_until(&mut b, "the loaded world playing", |app| {
+        armed(app) && player(app).is_some() && play_seconds(app) > a.saved_at
+    });
+    assert_eq!(
+        play_seconds(&b),
+        a.saved_at + STEP.as_secs_f64(),
+        "the Load plays on from the saved tick"
+    );
+    let first = digest(b.world_mut());
+    // The pause takes one more tick, as it did in A.
+    let last = a.target - STEP.as_secs_f64();
+    update_until(&mut b, "the compare clock", |app| play_seconds(app) >= last);
+    pause(&mut b, true);
+    assert_eq!(
+        play_seconds(&b),
+        a.target,
+        "both branches stop on the same fixed tick"
+    );
+    eprintln!("continuity B at the compare: {}", census(&mut b));
+    (first, digest(b.world_mut()))
+}
+
+fn write_report(name: &str, text: &str) -> PathBuf {
+    std::fs::create_dir_all(report_dir()).unwrap();
+    let path = report_dir().join(name);
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+fn set_env(root: &Path) {
+    // This binary's tests run one at a time (`--test-threads 1` is not
+    // needed: each test sets the same asset root and seed, and the config
+    // root is read once at boot).
+    std::env::set_var(nova_assets::storage::CONFIG_ROOT_ENV, root);
+    std::env::set_var(
+        "BEVY_ASSET_ROOT",
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+    );
+    std::env::set_var("NOVA_SEED", "7");
+}
+
+#[test]
+fn a_loaded_save_plays_on_exactly_as_the_world_that_never_exited() {
+    let root = tempfile::tempdir().unwrap();
+    set_env(root.path());
+    let worlds = root.path().join("worlds");
+    let loads = root.path().join("loads");
+
+    let a = branch_a(&worlds, &loads);
+
+    let (first_b, digest_b) = branch_b(&loads, &a);
+    // `CONTINUITY_DUMP=<text>`: both worlds' whole record one tick past the
+    // save, for every key that holds the text.
+    if let Ok(filter) = std::env::var("CONTINUITY_DUMP") {
+        for (name, digest) in [("a-first.txt", &a.first), ("b-first.txt", &first_b)] {
+            let text: String = digest
+                .iter()
+                .filter(|(key, _)| key.contains(&filter))
+                .map(|(key, value)| format!("{key}\n  {value}\n"))
+                .collect();
+            write_report(name, &text);
+        }
+    }
+    let (count, text) = diff(&a.first, &first_b);
+    let path = write_report("first-tick.txt", &text);
+    eprintln!(
+        "continuity: {count} of {} keys differ one tick past the save; {}",
+        a.first.len(),
+        path.display()
+    );
+    if std::env::var_os("CONTINUITY_CONTROL").is_some() {
+        // Two Loads of one save: what differs between them is what the
+        // Load path itself does not hold fixed.
+        let (first_c, digest_c) = branch_b(&loads, &a);
+        let (count, text) = diff(&first_b, &first_c);
+        write_report("control-first-tick.txt", &text);
+        eprintln!("control: {count} keys differ between two Loads one tick on");
+        let (count, text) = diff(&digest_b, &digest_c);
+        write_report("control.txt", &text);
+        eprintln!("control: {count} keys differ between two Loads {PLAY_AFTER} ticks on");
+    }
+    let (count, text) = diff(&a.digest, &digest_b);
+    let path = write_report("diff.txt", &text);
+    assert!(
+        count == 0,
+        "{count} of {} keys differ after the Load; diff in {}:\n{}",
+        a.digest.len(),
+        path.display(),
+        text.lines().take(60).collect::<Vec<_>>().join("\n")
+    );
+}

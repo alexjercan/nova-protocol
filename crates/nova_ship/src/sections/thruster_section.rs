@@ -502,7 +502,11 @@ pub struct ThrusterSectionMagnitude(pub f32);
 
 /// The thuster input. Will be a value between 0.0 and 1.0, where 0.0 means no thrust and 1.0 means
 /// full thrust.
+///
+/// The helm spools it toward each tick's allocation, so it is state: a
+/// section freeze keeps it.
 #[derive(Component, Clone, Debug, Deref, DerefMut, Reflect)]
+#[reflect(Component)]
 pub struct ThrusterSectionInput(pub f32);
 
 /// A plugin that enables the ThrusterSection component and its related systems.
@@ -515,6 +519,7 @@ pub struct ThrusterSectionPlugin {
 impl Plugin for ThrusterSectionPlugin {
     fn build(&self, app: &mut App) {
         trace!("ThrusterSectionPlugin: build");
+        app.register_type::<ThrusterSectionInput>();
 
         app.add_plugins(MaterialPlugin::<ThrusterPlumeMaterial>::default());
         // Outside the render gate: `thruster_shader_update_system` runs on a
@@ -570,6 +575,12 @@ pub(crate) fn engine_direction(hull: &Rotation, section: &Transform) -> Option<V
     engine_direction_local(section).map(|local| hull.mul_vec3(local))
 }
 
+/// A section's mount on its root as a sort key: no two sections of a root
+/// share one.
+pub(crate) fn mount_key(section: &Transform) -> [u32; 3] {
+    section.translation.to_array().map(f32::to_bits)
+}
+
 pub(crate) fn thruster_impulse_system(
     q_thruster: Query<
         (
@@ -583,7 +594,13 @@ pub(crate) fn thruster_impulse_system(
     mut q_root: Query<Forces>,
     q_docked: Query<(&DockedShip, Has<DockedAssembly>)>,
 ) {
-    for (transform, &ChildOf(root), magnitude, input) in &q_thruster {
+    // Each impulse adds to the root's velocity at once, and `f32` addition
+    // rounds by order. The query yields the sections in table order, which a
+    // marker insert reorders and a Load rebuilds, so the burns go in mount
+    // order instead: the same sum on every run.
+    let mut thrusters: Vec<_> = q_thruster.iter().collect();
+    thrusters.sort_by_key(|(transform, parent, ..)| (parent.parent(), mount_key(transform)));
+    for (transform, &ChildOf(root), magnitude, input) in thrusters {
         // Only a docked pair's driver burns, and only while its pair is
         // measured. Skipping here holds that for EVERY driver at once -
         // pilot, AI and scripted order alike - and for a throttle a refused

@@ -21,7 +21,7 @@
 //!
 //! Engine units throughout.
 
-use bevy::prelude::*;
+use bevy::{ecs::entity::EntityHashMap, prelude::*};
 use nova_gameplay::prelude::*;
 
 /// How far ahead the forecast steps the station and the field, seconds: past a
@@ -69,10 +69,14 @@ pub(super) struct FieldBody {
 /// station's centre of mass then; held so, the path stands still in the
 /// station's frame. The body keeps the spin it had and turns about its
 /// origin, as the step moves its origin as a point.
+///
+/// `E` names the body: an `Entity` live, a saved reference in a save.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct ForecastPath {
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct ForecastPath<E = Entity> {
     /// The body whose path this is.
-    pub(super) body: Entity,
+    pub(super) body: E,
     /// The origin's position at each step, first when the forecast was made.
     pub(super) offsets: Vec<Vec3>,
     /// The body's rotation at the first step.
@@ -83,6 +87,22 @@ pub(super) struct ForecastPath {
     /// quarter of the body's radius apart or wider, each grown to cover the
     /// gap to its neighbours ([`station_frame_sweep`]).
     pub(super) spheres: Vec<(Vec3, f32)>,
+}
+
+impl<E> ForecastPath<E> {
+    /// The same path with its body named by `name`.
+    fn try_map<F, Fault>(
+        self,
+        name: &mut impl FnMut(E) -> Result<F, Fault>,
+    ) -> Result<ForecastPath<F>, Fault> {
+        Ok(ForecastPath {
+            body: name(self.body)?,
+            offsets: self.offsets,
+            rotation: self.rotation,
+            spin: self.spin,
+            spheres: self.spheres,
+        })
+    }
 }
 
 impl ForecastPath {
@@ -111,12 +131,19 @@ impl ForecastPath {
 }
 
 /// A DOCK approach's held forecast.
+///
+/// `E` names the station and the path bodies: an `Entity` live, a saved
+/// reference in a save.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct DockForecast {
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct DockForecast<E = Entity> {
     /// The station it was made for.
-    pub(super) station: Entity,
-    /// When it was made, seconds of fixed time.
-    pub(super) made_at: f32,
+    pub(super) station: E,
+    /// Seconds of fixed time since it was made. An age, not a time stamp,
+    /// so a Load, whose fixed clock starts again, refreshes it on the tick
+    /// the saved world would have.
+    pub(super) age: f32,
     /// The station's rotation when it was made.
     pub(super) rotation: Quat,
     /// The station's mean angular velocity, radians per second, over the
@@ -129,14 +156,58 @@ pub(super) struct DockForecast {
     pub(super) spin: Vec3,
     /// Every body path that can reach the approach, relative to the
     /// station's centre of mass when the forecast was made.
-    pub(super) paths: Vec<ForecastPath>,
+    pub(super) paths: Vec<ForecastPath<E>>,
+}
+
+impl<E> DockForecast<E> {
+    /// The same forecast with its station and every path body named by
+    /// `name`: a save names them by saved reference, a Load by live entity.
+    ///
+    /// # Errors
+    ///
+    /// The first fault `name` returns.
+    pub fn try_map<F, Fault>(
+        self,
+        mut name: impl FnMut(E) -> Result<F, Fault>,
+    ) -> Result<DockForecast<F>, Fault> {
+        Ok(DockForecast {
+            station: name(self.station)?,
+            age: self.age,
+            rotation: self.rotation,
+            spin: self.spin,
+            paths: self
+                .paths
+                .into_iter()
+                .map(|path| path.try_map(&mut name))
+                .collect::<Result<_, _>>()?,
+        })
+    }
+}
+
+impl<E> DockForecast<E> {
+    /// Whether every number is one a session writes: a finite, non-negative
+    /// age, and finite poses, spins and paths. A save checks it.
+    pub fn is_finite(&self) -> bool {
+        self.age.is_finite()
+            && self.age >= 0.0
+            && self.rotation.is_finite()
+            && self.spin.is_finite()
+            && self.paths.iter().all(|path| {
+                path.rotation.is_finite()
+                    && path.spin.is_finite()
+                    && path.offsets.iter().all(|offset| offset.is_finite())
+                    && path
+                        .spheres
+                        .iter()
+                        .all(|(centre, radius)| centre.is_finite() && radius.is_finite())
+            })
+    }
 }
 
 impl DockForecast {
-    /// The station's mean spin from `earlier` at `earlier_at` to `rotation`
-    /// at `now`, radians per second, taken the short way round.
-    pub(super) fn mean_spin(earlier: Quat, earlier_at: f32, rotation: Quat, now: f32) -> Vec3 {
-        let elapsed = now - earlier_at;
+    /// The station's mean spin from `earlier` to `rotation`, `elapsed`
+    /// seconds later, radians per second, taken the short way round.
+    pub(super) fn mean_spin(earlier: Quat, elapsed: f32, rotation: Quat) -> Vec3 {
         if elapsed <= 0.0 {
             return Vec3::ZERO;
         }
@@ -166,6 +237,24 @@ impl DockForecast {
             .iter()
             .map(|path| path.moved(station_center))
             .collect()
+    }
+}
+
+/// Each DOCK approach's held forecast, by ship. The autopilot steps a
+/// forecast again every [`DOCK_FORECAST_REFRESH`] seconds rather than every
+/// tick, and spins the next one from this one, so a world save keeps them.
+#[derive(Resource, Debug, Default)]
+pub struct DockForecasts(pub(super) EntityHashMap<DockForecast>);
+
+impl DockForecasts {
+    /// Every held forecast, by ship.
+    pub fn iter(&self) -> impl Iterator<Item = (Entity, &DockForecast)> {
+        self.0.iter().map(|(ship, forecast)| (*ship, forecast))
+    }
+
+    /// Hold `forecast` for `ship`, as a Load restores it.
+    pub fn insert(&mut self, ship: Entity, forecast: DockForecast) {
+        self.0.insert(ship, forecast);
     }
 }
 

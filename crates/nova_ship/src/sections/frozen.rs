@@ -26,7 +26,9 @@ use nova_gameplay::prelude::{
 use super::{
     ammo::prelude::{SectionAmmo, SectionReload, SuspendedSectionAmmo},
     cargo_intake_section::prelude::CargoIntakeEjectionQueue,
+    controller_section::prelude::ControllerSectionRotationInput,
     fixture::prelude::ShedFixtureMarker,
+    mining_section::prelude::{MiningEmitter, MiningPulseClock, MiningSectionHeld},
     railgun_section::prelude::RailgunCharge,
     section_animation::prelude::{
         FrozenSectionAnimations, SectionAnimationRigDirty, SectionAnimations,
@@ -35,6 +37,7 @@ use super::{
     shell_skin::{frozen_plate_body, ShipSkinMarker},
     skin_decor::{frozen_decor_body, DecorColliderSize, ShipDecorMarker},
     skin_style::{DecorTintType, ShipStyle},
+    thruster_section::ThrusterSectionInput,
     torpedo_section::{TorpedoSectionSpawnerEntity, TorpedoSectionSpawnerFireState},
     turret_section::prelude::{FrozenTurretHinges, FrozenTurretMuzzles, TurretStow},
 };
@@ -99,7 +102,29 @@ pub struct FrozenSection {
     muzzles: FrozenTurretMuzzles,
     /// A player turret's point-defence ownership and its release grace.
     point_defense: Option<PointDefenseMount>,
+    /// A live mining emitter's deploy state, held key and pulse clock.
+    mining: Option<FrozenMiningEmitter>,
+    /// A thruster's spooled [`ThrusterSectionInput`]: the helm spools the
+    /// next tick's throttle from it.
+    throttle: Option<f32>,
+    /// A controller's commanded attitude, [`ControllerSectionRotationInput`]:
+    /// each helm steers the next tick's command from it.
+    heading: Option<Quat>,
     fixtures: Vec<FrozenFixture>,
+}
+
+/// A live mining emitter when its section froze.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+struct FrozenMiningEmitter {
+    /// [`MiningEmitter::is_deployed`].
+    deployed: bool,
+    /// [`MiningSectionHeld`]: an AI MINE order holds it while it aims.
+    held: bool,
+    /// [`MiningPulseClock`]: game seconds to the next pulse; `None` before
+    /// the first pulse of a deploy.
+    pulse_in: Option<f32>,
 }
 
 impl FrozenSection {
@@ -210,8 +235,9 @@ fn freeze_fixtures(world: &World, parent: Entity) -> Result<Vec<FrozenFixture>, 
 /// magazine the unlimited-ammo cheat parked), any queued intake ejections,
 /// its turret stow phase, its railgun charge, every animation track's
 /// progress and target, its turret hinge angles, its muzzle fire cooldowns,
-/// a player turret's point-defence ownership, and every fixture still
-/// bolted to it.
+/// a player turret's point-defence ownership, a mining emitter's deploy
+/// state, held key and pulse clock, a thruster's spooled throttle, a
+/// controller's commanded attitude, and every fixture still bolted to it.
 ///
 /// Not captured because each re-derives within one frame of a fresh spawn,
 /// from state this capture or the design already carries: [`HealthZeroMarker`]
@@ -271,6 +297,21 @@ pub fn freeze_section(world: &World, section: Entity) -> Result<FrozenSection, U
         hinges: FrozenTurretHinges::freeze(world, section),
         muzzles: FrozenTurretMuzzles::freeze(world, section),
         point_defense: world.get::<PointDefenseMount>(section).copied(),
+        mining: world
+            .get::<MiningEmitter>(section)
+            .map(|emitter| FrozenMiningEmitter {
+                deployed: emitter.is_deployed(),
+                held: world
+                    .get::<MiningSectionHeld>(section)
+                    .is_some_and(|held| held.0),
+                pulse_in: world.get::<MiningPulseClock>(section).map(|clock| clock.0),
+            }),
+        throttle: world
+            .get::<ThrusterSectionInput>(section)
+            .map(|input| input.0),
+        heading: world
+            .get::<ControllerSectionRotationInput>(section)
+            .map(|input| input.0),
         fixtures: freeze_fixtures(world, section)?,
     })
 }
@@ -310,9 +351,12 @@ fn spawn_frozen_fixture(parent: &mut ChildSpawnerCommands, frozen: FrozenFixture
 /// The animation tracks and turret hinges land where they froze, so the
 /// restored [`TurretStow`] phase, [`RailgunCharge`] and ejection queue read
 /// cue progress that matches them. Each muzzle's fire cooldown has run the
-/// time it had, so a thawed turret fires on the cadence it froze on. A kind
-/// whose own driving state is not frozen re-steers from that pose: the
-/// mining emitter re-arms stowed, and a bay door follows its live trigger.
+/// time it had, so a thawed turret fires on the cadence it froze on. A
+/// mining emitter keeps its deploy state, its held key and its pulse clock,
+/// so its beam pulses on the cadence it froze on. A thruster keeps its
+/// spooled throttle and a controller its commanded attitude, so the helm
+/// steers on from them, not from the hull's attitude. A bay door re-steers from
+/// that pose and follows its live trigger.
 /// They restore in a queued command, which runs after the spawner's own
 /// commands and the observers they fire have built the tracks and the joint
 /// tree.
@@ -356,6 +400,24 @@ pub fn thaw_section(section: &mut EntityCommands, frozen: FrozenSection) {
     }
     if let Some(mount) = frozen.point_defense {
         section.insert(mount);
+    }
+    if let Some(mining) = frozen.mining {
+        section.insert((
+            MiningEmitter::thawed(mining.deployed),
+            MiningSectionHeld(mining.held),
+        ));
+        match mining.pulse_in {
+            Some(pulse_in) => section.insert(MiningPulseClock(pulse_in)),
+            None => section.remove::<MiningPulseClock>(),
+        };
+    }
+    if let Some(throttle) = frozen.throttle {
+        section.insert(ThrusterSectionInput(throttle));
+    }
+    // After the spawn's own seed from the hull's attitude
+    // (`insert_controller_section_target`), which ran with the spawn.
+    if let Some(heading) = frozen.heading {
+        section.insert(ControllerSectionRotationInput(heading));
     }
     let animations = frozen.animations;
     let hinges = frozen.hinges;

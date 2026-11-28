@@ -14,7 +14,10 @@ use super::{
     capability::{ship_capabilities, ShipCapabilityQuery},
     thrusters::{balance_throttles, spool_allocated_thrusters, BalanceEngine},
 };
-use crate::{prelude::*, sections::thruster_section::engine_direction_local};
+use crate::{
+    prelude::*,
+    sections::thruster_section::{engine_direction_local, mount_key},
+};
 
 /// Integrate one RCS virtual-joystick axis by `delta` and clamp to the unit
 /// range the primitive expects (`RcsIntent` components are ~`[-1, 1]`). The
@@ -132,11 +135,15 @@ pub(super) fn manual_burn_system(
             Some(assembly) => rotation.inverse() * (assembly.center_of_mass - position.0),
             None => com.map(|c| c.0).unwrap_or(Vec3::ZERO),
         };
+        // In mount order: the balance sums over the engines in list order,
+        // and query order is table order, which a Load rebuilds.
+        let mut engines: Vec<_> = q_thruster
+            .iter()
+            .filter(|(.., &ChildOf(parent))| parent == ship)
+            .collect();
+        engines.sort_unstable_by_key(|(_, _, _, transform, _)| mount_key(transform));
         let mut allocation: Vec<(Entity, BalanceEngine)> = Vec::new();
-        for (thruster, _, magnitude, transform, &ChildOf(parent)) in &q_thruster {
-            if parent != ship {
-                continue;
-            }
+        for (thruster, _, magnitude, transform, _) in engines {
             let Some(local_dir) = engine_direction_local(transform) else {
                 continue;
             };

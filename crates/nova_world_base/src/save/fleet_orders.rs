@@ -40,6 +40,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     controls::{freeze_dock, live_section, restorable_dock, Faults, SavedDock, SavedDockHelm},
+    ship_legs::order_flies,
     transients::{live_by_id, Resolve},
 };
 use crate::{
@@ -372,7 +373,8 @@ pub(crate) fn freeze_fleet_orders(
             ),
         };
         let section_id = |section: Entity| world.get::<EntityId>(section).cloned();
-        let autopilot = match body.get::<Autopilot>() {
+        // A leg the escort's own AI flies is saved with the ship's own legs.
+        let autopilot = match body.get::<Autopilot>().filter(|_| order_flies(body)) {
             None => None,
             Some(autopilot) => {
                 let leg = match (autopilot.action, station) {

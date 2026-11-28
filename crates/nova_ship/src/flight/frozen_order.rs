@@ -11,8 +11,10 @@
 //! visitor's mark moves.
 //!
 //! The other directives are not kept here. A Dock and a Mine name a live
-//! entity: a fleet escort's Dock is saved by `nova_world_base`, and a station
-//! worker's Dock and Mine are derived again from its saved run. A fleet
+//! entity, so `nova_world_base` saves them by id: a fleet escort's Dock with
+//! the fleet orders, and a live AI ship's Dock and Mine with the world's
+//! ship orders. A thawed station worker's Dock and Mine are derived again
+//! from its saved run. A fleet
 //! escort's Hold is saved with its Dock. An Align, Stop, Patrol or Orbit is a
 //! scenario script's order, and open-world content installs none.
 

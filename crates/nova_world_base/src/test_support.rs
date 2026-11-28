@@ -9,6 +9,7 @@
 
 use avian3d::prelude::Rotation;
 use bevy::prelude::*;
+use bevy_rand::prelude::{GlobalRng, RngSeed, SeedSource, WyRand};
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack, LoadedSectionPacks};
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
@@ -24,7 +25,8 @@ use nova_scenario::prelude::{
 };
 use nova_ship::prelude::{
     targeting_state, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
-    SpaceshipCameraController, SpaceshipCameraInputMarker, SpaceshipCameraNormalInputMarker,
+    SpaceshipCameraController, SpaceshipCameraFreeLookInputMarker, SpaceshipCameraInputMarker,
+    SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
 };
 use nova_world::prelude::{
     CurrentSector, FrozenSectors, SectorCoord, WorldClock, WorldConfig, WorldObserver,
@@ -131,6 +133,9 @@ impl Plugin for WorldSaveTestPlugin {
         if !app.is_plugin_added::<ChaseCameraPlugin>() {
             app.add_plugins(ChaseCameraPlugin);
         }
+        // The save writes the dock forecasts NovaFlightPlugin keeps, and a
+        // fixture without that plugin keeps none.
+        app.init_resource::<nova_ship::prelude::DockForecasts>();
     }
 }
 
@@ -232,14 +237,35 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
             targeting_state(),
         ))
         .id();
-    // The player camera, as the controller builds it, with no input. The
-    // chase sync of the first frame solves its pose, so the first save
-    // waits one frame for it, as in the game.
+    // The player camera, as the controller builds it, with no input: its
+    // three look rigs, each of which the save keeps. The chase sync of the
+    // first frame solves its pose, so the first save waits one frame for it,
+    // as in the game.
     world.init_resource::<ChaseZoom>();
-    world.spawn(SpaceshipCameraController).with_child((
-        SpaceshipCameraInputMarker,
-        SpaceshipCameraNormalInputMarker,
-        PointRotationOutput::default(),
-    ));
+    world
+        .spawn(SpaceshipCameraController)
+        .with_children(|camera| {
+            camera.spawn((
+                SpaceshipCameraInputMarker,
+                SpaceshipCameraNormalInputMarker,
+                PointRotationOutput::default(),
+            ));
+            camera.spawn((
+                SpaceshipCameraInputMarker,
+                SpaceshipCameraFreeLookInputMarker,
+                PointRotationOutput::default(),
+            ));
+            camera.spawn((
+                SpaceshipCameraInputMarker,
+                SpaceshipCameraTurretInputMarker,
+                PointRotationOutput::default(),
+            ));
+        });
+    // The seeded global stream `EntropyPlugin` spawns, which the save keeps,
+    // for an app without that plugin.
+    let mut global = world.query_filtered::<(), With<GlobalRng>>();
+    if global.iter(world).next().is_none() {
+        world.spawn((RngSeed::<WyRand>::from_seed(42u64.to_ne_bytes()), GlobalRng));
+    }
     player
 }
