@@ -809,7 +809,8 @@ pub struct TableRole {
 pub struct CardRole {
     /// An inspector or editor card.
     pub card: SurfacePaint,
-    /// The square that frames a selection's icon.
+    /// The frame round a selection's icon or picture: the preview square
+    /// and the image well.
     pub preview: SurfacePaint,
 }
 

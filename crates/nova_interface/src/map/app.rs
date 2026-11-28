@@ -404,6 +404,9 @@ pub(crate) struct MapRuntime {
     pub(crate) active: bool,
     pub(crate) image: Option<Handle<Image>>,
     pub(crate) camera: Option<Entity>,
+    /// The pick camera's image the detail panel's image well shows
+    /// ([`film_map_pick`](super::film_map_pick)), while the scene stands.
+    pub(crate) picture: Option<Handle<Image>>,
     pub(crate) scene_root: Option<Entity>,
     pub(crate) blips: bevy::platform::collections::HashMap<Entity, Entity>,
     pub(crate) selected: Option<Entity>,

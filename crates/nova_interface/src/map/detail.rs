@@ -1,7 +1,9 @@
 //! The Map's detail panel body: what the pick is, in either view.
 //!
 //! A pick reads a head (the icon the map draws it with, its code, its name,
-//! a kind tag and a Living or Dead chip), a few key values (Sector,
+//! a kind tag and a Living or Dead chip), an image well under it (a still of
+//! the picked body, or the pick's icon at the mask's own size when it has no
+//! live body to film, [`picture_body`]), a few key values (Sector,
 //! Distance, Route, Standing, Found or Visited, a contact's Bearing and
 //! Objective), a job mark's jobs (kind icon, job, reward and Assigned, Done
 //! or Available), then Open in rows that switch to the page that owns the
@@ -26,10 +28,10 @@ use nova_ship::prelude::{DockedShip, DockingConnection};
 use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{
     prelude::{
-        block, block_header, cell_icon, cell_text, detail_head, detail_sub, dim_line, metrics,
-        spawn_kv, state_chip, table_cell, table_row, tag, text, value_unit, value_unit_toned,
-        ButtonCueType, ButtonSpec, CellInkType, ColumnWidthType, StateChipType, TableColumn,
-        TableRow, TextRole, VerbGate,
+        block, block_header, cell_icon, cell_text, detail_head, detail_sub, dim_line, image_well,
+        metrics, spawn_kv, state_chip, table_cell, table_row, tag, text, value_unit,
+        value_unit_toned, ButtonCueType, ButtonSpec, CellInkType, ColumnWidthType, ImageWellType,
+        StateChipType, TableColumn, TableRow, TextRole, VerbGate,
     },
     theme::UiColorType,
 };
@@ -90,6 +92,8 @@ pub const MAP_MARK_JOBS: &str = "MapMarkJobs";
 /// The `Name` prefix of the icon that leads a pick's head:
 /// `MapDetailIcon<kind>`, `MapDetailIconAsteroid`.
 pub const MAP_DETAIL_ICON_PREFIX: &str = "MapDetailIcon";
+/// The `Name` of a pick's image well, under its head.
+pub const MAP_DETAIL_WELL: &str = "MapDetailWell";
 
 /// One key value of a pick.
 #[derive(Clone, Debug, PartialEq)]
@@ -168,6 +172,8 @@ pub(crate) struct PickView {
     /// A job mark's jobs; empty for any other pick.
     jobs: Vec<MarkJobRowView>,
     open: Vec<OpenRowView>,
+    /// The live body the image well films; none: the well shows the icon.
+    picture: Option<Entity>,
 }
 
 /// One Objectives row.
@@ -216,6 +222,9 @@ pub(crate) struct MapDetailBuild {
     stances: CivilizationStances,
     docked_at: Option<GeneratedBodyId>,
     second: u64,
+    /// The body the well films: a body that despawns or leaves the stream
+    /// rebuilds the body onto its icon.
+    picture: Option<Entity>,
 }
 
 /// The facts the body reads beyond the selection.
@@ -396,6 +405,7 @@ impl DetailFacts<'_> {
             facts,
             jobs: Vec::new(),
             open,
+            picture: None,
         }
     }
 
@@ -440,6 +450,7 @@ impl DetailFacts<'_> {
                     facts,
                     jobs: Vec::new(),
                     open: Vec::new(),
+                    picture: None,
                 }
             }
             MapChartMarkType::Jobs(cell) => self.job_mark(*cell)?,
@@ -503,6 +514,7 @@ impl DetailFacts<'_> {
                 link: OpenLinkType::Jobs(listed),
                 ready: true,
             }],
+            picture: None,
         })
     }
 
@@ -523,6 +535,7 @@ impl DetailFacts<'_> {
                 facts: vec![("Distance", distance_fact(contact.range_text()))],
                 jobs: Vec::new(),
                 open: Vec::new(),
+                picture: None,
             },
         };
         // The head leads with the blip's own icon and tone.
@@ -596,8 +609,8 @@ impl DetailFacts<'_> {
 
 /// Rebuild the detail body from the pick whenever what it reads changes:
 /// the Local contact or the Sectors mark, the chart, the jobs, the stances,
-/// the dock or the play second. Respawns the body only on a
-/// difference.
+/// the dock, the body the well films or the play second. Respawns the body
+/// only on a difference.
 #[expect(
     clippy::too_many_arguments,
     reason = "the records the body reads and the dock its Station row reads"
@@ -626,6 +639,7 @@ pub(crate) fn update_map_detail(
     q_body_id: Query<&GeneratedBodyId>,
     q_body: Query<Entity, With<MapPanelBodyMarker>>,
     icons: Res<InterfaceIcons>,
+    bodies: PictureBodies,
     mut built: Local<Option<(MapDetailBuild, MapDetailView)>>,
 ) {
     let Ok(body) = q_body.single() else {
@@ -656,6 +670,8 @@ pub(crate) fn update_map_detail(
         stances: stances.clone(),
         docked_at,
         second: clock.play_seconds.max(0.0).floor() as u64,
+        // A rig with no render assets has no picture to show.
+        picture: runtime.picture.as_ref().and_then(|_| bodies.of(&runtime)),
     };
     if built.as_ref().is_some_and(|(last, _)| *last == build)
         && !chart.is_changed()
@@ -700,7 +716,10 @@ pub(crate) fn update_map_detail(
         })
     };
     let view = match pick {
-        Some(pick) => MapDetailView::Pick(pick),
+        Some(pick) => MapDetailView::Pick(PickView {
+            picture: build.picture,
+            ..pick
+        }),
         None => facts.overview(docked.and_then(|(_, hold)| hold), &progress, &record),
     };
     if built.as_ref().is_some_and(|(_, last)| *last == view) {
@@ -711,7 +730,7 @@ pub(crate) fn update_map_detail(
         .entity(body)
         .despawn_related::<Children>()
         .with_children(|panel| match &view {
-            MapDetailView::Pick(pick) => spawn_pick(panel, pick, &icons),
+            MapDetailView::Pick(pick) => spawn_pick(panel, pick, &icons, runtime.picture.as_ref()),
             MapDetailView::Overview {
                 goal,
                 objectives,
@@ -721,14 +740,25 @@ pub(crate) fn update_map_detail(
     *built = Some((build, view));
 }
 
-/// A pick's head, key values, a job mark's jobs and Open in rows. The head
-/// leads with the pick's icon, named `MapDetailIcon<kind>`.
-fn spawn_pick(panel: &mut ChildSpawnerCommands, pick: &PickView, icons: &InterfaceIcons) {
+/// A pick's head, image well, key values, a job mark's jobs and Open in
+/// rows. The head leads with the pick's icon, named `MapDetailIcon<kind>`.
+/// The well, [`MAP_DETAIL_WELL`], shows the pick camera's `picture` while
+/// the pick has a body to film, else the same icon at the well's size.
+fn spawn_pick(
+    panel: &mut ChildSpawnerCommands,
+    pick: &PickView,
+    icons: &InterfaceIcons,
+    picture: Option<&Handle<Image>>,
+) {
     let mut head = panel.spawn(detail_head(&pick.code, ""));
     let (icon, tone) = pick.icon;
     let image = match icon {
         PickIconType::Body(body) => icons.body(body),
         PickIconType::Chart(chart) => icons.chart(chart),
+    };
+    let well = match picture.filter(|_| pick.picture.is_some()) {
+        Some(picture) => ImageWellType::Picture(picture.clone()),
+        None => ImageWellType::Icon(image.clone(), tone),
     };
     let glyph = head
         .commands()
@@ -750,6 +780,7 @@ fn spawn_pick(panel: &mut ChildSpawnerCommands, pick: &PickView, icons: &Interfa
             head.spawn(state_chip(word, state));
         }
     });
+    panel.spawn((Name::new(MAP_DETAIL_WELL), image_well(well)));
     panel
         .spawn(Node {
             flex_direction: FlexDirection::Column,

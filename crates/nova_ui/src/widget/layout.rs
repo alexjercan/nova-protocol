@@ -31,8 +31,9 @@ use bevy::{
 
 use super::{
     button, slider_track, text_field, text_field::group_thousands, ButtonSpec, TextFieldFocused,
-    TextFieldSpec, TextFieldValue, ThemedFill, ThemedMeterTrack, ThemedRadius, ThemedRoleBorder,
-    ThemedRoleFill, ThemedSurface, ThemedText, UiPaintType, UiSurfaceType, UiText,
+    TextFieldSpec, TextFieldValue, ThemedFill, ThemedImageTint, ThemedMeterTrack, ThemedRadius,
+    ThemedRoleBorder, ThemedRoleFill, ThemedSurface, ThemedText, UiPaintType, UiSurfaceType,
+    UiText,
 };
 use crate::theme::{css_alpha, ActiveUiTheme, UiColorType, UiMetric, BORDER_W};
 
@@ -112,6 +113,12 @@ pub mod metrics {
     pub const SIDE_PANEL_W: f32 = 360.0;
     /// The icon frame at an inspector's head.
     pub const PREVIEW: f32 = 56.0;
+    /// The width over the height of an [`super::image_well`]: the hull
+    /// preview's 2:1, as hulls and stations are long.
+    pub const WELL_ASPECT: f32 = 2.0;
+    /// The icon an [`super::image_well`] shows when it has no picture: an
+    /// icon mask's own texel size, so the mask draws with no scaling blur.
+    pub const WELL_ICON: f32 = 64.0;
     /// Labels, tags, column heads, block titles.
     pub const TEXT_LABEL: f32 = 11.0;
     /// Body text, values, control labels.
@@ -783,6 +790,113 @@ pub fn preview_frame() -> impl Bundle {
         BorderColor::all(Color::NONE),
         ThemedSurface(UiSurfaceType::Preview),
     )
+}
+
+/// What an [`image_well`] shows.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ImageWellType {
+    /// A picture as it is drawn, never tinted: a render or an illustration.
+    Picture(Handle<Image>),
+    /// No picture: a white icon mask at [`WELL_ICON`], centred, tinted in
+    /// the theme colour.
+    Icon(Handle<Image>, UiColorType),
+}
+
+/// The picture child of an [`image_well`].
+#[derive(Component, Debug, Clone, Copy)]
+pub struct ImageWellPicture;
+
+/// The icon child of an [`image_well`] with no picture.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct ImageWellIcon;
+
+/// A well the full width of its column at [`WELL_ASPECT`] that holds a
+/// picture, or the icon of a thing with no picture. The [`preview_frame`]'s
+/// surface paints its fill, frame and corner, so the theme owns the look;
+/// the picture takes the same corner and fills the well inside the frame,
+/// cut to its aspect ([`fit_well_pictures`]) and never tinted.
+pub fn image_well(content: ImageWellType) -> impl Bundle {
+    (
+        Node {
+            width: percent(100),
+            aspect_ratio: Some(WELL_ASPECT),
+            flex_shrink: 0.0,
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            border: UiRect::all(px(BORDER_W)),
+            overflow: Overflow::clip(),
+            ..default()
+        },
+        BackgroundColor(Color::NONE),
+        BorderColor::all(Color::NONE),
+        ThemedSurface(UiSurfaceType::Preview),
+        Pickable::IGNORE,
+        Children::spawn(SpawnWith(
+            move |well: &mut RelatedSpawner<ChildOf>| match content {
+                ImageWellType::Picture(image) => {
+                    well.spawn((
+                        ImageWellPicture,
+                        ImageNode::new(image),
+                        Node {
+                            width: percent(100),
+                            height: percent(100),
+                            ..default()
+                        },
+                        ThemedRadius::control(),
+                        Pickable::IGNORE,
+                    ));
+                }
+                ImageWellType::Icon(mask, tone) => {
+                    well.spawn((
+                        ImageWellIcon,
+                        ImageNode::new(mask),
+                        Node {
+                            width: px(WELL_ICON),
+                            height: px(WELL_ICON),
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                        ThemedImageTint::new(tone),
+                        Pickable::IGNORE,
+                    ));
+                }
+            },
+        )),
+    )
+}
+
+/// The part of a `size` picture an [`image_well`] shows: the largest
+/// [`WELL_ASPECT`] rect about its centre, so a picture of another shape is
+/// cut, never stretched. `None` for a picture already at the aspect.
+pub(super) fn well_crop(size: Vec2) -> Option<Rect> {
+    if size.x <= 0.0 || size.y <= 0.0 {
+        return None;
+    }
+    let shown = if size.x > size.y * WELL_ASPECT {
+        Vec2::new(size.y * WELL_ASPECT, size.y)
+    } else {
+        Vec2::new(size.x, size.x / WELL_ASPECT)
+    };
+    ((shown - size).abs().max_element() >= 0.5).then(|| Rect::from_center_size(size / 2.0, shown))
+}
+
+/// Cut each well picture to [`well_crop`] once its image is loaded.
+pub(super) fn fit_well_pictures(
+    images: Option<Res<Assets<Image>>>,
+    mut q_picture: Query<&mut ImageNode, With<ImageWellPicture>>,
+) {
+    let Some(images) = images else {
+        return;
+    };
+    for mut node in &mut q_picture {
+        let Some(image) = images.get(&node.image) else {
+            continue;
+        };
+        let rect = well_crop(image.size_f32());
+        if node.rect != rect {
+            node.rect = rect;
+        }
+    }
 }
 
 /// A fixed list column `width` wide that holds its content at its left edge,

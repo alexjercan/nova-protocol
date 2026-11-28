@@ -151,28 +151,6 @@ const NO_SIGNAL_COVER_COLOR: Color = Color::srgba(0.02, 0.02, 0.035, 0.96);
 const NO_SIGNAL_PULSE_HZ: f32 = 1.6;
 const NO_SIGNAL_BOX_PX: f32 = 48.0;
 
-/// Inset camera background (no skybox on the inset: a dark clear makes the
-/// locked ship stand out, and avoids plumbing the scenario cubemap handle into
-/// gameplay). A deep near-black blue.
-const INSET_CLEAR_COLOR: Color = Color::srgb(0.02, 0.02, 0.035);
-
-/// Half the size of a section's unit box (`Collider::cuboid(1,1,1)` /
-/// `Cuboid::new(1,1,1)`, sections/base_section.rs): the framing radius pads the
-/// section-center spread by this so the hull edge, not its center, frames.
-const SECTION_HALF_EXTENT: f32 = 0.5;
-
-/// Camera pull-back as a multiple of the target's framing radius: how much of
-/// the panel the ship fills. A feel knob.
-const INSET_FRAME_PADDING: f32 = 2.2;
-
-/// Floor on the inset camera distance (world units), so a tiny single-section
-/// wreck does not clip into the near plane. A feel knob.
-const INSET_MIN_DISTANCE: f32 = 6.0;
-
-/// Camera elevation as a fraction of its distance: a slight top-down tilt so
-/// the hull reads instead of an edge-on silhouette. A feel knob.
-const INSET_ELEVATION: f32 = 0.3;
-
 /// Scale of the highlight shell around the selected section's unit box:
 /// slightly larger so it reads as an outline around the section rather than
 /// replacing it. A feel knob.
@@ -623,41 +601,11 @@ fn confirm_locked_target_destroyed(
     }
 }
 
-/// The scope-like inset camera pose: sit on the line from the target toward the
-/// player (so the panel shows the face the player is shooting), pulled back by
-/// the framing distance and lifted a little for a readable hull angle.
-fn inset_camera_pose(target_anchor: Vec3, player_anchor: Vec3, radius: f32) -> Transform {
-    let bearing = (player_anchor - target_anchor)
-        .try_normalize()
-        .unwrap_or(Vec3::Z);
-    let distance = (radius * INSET_FRAME_PADDING).max(INSET_MIN_DISTANCE);
-    let eye = target_anchor + bearing * distance + Vec3::Y * (distance * INSET_ELEVATION);
-    Transform::from_translation(eye).looking_at(target_anchor, Vec3::Y)
-}
-
-/// Framing radius of the target from `anchor`: the distance from the anchor to
-/// the farthest corner of the body's solid-collider bounding sphere
-/// ([`subtree_bounding_sphere`], which walks the subtree so a ship's section
-/// colliders and a section-less torpedo/asteroid's own collider are both
-/// covered). Falls back to the section half-extent when the body has no
-/// collider AABB (test entities, or a body that has not built its colliders
-/// yet), keeping the pose finite.
-fn zoomable_framing_radius(
-    target: Entity,
-    anchor: Vec3,
-    q_children: &Query<&Children>,
-    q_aabb: &Query<&ColliderAabb, Without<Sensor>>,
-) -> f32 {
-    match subtree_bounding_sphere(target, q_children, q_aabb) {
-        Some((center, radius)) => anchor.distance(center) + radius,
-        None => SECTION_HALF_EXTENT,
-    }
-}
-
 /// The inset camera bundle. Order -1 renders it before the main (order 0)
 /// window camera into its own image target. Carries `PostProcessingCamera` so
 /// its tonemapping/bloom look matches the main view (thruster glow, explosions);
-/// no skybox (see [`INSET_CLEAR_COLOR`]).
+/// no skybox (see [`INSET_CLEAR_COLOR`]); its pose is the shared
+/// [`inset_camera_pose`].
 ///
 /// The bloom was shot with and without at the panel's own resolution and kept.
 /// It buys no damage readability - the unbloomed frame is if anything
@@ -1336,47 +1284,6 @@ mod tests {
         let image = images.get(&handle).expect("render target image exists");
         assert_eq!(image.texture_descriptor.size.width, INSET_PANEL_PX as u32);
         assert_eq!(image.texture_descriptor.size.height, INSET_PANEL_PX as u32);
-    }
-
-    // -- framing --
-
-    /// The inset frames what the player SEES. A beacon-shaped body - a small
-    /// solid orb inside a huge authored trigger sphere - must be framed off
-    /// the orb: the shared walk skips sensors, so the pose cannot be pulled
-    /// back to hold a trigger volume the player cannot see.
-    #[test]
-    fn a_trigger_volume_never_sets_the_inset_framing_radius() {
-        let mut world = World::new();
-        // 4 x 4 x 4 of visible orb, wrapped in 100 x 100 x 100 of trigger.
-        let orb = world
-            .spawn(ColliderAabb::from_min_max(
-                Vec3::splat(-2.0),
-                Vec3::splat(2.0),
-            ))
-            .id();
-        let trigger = world
-            .spawn((
-                ColliderAabb::from_min_max(Vec3::splat(-50.0), Vec3::splat(50.0)),
-                Sensor,
-            ))
-            .id();
-        let body = world.spawn_empty().add_children(&[orb, trigger]).id();
-
-        let radius = world
-            .run_system_once(
-                move |q_children: Query<&Children>,
-                      q_aabb: Query<&ColliderAabb, Without<Sensor>>| {
-                    zoomable_framing_radius(body, Vec3::ZERO, &q_children, &q_aabb)
-                },
-            )
-            .expect("the system runs");
-
-        // Anchored on the orb's own centre: half the orb box's diagonal.
-        let orb_radius = (48.0_f32).sqrt() * 0.5;
-        assert!(
-            (radius - orb_radius).abs() < 1e-4,
-            "framed on the orb's {orb_radius}, not the trigger's: {radius}"
-        );
     }
 
     // -- camera lifecycle --
@@ -2198,24 +2105,6 @@ mod tests {
             Some(depot),
             "the inset writes no lock"
         );
-    }
-
-    #[test]
-    fn framing_radius_is_finite_for_a_section_less_body() {
-        // A zoomable body with no collider AABB (a test torpedo/asteroid stand-in)
-        // still yields a finite framing radius via the fallback, so the pose is
-        // never NaN/degenerate.
-        let mut world = World::new();
-        let target = world.spawn_empty().id();
-        let radius = world
-            .run_system_once(
-                move |q_children: Query<&Children>,
-                      q_aabb: Query<&ColliderAabb, Without<Sensor>>| {
-                    zoomable_framing_radius(target, Vec3::ZERO, &q_children, &q_aabb)
-                },
-            )
-            .unwrap();
-        assert!(radius.is_finite() && radius > 0.0);
     }
 
     // -- highlight --

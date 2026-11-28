@@ -529,3 +529,25 @@ fn a_tagged_verb_is_disabled_and_shows_its_word() {
     assert!(!app.world().entity(verb).contains::<InteractionDisabled>());
     assert_eq!(app.world().get::<Children>(row).unwrap().len(), 1);
 }
+
+#[test]
+fn a_well_picture_is_cut_to_two_by_one_about_its_centre_never_stretched() {
+    use crate::widget::layout::well_crop;
+    // The pick camera's own target: shown whole.
+    assert_eq!(well_crop(Vec2::new(672.0, 336.0)), None);
+    // A 16:9 thumbnail loses a band top and bottom.
+    assert_eq!(
+        well_crop(Vec2::new(320.0, 180.0)),
+        Some(Rect::new(0.0, 10.0, 320.0, 170.0))
+    );
+    // A square portrait loses half its height.
+    assert_eq!(
+        well_crop(Vec2::new(512.0, 512.0)),
+        Some(Rect::new(0.0, 128.0, 512.0, 384.0))
+    );
+    // A wide strip loses its sides.
+    assert_eq!(
+        well_crop(Vec2::new(800.0, 200.0)),
+        Some(Rect::new(200.0, 0.0, 600.0, 200.0))
+    );
+}

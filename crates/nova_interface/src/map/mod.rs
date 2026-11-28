@@ -15,7 +15,9 @@
 //! bottom left the legend; bottom right the key and pointer hints.
 //!
 //! The detail panel reads the pick in either view ([`update_map_detail`]):
-//! a head led by the icon the map draws the pick with, a few key values or
+//! a head led by the icon the map draws the pick with, an image well with a
+//! still of the picked body from the pick camera ([`film_map_pick`]) or the
+//! pick's icon when it has no live body to film, a few key values or
 //! the jobs of a job mark, and Open in rows that switch to the page that
 //! owns the thing with it picked; a station a civilization keeps links its
 //! Faction. With nothing picked it reads Objectives and Standing, read only:
@@ -53,6 +55,7 @@
 //! | `app` | The pane's components, panel and overlay layout, and runtime state. |
 //! | `chart` | The Sectors view of the player's chart, its picking and its legend. |
 //! | `detail` | The detail panel body for a pick, or Objectives and Standing. |
+//! | `picture` | The pick camera that films the picked body into the image well. |
 //! | `stance` | The read-only Standing rows. |
 //! | `scene` | The Local 3D scene, its camera, the projected blips and the panel foot. |
 
@@ -60,6 +63,7 @@ mod app;
 mod chart;
 mod contacts;
 mod detail;
+mod picture;
 mod scene;
 mod stance;
 
@@ -73,7 +77,7 @@ use nova_hud::prelude::PreviewPlugin;
 use nova_sound::prelude::{SoundBank, UiSfx};
 
 pub use self::contacts::{MapContactKind, MapContacts};
-pub(crate) use self::{app::*, chart::*, contacts::*, detail::*, scene::*, stance::*};
+pub(crate) use self::{app::*, chart::*, contacts::*, detail::*, picture::*, scene::*, stance::*};
 
 /// Glob-import surface: `use nova_interface::map::prelude::*`.
 pub mod prelude {
@@ -84,11 +88,13 @@ pub mod prelude {
         chart::{map_sectors_cell_point, stack_chart_labels},
         contacts::{MapContactKind, MapContacts},
         detail::{
-            MAP_DETAIL_ICON_PREFIX, MAP_MARK_JOBS, MAP_OBJECTIVES, MAP_OBJECTIVE_MET,
-            MAP_OBJECTIVE_MILESTONE, MAP_OPEN_FACTIONS, MAP_OPEN_JOBS, MAP_OPEN_SHIPS,
-            MAP_OPEN_STATIONS, MAP_STANDING,
+            MAP_DETAIL_ICON_PREFIX, MAP_DETAIL_WELL, MAP_MARK_JOBS, MAP_OBJECTIVES,
+            MAP_OBJECTIVE_MET, MAP_OBJECTIVE_MILESTONE, MAP_OPEN_FACTIONS, MAP_OPEN_JOBS,
+            MAP_OPEN_SHIPS, MAP_OPEN_STATIONS, MAP_STANDING,
         },
-        map_radius_default, map_radius_max, map_ring_radii, map_spread, MAP_RADIUS_MIN,
+        map_radius_default, map_radius_max, map_ring_radii, map_spread,
+        picture::MAP_PICTURE_CAMERA,
+        MAP_RADIUS_MIN,
     };
 }
 
@@ -221,6 +227,7 @@ impl Plugin for MapPanePlugin {
                 map_focus_follow,
                 manage_map_chart,
                 update_map_detail,
+                film_map_pick,
                 play_map_cue,
                 drive_map_camera,
                 project_map_blips,

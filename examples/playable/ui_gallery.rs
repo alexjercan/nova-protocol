@@ -11,7 +11,8 @@
 //! The top bar switches between three pages: `Load` (the menu's LOAD panel
 //! with a 3D save preview and the save's fleet), `New Game` (the main menu
 //! with its two-step New Game modal: name, seed and seed preview, then the
-//! role list with a spinning hull) and `Icons` (every icon mask at three
+//! role list with a spinning hull) and `Icons` (the kit's image well with a
+//! picture and with its icon fallback, then every icon mask at three
 //! sizes). `S` flips the theme; a text field keeps the keys while it is
 //! focused.
 //!
@@ -103,6 +104,15 @@ pub const SEED_PREVIEW: &str = "Gallery Seed Preview";
 pub const ROLE_PREFIX: &str = "Gallery Role";
 pub const CREATE: &str = "Gallery Create";
 pub const ICON_SHEET: &str = "Gallery Icon Sheet";
+pub const WELL_PICTURE: &str = "Gallery Well Picture";
+pub const WELL_ICON: &str = "Gallery Well Icon";
+/// The picture the Icons page's image well shows: a scenario thumbnail, a
+/// game render at 16:9, which the well cuts to 2:1.
+const WELL_PICTURE_PATH: &str = "base/thumbnails/season_one_chapter_one.png";
+
+/// The picture the Icons page's image well shows.
+#[derive(Resource)]
+pub struct GalleryPicture(pub Handle<Image>);
 
 fn main() -> AppExit {
     let _ = Cli::parse();
@@ -287,6 +297,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.insert_resource(UiFont(
         asset_server.load("fonts/SGr-IosevkaTerm-Medium.ttf"),
     ));
+    commands.insert_resource(GalleryPicture(asset_server.load(WELL_PICTURE_PATH)));
     commands
         .spawn((
             GalleryRoot,
@@ -359,6 +370,7 @@ fn rebuild_body(
     load: Res<LoadState>,
     new_game: Res<NewGameState>,
     icons: Res<GalleryIcons>,
+    picture: Res<GalleryPicture>,
     mut assets: SceneAssets,
     roots: Query<Entity, With<GalleryRoot>>,
     bodies: Query<Entity, With<GalleryBody>>,
@@ -383,7 +395,7 @@ fn rebuild_body(
         .with_children(|body| match *page {
             GalleryPage::Load => load::load_page(body, &icons, &mut assets, &load),
             GalleryPage::NewGame => new_game::new_game_page(body, &icons, &mut assets, &new_game),
-            GalleryPage::Icons => icon_sheet::icon_sheet_page(body, &icons),
+            GalleryPage::Icons => icon_sheet::icon_sheet_page(body, &icons, &picture.0),
         });
     });
 }
@@ -541,7 +553,7 @@ struct Capture {
 /// The shots: a page, the New Game step to show on it, the theme to take it
 /// in, and the file.
 #[cfg(feature = "debug")]
-const SHOTS: [(GalleryPage, NewGameStep, &str, &str); 5] = [
+const SHOTS: [(GalleryPage, NewGameStep, &str, &str); 6] = [
     (
         GalleryPage::Load,
         NewGameStep::World,
@@ -571,6 +583,12 @@ const SHOTS: [(GalleryPage, NewGameStep, &str, &str); 5] = [
         NewGameStep::World,
         HARDWARE_THEME_ID,
         "ui_gallery-load-hardware.png",
+    ),
+    (
+        GalleryPage::Icons,
+        NewGameStep::World,
+        HARDWARE_THEME_ID,
+        "ui_gallery-icons-hardware.png",
     ),
 ];
 
@@ -890,13 +908,38 @@ fn gallery_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameS
             );
         })
         .add()
-        // Icons: the sheet is up.
+        // Icons: the sheet is up, the image well with a picture and with
+        // its icon.
         .click_named(
             "gallery: open Icons",
             PAGE_ICONS,
             ui_node_present(ICON_SHEET),
             BEAT_DEADLINE_SECS,
         )
+        .step("gallery: the image wells show a picture and an icon")
+        .on_enter(|world: &mut World| {
+            for (well, picture) in [(WELL_PICTURE, true), (WELL_ICON, false)] {
+                let mut named = world.query::<(&Name, &Children)>();
+                let children: Vec<Entity> = named
+                    .iter(world)
+                    .find(|(name, _)| name.as_str() == well)
+                    .map(|(_, children)| children.iter().collect())
+                    .unwrap_or_else(|| panic!("the {well} stands"));
+                assert_eq!(children.len(), 1, "{well} holds one child");
+                let child = world.entity(children[0]);
+                assert_eq!(
+                    (
+                        child.contains::<ImageWellPicture>(),
+                        child.contains::<ImageWellIcon>()
+                    ),
+                    (picture, !picture),
+                    "{well} shows its {}",
+                    if picture { "picture" } else { "icon" }
+                );
+            }
+            info!("gallery: the image well shows a picture, and the icon with no picture");
+        })
+        .add()
         // Last: when capturing, arm the capture pass and wait it out.
         .step("gallery: capture pass")
         .on_enter(|world: &mut World| {

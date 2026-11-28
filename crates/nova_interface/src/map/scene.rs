@@ -71,6 +71,7 @@ pub(crate) fn manage_map_scene(
         }
         runtime.camera = None;
         runtime.image = None;
+        runtime.picture = None;
         runtime.selected = None;
         runtime.focused_on = None;
         runtime.goto_requested = false;
@@ -161,6 +162,12 @@ pub(crate) fn manage_map_scene(
         ))
         .id();
     runtime.camera = Some(camera);
+
+    // The pick camera, under the root so it goes with the scene. It stands
+    // inactive until a pick has a body to film.
+    let picture = images.add(new_render_target_image(MAP_PICTURE_PX));
+    runtime.picture = Some(picture.clone());
+    commands.spawn((map_picture_camera(picture), ChildOf(scene_root)));
 
     // The distance rings + central hub live under a focus anchor that tracks the
     // orbit center (the selected object, or the player), so the scale reference

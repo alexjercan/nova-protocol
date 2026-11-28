@@ -35,8 +35,8 @@ pub mod prelude {
         action_row, amount_row, bar, block, block_header, button, button_on_setting, button_stack,
         card, cascade_item, cell, cell_icon, cell_text, checkbox, checkbox_glyph, chip, chip_bar,
         close_popups, control_row, data_table, detail_head, detail_panel, detail_sub, detail_verbs,
-        dim_line, divider, group_stack, head_label, icon_button, icon_verb, key_chip, list_add,
-        list_count, list_editor, list_entry_row, list_picker, list_remove, list_row,
+        dim_line, divider, group_stack, head_label, icon_button, icon_verb, image_well, key_chip,
+        list_add, list_count, list_editor, list_entry_row, list_picker, list_remove, list_row,
         list_row_colors, list_row_figures, list_row_lines, list_row_title, metrics, page_panel,
         page_split, panel, panel_head, panel_head_fixed, panel_head_tag, panel_header, panel_node,
         panel_paint, panel_radius, popup_row, preview_frame, recipe_card, ring_clip_margin,
@@ -51,21 +51,21 @@ pub mod prelude {
         ButtonSizeType, ButtonSpec, ButtonValue, ButtonVariant, CascadeEntry, CascadeItem,
         CascadeMenu, CascadeNav, CascadeRow, CascadeRowBundle, CascadeSearch, CellInkType,
         ColumnAlignType, ColumnWidthType, DataTable, DetailName, DetailSub, DoubleClick, GateTagOf,
-        IconButtonArmed, IconButtonGlyph, IconButtonType, KeyChip, KeyChipLabel, ListChoice,
-        ListEditor, ListEntryAdded, ListEntryCounted, ListEntryPicked, ListEntryRemoved, ListRow,
-        ListRowTags, PanelHeadTag, PanelHeadTitle, PanelHeadType, PopupPanel, PopupRoot, PopupRow,
-        RecipeArrow, RecipeArrowOver, RecipeArrowUnder, RecipeNeed, RecipeNeedTile, RecipeOut,
-        RecipeOutTile, RecipeSpec, RowAlign, SegmentedSkin, Select, SelectChanged, SelectLabel,
-        Selected, Short, SliderBlock, SliderFill, SliderTrack, StateChip, StateChipLabel,
-        StateChipType, TabLabel, TableColumn, TableHead, TableHeadCell, TableRow, TableSort,
-        TableSortChanged, TextField, TextFieldError, TextFieldFocused, TextFieldSpec,
-        TextFieldSubmitted, TextFieldSystems, TextFieldValue, TextRole, ThemedBorder, ThemedButton,
-        ThemedCheckbox, ThemedFill, ThemedImageTint, ThemedMeterTrack, ThemedPanel,
-        ThemedPanelHead, ThemedRadius, ThemedRoleBorder, ThemedRoleFill, ThemedSeparator,
-        ThemedSurface, ThemedSwatch, ThemedTag, ThemedText, ThemedTextShadow, ThemedToggle,
-        Tooltip, TooltipPanel, TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType, UiText,
-        VerbGate, BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX,
-        LIST_PANEL_W, TABLE_ICON_PX,
+        IconButtonArmed, IconButtonGlyph, IconButtonType, ImageWellIcon, ImageWellPicture,
+        ImageWellType, KeyChip, KeyChipLabel, ListChoice, ListEditor, ListEntryAdded,
+        ListEntryCounted, ListEntryPicked, ListEntryRemoved, ListRow, ListRowTags, PanelHeadTag,
+        PanelHeadTitle, PanelHeadType, PopupPanel, PopupRoot, PopupRow, RecipeArrow,
+        RecipeArrowOver, RecipeArrowUnder, RecipeNeed, RecipeNeedTile, RecipeOut, RecipeOutTile,
+        RecipeSpec, RowAlign, SegmentedSkin, Select, SelectChanged, SelectLabel, Selected, Short,
+        SliderBlock, SliderFill, SliderTrack, StateChip, StateChipLabel, StateChipType, TabLabel,
+        TableColumn, TableHead, TableHeadCell, TableRow, TableSort, TableSortChanged, TextField,
+        TextFieldError, TextFieldFocused, TextFieldSpec, TextFieldSubmitted, TextFieldSystems,
+        TextFieldValue, TextRole, ThemedBorder, ThemedButton, ThemedCheckbox, ThemedFill,
+        ThemedImageTint, ThemedMeterTrack, ThemedPanel, ThemedPanelHead, ThemedRadius,
+        ThemedRoleBorder, ThemedRoleFill, ThemedSeparator, ThemedSurface, ThemedSwatch, ThemedTag,
+        ThemedText, ThemedTextShadow, ThemedToggle, Tooltip, TooltipPanel, TreeCaret, TreeRowSpec,
+        UiPaintType, UiSurfaceType, UiText, VerbGate, BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH,
+        DOUBLE_CLICK_SECS, ICON_BUTTON_PX, LIST_PANEL_W, TABLE_ICON_PX,
     };
 }
 
@@ -141,8 +141,8 @@ use self::{
     },
     icon_button::paint_icon_buttons,
     layout::{
-        amount_max_pressed, amount_wheel, apply_short_tone, apply_verb_gates, reconcile_tags,
-        sync_amount_rows, sync_bars,
+        amount_max_pressed, amount_wheel, apply_short_tone, apply_verb_gates, fit_well_pictures,
+        reconcile_tags, sync_amount_rows, sync_bars,
     },
     list_editor::submit_list_counts,
     list_row::{list_row_on_interaction, reconcile_list_row_themes},
@@ -284,7 +284,8 @@ pub(crate) fn build(app: &mut App) {
     );
     app.add_systems(Update, submit_list_counts.after(TextFieldSystems));
     // The kit's state reconcilers: a gate, a short value, an amount row, a
-    // bar, a table's sort and row ink, a recipe's run. Each writes only what
+    // bar, a table's sort and row ink, a recipe's run, a well's picture cut.
+    // Each writes only what
     // changed. They run before the theme
     // reconcilers' tuple reads the text colour a `Short` moved and the
     // `InteractionDisabled` a gate set, so a gated verb paints in one frame.
@@ -298,6 +299,7 @@ pub(crate) fn build(app: &mut App) {
             sync_table_heads,
             sync_table_row_ink,
             sync_recipe_arrows,
+            fit_well_pictures,
         )
             .in_set(WidgetSystems)
             .after(UiThemeSystems),

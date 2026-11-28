@@ -1,6 +1,8 @@
-//! The Icons page: every gallery icon by family at 16, 24 and 48 px, in its
-//! own tint and in the plain body ink, so a mask's read can be judged at the
-//! sizes the pages use it.
+//! The Icons page: the kit's image well with a picture and with the icon of
+//! a thing with no picture, at the Map detail panel's width, then every
+//! gallery icon by family at 16, 24 and 48 px, in its own tint and in the
+//! plain body ink, so a mask's read can be judged at the sizes the pages use
+//! it.
 
 use bevy::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
@@ -10,12 +12,19 @@ use crate::chrome::{control_row, divider, text};
 use crate::{
     chrome::*,
     icons::{icon_node, GalleryIcons, IconType},
-    ICON_SHEET,
+    ICON_SHEET, WELL_ICON, WELL_PICTURE,
 };
 
 const SIZES: [f32; 3] = [16.0, 24.0, 48.0];
 
-pub fn icon_sheet_page(body: &mut ChildSpawnerCommands, icons: &GalleryIcons) {
+/// The content width of a side panel, which an image well fills.
+const WELL_COLUMN_W: f32 = metrics::SIDE_PANEL_W - 2.0 * metrics::GAP_L;
+
+pub fn icon_sheet_page(
+    body: &mut ChildSpawnerCommands,
+    icons: &GalleryIcons,
+    picture: &Handle<Image>,
+) {
     menu_card(body, "Icons", "SHEET", |body| {
         body.spawn((
             Name::new(ICON_SHEET),
@@ -34,6 +43,32 @@ pub fn icon_sheet_page(body: &mut ChildSpawnerCommands, icons: &GalleryIcons) {
                 12.0,
                 UiColorType::TextBody,
             ));
+            section(sheet, "Image well");
+            sheet
+                .spawn(Node {
+                    flex_direction: FlexDirection::Row,
+                    column_gap: px(12),
+                    ..default()
+                })
+                .with_children(|row| {
+                    for (name, content) in [
+                        (WELL_PICTURE, ImageWellType::Picture(picture.clone())),
+                        (
+                            WELL_ICON,
+                            ImageWellType::Icon(
+                                icons.get(IconType::Station),
+                                IconType::Station.color(),
+                            ),
+                        ),
+                    ] {
+                        row.spawn(Node {
+                            width: px(WELL_COLUMN_W),
+                            flex_direction: FlexDirection::Column,
+                            ..default()
+                        })
+                        .with_child((Name::new(name), image_well(content)));
+                    }
+                });
             for (family, members) in IconType::FAMILIES {
                 sheet.spawn(divider());
                 section(sheet, family);

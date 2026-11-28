@@ -6,35 +6,42 @@
 //! lists its DISCLOSED FIXTURE STATE, with this example's chart on top, landed
 //! once the player docks at SHOP and HOME is the player's:
 //!
-//! - the chart holds three visited cells: the origin, where SHOP and HOME
-//!   stand, [`ROCK_CELL`] with an asteroid field and [`STONE_CELL`] with
-//!   rocks only. They draw on the focused layer with the unvisited cells
-//!   round them;
+//! - the chart holds four visited cells: the origin, where SHOP and HOME
+//!   stand, [`ROCK_CELL`] with an asteroid field, [`STONE_CELL`] with
+//!   rocks only and [`FAR_CELL`]. They draw on the focused layer with the
+//!   unvisited cells round them;
 //! - the chart holds SHOP, kept by a civilization the seed reads Neutral,
-//!   found first (`STN-1`), and HOME, owned (`STN-2`);
+//!   found first (`STN-1`), HOME, owned (`STN-2`), and FAR in
+//!   [`FAR_CELL`] (`STN-3`), out of the streamed window: no body stands
+//!   for it;
 //! - the chart holds a found wreck in [`STONE_CELL`], which the Sectors view
 //!   does not draw;
 //! - the player holds [`HELD_JOBS`], two procurements whose poster's id
 //!   stands in [`STONE_CELL`], and SHOP's board posts [`POSTED_JOBS`]. No
 //!   body stands for that poster: a held job marks the cell its id names;
-//! - an asteroid, `AST-1`, floats [`ROCK_AT`] off SHOP;
+//! - a real ice asteroid, `AST-1`, floats [`ROCK_AT`] off SHOP, and a real
+//!   planet, `PLN-1`, stands [`PLANET_AT`] off it, its well short of every
+//!   ship. Both spawn with the void through [`VoidExtras`];
 //! - [`ChartSectorEdge`] is [`SECTOR_EDGE`], as a streamed world sets it.
 //!
 //! What to try:
 //!
 //! 1. `Tab`, then the Map tab: the Local view. Click HOME's blip: the detail
 //!    panel heads `STN-2 HOME` with the station icon, Station, Owned and
-//!    Living, then Sector, Distance and Route, then Open in. Station opens
-//!    the Stations page on HOME. Click `AST-1` or a ship: the head leads with
-//!    the icon its blip draws;
+//!    Living, the image well with a still of HOME, then Sector, Distance and
+//!    Route, then Open in. Station opens the Stations page on HOME. Click
+//!    `AST-1`, `PLN-1` or a ship: the head leads with the icon its blip
+//!    draws, the well shows the body;
 //! 2. `C`, or Sectors in the top-left switch: the cells, the stations and
 //!    one job glyph in each cell with a job, and no wreck. `Z` and `X`, or
 //!    the `-` and `+` of the layer stepper, step the focused layer. Click a
-//!    cell: its detail reads its sector and when you visited it. Click the
-//!    job glyph north of SHOP: the detail lists both held jobs, Assigned,
-//!    with Jobs in Open in. Click the job glyph by SHOP: its two posted jobs,
-//!    Available. Click `STN-1`: SHOP's detail reads its Standing and offers
-//!    Station, since you are docked there;
+//!    cell: its detail reads its sector and when you visited it, its well
+//!    the cell's icon. Click the job glyph north of SHOP: the detail lists
+//!    both held jobs, Assigned, with Jobs in Open in, its well the job icon.
+//!    Click the job glyph by SHOP: its two posted jobs, Available. Click
+//!    `STN-3`: FAR's well shows the station icon, as no body streams for it.
+//!    Click `STN-1`: SHOP's detail reads its Standing and offers Station,
+//!    since you are docked there, its well a still of SHOP;
 //! 3. undock and open the Map again: `STN-1` no longer offers Station.
 //!
 //! ```text
@@ -43,16 +50,20 @@
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk picks HOME in the Local view and reads its detail, its station icon
-//! and its Station row; picks `AST-1` and a ship and finds each one's icon
-//! in the head; switches to Sectors and finds no wreck label, no job code
-//! and one job mark in each of the two cells with jobs; clicks
+//! and its Station row; picks `AST-1`, `PLN-1` and a ship and finds each
+//! one's icon in the head; switches to Sectors and finds no wreck label, no
+//! job code and one job mark in each of the two cells with jobs; clicks
 //! [`ROCK_CELL`] and reads its detail with no Station row; clicks the job
 //! mark of [`STONE_CELL`] and reads both held jobs and nothing more; picks
-//! `STN-1` and reads its Standing and its Station row; then undocks, picks
-//! `STN-1` again and finds no Station row. With `NOVA_CAPTURE=1` it shoots
-//! `map-local`, `map-jobs-local-asteroid`, `map-jobs-sectors`,
-//! `map-sectors-cell`, `map-jobs-stack` and `map-sectors-station`, each
-//! `-phosphor.png` and `-hardware.png`, then exits.
+//! `STN-3`; picks `STN-1` and reads its Standing and its Station row; then
+//! undocks, picks `STN-1` again and finds no Station row. At each pick it
+//! asserts the image well's source: a still from the pick camera, which
+//! then stops, for HOME, the ship, the asteroid, the planet and SHOP; the
+//! pick's icon for the cell, the job mark and FAR. With `NOVA_CAPTURE=1` it
+//! shoots `mapdetail-station`, `mapdetail-asteroid`, `mapdetail-ship`,
+//! `mapdetail-planet`, `map-jobs-sectors`, `mapdetail-cell`,
+//! `mapdetail-jobmark`, `mapdetail-farstation` and `map-sectors-station`,
+//! each `-phosphor.png` and `-hardware.png`, then exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -69,7 +80,7 @@ mod station_void;
 use bevy::prelude::*;
 use clap::Parser;
 use nova_protocol::prelude::*;
-use ships_stations_void::{body_id, Staging, HOME_ID, SHOP_ID};
+use ships_stations_void::{body_id, Staging, VoidExtras, HOME_ID, SHOP_ID};
 
 #[derive(Parser)]
 #[command(name = "map_sectors_sandbox")]
@@ -92,8 +103,58 @@ const STONE_CELL: SectorCoord = SectorCoord::new(0, 0, -1);
 const HELD_JOBS: [(&str, u32, u32); 2] = [("IronOre", 4, 146), ("HullPlate", 3, 233)];
 /// The procurements SHOP's board posts: item, count, reward.
 const POSTED_JOBS: [(&str, u32, u32); 2] = [("Rations", 6, 88), ("CarbonOre", 9, 120)];
-/// Where the asteroid floats off SHOP.
+/// A visited cell west of the origin, where FAR stands out of the streamed
+/// window.
+const FAR_CELL: SectorCoord = SectorCoord::new(-1, 0, 0);
+/// Where the asteroid floats off SHOP, its radius and its shape.
 const ROCK_AT: Meters3 = Meters3::new(1_500.0, 0.0, 1_200.0);
+const ROCK_RADIUS: Meters = Meters(60.0);
+const ROCK_SEED: u32 = 17;
+/// Where the planet stands off SHOP, 7 km out, and its size and surface.
+const PLANET_AT: Meters3 = Meters3::new(-6_000.0, 2_000.0, 3_000.0);
+const PLANET_RADIUS: Meters = Meters(1_500.0);
+const PLANET_SEED: u32 = 4_711;
+/// The planet's mass parameter (mu), world units cubed per second squared:
+/// its sphere of influence stops at 490 world units (4.9 km), short of
+/// every ship of the void.
+const PLANET_MASS: f32 = 60_000.0;
+
+/// The real asteroid and the planet, spawned with the void.
+fn bodies() -> Vec<ScenarioObjectConfig> {
+    vec![
+        ScenarioObjectConfig {
+            base: BaseScenarioObjectConfig {
+                id: "ice_rock".to_string(),
+                name: "Ice asteroid".to_string(),
+                position: ROCK_AT,
+                rotation: Quat::IDENTITY,
+            },
+            kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                radius: ROCK_RADIUS,
+                initial_velocity: MetersPerSecond3::ZERO,
+                texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),
+                kind: KIND_ICE.into(),
+                destroy_sound: None,
+                lock_signature: None,
+                seed: Some(ROCK_SEED),
+            }),
+        },
+        ScenarioObjectConfig {
+            base: BaseScenarioObjectConfig {
+                id: "temperate_world".to_string(),
+                name: "Temperate world".to_string(),
+                position: PLANET_AT,
+                rotation: Quat::IDENTITY,
+            },
+            kind: ScenarioObjectKind::Planet(PlanetConfig::new(
+                PlanetType::Temperate,
+                PLANET_RADIUS,
+                PLANET_SEED,
+                PLANET_MASS,
+            )),
+        },
+    ]
+}
 
 /// A procurement of `count` `item` posted by `poster` in its board `slot`.
 fn procurement(
@@ -126,6 +187,7 @@ fn main() -> bevy::app::AppExit {
         .with_game_plugins(ships_stations_void::plugin)
         .build();
     app.init_resource::<MapStaging>();
+    app.insert_resource(VoidExtras(bodies()));
     app.add_systems(
         Update,
         stage_the_chart.run_if(in_state(GameStates::Playing)),
@@ -162,9 +224,8 @@ fn neutral_civilization() -> CivilizationId {
 }
 
 /// Once the player is docked at SHOP and HOME is the player's: chart the
-/// three cells, both stations and the wreck, hold [`HELD_JOBS`], post
-/// [`POSTED_JOBS`] on SHOP's board, float the asteroid and set the cell
-/// edge.
+/// four cells, the three stations and the wreck, hold [`HELD_JOBS`], post
+/// [`POSTED_JOBS`] on SHOP's board and set the cell edge.
 fn stage_the_chart(world: &mut World) {
     let staging = world.resource::<Staging>();
     if !staging.docked || !staging.owned || world.resource::<MapStaging>().landed {
@@ -181,12 +242,14 @@ fn stage_the_chart(world: &mut World) {
     chart.visit(SectorCoord::ORIGIN, vec![ClusterType::AsteroidRich], now);
     chart.visit(ROCK_CELL, vec![ClusterType::AsteroidRich], now);
     chart.visit(STONE_CELL, vec![ClusterType::RockOnly], now);
+    chart.visit(FAR_CELL, vec![ClusterType::RockOnly], now);
     for (id, name, owned, civilization) in [
-        (SHOP_ID, "SHOP", false, Some(civilization)),
-        (HOME_ID, "HOME", true, None),
+        (body_id(SHOP_ID), "SHOP", false, Some(civilization)),
+        (body_id(HOME_ID), "HOME", true, None),
+        (far_station(), "FAR", false, Some(civilization)),
     ] {
         chart.record_station(
-            &body_id(id),
+            &id,
             false,
             owned,
             civilization,
@@ -219,13 +282,12 @@ fn stage_the_chart(world: &mut World) {
     let shop = ships_stations_void::staged(world, SHOP_ID)
         .expect("map_sectors_sandbox: SHOP stands once the player docks");
     world.entity_mut(shop).insert(board);
-    world.spawn((
-        Name::new("Ice asteroid"),
-        EntityTypeName::new(ASTEROID_TYPE_NAME),
-        Transform::from_translation(ROCK_AT.to_engine()),
-        Visibility::default(),
-    ));
-    info!("map_sectors_sandbox: the chart, the jobs and the asteroid are staged");
+    info!("map_sectors_sandbox: the chart and the jobs are staged");
+}
+
+/// FAR's generated id: a station of [`FAR_CELL`] no body stands for.
+fn far_station() -> GeneratedBodyId {
+    GeneratedBodyId::new(FAR_CELL, "cluster_n1_0_0_station", 0)
 }
 
 mod smoke {
@@ -235,12 +297,14 @@ mod smoke {
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
-            map::prelude::{map_sectors_cell_point, MAP_OPEN_STATIONS},
+            map::prelude::{
+                map_sectors_cell_point, MAP_DETAIL_WELL, MAP_OPEN_STATIONS, MAP_PICTURE_CAMERA,
+            },
             pane::InterfacePaneType,
         },
     };
     use nova_ui::{
-        prelude::Selected,
+        prelude::{ImageWellIcon, ImageWellPicture, Selected},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -259,6 +323,11 @@ mod smoke {
     /// SHOP's and HOME's chart codes, in found order.
     const SHOP_CODE: &str = "STN-1";
     const HOME_CODE: &str = "STN-2";
+    /// FAR's chart code: found third.
+    const FAR_CODE: &str = "STN-3";
+    /// The scenario ids of the real asteroid and the planet.
+    const ROCK_ID: &str = "ice_rock";
+    const PLANET_ID: &str = "temperate_world";
     /// The job marks: the held jobs' cell and SHOP's posted jobs' cell.
     const HELD_MARK: &str = "MapChartMarkJOBS (0, 0, -1)";
     const POSTED_MARK: &str = "MapChartMarkJOBS (0, 0, 0)";
@@ -354,6 +423,99 @@ mod smoke {
                     .map(|each| each.as_str().to_string())
                     .collect()
             })
+    }
+
+    /// Where the image well's content comes from.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum WellSourceType {
+        /// The pick camera's still of the picked body.
+        Render,
+        /// The pick's icon, as it has no live body to film.
+        Icon,
+    }
+
+    /// The pick camera: whether it renders this frame, its pose and its image.
+    fn the_pick_camera(world: &World) -> Option<(bool, GlobalTransform, Handle<Image>)> {
+        let mut cameras = world.try_query::<(
+            &Name,
+            &Camera,
+            &GlobalTransform,
+            &bevy::camera::RenderTarget,
+        )>()?;
+        cameras
+            .iter(world)
+            .find(|(name, ..)| name.as_str() == MAP_PICTURE_CAMERA)
+            .and_then(|(_, camera, pose, target)| match target {
+                bevy::camera::RenderTarget::Image(image) => {
+                    Some((camera.is_active, *pose, image.handle.clone()))
+                }
+                _ => None,
+            })
+    }
+
+    /// What the image well under the pick's head shows, and the image of
+    /// a picture.
+    fn the_well(world: &World) -> Option<(WellSourceType, Option<Handle<Image>>)> {
+        let mut named = world.try_query::<(&Name, &Children)>()?;
+        let (_, children) = named
+            .iter(world)
+            .find(|(name, _)| name.as_str() == MAP_DETAIL_WELL)?;
+        let child = world.entity(*children.first()?);
+        if child.contains::<ImageWellPicture>() {
+            Some((
+                WellSourceType::Render,
+                child.get::<ImageNode>().map(|node| node.image.clone()),
+            ))
+        } else if child.contains::<ImageWellIcon>() {
+            Some((WellSourceType::Icon, None))
+        } else {
+            None
+        }
+    }
+
+    /// The well shows `want` and the pick camera stands still: a render's
+    /// still is in the image, an icon's camera is off.
+    fn the_well_settles(want: WellSourceType) -> Arc<Predicate> {
+        when(move |world| {
+            the_well(world).is_some_and(|(source, _)| source == want)
+                && the_pick_camera(world).is_some_and(|(active, ..)| !active)
+        })
+    }
+
+    /// Assert the image well shows `want`. A render shows the pick camera's
+    /// own image, and the camera stands stopped, posed on `body` (a
+    /// scenario id) when one is named.
+    fn assert_the_well(world: &World, what: &str, want: WellSourceType, body: Option<&str>) {
+        let (source, image) = the_well(world)
+            .unwrap_or_else(|| panic!("map_sectors_sandbox: {what} has an image well"));
+        assert_eq!(source, want, "map_sectors_sandbox: {what}'s well");
+        let (active, pose, target) = the_pick_camera(world)
+            .unwrap_or_else(|| panic!("map_sectors_sandbox: the Map has its pick camera"));
+        assert!(
+            !active,
+            "map_sectors_sandbox: {what}: the pick camera stops after its still"
+        );
+        if want == WellSourceType::Icon {
+            return;
+        }
+        assert_eq!(
+            image,
+            Some(target),
+            "map_sectors_sandbox: {what}'s well shows the pick camera's image"
+        );
+        let Some(body) = body else {
+            return;
+        };
+        let at = ships_stations_void::staged(world, body)
+            .and_then(|entity| world.get::<GlobalTransform>(entity))
+            .unwrap_or_else(|| panic!("map_sectors_sandbox: {body} stands"))
+            .translation();
+        let to = (at - pose.translation()).normalize();
+        assert!(
+            pose.forward().dot(to) > 0.85,
+            "map_sectors_sandbox: {what}: the pick camera looks at {body}: forward {:?}, to {to:?}",
+            pose.forward()
+        );
     }
 
     /// Activate the Local blip labelled `code`, as a click does. A station's
@@ -480,7 +642,10 @@ mod smoke {
             .step("map sandbox: pick HOME in the Local view")
             .on_enter(|world: &mut World| pick_the_blip(world, HOME_CODE))
             .until(and(
-                the_detail_reads(&[HOME_CODE, "HOME"]),
+                and(
+                    the_detail_reads(&[HOME_CODE, "HOME"]),
+                    the_well_settles(WellSourceType::Render),
+                ),
                 frames(SETTLE_FRAMES),
             ))
             .diagnose(|world| format!("{:?}", texts_under(world, MAP_PANEL_BODY)))
@@ -501,38 +666,50 @@ mod smoke {
                     stands(world, "MapDetailIconStation"),
                     "map_sectors_sandbox: HOME's head leads with the station icon"
                 );
+                assert_the_well(world, "HOME", WellSourceType::Render, Some(HOME_ID));
                 info!(
                     "map_sectors_sandbox: PASS the Local view picks HOME, its short detail \
-                     offers Station as it is owned"
+                     offers Station as it is owned, its well a still of HOME"
                 );
-            })
-            .until(frames(1))
-            .add();
-        let script = shoot_both(script, "map-local-phosphor.png", "map-local-hardware.png")
-            .step("map sandbox: pick the asteroid in the Local view")
-            .on_enter(|world: &mut World| pick_the_blip(world, "AST-1"))
-            .until(and(
-                the_detail_reads(&["AST-1", "Ice asteroid"]),
-                frames(SETTLE_FRAMES),
-            ))
-            .diagnose(|world| format!("{:?}", texts_under(world, MAP_PANEL_BODY)))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("map sandbox: check the asteroid's head")
-            .on_enter(|world: &mut World| {
-                assert_eq!(
-                    names_starting(world, "MapDetailIcon"),
-                    vec!["MapDetailIconAsteroid".to_string()],
-                    "map_sectors_sandbox: the asteroid's head leads with the asteroid icon"
-                );
-                info!("map_sectors_sandbox: PASS a picked asteroid's head shows the asteroid icon");
             })
             .until(frames(1))
             .add();
         let script = shoot_both(
             script,
-            "map-jobs-local-asteroid-phosphor.png",
-            "map-jobs-local-asteroid-hardware.png",
+            "mapdetail-station-phosphor.png",
+            "mapdetail-station-hardware.png",
+        )
+        .step("map sandbox: pick the asteroid in the Local view")
+        .on_enter(|world: &mut World| pick_the_blip(world, "AST-1"))
+        .until(and(
+            and(
+                the_detail_reads(&["AST-1", "Ice asteroid"]),
+                the_well_settles(WellSourceType::Render),
+            ),
+            frames(SETTLE_FRAMES),
+        ))
+        .diagnose(|world| format!("{:?}", texts_under(world, MAP_PANEL_BODY)))
+        .deadline(BEAT_SECS)
+        .add()
+        .step("map sandbox: check the asteroid's head")
+        .on_enter(|world: &mut World| {
+            assert_eq!(
+                names_starting(world, "MapDetailIcon"),
+                vec!["MapDetailIconAsteroid".to_string()],
+                "map_sectors_sandbox: the asteroid's head leads with the asteroid icon"
+            );
+            assert_the_well(world, "AST-1", WellSourceType::Render, Some(ROCK_ID));
+            info!(
+                "map_sectors_sandbox: PASS a picked asteroid's head shows the asteroid icon, \
+                     its well a still of the rock"
+            );
+        })
+        .until(frames(1))
+        .add();
+        let script = shoot_both(
+            script,
+            "mapdetail-asteroid-phosphor.png",
+            "mapdetail-asteroid-hardware.png",
         )
         .step("map sandbox: pick a ship in the Local view")
         .on_enter(|world: &mut World| {
@@ -543,7 +720,10 @@ mod smoke {
             });
         })
         .until(and(
-            when(|world| stands(world, "MapDetailIconShip")),
+            and(
+                when(|world| stands(world, "MapDetailIconShip")),
+                the_well_settles(WellSourceType::Render),
+            ),
             frames(SETTLE_FRAMES),
         ))
         .diagnose(|world| {
@@ -562,10 +742,51 @@ mod smoke {
                 vec!["MapDetailIconShip".to_string()],
                 "map_sectors_sandbox: a ship's head leads with the ship icon"
             );
-            info!("map_sectors_sandbox: PASS a picked ship's head shows the ship icon");
+            assert_the_well(world, "a ship", WellSourceType::Render, None);
+            info!(
+                "map_sectors_sandbox: PASS a picked ship's head shows the ship icon, its well a \
+                 still of the ship"
+            );
         })
         .until(frames(1))
         .add();
+        let script = shoot_both(
+            script,
+            "mapdetail-ship-phosphor.png",
+            "mapdetail-ship-hardware.png",
+        )
+        .step("map sandbox: pick the planet in the Local view")
+        .on_enter(|world: &mut World| pick_the_blip(world, "PLN-1"))
+        .until(and(
+            and(
+                the_detail_reads(&["PLN-1", "Temperate world"]),
+                the_well_settles(WellSourceType::Render),
+            ),
+            frames(SETTLE_FRAMES),
+        ))
+        .diagnose(|world| format!("{:?}", texts_under(world, MAP_PANEL_BODY)))
+        .deadline(BEAT_SECS)
+        .add()
+        .step("map sandbox: check the planet's head and well")
+        .on_enter(|world: &mut World| {
+            assert_eq!(
+                names_starting(world, "MapDetailIcon"),
+                vec!["MapDetailIconPlanet".to_string()],
+                "map_sectors_sandbox: the planet's head leads with the planet icon"
+            );
+            assert_the_well(world, "PLN-1", WellSourceType::Render, Some(PLANET_ID));
+            info!(
+                "map_sectors_sandbox: PASS a picked planet's head shows the planet icon, its \
+                 well a still of the world"
+            );
+        })
+        .until(frames(1))
+        .add();
+        let script = shoot_both(
+            script,
+            "mapdetail-planet-phosphor.png",
+            "mapdetail-planet-hardware.png",
+        );
         let script = tap(
             script,
             "map_chart",
@@ -648,7 +869,10 @@ mod smoke {
         .step("map sandbox: release on the rock cell")
         .on_enter(release_mouse(MouseButton::Left))
         .until(and(
-            the_detail_reads(&["1, 0, 0", "Visited"]),
+            and(
+                the_detail_reads(&["1, 0, 0", "Visited"]),
+                the_well_settles(WellSourceType::Icon),
+            ),
             frames(SETTLE_FRAMES),
         ))
         .diagnose(|world| format!("{:?}", texts_under(world, MAP_PANEL_BODY)))
@@ -669,17 +893,18 @@ mod smoke {
                 ],
                 false,
             );
+            assert_the_well(world, "the rock cell", WellSourceType::Icon, None);
             info!(
                 "map_sectors_sandbox: PASS the Sectors view picks a cell, its detail reads the \
-                 visit and offers no Station"
+                 visit and offers no Station, its well the cell's icon"
             );
         })
         .until(frames(1))
         .add();
         let script = shoot_both(
             script,
-            "map-sectors-cell-phosphor.png",
-            "map-sectors-cell-hardware.png",
+            "mapdetail-cell-phosphor.png",
+            "mapdetail-cell-hardware.png",
         )
         .click_named(
             "map sandbox: pick the held jobs' mark",
@@ -688,7 +913,11 @@ mod smoke {
             BEAT_SECS,
         )
         .step("map sandbox: settle the held jobs' detail")
-        .until(frames(SETTLE_FRAMES))
+        .until(and(
+            the_well_settles(WellSourceType::Icon),
+            frames(SETTLE_FRAMES),
+        ))
+        .deadline(BEAT_SECS)
         .add()
         .step("map sandbox: check the held jobs' detail")
         .on_enter(|world: &mut World| {
@@ -713,14 +942,18 @@ mod smoke {
             );
             assert!(stands(world, "MapMarkJob-1") && !stands(world, "MapMarkJob-2"));
             assert!(stands(world, "MapDetailIconJob"));
-            info!("map_sectors_sandbox: PASS one job mark for two held jobs lists both, Assigned");
+            assert_the_well(world, "the held jobs' mark", WellSourceType::Icon, None);
+            info!(
+                "map_sectors_sandbox: PASS one job mark for two held jobs lists both, Assigned, \
+                 its well the job icon"
+            );
         })
         .until(frames(1))
         .add();
         let script = shoot_both(
             script,
-            "map-jobs-stack-phosphor.png",
-            "map-jobs-stack-hardware.png",
+            "mapdetail-jobmark-phosphor.png",
+            "mapdetail-jobmark-hardware.png",
         )
         .click_named(
             "map sandbox: pick SHOP's jobs' mark",
@@ -744,13 +977,49 @@ mod smoke {
         .until(frames(1))
         .add()
         .click_named(
+            "map sandbox: pick FAR in the Sectors view",
+            &format!("MapChartMark{FAR_CODE}"),
+            the_detail_reads(&[FAR_CODE, "FAR"]),
+            BEAT_SECS,
+        )
+        .step("map sandbox: settle FAR's detail")
+        .until(and(
+            the_well_settles(WellSourceType::Icon),
+            frames(SETTLE_FRAMES),
+        ))
+        .deadline(BEAT_SECS)
+        .add()
+        .step("map sandbox: check FAR's well")
+        .on_enter(|world: &mut World| {
+            assert!(
+                stands(world, "MapDetailIconStation"),
+                "map_sectors_sandbox: FAR's head leads with the station icon"
+            );
+            assert_the_well(world, "FAR, out of the window", WellSourceType::Icon, None);
+            info!(
+                "map_sectors_sandbox: PASS a found station out of the streamed window reads its \
+                 icon in the well"
+            );
+        })
+        .until(frames(1))
+        .add();
+        let script = shoot_both(
+            script,
+            "mapdetail-farstation-phosphor.png",
+            "mapdetail-farstation-hardware.png",
+        )
+        .click_named(
             "map sandbox: pick SHOP in the Sectors view",
             &format!("MapChartMark{SHOP_CODE}"),
             the_detail_reads(&[SHOP_CODE, "SHOP"]),
             BEAT_SECS,
         )
         .step("map sandbox: settle SHOP's detail")
-        .until(frames(SETTLE_FRAMES))
+        .until(and(
+            the_well_settles(WellSourceType::Render),
+            frames(SETTLE_FRAMES),
+        ))
+        .deadline(BEAT_SECS)
         .add()
         .step("map sandbox: check SHOP's detail docked")
         .on_enter(|world: &mut World| {
@@ -763,9 +1032,15 @@ mod smoke {
                 ],
                 true,
             );
+            assert_the_well(
+                world,
+                "SHOP, streamed",
+                WellSourceType::Render,
+                Some(SHOP_ID),
+            );
             info!(
                 "map_sectors_sandbox: PASS the Sectors view picks SHOP, docked, its short detail \
-                 offers Station"
+                 offers Station, its well a still of SHOP as it streams"
             );
         })
         .until(frames(1))

@@ -286,7 +286,8 @@ pub(super) fn reconcile_themed_nodes(
 pub enum UiSurfaceType {
     /// An inspector or editor card.
     Card,
-    /// The square that frames a selection's icon.
+    /// The frame round a selection's icon or picture: the preview square
+    /// and the image well.
     Preview,
     /// The recipe card's well.
     RecipeCard,
