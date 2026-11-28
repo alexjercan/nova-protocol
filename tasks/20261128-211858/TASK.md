@@ -1,6 +1,6 @@
 # Scenario interface features: turn off what a scenario does not use
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 41
 - TAGS: v0.19.0, interface, scenario
 
