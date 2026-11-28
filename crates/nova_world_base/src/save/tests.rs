@@ -64,10 +64,12 @@ use nova_world::{
 
 use super::{
     check_world, create_world, delete_world, list_worlds, open_world, restore_resumed_world,
-    resume_world, write_world, FrozenTransient, FrozenTransientType, RegisteredScenarios,
-    ResumedTransients, SavedAutopilot, SavedAutopilotAction, SavedChart, SavedChartCell,
-    SavedChartMark, SavedChartMarkType, SavedComponentLock, SavedControls, SavedDock,
-    SavedDockHelm, SavedFleet, SavedLock, SavedObjective, SavedObjectiveLine, SavedObjectiveType,
+    resume_world, write_world, FrozenTransient, FrozenTransientType, InterfaceRecord,
+    RegisteredScenarios, ResumedInterface, ResumedTransients, SavedAutopilot, SavedAutopilotAction,
+    SavedChart, SavedChartCell, SavedChartMark, SavedChartMarkType, SavedComponentLock,
+    SavedControls, SavedDock, SavedDockHelm, SavedFleet, SavedInterface, SavedInterfaceState,
+    SavedJobsPane, SavedJobsPickType, SavedLock, SavedMapMarkType, SavedMapOrbit, SavedMapPane,
+    SavedMapPickType, SavedObjective, SavedObjectiveLine, SavedObjectiveType, SavedPaneType,
     SavedPlayer, SavedScenario, SavedWaypoint, WorldRefusal, WorldResumeProgress,
     WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState, WorldSaveStatus,
     WORLD_SAVE_VERSION,
@@ -319,6 +321,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         encounters: Encounters::default(),
         cheats: RunCheats::default(),
         music: SavedMusic::default(),
+        interface: SavedInterface::default(),
     }
 }
 
@@ -9155,4 +9158,141 @@ fn a_half_charged_lock_dwell_loads_at_its_fill_on_its_target() {
         first,
         "a save of the loaded world writes the same dwell"
     );
+}
+
+/// The interface record a test saves: the Jobs tab over a Sectors view on
+/// layer -2 with a cell selected and a camera, the Map picking `pick`, and a
+/// Goal pick with a drop ask on the Jobs pane.
+fn interface_record<P>(pick: P) -> SavedInterfaceState<P> {
+    let station = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_1_0_0_station", 0);
+    SavedInterfaceState {
+        pane: SavedPaneType::Jobs,
+        map: SavedMapPane {
+            picked: Some(pick),
+            chart: true,
+            chart_layer: -2,
+            chart_selected: Some(SavedMapMarkType::Cell(SectorCoord::new(1, -2, 0))),
+            chart_job: None,
+            orbit: Some(SavedMapOrbit {
+                theta: 0.5,
+                phi: 0.25,
+                radius: 900.0,
+                center: Vec3::new(1.0, 2.0, 3.0),
+            }),
+        },
+        jobs: SavedJobsPane {
+            picked: Some(SavedJobsPickType::Goal(1)),
+            confirm_drop: Some(JobId::slot(station, 0, 0)),
+            confirm_refresh: None,
+        },
+    }
+}
+
+/// A save keeps the interface as the player left it, and a Load puts it
+/// back on its release frame: the tab, the Map's view, layer, selected find
+/// and camera, and the Jobs pick and ask, with the Map pick on the
+/// respawned body. The Load waits while that body is not in the window.
+#[test]
+fn a_load_puts_back_the_interface_the_player_left_with_its_pick_on_the_respawned_body() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    world.insert_resource(ledger(&[(SectorCoord::new(1, 0, 0), &["target"])]));
+    let target = spawn_target(&mut world, "target");
+    world.insert_resource(InterfaceRecord(interface_record(target)));
+    let digest = leave_and_save(&mut world);
+    drop(world);
+
+    let mut world = load_in(App::new(), root.path(), digest, &roles());
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+    assert!(
+        !world.contains_resource::<ResumedInterface>(),
+        "the Load waits while the Map pick is not in the window"
+    );
+    let target = spawn_target(&mut world, "target");
+    frame(&mut world);
+    assert_eq!(
+        world.get_resource::<ResumedInterface>(),
+        Some(&ResumedInterface(interface_record(target)))
+    );
+}
+
+/// A save whose interface record names what it does not keep is refused on
+/// open: a Map pick of a body the save does not hold, an uncharted station
+/// or a lit job the player does not hold. A pick of a body the generator
+/// mints is kept: the window regenerates it.
+#[test]
+fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Interface").unwrap();
+    drop(lock);
+    let station = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_1_0_0_station", 0);
+    let job = JobId::slot(station.clone(), 0, 0);
+    let body = |id: &str| SavedMapPickType::Body(SavedBodyRef(EntityId(id.to_string())));
+    let map = |map: SavedMapPane<SavedMapPickType>| SavedInterface {
+        map,
+        ..SavedInterface::default()
+    };
+    let cases = [
+        (
+            map(SavedMapPane {
+                picked: Some(body("ghost")),
+                ..SavedMapPane::default()
+            }),
+            "the Map pick 'ghost' is not saved".to_string(),
+        ),
+        (
+            map(SavedMapPane {
+                chart_selected: Some(SavedMapMarkType::Station(station.clone())),
+                ..SavedMapPane::default()
+            }),
+            format!("the Map's selected station {station} is not charted"),
+        ),
+        (
+            map(SavedMapPane {
+                chart_job: Some(job.clone()),
+                ..SavedMapPane::default()
+            }),
+            format!("the Map's lit job {job:?} is not held"),
+        ),
+    ];
+    let open = || {
+        open_world(
+            root.path(),
+            "interface",
+            &catalog(7),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &profiles(),
+            &recipes(),
+            &GameConsumables::default(),
+            &GameEncounters::default(),
+        )
+        .map(|_| ())
+    };
+    for (generation, (interface, expected)) in (1..).zip(cases) {
+        let mut state = state(generation, 750);
+        state.interface = interface;
+        write_world(&folder, &header("Interface", generation), &state).unwrap();
+        assert_eq!(
+            open(),
+            Err(WorldRefusal::Unreadable(format!(
+                "state.{generation}.ron: {expected}"
+            ))),
+            "case at generation {generation}"
+        );
+    }
+
+    let generation = 4;
+    let rock = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "rock", 0).to_string();
+    let mut state = state(generation, 750);
+    state.interface = map(SavedMapPane {
+        picked: Some(body(&rock)),
+        ..SavedMapPane::default()
+    });
+    write_world(&folder, &header("Interface", generation), &state).unwrap();
+    assert_eq!(open(), Ok(()));
 }

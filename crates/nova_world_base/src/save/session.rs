@@ -45,6 +45,7 @@ use super::{
     controls::freeze_controls,
     dock_forecasts::freeze_dock_forecasts,
     fleet_orders::freeze_fleet_orders,
+    interface::freeze_interface,
     ship_legs::freeze_ship_legs,
     ship_orders::freeze_ship_orders,
     transients::{freeze_transients, hold_resumed_transients},
@@ -316,6 +317,7 @@ pub fn resume_world(
         encounters,
         cheats,
         music,
+        interface,
         ..
     } = state;
     world.insert_resource(WorldSaveSession::opened(folder, lock, header));
@@ -361,7 +363,7 @@ pub fn resume_world(
             dock_forecasts,
         ),
         rng,
-        music,
+        (music, interface),
     );
 }
 
@@ -535,6 +537,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
             let ship_legs = freeze_ship_legs(world, &indices)?;
             let music = save_music(world)
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })?;
+            let interface = freeze_interface(world, player)?;
             Ok((
                 sectors,
                 transients,
@@ -545,7 +548,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 controls,
                 fleet_orders,
                 view,
-                music,
+                (music, interface),
             ))
         });
     let (
@@ -558,7 +561,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         controls,
         fleet_orders,
         view,
-        music,
+        (music, interface),
     ) = match snapshot {
         Ok(snapshot) => snapshot,
         Err(unsettled @ SectorSnapshotError::Unsettled { .. }) => {
@@ -771,6 +774,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         encounters,
         cheats,
         music,
+        interface,
     };
     let checked = check_saved_ids(&state)
         .map_err(|fault| match fault {

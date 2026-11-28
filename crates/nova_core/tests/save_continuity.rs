@@ -60,7 +60,9 @@ use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
 use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
 use nova_world_base::prelude::{
     create_world, open_world, resume_world, starting_station, NovaLayeredWorld,
-    RegisteredScenarios, WorldSaveSession, WorldSaveStatus,
+    RegisteredScenarios, ResumedInterface, SavedInterfaceState, SavedJobsPane, SavedJobsPickType,
+    SavedMapMarkType, SavedMapOrbit, SavedMapPane, SavedPaneType, WorldSaveSession,
+    WorldSaveStatus,
 };
 
 /// One update: one fixed tick of the default 64 Hz loop, exact in binary.
@@ -374,6 +376,53 @@ fn start_live_play(app: &mut App) {
         ShipOrderHelmAuthority,
         ShipOrderReports::default(),
     ));
+}
+
+/// Leave the interface as a player would before closing it: the Jobs tab
+/// with the first held job picked, and the Map picking the own ship over
+/// the Sectors view of the start station on layer 1, with its camera. Put
+/// in through the Load's hand-over, the one door that takes the whole
+/// record into the panes.
+fn stage_interface(app: &mut App) {
+    let me = player(app).expect("the player flies");
+    let job = app
+        .world()
+        .resource::<Jobs>()
+        .held()
+        .first()
+        .expect("the start board's job is held")
+        .id
+        .clone();
+    let station = app.world().resource::<OpenWorldSession>().start.id.clone();
+    app.world_mut()
+        .insert_resource(ResumedInterface(SavedInterfaceState {
+            pane: SavedPaneType::Jobs,
+            map: SavedMapPane {
+                picked: Some(me),
+                chart: true,
+                chart_layer: 1,
+                chart_selected: Some(SavedMapMarkType::Station(station)),
+                chart_job: None,
+                orbit: Some(SavedMapOrbit {
+                    theta: 0.5,
+                    phi: 0.25,
+                    radius: 900.0,
+                    center: Vec3::new(1.0, 2.0, 3.0),
+                }),
+            },
+            jobs: SavedJobsPane {
+                picked: Some(SavedJobsPickType::Job(job)),
+                confirm_drop: None,
+                confirm_refresh: None,
+            },
+        }));
+    app.update();
+    assert_eq!(
+        *app.world()
+            .resource::<nova_interface::pane::InterfacePaneType>(),
+        nova_interface::pane::InterfacePaneType::Jobs,
+        "the panes took the staged record"
+    );
 }
 
 /// Fire the first encounter of the catalog ahead of the player.
@@ -1136,6 +1185,7 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_world::prelude::FrozenSectors,
         nova_world::prelude::ReadySectors,
         nova_world_base::prelude::StationLedgers,
+        nova_world_base::prelude::InterfaceRecord,
         nova_gameplay::prelude::CargoCanisterIdAllocator,
         nova_gameplay::prelude::CarveShardTally,
         nova_gameplay::prelude::GoalProgress,
@@ -1408,6 +1458,7 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
     });
     play_to(&mut a, 4.0);
     start_live_play(&mut a);
+    stage_interface(&mut a);
     play_to(&mut a, 11.0);
     fire_encounter(&mut a);
     play_to(&mut a, 15.8);

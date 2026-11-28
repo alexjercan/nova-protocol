@@ -353,7 +353,7 @@ pub(crate) struct MapCameraMarker;
 /// input path did not rotate this render-to-texture camera in practice).
 /// `theta` is the azimuth, `phi` the elevation above the plane, `radius` the
 /// distance from `center`, the focus point WASD pans and selection recenters.
-#[derive(Component)]
+#[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub(crate) struct MapOrbit {
     pub(crate) theta: f32,
     pub(crate) phi: f32,
@@ -439,6 +439,10 @@ pub(crate) struct MapRuntime {
     /// goes once the selection leaves the job mark that holds the job
     /// ([`manage_map_chart`](super::manage_map_chart)).
     pub(crate) chart_job: Option<nova_gameplay::prelude::JobId>,
+    /// The orbit a Load left for the next Map camera: the camera the saved
+    /// world held ([`apply_resumed_interface`](crate::record::apply_resumed_interface)).
+    /// [`manage_map_scene`](super::manage_map_scene) opens the camera on it.
+    pub(crate) resumed_orbit: Option<MapOrbit>,
     /// The Sectors view's scene root, while it stands.
     pub(crate) chart_root: Option<Entity>,
     /// The Sectors view's mark labels over the viewport.

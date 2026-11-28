@@ -46,6 +46,8 @@ pub mod jobs;
 pub mod map;
 pub mod pane;
 pub mod production;
+#[cfg(not(target_arch = "wasm32"))]
+mod record;
 pub mod sector_notice;
 pub mod ship;
 pub mod ships;
@@ -257,6 +259,24 @@ impl Plugin for InterfacePlugin {
         app.add_plugins(production::ProductionPanePlugin);
         app.add_plugins(factions::FactionsPanePlugin);
         app.add_plugins(sector_notice::SectorNoticePlugin);
+
+        // The world save reads the record in `Update`, as the frame before
+        // wrote it: every save is taken with the interface closed, so no pane
+        // changes in between. A Load's record goes back first, so the record
+        // written after it is the loaded one.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            use nova_world_base::prelude::{InterfaceRecord, ResumedInterface};
+            app.init_resource::<InterfaceRecord>();
+            app.add_systems(
+                PostUpdate,
+                (
+                    record::apply_resumed_interface.run_if(resource_exists::<ResumedInterface>),
+                    record::record_interface,
+                )
+                    .chain(),
+            );
+        }
     }
 }
 

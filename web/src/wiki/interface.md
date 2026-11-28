@@ -39,6 +39,8 @@ Every ship carries a second seat of control: the **interface**. Press <kbd>Tab</
 | Click **Map**, **Ship**, **Inventory**, **Jobs**, **Ships**, **Stations**, **Production** or **Factions** | Switch to that pane. Every tab shows, docked or not. The lit tab names the open pane. |
 | <kbd>;</kbd> | Open the [command shell](../commands/) over the pane. Close it and you are back on the same pane, with its camera and selection as you left them. |
 
+A saved Open World keeps the interface as you left it: after a Load, <kbd>Tab</kbd> opens the same pane, the Map's Sectors layer is the same and Jobs reads the same job.
+
 <details class="explain">
 <summary>Show explanation</summary>
 

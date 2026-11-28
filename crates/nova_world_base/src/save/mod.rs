@@ -91,6 +91,7 @@ mod combat;
 mod controls;
 mod dock_forecasts;
 mod fleet_orders;
+mod interface;
 mod session;
 mod ship_legs;
 mod ship_orders;
@@ -107,6 +108,11 @@ pub use controls::{
 pub use dock_forecasts::SavedDockForecast;
 pub use fleet_orders::{
     SavedDockPlan, SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType,
+};
+pub use interface::{
+    InterfaceRecord, ResumedInterface, SavedInterface, SavedInterfaceState, SavedJobsPane,
+    SavedJobsPickType, SavedMapMarkType, SavedMapOrbit, SavedMapPane, SavedMapPickType,
+    SavedPaneType,
 };
 pub(crate) use session::{restore_resumed_world, save_systems};
 pub use session::{resume_world, ResumedWorld, SaveReason, WorldSaveSession, WorldSaveStatus};
@@ -391,6 +397,9 @@ pub struct WorldSaveState {
     /// The music: the director, the scenario's song and the deck, each
     /// voice at its place in the song. The Load's release puts it back.
     pub music: SavedMusic,
+    /// The interface as the player left it: the tab, the Map's view, layer,
+    /// picks and camera, and the Jobs pane's pick and asks.
+    pub interface: SavedInterface,
 }
 
 /// The player ship as it was saved.
@@ -785,10 +794,11 @@ fn read_state(
     Ok(state)
 }
 
-/// The player's saved controls and the fleet's saved orders hold readings a
-/// session wrote and name only what the save keeps: a body by a saved or
-/// generated id, a saved canister or transient, a saved escort and station,
-/// and a section of a saved ship or station. A save checks before it writes;
+/// The player's saved controls, the fleet's saved orders and the interface
+/// record hold readings a session wrote and name only what the save keeps:
+/// a body by a saved or generated id, a saved canister or transient, a
+/// saved escort and station, a section of a saved ship or station, a
+/// charted station and a held job. A save checks before it writes;
 /// Load checks on open, so a save whose lock, order or dock lost its target
 /// refuses rather than drop it.
 fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
@@ -873,7 +883,9 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
         SavedTargetRef::Transient(index) if *index < state.transients.len() => Ok(()),
         _ => Err(format!("{what} {target:?} is not saved")),
     };
-    ship_legs::validate_ship_legs(&state.ship_legs, &own, &target)
+    ship_legs::validate_ship_legs(&state.ship_legs, &own, &target)?;
+    let picked = |id: &str| body(id) || escort(id);
+    interface::validate_interface(&state.interface, &picked, &state.chart, &state.jobs)
 }
 
 /// The saved fleet fits the fleet: at most one escort on each of
