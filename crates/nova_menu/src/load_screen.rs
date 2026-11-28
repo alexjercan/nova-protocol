@@ -685,8 +685,8 @@ pub(crate) fn poll_world_open(
 }
 
 /// Answer a refused Load ([`WorldResumeRefused`]): the teardown of "Leave
-/// without saving" to the menu, then the Load panel with the reason on the
-/// world's row.
+/// without saving" to the menu, then the Load panel with the world's row
+/// marked refused.
 ///
 /// The teardown drops [`WorldSaveSession`], and with it the lock, and asks
 /// for `MainMenu` unpaused. The panel exists only from `OnEnter(MainMenu)`,
@@ -694,7 +694,7 @@ pub(crate) fn poll_world_open(
 /// the list from disk, as [`on_load_screen`] does, so a world never listed
 /// before (New Game, then "Load last save") has its row. A failed re-read
 /// shows its own error. [`SelectedWorldSlug`] is set to the refused world, so
-/// the details pane shows the reason too: a resume reached here off the Retry
+/// the details pane tags the refusal too: a resume reached here off the Retry
 /// path, which never ran [`on_load_world_row_select`] to point the selection
 /// at it.
 pub(crate) fn refuse_resumed_world(

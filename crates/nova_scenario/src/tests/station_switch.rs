@@ -515,10 +515,14 @@ fn saved_text<T: Serialize>(record: &T) -> String {
 }
 
 /// `text` without what changes while frames pass after a Load: the RCS
-/// clocks (`idle`, `spent`) and the port animations, which follow the
-/// player's dock that `nova_world_base` restores from the saved controls
-/// and this rig does not. Every other number is rounded to 1e-3, below the
-/// solver's noise on a pose.
+/// clocks (`idle`, `spent`) and the held RCS command (`intent`), which
+/// decays each frame the helm is idle, an awake body's sleep clock
+/// (`still_for` with `asleep:false`), and the port animations, which follow
+/// the player's dock that `nova_world_base` restores from the saved
+/// controls and this rig does not. A sleeping body's clock stops, so it
+/// stays. Every other number is rounded to 1e-3, below the solver's noise
+/// on a pose. `save_continuity` proves the masked values exact across a
+/// Load, frame for frame.
 fn steady(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -529,12 +533,20 @@ fn steady(text: &str) -> String {
             rest = &tail[end + 1..];
             continue;
         }
+        if let Some(tail) = rest.strip_prefix("intent:Some((") {
+            let end = tail.find("))").expect("an RCS intent closes");
+            out.push_str("intent:_");
+            rest = &tail[end + 2..];
+            continue;
+        }
         let number = rest
             .find(|c: char| !(c.is_ascii_digit() || matches!(c, '-' | '.' | 'e')))
             .unwrap_or(rest.len());
         if (c == '-' || c.is_ascii_digit()) && number > 0 {
             let token = &rest[..number];
-            if out.ends_with("idle:") || out.ends_with("spent:") {
+            let awake_clock =
+                out.ends_with("still_for:") && rest[number..].starts_with(",asleep:false");
+            if out.ends_with("idle:") || out.ends_with("spent:") || awake_clock {
                 out.push('_');
             } else if token.contains('.') {
                 let rounded = format!("{:.3}", token.parse::<f64>().expect("a float"));
@@ -660,7 +672,12 @@ fn a_switch_into_a_docked_hire_saves_and_loads_as_it_stood() {
     };
     let escort_pose = escort_record.transform;
 
+    // The shipped app steps physics in the menu before any Load. On an
+    // app's first physics step avian's sleep pass zeroes the sleep clock of
+    // every sleeping body, so a Load into an app that never stepped is a
+    // case no player meets.
     let mut loaded = self::app();
+    settle(&mut loaded);
     let ship = load_player(&mut loaded, saved);
     let world = loaded.world_mut();
     assert_eq!(world.get::<Name>(ship).unwrap().as_str(), "Escort");

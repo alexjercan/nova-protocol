@@ -175,16 +175,23 @@ impl Plugin for SpaceshipPlayerInputPlugin {
             Update,
             (
                 update_controller_target_rotation_torque,
-                // The turret feed reads the lock, focus and component state,
-                // so it runs after the targeting chain, same as the torpedo
-                // commit (previously a `.chain()` when they shared a module).
-                update_turret_target_input.after(super::targeting::SpaceshipTargetingSystems),
                 update_torpedo_target_input.after(super::targeting::SpaceshipTargetingSystems),
                 update_flight_verb_hints.after(super::targeting::SpaceshipTargetingSystems),
                 // `drives` is written on the fixed clock, which runs ahead of
                 // `Update` each frame.
                 release_rcs_without_the_helm,
             )
+                .in_set(super::SpaceshipInputSystems),
+        );
+        // The turret feed reads the lock, focus and component state, so it
+        // runs after the targeting chain, and after the point-defence chain
+        // that takes mounts off it this tick. Fixed, not Update: the aim
+        // chain in `TurretSectionSystems` branches on what it writes.
+        app.add_systems(
+            FixedUpdate,
+            update_turret_target_input
+                .after(super::targeting::SpaceshipTargetingSystems)
+                .after(super::point_defense::SpaceshipPointDefenseSystems)
                 .in_set(super::SpaceshipInputSystems),
         );
     }

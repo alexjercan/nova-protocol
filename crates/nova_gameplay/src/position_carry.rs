@@ -50,7 +50,9 @@ use bevy::{ecs::change_detection::DetectChangesMut, prelude::*};
 
 /// The position carry plugin.
 pub mod prelude {
-    pub use super::{FrozenMass, FrozenPhysicsBody, PositionCarry, PositionCarryPlugin};
+    pub use super::{
+        rounded_away, FrozenMass, FrozenPhysicsBody, PositionCarry, PositionCarryPlugin,
+    };
 }
 
 /// Carries the motion that `f32` rounding drops from one physics step to the
@@ -116,6 +118,16 @@ pub struct PositionCarry {
 }
 
 impl PositionCarry {
+    /// The motion the next step adds to a body now at `position`: none when
+    /// someone else wrote the position since the last step.
+    pub fn pending(&self, position: Vec3) -> Vec3 {
+        if position == self.written {
+            self.remainder
+        } else {
+            Vec3::ZERO
+        }
+    }
+
     /// The carry of a body thawed at `position` and `rotation` with
     /// `remainder` still to move: the next step adds it, as it would have in
     /// the saved world. A body at rest started its last step where it is.
@@ -496,9 +508,8 @@ fn carry_into_the_step(
 /// step's rotation to the position (avian3d 0.8 `writeback_solver_bodies`);
 /// the same sum, less the position's actual change, is the remainder. Far
 /// out the two positions lie within a factor of two of each other, so their
-/// difference is exact. A remainder past one quantum on an axis is no
-/// rounding (the step did not move the body as its delta says) and that
-/// axis drops it, so the carry never moves a body by more than rounding.
+/// difference is exact. [`rounded_away`] drops a remainder past one quantum,
+/// so the carry never moves a body by more than rounding.
 fn carry_out_of_the_step(
     solver_bodies: Res<SolverBodies>,
     mut q_bodies: Query<(
@@ -520,11 +531,20 @@ fn carry_out_of_the_step(
         let old_world_com = carry.start_rotation * center_of_mass.0;
         let new_world_com = *rotation * center_of_mass.0;
         let motion = body.delta_position + (old_world_com - new_world_com);
-        let remainder = motion - (position.0 - carry.start);
-        let quantum = position.0.abs() * f32::EPSILON;
-        carry.remainder = Vec3::select(remainder.abs().cmple(quantum), remainder, Vec3::ZERO);
+        carry.remainder = rounded_away(motion, carry.start, position.0);
         carry.written = position.0;
     }
+}
+
+/// The part of a step's `motion` that the `f32` write-back rounded away
+/// when it moved a body from `start` to `end`: what the next step carries.
+/// A remainder past one quantum on an axis is no rounding (the step did not
+/// move the body as its motion says), and that axis carries nothing. A
+/// mirror of the step, such as the flight prediction, carries with it.
+pub fn rounded_away(motion: Vec3, start: Vec3, end: Vec3) -> Vec3 {
+    let remainder = motion - (end - start);
+    let quantum = end.abs() * f32::EPSILON;
+    Vec3::select(remainder.abs().cmple(quantum), remainder, Vec3::ZERO)
 }
 
 #[cfg(test)]

@@ -229,7 +229,10 @@ impl FrozenTurretHinges {
     }
 
     /// Land every hinge of `section`'s freshly built joint tree at the angles
-    /// this snapshot recorded.
+    /// this snapshot recorded, and pose each hinge's `Transform` at its
+    /// current angle. The joint sync poses a hinge only after the aim chain
+    /// of a tick, so without the pose the first aim after a Load built its
+    /// muzzle ray from the fresh tree's rest pose.
     ///
     /// # Panics
     ///
@@ -259,6 +262,16 @@ impl FrozenTurretHinges {
                 panic!("FrozenTurretHinges::thaw: hinge {hinge:?} carries no output");
             };
             **output = frozen.output;
+            let Some(axis) = world
+                .get::<TurretJointMarker>(hinge)
+                .and_then(|joint| joint.axis)
+            else {
+                panic!("FrozenTurretHinges::thaw: hinge {hinge:?} carries no joint axis");
+            };
+            let Some(mut transform) = world.get_mut::<Transform>(hinge) else {
+                panic!("FrozenTurretHinges::thaw: hinge {hinge:?} carries no transform");
+            };
+            transform.rotation = super::aim::joint_rotation(axis, frozen.output);
         }
     }
 }

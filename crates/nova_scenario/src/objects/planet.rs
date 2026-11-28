@@ -147,7 +147,11 @@ pub fn planet_scenario_object_prepared(entity: &mut EntityCommands, prepared: Pr
                 .map_or(PLANET_SIGNATURE_PER_RADIUS * body_radius, Meters::to_engine),
         ),
         InsetZoomable,
-        RigidBody::Dynamic,
+        // On rails from the spawn, so a hit cannot shove a well and drag every
+        // orbit in it along. A Dynamic spawn turned Static by the well kept
+        // avian's sleep clock, which slept the planet 0.5 s after each spawn,
+        // so a Load, which spawns every planet again, woke them all.
+        RigidBody::Static,
         TransformInterpolation,
         // The DERIVED surface. Its `Add` is what sequences the well after the
         // body is built, exactly as it does for an asteroid.
@@ -181,9 +185,8 @@ pub fn planet_scenario_object_prepared(entity: &mut EntityCommands, prepared: Pr
 /// Turn a planet into a gravity well once its [`BodyRadius`] lands.
 ///
 /// The asteroid's rule, applied to a planet: strength comes from the authored
-/// mass, the SOI is measured from the GEOMETRIC body radius, and the source
-/// goes on rails (`RigidBody::Static`, overriding the bundle's Dynamic) so a
-/// hit cannot shove a well and drag every orbit in it along.
+/// mass, and the SOI is measured from the GEOMETRIC body radius. The source
+/// is on rails from its spawn ([`planet_scenario_object_prepared`]).
 ///
 /// Qualification differs from a rock's and it matters. A rock without an
 /// authored mass has no well. A planet's mass is required, so every planet
@@ -200,10 +203,9 @@ fn insert_planet_gravity_well(
         return;
     };
 
-    commands.entity(entity).insert((
-        GravityWell::from_mass(**mass, **body_radius, &settings),
-        RigidBody::Static,
-    ));
+    commands
+        .entity(entity)
+        .insert(GravityWell::from_mass(**mass, **body_radius, &settings));
 }
 
 /// Turn the parked [`PlanetRenderBody`] into live mesh and material handles.

@@ -199,6 +199,9 @@ pub(super) struct FlightPredictionRun {
     autopilot: Autopilot,
     /// The predicted mover.
     body: FlightBody,
+    /// The motion the mover's next predicted step carries
+    /// ([`PositionCarry`]).
+    carry: Vec3,
     /// The predicted actuators.
     helm: FlightHelm,
     /// The mover's mass, for the impulses: the root's avian mass, or its
@@ -288,6 +291,8 @@ struct BallisticTarget {
     feels_wells: bool,
     /// The well that owned the last pull.
     dominant_well: Option<Entity>,
+    /// The motion the next predicted step carries ([`PositionCarry`]).
+    carry: Vec3,
 }
 
 impl BallisticTarget {
@@ -319,7 +324,7 @@ impl BallisticTarget {
             }
         }
         integrate_avian_substeps(
-            (&mut self.position, &mut self.rotation),
+            (&mut self.position, &mut self.rotation, &mut self.carry),
             (&mut self.velocity, &mut self.angular_velocity),
             (linear_increment, Vec3::ZERO),
             (&self.angular_inertia, self.local_center_of_mass),
@@ -355,7 +360,8 @@ struct TargetMotion {
 /// acceleration and the angular acceleration of [`PulledRoot`]), every
 /// thruster impulse, then avian's `substeps` (count, substep duration) of
 /// semi-implicit Euler with gyroscopic motion, and its writeback about the
-/// centre of mass. `avian_gravity` is avian's global [`Gravity`]. A docked
+/// centre of mass, with `carry`, the motion the last writeback rounded away
+/// (`PositionCarryPlugin`). `avian_gravity` is avian's global [`Gravity`]. A docked
 /// driver's mover is its rigid assembly: `mass` and `body` are the
 /// assembly's, and the helm is the driver's alone, as it is live.
 ///
@@ -367,7 +373,7 @@ struct TargetMotion {
 /// `flight_prediction_follows_the_flown_center_of_mass_within_one_unit` fails
 /// when the two drift apart.
 pub(super) fn step_flight_body(
-    body: &mut FlightBody,
+    (body, carry): (&mut FlightBody, &mut Vec3),
     helm: &mut FlightHelm,
     mass: &ComputedMass,
     (well_pull, well_turn): (Vec3, Vec3),
@@ -460,7 +466,7 @@ pub(super) fn step_flight_body(
     }
 
     integrate_avian_substeps(
-        (&mut body.position, &mut body.rotation),
+        (&mut body.position, &mut body.rotation, carry),
         (&mut linear_velocity, &mut angular_velocity),
         (linear_increment, angular_increment),
         (&body.angular_inertia, body.local_center_of_mass),
@@ -574,11 +580,12 @@ fn docked_assembly(
 /// avian 0.8's `pre_process_velocity_increments` with no damping, gravity
 /// scale or locked axes, `integrate_velocities` and `integrate_positions` for
 /// each of `substeps` (count, substep duration), then
-/// `writeback_solver_bodies`. The increments are accelerations; `avian_gravity`
+/// `writeback_solver_bodies`, with `PositionCarryPlugin`'s carry into and
+/// out of the step. The increments are accelerations; `avian_gravity`
 /// is avian's global [`Gravity`]. A kinematic body (`dynamic` false) takes no
 /// increment, gravity or gyroscopic motion and keeps its velocities.
 fn integrate_avian_substeps(
-    (position, rotation): (&mut Vec3, &mut Quat),
+    (position, rotation, carry): (&mut Vec3, &mut Quat, &mut Vec3),
     (linear_velocity, angular_velocity): (&mut Vec3, &mut Vec3),
     (mut linear_increment, mut angular_increment): (Vec3, Vec3),
     (angular_inertia, local_center_of_mass): (&ComputedAngularInertia, Vec3),
@@ -593,7 +600,9 @@ fn integrate_avian_substeps(
     angular_increment *= substep_secs;
     let gyroscopic = !angular_inertia.inverse().is_isotropic(1e-6);
     let start = Rotation(*rotation);
-    let mut delta_position = Vec3::ZERO;
+    // `PositionCarryPlugin` adds the motion the last step rounded away to
+    // the solver body before the substeps.
+    let mut delta_position = *carry;
     let mut delta_rotation = Rotation::IDENTITY;
     for _ in 0..substep_count {
         if dynamic {
@@ -617,7 +626,10 @@ fn integrate_avian_substeps(
     let old_world_com = start * local_center_of_mass;
     let end = (delta_rotation * start).fast_renormalize();
     let new_world_com = end * local_center_of_mass;
-    *position += delta_position + (old_world_com - new_world_com);
+    let motion = delta_position + (old_world_com - new_world_com);
+    let start_position = *position;
+    *position += motion;
+    *carry = rounded_away(motion, start_position, *position);
     *rotation = end.0;
 }
 
@@ -652,7 +664,7 @@ pub(super) fn predict_flight_path(
         (
             Entity,
             Option<&Autopilot>,
-            (&Position, &Rotation),
+            (&Position, &Rotation, Option<&PositionCarry>),
             (&LinearVelocity, &AngularVelocity),
             (
                 &ComputedMass,
@@ -688,7 +700,7 @@ pub(super) fn predict_flight_path(
         ObstacleQuery,
         Query<(Entity, &Position, &GravityWell)>,
         Query<(
-            (Option<&Position>, Option<&Rotation>),
+            (Option<&Position>, Option<&Rotation>, Option<&PositionCarry>),
             (Option<&LinearVelocity>, Option<&AngularVelocity>),
             (
                 Option<&ComputedAngularInertia>,
@@ -808,7 +820,7 @@ pub(super) fn predict_flight_path(
         let target_body = match autopilot.action {
             AutopilotAction::Goto { target } => q_motion.get(target).ok().and_then(
                 |(
-                    (position, rotation),
+                    (position, rotation, carry),
                     (velocity, angular_velocity),
                     (angular_inertia, com),
                     body,
@@ -818,8 +830,10 @@ pub(super) fn predict_flight_path(
                 )| {
                     let body = body.filter(|body| !body.is_static())?;
                     let dynamic = body.is_dynamic();
+                    let position = position?.0;
                     Some(BallisticTarget {
-                        position: position?.0,
+                        position,
+                        carry: carry.map_or(Vec3::ZERO, |carry| carry.pending(position)),
                         rotation: rotation?.0,
                         velocity: velocity?.0,
                         angular_velocity: angular_velocity?.0,
@@ -893,7 +907,7 @@ pub(super) fn predict_flight_path(
                     commands.entity(ship).remove::<FlightPrediction>();
                 }
                 let body = flight_body(
-                    pose,
+                    (pose.0, pose.1),
                     velocities,
                     (mass, angular_inertia),
                     com,
@@ -925,6 +939,12 @@ pub(super) fn predict_flight_path(
                     autopilot: *autopilot,
                     points: vec![body.center_of_mass],
                     body,
+                    // A docked mover is an assembly of bodies, each with its
+                    // own carry: the mirror carries none.
+                    carry: match (&assembly, pose.2) {
+                        (None, Some(carry)) => carry.pending(pose.0 .0),
+                        _ => Vec3::ZERO,
+                    },
                     helm,
                     mass: assembly
                         .as_ref()
@@ -1013,7 +1033,7 @@ pub(super) fn predict_flight_path(
                 (&mut candidates, &mut pulls),
             );
             step_flight_body(
-                &mut run.body,
+                (&mut run.body, &mut run.carry),
                 &mut run.helm,
                 &run.mass,
                 pull,

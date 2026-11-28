@@ -11,7 +11,8 @@
 //! then plays until its play clock reads what A's does. Both pause there and
 //! are read the same way: every reflected component of every body with a
 //! durable id and of everything under it, with each entity named by its id
-//! path, plus the session resources and the RNG.
+//! path, plus the session resources and the RNG. The same read one tick
+//! past the save must match too.
 //!
 //! Each time step is exactly one fixed tick (`STEP` = 1 / 64 s), so the two
 //! branches step the same fixed ticks and a float that differs is state the
@@ -820,12 +821,12 @@ fn a_loaded_save_plays_on_exactly_as_the_world_that_never_exited() {
             write_report(name, &text);
         }
     }
-    let (count, text) = diff(&a.first, &first_b);
-    let path = write_report("first-tick.txt", &text);
+    let (first_count, first_text) = diff(&a.first, &first_b);
+    let first_path = write_report("first-tick.txt", &first_text);
     eprintln!(
-        "continuity: {count} of {} keys differ one tick past the save; {}",
+        "continuity: {first_count} of {} keys differ one tick past the save; {}",
         a.first.len(),
-        path.display()
+        first_path.display()
     );
     if std::env::var_os("CONTINUITY_CONTROL").is_some() {
         // Two Loads of one save: what differs between them is what the
@@ -840,6 +841,15 @@ fn a_loaded_save_plays_on_exactly_as_the_world_that_never_exited() {
     }
     let (count, text) = diff(&a.digest, &digest_b);
     let path = write_report("diff.txt", &text);
+    // A difference on the first tick is state the Load did not carry, even
+    // when the world later settles onto the same values.
+    assert!(
+        first_count == 0,
+        "{first_count} of {} keys differ one tick past the save; diff in {}:\n{}",
+        a.first.len(),
+        first_path.display(),
+        first_text.lines().take(60).collect::<Vec<_>>().join("\n")
+    );
     assert!(
         count == 0,
         "{count} of {} keys differ after the Load; diff in {}:\n{}",

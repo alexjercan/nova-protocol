@@ -788,9 +788,16 @@ pub(super) fn sync_turret_joint_rotation(
 ) {
     for (marker, output, mut transform) in &mut q_joint {
         if let Some(axis) = marker.axis {
-            transform.rotation = Quat::from_axis_angle(axis.normalize(), **output);
+            transform.rotation = joint_rotation(axis, **output);
         }
     }
+}
+
+/// The rotation of a hinge on `axis` at `angle` radians, as
+/// [`sync_turret_joint_rotation`] writes it. A thaw writes it with the same
+/// arithmetic, so the first aim after a Load reads the pose bit for bit.
+pub(super) fn joint_rotation(axis: Vec3, angle: f32) -> Quat {
+    Quat::from_axis_angle(axis.normalize(), angle)
 }
 
 #[cfg(test)]

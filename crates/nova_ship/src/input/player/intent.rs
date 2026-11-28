@@ -9,7 +9,7 @@ use nova_gameplay::prelude::*;
 
 #[cfg(test)]
 use super::flight_rig::FlightInputMarker;
-use crate::prelude::*;
+use crate::{prelude::*, sections::local_pose_in_root};
 
 /// System that takes the point rotation output from the chase camera and applies it to the
 /// controller of the player's spaceship.
@@ -87,6 +87,12 @@ pub(super) fn update_controller_target_rotation_torque(
 /// System that takes the point rotation output from the chase camera and applies it to the
 /// turret target input of the player's spaceship.
 ///
+/// Runs on the fixed clock: the aim solve and the fire gate branch on what it
+/// writes, so it reads the physics poses of the tick (see
+/// `docs/architecture.md`). On the render clock it read the eased pose of the
+/// last frame, so a Load, which shows the saved pose with no easing, aimed
+/// the first tick about 3 u off the world that never exited.
+///
 /// Skips the mounts the Flight Computer is working. That is the ONE place the
 /// ownership precedence touches the player's own aim: an idle battery with
 /// nothing inbound still follows the crosshair exactly as it always has, and a
@@ -127,7 +133,8 @@ pub(super) fn update_turret_target_input(
         Option<&LinearVelocity>,
         Option<&TargetHitRadius>,
     )>,
-    q_section_position: Query<(&GlobalTransform, Option<&SectionCollider>), With<SectionMarker>>,
+    q_section: Query<Option<&SectionCollider>, With<SectionMarker>>,
+    q_chain: Query<(&Transform, &ChildOf)>,
 ) {
     let point_rotation = point_rotation.into_inner();
     let (transform, com, spaceship, lock, component) = spaceship.into_inner();
@@ -166,20 +173,21 @@ pub(super) fn update_turret_target_input(
     });
     // A FINE lock is a smaller thing to hit than the ship carrying it, and the
     // gate has to say so: the section's own collider, not the hull's arm.
+    // The section's pose composed onto the lock root's: `GlobalTransform` on
+    // the fixed clock is the last frame's eased pose.
     let component_tier = component_section.and_then(|section| {
-        let (section_position, collider) = q_section_position.get(section).ok()?;
+        let collider = q_section.get(section).ok()?;
         let (_, lock_velocity, lock_entity, _) = lock_tier?;
+        let lock_root = lock_entity?;
+        let (root_transform, ..) = q_lock_target.get(lock_root).ok()?;
+        let (local, _) = local_pose_in_root(section, lock_root, &q_chain)?;
+        let section_position = root_transform.translation + root_transform.rotation * local;
         let radius = collider.copied().unwrap_or_default().furthest_distance(
             Vec3::ZERO,
             Quat::IDENTITY,
             Vec3::ZERO,
         );
-        Some((
-            section_position.translation(),
-            lock_velocity,
-            lock_entity,
-            Some(radius),
-        ))
+        Some((section_position, lock_velocity, lock_entity, Some(radius)))
     });
     let ray_tier = {
         let forward = **point_rotation * Vec3::NEG_Z;
@@ -472,7 +480,7 @@ mod tests {
         let section = world
             .spawn((
                 SectionMarker,
-                GlobalTransform::from_translation(Vec3::new(1.0, 0.5, -199.0)),
+                Transform::from_translation(Vec3::new(1.0, 0.5, 1.0)),
                 ChildOf(target),
             ))
             .id();

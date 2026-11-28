@@ -183,8 +183,8 @@ pub struct WorldResumeProgress {
 }
 
 /// A Load that did not come back: the clocks are released and no transient
-/// spawned. The menu drops the session and shows `reason` on the world's
-/// Load row; nothing was written.
+/// spawned. The menu drops the session and marks the world's Load row
+/// refused, with `reason` in the log; nothing was written.
 #[derive(Resource, Debug, Clone, PartialEq, Eq)]
 pub struct WorldResumeRefused {
     /// The world folder.

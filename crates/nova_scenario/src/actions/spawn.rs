@@ -1178,6 +1178,18 @@ mod tests {
         world.entity_mut(ship).insert(ShipCredits(555));
         settle(&mut played);
         let world = played.world_mut();
+        // A heading neither the authored pose nor the resumed one holds:
+        // the helm steers on from the command it froze with.
+        let heading = Quat::from_rotation_x(0.3);
+        let helm = world
+            .query_filtered::<(Entity, &ChildOf), With<ControllerSectionRotationInput>>()
+            .iter(world)
+            .find(|(_, child_of)| child_of.parent() == ship)
+            .map(|(helm, _)| helm)
+            .expect("the ship has a helm");
+        world
+            .entity_mut(helm)
+            .insert(ControllerSectionRotationInput(heading));
         let hold = world.get::<ShipInventory>(ship).cloned().unwrap();
         let saved_sections = sections(world, ship);
         assert_eq!(saved_sections.len(), 2, "the aft section is destroyed");
@@ -1203,14 +1215,15 @@ mod tests {
             "the spawn takes the record"
         );
         assert_eq!(world.get::<Transform>(ship), Some(&pose));
-        // The body and the helm start at the saved attitude, not the authored
-        // one: a seed from the authored pose swung the hull on Load.
+        // The body starts at the saved attitude and the helm at the saved
+        // command, not at the authored pose: a seed from the authored pose
+        // swung the hull on Load.
         let helm = world
             .query::<(&ControllerSectionRotationInput, &ChildOf)>()
             .iter(world)
             .find(|(_, child_of)| child_of.parent() == ship)
             .map(|(input, _)| input.0);
-        assert_eq!(helm, Some(pose.rotation));
+        assert_eq!(helm, Some(heading));
         // Avian reads the rotation back through the `GlobalTransform` affine.
         let body = world.get::<Rotation>(ship).map(|r| r.0).unwrap();
         assert!(

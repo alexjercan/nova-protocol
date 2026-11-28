@@ -73,6 +73,37 @@ fn texts_now(app: &App) -> Vec<String> {
         .collect()
 }
 
+/// The refusal tag of the selected world's Load details, once it renders.
+/// The screen shows the refusal's kind; the reason goes to the log.
+fn refusal_tag(app: &App) -> Option<String> {
+    let tag = app.world().iter_entities().find(|entity| {
+        entity
+            .get::<Name>()
+            .is_some_and(|name| name.as_str() == "Load World Details Refusal")
+    })?;
+    tag.get::<Children>()?
+        .iter()
+        .find_map(|child| app.world().get::<Text>(child).map(|text| text.0.clone()))
+}
+
+/// Whether a Load row wears the Invalid badge.
+fn row_invalid(app: &App) -> bool {
+    app.world().iter_entities().any(|entity| {
+        entity
+            .get::<Name>()
+            .is_some_and(|name| name.as_str() == "Load World Row Invalid")
+    })
+}
+
+/// The reason of the refusal the Load raised on this frame.
+fn refused_reason(app: &App) -> String {
+    app.world()
+        .get_resource::<WorldResumeRefused>()
+        .expect("the Load is refused on the frame it breaches its bound")
+        .reason
+        .clone()
+}
+
 fn press(app: &mut App, name: &str) {
     let entity = find_named(app, name).unwrap_or_else(|| panic!("no entity named '{name}'"));
     app.world_mut().trigger(Activate { entity });
@@ -294,6 +325,11 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
         "the refusal releases the clocks on the frame it happens, before `OnExit(Playing)`'s own safety net could"
     );
     assert!(!app.world().resource::<Time<Virtual>>().is_paused());
+    let reason = refused_reason(&app);
+    assert!(
+        reason.contains("did not come back within 240"),
+        "the refusal names the unfilled window: {reason}"
+    );
 
     // The Load list rebuilds only once `LoadPanel` exists (`OnEnter(MainMenu)`
     // UI), so drive frames until the MainMenu re-entry settles.
@@ -302,10 +338,13 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
             && app.world().get_resource::<WorldSaveSession>().is_none()
     });
     update_until(&mut app, "the refused Load row to render", |app| {
-        texts_now(app)
-            .iter()
-            .any(|text| text.contains("did not come back within 240"))
+        row_invalid(app) && refusal_tag(app).is_some()
     });
+    assert_eq!(
+        refusal_tag(&app).as_deref(),
+        Some("UNRESTORED"),
+        "the selected world's details tag the refusal's kind"
+    );
 
     assert!(
         !app.world()
@@ -329,10 +368,6 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
         app.world().get_resource::<WorldResumeProgress>().is_none(),
         "the progress resource is gone, which is what empties the line"
     );
-    texts
-        .iter()
-        .find(|text| text.contains("did not come back within 240"))
-        .unwrap_or_else(|| panic!("no Load row names the refusal; texts were {texts:?}"));
 
     // The lock is free: a fresh open succeeds (and is dropped at once).
     {
@@ -518,6 +553,11 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
         "the refusal releases the clocks on the frame it happens"
     );
     assert!(!app.world().resource::<Time<Virtual>>().is_paused());
+    let reason = refused_reason(&app);
+    assert!(
+        reason.contains("the ship 'player' is not in the window"),
+        "the refusal names the missing owner: {reason}"
+    );
 
     update_until(
         &mut app,
@@ -527,11 +567,14 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
                 && app.world().get_resource::<WorldSaveSession>().is_none()
         },
     );
-    update_until(&mut app, "the refused Load row to name the owner", |app| {
-        texts_now(app)
-            .iter()
-            .any(|text| text.contains("the ship 'player' is not in the window"))
+    update_until(&mut app, "the refused Load row to render", |app| {
+        row_invalid(app) && refusal_tag(app).is_some()
     });
+    assert_eq!(
+        refusal_tag(&app).as_deref(),
+        Some("UNRESTORED"),
+        "the selected world's details tag the refusal's kind"
+    );
 
     assert!(
         !app.world()
@@ -555,10 +598,6 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
         app.world().get_resource::<WorldResumeProgress>().is_none(),
         "the progress resource is gone, which is what empties the line"
     );
-    texts2
-        .iter()
-        .find(|text| text.contains("the ship 'player' is not in the window"))
-        .unwrap_or_else(|| panic!("no Load row names the owner; texts were {texts2:?}"));
 
     // The lock is free: a fresh open succeeds (and is dropped at once).
     {
