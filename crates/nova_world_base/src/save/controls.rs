@@ -40,7 +40,7 @@ use nova_ship::prelude::{
     AutopilotAction, AutopilotPhase, CombatLock, ComponentLock, ComponentLockMode, DockedHelmType,
     DockedPort, DockedShip, DockingConnection, DockingSectionMarker, HullStripJob, HullStripStep,
     LockFocus, ManeuverTelemetry, OrbitPlan, SavedFlightPrediction, SavedJointFrame,
-    SensorContacts, ShownShipPose, TravelLock,
+    SensorContacts, TravelLock,
 };
 use nova_sound::prelude::{SoundRepeat, VoiceGroup};
 use nova_world::prelude::{
@@ -48,7 +48,10 @@ use nova_world::prelude::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::transients::{live_by_id, Resolve, TransientRefFault};
+use super::{
+    shown::{apply_shown, freeze_shown, resolve_shown, ResolvedShown, SavedShown},
+    transients::{live_by_id, Resolve, TransientRefFault},
+};
 use crate::NovaLayeredWorld;
 
 /// The player's flight controls as saved.
@@ -81,9 +84,10 @@ pub struct SavedControls {
     pub prediction: Option<SavedFlightPrediction>,
     /// The clock the HUD's pulses take their phase from.
     pub presentation: PresentationClock,
-    /// The player ship as the saved frame showed it, which the apply frame
-    /// aims the camera from.
-    pub shown: ShownShipPose,
+    /// What the saved frame showed and sounded besides the sim's own state:
+    /// every eased body as drawn, which the apply frame aims the camera
+    /// from, the HUD's eases and the world one-shots.
+    pub shown: SavedShown,
     /// The numbers the autopilot leg published last; `None` publishes none.
     pub telemetry: Option<SavedManeuverTelemetry>,
     /// The world sounds' repeat budget, in sound path order.
@@ -902,6 +906,7 @@ pub(crate) fn freeze_controls(
         })
         .transpose()?;
     let sound_repeat = save_sound_repeat(world, &target)?;
+    let shown = freeze_shown(world, &target)?;
     Ok(SavedControls {
         autopilot,
         waypoint,
@@ -914,7 +919,7 @@ pub(crate) fn freeze_controls(
         berth,
         prediction,
         presentation: *world.resource::<PresentationClock>(),
-        shown: ShownShipPose::capture(world, player).expect("a player ship has a transform"),
+        shown,
         telemetry,
         sound_repeat,
     })
@@ -1068,6 +1073,7 @@ pub(crate) struct ResolvedControls {
     dock: Option<(DockingConnection, [JointFrame; 2])>,
     /// The dock partner and the section the strip takes off now.
     strip: Option<(Entity, Option<Entity>)>,
+    shown: ResolvedShown,
 }
 
 /// Collects the references that wait and the first that refuses.
@@ -1252,6 +1258,7 @@ pub(crate) fn resolve_controls(
                 .map_err(|reason| faults.refuse(format!("the hull strip: {reason}")))
                 .ok(),
         });
+    let shown = resolve_shown(world, &mut faults, &controls.shown);
     faults.into_result()?;
     Ok(ResolvedControls {
         player,
@@ -1264,6 +1271,7 @@ pub(crate) fn resolve_controls(
         component,
         dock,
         strip,
+        shown,
     })
 }
 
@@ -1361,6 +1369,7 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
         component,
         dock,
         strip,
+        shown,
     } = resolved;
     if let Some((record, frames)) = dock {
         let connection = restore_docking_connection(world, record, frames);
@@ -1512,7 +1521,7 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
             world.entity_mut(player).remove::<ManeuverTelemetry>();
         }
     }
-    controls.shown.restore(world, player);
+    apply_shown(world, shown, spawned);
     // The saved run reported both locks: the Load fires no lock start.
     echo_restored_locks(world, player);
     info!("nova_world_base: the player's saved controls are back");

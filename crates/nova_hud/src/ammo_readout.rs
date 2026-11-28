@@ -214,9 +214,10 @@ pub enum AmmoReadoutReserveFlash {
     /// Crossed while the gauge was not drawn. Flashes the first frame it is,
     /// if the reserve is still LOW; dropped once it is not.
     Pending,
-    /// Flashing since `started`, in seconds of the virtual clock.
+    /// Flashing since `started`, in seconds of the [`PresentationClock`],
+    /// which a save keeps.
     Running {
-        /// `Time::elapsed_secs` on the frame the flash began.
+        /// [`PresentationClock::secs`] on the frame the flash began.
         started: f32,
     },
 }
@@ -1013,7 +1014,7 @@ fn arm_ammo_reserve_flash(
 )]
 fn drive_ammo_reserve_flash(
     mut commands: Commands,
-    time: Res<Time>,
+    clock: Res<PresentationClock>,
     q_layer: Query<&HudContextGate, With<AmmoReadoutHudMarker>>,
     mut q_readouts: Query<
         (
@@ -1031,7 +1032,7 @@ fn drive_ammo_reserve_flash(
     mut q_pips: Query<&mut BackgroundColor, With<AmmoReadoutPip>>,
 ) {
     let gate_open = q_layer.iter().any(|gate| gate.0);
-    let now = time.elapsed_secs();
+    let now = clock.secs();
     for (readout, section, mut flash, visibility, clustered, children) in &mut q_readouts {
         if *flash == AmmoReadoutReserveFlash::Pending {
             if reserve_warning(**section, &q_reload, &q_warnings)

@@ -139,7 +139,8 @@ pub struct AIFollow {
 
 /// What a follower keeps of its leader between frames. The AI freeze keeps
 /// it (`FrozenAI`), so a thawed or loaded follower flies on as it did.
-#[derive(Component, Clone, Copy, Debug, PartialEq)]
+#[derive(Component, Clone, Copy, Debug, PartialEq, Reflect)]
+#[reflect(opaque, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub(super) struct FollowFeed {

@@ -72,8 +72,8 @@ use nova_gameplay::prelude::{Chart, Encounters, JobPostings, Jobs, WorldClock};
 use nova_hud::prelude::PreviewPlugin;
 use nova_sound::prelude::{SoundBank, UiSfx};
 
+pub use self::contacts::{MapContactKind, MapContacts};
 pub(crate) use self::{app::*, chart::*, contacts::*, detail::*, scene::*, stance::*};
-pub use self::contacts::{MapContactCode, MapContactKind, MapContacts};
 
 /// Glob-import surface: `use nova_interface::map::prelude::*`.
 pub mod prelude {
@@ -82,7 +82,7 @@ pub mod prelude {
     // ambiguous import visibility through `super::`.
     pub use super::{
         chart::{map_sectors_cell_point, stack_chart_labels},
-        contacts::{MapContactCode, MapContactKind, MapContacts},
+        contacts::{MapContactKind, MapContacts},
         detail::{
             MAP_DETAIL_ICON_PREFIX, MAP_MARK_JOBS, MAP_OBJECTIVES, MAP_OBJECTIVE_MET,
             MAP_OBJECTIVE_MILESTONE, MAP_OPEN_FACTIONS, MAP_OPEN_JOBS, MAP_OPEN_SHIPS,

@@ -35,8 +35,8 @@ use super::{
 /// `ObjectiveMarkersHudPlugin` and `ObjectiveChipSystems`.
 pub mod prelude {
     pub use super::{
-        ObjectiveChipSystems, ObjectiveChipType, ObjectiveMarkerChipHudMarker,
-        ObjectiveMarkersHudPlugin,
+        ObjectiveChipDwell, ObjectiveChipSystems, ObjectiveChipType, ObjectiveMarkerChipHudMarker,
+        ObjectiveMarkersHudPlugin, ResumedObjectiveChip,
     };
 }
 
@@ -125,14 +125,25 @@ pub struct ObjectiveChipSystems;
 /// The dwell of one chip layer: which label it last opened for, how long the
 /// full chip has left on a target in view, and how long the target has been
 /// out of view.
-#[derive(Component, Debug, Clone, Default)]
-struct ObjectiveChipDwell {
+#[derive(Component, Debug, Clone, Default, PartialEq, Reflect)]
+#[reflect(opaque, Debug)]
+pub struct ObjectiveChipDwell {
     /// The tag label the chip last opened for; `None` until the first pass.
-    label: Option<String>,
+    pub label: Option<String>,
     /// Seconds the full chip still shows on a target in view.
-    open_secs: f32,
+    pub open_secs: f32,
     /// Seconds the target has been out of view; `None` while in view.
-    away_secs: Option<f32>,
+    pub away_secs: Option<f32>,
+}
+
+/// On a marked entity whose chip a Load puts back before the tag lands: the
+/// chip layer spawns with this dwell and look instead of opening fresh.
+#[derive(Component, Debug, Clone)]
+pub struct ResumedObjectiveChip {
+    /// The saved dwell.
+    pub dwell: ObjectiveChipDwell,
+    /// What the saved chip drew.
+    pub shown: ObjectiveChipType,
 }
 
 impl ObjectiveChipDwell {
@@ -317,6 +328,7 @@ impl Plugin for ObjectiveMarkersHudPlugin {
         trace!("ObjectiveMarkersHudPlugin: build");
 
         app.register_type::<ObjectiveMarkerTarget>();
+        app.register_type::<ObjectiveChipDwell>();
         app.register_type::<ObjectiveChipType>();
 
         app.add_observer(setup_objective_marker_chip);
@@ -352,11 +364,20 @@ impl Plugin for ObjectiveMarkersHudPlugin {
     }
 }
 
-/// Every marked entity grows its chip the moment the tag lands.
-fn setup_objective_marker_chip(add: On<Add<ObjectiveMarkerTarget>>, mut commands: Commands) {
+/// Every marked entity grows its chip the moment the tag lands, with the
+/// dwell a Load put back when it carries one.
+fn setup_objective_marker_chip(
+    add: On<Add<ObjectiveMarkerTarget>>,
+    mut commands: Commands,
+    q_resumed: Query<&ResumedObjectiveChip>,
+) {
     let target = add.entity;
     trace!("setup_objective_marker_chip: target {:?}", target);
-    commands.spawn(objective_marker_chip_hud(target));
+    let mut layer = commands.spawn(objective_marker_chip_hud(target));
+    if let Ok(resumed) = q_resumed.get(target) {
+        layer.insert((resumed.dwell.clone(), resumed.shown));
+        commands.entity(target).remove::<ResumedObjectiveChip>();
+    }
 }
 
 /// Step each chip's dwell and hand the anchor to the full chip or to the

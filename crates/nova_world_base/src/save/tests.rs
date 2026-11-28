@@ -95,13 +95,7 @@ fn free_flight() -> SavedControls {
         berth: None,
         prediction: None,
         presentation: PresentationClock::default(),
-        shown: nova_ship::prelude::ShownShipPose {
-            transform: Transform::default(),
-            translation_easing: (None, None),
-            rotation_easing: (None, None),
-            center_of_mass: None,
-            overstep: std::time::Duration::ZERO,
-        },
+        shown: super::shown::SavedShown::default(),
         telemetry: None,
         sound_repeat: Vec::new(),
     }
@@ -3628,17 +3622,24 @@ fn a_recovery_s_taken_count_is_saved_and_a_load_restores_it_exactly() {
         .expect("the raid mix posts a recovery");
     let cell = world.spawn(SectorRoot(SectorCoord::ORIGIN)).id();
     let wreck = recover.spawned_bodies()[0].clone();
-    world.spawn((
-        spaceship_scenario_object(SpaceshipConfig::default()),
-        ShipInventory::default(),
-        DamageMarks::default(),
-        RcsBudget::default(),
-        wreck.clone(),
-        EntityId(wreck.to_string()),
-        Rotation::default(),
-        Transform::from_xyz(900.0, 0.0, -120.0),
-        ChildOf(cell),
-    ));
+    world
+        .spawn((
+            spaceship_scenario_object(SpaceshipConfig::default()),
+            ShipInventory::default(),
+            DamageMarks::default(),
+            RcsBudget::default(),
+            wreck.clone(),
+            EntityId(wreck.to_string()),
+            Rotation::default(),
+            Transform::from_xyz(900.0, 0.0, -120.0),
+            ChildOf(cell),
+        ))
+        // The fixture streams no cell, so the Load never thaws the wreck: it
+        // draws no eased pose the save would wait to put back.
+        .remove::<(
+            bevy_transform_interpolation::TranslationEasingState,
+            bevy_transform_interpolation::RotationEasingState,
+        )>();
     {
         let mut jobs = world.resource_mut::<Jobs>();
         jobs.accept(recover.clone());
@@ -8818,5 +8819,92 @@ fn music_saved_mid_crossfade_loads_at_the_same_songs_fades_and_places() {
         saved_music(root.path(), digest),
         first,
         "a save of the loaded world writes the same music"
+    );
+}
+
+/// What the saved frame showed comes back on the Load's apply frame as it
+/// stood: a HUD ease halfway, a velocity sphere mid-orbit, a juice cue
+/// inside its repeat interval and the map codes, with no code the Load
+/// minted before the apply.
+#[test]
+fn the_hud_eases_spheres_juice_throttle_and_map_codes_load_as_saved() {
+    use nova_gameplay::prelude::{
+        DirectionalSphereOrbit, DirectionalSphereOrbitState, JuiceThrottle, JuiceThrottleKey,
+        MapContactCode,
+    };
+    use nova_hud::prelude::{
+        HudEmphasis, HudEmphasisKey, VelocityHudSource, VelocityHudTargetEntity,
+    };
+    use nova_sound::CueGroup;
+
+    let key = || HudEmphasisKey("speed_chip".to_string());
+    let sphere = |player: Entity| {
+        (
+            VelocityHudSource::Velocity,
+            VelocityHudTargetEntity::new(player),
+            DirectionalSphereOrbit::default(),
+            DirectionalSphereOrbitState::default(),
+        )
+    };
+    let stamp = JuiceThrottleKey::Impact(CueGroup::Cell(IVec3::new(1, 2, 3)));
+
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let mut node = HudEmphasis::settle(1.14);
+    node.set_held(true);
+    let mut ease = node.ease();
+    ease.amount = 0.4;
+    node.set_ease(ease);
+    world.spawn((key(), node));
+    let orbit = DirectionalSphereOrbitState {
+        theta: 0.7,
+        phi: -0.2,
+    };
+    world.spawn(sphere(player)).insert(orbit);
+    let mut throttle = JuiceThrottle::default();
+    throttle.stamp(stamp, 12.5);
+    world.insert_resource(throttle);
+    world
+        .entity_mut(player)
+        .insert(MapContactCode("SELF".to_string()));
+    let digest = leave_and_save(&mut world);
+    drop(world);
+
+    let mut world = load(root.path(), digest);
+    let player = loaded_player(&mut world);
+    world.spawn((key(), HudEmphasis::settle(1.14)));
+    world.spawn(sphere(player));
+    world.init_resource::<JuiceThrottle>();
+    let minted = world.spawn(MapContactCode("AST-1".to_string())).id();
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+
+    let eases: Vec<_> = world
+        .query::<&HudEmphasis>()
+        .iter(&world)
+        .map(HudEmphasis::ease)
+        .collect();
+    assert_eq!(eases, vec![ease], "the ease loads halfway, not done");
+    let orbits: Vec<_> = world
+        .query::<&DirectionalSphereOrbitState>()
+        .iter(&world)
+        .copied()
+        .collect();
+    assert_eq!(orbits, vec![orbit], "the sphere loads where it stood");
+    let stamps: Vec<_> = world.resource::<JuiceThrottle>().stamps().collect();
+    assert_eq!(
+        stamps,
+        vec![(stamp, 12.5)],
+        "the juice cue loads in its interval"
+    );
+    assert_eq!(
+        world.get::<MapContactCode>(player),
+        Some(&MapContactCode("SELF".to_string())),
+        "the player's code loads"
+    );
+    assert!(
+        world.get::<MapContactCode>(minted).is_none(),
+        "a code the save does not hold goes, for the Map to mint again"
     );
 }

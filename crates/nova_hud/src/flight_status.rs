@@ -228,6 +228,7 @@ pub fn flight_status_hud(config: FlightStatusHudConfig) -> impl Bundle {
                 // Grows while the autopilot is burning - the readout you are
                 // actually watching during a maneuver (demo 2's `.speed.emph`).
                 HudEmphasis::settle(SPEED_CHIP_EMPHASIS),
+                HudEmphasisKey("speed_chip".to_string()),
             ),
             (
                 Name::new("ModeChipUI"),

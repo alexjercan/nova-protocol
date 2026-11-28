@@ -651,6 +651,23 @@ fn projected(type_path: &str, text: String) -> String {
         .join(", ")
 }
 
+/// `text` as it is, or past 4096 bytes its head and the hash of the whole:
+/// a collider's mesh or a content catalog compares whole without filling
+/// the diff.
+fn long_hashed(text: String) -> String {
+    if text.len() <= 4096 {
+        return text;
+    }
+    let mut hasher = std::hash::DefaultHasher::new();
+    std::hash::Hash::hash(&text, &mut hasher);
+    let head: String = text.chars().take(160).collect();
+    format!(
+        "{head}... {} bytes, hash {:016x}",
+        text.len(),
+        std::hash::Hasher::finish(&hasher)
+    )
+}
+
 /// `text` with the slot of each asset handle that names a path dropped.
 fn handles_by_path(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -931,12 +948,45 @@ fn components<'w>(
             music_text(&format!("{voice:?}")),
         ));
     }
+    by_value(&entity_ref, &mut out);
+    if let Some(queue) = entity_ref
+        .get::<nova_events::engine::GameEventQueue<nova_scenario::prelude::NovaEventWorld>>()
+    {
+        out.push((
+            "nova_events::engine::GameEventQueue",
+            format!("{:?}", queue.events),
+        ));
+    }
+    if let Some(throttle) = entity_ref.get::<nova_gameplay::prelude::JuiceThrottle>() {
+        let mut stamps: Vec<String> = throttle
+            .stamps()
+            .map(|(key, at)| format!("{key:?} at {at:?}"))
+            .collect();
+        stamps.sort_unstable();
+        out.push(("nova_gameplay::juice::JuiceThrottle", format!("{stamps:?}")));
+    }
+    if let Some(repeat) = entity_ref.get::<nova_sound::prelude::SoundRepeat>() {
+        let now = world.resource::<Time<Virtual>>().elapsed_secs();
+        let mut ages: Vec<String> = repeat
+            .world_ages(now)
+            .into_iter()
+            .map(|(sound, group, age)| {
+                let path = world.resource::<AssetServer>().get_path(sound);
+                format!("{path:?} {group:?} age {age:?}")
+            })
+            .collect();
+        ages.sort_unstable();
+        out.push(("nova_sound::play::SoundRepeat world", format!("{ages:?}")));
+    }
     if let Some(voice) = entity_ref.get::<SoundVoice>() {
         out.push((
             "nova_sound::play::SoundVoice",
             format!(
-                "SoundVoice {{ sound: {:?}, category: {:?}, place: {:?}, group: {:?}, \
+                // The type name is an argument: the engine's source scan
+                // reads a literal voice here as one built outside it.
+                "{} {{ sound: {:?}, category: {:?}, place: {:?}, group: {:?}, \
                  looping: {}, intensity: {:?}, rate: {:?} }}",
+                "SoundVoice",
                 voice.sound.path(),
                 voice.category,
                 voice.place,
@@ -948,6 +998,157 @@ fn components<'w>(
         ));
     }
     out
+}
+
+/// Components and resources that carry no reflection, read by their
+/// `Debug` text: every one that holds sim or presentation state, the
+/// content the world plays by and the app state around it. What stays
+/// unread is listed in `@unregistered components` by name only, and is an
+/// engine cache no system reads as state (see the module docs of each).
+fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
+    macro_rules! read {
+        ($($t:ty),* $(,)?) => {
+            $(
+                if let Some(value) = entity_ref.get::<$t>() {
+                    out.push((std::any::type_name::<$t>(), format!("{value:?}")));
+                }
+            )*
+        };
+    }
+    read!(
+        // Bodies and their parts.
+        avian3d::prelude::Collider,
+        nova_ship::prelude::SectionBuildConfig,
+        nova_ship::prelude::ShipDesignSections,
+        nova_ship::prelude::SensorContacts,
+        nova_ship::prelude::AmmoReserveWarnings,
+        nova_ship::prelude::BurnPush,
+        nova_events::prelude::GeneratedBodyId,
+        nova_world::prelude::SectorRoot,
+        nova_world::prelude::SectorClusterTypes,
+        nova_scenario::prelude::ScenarioHandlerIndex,
+        nova_scenario::prelude::PlanetRenderBody,
+        nova_scenario::prelude::AsteroidField,
+        nova_gameplay::prelude::WorkerRunProgress,
+        StationAssignment,
+        HireContract,
+        JobBoard,
+        nova_gameplay::prelude::MapContactCode,
+        nova_interface::ship::SectionCode,
+        // Voices.
+        // The HUD and the interface tree.
+        nova_ui::widget::prelude::ThemedRadius,
+        nova_ui::widget::prelude::ThemedText,
+        nova_ui::widget::prelude::ThemedBorder,
+        nova_ui::hud::ThemedChip,
+        nova_ui::hud::ChipText,
+        nova_ui::widget::prelude::ButtonCueType,
+        nova_ui::widget::prelude::ButtonCueMute,
+        nova_ship::prelude::SkyboxConfig,
+        // The world and its stream.
+        WorldConfig<NovaLayeredWorld>,
+        nova_world::prelude::CurrentSector,
+        nova_world::prelude::FrozenSectors,
+        nova_world::prelude::ReadySectors,
+        nova_world_base::prelude::StationLedgers,
+        nova_gameplay::prelude::CargoCanisterIdAllocator,
+        nova_gameplay::prelude::CarveShardTally,
+        nova_gameplay::prelude::GoalProgress,
+        nova_gameplay::prelude::PresentationClock,
+        nova_gameplay::prelude::ChartSectorEdge,
+        nova_gameplay::prelude::UnsavedWork,
+        nova_scenario::prelude::SpentHandlers,
+        OpenWorldSession,
+        nova_scenario::prelude::GeneratedMarks,
+        nova_scenario::prelude::CurrentScenario,
+        nova_scenario::prelude::NewGameStart,
+        nova_scenario::prelude::ScenarioLoadGate,
+        nova_scenario::prelude::ScenarioStartFailure,
+        nova_ship::prelude::CargoPickupReadiness,
+        nova_ship::prelude::DockForecasts,
+        // Sound and music.
+        nova_sound::prelude::SoundFreeze,
+        nova_sound::prelude::HarnessMute,
+        nova_scenario::prelude::ScenarioMusic,
+        nova_scenario::prelude::MusicHits,
+        nova_scenario::prelude::MusicDirector,
+        // The camera.
+        nova_ship::prelude::ChaseZoom,
+        nova_ship::prelude::SpaceshipCameraControlMode,
+        // The HUD.
+        nova_hud::prelude::HudReadouts,
+        nova_hud::prelude::ObjectiveNotifications,
+        nova_hud::prelude::HudShellEnvelopes,
+        nova_hud::prelude::StoryFeed,
+        nova_hud::prelude::CinematicTitle,
+        nova_hud::prelude::CinematicPrompt,
+        nova_hud::prelude::TargetInsetRenderTarget,
+        // The interface panes.
+        nova_interface::terminal::NovaOsFlightLog,
+        nova_interface::stations::StationsRuntime,
+        nova_interface::ships::ShipsRuntime,
+        nova_interface::ship::ShipViewSubject,
+        nova_interface::production::ProductionRuntime,
+        nova_interface::pane::InterfacePaneType,
+        nova_interface::pane::BalanceCountUp,
+        nova_interface::jobs::JobsRuntime,
+        nova_interface::inventory::InventoryRuntime,
+        nova_interface::factions::FactionsRuntime,
+        nova_interface::deals::DealsRuntime,
+        nova_interface::craft::CraftRuntime,
+        // Input.
+        nova_input::prelude::ActiveContexts,
+        nova_ui::input_mode::InputMode,
+        State<PauseStates>,
+        State<GameStates>,
+        // Content: loaded the same in both apps.
+        GameStyles,
+        GameScenarios,
+        GameShipDesigns,
+        GameStartRoles,
+        nova_scenario::prelude::GameStationDesigns,
+        nova_scenario::prelude::GameMusicTracks,
+        nova_scenario::prelude::GameCampaigns,
+        nova_ship::prelude::GameSections,
+        GameItems,
+        GameRecipes,
+        GameConsumables,
+        GameEncounters,
+        GameTradeProfiles,
+        nova_gameplay::prelude::GameObjectives,
+        nova_gameplay::prelude::GamePriceTable,
+        LoadedSectionPacks,
+        // Settings and the app shell around the world.
+        nova_input::prelude::InputBindings,
+        nova_ui::theme::registry::SelectedUiTheme,
+        nova_ui::theme::registry::GameUiThemes,
+        nova_training::prelude::TrainingProgress,
+        nova_assets::prelude::EnabledMods,
+        nova_assets::prelude::ModQuarantine,
+    );
+    // The music's level is the deck's duck, which ramps on real time as the
+    // song plays on in the pause menu: the never-exited world ramps through
+    // the real frames it waits paused for its save write. The rest of the
+    // mix and the deck compare as they are.
+    if let Some(mix) = entity_ref.get::<nova_sound::prelude::VoiceMix>() {
+        let mut mix = *mix;
+        if entity_ref.contains::<MusicVoice>() {
+            mix.level = 0.0;
+            mix.gain = 0.0;
+            mix.channel_gains = [0.0; 2];
+        }
+        out.push(("nova_sound::voice::VoiceMix", format!("{mix:?}")));
+    }
+    if let Some(deck) = entity_ref.get::<nova_sound::prelude::MusicDeck>() {
+        let text = format!("{deck:?}");
+        let text = match (text.find("duck: MusicDuck {"), text.find("}, status")) {
+            (Some(open), Some(close)) => {
+                format!("{}duck: real time{}", &text[..open], &text[close + 1..])
+            }
+            _ => panic!("a duck in {text}"),
+        };
+        out.push(("nova_sound::music::MusicDeck", text));
+    }
 }
 
 /// The world as both branches are compared: `key -> value`.
@@ -977,7 +1178,7 @@ fn digest(world: &mut World) -> BTreeMap<String, String> {
             } else {
                 text
             };
-            out.insert(key, text);
+            out.insert(key, long_hashed(text));
         }
         if !blind.is_empty() {
             blind.sort_unstable();

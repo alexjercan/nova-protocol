@@ -322,10 +322,11 @@ const SETTLING_FRAMES_MAX: u32 = 600;
 /// body that froze, despawned or stopped being bound for a frozen cell starts
 /// from zero if it waits again. Session memory: [`crate::clear_sector_work`]
 /// drops every wait with the records.
-#[derive(Resource, Default, Debug)]
+#[derive(Resource, Clone, Default, Debug, Reflect)]
+#[reflect(opaque, Debug)]
 pub(crate) struct SettlingBodies(BTreeMap<(Entity, SectorCoord), SettlingWait>);
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct SettlingWait {
     frames: u32,
     renewed: bool,

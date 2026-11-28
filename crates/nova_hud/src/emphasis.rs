@@ -16,11 +16,11 @@
 //! by advancing virtual time.
 
 use bevy::prelude::*;
-use nova_gameplay::freeze::ClockFreeze;
 
-/// The `HudEmphasis` setting and its `HudEmphasisMode`.
+/// The `HudEmphasis` setting, its `HudEmphasisMode`, and the key and ease a
+/// save keeps.
 pub mod prelude {
-    pub use super::{HudEmphasis, HudEmphasisMode};
+    pub use super::{HudEmphasis, HudEmphasisEase, HudEmphasisKey, HudEmphasisMode};
 }
 
 /// Seconds to ease between rest and full emphasis - demo 2's `transition:
@@ -41,6 +41,26 @@ pub enum HudEmphasisMode {
         /// One full rest -> peak -> rest cycle, in seconds.
         period_secs: f32,
     },
+}
+
+/// The durable name of a retained [`HudEmphasis`] node: a save keeps the
+/// node's ease under it, and a Load puts it back on the node with the same
+/// key. A node rebuilt from its age every frame
+/// ([`HudEmphasis::popped_at_age`]) carries none: its age is what is saved.
+#[derive(Component, Debug, Clone, PartialEq, Eq, Reflect)]
+pub struct HudEmphasisKey(pub String);
+
+/// The ease of a [`HudEmphasis`], as a save keeps it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HudEmphasisEase {
+    /// Whether the driving situation was live.
+    pub held: bool,
+    /// Seconds left of a one-shot pop.
+    pub one_shot_secs: f32,
+    /// The eased 0..1 amount.
+    pub amount: f32,
+    /// Seconds a pulse has been continuously active.
+    pub active_secs: f32,
 }
 
 /// Scale emphasis on one HUD node. The widget's driver owns WHEN
@@ -177,35 +197,34 @@ impl HudEmphasis {
         };
     }
 
-    /// Stand a settle emphasis at its target at once: the state a Load put
-    /// back has stood since before the save, so its ease is done. A pulse
-    /// keeps its wave.
-    fn settle_at_target(&mut self) {
-        let active = self.held || self.popping();
-        if active && matches!(self.mode, HudEmphasisMode::Pulse { .. }) {
-            return;
+    /// The ease as it stands, for a save.
+    pub fn ease(&self) -> HudEmphasisEase {
+        HudEmphasisEase {
+            held: self.held,
+            one_shot_secs: self.one_shot_secs,
+            amount: self.amount,
+            active_secs: self.active_secs,
         }
-        self.amount = if active { 1.0 } else { 0.0 };
+    }
+
+    /// Put back an ease a save kept: the node goes on from where the saved
+    /// one stood, mid-ease or not.
+    pub fn set_ease(&mut self, ease: HudEmphasisEase) {
+        self.held = ease.held;
+        self.one_shot_secs = ease.one_shot_secs;
+        self.amount = ease.amount;
+        self.active_secs = ease.active_secs;
     }
 }
 
 /// Drive every [`HudEmphasis`] node's `UiTransform::scale` from its eased
 /// amount. One system for the whole HUD - widgets only decide when their
-/// situation is live. While a Load holds the clocks
-/// ([`ClockFreeze::is_resuming`]) a settle emphasis stands at its target.
-/// Limit: an ease that was under way at the save (0.2 s) comes back done.
-pub fn drive_hud_emphasis(
-    time: Res<Time>,
-    freeze: Option<Res<ClockFreeze>>,
-    mut q: Query<(&mut HudEmphasis, &mut UiTransform)>,
-) {
+/// situation is live. A Load puts each keyed node's ease back
+/// ([`HudEmphasisKey`]) before this runs.
+pub fn drive_hud_emphasis(time: Res<Time>, mut q: Query<(&mut HudEmphasis, &mut UiTransform)>) {
     let delta = time.delta_secs();
-    let resuming = ClockFreeze::is_resuming(freeze.as_deref());
     for (mut emphasis, mut transform) in &mut q {
         emphasis.advance(delta);
-        if resuming {
-            emphasis.settle_at_target();
-        }
         let scale = Vec2::splat(emphasis.scale());
         if transform.scale != scale {
             transform.scale = scale;
@@ -235,6 +254,30 @@ mod tests {
             emphasis.advance(1.0 / 60.0);
         }
         assert_eq!(emphasis.scale(), 1.0, "released settles all the way back");
+    }
+
+    /// An ease a save kept goes on from where it stood: a node put back
+    /// halfway grows on the frames the saved node would have, and reaches
+    /// its peak on the same frame.
+    #[test]
+    fn a_restored_ease_goes_on_from_where_it_stood() {
+        let mut saved = HudEmphasis::settle(1.14);
+        saved.set_held(true);
+        for _ in 0..6 {
+            saved.advance(1.0 / 60.0);
+        }
+        assert!(saved.scale() > 1.0 && saved.scale() < 1.14, "mid-ease");
+
+        let mut loaded = HudEmphasis::settle(1.14);
+        loaded.set_ease(saved.ease());
+        loaded.advance(0.0);
+        assert_eq!(loaded.scale(), saved.scale(), "the apply frame holds it");
+        for frame in 0..12 {
+            saved.advance(1.0 / 60.0);
+            loaded.advance(1.0 / 60.0);
+            assert_eq!(loaded.scale(), saved.scale(), "frame {frame}");
+        }
+        assert_eq!(loaded.scale(), 1.14, "both reach the peak");
     }
 
     /// A one-shot pop runs for its own duration without anything holding it,

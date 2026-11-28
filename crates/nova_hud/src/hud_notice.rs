@@ -180,14 +180,16 @@ impl HudNotice {
 
 /// The notice on screen and how long it has been there, or `None` when the
 /// slot is empty.
-#[derive(Resource, Debug, Default)]
+#[derive(Resource, Clone, Debug, Default, Reflect)]
+#[reflect(opaque, Debug)]
 struct ShownNotice(Option<Notice>);
 
 /// The waiting line behind the shown one, or `None`.
-#[derive(Resource, Debug, Default)]
+#[derive(Resource, Clone, Debug, Default, Reflect)]
+#[reflect(opaque, Debug)]
 struct QueuedNotice(Option<HudNotice>);
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Notice {
     text: String,
     age_secs: f32,
@@ -310,6 +312,8 @@ impl Plugin for HudNoticePlugin {
         app.add_message::<CraftJobEnded>();
         app.init_resource::<ShownNotice>();
         app.init_resource::<QueuedNotice>();
+        app.register_type::<ShownNotice>();
+        app.register_type::<QueuedNotice>();
         app.register_type::<HudNoticeMarker>();
         app.register_type::<HudNoticeText>();
         app.add_observer(post_job_done_notice);

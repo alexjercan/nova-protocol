@@ -313,7 +313,8 @@ struct PendingSeverCut {
     old_angular_velocity: Vec3,
 }
 
-#[derive(Resource, Default)]
+#[derive(Resource, Clone, Debug, Default, Reflect)]
+#[reflect(opaque, Debug)]
 struct PendingSeverRoots(BTreeMap<Entity, PendingSeverCut>);
 
 #[derive(Clone, Debug)]
@@ -330,7 +331,8 @@ struct PendingSeverBatch {
     waits: u8,
 }
 
-#[derive(Resource, Default)]
+#[derive(Resource, Clone, Debug, Default, Reflect)]
+#[reflect(opaque, Debug)]
 struct PendingSeverMotion(Vec<PendingSeverBatch>);
 
 /// How many extra fixed steps a sever waits for mass properties that have not
@@ -375,6 +377,8 @@ impl Plugin for ShipIntegrityPlugin {
         app.register_type::<ShipWreckFragmentMarker>();
         app.init_resource::<PendingSeverRoots>();
         app.init_resource::<PendingSeverMotion>();
+        app.register_type::<PendingSeverRoots>();
+        app.register_type::<PendingSeverMotion>();
         app.add_observer(on_section_disable);
         app.add_observer(queue_depleted_section_sever);
         app.add_systems(Update, build_ship_integrity_graph.before(IntegritySystems));

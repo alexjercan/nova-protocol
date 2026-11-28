@@ -152,43 +152,56 @@ pub struct ResumedCameraView(
     pub CameraView,
 );
 
-/// The player ship as the last displayed frame showed it: the inputs the
-/// camera solves from besides [`CameraView`].
+/// A body as the last displayed frame showed it: the inputs the camera, the
+/// screen marks and the voices place against besides its physics pose.
 ///
-/// A displayed frame shows an interpolated ship: its [`Transform`] trails the
-/// physics pose a save keeps by up to one fixed step, blended by the fixed
-/// clock's overstep. The camera aims at that transform, lifted to the live
-/// center of mass, and avian computes the center of mass only on a fixed
-/// step. A Load puts all of it back on its apply frame, so that frame aims
-/// the camera as the saved frame did, and every voice and screen mark the
-/// first loaded tick places against the camera matches the saved world.
+/// A displayed frame shows an interpolated body: its [`Transform`] trails
+/// the physics pose a save keeps by up to one fixed step, blended by the
+/// fixed clock's overstep ([`restore_fixed_overstep`]). The camera aims at the
+/// player's transform, lifted to the live center of mass, and avian computes
+/// the center of mass only on a fixed step. A Load puts all of it back on
+/// every saved body on its apply frame, so that frame shows each ship, rock
+/// and round where the saved frame showed it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(
     feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(deny_unknown_fields)
 )]
-pub struct ShownShipPose {
+pub struct ShownBodyPose {
     /// The eased transform the frame showed.
     pub transform: Transform,
-    /// The easing's translation start and end; `None` where the ship had
+    /// The easing's translation start and end; `None` where the body had
     /// no easing under way.
     pub translation_easing: (Option<Vec3>, Option<Vec3>),
-    /// The easing's rotation start and end; `None` where the ship had no
+    /// The easing's rotation start and end; `None` where the body had no
     /// easing under way.
     pub rotation_easing: (Option<Quat>, Option<Quat>),
-    /// The live center of mass, in the ship's frame; `None` for a ship avian
+    /// The live center of mass, in the body's frame; `None` for a body avian
     /// keeps no mass properties for.
     pub center_of_mass: Option<Vec3>,
-    /// The fixed clock's overstep, which sets how far the easing blended
-    /// and when the next fixed step runs.
-    pub overstep: std::time::Duration,
 }
 
-impl ShownShipPose {
-    /// The pose `ship` shows now, or `None` when it has no transform.
-    pub fn capture(world: &World, ship: Entity) -> Option<Self> {
-        let entity = world.get_entity(ship).ok()?;
+impl ShownBodyPose {
+    /// Every body an easing shows, in no order.
+    pub fn eased_bodies(world: &World) -> Vec<Entity> {
+        // One query per easing: a filter naming a component the world never
+        // saw finds nothing at all, so an `Or` of both would drop every body
+        // when only one kind of easing exists.
+        let mut bodies: Vec<Entity> = world
+            .try_query_filtered::<Entity, With<TranslationEasingState>>()
+            .map_or_else(Vec::new, |mut query| query.iter(world).collect());
+        if let Some(mut query) = world.try_query_filtered::<Entity, With<RotationEasingState>>() {
+            bodies.extend(query.iter(world));
+        }
+        bodies.sort_unstable();
+        bodies.dedup();
+        bodies
+    }
+
+    /// The pose `body` shows now, or `None` when it has no transform.
+    pub fn capture(world: &World, body: Entity) -> Option<Self> {
+        let entity = world.get_entity(body).ok()?;
         let transform = *entity.get::<Transform>()?;
         let translation_easing = entity
             .get::<TranslationEasingState>()
@@ -201,21 +214,13 @@ impl ShownShipPose {
             translation_easing,
             rotation_easing,
             center_of_mass: entity.get::<ComputedCenterOfMass>().map(|com| com.0),
-            overstep: world
-                .get_resource::<Time<Fixed>>()
-                .map_or(std::time::Duration::ZERO, Time::overstep),
         })
     }
 
-    /// Show `ship` as the saved frame did. Run it on the Load's apply frame
+    /// Show `body` as the saved frame did. Run it on the Load's apply frame
     /// before the camera solves, and [`Self::settle`] in `Last` of it.
-    pub fn restore(self, world: &mut World, ship: Entity) {
-        if let Some(mut time) = world.get_resource_mut::<Time<Fixed>>() {
-            let overstep = time.overstep();
-            time.discard_overstep(overstep);
-            time.accumulate_overstep(self.overstep);
-        }
-        let Ok(mut entity) = world.get_entity_mut(ship) else {
+    pub fn restore(self, world: &mut World, body: Entity) {
+        let Ok(mut entity) = world.get_entity_mut(body) else {
             return;
         };
         if let Some(mut transform) = entity.get_mut::<Transform>() {
@@ -235,21 +240,38 @@ impl ShownShipPose {
         }
     }
 
-    /// Date the restored transform of `ship` to the last easing, as the
+    /// Date the restored transform of `body` to the last easing, as the
     /// easing's own write is dated. The easing drops a blend whose transform
     /// changed after it and matches neither end, which a blended pose never
     /// does; the transform propagated on the apply frame before this runs.
-    pub fn settle(world: &mut World, ship: Entity) {
+    pub fn settle(world: &mut World, body: Entity) {
         let Some(eased) = world.get_resource::<LastEasingTick>().map(|tick| **tick) else {
             return;
         };
         if let Some(mut transform) = world
-            .get_entity_mut(ship)
+            .get_entity_mut(body)
             .ok()
             .and_then(|entity| entity.into_mut::<Transform>())
         {
             transform.set_last_changed(eased);
         }
+    }
+}
+
+/// The fixed clock's overstep now: how far every easing has blended, and
+/// when the next fixed step runs. `ZERO` in an app with no fixed clock.
+pub fn fixed_overstep(world: &World) -> std::time::Duration {
+    world
+        .get_resource::<Time<Fixed>>()
+        .map_or(std::time::Duration::ZERO, Time::overstep)
+}
+
+/// Put back the fixed clock's overstep a save kept ([`fixed_overstep`]).
+pub fn restore_fixed_overstep(world: &mut World, overstep: std::time::Duration) {
+    if let Some(mut time) = world.get_resource_mut::<Time<Fixed>>() {
+        let live = time.overstep();
+        time.discard_overstep(live);
+        time.accumulate_overstep(overstep);
     }
 }
 

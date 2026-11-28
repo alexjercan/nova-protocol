@@ -48,7 +48,8 @@ impl Default for ObjectiveFeedbackSettings {
 /// land in the same change, played by `play_pending_new_cue` when the
 /// timer runs out. A further change while pending refreshes it (latest
 /// change wins, cues never stack).
-#[derive(Resource, Default)]
+#[derive(Resource, Clone, Debug, Default, Reflect)]
+#[reflect(opaque, Debug)]
 struct NewCueState {
     /// Some = a new-objective cue is waiting out the post-completion
     /// delay.
@@ -71,6 +72,7 @@ impl Plugin for ObjectiveFeedbackPlugin {
         app.register_type::<ObjectiveFeedbackSettings>();
         app.init_resource::<ObjectiveFeedbackSettings>();
         app.init_resource::<NewCueState>();
+        app.register_type::<NewCueState>();
         app.add_systems(
             Update,
             (

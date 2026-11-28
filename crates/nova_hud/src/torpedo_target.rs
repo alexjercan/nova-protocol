@@ -197,6 +197,7 @@ pub fn torpedo_target_hud(config: TorpedoTargetHudConfig) -> impl Bundle {
             // the reticle while firing - one instrument reacting, which is why
             // its own emphasis is the smaller, steadier hold.
             HudEmphasis::pulse(RETICLE_FIRING_PULSE, RETICLE_PULSE_PERIOD_SECS),
+            HudEmphasisKey("torpedo_reticle".to_string()),
             children![
                 (
                     Name::new("TorpedoTargetFocusMeter"),
@@ -254,6 +255,7 @@ pub fn torpedo_target_hud(config: TorpedoTargetHudConfig) -> impl Bundle {
                     // range and closing speed are the numbers you are shooting
                     // by (demo 2's `.lock-read.emph`).
                     HudEmphasis::settle(LOCK_READOUT_EMPHASIS),
+                    HudEmphasisKey("torpedo_lock_readout".to_string()),
                     Pickable::IGNORE,
                     children![
                         (

@@ -58,7 +58,8 @@ pub mod prelude {
 /// The parts of sections destroyed while their ship root collapses, by root,
 /// waiting for the root's own drop. A root despawned without being destroyed,
 /// as a scenario unload despawns it, drops nothing and its entry is forgotten.
-#[derive(Resource, Default, Debug)]
+#[derive(Resource, Clone, Default, Debug, Reflect)]
+#[reflect(opaque, Debug)]
 struct CollapseSalvage(HashMap<Entity, BTreeMap<ItemDesignId, u32>>);
 
 /// Drop a destroyed section's parts share or a destroyed ship's hold, with
@@ -281,6 +282,7 @@ impl Plugin for WreckCargoPlugin {
         trace!("WreckCargoPlugin: build");
 
         app.init_resource::<CollapseSalvage>();
+        app.register_type::<CollapseSalvage>();
         app.add_observer(drop_wreck_cargo);
         app.add_systems(Update, surrender_hold);
         app.add_systems(Last, forget_vanished_salvage);

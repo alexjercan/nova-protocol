@@ -351,6 +351,7 @@ pub fn keybind_dock_hud() -> impl Bundle {
             // A hot chip grows a little as well as inverting (demo 2's
             // `.vchip.hot`), driven by `grow_hot_chips` from the state above.
             HudEmphasis::settle(HOT_CHIP_EMPHASIS),
+            HudEmphasisKey(format!("dock_chip/{index}")),
             Node {
                 display: Display::None,
                 // A chip keeps its content width: a squeezed chip breaks its

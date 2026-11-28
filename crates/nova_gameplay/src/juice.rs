@@ -50,8 +50,8 @@ use crate::prelude::*;
 /// The shake and spark settings, `JuiceSettings` and `NovaJuicePlugin`.
 pub mod prelude {
     pub use super::{
-        JuiceSettings, NovaJuicePlugin, PlayerKillConfirmed, QuietDestroyMarker, ShakeSettings,
-        SparkSettings,
+        JuiceSettings, JuiceThrottle, JuiceThrottleKey, NovaJuicePlugin, PlayerKillConfirmed,
+        QuietDestroyMarker, ShakeSettings, SparkSettings,
     };
 }
 
@@ -257,8 +257,10 @@ impl JuiceSettings {
 /// each fire. The grouping is the audio layer's [`CueGroup`], shared
 /// deliberately: a frame that is one bang has to be one kick.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-enum JuiceThrottleKey {
+pub enum JuiceThrottleKey {
+    /// A hit on the group.
     Impact(CueGroup),
+    /// A destruction in the group.
     Destroy(CueGroup),
 }
 
@@ -266,7 +268,11 @@ enum JuiceThrottleKey {
 /// algorithm over [`JuiceThrottleKey`]. Its intervals are the juice layer's
 /// own: `IMPACT_MIN_INTERVAL` here is not the sound category's repeat
 /// interval.
-type JuiceThrottle = CueThrottle<JuiceThrottleKey>;
+///
+/// It counts the [`PresentationClock`]: the budget stands still while play is
+/// paused, and a save keeps each stamp as that clock read it, which a Load
+/// puts back with the clock.
+pub type JuiceThrottle = CueThrottle<JuiceThrottleKey>;
 
 /// Distance attenuation in `[0, 1]`: full within `near`, zero at/beyond `far`, with
 /// a smoothstep ramp between so the falloff eases in and out rather than kinking at
@@ -323,6 +329,8 @@ impl Plugin for NovaJuicePlugin {
             app.add_plugins(CameraShakePlugin);
         }
 
+        // The throttle's clock; `NovaHudPlugin` advances it.
+        app.init_resource::<PresentationClock>();
         app.init_resource::<JuiceSettings>()
             // Register the whole reflected tree, not just the root, so the debug
             // WorldInspector and a future settings menu can traverse into the nested
@@ -356,8 +364,8 @@ impl Plugin for NovaJuicePlugin {
 }
 
 /// Keep the per-cell throttle map bounded by dropping idle keys.
-fn prune_juice_throttle(time: Res<Time>, mut throttle: ResMut<JuiceThrottle>) {
-    throttle.prune(time.elapsed_secs(), JUICE_THROTTLE_PRUNE_WINDOW);
+fn prune_juice_throttle(clock: Res<PresentationClock>, mut throttle: ResMut<JuiceThrottle>) {
+    throttle.prune(clock.secs(), JUICE_THROTTLE_PRUNE_WINDOW);
 }
 
 /// Attach a [`CameraShake`] (configured from settings) to the marked gameplay
@@ -481,7 +489,7 @@ fn emit_juice(
 fn on_damage_juice(
     damage: On<HealthApplyDamage>,
     settings: Res<JuiceSettings>,
-    time: Res<Time>,
+    clock: Res<PresentationClock>,
     q_transform: Query<&GlobalTransform>,
     q_bodies: Query<(&GlobalTransform, Option<&ComputedCenterOfMass>), With<RigidBody>>,
     q_parents: Query<&ChildOf>,
@@ -506,7 +514,7 @@ fn on_damage_juice(
         source.translation(),
         cue_group(body, source.translation()),
         JuiceEventKind::Impact,
-        time.elapsed_secs(),
+        clock.secs(),
         &settings,
         listener_position(&q_camera),
         &mut throttle,
@@ -525,7 +533,7 @@ fn on_damage_juice(
 fn on_destroy_juice(
     add: On<Add<IntegrityDestroyMarker>>,
     settings: Res<JuiceSettings>,
-    time: Res<Time>,
+    clock: Res<PresentationClock>,
     q_transform: Query<&GlobalTransform>,
     q_bodies: Query<(&GlobalTransform, Option<&ComputedCenterOfMass>), With<RigidBody>>,
     q_parents: Query<&ChildOf>,
@@ -553,7 +561,7 @@ fn on_destroy_juice(
         at,
         cue_group(body, at),
         JuiceEventKind::Destroy,
-        time.elapsed_secs(),
+        clock.secs(),
         &settings,
         listener_position(&q_camera),
         &mut throttle,
@@ -719,7 +727,7 @@ mod tests {
     /// distance attenuation is a no-op and trauma equals the raw per-event impulse.
     fn juice_test_app() -> App {
         let mut app = App::new();
-        app.init_resource::<Time>();
+        app.init_resource::<PresentationClock>();
         app.init_resource::<JuiceSettings>();
         app.init_resource::<JuiceThrottle>();
         app.init_resource::<AskedBursts>();

@@ -34,6 +34,8 @@ nova_ship = { path = "../nova_ship", features = ["serde"] }
 ron = { version = "0.12" }
 # `MusicDeck`: the save fixture arms the deck a saved world's music reads.
 nova_sound = { path = "../nova_sound" }
+# The HUD's eases, spheres and reserve flashes a saved world puts back.
+nova_hud = { path = "../nova_hud" }
 # The mechanism: `SectorGenerator`, `WorldConfig`, `NovaWorldPlugin`.
 nova_world = { path = "../nova_world" }
 
@@ -50,6 +52,8 @@ bevy_rand = { version = "0.16.0", default-features = false, features = ["wyrand"
 serde = { version = "1", features = ["derive"] }
 # `serde` for the frozen ledger a saved world holds.
 nova_world = { path = "../nova_world", features = ["serde"] }
+# `serde` for the category of a world one-shot a saved world holds.
+nova_sound = { path = "../nova_sound", features = ["serde"] }
 
 # Delete removes a world's files relative to the folder handle it opened
 # without following links, so a folder swapped for a link mid-delete cannot
@@ -70,6 +74,8 @@ tempfile = "3"
 nova_gameplay = { path = "../nova_gameplay", features = ["test-support"] }
 # `SeedableRng`, to seed the fixture save's random stream.
 rand = { version = "0.10.2" }
+# The easing states a fixture body drops when the fixture never thaws it.
+bevy_transform_interpolation = { version = "0.6.0" }
 
 [lints]
 workspace = true

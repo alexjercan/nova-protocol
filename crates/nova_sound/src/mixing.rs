@@ -54,7 +54,7 @@ pub fn cue_group(body: Option<Entity>, at: Vec3) -> CueGroup {
 /// so a frame that is one body's bang is one kick. The sound engine's own
 /// repeat interval is [`SoundRepeat`](super::SoundRepeat), keyed by sound and
 /// `ChildOf` root.
-#[derive(Resource)]
+#[derive(Resource, Debug)]
 pub struct CueThrottle<K: Copy + Eq + Hash + Send + Sync + 'static> {
     last: HashMap<K, f32>,
 }

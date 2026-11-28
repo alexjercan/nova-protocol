@@ -168,6 +168,7 @@ impl Plugin for SpaceshipAIInputPlugin {
         trace!("SpaceshipAIInputPlugin: build");
 
         app.register_type::<AIBehaviorState>();
+        app.register_type::<follow::FollowFeed>();
         app.register_type::<AITarget>();
         app.register_type::<AIPrey>();
         app.add_systems(

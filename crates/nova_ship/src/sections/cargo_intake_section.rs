@@ -267,12 +267,14 @@ pub struct CargoPickupPair {
 }
 
 /// On an intake's trigger: the intake that owns it.
-#[derive(Component, Debug)]
+#[derive(Component, Clone, Copy, Debug, Reflect)]
+#[reflect(opaque, Debug)]
 #[relationship(relationship_target = CargoIntakeTrigger)]
 struct CargoIntakeTriggerOf(Entity);
 
 /// On a live intake: its trigger, despawned with the intake.
-#[derive(Component, Debug)]
+#[derive(Component, Clone, Copy, Debug, Reflect)]
+#[reflect(opaque, Debug)]
 #[relationship_target(relationship = CargoIntakeTriggerOf, linked_spawn)]
 struct CargoIntakeTrigger(Entity);
 
@@ -1156,6 +1158,8 @@ impl Plugin for CargoIntakeSectionPlugin {
         trace!("CargoIntakeSectionPlugin: build");
 
         app.register_type::<CargoIntakeSectionMarker>();
+        app.register_type::<CargoIntakeTrigger>();
+        app.register_type::<CargoIntakeTriggerOf>();
         app.register_type::<CargoIntakeEjectionQueue>();
         app.register_type::<CargoCanisterJettisoned>();
         app.register_type::<CargoCanister>();

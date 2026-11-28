@@ -97,17 +97,18 @@ mod voice;
 /// engine's own machinery, re-exported at the crate root for the tests that pin
 /// them.
 pub mod prelude {
+    pub use super::{
+        loop_incumbents, one_shot_voices, restore_loop_incumbents, restore_one_shot, sounds_loaded,
+        ClipLoudness, HarnessMute, InterfaceVolume, LoopVoice, MasterVolume, MusicDeck,
+        MusicDeckStatusType, MusicVoice, MusicVolume, NovaSoundPlugin, OneShotState, PlaySound,
+        SfxAudioMarker, SfxListenerMarker, SoundAt, SoundBank, SoundBus, SoundCategoryType,
+        SoundFreeze, SoundListenerAnchor, SoundLoop, SoundLoudness, SoundRepeat, SoundSystems,
+        SoundVoice, UiSfx, VoiceGroup, VoiceMix, VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
+    };
     #[cfg(feature = "serde")]
     pub use super::{
         restore_music_deck, save_music_deck, saved_track, SavedMusicDeck, SavedMusicRequest,
         SavedMusicVoice,
-    };
-    pub use super::{
-        sounds_loaded, ClipLoudness, HarnessMute, InterfaceVolume, LoopVoice, MasterVolume,
-        MusicDeck, MusicDeckStatusType, MusicVoice, MusicVolume, NovaSoundPlugin, PlaySound,
-        SfxAudioMarker, SfxListenerMarker, SoundAt, SoundBank, SoundBus, SoundCategoryType,
-        SoundFreeze, SoundListenerAnchor, SoundLoop, SoundLoudness, SoundRepeat, SoundSystems,
-        SoundVoice, UiSfx, VoiceGroup, VoiceMix, VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
     };
 }
 
@@ -130,7 +131,8 @@ pub use self::{
     },
     music::{MusicDeck, MusicDeckStatusType, MusicVoice},
     play::{
-        place_one_shot, sound_root, LoopVoice, PlaySound, SfxAudioMarker, SoundAt,
+        loop_incumbents, one_shot_voices, place_one_shot, restore_loop_incumbents,
+        restore_one_shot, sound_root, LoopVoice, OneShotState, PlaySound, SfxAudioMarker, SoundAt,
         SoundGroupBoundary, SoundLoop, SoundRefusal, SoundRepeat, SoundVoice, VoiceGroup,
         VoicePlace,
     },

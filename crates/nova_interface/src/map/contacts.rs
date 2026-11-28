@@ -124,15 +124,6 @@ pub(crate) fn ship_contact_kind(player: Entity, ship: RelationParty<'_>) -> MapC
     }
 }
 
-/// A short, stable, human-readable handle for a map contact (`SELF`, `HOST-1`,
-/// `AST-2`), the LABEL shown on its blip and in the contact panel.
-/// Minted by `assign_map_contact_codes` from the contact kind + a stable
-/// index, and reminted only when the entity crosses the objective boundary.
-/// The own ship is always `SELF` (there is exactly one); every other kind gets
-/// a `PREFIX-n` code. A station gets none: it reads its chart code.
-#[derive(Component, Clone, Debug, PartialEq, Eq)]
-pub struct MapContactCode(pub String);
-
 /// One plotted contact: its live world position plus range/bearing relative to
 /// the player ship.
 #[derive(Clone)]

@@ -94,6 +94,7 @@ mod fleet_orders;
 mod session;
 mod ship_legs;
 mod ship_orders;
+mod shown;
 #[cfg(test)]
 mod tests;
 mod transients;

@@ -595,7 +595,8 @@ struct PendingBlastHit {
     target_collider: Entity,
 }
 
-#[derive(Resource, Default)]
+#[derive(Resource, Clone, Debug, Default, Reflect)]
+#[reflect(opaque, Debug)]
 struct PendingBlastHits(Vec<PendingBlastHit>);
 
 /// Collect a blast overlap without applying it. Resolution waits until every
@@ -861,6 +862,7 @@ impl Plugin for NovaDamagePlugin {
             .register_type::<NovaBlast>()
             .register_type::<ImpactSurface>()
             .init_resource::<PendingBlastHits>()
+            .register_type::<PendingBlastHits>()
             // The four fixed impact samples, loaded here because the hit voice
             // is engine policy: there is no catalog to merge and no id to
             // resolve, only four files the engine knows the names of.

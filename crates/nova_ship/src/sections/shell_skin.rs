@@ -1645,6 +1645,7 @@ impl Plugin for ShipSkinPlugin {
         // ceiling it spends is refilled in `First`, so a frame that banked
         // several fixed steps still pays for only one frame's worth.
         app.init_resource::<ShedBudget>();
+        app.register_type::<ShedBudget>();
         app.add_systems(First, refill_shed_budget);
         app.add_systems(
             FixedPostUpdate,

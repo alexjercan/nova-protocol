@@ -139,15 +139,15 @@ use nova_gameplay::{
     prelude::{
         Allegiance, BeaconLabel, BeaconMarker, CargoCanister, CargoCanisterRuntimeId,
         DefeatedMarker, DominantWell, GameItems, GameObjectives, Health, HealthZeroMarker,
-        IntegrityDisabledMarker, NeutralizedMarker, ProjectileDamage, ProjectileOwner, RunCheats,
-        SectionClass, SectionMarker, ShipCredits, ShipInventory, SpaceshipRootMarker, TempEntity,
-        TempEntityState, TorpedoProjectileMarker, TurretBulletProjectileMarker,
+        IntegrityDisabledMarker, MapContactCode, NeutralizedMarker, ProjectileDamage,
+        ProjectileOwner, RunCheats, SectionClass, SectionMarker, ShipCredits, ShipInventory,
+        SpaceshipRootMarker, TempEntity, TempEntityState, TorpedoProjectileMarker,
+        TurretBulletProjectileMarker,
     },
     GameStates, PauseStates,
 };
 use nova_hud::prelude::StoryFeed;
 use nova_interface::{
-    map::MapContactCode,
     nova_command::prelude::CommandTerminal,
     terminal::{nova_os_window_px_showing, NovaOsFlightLog, NovaOsFlightLogEntryKind},
 };

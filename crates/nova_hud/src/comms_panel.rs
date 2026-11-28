@@ -193,7 +193,8 @@ impl VisibleCommsLine {
 }
 
 /// The display queue between [`StoryFeed`] (the log) and the visible stack.
-#[derive(Resource, Default)]
+#[derive(Resource, Clone, Debug, Default, Reflect)]
+#[reflect(opaque, Debug)]
 struct CommsQueue {
     /// Feed entries consumed so far (the feed is append-only in-scenario).
     seen: usize,
@@ -257,6 +258,7 @@ impl Plugin for CommsPanelPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<StoryFeed>();
         app.init_resource::<CommsQueue>();
+        app.register_type::<CommsQueue>();
         app.add_systems(Startup, spawn_comms_panel);
         app.add_systems(
             Update,

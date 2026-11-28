@@ -336,6 +336,10 @@ const ONE_SHOT_SINK_GRACE: Duration = Duration::from_secs(2);
 #[derive(Component)]
 pub(super) struct AwaitingSink(pub(super) Duration);
 
+/// Where in its clip a restored one-shot starts: the place a save kept.
+#[derive(Component, Debug, Clone, Copy)]
+pub(super) struct VoiceStartAt(pub(super) Duration);
+
 /// Run every loop's release ramp one frame. See [`LoopRelease`].
 ///
 /// On the real clock: a sink plays on it, and an interface loop plays through
@@ -367,13 +371,13 @@ pub(super) fn start_sfx_voices(
     mut commands: Commands,
     mixer: Mixer,
     loudness: Option<Res<SoundLoudness>>,
-    q_new: Query<(Entity, &SoundVoice), Without<AudioPlayer>>,
+    q_new: Query<(Entity, &SoundVoice, Option<&VoiceStartAt>), Without<AudioPlayer>>,
     q_camera: CameraQuery,
     q_anchor: AnchorQuery,
     q_pose: PoseQuery,
 ) {
     let hearing = hearing(&q_camera, &q_anchor);
-    for (entity, voice) in &q_new {
+    for (entity, voice, start) in &q_new {
         let view = VoiceView::of(voice);
         if view.world && !view.looping && hearing.is_none() {
             debug!("nova audio: dropped a world one-shot: no listener");
@@ -393,18 +397,20 @@ pub(super) fn start_sfx_voices(
             commands.entity(entity).try_despawn();
             continue;
         }
+        let (player, mut settings) = voice_player(
+            view.handle,
+            if view.looping {
+                PlaybackMode::Loop
+            } else {
+                PlaybackMode::Despawn
+            },
+            view.speed,
+            view.spatial,
+            placement.gain,
+        );
+        settings.start_position = start.map(|start| start.0);
         commands.entity(entity).try_insert((
-            voice_player(
-                view.handle,
-                if view.looping {
-                    PlaybackMode::Loop
-                } else {
-                    PlaybackMode::Despawn
-                },
-                view.speed,
-                view.spatial,
-                placement.gain,
-            ),
+            (player, settings),
             GlobalTransform::from_translation(placement.emitter.unwrap_or_default()),
         ));
     }
@@ -436,8 +442,17 @@ pub(super) fn retire_unplayable_one_shots(
 struct LoopRank {
     priority: u8,
     level: f32,
+    /// Where it sounds from, which breaks a tie on level: a Load numbers
+    /// entities differently, so the entity alone would pick another voice.
+    place: Vec3,
     entity: Entity,
 }
+
+/// On a positional loop that held a slot under the cap last frame, so the
+/// boundary pair has to separate before they trade
+/// ([`VOICE_CAP_HYSTERESIS`]). A world save keeps it by the loop's owner.
+#[derive(Component, Clone, Copy, Debug)]
+pub(super) struct CapIncumbent;
 
 /// Re-mix every playing voice: its gains, its distance, its bearing, its
 /// playback rate, and whether its sink runs at all.
@@ -456,7 +471,7 @@ pub(super) fn drive_sfx_voices(
     mixer: Mixer,
     loudness: Option<Res<SoundLoudness>>,
     freeze: Option<Res<SoundFreeze>>,
-    mut sounding: Local<HashSet<Entity>>,
+    q_incumbents: Query<Entity, (With<CapIncumbent>, With<VoiceMarker>)>,
     q_camera: CameraQuery,
     q_anchor: AnchorQuery,
     q_pose: PoseQuery,
@@ -473,6 +488,7 @@ pub(super) fn drive_sfx_voices(
     >,
 ) {
     let hearing = hearing(&q_camera, &q_anchor);
+    let sounding: HashSet<Entity> = q_incumbents.iter().collect();
     let mut placements: HashMap<Entity, VoicePlacement> = HashMap::new();
     let mut grouped: HashMap<(AssetId<AudioSource>, VoiceGroup), (u8, Vec<LoopRank>)> =
         HashMap::new();
@@ -503,6 +519,7 @@ pub(super) fn drive_sfx_voices(
                 .push(LoopRank {
                     priority: spec.priority,
                     level: placement.level,
+                    place: placement.emitter.unwrap_or(Vec3::ZERO),
                     entity,
                 });
         }
@@ -522,11 +539,17 @@ pub(super) fn drive_sfx_voices(
         &sounding,
         MAX_EFFECT_LOOP_VOICES,
     ));
-    *sounding = loose
+    let next: HashSet<Entity> = loose
         .iter()
         .map(|rank| rank.entity)
         .filter(|entity| !silenced.contains(entity))
         .collect();
+    for entity in sounding.difference(&next) {
+        commands.entity(*entity).try_remove::<CapIncumbent>();
+    }
+    for entity in next.difference(&sounding) {
+        commands.entity(*entity).try_insert(CapIncumbent);
+    }
     // While the sim is frozen `pause_world_voices` owns every world sink, and
     // the cap must not argue with it: a capped voice is already stopped, and
     // resuming one behind a pause overlay would be a loop playing through a
@@ -600,8 +623,8 @@ fn hold_sink(sink: &impl AudioSinkPlayback, held: bool) {
 /// A RANK, not a level threshold. A formation of identical ships at identical
 /// range ties on level, and a threshold lets the whole tie through - losing the
 /// cap in precisely the crowded scene it exists for. Priority ranks first,
-/// then level; the entity breaks the tie, so the same voices keep sounding
-/// frame to frame instead of trading places.
+/// then level; the place, then the entity, breaks the tie, so the same
+/// voices keep sounding frame to frame instead of trading places.
 ///
 /// A sounding voice ranks with [`VOICE_CAP_HYSTERESIS`] applied, so the
 /// boundary pair has to actually separate before their sinks trade transport
@@ -626,6 +649,9 @@ fn loops_over_the_cap(
         b.priority
             .cmp(&a.priority)
             .then(level(b).total_cmp(&level(a)))
+            .then(a.place.x.total_cmp(&b.place.x))
+            .then(a.place.y.total_cmp(&b.place.y))
+            .then(a.place.z.total_cmp(&b.place.z))
             .then(a.entity.cmp(&b.entity))
     });
     loops[cap..].iter().map(|rank| rank.entity).collect()
@@ -756,6 +782,7 @@ mod tests {
             .map(|(index, level)| LoopRank {
                 priority: 0,
                 level,
+                place: Vec3::ZERO,
                 entity: Entity::from_raw_u32(index as u32 + 1).expect("a valid test entity"),
             })
             .collect()
@@ -1355,6 +1382,33 @@ mod tests {
             "10 m from the ship is inside the reference distance"
         );
         assert!(mix.spatial && mix.emitter.is_some(), "and it is placed");
+    }
+
+    /// A one-shot a save kept plays on from its place in the clip, and
+    /// reads back that place and its age while it waits for its sink.
+    #[test]
+    fn a_restored_one_shot_starts_at_its_saved_place_in_the_clip() {
+        let mut app = start_app();
+        app.insert_resource(measured());
+        let state = crate::OneShotState {
+            sound: Handle::default(),
+            category: SoundCategoryType::UiClick,
+            place: VoicePlace::Ui,
+            group: VoiceGroup::Ui,
+            intensity: 1.0,
+            rate: 1.0,
+            position: Duration::from_millis(1500),
+            age: Duration::ZERO,
+        };
+        crate::restore_one_shot(app.world_mut(), state.clone());
+        assert_eq!(crate::one_shot_voices(app.world()), vec![state]);
+
+        app.update();
+        let mut query = app.world_mut().query::<&PlaybackSettings>();
+        let settings = query
+            .single(app.world())
+            .expect("the voice opened its player");
+        assert_eq!(settings.start_position, Some(Duration::from_millis(1500)));
     }
 
     #[test]

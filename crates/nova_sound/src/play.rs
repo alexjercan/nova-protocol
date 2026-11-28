@@ -17,12 +17,15 @@
 
 use std::time::Duration;
 
-use bevy::prelude::*;
+use bevy::{
+    audio::{AudioSinkPlayback, SpatialAudioSink},
+    prelude::*,
+};
 
 use super::{
     category::{SoundBus, SoundCategoryType},
     mixing::{area_cell, CueThrottle},
-    voice::{AwaitingSink, LoopRelease, VoiceMarker},
+    voice::{AwaitingSink, CapIncumbent, LoopRelease, VoiceMarker, VoiceStartAt},
 };
 
 /// Marks the voice entity behind one [`PlaySound`] one-shot.
@@ -165,6 +168,140 @@ pub struct SoundVoice {
     pub(crate) started: Duration,
     /// A loop's release ramp. Unused by a one-shot.
     pub(crate) release: LoopRelease,
+}
+
+/// A one-shot voice as it stands: what a save keeps of it, and what
+/// [`restore_one_shot`] plays on from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OneShotState {
+    /// The sound.
+    pub sound: Handle<AudioSource>,
+    /// Its category.
+    pub category: SoundCategoryType,
+    /// Where it is heard from.
+    pub place: VoicePlace,
+    /// What it is counted with.
+    pub group: VoiceGroup,
+    /// Its intensity.
+    pub intensity: f32,
+    /// Its playback rate.
+    pub rate: f32,
+    /// The place in the clip: where its sink stands, or where it starts
+    /// while it waits for one.
+    pub position: Duration,
+    /// Real time since it started, which ranks it under the voice cap.
+    pub age: Duration,
+}
+
+/// Every one-shot voice that plays or waits for its sink, in no order.
+pub fn one_shot_voices(world: &World) -> Vec<OneShotState> {
+    // The sinks are read per voice, not as optional query terms: a run with
+    // no audio device never builds one, and a query naming a component the
+    // world never saw finds nothing at all.
+    let Some(mut query) = world.try_query::<(Entity, &SoundVoice)>() else {
+        return Vec::new();
+    };
+    let now = world
+        .get_resource::<Time<Real>>()
+        .map_or(Duration::ZERO, Time::elapsed);
+    query
+        .iter(world)
+        .filter(|(_, voice)| !voice.looping)
+        .map(|(entity, voice)| OneShotState {
+            sound: voice.sound.clone(),
+            category: voice.category,
+            place: voice.place,
+            group: voice.group,
+            intensity: voice.intensity,
+            rate: voice.rate,
+            position: world
+                .get::<AudioSink>(entity)
+                .map(AudioSinkPlayback::position)
+                .or_else(|| {
+                    world
+                        .get::<SpatialAudioSink>(entity)
+                        .map(AudioSinkPlayback::position)
+                })
+                .unwrap_or_else(|| {
+                    world
+                        .get::<VoiceStartAt>(entity)
+                        .map_or(Duration::ZERO, |start| start.0)
+                }),
+            age: now.saturating_sub(voice.started),
+        })
+        .collect()
+}
+
+/// The [`SoundLoop`] owners whose voice held a slot under the loop cap last
+/// frame. A Load gives the same owners back their slot
+/// ([`restore_loop_incumbents`]), so the boundary pair keeps its order.
+pub fn loop_incumbents(world: &World) -> Vec<Entity> {
+    let Some(mut query) = world.try_query::<(Entity, &LoopVoice)>() else {
+        return Vec::new();
+    };
+    query
+        .iter(world)
+        .filter(|(_, &LoopVoice(voice))| world.get::<CapIncumbent>(voice).is_some())
+        .map(|(owner, _)| owner)
+        .collect()
+}
+
+/// Give exactly these loop `owners` their slot under the cap. An owner with
+/// no voice yet takes the slot when its voice spawns.
+pub fn restore_loop_incumbents(world: &mut World, owners: &[Entity]) {
+    let held: Vec<Entity> = world
+        .query_filtered::<Entity, With<CapIncumbent>>()
+        .iter(world)
+        .collect();
+    for voice in held {
+        world.entity_mut(voice).remove::<CapIncumbent>();
+    }
+    let waiting: Vec<Entity> = world
+        .query_filtered::<Entity, With<ResumedCapIncumbent>>()
+        .iter(world)
+        .collect();
+    for owner in waiting {
+        world.entity_mut(owner).remove::<ResumedCapIncumbent>();
+    }
+    for &owner in owners {
+        let voice = world
+            .get::<LoopVoice>(owner)
+            .map(|&LoopVoice(voice)| voice)
+            .filter(|&voice| world.get::<SoundVoice>(voice).is_some());
+        match voice {
+            Some(voice) => world.entity_mut(voice).insert(CapIncumbent),
+            None => world.entity_mut(owner).insert(ResumedCapIncumbent),
+        };
+    }
+}
+
+/// On a [`SoundLoop`] owner a Load gave a slot under the cap before its voice
+/// spawned: the voice spawns holding it.
+#[derive(Component, Clone, Copy, Debug)]
+pub(crate) struct ResumedCapIncumbent;
+
+/// Play a saved one-shot on from its place in the clip, ranked by its age.
+pub fn restore_one_shot(world: &mut World, state: OneShotState) {
+    let now = world
+        .get_resource::<Time<Real>>()
+        .map_or(Duration::ZERO, Time::elapsed);
+    world.spawn((
+        Name::new("Sound"),
+        SfxAudioMarker,
+        SoundVoice {
+            sound: state.sound,
+            category: state.category,
+            place: state.place,
+            group: state.group,
+            looping: false,
+            intensity: state.intensity,
+            rate: state.rate,
+            started: now.saturating_sub(state.age),
+            release: LoopRelease::default(),
+        },
+        AwaitingSink(now),
+        VoiceStartAt(state.position),
+    ));
 }
 
 /// The repeat-interval budget, keyed by sound and group.
@@ -369,10 +506,15 @@ pub(crate) fn sync_sound_loops(
     time: Res<Time<Real>>,
     q_parents: Query<&ChildOf>,
     q_boundaries: Query<(), With<SoundGroupBoundary>>,
-    q_owners: Query<(Entity, &SoundLoop, Option<&LoopVoice>)>,
+    q_owners: Query<(
+        Entity,
+        &SoundLoop,
+        Option<&LoopVoice>,
+        Has<ResumedCapIncumbent>,
+    )>,
     mut q_voices: Query<&mut SoundVoice>,
 ) {
-    for (owner, sound_loop, link) in &q_owners {
+    for (owner, sound_loop, link, incumbent) in &q_owners {
         if let Some(&LoopVoice(voice)) = link {
             if let Ok(mut voice) = q_voices.get_mut(voice) {
                 if voice.sound == sound_loop.sound && voice.category == sound_loop.category {
@@ -408,6 +550,10 @@ pub(crate) fn sync_sound_loops(
             ))
             .id();
         commands.entity(owner).insert(LoopVoice(voice));
+        if incumbent {
+            commands.entity(voice).insert(CapIncumbent);
+            commands.entity(owner).remove::<ResumedCapIncumbent>();
+        }
     }
 }
 
@@ -492,6 +638,34 @@ mod tests {
         app.init_resource::<SoundRepeat>();
         app.add_observer(on_play_sound);
         app
+    }
+
+    /// A loop that held its slot under the cap holds it after a Load: the
+    /// owner names it, and a voice spawned after the restore takes it.
+    #[test]
+    fn a_restored_cap_slot_reaches_a_loop_voice_spawned_later() {
+        let mut app = app();
+        app.add_systems(Update, sync_sound_loops);
+        let owner = app
+            .world_mut()
+            .spawn(SoundLoop::new(Handle::default(), SoundCategoryType::Drive))
+            .id();
+        let other = app
+            .world_mut()
+            .spawn(SoundLoop::new(Handle::default(), SoundCategoryType::Drive))
+            .id();
+        restore_loop_incumbents(app.world_mut(), &[owner]);
+        assert!(loop_incumbents(app.world()).is_empty(), "no voice yet");
+
+        app.update();
+        assert_eq!(loop_incumbents(app.world()), vec![owner]);
+
+        restore_loop_incumbents(app.world_mut(), &[other]);
+        assert_eq!(
+            loop_incumbents(app.world()),
+            vec![other],
+            "a restore gives exactly the saved owners the slot"
+        );
     }
 
     fn voices_in(app: &mut App, group: VoiceGroup) -> usize {

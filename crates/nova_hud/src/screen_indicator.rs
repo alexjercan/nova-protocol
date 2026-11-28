@@ -19,6 +19,7 @@
 
 use avian3d::prelude::*;
 use bevy::{prelude::*, ui::UiSystems};
+use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::subtree_bounding_sphere;
 use nova_ship::prelude::{BodyRadius, CameraAuthoritySystems};
 use nova_ui::widget::metrics;
@@ -174,7 +175,8 @@ pub enum ScreenIndicatorOffscreen {
 /// of an earlier type.
 ///
 /// Labels are fitted in declaration order, ties in screen order (top, then
-/// left, then size; the entity only between equal boxes): each label moves the
+/// left, then size, then the anchor's durable id and world point, never the
+/// entity): each label moves the
 /// shortest way clear of the panels and of every label fitted before it, so a
 /// later label gives way and an earlier one holds. A label moved on screen
 /// shows no arrow: the arrow marks the edge clamp alone. Graphics that
@@ -770,6 +772,7 @@ fn update_screen_indicators(
     ui_scale: Res<UiScale>,
     keep_outs: HudKeepOuts,
     q_dock: LaidOutDock,
+    q_ids: Query<&EntityId>,
 ) {
     // Without a projection camera every indicator hides, rather than freezing
     // at a stale position. More than one tagged camera is a consumer bug:
@@ -932,6 +935,10 @@ fn update_screen_indicators(
                 labels.push(PlacedLabel {
                     kind,
                     entity,
+                    anchor_id: anchor_entity
+                        .and_then(|anchor| q_ids.get(anchor).ok())
+                        .map(|id| id.0.clone()),
+                    anchor_pos,
                     center,
                     size,
                     drawn: drawn_extent(entity, size, computed, drawn, &q_children, &q_drawn),
@@ -947,9 +954,11 @@ fn update_screen_indicators(
         }
     }
 
-    // Within a type, screen order: the entity breaks only a tie of two equal
-    // boxes. Entity order is spawn bookkeeping, which a Load does not repeat,
-    // so a loaded world fitted the same two chips the other way round.
+    // Within a type, screen order, then what the label stands on: its
+    // anchor's durable id and its world point. Never the entity: entity order
+    // is spawn bookkeeping, which a Load does not repeat, so a loaded world
+    // fitted the same two chips the other way round. Two labels equal on every
+    // key draw the same boxes in either order.
     labels.sort_by(|a, b| {
         a.kind
             .cmp(&b.kind)
@@ -957,7 +966,10 @@ fn update_screen_indicators(
             .then(a.center.x.total_cmp(&b.center.x))
             .then(a.size.x.total_cmp(&b.size.x))
             .then(a.size.y.total_cmp(&b.size.y))
-            .then(a.entity.cmp(&b.entity))
+            .then_with(|| a.anchor_id.cmp(&b.anchor_id))
+            .then(a.anchor_pos.x.total_cmp(&b.anchor_pos.x))
+            .then(a.anchor_pos.y.total_cmp(&b.anchor_pos.y))
+            .then(a.anchor_pos.z.total_cmp(&b.anchor_pos.z))
     });
     let mut taken = keep_outs.shown(viewport);
     // A pinned label stands over the whole bottom-centre column, shown notice
@@ -1024,6 +1036,11 @@ fn hide_indicator(
 struct PlacedLabel {
     kind: ScreenLabelType,
     entity: Entity,
+    /// The anchor's durable id; `None` for a point anchor or an anchor with
+    /// none.
+    anchor_id: Option<String>,
+    /// The anchor's world point.
+    anchor_pos: Vec3,
     /// Box centre (UI px) before the fit.
     center: Vec2,
     /// Box size (UI px).

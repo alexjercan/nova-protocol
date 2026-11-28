@@ -5,7 +5,7 @@
 //! returns [`MusicCue`]s, so the tests drive it without a world or a sound
 //! device. [`direct_music`] gathers the facts and hands the cues to the deck.
 
-use std::{collections::HashMap, ops::RangeInclusive, time::Duration};
+use std::{collections::BTreeMap, ops::RangeInclusive, time::Duration};
 
 use bevy::{audio::AudioSource, ecs::system::SystemParam, prelude::*};
 use bevy_rand::prelude::{ForkableRng, GlobalRng, WyRand};
@@ -280,7 +280,7 @@ pub struct MusicDirector {
     leaving: Option<LeavingSong>,
     wait: Option<f32>,
     pending: Option<PendingSwitch>,
-    playlists: HashMap<MusicContextType, MusicPlaylist>,
+    playlists: BTreeMap<MusicContextType, MusicPlaylist>,
     ducked: bool,
     stop_fade: Option<Duration>,
     /// Its own stream, forked from the global one on its first frame.
@@ -296,7 +296,7 @@ impl Default for MusicDirector {
             leaving: None,
             wait: None,
             pending: None,
-            playlists: HashMap::new(),
+            playlists: BTreeMap::new(),
             ducked: false,
             stop_fade: None,
             rng: None,
@@ -991,12 +991,11 @@ impl SavedMusic {
                 in_combat: song.in_combat,
             })
         };
-        let mut playlists: Vec<(MusicContextType, MusicPlaylist)> = director
+        let playlists: Vec<(MusicContextType, MusicPlaylist)> = director
             .playlists
             .iter()
             .map(|(context, playlist)| (*context, playlist.clone()))
             .collect();
-        playlists.sort_by_key(|(context, _)| *context);
         Ok(Self {
             context: director.context,
             mood: director.mood,

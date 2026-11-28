@@ -200,7 +200,8 @@ struct PyreRequest {
 /// six draws the fire wherever the destruction pass happened to walk first,
 /// which on a hull graph is one corner of the wreck. So the observer QUEUES,
 /// and [`spend_the_pyre_queue`] answers it once the batch is whole.
-#[derive(Resource, Default, Debug)]
+#[derive(Resource, Clone, Default, Debug, Reflect)]
+#[reflect(opaque, Debug)]
 struct PyreQueue(Vec<PyreRequest>);
 
 /// The shared graphs. Two per size: the core and its ejecta.
@@ -1070,6 +1071,7 @@ impl Plugin for PyrePlugin {
         app.register_type::<PyreEffectMarker>();
         app.init_resource::<PyreEffects>();
         app.init_resource::<PyreQueue>();
+        app.register_type::<PyreQueue>();
         // The mask is shared with the weapon effects, and whichever plugin
         // asks for it first is the one that builds the slot. A ship carrying
         // no armed section still dies, so the pyre cannot rely on a turret

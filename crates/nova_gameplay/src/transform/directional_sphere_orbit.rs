@@ -9,13 +9,13 @@
 
 use bevy::prelude::*;
 
-use crate::{freeze::ClockFreeze, math::prelude::*};
+use crate::math::prelude::*;
 
 /// Glob-import surface for the directional sphere-orbit rig.
 pub mod prelude {
     pub use super::{
         DirectionalSphereOrbit, DirectionalSphereOrbitInput, DirectionalSphereOrbitOutput,
-        DirectionalSphereOrbitPlugin,
+        DirectionalSphereOrbitPlugin, DirectionalSphereOrbitState,
     };
 }
 
@@ -41,10 +41,14 @@ pub struct DirectionalSphereOrbitOutput(pub Vec3);
 #[derive(Component, Default, Clone, Copy, Debug, Deref, DerefMut, Reflect)]
 pub struct DirectionalSphereOrbitInput(pub Vec3);
 
-#[derive(Component, Clone, Debug, Default, Reflect)]
-struct DirectionalSphereOrbitState {
-    theta: f32,
-    phi: f32,
+/// Where an orbit stands on its sphere, eased toward its input. A save keeps
+/// it, and a Load puts it back, so an ease under way at the save goes on.
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Reflect)]
+pub struct DirectionalSphereOrbitState {
+    /// Horizontal angle, folded into `[-PI, PI)`.
+    pub theta: f32,
+    /// Vertical angle.
+    pub phi: f32,
 }
 
 /// Plugin to manage entities with `DirectionalSphereOrbit` component.
@@ -93,13 +97,10 @@ fn initialize_sphere_orbit_system(
     ));
 }
 
-/// Ease every orbit toward its input. While a Load holds the clocks
-/// ([`ClockFreeze::is_resuming`]) an orbit stands on its input at once: the
-/// input a Load put back has stood since before the save, so its ease is
-/// done. Limit: an ease under way at the save comes back done.
+/// Ease every orbit toward its input. A Load puts each saved orbit's state
+/// back before this runs.
 fn sphere_update_state(
     time: Res<Time>,
-    freeze: Option<Res<ClockFreeze>>,
     mut query: Query<(
         &DirectionalSphereOrbit,
         &mut DirectionalSphereOrbitState,
@@ -107,15 +108,9 @@ fn sphere_update_state(
     )>,
 ) {
     let dt = time.delta_secs();
-    let resuming = ClockFreeze::is_resuming(freeze.as_deref());
 
     for (orbit, mut state, next) in query.iter_mut() {
         let (new_theta, new_phi) = direction_to_spherical(**next);
-        if resuming {
-            state.theta = new_theta;
-            state.phi = new_phi;
-            continue;
-        }
 
         let smoothing = orbit.smoothing.clamp(0.0, 1.0);
         // `theta` comes back from `direction_to_spherical` folded into
@@ -218,5 +213,52 @@ mod tests {
             moved <= 0.1 + 1e-4,
             "the orbit must not overshoot the 0.1 rad target (moved {moved})"
         );
+    }
+
+    /// A state a save kept eases on from where it stood: an orbit given the
+    /// saved state mid-ease tracks the saved orbit frame for frame, rather
+    /// than standing on its input at once.
+    #[test]
+    fn a_restored_state_eases_on_from_where_it_stood() {
+        let mut app = App::new();
+        app.add_plugins((TimePlugin, DirectionalSphereOrbitPlugin));
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
+            1.0 / 60.0,
+        )));
+        let orbit = DirectionalSphereOrbit {
+            radius: 1.0,
+            center: Vec3::ZERO,
+            direction: equatorial(0.0),
+            smoothing: 0.5,
+        };
+        let saved = app.world_mut().spawn(orbit.clone()).id();
+        app.update();
+        app.world_mut()
+            .entity_mut(saved)
+            .insert(DirectionalSphereOrbitInput(equatorial(1.0)));
+        for _ in 0..3 {
+            app.update();
+        }
+        let mid = theta_of(&app, saved);
+        assert!(mid > 0.0 && mid < 1.0 - 1e-3, "mid-ease ({mid})");
+
+        let loaded = app.world_mut().spawn(orbit).id();
+        app.world_mut().flush();
+        let state = *app
+            .world()
+            .get::<DirectionalSphereOrbitState>(saved)
+            .unwrap();
+        app.world_mut()
+            .entity_mut(loaded)
+            .insert((state, DirectionalSphereOrbitInput(equatorial(1.0))));
+        for frame in 0..6 {
+            app.update();
+            assert_eq!(
+                theta_of(&app, loaded),
+                theta_of(&app, saved),
+                "frame {frame}"
+            );
+        }
+        assert!(theta_of(&app, loaded) < 1.0 - 1e-3, "still easing");
     }
 }

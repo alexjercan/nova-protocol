@@ -109,7 +109,7 @@ pub struct SensorContacts {
 }
 
 impl SensorContacts {
-    /// Every contact this frame.
+    /// Every contact this frame, nearest first.
     pub fn iter(&self) -> impl Iterator<Item = &SensorContact> {
         self.entries.iter()
     }
@@ -347,6 +347,17 @@ pub(crate) fn update_sensor_contacts(
                 })
             },
         ));
+        // Nearest first, then by place: the query runs in entity order, which
+        // a Load numbers differently, and a list in that order would read
+        // apart from the never-exited world's on every frame.
+        entries.sort_by(|a, b| {
+            a.anchor
+                .distance_squared(origin)
+                .total_cmp(&b.anchor.distance_squared(origin))
+                .then_with(|| a.anchor.x.total_cmp(&b.anchor.x))
+                .then_with(|| a.anchor.y.total_cmp(&b.anchor.y))
+                .then_with(|| a.anchor.z.total_cmp(&b.anchor.z))
+        });
         contacts.entries = entries;
         contacts.floors = floors;
         contacts.origin = origin;

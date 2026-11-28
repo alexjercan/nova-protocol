@@ -106,7 +106,8 @@ const SHED_TICK_CAP: usize = 24;
 /// counting spent deaths UP against a cap: its observer admits an integrity
 /// root past that cap and still counts it, so a countdown there would
 /// underflow.
-#[derive(Resource, Debug)]
+#[derive(Resource, Clone, Debug, Reflect)]
+#[reflect(opaque, Debug)]
 pub(crate) struct ShedBudget {
     left: usize,
 }

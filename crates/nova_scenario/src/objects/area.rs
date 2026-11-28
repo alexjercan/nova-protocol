@@ -47,7 +47,8 @@ pub struct ScenarioAreaMarker;
 /// [`forget_collider_occupancy`] drops a dead collider from every set it is in,
 /// and the surviving sections still drive the set to empty when the ship
 /// finally leaves.
-#[derive(Resource, Default)]
+#[derive(Resource, Clone, Default, Debug, Reflect)]
+#[reflect(opaque, Debug)]
 struct AreaOccupancy(
     bevy::platform::collections::HashMap<
         (Entity, Entity),
@@ -157,6 +158,7 @@ impl Plugin for ScenarioAreaPlugin {
         trace!("AreaPlugin: build");
 
         app.init_resource::<AreaOccupancy>();
+        app.register_type::<AreaOccupancy>();
         app.init_resource::<ResumedAreaOccupants>();
         app.add_observer(wire_area_collisions);
         app.add_observer(forget_body_occupancy);

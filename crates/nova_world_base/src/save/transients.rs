@@ -33,9 +33,9 @@ use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
     resumed_lifetime, walk_collider_path, CargoCanisterRuntimeId, CarvedChunkMarker, Clocks,
     DetachedPieceMarker, FreezeOwner, FrozenRake, HealthZeroedBy, ImpactSparkMarker, NovaBlast,
-    PlayerSpaceshipMarker, RailgunSlugProjectileMarker, RoundRake, RoundVelocity, SavedBodyRef,
-    SavedColliderRef, SavedLifetime, SavedOwner, SavedPathFault, SavedPathStep, SavedSectionRef,
-    SavedTargetRef, SpaceshipRootMarker, TempEntity, TorpedoProjectileMarker, TransientFreezeFault,
+    RailgunSlugProjectileMarker, RoundRake, RoundVelocity, SavedBodyRef, SavedColliderRef,
+    SavedLifetime, SavedOwner, SavedPathFault, SavedPathStep, SavedSectionRef, SavedTargetRef,
+    SpaceshipRootMarker, TempEntity, TorpedoProjectileMarker, TransientFreezeFault,
     TurretBulletProjectileMarker, UnsettledBody,
 };
 use nova_scenario::prelude::{
@@ -47,7 +47,7 @@ use nova_ship::prelude::{
     publish_resumed_hull_radii, resolve_thawed_ship_refs, thaw_detached_piece, thaw_round,
     thaw_shed_fixture, thaw_torpedo, DamageSparkMarker, FrozenDetachedPiece, FrozenRound,
     FrozenShedFixture, FrozenTorpedo, FrozenZeroedByType, PlaceholderArt, SavedTorpedoTarget,
-    ShedFixtureMarker, ShownShipPose, SkinAssets, TorpedoTargetEntity,
+    ShedFixtureMarker, SkinAssets, TorpedoTargetEntity,
 };
 use nova_sound::prelude::SoundLoudness;
 use nova_world::prelude::{
@@ -63,6 +63,7 @@ use super::{
     fleet_orders::{apply_saved_fleet_orders, resolve_saved_fleet_orders, SavedFleetOrder},
     ship_legs::{apply_ship_legs, resolve_ship_legs, SavedShipLeg},
     ship_orders::{apply_ship_orders, resolve_ship_orders, SavedShipOrder},
+    shown::settle_shown_bodies,
     ResumedWorld, WorldSaveSession,
 };
 use crate::{GameStyles, NovaLayeredWorld};
@@ -187,13 +188,7 @@ pub(crate) struct WorldResumeApplied;
 /// Drop the Load's hold at the end of the apply frame ([`WorldResumeApplied`]).
 pub(crate) fn release_applied_resume(world: &mut World) {
     world.remove_resource::<WorldResumeApplied>();
-    let players: Vec<Entity> = world
-        .query_filtered::<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>()
-        .iter(world)
-        .collect();
-    for player in players {
-        ShownShipPose::settle(world, player);
-    }
+    settle_shown_bodies(world);
     end_resume(world);
 }
 

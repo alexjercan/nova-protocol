@@ -776,6 +776,7 @@ impl<G: SectorGenerator> Plugin for NovaWorldPlugin<G> {
         app.init_resource::<FrozenSectors>();
         app.init_resource::<WorldClock>();
         app.init_resource::<crate::frozen::SettlingBodies>();
+        app.register_type::<crate::frozen::SettlingBodies>();
         app.init_resource::<crate::streaming::ClearedConfig>();
         // `sample_current_sector` writes the scenario event world. The
         // scenario loader inserts it in the game; a rig that streams a world
