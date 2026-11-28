@@ -76,8 +76,8 @@ use nova_gameplay::prelude::{
     PLATE_REPAIR_SECS, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
-    FleetEscort, FrozenShip, GameScenarios, GameShipDesigns, GameStartRoles, SavedMusic,
-    SavedScenario, ScenarioId, ShipDesignSource, StartRoleDesignId, StartingStation,
+    FleetEscort, FrozenParkedBerthType, FrozenShip, GameScenarios, GameShipDesigns, GameStartRoles,
+    SavedMusic, SavedScenario, ScenarioId, ShipDesignSource, StartRoleDesignId, StartingStation,
 };
 use nova_ship::prelude::{
     CameraView, RcsBudget, SavedRepairWorkType, SavedTorpedoTarget, FLEET_SIDES,
@@ -1914,6 +1914,31 @@ fn check_saved_ids(state: &WorldSaveState) -> Result<(), SavedIdFault> {
             if !frozen.ship().has_section(&dock.station_port().0) {
                 return Err(SavedIdFault::Dangling(format!(
                     "the station '{station_id}' has no port '{}' for the ship '{id}'",
+                    dock.station_port().0
+                )));
+            }
+            if !ports.insert(dock.station_port().0.as_str()) {
+                return Err(SavedIdFault::Dangling(format!(
+                    "two ships dock at the port '{}' of the station '{station_id}'",
+                    dock.station_port().0
+                )));
+            }
+        }
+        for parked in frozen.parked() {
+            let FrozenParkedBerthType::Docked(dock) = parked.berth() else {
+                continue;
+            };
+            let name = parked.name();
+            if !parked.ship().has_section(&dock.hull_port().0) {
+                return Err(SavedIdFault::Dangling(format!(
+                    "the hull '{name}' parked at the station '{station_id}' has no port '{}'",
+                    dock.hull_port().0
+                )));
+            }
+            if !frozen.ship().has_section(&dock.station_port().0) {
+                return Err(SavedIdFault::Dangling(format!(
+                    "the station '{station_id}' has no port '{}' for the hull '{name}' parked \
+                     there",
                     dock.station_port().0
                 )));
             }

@@ -788,6 +788,13 @@ impl Plugin for AsteroidPlugin {
             // whether or not it has ever been carved.
             app.add_plugins(MaterialPlugin::<AsteroidSurfaceMaterial>::default());
             app.add_observer(insert_asteroid_render);
+        } else {
+            // `insert_asteroid_render` is the one reader of a thawed rock's
+            // carved surface. Without it the surface would stay on the node,
+            // so a loaded rock would hold a component the live one never had.
+            app.add_observer(|add: On<Add<ThawedCarvedMesh>>, mut commands: Commands| {
+                commands.entity(add.entity).remove::<ThawedCarvedMesh>();
+            });
         }
     }
 }

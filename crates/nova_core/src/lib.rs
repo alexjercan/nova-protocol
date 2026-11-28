@@ -296,7 +296,17 @@ impl AppBuilder {
             // with no display has to replace the runner, not just ask winit for
             // zero windows. Without a replacement `App::run` would tick once
             // and return, because bevy's fallback runner is `run_once`.
-            app.add_plugins(plugins.disable::<bevy::winit::WinitPlugin>());
+            //
+            // Bevy's `AudioPlugin` opens the default output device as it
+            // builds, so a headless test or probe run would play the game
+            // through the speakers. `SilentAudioPlugin` registers the same
+            // assets with no device, and the game handles the missing sink.
+            app.add_plugins(
+                plugins
+                    .disable::<bevy::winit::WinitPlugin>()
+                    .disable::<bevy::audio::AudioPlugin>(),
+            );
+            app.add_plugins(SilentAudioPlugin);
             app.add_plugins(bevy::app::ScheduleRunnerPlugin::default());
         }
 
@@ -814,6 +824,25 @@ fn every_ui_root_has_a_drawable_target(
 /// Never a shipping default: the queries add a resolve pass and a buffer
 /// readback to every frame, which is part of the thing being measured.
 pub const RENDER_DIAG_ENV: &str = "NOVA_PROBE_RENDER_DIAG";
+
+/// Bevy's `AudioPlugin` without the output device, for [`Assembly::Headless`]:
+/// the audio asset types, their loader and the volume resources, and no
+/// playback systems. An `AudioPlayer` never gets a sink, which is the case
+/// of a machine with no audio device (`nova_sound`'s `NoOutput`).
+struct SilentAudioPlugin;
+
+impl Plugin for SilentAudioPlugin {
+    fn build(&self, app: &mut App) {
+        let defaults = bevy::audio::AudioPlugin::default();
+        app.insert_resource(defaults.global_volume)
+            .insert_resource(bevy::audio::DefaultSpatialScale(
+                defaults.default_spatial_scale,
+            ))
+            .init_asset::<bevy::audio::AudioSource>()
+            .init_asset_loader::<bevy::audio::AudioLoader>()
+            .init_asset::<bevy::audio::Pitch>();
+    }
+}
 
 fn render_plugin(assembly: Assembly) -> RenderPlugin {
     // Timestamp queries are Vulkan/DX12-only in wgpu, and asking for a feature

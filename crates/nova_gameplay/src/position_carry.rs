@@ -215,14 +215,25 @@ impl FrozenMass {
 impl FrozenPhysicsBody {
     /// The physics state of `body`, or `None` for a body avian does not
     /// simulate (no [`RigidBody`]).
+    ///
+    /// A body thawed since the last physics step reads as its thawed record
+    /// where the step has yet to put it back: a save made between a Load
+    /// and the first step writes what the Load read, not avian's weighing
+    /// of the new colliders or the awake state of a body not yet asleep.
     pub fn of(body: EntityRef) -> Option<Self> {
+        let thawed = body.get::<ThawedSleep>();
         body.contains::<RigidBody>().then(|| Self {
             carry: body
                 .get::<PositionCarry>()
                 .map_or(Vec3::ZERO, |carry| carry.remainder),
-            still_for: body.get::<SleepTimer>().map_or(0.0, |timer| timer.0),
-            asleep: body.contains::<Sleeping>(),
-            mass: FrozenMass::of(body),
+            still_for: thawed
+                .and_then(|sleep| sleep.still_for)
+                .or_else(|| body.get::<SleepTimer>().map(|timer| timer.0))
+                .unwrap_or(0.0),
+            asleep: thawed.map_or_else(|| body.contains::<Sleeping>(), |sleep| sleep.asleep),
+            mass: body
+                .get::<ThawedMass>()
+                .map_or_else(|| FrozenMass::of(body), |ThawedMass(saved)| *saved),
         })
     }
 

@@ -1119,7 +1119,8 @@ struct ThawingShip(Option<FrozenShipState>);
 /// # Errors
 ///
 /// [`UnsettledBody`] while its structure is collapsing, being destroyed or
-/// mid-sever, or while a section or plate is mid-destruction.
+/// mid-sever, while a section or plate is mid-destruction, or while the
+/// redock of a Switch runs.
 ///
 /// # Panics
 ///
@@ -1132,6 +1133,11 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
     };
     if let Some(unsettled) = unsettled_structure(world, ship) {
         return Err(unsettled);
+    }
+    if root.contains::<super::station_hulls::SwitchRedock>() {
+        return Err(UnsettledBody {
+            reason: "the redock of its Switch is running",
+        });
     }
     let mut sections = BTreeMap::new();
     for child in root.get::<Children>().into_iter().flatten() {

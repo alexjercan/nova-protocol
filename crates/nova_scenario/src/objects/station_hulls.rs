@@ -45,8 +45,11 @@ const REDOCK_FRAMES: u32 = 30;
 /// behavior starts at `Engage` and refuses a dock it is asked for as
 /// Combat until its first behavior tick; the player's root has no AI to
 /// refuse with.
+///
+/// A save waits while it runs ([`freeze_ship`](super::spaceship::freeze_ship)):
+/// it lasts a few frames, and a Load could not rebuild it.
 #[derive(Component, Clone, Copy, Debug)]
-struct SwitchRedock {
+pub(crate) struct SwitchRedock {
     partner: Entity,
     partner_asks: bool,
     released: Entity,

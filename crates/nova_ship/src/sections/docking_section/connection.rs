@@ -75,7 +75,13 @@ use avian3d::{
     data_structures::pair_key::PairKey,
     prelude::*,
 };
-use bevy::{ecs::entity_disabling::Disabled, prelude::*};
+use bevy::{
+    ecs::{
+        entity::EntityHashMap, entity_disabling::Disabled, relationship::RelationshipTarget,
+        storage::TableId,
+    },
+    prelude::*,
+};
 use nova_gameplay::prelude::*;
 
 use super::{DockAdmission, DockingPorts, DockingSectionMarker, DockingSectionState};
@@ -651,6 +657,87 @@ pub fn restore_docking_connection(
     world.flush();
     debug!("restore_docking_connection: connection {connection:?} {record:?}");
     connection
+}
+
+/// Moves a docking connection to the end of its table in
+/// [`order_docking_joints`]; held for no time.
+#[derive(Component)]
+struct JointReorder;
+
+/// Put the docking joints in one order that the world's state decides, not
+/// its history, before avian solves them.
+///
+/// avian solves the joints one after another in its query order, which is
+/// each joint entity's table row. Two joints on one hull (a station with two
+/// hulls docked) pull on each other's result, so their order changes the
+/// step's result in the low bits. A Load restores the docks in its own order,
+/// so a loaded world and the world that saved it solved the same joints in
+/// another order and drifted apart from the first step. This pass sorts each
+/// table's docking joints by their local anchors, saved bit for bit, so both
+/// worlds solve in the same order. Two joints on one hull hold that hull's
+/// anchor at two ports, so their keys differ; joints with equal keys share
+/// no body, and their order changes nothing.
+///
+/// A joint goes to the end of its table when a marker is inserted and taken
+/// away again. That moves no joint to another table and fires no joint hook.
+///
+/// A station's [`StationDocks`] list, in the order its docks were made, gets
+/// the same order: the assembly pass sums the station's hulls in that list's
+/// order, and a float sum depends on its order.
+///
+/// It runs at the start of the fixed tick, for a Load that restored docks in
+/// a frame, and again before the step, for a dock the tick made.
+pub(super) fn order_docking_joints(world: &mut World) {
+    fn key(anchor: JointAnchor) -> [u32; 3] {
+        let (JointAnchor::Local(at) | JointAnchor::FromGlobal(at)) = anchor;
+        at.to_array().map(f32::to_bits)
+    }
+    let mut tables: Vec<(TableId, Vec<(Entity, [[u32; 3]; 2])>)> = Vec::new();
+    let joints: Vec<(Entity, [[u32; 3]; 2])> = world
+        .query_filtered::<(Entity, &FixedJoint), With<DockingConnection>>()
+        .iter(world)
+        .map(|(entity, joint)| (entity, [key(joint.frame1.anchor), key(joint.frame2.anchor)]))
+        .collect();
+    let keys: EntityHashMap<[[u32; 3]; 2]> = joints.iter().copied().collect();
+    let hubs: Vec<Entity> = world
+        .query_filtered::<Entity, With<StationDocks>>()
+        .iter(world)
+        .collect();
+    for hub in hubs {
+        let mut docks = world
+            .get_mut::<StationDocks>(hub)
+            .expect("a queried hub holds its docks");
+        let order = |entity: &Entity| keys.get(entity).copied().unwrap_or_default();
+        if !docks.0.is_sorted_by_key(order) {
+            docks.collection_mut_risky().sort_by_key(order);
+        }
+    }
+    for (entity, key) in joints {
+        let table = world
+            .entities()
+            .get(entity)
+            .ok()
+            .flatten()
+            .expect("a queried joint is live")
+            .table_id;
+        match tables.iter_mut().find(|(id, _)| *id == table) {
+            Some((_, rows)) => rows.push((entity, key)),
+            None => tables.push((table, vec![(entity, key)])),
+        }
+    }
+    for (_, rows) in tables {
+        if rows.is_sorted_by_key(|(_, key)| *key) {
+            continue;
+        }
+        let mut sorted = rows;
+        sorted.sort_by_key(|(_, key)| *key);
+        for (entity, _) in sorted {
+            world
+                .entity_mut(entity)
+                .insert(JointReorder)
+                .remove::<JointReorder>();
+        }
+    }
 }
 
 /// Drop every contact between two bodies that are about to be joined with

@@ -699,6 +699,12 @@ impl SectorJob {
             AsyncComputeTaskPool::get().spawn(async move { prepare_cell(config, coord, record) });
         Self { coord, task }
     }
+
+    /// Whether the worker has returned, so the next
+    /// [`crate::NovaWorldSystems::Collect`] takes the result.
+    pub fn is_finished(&self) -> bool {
+        self.task.is_finished()
+    }
 }
 
 /// Sectors that finished preparing and are waiting for a frame to be spawned

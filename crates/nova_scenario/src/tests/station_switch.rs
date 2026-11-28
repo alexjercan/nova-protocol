@@ -3,7 +3,7 @@
 //! it leaves takes that ship's place and terms.
 
 use avian3d::prelude::*;
-use bevy::{ecs::system::RunSystemOnce, prelude::*};
+use bevy::{ecs::system::RunSystemOnce, prelude::*, time::TimeUpdateStrategy};
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, MetersPerSecond3, SectorCoord};
 use nova_gameplay::{
     prelude::*,
@@ -125,6 +125,11 @@ fn app() -> App {
     app.init_resource::<GameShipDesigns>();
     app.init_resource::<CargoCanisterIdAllocator>();
     app.insert_resource(test_items());
+    // One fixed tick per update, so two apps that ran the same updates since
+    // a save ran the same ticks, whatever frames each ran before it.
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(
+        Time::<Fixed>::default().timestep(),
+    ));
     app.finish();
     app
 }
@@ -514,59 +519,6 @@ fn saved_text<T: Serialize>(record: &T) -> String {
     ron::to_string(record).expect("the record encodes")
 }
 
-/// `text` without what changes while frames pass after a Load: the RCS
-/// clocks (`idle`, `spent`) and the held RCS command (`intent`), which
-/// decays each frame the helm is idle, an awake body's sleep clock
-/// (`still_for` with `asleep:false`), and the port animations, which follow
-/// the player's dock that `nova_world_base` restores from the saved
-/// controls and this rig does not. A sleeping body's clock stops, so it
-/// stays. Every other number is rounded to 1e-3, below the solver's noise
-/// on a pose. `save_continuity` proves the masked values exact across a
-/// Load, frame for frame.
-fn steady(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(c) = rest.chars().next() {
-        if let Some(tail) = rest.strip_prefix("animations:(") {
-            let end = tail.find(')').expect("an animation list closes");
-            out.push_str("animations:_");
-            rest = &tail[end + 1..];
-            continue;
-        }
-        if let Some(tail) = rest.strip_prefix("intent:Some((") {
-            let end = tail.find("))").expect("an RCS intent closes");
-            out.push_str("intent:_");
-            rest = &tail[end + 2..];
-            continue;
-        }
-        let number = rest
-            .find(|c: char| !(c.is_ascii_digit() || matches!(c, '-' | '.' | 'e')))
-            .unwrap_or(rest.len());
-        if (c == '-' || c.is_ascii_digit()) && number > 0 {
-            let token = &rest[..number];
-            let awake_clock =
-                out.ends_with("still_for:") && rest[number..].starts_with(",asleep:false");
-            if out.ends_with("idle:") || out.ends_with("spent:") || awake_clock {
-                out.push('_');
-            } else if token.contains('.') {
-                let rounded = format!("{:.3}", token.parse::<f64>().expect("a float"));
-                out.push_str(if rounded == "-0.000" {
-                    "0.000"
-                } else {
-                    &rounded
-                });
-            } else {
-                out.push_str(token);
-            }
-            rest = &rest[number..];
-            continue;
-        }
-        out.push(c);
-        rest = &rest[c.len_utf8()..];
-    }
-    out
-}
-
 /// The player's ship and its fleet as the world save keeps them: the record
 /// a Load's player spawn takes ([`ResumedSpaceship`]), through the save's
 /// encoding.
@@ -602,11 +554,11 @@ fn save_player(world: &mut World, ship: Entity) -> ResumedSpaceship {
 
 /// Load `saved` in `app` through the scenario's player spawn, as a world's
 /// Load does: the authored object gives only the id, the name `Authored`
-/// and the addressability.
+/// and the addressability. The caller holds the clock.
 fn load_player(app: &mut App, saved: ResumedSpaceship) -> Entity {
     let id = saved.id.0.clone();
     app.insert_resource(saved);
-    let ship = spawn_scenario_spaceship(
+    spawn_scenario_spaceship(
         app.world_mut(),
         &BaseScenarioObjectConfig {
             id: id.clone(),
@@ -616,9 +568,7 @@ fn load_player(app: &mut App, saved: ResumedSpaceship) -> Entity {
         },
         &id,
         SpaceshipConfig::default(),
-    );
-    settle(app);
-    ship
+    )
 }
 
 /// Put `count` iron ore in `ship`'s hold.
@@ -639,12 +589,240 @@ fn fleet(world: &mut World) -> Vec<(Entity, GeneratedBodyId, String, AIFollow)> 
         .collect()
 }
 
+/// Hold or release the virtual clock, as a Load holds it from the spawn of
+/// the saved world until the world is whole: no fixed tick runs while held.
+fn hold(app: &mut App, held: bool) {
+    let mut time = app.world_mut().resource_mut::<Time<Virtual>>();
+    if held {
+        time.pause();
+    } else {
+        time.unpause();
+    }
+}
+
+/// How a dock end names its root in both apps: `station` for the station,
+/// else the root's `Name`.
+fn root_key(world: &World, root: Entity) -> String {
+    if world.entity(root).contains::<StationMarker>() {
+        return "station".to_string();
+    }
+    world
+        .get::<Name>(root)
+        .unwrap_or_else(|| panic!("dock end {root} has no name"))
+        .to_string()
+}
+
+/// The root `key` names.
+fn root_by_key(world: &mut World, key: &str) -> Entity {
+    let roots: Vec<Entity> = world
+        .query_filtered::<(Entity, Option<&Name>, Has<StationMarker>), With<SpaceshipRootMarker>>()
+        .iter(world)
+        .filter(|(_, name, station)| {
+            if key == "station" {
+                *station
+            } else {
+                name.is_some_and(|name| name.as_str() == key)
+            }
+        })
+        .map(|(root, ..)| root)
+        .collect();
+    let [root] = roots[..] else {
+        panic!("{} roots read as '{key}'", roots.len());
+    };
+    root
+}
+
+/// One end of a [`SavedTestDock`]: its root, its port's section id and its
+/// joint frame.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+struct SavedTestEnd {
+    root: String,
+    port: String,
+    frame: SavedJointFrame,
+}
+
+/// A dock as `nova_world_base` saves it beside the player's record (its
+/// `SavedDock`): both ends, in the connection's order, and who holds the
+/// helm, by root key. `None` holds it for nobody.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+struct SavedTestDock {
+    first: SavedTestEnd,
+    second: SavedTestEnd,
+    helm: Option<String>,
+}
+
+/// The dock `ship` is in, as [`SavedTestDock`].
+fn save_dock(world: &World, ship: Entity) -> SavedTestDock {
+    let connection = world
+        .get::<DockedShip>(ship)
+        .expect("the ship is docked")
+        .connection;
+    let record = world.get::<DockingConnection>(connection).unwrap();
+    let joint = world.get::<FixedJoint>(connection).unwrap();
+    let end = |root: Entity, port: Entity, frame: &JointFrame| SavedTestEnd {
+        root: root_key(world, root),
+        port: world.get::<EntityId>(port).unwrap().0.clone(),
+        frame: SavedJointFrame::of(frame),
+    };
+    let helm = match record.helm {
+        DockedHelmType::Neutral => None,
+        DockedHelmType::Station(holder) | DockedHelmType::Held(holder) => {
+            Some(root_key(world, holder))
+        }
+    };
+    through_the_save(&SavedTestDock {
+        first: end(record.first_ship, record.first_section, &joint.frame1),
+        second: end(record.second_ship, record.second_section, &joint.frame2),
+        helm,
+    })
+}
+
+/// Restore `dock` as `nova_world_base` restores the player's saved dock:
+/// the same ports, helm and joint frames, through
+/// `restore_docking_connection`, before the first physics step.
+fn restore_dock(app: &mut App, dock: &SavedTestDock) {
+    let world = app.world_mut();
+    let mut end = |end: &SavedTestEnd| {
+        let root = root_by_key(world, &end.root);
+        let port = world
+            .query::<(Entity, &EntityId, &ChildOf)>()
+            .iter(world)
+            .find(|(_, id, parent)| id.0 == end.port && parent.parent() == root)
+            .map(|(port, ..)| port)
+            .expect("the port is live");
+        (root, port, end.frame.frame())
+    };
+    let (first, second) = (end(&dock.first), end(&dock.second));
+    let helm = match &dock.helm {
+        None => DockedHelmType::Neutral,
+        Some(key) => {
+            let holder = root_by_key(world, key);
+            if world.entity(holder).contains::<StationMarker>() {
+                DockedHelmType::Station(holder)
+            } else {
+                DockedHelmType::Held(holder)
+            }
+        }
+    };
+    let connection = restore_docking_connection(
+        world,
+        DockingConnection {
+            first_ship: first.0,
+            first_section: first.1,
+            second_ship: second.0,
+            second_section: second.1,
+            helm,
+            measurement_fault: false,
+        },
+        [first.2, second.2],
+    );
+    echo_restored_dock(world, connection);
+}
+
+/// Everything the save of these rigs writes, as the world save's text: the
+/// player's record with its fleet, the player's dock, and the station's
+/// record, pose and motion when there is one.
+fn save_text(world: &mut World, ship: Entity, station: Option<Entity>) -> String {
+    let player = save_player(world, ship);
+    let mut text = saved_text(&(
+        &player.id,
+        &player.name,
+        player.transform,
+        player.motion,
+        &player.ship,
+        &player.fleet,
+    ));
+    text.push('\n');
+    text.push_str(&saved_text(&save_dock(world, ship)));
+    if let Some(station) = station {
+        let frozen = freeze_station(world, station).expect("the yard is settled");
+        let motion = (
+            world.get::<LinearVelocity>(station).unwrap().0,
+            world.get::<AngularVelocity>(station).unwrap().0,
+        );
+        text.push('\n');
+        text.push_str(&saved_text(&(pose(world, station), motion, frozen)));
+    }
+    text
+}
+
+/// The first line where `after` departs from `before`, with its context,
+/// for an assert message.
+fn first_departure(before: &str, after: &str) -> String {
+    let at = before
+        .bytes()
+        .zip(after.bytes())
+        .position(|(a, b)| a != b)
+        .unwrap_or(before.len().min(after.len()));
+    let from = at.saturating_sub(300);
+    let window = |text: &str| {
+        text.get(from..(at + 300).min(text.len()))
+            .unwrap_or("")
+            .to_string()
+    };
+    format!(
+        "first difference at byte {at}:\n  before: {}\n  after:  {}",
+        window(before),
+        window(after)
+    )
+}
+
+/// How many fixed ticks both branches play past the save, each compared.
+const PLAY_AFTER: usize = 120;
+
+/// Hold the clock in `loaded`, the app a Load fills, let the spawns of the
+/// saved world land, restore the player's dock, and check the save written
+/// right then against `before`, the save the exit wrote. Then release the
+/// clock.
+fn check_the_load(
+    loaded: &mut App,
+    ship: Entity,
+    station: Option<Entity>,
+    dock: &SavedTestDock,
+    before: &str,
+) {
+    for _ in 0..FRAME_CAP {
+        loaded.update();
+    }
+    restore_dock(loaded, dock);
+    loaded.update();
+    let resaved = save_text(loaded.world_mut(), ship, station);
+    assert!(
+        resaved == before,
+        "the save written right after the Load is the save the exit wrote; {}",
+        first_departure(before, &resaved)
+    );
+    hold(loaded, false);
+}
+
+/// Play `stayed`, the app that never exited, and `loaded` the same ticks
+/// on, and check after each tick that both save the same records.
+fn check_the_play(
+    (stayed, stayed_ship): (&mut App, Entity),
+    (loaded, loaded_ship): (&mut App, Entity),
+    stations: Option<(Entity, Entity)>,
+) {
+    for tick in 1..=PLAY_AFTER {
+        stayed.update();
+        loaded.update();
+        let kept = save_text(stayed.world_mut(), stayed_ship, stations.map(|(s, _)| s));
+        let played = save_text(loaded.world_mut(), loaded_ship, stations.map(|(_, s)| s));
+        assert!(
+            played == kept,
+            "{tick} ticks past the save, the loaded world saves what the world that never \
+             exited saves; {}",
+            first_departure(&kept, &played)
+        );
+    }
+}
+
 /// After a Switch into a hired escort docked to the player, a save and a
 /// Load bring back the same state: the player flies the escort's hull under
 /// the escort's name with its own balance and no job, and the hull it left
 /// holds the escort's fleet place, its hire and wage clock, its run, its
-/// own hold and no credits. The records the save writes after the Load are
-/// the records it wrote before.
+/// own hold and no credits. The save written right after the Load is the
+/// save the exit wrote, and both worlds save the same records after the
+/// same play.
 #[test]
 fn a_switch_into_a_docked_hire_saves_and_loads_as_it_stood() {
     let mut app = app();
@@ -659,18 +837,12 @@ fn a_switch_into_a_docked_hire_saves_and_loads_as_it_stood() {
         .entity_mut(ship)
         .insert(EntityId::new("player".to_string()));
     stow_ore(&mut app, ship, 3);
-    let hold = app.world().get::<ShipInventory>(ship).cloned().unwrap();
+    let hold_before = app.world().get::<ShipInventory>(ship).cloned().unwrap();
     switch(&mut app, ship, escort);
 
     let saved = save_player(app.world_mut(), ship);
-    let before = (
-        steady(&saved_text(&saved.ship)),
-        steady(&saved_text(&saved.fleet)),
-    );
-    let [escort_record] = &saved.fleet[..] else {
-        panic!("one escort is saved, not {}", saved.fleet.len());
-    };
-    let escort_pose = escort_record.transform;
+    let dock = save_dock(app.world(), ship);
+    let before = save_text(app.world_mut(), ship, None);
 
     // The shipped app steps physics in the menu before any Load. On an
     // app's first physics step avian's sleep pass zeroes the sleep clock of
@@ -678,15 +850,18 @@ fn a_switch_into_a_docked_hire_saves_and_loads_as_it_stood() {
     // case no player meets.
     let mut loaded = self::app();
     settle(&mut loaded);
-    let ship = load_player(&mut loaded, saved);
+    hold(&mut loaded, true);
+    let loaded_ship = load_player(&mut loaded, saved);
+    check_the_load(&mut loaded, loaded_ship, None, &dock, &before);
+
     let world = loaded.world_mut();
-    assert_eq!(world.get::<Name>(ship).unwrap().as_str(), "Escort");
+    assert_eq!(world.get::<Name>(loaded_ship).unwrap().as_str(), "Escort");
     assert!(matches!(
-        world.get::<SpaceshipController>(ship),
+        world.get::<SpaceshipController>(loaded_ship),
         Some(SpaceshipController::Player(_))
     ));
-    assert_eq!(world.get::<ShipCredits>(ship).unwrap().0, 500);
-    let root = world.entity(ship);
+    assert_eq!(world.get::<ShipCredits>(loaded_ship).unwrap().0, 500);
+    let root = world.entity(loaded_ship);
     assert!(
         !root.contains::<HireContract>()
             && !root.contains::<StationAssignment>()
@@ -698,7 +873,7 @@ fn a_switch_into_a_docked_hire_saves_and_loads_as_it_stood() {
     };
     assert_eq!(
         (left_id, name.as_str(), follow.leader, follow.side),
-        (&id, "Old hull", ship, FLEET_SIDES[1]),
+        (&id, "Old hull", loaded_ship, FLEET_SIDES[1]),
         "the left hull holds the escort's place"
     );
     let left = world.entity(*left);
@@ -716,34 +891,19 @@ fn a_switch_into_a_docked_hire_saves_and_loads_as_it_stood() {
     assert_eq!(left.get::<ShipCredits>().unwrap().0, 0);
     assert_eq!(
         format!("{:?}", left.get::<ShipInventory>().unwrap()),
-        format!("{hold:?}"),
+        format!("{hold_before:?}"),
         "its own hold"
     );
-    assert!(
-        left.get::<Transform>()
-            .unwrap()
-            .translation
-            .distance(escort_pose.translation)
-            < 1e-3,
-        "where it was saved"
-    );
 
-    let resaved = save_player(world, ship);
-    assert_eq!(
-        (
-            steady(&saved_text(&resaved.ship)),
-            steady(&saved_text(&resaved.fleet)),
-        ),
-        before,
-        "the save after the Load writes the records the save before it wrote"
-    );
+    check_the_play((&mut app, ship), (&mut loaded, loaded_ship), None);
 }
 
 /// After a Switch at a station into an owned ship docked there, a save and
 /// a Load bring back the same state: the player flies the owned hull under
 /// its name, and the hull it left is parked at the station as the player's,
-/// docked at its port with its own hold and no credits. The records the save
-/// writes after the Load are the records it wrote before.
+/// docked at its port with its frozen joint, its own hold and no credits.
+/// The save written right after the Load is the save the exit wrote, and
+/// both worlds save the same records after the same play.
 #[test]
 fn a_switch_at_a_station_saves_and_loads_with_the_left_hull_parked() {
     let mut app = app();
@@ -759,13 +919,14 @@ fn a_switch_at_a_station_saves_and_loads_with_the_left_hull_parked() {
         .entity_mut(ship)
         .insert((EntityId::new("player".to_string()), ShipCredits(500)));
     stow_ore(&mut app, ship, 3);
-    let hold = app.world().get::<ShipInventory>(ship).cloned().unwrap();
+    let hold_before = app.world().get::<ShipInventory>(ship).cloned().unwrap();
     let turn = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
     let owned = dock_ship(&mut app, "Spare", (ai(), None), station, (Vec3::X, turn));
     app.world_mut().entity_mut(owned).insert(OwnedShipMarker);
     switch(&mut app, ship, owned);
 
     let saved = save_player(app.world_mut(), ship);
+    let dock = save_dock(app.world(), ship);
     let world = app.world();
     let (station_at, station_turn) = pose(world, station);
     let station_motion = (
@@ -773,13 +934,14 @@ fn a_switch_at_a_station_saves_and_loads_with_the_left_hull_parked() {
         world.get::<AngularVelocity>(station).unwrap().0,
     );
     let frozen = through_the_save(&freeze_station(world, station).expect("the yard is settled"));
-    let before = (
-        steady(&saved_text(&saved.ship)),
-        steady(&saved_text(&frozen)),
-    );
+    let before = save_text(app.world_mut(), ship, Some(station));
 
+    // See the docked-hire test: the shipped app has stepped physics before
+    // any Load.
     let mut loaded = self::app();
-    let station = {
+    settle(&mut loaded);
+    hold(&mut loaded, true);
+    let loaded_station = {
         let pose = Transform::from_translation(station_at).with_rotation(station_turn);
         let mut commands = loaded.world_mut().commands();
         let mut entity = commands.spawn((
@@ -796,15 +958,19 @@ fn a_switch_at_a_station_saves_and_loads_with_the_left_hull_parked() {
         entity.id()
     };
     loaded.world_mut().flush();
-    let ship = load_player(&mut loaded, saved);
-    for _ in 0..FRAME_CAP {
-        loaded.update();
-    }
+    let loaded_ship = load_player(&mut loaded, saved);
+    check_the_load(
+        &mut loaded,
+        loaded_ship,
+        Some(loaded_station),
+        &dock,
+        &before,
+    );
 
     let world = loaded.world_mut();
-    assert_eq!(world.get::<Name>(ship).unwrap().as_str(), "Spare");
-    assert_eq!(world.get::<ShipCredits>(ship).unwrap().0, 500);
-    let [parked] = hulls(world, station)[..] else {
+    assert_eq!(world.get::<Name>(loaded_ship).unwrap().as_str(), "Spare");
+    assert_eq!(world.get::<ShipCredits>(loaded_ship).unwrap().0, 500);
+    let [parked] = hulls(world, loaded_station)[..] else {
         panic!("the left hull parks once at the station after the Load");
     };
     let left = world.entity(parked);
@@ -813,22 +979,17 @@ fn a_switch_at_a_station_saves_and_loads_with_the_left_hull_parked() {
     assert_eq!(left.get::<ShipCredits>().unwrap().0, 0);
     assert_eq!(
         format!("{:?}", left.get::<ShipInventory>().unwrap()),
-        format!("{hold:?}"),
+        format!("{hold_before:?}"),
         "its own hold"
     );
     assert!(
-        docked_with(world, parked, station),
+        docked_with(world, parked, loaded_station),
         "docked at its port again"
     );
 
-    let resaved = save_player(world, ship);
-    let refrozen = freeze_station(world, station).expect("the yard is settled");
-    assert_eq!(
-        (
-            steady(&saved_text(&resaved.ship)),
-            steady(&saved_text(&refrozen)),
-        ),
-        before,
-        "the save after the Load writes the records the save before it wrote"
+    check_the_play(
+        (&mut app, ship),
+        (&mut loaded, loaded_ship),
+        Some((station, loaded_station)),
     );
 }

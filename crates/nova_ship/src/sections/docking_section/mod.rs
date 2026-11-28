@@ -25,6 +25,7 @@
 //! the same shape the flight layer uses for an engaged autopilot: the loop
 //! that is not in charge does not get to apply torque.
 
+use avian3d::prelude::PhysicsSystems;
 use bevy::prelude::*;
 use nova_events::units::prelude::*;
 use nova_gameplay::{asset_ref::AssetRef, prelude::*};
@@ -397,6 +398,14 @@ impl Plugin for DockingSectionPlugin {
         app.add_systems(
             Update,
             drive_docking_section_state.before(SectionAnimationSystems),
+        );
+        // At the start of the fixed tick, before any fixed system reads the
+        // docks, and in the schedule `PhysicsPlugins` runs in, after every
+        // system that docks or undocks in the tick and before the step.
+        app.add_systems(FixedFirst, connection::order_docking_joints);
+        app.add_systems(
+            FixedPostUpdate,
+            connection::order_docking_joints.in_set(PhysicsSystems::First),
         );
 
         if self.render {

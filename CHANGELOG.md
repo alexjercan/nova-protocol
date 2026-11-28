@@ -190,6 +190,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A save mid-script keeps each sequence and cinematic at its step, script helm orders, AI range retunes, orbit laps, locks, area occupants, held chips and a held helm. Before, each waited or reset.
 - A save as a railgun slug rakes a hull keeps its rake, and a save keeps a scripted camera shot and its blend at its age. Before, the save waited for the slug and the shot reset on Load.
 - A Load keeps the name of the ship you fly. Before, after a Switch the ship took back the start ship's name on Load.
+- A Load puts a hull you left parked at a station back on its saved dock, with the same ports and joint. Before, it docked again and stood up to 2 cm off its saved place.
 - A GOTO at a moving ship now arrives beside it at its speed. Before, a ship orbiting a planet was trailed 550 to 800 m back and never reached, so the GOTO never ended.
 - A neutralized player ship that is repaired is back in the fight: enemies target it again. Before, it stayed neutralized and was never targeted again. AI ships stay neutralized.
 - A section destroyed in the same frame its ship's section graph was built no longer stops the game with an "Entity despawned" command error.

@@ -47,7 +47,7 @@ use nova_ship::prelude::{
     SpaceshipSectionSystems, FLEET_SIDES,
 };
 use nova_sound::prelude::{LoopVoice, SoundLoop};
-use nova_world::prelude::{ThawedAfter, WorldClock, WorldConfig};
+use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
 use nova_world_base::prelude::{
     create_world, open_world, resume_world, starting_station, NovaLayeredWorld,
     RegisteredScenarios, WorldSaveSession, WorldSaveStatus,
@@ -74,6 +74,16 @@ fn shipped_app() -> App {
         },
         PrimaryWindow,
     ));
+    // A sector worker returns after a wall-clock time, and the frame that
+    // collects it sets the play tick its cell goes live on. Waiting for each
+    // worker in the frame that started it puts every cell on the same tick in
+    // every run, so two runs of branch A play the same world.
+    app.add_systems(
+        Update,
+        finish_sector_jobs
+            .after(NovaWorldSystems::Request)
+            .before(NovaWorldSystems::Collect),
+    );
     if std::env::var_os("CONTINUITY_TRACE").is_some() {
         app.add_systems(FixedPreUpdate, trace_ship("pre"));
         app.add_systems(
@@ -90,6 +100,13 @@ fn shipped_app() -> App {
     app.finish();
     app.cleanup();
     app
+}
+
+/// Block until every sector worker in the air has returned.
+fn finish_sector_jobs(jobs: Query<&SectorJob>) {
+    while jobs.iter().any(|job| !job.is_finished()) {
+        std::thread::sleep(Duration::from_micros(100));
+    }
 }
 
 /// `CONTINUITY_TRACE=<id>`: every registered component of the bodies whose
@@ -620,7 +637,9 @@ fn digest(world: &mut World) -> BTreeMap<String, String> {
     out
 }
 
-/// The lines where `a` and `b` differ, and how many keys differ.
+/// The lines where `a` and `b` differ, and how many keys differ. A key that
+/// only one branch holds (an entity or a component the other lacks) is a
+/// difference, so the two key sets must match too.
 fn diff(a: &BTreeMap<String, String>, b: &BTreeMap<String, String>) -> (usize, String) {
     let mut text = String::new();
     let mut count = 0;

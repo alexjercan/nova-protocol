@@ -7,23 +7,30 @@
 //! ([`freeze_parked_hulls`]) and despawns with the station
 //! ([`ParkedHulls`]).
 //!
-//! A thawed station's hulls arrive as [`PendingParkedHulls`].
-//! [`park_pending_hulls`] spawns them once the station's sections are live,
-//! each where it froze relative to the station, moving as the station
-//! moves, and [`dock_parked_hulls`] docks each with the port it lies on.
+//! A hull a Switch leaves asks to dock with the port it lies on
+//! ([`dock_parked_hulls`]). A thawed station's hulls arrive as
+//! [`PendingParkedHulls`]. [`park_pending_hulls`] spawns them once the
+//! station's sections are live, each with the pose, motion and berth it
+//! froze with, and a hull that froze docked gets its frozen connection back
+//! ([`restore_parked_docks`]): the same ports, helm and joint frames, never a
+//! new capture.
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
+use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 
-use crate::objects::spaceship::{freeze_ship, prelude::FrozenShip, thaw_ship};
+use crate::{
+    loader::echo_restored_dock,
+    objects::spaceship::{freeze_ship, prelude::FrozenShip, thaw_ship},
+};
 
 /// The parked hull records, the pending list and the plugin.
 pub mod prelude {
     pub use super::{
-        freeze_parked_hulls, parked_envelopes, FrozenParkedHull, ParkedHullsPlugin,
-        PendingParkedHulls,
+        freeze_parked_hulls, parked_envelopes, FrozenParkedBerthType, FrozenParkedDock,
+        FrozenParkedHull, ParkedHullsPlugin, PendingParkedHulls,
     };
 }
 
@@ -32,17 +39,24 @@ pub mod prelude {
 /// pass them by waiting.
 const BERTH_FRAMES: u32 = 30;
 
-/// A parked hull frozen with its station: its name, where it lay in the
-/// station root's frame and its ship record, already parked
-/// ([`FrozenShip::parked`]). It moves with the station, so it keeps no
-/// motion of its own.
+/// A parked hull frozen with its station: its name, the station root's
+/// pose and the hull's own pose and motion at the freeze, its ship record,
+/// already parked ([`FrozenShip::parked`]), and its berth.
+///
+/// Poses are avian's `Position` and `Rotation`, engine units; the motion is
+/// avian's `LinearVelocity` and `AngularVelocity`. A park on a station that
+/// still stands where it froze puts them back bit for bit; a park on a
+/// station that moved since carries them through the station's move.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct FrozenParkedHull {
     name: String,
+    station_pose: Transform,
     pose: Transform,
+    motion: (Vec3, Vec3),
     ship: FrozenShip,
+    berth: FrozenParkedBerthType,
 }
 
 impl FrozenParkedHull {
@@ -51,15 +65,62 @@ impl FrozenParkedHull {
         &self.name
     }
 
-    /// Where the hull lay in the station root's frame, engine units.
-    pub fn pose(&self) -> Transform {
-        self.pose
-    }
-
     /// The hull's ship record.
     pub fn ship(&self) -> &FrozenShip {
         &self.ship
     }
+
+    /// Where the hull stood with the station's ports.
+    pub fn berth(&self) -> &FrozenParkedBerthType {
+        &self.berth
+    }
+}
+
+impl FrozenParkedDock {
+    /// The section id of the hull's port.
+    pub fn hull_port(&self) -> &EntityId {
+        &self.hull_port
+    }
+
+    /// The section id of the station's port.
+    pub fn station_port(&self) -> &EntityId {
+        &self.station_port
+    }
+}
+
+/// Where a frozen parked hull stood with its station's ports.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum FrozenParkedBerthType {
+    /// Docked: the connection the capture built.
+    Docked(FrozenParkedDock),
+    /// Still asking to dock, after `frames` frames of the
+    /// [`BERTH_FRAMES`] it may ask.
+    Asking {
+        /// The frames it asked.
+        frames: u32,
+    },
+    /// It gave up asking and drifts inert.
+    Adrift,
+}
+
+/// A parked hull's dock: the connection by the two ports' section ids, with
+/// the fixed joint's local frames and the helm.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct FrozenParkedDock {
+    /// Whether the station is the connection's first ship and the joint's
+    /// first body.
+    station_first: bool,
+    hull_port: EntityId,
+    station_port: EntityId,
+    /// The joint frame on the hull, in its body frame.
+    hull_frame: SavedJointFrame,
+    /// The joint frame on the station, in its body frame.
+    station_frame: SavedJointFrame,
+    /// Whether the station holds the helm; otherwise nobody does.
+    station_helm: bool,
 }
 
 /// The hulls a station root has yet to park, inserted by a thaw.
@@ -98,8 +159,7 @@ fn body_pose(world: &World, entity: Entity) -> (Vec3, Quat) {
     }
 }
 
-/// Freeze every hull parked at `station`, each where it lies in the station
-/// root's frame.
+/// Freeze every hull parked at `station` with its pose, motion and berth.
 ///
 /// # Errors
 ///
@@ -108,7 +168,11 @@ fn body_pose(world: &World, entity: Entity) -> (Vec3, Quat) {
 ///
 /// # Panics
 ///
-/// On a parked hull with no name: the park names it.
+/// On a parked hull with no name: the park names it. On a parked hull
+/// docked to a ship other than its station, through a connection with no
+/// fixed joint, on a port with no section id, and on a helm a ship holds:
+/// only the capture with its station docks a parked hull, and nobody flies
+/// it.
 pub fn freeze_parked_hulls(
     world: &World,
     station: Entity,
@@ -122,25 +186,101 @@ pub fn freeze_parked_hulls(
     let Some(hulls) = root.get::<ParkedHulls>() else {
         return Ok(Vec::new());
     };
-    let (at, turn) = body_pose(world, station);
-    let inverse = turn.inverse();
+    let station_pose = pose_transform(body_pose(world, station));
     hulls
         .iter()
         .map(|hull| {
             let body = world.entity(hull);
-            let (position, rotation) = body_pose(world, hull);
-            let pose = Transform::from_translation(inverse * (position - at))
-                .with_rotation((inverse * rotation).normalize());
+            let motion = (
+                body.get::<LinearVelocity>().map_or(Vec3::ZERO, |v| v.0),
+                body.get::<AngularVelocity>().map_or(Vec3::ZERO, |v| v.0),
+            );
+            let berth = match (body.get::<DockedShip>(), body.get::<ParkedHullBerth>()) {
+                (Some(docked), _) => {
+                    FrozenParkedBerthType::Docked(freeze_parked_dock(world, hull, station, docked))
+                }
+                (None, Some(berth)) => FrozenParkedBerthType::Asking {
+                    frames: berth.frames,
+                },
+                (None, None) => FrozenParkedBerthType::Adrift,
+            };
             Ok(FrozenParkedHull {
                 name: body
                     .get::<Name>()
                     .unwrap_or_else(|| panic!("freeze_parked_hulls: hull {hull} has no name"))
                     .to_string(),
-                pose,
+                station_pose,
+                pose: pose_transform(body_pose(world, hull)),
+                motion,
                 ship: freeze_ship(world, hull)?.parked(),
+                berth,
             })
         })
         .collect()
+}
+
+fn pose_transform((at, turn): (Vec3, Quat)) -> Transform {
+    Transform::from_translation(at).with_rotation(turn)
+}
+
+/// The dock of parked `hull` with `station`, frozen.
+fn freeze_parked_dock(
+    world: &World,
+    hull: Entity,
+    station: Entity,
+    docked: &DockedShip,
+) -> FrozenParkedDock {
+    let record = world
+        .get::<DockingConnection>(docked.connection)
+        .unwrap_or_else(|| panic!("freeze_parked_hulls: hull {hull} names no live connection"));
+    assert!(
+        record.joins(station),
+        "freeze_parked_hulls: hull {hull} is docked, but not with its station {station}"
+    );
+    let joint = world
+        .get::<FixedJoint>(docked.connection)
+        .expect("a docking connection holds its fixed joint");
+    let station_first = record.first_ship == station;
+    let (station_port, hull_port, station_frame, hull_frame) = if station_first {
+        (
+            record.first_section,
+            record.second_section,
+            &joint.frame1,
+            &joint.frame2,
+        )
+    } else {
+        (
+            record.second_section,
+            record.first_section,
+            &joint.frame2,
+            &joint.frame1,
+        )
+    };
+    let station_helm = match record.helm {
+        DockedHelmType::Neutral => false,
+        DockedHelmType::Station(hub) => {
+            assert_eq!(hub, station, "a station helm is the station's own");
+            true
+        }
+        DockedHelmType::Held(holder) => panic!(
+            "freeze_parked_hulls: {holder} holds the helm of parked hull {hull}, which nobody \
+             flies"
+        ),
+    };
+    let port = |section: Entity| {
+        world
+            .get::<EntityId>(section)
+            .cloned()
+            .unwrap_or_else(|| panic!("freeze_parked_hulls: port {section} has no section id"))
+    };
+    FrozenParkedDock {
+        station_first,
+        hull_port: port(hull_port),
+        station_port: port(station_port),
+        hull_frame: SavedJointFrame::of(hull_frame),
+        station_frame: SavedJointFrame::of(station_frame),
+        station_helm,
+    }
 }
 
 /// Spawn one parked hull of `station` at `pose`, the player's own, with
@@ -164,41 +304,135 @@ pub(crate) fn spawn_parked_hull<'a>(
 }
 
 /// Park every station's pending hulls once its sections are live, each
-/// where it froze relative to the station, moving as the station moves, to
-/// dock there.
+/// with the pose, motion and berth it froze with, and dock again the ones
+/// that froze docked ([`restore_parked_docks`]).
 ///
-/// The station's pose is its `Transform`: a station spawned this frame has
-/// no avian pose yet, and the thaw sets the `Transform`.
+/// A station that stands where it froze, avian's pose bit for bit, gets each
+/// hull's frozen pose and motion bit for bit: a Load holds the clocks until
+/// the park. A station that moved since (a sector thaw that stepped physics
+/// before its sections were live) carries each hull through that move.
 fn park_pending_hulls(
     mut commands: Commands,
     q_stations: Query<(
         Entity,
         &PendingParkedHulls,
-        &Transform,
-        Option<&LinearVelocity>,
-        Option<&AngularVelocity>,
+        &Position,
+        &Rotation,
         Has<ShipDesignSections>,
     )>,
 ) {
-    for (station, pending, transform, velocity, spin, sections) in &q_stations {
+    for (station, pending, at, turn, sections) in &q_stations {
         // The section spawn has yet to run.
         if !sections {
             continue;
         }
-        let velocity = velocity.copied().unwrap_or_default();
-        let spin = spin.copied().unwrap_or_default();
+        let mut docks = Vec::new();
         for frozen in &pending.0 {
-            let pose = *transform * frozen.pose;
+            let (pose, motion) = if frozen.station_pose.translation == at.0
+                && frozen.station_pose.rotation == turn.0
+            {
+                (frozen.pose, frozen.motion)
+            } else {
+                let moved = pose_transform((at.0, turn.0))
+                    * Transform::from_matrix(frozen.station_pose.to_matrix().inverse());
+                let rotation = moved.rotation;
+                (
+                    moved * frozen.pose,
+                    (rotation * frozen.motion.0, rotation * frozen.motion.1),
+                )
+            };
             let mut hull = spawn_parked_hull(&mut commands, station, &frozen.name, pose);
             thaw_ship(&mut hull, frozen.ship.clone());
-            // The hull rides the station's spin about its root: a port at an
-            // arm's tip moves at `spin x arm` on top of the station's
-            // velocity, and the dock's motion gate measures it.
-            let arm = pose.translation - transform.translation;
-            hull.insert((LinearVelocity(velocity.0 + spin.0.cross(arm)), spin));
+            hull.insert((LinearVelocity(motion.0), AngularVelocity(motion.1)));
+            match &frozen.berth {
+                FrozenParkedBerthType::Docked(dock) => {
+                    hull.remove::<ParkedHullBerth>();
+                    docks.push((hull.id(), dock.clone()));
+                }
+                &FrozenParkedBerthType::Asking { frames } => {
+                    hull.insert(ParkedHullBerth { frames });
+                }
+                FrozenParkedBerthType::Adrift => {
+                    hull.remove::<ParkedHullBerth>();
+                }
+            }
         }
         commands.entity(station).remove::<PendingParkedHulls>();
+        // Queued after the hulls' spawns: each spawn's section observer
+        // applies in the flush after that spawn, so every port is live here,
+        // and no physics step runs between the spawns and the dock.
+        if !docks.is_empty() {
+            commands.queue(move |world: &mut World| restore_parked_docks(world, station, docks));
+        }
     }
+}
+
+/// Dock the hulls parked at `station` again, each with its frozen
+/// connection, through `restore_docking_connection`, never a new capture.
+///
+/// # Panics
+///
+/// On a frozen port that is no live, free docking port of its hull or of the
+/// station: a thaw of a record this session froze cannot fail it, and a Load
+/// checks the record before it thaws.
+fn restore_parked_docks(
+    world: &mut World,
+    station: Entity,
+    docks: Vec<(Entity, FrozenParkedDock)>,
+) {
+    for (hull, dock) in docks {
+        let station_port = live_port(world, station, &dock.station_port);
+        let hull_port = live_port(world, hull, &dock.hull_port);
+        let helm = if dock.station_helm {
+            DockedHelmType::Station(station)
+        } else {
+            DockedHelmType::Neutral
+        };
+        let ends = [
+            (station, station_port, dock.station_frame.frame()),
+            (hull, hull_port, dock.hull_frame.frame()),
+        ];
+        let [first, second] = if dock.station_first {
+            ends
+        } else {
+            [ends[1], ends[0]]
+        };
+        let connection = restore_docking_connection(
+            world,
+            DockingConnection {
+                first_ship: first.0,
+                first_section: first.1,
+                second_ship: second.0,
+                second_section: second.1,
+                helm,
+                measurement_fault: false,
+            },
+            [first.2, second.2],
+        );
+        echo_restored_dock(world, connection);
+    }
+}
+
+/// The one section of `hull` with the id `id`.
+///
+/// # Panics
+///
+/// When `hull` holds no section, or more than one, with that id.
+fn live_port(world: &mut World, hull: Entity, id: &EntityId) -> Entity {
+    let matches: Vec<Entity> = world
+        .query::<(Entity, &EntityId, &ChildOf)>()
+        .iter(world)
+        .filter(|(_, live, parent)| live.0 == id.0 && parent.parent() == hull)
+        .map(|(entity, ..)| entity)
+        .collect();
+    let [port] = matches[..] else {
+        panic!(
+            "parked hulls: {hull} holds {} sections with the frozen dock port id '{}'",
+            matches.len(),
+            id.0
+        );
+    };
+    port
 }
 
 /// The envelope ([`design_envelope`]) of every hull parked at a port of
