@@ -55,12 +55,14 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::Meters;
 use nova_gameplay::prelude::{
     Chart, GameConsumables, GameItems, GameTradeProfiles, JobPostings, Jobs, PlayerSpaceshipMarker,
-    StationVisits,
+    PresentationClock, StationVisits,
 };
 use nova_scenario::prelude::{CurrentScenario, OpenWorldSession, ScenarioWorldType};
 use nova_ship::prelude::GameStyles;
 #[cfg(not(target_arch = "wasm32"))]
-use nova_ship::prelude::{RepairJobSystems, RescueSystems, SpaceshipTargetingSystems};
+use nova_ship::prelude::{
+    RepairJobSystems, RescueSystems, ShipAudioSystems, SpaceshipTargetingSystems,
+};
 use nova_world::prelude::*;
 
 mod build_doctrine;
@@ -290,6 +292,11 @@ pub enum NovaWorldBaseSystems {
     /// hand. A reader that wants the chart as it stood before this frame's
     /// crossing was recorded (the HUD's `FIRST VISIT`) orders before it.
     Chart,
+    /// Put a Load's saved transients and controls back, on the frame the
+    /// Load holds the clocks for. A reader that latches an edge or eases
+    /// toward the state (the HUD, the ship cues) orders after it, so it takes
+    /// the restored state under that frame's hold and not on the first tick.
+    Resume,
 }
 
 impl Plugin for NovaWorldBasePlugin {
@@ -320,6 +327,14 @@ impl Plugin for NovaWorldBasePlugin {
                 .after(jobs::post_station_boards)
                 .before(jobs::mark_held_job_targets),
         );
+        // The ship's edge cues latch the restored locks and hulls on the
+        // apply frame, under its hold.
+        app.configure_sets(
+            Update,
+            NovaWorldBaseSystems::Resume.before(ShipAudioSystems),
+        );
+        // A save carries the HUD's pulse clock; the HUD advances it.
+        app.init_resource::<PresentationClock>();
         app.init_resource::<Chart>();
         app.init_resource::<Jobs>();
         app.init_resource::<JobPostings>();
@@ -455,7 +470,8 @@ impl Plugin for NovaWorldBasePlugin {
                 (
                     save::restore_resumed_transients
                         .run_if(resource_exists::<save::ResumedTransients>)
-                        .after(SpaceshipTargetingSystems),
+                        .after(SpaceshipTargetingSystems)
+                        .in_set(NovaWorldBaseSystems::Resume),
                     save::save_systems(),
                 )
                     .chain()
@@ -468,6 +484,13 @@ impl Plugin for NovaWorldBasePlugin {
                     // books that open for it.
                     .after(StationLedgerSystems),
             ),
+        );
+        // A Load drops its hold at the end of its apply frame, after every
+        // cue of that frame latched the restored state.
+        #[cfg(not(target_arch = "wasm32"))]
+        app.add_systems(
+            Last,
+            save::release_applied_resume.run_if(resource_exists::<save::WorldResumeApplied>),
         );
     }
 }

@@ -9,7 +9,7 @@
 
 use bevy::prelude::*;
 
-use crate::math::prelude::*;
+use crate::{freeze::ClockFreeze, math::prelude::*};
 
 /// Glob-import surface for the directional sphere-orbit rig.
 pub mod prelude {
@@ -93,8 +93,13 @@ fn initialize_sphere_orbit_system(
     ));
 }
 
+/// Ease every orbit toward its input. While a Load holds the clocks
+/// ([`ClockFreeze::is_resuming`]) an orbit stands on its input at once: the
+/// input a Load put back has stood since before the save, so its ease is
+/// done. Limit: an ease under way at the save comes back done.
 fn sphere_update_state(
     time: Res<Time>,
+    freeze: Option<Res<ClockFreeze>>,
     mut query: Query<(
         &DirectionalSphereOrbit,
         &mut DirectionalSphereOrbitState,
@@ -102,9 +107,15 @@ fn sphere_update_state(
     )>,
 ) {
     let dt = time.delta_secs();
+    let resuming = ClockFreeze::is_resuming(freeze.as_deref());
 
     for (orbit, mut state, next) in query.iter_mut() {
         let (new_theta, new_phi) = direction_to_spherical(**next);
+        if resuming {
+            state.theta = new_theta;
+            state.phi = new_phi;
+            continue;
+        }
 
         let smoothing = orbit.smoothing.clamp(0.0, 1.0);
         // `theta` comes back from `direction_to_spherical` folded into
@@ -112,11 +123,16 @@ fn sphere_update_state(
         // jump. Ease towards the UNWRAPPED target instead, or the orbit takes
         // the long way round the sphere every time the direction crosses -Z.
         let unwrapped_theta = state.theta + normalize_angle(new_theta - state.theta);
-        let new_theta = state.theta.lerp_and_snap(unwrapped_theta, smoothing, dt);
-        let new_phi = state.phi.lerp_and_snap(new_phi, smoothing, dt);
-
-        state.theta = normalize_angle(new_theta);
-        state.phi = new_phi;
+        let eased_theta = state.theta.lerp_and_snap(unwrapped_theta, smoothing, dt);
+        // A finished ease stands on the folded target itself. Folded back from
+        // the unwrapped sum it lands some ULPs off, and then an orbit reads
+        // apart from one a Load stood on the same input.
+        state.theta = if eased_theta == unwrapped_theta {
+            new_theta
+        } else {
+            normalize_angle(eased_theta)
+        };
+        state.phi = state.phi.lerp_and_snap(new_phi, smoothing, dt);
     }
 }
 

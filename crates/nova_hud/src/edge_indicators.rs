@@ -299,6 +299,7 @@ fn sync_edge_indicators(
         (Entity, &EdgeIndicatorTarget, &EdgeIndicatorKind),
         With<EdgeIndicatorMarker>,
     >,
+    q_children: Query<&Children>,
 ) {
     let Ok(layer) = q_layer.single() else {
         // No layer means no player HUD; its despawn removed the indicators.
@@ -343,17 +344,30 @@ fn sync_edge_indicators(
         }
     }
 
-    // Spawn indicators for tracked entities that have none yet.
+    // Spawn indicators for tracked entities that have none yet, and keep the
+    // layer's children in `wanted` order. Spawn order is history: a Load
+    // spawns them in another order, and a later sibling draws over an earlier
+    // one where two pointers overlap at the edge.
+    let mut ordered = Vec::with_capacity(wanted.len());
     for &(entity, kind) in &wanted {
-        let exists = q_indicators
+        let existing = q_indicators
             .iter()
-            .any(|(_, target, have)| **target == entity && *have == kind);
-        if exists {
-            continue;
-        }
-        commands
-            .entity(layer)
-            .with_child(edge_indicator(entity, kind, arrow_color(kind)));
+            .find(|(_, target, have)| ***target == entity && **have == kind)
+            .map(|(indicator, ..)| indicator);
+        ordered.push(existing.unwrap_or_else(|| {
+            commands
+                .spawn((
+                    edge_indicator(entity, kind, arrow_color(kind)),
+                    ChildOf(layer),
+                ))
+                .id()
+        }));
+    }
+    let in_order = q_children
+        .get(layer)
+        .is_ok_and(|children| children.iter().eq(ordered.iter().copied()));
+    if !in_order {
+        commands.entity(layer).replace_children(&ordered);
     }
 }
 

@@ -78,7 +78,10 @@ pub use self::{
         ShipOrderEngaged, ShipOrderHelmAuthority, ShipOrderOutcome, ShipOrderReport,
         ShipOrderReported, ShipOrderReports, SuspendedArrivalStandoff,
     },
-    prediction::{decimate_path, FlightPrediction, FlightPredictionEndType},
+    prediction::{
+        decimate_path, restore_flight_prediction, save_flight_prediction, FlightPrediction,
+        FlightPredictionEndType, SavedFlightPrediction,
+    },
     rcs_puff::prelude::{RcsPuffMarker, RcsPuffPlugin},
     state::{
         resolved_arrival_standoff, resolved_avoid_margin, Autopilot, AutopilotAction,
@@ -119,6 +122,7 @@ pub(crate) use self::{
 pub mod prelude {
     pub use super::{
         cancel_ship_order, capability::prelude::*, decimate_path, interrupt_ship_order,
+        restore_flight_prediction, save_flight_prediction, SavedFlightPrediction,
         orbit_radius_band, plan_leg, resolved_arrival_standoff, resolved_avoid_margin,
         resume_ship_order, retire_ship_order_execution, AIOrderInterrupted, Autopilot,
         AutopilotAction, AutopilotPhase, BodyRadius, DetourPolicy, DockCorridors, DockForecast,
@@ -273,10 +277,16 @@ impl Plugin for NovaFlightPlugin {
         );
         // A paused clock runs no fixed tick, so a leg ordered on the paused
         // map is predicted here instead: after Update applied the order, from
-        // the frozen state the first unpaused tick starts from.
+        // the frozen state the first unpaused tick starts from. A Load's hold
+        // is no pause: the saved world did not stop there, and its restored
+        // path stays as saved until the first tick.
         app.add_systems(
             PostUpdate,
-            predict_flight_path.run_if(|time: Res<Time<Virtual>>| time.is_paused()),
+            predict_flight_path.run_if(
+                |time: Res<Time<Virtual>>, freeze: Option<Res<ClockFreeze>>| {
+                    time.is_paused() && !ClockFreeze::is_resuming(freeze.as_deref())
+                },
+            ),
         );
     }
 }

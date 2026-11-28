@@ -152,8 +152,11 @@ pub fn velocity_hud(config: VelocityHudConfig) -> impl Bundle {
 
     // The gravity variant starts hidden until the feeder proves the ship
     // is in a well, so a spawn in flat space never flashes the widget.
+    // The velocity variant spawns `Inherited`, as the HUD's visibility pass
+    // writes on a shown root: `Visible` would read so until the next pause
+    // change.
     let visibility = match config.source {
-        VelocityHudSource::Velocity => Visibility::Visible,
+        VelocityHudSource::Velocity => Visibility::Inherited,
         VelocityHudSource::Gravity => Visibility::Hidden,
     };
 
@@ -937,7 +940,7 @@ mod tests {
         assert!((**input - Vec3::NEG_Z).length() < 1e-5);
         assert_eq!(
             *world.entity(widget).get::<Visibility>().unwrap(),
-            Visibility::Visible,
+            Visibility::Inherited,
             "the velocity readout never toggles itself"
         );
     }

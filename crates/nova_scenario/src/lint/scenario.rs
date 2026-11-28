@@ -286,6 +286,21 @@ pub fn lint_scenario(
                 .to_string(),
         ));
     }
+    // A Load builds its OnResume handlers and fires them once. One that
+    // stayed after it fired would be a handler the world that never exited
+    // does not hold.
+    if scenario
+        .events
+        .iter()
+        .any(|event| event.name == EventConfig::OnResume && !event.once)
+    {
+        issues.push(LintIssue::error(
+            id,
+            "an OnResume handler must be `once: true`: a Load fires it once, and a handler \
+             left after it differs from the world that never exited"
+                .to_string(),
+        ));
+    }
 
     // The start role comes from the session New Game's Create and Load
     // insert, and only a session-seeded world has one: anywhere else the
@@ -3714,8 +3729,8 @@ mod tests {
 
     /// The world that saves is the one that resumes: a session-seeded world
     /// without an `OnResume` handler is an Error, as is one whose `OnResume`
-    /// spawns other than one player. A world that never saves gets a Warning
-    /// for an `OnResume` that never fires.
+    /// spawns other than one player or is not `once`. A world that never
+    /// saves gets a Warning for an `OnResume` that never fires.
     #[test]
     fn a_session_seeded_world_must_resume_around_one_player() {
         let player = || {
@@ -3790,6 +3805,20 @@ mod tests {
             issues.is_empty(),
             "one player in OnStart and the same in OnResume is the saving shape, not a \
              duplicate spawner: {issues:?}"
+        );
+
+        let mut lingering = scenario(vec![player()], vec![]);
+        lingering.world = generated(None);
+        lingering.events.push(ScenarioEventConfig {
+            once: false,
+            ..on_resume(vec![player()])
+        });
+        let issues = lint(&lingering);
+        assert!(
+            errors(&issues)
+                .iter()
+                .any(|issue| issue.message.contains("must be `once: true`")),
+            "an OnResume handler that outlives its Load is an Error: {issues:?}"
         );
     }
 

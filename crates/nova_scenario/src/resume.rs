@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, HandlerRetired};
-use nova_hud::prelude::{HintEmphasis, ObjectiveChipHolds};
+use nova_hud::prelude::{HintEmphasis, ObjectiveChipHolds, ObjectiveNotifications};
 use nova_ship::prelude::PlayerControlSuspended;
 
 use crate::prelude::*;
@@ -25,7 +25,8 @@ use crate::prelude::*;
 pub mod prelude {
     pub use super::{
         ResumedScenario, SavedAreaOccupant, SavedCinematic, SavedCinematicEnding,
-        SavedCinematicTitle, SavedScenario, SavedSequence, ScenarioHandlerIndex, SpentHandlers,
+        SavedCinematicTitle, SavedObjectiveChip, SavedScenario, SavedSequence,
+        ScenarioHandlerIndex, SpentHandlers,
     };
 }
 
@@ -75,11 +76,32 @@ pub struct SavedScenario {
     pub hint_emphasis: Vec<String>,
     /// The objective chips a beat holds up, by objective id, sorted.
     pub chip_holds: Vec<String>,
+    /// The objective chips on screen, oldest first, each with its pop,
+    /// dwell and fade age.
+    pub objective_chips: Vec<SavedObjectiveChip>,
+    /// Every objective the chips posted, by id and text, in posting order.
+    /// A Load posts none of them again.
+    pub objectives_posted: Vec<(String, String)>,
     /// Every body inside an area, as the area tracker counts it. A Load
     /// counts each one inside again with no second `OnEnter`.
     pub areas: Vec<SavedAreaOccupant>,
     /// The scenario camera's shot; `None` in a run with no scenario camera.
     pub camera: Option<SavedCameraShot>,
+}
+
+/// One objective chip on screen in a save.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SavedObjectiveChip {
+    /// The objective the chip shows.
+    pub id: String,
+    /// The text the chip shows.
+    pub message: String,
+    /// Seconds since the chip posted.
+    pub age_secs: f32,
+    /// Seconds since the chip was read; `None` while it is unread.
+    pub read_secs: Option<f32>,
 }
 
 /// One running [`SequenceActionConfig`] or [`CinematicActionConfig`] in a
@@ -172,6 +194,24 @@ impl SavedScenario {
             .map(|holds| holds.ids().cloned().collect())
             .unwrap_or_default();
         chip_holds.sort();
+        let notifications = app.get_resource::<ObjectiveNotifications>();
+        let objective_chips = notifications
+            .map(|notifications| {
+                notifications
+                    .saved_shown()
+                    .into_iter()
+                    .map(|(id, message, age_secs, read_secs)| SavedObjectiveChip {
+                        id,
+                        message,
+                        age_secs,
+                        read_secs,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let objectives_posted = notifications
+            .map(ObjectiveNotifications::saved_seen)
+            .unwrap_or_default();
         Self {
             scenario_id: scenario.id.clone(),
             elapsed: world.scenario_elapsed(),
@@ -183,17 +223,7 @@ impl SavedScenario {
             story: world.story_messages().to_vec(),
             readouts: world.hud_readouts().to_vec(),
             timers: world.timers_remaining().collect(),
-            spent_handlers: spent
-                .0
-                .iter()
-                .copied()
-                .filter(|index| {
-                    scenario
-                        .events
-                        .get(*index)
-                        .is_some_and(|event| event.name != EventConfig::OnResume)
-                })
-                .collect(),
+            spent_handlers: spent.0.iter().copied().collect(),
             marks: marks
                 .iter()
                 .map(|(id, label)| (id.clone(), label.clone()))
@@ -206,6 +236,8 @@ impl SavedScenario {
                 .is_some_and(|suspended| suspended.0),
             hint_emphasis,
             chip_holds,
+            objective_chips,
+            objectives_posted,
             areas: crate::objects::area::saved_area_occupants(app),
             camera: crate::loader::saved_camera_shot(app),
         }
@@ -300,6 +332,13 @@ mod tests {
             control_suspended: true,
             hint_emphasis: vec!["STOP".to_string()],
             chip_holds: vec!["dock".to_string()],
+            objective_chips: vec![SavedObjectiveChip {
+                id: "dock".to_string(),
+                message: "Dock".to_string(),
+                age_secs: 13.0,
+                read_secs: Some(0.25),
+            }],
+            objectives_posted: vec![("dock".to_string(), "Dock".to_string())],
             areas: vec![SavedAreaOccupant {
                 area: "ring".to_string(),
                 body: "player".to_string(),
@@ -324,38 +363,5 @@ mod tests {
         let text = ron::ser::to_string(&saved).unwrap();
         let back: SavedScenario = ron::from_str(&text).unwrap();
         assert_eq!(ron::ser::to_string(&back).unwrap(), text);
-    }
-
-    /// The capture lists a spent handler by its index, but never an
-    /// `OnResume` handler: that one fires on every load, and listing it would
-    /// skip the player spawn on the second resume.
-    #[test]
-    fn the_capture_never_lists_a_spent_on_resume_handler() {
-        let handler = |name: EventConfig| ScenarioEventConfig {
-            label: None,
-            position: None,
-            name,
-            once: true,
-            filters: vec![],
-            actions: vec![],
-        };
-        let scenario = ScenarioConfig {
-            events: vec![
-                handler(EventConfig::OnStart),
-                handler(EventConfig::OnResume),
-                handler(EventConfig::OnTimerEnd),
-            ],
-            ..ScenarioConfig::new(
-                "saving",
-                "Saving",
-                nova_gameplay::prelude::AssetRef::default(),
-            )
-        };
-        let mut app = World::new();
-        app.init_resource::<NovaEventWorld>();
-        app.init_resource::<GeneratedMarks>();
-        app.insert_resource(SpentHandlers(BTreeSet::from([0, 1, 2])));
-        let saved = SavedScenario::capture(&scenario, &app);
-        assert_eq!(saved.spent_handlers, vec![0, 2]);
     }
 }

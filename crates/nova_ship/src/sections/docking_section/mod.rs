@@ -350,6 +350,7 @@ impl Plugin for DockingSectionPlugin {
         app.register_type::<UndockSeparation>();
         app.add_message::<DockPressRefusal>();
 
+        connection::register_drop_pair_contacts(app);
         app.add_observer(on_docking_connection_request);
         app.add_observer(on_docking_release_request);
         app.add_observer(on_docking_helm_request);

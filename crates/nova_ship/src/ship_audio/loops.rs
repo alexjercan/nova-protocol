@@ -36,6 +36,30 @@ const LOOP_SETTLE: f32 = 1e-4;
 /// level for ever.
 const HUM_IDLE: f32 = 0.01;
 
+/// The hum intensity a thawed thruster or ship root held when it froze. The
+/// next hum pass opens its loop from it, as the world that never froze eased
+/// on from it, and takes the marker.
+#[derive(Component, Clone, Copy, Debug, PartialEq)]
+pub struct ResumedHum(pub f32);
+
+/// The hum `owner` holds, as a freeze keeps it: its loop's intensity, or
+/// `None` while it has never worked.
+///
+/// # Panics
+///
+/// When `owner`'s loop plays at another rate than `1.0`: a hum never
+/// changes its rate, so the freeze keeps only the intensity.
+pub fn frozen_hum(world: &World, owner: Entity) -> Option<f32> {
+    world.get::<SoundLoop>(owner).map(|sound_loop| {
+        assert!(
+            sound_loop.rate == 1.0,
+            "frozen_hum: {owner}'s hum plays at rate {}",
+            sound_loop.rate
+        );
+        sound_loop.intensity
+    })
+}
+
 /// `current` eased toward `target` by `alpha` of the gap.
 fn ease(current: f32, target: f32, alpha: f32) -> f32 {
     let next = current + (target - current) * alpha;
@@ -47,6 +71,10 @@ fn ease(current: f32, target: f32, alpha: f32) -> f32 {
 }
 
 /// Ease `owner`'s hum toward `target`, or start it once the source first works.
+///
+/// A thawed owner (`resumed`) eases on from the intensity it froze with, and
+/// opens its loop even when that eases to zero: the world that never froze
+/// kept that loop.
 ///
 /// An idle source reports zero on the same frame, and the engine's release
 /// ramps the voice out. An intensity eased to zero would hold the loop at the
@@ -66,17 +94,34 @@ fn ease_hum(
     authored: Option<&AssetRef<AudioSource>>,
     category: SoundCategoryType,
     sound_loop: Option<Mut<SoundLoop>>,
+    resumed: Option<&ResumedHum>,
     target: f32,
     alpha: f32,
 ) {
     let target = if target < HUM_IDLE { 0.0 } else { target };
+    let eased = |current: f32| {
+        if target > 0.0 {
+            ease(current, target, alpha)
+        } else {
+            0.0
+        }
+    };
+    if let Some(&ResumedHum(froze)) = resumed {
+        commands.entity(owner).try_remove::<ResumedHum>();
+        if sound_loop.is_none() {
+            let authored = authored.unwrap_or_else(|| {
+                panic!("ease_hum: {owner} thawed a hum its design authors no sound for")
+            });
+            commands.entity(owner).try_insert(SoundLoop {
+                intensity: eased(froze),
+                ..SoundLoop::new(authored.resolve(asset_server), category)
+            });
+            return;
+        }
+    }
     match sound_loop {
         Some(mut sound_loop) => {
-            let next = if target > 0.0 {
-                ease(sound_loop.intensity, target, alpha)
-            } else {
-                0.0
-            };
+            let next = eased(sound_loop.intensity);
             if next != sound_loop.intensity {
                 sound_loop.intensity = next;
             }
@@ -114,12 +159,13 @@ pub(super) fn drive_thruster_loops(
             &ThrusterSectionLoopSound,
             Has<SectionInactiveMarker>,
             Option<&mut SoundLoop>,
+            Option<&ResumedHum>,
         ),
         With<ThrusterSectionMarker>,
     >,
 ) {
     let alpha = (time.delta_secs() * LOOP_SMOOTHING_RATE).clamp(0.0, 1.0);
-    for (thruster, input, authored, inactive, sound_loop) in &mut q_thrusters {
+    for (thruster, input, authored, inactive, sound_loop, resumed) in &mut q_thrusters {
         let target = if inactive || plume_bucket(input.0) == 0 {
             0.0
         } else {
@@ -132,6 +178,7 @@ pub(super) fn drive_thruster_loops(
             authored.0.as_ref(),
             SoundCategoryType::Drive,
             sound_loop,
+            resumed,
             target,
             alpha,
         );
@@ -155,12 +202,13 @@ pub(super) fn drive_rcs_loops(
             &ShipFeedbackSounds,
             &RcsBudget,
             Option<&mut SoundLoop>,
+            Option<&ResumedHum>,
         ),
         With<SpaceshipRootMarker>,
     >,
 ) {
     let alpha = (time.delta_secs() * LOOP_SMOOTHING_RATE).clamp(0.0, 1.0);
-    for (root, sounds, budget, sound_loop) in &mut q_ships {
+    for (root, sounds, budget, sound_loop, resumed) in &mut q_ships {
         ease_hum(
             &mut commands,
             &asset_server,
@@ -168,6 +216,7 @@ pub(super) fn drive_rcs_loops(
             sounds.rcs_loop.as_ref(),
             SoundCategoryType::Rcs,
             sound_loop,
+            resumed,
             budget.applied.clamp(0.0, 1.0),
             alpha,
         );

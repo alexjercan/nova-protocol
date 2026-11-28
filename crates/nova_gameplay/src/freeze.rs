@@ -90,6 +90,14 @@ impl ClockFreeze {
         self.holds[owner.index()]
     }
 
+    /// Whether a Load of a saved world is putting it back. An edge cue (an
+    /// alarm, a posting blip) latches the state it reads on these frames and
+    /// stays silent: the saved world had already sounded each edge, so a
+    /// cue here would be one the world that never exited did not play.
+    pub fn is_resuming(freeze: Option<&Self>) -> bool {
+        freeze.is_some_and(|freeze| freeze.is_held_by(FreezeOwner::WorldResume))
+    }
+
     /// Every owner currently holding, in [`FreezeOwner`] order.
     pub fn owners(&self) -> impl Iterator<Item = FreezeOwner> + '_ {
         FreezeOwner::ALL

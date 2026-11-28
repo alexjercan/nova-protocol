@@ -14,13 +14,13 @@
 //! caller's only job on a refusal is to ask again next frame.
 
 use avian3d::prelude::{
-    AngularVelocity, CenterOfMass, Collider, ComputeMassProperties3d, LinearVelocity,
-    NoAutoCenterOfMass, RigidBody,
+    AngularVelocity, CenterOfMass, Collider, LinearVelocity, NoAutoCenterOfMass, RigidBody,
 };
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
-    AssetRef, Cooldown, Health, HealthZeroMarker, IntegrityDestroyMarker, IntegrityDisabledMarker,
-    ItemDesignId, SectionInactiveMarker, TransientFreezeFault, UnsettledBody,
+    collider_path, AssetRef, Cooldown, FrozenPhysicsBody, Health, HealthZeroMarker,
+    HealthZeroedBy, IntegrityDestroyMarker, IntegrityDisabledMarker, ItemDesignId,
+    SavedBodyKey, SavedColliderRef, SectionInactiveMarker, TransientFreezeFault, UnsettledBody,
 };
 
 use super::{
@@ -41,14 +41,17 @@ use super::{
     torpedo_section::{TorpedoSectionSpawnerEntity, TorpedoSectionSpawnerFireState},
     turret_section::prelude::{FrozenTurretHinges, FrozenTurretMuzzles, TurretStow},
 };
-use crate::input::{ai::prelude::AIRailgun, point_defense::prelude::PointDefenseMount};
+use crate::{
+    input::{ai::prelude::AIRailgun, point_defense::prelude::PointDefenseMount},
+    ship_audio::prelude::{frozen_hum, ResumedHum},
+};
 
 /// `FrozenSection`, `freeze_section`, `thaw_section`, and the shed-fixture
 /// transient pair.
 pub mod prelude {
     pub use super::{
         freeze_section, freeze_shed_fixture, thaw_section, thaw_shed_fixture, FrozenFixture,
-        FrozenSection, FrozenShedFixture,
+        FrozenSection, FrozenShedFixture, FrozenZeroedByType,
     };
 }
 
@@ -110,6 +113,9 @@ pub struct FrozenSection {
     /// A controller's commanded attitude, [`ControllerSectionRotationInput`]:
     /// each helm steers the next tick's command from it.
     heading: Option<Quat>,
+    /// A thruster's drive hum intensity; `None` while the drive never
+    /// burned ([`frozen_hum`]).
+    hum: Option<f32>,
     fixtures: Vec<FrozenFixture>,
 }
 
@@ -236,8 +242,9 @@ fn freeze_fixtures(world: &World, parent: Entity) -> Result<Vec<FrozenFixture>, 
 /// its turret stow phase, its railgun charge, every animation track's
 /// progress and target, its turret hinge angles, its muzzle fire cooldowns,
 /// a player turret's point-defence ownership, a mining emitter's deploy
-/// state, held key and pulse clock, a thruster's spooled throttle, a
-/// controller's commanded attitude, and every fixture still bolted to it.
+/// state, held key and pulse clock, a thruster's spooled throttle and its
+/// drive hum, a controller's commanded attitude, and every fixture still
+/// bolted to it.
 ///
 /// Not captured because each re-derives within one frame of a fresh spawn,
 /// from state this capture or the design already carries: [`HealthZeroMarker`]
@@ -312,6 +319,11 @@ pub fn freeze_section(world: &World, section: Entity) -> Result<FrozenSection, U
         heading: world
             .get::<ControllerSectionRotationInput>(section)
             .map(|input| input.0),
+        // The lance's charge loop is not a hum: it is rebuilt from the
+        // charge.
+        hum: world
+            .get::<nova_gameplay::prelude::ThrusterSectionMarker>(section)
+            .and_then(|_| frozen_hum(world, section)),
         fixtures: freeze_fixtures(world, section)?,
     })
 }
@@ -414,6 +426,9 @@ pub fn thaw_section(section: &mut EntityCommands, frozen: FrozenSection) {
     if let Some(throttle) = frozen.throttle {
         section.insert(ThrusterSectionInput(throttle));
     }
+    if let Some(hum) = frozen.hum {
+        section.insert(ResumedHum(hum));
+    }
     // After the spawn's own seed from the hull's attitude
     // (`insert_controller_section_target`), which ran with the spawn.
     if let Some(heading) = frozen.heading {
@@ -486,14 +501,78 @@ pub struct FrozenShedFixture {
     pub linear: Vec3,
     /// Angular velocity it was tumbling with.
     pub angular: Vec3,
+    /// Its body state past pose and velocity: the motion the last step
+    /// rounded away, its sleep and its mass. A Load moves the drifting body
+    /// on by the same `f32` steps as the world that never exited.
+    pub physics: FrozenPhysicsBody,
+    /// The pivot `shed_dead_fixtures` gave it: its collider's centre as the
+    /// live, world-scaled collider had it, body frame, engine units. A
+    /// collider rebuilt from the shape alone rounds it to another ulp.
+    pub center_of_mass: Vec3,
+    /// The section or plate its [`ShedFixtureMarker`] names, by its body and
+    /// the path down to it. `None` when that died before the save: the live
+    /// marker then holds a handle that names no entity, and so does the
+    /// thawed one.
+    pub shed_from: Option<SavedColliderRef>,
+    /// What its [`HealthZeroedBy`] names.
+    pub zeroed_by: FrozenZeroedByType,
+}
+
+/// A shed fixture's [`HealthZeroedBy`] as a save keeps it.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum FrozenZeroedByType {
+    /// No source: the fixture was zeroed outside a damage event.
+    NoSource,
+    /// The source died before the save. It thaws to a handle that names no
+    /// entity, as the live component held.
+    Gone,
+    /// The live collider that zeroed it.
+    Collider(SavedColliderRef),
+}
+
+/// `entity` by its body and the path from that body down to it: the body is
+/// the nearest of `entity` and its ancestors with a [`RigidBody`], keyed by
+/// `key`. `Ok(None)` when `entity` is gone.
+///
+/// # Errors
+///
+/// [`TransientFreezeFault::NoDurableId`] when `entity` is live under no
+/// rigid body, or `key` has no durable key for its body.
+fn saved_entity_ref(
+    world: &World,
+    entity: Entity,
+    key: &SavedBodyKey,
+) -> Result<Option<SavedColliderRef>, TransientFreezeFault> {
+    if world.get_entity(entity).is_err() {
+        return Ok(None);
+    }
+    let mut body = entity;
+    while world.get::<RigidBody>(body).is_none() {
+        let Some(&ChildOf(parent)) = world.get::<ChildOf>(body) else {
+            return Err(TransientFreezeFault::NoDurableId {
+                label: format!("entity {entity}, which hangs off no rigid body"),
+            });
+        };
+        body = parent;
+    }
+    let Some(saved) = key(body)? else {
+        return Ok(None);
+    };
+    let path = collider_path(world, body, entity).expect("`body` is an ancestor of `entity`");
+    Ok(Some(SavedColliderRef { body: saved, path }))
 }
 
 /// Capture a shed fixture `entity` drifting on its own: the same fixture
 /// shape, pose and health [`freeze_fixture`] captures for a bolted-on one,
 /// plus the world pose, the drift it inherited when it came off, the style
-/// it was stamped with at shed time, and what is left of its countdown.
+/// it was stamped with at shed time, its body physics, the section it came
+/// off and what zeroed it, each by the body key `key` gives.
 ///
 /// # Errors
+///
+/// [`TransientFreezeFault::NoDurableId`] from `key`, or for a live section
+/// or source under no rigid body.
 ///
 /// [`TransientFreezeFault::Unsettled`] when one of `entity`'s OWN fixture
 /// children (a greeble still bolted to a shed plate) carries
@@ -514,6 +593,7 @@ pub struct FrozenShedFixture {
 pub fn freeze_shed_fixture(
     world: &World,
     entity: Entity,
+    key: &SavedBodyKey,
 ) -> Result<FrozenShedFixture, TransientFreezeFault> {
     let kind = if let Some(ShipSkinMarker(shape)) = world.get::<ShipSkinMarker>(entity) {
         FrozenFixtureKind::Plate(*shape)
@@ -551,6 +631,20 @@ pub fn freeze_shed_fixture(
     let Some(AngularVelocity(angular)) = world.get::<AngularVelocity>(entity) else {
         panic!("freeze_shed_fixture: shed fixture {entity:?} carries no AngularVelocity");
     };
+    let Some(CenterOfMass(center_of_mass)) = world.get::<CenterOfMass>(entity) else {
+        panic!("freeze_shed_fixture: shed fixture {entity:?} carries no CenterOfMass");
+    };
+    let Some(&ShedFixtureMarker(shed_from)) = world.get::<ShedFixtureMarker>(entity) else {
+        panic!("freeze_shed_fixture: shed fixture {entity:?} carries no ShedFixtureMarker");
+    };
+    let Some(&HealthZeroedBy(zeroed_by)) = world.get::<HealthZeroedBy>(entity) else {
+        panic!("freeze_shed_fixture: shed fixture {entity:?} carries no HealthZeroedBy");
+    };
+    let zeroed_by = match zeroed_by {
+        None => FrozenZeroedByType::NoSource,
+        Some(source) => saved_entity_ref(world, source, key)?
+            .map_or(FrozenZeroedByType::Gone, FrozenZeroedByType::Collider),
+    };
 
     Ok(FrozenShedFixture {
         fixture: FrozenFixture {
@@ -564,14 +658,21 @@ pub fn freeze_shed_fixture(
         rotation: pose.rotation,
         linear: *linear,
         angular: *angular,
+        physics: FrozenPhysicsBody::of(world.entity(entity)).unwrap_or_else(|| {
+            panic!("freeze_shed_fixture: shed fixture {entity:?} carries no RigidBody")
+        }),
+        center_of_mass: *center_of_mass,
+        shed_from: saved_entity_ref(world, shed_from, key)?,
+        zeroed_by,
     })
 }
 
 /// Rebuild a shed fixture `record` froze: the same body [`spawn_frozen_fixture`]
 /// builds for a bolted-on fixture, with no `ChildOf` and the debris state
 /// `shed_dead_fixtures` (`fixture.rs`) gives a freshly shed one - kinematic,
-/// pivoted on its own collider's centre, carrying the velocity it drifted
-/// with, and with no `Collider` left on it or on any greeble it carries
+/// pivoted on the collider centre it was shed with, carrying the velocity it drifted
+/// with and its saved body physics, and marked spent with [`HealthZeroMarker`]
+/// as every shed fixture is (`shed_dead_fixtures` sheds only marked ones), and with no `Collider` left on it or on any greeble it carries
 /// (`docs/sections.md` says why shed debris is untouchable).
 ///
 /// [`ShipStyle`] rides in the SAME initial bundle as the plate or decor
@@ -582,15 +683,22 @@ pub fn freeze_shed_fixture(
 /// Carries no [`TempEntity`](nova_gameplay::prelude::TempEntity) countdown: a
 /// save collector inserts one from its own `FrozenTransient::lifetime` once
 /// every transient's refs have resolved, the same as it does for a resumed
-/// round.
+/// round. Its [`ShedFixtureMarker`] and [`HealthZeroedBy`] name no entity
+/// until the collector resolves the record's `shed_from` and `zeroed_by`,
+/// after every saved transient is spawned: either can name another one.
 pub fn thaw_shed_fixture(commands: &mut Commands, record: &FrozenShedFixture) -> Entity {
-    let pose = Transform::from_translation(record.translation).with_rotation(record.rotation);
+    // The scale is the one the shed's world pose decomposed to, a hair off
+    // 1.0 on some axes; the world that never exited draws the plate with it.
+    let pose = Transform::from_translation(record.translation)
+        .with_rotation(record.rotation)
+        .with_scale(record.fixture.pose.scale);
     let style = record.style.clone();
     let mut entity = match &record.fixture.kind {
         FrozenFixtureKind::Plate(shape) => commands.spawn((
             frozen_plate_body(*shape, pose, record.fixture.health.clone()),
             style,
             ShedFixtureMarker(Entity::PLACEHOLDER),
+            HealthZeroMarker,
             RigidBody::Kinematic,
             NoAutoCenterOfMass,
             LinearVelocity(record.linear),
@@ -614,6 +722,7 @@ pub fn thaw_shed_fixture(commands: &mut Commands, record: &FrozenShedFixture) ->
             ),
             style,
             ShedFixtureMarker(Entity::PLACEHOLDER),
+            HealthZeroMarker,
             RigidBody::Kinematic,
             NoAutoCenterOfMass,
             LinearVelocity(record.linear),
@@ -628,12 +737,8 @@ pub fn thaw_shed_fixture(commands: &mut Commands, record: &FrozenShedFixture) ->
     });
     // Queued after `with_children` so the greebles exist when the walk below
     // strips their colliders.
-    entity.queue(|mut entity: EntityWorldMut| {
-        let id = entity.id();
-        let Some(collider) = entity.get::<Collider>() else {
-            panic!("thaw_shed_fixture: fixture {id} carries no Collider after its body bundle");
-        };
-        let center = collider.center_of_mass();
+    let (physics, center) = (record.physics, record.center_of_mass);
+    entity.queue(move |mut entity: EntityWorldMut| {
         entity.insert(CenterOfMass(center)).remove::<Collider>();
         let mut greebles: Vec<Entity> = entity
             .get::<Children>()
@@ -649,6 +754,10 @@ pub fn thaw_shed_fixture(commands: &mut Commands, record: &FrozenShedFixture) ->
             }
         });
     });
+    // After the collider is gone: the saved mass replaces the one avian
+    // weighs from the bundle, which the world that never exited weighed
+    // while the fixture still hung off its section.
+    entity.queue(physics.thaw());
     entity.id()
 }
 
@@ -771,8 +880,10 @@ mod tests {
     fn a_resumed_shed_fixture_keeps_its_art_style_and_grace() {
         use bevy::time::TimeUpdateStrategy;
         use bevy_rand::prelude::{EntropyPlugin, WyRand};
+        use nova_events::prelude::EntityId;
         use nova_gameplay::prelude::{
-            resumed_lifetime, HealthApplyDamage, NovaHealthPlugin, SavedLifetime, TempEntityPlugin,
+            resumed_lifetime, HealthApplyDamage, NovaHealthPlugin, SavedBodyRef, SavedLifetime,
+            SavedPathStep, SavedTargetRef, TempEntityPlugin,
         };
 
         use crate::sections::{
@@ -822,9 +933,17 @@ mod tests {
 
         let ship = app
             .world_mut()
-            .spawn((Name::new("ship"), ShipStyle::plain("raider")))
+            .spawn((
+                Name::new("ship"),
+                EntityId::new("ship"),
+                RigidBody::Static,
+                ShipStyle::plain("raider"),
+            ))
             .id();
-        let section = app.world_mut().spawn(ChildOf(ship)).id();
+        let section = app
+            .world_mut()
+            .spawn((EntityId::new("hull"), ChildOf(ship)))
+            .id();
 
         let shape = ShellShape::new(FULL, [FULL; 4], [ShellEdgeType::Plain; 4], [FULL; 4])
             .expect("a legal shape");
@@ -894,9 +1013,18 @@ mod tests {
         let decor_lifetime_before = SavedLifetime::of(app.world(), decor_entity)
             .expect("a shed fixture is a TempEntity the moment it sheds");
 
+        // The save's key for a body: this rig's one ship, by its id.
+        let key = |body: Entity| {
+            Ok(Some(SavedTargetRef::Body(SavedBodyRef(
+                app.world()
+                    .get::<EntityId>(body)
+                    .expect("the rig's one body is the ship")
+                    .clone(),
+            ))))
+        };
         let frozen_plate = {
             let written = ron::to_string(
-                &freeze_shed_fixture(app.world(), plate_entity)
+                &freeze_shed_fixture(app.world(), plate_entity, &key)
                     .expect("a freshly shed plate is always settled"),
             )
             .expect("a frozen shed plate serializes");
@@ -904,7 +1032,7 @@ mod tests {
         };
         let frozen_decor = {
             let written = ron::to_string(
-                &freeze_shed_fixture(app.world(), decor_entity)
+                &freeze_shed_fixture(app.world(), decor_entity, &key)
                     .expect("a freshly shed decoration is always settled"),
             )
             .expect("a frozen shed decoration serializes");
@@ -1007,8 +1135,18 @@ mod tests {
             &decor_pose_before
         );
 
-        // The shed marker comes back as a placeholder: the section it came off
-        // no longer exists to name.
+        // The record names the section by its ship and id, and the fixture was
+        // zeroed by no source. The thaw leaves the marker naming no entity
+        // for the save collector to resolve.
+        for frozen in [&frozen_plate, &frozen_decor] {
+            let shed_from = frozen.shed_from.as_ref().expect("the section is live");
+            assert!(
+                matches!(&shed_from.body, SavedTargetRef::Body(SavedBodyRef(id)) if id.0 == "ship")
+                    && matches!(&shed_from.path[..], [SavedPathStep::Id(id)] if id.0 == "hull"),
+                "the shed record names its section by the ship and section ids: {shed_from:?}"
+            );
+            assert!(matches!(frozen.zeroed_by, FrozenZeroedByType::NoSource));
+        }
         assert_eq!(
             app.world()
                 .get::<ShedFixtureMarker>(thawed_plate)
@@ -1023,13 +1161,33 @@ mod tests {
                 .0,
             Entity::PLACEHOLDER
         );
+        for thawed in [thawed_plate, thawed_decor] {
+            assert!(
+                app.world().get::<HealthZeroMarker>(thawed).is_some(),
+                "a thawed shed fixture is spent, as the shed one was"
+            );
+        }
 
-        // A resumed shed fixture is saved again by the next save: it freezes
-        // back to exactly the record it thawed from.
+        // A resumed shed fixture, its marker resolved as the collector
+        // resolves it, is saved again by the next save: it freezes back to
+        // exactly the record it thawed from.
+        for thawed in [thawed_plate, thawed_decor] {
+            app.world_mut()
+                .entity_mut(thawed)
+                .insert(ShedFixtureMarker(section));
+        }
+        let key = |body: Entity| {
+            Ok(Some(SavedTargetRef::Body(SavedBodyRef(
+                app.world()
+                    .get::<EntityId>(body)
+                    .expect("the rig's one body is the ship")
+                    .clone(),
+            ))))
+        };
         for (thawed, frozen) in [(thawed_plate, &frozen_plate), (thawed_decor, &frozen_decor)] {
             assert_eq!(
                 ron::to_string(
-                    &freeze_shed_fixture(app.world(), thawed)
+                    &freeze_shed_fixture(app.world(), thawed, &key)
                         .expect("a resumed shed fixture is settled"),
                 )
                 .expect("a re-frozen shed fixture serializes"),

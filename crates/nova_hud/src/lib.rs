@@ -289,6 +289,10 @@ impl Plugin for NovaHudPlugin {
 
         app.init_resource::<NovaHudAssets>();
 
+        // The pulses take their phase from the saved presentation clock,
+        // advanced before any widget driver reads it.
+        app.init_resource::<PresentationClock>();
+        app.add_systems(PreUpdate, advance_presentation_clock);
         app.init_resource::<HudVisibility>();
         app.register_type::<HudVisibility>();
         app.register_type::<HudTier>();

@@ -538,21 +538,37 @@ pub(super) fn on_load_scenario(
 }
 
 /// Spawn the scenario's handlers into `world`: one per authored event,
-/// wearing its index, except the ones `spent` lists, plus the engine's own
-/// gate handlers. Returns how many authored handlers were skipped.
+/// wearing its index, plus the engine's own gate handlers. Returns how many
+/// authored handlers were skipped.
+///
+/// `resumed` is the spent record of a resumed run, or `None` for a fresh
+/// one. A resumed run skips the handlers it lists. `OnResume` handlers are
+/// built only for a resumed run: only a Load fires `OnResume`, so a fresh
+/// run that kept one would hold a handler the Load of its own save does not.
+/// The lint makes each one `once`, and it wears no index, so it retires on
+/// the Load that fired it and is never listed as spent: the next Load needs
+/// it again.
 ///
 /// The loader and every headless rig go through here, so a handler kind or a
 /// component the loader adds is not one a rig quietly does without.
 pub(crate) fn spawn_scenario_handlers(
     world: &mut World,
     scenario: &ScenarioConfig,
-    spent: &BTreeSet<usize>,
+    resumed: Option<&BTreeSet<usize>>,
 ) -> usize {
     let mut skipped = 0;
     for (index, event) in scenario.events.iter().enumerate() {
+        if event.name == EventConfig::OnResume {
+            if resumed.is_some() {
+                world.spawn((
+                    ScenarioScopedMarker,
+                    Name::new(format!("Event Handler: {:?}", event.name)),
+                    event.build_handler(),
+                ));
+            }
         // A `once` handler the save lists as spent is not rebuilt: it fired
         // in the saved run, and what it did is in the saved state.
-        if spent.contains(&index) {
+        } else if resumed.is_some_and(|spent| spent.contains(&index)) {
             debug!(
                 "spawn_scenario_handlers: handler {index} ({:?}) is spent in the save; not rebuilt",
                 event.name
@@ -602,7 +618,7 @@ pub(crate) fn open_scenario_run(
         resumed.as_ref().map_or(&[], |saved| saved.areas.as_slice()),
     );
     let Some(saved) = resumed else {
-        spawn_scenario_handlers(world, scenario, &BTreeSet::new());
+        spawn_scenario_handlers(world, scenario, None);
         world.trigger(GameEvent::new(
             OnStartEvent::name(),
             OnStartEventInfo.into(),
@@ -618,7 +634,7 @@ pub(crate) fn open_scenario_run(
         }
     }
     let spent: BTreeSet<usize> = saved.spent_handlers.iter().copied().collect();
-    let skipped = spawn_scenario_handlers(world, scenario, &spent);
+    let skipped = spawn_scenario_handlers(world, scenario, Some(&spent));
     world.resource_mut::<NovaEventWorld>().restore(&saved);
     if let Some(mut objectives) = world.get_resource_mut::<GameObjectives>() {
         objectives.objectives = saved
@@ -644,6 +660,25 @@ pub(crate) fn open_scenario_run(
         for id in &saved.chip_holds {
             holds.hold(id);
         }
+    }
+    // The chips keep their pop, dwell and fade, and the restored objectives
+    // post none again.
+    if let Some(mut notifications) = world.get_resource_mut::<ObjectiveNotifications>() {
+        notifications.restore(
+            saved
+                .objective_chips
+                .iter()
+                .map(|chip| {
+                    (
+                        chip.id.clone(),
+                        chip.message.clone(),
+                        chip.age_secs,
+                        chip.read_secs,
+                    )
+                })
+                .collect(),
+            saved.objectives_posted.clone(),
+        );
     }
     // The resource alone: the saved helm state lands on the ship as saved,
     // and the suspend that cleared its intent ran before the save.
@@ -2465,7 +2500,20 @@ mod tests {
             let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
             super::super::configure_scenario_shape(&mut world, &scenario);
         }
+        let on_resume_handlers = |app: &mut App| {
+            let world = app.world_mut();
+            world
+                .query::<&Name>()
+                .iter(world)
+                .filter(|name| name.as_str() == "Event Handler: OnResume")
+                .count()
+        };
         open_scenario_run(app.world_mut(), &scenario, None);
+        assert_eq!(
+            on_resume_handlers(&mut app),
+            0,
+            "a fresh run builds no OnResume handler: only a Load fires one"
+        );
         app.update();
         app.update();
         assert_eq!(app.world().resource::<Seen>().0, vec!["onstart"]);
@@ -2493,8 +2541,13 @@ mod tests {
             .collect();
         assert_eq!(
             rebuilt,
-            vec![1],
-            "only the unspent OnResume handler is rebuilt"
+            Vec::<usize>::new(),
+            "no spent handler is rebuilt, and the OnResume handler wears no index"
+        );
+        assert_eq!(
+            on_resume_handlers(&mut app),
+            1,
+            "the resumed run builds its OnResume handler"
         );
         app.update();
         app.update();
@@ -2529,8 +2582,8 @@ mod tests {
         );
         assert_eq!(
             world.resource::<SpentHandlers>().0,
-            BTreeSet::from([0, 1, 2]),
-            "the resumed run's own OnResume handler retired too"
+            BTreeSet::from([0, 2]),
+            "the OnResume handler retired unrecorded"
         );
         let saved_again = SavedScenario::capture(&scenario, world);
         assert_eq!(

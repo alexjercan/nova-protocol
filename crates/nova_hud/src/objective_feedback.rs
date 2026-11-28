@@ -86,10 +86,13 @@ impl Plugin for ObjectiveFeedbackPlugin {
 /// Diff the objective ids against the previous frame's list: removals are
 /// completions, additions are new postings, and each kind gets its cue.
 /// The snapshot starts empty, so a scenario's opening objective plays the
-/// "new" cue once on load - correct, it IS new.
+/// "new" cue once on load - correct, it IS new. A Load of a saved world
+/// takes the restored list as heard and plays nothing
+/// ([`ClockFreeze::is_resuming`]).
 fn objective_change_feedback(
     mut commands: Commands,
     objectives: Res<GameObjectives>,
+    freeze: Option<Res<ClockFreeze>>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     settings: Res<ObjectiveFeedbackSettings>,
     mut new_cue: ResMut<NewCueState>,
@@ -104,6 +107,11 @@ fn objective_change_feedback(
     if objectives.objectives.is_empty() {
         *snapshot = Vec::new();
         new_cue.pending = None;
+        return;
+    }
+
+    if ClockFreeze::is_resuming(freeze.as_deref()) {
+        *snapshot = objectives.objectives.clone();
         return;
     }
 

@@ -27,10 +27,16 @@ use std::{
 };
 
 use avian3d::prelude::{Position, RigidBody};
-use bevy::{prelude::*, time::TimeUpdateStrategy, window::PrimaryWindow};
+use bevy::{
+    ecs::{component::ComponentId, resource::IsResource, system::SystemIdMarker},
+    prelude::*,
+    time::TimeUpdateStrategy,
+    window::PrimaryWindow,
+};
 use bevy_rand::prelude::{GlobalRng, WyRand};
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_core::AppBuilder;
+use nova_editor::EditorLogFeed;
 use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::{
     Chart, CivilizationStances, EncounterFireCommand, Encounters, GameConsumables, GameEncounters,
@@ -42,11 +48,11 @@ use nova_interface::jobs::JobAcceptCommand;
 use nova_menu::prelude::NewGameScenario;
 use nova_scenario::prelude::{GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession};
 use nova_ship::prelude::{
-    DockedShip, DockingReleaseRequest, FleetJoinRequest, GameStyles, NovaFlightSystems,
-    ShipHelmOrder, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports,
+    DockedShip, DockingReleaseRequest, FleetJoinRequest, FlightPrediction, GameStyles,
+    NovaFlightSystems, ShipHelmOrder, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports,
     SpaceshipSectionSystems, FLEET_SIDES,
 };
-use nova_sound::prelude::{LoopVoice, SoundLoop};
+use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
 use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
 use nova_world_base::prelude::{
     create_world, open_world, resume_world, starting_station, NovaLayeredWorld,
@@ -138,7 +144,7 @@ fn trace_ship(at: &'static str) -> impl FnMut(&mut World) {
                 bodies.extend(children.iter());
             }
             for (index, body) in bodies.into_iter().enumerate() {
-                for (path, text) in components(world, &registry, body, &mut 0) {
+                for (path, text) in components(world, &registry, body, &mut Vec::new()) {
                     if path.contains("Aabb") || path.contains("Children") {
                         continue;
                     }
@@ -382,17 +388,96 @@ fn fire_encounter(app: &mut App) {
         .write(EncounterFireCommand { design });
 }
 
-/// Every name an entity can be read by in both branches: its durable id
-/// path from its root, then its own `Name`, with a sibling count where two
-/// share one.
-fn entity_labels(world: &mut World) -> HashMap<Entity, String> {
-    let roots: Vec<(Entity, String)> = world
-        .query_filtered::<(Entity, &EntityId), Without<ChildOf>>()
-        .iter(world)
-        .map(|(e, id)| (e, id.0.clone()))
+/// The name a component type reads by: its registered type path, or else the
+/// name bevy keeps for it (with bevy's `debug` feature only) and its
+/// `TypeId`, which both branches share since they run in one test binary.
+fn type_label(registry: &bevy::reflect::TypeRegistry, world: &World, id: ComponentId) -> String {
+    let info = world
+        .components()
+        .get_info(id)
+        .expect("the component is registered");
+    match info.type_id() {
+        Some(type_id) => registry.get(type_id).map_or_else(
+            || format!("{} {type_id:?}", info.name()),
+            |registration| registration.type_info().type_path().to_string(),
+        ),
+        None => format!("dynamic {id:?}"),
+    }
+}
+
+/// How a root with no durable id is named: the resource it holds, its
+/// `Name`, or else the sorted names of its components.
+fn root_label(registry: &bevy::reflect::TypeRegistry, world: &World, entity: Entity) -> String {
+    if let Some(id) = world.get::<EntityId>(entity) {
+        return id.0.clone();
+    }
+    if let Some(resource) = world.get::<IsResource>(entity) {
+        return format!(
+            "@resource {}",
+            type_label(registry, world, resource.resource_component_id())
+        );
+    }
+    if let Some(name) = world.get::<Name>(entity) {
+        return format!("'{name}'");
+    }
+    let mut names: Vec<String> = world
+        .inspect_entity(entity)
+        .unwrap()
+        .map(|(id, _)| type_label(registry, world, id))
         .collect();
-    let mut labels = HashMap::new();
-    let mut stack: Vec<(Entity, String)> = roots;
+    names.sort_unstable();
+    format!("{{{}}}", names.join(", "))
+}
+
+/// The text two roots under one label are told apart by: every compared
+/// component with each entity handle named as `known` names it, and the same
+/// for each child in order. Two roots whose text is equal are
+/// interchangeable, so their order does not matter. The text comes second
+/// to the root's identity: its lines that name another entity or hold no
+/// number.
+fn root_fingerprint(
+    world: &World,
+    registry: &bevy::reflect::TypeRegistry,
+    entity: Entity,
+    known: &HashMap<String, String>,
+) -> (String, String) {
+    let mut identity = String::new();
+    let mut text = String::new();
+    let mut stack = vec![(entity, 0usize)];
+    while let Some((entity, depth)) = stack.pop() {
+        let _ = writeln!(identity, "@{depth}");
+        let _ = writeln!(text, "@{depth}");
+        // By type path: two apps list an entity's components in their own
+        // component id order.
+        let mut read = components(world, registry, entity, &mut Vec::new());
+        read.sort_unstable();
+        for (path, value) in read {
+            if noise(path) || unread_by_the_sim(path) {
+                continue;
+            }
+            let plain = projected(path, value.clone());
+            let named = projected(path, relabel(&value, known));
+            // What a root is, not where it is this frame: a component that
+            // names another entity (the ship a marker marks), or one with no
+            // number in it (a marker, a mode). Pose and colour ride the
+            // frame, so a root sorted by them would swap with its neighbour
+            // when a Load moves it a hair.
+            if named != plain || !plain.bytes().any(|byte| byte.is_ascii_digit()) {
+                let _ = writeln!(identity, "{path}={named}");
+            }
+            let _ = writeln!(text, "{path}={named}");
+        }
+        if let Some(children) = world.get::<Children>(entity) {
+            stack.extend(children.iter().rev().map(|child| (child, depth + 1)));
+        }
+    }
+    (identity, text)
+}
+
+/// Label `root` as `label` and every entity under it by its parent's label
+/// and its own id or `Name`, with a count where two siblings share one.
+fn label_tree(world: &World, root: Entity, label: String, labels: &mut HashMap<Entity, String>) {
+    let mut stack = vec![(root, label)];
     while let Some((entity, label)) = stack.pop() {
         labels.insert(entity, label.clone());
         let Some(children) = world.get::<Children>(entity) else {
@@ -410,11 +495,73 @@ fn entity_labels(world: &mut World) -> HashMap<Entity, String> {
             stack.push((child, format!("{label}/{own}#{n}")));
         }
     }
+}
+
+/// Every name an entity can be read by in both branches: each root by its
+/// durable id, its resource, its `Name` or its component set (see
+/// [`root_label`]), and everything under it by [`label_tree`].
+///
+/// Roots that share a label (a HUD marker per target, a sound per voice) are
+/// counted in the order of their [`root_fingerprint`], so the count follows
+/// what they hold, not the spawn order a Load changes. The fingerprint names
+/// the entities it points at by the labels the unique roots already have, so
+/// a marker is told apart by the ship it marks.
+///
+/// Engine bookkeeping is not world state and is left out: observers and
+/// registered systems are code the plugins add, the same in both apps. So
+/// is the save notice: it reports the save session's own file writes, not
+/// the world. The branch that plays on shows the save this test just made.
+fn entity_labels(world: &mut World) -> HashMap<Entity, String> {
+    let registry = world.resource::<AppTypeRegistry>().clone();
+    let registry = registry.read();
+    let mut groups: BTreeMap<String, Vec<Entity>> = BTreeMap::new();
+    let all: Vec<Entity> = world
+        .query_filtered::<Entity, (Without<ChildOf>, Without<Observer>, Without<SystemIdMarker>)>()
+        .iter(world)
+        .collect();
+    for root in all {
+        if world
+            .get::<Name>(root)
+            .is_some_and(|name| name.as_str() == "Save Notice")
+        {
+            continue;
+        }
+        groups
+            .entry(root_label(&registry, world, root))
+            .or_default()
+            .push(root);
+    }
+    let mut labels = HashMap::new();
+    let mut shared = Vec::new();
+    for (label, members) in groups {
+        if let [only] = members[..] {
+            label_tree(world, only, label, &mut labels);
+        } else {
+            shared.push((label, members));
+        }
+    }
+    let known: HashMap<String, String> = labels
+        .iter()
+        .map(|(entity, label)| (entity.to_string(), label.clone()))
+        .collect();
+    for (label, members) in shared {
+        let mut keyed: Vec<((String, String), Entity)> = members
+            .into_iter()
+            .map(|e| (root_fingerprint(world, &registry, e, &known), e))
+            .collect();
+        keyed.sort_by(|a, b| a.0.cmp(&b.0));
+        for (n, (_, e)) in keyed.into_iter().enumerate() {
+            label_tree(world, e, format!("{label}#{}", n + 1), &mut labels);
+        }
+    }
     labels
 }
 
 /// Replace every `{index}v{generation}` entity handle in `text` with the
-/// label of that entity, or `E?` for one no label names.
+/// label of that entity, or `E?` for one no label names. bevy's placeholder
+/// handle reads `E?` too: a Load gives it to a reference whose body died
+/// before the save, where the world that never exited kept the dead handle.
+/// Neither names an entity.
 fn relabel(text: &str, by_handle: &HashMap<String, String>) -> String {
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
@@ -443,14 +590,26 @@ fn relabel(text: &str, by_handle: &HashMap<String, String>) -> String {
         out.push(bytes[i] as char);
         i += 1;
     }
-    out
+    out.replace("PLACEHOLDER", "E?")
 }
 
-/// Components whose value is engine bookkeeping that two apps number
-/// differently, not world state: the hierarchy links (the labels already
-/// name each entity by its place), avian's slot in its solver array, handed
-/// out in query order each step, and its slots in the broadphase tree and
-/// the island graph.
+/// Components and resources whose value is engine bookkeeping that two apps
+/// number differently, not world state:
+///
+/// - the hierarchy links: the labels already name each entity by its place;
+/// - avian's slot in its solver array, handed out in query order each step,
+///   and its slots in the broadphase tree and the island graph;
+/// - the resource entity's own component id;
+/// - avian's constraint graph, a bit set per colour indexed by entity
+///   index: the contacts it colours are compared on the contact graph;
+/// - avian's last physics tick, a change tick of the app's own;
+/// - avian's diagnostics: step timings read off the wall clock, read by no
+///   system;
+/// - bevy's UI stack and each node's index in it: ties between nodes of
+///   equal `ZIndex` break by entity index, and no sim system reads either;
+/// - a text's glyph layout: render-only, each glyph's slot in the font
+///   atlas, packed in the order the app first drew it. The text itself is
+///   compared on `Text` and its spans.
 fn noise(type_path: &str) -> bool {
     [
         "bevy_ecs::hierarchy::Children",
@@ -458,8 +617,80 @@ fn noise(type_path: &str) -> bool {
         "avian3d::dynamics::solver::solver_body::SolverBodyIndex",
         "avian3d::collider_tree::proxy_key::ColliderTreeProxyKey",
         "avian3d::dynamics::solver::islands::BodyIslandNode",
+        "bevy_ecs::resource::IsResource",
+        "avian3d::dynamics::solver::constraint_graph::ConstraintGraph",
+        "avian3d::schedule::LastPhysicsTick",
+        "avian3d::collision::diagnostics::CollisionDiagnostics",
+        "avian3d::collider_tree::diagnostics::ColliderTreeDiagnostics",
+        "avian3d::dynamics::solver::diagnostics::SolverDiagnostics",
+        "avian3d::spatial_query::diagnostics::SpatialQueryDiagnostics",
+        "bevy_ui::stack::UiStack",
+        "bevy_ui::stack::ComputedStackIndex",
+        "bevy_text::pipeline::TextLayoutInfo",
     ]
     .contains(&type_path)
+}
+
+/// A component's text as the compare reads it: a clock without its age
+/// ([`clock_text`]), an asset handle with a path by that path alone (two
+/// apps number assets in load order), and a voice's playback settings
+/// without the volume and start position. bevy reads `PlaybackSettings`
+/// once, when it builds the voice's sink; from then on the engine writes the
+/// gain to the sink each frame and the sink holds the place in the clip, so
+/// what is left in it is the gain and place on the frame the voice was
+/// built. The music's place is compared on its `MusicVoice`.
+fn projected(type_path: &str, text: String) -> String {
+    let text = clock_text(type_path, text);
+    let text = handles_by_path(&text);
+    if type_path != "bevy_audio::audio::PlaybackSettings" {
+        return text;
+    }
+    text.split(", ")
+        .filter(|field| !field.contains("volume: ") && !field.starts_with("start_position: "))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// `text` with the slot of each asset handle that names a path dropped.
+fn handles_by_path(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("index: AssetIndex { ") {
+        let Some(close) = rest[at..].find(" }, ") else {
+            break;
+        };
+        let end = at + close + " }, ".len();
+        let tail = &rest[end..];
+        let handle_end = tail.find(" }").unwrap_or(tail.len());
+        out.push_str(&rest[..at]);
+        if !tail[..handle_end].contains("path: Some(") {
+            out.push_str(&rest[at..end]);
+        }
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A bevy clock's text without its age: the time since the app booted, and
+/// for the real clock the instants it booted and last ran at. Two apps boot
+/// at different times; the play clock a save carries is the `WorldClock`,
+/// compared whole. A system that reads an app clock's age writes what it
+/// read into compared state, so a Load that changed it still shows.
+fn clock_text(type_path: &str, text: String) -> String {
+    if !type_path.starts_with("bevy_time::time::Time<") {
+        return text;
+    }
+    text.split(", ")
+        .filter(|field| {
+            !(field.starts_with("elapsed")
+                || field.contains("startup: ")
+                || field.starts_with("first_update: ")
+                || field.starts_with("last_update: ")
+                || field.starts_with("tv_nsec: "))
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Components that no sim system reads back, so a value a Load does not
@@ -472,26 +703,37 @@ fn noise(type_path: &str) -> bool {
 ///   collider's own bound leaves it. It sets only which pairs the
 ///   broadphase hands on. The contacts come from the narrow phase, and the
 ///   collider's own bound already holds the speculative margin.
-/// - `FlightPrediction`: the HUD's forecast of the player's leg, read only
-///   by `nova_hud`. A Load forecasts the same leg again from the loaded
-///   state, and its seed clock is the app's own `Time<Fixed>`.
 fn unread_by_the_sim(type_path: &str) -> bool {
     [
         "avian3d::physics_transform::transform::PreSolveDeltaPosition",
         "avian3d::physics_transform::transform::PreSolveDeltaRotation",
         "avian3d::collision::collider::EnlargedAabb",
-        "nova_ship::flight::prediction::FlightPrediction",
+    ]
+    .contains(&type_path)
+}
+
+/// Components avian requires with a `Collider` and leaves behind when it
+/// is removed: a shed fixture drops its collider as it comes off the ship.
+/// On an entity with no `Collider` no avian system reads them, and the
+/// values left are the ones from the last step the collider stood.
+fn collider_leftover(type_path: &str) -> bool {
+    [
+        "avian3d::collision::collider::ColliderAabb",
+        "avian3d::collision::collider::collider_transform::ColliderTransform",
+        "avian3d::dynamics::rigid_body::mass_properties::components::collider::ColliderMassProperties",
     ]
     .contains(&type_path)
 }
 
 /// Components that hold a set as a list in entity order, which a Load
 /// numbers differently: every reader treats them as sets (a section's
-/// neighbours, a body's colliders), so the digest sorts them.
+/// neighbours, a body's colliders, the meshes a camera draws), so the digest
+/// sorts them.
 fn set_like(type_path: &str) -> bool {
     [
         "nova_gameplay::integrity::components::ConnectedTo",
         "avian3d::collision::collider::collider_hierarchy::RigidBodyColliders",
+        "bevy_camera::visibility::VisibleEntities",
     ]
     .contains(&type_path)
 }
@@ -506,26 +748,80 @@ fn sorted_list(text: &str) -> String {
     format!("{}{}{}", &text[..=open], items.join(", "), &text[close..])
 }
 
-/// Unregistered components that are not world state, by type:
+/// A [`MusicVoice`]'s text with its place in the song read against its age.
+/// The deck counts real time, as the song plays on in the pause menu, so
+/// the never-exited world plays on through the real frames it waits paused
+/// for its save write. Both the age and the place advance by the real
+/// frame, so the place less the age is what a Load must put back exactly;
+/// a voice not built yet keeps its place.
+fn music_text(text: &str) -> String {
+    let field = |name: &str| -> Option<(usize, usize)> {
+        let at = text.find(name)? + name.len();
+        let len = text[at..].find([')', ',', '}'])?;
+        Some((at, at + len))
+    };
+    let seconds = |range: (usize, usize)| -> f64 {
+        let value = text[range.0..range.1].trim();
+        let (number, scale) = [("ns", 1e-9), ("µs", 1e-6), ("ms", 1e-3), ("s", 1.0)]
+            .into_iter()
+            .find_map(|(unit, scale)| value.strip_suffix(unit).map(|number| (number, scale)))
+            .unwrap_or_else(|| panic!("a duration in {text}"));
+        number.trim().parse::<f64>().unwrap() * scale
+    };
+    let (Some(built), Some(place)) = (field("since_built: Some("), field("position: ")) else {
+        return text.to_string();
+    };
+    let start = &text[..text.find("since_built: ").unwrap()];
+    format!(
+        "{start}place less age: {:.9}s }}",
+        seconds(place) - seconds(built)
+    )
+}
+
+/// Components the reflected read skips, by type:
 ///
-/// - [`SoundLoop`] and [`LoopVoice`]: an engine hum and its voice, eased on
-///   `Time<Real>` by the ship audio passes. No sim system reads them, and a
-///   drive that burned once keeps its loop at zero. A Load opens each hum at
-///   silence and the pass eases it to the drive's throttle.
+/// - [`FlightPrediction`]: the path the HUD and the Map show. Its seed is a
+///   time on the app's own fixed clock, so [`components`] writes it with the
+///   seed as an age on that clock.
+///
+/// - [`SoundLoop`] and [`LoopVoice`]: an engine hum and its voice link. They
+///   carry no reflection, so [`components`] writes their text itself: the
+///   hum's clip by path, its category, intensity and rate, and the voice it
+///   links.
+/// - [`MusicVoice`]: a music track the deck plays, with its fade and its
+///   place in the song. [`components`] writes its `Debug` text, the clip by
+///   path.
+/// - [`SoundVoice`]: a sound the engine plays. [`components`] writes its
+///   clip by path, its category, place, group, loop flag, intensity and
+///   rate.
 /// - [`ThawedAfter`]: the play seconds a body stood frozen, stamped by the
 ///   thaw. Every reader takes it under `Added<..>` on the thaw frame, so a
 ///   stamp that stays has no reader after that frame.
+/// - `PreviousGlobalTransform`: the render prepass's copy of last frame's
+///   pose for motion vectors. bevy adds it to a mesh the frame a prepass
+///   camera first draws it; no sim system reads it.
+/// - `PreviousState<PauseStates>`: the pause state the app left last. Branch
+///   A paused for its save and B never did; no system reads it.
+/// - [`EditorLogFeed`]: the editor's tail of WARN and ERROR log lines. The
+///   log layer that fills it installs once per process, so only the first
+///   app this test boots has it.
 fn unread(type_id: TypeId) -> bool {
     [
+        TypeId::of::<FlightPrediction>(),
         TypeId::of::<SoundLoop>(),
         TypeId::of::<LoopVoice>(),
+        TypeId::of::<MusicVoice>(),
+        TypeId::of::<SoundVoice>(),
         TypeId::of::<ThawedAfter>(),
+        TypeId::of::<bevy::pbr::PreviousGlobalTransform>(),
+        TypeId::of::<bevy::state::state::PreviousState<PauseStates>>(),
+        TypeId::of::<EditorLogFeed>(),
     ]
     .contains(&type_id)
 }
 
 /// Every registered component of `entity` as `(type path, Debug text)`,
-/// counting the components no type is registered for into `blind`.
+/// naming the components no type is registered for into `blind`.
 ///
 /// Read through `ReflectFromPtr`, which every reflected type registers, so
 /// a component without `#[reflect(Component)]` is compared too.
@@ -533,7 +829,7 @@ fn components<'w>(
     world: &'w World,
     registry: &'w bevy::reflect::TypeRegistry,
     entity: Entity,
-    blind: &mut usize,
+    blind: &mut Vec<String>,
 ) -> Vec<(&'w str, String)> {
     let entity_ref = world.entity(entity);
     let mut out = Vec::new();
@@ -542,15 +838,15 @@ fn components<'w>(
             continue;
         }
         let Some(registration) = info.type_id().and_then(|type_id| registry.get(type_id)) else {
-            *blind += 1;
+            blind.push(format!("{} {:?}", info.name(), info.type_id()));
             continue;
         };
         let Some(from_ptr) = registration.data::<bevy::reflect::ReflectFromPtr>() else {
-            *blind += 1;
+            blind.push(format!("{} {:?}", info.name(), info.type_id()));
             continue;
         };
         if Some(from_ptr.type_id()) != info.type_id() {
-            *blind += 1;
+            blind.push(format!("{} {:?}", info.name(), info.type_id()));
             continue;
         }
         let Ok(ptr) = entity_ref.get_by_id(id) else {
@@ -559,6 +855,97 @@ fn components<'w>(
         // SAFETY: `ptr` holds this component, of the type `from_ptr` casts.
         let value = unsafe { from_ptr.ptr_as_reflect(ptr) };
         out.push((registration.type_info().type_path(), format!("{value:?}")));
+    }
+    // An asset built in code has no path, and its slot is the order the app
+    // built it in: such a mesh or material is compared by its contents.
+    for (path, value) in &mut out {
+        if !value.contains("path: None") {
+            continue;
+        }
+        let contents = match *path {
+            "bevy_mesh::components::Mesh3d" => entity_ref
+                .get::<Mesh3d>()
+                .map(|mesh| format!("{:?}", world.resource::<Assets<Mesh>>().get(&mesh.0))),
+            "bevy_pbr::mesh_material::MeshMaterial3d<bevy_pbr::pbr_material::StandardMaterial>" => {
+                entity_ref
+                    .get::<MeshMaterial3d<StandardMaterial>>()
+                    .map(|material| {
+                        format!(
+                            "{:?}",
+                            world
+                                .resource::<Assets<StandardMaterial>>()
+                                .get(&material.0)
+                        )
+                    })
+            }
+            _ => None,
+        };
+        if let Some(contents) = contents {
+            let mut hasher = std::hash::DefaultHasher::new();
+            std::hash::Hash::hash(&contents, &mut hasher);
+            *value = format!(
+                "built in code, contents {:016x}",
+                std::hash::Hasher::finish(&hasher)
+            );
+        }
+    }
+    if let Some(path) = entity_ref.get::<FlightPrediction>() {
+        let age = world
+            .resource::<Time<Fixed>>()
+            .elapsed()
+            .checked_sub(path.seed_time);
+        out.push((
+            "nova_ship::flight::prediction::FlightPrediction",
+            format!(
+                "FlightPrediction {{ action: {:?}, points: {:?}, flip_index: {:?}, seed_age: \
+                 {age:?}, sample_interval: {:?}, final_point_time: {:?}, end: {:?}, \
+                 flown_point: {:?} }}",
+                path.action,
+                path.points,
+                path.flip_index,
+                path.sample_interval,
+                path.final_point_time,
+                path.end,
+                path.flown_point
+            ),
+        ));
+    }
+    if let Some(hum) = entity_ref.get::<SoundLoop>() {
+        out.push((
+            "nova_sound::play::SoundLoop",
+            format!(
+                "SoundLoop {{ sound: {:?}, category: {:?}, intensity: {:?}, rate: {:?} }}",
+                hum.sound.path(),
+                hum.category,
+                hum.intensity,
+                hum.rate
+            ),
+        ));
+    }
+    if let Some(voice) = entity_ref.get::<LoopVoice>() {
+        out.push(("nova_sound::play::LoopVoice", format!("{voice:?}")));
+    }
+    if let Some(voice) = entity_ref.get::<MusicVoice>() {
+        out.push((
+            "nova_sound::music::MusicVoice",
+            music_text(&format!("{voice:?}")),
+        ));
+    }
+    if let Some(voice) = entity_ref.get::<SoundVoice>() {
+        out.push((
+            "nova_sound::play::SoundVoice",
+            format!(
+                "SoundVoice {{ sound: {:?}, category: {:?}, place: {:?}, group: {:?}, \
+                 looping: {}, intensity: {:?}, rate: {:?} }}",
+                voice.sound.path(),
+                voice.category,
+                voice.place,
+                voice.group,
+                voice.looping,
+                voice.intensity,
+                voice.rate
+            ),
+        ));
     }
     out
 }
@@ -574,16 +961,17 @@ fn digest(world: &mut World) -> BTreeMap<String, String> {
     let registry = registry.read();
     let mut out = BTreeMap::new();
     for (&entity, label) in &labels {
-        let mut blind = 0usize;
+        let mut blind = Vec::new();
+        let collider = world.get::<avian3d::prelude::Collider>(entity).is_some();
         for (path, value) in components(world, &registry, entity, &mut blind) {
-            if noise(path) || unread_by_the_sim(path) {
+            if noise(path) || unread_by_the_sim(path) || (!collider && collider_leftover(path)) {
                 continue;
             }
             let key = format!("{label} :: {path}");
             if out.contains_key(&key) {
                 panic!("two entities read as '{label}'");
             }
-            let text = relabel(&value, &by_handle);
+            let text = projected(path, relabel(&value, &by_handle));
             let text = if set_like(path) {
                 sorted_list(&text)
             } else {
@@ -591,10 +979,11 @@ fn digest(world: &mut World) -> BTreeMap<String, String> {
             };
             out.insert(key, text);
         }
-        if blind > 0 {
+        if !blind.is_empty() {
+            blind.sort_unstable();
             out.insert(
                 format!("{label} :: @unregistered components"),
-                blind.to_string(),
+                blind.join(", "),
             );
         }
     }

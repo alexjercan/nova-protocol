@@ -32,6 +32,7 @@
 //! dim chip in the unavailable alpha band.
 
 use bevy::{platform::collections::HashSet, prelude::*};
+use nova_gameplay::clock::PresentationClock;
 use nova_ship::input::prelude::*;
 use nova_ui::hud as chip;
 
@@ -525,6 +526,8 @@ pub struct KeybindDockPlugin;
 
 impl Plugin for KeybindDockPlugin {
     fn build(&self, app: &mut App) {
+        // Its pulse reads the presentation clock `NovaHudPlugin` advances.
+        app.init_resource::<PresentationClock>();
         trace!("KeybindDockPlugin: build");
 
         app.init_resource::<HintEmphasis>();
@@ -814,16 +817,14 @@ fn update_dock(
                 }
             }
         }
-        if !shown {
-            // A hidden chip still tracks a state, so a pulse that was running
-            // when it left restores the RIGHT base. Writing `Dim` rather than
-            // `next` keeps a hidden chip from staying `Hot` while
-            // `HudSituations` still claims a maneuver, which `grow_hot_chips`
-            // would hold grown until the chip came back.
-            state.set_if_neq(DockChipState::Dim);
-            continue;
-        }
-
+        // A hidden chip still tracks a state, so a pulse that was running
+        // when it left restores the RIGHT base. Writing `Dim` rather than
+        // `next` keeps a hidden chip from staying `Hot` while
+        // `HudSituations` still claims a maneuver, which `grow_hot_chips`
+        // would hold grown until the chip came back. It takes the `Dim`
+        // paint too: a paint kept from when it last showed is history a
+        // Load has not got.
+        let next = if shown { next } else { DockChipState::Dim };
         state.set_if_neq(next);
         let (fill_color, border_color, text_color) = chip_paint(next, &theme);
         fill.set_if_neq(BackgroundColor(fill_color));
@@ -887,7 +888,7 @@ fn emphasis_color(available: bool, wave: f32) -> Color {
 /// base is restored first, so a cleared emphasis cannot leave a chip stuck
 /// mid-pulse.
 fn pulse_emphasized_chips(
-    time: Res<Time>,
+    clock: Res<PresentationClock>,
     theme: Res<ActiveUiTheme>,
     emphasis: Res<HintEmphasis>,
     hints: Res<FlightVerbHints>,
@@ -898,7 +899,7 @@ fn pulse_emphasized_chips(
         return;
     }
 
-    let t = time.elapsed_secs() * std::f32::consts::TAU / EMPHASIS_PERIOD_SECS;
+    let t = clock.secs() * std::f32::consts::TAU / EMPHASIS_PERIOD_SECS;
     let wave = 0.5 + 0.5 * t.sin();
 
     for (chip, state, mut border, children) in &mut q_chip {
@@ -1147,6 +1148,12 @@ mod tests {
         // idle-cruise defaults keep these rigs testing the availability paint
         // they were written for.
         app.init_resource::<HudSituations>();
+        // `NovaHudPlugin` keeps the pulse clock in the game.
+        app.init_resource::<PresentationClock>();
+        app.add_systems(
+            PreUpdate,
+            nova_gameplay::prelude::advance_presentation_clock,
+        );
         app
     }
 

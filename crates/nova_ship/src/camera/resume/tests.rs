@@ -13,7 +13,6 @@ use crate::{
         authority::{CameraAuthorityPlugin, CameraAuthoritySystems},
         chase::{ChaseCamera, ChaseCameraInput, ChaseCameraPlugin, ChaseCameraState},
         framing::{update_camera_rig, update_chase_camera_input, BurnPush},
-        handback::HANDBACK_BLEND_SECONDS,
         mode::SpaceshipCameraControlMode,
         rig::{
             destroy_camera_controller, insert_camera_controller, insert_camera_freelook,
@@ -66,31 +65,25 @@ fn only_entity_with<M: Component>(world: &mut World) -> Entity {
     entities[0]
 }
 
-fn relative_pose(camera: &GlobalTransform, ship: &GlobalTransform) -> (Vec3, Quat) {
-    let from_ship = ship.rotation().inverse();
-    (
-        from_ship * (camera.translation() - ship.translation()),
-        from_ship * camera.rotation(),
-    )
+/// The view's anchor is the base solve's: the chase smoothing's anchor, and
+/// the translation the solve wrote, exactly.
+fn assert_anchor_is_the_solve(world: &World, camera: Entity, view: &CameraView) {
+    let state = world
+        .get::<ChaseCameraState>(camera)
+        .expect("chase camera state");
+    assert_eq!(
+        view.anchor, state.anchor_pos,
+        "the anchor is the smoothing's"
+    );
+    assert_eq!(
+        view.anchor,
+        state.solved.expect("a solved pose").translation,
+        "the solve stands the camera at the anchor"
+    );
 }
 
 fn quaternion_distance(left: Quat, right: Quat) -> f32 {
     (left - right).length().min((left + right).length())
-}
-
-fn assert_pose_close(actual_position: Vec3, actual_rotation: Quat, expected: &CameraView) {
-    assert!(
-        (actual_position - expected.position_from_ship).length() < 1e-4,
-        "position {:?} differs from saved {:?}",
-        actual_position,
-        expected.position_from_ship
-    );
-    assert!(
-        quaternion_distance(actual_rotation, expected.rotation_from_ship) < 1e-4,
-        "rotation {:?} differs from saved {:?}",
-        actual_rotation,
-        expected.rotation_from_ship
-    );
 }
 
 fn assert_transform_close(actual: &Transform, expected: &Transform) {
@@ -126,10 +119,11 @@ fn chase_sync_pose(world: &World, camera: Entity) -> Transform {
     pose
 }
 
-/// A resumed camera shows its saved ship-relative pose first, then settles on
-/// the live chase solve; a later respawn opens the Normal rig at identity.
+/// A resumed camera opens the chase at its saved anchor, so every loaded
+/// frame shows the pose the saved world's own next frames show, bit for bit;
+/// a later respawn opens the Normal rig at identity.
 #[test]
-fn a_resumed_camera_renders_its_saved_pose_first_then_eases_onto_the_chase_pose() {
+fn a_resumed_camera_plays_on_exactly_as_the_camera_that_never_saved() {
     fn move_and_turn_ship(
         time: Res<Time>,
         mut ship: Single<&mut Transform, With<PlayerSpaceshipMarker>>,
@@ -138,63 +132,93 @@ fn a_resumed_camera_renders_its_saved_pose_first_then_eases_onto_the_chase_pose(
         ship.translation += Vec3::new(2.0, -0.5, 1.0) * dt;
         ship.rotation = Quat::from_rotation_y(0.7 * dt) * ship.rotation;
     }
-
-    let mut app = camera_app(false);
-    app.add_systems(Update, move_and_turn_ship.before(update_chase_camera_input));
-    let ship_rotation = Quat::from_euler(EulerRot::YXZ, 0.35, -0.2, 0.1);
-    let ship = app
-        .world_mut()
-        .spawn((
+    let ship_app = || {
+        let mut app = camera_app(false);
+        app.add_systems(Update, move_and_turn_ship.before(update_chase_camera_input));
+        app
+    };
+    let ship_bundle = |pose: Transform| {
+        (
             SpaceshipRootMarker,
             PlayerSpaceshipMarker,
             HullEnvelopeRadius(6.0),
             BurnPush::default(),
+            pose,
+        )
+    };
+    let camera_pose = |app: &App, camera: Entity| *app.world().get::<Transform>(camera).unwrap();
+
+    // The world that never exits: a camera that has eased behind a moving,
+    // turning ship, with a steer and a zoom of its own.
+    let mut saved = ship_app();
+    let ship_rotation = Quat::from_euler(EulerRot::YXZ, 0.35, -0.2, 0.1);
+    let ship = saved
+        .world_mut()
+        .spawn(ship_bundle(
             Transform::from_translation(Vec3::new(42.0, -7.0, 19.0)).with_rotation(ship_rotation),
         ))
         .id();
-    let view = CameraView {
-        position_from_ship: Vec3::new(0.0, 5.0, 10.0),
-        rotation_from_ship: Quat::from_euler(EulerRot::YXZ, -0.85, 0.3, -0.15),
-        steer: ship_rotation * Quat::from_rotation_y(0.65),
-        free_look: Quat::from_euler(EulerRot::YXZ, 1.1, -0.3, 0.0),
-        turret: Quat::from_euler(EulerRot::YXZ, -0.7, 0.2, 0.0),
-        zoom: 3.0,
-    };
-    app.insert_resource(ResumedCameraView(view));
-    let camera = app.world_mut().spawn(SpaceshipCameraController).id();
+    saved.world_mut().resource_mut::<ChaseZoom>().manual = 3.0;
+    let camera = saved.world_mut().spawn(SpaceshipCameraController).id();
+    for _ in 0..6 {
+        saved.update();
+    }
+    let normal = only_entity_with::<SpaceshipCameraNormalInputMarker>(saved.world_mut());
+    saved
+        .world_mut()
+        .get_mut::<PointRotation>(normal)
+        .unwrap()
+        .initial_rotation = ship_rotation * Quat::from_rotation_y(0.65);
+    for _ in 0..4 {
+        saved.update();
+    }
+    let view = CameraView::capture(saved.world_mut()).expect("the camera is ready");
+    let ship_at_save = *saved.world().get::<Transform>(ship).unwrap();
+    let mut expected = Vec::new();
+    for _ in 0..40 {
+        saved.update();
+        expected.push(camera_pose(&saved, camera));
+    }
+    assert!(
+        expected[0].translation != view.anchor,
+        "the chase still eases on the frame after the save"
+    );
 
-    // The first update has zero delta. The saved pose is still composed from
-    // the ship's propagated transform and must be the first rendered frame.
-    app.update();
-    let camera_global = app
-        .world()
-        .get::<GlobalTransform>(camera)
-        .expect("camera global");
-    let ship_global = app
-        .world()
-        .get::<GlobalTransform>(ship)
-        .expect("ship global");
-    let (position_from_ship, rotation_from_ship) = relative_pose(camera_global, ship_global);
-    assert_pose_close(position_from_ship, rotation_from_ship, &view);
+    // The loaded world: the ship at its saved pose, the camera from the view.
+    // Its first update has zero delta, as a Load's clock hold does.
+    let mut loaded = ship_app();
+    loaded.update();
+    loaded.world_mut().spawn(ship_bundle(ship_at_save));
+    loaded.insert_resource(ResumedCameraView(view));
+    let resumed = loaded.world_mut().spawn(SpaceshipCameraController).id();
+    for (frame, expected) in expected.iter().enumerate() {
+        loaded.update();
+        assert_eq!(
+            camera_pose(&loaded, resumed),
+            *expected,
+            "loaded frame {frame} shows the saved world's pose"
+        );
+    }
     for (rig, look, what) in [
         (
-            only_entity_with::<SpaceshipCameraNormalInputMarker>(app.world_mut()),
+            only_entity_with::<SpaceshipCameraNormalInputMarker>(loaded.world_mut()),
             view.steer,
             "the Normal rig opens at the saved steer",
         ),
         (
-            only_entity_with::<SpaceshipCameraFreeLookInputMarker>(app.world_mut()),
+            only_entity_with::<SpaceshipCameraFreeLookInputMarker>(loaded.world_mut()),
             view.free_look,
             "the FreeLook rig opens at the saved look",
         ),
         (
-            only_entity_with::<SpaceshipCameraTurretInputMarker>(app.world_mut()),
+            only_entity_with::<SpaceshipCameraTurretInputMarker>(loaded.world_mut()),
             view.turret,
             "the Turret rig opens at the saved look",
         ),
     ] {
         assert_eq!(
-            app.world()
+            loaded
+                .world()
                 .get::<PointRotation>(rig)
                 .unwrap()
                 .initial_rotation,
@@ -202,53 +226,38 @@ fn a_resumed_camera_renders_its_saved_pose_first_then_eases_onto_the_chase_pose(
             "{what}"
         );
     }
-    assert_eq!(app.world().resource::<ChaseZoom>().manual(), 3.0);
-    assert!(!app.world().contains_resource::<ResumedCameraView>());
-
-    let initial_ship = *app.world().get::<Transform>(ship).unwrap();
-    for _ in 0..40 {
-        app.update();
-    }
-    assert!(
-        app.world().resource::<Time>().elapsed_secs() >= HANDBACK_BLEND_SECONDS,
-        "the fixed-step run covers the full resume blend"
-    );
-    assert!(
-        app.world().get::<CameraResumeBlend>(camera).is_none(),
-        "the finished resume blend removes itself"
-    );
-    let moved_ship = app.world().get::<Transform>(ship).unwrap();
-    assert!((moved_ship.translation - initial_ship.translation).length() > 0.5);
-    assert!(moved_ship.rotation.angle_between(initial_ship.rotation) > 0.1);
-    let expected_chase = chase_sync_pose(app.world(), camera);
-    let actual = app.world().get::<Transform>(camera).unwrap();
-    assert_transform_close(actual, &expected_chase);
+    assert_eq!(loaded.world().resource::<ChaseZoom>().manual(), 3.0);
+    assert!(!loaded.world().contains_resource::<ResumedCameraView>());
 
     // A death respawn consumes no second saved view and opens the default rig.
-    app.world_mut()
-        .entity_mut(camera)
+    loaded
+        .world_mut()
+        .entity_mut(resumed)
         .remove::<SpaceshipCameraController>();
-    app.update();
-    app.world_mut()
-        .entity_mut(camera)
+    loaded.update();
+    loaded
+        .world_mut()
+        .entity_mut(resumed)
         .insert(SpaceshipCameraController);
-    app.update();
-    assert!(app.world().get::<CameraResumeBlend>(camera).is_none());
-    let normal = only_entity_with::<SpaceshipCameraNormalInputMarker>(app.world_mut());
+    loaded.update();
+    let normal = only_entity_with::<SpaceshipCameraNormalInputMarker>(loaded.world_mut());
     assert_eq!(
-        app.world()
+        loaded
+            .world()
             .get::<PointRotation>(normal)
             .unwrap()
             .initial_rotation,
         Quat::IDENTITY,
         "a respawn opens the Normal rig at identity"
     );
+    let expected_chase = chase_sync_pose(loaded.world(), resumed);
+    assert_transform_close(&camera_pose(&loaded, resumed), &expected_chase);
 }
 
 /// A captured view follows the base chase solve, not shake or a scripted
-/// override, and keeps the ship-relative pose and steering contract.
+/// override, and keeps each rig's look as it is.
 #[test]
-fn a_captured_view_is_the_rendered_pose_without_shake_relative_to_a_rotated_ship() {
+fn a_captured_view_is_the_base_solve_s_anchor_without_shake_or_a_scripted_pose() {
     fn pin_scripted_pose(mut camera: Single<&mut Transform, With<SpaceshipCameraController>>) {
         camera.translation = Vec3::new(130.0, -48.0, 76.0);
         camera.rotation = Quat::from_euler(EulerRot::YXZ, 1.3, -0.7, 0.4);
@@ -256,16 +265,13 @@ fn a_captured_view_is_the_rendered_pose_without_shake_relative_to_a_rotated_ship
 
     let mut app = camera_app(true);
     let ship_rotation = Quat::from_euler(EulerRot::YXZ, -0.55, 0.25, 0.18);
-    let ship = app
-        .world_mut()
-        .spawn((
-            SpaceshipRootMarker,
-            PlayerSpaceshipMarker,
-            BurnPush::default(),
-            Transform::from_translation(Vec3::new(-24.0, 13.0, 37.0)).with_rotation(ship_rotation),
-            Rotation(ship_rotation),
-        ))
-        .id();
+    app.world_mut().spawn((
+        SpaceshipRootMarker,
+        PlayerSpaceshipMarker,
+        BurnPush::default(),
+        Transform::from_translation(Vec3::new(-24.0, 13.0, 37.0)).with_rotation(ship_rotation),
+        Rotation(ship_rotation),
+    ));
     let camera = app.world_mut().spawn(SpaceshipCameraController).id();
     for _ in 0..80 {
         app.update();
@@ -284,10 +290,15 @@ fn a_captured_view_is_the_rendered_pose_without_shake_relative_to_a_rotated_ship
 
     // Normal play: the base solve and the propagated rendered frame agree.
     let normal_view = CameraView::capture(app.world_mut()).expect("normal camera is ready");
-    let normal_global = app.world().get::<GlobalTransform>(camera).unwrap();
-    let ship_global = app.world().get::<GlobalTransform>(ship).unwrap();
-    let (normal_position, normal_rotation) = relative_pose(normal_global, ship_global);
-    assert_pose_close(normal_position, normal_rotation, &normal_view);
+    assert_anchor_is_the_solve(app.world(), camera, &normal_view);
+    assert_eq!(
+        app.world()
+            .get::<GlobalTransform>(camera)
+            .unwrap()
+            .translation(),
+        normal_view.anchor,
+        "in normal play the rendered camera stands at the anchor"
+    );
     let output = |app: &App, rig: Entity| **app.world().get::<PointRotationOutput>(rig).unwrap();
     assert_eq!(
         (normal_view.steer, normal_view.free_look, normal_view.turret),
@@ -318,16 +329,9 @@ fn a_captured_view_is_the_rendered_pose_without_shake_relative_to_a_rotated_ship
         app.update();
     }
     let free_view = CameraView::capture(app.world_mut()).expect("free-look camera is ready");
-    let free_global = app.world().get::<GlobalTransform>(camera).unwrap();
-    let ship_global = app.world().get::<GlobalTransform>(ship).unwrap();
-    let (free_position, free_rotation) = relative_pose(free_global, ship_global);
-    assert_pose_close(free_position, free_rotation, &free_view);
+    assert_anchor_is_the_solve(app.world(), camera, &free_view);
     assert!(
-        (free_view.position_from_ship - normal_view.position_from_ship).length() > 1.0
-            || free_view
-                .rotation_from_ship
-                .angle_between(normal_view.rotation_from_ship)
-                > 0.1,
+        (free_view.anchor - normal_view.anchor).length() > 1.0,
         "FreeLook must produce a pose distinct from Normal"
     );
 
@@ -349,12 +353,9 @@ fn a_captured_view_is_the_rendered_pose_without_shake_relative_to_a_rotated_ship
         app.update();
     }
     let turret_view = CameraView::capture(app.world_mut()).expect("turret camera is ready");
-    let turret_global = app.world().get::<GlobalTransform>(camera).unwrap();
-    let ship_global = app.world().get::<GlobalTransform>(ship).unwrap();
-    let (turret_position, turret_rotation) = relative_pose(turret_global, ship_global);
-    assert_pose_close(turret_position, turret_rotation, &turret_view);
+    assert_anchor_is_the_solve(app.world(), camera, &turret_view);
     assert!(
-        (turret_view.position_from_ship - normal_view.position_from_ship).length() > 1.0,
+        (turret_view.anchor - normal_view.anchor).length() > 1.0,
         "Turret must use its distinct combat distance"
     );
 
@@ -411,10 +412,7 @@ fn a_captured_view_is_the_rendered_pose_without_shake_relative_to_a_rotated_ship
         .solved
         .unwrap();
     let shake_view = CameraView::capture(app.world_mut()).expect("shaken camera is ready");
-    let ship_global = app.world().get::<GlobalTransform>(ship).unwrap();
-    let solved_global = GlobalTransform::from(solved);
-    let (solved_position, solved_rotation) = relative_pose(&solved_global, ship_global);
-    assert_pose_close(solved_position, solved_rotation, &shake_view);
+    assert_eq!(shake_view.anchor, solved.translation, "shake is not saved");
 
     // A later scripted writer changes what renders, not the base capture.
     app.add_systems(
@@ -434,10 +432,10 @@ fn a_captured_view_is_the_rendered_pose_without_shake_relative_to_a_rotated_ship
         "the scripted Override must replace the rendered pose"
     );
     let scripted_view = CameraView::capture(app.world_mut()).expect("overridden camera is ready");
-    let ship_global = app.world().get::<GlobalTransform>(ship).unwrap();
-    let solved_global = GlobalTransform::from(scripted_solved);
-    let (solved_position, solved_rotation) = relative_pose(&solved_global, ship_global);
-    assert_pose_close(solved_position, solved_rotation, &scripted_view);
+    assert_eq!(
+        scripted_view.anchor, scripted_solved.translation,
+        "a scripted pose is not saved"
+    );
 
     // Each missing prerequisite is explicitly not ready.
     app.world_mut()
@@ -467,22 +465,22 @@ fn a_captured_view_is_the_rendered_pose_without_shake_relative_to_a_rotated_ship
     );
 }
 
-/// Saved views refuse invalid positions, rotations, steering and zoom levels,
-/// while accepting both zoom endpoints.
+/// Saved views refuse invalid anchors, looks and zoom levels, while accepting
+/// both zoom endpoints.
 #[test]
 fn a_saved_view_refuses_a_non_finite_or_non_unit_view_or_an_out_of_range_zoom() {
     let valid = CameraView {
-        position_from_ship: Vec3::new(1.0, 2.0, 3.0),
-        rotation_from_ship: Quat::IDENTITY,
+        anchor: Vec3::new(1.0, 2.0, 3.0),
         steer: Quat::IDENTITY,
         free_look: Quat::IDENTITY,
         turret: Quat::IDENTITY,
         zoom: 1.0,
+        burn_push: BurnPush::default(),
     };
 
     for position in [Vec3::splat(f32::NAN), Vec3::new(f32::INFINITY, 0.0, 0.0)] {
         let invalid = CameraView {
-            position_from_ship: position,
+            anchor: position,
             ..valid
         };
         assert!(matches!(
@@ -495,14 +493,6 @@ fn a_saved_view_refuses_a_non_finite_or_non_unit_view_or_an_out_of_range_zoom() 
         Quat::from_xyzw(0.0, 0.0, 0.0, 2.0),
         Quat::from_xyzw(f32::NAN, 0.0, 0.0, 1.0),
     ] {
-        let invalid_view = CameraView {
-            rotation_from_ship: rotation,
-            ..valid
-        };
-        assert!(matches!(
-            invalid_view.validate(),
-            Err(CameraViewFault::NonUnitRotation(_))
-        ));
         for invalid_look in [
             CameraView {
                 steer: rotation,

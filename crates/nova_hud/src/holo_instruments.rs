@@ -250,7 +250,10 @@ fn sync_trajectory_ribbon(
             NotShadowCaster,
             MeshMaterial3d(assets.material(&mut materials)),
             segment_transform(points[index], points[index + 1]),
-            Visibility::Visible,
+            // Inherited, as the HUD's visibility pass writes on a shown
+            // root: a root spawned `Visible` would read so until the next
+            // pause change.
+            Visibility::Inherited,
         ));
     }
 }
@@ -341,7 +344,8 @@ fn sync_flip_gate(
             NotShadowCaster,
             MeshMaterial3d(assets.material(&mut materials)),
             Transform::from_translation(flip).with_rotation(rotation),
-            Visibility::Visible,
+            // As a ribbon segment.
+            Visibility::Inherited,
         ));
     }
 }
@@ -376,6 +380,7 @@ mod tests {
 
     fn prediction(points: Vec<Vec3>, flip_index: Option<usize>) -> FlightPrediction {
         FlightPrediction {
+            action: AutopilotAction::Stop,
             final_point_time: (points.len() - 1) as f32 * SAMPLE_INTERVAL,
             points,
             flip_index,

@@ -424,9 +424,8 @@ pub(super) fn on_docking_connection_request(
     // Queued ahead of the joint spawn so the pair holds no contact when
     // avian's own `JointCollisionDisabled` observer runs.
     commands.queue(move |world: &mut World| {
-        if let Err(error) =
-            world.run_system_cached_with(drop_pair_contacts, (first_ship, second_ship))
-        {
+        let id = world.resource::<DropPairContacts>().0;
+        if let Err(error) = world.run_system_with(id, (first_ship, second_ship)) {
             error!("on_docking_connection_request: dropping the pair's contacts failed: {error}");
         }
     });
@@ -678,6 +677,15 @@ struct JointReorder;
 /// anchor at two ports, so their keys differ; joints with equal keys share
 /// no body, and their order changes nothing.
 ///
+/// The sort is inside one table only, and the query walks tables in the
+/// order each world made them. That order is canonical only because joints
+/// that share a body always share a table: a ship holds one dock, so only a
+/// station's joints share a body, and each of those carries [`StationDock`].
+/// A joint updates only its own two bodies, so joints in two tables share
+/// none and commute. The pass panics when two joints that share a body sit
+/// in two tables, because their solve order would then depend on how each
+/// world made its tables.
+///
 /// A joint goes to the end of its table when a marker is inserted and taken
 /// away again. That moves no joint to another table and fires no joint hook.
 ///
@@ -693,12 +701,21 @@ pub(super) fn order_docking_joints(world: &mut World) {
         at.to_array().map(f32::to_bits)
     }
     let mut tables: Vec<(TableId, Vec<(Entity, [[u32; 3]; 2])>)> = Vec::new();
-    let joints: Vec<(Entity, [[u32; 3]; 2])> = world
+    let joints: Vec<(Entity, [[u32; 3]; 2], [Entity; 2])> = world
         .query_filtered::<(Entity, &FixedJoint), With<DockingConnection>>()
         .iter(world)
-        .map(|(entity, joint)| (entity, [key(joint.frame1.anchor), key(joint.frame2.anchor)]))
+        .map(|(entity, joint)| {
+            (
+                entity,
+                [key(joint.frame1.anchor), key(joint.frame2.anchor)],
+                [joint.body1, joint.body2],
+            )
+        })
         .collect();
-    let keys: EntityHashMap<[[u32; 3]; 2]> = joints.iter().copied().collect();
+    let keys: EntityHashMap<[[u32; 3]; 2]> = joints
+        .iter()
+        .map(|&(entity, key, _)| (entity, key))
+        .collect();
     let hubs: Vec<Entity> = world
         .query_filtered::<Entity, With<StationDocks>>()
         .iter(world)
@@ -712,7 +729,8 @@ pub(super) fn order_docking_joints(world: &mut World) {
             docks.collection_mut_risky().sort_by_key(order);
         }
     }
-    for (entity, key) in joints {
+    let mut body_tables: EntityHashMap<(TableId, Entity)> = EntityHashMap::default();
+    for (entity, key, bodies) in joints {
         let table = world
             .entities()
             .get(entity)
@@ -720,6 +738,14 @@ pub(super) fn order_docking_joints(world: &mut World) {
             .flatten()
             .expect("a queried joint is live")
             .table_id;
+        for body in bodies {
+            let (other_table, other) = *body_tables.entry(body).or_insert((table, entity));
+            assert!(
+                other_table == table,
+                "order_docking_joints: docking joints {other} and {entity} share body {body} \
+                 but sit in two tables, so their solve order is not canonical"
+            );
+        }
         match tables.iter_mut().find(|(id, _)| *id == table) {
             Some((_, rows)) => rows.push((entity, key)),
             None => tables.push((table, vec![(entity, key)])),
@@ -738,6 +764,21 @@ pub(super) fn order_docking_joints(world: &mut World) {
                 .remove::<JointReorder>();
         }
     }
+}
+
+/// The id of [`drop_pair_contacts`], registered when the docking plugin
+/// builds.
+///
+/// Not `run_system_cached`: that registers the system on the first dock and
+/// adds its id resource then, so a world that has docked would hold engine
+/// state that the same world loaded from its save lacks.
+#[derive(Resource)]
+pub(super) struct DropPairContacts(bevy::ecs::system::SystemId<In<(Entity, Entity)>>);
+
+/// Register [`drop_pair_contacts`] and keep its id in [`DropPairContacts`].
+pub(super) fn register_drop_pair_contacts(app: &mut App) {
+    let id = app.world_mut().register_system(drop_pair_contacts);
+    app.insert_resource(DropPairContacts(id));
 }
 
 /// Drop every contact between two bodies that are about to be joined with

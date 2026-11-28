@@ -42,10 +42,10 @@ mod zoom;
 pub(crate) use self::rig::player_input_rig;
 pub use self::{
     authority::{CameraAuthorityPlugin, CameraAuthoritySystems},
-    framing::{chase_camera_opening_pose, CAMERA_HULL_CLEARANCE},
+    framing::{chase_camera_opening_pose, BurnPush, CAMERA_HULL_CLEARANCE},
     handback::CameraHandbackBlend,
     mode::{SpaceshipCameraControlMode, WeaponsRaised},
-    resume::{CameraResumeBlend, CameraView, CameraViewFault, ResumedCameraView},
+    resume::{CameraView, CameraViewFault, ResumedCameraView, ShownShipPose},
     rig::{
         ActiveLookRay, CentreRay, ScreenCentreRay, SpaceshipCameraController,
         SpaceshipCameraFreeLookInputMarker, SpaceshipCameraInputMarker,
@@ -55,7 +55,7 @@ pub use self::{
     zoom::ChaseZoom,
 };
 use self::{
-    framing::{update_burn_push, update_camera_rig, update_chase_camera_input, BurnPush},
+    framing::{update_burn_push, update_camera_rig, update_chase_camera_input},
     handback::on_autopilot_disengaged,
     mode::{
         apply_roll_input, derive_control_mode_and_raised, on_rotation_input,
@@ -76,13 +76,13 @@ pub(crate) use self::{
 pub mod prelude {
     pub use super::{
         chase::prelude::*, chase_camera_opening_pose, post::prelude::*, skybox::prelude::*,
-        wasd::prelude::*, wasd_controller::prelude::*, ActiveLookRay, CameraAuthorityPlugin,
-        CameraAuthoritySystems, CameraResumeBlend, CameraView, CameraViewFault, CentreRay,
+        wasd::prelude::*, wasd_controller::prelude::*, ActiveLookRay, BurnPush,
+        CameraAuthorityPlugin, CameraAuthoritySystems, CameraView, CameraViewFault, CentreRay,
         ChaseZoom, NovaCameraSystems, ResumedCameraView, ScreenCentreRay,
         SpaceshipCameraControlMode, SpaceshipCameraController, SpaceshipCameraControllerPlugin,
         SpaceshipCameraFreeLookInputMarker, SpaceshipCameraInputMarker,
         SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
-        SpaceshipRotationInputActiveMarker, WeaponsRaised, CAMERA_HULL_CLEARANCE,
+        ShownShipPose, SpaceshipRotationInputActiveMarker, WeaponsRaised, CAMERA_HULL_CLEARANCE,
     };
 }
 

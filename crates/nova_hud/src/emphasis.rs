@@ -16,6 +16,7 @@
 //! by advancing virtual time.
 
 use bevy::prelude::*;
+use nova_gameplay::freeze::ClockFreeze;
 
 /// The `HudEmphasis` setting and its `HudEmphasisMode`.
 pub mod prelude {
@@ -60,8 +61,9 @@ pub struct HudEmphasis {
     one_shot_secs: f32,
     /// The eased 0..1 emphasis amount the scale is rendered from.
     amount: f32,
-    /// Seconds this emphasis has been continuously active, for the pulse wave.
-    /// Reset when the emphasis goes fully idle so every pulse starts at rest.
+    /// Seconds this pulse has been continuously active, for its wave. Reset
+    /// when the emphasis goes fully idle so every pulse starts at rest. A
+    /// settle emphasis does not count it.
     active_secs: f32,
 }
 
@@ -148,7 +150,7 @@ impl HudEmphasis {
         let active = self.held || self.popping();
         if !active && self.amount <= 0.0 {
             self.active_secs = 0.0;
-        } else if active {
+        } else if active && matches!(self.mode, HudEmphasisMode::Pulse { .. }) {
             self.active_secs += delta;
         }
 
@@ -174,15 +176,36 @@ impl HudEmphasis {
             self.amount + step * gap.signum()
         };
     }
+
+    /// Stand a settle emphasis at its target at once: the state a Load put
+    /// back has stood since before the save, so its ease is done. A pulse
+    /// keeps its wave.
+    fn settle_at_target(&mut self) {
+        let active = self.held || self.popping();
+        if active && matches!(self.mode, HudEmphasisMode::Pulse { .. }) {
+            return;
+        }
+        self.amount = if active { 1.0 } else { 0.0 };
+    }
 }
 
 /// Drive every [`HudEmphasis`] node's `UiTransform::scale` from its eased
 /// amount. One system for the whole HUD - widgets only decide when their
-/// situation is live.
-pub fn drive_hud_emphasis(time: Res<Time>, mut q: Query<(&mut HudEmphasis, &mut UiTransform)>) {
+/// situation is live. While a Load holds the clocks
+/// ([`ClockFreeze::is_resuming`]) a settle emphasis stands at its target.
+/// Limit: an ease that was under way at the save (0.2 s) comes back done.
+pub fn drive_hud_emphasis(
+    time: Res<Time>,
+    freeze: Option<Res<ClockFreeze>>,
+    mut q: Query<(&mut HudEmphasis, &mut UiTransform)>,
+) {
     let delta = time.delta_secs();
+    let resuming = ClockFreeze::is_resuming(freeze.as_deref());
     for (mut emphasis, mut transform) in &mut q {
         emphasis.advance(delta);
+        if resuming {
+            emphasis.settle_at_target();
+        }
         let scale = Vec2::splat(emphasis.scale());
         if transform.scale != scale {
             transform.scale = scale;

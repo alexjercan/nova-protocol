@@ -114,7 +114,9 @@ pub use ship_orders::{
     SavedMiningPhaseType, SavedOrderStandoff, SavedShipAutopilot, SavedShipLegType, SavedShipOrder,
     SavedShipOrderType,
 };
-pub(crate) use transients::{restore_resumed_transients, ResumedTransients};
+pub(crate) use transients::{
+    release_applied_resume, restore_resumed_transients, ResumedTransients, WorldResumeApplied,
+};
 pub use transients::{
     FrozenTransient, FrozenTransientType, WorldResumeProgress, WorldResumeRefused,
     WORLD_RESUME_SECONDS_MAX,
@@ -404,7 +406,7 @@ pub struct SavedPlayer {
     pub motion: (Vec3, Vec3),
     /// The ship itself.
     pub ship: FrozenShip,
-    /// The player's camera, relative to the ship.
+    /// The player's camera: the chase anchor, looks, zoom and burn push.
     pub view: CameraView,
     /// The escorts that follow the player ship, in id order. They belong to
     /// no sector: they cross cells with the player, so the player's record

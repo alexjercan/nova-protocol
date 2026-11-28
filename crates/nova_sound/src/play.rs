@@ -168,8 +168,40 @@ pub struct SoundVoice {
 }
 
 /// The repeat-interval budget, keyed by sound and group.
+///
+/// Interface feedback counts real time, as the menus it sounds in run on
+/// it. A world sound counts the play clock (`Time<Virtual>`): its interval
+/// stands still while play is paused, so a save keeps it and a Load puts
+/// it back by [`SoundRepeat::world_ages`] and [`SoundRepeat::restore_world`].
 #[derive(Resource, Default)]
-pub struct SoundRepeat(CueThrottle<(AssetId<AudioSource>, VoiceGroup)>);
+pub struct SoundRepeat {
+    ui: CueThrottle<(AssetId<AudioSource>, VoiceGroup)>,
+    world: CueThrottle<(AssetId<AudioSource>, VoiceGroup)>,
+}
+
+impl SoundRepeat {
+    /// Each world sound's key and the play seconds since it last fired, at
+    /// play time `now`.
+    pub fn world_ages(&self, now: f32) -> Vec<(AssetId<AudioSource>, VoiceGroup, f32)> {
+        self.world
+            .stamps()
+            .map(|((sound, group), last)| (sound, group, now - last))
+            .collect()
+    }
+
+    /// Replace the world sounds' budget: each key last fired `age` play
+    /// seconds before `now`.
+    pub fn restore_world(
+        &mut self,
+        now: f32,
+        ages: impl IntoIterator<Item = (AssetId<AudioSource>, VoiceGroup, f32)>,
+    ) {
+        self.world = CueThrottle::default();
+        for (sound, group, age) in ages {
+            self.world.stamp((sound, group), now - age);
+        }
+    }
+}
 
 /// Seconds a repeat key is kept after it last fired. Longer than every
 /// category's repeat interval.
@@ -252,6 +284,7 @@ pub(crate) fn on_play_sound(
     event: On<PlaySound>,
     mut commands: Commands,
     time: Res<Time<Real>>,
+    play: Res<Time<Virtual>>,
     mut repeat: ResMut<SoundRepeat>,
     q_pose: Query<&GlobalTransform>,
     q_parents: Query<&ChildOf>,
@@ -283,10 +316,11 @@ pub(crate) fn on_play_sound(
     };
     let spec = category.spec();
     let now = time.elapsed();
-    if !repeat
-        .0
-        .allow((sound.id(), group), now.as_secs_f32(), spec.repeat_interval)
-    {
+    let (throttle, clock) = match group {
+        VoiceGroup::Ui => (&mut repeat.ui, now.as_secs_f32()),
+        VoiceGroup::Root(_) | VoiceGroup::Cell(_) => (&mut repeat.world, play.elapsed_secs()),
+    };
+    if !throttle.allow((sound.id(), group), clock, spec.repeat_interval) {
         return;
     }
 
@@ -390,10 +424,17 @@ pub(crate) fn on_remove_sound_loop(
 }
 
 /// Keep the repeat budget bounded.
-pub(crate) fn prune_sound_repeat(time: Res<Time<Real>>, mut repeat: ResMut<SoundRepeat>) {
+pub(crate) fn prune_sound_repeat(
+    time: Res<Time<Real>>,
+    play: Res<Time<Virtual>>,
+    mut repeat: ResMut<SoundRepeat>,
+) {
     repeat
-        .0
+        .ui
         .prune(time.elapsed_secs(), SOUND_REPEAT_PRUNE_WINDOW);
+    repeat
+        .world
+        .prune(play.elapsed_secs(), SOUND_REPEAT_PRUNE_WINDOW);
 }
 
 #[cfg(test)]
@@ -512,7 +553,7 @@ mod tests {
         let max = usize::from(SoundCategoryType::Weapon.spec().max_voices);
         for _ in 0..max + 3 {
             app.world_mut()
-                .resource_mut::<Time<Real>>()
+                .resource_mut::<Time<Virtual>>()
                 .advance_by(Duration::from_secs(1));
             app.world_mut().trigger(PlaySound {
                 sound: gun.clone(),
@@ -522,5 +563,37 @@ mod tests {
             app.world_mut().flush();
         }
         assert_eq!(voices_in(&mut app, VoiceGroup::Root(ship)), max);
+    }
+
+    /// A world sound's repeat interval stands still while play is paused, and
+    /// a Load that puts its age back holds it as the world that never exited.
+    #[test]
+    fn a_world_repeat_interval_counts_the_play_clock() {
+        let mut app = app();
+        let ship = app.world_mut().spawn(GlobalTransform::IDENTITY).id();
+        let door: Handle<AudioSource> = Handle::default();
+        let open = || PlaySound {
+            sound: door.clone(),
+            category: SoundCategoryType::Machinery,
+            at: SoundAt::Entity(ship),
+        };
+        app.world_mut().trigger(open());
+        app.world_mut().flush();
+        // Real time passes, as in the pause menu; the play clock does not.
+        app.world_mut()
+            .resource_mut::<Time<Real>>()
+            .advance_by(Duration::from_secs(10));
+        app.world_mut().trigger(open());
+        app.world_mut().flush();
+        assert_eq!(voices_in(&mut app, VoiceGroup::Root(ship)), 1);
+
+        let ages = app.world().resource::<SoundRepeat>().world_ages(0.0);
+        assert_eq!(ages, vec![(door.id(), VoiceGroup::Root(ship), 0.0)]);
+        let mut loaded = SoundRepeat::default();
+        loaded.restore_world(100.0, ages);
+        assert_eq!(
+            loaded.world_ages(100.0),
+            vec![(door.id(), VoiceGroup::Root(ship), 0.0)]
+        );
     }
 }

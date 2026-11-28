@@ -227,7 +227,8 @@ pub(super) fn play_safety_engaged_cue(
 /// [`TurretSectionConfig::dry_fire_sound`] (snapshotted as
 /// [`TurretSectionDryFireSound`], resolved here); a turret that authors none
 /// runs dry silently. The edge latch still advances for every turret so an
-/// authored sound added later (live edit) does not replay a stale edge.
+/// authored sound added later (live edit) does not replay a stale edge, and
+/// so it does while a Load restores the turrets ([`ClockFreeze::is_resuming`]).
 pub(super) fn play_dry_fire_cue(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
@@ -243,8 +244,10 @@ pub(super) fn play_dry_fire_cue(
     >,
     q_player_sounds: PlayerShipSounds,
     q_ship: Query<&WeaponsHot, With<PlayerSpaceshipMarker>>,
+    freeze: Option<Res<ClockFreeze>>,
     mut latched: Local<HashMap<Entity, bool>>,
 ) {
+    let resuming = ClockFreeze::is_resuming(freeze.as_deref());
     // Rebuilt rather than updated in place: a despawned turret's latch would
     // otherwise stay in the map for the rest of the session. Every turret the cue
     // can fire for is visited below, so the new map is exactly the live set.
@@ -258,7 +261,7 @@ pub(super) fn play_dry_fire_cue(
         let empty = ammo.is_some_and(SectionAmmo::is_empty);
         let dry = **input && hot && empty;
         let was = latched.get(&turret).copied().unwrap_or(false);
-        if dry && !was {
+        if dry && !was && !resuming {
             any_ran_dry = true;
             if let Some(handle) = dry_sound
                 .and_then(|s| s.0.as_ref())
@@ -332,7 +335,8 @@ pub(super) fn on_ammo_reserve_crossed_play_cue(
 ///
 /// Player-only. An AI being locked is not news to anybody in the seat, and the
 /// alarm is a cockpit instrument - it plays on [`SoundBus::Ui`] with the rest
-/// of the computer's voice, heard flat.
+/// of the computer's voice, heard flat. A Load latches the restored locks
+/// without the alarm ([`ClockFreeze::is_resuming`]).
 pub(super) fn play_threat_lock_cue(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
@@ -342,6 +346,7 @@ pub(super) fn play_threat_lock_cue(
         With<PlayerSpaceshipMarker>,
     >,
     q_lockers: Query<(Entity, &CombatLock, Option<&Allegiance>, RelationTerms)>,
+    freeze: Option<Res<ClockFreeze>>,
     mut latched: Local<bool>,
 ) {
     let Some((player, mine, our_civilization)) = q_player.iter().next() else {
@@ -368,7 +373,7 @@ pub(super) fn play_threat_lock_cue(
             lock.is_hostile_on(them, us)
         });
     let was = std::mem::replace(&mut *latched, locked);
-    if !locked || was {
+    if !locked || was || ClockFreeze::is_resuming(freeze.as_deref()) {
         return;
     }
     let Some(handle) = player_ship_sounds(&q_player_sounds)
@@ -409,7 +414,8 @@ const WARN_HULL_REARM_MARGIN: f32 = 0.05;
 /// collapse and not this.
 ///
 /// Player-only and heard flat, like the rest of the computer's voice - an AI's
-/// hull integrity is not news to anybody in the seat.
+/// hull integrity is not news to anybody in the seat. A Load latches the
+/// restored hull without the alarm ([`ClockFreeze::is_resuming`]).
 pub(super) fn play_hull_warning_cue(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
@@ -421,6 +427,7 @@ pub(super) fn play_hull_warning_cue(
             Without<StructuralCollapseMarker>,
         ),
     >,
+    freeze: Option<Res<ClockFreeze>>,
     mut latched: Local<Option<(Entity, bool)>>,
 ) {
     // Keyed by the ship, not a bare flag: a new scenario is a new hull, and a
@@ -442,7 +449,7 @@ pub(super) fn play_hull_warning_cue(
     *latched = Some((player, warned));
     // The FALLING edge only. Coming back up through the rearm band is a state
     // change too, and it is not something to announce.
-    if !warned || was.unwrap_or(false) {
+    if !warned || was.unwrap_or(false) || ClockFreeze::is_resuming(freeze.as_deref()) {
         return;
     }
     let Some(handle) = sounds.warn_hull.as_ref().map(|r| r.resolve(&asset_server)) else {

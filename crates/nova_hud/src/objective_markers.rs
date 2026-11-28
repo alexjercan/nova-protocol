@@ -312,6 +312,8 @@ pub struct ObjectiveMarkersHudPlugin;
 
 impl Plugin for ObjectiveMarkersHudPlugin {
     fn build(&self, app: &mut App) {
+        // Its pulse reads the presentation clock `NovaHudPlugin` advances.
+        app.init_resource::<PresentationClock>();
         trace!("ObjectiveMarkersHudPlugin: build");
 
         app.register_type::<ObjectiveMarkerTarget>();
@@ -426,11 +428,11 @@ fn breath_alpha(elapsed_secs: f32) -> f32 {
 /// bright scene content; the
 /// glyphs carry all the motion.
 fn breathe_objective_markers(
-    time: Res<Time>,
+    clock: Res<PresentationClock>,
     mut q_border: Query<&mut BorderColor, With<ObjectiveMarkerBreathMarker>>,
     mut q_background: Query<&mut BackgroundColor, With<ObjectiveMarkerBreathMarker>>,
 ) {
-    let alpha = breath_alpha(time.elapsed_secs());
+    let alpha = breath_alpha(clock.secs());
     let breathed = OBJECTIVE_GOLD.with_alpha(OBJECTIVE_GOLD.alpha() * alpha);
     for mut border in &mut q_border {
         *border = BorderColor::all(breathed);
@@ -577,6 +579,9 @@ pub(crate) mod tests {
         let mut time: Time = Time::default();
         time.advance_by(std::time::Duration::from_secs_f32(BREATH_PERIOD_SECS / 8.0));
         world.insert_resource(time);
+        world.insert_resource(PresentationClock {
+            seconds: f64::from(BREATH_PERIOD_SECS / 8.0),
+        });
         world.run_system_once(breathe_objective_markers).unwrap();
 
         let (label_color, has_shadow) = {

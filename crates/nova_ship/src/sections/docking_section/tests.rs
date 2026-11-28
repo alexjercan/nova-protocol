@@ -3231,3 +3231,125 @@ fn a_port_corridor_meets_its_own_hull_only_where_a_box_stands_in_it() {
         "a block standing proud of the port face beside it meets the corridor"
     );
 }
+
+/// A station holding two docks, one made by `DOCK` and one restored by a
+/// Load: the station and its two joints.
+fn station_with_two_docks(app: &mut App) -> (Entity, [Entity; 2]) {
+    let (player, _, station, _) = facing_pair(app, NOMINAL_GAP);
+    app.world_mut()
+        .entity_mut(station)
+        .insert((StationMarker, Allegiance::Neutral));
+    request_dock(app, player, station);
+    let docked = *app
+        .world()
+        .get::<Transform>(station)
+        .expect("the station has a pose");
+    let anchor = Vec3::X * 3.0;
+    let hull = spawn_hull(app, docked.transform_point(anchor), docked.rotation);
+    let hull_port = spawn_port(app, hull, "fore", Vec3::ZERO, Quat::IDENTITY);
+    let station_port = spawn_port(app, station, "beam", anchor, Quat::IDENTITY);
+    settle(app);
+    let frame = |anchor| JointFrame {
+        anchor: JointAnchor::Local(anchor),
+        basis: JointBasis::Local(Quat::IDENTITY),
+    };
+    restore_docking_connection(
+        app.world_mut(),
+        DockingConnection {
+            first_ship: hull,
+            first_section: hull_port,
+            second_ship: station,
+            second_section: station_port,
+            helm: DockedHelmType::Station(station),
+            measurement_fault: false,
+        },
+        [frame(Vec3::ZERO), frame(anchor)],
+    );
+    settle(app);
+    let world = app.world_mut();
+    let docks: Vec<Entity> = world
+        .query_filtered::<(Entity, &StationDock), With<FixedJoint>>()
+        .iter(world)
+        .filter(|(_, dock)| dock.0 == station)
+        .map(|(joint, _)| joint)
+        .collect();
+    let [first, second] = docks[..] else {
+        panic!("the station must hold two docks, not {}", docks.len());
+    };
+    (station, [first, second])
+}
+
+/// The table `entity` is stored in.
+fn table(app: &App, entity: Entity) -> bevy::ecs::storage::TableId {
+    app.world()
+        .entities()
+        .get(entity)
+        .ok()
+        .flatten()
+        .expect("the entity is live")
+        .table_id
+}
+
+/// `order_docking_joints` sorts joints inside one table, and a joint
+/// updates only its own two bodies. A station's docks share its body, so
+/// they must share a table whichever way they were made, while a ship pair
+/// shares no body with them and may sit in a table of its own.
+#[test]
+fn a_stations_docks_share_one_table_and_a_ship_pair_shares_no_body_with_them() {
+    let mut app = docking_app();
+    let (station, [first, second]) = station_with_two_docks(&mut app);
+    let a = spawn_hull(&mut app, Vec3::X * 50.0, Quat::IDENTITY);
+    let b = spawn_hull(
+        &mut app,
+        Vec3::X * 50.0 + Vec3::NEG_Z * (1.0 + NOMINAL_GAP),
+        Quat::from_rotation_y(std::f32::consts::PI),
+    );
+    spawn_port(&mut app, a, "fore", Vec3::ZERO, Quat::IDENTITY);
+    spawn_port(&mut app, b, "fore", Vec3::ZERO, Quat::IDENTITY);
+    settle(&mut app);
+    request_dock(&mut app, a, b);
+    for _ in 0..10 {
+        app.update();
+    }
+    assert_eq!(joints(&mut app), 3, "every dock holds");
+    assert_eq!(
+        table(&app, first),
+        table(&app, second),
+        "a DOCK and a restored dock at station {station} share a table"
+    );
+    let world = app.world_mut();
+    let pair = world
+        .query_filtered::<(Entity, &FixedJoint), Without<StationDock>>()
+        .iter(world)
+        .map(|(joint, fixed)| (joint, [fixed.body1, fixed.body2]))
+        .collect::<Vec<_>>();
+    let [(pair, bodies)] = pair[..] else {
+        panic!("the ship pair must hold one dock");
+    };
+    assert!(
+        !bodies.contains(&station),
+        "the ship pair shares no body with the station"
+    );
+    assert_ne!(
+        table(&app, pair),
+        table(&app, first),
+        "delivery guard: the ship pair's joint sits in another table"
+    );
+}
+
+/// A marker on one of a station's docks moves it to another table, and the
+/// solve order of the two docks would then follow the order each world made
+/// its tables. The ordering pass refuses that loudly.
+#[test]
+#[should_panic(expected = "but sit in two tables")]
+fn two_docks_on_one_station_in_two_tables_panic_in_the_ordering_pass() {
+    #[derive(Component)]
+    struct Odd;
+
+    let mut app = docking_app();
+    let (_, [first, _]) = station_with_two_docks(&mut app);
+    app.world_mut().entity_mut(first).insert(Odd);
+    for _ in 0..10 {
+        app.update();
+    }
+}

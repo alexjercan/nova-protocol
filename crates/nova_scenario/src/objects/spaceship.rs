@@ -765,6 +765,9 @@ struct FrozenRcs {
     /// autopilot leg's stays after the leg ends; `None` on a root that never
     /// held one.
     intent: Option<Vec3>,
+    /// The RCS hiss intensity; `None` while the RCS never pushed
+    /// ([`frozen_hum`]).
+    hum: Option<f32>,
 }
 
 impl FrozenShip {
@@ -1217,6 +1220,7 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
                     spent: rcs.spent,
                     idle: rcs.idle,
                     intent: root.get::<RcsIntent>().map(|intent| intent.0),
+                    hum: frozen_hum(world, ship),
                 }
             },
             brake: root.get::<NeutralizedBrakeType>().copied(),
@@ -2310,6 +2314,9 @@ fn insert_spaceship_sections(
     // zero intent.
     if let Some(intent) = thawing.as_ref().and_then(|state| state.rcs.intent) {
         commands.entity(entity).insert(RcsIntent(intent));
+    }
+    if let Some(hum) = thawing.as_ref().and_then(|state| state.rcs.hum) {
+        commands.entity(entity).insert(ResumedHum(hum));
     }
     if let Some(state) = thawing.as_mut() {
         if let Some(id) = state.sections.keys().next() {

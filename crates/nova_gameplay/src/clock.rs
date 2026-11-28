@@ -19,7 +19,10 @@ use bevy::prelude::*;
 
 /// Glob-import surface: `use nova_gameplay::clock::prelude::*`.
 pub mod prelude {
-    pub use super::{advance_world_clock, play_time_text, WorldClock};
+    pub use super::{
+        advance_presentation_clock, advance_world_clock, play_time_text, PresentationClock,
+        WorldClock,
+    };
 }
 
 /// Play time of the open world: the seconds the virtual clock ran while a
@@ -47,6 +50,30 @@ impl WorldClock {
         );
         self.play_seconds - frozen_at
     }
+}
+
+/// The seconds the virtual clock ran in this app, in every mode: the clock a
+/// HUD pulse takes its phase from. The app's own `Time` counts from boot, so a
+/// Load would put every pulse on another phase; a save carries this one and a
+/// Load puts it back.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct PresentationClock {
+    /// Seconds of unpaused virtual time.
+    pub seconds: f64,
+}
+
+impl PresentationClock {
+    /// The reading as a pulse phase takes it.
+    pub fn secs(self) -> f32 {
+        self.seconds as f32
+    }
+}
+
+/// Advance the presentation clock by this frame's virtual delta.
+pub fn advance_presentation_clock(time: Res<Time<Virtual>>, mut clock: ResMut<PresentationClock>) {
+    clock.seconds += time.delta_secs_f64();
 }
 
 /// A play-time reading as a clock face, `h:mm:ss`, as the Map's discovery

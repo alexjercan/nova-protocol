@@ -521,6 +521,8 @@ pub struct TargetInsetHudPlugin;
 
 impl Plugin for TargetInsetHudPlugin {
     fn build(&self, app: &mut App) {
+        // Its pulse reads the presentation clock `NovaHudPlugin` advances.
+        app.init_resource::<PresentationClock>();
         trace!("TargetInsetHudPlugin: build");
 
         app.init_resource::<TargetInsetRenderTarget>();
@@ -1157,12 +1159,13 @@ fn show_confirmed_destruction(
 }
 
 /// Pulse the NO-SIGNAL hollow square so the overlay reads as "scanning, no
-/// visual" rather than a stuck frame. Cheap alpha breathing on real time.
+/// visual" rather than a stuck frame. Cheap alpha breathing on the saved
+/// presentation clock, so a Load keeps its phase.
 fn pulse_no_signal(
-    time: Res<Time>,
+    clock: Res<PresentationClock>,
     mut q_pulse: Query<&mut BorderColor, With<TargetInsetNoSignalPulseMarker>>,
 ) {
-    let phase = (time.elapsed_secs() * NO_SIGNAL_PULSE_HZ * std::f32::consts::TAU).sin();
+    let phase = (clock.secs() * NO_SIGNAL_PULSE_HZ * std::f32::consts::TAU).sin();
     let alpha = 0.35 + 0.4 * (0.5 + 0.5 * phase);
     for mut border in &mut q_pulse {
         *border = BorderColor::all(INSET_BORDER_SAFE_COLOR.with_alpha(alpha));

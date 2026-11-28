@@ -36,11 +36,7 @@ pub fn register_scenario_handlers(app: &mut App, scenario: &ScenarioConfig) {
         let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
         crate::loader::configure_scenario_shape(&mut world, scenario);
     }
-    crate::loader::spawn_scenario_handlers(
-        app.world_mut(),
-        scenario,
-        &std::collections::BTreeSet::new(),
-    );
+    crate::loader::spawn_scenario_handlers(app.world_mut(), scenario, None);
 }
 
 /// Open a scenario's run in a rig exactly as `on_load_scenario` opens it

@@ -27,9 +27,9 @@ use nova_gameplay::prelude::{
     ImpactSparks, IntegrityDestroyMarker, ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType,
     Job, JobField, JobId, JobMixType, JobPostings, JobSpawns, JobType, Jobs, NeutralizedMarker,
     OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PointRotationOutput,
-    ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker, RoundRake, RunCheats,
-    SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef, SectionMarker,
-    ShipCredits, ShipInventory, SpaceshipRootMarker, StanceType, StationServiceType,
+    PresentationClock, ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker, RoundRake,
+    RunCheats, SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef,
+    SectionMarker, ShipCredits, ShipInventory, SpaceshipRootMarker, StanceType, StationServiceType,
     StationSummary, StationVisits, TempEntity, TorpedoProjectileMarker, TradeProfileDesign,
     TraderMarket, TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
 };
@@ -44,8 +44,8 @@ use nova_scenario::prelude::{
 use nova_ship::prelude::{
     cargo_canister, docking_section, freeze_canister, freeze_wreck_fragment,
     restore_docking_connection, thaw_round, thaw_torpedo, AIFollow, Autopilot, AutopilotAction,
-    AutopilotPhase, BaseSectionConfig, BodyRadius, CameraView, CargoIntakeEjectionQueue, ChaseZoom,
-    CombatLock, ComponentLock, ComponentLockMode, DamageSparkMarker, DamageSparks,
+    AutopilotPhase, BaseSectionConfig, BodyRadius, BurnPush, CameraView, CargoIntakeEjectionQueue,
+    ChaseZoom, CombatLock, ComponentLock, ComponentLockMode, DamageSparkMarker, DamageSparks,
     DamageSparksPlugin, DestroySound, DockedHelmType, DockedPort, DockedShip, DockingConnection,
     DockingSectionConfig, FrozenRound, FrozenTorpedo, HullSectionConfig, LockFocus, LockSignature,
     NeutralizedBrakeType, OrbitPlan, RcsBudget, RoundSourceType, SavedJointFrame,
@@ -93,6 +93,17 @@ fn free_flight() -> SavedControls {
         dock: None,
         strip: None,
         berth: None,
+        prediction: None,
+        presentation: PresentationClock::default(),
+        shown: nova_ship::prelude::ShownShipPose {
+            transform: Transform::default(),
+            translation_easing: (None, None),
+            rotation_easing: (None, None),
+            center_of_mass: None,
+            overstep: std::time::Duration::ZERO,
+        },
+        telemetry: None,
+        sound_repeat: Vec::new(),
     }
 }
 
@@ -277,12 +288,12 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
             motion: (Vec3::new(0.1, 0.0, -4.0), Vec3::new(0.0, 0.02, 0.0)),
             ship: freeze_ship(&world, ship).expect("a bare ship is settled"),
             view: CameraView {
-                position_from_ship: Vec3::new(0.0, 4.0, 12.0),
-                rotation_from_ship: Quat::from_rotation_x(-0.2),
+                anchor: Vec3::new(1.5, 1.75, 15.0),
                 steer: Quat::from_rotation_y(0.4),
                 free_look: Quat::from_rotation_y(-0.2),
                 turret: Quat::from_rotation_x(0.1),
                 zoom: 2.0,
+                burn_push: BurnPush::default(),
             },
             fleet: Vec::new(),
             controls: free_flight(),
@@ -3783,17 +3794,15 @@ fn a_save_waits_visibly_until_the_player_camera_is_ready() {
     let camera_transform = *world
         .get::<Transform>(camera)
         .expect("solved camera transform");
-    let ship_global = *world
-        .get::<GlobalTransform>(player)
-        .expect("fixture ship global transform");
     let expected_view = CameraView {
-        position_from_ship: ship_global.rotation().inverse()
-            * (camera_transform.translation - ship_global.translation()),
-        rotation_from_ship: ship_global.rotation().inverse() * camera_transform.rotation,
+        anchor: camera_transform.translation,
         steer: normal_steer,
         free_look,
         turret: turret_look,
         zoom: world.resource::<ChaseZoom>().manual(),
+        burn_push: *world
+            .get::<BurnPush>(player)
+            .expect("fixture ship burn push"),
     };
 
     run_until_idle(&mut world);
@@ -4832,6 +4841,17 @@ fn a_load_whose_piece_wears_an_unknown_style_or_palette_is_refused() {
     let zero = ron::to_string(&Vec3::ZERO).unwrap();
     let identity = ron::to_string(&Quat::IDENTITY).unwrap();
     let pose = ron::to_string(&Transform::IDENTITY).unwrap();
+    let physics = ron::to_string(&nova_gameplay::prelude::FrozenPhysicsBody {
+        carry: Vec3::ZERO,
+        still_for: 0.0,
+        asleep: false,
+        mass: nova_gameplay::prelude::FrozenMass {
+            inverse_mass: 1.0,
+            center_of_mass: Vec3::ZERO,
+            inverse_inertia: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0],
+        },
+    })
+    .unwrap();
     let transient = |body: String| -> FrozenTransient {
         ron::from_str(&format!(
             "(lifetime: (total: 2.0, remaining: 1.5), body: {body})"
@@ -4843,7 +4863,8 @@ fn a_load_whose_piece_wears_an_unknown_style_or_palette_is_refused() {
             "ShedFixture((fixture: (kind: Decor(name: \"vent\", model: \"vent.glb\", \
              tint: Hull, collider_size: (1.0, 1.0, 1.0)), pose: {pose}, health: (current: 5.0, max: 5.0), \
              children: []), style: {style}, translation: {zero}, rotation: {identity}, \
-             linear: {zero}, angular: {zero}))"
+             linear: {zero}, angular: {zero}, physics: {physics}, center_of_mass: {zero}, \
+             shed_from: None, zeroed_by: NoSource))"
         ))
     };
     let piece = |style: &str| {
@@ -7336,8 +7357,9 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
 
     // The restore frame: `apply_controls` rebuilds the connection from the
     // saved record and the saved joint frames, called directly rather than
-    // through `Update` (see `load_physics`'s doc comment), then this same
-    // frame's own `FixedUpdate` runs over the result.
+    // through `Update` (see `load_physics`'s doc comment). The hold drops at
+    // the end of that apply frame, as `Last` drops it in the game, and the
+    // next frame's `FixedUpdate` runs over the result.
     assert!(
         world.contains_resource::<ResumedTransients>(),
         "both bodies are already in the window; the Load does not wait"
@@ -7347,6 +7369,7 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
         !world.contains_resource::<ResumedTransients>(),
         "the restore above resolves everything in one call; nothing is left waiting"
     );
+    crate::save::release_applied_resume(&mut world);
     frame(&mut world);
 
     let connections: Vec<(Entity, DockingConnection, FixedJoint)> = world

@@ -25,7 +25,7 @@ use nova_scenario::prelude::{
     StartRole,
 };
 use nova_ship::prelude::{
-    targeting_state, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
+    targeting_state, BurnPush, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
     SpaceshipCameraController, SpaceshipCameraFreeLookInputMarker, SpaceshipCameraInputMarker,
     SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
 };
@@ -131,6 +131,10 @@ impl Plugin for WorldSaveTestPlugin {
             )
                 .chain(),
         );
+        app.add_systems(
+            Last,
+            save::release_applied_resume.run_if(resource_exists::<save::WorldResumeApplied>),
+        );
         if !app.is_plugin_added::<ChaseCameraPlugin>() {
             app.add_plugins(ChaseCameraPlugin);
         }
@@ -139,6 +143,8 @@ impl Plugin for WorldSaveTestPlugin {
         if !app.is_plugin_added::<nova_ship::prelude::DockForecastPlugin>() {
             app.add_plugins(nova_ship::prelude::DockForecastPlugin);
         }
+        // The save writes the HUD's pulse clock.
+        app.init_resource::<nova_gameplay::prelude::PresentationClock>();
     }
 }
 
@@ -179,9 +185,12 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     });
     world.init_resource::<FrozenSectors>();
     world.init_resource::<WorldClock>();
+    world.init_resource::<nova_gameplay::prelude::PresentationClock>();
     world.init_resource::<CargoCanisterIdAllocator>();
     world.init_resource::<Time<Virtual>>();
     world.init_resource::<Time<Real>>();
+    // The save writes the predicted path's age on the fixed clock.
+    world.init_resource::<Time<bevy::time::Fixed>>();
     world.init_resource::<ClockFreeze>();
     // The chase sync reads the generic clock, which `TimePlugin` would add.
     world.init_resource::<Time>();
@@ -243,6 +252,9 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
             // root, and the save keeps.
             RcsBudget::default(),
             targeting_state(),
+            // The camera plugin requires it on every drive-commanded ship;
+            // the save keeps it in the camera view.
+            BurnPush::default(),
         ))
         .id();
     // The player camera, as the controller builds it, with no input: its

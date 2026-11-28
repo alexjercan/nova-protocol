@@ -24,7 +24,7 @@ use crate::prelude::{structural_arm, BodyRadius, SectionCollider};
 
 /// The `HullRadius`, `HullEnvelopeRadius` and `TargetHitRadius` components.
 pub mod prelude {
-    pub use super::{HullEnvelopeRadius, HullRadius, TargetHitRadius};
+    pub use super::{publish_resumed_hull_radii, HullEnvelopeRadius, HullRadius, TargetHitRadius};
 }
 
 /// A hull's own outer reach, world units: the distance from its live centre of
@@ -185,6 +185,21 @@ pub(crate) fn publish_integrity_envelopes(
 /// Removal is what the readers are built for: the attitude pass skips a hull
 /// with no arm (see `update_controller_stack_tuning`), and a weapon gate with
 /// no hit radius has nothing to grade itself against rather than a stale one.
+/// Size every hull on a Load's apply frame. [`publish_hull_radii`] runs each
+/// fixed tick, and a Load holds the clocks to the first one: a reader on the
+/// apply frame (the HUD's shell) would read no size where the saved world had
+/// one.
+///
+/// # Panics
+///
+/// When the pass cannot run on `world`: a world without its queries' types.
+pub fn publish_resumed_hull_radii(world: &mut World) {
+    use bevy::ecs::system::RunSystemOnce;
+    world
+        .run_system_once(publish_hull_radii)
+        .expect("nova_ship: the hull sizes publish on a Load's apply frame");
+}
+
 pub(crate) fn publish_hull_radii(
     // Reused across ticks: this runs for every hull on every fixed tick and
     // must not allocate per ship per tick.

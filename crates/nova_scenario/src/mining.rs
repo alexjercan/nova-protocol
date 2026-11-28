@@ -1271,7 +1271,9 @@ mod tests {
 
     use super::*;
     use crate::{
-        actions::scoped_entities, objects::asteroid_kind::KIND_PLAIN, prelude::*,
+        actions::scoped_entities,
+        objects::{asteroid_carve::CARVE_DUE_FRAMES, asteroid_kind::KIND_PLAIN},
+        prelude::*,
         test_support::drain_spawns,
     };
 
@@ -2195,6 +2197,121 @@ mod tests {
         );
         let counts: Vec<u32> = born.iter().map(|(_, count)| *count).collect();
         assert_eq!(counts, [100, 100, 5], "first in, first out, one at a time");
+    }
+
+    /// What one frame of the carve chain leaves on `rock`: its whole frozen
+    /// record (field, landed trimesh, seed or remesh in flight and the frames
+    /// it has left) and every chunk the chain has thrown.
+    fn carve_frame(world: &mut World, rock: Entity) -> String {
+        let record = ron::to_string(&freeze_asteroid(world, rock).expect("the rock freezes"))
+            .expect("a frozen rock writes");
+        let mut chunks: Vec<String> = world
+            .query_filtered::<Entity, With<RockChunkSurface>>()
+            .iter(world)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|chunk| {
+                ron::to_string(&freeze_rock_chunk(world, chunk).expect("a chunk freezes"))
+                    .expect("a frozen chunk writes")
+            })
+            .collect();
+        chunks.sort();
+        format!("{record}\n{}", chunks.join("\n"))
+    }
+
+    /// Frames a carve run covers: a seed and its remesh land, then a second
+    /// crater's remesh lands on the surface the first left.
+    const CARVE_RUN_FRAMES: usize = 4 * CARVE_DUE_FRAMES as usize;
+
+    /// One carve run: a crater on frame 0 and a second on frame
+    /// `CARVE_RUN_FRAMES / 2`, and, when `freeze_at` names a frame, the rock
+    /// frozen through a written save and thawed after it. Returns
+    /// [`carve_frame`] after every simulated frame.
+    fn carve_run(freeze_at: Option<usize>) -> Vec<String> {
+        let mut app = mining_app();
+        let (mut rock, mut node) = spawn_rock(&mut app, KIND_ROCK);
+        let mut frames = Vec::new();
+        for frame in 0..CARVE_RUN_FRAMES {
+            if frame == 0 || frame == CARVE_RUN_FRAMES / 2 {
+                app.world_mut()
+                    .get_mut::<DamageMarks>(node)
+                    .expect("the node takes marks")
+                    .0
+                    .push(DamageMark {
+                        at: if frame == 0 { Vec3::X } else { Vec3::Y },
+                        radius: 0.3,
+                    });
+            }
+            app.update();
+            frames.push(carve_frame(app.world_mut(), rock));
+            if freeze_at != Some(frame) {
+                continue;
+            }
+            let world = app.world_mut();
+            let frozen = freeze_asteroid(world, rock).expect("the rock freezes mid-carve");
+            let pose = *world.get::<Transform>(rock).expect("the rock has a pose");
+            let linear = *world.get::<LinearVelocity>(rock).expect("the rock moves");
+            let angular = *world.get::<AngularVelocity>(rock).expect("the rock turns");
+            world.entity_mut(rock).despawn();
+            let frozen: FrozenAsteroid =
+                ron::from_str(&ron::to_string(&frozen).expect("a frozen rock writes"))
+                    .expect("a frozen rock reads");
+            let geometry = prepare_frozen_asteroid(&frozen);
+            rock = {
+                let mut commands = world.commands();
+                let mut thawed = commands.spawn((pose, Visibility::default(), linear, angular));
+                thaw_asteroid(&mut thawed, frozen, geometry);
+                thawed.id()
+            };
+            world.flush();
+            node = world
+                .get::<Children>(rock)
+                .expect("the thawed rock has its field node")
+                .iter()
+                .find(|child| world.get::<DamageMarks>(*child).is_some())
+                .expect("the field node takes marks");
+            // A Load holds the clock while the thawed world takes its first
+            // frame: no simulated time passes, so no job counts down.
+            world.resource_mut::<Time<Virtual>>().pause();
+            app.update();
+            app.world_mut().resource_mut::<Time<Virtual>>().unpause();
+        }
+        frames
+    }
+
+    /// A rock saved and loaded on any frame of a carve - seed in flight,
+    /// remesh in flight, or a landed crater with the next remesh in flight -
+    /// holds the same field, trimesh, chunks and job countdown on every later
+    /// frame as the rock that was never saved.
+    #[test]
+    fn a_rock_loaded_mid_carve_lands_each_crater_on_the_frame_it_was_due() {
+        let reference = carve_run(None);
+        for (state, shown) in [
+            ("a seed in flight", "pending_seed:Some"),
+            ("a remesh in flight", "remesh:Some"),
+            ("a landed crater", "landed:Some"),
+        ] {
+            assert!(
+                reference.iter().any(|frame| frame.contains(shown)),
+                "delivery guard: the run must hold {state}"
+            );
+        }
+        assert!(
+            reference
+                .iter()
+                .any(|frame| frame.contains("landed:Some") && frame.contains("remesh:Some")),
+            "delivery guard: the second crater must remesh a landed surface"
+        );
+        for freeze_at in 0..CARVE_RUN_FRAMES - 1 {
+            let loaded = carve_run(Some(freeze_at));
+            for (frame, (loaded, reference)) in loaded.iter().zip(&reference).enumerate() {
+                assert!(
+                    loaded == reference,
+                    "loaded on frame {freeze_at}, the rock differs on frame {frame}:\n\
+                     loaded:    {loaded}\nreference: {reference}"
+                );
+            }
+        }
     }
 
     /// A rock still owed ore and a drop still waiting on a blocked birth point

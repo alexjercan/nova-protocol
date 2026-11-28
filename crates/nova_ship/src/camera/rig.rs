@@ -8,11 +8,11 @@ use nova_gameplay::prelude::*;
 use nova_input::prelude::*;
 
 use super::{
-    chase::ChaseCamera,
+    chase::{ChaseCamera, ChaseCameraState},
     framing::spaceship_camera_rig,
     handback::CameraHandbackBlend,
     mode::SpaceshipCameraControlMode,
-    resume::{CameraResumeBlend, ResumedCameraView},
+    resume::ResumedCameraView,
     zoom::ChaseZoom,
 };
 use crate::prelude::HullEnvelopeRadius;
@@ -165,10 +165,14 @@ pub struct SpaceshipRotationInputActiveMarker;
 /// previous life are dropped so the new life does not open with a dolly.
 ///
 /// A Load opens it at the saved view instead: the [`ResumedCameraView`] sets
-/// the zoom, opens the Normal rig at the saved steer, and starts the
-/// [`CameraResumeBlend`] that shows the saved pose first. The FreeLook and
+/// the zoom, opens the Normal rig at the saved steer, and opens the chase
+/// smoothing at the saved anchor, so the first frame eases from where the
+/// saved world's next frame eases from. The FreeLook and
 /// Turret observers open their rigs at the saved looks from the same view:
-/// all three observers run before this one's removal of it applies.
+/// all three observers run before this one's removal of it applies. It also
+/// sets the player ship's saved [`BurnPush`](super::BurnPush): the controller is added when
+/// the player ship spawns, and an explicit insert outlives the default that
+/// `MainDriveCommanded` requires.
 pub(super) fn insert_camera_controller(
     add: On<Add<SpaceshipCameraController>>,
     mut commands: Commands,
@@ -177,6 +181,7 @@ pub(super) fn insert_camera_controller(
     mut zoom: ResMut<ChaseZoom>,
     resumed: Option<Res<ResumedCameraView>>,
     q_player: Query<&HullEnvelopeRadius, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
+    q_player_root: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
 ) {
     let entity = add.entity;
     trace!("insert_camera_controller: entity {:?}", entity);
@@ -194,6 +199,10 @@ pub(super) fn insert_camera_controller(
     if let Some(resumed) = resumed {
         commands.remove_resource::<ResumedCameraView>();
         zoom.manual = resumed.zoom;
+        let ship = q_player_root
+            .single()
+            .expect("insert_camera_controller: a resumed view needs its one player ship");
+        commands.entity(ship).insert(resumed.burn_push);
     }
     zoom.pending_lines = 0.0;
     let level = if matches!(*mode, SpaceshipCameraControlMode::Turret) {
@@ -208,9 +217,13 @@ pub(super) fn insert_camera_controller(
         // A fresh controller starts blend-free: a stale handback blend
         // surviving a death/respawn path that skipped the teardown would
         // play a wrong 0.45s swing on the first frame of the new life.
-        .remove::<(CameraHandbackBlend, CameraResumeBlend)>()
+        .remove::<CameraHandbackBlend>()
         .with_children(|parent| {
+            // Named: the three look inputs are spawned by three observers of
+            // one `Add`, which run in no fixed order, so child order cannot
+            // tell them apart.
             parent.spawn((
+                Name::new("Camera Steer Input"),
                 SpaceshipCameraInputMarker,
                 SpaceshipCameraNormalInputMarker,
                 SpaceshipRotationInputActiveMarker,
@@ -220,10 +233,11 @@ pub(super) fn insert_camera_controller(
             ));
         });
     if let Some(resumed) = resumed {
-        commands.entity(camera).insert(CameraResumeBlend {
-            position_from_ship: resumed.position_from_ship,
-            rotation_from_ship: resumed.rotation_from_ship,
-            elapsed: 0.0,
+        // An explicit insert: `initialize_chase_camera` only inserts the
+        // default state where none is.
+        commands.entity(camera).insert(ChaseCameraState {
+            anchor_pos: resumed.anchor,
+            solved: None,
         });
     }
 }
@@ -247,6 +261,7 @@ pub(super) fn insert_camera_freelook(
 
     commands.entity(camera).with_children(|parent| {
         parent.spawn((
+            Name::new("Camera Free Look Input"),
             SpaceshipCameraInputMarker,
             SpaceshipCameraFreeLookInputMarker,
             PointRotation {
@@ -275,6 +290,7 @@ pub(super) fn insert_camera_turret(
 
     commands.entity(camera).with_children(|parent| {
         parent.spawn((
+            Name::new("Camera Turret Input"),
             SpaceshipCameraInputMarker,
             SpaceshipCameraTurretInputMarker,
             PointRotation {
@@ -400,12 +416,9 @@ pub(super) fn destroy_camera_controller(
         commands.entity(child).try_despawn();
     }
 
-    commands.entity(entity).try_remove::<(
-        ChaseCamera,
-        SpaceshipCameraController,
-        CameraHandbackBlend,
-        CameraResumeBlend,
-    )>();
+    commands
+        .entity(entity)
+        .try_remove::<(ChaseCamera, SpaceshipCameraController, CameraHandbackBlend)>();
 }
 
 #[derive(Component, Debug, Clone)]

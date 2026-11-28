@@ -19,7 +19,7 @@ use nova_ship::prelude::*;
 use super::{
     asteroid_carve::{
         pristine_rock_mesh, AsteroidField, AsteroidFieldSeedRequest, AsteroidFieldSeeding,
-        AsteroidFieldSnapshot, AsteroidRemesh,
+        AsteroidFieldSnapshot, AsteroidRemesh, LandedSurface, PendingRemesh, CARVE_DUE_FRAMES,
     },
     asteroid_kind::prelude::{asteroid_kind_look, AsteroidKind, AsteroidKindId, ASTEROID_KINDS},
     asteroid_surface::prelude::{AsteroidSurfaceMaterial, AsteroidSurfaceMaterialExt},
@@ -202,9 +202,10 @@ pub struct PreparedAsteroid {
     collider: Collider,
     /// `mesh`'s outermost vertex radius, floored at the unit sphere.
     unit_extent: f32,
-    /// The surface a carved frozen rock thaws to, and its trimesh. Only
-    /// [`prepare_frozen_asteroid`] sets it; a fresh rock spawns pristine.
-    carved: Option<(Mesh, Option<Collider>)>,
+    /// The landed surface a carved frozen rock thaws to, and its trimesh.
+    /// Only [`prepare_frozen_asteroid`] sets it; a fresh rock spawns
+    /// pristine.
+    carved: Option<(Mesh, Collider)>,
 }
 
 /// Mesh, hull and geometric extent for one rock.
@@ -256,19 +257,17 @@ pub fn prepare_asteroid_geometry(seed: u32, radius: Meters) -> PreparedAsteroid 
     }
 }
 
-/// [`prepare_asteroid_geometry`] for a frozen rock, plus the carved surface
-/// and trimesh its field meshes to when it was carved.
+/// [`prepare_asteroid_geometry`] for a frozen rock, plus the landed surface
+/// and its trimesh when a remesh had landed on it.
 ///
-/// PURE, like its pristine half, so a sector worker builds it: the carved
-/// geometry is rebuilt from the field rather than kept, which is what lets
-/// a frozen rock leave the process.
+/// PURE, like its pristine half, so a sector worker builds the trimesh.
 pub fn prepare_frozen_asteroid(rock: &FrozenAsteroid) -> PreparedAsteroid {
     let mut geometry = prepare_asteroid_geometry(rock.seed, rock.radius);
-    geometry.carved = rock.carved.as_ref().map(|carved| match carved {
-        CarvedState::Settled(snapshot) | CarvedState::PendingRemesh(snapshot) => {
-            snapshot.geometry()
-        }
-    });
+    geometry.carved = rock
+        .carved
+        .as_ref()
+        .and_then(|carved| carved.landed.as_ref())
+        .map(|landed| (landed.mesh(), landed.collider()));
     geometry
 }
 
@@ -472,7 +471,8 @@ pub struct FrozenAsteroid {
     body_radius: f32,
     damage_marks: DamageMarks,
     carved: Option<CarvedState>,
-    pending_seed: bool,
+    /// A seed wanted or in flight: the simulated frames until it lands.
+    pending_seed: Option<u8>,
     mined_ore: Option<MinedOre>,
     mined_queue: Option<MinedCanisterQueue>,
 }
@@ -505,20 +505,21 @@ impl FrozenAsteroid {
     }
 }
 
-/// The carved field a frozen rock's node held, and whether its last remesh
-/// had already landed.
+/// The carved field a frozen rock's node held, the surface it drew and
+/// collided with, and the remesh it had in flight.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-enum CarvedState {
-    /// The field's mesh and collider were already validated, drawn and
-    /// collided with; nothing is in flight.
-    Settled(AsteroidFieldSnapshot),
-    /// A remesh job was in flight when the rock froze. The dropped job cost
-    /// nothing real - every mark is already subtracted into the live field in
-    /// place (see `asteroid_carve::carve_asteroid_fields`), so only the mesh
-    /// and collider swap was still pending - and thaw only has to make
-    /// `carve_asteroid_fields` queue that swap again.
-    PendingRemesh(AsteroidFieldSnapshot),
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+struct CarvedState {
+    field: AsteroidFieldSnapshot,
+    /// The surface the last remesh landed; `None` while the node still
+    /// collided as its pristine hull.
+    landed: Option<LandedSurface>,
+    /// A remesh in flight. The job itself is dropped: every mark is already
+    /// subtracted into the field in place and no mark reaches the field while
+    /// it runs (see `asteroid_carve::carve_asteroid_fields`), so the thaw
+    /// starts the same job on the same field to land on the same frame.
+    remesh: Option<PendingRemesh>,
 }
 
 /// Carries a thawed carved rock's surface onto its freshly spawned node.
@@ -598,17 +599,25 @@ pub fn freeze_asteroid(world: &World, asteroid: Entity) -> Result<FrozenAsteroid
         .expect("freeze_asteroid: the node carries DamageMarks")
         .clone();
 
-    let pending_seed = world.get::<AsteroidFieldSeedRequest>(node).is_some()
-        || world.get::<AsteroidFieldSeeding>(node).is_some();
-    let carved = if pending_seed {
+    // A request the seed pass has not taken yet lands as late as a seed
+    // started now.
+    let pending_seed = world
+        .get::<AsteroidFieldSeeding>(node)
+        .map(AsteroidFieldSeeding::due_in)
+        .or_else(|| {
+            world
+                .get::<AsteroidFieldSeedRequest>(node)
+                .map(|_| CARVE_DUE_FRAMES)
+        });
+    let carved = if pending_seed.is_some() {
         None
     } else {
-        world.get::<AsteroidField>(node).map(|field| {
-            if world.get::<AsteroidRemesh>(node).is_some() {
-                CarvedState::PendingRemesh(field.snapshot())
-            } else {
-                CarvedState::Settled(field.snapshot())
-            }
+        world.get::<AsteroidField>(node).map(|field| CarvedState {
+            field: field.snapshot(),
+            landed: LandedSurface::of(world, node),
+            remesh: world
+                .get::<AsteroidRemesh>(node)
+                .map(AsteroidRemesh::pending),
         })
     };
     Ok(FrozenAsteroid {
@@ -629,13 +638,13 @@ pub fn freeze_asteroid(world: &World, asteroid: Entity) -> Result<FrozenAsteroid
 
 /// Rebuild a frozen asteroid's root and collider node onto `entity`, exactly
 /// as [`freeze_asteroid`] found them: its carved field (or its still-pristine
-/// one), its damage marks, its owed ore, and - for a rock that had been
-/// carved - the surface and trimesh its field meshes to.
+/// one), its damage marks, its owed ore, the surface its last remesh landed,
+/// and a seed or remesh it had in flight, due on the frame it was due.
 ///
 /// `geometry` comes from [`prepare_frozen_asteroid`], off-thread: the rock's
-/// pristine geometry for the frozen seed and radius, and for a carved rock
-/// the surface and trimesh rebuilt from its field, which replace the pristine
-/// mesh and hull the same way a live carve does on its first hit.
+/// pristine geometry for the frozen seed and radius, and for a rock a remesh
+/// had landed on the landed surface and its trimesh, which replace the
+/// pristine mesh and hull.
 ///
 /// Inserts no velocity: the caller already knows the rock's last
 /// `LinearVelocity`/`AngularVelocity` and inserts them itself.
@@ -646,9 +655,7 @@ pub fn freeze_asteroid(world: &World, asteroid: Entity) -> Result<FrozenAsteroid
 /// same guard [`asteroid_scenario_object_prepared`] makes, for the same
 /// reason: a rock drawn as one shape and collided as another is a defect
 /// nothing downstream can detect. Also when `geometry` disagrees with
-/// `frozen` about whether the rock was carved, and when a carved field meshes
-/// to no usable trimesh: the live carve keeps its prior collider then, and a
-/// thawed rock has none to keep.
+/// `frozen` about whether a remesh had landed.
 pub fn thaw_asteroid(
     entity: &mut EntityCommands,
     frozen: FrozenAsteroid,
@@ -682,19 +689,17 @@ pub fn thaw_asteroid(
         carved: carved_geometry,
         ..
     } = geometry;
+    let landed = carved
+        .as_ref()
+        .is_some_and(|carved| carved.landed.is_some());
     assert_eq!(
-        carved.is_some(),
+        landed,
         carved_geometry.is_some(),
-        "thaw_asteroid: seed {seed} geometry was prepared for a rock carved {}, not carved {}",
+        "thaw_asteroid: seed {seed} geometry was prepared for a landed carve {}, not {landed}",
         carved_geometry.is_some(),
-        carved.is_some(),
     );
     let (node_collider, carved_mesh) = match carved_geometry {
-        Some((surface, Some(collider))) => (collider, Some(surface)),
-        Some((_, None)) => panic!(
-            "thaw_asteroid: seed {seed}'s carved field meshes to no usable trimesh, and a \
-             thawed rock has no prior collider to keep"
-        ),
+        Some((surface, collider)) => (collider, Some(surface)),
         None => (pristine_collider, None),
     };
     let radius_engine = radius.to_engine();
@@ -751,17 +756,15 @@ pub fn thaw_asteroid(
 
     let mut commands = entity.commands();
     let mut node = commands.entity(node_entity);
-    if pending_seed {
-        node.insert(AsteroidFieldSeedRequest);
+    if let Some(due_in) = pending_seed {
+        node.insert(AsteroidFieldSeeding::resumed(seed, radius_engine, due_in));
     }
-    match carved {
-        Some(CarvedState::Settled(snapshot)) => {
-            node.insert(snapshot.restored());
+    if let Some(CarvedState { field, remesh, .. }) = carved {
+        let field = field.restored();
+        if let Some(remesh) = remesh {
+            node.insert(AsteroidRemesh::resumed(node_entity, &field, remesh));
         }
-        Some(CarvedState::PendingRemesh(snapshot)) => {
-            node.insert(snapshot.restored_pending_remesh());
-        }
-        None => {}
+        node.insert(field);
     }
     if let Some(ore) = mined_ore {
         node.insert(ore);

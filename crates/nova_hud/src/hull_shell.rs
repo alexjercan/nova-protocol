@@ -289,8 +289,9 @@ pub(crate) fn sync_shell_radii(
             // The velocity readout is unconditional, so measuring it is what
             // reveals it. The gravity shell keeps its own rule - it is up only
             // in a well - and its driver already wrote this frame's answer.
+            // `Inherited`, as the HUD's visibility pass writes on a shown root.
             if *source == VelocityHudSource::Velocity {
-                visibility.set_if_neq(Visibility::Visible);
+                visibility.set_if_neq(Visibility::Inherited);
             }
         }
     }
@@ -559,7 +560,7 @@ mod tests {
         world.flush();
         assert_eq!(
             *world.entity(shell).get::<Visibility>().unwrap(),
-            Visibility::Visible,
+            Visibility::Inherited,
             "measuring the hull is what reveals the velocity shell"
         );
         assert!(!world.entity(shell).contains::<HullShellPending>());

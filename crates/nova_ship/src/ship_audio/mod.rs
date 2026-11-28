@@ -44,7 +44,11 @@ use crate::prelude::*;
 
 /// `ShipAudioPlugin` and its ordering handle.
 pub mod prelude {
-    pub use super::{feedback::prelude::*, ShipAudioPlugin, ShipAudioSystems};
+    pub use super::{
+        feedback::prelude::*,
+        loops::{frozen_hum, ResumedHum},
+        ShipAudioPlugin, ShipAudioSystems,
+    };
 }
 
 mod combat;

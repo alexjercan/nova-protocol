@@ -370,7 +370,9 @@ fn sync_orbit_ring(
                     NotShadowCaster,
                     MeshMaterial3d(assets.material(&mut materials)),
                     Transform::from_translation(well_position).with_rotation(rotation),
-                    Visibility::Visible,
+                    // Inherited, as the HUD's visibility pass writes on a
+                    // shown root.
+                    Visibility::Inherited,
                 ));
             }
         }
@@ -484,7 +486,8 @@ fn sync_radius_spoke(
             NotShadowCaster,
             MeshMaterial3d(assets.material(&mut materials)),
             transform,
-            Visibility::Visible,
+            // As the orbit ring.
+            Visibility::Inherited,
         ));
     }
 }
@@ -579,6 +582,7 @@ mod tests {
                     position: Vec3::new(0.0, 0.0, -300.0),
                 }),
                 FlightPrediction {
+                    action: AutopilotAction::Stop,
                     points: vec![
                         Vec3::ZERO,
                         Vec3::new(1.0, 0.0, -10.0),

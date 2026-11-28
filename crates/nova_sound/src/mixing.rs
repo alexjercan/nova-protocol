@@ -81,9 +81,19 @@ impl<K: Copy + Eq + Hash + Send + Sync + 'static> CueThrottle<K> {
     }
 
     /// The keys currently being throttled - what has fired recently and has
-    /// not yet been pruned. Read-only; `allow` is the only way in.
+    /// not yet been pruned.
     pub fn tracked_keys(&self) -> impl ExactSizeIterator<Item = K> + '_ {
         self.last.keys().copied()
+    }
+
+    /// Each tracked key and the time it last fired.
+    pub fn stamps(&self) -> impl ExactSizeIterator<Item = (K, f32)> + '_ {
+        self.last.iter().map(|(&key, &last)| (key, last))
+    }
+
+    /// Record that `key` last fired at `at`.
+    pub fn stamp(&mut self, key: K, at: f32) {
+        self.last.insert(key, at);
     }
 
     /// Drop keys idle for longer than `window` seconds so the map stays

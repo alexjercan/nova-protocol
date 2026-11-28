@@ -84,6 +84,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Modding & Mod Portal
 
+- **(breaking)** An `OnResume` handler must be `once: true`: lint refuses one that is not. A Load fires it once, so a handler left after it made the loaded world differ.
 - Each item has at most one recipe: lint, then load, refuse a mod recipe for an output another recipe makes. Replace a base recipe by its id.
 - **(breaking)** A `CargoIntake` section replaces `detection_range` with `pull_range` (m) and needs `pull_speed` (m/s). Lint requires `capture_gap < pull_range`.
 - `OnRepaired` now fires when a repair job ends, with every plate it fitted. `OnRebuilt` also fires for a field rebuild, with `price_cr: 0` and no `OnCreditsChanged`.
@@ -193,6 +194,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A save as a railgun slug rakes a hull keeps its rake, and a save keeps a scripted camera shot and its blend at its age. Before, the save waited for the slug and the shot reset on Load.
 - A Load keeps the name of the ship you fly. Before, after a Switch the ship took back the start ship's name on Load.
 - A Load puts a hull you left parked at a station back on its saved dock, with the same ports and joint. Before, it docked again and stood up to 2 cm off its saved place.
+- A Load also keeps a rock mid-carve, hum levels, the chase camera's exact place and burn lean and a shed plate's drift, and plays no lock, hull or objective cue the save had already sounded.
+- A Load also keeps the predicted path, the ETA and FLIP chips, objective notices, HUD pulses and each world sound's repeat gap, which now counts play time and holds in the pause menu.
 - A GOTO at a moving ship now arrives beside it at its speed. Before, a ship orbiting a planet was trailed 550 to 800 m back and never reached, so the GOTO never ended.
 - A neutralized player ship that is repaired is back in the fight: enemies target it again. Before, it stayed neutralized and was never targeted again. AI ships stay neutralized.
 - A section destroyed in the same frame its ship's section graph was built no longer stops the game with an "Entity despawned" command error.

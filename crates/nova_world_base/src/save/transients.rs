@@ -32,11 +32,11 @@ use bevy_rand::prelude::{GlobalRng, WyRand};
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
     resumed_lifetime, walk_collider_path, CargoCanisterRuntimeId, CarvedChunkMarker, Clocks,
-    DetachedPieceMarker, FreezeOwner, FrozenRake, ImpactSparkMarker, NovaBlast,
-    RailgunSlugProjectileMarker, RoundRake, RoundVelocity, SavedBodyRef, SavedLifetime, SavedOwner,
-    SavedPathFault, SavedPathStep, SavedSectionRef, SavedTargetRef, SpaceshipRootMarker,
-    TempEntity, TorpedoProjectileMarker, TransientFreezeFault, TurretBulletProjectileMarker,
-    UnsettledBody,
+    DetachedPieceMarker, FreezeOwner, FrozenRake, HealthZeroedBy, ImpactSparkMarker, NovaBlast,
+    PlayerSpaceshipMarker, RailgunSlugProjectileMarker, RoundRake, RoundVelocity, SavedBodyRef,
+    SavedColliderRef, SavedLifetime, SavedOwner, SavedPathFault, SavedPathStep, SavedSectionRef,
+    SavedTargetRef, SpaceshipRootMarker, TempEntity, TorpedoProjectileMarker, TransientFreezeFault,
+    TurretBulletProjectileMarker, UnsettledBody,
 };
 use nova_scenario::prelude::{
     freeze_rock_chunk, restore_music, thaw_rock_chunk, AsteroidSurfaceMaterial, FrozenRockChunk,
@@ -44,10 +44,12 @@ use nova_scenario::prelude::{
 };
 use nova_ship::prelude::{
     freeze_detached_piece, freeze_round, freeze_shed_fixture, freeze_torpedo,
-    resolve_thawed_ship_refs, thaw_detached_piece, thaw_round, thaw_shed_fixture, thaw_torpedo,
-    DamageSparkMarker, FrozenDetachedPiece, FrozenRound, FrozenShedFixture, FrozenTorpedo,
-    PlaceholderArt, SavedTorpedoTarget, ShedFixtureMarker, SkinAssets, TorpedoTargetEntity,
+    publish_resumed_hull_radii, resolve_thawed_ship_refs, thaw_detached_piece, thaw_round,
+    thaw_shed_fixture, thaw_torpedo, DamageSparkMarker, FrozenDetachedPiece, FrozenRound,
+    FrozenShedFixture, FrozenTorpedo, FrozenZeroedByType, PlaceholderArt, SavedTorpedoTarget,
+    ShedFixtureMarker, ShownShipPose, SkinAssets, TorpedoTargetEntity,
 };
+use nova_sound::prelude::SoundLoudness;
 use nova_world::prelude::{
     desired_sectors, live_sectors, CurrentSector, SectorCoord, SectorRoot, SectorSnapshotError,
     WorldConfig,
@@ -171,6 +173,30 @@ impl FrozenTransient {
     }
 }
 
+/// The Load put every saved transient and control back on this frame and
+/// holds the clocks to the end of it. Every edge cue of this frame latches the
+/// restored state under [`ClockFreeze::is_resuming`]: a lock or a hull the
+/// apply restored after the cues ran would otherwise sound on the frame the
+/// hold drops. [`release_applied_resume`] drops the hold in `Last`, so the
+/// next frame plays the first tick.
+///
+/// [`ClockFreeze::is_resuming`]: nova_gameplay::freeze::ClockFreeze::is_resuming
+#[derive(Resource, Debug)]
+pub(crate) struct WorldResumeApplied;
+
+/// Drop the Load's hold at the end of the apply frame ([`WorldResumeApplied`]).
+pub(crate) fn release_applied_resume(world: &mut World) {
+    world.remove_resource::<WorldResumeApplied>();
+    let players: Vec<Entity> = world
+        .query_filtered::<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>()
+        .iter(world)
+        .collect();
+    for player in players {
+        ShownShipPose::settle(world, player);
+    }
+    end_resume(world);
+}
+
 /// How far a Load is: the live sectors of the window it waits for, both
 /// zero until the world arms. Exists while the Load holds the clocks; the
 /// Loading screen shows it.
@@ -210,6 +236,10 @@ pub(crate) struct ResumedTransients {
     /// The saved music, put back on the frame the clocks are released, so
     /// the song plays on from its saved place as play goes on.
     music: SavedMusic,
+    /// Every clip the saved music names, loaded at once and held, so each is
+    /// measured before the clocks are released: a voice waits for its
+    /// clip's measure, and the world that never exited had measured them.
+    music_clips: Vec<Handle<bevy::audio::AudioSource>>,
     /// `Time<Real>` elapsed when the Load began.
     started: Duration,
 }
@@ -231,6 +261,11 @@ pub(crate) fn hold_resumed_transients(
     music: SavedMusic,
 ) {
     let started = world.resource::<Time<Real>>().elapsed();
+    let music_clips = music
+        .clips()
+        .into_iter()
+        .map(|path| world.resource::<AssetServer>().load(path.to_owned()))
+        .collect();
     world.insert_resource(ResumedTransients {
         transients,
         controls,
@@ -241,6 +276,7 @@ pub(crate) fn hold_resumed_transients(
         dock_forecasts,
         rng,
         music,
+        music_clips,
         started,
     });
     // The window is not known until the world arms.
@@ -330,7 +366,7 @@ pub(crate) fn freeze_transients(
                 .map(Box::new)
                 .map(FrozenTransientType::Torpedo),
             TransientKind::ShedFixture => {
-                freeze_shed_fixture(world, entity).map(FrozenTransientType::ShedFixture)
+                freeze_shed_fixture(world, entity, &target).map(FrozenTransientType::ShedFixture)
             }
             TransientKind::RockChunk => {
                 freeze_rock_chunk(world, entity).map(FrozenTransientType::RockChunk)
@@ -489,7 +525,7 @@ fn both<A, B>(a: Result<A, Resolve>, b: Result<B, Resolve>) -> Result<(A, B), Re
 
 /// Spawn the saved transients and restore the player's saved controls once
 /// the exact desired window is live and every saved reference resolves, then
-/// release the clocks. Past
+/// hold the clocks to the end of the frame ([`WorldResumeApplied`]). Past
 /// [`WORLD_RESUME_SECONDS_MAX`] real seconds, refuse the Load instead.
 ///
 /// Runs after streaming, so the sector spawns of this frame are applied,
@@ -516,6 +552,12 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
         Some((missing, _)) if !missing.is_empty() => {
             let cells: Vec<String> = missing.iter().map(ToString::to_string).collect();
             vec![format!("the sectors {} are not live", cells.join(", "))]
+        }
+        Some(_) if unmeasured_music(world) > 0 => {
+            vec![format!(
+                "{} saved music clip(s) are not measured yet",
+                unmeasured_music(world)
+            )]
         }
         Some(_) => {
             let resumed = world.resource::<ResumedTransients>();
@@ -578,7 +620,8 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                     // is live and the player and its fleet are spawned.
                     resolve_thawed_ship_refs(world, true);
                     restore_music(world, music);
-                    end_resume(world);
+                    publish_resumed_hull_radii(world);
+                    world.insert_resource(WorldResumeApplied);
                     return;
                 }
                 (Err(Resolve::Refuse(reason)), ..)
@@ -615,6 +658,21 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
     }
 }
 
+/// How many clips the saved music names that [`SoundLoudness`] has not
+/// measured. None in an app without the sound plugin, whose voices never
+/// play.
+fn unmeasured_music(world: &World) -> usize {
+    let Some(loudness) = world.get_resource::<SoundLoudness>() else {
+        return 0;
+    };
+    world
+        .resource::<ResumedTransients>()
+        .music_clips
+        .iter()
+        .filter(|clip| loudness.get(*clip).is_none())
+        .count()
+}
+
 pub(super) enum Resolve {
     /// A reference does not resolve yet.
     Wait(Vec<String>),
@@ -634,6 +692,19 @@ struct ResolvedRefs {
     target: Option<Entity>,
     /// A raking slug's armed bodies and charged colliders.
     rake: Option<ResolvedRake>,
+    /// A shed fixture's section and the source that zeroed it.
+    shed: Option<ResolvedShed>,
+}
+
+/// A body-and-path reference resolved as far as the live window goes: a live
+/// entity, or a saved transient this Load spawns and the path under it.
+type ResolvedPath = (Anchor, Vec<SavedPathStep>);
+
+/// A shed fixture's saved references. `None` names no entity: the section
+/// or source died before the save.
+struct ResolvedShed {
+    shed_from: Option<ResolvedPath>,
+    zeroed_by: Option<Option<ResolvedPath>>,
 }
 
 /// A body a saved reference names: live in the window now, or a saved
@@ -737,6 +808,49 @@ fn resolve_rake(world: &mut World, rake: &FrozenRake) -> Result<ResolvedRake, Re
     }
 }
 
+/// `saved` in the live window: a collider under a live body resolves here,
+/// one under a saved transient keeps its path. `what` names it in a reason.
+fn resolve_path(
+    world: &mut World,
+    saved: &SavedColliderRef,
+    what: &str,
+) -> Result<ResolvedPath, Resolve> {
+    match resolve_anchor(world, &saved.body)? {
+        Anchor::Live(body) => match walk_collider_path(world, body, &saved.path) {
+            Ok(live) => Ok((Anchor::Live(live), Vec::new())),
+            Err(SavedPathFault::Missing) => Err(Resolve::Wait(vec![format!(
+                "{what} is not live under {body}: {:?}",
+                saved.path
+            )])),
+            Err(SavedPathFault::Ambiguous) => Err(Resolve::Refuse(format!(
+                "{what} has more than one live match: {:?}",
+                saved.path
+            ))),
+        },
+        spawned => Ok((spawned, saved.path.clone())),
+    }
+}
+
+/// A shed fixture's section and source in the live window.
+fn resolve_shed(world: &mut World, shed: &FrozenShedFixture) -> Result<ResolvedShed, Resolve> {
+    let shed_from = shed
+        .shed_from
+        .as_ref()
+        .map(|saved| resolve_path(world, saved, "the section a fixture came off"));
+    let zeroed_by = match &shed.zeroed_by {
+        FrozenZeroedByType::NoSource => Ok(None),
+        FrozenZeroedByType::Gone => Ok(Some(None)),
+        FrozenZeroedByType::Collider(saved) => {
+            resolve_path(world, saved, "the collider that zeroed a shed fixture")
+                .map(|path| Some(Some(path)))
+        }
+    };
+    both(shed_from.transpose(), zeroed_by).map(|(shed_from, zeroed_by)| ResolvedShed {
+        shed_from,
+        zeroed_by,
+    })
+}
+
 /// The live bodies every saved transient points at, in order, and the
 /// render resources and styles the records need.
 fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
@@ -745,6 +859,7 @@ fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
         Option<SavedSectionRef>,
         Option<SavedTargetRef>,
         Option<FrozenRake>,
+        Option<FrozenShedFixture>,
     );
     let transients = &world.resource::<ResumedTransients>().transients;
     let mut needs: Vec<(&'static str, bool)> = Vec::new();
@@ -756,6 +871,7 @@ fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
                 None,
                 None,
                 round.flight.rake.clone(),
+                None,
             ),
             FrozenTransientType::Torpedo(torpedo) => {
                 let target = match &torpedo.target {
@@ -767,11 +883,13 @@ fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
                     torpedo.section.clone(),
                     target,
                     None,
+                    None,
                 )
             }
-            FrozenTransientType::ShedFixture(_)
-            | FrozenTransientType::RockChunk(_)
-            | FrozenTransientType::DetachedPiece(_) => (None, None, None, None),
+            FrozenTransientType::ShedFixture(shed) => (None, None, None, None, Some(shed.clone())),
+            FrozenTransientType::RockChunk(_) | FrozenTransientType::DetachedPiece(_) => {
+                (None, None, None, None, None)
+            }
         })
         .collect();
     // A saved style or palette the pinned catalog does not have is invalid
@@ -842,7 +960,7 @@ fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
 
     let mut resolved = Vec::with_capacity(refs.len());
     let mut waiting = Vec::new();
-    for (owner, section, target, rake) in refs {
+    for (owner, section, target, rake, shed) in refs {
         // An owner that died before the save thaws to a handle that names
         // no entity, as the live projectile held.
         let owner = match owner {
@@ -928,11 +1046,20 @@ fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
             }
             Err(refuse) => return Err(refuse),
         };
+        let shed = match shed.map(|shed| resolve_shed(world, &shed)).transpose() {
+            Ok(shed) => shed,
+            Err(Resolve::Wait(reasons)) => {
+                waiting.extend(reasons);
+                None
+            }
+            Err(refuse) => return Err(refuse),
+        };
         resolved.push(ResolvedRefs {
             owner,
             section,
             target,
             rake,
+            shed,
         });
     }
     if waiting.is_empty() {
@@ -1016,6 +1143,12 @@ fn spawn_resumed(world: &mut World, mut refs: Vec<ResolvedRefs>) -> Result<Vec<E
             .insert(resumed_lifetime(transient.lifetime));
         spawned.push(entity);
     }
+    let mut sheds = Vec::new();
+    for (refs, &fixture) in refs.iter_mut().zip(&spawned) {
+        if let Some(shed) = refs.shed.take() {
+            sheds.push((fixture, shed));
+        }
+    }
     for ((transient, refs), &slug) in transients.iter().zip(refs.iter_mut()).zip(&spawned) {
         if let (FrozenTransientType::Round(round), Some(rake)) = (&transient.body, refs.rake.take())
         {
@@ -1044,6 +1177,7 @@ fn spawn_resumed(world: &mut World, mut refs: Vec<ResolvedRefs>) -> Result<Vec<E
     }
     state.apply(world);
     resume_rakes(world, rakes, &spawned)?;
+    resume_sheds(world, sheds, &spawned)?;
     info!(
         "nova_world_base: the saved world is back with {} transient(s)",
         transients.len()
@@ -1083,6 +1217,44 @@ fn resume_rakes(
         world
             .entity_mut(slug)
             .insert(RoundRake::resumed(&frozen, armed, charged));
+    }
+    Ok(())
+}
+
+/// Give each spawned shed fixture the section it came off and the source that
+/// zeroed it. Runs after the spawn is applied, as [`resume_rakes`] does:
+/// either can name another saved transient.
+///
+/// # Errors
+///
+/// A path under a spawned transient that names no one live entity.
+fn resume_sheds(
+    world: &mut World,
+    sheds: Vec<(Entity, ResolvedShed)>,
+    spawned: &[Entity],
+) -> Result<(), String> {
+    let at = |world: &World, (anchor, path): ResolvedPath| {
+        let body = match anchor {
+            Anchor::Live(entity) => entity,
+            Anchor::Spawned(index) => spawned[index],
+        };
+        walk_collider_path(world, body, &path).map_err(|fault| {
+            format!("a shed fixture's reference is {fault:?} under its thawed body: {path:?}")
+        })
+    };
+    for (fixture, shed) in sheds {
+        let shed_from = match shed.shed_from {
+            Some(path) => at(world, path)?,
+            None => Entity::PLACEHOLDER,
+        };
+        let zeroed_by = match shed.zeroed_by {
+            None => None,
+            Some(None) => Some(Entity::PLACEHOLDER),
+            Some(Some(path)) => Some(at(world, path)?),
+        };
+        world
+            .entity_mut(fixture)
+            .insert((ShedFixtureMarker(shed_from), HealthZeroedBy(zeroed_by)));
     }
     Ok(())
 }

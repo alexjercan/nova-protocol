@@ -173,7 +173,8 @@ pub enum ScreenIndicatorOffscreen {
 /// ([`HudKeepOutPanel`](crate::hud_keep_out::HudKeepOutPanel)) nor over a label
 /// of an earlier type.
 ///
-/// Labels are fitted in declaration order, ties by entity: each label moves the
+/// Labels are fitted in declaration order, ties in screen order (top, then
+/// left, then size; the entity only between equal boxes): each label moves the
 /// shortest way clear of the panels and of every label fitted before it, so a
 /// later label gives way and an earlier one holds. A label moved on screen
 /// shows no arrow: the arrow marks the edge clamp alone. Graphics that
@@ -790,8 +791,8 @@ fn update_screen_indicators(
         Some((camera, camera_transform, viewport))
     });
     let Some((camera, camera_transform, viewport)) = view else {
-        for (.., mut visibility) in &mut q_indicator {
-            visibility.set_if_neq(Visibility::Hidden);
+        for (_, _, size_mode, .., mut node, mut visibility) in &mut q_indicator {
+            hide_indicator(*size_mode, &mut node, &mut visibility);
         }
         return;
     };
@@ -819,13 +820,13 @@ fn update_screen_indicators(
         // Resolve the anchor to a world position; entity anchors follow their
         // freshly composed pose and hide when the entity no longer resolves.
         let Some(kind) = **anchor else {
-            visibility.set_if_neq(Visibility::Hidden);
+            hide_indicator(*size_mode, &mut node, &mut visibility);
             continue;
         };
         let (anchor_pos, anchor_entity) = match kind {
             ScreenIndicatorAnchorKind::Entity(anchor_entity) => {
                 let Ok(transform) = transform_helper.compute_global_transform(anchor_entity) else {
-                    visibility.set_if_neq(Visibility::Hidden);
+                    hide_indicator(*size_mode, &mut node, &mut visibility);
                     continue;
                 };
                 (transform.translation(), Some(anchor_entity))
@@ -833,7 +834,7 @@ fn update_screen_indicators(
             ScreenIndicatorAnchorKind::Point(point) => (point, None),
         };
         if !anchor_pos.is_finite() {
-            visibility.set_if_neq(Visibility::Hidden);
+            hide_indicator(*size_mode, &mut node, &mut visibility);
             continue;
         }
 
@@ -848,7 +849,7 @@ fn update_screen_indicators(
         // Decided before the fit below, so a yielded label takes no room
         // another label then gives way to.
         if yielded {
-            visibility.set_if_neq(Visibility::Hidden);
+            hide_indicator(*size_mode, &mut node, &mut visibility);
             update_arrows(entity, None, &q_children, &q_nested, &mut q_arrow);
             continue;
         }
@@ -891,7 +892,7 @@ fn update_screen_indicators(
             *offscreen,
         );
         let Placement::Visible { center, arrow } = placement else {
-            visibility.set_if_neq(Visibility::Hidden);
+            hide_indicator(*size_mode, &mut node, &mut visibility);
             continue;
         };
 
@@ -946,7 +947,18 @@ fn update_screen_indicators(
         }
     }
 
-    labels.sort_by_key(|label| (label.kind, label.entity));
+    // Within a type, screen order: the entity breaks only a tie of two equal
+    // boxes. Entity order is spawn bookkeeping, which a Load does not repeat,
+    // so a loaded world fitted the same two chips the other way round.
+    labels.sort_by(|a, b| {
+        a.kind
+            .cmp(&b.kind)
+            .then(a.center.y.total_cmp(&b.center.y))
+            .then(a.center.x.total_cmp(&b.center.x))
+            .then(a.size.x.total_cmp(&b.size.x))
+            .then(a.size.y.total_cmp(&b.size.y))
+            .then(a.entity.cmp(&b.entity))
+    });
     let mut taken = keep_outs.shown(viewport);
     // A pinned label stands over the whole bottom-centre column, shown notice
     // or not, so it does not hop when a notice comes.
@@ -982,6 +994,29 @@ fn update_screen_indicators(
             &q_nested,
             &mut q_arrow,
         );
+    }
+}
+
+/// Hide an indicator and drop the box it was last placed at. A hidden node
+/// keeps no place from the frames it showed: a Load spawns it unplaced, and
+/// a kept place would make the two worlds lay out different boxes.
+fn hide_indicator(
+    size: ScreenIndicatorSize,
+    node: &mut Mut<Node>,
+    visibility: &mut Mut<Visibility>,
+) {
+    visibility.set_if_neq(Visibility::Hidden);
+    let sized = !matches!(size, ScreenIndicatorSize::Content);
+    let placed = node.left != Val::Auto
+        || node.top != Val::Auto
+        || (sized && (node.width != Val::Auto || node.height != Val::Auto));
+    if placed {
+        node.left = Val::Auto;
+        node.top = Val::Auto;
+        if sized {
+            node.width = Val::Auto;
+            node.height = Val::Auto;
+        }
     }
 }
 

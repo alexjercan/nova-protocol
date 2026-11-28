@@ -29,18 +29,20 @@ use bevy::prelude::*;
 use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::{
     CargoCanisterRuntimeId, Chart, HullStripPauseType, ItemDesignId, LootTake,
-    PlayerSpaceshipMarker, SavedBodyRef, SavedTargetRef, SectionInactiveMarker,
+    PlayerSpaceshipMarker, PresentationClock, SavedBodyRef, SavedTargetRef, SectionInactiveMarker,
     SpaceshipRootMarker, StationMarker, UnsettledBody, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
     echo_restored_dock, echo_restored_locks, StationBerth, StationBerthType,
 };
 use nova_ship::prelude::{
-    restore_docking_connection, Autopilot, AutopilotAction, AutopilotPhase, CombatLock,
-    ComponentLock, ComponentLockMode, DockedHelmType, DockedPort, DockedShip, DockingConnection,
-    DockingSectionMarker, HullStripJob, HullStripStep, LockFocus, OrbitPlan, SavedJointFrame,
-    SensorContacts, TravelLock,
+    restore_docking_connection, restore_flight_prediction, save_flight_prediction, Autopilot,
+    AutopilotAction, AutopilotPhase, CombatLock, ComponentLock, ComponentLockMode, DockedHelmType,
+    DockedPort, DockedShip, DockingConnection, DockingSectionMarker, HullStripJob, HullStripStep,
+    LockFocus, ManeuverTelemetry, OrbitPlan, SavedFlightPrediction, SavedJointFrame,
+    SensorContacts, ShownShipPose, TravelLock,
 };
+use nova_sound::prelude::{SoundRepeat, VoiceGroup};
 use nova_world::prelude::{
     desired_sectors, CurrentSector, SectorRoot, SectorSnapshotError, WorldConfig,
 };
@@ -74,6 +76,68 @@ pub struct SavedControls {
     /// The station berth the player ship still has to take
     /// ([`StationBerth`]); `None` takes none.
     pub berth: Option<SavedStationBerth>,
+    /// The path the HUD and the Map show for the autopilot leg; `None` shows
+    /// none.
+    pub prediction: Option<SavedFlightPrediction>,
+    /// The clock the HUD's pulses take their phase from.
+    pub presentation: PresentationClock,
+    /// The player ship as the saved frame showed it, which the apply frame
+    /// aims the camera from.
+    pub shown: ShownShipPose,
+    /// The numbers the autopilot leg published last; `None` publishes none.
+    pub telemetry: Option<SavedManeuverTelemetry>,
+    /// The world sounds' repeat budget, in sound path order.
+    pub sound_repeat: Vec<SavedSoundRepeat>,
+}
+
+/// One world sound inside its repeat interval: a repeat of it in its group
+/// stays silent until the interval has passed on the play clock.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedSoundRepeat {
+    /// The sound's asset path.
+    pub sound: String,
+    /// What it is counted with.
+    pub group: SavedVoiceGroup,
+    /// Play seconds since it last fired.
+    pub age: f32,
+}
+
+/// A saved world [`VoiceGroup`].
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum SavedVoiceGroup {
+    /// Everything on one body.
+    Root(SavedTargetRef),
+    /// A world cell.
+    Cell(IVec3),
+}
+
+/// A saved [`ManeuverTelemetry`]: the next autopilot step reads it, and the
+/// HUD's leg readouts show it. Engine units.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedManeuverTelemetry {
+    /// The leg's destination, world space.
+    pub goal: Vec3,
+    /// The body the leg tracks; `None` tracks none.
+    pub goal_body: Option<SavedTargetRef>,
+    /// Where the leg comes to rest, world space.
+    pub park_point: Vec3,
+    /// The gap from hull face to target surface.
+    pub distance: f32,
+    /// Speed along the line to the goal.
+    pub closing_speed: f32,
+    /// Whether the leg is past its flip and braking.
+    pub braking: bool,
+    /// The deceleration the arrival plan brakes with.
+    pub brake_accel: f32,
+    /// Where the flip starts; `None` in the states [`ManeuverTelemetry`]
+    /// names.
+    pub flip_point: Option<Vec3>,
+    /// Coast seconds until the flip.
+    pub seconds_to_flip: Option<f32>,
+    /// Seconds to arrival.
+    pub eta: Option<f32>,
 }
 
 /// A saved [`StationBerth`].
@@ -814,6 +878,30 @@ pub(crate) fn freeze_controls(
                 }
             },
         });
+    let prediction = save_flight_prediction(world, player)
+        .map_err(|reason| unsettled("the player's predicted path", reason))?;
+    let telemetry = world
+        .get::<ManeuverTelemetry>(player)
+        .copied()
+        .map(|numbers| {
+            Ok::<_, SectorSnapshotError>(SavedManeuverTelemetry {
+                goal: numbers.goal,
+                goal_body: numbers
+                    .goal_entity
+                    .map(|body| target("the autopilot leg's tracked body", body))
+                    .transpose()?,
+                park_point: numbers.park_point,
+                distance: numbers.distance,
+                closing_speed: numbers.closing_speed,
+                braking: numbers.braking,
+                brake_accel: numbers.brake_accel,
+                flip_point: numbers.flip_point,
+                seconds_to_flip: numbers.seconds_to_flip,
+                eta: numbers.eta,
+            })
+        })
+        .transpose()?;
+    let sound_repeat = save_sound_repeat(world, &target)?;
     Ok(SavedControls {
         autopilot,
         waypoint,
@@ -824,7 +912,49 @@ pub(crate) fn freeze_controls(
         dock,
         strip,
         berth,
+        prediction,
+        presentation: *world.resource::<PresentationClock>(),
+        shown: ShownShipPose::capture(world, player).expect("a player ship has a transform"),
+        telemetry,
+        sound_repeat,
     })
+}
+
+/// The world sounds' repeat budget. A key on a body that is gone is left
+/// out: no later sound groups with a despawned entity.
+fn save_sound_repeat(
+    world: &World,
+    target: &impl Fn(&str, Entity) -> Result<SavedTargetRef, SectorSnapshotError>,
+) -> Result<Vec<SavedSoundRepeat>, SectorSnapshotError> {
+    let Some(repeat) = world.get_resource::<SoundRepeat>() else {
+        return Ok(Vec::new());
+    };
+    let now = world.resource::<Time<Virtual>>().elapsed_secs();
+    let mut saved = Vec::new();
+    for (sound, group, age) in repeat.world_ages(now) {
+        let group = match group {
+            VoiceGroup::Root(root) if world.get_entity(root).is_err() => continue,
+            VoiceGroup::Root(root) => SavedVoiceGroup::Root(target("a world sound's body", root)?),
+            VoiceGroup::Cell(cell) => SavedVoiceGroup::Cell(cell),
+            VoiceGroup::Ui => unreachable!("the world budget keeps no interface sound"),
+        };
+        let path = world
+            .get_resource::<AssetServer>()
+            .and_then(|server| server.get_path(sound))
+            .ok_or_else(|| SectorSnapshotError::NoDurableId {
+                label: format!("the world sound {sound:?}"),
+            })?;
+        saved.push(SavedSoundRepeat {
+            sound: path.to_string(),
+            group,
+            age,
+        });
+    }
+    saved.sort_by(|a, b| {
+        (a.sound.as_str(), format!("{:?}", a.group))
+            .cmp(&(b.sound.as_str(), format!("{:?}", b.group)))
+    });
+    Ok(saved)
 }
 
 /// The dock of `ship` through `connection`, frozen. `partner_ref` keys the
@@ -897,6 +1027,13 @@ pub(super) fn freeze_dock(
     })
 }
 
+/// A saved sound group resolved against the live window.
+#[derive(Clone, Copy, Debug)]
+enum SoundGroupRef {
+    Root(LiveRef),
+    Cell(IVec3),
+}
+
 /// A saved reference resolved against the live window: a live entity, or
 /// the index of a saved transient the restore spawns on the same frame.
 #[derive(Clone, Copy, Debug)]
@@ -922,6 +1059,11 @@ pub(crate) struct ResolvedControls {
     goal: Option<LiveRef>,
     travel: Option<LiveRef>,
     combat: Option<LiveRef>,
+    /// The body the autopilot leg's telemetry tracks.
+    tracked: Option<LiveRef>,
+    /// Each saved sound repeat's group, in the saved order; `None` where its
+    /// body did not resolve, which the faults hold.
+    sounds: Vec<Option<SoundGroupRef>>,
     component: Option<Entity>,
     dock: Option<(DockingConnection, [JointFrame; 2])>,
     /// The dock partner and the section the strip takes off now.
@@ -1064,6 +1206,21 @@ pub(crate) fn resolve_controls(
         .combat_lock
         .as_ref()
         .and_then(|lock| resolve(world, &mut faults, "the combat lock's target", &lock.target));
+    let tracked = controls
+        .telemetry
+        .as_ref()
+        .and_then(|numbers| numbers.goal_body.as_ref())
+        .and_then(|body| resolve(world, &mut faults, "the autopilot leg's tracked body", body));
+    let sounds = controls
+        .sound_repeat
+        .iter()
+        .map(|sound| match &sound.group {
+            SavedVoiceGroup::Root(body) => {
+                resolve(world, &mut faults, "a world sound's body", body).map(SoundGroupRef::Root)
+            }
+            SavedVoiceGroup::Cell(cell) => Some(SoundGroupRef::Cell(*cell)),
+        })
+        .collect();
     let component = match (&controls.component_lock.section, combat) {
         (Some(section), Some(LiveRef::Entity(ship))) => live_section(world, ship, section)
             .map_err(|reason| faults.refuse(format!("the component lock: {reason}")))
@@ -1102,6 +1259,8 @@ pub(crate) fn resolve_controls(
         goal,
         travel,
         combat,
+        tracked,
+        sounds,
         component,
         dock,
         strip,
@@ -1197,6 +1356,8 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
         goal,
         travel,
         combat,
+        tracked,
+        sounds,
         component,
         dock,
         strip,
@@ -1226,6 +1387,28 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
     let goal = goal.map(|goal| goal.entity(spawned));
     let travel = travel.map(|target| target.entity(spawned));
     let combat = combat.map(|target| target.entity(spawned));
+    let tracked = tracked.map(|target| target.entity(spawned));
+    let resolved_sound = "resolve_controls resolves every sound repeat body";
+    let sound_repeat: Vec<_> = controls
+        .sound_repeat
+        .iter()
+        .zip(sounds)
+        .map(|(saved, group)| {
+            let group = match group.expect(resolved_sound) {
+                SoundGroupRef::Root(body) => VoiceGroup::Root(body.entity(spawned)),
+                SoundGroupRef::Cell(cell) => VoiceGroup::Cell(cell),
+            };
+            let sound = world
+                .resource::<AssetServer>()
+                .load::<bevy::audio::AudioSource>(saved.sound.clone())
+                .id();
+            (sound, group, saved.age)
+        })
+        .collect();
+    let play_now = world.resource::<Time<Virtual>>().elapsed_secs();
+    if let Some(mut repeat) = world.get_resource_mut::<SoundRepeat>() {
+        repeat.restore_world(play_now, sound_repeat);
+    }
     let now = world.resource::<Time>().elapsed_secs();
     let mut root = world.entity_mut(player);
     if let Some(berth) = &controls.berth {
@@ -1307,6 +1490,29 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
                 }),
         },
     ));
+    // After the autopilot: the path flies its leg.
+    restore_flight_prediction(world, player, controls.prediction.as_ref());
+    *world.resource_mut::<PresentationClock>() = controls.presentation;
+    match &controls.telemetry {
+        Some(numbers) => {
+            world.entity_mut(player).insert(ManeuverTelemetry {
+                goal: numbers.goal,
+                goal_entity: tracked,
+                park_point: numbers.park_point,
+                distance: numbers.distance,
+                closing_speed: numbers.closing_speed,
+                braking: numbers.braking,
+                brake_accel: numbers.brake_accel,
+                flip_point: numbers.flip_point,
+                seconds_to_flip: numbers.seconds_to_flip,
+                eta: numbers.eta,
+            });
+        }
+        None => {
+            world.entity_mut(player).remove::<ManeuverTelemetry>();
+        }
+    }
+    controls.shown.restore(world, player);
     // The saved run reported both locks: the Load fires no lock start.
     echo_restored_locks(world, player);
     info!("nova_world_base: the player's saved controls are back");

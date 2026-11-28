@@ -143,8 +143,15 @@ const BURN_PUSH_DEBOUNCE_SECONDS: f32 = 0.5;
 /// Stepped in `FixedUpdate` by [`update_burn_push`], on the same clock as the
 /// command, so pause freezes it and the render rate cannot change the timing.
 /// Required by [`MainDriveCommanded`], so a respawned hull starts disengaged.
+/// A save keeps the player's in its [`CameraView`](super::CameraView), so a
+/// Load leans the camera as far as the world that never exited.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
-pub(super) struct BurnPush {
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct BurnPush {
     /// The camera holds its lean instead of easing home. Set on the first
     /// commanded tick, cleared after [`BURN_PUSH_DEBOUNCE_SECONDS`] of quiet.
     engaged: bool,
@@ -158,6 +165,18 @@ pub(super) struct BurnPush {
 }
 
 impl BurnPush {
+    /// Whether the saved fields can come from a step: finite, a quiet time
+    /// of 0 up to the debounce while engaged and 0 while not, and an
+    /// extension of 0 to 1.
+    pub fn is_valid(&self) -> bool {
+        let quiet = if self.engaged {
+            (0.0..BURN_PUSH_DEBOUNCE_SECONDS).contains(&self.disagreeing)
+        } else {
+            self.disagreeing == 0.0
+        };
+        quiet && (0.0..=1.0).contains(&self.extension)
+    }
+
     /// One fixed tick of `dt` seconds with the forward drive `commanded` or
     /// not, spooling the extension at `up_rate` and `down_rate` (1/s).
     ///

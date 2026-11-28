@@ -840,7 +840,7 @@ fn reload_alpha(elapsed: f32, progress: f32) -> f32 {
 /// This is the single point that reads ammo/reload state, so growing to
 /// per-bullet-type magazines later stays a local change.
 fn drive_ammo_readouts(
-    time: Res<Time>,
+    clock: Res<PresentationClock>,
     theme: Res<ActiveUiTheme>,
     q_readouts: Query<(&AmmoReadoutSection, &AmmoReadoutKind, &Children), With<AmmoReadoutMarker>>,
     q_ammo: Query<&SectionAmmo>,
@@ -909,13 +909,13 @@ fn drive_ammo_readouts(
             damage_type_color(damage_type)
         };
         let lit_alpha = if low {
-            warn_alpha(time.elapsed_secs())
+            warn_alpha(clock.secs())
         } else {
             LIT_ALPHA
         };
         let lit_color = hue.with_alpha(lit_alpha);
         let reload_color = hue.with_alpha(active_reload.map_or(DIM_ALPHA, |(reload, _)| {
-            reload_alpha(time.elapsed_secs(), reload.progress())
+            reload_alpha(clock.secs(), reload.progress())
         }));
         let dim_color = hue.with_alpha(DIM_ALPHA);
         // Quantized so a pip that is not moving writes no `Node` at all, and a
@@ -1105,6 +1105,8 @@ pub struct AmmoReadoutPlugin;
 
 impl Plugin for AmmoReadoutPlugin {
     fn build(&self, app: &mut App) {
+        // Its pulse reads the presentation clock `NovaHudPlugin` advances.
+        app.init_resource::<PresentationClock>();
         trace!("AmmoReadoutPlugin: build");
 
         app.register_type::<AmmoReadoutHudMarker>();
@@ -1430,6 +1432,7 @@ mod tests {
     fn sync_spawns_one_readout_per_player_weapon_with_ammo() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -1451,6 +1454,7 @@ mod tests {
     fn sync_ignores_infinite_ammo_weapons() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -1467,6 +1471,7 @@ mod tests {
     fn sync_ignores_other_ships_weapons() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         spawn_player(&mut world);
@@ -1482,6 +1487,7 @@ mod tests {
     fn sync_despawns_readout_of_a_dead_weapon() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -1499,6 +1505,7 @@ mod tests {
     fn sync_despawns_readout_when_ammo_becomes_infinite() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -1559,6 +1566,7 @@ mod tests {
     fn driver_lights_turret_chunks_by_fraction() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -1596,6 +1604,7 @@ mod tests {
     fn a_spent_lance_darkens_its_one_pierce_blue_pip() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -1635,6 +1644,7 @@ mod tests {
     fn driver_lights_one_torpedo_pip_per_remaining_round() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -1681,6 +1691,7 @@ mod tests {
         // amber), and a torpedo reads Explosive.
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -1792,6 +1803,7 @@ mod tests {
     fn driver_pulses_only_the_next_pdc_batch() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -1842,6 +1854,7 @@ mod tests {
     fn driver_pulses_one_incoming_torpedo_above_live_rounds() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -1868,6 +1881,7 @@ mod tests {
     fn driver_warns_amber_on_a_nearly_dry_group() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -1953,6 +1967,7 @@ mod tests {
         // to loaded-type/count).
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -2010,6 +2025,7 @@ mod tests {
     fn a_reloading_lance_fills_its_one_pip_as_the_wait_runs() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -2078,6 +2094,7 @@ mod tests {
     fn a_turret_ring_segment_carries_no_reload_column() {
         let mut world = World::new();
         world.init_resource::<Time>();
+        world.init_resource::<PresentationClock>();
         world.init_resource::<ActiveUiTheme>();
         world.spawn(ammo_readout_hud());
         let player = spawn_player(&mut world);
@@ -2156,6 +2173,11 @@ mod tests {
         app.init_resource::<ActiveUiTheme>();
         // `UiPlugin` owns the scale in the game; this rig has no UI stack.
         app.init_resource::<UiScale>();
+        // `NovaHudPlugin` advances the pulse clock in the game.
+        app.add_systems(
+            PreUpdate,
+            nova_gameplay::prelude::advance_presentation_clock,
+        );
         // The same registrations as `NovaHudPlugin`, which also drags in
         // assets and materials.
         app.add_systems(

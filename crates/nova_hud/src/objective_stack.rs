@@ -211,6 +211,48 @@ impl ObjectiveNotifications {
             .iter()
             .any(|shown| shown.id == id && shown.read_secs.is_none())
     }
+
+    /// Every chip on screen as a save keeps it, oldest first: its objective
+    /// id, its text, the seconds since it posted and the seconds since it
+    /// was read.
+    pub fn saved_shown(&self) -> Vec<(String, String, f32, Option<f32>)> {
+        self.shown
+            .iter()
+            .map(|shown| {
+                (
+                    shown.id.clone(),
+                    shown.message.clone(),
+                    shown.age_secs,
+                    shown.read_secs,
+                )
+            })
+            .collect()
+    }
+
+    /// Every objective posted at least once, by id and text, as a save
+    /// keeps it.
+    pub fn saved_seen(&self) -> Vec<(String, String)> {
+        self.seen.clone()
+    }
+
+    /// Put a saved stack back ([`Self::saved_shown`], [`Self::saved_seen`]):
+    /// a Load's chips keep their pop, their dwell and their fade.
+    pub fn restore(
+        &mut self,
+        shown: Vec<(String, String, f32, Option<f32>)>,
+        seen: Vec<(String, String)>,
+    ) {
+        self.shown = shown
+            .into_iter()
+            .map(|(id, message, age_secs, read_secs)| ObjectiveNotification {
+                id,
+                message,
+                age_secs,
+                read_secs,
+            })
+            .collect();
+        self.seen = seen;
+    }
 }
 
 /// The objective ids whose chips stay up, unread, until the objective leaves.
@@ -307,6 +349,8 @@ pub struct ObjectiveStackPlugin;
 
 impl Plugin for ObjectiveStackPlugin {
     fn build(&self, app: &mut App) {
+        // Its pulse reads the presentation clock `NovaHudPlugin` advances.
+        app.init_resource::<PresentationClock>();
         trace!("ObjectiveStackPlugin: build");
 
         app.init_resource::<ObjectiveNotifications>();
@@ -776,7 +820,7 @@ fn tab_footer(key: &str, cap: Option<KeyCap>, label: &'static str) -> impl Bundl
 /// `.obj:not(.emph)` animation. A chip mid-pop or mid-fade is left alone: the
 /// pop is the emphasis while it plays, and the fade owns the alpha after.
 fn breathe_objective_chips(
-    time: Res<Time>,
+    clock: Res<PresentationClock>,
     theme: Res<ActiveUiTheme>,
     notifications: Res<ObjectiveNotifications>,
     q_chips: Query<(&ObjectiveStackChip, &HudEmphasis, &Children)>,
@@ -786,7 +830,7 @@ fn breathe_objective_chips(
     if notifications.shown.is_empty() {
         return;
     }
-    let phase = time.elapsed_secs() * std::f32::consts::TAU / CHIP_BREATH_PERIOD_SECS;
+    let phase = clock.secs() * std::f32::consts::TAU / CHIP_BREATH_PERIOD_SECS;
     let wave = CHIP_BREATH_MIN_ALPHA + (1.0 - CHIP_BREATH_MIN_ALPHA) * (0.5 + 0.5 * phase.sin());
 
     for (chip, emphasis, children) in &q_chips {
@@ -943,6 +987,12 @@ mod tests {
         app.init_resource::<GameObjectives>();
         app.init_resource::<ObjectiveNotifications>();
         app.init_resource::<ObjectiveChipHolds>();
+        // `NovaHudPlugin` keeps the pulse clock in the game.
+        app.init_resource::<PresentationClock>();
+        app.add_systems(
+            PreUpdate,
+            nova_gameplay::prelude::advance_presentation_clock,
+        );
         app.add_systems(
             Update,
             (

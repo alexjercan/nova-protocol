@@ -441,6 +441,16 @@ impl AppBuilder {
         // systems.
         self.app.add_plugins(nova_hud::NovaHudPlugin);
         self.app.add_plugins(nova_interface::InterfacePlugin);
+        // On a Load's apply frame the HUD reads the restored world under the
+        // hold, so a chip or an ease the save held is there on the first tick.
+        self.app.configure_sets(
+            Update,
+            (
+                nova_hud::HudSituationSensingSystems,
+                nova_hud::NovaHudSystems,
+            )
+                .after(NovaWorldBaseSystems::Resume),
+        );
 
         if self.use_default_plugins {
             self.app.add_plugins(NovaEditorPlugin);

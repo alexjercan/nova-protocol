@@ -929,6 +929,48 @@ impl Default for SavedMusic {
 
 #[cfg(feature = "serde")]
 impl SavedMusic {
+    /// The asset path of every clip this save plays or names: the deck's
+    /// voices and request, the director's songs, and the scenario's song and
+    /// beat. A Load measures each before play resumes, so a voice starts on
+    /// the frame it would have in the world that never exited.
+    pub fn clips(&self) -> Vec<&str> {
+        fn song(song: &SavedMusicSong) -> Option<&str> {
+            match song {
+                SavedMusicSong::Track(_) => None,
+                SavedMusicSong::Scenario(path) => Some(path.as_str()),
+            }
+        }
+        let request = self
+            .deck
+            .request
+            .as_ref()
+            .and_then(|request| match request {
+                SavedMusicRequest::Play { track, .. } => Some(track.as_str()),
+                SavedMusicRequest::Stop { .. } => None,
+            });
+        let beat = self
+            .scenario_request
+            .as_ref()
+            .and_then(|request| match request {
+                SavedScenarioMusicRequest::Play(song) => Some(song.sound.as_str()),
+                SavedScenarioMusicRequest::Stop(_) => None,
+            });
+        let mut clips: Vec<&str> = self
+            .deck
+            .voices
+            .iter()
+            .map(|voice| voice.sound.as_str())
+            .chain(request)
+            .chain(self.current.as_ref().and_then(song))
+            .chain(self.leaving.as_ref().and_then(|(_, left, _)| song(left)))
+            .chain(self.scenario_song.as_ref().map(|song| song.sound.as_str()))
+            .chain(beat)
+            .collect();
+        clips.sort_unstable();
+        clips.dedup();
+        clips
+    }
+
     pub(crate) fn capture(
         director: &MusicDirector,
         scenario: &ScenarioMusic,

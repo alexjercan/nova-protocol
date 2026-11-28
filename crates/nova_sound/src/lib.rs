@@ -106,8 +106,8 @@ pub mod prelude {
         sounds_loaded, ClipLoudness, HarnessMute, InterfaceVolume, LoopVoice, MasterVolume,
         MusicDeck, MusicDeckStatusType, MusicVoice, MusicVolume, NovaSoundPlugin, PlaySound,
         SfxAudioMarker, SfxListenerMarker, SoundAt, SoundBank, SoundBus, SoundCategoryType,
-        SoundFreeze, SoundListenerAnchor, SoundLoop, SoundLoudness, SoundSystems, SoundVoice,
-        UiSfx, VoiceGroup, VoiceMix, VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
+        SoundFreeze, SoundListenerAnchor, SoundLoop, SoundLoudness, SoundRepeat, SoundSystems,
+        SoundVoice, UiSfx, VoiceGroup, VoiceMix, VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
     };
 }
 

@@ -529,7 +529,12 @@ fn sync_cargo_intake_triggers(
         With<CargoIntakeSectionMarker>,
     >,
     mut q_triggers: Query<
-        (&mut Position, &mut Rotation, &mut Transform),
+        (
+            &mut Position,
+            &mut Rotation,
+            &mut Transform,
+            &mut ColliderTransform,
+        ),
         (With<CargoIntakeTriggerOf>, Without<SpaceshipRootMarker>),
     >,
     q_chain: Query<(&Transform, &ChildOf), Without<CargoIntakeTriggerOf>>,
@@ -547,7 +552,7 @@ fn sync_cargo_intake_triggers(
         });
         match (pose, trigger) {
             (Some((translation, rotation)), Some(&CargoIntakeTrigger(trigger))) => {
-                let Ok((mut position, mut trigger_rotation, mut transform)) =
+                let Ok((mut position, mut trigger_rotation, mut transform, mut offset)) =
                     q_triggers.get_mut(trigger)
                 else {
                     error!(
@@ -560,28 +565,90 @@ fn sync_cargo_intake_triggers(
                 trigger_rotation.0 = rotation;
                 transform.translation = translation;
                 transform.rotation = rotation;
+                // The trigger is its own body, so its collider sits at no
+                // offset. avian's collider hook takes the offset from the
+                // global transforms instead, which rounds a few ulps off
+                // identity by the pose at the hook, so a Load would pose the
+                // sensor a hair off the trigger that never froze.
+                if *offset != ColliderTransform::default() {
+                    *offset = ColliderTransform::default();
+                }
             }
             (Some((translation, rotation)), None) => {
-                commands.spawn((
-                    Name::new("Cargo Intake Trigger"),
-                    CargoIntakeTriggerOf(intake),
-                    RigidBody::Static,
-                    Collider::cuboid(
-                        config.aperture_width.to_engine(),
-                        config.aperture_height.to_engine(),
-                        config.capture_gap.to_engine(),
-                    ),
-                    Sensor,
-                    CARGO_INTAKE_TRIGGER_LAYERS,
-                    TransformInterpolation,
-                    Transform::from_translation(translation).with_rotation(rotation),
-                ));
+                commands.spawn(cargo_intake_trigger(intake, config, translation, rotation));
             }
             (None, Some(&CargoIntakeTrigger(trigger))) => {
                 commands.entity(trigger).despawn();
             }
             (None, None) => {}
         }
+    }
+}
+
+/// The sensor body of `intake`'s trigger, at `translation` and `rotation`.
+fn cargo_intake_trigger(
+    intake: Entity,
+    config: &CargoIntakeSectionConfigHelper,
+    translation: Vec3,
+    rotation: Quat,
+) -> impl Bundle {
+    (
+        Name::new("Cargo Intake Trigger"),
+        CargoIntakeTriggerOf(intake),
+        RigidBody::Static,
+        Collider::cuboid(
+            config.aperture_width.to_engine(),
+            config.aperture_height.to_engine(),
+            config.capture_gap.to_engine(),
+        ),
+        Sensor,
+        CARGO_INTAKE_TRIGGER_LAYERS,
+        TransformInterpolation,
+        Transform::from_translation(translation).with_rotation(rotation),
+    )
+}
+
+/// Give every live intake on a spaceship root that has no trigger its
+/// trigger before the next fixed tick.
+///
+/// A Load thaws its ships in frames that run no tick. Spawned only inside
+/// the tick, a thawed intake's trigger would join one tick late: the tick's
+/// first pass would build it after the interpolation took its start pose,
+/// and the world that never exited had the trigger and its start pose on
+/// that tick.
+fn spawn_cargo_intake_triggers(
+    mut commands: Commands,
+    q_ships: Query<(&Position, &Rotation), With<SpaceshipRootMarker>>,
+    q_intakes: Query<
+        (
+            Entity,
+            &ChildOf,
+            &CargoIntakeSectionConfigHelper,
+            &SectionCollider,
+        ),
+        (
+            With<CargoIntakeSectionMarker>,
+            Without<SectionInactiveMarker>,
+            Without<CargoIntakeTrigger>,
+        ),
+    >,
+    q_chain: Query<(&Transform, &ChildOf), Without<CargoIntakeTriggerOf>>,
+) {
+    for (intake, &ChildOf(ship), config, collider) in &q_intakes {
+        let Ok((position, rotation)) = q_ships.get(ship) else {
+            continue;
+        };
+        let Some((local_position, local_rotation)) = local_pose_in_root(intake, ship, &q_chain)
+        else {
+            continue;
+        };
+        let (translation, rotation) = cargo_intake_trigger_pose(
+            position.0 + rotation.0 * local_position,
+            rotation.0 * local_rotation,
+            *collider,
+            config,
+        );
+        commands.spawn(cargo_intake_trigger(intake, config, translation, rotation));
     }
 }
 
@@ -1114,6 +1181,7 @@ impl Plugin for CargoIntakeSectionPlugin {
             FixedPostUpdate,
             sync_cargo_intake_triggers.after(PhysicsSystems::Writeback),
         );
+        app.add_systems(Update, spawn_cargo_intake_triggers);
 
         if self.render {
             app.add_observer(insert_cargo_intake_section_render);

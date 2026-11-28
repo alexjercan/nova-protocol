@@ -1689,6 +1689,7 @@ fn tag_on(blip: Vec2) -> Vec2 {
 fn predict(app: &mut App, ship: Entity, points: Vec<Vec3>, end: FlightPredictionEndType) {
     let sample_interval = 0.125;
     app.world_mut().entity_mut(ship).insert(FlightPrediction {
+        action: AutopilotAction::Stop,
         final_point_time: points.len().saturating_sub(1) as f32 * sample_interval,
         points,
         flip_index: None,

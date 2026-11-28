@@ -35,10 +35,18 @@
 //! The seed and the remesh both run on the async compute pool, one job at a
 //! time per rock, and the rock keeps drawing the surface it already had until
 //! one lands. What the main thread pays is the sphere subtraction the mark
-//! itself reaches and the swap when the job comes back. A rock is therefore a
-//! frame or two behind the shot that hit it, which is the same staleness the
-//! volume throttle below allows and is what keeps a held burst off the frame
-//! rate.
+//! itself reaches and the swap when the job comes back. A rock is therefore
+//! [`CARVE_DUE_FRAMES`] frames behind the shot that hit it, which is the same
+//! staleness the volume throttle below allows and is what keeps a held burst
+//! off the frame rate.
+//!
+//! A job lands on its due frame and on no other: the collect waits for a
+//! worker that is late and holds one that is early. When a job lands is game
+//! state (the collider a round meets on the next step), so it is counted in
+//! simulated frames and never read off a worker's wall-clock speed. A freeze
+//! keeps the frames a job still had and the inputs it ran on, and the thaw
+//! starts the same job again, so a Load mid-carve lands the crater on the
+//! frame the world that never exited does.
 //!
 //! The swap is PLACEMENT and nothing else. Everything a carve produces -
 //! including the pieces it cut free - arrives built, because the only thing
@@ -63,7 +71,9 @@
 //! re-derived and only ever SHRINKS, so later contact and clearance checks
 //! cannot assume a larger surface than the rock still has.
 
-use avian3d::prelude::{AngularVelocity, Collider, ColliderDensity, LinearVelocity, RigidBody};
+use avian3d::prelude::{
+    AngularVelocity, Collider, ColliderDensity, LinearVelocity, RigidBody, TrimeshFlags,
+};
 // Bevy's platform Instant, not std's - `std::time::Instant::now` panics
 // on wasm32-unknown-unknown, which this crate ships to.
 use bevy::{
@@ -71,7 +81,7 @@ use bevy::{
     mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
     platform::time::Instant,
     prelude::*,
-    tasks::{block_on, poll_once, AsyncComputeTaskPool, Task},
+    tasks::{block_on, AsyncComputeTaskPool, Task},
 };
 use nova_events::prelude::{CommandsGameEventExt, *};
 use nova_gameplay::prelude::*;
@@ -269,16 +279,6 @@ impl AsteroidField {
 }
 
 impl AsteroidFieldSnapshot {
-    /// The surface this field meshes to, and the trimesh that surface makes,
-    /// built with the calls `carve_surface` makes for a remesh. Pure, so a
-    /// sector worker builds it before the main thread thaws the rock. `None`
-    /// for the collider when the surface makes no usable trimesh.
-    pub(crate) fn geometry(&self) -> (Mesh, Option<Collider>) {
-        let surface = self.field.surface().build();
-        let collider = Collider::trimesh_from_mesh(&surface);
-        (surface, collider)
-    }
-
     /// Rebuild the field exactly as it was snapshotted: no remesh pending.
     pub(crate) fn restored(self) -> AsteroidField {
         AsteroidField {
@@ -289,21 +289,86 @@ impl AsteroidFieldSnapshot {
             meshed_volume: self.meshed_volume,
         }
     }
+}
 
-    /// Rebuild the field with its remesh forced to queue again: used when a
-    /// remesh was in flight at freeze and its task was dropped rather than
-    /// carried over. The solid already holds every mark - marks apply in
-    /// place every frame, never on the worker - so `volume` is already short
-    /// of `meshed_volume`; only `attempted` has to clear, since the live
-    /// field set it to the in-flight candidate's signature to stop a second
-    /// task from queuing behind the first one.
-    pub(crate) fn restored_pending_remesh(self) -> AsteroidField {
-        AsteroidField {
-            field: self.field,
-            applied: self.applied,
-            attempted: None,
-            volume: self.volume,
-            meshed_volume: self.meshed_volume,
+/// The surface a carved rock's last remesh landed: the trimesh it collides
+/// with and, when it draws, the mesh it draws.
+///
+/// Kept as the surface itself, not re-meshed from the field at a thaw: marks
+/// too small to flip a cell still move the field's values, and a field
+/// meshed again would put the vertices somewhere the landed collider never
+/// had them.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub(crate) struct LandedSurface {
+    /// The trimesh collider's vertices, as avian holds them after its merge
+    /// of duplicate vertices.
+    vertices: Vec<[f32; 3]>,
+    /// The trimesh collider's triangles.
+    triangles: Vec<[u32; 3]>,
+    /// The drawn mesh, when the node draws one. A headless node draws none.
+    drawn: Option<FrozenChunkMesh>,
+}
+
+impl LandedSurface {
+    /// What `node` collides with and draws, when a remesh has landed on it:
+    /// `None` while it still collides as its pristine hull.
+    ///
+    /// # Panics
+    ///
+    /// When `node` has no collider, or draws a `Mesh3d` that names no live
+    /// mesh: a rock node always has both.
+    pub(crate) fn of(world: &World, node: Entity) -> Option<Self> {
+        let collider = world
+            .get::<Collider>(node)
+            .unwrap_or_else(|| panic!("LandedSurface::of: rock node {node} has no collider"));
+        let trimesh = collider.shape().as_trimesh()?;
+        let drawn = world.get::<Mesh3d>(node).map(|mesh| {
+            let mesh = world
+                .resource::<Assets<Mesh>>()
+                .get(&mesh.0)
+                .unwrap_or_else(|| {
+                    panic!("LandedSurface::of: rock node {node} draws no live mesh")
+                });
+            frozen_chunk_mesh(node, mesh)
+        });
+        Some(Self {
+            vertices: trimesh.vertices().iter().map(|v| v.to_array()).collect(),
+            triangles: trimesh.indices().to_vec(),
+            drawn,
+        })
+    }
+
+    /// The trimesh, rebuilt from the vertices it already merged, so the merge
+    /// finds nothing and the shape is the one that froze.
+    pub(crate) fn collider(&self) -> Collider {
+        Collider::trimesh_with_config(
+            self.vertices
+                .iter()
+                .copied()
+                .map(Vec3::from_array)
+                .collect(),
+            self.triangles.clone(),
+            TrimeshFlags::MERGE_DUPLICATE_VERTICES,
+        )
+    }
+
+    /// The mesh to draw: the drawn one as it froze or, for a record frozen
+    /// headless, the collider's surface with smooth normals.
+    pub(crate) fn mesh(&self) -> Mesh {
+        match &self.drawn {
+            Some(drawn) => rebuild_chunk_mesh(drawn),
+            None => {
+                let mut mesh = Mesh::new(
+                    PrimitiveTopology::TriangleList,
+                    RenderAssetUsages::default(),
+                );
+                mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.vertices.clone());
+                mesh.insert_indices(Indices::U32(self.triangles.concat()));
+                mesh.compute_smooth_normals();
+                mesh
+            }
         }
     }
 }
@@ -627,9 +692,66 @@ struct CarvedSurface {
     surviving: f32,
 }
 
+/// How many simulated frames a seed or remesh job has before it lands.
+///
+/// Three frames of a 64 Hz step is 47 ms: the cap's worst remesh (43 ms on
+/// one desktop core) usually fits, so the wait the due frame forces is rare.
+/// A frame with no sim time (the pause, a held clock) does not count.
+pub(crate) const CARVE_DUE_FRAMES: u8 = 3;
+
+/// Count one simulated frame off `due_in`; true on the frame it lands.
+fn land_now(due_in: &mut u8) -> bool {
+    *due_in = due_in.saturating_sub(1);
+    *due_in == 0
+}
+
+/// The result of a job on its due frame.
+///
+/// Native: wait for the worker, so the result lands on that frame whatever
+/// the worker's speed. Wasm: the pool is the page's own task queue on the one
+/// thread, so a wait would never end; a job that is not done yet lands on the
+/// first frame it is. The web build has no file save, so no Load reads that
+/// frame.
+fn finish<T>(task: &mut Task<T>) -> Option<T> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Some(block_on(task))
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        block_on(bevy::tasks::poll_once(task))
+    }
+}
+
 /// The pristine field a rock is waiting on, in flight on the compute pool.
 #[derive(Component)]
-pub(crate) struct AsteroidFieldSeeding(Task<SignedField>);
+pub(crate) struct AsteroidFieldSeeding {
+    task: Task<SignedField>,
+    /// Simulated frames until it lands.
+    due_in: u8,
+}
+
+impl AsteroidFieldSeeding {
+    /// The seed of the rock `seed` at nominal `radius`, landing in `due_in`
+    /// simulated frames.
+    fn start(seed: u32, radius: f32, due_in: u8) -> Self {
+        Self {
+            task: AsyncComputeTaskPool::get().spawn(async move { pristine_field(seed, radius) }),
+            due_in,
+        }
+    }
+
+    /// A seed a frozen rock had in flight, started again with the frames it
+    /// had left.
+    pub(crate) fn resumed(seed: u32, radius: f32, due_in: u8) -> Self {
+        Self::start(seed, radius, due_in)
+    }
+
+    /// Simulated frames until the seed lands.
+    pub(crate) fn due_in(&self) -> u8 {
+        self.due_in
+    }
+}
 
 /// The remesh a rock has in flight, at most one at a time.
 ///
@@ -638,7 +760,56 @@ pub(crate) struct AsteroidFieldSeeding(Task<SignedField>);
 /// the task hands back. That staleness is the same one the volume throttle
 /// already allows, and it is what a carve costs instead of a frame.
 #[derive(Component)]
-pub(crate) struct AsteroidRemesh(Task<CarvedSurface>);
+pub(crate) struct AsteroidRemesh {
+    task: Task<CarvedSurface>,
+    /// Simulated frames until it lands.
+    due_in: u8,
+    /// The node's cubed world scale the job was given, kept for a freeze.
+    cubic_scale: f32,
+}
+
+impl AsteroidRemesh {
+    /// The remesh of `node`'s `field` as it stands, landing in `due_in`
+    /// simulated frames. While it is in flight no mark reaches the field, so
+    /// the field a freeze keeps is this job's candidate.
+    fn start(node: Entity, field: &AsteroidField, cubic_scale: f32, due_in: u8) -> Self {
+        // Work on a candidate. Splitting mutates a field; doing it to the live
+        // one before collider validation can spawn duplicate islands and leave
+        // the old mesh around a different internal solid.
+        let candidate = field.field.clone();
+        let tracked = field.volume;
+        Self {
+            task: AsyncComputeTaskPool::get()
+                .spawn(async move { carve_surface(node, candidate, tracked, cubic_scale) }),
+            due_in,
+            cubic_scale,
+        }
+    }
+
+    /// A remesh a frozen rock had in flight, started again on the same
+    /// candidate and scale with the frames it had left.
+    pub(crate) fn resumed(node: Entity, field: &AsteroidField, remesh: PendingRemesh) -> Self {
+        Self::start(node, field, remesh.cubic_scale, remesh.due_in)
+    }
+
+    /// What a freeze keeps of this job.
+    pub(crate) fn pending(&self) -> PendingRemesh {
+        PendingRemesh {
+            due_in: self.due_in,
+            cubic_scale: self.cubic_scale,
+        }
+    }
+}
+
+/// A remesh in flight, as a freeze keeps it: the simulated frames until it
+/// lands and the scale it was given. The candidate is the field itself.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub(crate) struct PendingRemesh {
+    due_in: u8,
+    cubic_scale: f32,
+}
 
 /// Split, mesh and collide one candidate solid AND everything it cut free.
 /// Pure, and run off the main thread.
@@ -740,23 +911,32 @@ fn seed_asteroid_fields(
         let Ok((seed, nominal)) = q_asteroid.get(*root) else {
             continue;
         };
-        let (seed, radius) = (seed.0, nominal.0);
-        let task = AsyncComputeTaskPool::get().spawn(async move { pristine_field(seed, radius) });
         commands
             .entity(node)
             .remove::<AsteroidFieldSeedRequest>()
-            .insert(AsteroidFieldSeeding(task));
+            .insert(AsteroidFieldSeeding::start(
+                seed.0,
+                nominal.0,
+                CARVE_DUE_FRAMES,
+            ));
     }
 }
 
-/// Give a rock the field its seed task finished.
+/// Give a rock the field its seed task finished, on the seed's due frame.
 fn collect_asteroid_field_seeds(
     mut commands: Commands,
+    time: Res<Time>,
     mut q_seeding: Query<(Entity, &mut AsteroidFieldSeeding, &ChildOf)>,
     q_asteroid: Query<&AsteroidRadius, With<AsteroidMarker>>,
 ) {
+    if time.delta().is_zero() {
+        return;
+    }
     for (node, mut seeding, ChildOf(root)) in &mut q_seeding {
-        let Some(seeded) = block_on(poll_once(&mut seeding.0)) else {
+        if !land_now(&mut seeding.due_in) {
+            continue;
+        }
+        let Some(seeded) = finish(&mut seeding.task) else {
             continue;
         };
         let nominal = q_asteroid.get(*root).map_or(1.0, |radius| radius.0);
@@ -825,24 +1005,23 @@ fn carve_asteroid_fields(
         }
         field.attempted = Some(signature);
 
-        // Work on a candidate. Splitting mutates a field; doing it to the live
-        // one before collider validation can spawn duplicate islands and leave
-        // the old mesh around a different internal solid.
-        let candidate = field.field.clone();
-        let tracked = field.volume;
         // The node's own scale, which is fixed at spawn: the grid is the rock's
         // unit space and the piece threshold is a world size, so the worker has
         // to be told the ratio it cannot see.
         let (scale, _, _) = frame.to_scale_rotation_translation();
         let cubic_scale = (scale.x * scale.y * scale.z).abs();
-        let task = AsyncComputeTaskPool::get()
-            .spawn(async move { carve_surface(node, candidate, tracked, cubic_scale) });
-        commands.entity(node).insert(AsteroidRemesh(task));
+        commands.entity(node).insert(AsteroidRemesh::start(
+            node,
+            &field,
+            cubic_scale,
+            CARVE_DUE_FRAMES,
+        ));
     }
 }
 
-/// Swap in the surface a remesh finished: the drawn mesh, the collider, the
-/// pieces it cut free, and the radius everything else measures the rock by.
+/// Swap in the surface a remesh finished, on its due frame: the drawn mesh,
+/// the collider, the pieces it cut free, and the radius everything else
+/// measures the rock by.
 ///
 /// This is the only place a carve becomes observable, so it is also where a
 /// rock that ran out of material dies.
@@ -852,6 +1031,7 @@ fn carve_asteroid_fields(
 )]
 fn collect_asteroid_remeshes(
     mut commands: Commands,
+    time: Res<Time>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut report: ResMut<CarveApplyReport>,
     mut q_remeshing: Query<(
@@ -881,13 +1061,19 @@ fn collect_asteroid_remeshes(
         Option<&AngularVelocity>,
     )>,
 ) {
+    if time.delta().is_zero() {
+        return;
+    }
     let started = Instant::now();
     let mut frame_cost = CarveApplyReport::default();
 
     for (node, mut remeshing, mut field, ChildOf(root), frame, mesh, chunk_material) in
         &mut q_remeshing
     {
-        let Some(carved) = block_on(poll_once(&mut remeshing.0)) else {
+        if !land_now(&mut remeshing.due_in) {
+            continue;
+        }
+        let Some(carved) = finish(&mut remeshing.task) else {
             continue;
         };
         frame_cost.delivered += 1;
@@ -1036,6 +1222,7 @@ pub struct RockChunkSurface {
 pub struct FrozenChunkMesh {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
+    uvs: Vec<[f32; 2]>,
     indices: Vec<u32>,
 }
 
@@ -1088,11 +1275,14 @@ impl FrozenRockChunk {
         if self.mesh.positions.is_empty() {
             return Err("a rock chunk's mesh has no positions".to_string());
         }
-        if self.mesh.positions.len() != self.mesh.normals.len() {
+        if self.mesh.positions.len() != self.mesh.normals.len()
+            || self.mesh.positions.len() != self.mesh.uvs.len()
+        {
             return Err(format!(
-                "a rock chunk's mesh has {} positions but {} normals",
+                "a rock chunk's mesh has {} positions but {} normals and {} uvs",
                 self.mesh.positions.len(),
-                self.mesh.normals.len()
+                self.mesh.normals.len(),
+                self.mesh.uvs.len()
             ));
         }
         if !self.mesh.indices.len().is_multiple_of(3) {
@@ -1126,14 +1316,15 @@ impl FrozenRockChunk {
     }
 }
 
-/// `mesh`'s position, normal and index attributes, copied out for a save.
+/// `mesh`'s position, normal, uv and index attributes, copied out for a save.
 ///
 /// # Panics
 ///
 /// If `mesh` carries no `Float32x3` `ATTRIBUTE_POSITION`, no `Float32x3`
-/// `ATTRIBUTE_NORMAL`, or no index buffer: every chunk mesh is built by
-/// `TriangleMeshBuilder::build` (`sever_piece`), which always writes all
-/// three in that form, so a gap here means `entity` is not really a chunk.
+/// `ATTRIBUTE_NORMAL`, no `Float32x2` `ATTRIBUTE_UV_0`, or no index buffer:
+/// every chunk and carved rock mesh is built by `TriangleMeshBuilder::build`
+/// (`sever_piece`, `carve_surface`), which always writes all four in that
+/// form, so a gap here means `entity` is not really a carved surface.
 fn frozen_chunk_mesh(entity: Entity, mesh: &Mesh) -> FrozenChunkMesh {
     let positions = match mesh.attribute(Mesh::ATTRIBUTE_POSITION) {
         Some(VertexAttributeValues::Float32x3(values)) => values.clone(),
@@ -1147,6 +1338,10 @@ fn frozen_chunk_mesh(entity: Entity, mesh: &Mesh) -> FrozenChunkMesh {
             panic!("freeze_rock_chunk: chunk {entity}'s mesh carries no Float32x3 ATTRIBUTE_NORMAL")
         }
     };
+    let uvs = match mesh.attribute(Mesh::ATTRIBUTE_UV_0) {
+        Some(VertexAttributeValues::Float32x2(values)) => values.clone(),
+        _ => panic!("freeze_rock_chunk: chunk {entity}'s mesh carries no Float32x2 ATTRIBUTE_UV_0"),
+    };
     let indices = match mesh.indices() {
         Some(Indices::U32(indices)) => indices.clone(),
         Some(Indices::U16(indices)) => indices.iter().map(|&index| u32::from(index)).collect(),
@@ -1155,6 +1350,7 @@ fn frozen_chunk_mesh(entity: Entity, mesh: &Mesh) -> FrozenChunkMesh {
     FrozenChunkMesh {
         positions,
         normals,
+        uvs,
         indices,
     }
 }
@@ -1225,8 +1421,8 @@ pub fn freeze_rock_chunk(
 ///
 /// # Panics
 ///
-/// If `record.positions` is empty, if `record.normals` disagrees with it in
-/// length, or if an index in `record.indices` names a vertex past the end of
+/// If `record.positions` is empty, if `record.normals` or `record.uvs`
+/// disagrees with it in length, or if an index in `record.indices` names a vertex past the end of
 /// `record.positions`. [`FrozenRockChunk::validate`] already rejects a saved
 /// chunk with any of these shapes before a thaw ever reaches here, so a
 /// panic means the thaw was handed a chunk that skipped that check, not a
@@ -1241,6 +1437,11 @@ fn rebuild_chunk_mesh(record: &FrozenChunkMesh) -> Mesh {
         record.normals.len(),
         "thaw_rock_chunk: a chunk record's positions and normals disagree in length"
     );
+    assert_eq!(
+        record.positions.len(),
+        record.uvs.len(),
+        "thaw_rock_chunk: a chunk record's positions and uvs disagree in length"
+    );
     let vertex_count = record.positions.len() as u32;
     assert!(
         record.indices.iter().all(|&index| index < vertex_count),
@@ -1253,6 +1454,7 @@ fn rebuild_chunk_mesh(record: &FrozenChunkMesh) -> Mesh {
     )
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, record.positions.clone())
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, record.normals.clone())
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, record.uvs.clone())
     .with_inserted_indices(Indices::U32(record.indices.clone()))
 }
 
@@ -1353,9 +1555,8 @@ impl Plugin for AsteroidCarvePlugin {
 
         let _ = self.render;
         app.init_resource::<CarveApplyReport>();
-        // Collect first, so a task started last frame has had a whole frame to
-        // finish and the rock it belongs to is free to take the next mark in
-        // the same update.
+        // Collect first, so a job that lands this frame frees its rock to
+        // take the next mark in the same update.
         app.add_systems(
             Update,
             (
