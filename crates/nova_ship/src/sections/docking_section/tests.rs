@@ -1521,8 +1521,9 @@ fn a_lost_player_marker_returns_the_helm_to_neutral() {
     assert_eq!(joints(&mut app), 1);
 }
 
-/// The fault the HUD reads as `HELM FAULT`: set by the refusal that
-/// suppresses both roots, cleared by the first pass that measures the pair.
+/// The fault the HUD's speed chip shows in the danger tone: set by the
+/// refusal that suppresses both roots, cleared by the first pass that
+/// measures the pair.
 #[test]
 fn an_unmeasurable_assembly_faults_both_roots_until_it_measures() {
     let mut app = docking_app();

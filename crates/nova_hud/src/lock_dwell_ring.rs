@@ -42,7 +42,8 @@ pub mod prelude {
     };
 }
 
-/// The `UiMaterial` backing the ring. One uniform struct matching the WGSL
+/// The `UiMaterial` backing the ring, and the job ring on the speed chip
+/// (`flight_status`). One uniform struct matching the WGSL
 /// `LockDwellRingMaterial` layout at `@group(1) @binding(0)`.
 #[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]
 pub struct LockDwellRingMaterial {
@@ -51,9 +52,9 @@ pub struct LockDwellRingMaterial {
     pub data: LockDwellRingUniform,
 }
 
-/// The packed uniform (straight-alpha colour + fill fraction + band geometry).
-/// The shader takes its antialias width from the node's physical size, so no
-/// softness is passed.
+/// The packed uniform (straight-alpha colour, fill fraction, band geometry
+/// and the track's share of the colour). The shader takes its antialias width
+/// from the node's physical size, so no softness is passed.
 #[derive(ShaderType, Clone, Debug, PartialEq)]
 pub struct LockDwellRingUniform {
     /// Straight-alpha ring colour.
@@ -63,26 +64,37 @@ pub struct LockDwellRingUniform {
     /// One minus the band's stroke as a share of the ring's radius. The
     /// shader lays the stroke inward from the edge it draws.
     pub inner: f32,
+    /// The share of `color`'s alpha the unfilled part of the band shows: 0
+    /// draws the arc alone, as the lock dwell does.
+    pub track: f32,
 }
 
 impl LockDwellRingMaterial {
     /// The ring painted by the theme's `progress_ring` role, filled to `progress`.
     pub fn new(ring: &ResolvedProgressRing, progress: f32) -> Self {
+        Self::band(ring.color, progress, ring.stroke, RING_PX, 0.0)
+    }
+
+    /// A ring `diameter` logical px across in `color`, its band `stroke` px
+    /// wide, filled to `progress`, the rest of the band at `track` of the
+    /// colour's alpha.
+    pub fn band(color: Color, progress: f32, stroke: f32, diameter: f32, track: f32) -> Self {
         Self {
             data: LockDwellRingUniform {
-                color: ring.color.to_linear(),
+                color: color.to_linear(),
                 progress,
-                inner: ring_inner(ring.stroke),
+                inner: ring_inner(stroke, diameter),
+                track,
             },
         }
     }
 }
 
 /// The band's inner radius as a share of the outer radius, for a stroke of
-/// `stroke` logical px on the [`RING_PX`] ring. A stroke as wide as the radius
-/// or wider draws the whole disc.
-fn ring_inner(stroke: f32) -> f32 {
-    (1.0 - stroke / (RING_PX * 0.5)).max(0.0)
+/// `stroke` logical px on a ring `diameter` px across. A stroke as wide as the
+/// radius or wider draws the whole disc.
+fn ring_inner(stroke: f32, diameter: f32) -> f32 {
+    (1.0 - stroke / (diameter * 0.5)).max(0.0)
 }
 
 impl UiMaterial for LockDwellRingMaterial {

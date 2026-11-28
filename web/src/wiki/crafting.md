@@ -12,8 +12,8 @@ Ore and salvage become parts, ammunition and repair kits. You craft on the ship 
             >assets/wiki-crafting-loop.png</span
         >
         <span class="figure__placeholder-note"
-            >In flight with a damaged hull: the status chip
-            under the RCS pips reading KIT 6 S.</span
+            >In flight with a damaged hull: the speed chip
+            with the kit icon in its draining ring.</span
         >
     </div>
 </figure>

@@ -607,8 +607,9 @@ export function clearStep(
 // a given situation. Cinematic clears every tier (lib.rs:152-162); the ammo
 // layer opens on hot weapons OR a combat lock and on nothing else
 // (situation.rs ammo_relevant, ammo_readout.rs sync_ammo_gate) - a low or
-// reloading magazine only changes how a shown gauge is painted; the mode chip
-// and destination marker follow the autopilot (flight_status.rs:302-335); the
+// reloading magazine only changes how a shown gauge is painted; the speed
+// chip's AP mark and the destination marker follow the autopilot
+// (flight_status.rs speed_chip_look, drive_destination_anchor); the
 // reticle follows the combat lock (torpedo_target.rs drive_reticle_anchor);
 // the viewfinder shows the combat lock, else the travel lock
 // (target_inset.rs inset_subject).

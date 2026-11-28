@@ -142,8 +142,10 @@ code, the section by design id (never an `Entity`) and its elapsed time. A
 Load restores it on the thawed sections. A save is refused when a job names
 a section the design lacks, a plate job's section that is lost, or a field
 rebuild's section that is live. The job fields are required; a v0.18.0
-save is refused at its catalog digest before they are read. The HUD repair chip (`nova_hud/src/flight_status.rs`,
-`drive_repair_chip`) shows the first job in flight.
+save is refused at its catalog digest before they are read. The HUD speed
+chip (`nova_hud/src/flight_status.rs`, `pick_ship_job` in
+`nova_hud/src/ship_jobs.rs`) shows the first job in flight as an icon in a
+progress ring, with `+n` for the other running jobs.
 
 ### SOS rescue
 
@@ -464,8 +466,8 @@ A planned strip moves the loot (`take_loot`, the Take all path), then inserts
 `HullStripJob` (`nova_ship/src/sections/section_strip.rs`)
 on the player root. `advance_hull_strip` (`inventory/strip/mod.rs`) runs it on the
 virtual clock with the pane open or shut, so it holds while the TAB
-interface is open; the block's progress line and the HUD mode chip
-(`STRIP <percent>%`, or `STRIP HELD: HOLD FULL`) show it. It takes one live
+interface is open; the block's progress line and the strip icon on the HUD
+speed chip (amber while a full hold holds it) show it. It takes one live
 section at a time, the one `next_strip_section` names: the farthest from the
 berth (the partner's port that holds the dock) in hops over `ConnectedTo`,
 sections cut off from the berth first, ties in pane code order, the berth
@@ -1062,7 +1064,7 @@ market refuses the item (see `market_deals_in` in `nova_gameplay`).
 does not change: the chart ring and a failed AI Dock order read it.
 `FlightVerbHints::dock_refusal` carries a station's line (`<NAME> REFUSES
 DOCKING`, `<NAME> DOCK OCCUPIED`) while the travel lock is on it; the HUD
-posts it once as a notice (`hud_notice`), not on the mode chip, and the DOCK
+posts it once as a notice (`hud_notice`), not on the speed chip, and the DOCK
 chip draws dim. A ship's refusal stays the dark chip.
 
 **The kept port.** Every station design names one docking section as
@@ -1152,11 +1154,11 @@ starts clear.
 writer, so pilot, AI and scripted order are all held by the same line on the
 root that is not driving: `thruster_impulse_system`, the manual balancer, the
 RCS writer, the autopilot, the scripted orders (paused, never judged) and the
-AI brains all skip it. The HUD mode chip and the dock chips read it too, so a
-pair that is not driven never shows a live maneuver. The mode chip
-reads `measurement_fault` first and shows `HELM FAULT`, because `drives` alone
-cannot tell a fault from a hull off the helm, and `STATION HELM` on a
-station-held pair. The HELM chip stays on the dock, dark, through
+AI brains all skip it. The HUD speed chip and the dock chips read it too, so
+a pair that is not driven never shows a live maneuver. The speed chip
+reads `measurement_fault` first and turns to the danger tone with a `DK`
+mark, because `drives` alone cannot tell a fault from a hull off the helm,
+and shows a quiet `DK` on a pair it does not drive or a station holds. The HELM chip stays on the dock, dark, through
 `FlightVerbHints::helm_fault` and `helm_station`, because HELM cannot take
 the helm. The interface's Map GOTO refuses only the docking partner: on a
 pair the player does not drive, the autopilot's skip holds the GOTO it sets

@@ -17,7 +17,7 @@
 //!    is expected to give and the time it takes;
 //! 2. Strip starts the strip; shut the interface and fly on docked: one
 //!    section comes off about every few seconds, the farthest from the port
-//!    first, and the HUD chip reads `STRIP n%`;
+//!    first, and the speed chip shows the strip icon in a filling ring;
 //! 3. the berth port comes off last: the wreck is gone and the player floats
 //!    free;
 //! 4. on another run, undock part-way (the docking key): the strip stops and

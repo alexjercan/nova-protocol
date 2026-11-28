@@ -20,8 +20,8 @@
 //!    the job, its bar and its time left;
 //! 3. click `DOCK-1` under Missing, then Rebuild: a field rebuild job holds
 //!    the parts and takes them when its time is up;
-//! 4. close Tab. The jobs run while you fly: the chip under the RCS chip
-//!    shows the first one, and a notice says when each ends. The open
+//! 4. close Tab. The jobs run while you fly: the speed chip shows the first
+//!    one as an icon in a ring, and a notice says when each ends. The open
 //!    interface holds them.
 //! 5. with the port back, lock the waystation (Ctrl) and dock (D).
 //!

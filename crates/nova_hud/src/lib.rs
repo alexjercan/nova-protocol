@@ -70,6 +70,7 @@ pub mod pickup_tick;
 pub mod preview;
 pub mod readout;
 pub mod screen_indicator;
+pub mod ship_jobs;
 pub mod situation;
 pub mod target_inset;
 pub mod torpedo_target;
@@ -94,11 +95,11 @@ pub mod prelude {
         lock_dwell_ring::prelude::*, maneuver_instruments::prelude::*,
         objective_feedback::prelude::*, objective_markers::prelude::*, objective_stack::prelude::*,
         pickup_sight::prelude::*, pickup_tick::prelude::*, preview::prelude::*,
-        readout::prelude::*, screen_indicator::prelude::*, situation::prelude::*,
-        target_inset::prelude::*, torpedo_target::prelude::*, velocity::prelude::*,
-        waypoint_chip::prelude::*, HudContextGate, HudInterfaceExempt, HudSelfDrivenVisibility,
-        HudSituationSensingSystems, HudTier, HudVisibility, NovaHudAssets, NovaHudPlugin,
-        NovaHudSystems,
+        readout::prelude::*, screen_indicator::prelude::*, ship_jobs::prelude::*,
+        situation::prelude::*, target_inset::prelude::*, torpedo_target::prelude::*,
+        velocity::prelude::*, waypoint_chip::prelude::*, HudContextGate, HudInterfaceExempt,
+        HudSelfDrivenVisibility, HudSituationSensingSystems, HudTier, HudVisibility, NovaHudAssets,
+        NovaHudPlugin, NovaHudSystems,
     };
 }
 
@@ -210,7 +211,7 @@ pub enum HudTier {
 /// situation is not live. Absent means "always on",
 /// which is what most widgets are - either they are unconditional (the velocity
 /// shader, the speed chip) or they already gate themselves by driving their own
-/// anchor/visibility (the mode chip, the reticle, the target inset).
+/// anchor/visibility (the reticle, the target inset).
 ///
 /// Written by the widget's OWN driver from [`HudSituations`], enforced centrally
 /// in `apply_hud_visibility` - because a projected indicator re-asserts

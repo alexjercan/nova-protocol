@@ -1,6 +1,6 @@
-//! loop_rcs_magazine: the RCS magazine chip drains one pip at a time while
-//! the thrusters shove the hull side to side, holds empty for a beat, and
-//! refills once the push lets go.
+//! loop_rcs_magazine: the RCS meter under the speed chip drains while the
+//! thrusters shove the hull side to side, holds empty for a beat, and refills
+//! once the push lets go.
 //!
 //! The push flips sign on a fixed cadence instead of holding one way: a full
 //! magazine is 300 m/s of delta-v, and one long slide crosses the hollow's
@@ -11,7 +11,7 @@
 //! Real player input only: the Shift `rcs_modifier` held through
 //! `press_action`/`release_action`, and a `MouseMotion` fed every frame the
 //! modifier is down, the same idiom `lesson_flight_basics` uses for its RCS
-//! sheet. The chip, the pips and the magazine itself
+//! sheet. The chip, its meter and the magazine itself
 //! (`RcsBudget::capacity`) are the shipped flight HUD and
 //! flight model, not a pose.
 //!
@@ -73,10 +73,11 @@ const RCS_LEAD_FRAMES: u32 = 15;
 #[cfg(feature = "debug")]
 const RCS_FLIP_FRAMES: u32 = 30;
 
-/// How many pips the magazine chip carries
-/// (`nova_hud::flight_status::RCS_PIPS`).
+/// The steps the trace reads the drawn meter in: tenths, a remainder
+/// rounding up, so the trace grades the fill a player can see and not float
+/// jitter between frames.
 #[cfg(feature = "debug")]
-const MAGAZINE_PIPS: usize = 10;
+const MAGAZINE_TENTHS: usize = 10;
 
 /// Slack against float drift when comparing `RcsBudget::spent` to the
 /// magazine's cap or to zero.
@@ -97,8 +98,8 @@ struct RcsPush {
 #[derive(Resource, Default)]
 struct HullContacts(u32);
 
-/// Which leg of the magazine walk is current, so [`trace_pips`] can label the
-/// pip counts it samples.
+/// Which leg of the magazine walk is current, so [`trace_meter`] can label
+/// the fills it samples.
 #[cfg(feature = "debug")]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum MagazinePhaseType {
@@ -107,17 +108,17 @@ enum MagazinePhaseType {
     Refill,
 }
 
-/// The pip count `trace_pips` has sampled, one entry per frame it ran, with
-/// the phase current on that frame.
+/// The meter fill, in tenths, that `trace_meter` has sampled, one entry per
+/// frame it ran, with the phase current on that frame.
 #[cfg(feature = "debug")]
 #[derive(Resource)]
-struct PipTrace {
+struct MeterTrace {
     phase: MagazinePhaseType,
     samples: Vec<(MagazinePhaseType, usize)>,
 }
 
 #[cfg(feature = "debug")]
-impl PipTrace {
+impl MeterTrace {
     fn new(phase: MagazinePhaseType) -> Self {
         Self {
             phase,
@@ -143,7 +144,7 @@ fn main() -> bevy::app::AppExit {
         app.add_plugins(rcs_script());
         app.add_plugins(lesson_chase_plugin);
         app.add_systems(Update, push_rcs.run_if(resource_exists::<RcsPush>));
-        app.add_systems(Update, trace_pips.run_if(resource_exists::<PipTrace>));
+        app.add_systems(Update, trace_meter.run_if(resource_exists::<MeterTrace>));
         app.add_systems(
             Update,
             trace_hull_contacts.run_if(resource_exists::<HullContacts>),
@@ -197,20 +198,27 @@ fn trace_hull_contacts(
     }
 }
 
-/// Count the lit pips on the magazine chip this frame, and append them to the
-/// trace under the walk's current phase. Silent while the chip is unanchored:
-/// the HUD stops repainting hidden pips, so their colors would be stale.
-/// `flight_hollow` spawns one ship, so every pip is the player's.
+/// Read the drawn RCS meter under the speed chip this frame - the fill
+/// node's width - and append it, in tenths, to the trace under the walk's
+/// current phase. Silent while the meter is hidden. `flight_hollow` spawns
+/// one ship, so the meter is the player's.
 #[cfg(feature = "debug")]
-fn trace_pips(
-    mut trace: ResMut<PipTrace>,
-    chips: Query<&ScreenIndicatorAnchor, With<RcsBudgetChipUIMarker>>,
-    pips: Query<&BackgroundColor, With<RcsBudgetPipUIMarker>>,
-) {
-    if !chips.iter().any(|anchor| anchor.0.is_some()) {
+fn trace_meter(mut trace: ResMut<MeterTrace>, parts: Query<(&SpeedChipPartType, &Node)>) {
+    let shown = parts
+        .iter()
+        .any(|(part, node)| *part == SpeedChipPartType::Rcs && node.display != Display::None);
+    let fill = parts
+        .iter()
+        .find_map(|(part, node)| match (part, node.width) {
+            (SpeedChipPartType::RcsFill, Val::Percent(share)) => Some(share / 100.0),
+            _ => None,
+        });
+    let Some(fill) = fill.filter(|_| shown) else {
         return;
-    }
-    let lit = pips.iter().filter(|color| color.0.alpha() > 0.5).count();
+    };
+    let lit = (fill * MAGAZINE_TENTHS as f32 - MAGAZINE_EPSILON)
+        .ceil()
+        .max(0.0) as usize;
     let phase = trace.phase;
     trace.samples.push((phase, lit));
 }
@@ -297,7 +305,7 @@ fn assert_no_contact(world: &World) {
 /// end of Hold.
 #[cfg(feature = "debug")]
 fn assert_drain(world: &World) {
-    let trace = world.resource::<PipTrace>();
+    let trace = world.resource::<MeterTrace>();
     let drain: Vec<usize> = trace
         .samples
         .iter()
@@ -306,12 +314,12 @@ fn assert_drain(world: &World) {
         .collect();
     assert_eq!(
         drain.first().copied(),
-        Some(MAGAZINE_PIPS),
-        "rcs magazine: the chip did not show a full magazine when the push began: {drain:?}"
+        Some(MAGAZINE_TENTHS),
+        "rcs magazine: the meter did not show a full magazine when the push began: {drain:?}"
     );
     assert!(
         drain.windows(2).all(|pair| pair[1] <= pair[0]),
-        "rcs magazine: a Drain pip count rose mid-push: {drain:?}"
+        "rcs magazine: the Drain meter rose mid-push: {drain:?}"
     );
     let last_hold = trace
         .samples
@@ -322,17 +330,17 @@ fn assert_drain(world: &World) {
     assert_eq!(
         last_hold,
         Some(0),
-        "rcs magazine: the chip was not down to zero pips by the end of Hold (last Hold sample \
+        "rcs magazine: the meter was not empty by the end of Hold (last Hold sample \
          {last_hold:?}, drain trace {drain:?})"
     );
 }
 
-/// During Refill the chip must start empty, never lose a pip, and show all ten
+/// During Refill the meter must start empty, never fall, and show full
 /// before it hides on a full, idle magazine. Recovery adds about 1% of the
 /// magazine per frame, so the last shown frame always rounds up to ten.
 #[cfg(feature = "debug")]
 fn assert_refill(world: &World) {
-    let trace = world.resource::<PipTrace>();
+    let trace = world.resource::<MeterTrace>();
     let refill: Vec<usize> = trace
         .samples
         .iter()
@@ -342,16 +350,16 @@ fn assert_refill(world: &World) {
     assert_eq!(
         refill.first().copied(),
         Some(0),
-        "rcs magazine: the chip was not empty when the push let go: {refill:?}"
+        "rcs magazine: the meter was not empty when the push let go: {refill:?}"
     );
     assert!(
         refill.windows(2).all(|pair| pair[1] >= pair[0]),
-        "rcs magazine: a Refill pip count fell mid-recharge: {refill:?}"
+        "rcs magazine: the Refill meter fell mid-recharge: {refill:?}"
     );
     assert_eq!(
         refill.last().copied(),
-        Some(MAGAZINE_PIPS),
-        "rcs magazine: the chip hid before it showed a full magazine: {refill:?}"
+        Some(MAGAZINE_TENTHS),
+        "rcs magazine: the meter hid before it showed a full magazine: {refill:?}"
     );
     assert!(
         player_rcs_budget(world).is_some_and(|(budget, _)| budget.spent <= MAGAZINE_EPSILON),
@@ -387,14 +395,14 @@ fn rcs_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameState
             press_action("rcs_modifier")(world);
             world.insert_resource(RcsPush::default());
             world.insert_resource(HullContacts::default());
-            world.insert_resource(PipTrace::new(MagazinePhaseType::Drain));
+            world.insert_resource(MeterTrace::new(MagazinePhaseType::Drain));
         })
         .until(magazine_empty())
         .deadline(30.0)
         .add()
         .step("hold the empty magazine")
         .on_enter(|world: &mut World| {
-            world.resource_mut::<PipTrace>().phase = MagazinePhaseType::Hold;
+            world.resource_mut::<MeterTrace>().phase = MagazinePhaseType::Hold;
             let speed = player_speed(world);
             world.insert_resource(HoldStartSpeed(speed));
         })
@@ -403,7 +411,7 @@ fn rcs_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameState
         .step("let the modifier up and refill")
         .on_enter(|world: &mut World| {
             assert_hold(world);
-            world.resource_mut::<PipTrace>().phase = MagazinePhaseType::Refill;
+            world.resource_mut::<MeterTrace>().phase = MagazinePhaseType::Refill;
             release_action("rcs_modifier")(world);
             world.remove_resource::<RcsPush>();
         })
@@ -418,7 +426,7 @@ fn rcs_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameState
         .until(loop_written(LOOP_NAME))
         .deadline(60.0)
         .add()
-        .step("check the pip trace")
+        .step("check the meter trace")
         .on_enter(|world: &mut World| {
             assert_no_contact(world);
             assert_drain(world);

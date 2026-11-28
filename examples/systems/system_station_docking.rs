@@ -12,9 +12,9 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a living station holds the helm` | docked, the helm is `Station(living)`, `HELM` leaves it there, a held burn leaves both roots at rest, and the HUD reads `STATION HELM` |
+//! | 1 | `outcome: a living station holds the helm` | docked, the helm is `Station(living)`, `HELM` leaves it there, a held burn leaves both roots at rest, and the HUD speed chip reads docked (`DK`) |
 //! | 2 | `outcome: a dead station hands the helm to the player` | docked, the helm is `Held(player)` from the capture and the held burn moves both roots on one joint |
-//! | 3 | `outcome: an enemy station refuses docking on the HUD` | with the travel lock on the Enemy station the hints carry `<NAME> REFUSES DOCKING`, the HUD notice shows it, the mode chip does not, the DOCK chip draws dim, and a dock request builds no connection |
+//! | 3 | `outcome: an enemy station refuses docking on the HUD` | with the travel lock on the Enemy station the hints carry `<NAME> REFUSES DOCKING`, the HUD notice shows it, the DOCK chip draws dim, and a dock request builds no connection |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -693,15 +693,15 @@ fn joint_count(world: &mut World) -> usize {
     world.query::<&FixedJoint>().iter(world).count()
 }
 
-/// What the mode chip reads on the player's HUD, empty while no chip is up.
+/// How the speed chip on the player's HUD looks, or `None` while no chip is
+/// up.
 #[cfg(feature = "debug")]
-fn mode_chip_text(world: &mut World) -> String {
+fn speed_chip_look(world: &mut World) -> Option<SpeedChipLookType> {
     world
-        .query_filtered::<&Text, With<ModeChipUIMarker>>()
+        .query_filtered::<&SpeedChipState, With<SpeedChipUIMarker>>()
         .iter(world)
-        .map(|text| text.0.clone())
+        .map(|state| state.look)
         .next()
-        .unwrap_or_default()
 }
 
 /// Claim 1, first half: the dock opened on the station's helm, and `HELM`
@@ -775,11 +775,13 @@ fn assert_living_station_pair_at_rest(world: &mut World) {
         hints.helm_station && !hints.helm.available,
         "station docking probe: the HELM chip must read the station's helm: {hints:?}"
     );
-    let chip = mode_chip_text(world);
+    let look = speed_chip_look(world);
     assert_eq!(
-        chip, "STATION HELM",
-        "station docking probe: the mode chip must read STATION HELM"
+        look,
+        Some(SpeedChipLookType::Docked),
+        "station docking probe: the speed chip must read docked off the helm"
     );
+    let chip = look.and_then(SpeedChipLookType::mark).unwrap_or_default();
     let elapsed = world.resource::<Time>().elapsed_secs();
     info!(
         "station docking probe: the living station holds the helm (speeds {speeds:?}, drifts {drifts:?}, chip {chip})"
@@ -927,12 +929,6 @@ fn assert_enemy_station_refused(world: &mut World) {
         notice,
         refusal_line(),
         "station docking probe: the HUD notice must show the refusal"
-    );
-    let chip = mode_chip_text(world);
-    assert_ne!(
-        chip,
-        refusal_line(),
-        "station docking probe: the refusal is a notice, not a mode"
     );
     let dock_chip = world
         .query::<(&DockChip, &DockChipState, &Node, &Visibility)>()

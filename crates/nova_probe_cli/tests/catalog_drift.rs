@@ -610,7 +610,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         "system_hud_shell",
         &[
             "both shells enclose the live hull",
-            "the flight chips clear the outer shell",
+            "the speed chip clears the outer shell",
             "severing the hull shrinks its shells",
             "the shells stay nested through the shrink",
             "every camera mode clears the live hull",

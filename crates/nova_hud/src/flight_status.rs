@@ -1,12 +1,22 @@
-//! Diegetic flight readouts: the old bottom-left status text rehomed onto
-//! the ship - a speed chip parked beside the velocity sphere, a mode chip
-//! (verb + phase) shown only while the autopilot is engaged, `HELM FAULT` on a
-//! docked hull whose pair cannot be measured, `STATION HELM` on a hull docked
-//! to a living station, `NEUTRAL` on a docked hull that does not drive its
-//! pair, a station's refusal line while the travel lock is on a station that
-//! refuses a dock, and an RCS magazine chip shown only while RCS is commanded,
-//! pushing, or short of full; manual flight keeps a quiet HUD.
-//! Plus the projected marker on the GOTO destination.
+//! Diegetic flight readouts: the one speed chip parked beside the velocity
+//! sphere, and the projected marker on the GOTO destination.
+//!
+//! The speed chip is the only ship-status chip. Its value is always the
+//! ship's speed; every other ship state is a tone, a mark, a meter or an icon
+//! on it, never a second line of words:
+//! - the tone: the text ink in manual flight, nav cyan while the autopilot
+//!   flies, a quiet slab while docked to a pair the ship does not drive, the
+//!   danger tone while the pair cannot be measured;
+//! - the mark at its left: an inverted `AP` while any autopilot order runs,
+//!   `DK` while docked to a pair the ship does not drive;
+//! - the RCS meter, 2 px under it, shown while RCS is commanded, pushing, or
+//!   short of full;
+//! - the job icon at its right: the front timed job the ship runs on itself
+//!   (rescue call, consumable, repair, rebuild, craft, strip) as a glyph in a
+//!   progress ring, with `+n` for the others ([`pick_ship_job`]).
+//!
+//! The autopilot's verb and phase are not shown: the path, the orbit ring and
+//! the hot keybind chip already show what it flies.
 //!
 //! Anything measured here is an ENGINE figure - a world unit is 10 m, a speed
 //! is world units per second - because it comes off a bevy transform or an
@@ -15,9 +25,9 @@
 //! does the formatting; nothing here converts by hand.
 
 use avian3d::prelude::*;
-use bevy::prelude::*;
+use bevy::{prelude::*, ui_render::prelude::MaterialNode};
 use nova_events::units::prelude::*;
-use nova_gameplay::prelude::{GameConsumables, GameItems, GameRecipes, HullStripPauseType};
+use nova_gameplay::prelude::{GameConsumables, GameRecipes, HullStripPauseType};
 use nova_ship::{
     flight::prelude::*,
     prelude::{
@@ -26,7 +36,8 @@ use nova_ship::{
     },
 };
 use nova_ui::{
-    hud::{chip_node, chip_paint, ChipText, ChipTone},
+    hud::{chip_node, chip_paint, ChipText, ChipTone, ThemedChip, ThemedChipTag, CHIP_FONT},
+    theme::{ActiveUiTheme, UiColorType, BORDER_W},
     widget::{metrics, UiText},
 };
 
@@ -34,9 +45,10 @@ use super::{
     emphasis::prelude::*,
     hud_keep_out::HudKeepOuts,
     hull_shell::prelude::*,
+    lock_dwell_ring::prelude::*,
     screen_indicator::{fit_box, prelude::*, UiProjection},
+    ship_jobs::{init_ship_job_glyphs, prelude::*},
     situation::prelude::*,
-    velocity::prelude::*,
     NAV_CYAN,
 };
 
@@ -44,10 +56,10 @@ use super::{
 /// `FlightStatusHudPlugin`.
 pub mod prelude {
     pub use super::{
-        autopilot_destination_hud, flight_status_hud, AutopilotDestinationHudConfig,
-        AutopilotDestinationHudMarker, AutopilotDestinationUIMarker, FlightStatusHudConfig,
-        FlightStatusHudMarker, FlightStatusHudPlugin, FlightStatusHudTargetEntity,
-        ModeChipUIMarker, RcsBudgetChipUIMarker, RcsBudgetPipUIMarker, RepairChipUIMarker,
+        autopilot_destination_hud, flight_status_hud, speed_chip_look,
+        AutopilotDestinationHudConfig, AutopilotDestinationHudMarker, AutopilotDestinationUIMarker,
+        DockHelmView, FlightStatusHudConfig, FlightStatusHudMarker, FlightStatusHudPlugin,
+        FlightStatusHudTargetEntity, SpeedChipLookType, SpeedChipPartType, SpeedChipState,
         SpeedChipUIMarker, DESTINATION_MARKER_PX,
     };
 }
@@ -62,24 +74,24 @@ pub const DESTINATION_MARKER_PX: f32 = 24.0;
 /// you fly by (demo 2 `.speed`, 15 px against the family's 12).
 const SPEED_FONT_PX: f32 = 15.0;
 
-/// Every other chip's text size (px).
-const CHIP_FONT_PX: f32 = 12.0;
+/// The `+n` count's text size (px): the chip family's.
+const MORE_FONT_PX: f32 = 12.0;
 
 /// The clear space between the projected edge of the outer gravity shell and
-/// the NEAR EDGE of a flight chip (px). A fixed pixel gap rather than a world
+/// the NEAR EDGE of the speed chip (px). A fixed pixel gap rather than a world
 /// distance: this is the space between a drawn sphere and a text chip, and that
 /// reads the same whatever the hull behind it measures. The kit's
 /// block-to-block gap.
 const CHIP_SHELL_GAP_PX: f32 = metrics::GAP_L;
 
-/// The least clear space between the flight chip stack and every edge of the
-/// view (px): a shell too wide to stand outside of, or a stack riding low or
-/// high on the screen, holds the stack this far inside the view: the HUD's
-/// screen edge inset.
+/// The least clear space between the speed chip and every edge of the view
+/// (px): a shell too wide to stand outside of, or a chip riding low or high on
+/// the screen, holds the chip this far inside the view: the HUD's screen edge
+/// inset.
 const CHIP_VIEW_MARGIN_PX: f32 = metrics::GAP_XL;
 
-/// The least clear space between the flight chip stack and a fixed HUD panel
-/// (px): a chip under a panel is unreadable. The kit's block-to-block gap.
+/// The least clear space between the speed chip and a fixed HUD panel (px): a
+/// chip under a panel is unreadable. The kit's block-to-block gap.
 const CHIP_PANEL_GAP_PX: f32 = metrics::GAP_L;
 
 /// How far the speed chip rides above the ship's centre of mass (px; screen y
@@ -90,40 +102,38 @@ const CHIP_PANEL_GAP_PX: f32 = metrics::GAP_L;
 /// rather than becoming screen furniture.
 const SPEED_CHIP_LIFT_PX: f32 = -90.0;
 
-/// Row pitch of the chip stack (px). The speed chip is 28 px tall and grows
-/// by [`SPEED_CHIP_EMPHASIS`] in a burn; this pitch keeps the 25 px mode chip
-/// clear of it at that peak. The stack's box spans half a pitch past the outer
-/// rows, which is also the room a burn-grown chip needs.
-const CHIP_ROW_PITCH_PX: f32 = 30.0;
-
-/// The mode chip stacks one row above the speed chip.
-const MODE_CHIP_LIFT_PX: f32 = SPEED_CHIP_LIFT_PX - CHIP_ROW_PITCH_PX;
-
-/// The RCS magazine chip stacks one row below the speed chip.
-const RCS_CHIP_LIFT_PX: f32 = SPEED_CHIP_LIFT_PX + CHIP_ROW_PITCH_PX;
-
-/// The repair chip stacks one row below the RCS magazine chip, and takes the
-/// RCS row while that chip is hidden ([`closed_up_lift`]).
-const REPAIR_CHIP_LIFT_PX: f32 = RCS_CHIP_LIFT_PX + CHIP_ROW_PITCH_PX;
-
-/// Pips on the RCS magazine chip; each is a tenth of the magazine.
-const RCS_PIPS: usize = 10;
-
-/// Width, height and gap (px) of one RCS magazine pip.
-const RCS_PIP_W: f32 = 4.0;
-const RCS_PIP_H: f32 = 10.0;
-const RCS_PIP_GAP: f32 = 2.0;
-
-/// Alpha of a spent RCS pip, so the empty track still reads as ten slots.
-const RCS_PIP_SPENT_ALPHA: f32 = 0.2;
+/// Half the height the chip's fitted box holds clear (px): the 28 px chip at
+/// its burn peak of 32 px, plus the RCS meter hung [`RCS_METER_DROP_PX`] under
+/// it. The box does not change with what the chip shows, so the chip does not
+/// hop when the meter comes on.
+const CHIP_BOX_HALF_HEIGHT_PX: f32 = 20.0;
 
 /// Peak scale of the speed chip while the autopilot flies - demo 2's
 /// `.speed.emph`.
 const SPEED_CHIP_EMPHASIS: f32 = 1.14;
 
-/// Marker for the ship-status chip layer (speed chip + autopilot mode chip);
-/// spawned by [`flight_status_hud`] and carried by the layer the drive systems
-/// query.
+/// The mark's height (px): it sits inside the chip's text line.
+const MARK_H_PX: f32 = 14.0;
+
+/// The mark's side padding (px), so two letters do not touch its edges.
+const MARK_PAD_X_PX: f32 = 3.0;
+
+/// The job icon's side (px): the ring's diameter.
+const JOB_ICON_PX: f32 = 14.0;
+
+/// The job ring's band (px): a hairline at the icon's size. Layout, like the
+/// diameter; the paint is the job's tone.
+const JOB_RING_STROKE_PX: f32 = 1.5;
+
+/// The RCS meter's height (px).
+const RCS_METER_H_PX: f32 = 2.0;
+
+/// How far the RCS meter's bottom hangs under the chip's padding box (px):
+/// clear of the 1 px border with a 1 px gap.
+const RCS_METER_DROP_PX: f32 = metrics::GAP_S;
+
+/// Marker for the ship-status chip layer; spawned by [`flight_status_hud`] and
+/// carried by the layer the drive systems query.
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct FlightStatusHudMarker;
 
@@ -136,157 +146,277 @@ pub struct FlightStatusHudTargetEntity(pub Entity);
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct SpeedChipUIMarker;
 
-/// Marker for the autopilot mode (verb + phase) chip. Public for the same
-/// reason as [`SpeedChipUIMarker`].
-#[derive(Component, Debug, Clone, Reflect)]
-pub struct ModeChipUIMarker;
+/// One part of the speed chip, by what it shows. Public so examples can find
+/// the part they assert on.
+#[derive(Component, Clone, Copy, PartialEq, Eq, Debug, Reflect)]
+pub enum SpeedChipPartType {
+    /// The inverted tag at the chip's left that holds the mark.
+    Mark,
+    /// The mark's word, inside [`SpeedChipPartType::Mark`].
+    MarkWord,
+    /// The speed.
+    Value,
+    /// The job ring at the chip's right.
+    Job,
+    /// The job's glyph, inside [`SpeedChipPartType::Job`].
+    JobGlyph,
+    /// The `+n` count of the other jobs.
+    More,
+    /// The RCS meter's track under the chip.
+    Rcs,
+    /// The RCS meter's fill, inside [`SpeedChipPartType::Rcs`].
+    RcsFill,
+}
 
-/// Marker for the RCS magazine chip. Public for the same reason as
-/// [`SpeedChipUIMarker`].
-#[derive(Component, Debug, Clone, Reflect)]
-pub struct RcsBudgetChipUIMarker;
+/// How the speed chip looks: its tone and its mark.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Reflect)]
+pub enum SpeedChipLookType {
+    /// Manual flight: the text ink, no mark.
+    #[default]
+    Manual,
+    /// An autopilot order runs: nav cyan, `AP`.
+    Autopilot,
+    /// Docked to a pair the ship does not drive (the partner or a living
+    /// station holds the helm): a quiet slab, `DK`.
+    Docked,
+    /// Docked to a pair that cannot be measured, so neither ship drives it:
+    /// the danger tone, `DK`.
+    HelmFault,
+}
 
-/// Marker for the repair chip: the ship's first running repair job and its
-/// progress. Public for the same reason as [`SpeedChipUIMarker`].
-#[derive(Component, Debug, Clone, Reflect)]
-pub struct RepairChipUIMarker;
+impl SpeedChipLookType {
+    /// The word on the mark, or `None` for no mark.
+    pub fn mark(self) -> Option<&'static str> {
+        match self {
+            Self::Manual => None,
+            Self::Autopilot => Some("AP"),
+            Self::Docked | Self::HelmFault => Some("DK"),
+        }
+    }
 
-/// One pip of the RCS magazine chip, by its index from the left.
-#[derive(Component, Debug, Clone, Copy, Deref, Reflect)]
-pub struct RcsBudgetPipUIMarker(pub usize);
+    /// The chip's tone family.
+    pub fn tone(self) -> ChipTone {
+        match self {
+            Self::Manual | Self::Docked => ChipTone::Readout,
+            Self::Autopilot => ChipTone::Nav,
+            Self::HelmFault => ChipTone::Threat,
+        }
+    }
 
-/// Which row a flight chip rides on (px above its ship's centre of mass) and,
-/// by carrying it, that the chip is one [`anchor_flight_chips`] places. The
-/// horizontal half of the placement is not authored here - it is whatever this
-/// frame's outer gravity shell projects to.
-#[derive(Component, Debug, Clone, Copy, Deref, Reflect)]
-struct FlightChipLift(f32);
+    /// The chip's slab: quiet while docked, live otherwise.
+    fn chip(self) -> ThemedChip {
+        match self {
+            Self::Docked => ThemedChip::quiet(self.tone()),
+            _ => ThemedChip::loud(self.tone()),
+        }
+    }
 
-/// Spawn-time settings for a [`flight_status_hud`] layer: the ship whose speed
-/// and autopilot mode the chips report. Not a component - consumed by
+    /// The speed's ink, which the mark is filled with too: a quiet chip
+    /// writes its value in the tone's dim ink.
+    fn value_ink(self) -> ChipText {
+        match self {
+            Self::Docked => ChipText::unit(self.tone()),
+            _ => ChipText::value(self.tone()),
+        }
+    }
+}
+
+/// What the speed chip reads off its docked pair.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct DockHelmView {
+    /// The pair cannot be measured ([`DockingConnection::measurement_fault`]).
+    pub fault: bool,
+    /// A living station holds the helm ([`DockedHelmType::Station`]).
+    pub station_held: bool,
+    /// This ship drives the pair ([`DockedShip::drives`]).
+    pub drives: bool,
+}
+
+/// The speed chip's look for a ship whose autopilot is `autopilot` (engaged
+/// or not) and that is docked as `dock`, or not docked.
+///
+/// A pair that cannot be measured is a fault over everything: neither ship
+/// drives then, and an ordinary `DK` would hide it. A pair the ship does not
+/// drive is docked, over a maneuver left frozen off the helm, which would
+/// otherwise read as live. A ship that drives its pair reads as it flies.
+pub fn speed_chip_look(autopilot: bool, dock: Option<DockHelmView>) -> SpeedChipLookType {
+    match dock {
+        Some(dock) if dock.fault => SpeedChipLookType::HelmFault,
+        Some(dock) if dock.station_held || !dock.drives => SpeedChipLookType::Docked,
+        _ if autopilot => SpeedChipLookType::Autopilot,
+        _ => SpeedChipLookType::Manual,
+    }
+}
+
+/// What the speed chip shows this frame, written by `drive_speed_chip` and
+/// painted onto the parts by `paint_speed_chip`. Public so examples can
+/// assert on the chip's state rather than on its pixels.
+#[derive(Component, Clone, Copy, PartialEq, Debug, Default)]
+pub struct SpeedChipState {
+    /// The ship's speed, or `None` once the ship is gone.
+    pub speed: Option<MetersPerSecond>,
+    /// The tone and the mark.
+    pub look: SpeedChipLookType,
+    /// The front running job, or `None`.
+    pub job: Option<ShipJobIcon>,
+    /// The share of the RCS magazine left while the meter shows, or `None`.
+    pub rcs: Option<f32>,
+}
+
+/// Spawn-time settings for a [`flight_status_hud`] layer: the ship whose
+/// state the chip reports. Not a component - consumed by
 /// [`flight_status_hud`].
 #[derive(Clone, Debug)]
 pub struct FlightStatusHudConfig {
-    /// The ship whose speed and autopilot mode the chips report.
+    /// The ship whose state the chip reports.
     pub target: Entity,
 }
 
-/// UI bundle for the ship status chips: one indicator layer with the speed
-/// chip (anchored to the ship from spawn - it is always on), and the mode,
-/// RCS magazine and repair chips (anchors driven at runtime; they spawn
-/// hidden exactly like the idle state they start in).
+/// UI bundle for the ship status: one indicator layer with the speed chip,
+/// anchored to the ship from spawn (it is always on). The chip's mark, job
+/// icon, count and RCS meter spawn hidden, as the manual flight they start
+/// in shows none of them.
 pub fn flight_status_hud(config: FlightStatusHudConfig) -> impl Bundle {
     trace!("flight_status_hud: config {:?}", config);
 
-    // The chips hug their text (`Content`): a fixed box would either clip
-    // "1.24 km/s" or pad "0 m/s" into an empty slab now that the chip has a
-    // visible fill and border.
-    //
-    // The spawn offset is the bare gap on the chip's own row: until the hull
-    // has published an envelope there is no shell edge to stand outside of, and
-    // hugging the centre of mass for the frame or two a hull takes to assemble
-    // is better than parking at a guessed radius.
-    let chip = |anchor: Option<ScreenIndicatorAnchorKind>, lift: f32| {
-        (
-            FlightChipLift(lift),
-            ScreenLabelType::ShipReadout,
-            screen_indicator_node(
-                ScreenIndicatorConfig {
-                    anchor,
-                    size: ScreenIndicatorSize::Content,
-                    offset: Vec2::new(CHIP_SHELL_GAP_PX, lift),
-                    offscreen: ScreenIndicatorOffscreen::Hide,
-                },
-                chip_node(),
-            ),
-        )
+    let hidden = |node: Node| Node {
+        display: Display::None,
+        ..node
     };
+    let look = SpeedChipLookType::Manual;
 
     (
         Name::new("FlightStatusHUD"),
         FlightStatusHudMarker,
         FlightStatusHudTargetEntity(config.target),
         screen_indicator_layer(),
-        children![
-            (
-                Name::new("SpeedChipUI"),
-                SpeedChipUIMarker,
-                chip(
-                    Some(ScreenIndicatorAnchorKind::Entity(config.target)),
-                    SPEED_CHIP_LIFT_PX,
+        children![(
+            Name::new("SpeedChipUI"),
+            SpeedChipUIMarker,
+            SpeedChipState::default(),
+            ScreenLabelType::ShipReadout,
+            // The chip hugs its parts (`Content`): a fixed box would either
+            // clip "1.24 km/s" or pad "0 m/s" into an empty slab.
+            //
+            // The spawn offset is the bare gap: until the hull has published
+            // an envelope there is no shell edge to stand outside of, and
+            // hugging the centre of mass for the frame or two a hull takes to
+            // assemble is better than parking at a guessed radius.
+            screen_indicator_node(
+                ScreenIndicatorConfig {
+                    anchor: Some(ScreenIndicatorAnchorKind::Entity(config.target)),
+                    size: ScreenIndicatorSize::Content,
+                    offset: Vec2::new(CHIP_SHELL_GAP_PX, SPEED_CHIP_LIFT_PX),
+                    offscreen: ScreenIndicatorOffscreen::Hide,
+                },
+                chip_node(),
+            ),
+            chip_paint(look.tone()),
+            // Grows while the autopilot is burning - the readout you are
+            // actually watching during a maneuver (demo 2's `.speed.emph`).
+            HudEmphasis::settle(SPEED_CHIP_EMPHASIS),
+            HudEmphasisKey("speed_chip".to_string()),
+            children![
+                (
+                    Name::new("SpeedChipMark"),
+                    SpeedChipPartType::Mark,
+                    hidden(Node {
+                        height: Val::Px(MARK_H_PX),
+                        padding: UiRect::horizontal(Val::Px(MARK_PAD_X_PX)),
+                        align_items: AlignItems::Center,
+                        ..default()
+                    }),
+                    ThemedChipTag {
+                        fill: look.value_ink(),
+                    },
+                    BackgroundColor(Color::NONE),
+                    children![(
+                        Name::new("SpeedChipMarkWord"),
+                        SpeedChipPartType::MarkWord,
+                        Text::new(""),
+                        // The kit's text size, not the 10 px label size: at
+                        // 10 px IosevkaTerm's stems are under a pixel wide,
+                        // so dark ink on the tag blends to the fill colour.
+                        TextFont::from_font_size(CHIP_FONT),
+                        UiText,
+                        ChipText::tag(look.tone()),
+                        TextColor(Color::NONE),
+                    )],
                 ),
-                Text::new(""),
-                TextFont::from_font_size(SPEED_FONT_PX),
-                UiText,
-                TextLayout {
-                    linebreak: LineBreak::NoWrap,
-                    ..default()
-                },
-                chip_paint(ChipTone::Readout),
-                ChipText::value(ChipTone::Readout),
-                TextColor(Color::NONE),
-                // Grows while the autopilot is burning - the readout you are
-                // actually watching during a maneuver (demo 2's `.speed.emph`).
-                HudEmphasis::settle(SPEED_CHIP_EMPHASIS),
-                HudEmphasisKey("speed_chip".to_string()),
-            ),
-            (
-                Name::new("ModeChipUI"),
-                ModeChipUIMarker,
-                chip(None, MODE_CHIP_LIFT_PX),
-                Text::new(""),
-                TextFont::from_font_size(CHIP_FONT_PX),
-                UiText,
-                TextLayout {
-                    linebreak: LineBreak::NoWrap,
-                    ..default()
-                },
-                // The autopilot mode is an amber "the computer is flying"
-                // statement, not a nav readout (demo 2 `.mode`).
-                chip_paint(ChipTone::Amber),
-                ChipText::value(ChipTone::Amber),
-                TextColor(Color::NONE),
-            ),
-            (
-                Name::new("RcsBudgetChipUI"),
-                RcsBudgetChipUIMarker,
-                chip(None, RCS_CHIP_LIFT_PX),
-                chip_paint(ChipTone::Readout),
-                children![(
-                    Node {
-                        flex_direction: FlexDirection::Row,
-                        column_gap: Val::Px(RCS_PIP_GAP),
+                (
+                    Name::new("SpeedChipValue"),
+                    SpeedChipPartType::Value,
+                    Text::new(""),
+                    TextFont::from_font_size(SPEED_FONT_PX),
+                    UiText,
+                    TextLayout {
+                        linebreak: LineBreak::NoWrap,
                         ..default()
                     },
-                    Children::spawn(SpawnIter((0..RCS_PIPS).map(|index| {
-                        (
-                            RcsBudgetPipUIMarker(index),
-                            Node {
-                                width: Val::Px(RCS_PIP_W),
-                                height: Val::Px(RCS_PIP_H),
-                                ..default()
-                            },
-                            BackgroundColor(rcs_pip_color(true)),
-                        )
-                    }))),
-                )],
-            ),
-            (
-                Name::new("RepairChipUI"),
-                RepairChipUIMarker,
-                chip(None, REPAIR_CHIP_LIFT_PX),
-                Text::new(""),
-                TextFont::from_font_size(CHIP_FONT_PX),
-                UiText,
-                TextLayout {
-                    linebreak: LineBreak::NoWrap,
-                    ..default()
-                },
-                chip_paint(ChipTone::Readout),
-                ChipText::value(ChipTone::Readout),
-                TextColor(Color::NONE),
-            ),
-        ],
+                    look.value_ink(),
+                    TextColor(Color::NONE),
+                ),
+                (
+                    Name::new("SpeedChipJob"),
+                    SpeedChipPartType::Job,
+                    hidden(Node {
+                        width: Val::Px(JOB_ICON_PX),
+                        height: Val::Px(JOB_ICON_PX),
+                        flex_shrink: 0.0,
+                        ..default()
+                    }),
+                    children![(
+                        Name::new("SpeedChipJobGlyph"),
+                        SpeedChipPartType::JobGlyph,
+                        Node {
+                            position_type: PositionType::Absolute,
+                            width: Val::Percent(100.0),
+                            height: Val::Percent(100.0),
+                            ..default()
+                        },
+                    )],
+                ),
+                (
+                    Name::new("SpeedChipMore"),
+                    SpeedChipPartType::More,
+                    hidden(Node::default()),
+                    Text::new(""),
+                    TextFont::from_font_size(MORE_FONT_PX),
+                    UiText,
+                    TextLayout {
+                        linebreak: LineBreak::NoWrap,
+                        ..default()
+                    },
+                    ChipText::unit(look.tone()),
+                    TextColor(Color::NONE),
+                ),
+                (
+                    Name::new("SpeedChipRcs"),
+                    SpeedChipPartType::Rcs,
+                    // Hung under the chip across its outer edge, so it adds
+                    // no width and no row.
+                    hidden(Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(-BORDER_W),
+                        right: Val::Px(-BORDER_W),
+                        bottom: Val::Px(-RCS_METER_DROP_PX),
+                        height: Val::Px(RCS_METER_H_PX),
+                        ..default()
+                    }),
+                    BackgroundColor(Color::NONE),
+                    children![(
+                        Name::new("SpeedChipRcsFill"),
+                        SpeedChipPartType::RcsFill,
+                        Node {
+                            height: Val::Percent(100.0),
+                            width: Val::Percent(100.0),
+                            ..default()
+                        },
+                        BackgroundColor(Color::NONE),
+                    )],
+                ),
+            ],
+        )],
     )
 }
 
@@ -353,12 +483,10 @@ pub fn autopilot_destination_hud(config: AutopilotDestinationHudConfig) -> impl 
     )
 }
 
-/// Drives the diegetic flight readouts: the speed chip, the autopilot mode
-/// chip, the RCS magazine chip, the repair chip, and the destination marker
-/// anchor. Adds `drive_speed_chip`, `emphasize_speed_on_burn`,
-/// `drive_mode_chip`, `drive_rcs_budget_chip`, `drive_repair_chip` and
-/// `drive_destination_anchor` in Update within
-/// [`super::NovaHudSystems`], plus
+/// Drives the diegetic flight readouts: the speed chip and the destination
+/// marker anchor. Adds `drive_speed_chip` then `paint_speed_chip`,
+/// `emphasize_speed_on_burn` and `drive_destination_anchor` in Update within
+/// [`super::NovaHudSystems`], the job glyph masks at Startup, plus
 /// `anchor_flight_chips` in PostUpdate between the chase camera and the
 /// indicator projection.
 #[derive(Default)]
@@ -368,14 +496,12 @@ impl Plugin for FlightStatusHudPlugin {
     fn build(&self, app: &mut App) {
         trace!("FlightStatusHudPlugin: build");
 
+        app.add_systems(Startup, init_ship_job_glyphs);
         app.add_systems(
             Update,
             (
-                drive_speed_chip,
+                (drive_speed_chip, paint_speed_chip).chain(),
                 emphasize_speed_on_burn,
-                drive_mode_chip,
-                drive_rcs_budget_chip,
-                drive_repair_chip,
                 drive_destination_anchor,
             )
                 .in_set(super::NovaHudSystems),
@@ -394,42 +520,41 @@ impl Plugin for FlightStatusHudPlugin {
     }
 }
 
-/// Park the live flight chips just outside the ship's outer gravity shell.
+/// Park the speed chip just outside the ship's outer gravity shell.
 ///
-/// The chips used to sit a fixed 120 px right of the ship ROOT, which is beside
+/// The chip used to sit a fixed 120 px right of the ship ROOT, which is beside
 /// the shell only while the shell is a constant too. Both ends of that are now
 /// live: the shell is sized off the hull, and the hull's centre of mass - not
 /// its root origin, which on an asymmetric build is somewhere inside the
 /// structure - is what both spheres are centred on.
 ///
-/// So the chips are anchored on the centre of mass and pushed out by the
+/// So the chip is anchored on the centre of mass and pushed out by the
 /// shell's own projected radius, plus [`CHIP_SHELL_GAP_PX`] and half the chip's
 /// own width: a projected world radius tracks hull size and camera zoom
 /// together, which a pixel constant cannot.
 /// The OUTER radius is used even in flat space, where the gravity shell is
-/// hidden, so the readouts do not jump sideways when a ship leaves a well.
+/// hidden, so the readout does not jump sideways when a ship leaves a well.
 ///
-/// The chips are one stack that moves as a unit. Its box spans the four
-/// rows - always, shown or not, so it does not hop when the mode chip appears -
-/// and [`fit_box`] holds that box inside the view by [`CHIP_VIEW_MARGIN_PX`] on
-/// both axes and clear of every fixed HUD panel by [`CHIP_PANEL_GAP_PX`]. Every chip
-/// takes the same displacement, so the rows keep their pitch and one left edge.
-/// The fit applies only while the centre of mass is on screen; off it the
-/// indicator pass hides the chips, and a fit would only chase a dead point.
+/// [`fit_box`] holds the chip's box ([`CHIP_BOX_HALF_HEIGHT_PX`] above and
+/// below its row) inside the view by [`CHIP_VIEW_MARGIN_PX`] on both axes and
+/// clear of every fixed HUD panel by [`CHIP_PANEL_GAP_PX`]. The fit applies
+/// only while the centre of mass is on screen; off it the indicator pass hides
+/// the chip, and a fit would only chase a dead point.
 ///
-/// Whether a chip is shown at all stays with its driver: this only moves the
-/// ones that are already on.
+/// Whether the chip is shown at all stays with its driver: this only moves a
+/// chip that is already on.
 fn anchor_flight_chips(
     envelopes: Res<HudShellEnvelopes>,
     q_hud: Query<&FlightStatusHudTargetEntity, With<FlightStatusHudMarker>>,
-    mut q_chip: Query<(
-        Entity,
-        &mut ScreenIndicatorAnchor,
-        &mut ScreenIndicatorOffset,
-        &FlightChipLift,
-        &ComputedNode,
-        &ChildOf,
-    )>,
+    mut q_chip: Query<
+        (
+            &mut ScreenIndicatorAnchor,
+            &mut ScreenIndicatorOffset,
+            &ComputedNode,
+            &ChildOf,
+        ),
+        With<SpeedChipUIMarker>,
+    >,
     q_ship: Query<Option<&ComputedCenterOfMass>>,
     // UI layout runs before this frame's transform propagation, so
     // `GlobalTransform` is still last frame's. Composing the camera and the
@@ -448,22 +573,7 @@ fn anchor_flight_chips(
     };
     let projection = UiProjection::new(camera, &camera_transform, &ui_scale);
 
-    // One chip's unfitted placement. The stack's box needs every chip's width
-    // before any chip can be written, hence two passes.
-    struct Placed {
-        chip: Entity,
-        hud: Entity,
-        lift: f32,
-        half_width: f32,
-        /// Projected outer shell radius (UI px) plus the gap: the stack's
-        /// left edge relative to the centre of mass.
-        stand_off: f32,
-        com: Vec2,
-        view: Option<Vec2>,
-    }
-    let mut placed: Vec<Placed> = Vec::new();
-
-    for (chip, mut anchor, _, lift, computed, &ChildOf(hud)) in &mut q_chip {
+    for (mut anchor, mut offset, computed, &ChildOf(hud)) in &mut q_chip {
         if anchor.is_none() {
             continue;
         }
@@ -503,41 +613,22 @@ fn anchor_flight_chips(
         // physical and is last frame's measurement - the same one the widget
         // centres `Content` chips with - so a chip that changes length is off
         // by half that change for exactly one frame.
-        let half_width = computed.size().x * computed.inverse_scale_factor() / 2.0;
-        placed.push(Placed {
-            chip,
-            hud,
-            lift: **lift,
-            half_width,
-            stand_off: projected_edge.x - projected_com.x + CHIP_SHELL_GAP_PX,
-            com: projected_com,
-            view: projection.view_size(),
-        });
-    }
-
-    for hud in placed
-        .iter()
-        .map(|p| p.hud)
-        .collect::<std::collections::BTreeSet<_>>()
-    {
-        let stack: Vec<&Placed> = placed.iter().filter(|p| p.hud == hud).collect();
-        let shown: Vec<f32> = stack.iter().map(|p| p.lift).collect();
-        let first = stack[0];
-        let widest = stack
-            .iter()
-            .map(|p| p.half_width * 2.0)
-            .fold(0.0_f32, f32::max);
-        let delta = match first.view {
-            Some(view) if first.com.cmpge(Vec2::ZERO).all() && first.com.cmple(view).all() => {
-                let left = first.com.x + first.stand_off;
-                let stack_box = Rect::new(
+        let width = computed.size().x * computed.inverse_scale_factor();
+        let stand_off = projected_edge.x - projected_com.x + CHIP_SHELL_GAP_PX;
+        let delta = match projection.view_size() {
+            Some(view)
+                if projected_com.cmpge(Vec2::ZERO).all() && projected_com.cmple(view).all() =>
+            {
+                let left = projected_com.x + stand_off;
+                let row = projected_com.y + SPEED_CHIP_LIFT_PX;
+                let chip_box = Rect::new(
                     left,
-                    first.com.y + MODE_CHIP_LIFT_PX - CHIP_ROW_PITCH_PX / 2.0,
-                    left + widest,
-                    first.com.y + REPAIR_CHIP_LIFT_PX + CHIP_ROW_PITCH_PX / 2.0,
+                    row - CHIP_BOX_HALF_HEIGHT_PX,
+                    left + width,
+                    row + CHIP_BOX_HALF_HEIGHT_PX,
                 );
                 fit_box(
-                    stack_box,
+                    chip_box,
                     view,
                     CHIP_VIEW_MARGIN_PX,
                     &keep_outs.shown(view),
@@ -546,127 +637,340 @@ fn anchor_flight_chips(
             }
             _ => Vec2::ZERO,
         };
-        for p in stack {
-            if let Ok((_, _, mut offset, ..)) = q_chip.get_mut(p.chip) {
-                offset.set_if_neq(ScreenIndicatorOffset(Vec2::new(
-                    p.stand_off + p.half_width + delta.x,
-                    closed_up_lift(p.lift, &shown) + delta.y,
-                )));
-            }
-        }
+        offset.set_if_neq(ScreenIndicatorOffset(Vec2::new(
+            stand_off + width / 2.0 + delta.x,
+            SPEED_CHIP_LIFT_PX + delta.y,
+        )));
     }
 }
 
-/// The row a chip authored at `lift` is drawn on, given the authored lifts of
-/// the chips shown in its stack. The rows under the speed chip close up over
-/// a hidden row, so the repair chip takes the RCS row while the RCS chip is
-/// off and leaves no empty row. The speed chip and the rows above it keep
-/// their lift. The stack's box still spans every row, so the fit does not
-/// hop when a chip shows.
-fn closed_up_lift(lift: f32, shown: &[f32]) -> f32 {
-    if lift <= SPEED_CHIP_LIFT_PX {
-        return lift;
-    }
-    let shown_above = shown
-        .iter()
-        .filter(|&&other| other > SPEED_CHIP_LIFT_PX && other < lift)
-        .count();
-    SPEED_CHIP_LIFT_PX + CHIP_ROW_PITCH_PX * (shown_above + 1) as f32
-}
-
-/// The RCS violet the velocity sphere wears while RCS has the ship, full for
-/// a pip with delta-v behind it and dimmed for a spent one.
-fn rcs_pip_color(lit: bool) -> Color {
-    let violet = VelocityHudPalette::RCS_ACTIVE.indicator;
-    if lit {
-        violet
-    } else {
-        violet.with_alpha(RCS_PIP_SPENT_ALPHA)
-    }
-}
-
-/// The ship's RCS magazine beneath the speed chip: one pip per tenth left,
-/// any remainder rounding up so a magazine that is not empty never reads as
-/// empty. Shown only while RCS is commanded, pushing, or short of full, so a
-/// full idle magazine keeps the manual HUD quiet.
-fn drive_rcs_budget_chip(
-    q_hud: Query<&FlightStatusHudTargetEntity, With<FlightStatusHudMarker>>,
-    mut q_ui: Query<(&mut ScreenIndicatorAnchor, &Children, &ChildOf), With<RcsBudgetChipUIMarker>>,
-    q_ship: Query<(&RcsBudget, Option<&RcsIntent>)>,
-    q_children: Query<&Children>,
-    mut q_pips: Query<(&RcsBudgetPipUIMarker, &mut BackgroundColor)>,
-) {
-    for (mut anchor, rows, &ChildOf(parent)) in &mut q_ui {
-        let Ok(ship) = q_hud.get(parent) else {
-            continue;
-        };
-        let Ok((budget, intent)) = q_ship.get(**ship) else {
-            **anchor = None;
-            continue;
-        };
-        let commanded = intent.is_some_and(|intent| intent.0 != Vec3::ZERO);
-        if !commanded && budget.spent <= 0.0 && budget.applied <= 0.0 {
-            **anchor = None;
-            continue;
-        }
-        **anchor = Some(ScreenIndicatorAnchorKind::Entity(**ship));
-
-        let lit = (budget.fraction() * RCS_PIPS as f32).ceil() as usize;
-        for pip in rows
-            .iter()
-            .filter_map(|row| q_children.get(row).ok())
-            .flat_map(|pips| pips.iter())
-        {
-            if let Ok((index, mut color)) = q_pips.get_mut(pip) {
-                color.set_if_neq(BackgroundColor(rcs_pip_color(**index < lit)));
-            }
-        }
-    }
-}
-
-/// The mode chip's label for an engaged autopilot: the verb and its phase.
-fn mode_chip_label(autopilot: &Autopilot) -> String {
-    let verb = match autopilot.action {
-        AutopilotAction::Stop => "STOP",
-        AutopilotAction::Goto { .. } | AutopilotAction::GotoPos { .. } => "GOTO",
-        AutopilotAction::Orbit { .. } => "ORBIT",
-        AutopilotAction::MatchVelocity { .. } | AutopilotAction::MatchTarget { .. } => "MATCH",
-        AutopilotAction::DockApproach { .. } => "DOCK",
+/// The jobs `ship` runs on itself, each with its ring and tone, in no order:
+/// [`pick_ship_job`] picks the front one. A consumable is read only once the
+/// consumable catalog is loaded, and a craft step once the recipes are.
+fn running_ship_jobs(
+    (jobs, call, craft, effect, strip): (
+        Option<&ShipRepairJobs>,
+        Option<&ShipRescueCall>,
+        Option<&ShipCraftQueue>,
+        Option<&ShipConsumableEffect>,
+        Option<&HullStripJob>,
+    ),
+    recipes: Option<&GameRecipes>,
+    consumables: Option<&GameConsumables>,
+) -> Vec<RunningShipJob> {
+    let plain = |kind, ring| RunningShipJob {
+        kind,
+        ring,
+        tone: ShipJobToneType::Plain,
     };
-    let phase = match autopilot.phase {
-        AutopilotPhase::Align => "ALIGN",
-        AutopilotPhase::Burn => "BURN",
-        AutopilotPhase::Hold => "HOLD",
-    };
-    format!("AP {verb} - {phase}")
+    let mut running = Vec::new();
+    if let Some(call) = call {
+        running.push(RunningShipJob {
+            tone: ShipJobToneType::Alarm,
+            ..plain(ShipJobType::Rescue, 1.0 - call.progress())
+        });
+    }
+    if let Some((effect, consumables)) = effect.zip(consumables) {
+        let duration = consumables.design(&effect.item).effect.duration_secs();
+        let left = if duration > 0.0 {
+            effect.remaining_secs(consumables) / duration
+        } else {
+            0.0
+        };
+        running.push(plain(ShipJobType::Kit, left));
+    }
+    for job in jobs.map_or(&[][..], |jobs| jobs.0.as_slice()) {
+        let kind = match job.work {
+            RepairWorkType::Plates { .. } => ShipJobType::Repair,
+            RepairWorkType::FieldRebuild { .. } => ShipJobType::Rebuild,
+        };
+        running.push(plain(kind, job.progress()));
+    }
+    if let Some((step, recipes)) = craft.and_then(|queue| queue.steps.first()).zip(recipes) {
+        running.push(plain(
+            ShipJobType::Craft,
+            step.progress(recipes.design(&step.recipe)),
+        ));
+    }
+    if let Some(strip) = strip {
+        running.push(RunningShipJob {
+            tone: match strip.paused {
+                Some(HullStripPauseType::HoldFull { .. }) => ShipJobToneType::Held,
+                None => ShipJobToneType::Plain,
+            },
+            ..plain(ShipJobType::Strip, strip.progress())
+        });
+    }
+    running
 }
 
-/// The ship's speed beside the velocity sphere, always on. A dead ship
-/// clears the anchor so the chip hides in the frame gap before the HUD
-/// observer despawns the layer.
+/// Read the ship into its speed chip's [`SpeedChipState`] and slab: the speed,
+/// the look, the front job and the RCS magazine. A dead ship clears the
+/// anchor so the chip hides in the frame gap before the HUD observer despawns
+/// the layer.
 ///
-/// The chip is one number: manual flight is Newtonian, so there is no rating
-/// a burn levels off against.
+/// The speed is one number: manual flight is Newtonian, so there is no rating
+/// a burn levels off against. The RCS meter shows while RCS is commanded,
+/// pushing, or short of full, so a full idle magazine keeps the manual HUD
+/// quiet. Every job runs on the game clock, so the ring moves only in flight.
+#[expect(
+    clippy::type_complexity,
+    reason = "the flight, dock, RCS and job state of one ship"
+)]
 fn drive_speed_chip(
     q_hud: Query<&FlightStatusHudTargetEntity, With<FlightStatusHudMarker>>,
-    mut q_ui: Query<(&mut ScreenIndicatorAnchor, &mut Text, &ChildOf), With<SpeedChipUIMarker>>,
-    q_ship: Query<&LinearVelocity>,
+    mut q_chip: Query<
+        (
+            &mut ScreenIndicatorAnchor,
+            &mut SpeedChipState,
+            &mut ThemedChip,
+            &ChildOf,
+        ),
+        With<SpeedChipUIMarker>,
+    >,
+    q_ship: Query<(
+        &LinearVelocity,
+        Option<&Autopilot>,
+        Option<&DockedShip>,
+        Option<&RcsBudget>,
+        Option<&RcsIntent>,
+    )>,
+    q_jobs: Query<(
+        Option<&ShipRepairJobs>,
+        Option<&ShipRescueCall>,
+        Option<&ShipCraftQueue>,
+        Option<&ShipConsumableEffect>,
+        Option<&HullStripJob>,
+    )>,
+    q_connections: Query<&DockingConnection>,
+    recipes: Option<Res<GameRecipes>>,
+    consumables: Option<Res<GameConsumables>>,
 ) {
-    for (mut anchor, mut text, &ChildOf(parent)) in &mut q_ui {
+    for (mut anchor, mut state, mut chip, &ChildOf(parent)) in &mut q_chip {
         let Ok(ship) = q_hud.get(parent) else {
             continue;
         };
+        let Ok((velocity, autopilot, docked, budget, intent)) = q_ship.get(**ship) else {
+            anchor.set_if_neq(ScreenIndicatorAnchor(None));
+            state.set_if_neq(SpeedChipState::default());
+            continue;
+        };
+        // Re-assert the anchor so a transient query miss cannot leave the
+        // chip dark while its parts keep updating.
+        anchor.set_if_neq(ScreenIndicatorAnchor(Some(
+            ScreenIndicatorAnchorKind::Entity(**ship),
+        )));
 
-        match q_ship.get(**ship) {
-            Ok(velocity) => {
-                // Re-assert the anchor so a transient query miss cannot
-                // leave the chip dark while its text keeps updating.
-                **anchor = Some(ScreenIndicatorAnchorKind::Entity(**ship));
-                **text = nova_ui::units::speed(MetersPerSecond::from_engine(velocity.length()));
+        let dock = docked.map(|docked| {
+            let connection = q_connections.get(docked.connection).ok();
+            DockHelmView {
+                fault: connection.is_some_and(|c| c.measurement_fault),
+                station_held: connection
+                    .is_some_and(|c| matches!(c.helm, DockedHelmType::Station(_))),
+                drives: docked.drives,
             }
-            Err(_) => {
-                **anchor = None;
-                text.clear();
+        });
+        let look = speed_chip_look(autopilot.is_some(), dock);
+        let rcs = budget.and_then(|budget| {
+            let commanded = intent.is_some_and(|intent| intent.0 != Vec3::ZERO);
+            (commanded || budget.spent > 0.0 || budget.applied > 0.0).then(|| budget.fraction())
+        });
+        let running = q_jobs
+            .get(**ship)
+            .map(|jobs| running_ship_jobs(jobs, recipes.as_deref(), consumables.as_deref()))
+            .unwrap_or_default();
+
+        state.set_if_neq(SpeedChipState {
+            speed: Some(MetersPerSecond::from_engine(velocity.length())),
+            look,
+            job: pick_ship_job(&running),
+            rcs,
+        });
+        chip.set_if_neq(look.chip());
+    }
+}
+
+/// The chip that owns `part`: its parent, or its grandparent for a part
+/// inside another part.
+fn owning_chip(
+    part: Entity,
+    q_up: &Query<&ChildOf>,
+    q_chips: &Query<&SpeedChipState>,
+) -> Option<Entity> {
+    let mut at = part;
+    for _ in 0..2 {
+        at = q_up.get(at).ok()?.parent();
+        if q_chips.contains(at) {
+            return Some(at);
+        }
+    }
+    None
+}
+
+/// Show `node` or hide it, writing it only on a change.
+fn show(node: &mut Mut<Node>, shown: bool) {
+    let display = if shown { Display::Flex } else { Display::None };
+    if node.display != display {
+        node.display = display;
+    }
+}
+
+/// Paint the speed chip's parts from its [`SpeedChipState`]: the speed, the
+/// mark, the job ring with its glyph and count, and the RCS meter. Every ink
+/// comes from the theme: the chip's tone inks through [`ChipText`] and
+/// [`ThemedChipTag`], the job and meter paint from the palette here, read
+/// every frame so a theme flip repaints them too.
+///
+/// A job ring's material and a glyph's image are added the first frame the
+/// app has them: an app with no render assets (a headless test) shows the
+/// job's count without its art.
+#[expect(
+    clippy::type_complexity,
+    reason = "each part carries the one paint it shows"
+)]
+fn paint_speed_chip(
+    mut commands: Commands,
+    theme: Res<ActiveUiTheme>,
+    q_chips: Query<&SpeedChipState>,
+    q_up: Query<&ChildOf>,
+    mut q_parts: Query<(
+        Entity,
+        &SpeedChipPartType,
+        &mut Node,
+        Option<&mut Text>,
+        Option<&mut ChipText>,
+        Option<&mut ThemedChipTag>,
+        Option<&mut BackgroundColor>,
+        Option<&mut ImageNode>,
+        Option<&MaterialNode<LockDwellRingMaterial>>,
+    )>,
+    mut materials: Option<ResMut<Assets<LockDwellRingMaterial>>>,
+    glyphs: Option<Res<ShipJobGlyphs>>,
+) {
+    for (part, kind, mut node, text, ink, tag, fill, image, ring) in &mut q_parts {
+        let Some(chip) = owning_chip(part, &q_up, &q_chips) else {
+            continue;
+        };
+        let Ok(state) = q_chips.get(chip) else {
+            continue;
+        };
+        let look = state.look;
+        let job_color = |job: &ShipJobIcon| match job.tone {
+            ShipJobToneType::Plain => look.value_ink().color(&theme),
+            ShipJobToneType::Held => theme.color(UiColorType::Accent),
+            ShipJobToneType::Alarm => theme.color(UiColorType::Danger),
+        };
+        match kind {
+            SpeedChipPartType::Mark => {
+                show(&mut node, look.mark().is_some());
+                if let Some(mut tag) = tag {
+                    tag.set_if_neq(ThemedChipTag {
+                        fill: look.value_ink(),
+                    });
+                }
+            }
+            SpeedChipPartType::MarkWord => {
+                if let Some(mut text) = text {
+                    let word = look.mark().unwrap_or_default();
+                    if text.0 != word {
+                        text.0 = word.to_string();
+                    }
+                }
+                if let Some(mut ink) = ink {
+                    ink.set_if_neq(ChipText::tag(look.tone()));
+                }
+            }
+            SpeedChipPartType::Value => {
+                if let Some(mut text) = text {
+                    let line = state.speed.map(nova_ui::units::speed).unwrap_or_default();
+                    if text.0 != line {
+                        text.0 = line;
+                    }
+                }
+                if let Some(mut ink) = ink {
+                    ink.set_if_neq(look.value_ink());
+                }
+            }
+            SpeedChipPartType::Job => {
+                show(&mut node, state.job.is_some());
+                let Some(job) = state.job else {
+                    continue;
+                };
+                let Some(materials) = materials.as_deref_mut() else {
+                    continue;
+                };
+                let want = LockDwellRingMaterial::band(
+                    job_color(&job),
+                    job.ring,
+                    JOB_RING_STROKE_PX,
+                    JOB_ICON_PX,
+                    theme.meter_track_alpha(),
+                );
+                let handle = ring.map(|ring| ring.0.clone());
+                match handle.filter(|handle| materials.contains(handle)) {
+                    Some(handle) => {
+                        if materials.get(&handle).is_some_and(|m| m.data != want.data) {
+                            if let Some(mut material) = materials.get_mut(&handle) {
+                                *material = want;
+                            }
+                        }
+                    }
+                    None => {
+                        commands
+                            .entity(part)
+                            .insert(MaterialNode(materials.add(want)));
+                    }
+                }
+            }
+            SpeedChipPartType::JobGlyph => {
+                let (Some(job), Some(glyphs)) = (state.job, glyphs.as_deref()) else {
+                    continue;
+                };
+                let want = ImageNode::new(glyphs.glyph(job.kind)).with_color(job_color(&job));
+                match image {
+                    Some(mut image) => {
+                        if image.image != want.image || image.color != want.color {
+                            *image = want;
+                        }
+                    }
+                    None => {
+                        commands.entity(part).insert(want);
+                    }
+                }
+            }
+            SpeedChipPartType::More => {
+                let more = state.job.map_or(0, |job| job.more);
+                show(&mut node, more > 0);
+                if let Some(mut text) = text {
+                    let line = if more > 0 {
+                        format!("+{more}")
+                    } else {
+                        String::new()
+                    };
+                    if text.0 != line {
+                        text.0 = line;
+                    }
+                }
+                if let Some(mut ink) = ink {
+                    ink.set_if_neq(ChipText::unit(look.tone()));
+                }
+            }
+            SpeedChipPartType::Rcs => {
+                show(&mut node, state.rcs.is_some());
+                if let Some(mut fill) = fill {
+                    fill.set_if_neq(BackgroundColor(
+                        theme.color_alpha(UiColorType::Text, theme.meter_track_alpha()),
+                    ));
+                }
+            }
+            SpeedChipPartType::RcsFill => {
+                let width = Val::Percent(state.rcs.unwrap_or(0.0).clamp(0.0, 1.0) * 100.0);
+                if node.width != width {
+                    node.width = width;
+                }
+                if let Some(mut fill) = fill {
+                    fill.set_if_neq(BackgroundColor(theme.color(UiColorType::Text)));
+                }
             }
         }
     }
@@ -681,176 +985,6 @@ fn emphasize_speed_on_burn(
 ) {
     for mut emphasis in &mut q_ui {
         emphasis.set_held(situations.maneuver.is_some());
-    }
-}
-
-/// The engaged maneuver's verb and phase above the speed chip; manual
-/// flight (no [`Autopilot`]) shows nothing - a quiet HUD is the manual
-/// look. A docked hull that does not drive its pair reads `NEUTRAL`, because
-/// its flight verbs are blocked rather than idle. That wins over a maneuver
-/// left frozen off the helm, which would otherwise read as live. A pair that
-/// cannot be measured reads `HELM FAULT` over both, from
-/// [`DockingConnection::measurement_fault`]: neither root drives then, and
-/// `drives` alone would show that as an ordinary `NEUTRAL`. A pair a living
-/// station holds reads `STATION HELM` ([`DockedHelmType::Station`]), because
-/// `NEUTRAL` would promise a helm the player can take. A station's dock
-/// refusal is a notice, not a mode (`hud_notice`). A hull
-/// stripping a docked wreck reads `STRIP <percent>%` from its
-/// [`HullStripJob`], or `STRIP HELD: HOLD FULL` while a full hold holds it,
-/// so the strip shows in flight with the interface shut.
-fn drive_mode_chip(
-    q_hud: Query<&FlightStatusHudTargetEntity, With<FlightStatusHudMarker>>,
-    mut q_ui: Query<(&mut ScreenIndicatorAnchor, &mut Text, &ChildOf), With<ModeChipUIMarker>>,
-    q_ship: Query<(
-        Option<&Autopilot>,
-        Option<&DockedShip>,
-        Option<&HullStripJob>,
-    )>,
-    q_connections: Query<&DockingConnection>,
-) {
-    for (mut anchor, mut text, &ChildOf(parent)) in &mut q_ui {
-        let Ok(ship) = q_hud.get(parent) else {
-            continue;
-        };
-
-        let connection = |docked: &DockedShip| q_connections.get(docked.connection).ok();
-        let faulted = |docked: &DockedShip| connection(docked).is_some_and(|c| c.measurement_fault);
-        let station_held = |docked: &DockedShip| {
-            connection(docked).is_some_and(|c| matches!(c.helm, DockedHelmType::Station(_)))
-        };
-        match q_ship.get(**ship) {
-            Ok((_, Some(docked), ..)) if faulted(docked) => {
-                **anchor = Some(ScreenIndicatorAnchorKind::Entity(**ship));
-                **text = "HELM FAULT".to_string();
-            }
-            Ok((.., Some(job))) => {
-                **anchor = Some(ScreenIndicatorAnchorKind::Entity(**ship));
-                **text = match job.paused {
-                    Some(HullStripPauseType::HoldFull { .. }) => {
-                        "STRIP HELD: HOLD FULL".to_string()
-                    }
-                    None => format!("STRIP {:.0}%", job.progress() * 100.0),
-                };
-            }
-            Ok((_, Some(docked), ..)) if station_held(docked) => {
-                **anchor = Some(ScreenIndicatorAnchorKind::Entity(**ship));
-                **text = "STATION HELM".to_string();
-            }
-            Ok((_, Some(docked), ..)) if !docked.drives => {
-                **anchor = Some(ScreenIndicatorAnchorKind::Entity(**ship));
-                **text = "NEUTRAL".to_string();
-            }
-            Ok((Some(autopilot), ..)) => {
-                **anchor = Some(ScreenIndicatorAnchorKind::Entity(**ship));
-                **text = mode_chip_label(autopilot);
-            }
-            Ok(_) | Err(_) => {
-                **anchor = None;
-                text.clear();
-            }
-        }
-    }
-}
-
-/// The ship's running rescue call and its time left, such as `SOS 14 S`, or
-/// else its running consumable and its time left, such as `KIT 6 S`, or
-/// else its first running repair job and its share done, below the RCS
-/// chip, such as `REPAIR HULL-3 40%` or `REBUILD DOCK-1 75% +1` with one more
-/// job running, or else its front craft step and its share done, such as
-/// `CRAFT PDC ROUND 40%`. A ship with none shows nothing. All run on the
-/// game clock, so the chip shows them moving only in flight.
-#[expect(
-    clippy::type_complexity,
-    reason = "the call, effect, jobs and craft of one ship"
-)]
-fn drive_repair_chip(
-    q_hud: Query<&FlightStatusHudTargetEntity, With<FlightStatusHudMarker>>,
-    mut q_ui: Query<(&mut ScreenIndicatorAnchor, &mut Text, &ChildOf), With<RepairChipUIMarker>>,
-    q_jobs: Query<(
-        Option<&ShipRepairJobs>,
-        Option<&ShipRescueCall>,
-        Option<&ShipCraftQueue>,
-        Option<&ShipConsumableEffect>,
-    )>,
-    items: Option<Res<GameItems>>,
-    recipes: Option<Res<GameRecipes>>,
-    consumables: Option<Res<GameConsumables>>,
-) {
-    for (mut anchor, mut text, &ChildOf(parent)) in &mut q_ui {
-        let Ok(ship) = q_hud.get(parent) else {
-            continue;
-        };
-        let (jobs, call, craft, effect) = q_jobs.get(**ship).unwrap_or((None, None, None, None));
-        if let Some(call) = call {
-            let line = format!("SOS {:.0} S", call.remaining_secs().ceil());
-            anchor.set_if_neq(ScreenIndicatorAnchor(Some(
-                ScreenIndicatorAnchorKind::Entity(**ship),
-            )));
-            if **text != line {
-                **text = line;
-            }
-            continue;
-        }
-        if let Some((effect, consumables)) = effect.zip(consumables.as_deref()) {
-            let line = format!(
-                "{} {:.0} S",
-                consumables.design(&effect.item).effect.word(),
-                effect.remaining_secs(consumables).ceil()
-            );
-            anchor.set_if_neq(ScreenIndicatorAnchor(Some(
-                ScreenIndicatorAnchorKind::Entity(**ship),
-            )));
-            if **text != line {
-                **text = line;
-            }
-            continue;
-        }
-        let jobs = jobs.map_or(&[][..], |jobs| jobs.0.as_slice());
-        let craft = craft
-            .and_then(|queue| queue.steps.first())
-            .zip(items.as_deref())
-            .zip(recipes.as_deref());
-        if let (None, Some(((craft, items), recipes))) = (jobs.first(), craft) {
-            let recipe = recipes.design(&craft.recipe);
-            let line = format!(
-                "CRAFT {} {:.0}%",
-                items.design(recipe.output_item()).name.to_uppercase(),
-                craft.progress(recipe) * 100.0
-            );
-            anchor.set_if_neq(ScreenIndicatorAnchor(Some(
-                ScreenIndicatorAnchorKind::Entity(**ship),
-            )));
-            if **text != line {
-                **text = line;
-            }
-            continue;
-        }
-        let Some(first) = jobs.first() else {
-            anchor.set_if_neq(ScreenIndicatorAnchor(None));
-            if !text.is_empty() {
-                text.clear();
-            }
-            continue;
-        };
-        let verb = match first.work {
-            RepairWorkType::Plates { .. } => "REPAIR",
-            RepairWorkType::FieldRebuild { .. } => "REBUILD",
-        };
-        let more = match jobs.len() - 1 {
-            0 => String::new(),
-            more => format!(" +{more}"),
-        };
-        let line = format!(
-            "{verb} {} {:.0}%{more}",
-            first.code,
-            first.progress() * 100.0
-        );
-        anchor.set_if_neq(ScreenIndicatorAnchor(Some(
-            ScreenIndicatorAnchorKind::Entity(**ship),
-        )));
-        if **text != line {
-            **text = line;
-        }
     }
 }
 
@@ -898,49 +1032,84 @@ mod tests {
     use super::*;
     use crate::prelude::ManeuverChip;
 
-    #[test]
-    fn the_repair_chip_takes_the_rcs_row_while_the_rcs_chip_is_hidden() {
-        let without_rcs = [SPEED_CHIP_LIFT_PX, REPAIR_CHIP_LIFT_PX];
-        assert_eq!(
-            closed_up_lift(REPAIR_CHIP_LIFT_PX, &without_rcs),
-            RCS_CHIP_LIFT_PX
-        );
-        let with_rcs = [SPEED_CHIP_LIFT_PX, RCS_CHIP_LIFT_PX, REPAIR_CHIP_LIFT_PX];
-        assert_eq!(
-            closed_up_lift(REPAIR_CHIP_LIFT_PX, &with_rcs),
-            REPAIR_CHIP_LIFT_PX
-        );
-        assert_eq!(
-            closed_up_lift(RCS_CHIP_LIFT_PX, &with_rcs),
-            RCS_CHIP_LIFT_PX
-        );
-        assert_eq!(
-            closed_up_lift(MODE_CHIP_LIFT_PX, &[MODE_CHIP_LIFT_PX]),
-            MODE_CHIP_LIFT_PX
-        );
+    fn dock(fault: bool, station_held: bool, drives: bool) -> Option<DockHelmView> {
+        Some(DockHelmView {
+            fault,
+            station_held,
+            drives,
+        })
     }
 
-    fn spawn_status_hud(world: &mut World, ship: Entity) -> (Entity, Entity) {
+    /// The chip's look follows the dock first and the autopilot second: a
+    /// pair that cannot be measured is a fault over everything, a pair the
+    /// ship does not drive is docked over a frozen maneuver, and a ship that
+    /// drives its pair reads as it flies.
+    #[test]
+    fn the_speed_chip_look_reads_the_dock_before_the_autopilot() {
+        use SpeedChipLookType::*;
+        let cases = [
+            (false, None, Manual),
+            (true, None, Autopilot),
+            (true, dock(true, false, false), HelmFault),
+            (false, dock(true, true, true), HelmFault),
+            (true, dock(false, false, false), Docked),
+            (false, dock(false, true, true), Docked),
+            (false, dock(false, false, true), Manual),
+            (true, dock(false, false, true), Autopilot),
+        ];
+        for (autopilot, dock, look) in cases {
+            assert_eq!(
+                speed_chip_look(autopilot, dock),
+                look,
+                "{autopilot} {dock:?}"
+            );
+        }
+    }
+
+    /// `AP` while the autopilot flies, `DK` while docked or faulted, no mark
+    /// in manual flight. No phase words.
+    #[test]
+    fn the_mark_is_ap_or_dk_and_manual_flight_has_none() {
+        assert_eq!(SpeedChipLookType::Manual.mark(), None);
+        assert_eq!(SpeedChipLookType::Autopilot.mark(), Some("AP"));
+        assert_eq!(SpeedChipLookType::Docked.mark(), Some("DK"));
+        assert_eq!(SpeedChipLookType::HelmFault.mark(), Some("DK"));
+    }
+
+    /// The autopilot wears nav cyan, a fault the danger tone, and a docked
+    /// chip is the quiet slab of the readout tone; the mark is filled with
+    /// the speed's own ink.
+    #[test]
+    fn each_look_has_its_tone_and_slab() {
+        use SpeedChipLookType::*;
+        assert_eq!(Manual.chip(), ThemedChip::loud(ChipTone::Readout));
+        assert_eq!(Autopilot.chip(), ThemedChip::loud(ChipTone::Nav));
+        assert_eq!(Docked.chip(), ThemedChip::quiet(ChipTone::Readout));
+        assert_eq!(HelmFault.chip(), ThemedChip::loud(ChipTone::Threat));
+        assert_eq!(Autopilot.value_ink(), ChipText::value(ChipTone::Nav));
+        assert_eq!(Docked.value_ink(), ChipText::unit(ChipTone::Readout));
+    }
+
+    fn spawn_status_hud(world: &mut World, ship: Entity) -> Entity {
         let layer = world
             .spawn(flight_status_hud(FlightStatusHudConfig { target: ship }))
             .id();
-        let children = world.entity(layer).get::<Children>().unwrap();
-        (children[0], children[1])
+        world.entity(layer).get::<Children>().unwrap()[0]
     }
 
     fn anchor_of(world: &World, entity: Entity) -> Option<ScreenIndicatorAnchorKind> {
         **world.entity(entity).get::<ScreenIndicatorAnchor>().unwrap()
     }
 
-    fn text_of(world: &World, entity: Entity) -> String {
-        world.entity(entity).get::<Text>().unwrap().0.clone()
+    fn state_of(world: &World, chip: Entity) -> SpeedChipState {
+        *world.entity(chip).get::<SpeedChipState>().unwrap()
     }
 
     #[test]
     fn speed_chip_tracks_the_ship_and_hides_when_it_dies() {
         let mut world = World::new();
         let ship = world.spawn(LinearVelocity(Vec3::new(3.0, 0.0, 4.0))).id();
-        let (speed, _) = spawn_status_hud(&mut world, ship);
+        let speed = spawn_status_hud(&mut world, ship);
 
         // Anchored to the ship from spawn: the chip is always on.
         assert_eq!(
@@ -950,104 +1119,60 @@ mod tests {
 
         world.run_system_once(drive_speed_chip).unwrap();
         // Ship velocity (3,0,4) has length 5.0 world u/s; at 1 u = 10 m the
-        // live chip must read 50.0 m/s (would fail if the system no-opped or
-        // skipped the x10 unit conversion).
-        assert_eq!(text_of(&world, speed), "50.0 m/s");
+        // chip must read 50 m/s (would fail if the system no-opped or skipped
+        // the x10 unit conversion).
+        assert_eq!(state_of(&world, speed).speed, Some(MetersPerSecond(50.0)));
 
         // The ship dies a frame before the HUD observer sweeps the layer.
         world.despawn(ship);
         world.run_system_once(drive_speed_chip).unwrap();
         assert_eq!(anchor_of(&world, speed), None);
-        assert!(text_of(&world, speed).is_empty());
+        assert_eq!(state_of(&world, speed), SpeedChipState::default());
     }
 
-    /// The RCS chip reads the magazine a tenth per pip, rounding a remainder
-    /// up, and stays hidden while the magazine is full and idle.
+    /// The RCS meter keeps the old chip's show rule: hidden while the
+    /// magazine is full and idle, shown while it is short of full or while
+    /// RCS is commanded, and it reads the share left.
     #[test]
-    fn the_rcs_chip_lights_one_pip_per_tenth_of_the_magazine_left() {
+    fn the_rcs_meter_shows_while_commanded_or_short_of_full() {
         let mut world = World::new();
         let capacity = RcsBudget::default().capacity;
         let ship = world
             .spawn((LinearVelocity(Vec3::ZERO), RcsBudget::default()))
             .id();
-        let layer = world
-            .spawn(flight_status_hud(FlightStatusHudConfig { target: ship }))
-            .id();
-        let chip = world.entity(layer).get::<Children>().unwrap()[2];
-        let lit = |world: &mut World| {
-            let mut pips = world.query::<(&RcsBudgetPipUIMarker, &BackgroundColor)>();
-            let colors: Vec<_> = pips.iter(world).map(|(_, color)| color.0).collect();
-            assert_eq!(colors.len(), RCS_PIPS, "the chip carries ten pips");
-            colors
-                .iter()
-                .filter(|&&color| color == rcs_pip_color(true))
-                .count()
-        };
+        let chip = spawn_status_hud(&mut world, ship);
 
-        world.run_system_once(drive_rcs_budget_chip).unwrap();
-        assert_eq!(anchor_of(&world, chip), None, "full and idle: hidden");
+        world.run_system_once(drive_speed_chip).unwrap();
+        assert_eq!(state_of(&world, chip).rcs, None, "full and idle: hidden");
 
-        // 65% left rounds up to seven pips.
         world.get_mut::<RcsBudget>(ship).unwrap().spent = 0.35 * capacity;
-        world.run_system_once(drive_rcs_budget_chip).unwrap();
-        assert_eq!(
-            anchor_of(&world, chip),
-            Some(ScreenIndicatorAnchorKind::Entity(ship))
-        );
-        assert_eq!(lit(&mut world), 7);
+        world.run_system_once(drive_speed_chip).unwrap();
+        let left = state_of(&world, chip).rcs.expect("short of full: shown");
+        assert!((left - 0.65).abs() < 1e-5, "left {left}");
 
-        // A crumb left still shows one pip; an empty magazine shows none.
-        world.get_mut::<RcsBudget>(ship).unwrap().spent = 0.99 * capacity;
-        world.run_system_once(drive_rcs_budget_chip).unwrap();
-        assert_eq!(lit(&mut world), 1);
         world.get_mut::<RcsBudget>(ship).unwrap().spent = capacity;
-        world.run_system_once(drive_rcs_budget_chip).unwrap();
-        assert_eq!(lit(&mut world), 0);
+        world.run_system_once(drive_speed_chip).unwrap();
+        assert_eq!(
+            state_of(&world, chip).rcs,
+            Some(0.0),
+            "spent: an empty meter"
+        );
 
-        // Full again but commanded: shown with every pip lit.
         world
             .entity_mut(ship)
             .insert((RcsBudget::default(), RcsIntent(Vec3::X)));
-        world.run_system_once(drive_rcs_budget_chip).unwrap();
-        assert!(anchor_of(&world, chip).is_some(), "a held command shows it");
-        assert_eq!(lit(&mut world), RCS_PIPS);
-    }
-
-    #[test]
-    fn mode_chip_spawns_hidden_and_follows_engagement() {
-        let mut world = World::new();
-        let ship = world.spawn(LinearVelocity(Vec3::ZERO)).id();
-        let (_, mode) = spawn_status_hud(&mut world, ship);
-
-        // Manual from frame zero: hidden at spawn, hidden after a run.
-        assert_eq!(anchor_of(&world, mode), None);
-        world.run_system_once(drive_mode_chip).unwrap();
-        assert_eq!(anchor_of(&world, mode), None);
-        assert!(text_of(&world, mode).is_empty());
-
-        // Engaging shows verb + phase.
-        world
-            .entity_mut(ship)
-            .insert(Autopilot::engage(AutopilotAction::Stop));
-        world.run_system_once(drive_mode_chip).unwrap();
+        world.run_system_once(drive_speed_chip).unwrap();
         assert_eq!(
-            anchor_of(&world, mode),
-            Some(ScreenIndicatorAnchorKind::Entity(ship))
+            state_of(&world, chip).rcs,
+            Some(1.0),
+            "a held command shows a full meter"
         );
-        assert_eq!(text_of(&world, mode), "AP STOP - ALIGN");
-
-        // Disengaging (component removed) hides it again.
-        world.entity_mut(ship).remove::<Autopilot>();
-        world.run_system_once(drive_mode_chip).unwrap();
-        assert_eq!(anchor_of(&world, mode), None);
-        assert!(text_of(&world, mode).is_empty());
     }
 
-    /// The chip follows the connection's fault first and `drives` second,
-    /// never the helm: a pair that cannot be measured flies nothing, so it
-    /// must not read as a live burn or as an ordinary hand-off.
+    /// A docked pair reads off its connection: a fault first, then a pair the
+    /// ship does not drive, and a frozen GOTO never reads as a live autopilot.
     #[test]
-    fn a_frozen_maneuver_reads_helm_fault_then_neutral_until_its_hull_drives() {
+    fn a_frozen_maneuver_reads_a_fault_then_docked_until_its_hull_drives() {
         let mut world = World::new();
         let ship = world.spawn(LinearVelocity(Vec3::ZERO)).id();
         let connection = world
@@ -1072,50 +1197,57 @@ mod tests {
                 drives: false,
             },
         ));
-        let (_, mode) = spawn_status_hud(&mut world, ship);
+        let chip = spawn_status_hud(&mut world, ship);
+        let look = |world: &mut World| {
+            world.run_system_once(drive_speed_chip).unwrap();
+            state_of(world, chip).look
+        };
 
-        world.run_system_once(drive_mode_chip).unwrap();
-        assert_eq!(
-            text_of(&world, mode),
-            "HELM FAULT",
-            "an unmeasured pair is a fault, not a hand-off"
-        );
-
+        assert_eq!(look(&mut world), SpeedChipLookType::HelmFault);
         world
             .get_mut::<DockingConnection>(connection)
             .unwrap()
             .measurement_fault = false;
-        world.run_system_once(drive_mode_chip).unwrap();
-        assert_eq!(
-            text_of(&world, mode),
-            "NEUTRAL",
-            "no live BURN off the helm"
-        );
-
+        assert_eq!(look(&mut world), SpeedChipLookType::Docked);
         world.get_mut::<DockedShip>(ship).unwrap().drives = true;
-        world.run_system_once(drive_mode_chip).unwrap();
+        assert_eq!(look(&mut world), SpeedChipLookType::Autopilot);
         assert_eq!(
-            text_of(&world, mode),
-            "AP GOTO - BURN",
-            "driving resumes it"
+            *world.entity(chip).get::<ThemedChip>().unwrap(),
+            ThemedChip::loud(ChipTone::Nav),
+            "the slab follows the look"
         );
     }
 
+    /// The repair jobs show as the front job and a count; a strip with a full
+    /// hold is held.
     #[test]
-    fn mode_chip_labels_every_verb_and_phase() {
-        let goto = Autopilot::engage(AutopilotAction::GotoPos {
-            position: Vec3::ZERO,
-        });
-        assert_eq!(mode_chip_label(&goto), "AP GOTO - ALIGN");
+    fn running_jobs_show_the_front_one_and_count_the_rest() {
+        let mut world = World::new();
+        let (first, second) = (world.spawn_empty().id(), world.spawn_empty().id());
+        let mut jobs = ShipRepairJobs::default();
+        jobs.push(nova_ship::prelude::RepairJob::plates(
+            first,
+            "HULL-1".into(),
+            4,
+        ));
+        jobs.push(nova_ship::prelude::RepairJob::plates(
+            second,
+            "HULL-2".into(),
+            2,
+        ));
+        let ship = world.spawn((LinearVelocity(Vec3::ZERO), jobs)).id();
+        let chip = spawn_status_hud(&mut world, ship);
 
-        let mut orbit = Autopilot::engage(AutopilotAction::Orbit {
-            well: Entity::PLACEHOLDER,
-            plan: None,
-        });
-        orbit.phase = AutopilotPhase::Burn;
-        assert_eq!(mode_chip_label(&orbit), "AP ORBIT - BURN");
-        orbit.phase = AutopilotPhase::Hold;
-        assert_eq!(mode_chip_label(&orbit), "AP ORBIT - HOLD");
+        world.run_system_once(drive_speed_chip).unwrap();
+        let job = state_of(&world, chip).job.expect("two repairs run");
+        assert_eq!(
+            (job.kind, job.tone, job.more),
+            (ShipJobType::Repair, ShipJobToneType::Plain, 1)
+        );
+
+        world.entity_mut(ship).remove::<ShipRepairJobs>();
+        world.run_system_once(drive_speed_chip).unwrap();
+        assert_eq!(state_of(&world, chip).job, None, "no job: no icon");
     }
 
     fn spawn_destination_hud(world: &mut World, ship: Entity) -> Entity {
@@ -1213,7 +1345,7 @@ mod tests {
         let mut world = World::new();
         world.init_resource::<HudSituations>();
         let ship = world.spawn(LinearVelocity(Vec3::ZERO)).id();
-        let (speed, _) = spawn_status_hud(&mut world, ship);
+        let speed = spawn_status_hud(&mut world, ship);
 
         world.run_system_once(emphasize_speed_on_burn).unwrap();
         assert!(
@@ -1286,9 +1418,9 @@ mod tests {
     }
 
     /// A ship at `RIG_RANGE` in front of the camera with `center_of_mass` in its
-    /// own frame, a shell envelope of `envelope` world units, and its chips
-    /// switched on as their drivers would leave them.
-    fn spawn_chip_rig(world: &mut World, center_of_mass: Vec3, envelope: f32) -> (Entity, Entity) {
+    /// own frame, a shell envelope of `envelope` world units, and its chip
+    /// switched on as its driver would leave it.
+    fn spawn_chip_rig(world: &mut World, center_of_mass: Vec3, envelope: f32) -> Entity {
         spawn_test_camera(world);
         let ship = world
             .spawn((
@@ -1299,37 +1431,29 @@ mod tests {
         world
             .resource_mut::<HudShellEnvelopes>()
             .insert(ship, envelope);
-
-        let (speed, mode) = spawn_status_hud(world, ship);
-        for chip in [speed, mode] {
-            **world
-                .entity_mut(chip)
-                .get_mut::<ScreenIndicatorAnchor>()
-                .unwrap() = Some(ScreenIndicatorAnchorKind::Entity(ship));
-        }
-        (speed, mode)
+        spawn_status_hud(world, ship)
     }
 
     fn offset_of(world: &World, entity: Entity) -> Vec2 {
         **world.entity(entity).get::<ScreenIndicatorOffset>().unwrap()
     }
 
-    /// The chips clear the OUTER shell by the authored pixel gap, on their own
-    /// authored rows - whatever the hull under it measures. The 20 u hull and
+    /// The chip clears the OUTER shell by the authored pixel gap, on its own
+    /// authored row - whatever the hull under it measures. The 20 u hull and
     /// the 100 u hull are the bug: a fixed offset put the second one's chip
     /// inside the ship.
     #[test]
-    fn the_chips_park_twelve_pixels_outside_the_projected_gravity_shell() {
+    fn the_chip_parks_twelve_pixels_outside_the_projected_gravity_shell() {
         for envelope in [20.0, 100.0] {
             let mut world = World::new();
             world.init_resource::<HudShellEnvelopes>();
-            let (speed, mode) = spawn_chip_rig(&mut world, Vec3::ZERO, envelope);
+            let speed = spawn_chip_rig(&mut world, Vec3::ZERO, envelope);
 
             world.run_system_once(anchor_flight_chips).unwrap();
 
             // The shell the chip stands outside of is the gravity one: 5 m of
             // hull clearance plus the 6 m between the shells. No UI layout runs
-            // in a bare world, so the chips measure zero wide and the offset is
+            // in a bare world, so the chip measures zero wide and the offset is
             // the bare gap; the half-width term is what the live range grades.
             let outer = envelope + Meters(11.0).to_engine();
             let expected = projected_px(outer) + 12.0;
@@ -1338,14 +1462,8 @@ mod tests {
                 "{envelope} u hull: speed chip at {} px, expected {expected}",
                 offset_of(&world, speed).x
             );
-            assert!(
-                (offset_of(&world, mode).x - expected).abs() < 0.5,
-                "{envelope} u hull: mode chip at {} px, expected {expected}",
-                offset_of(&world, mode).x
-            );
-            // The rows are untouched: this moves the chips out, not up.
+            // The row is untouched: this moves the chip out, not up.
             assert_eq!(offset_of(&world, speed).y, -90.0);
-            assert_eq!(offset_of(&world, mode).y, -120.0);
         }
     }
 
@@ -1353,11 +1471,11 @@ mod tests {
     /// stays inside the window, where the speed can still be read. The view
     /// is the window in UI px, so a 150% interface has two thirds as many.
     #[test]
-    fn a_shell_wider_than_the_view_keeps_the_chips_inside_the_window() {
+    fn a_shell_wider_than_the_view_keeps_the_chip_inside_the_window() {
         for ui_scale in [1.0, 1.5] {
             let mut world = World::new();
             world.init_resource::<HudShellEnvelopes>();
-            let (speed, mode) = spawn_chip_rig(&mut world, Vec3::ZERO, 400.0);
+            let speed = spawn_chip_rig(&mut world, Vec3::ZERO, 400.0);
             world.resource_mut::<UiScale>().0 = ui_scale;
             assert!(
                 projected_px(400.0) > RIG_WIDTH / 2.0,
@@ -1366,39 +1484,40 @@ mod tests {
 
             world.run_system_once(anchor_flight_chips).unwrap();
 
-            // The ship is at the view centre and the chips measure zero wide
+            // The ship is at the view centre and the chip measures zero wide
             // here.
             let expected = RIG_WIDTH / ui_scale / 2.0 - CHIP_VIEW_MARGIN_PX;
-            for chip in [speed, mode] {
-                assert!(
-                    (offset_of(&world, chip).x - expected).abs() < 0.5,
-                    "{ui_scale}x: chip at {} px, expected {expected}",
-                    offset_of(&world, chip).x
-                );
-            }
+            assert!(
+                (offset_of(&world, speed).x - expected).abs() < 0.5,
+                "{ui_scale}x: chip at {} px, expected {expected}",
+                offset_of(&world, speed).x
+            );
         }
     }
 
-    /// One placed stack: the chips' boxes in UI px (speed, mode, RCS), their
-    /// rows, the view, and the inset rect while the panel is shown.
-    struct PlacedStack {
-        boxes: Vec<(Rect, f32)>,
-        offsets: Vec<Vec2>,
+    /// One placed chip: its box in UI px, its offset, the view, the centre of
+    /// mass, and the inset rect while the panel is shown.
+    struct PlacedChip {
+        rect: Rect,
+        offset: Vec2,
         view: Vec2,
         com: Vec2,
         panel: Rect,
     }
 
-    /// Place the three chips of a ship whose centre of mass projects to
+    /// The width and height a live layout gives the speed chip.
+    const LIVE_CHIP_SIZE: Vec2 = Vec2::new(83.0, 28.0);
+
+    /// Place the speed chip of a ship whose centre of mass projects to
     /// `com_window` (window px) on a `window`-sized view at `ui_scale`, with
     /// the target inset panel shown or hidden at its corner.
-    fn place_stack(
+    fn place_chip(
         window: UVec2,
         ui_scale: f32,
         com_window: Vec2,
         envelope: f32,
         inset_shown: bool,
-    ) -> PlacedStack {
+    ) -> PlacedChip {
         use crate::target_inset::target_inset_hud;
 
         let mut world = World::new();
@@ -1434,27 +1553,12 @@ mod tests {
             .resource_mut::<HudShellEnvelopes>()
             .insert(ship, envelope);
 
-        let layer = world
-            .spawn(flight_status_hud(FlightStatusHudConfig { target: ship }))
-            .id();
-        let chips: Vec<Entity> = world.entity(layer).get::<Children>().unwrap()[..3].to_vec();
-        // Speed, mode, RCS: the widths and heights a live layout gives them.
-        let sizes = [
-            Vec2::new(83.0, 28.0),
-            Vec2::new(120.0, 25.0),
-            Vec2::new(70.0, 22.0),
-        ];
-        for (&chip, size) in chips.iter().zip(sizes) {
-            world.entity_mut(chip).insert(ComputedNode {
-                size: size * ui_scale,
-                inverse_scale_factor: 1.0 / ui_scale,
-                ..default()
-            });
-            **world
-                .entity_mut(chip)
-                .get_mut::<ScreenIndicatorAnchor>()
-                .unwrap() = Some(ScreenIndicatorAnchorKind::Entity(ship));
-        }
+        let chip = spawn_status_hud(&mut world, ship);
+        world.entity_mut(chip).insert(ComputedNode {
+            size: LIVE_CHIP_SIZE * ui_scale,
+            inverse_scale_factor: 1.0 / ui_scale,
+            ..default()
+        });
         let inset = world
             .spawn(target_inset_hud(Handle::<Image>::default()))
             .id();
@@ -1468,48 +1572,40 @@ mod tests {
 
         let view = window.as_vec2() / ui_scale;
         let com = com_window / ui_scale;
-        let offsets: Vec<Vec2> = chips.iter().map(|&chip| offset_of(&world, chip)).collect();
-        let boxes = chips
-            .iter()
-            .zip(sizes)
-            .zip(&offsets)
-            .map(|((&chip, size), offset)| {
-                let lift = **world.entity(chip).get::<FlightChipLift>().unwrap();
-                (Rect::from_center_size(com + offset, size), lift)
-            })
-            .collect();
+        let offset = offset_of(&world, chip);
         // The panel is a corner node: 256 px square, 12 px off the top-right.
         let panel = Rect::new(view.x - 12.0 - 256.0, 12.0, view.x - 12.0, 12.0 + 256.0);
-        PlacedStack {
-            boxes,
-            offsets,
+        PlacedChip {
+            rect: Rect::from_center_size(com + offset, LIVE_CHIP_SIZE),
+            offset,
             view,
             com,
             panel,
         }
     }
 
-    /// The reproduced failure: at 1280x720 with a 150 % interface the stack of
+    /// The reproduced failure: at 1280x720 with a 150 % interface the chip of
     /// a ship with a shell wider than the view was held on the view's right
-    /// edge, under the inset. The stack must clear the inset as ONE unit, and
-    /// the scales that worked keep working untouched.
+    /// edge, under the inset. The chip must clear the inset, and the scales
+    /// that worked keep working untouched.
     #[test]
-    fn the_flight_chip_stack_clears_the_target_inset_as_one_unit() {
+    fn the_speed_chip_clears_the_target_inset() {
         let overlaps = |a: Rect, b: Rect| {
             a.min.x < b.max.x && a.max.x > b.min.x && a.min.y < b.max.y && a.max.y > b.min.y
         };
 
         // 1280x720 at 150 %: the centre of mass is UI (426.7, 369).
         let com_window = Vec2::new(640.0, 553.5);
-        let shown = place_stack(UVec2::new(1280, 720), 1.5, com_window, 400.0, true);
-        let hidden = place_stack(UVec2::new(1280, 720), 1.5, com_window, 400.0, false);
-        let held_in_view = hidden.boxes.iter().fold(
-            Rect::new(f32::MAX, f32::MAX, f32::MIN, f32::MIN),
-            |all, (rect, _)| all.union(*rect),
-        );
+        let shown = place_chip(UVec2::new(1280, 720), 1.5, com_window, 400.0, true);
+        let hidden = place_chip(UVec2::new(1280, 720), 1.5, com_window, 400.0, false);
+        // The chip's held-clear box reaches past its own rect, so a chip whose
+        // rect only grazes the panel is still under it.
+        let held_box = hidden
+            .rect
+            .inflate(CHIP_BOX_HALF_HEIGHT_PX - LIVE_CHIP_SIZE.y / 2.0);
         assert!(
-            overlaps(held_in_view, shown.panel),
-            "delivery guard: held at the view edge the stack sits under the inset"
+            overlaps(held_box, shown.panel),
+            "delivery guard: held at the view edge the chip sits under the inset"
         );
         let room = Rect::new(
             CHIP_VIEW_MARGIN_PX,
@@ -1517,110 +1613,107 @@ mod tests {
             shown.view.x - CHIP_VIEW_MARGIN_PX,
             shown.view.y - CHIP_VIEW_MARGIN_PX,
         );
-        for (rect, lift) in &shown.boxes {
-            assert!(
-                !overlaps(*rect, shown.panel.inflate(CHIP_PANEL_GAP_PX)),
-                "the chip on row {lift} at {rect:?} is under the inset {:?}",
-                shown.panel
-            );
-            assert!(
-                rect.min.cmpge(room.min - 0.01).all() && rect.max.cmple(room.max + 0.01).all(),
-                "the chip on row {lift} at {rect:?} leaves the view {room:?}"
-            );
-        }
-        // One rigid move: the unfitted stack shares one left edge and the row
-        // pitch, so the fitted one must too.
-        let left = shown.boxes[0].0.min.x;
-        let first_centre = shown.boxes[0].0.center().y;
-        for ((rect, lift), offset) in shown.boxes.iter().zip(&shown.offsets) {
-            assert!(
-                (rect.min.x - left).abs() < 0.01,
-                "the chip on row {lift} starts at x = {}, the stack at {left}",
-                rect.min.x
-            );
-            assert!(
-                (rect.center().y - first_centre - (lift - shown.boxes[0].1)).abs() < 0.01,
-                "the row pitch broke at {offset:?}"
-            );
-        }
+        assert!(
+            !overlaps(shown.rect, shown.panel.inflate(CHIP_PANEL_GAP_PX)),
+            "the chip at {:?} is under the inset {:?}",
+            shown.rect,
+            shown.panel
+        );
+        assert!(
+            shown.rect.min.cmpge(room.min - 0.01).all()
+                && shown.rect.max.cmple(room.max + 0.01).all(),
+            "the chip at {:?} leaves the view {room:?}",
+            shown.rect
+        );
 
         // The scales that work today: nothing is near the inset or an edge, so
-        // the chips stand exactly where the shell puts them.
+        // the chip stands exactly where the shell puts it.
         for (ui_scale, com_window) in [
             (0.75, Vec2::new(960.0, 831.0)),
             (1.0, Vec2::new(960.0, 831.0)),
         ] {
             let window = UVec2::new(1920, 1080);
-            let placed = place_stack(window, ui_scale, com_window, 20.0, true);
-            // The shell the chips stand outside of: 5 m of clearance plus 6 m
+            let placed = place_chip(window, ui_scale, com_window, 20.0, true);
+            // The shell the chip stands outside of: 5 m of clearance plus 6 m
             // between the shells, in world units, projected at the rig range.
             let outer = 20.0 + Meters(11.0).to_engine();
             let shell_px = outer * (window.y as f32 / 2.0) / RIG_RANGE / ui_scale;
-            for ((rect, lift), offset) in placed.boxes.iter().zip(&placed.offsets) {
-                let half_width = rect.width() / 2.0;
-                let expected = Vec2::new(shell_px + CHIP_SHELL_GAP_PX + half_width, *lift);
-                assert!(
-                    (*offset - expected).abs().max_element() < 0.5,
-                    "{ui_scale}x: the chip on row {lift} is at {offset:?}, expected {expected:?}"
-                );
-            }
+            let expected = Vec2::new(
+                shell_px + CHIP_SHELL_GAP_PX + LIVE_CHIP_SIZE.x / 2.0,
+                SPEED_CHIP_LIFT_PX,
+            );
+            assert!(
+                (placed.offset - expected).abs().max_element() < 0.5,
+                "{ui_scale}x: the chip is at {:?}, expected {expected:?}",
+                placed.offset
+            );
             assert!(placed.com.x > 0.0, "{ui_scale}x: the rig is on screen");
         }
     }
 
-    /// The speed chip is the tallest chip and grows while the autopilot burns.
-    /// The mode row above it and the magazine row under it must clear it at
-    /// its peak scale.
+    /// The box the placement holds clear covers the chip at its burn peak
+    /// with every part shown, and the RCS meter hung under it: nothing the
+    /// chip shows can reach a panel or the view edge the fit kept it off.
     #[test]
-    fn the_chip_rows_clear_the_speed_chip_at_its_peak_emphasis() {
+    fn the_held_box_covers_the_chip_at_its_peak_with_the_meter_shown() {
         use crate::chip_layout_rig::{chip_layout_app, measure, only_descendant_with, settle};
 
         let mut app = chip_layout_app();
-        let ship = app.world_mut().spawn_empty().id();
+        let ship = app
+            .world_mut()
+            .spawn((
+                LinearVelocity(Vec3::new(1.17, 0.0, 0.0)),
+                RcsBudget {
+                    spent: 1.0,
+                    ..default()
+                },
+                Autopilot::engage(AutopilotAction::Stop),
+            ))
+            .id();
         let hud = app
             .world_mut()
             .spawn(flight_status_hud(FlightStatusHudConfig { target: ship }))
             .id();
-        let speed = only_descendant_with::<SpeedChipUIMarker>(&mut app, hud);
-        let mode = only_descendant_with::<ModeChipUIMarker>(&mut app, hud);
-        let rcs = only_descendant_with::<RcsBudgetChipUIMarker>(&mut app, hud);
-        app.world_mut()
-            .entity_mut(speed)
-            .insert(Text::new("11.7 m/s"));
-        app.world_mut()
-            .entity_mut(mode)
-            .insert(Text::new("AP MATCH - BURN"));
+        app.add_systems(Update, (drive_speed_chip, paint_speed_chip).chain());
         settle(&mut app);
 
-        let half_height = |chip: Entity| measure(&app, chip).size.y / 2.0;
-        assert!(
-            half_height(mode) > 0.0 && half_height(rcs) > 0.0,
-            "delivery guard: the chips were laid out"
+        let chip = only_descendant_with::<SpeedChipUIMarker>(&mut app, hud);
+        let part = |app: &mut App, kind: SpeedChipPartType| {
+            let mut q = app.world_mut().query::<(Entity, &SpeedChipPartType)>();
+            q.iter(app.world())
+                .find(|(_, k)| **k == kind)
+                .map(|(e, _)| e)
+                .unwrap()
+        };
+        let (mark, meter) = (
+            part(&mut app, SpeedChipPartType::Mark),
+            part(&mut app, SpeedChipPartType::Rcs),
         );
-        let speed_half = half_height(speed) * SPEED_CHIP_EMPHASIS;
-        let mode_bottom = MODE_CHIP_LIFT_PX + half_height(mode);
-        let speed_top = SPEED_CHIP_LIFT_PX - speed_half;
+        let chip_rect = measure(&app, chip).rect;
+        let meter_rect = measure(&app, meter).rect;
         assert!(
-            mode_bottom <= speed_top,
-            "the mode chip ends at {mode_bottom} px, the speed chip starts at {speed_top} px"
+            measure(&app, mark).size.x > 0.0 && meter_rect.width() > 0.0,
+            "delivery guard: the mark and the meter were laid out"
         );
-        let rcs_top = RCS_CHIP_LIFT_PX - half_height(rcs);
-        let speed_bottom = SPEED_CHIP_LIFT_PX + speed_half;
+        let centre = chip_rect.center().y;
+        let half_at_peak = chip_rect.height() / 2.0 * SPEED_CHIP_EMPHASIS;
+        let meter_bottom = centre + (meter_rect.max.y - centre) * SPEED_CHIP_EMPHASIS;
         assert!(
-            rcs_top >= speed_bottom,
-            "the magazine chip starts at {rcs_top} px, the speed chip ends at {speed_bottom} px"
+            half_at_peak <= CHIP_BOX_HALF_HEIGHT_PX && meter_bottom - centre <= CHIP_BOX_HALF_HEIGHT_PX,
+            "the chip reaches {half_at_peak} px and the meter {} px from the row, the box holds {CHIP_BOX_HALF_HEIGHT_PX}",
+            meter_bottom - centre
         );
     }
 
-    /// The chips hang off the same point the shells are centred on - the live
+    /// The chip hangs off the same point the shells are centred on - the live
     /// centre of mass, not the ship's root origin, which on an asymmetric build
     /// is metres away from the middle of the hull.
     #[test]
-    fn the_chips_hang_off_the_live_centre_of_mass() {
+    fn the_chip_hangs_off_the_live_centre_of_mass() {
         let mut world = World::new();
         world.init_resource::<HudShellEnvelopes>();
         let center_of_mass = Vec3::new(4.0, -2.0, 7.0);
-        let (speed, _) = spawn_chip_rig(&mut world, center_of_mass, 20.0);
+        let speed = spawn_chip_rig(&mut world, center_of_mass, 20.0);
 
         world.run_system_once(anchor_flight_chips).unwrap();
 
@@ -1632,38 +1725,33 @@ mod tests {
         );
     }
 
-    /// Placement moves the chips that are ON. A chip its driver has cleared -
-    /// the mode chip in manual flight, either chip on a dead ship - stays
-    /// cleared, so the widget still hides it.
+    /// Placement moves the chip while it is ON. A chip its driver has cleared
+    /// (a dead ship) stays cleared, so the widget still hides it.
     #[test]
     fn a_chip_its_driver_turned_off_is_left_alone() {
         let mut world = World::new();
         world.init_resource::<HudShellEnvelopes>();
-        let (speed, mode) = spawn_chip_rig(&mut world, Vec3::ZERO, 20.0);
+        let speed = spawn_chip_rig(&mut world, Vec3::ZERO, 20.0);
         **world
-            .entity_mut(mode)
+            .entity_mut(speed)
             .get_mut::<ScreenIndicatorAnchor>()
             .unwrap() = None;
-        let parked = offset_of(&world, mode);
+        let parked = offset_of(&world, speed);
 
         world.run_system_once(anchor_flight_chips).unwrap();
 
-        assert_eq!(anchor_of(&world, mode), None);
-        assert_eq!(offset_of(&world, mode), parked);
-        assert!(
-            offset_of(&world, speed).x > parked.x,
-            "the chip that is on was still placed"
-        );
+        assert_eq!(anchor_of(&world, speed), None);
+        assert_eq!(offset_of(&world, speed), parked);
     }
 
     /// Before a hull has published an envelope there is no edge to stand
     /// outside of, so the chip keeps the offset it has instead of snapping onto
     /// the hull at a guessed radius.
     #[test]
-    fn an_unmeasured_hull_leaves_its_chips_where_they_are() {
+    fn an_unmeasured_hull_leaves_its_chip_where_it_is() {
         let mut world = World::new();
         world.init_resource::<HudShellEnvelopes>();
-        let (speed, _) = spawn_chip_rig(&mut world, Vec3::ZERO, 20.0);
+        let speed = spawn_chip_rig(&mut world, Vec3::ZERO, 20.0);
         world.resource_mut::<HudShellEnvelopes>().clear();
         let parked = offset_of(&world, speed);
 

@@ -119,13 +119,13 @@ pub struct FlightVerbHints {
     pub helm_held: bool,
     /// Whether the docked pair cannot be measured
     /// ([`DockingConnection::measurement_fault`]), so HELM refuses to take
-    /// it. The HELM chip stays on the dock, dark, under the mode chip's
-    /// `HELM FAULT`, unless the player holds the helm and can still hand it
-    /// back.
+    /// it. The HELM chip stays on the dock, dark, under the speed chip's
+    /// danger-toned `DK`, unless the player holds the helm and can still hand
+    /// it back.
     pub helm_fault: bool,
     /// Whether a living station holds the docked pair's helm
     /// ([`DockedHelmType::Station`]), so HELM is refused outright. The HELM
-    /// chip stays on the dock, dark, under the mode chip's `STATION HELM`.
+    /// chip stays on the dock, dark, under the speed chip's quiet `DK`.
     pub helm_station: bool,
     /// The line the HUD posts once as a notice when the travel lock settles
     /// on a station that refuses a dock ([`DockRefusalType`]), naming the

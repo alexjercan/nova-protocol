@@ -11,10 +11,10 @@
 //! HUD chrome follows the active UI theme like the rest of the chrome does, so
 //! every chip method takes an [`ActiveUiTheme`]. What it does NOT take from the
 //! theme is which tone a readout wears - [`ChipTone`] is a MEANING vocabulary
-//! (nav/status green, amber for objectives and autopilot mode, red for locks
-//! and threats, blue for comms), and a theme only decides what those four
-//! families look like, never which one a chip gets. Pick the tone by MEANING,
-//! never by taste.
+//! (status green, amber for objectives, red for locks and threats, blue for
+//! comms, nav cyan for the flight computer), and a theme only decides what
+//! those five families look like, never which one a chip gets. Pick the tone
+//! by MEANING, never by taste.
 //!
 //! The projected reticles, lock crosshairs and faction markers stay off the
 //! theme entirely - those are [`theme::semantic`] and [`theme::combat`], the
@@ -24,7 +24,7 @@
 pub mod prelude {
     pub use super::{
         body_colour, chip_node, chip_paint, quiet_chip, text_chip, ChipInk, ChipText, ChipTone,
-        ThemedChip,
+        ThemedChip, ThemedChipTag,
     };
 }
 
@@ -65,12 +65,15 @@ pub enum ChipTone {
     /// the active theme calls its primary ink.
     #[default]
     Readout,
-    /// Objective and autopilot-mode chips - the "do this now" amber.
+    /// Objective chips - the "do this now" amber.
     Amber,
     /// Locks, threats and the hostile target inset - combat red.
     Threat,
     /// Comms traffic - the incoming-transmission blue.
     Comms,
+    /// The flight computer at work: the speed chip while the autopilot
+    /// flies, in the cyan of the path and the destination marker it flies.
+    Nav,
 }
 
 impl ChipTone {
@@ -81,6 +84,7 @@ impl ChipTone {
             ChipTone::Amber => UiColorType::Accent,
             ChipTone::Threat => UiColorType::Danger,
             ChipTone::Comms => UiColorType::Info,
+            ChipTone::Nav => UiColorType::Nav,
         }
     }
 
@@ -102,14 +106,14 @@ impl ChipTone {
             ChipTone::Readout => theme.color(UiColorType::TextSecondary),
             ChipTone::Amber => theme.color(UiColorType::AccentDark),
             ChipTone::Threat => theme.color(UiColorType::Danger),
-            ChipTone::Comms => theme.color_alpha(UiColorType::Info, 0.7),
+            ChipTone::Comms | ChipTone::Nav => theme.color_alpha(self.family(), 0.7),
         }
     }
 
     /// The 1px border colour - the tone at [`CHIP_BORDER_ALPHA`].
     pub fn border(self, theme: &ActiveUiTheme) -> Color {
         let alpha = match self {
-            ChipTone::Threat | ChipTone::Amber => 0.45,
+            ChipTone::Threat | ChipTone::Amber | ChipTone::Nav => 0.45,
             ChipTone::Comms => 0.4,
             ChipTone::Readout => CHIP_BORDER_ALPHA,
         };
@@ -189,7 +193,7 @@ pub fn chip_node() -> Node {
 /// A chip spawns UNPAINTED, like every other themed widget: a bundle factory
 /// cannot reach the world, so paint that is baked in at spawn is paint that
 /// goes stale the moment the player changes theme.
-#[derive(Component, Clone, Copy, Debug)]
+#[derive(Component, Clone, Copy, PartialEq, Debug)]
 pub struct ThemedChip {
     tone: ChipTone,
     /// A quiet chip wears the calmer slab and a border at a third of the alpha,
@@ -230,6 +234,9 @@ pub enum ChipInk {
     Unit,
     /// A sentence to read rather than a label - [`ChipTone::body`].
     Body,
+    /// A word on an inverted [`ThemedChipTag`]: the theme's inverse ink
+    /// ([`UiColorType::TextInverse`]), dark on the tone's fill.
+    Tag,
 }
 
 /// Marks a chip's text, so [`reconcile_chip_text`] writes its `TextColor` from
@@ -237,7 +244,7 @@ pub enum ChipInk {
 ///
 /// Sits on the chip node itself when the chip IS the text, and on a child span
 /// when a chip carries several inks (a value and its unit suffix).
-#[derive(Component, Clone, Copy, Debug)]
+#[derive(Component, Clone, Copy, PartialEq, Debug)]
 pub struct ChipText {
     tone: ChipTone,
     ink: ChipInk,
@@ -268,14 +275,34 @@ impl ChipText {
         }
     }
 
+    /// The ink of a word on an inverted tag of `tone`.
+    pub fn tag(tone: ChipTone) -> Self {
+        Self {
+            tone,
+            ink: ChipInk::Tag,
+        }
+    }
+
     /// This span's colour in `theme`.
-    fn color(self, theme: &ActiveUiTheme) -> Color {
+    pub fn color(self, theme: &ActiveUiTheme) -> Color {
         match self.ink {
             ChipInk::Value => self.tone.text(theme),
             ChipInk::Unit => self.tone.unit(theme),
             ChipInk::Body => self.tone.body(theme),
+            ChipInk::Tag => theme.color(UiColorType::TextInverse),
         }
     }
+}
+
+/// Marks an inverted tag inside a chip, such as the speed chip's `AP` mark:
+/// [`reconcile_chip_tags`] fills it with `fill`'s ink and gives it the theme's
+/// control corner, so it is square on phosphor and moulded on hardware. Its
+/// word wears [`ChipText::tag`].
+#[derive(Component, Clone, Copy, PartialEq, Debug)]
+pub struct ThemedChipTag {
+    /// The ink the tag is filled with: the chip's value ink, so the tag reads
+    /// as the chip's own colour turned inside out.
+    pub fill: ChipText,
 }
 
 /// The paint components of a chip in `tone` - spread over a node that already
@@ -312,17 +339,18 @@ pub fn quiet_chip(tone: ChipTone) -> impl Bundle {
     )
 }
 
-/// Register the chip reconcilers. Both run AFTER [`UiThemeSystems`], so a theme
-/// flip reaches the HUD in the same frame it resolves.
+/// Register the chip reconcilers. They run AFTER [`UiThemeSystems`], so a
+/// theme flip reaches the HUD in the same frame it resolves.
 pub(crate) fn build(app: &mut App) {
     app.add_systems(
         Update,
-        (reconcile_chips, reconcile_chip_text).after(UiThemeSystems),
+        (reconcile_chips, reconcile_chip_text, reconcile_chip_tags).after(UiThemeSystems),
     );
 }
 
-/// Paint chips on a theme change and on spawn: the slab, its border and its
-/// corner, which is the theme's control radius like every other box.
+/// Paint chips on a theme change, on spawn and when a driver changes a chip's
+/// tone: the slab, its border and its corner, which is the theme's control
+/// radius like every other box.
 fn reconcile_chips(
     theme: Res<ActiveUiTheme>,
     mut q: Query<(
@@ -332,16 +360,16 @@ fn reconcile_chips(
         &mut BackgroundColor,
         &mut BorderColor,
     )>,
-    added: Query<Entity, Added<ThemedChip>>,
+    changed: Query<Entity, Changed<ThemedChip>>,
 ) {
     let restyle_all = theme.is_changed();
-    let just_added: HashSet<Entity> = added.iter().collect();
-    if !restyle_all && just_added.is_empty() {
+    let dirty: HashSet<Entity> = changed.iter().collect();
+    if !restyle_all && dirty.is_empty() {
         return;
     }
     let corner = BorderRadius::all(Val::Px(theme.metric(UiMetric::Radius)));
     for (entity, chip, mut node, mut bg, mut border) in &mut q {
-        if !restyle_all && !just_added.contains(&entity) {
+        if !restyle_all && !dirty.contains(&entity) {
             continue;
         }
         let (fill, edge) = chip.paint(&theme);
@@ -351,22 +379,45 @@ fn reconcile_chips(
     }
 }
 
-/// Write chip text colours on a theme change and on spawn.
+/// Write chip text colours on a theme change, on spawn and when a driver
+/// changes a span's tone or ink.
 fn reconcile_chip_text(
     theme: Res<ActiveUiTheme>,
     mut q: Query<(Entity, &ChipText, &mut TextColor)>,
-    added: Query<Entity, Added<ChipText>>,
+    changed: Query<Entity, Changed<ChipText>>,
 ) {
     let restyle_all = theme.is_changed();
-    let just_added: HashSet<Entity> = added.iter().collect();
-    if !restyle_all && just_added.is_empty() {
+    let dirty: HashSet<Entity> = changed.iter().collect();
+    if !restyle_all && dirty.is_empty() {
         return;
     }
     for (entity, span, mut color) in &mut q {
-        if !restyle_all && !just_added.contains(&entity) {
+        if !restyle_all && !dirty.contains(&entity) {
             continue;
         }
         *color = TextColor(span.color(&theme));
+    }
+}
+
+/// Paint chip tags on a theme change, on spawn and when a driver changes a
+/// tag's ink: the fill and the theme's control corner.
+fn reconcile_chip_tags(
+    theme: Res<ActiveUiTheme>,
+    mut q: Query<(Entity, &ThemedChipTag, &mut Node, &mut BackgroundColor)>,
+    changed: Query<Entity, Changed<ThemedChipTag>>,
+) {
+    let restyle_all = theme.is_changed();
+    let dirty: HashSet<Entity> = changed.iter().collect();
+    if !restyle_all && dirty.is_empty() {
+        return;
+    }
+    let corner = BorderRadius::all(Val::Px(theme.metric(UiMetric::Radius)));
+    for (entity, tag, mut node, mut bg) in &mut q {
+        if !restyle_all && !dirty.contains(&entity) {
+            continue;
+        }
+        node.border_radius = corner;
+        *bg = tag.fill.color(&theme).into();
     }
 }
 
@@ -378,7 +429,12 @@ mod tests {
     /// single instrument; only the threat inset departs (a red-tinted slab).
     #[test]
     fn the_chip_family_shares_its_slab() {
-        for tone in [ChipTone::Readout, ChipTone::Amber, ChipTone::Comms] {
+        for tone in [
+            ChipTone::Readout,
+            ChipTone::Amber,
+            ChipTone::Comms,
+            ChipTone::Nav,
+        ] {
             assert_eq!(tone.fill(), CHIP_FILL, "{tone:?} rides the shared slab");
         }
         assert_ne!(
@@ -403,6 +459,7 @@ mod tests {
             ChipTone::Amber,
             ChipTone::Threat,
             ChipTone::Comms,
+            ChipTone::Nav,
         ] {
             assert!(
                 luma(tone.text(&theme)) >= luma(tone.unit(&theme)),
@@ -469,6 +526,43 @@ mod tests {
         app.update();
         let (_, amber_ink) = read(&app);
         assert_ne!(amber_ink, ink, "a theme that moves `text` moves the ink");
+    }
+
+    /// An inverted tag's word is the theme's inverse ink in every theme, so
+    /// it reads dark on the tone's fill rather than as the slab colour.
+    #[test]
+    fn a_tag_word_wears_the_inverse_ink() {
+        use crate::{
+            theme::{base::base_ui_themes, GameUiThemes, SelectedUiTheme, HARDWARE_THEME_ID},
+            NovaUiPlugin,
+        };
+
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, NovaUiPlugin));
+        app.insert_resource(GameUiThemes(base_ui_themes()));
+        let word = app
+            .world_mut()
+            .spawn((
+                Text::new("AP"),
+                ChipText::tag(ChipTone::Nav),
+                TextColor(Color::NONE),
+            ))
+            .id();
+        let inverse = |app: &App| {
+            app.world()
+                .resource::<ActiveUiTheme>()
+                .color(UiColorType::TextInverse)
+        };
+        app.update();
+        let phosphor = inverse(&app);
+        assert_eq!(app.world().get::<TextColor>(word).unwrap().0, phosphor);
+
+        *app.world_mut().resource_mut::<SelectedUiTheme>() =
+            SelectedUiTheme(HARDWARE_THEME_ID.to_string());
+        app.update();
+        let hardware = inverse(&app);
+        assert_ne!(hardware, phosphor, "each theme has its own inverse ink");
+        assert_eq!(app.world().get::<TextColor>(word).unwrap().0, hardware);
     }
 
     /// A chip wears the theme's box corner and follows a theme flip: square

@@ -118,12 +118,13 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 - Lessons: a click on Basic Training selects it and shows the course; its Start button launches it. Before, one click on the row started the course.
 - The Jobs pane lists every goal step, `GOAL-1`, `GOAL-2`, with meter, reward and Hand in, docked or in flight. The HUD notice posts `GOAL-1 done: hand in`, then `GOAL-1 PAID 3,000 CR`.
-- The Ship pane lists running repairs with a bar, the time left and Cancel. In flight a chip under the RCS pips shows the first job, and a notice says how each one ends.
-- The Ship pane's Distress block tags why the ship is stranded and shows what a rescue costs, then shows the call with Cancel. The HUD chip reads `SOS 14 S`; a notice says how it ends.
+- The Ship pane lists running repairs with a bar, the time left and Cancel. In flight the speed chip shows the first job, and a notice says how each one ends.
+- The Ship pane's Distress block tags why the ship is stranded and shows what a rescue costs, then shows the call with Cancel. The speed chip shows a red SOS icon; a notice says how it ends.
 - Low-ammo warning: when the hold has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- Inventory Craft view: the recipes that run here with Can make, the In progress queue, and the card with Takes: inputs from the ship, Storage and own ships, then Make and Buy. HUD chip: front step.
-- The status chip shows `KIT 6 S` while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
+- Inventory Craft view: the recipes that run here with Can make, the In progress queue, and the card with Takes: inputs from the ship, Storage and own ships, then Make and Buy. The speed chip shows the front step.
+- The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Ship, Jobs and Inventory panes drop lines that repeat what a row, count, badge or bar shows, such as a job's hold count, its hand-in rule and the Inventory result line.
+- One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
 - The keybind dock along the bottom of the flight HUD is centred on the screen, one gap between chips. On a narrow screen each wrapped line is centred too.
 - The HUD notice box is centred on the screen above the keybind dock for a line of any length, and comms cards stand above it. Before, its left edge sat on the screen centre.
 - Floating HUD labels (objective, beacon, waypoint and cargo chips, readouts, verb cues, edge arrows) keep clear of panels and each other; the target inset draws on top and pushes them inward.

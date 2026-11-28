@@ -1,8 +1,8 @@
 //! The HUD notice slot: one line of text the game posts once, holds for a
 //! moment and fades, with one interface cue.
 //!
-//! A STATUS holds while its state holds and stays where it is: the mode chip,
-//! the speed chip, the keybind dock. A NOTICE says that something just
+//! A STATUS holds while its state holds and stays where it is: the speed
+//! chip, the keybind dock. A NOTICE says that something just
 //! happened, so a status surface never swaps its own text for it. A station's
 //! dock refusal ([`FlightVerbHints::dock_refusal`]) posts here when it starts
 //! or names another station; the DOCK chip only goes dark. A held job whose

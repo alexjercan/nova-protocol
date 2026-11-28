@@ -1,7 +1,8 @@
-// Radial "lock-on dwell" ring: a thin annulus that fills clockwise from the
-// top as `progress` goes 0 -> 1, drawn on a UI node via bevy's UiMaterial
-// pipeline. No textures and no derivatives, so it is safe on the WebGL2 wasm
-// target: the antialias width comes from the node's size in physical pixels.
+// Radial progress ring (the lock-on dwell, the speed chip's job ring): a thin
+// annulus that fills clockwise from the top as `progress` goes 0 -> 1, over an
+// optional dim track, drawn on a UI node via bevy's UiMaterial pipeline. No
+// textures and no derivatives, so it is safe on the WebGL2 wasm target: the
+// antialias width comes from the node's size in physical pixels.
 
 import bevy_ui_render::ui_vertex_output::UiVertexOutput;
 
@@ -14,6 +15,9 @@ struct LockDwellRingMaterial {
     progress: f32,
     // 1 - inner is the band's stroke as a share of the node's half-size.
     inner: f32,
+    // Share of the colour's alpha the unfilled band shows; 0 draws the arc
+    // alone.
+    track: f32,
 }
 
 @group(1) @binding(0)
@@ -48,5 +52,6 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     let arc = clamp((material.progress - frac) * arc_px + 0.5, 0.0, 1.0)
         * clamp(frac * arc_px + 0.5, 0.0, 1.0);
 
-    return vec4<f32>(material.color.rgb, band * arc * material.color.a);
+    let lit = mix(material.track, 1.0, arc);
+    return vec4<f32>(material.color.rgb, band * lit * material.color.a);
 }

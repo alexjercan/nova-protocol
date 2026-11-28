@@ -21,7 +21,7 @@
 //!    joins In progress, the crafts it needs first above it;
 //! 4. Esc or Items returns to the Items view;
 //! 5. close Tab: the queue runs only while you fly, front step first, and
-//!    the chip under the RCS chip shows the front step.
+//!    the speed chip shows the front step as a diamond in a ring.
 //!
 //! A recipe the stocks cannot cover, the torpedo here, reads `0 / 0` with
 //! an empty meter, and Max and Make are disabled. A repair kit with only

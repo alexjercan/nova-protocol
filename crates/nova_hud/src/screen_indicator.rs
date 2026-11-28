@@ -184,8 +184,8 @@ pub enum ScreenIndicatorOffscreen {
 /// never move.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Reflect)]
 pub enum ScreenLabelType {
-    /// The speed, mode, RCS and repair chips beside the player's ship. Their
-    /// owner fits the stack as one box, so they hold and others give way.
+    /// The speed chip beside the player's ship. Its owner fits it as one box
+    /// with its RCS meter, so it holds and others give way.
     ShipReadout,
     /// A keycap cue (GOTO, ORBIT): the next input the player can press.
     InputCue,

@@ -1272,8 +1272,8 @@ mod tests {
     }
 
     /// HELM keeps one word through every helm state - the paint says which way
-    /// the key goes, and the mode chip says why it cannot be taken - so its
-    /// slot never changes width.
+    /// the key goes, and the speed chip's tone says why it cannot be taken -
+    /// so its slot never changes width.
     #[test]
     fn the_helm_chip_reads_helm_and_paints_the_held_helm_hot() {
         let mut app = glyph_app();

@@ -290,6 +290,15 @@ name = "field_repair_sandbox"
 path = "examples/playable/field_repair_sandbox.rs"
 required-features = ["debug"]
 
+# The speed chip through its states in a void: manual flight with the RCS
+# meter, an autopilot GOTO, a station-held dock, two plate repairs and a hull
+# strip running and held. Nothing ends it; under NOVA_AUTOPILOT a smoke walk
+# flies each state, asserts the chip and shoots it in both themes.
+[[example]]
+name = "speed_chip_sandbox"
+path = "examples/playable/speed_chip_sandbox.rs"
+required-features = ["debug"]
+
 # SOS rescue by hand: New Game as the bounty hunter, 20 km off the start with
 # the bridge, drives and port collar lost. Call SOS from the Ship pane; the
 # nearest station that answers takes the bill, rebuilds and docks the ship.

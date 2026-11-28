@@ -900,7 +900,8 @@ pub(super) fn predict_flight_path(
         // A docked root flies a leg only while it drives its pair, and then
         // flies the pair. A held root's leg is frozen until it drives again or
         // undocks, and an assembly that cannot be measured flies nothing:
-        // `measure_docked_assemblies` logs that and the HUD reads HELM FAULT.
+        // `measure_docked_assemblies` logs that and the HUD's speed chip turns
+        // to the danger tone.
         let assembly = match docked {
             None => Ok(None),
             Some(docked) if !docked.drives => Err(()),
