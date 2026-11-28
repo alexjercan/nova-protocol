@@ -11,10 +11,9 @@ use nova_ui::prelude::TableSort;
 use nova_world_base::prelude::{
     InterfaceRecord, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedInterfaceState,
     SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
-    SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedMapMarkType, SavedMapOrbit,
-    SavedMapPane, SavedPaneType, SavedProductionPane, SavedShipJobFilterType, SavedShipKeyType,
-    SavedShipPane, SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationPickType,
-    SavedStationsPane, SavedTableSort,
+    SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedMapPane, SavedPaneType,
+    SavedProductionPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane,
+    SavedSlotKey, SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
 
 use crate::{
@@ -25,7 +24,7 @@ use crate::{
         InventoryStoreType,
     },
     jobs::{JobsPickType, JobsRuntime},
-    map::{MapCameraMarker, MapChartMarkType, MapOrbit, MapRuntime},
+    map::MapRuntime,
     pane::{interface_shown, InterfacePaneType},
     production::{ProductionFilter, ProductionRuntime, SlotKey, SlotStateType},
     ship::{ShipRuntime, RESCUE_NO_STATION},
@@ -78,48 +77,6 @@ impl From<SavedJobsPickType> for JobsPickType {
         match pick {
             SavedJobsPickType::Job(id) => Self::Job(id),
             SavedJobsPickType::Goal(step) => Self::Goal(step),
-        }
-    }
-}
-
-impl From<&MapChartMarkType> for SavedMapMarkType {
-    fn from(mark: &MapChartMarkType) -> Self {
-        match mark {
-            MapChartMarkType::Cell(cell) => Self::Cell(*cell),
-            MapChartMarkType::Station(id) => Self::Station(id.clone()),
-            MapChartMarkType::Jobs(cell) => Self::Jobs(*cell),
-        }
-    }
-}
-
-impl From<SavedMapMarkType> for MapChartMarkType {
-    fn from(mark: SavedMapMarkType) -> Self {
-        match mark {
-            SavedMapMarkType::Cell(cell) => Self::Cell(cell),
-            SavedMapMarkType::Station(id) => Self::Station(id),
-            SavedMapMarkType::Jobs(cell) => Self::Jobs(cell),
-        }
-    }
-}
-
-impl From<&MapOrbit> for SavedMapOrbit {
-    fn from(orbit: &MapOrbit) -> Self {
-        Self {
-            theta: orbit.theta,
-            phi: orbit.phi,
-            radius: orbit.radius,
-            center: orbit.center,
-        }
-    }
-}
-
-impl From<SavedMapOrbit> for MapOrbit {
-    fn from(orbit: SavedMapOrbit) -> Self {
-        Self {
-            theta: orbit.theta,
-            phi: orbit.phi,
-            radius: orbit.radius,
-            center: orbit.center,
         }
     }
 }
@@ -334,8 +291,7 @@ type PaneWrites<'w> = (
 );
 
 /// Write the interface's state to the record the save reads, only on a
-/// difference. The orbit is the standing Map camera's, or the one a Load
-/// left for the next Map camera.
+/// difference.
 pub(crate) fn record_interface(
     (pause, close, pane): (
         Res<State<PauseStates>>,
@@ -344,25 +300,14 @@ pub(crate) fn record_interface(
     ),
     (map, jobs): (Res<MapRuntime>, Res<JobsRuntime>),
     (ship, inventory, craft, ships, stations, production, factions): PaneReads,
-    q_orbit: Query<&MapOrbit, With<MapCameraMarker>>,
     mut record: ResMut<InterfaceRecord>,
 ) {
-    let orbit = q_orbit
-        .single()
-        .ok()
-        .or(map.resumed_orbit.as_ref())
-        .map(SavedMapOrbit::from);
     record.set_if_neq(InterfaceRecord {
         shown: interface_shown(&pause, &close),
         state: SavedInterfaceState {
             pane: (*pane).into(),
             map: SavedMapPane {
-                picked: map.selected,
-                chart: map.chart,
                 chart_layer: map.chart_layer,
-                chart_selected: map.chart_selected.as_ref().map(SavedMapMarkType::from),
-                chart_job: map.chart_job.clone(),
-                orbit,
             },
             ship: SavedShipPane {
                 catalogue_filter: ship.catalogue.filter,
@@ -423,9 +368,7 @@ pub(crate) fn record_interface(
 }
 
 /// Put a Load's interface back: the tab and what every pane keeps while the
-/// interface is closed. The Map's view is already centred on its pick, as it
-/// was when the save was taken. A Load opens no Map camera, so its orbit
-/// waits for the next one ([`MapRuntime::resumed_orbit`]).
+/// interface is closed.
 ///
 /// # Panics
 ///
@@ -469,13 +412,7 @@ pub(crate) fn apply_resumed_interface(
         features = features.as_deref(),
     );
     *pane = saved_pane;
-    map.selected = saved_map.picked;
-    map.focused_on = saved_map.picked;
-    map.chart = saved_map.chart;
     map.chart_layer = saved_map.chart_layer;
-    map.chart_selected = saved_map.chart_selected.map(MapChartMarkType::from);
-    map.chart_job = saved_map.chart_job;
-    map.resumed_orbit = saved_map.orbit.map(MapOrbit::from);
     ship.catalogue.filter = saved_ship.catalogue_filter;
     ship.catalogue.sort = live_sort(saved_ship.catalogue_sort);
     ship.rescue_refused = saved_ship.rescue_refused.then_some(RESCUE_NO_STATION);

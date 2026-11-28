@@ -130,14 +130,6 @@ pub(crate) fn manage_map_scene(
         ))
         .id();
 
-    // Seeded on the player ship; the pan actions move the focus. A Load's
-    // camera opens where the saved world's stood.
-    let orbit = runtime.resumed_orbit.take().unwrap_or(MapOrbit {
-        theta: MAP_THETA_DEFAULT,
-        phi: MAP_PHI_DEFAULT,
-        radius: framing,
-        center: focus,
-    });
     let camera = commands
         .spawn((
             MapCameraMarker,
@@ -156,11 +148,17 @@ pub(crate) fn manage_map_scene(
                 scale_factor: 1.0,
             }),
             Transform::from_translation(
-                orbit.center + orbit_eye(orbit.radius, orbit.theta, orbit.phi),
+                focus + orbit_eye(framing, MAP_THETA_DEFAULT, MAP_PHI_DEFAULT),
             )
-            .looking_at(orbit.center, Vec3::Y),
+            .looking_at(focus, Vec3::Y),
             RenderLayers::layer(MAP_LAYER),
-            orbit,
+            MapOrbit {
+                theta: MAP_THETA_DEFAULT,
+                phi: MAP_PHI_DEFAULT,
+                radius: framing,
+                // Seed the focus on the player ship; the pan actions move it.
+                center: focus,
+            },
             ChildOf(scene_root),
         ))
         .id();

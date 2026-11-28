@@ -70,12 +70,12 @@ use super::{
     SavedComponentLock, SavedControls, SavedCraftPane, SavedDock, SavedDockHelm, SavedFactionsPane,
     SavedFleet, SavedInterface, SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft,
     SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
-    SavedJobsPickType, SavedLock, SavedMapMarkType, SavedMapOrbit, SavedMapPane, SavedObjective,
-    SavedObjectiveLine, SavedObjectiveType, SavedPaneType, SavedPlayer, SavedProductionPane,
-    SavedScenario, SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane,
-    SavedSlotKey, SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
-    SavedWaypoint, WorldRefusal, WorldResumeProgress, WorldResumeRefused, WorldSaveHeader,
-    WorldSaveSession, WorldSaveState, WorldSaveStatus, WORLD_SAVE_VERSION,
+    SavedJobsPickType, SavedLock, SavedMapPane, SavedObjective, SavedObjectiveLine,
+    SavedObjectiveType, SavedPaneType, SavedPlayer, SavedProductionPane, SavedScenario,
+    SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotKey,
+    SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort, SavedWaypoint,
+    WorldRefusal, WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession,
+    WorldSaveState, WorldSaveStatus, WORLD_SAVE_VERSION,
 };
 use crate::{
     test_support::{fixture_roles, FIXTURE_ROLE_ID, FIXTURE_SCENARIO_ID},
@@ -9164,10 +9164,9 @@ fn a_half_charged_lock_dwell_loads_at_its_fill_on_its_target() {
 }
 
 /// The interface record a test saves, with every pane off its default: the
-/// Jobs tab over a Sectors view on layer -2 with a cell selected and a
-/// camera, and a Goal pick with a drop ask on the Jobs pane. The Map, the
-/// Inventory source and draft and the Ships pane pick `pick`; Factions picks
-/// `civilization`. No owned station: a save keeps its books only with its
+/// Jobs tab, the Map's Sectors layer at -2, and a Goal pick with a drop ask
+/// on the Jobs pane. The Inventory source and draft and the Ships pane pick
+/// `pick`; Factions picks `civilization`. No owned station: a save keeps its books only with its
 /// body.
 fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInterfaceState<P> {
     let station = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_1_0_0_station", 0);
@@ -9180,19 +9179,7 @@ fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInt
     let plate: ItemDesignId = ItemRoleType::HullPlate.id().into();
     SavedInterfaceState {
         pane: SavedPaneType::Jobs,
-        map: SavedMapPane {
-            picked: Some(pick.clone()),
-            chart: true,
-            chart_layer: -2,
-            chart_selected: Some(SavedMapMarkType::Cell(SectorCoord::new(1, -2, 0))),
-            chart_job: None,
-            orbit: Some(SavedMapOrbit {
-                theta: 0.5,
-                phi: 0.25,
-                radius: 900.0,
-                center: Vec3::new(1.0, 2.0, 3.0),
-            }),
-        },
+        map: SavedMapPane { chart_layer: -2 },
         ship: SavedShipPane {
             catalogue_filter: nova_ship::prelude::GalleryCategory::Weapons,
             catalogue_sort: sort(2),
@@ -9257,8 +9244,8 @@ const MET: CivilizationId = CivilizationId {
 };
 
 /// A save keeps the interface as the player left it, and a Load puts it
-/// back on its release frame: the tab, the Map's view, layer, selected find
-/// and camera, the Ship pane's Catalogue filter, sort and SOS tag, the
+/// back on its release frame: the tab, the Map's Sectors layer, the Ship
+/// pane's Catalogue filter, sort and SOS tag, the
 /// Inventory and Craft views, the Jobs pick and ask, and the Ships,
 /// Stations, Production and Factions picks, filters and sorts, with every
 /// picked body on the respawned body. The Load waits while that body is not
@@ -9370,7 +9357,6 @@ fn a_save_drops_a_pick_the_world_no_longer_holds() {
     )
     .unwrap();
     let saved = state.interface;
-    assert!(saved.map.picked.is_none(), "the gone Map pick");
     assert!(saved.inventory.source.is_none(), "the gone hold");
     assert!(saved.inventory.selected.is_none(), "the lost station's row");
     assert!(
@@ -9391,9 +9377,8 @@ fn a_save_drops_a_pick_the_world_no_longer_holds() {
 }
 
 /// A save whose interface record names what it does not keep is refused on
-/// open: a picked body the save does not hold, an uncharted station, a lit
-/// job the player does not hold, a station the player does not own, a
-/// civilization not met, and an item or recipe the catalogs lack. A pick of
+/// open: a picked body the save does not hold, a station the player does
+/// not own, a civilization not met, and an item or recipe the catalogs lack. A pick of
 /// a body the generator mints is kept: the window regenerates it.
 #[test]
 fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open() {
@@ -9401,42 +9386,17 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
     let (folder, lock) = create_world(root.path(), "Interface").unwrap();
     drop(lock);
     let station = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_1_0_0_station", 0);
-    let job = JobId::slot(station.clone(), 0, 0);
     let body = |id: &str| SavedBodyPickType::Body(SavedBodyRef(EntityId(id.to_string())));
-    let map = |map: SavedMapPane<SavedBodyPickType>| SavedInterface {
-        map,
+    let ships = |pick: SavedBodyPickType| SavedInterface {
+        ships: SavedShipsPane {
+            picked: Some(SavedShipKeyType::Ship(pick)),
+            ..SavedShipsPane::default()
+        },
         ..SavedInterface::default()
     };
     let cases = [
         (
-            map(SavedMapPane {
-                picked: Some(body("ghost")),
-                ..SavedMapPane::default()
-            }),
-            "the Map pick 'ghost' is not saved".to_string(),
-        ),
-        (
-            map(SavedMapPane {
-                chart_selected: Some(SavedMapMarkType::Station(station.clone())),
-                ..SavedMapPane::default()
-            }),
-            format!("the Map's selected station {station} is not charted"),
-        ),
-        (
-            map(SavedMapPane {
-                chart_job: Some(job.clone()),
-                ..SavedMapPane::default()
-            }),
-            format!("the Map's lit job {job:?} is not held"),
-        ),
-        (
-            SavedInterface {
-                ships: SavedShipsPane {
-                    picked: Some(SavedShipKeyType::Ship(body("ghost"))),
-                    ..SavedShipsPane::default()
-                },
-                ..SavedInterface::default()
-            },
+            ships(body("ghost")),
             "the Ships pick 'ghost' is not saved".to_string(),
         ),
         (
@@ -9523,10 +9483,7 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
     let generation = count + 1;
     let rock = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "rock", 0).to_string();
     let mut state = state(generation, 750);
-    state.interface = map(SavedMapPane {
-        picked: Some(body(&rock)),
-        ..SavedMapPane::default()
-    });
+    state.interface = ships(body(&rock));
     write_world(&folder, &header("Interface", generation), &state).unwrap();
     assert_eq!(open(), Ok(()));
 }

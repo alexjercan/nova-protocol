@@ -66,10 +66,9 @@ use nova_world_base::prelude::{
     create_world, open_world, resume_world, starting_station, InterfaceRecord, NovaLayeredWorld,
     RegisteredScenarios, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedInterfaceState,
     SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
-    SavedJobsPane, SavedJobsPickType, SavedMapMarkType, SavedMapOrbit, SavedMapPane, SavedPaneType,
-    SavedProductionPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane,
-    SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort, WorldSaveSession,
-    WorldSaveStatus,
+    SavedJobsPane, SavedJobsPickType, SavedMapPane, SavedPaneType, SavedProductionPane,
+    SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotStateType,
+    SavedStationPickType, SavedStationsPane, SavedTableSort, WorldSaveSession, WorldSaveStatus,
 };
 
 /// One update: one fixed tick of the default 64 Hz loop, exact in binary.
@@ -387,9 +386,8 @@ fn start_live_play(app: &mut App) {
 }
 
 /// Leave the interface as a player would before closing it, with every pane
-/// off its default: the Jobs tab with the first held job picked; the Map
-/// picking the own ship over the Sectors view of the start station on layer
-/// 1, with its camera; the Ship pane's Catalogue on Weapons with its SOS tag;
+/// off its default: the Jobs tab with the first held job picked; the Map's
+/// Sectors layer at 1; the Ship pane's Catalogue on Weapons with its SOS tag;
 /// the Inventory filtered on repair parts with a hull plate draft and the
 /// Craft view open on the first recipe; Ships, Production and Factions
 /// filtered and sorted, with the own ship and the first met civilization
@@ -405,7 +403,6 @@ fn stage_interface(app: &mut App) {
         .expect("the start board's job is held")
         .id
         .clone();
-    let station = app.world().resource::<OpenWorldSession>().start.id.clone();
     let plate: ItemDesignId = nova_gameplay::prelude::ItemRoleType::HullPlate.id().into();
     let recipe = app
         .world()
@@ -430,19 +427,7 @@ fn stage_interface(app: &mut App) {
     app.world_mut()
         .insert_resource(ResumedInterface(SavedInterfaceState {
             pane: SavedPaneType::Jobs,
-            map: SavedMapPane {
-                picked: Some(me),
-                chart: true,
-                chart_layer: 1,
-                chart_selected: Some(SavedMapMarkType::Station(station)),
-                chart_job: None,
-                orbit: Some(SavedMapOrbit {
-                    theta: 0.5,
-                    phi: 0.25,
-                    radius: 900.0,
-                    center: Vec3::new(1.0, 2.0, 3.0),
-                }),
-            },
+            map: SavedMapPane { chart_layer: 1 },
             ship: SavedShipPane {
                 catalogue_filter: nova_ship::prelude::GalleryCategory::Weapons,
                 catalogue_sort: sort(1),

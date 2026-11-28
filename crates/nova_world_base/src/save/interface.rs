@@ -1,6 +1,6 @@
 //! The interface the player left, as a save keeps it: the open tab and the
 //! state every pane keeps while the interface is closed. That is the Map's
-//! view, layer, picks and camera, the Jobs pane's pick and asks, the Ship
+//! Sectors layer, the Jobs pane's pick and asks, the Ship
 //! pane's Catalogue filter and sort and its SOS refusal, the Inventory and
 //! Craft views' filters, sorts, picks and drafts, and the picks, filters and
 //! sorts of Ships, Stations, Production and Factions.
@@ -16,12 +16,12 @@
 use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
-    Chart, CivilizationId, CivilizationStances, GameItems, GameRecipes, ItemCategoryType,
-    ItemDesignId, JobId, Jobs, PlayerSpaceshipMarker, RecipeDesignId, SavedBodyRef, SavedTargetRef,
-    StanceType, UnsettledBody,
+    CivilizationId, CivilizationStances, GameItems, GameRecipes, ItemCategoryType, ItemDesignId,
+    JobId, PlayerSpaceshipMarker, RecipeDesignId, SavedBodyRef, SavedTargetRef, StanceType,
+    UnsettledBody,
 };
 use nova_ship::prelude::GalleryCategory;
-use nova_world::prelude::{CurrentSector, SectorCoord, SectorSnapshotError};
+use nova_world::prelude::{CurrentSector, SectorSnapshotError};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -83,32 +83,6 @@ pub struct SavedJobsPane {
     pub confirm_refresh: Option<JobId>,
 }
 
-/// A find the Map's Sectors view selects.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SavedMapMarkType {
-    /// A cell of the grid.
-    Cell(SectorCoord),
-    /// A charted station.
-    Station(GeneratedBodyId),
-    /// The job mark of a cell.
-    Jobs(SectorCoord),
-}
-
-/// The Map camera's orbit: azimuth and elevation in radians, the distance
-/// from the centre and the centre, in engine units.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SavedMapOrbit {
-    /// The azimuth.
-    pub theta: f32,
-    /// The elevation above the plane.
-    pub phi: f32,
-    /// The distance from the centre.
-    pub radius: f32,
-    /// The point the camera orbits.
-    pub center: Vec3,
-}
-
 /// A body a pane picks, as a save keeps it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum SavedBodyPickType {
@@ -118,23 +92,13 @@ pub enum SavedBodyPickType {
     Body(SavedBodyRef),
 }
 
-/// The Map pane's state. `P` is a picked body: the live entity in
-/// [`InterfaceRecord`], a [`SavedBodyPickType`] in the save.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// The Map pane's Sectors layer. A close clears the rest of the Map, and a
+/// save waits for the close, so nothing else is left to keep.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SavedMapPane<P> {
-    /// The contact the Local view picks.
-    pub picked: Option<P>,
-    /// The Sectors view shows instead of the Local view.
-    pub chart: bool,
+pub struct SavedMapPane {
     /// The Sectors view's focused layer, in sector cells.
     pub chart_layer: i32,
-    /// The find the Sectors view selects.
-    pub chart_selected: Option<SavedMapMarkType>,
-    /// The held job whose row the selected job mark lights.
-    pub chart_job: Option<JobId>,
-    /// The Map camera's orbit, while a Map camera stands or waits to.
-    pub orbit: Option<SavedMapOrbit>,
 }
 
 /// The Ship pane beyond the ship: the Catalogue view's filter and sort, and
@@ -370,7 +334,7 @@ pub struct SavedInterfaceState<P> {
     /// The tab the interface shows, and opens on next.
     pub pane: SavedPaneType,
     /// The Map pane.
-    pub map: SavedMapPane<P>,
+    pub map: SavedMapPane,
     /// The Ship pane.
     pub ship: SavedShipPane,
     /// The Inventory pane's Items view.
@@ -410,20 +374,6 @@ pub struct InterfaceRecord {
 pub struct ResumedInterface(pub SavedInterfaceState<Entity>);
 
 // By hand: a derive would ask `P: Default`, and a pick has no default.
-impl<P> Default for SavedMapPane<P> {
-    /// The Map as a new game opens it: the Local view, nothing picked.
-    fn default() -> Self {
-        Self {
-            picked: None,
-            chart: false,
-            chart_layer: 0,
-            chart_selected: None,
-            chart_job: None,
-            orbit: None,
-        }
-    }
-}
-
 impl<P> Default for SavedInventoryPane<P> {
     /// Every category, the first source, nothing picked, no sort.
     fn default() -> Self {
@@ -560,10 +510,6 @@ impl<P> SavedInterfaceState<P> {
             production,
             factions,
         } = self;
-        let map_picked = match map.picked {
-            Some(body) => f("the Map pick", body)?,
-            None => None,
-        };
         let source = match inventory.source {
             Some(side) => side.map_body(&mut f)?,
             None => None,
@@ -588,14 +534,7 @@ impl<P> SavedInterfaceState<P> {
         };
         Ok(SavedInterfaceState {
             pane,
-            map: SavedMapPane {
-                picked: map_picked,
-                chart: map.chart,
-                chart_layer: map.chart_layer,
-                chart_selected: map.chart_selected,
-                chart_job: map.chart_job,
-                orbit: map.orbit,
-            },
+            map,
             ship,
             inventory: SavedInventoryPane {
                 filter: inventory.filter,
@@ -725,15 +664,10 @@ pub(super) fn freeze_interface(
 }
 
 /// What a saved interface record may name: a saved body (`body`) or one the
-/// generator mints, a charted station, a held job, an owned station and its
-/// slots, and a met civilization.
+/// generator mints, an owned station and its slots, and a met civilization.
 pub(super) struct SavedInterfaceReferents<'a> {
     /// A body the save holds, by its id.
     pub(super) body: &'a dyn Fn(&str) -> bool,
-    /// The player's chart.
-    pub(super) chart: &'a Chart,
-    /// The jobs.
-    pub(super) jobs: &'a Jobs,
     /// The owned stations' books.
     pub(super) ledgers: &'a StationLedgers,
     /// The civilizations the player met.
@@ -741,7 +675,7 @@ pub(super) struct SavedInterfaceReferents<'a> {
 }
 
 /// The record names only what the save keeps (see
-/// [`SavedInterfaceReferents`]) and a finite orbit.
+/// [`SavedInterfaceReferents`]).
 ///
 /// # Errors
 ///
@@ -763,26 +697,6 @@ pub(super) fn validate_interface(
             if !(saved.body)(&id.0) && id.0.parse::<GeneratedBodyId>().is_err() {
                 return Err(format!("{what} '{}' is not saved", id.0));
             }
-        }
-    }
-    let map = &interface.map;
-    if let Some(SavedMapMarkType::Station(id)) = &map.chart_selected {
-        if saved.chart.station(id).is_none() {
-            return Err(format!("the Map's selected station {id} is not charted"));
-        }
-    }
-    if let Some(job) = &map.chart_job {
-        if !saved.jobs.held().iter().any(|held| held.id == *job) {
-            return Err(format!("the Map's lit job {job:?} is not held"));
-        }
-    }
-    if let Some(orbit) = &map.orbit {
-        let finite = [orbit.theta, orbit.phi, orbit.radius]
-            .iter()
-            .all(|v| v.is_finite())
-            && orbit.center.is_finite();
-        if !finite || orbit.radius <= 0.0 {
-            return Err(format!("the Map camera's orbit reads {orbit:?}"));
         }
     }
     let owned = |what: &str, id: &GeneratedBodyId| match saved.ledgers.get(id) {

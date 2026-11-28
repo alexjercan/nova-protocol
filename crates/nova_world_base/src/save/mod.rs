@@ -113,9 +113,9 @@ pub use interface::{
     InterfaceRecord, ResumedInterface, SavedBodyPickType, SavedCraftPane, SavedFactionsPane,
     SavedInterface, SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft,
     SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
-    SavedJobsPickType, SavedMapMarkType, SavedMapOrbit, SavedMapPane, SavedPaneType,
-    SavedProductionPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane,
-    SavedSlotKey, SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
+    SavedJobsPickType, SavedMapPane, SavedPaneType, SavedProductionPane, SavedShipJobFilterType,
+    SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
+    SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
 pub(crate) use session::{restore_resumed_world, save_systems};
 pub use session::{resume_world, ResumedWorld, SaveReason, WorldSaveSession, WorldSaveStatus};
@@ -894,8 +894,6 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
         &state.interface,
         &interface::SavedInterfaceReferents {
             body: &picked,
-            chart: &state.chart,
-            jobs: &state.jobs,
             ledgers: &state.ledgers,
             stances: &state.stances,
         },
