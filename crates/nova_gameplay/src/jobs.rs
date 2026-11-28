@@ -79,7 +79,8 @@ use crate::{
     chart::prelude::ClusterType,
     hash::Fnv64,
     inventory::prelude::{
-        cr_text, GameItems, ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType, ShipInventory,
+        cr_text, GameItems, ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType,
+        ItemTransferType, ShipInventory,
     },
     market::prelude::{JobOfferRule, ShipRoleType},
     station_visits::prelude::StationVisitId,
@@ -1128,12 +1129,15 @@ pub enum JobType {
         /// How many units, above zero.
         count: u32,
     },
-    /// Take the whole stack of `item`, `count` units, off the derelict
-    /// `wreck` and undock with it aboard. Done on the undock from the wreck
-    /// with the hold carrying at least `count` and the wreck carrying none.
-    /// The wreck stands in the field when the board posts, or, with none in
-    /// reach, is the job's own, which the accept puts in the world
-    /// ([`Job::spawns_target`]).
+    /// Take `count` units of `item` off the derelict `wreck` and undock with
+    /// them aboard. Only units taken off that wreck while the job is held
+    /// count ([`Jobs::recovered`]): units the hold carried before the
+    /// accept, bought or taken off any other body do not. Done on the undock
+    /// from the wreck while [`Jobs::recovered`] reaches `count`; the hand-in
+    /// asks the same again, so taken units sold or jettisoned before it
+    /// count no more. The wreck stands in the field when the board posts,
+    /// or, with none in reach, is the job's own, which the accept puts in
+    /// the world ([`Job::spawns_target`]).
     Recover {
         /// The derelict that holds the stack.
         wreck: GeneratedBodyId,
@@ -1496,24 +1500,6 @@ impl Job {
             | JobType::Escort { .. }
             | JobType::Distress { .. }
             | JobType::Neutralize { .. } => self.kind.label(),
-        }
-    }
-
-    /// The held job's progress as `have / need`: the units in `hold`
-    /// against the stack for a procurement, a recovery and an undone supply
-    /// job, `done` or not for the rest. A done supply job reads full: its
-    /// dock took the stack.
-    pub fn progress(&self, hold: Option<&ShipInventory>, done: bool) -> (u32, u32) {
-        match &self.kind {
-            JobType::Procure { item, count }
-            | JobType::Recover { item, count, .. }
-            | JobType::Supply { item, count, .. } => {
-                let have = hold.map_or(0, |hold| hold.count(item)).min(*count);
-                (if done { *count } else { have }, *count)
-            }
-            JobType::Escort { .. } | JobType::Distress { .. } | JobType::Neutralize { .. } => {
-                (u32::from(done), 1)
-            }
         }
     }
 
@@ -1983,8 +1969,9 @@ pub struct EscortLeg {
 
 /// The player's jobs: the jobs held, in accept order, the ids of the held
 /// jobs whose work is done, the jobs completed, in hand-in order, the leg of
-/// each held escort not yet done and the id of every job dropped, whose
-/// posting is retired. A completed job keeps its kind, its
+/// each held escort not yet done, the units each held recovery took off its
+/// wreck ([`Jobs::count_wreck_transfer`]) and the id of every job dropped,
+/// whose posting is retired. A completed job keeps its kind, its
 /// poster and its names: the role goal counts the hand-ins by kind and by the
 /// poster's cell.
 ///
@@ -1999,6 +1986,10 @@ pub struct Jobs {
     done: Vec<JobId>,
     completed: Vec<Job>,
     legs: BTreeMap<JobId, EscortLeg>,
+    /// The net units of each held recovery's item moved off its wreck into
+    /// the player's hold since the accept: a Take adds, a Give back takes
+    /// off. A recovery that took none has no entry.
+    taken: BTreeMap<JobId, u32>,
     dropped: BTreeSet<JobId>,
 }
 
@@ -2014,6 +2005,7 @@ impl Jobs {
         self.done.clear();
         self.completed.clear();
         self.legs.clear();
+        self.taken.clear();
         self.dropped.clear();
     }
 
@@ -2158,6 +2150,69 @@ impl Jobs {
         self.legs.iter()
     }
 
+    /// Count `units` of the held recovery `id`'s item moved between its
+    /// wreck and the player's hold: a Take adds them, a Give back to the
+    /// wreck takes them off, down to none. The open world calls it for each
+    /// transfer the Inventory pane moves while docked with the wreck.
+    ///
+    /// # Panics
+    ///
+    /// When `id` is not a held recovery: the caller matches the transfer's
+    /// partner and item against the held jobs first.
+    pub fn count_wreck_transfer(&mut self, id: &JobId, transfer: ItemTransferType, units: u32) {
+        assert!(
+            self.job(id)
+                .is_some_and(|job| matches!(job.kind, JobType::Recover { .. })),
+            "Jobs counts a wreck transfer for '{id}', which is not a held recovery"
+        );
+        let taken = self.taken.get(id).copied().unwrap_or(0);
+        let taken = match transfer {
+            ItemTransferType::Take => taken.saturating_add(units),
+            ItemTransferType::Give => taken.saturating_sub(units),
+        };
+        if taken == 0 {
+            self.taken.remove(id);
+        } else {
+            self.taken.insert(id.clone(), taken);
+        }
+    }
+
+    /// The net units the held recovery `id` took off its wreck
+    /// ([`Jobs::count_wreck_transfer`]); zero for any other id.
+    pub fn taken(&self, id: &JobId) -> u32 {
+        self.taken.get(id).copied().unwrap_or(0)
+    }
+
+    /// The units of a recovery `job` the player has: those it took off its
+    /// wreck ([`Jobs::taken`]) that `hold` still carries, at most the
+    /// stack. Zero for an offer and for every other kind.
+    pub fn recovered(&self, job: &Job, hold: Option<&ShipInventory>) -> u32 {
+        let JobType::Recover { item, count, .. } = &job.kind else {
+            return 0;
+        };
+        let held = hold.map_or(0, |hold| hold.count(item));
+        self.taken(&job.id).min(held).min(*count)
+    }
+
+    /// The progress of `job`, held or offered, as `have / need`: the units
+    /// in `hold` against the stack for a procurement and an undone supply
+    /// job, the units [`Jobs::recovered`] counts for a recovery, done or
+    /// not ([`Jobs::is_done`]) for the rest. A done supply job reads full:
+    /// its dock took the stack. An offer is not done and took nothing.
+    pub fn progress(&self, job: &Job, hold: Option<&ShipInventory>) -> (u32, u32) {
+        let done = self.is_done(&job.id);
+        match &job.kind {
+            JobType::Procure { item, count } | JobType::Supply { item, count, .. } => {
+                let have = hold.map_or(0, |hold| hold.count(item)).min(*count);
+                (if done { *count } else { have }, *count)
+            }
+            JobType::Recover { count, .. } => (self.recovered(job, hold), *count),
+            JobType::Escort { .. } | JobType::Distress { .. } | JobType::Neutralize { .. } => {
+                (u32::from(done), 1)
+            }
+        }
+    }
+
     /// Move the held job `id` to the completed list and give it back.
     ///
     /// # Panics
@@ -2185,7 +2240,8 @@ impl Jobs {
         job
     }
 
-    /// Take the held job `id` off the list with its done mark and its leg.
+    /// Take the held job `id` off the list with its done mark, its leg and
+    /// its taken count.
     ///
     /// # Panics
     ///
@@ -2198,6 +2254,7 @@ impl Jobs {
             .unwrap_or_else(|| panic!("Jobs takes '{id}', which is not held"));
         self.done.retain(|done| done != id);
         self.legs.remove(id);
+        self.taken.remove(id);
         self.held.remove(at)
     }
 
@@ -2209,7 +2266,8 @@ impl Jobs {
     /// Refuse a record a Load could not have built: a job held or completed
     /// twice, held and completed at once, held or completed and dropped at
     /// once, done but not held, a leg no held, undone escort has, a held,
-    /// undone escort with no leg, or a job [`Job::validate`] refuses.
+    /// undone escort with no leg, a taken count of zero or for a job that is
+    /// no held recovery, or a job [`Job::validate`] refuses.
     pub fn validate(&self) -> Result<(), String> {
         for (index, job) in self.held.iter().enumerate() {
             job.validate()?;
@@ -2235,6 +2293,19 @@ impl Jobs {
                 return Err(format!(
                     "the jobs lay a leg for '{id}', which is no held, undone escort"
                 ));
+            }
+        }
+        for (id, taken) in &self.taken {
+            let recovery = self
+                .job(id)
+                .is_some_and(|job| matches!(job.kind, JobType::Recover { .. }));
+            if !recovery {
+                return Err(format!(
+                    "the jobs count units taken for '{id}', which is no held recovery"
+                ));
+            }
+            if *taken == 0 {
+                return Err(format!("the jobs count 0 units taken for '{id}'"));
             }
         }
         for (index, id) in self.done.iter().enumerate() {
@@ -3366,7 +3437,9 @@ pub enum JobHandInRefusalType {
         /// The station the job hands in at.
         needed: GeneratedBodyId,
     },
-    /// The hold carries fewer units than the procurement asks.
+    /// The hold carries fewer units than the procurement asks, or fewer
+    /// units taken off its wreck than the recovery asks
+    /// ([`Jobs::recovered`]).
     ShortItems {
         /// The item wanted.
         item: ItemDesignId,
@@ -3405,9 +3478,11 @@ pub struct JobHandInPlan {
 
 /// Plan handing `job` in while docked with `partner`, `None` while the ship
 /// is not docked at a living station posting jobs, from `hold` with a
-/// balance of `own_cr`; `done` is whether the player's record lists the job
-/// done ([`Jobs::is_done`]), read for a located job only. Checks run in
-/// [`JobHandInRefusalType`] order. A refusal changes nothing. A hail job is
+/// balance of `own_cr`; `jobs` is the player's record, read for a located
+/// job's done mark ([`Jobs::is_done`]) and a recovery's units taken off its
+/// wreck ([`Jobs::recovered`]). Checks run in [`JobHandInRefusalType`]
+/// order. A refusal changes nothing. A recovery takes nothing out of the
+/// hold: it asks that its taken units are still aboard. A hail job is
 /// refused at every station: its target is its caller, and it pays where it
 /// is done ([`plan_hail_pay`]).
 pub fn plan_job_hand_in(
@@ -3415,8 +3490,9 @@ pub fn plan_job_hand_in(
     partner: Option<&JobHandInPartner>,
     hold: &ShipInventory,
     own_cr: u32,
-    done: bool,
+    jobs: &Jobs,
 ) -> Result<JobHandInPlan, JobHandInRefusalType> {
+    let done = jobs.is_done(&job.id);
     let partner = partner.ok_or(JobHandInRefusalType::NotDocked)?;
     if partner.id != job.target {
         return Err(JobHandInRefusalType::WrongStation {
@@ -3435,8 +3511,21 @@ pub fn plan_job_hand_in(
             }
             Some((item.clone(), *count))
         }
-        JobType::Recover { .. }
-        | JobType::Escort { .. }
+        JobType::Recover { item, count, .. } => {
+            let have = jobs.recovered(job, Some(hold));
+            if have < *count {
+                return Err(JobHandInRefusalType::ShortItems {
+                    item: item.clone(),
+                    need: *count,
+                    have,
+                });
+            }
+            if !done {
+                return Err(JobHandInRefusalType::NotDone);
+            }
+            None
+        }
+        JobType::Escort { .. }
         | JobType::Distress { .. }
         | JobType::Neutralize { .. }
         | JobType::Supply { .. } => {
@@ -4851,12 +4940,13 @@ mod tests {
         );
 
         let mut hold = ShipInventory::new(&items, 1_000_000, []);
+        let none = Jobs::default();
         let here = JobHandInPartner {
             id: poster.clone(),
             credits_cr: 10_000,
         };
         assert_eq!(
-            plan_job_hand_in(&job, None, &hold, 100, false),
+            plan_job_hand_in(&job, None, &hold, 100, &none),
             Err(JobHandInRefusalType::NotDocked)
         );
         assert_eq!(
@@ -4868,14 +4958,14 @@ mod tests {
                 }),
                 &hold,
                 100,
-                false
+                &none
             ),
             Err(JobHandInRefusalType::WrongStation {
                 needed: poster.clone()
             })
         );
         assert_eq!(
-            plan_job_hand_in(&job, Some(&here), &hold, 100, false),
+            plan_job_hand_in(&job, Some(&here), &hold, 100, &none),
             Err(JobHandInRefusalType::ShortItems {
                 item: item.clone(),
                 need: count,
@@ -4892,7 +4982,7 @@ mod tests {
                 }),
                 &hold,
                 100,
-                false
+                &none
             ),
             Err(JobHandInRefusalType::StationCannotPay {
                 need: reward_cr,
@@ -4900,10 +4990,10 @@ mod tests {
             })
         );
         assert_eq!(
-            plan_job_hand_in(&job, Some(&here), &hold, u32::MAX, false),
+            plan_job_hand_in(&job, Some(&here), &hold, u32::MAX, &none),
             Err(JobHandInRefusalType::CreditOverflow)
         );
-        let plan = plan_job_hand_in(&job, Some(&here), &hold, 100, false).unwrap();
+        let plan = plan_job_hand_in(&job, Some(&here), &hold, 100, &none).unwrap();
         assert_eq!(
             plan,
             JobHandInPlan {
@@ -5063,20 +5153,24 @@ mod tests {
         // The open world lays the leg when the accept spawns the hauler.
         jobs.lay_leg(&escort.id, Meters3::default());
 
-        let hold = ShipInventory::new(&items, 1_000_000, []);
+        // The stack taken off the wreck and aboard: only the undock is left.
+        let JobType::Recover { item, count, .. } = &recover.kind else {
+            unreachable!()
+        };
+        let hold = ShipInventory::new(&items, 1_000_000, [(item.clone(), *count)]);
+        jobs.count_wreck_transfer(&recover.id, ItemTransferType::Take, *count);
         let here = JobHandInPartner {
             id: poster.clone(),
             credits_cr: 10_000,
         };
         assert_eq!(
-            plan_job_hand_in(&recover, Some(&here), &hold, 100, jobs.is_done(&recover.id)),
+            plan_job_hand_in(&recover, Some(&here), &hold, 100, &jobs),
             Err(JobHandInRefusalType::NotDone)
         );
         jobs.mark_done(&recover.id);
         assert!(jobs.is_done(&recover.id));
         jobs.validate().unwrap();
-        let plan =
-            plan_job_hand_in(&recover, Some(&here), &hold, 100, jobs.is_done(&recover.id)).unwrap();
+        let plan = plan_job_hand_in(&recover, Some(&here), &hold, 100, &jobs).unwrap();
         assert_eq!(plan.goods, None, "a recovery takes nothing at the hand-in");
         assert_eq!(plan.own_cr, 100 + recover.reward.total_cr());
         jobs.complete(&recover.id);
@@ -5874,12 +5968,13 @@ mod tests {
             bid_cr: 12,
         }]);
         let hold = ShipInventory::new(&items, 10_000, [("IronOre".into(), 6)]);
+        let mut jobs = Jobs::default();
         assert_eq!(
-            procure.progress(Some(&hold), false),
+            jobs.progress(&procure, Some(&hold)),
             (4, 4),
             "a hold past the stack reads full, never over"
         );
-        assert_eq!(procure.progress(None, false), (0, 4));
+        assert_eq!(jobs.progress(&procure, None), (0, 4));
         let escort = Job {
             id,
             kind: JobType::Escort {
@@ -5896,8 +5991,108 @@ mod tests {
             threat: 0,
             reward: JobReward::flat(100),
         };
-        assert_eq!(escort.progress(Some(&hold), false), (0, 1));
-        assert_eq!(escort.progress(Some(&hold), true), (1, 1));
+        jobs.accept(escort.clone());
+        assert_eq!(jobs.progress(&escort, Some(&hold)), (0, 1));
+        jobs.mark_done(&escort.id);
+        assert_eq!(jobs.progress(&escort, Some(&hold)), (1, 1));
+    }
+
+    /// A recovery counts only the units taken off its own wreck while held:
+    /// plates aboard before the accept or bought later count none, a Give
+    /// back to the wreck takes its units off, and the hand-in asks for the
+    /// taken units still aboard, `min(taken, held)`, after the undock.
+    #[test]
+    fn a_recovery_counts_only_the_units_taken_off_its_wreck_and_still_aboard() {
+        let poster = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
+        let id = JobId::slot(poster.clone(), 0, 0);
+        let plate: ItemDesignId = "HullPlate".into();
+        let recover = Job {
+            id: id.clone(),
+            kind: JobType::Recover {
+                wreck: id.spawned_body("wreck", 0),
+                wreck_name: "Vell derelict".into(),
+                item: plate.clone(),
+                count: 3,
+            },
+            target: poster.clone(),
+            leg_m: 0,
+            threat: 0,
+            reward: JobReward::flat(100),
+        };
+        let items = GameItems::new([ItemDesign {
+            id: plate.clone(),
+            name: "Hull plate".into(),
+            about: String::new(),
+            category: ItemCategoryType::Repair,
+            mass_g: 1_000,
+            price_lot: 1,
+            ask_cr: 16,
+            bid_cr: 12,
+        }]);
+        let here = JobHandInPartner {
+            id: poster,
+            credits_cr: 10_000,
+        };
+        let hold = |count: u32| ShipInventory::new(&items, 100_000, [(plate.clone(), count)]);
+        let mut jobs = Jobs::default();
+        assert_eq!(
+            jobs.progress(&recover, Some(&hold(3))),
+            (0, 3),
+            "an offer counts none of the plates already aboard"
+        );
+        jobs.accept(recover.clone());
+        assert_eq!(
+            jobs.progress(&recover, Some(&hold(3))),
+            (0, 3),
+            "the accept counts none of the plates already aboard"
+        );
+        assert_eq!(
+            plan_job_hand_in(&recover, Some(&here), &hold(3), 100, &jobs),
+            Err(JobHandInRefusalType::ShortItems {
+                item: plate.clone(),
+                need: 3,
+                have: 0,
+            })
+        );
+
+        jobs.count_wreck_transfer(&recover.id, ItemTransferType::Take, 1);
+        assert_eq!(jobs.taken(&recover.id), 1);
+        assert_eq!(jobs.progress(&recover, Some(&hold(4))), (1, 3));
+        jobs.count_wreck_transfer(&recover.id, ItemTransferType::Take, 2);
+        assert_eq!(jobs.progress(&recover, Some(&hold(6))), (3, 3));
+        assert_eq!(
+            plan_job_hand_in(&recover, Some(&here), &hold(6), 100, &jobs),
+            Err(JobHandInRefusalType::NotDone),
+            "the stack is taken, the undock from the wreck is not"
+        );
+        jobs.mark_done(&recover.id);
+        jobs.validate().unwrap();
+        assert_eq!(
+            plan_job_hand_in(&recover, Some(&here), &hold(2), 100, &jobs),
+            Err(JobHandInRefusalType::ShortItems {
+                item: plate.clone(),
+                need: 3,
+                have: 2,
+            }),
+            "taken plates sold or jettisoned before the hand-in count no more"
+        );
+        assert_eq!(jobs.progress(&recover, Some(&hold(2))), (2, 3));
+        let plan = plan_job_hand_in(&recover, Some(&here), &hold(3), 100, &jobs).unwrap();
+        assert_eq!(plan.goods, None, "a recovery takes nothing at the hand-in");
+
+        jobs.count_wreck_transfer(&recover.id, ItemTransferType::Give, 2);
+        assert_eq!(
+            jobs.progress(&recover, Some(&hold(6))),
+            (1, 3),
+            "a Give back to the wreck takes its units off"
+        );
+        jobs.count_wreck_transfer(&recover.id, ItemTransferType::Give, 5);
+        assert_eq!(jobs.taken(&recover.id), 0, "down to none, never below");
+        jobs.validate().unwrap();
+        jobs.count_wreck_transfer(&recover.id, ItemTransferType::Take, 3);
+        jobs.complete(&recover.id);
+        assert_eq!(jobs.taken(&recover.id), 0, "the hand-in ends the count");
+        jobs.validate().unwrap();
     }
 
     /// A visit job: the `index`th job of `ship`'s first visit to `station`,
@@ -6404,7 +6599,7 @@ mod tests {
             credits_cr: 10_000,
         };
         assert_eq!(
-            plan_job_hand_in(&job, Some(&here), &hold, 100, true),
+            plan_job_hand_in(&job, Some(&here), &hold, 100, &Jobs::default()),
             Err(JobHandInRefusalType::WrongStation {
                 needed: caller_hull(),
             }),

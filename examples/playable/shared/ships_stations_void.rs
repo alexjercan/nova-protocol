@@ -30,7 +30,9 @@
 //!   the Home Lighter takes a Patrol run round HOME. Both stations stand at
 //!   full advancement, so every station recipe runs there.
 //!
-//! The player's tender spawns on SHOP's berth and docks.
+//! The player's tender spawns on SHOP's berth and docks. An including
+//! example may insert [`VoidExtras`] before the run: its objects spawn with
+//! the void, and the example stages them itself.
 //!
 //! [`full_plugin`] adds the FULL CAST the Ships and Stations panes are shot
 //! with, on top of the above:
@@ -127,6 +129,11 @@ pub const HOME_KEEP: [(&str, u32); 3] = [("IronOre", 40), ("HullPlate", 30), ("S
 
 /// What the Home Hauler carries to sell.
 const HAULER_CARGO: (&str, u32) = ("IronOre", 10);
+
+/// Objects an including example spawns with the void, beside the base
+/// cast. The staging gives them no id, side or run.
+#[derive(Resource, Default, Debug)]
+pub struct VoidExtras(pub Vec<ScenarioObjectConfig>);
 
 /// The staging's progress.
 #[derive(Resource, Default, Debug)]
@@ -228,6 +235,7 @@ fn load_the_void(
     ships: Res<GameShipDesigns>,
     stations: Res<GameStationDesigns>,
     cast: Res<Cast>,
+    extras: Option<Res<VoidExtras>>,
 ) {
     let worker_of = |id: &str, name: &str, at: Meters3, hull: &str| ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -298,6 +306,9 @@ fn load_the_void(
             worker_of(GUARD_ID, "Shop Guard", GUARD_AT, GUARD_HULL),
         ]);
         lit.push((OUTPOST_AT, 1.0));
+    }
+    if let Some(extras) = extras {
+        objects.extend(extras.0.iter().cloned());
     }
     commands.trigger(LoadScenario(station_void::void(
         "ships_stations_void",

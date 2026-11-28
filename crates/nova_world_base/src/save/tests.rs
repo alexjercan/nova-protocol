@@ -3576,6 +3576,107 @@ fn a_dropped_job_id_is_saved_and_load_restores_it() {
     drop(resumed);
 }
 
+/// The jobs the world under `root` saved.
+fn saved_jobs(root: &Path, digest: u64) -> Jobs {
+    let (_, _lock, _, state) = open_world(
+        root,
+        "session",
+        &catalog(digest),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+    )
+    .unwrap();
+    state.jobs
+}
+
+/// The units a held recovery took off its wreck ride the save: the Load
+/// restores the count exactly, and a save of the loaded world writes it
+/// again.
+#[test]
+fn a_recovery_s_taken_count_is_saved_and_a_load_restores_it_exactly() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let poster = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
+    // The first recovery a board of the raid mix posts with nothing in its
+    // field names its own wreck.
+    let recover = (0..40)
+        .flat_map(|posting| {
+            let ids: Vec<JobId> = (0..3)
+                .map(|slot| JobId::slot(poster.clone(), slot, posting))
+                .collect();
+            station_job_offers(
+                7,
+                &ids,
+                &[],
+                0.5,
+                &items(),
+                JobMixType::Raid,
+                &JobField::default(),
+                &job_spawns(),
+                &[],
+                None,
+            )
+        })
+        .find(|job| matches!(job.kind, JobType::Recover { .. }))
+        .expect("the raid mix posts a recovery");
+    let cell = world.spawn(SectorRoot(SectorCoord::ORIGIN)).id();
+    let wreck = recover.spawned_bodies()[0].clone();
+    world.spawn((
+        spaceship_scenario_object(SpaceshipConfig::default()),
+        ShipInventory::default(),
+        DamageMarks::default(),
+        RcsBudget::default(),
+        wreck.clone(),
+        EntityId(wreck.to_string()),
+        Rotation::default(),
+        Transform::from_xyz(900.0, 0.0, -120.0),
+        ChildOf(cell),
+    ));
+    {
+        let mut jobs = world.resource_mut::<Jobs>();
+        jobs.accept(recover.clone());
+        jobs.count_wreck_transfer(
+            &recover.id,
+            nova_gameplay::prelude::ItemTransferType::Take,
+            2,
+        );
+    }
+    let held = world.resource::<Jobs>().clone();
+    assert_eq!(held.taken(&recover.id), 2);
+
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_jobs(root.path(), digest),
+        held,
+        "the save holds the taken count"
+    );
+
+    let mut world = load(root.path(), digest);
+    assert_eq!(
+        *world.resource::<Jobs>(),
+        held,
+        "the Load restores the taken count exactly"
+    );
+    // The resume holds the saved cell's transients until its root stands.
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_jobs(root.path(), digest),
+        held,
+        "a save of the loaded world writes the same count"
+    );
+}
+
 /// Once the world it armed with arms again from the seed - disarmed and
 /// re-armed, or its scenario reloaded under the same config - the session
 /// never writes: a crossing after the re-arm leaves the last good save as it

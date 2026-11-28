@@ -12,7 +12,7 @@
 //! (1, 0, 0), (2, 0, 0) and (9, 0, 0), each naming a distinct hull; this
 //! fixture replaces flying and fighting, not the goal tracker. It checks
 //! step 1 reads ready, undocks, opens the Jobs pane, picks the step's row
-//! and presses the detail panel's Hand in by name. It then jumps to the
+//! and presses the row's Hand in by name. It then jumps to the
 //! origin, picks the nearest living non-Enemy station outside the
 //! origin's cell, warms its civilization to Ally by merits the way a
 //! player does, berths and docks, sets the player's balance to
@@ -1126,8 +1126,8 @@ mod walk {
         info!("role goals: PASS Load restored the met charter at {expected} s");
     }
 
-    /// Step `step`'s row is the picked row and the detail panel shows its
-    /// Hand in.
+    /// Step `step`'s row is the picked row and the current step's row shows
+    /// its Hand in.
     fn step_picked(step: usize) -> Arc<Predicate> {
         let row = format!("{JOBS_GOAL_STEP_PREFIX}{step}");
         when(move |world| {
@@ -1141,7 +1141,7 @@ mod walk {
     }
 
     /// Open the interface on the Jobs pane, pick step `step`'s row and press
-    /// the detail panel's Hand in, noting the balance first.
+    /// its Hand in, noting the balance first.
     fn hand_in_step(
         script: AutopilotPlugin<GameStates>,
         step: usize,

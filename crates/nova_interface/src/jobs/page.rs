@@ -1,6 +1,7 @@
 //! The Jobs pane's parts as spawned: the Available, Assigned and Goal
-//! sections of the table panel, each job row ending in its Accept or Drop
-//! icon, and the detail panel of the picked row.
+//! sections of the table panel, each job row ending in its Accept, Hand in
+//! or Drop icon, the current goal step's in its Hand in, and the detail
+//! panel of the picked row.
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::{cr_digits, JOB_OFFER_REFRESH_FEE_CR};
@@ -11,13 +12,13 @@ use super::{
     on_job_drop_button, on_job_refresh_button, on_job_row, on_show_on_map, AssignedRow,
     AvailableRow, DetailMeter, DetailView, GoalDetail, GoalHandInButton, GoalStepRow,
     GoalStepStateType, GoalView, HailDeclineButton, JobActionButton, JobAskStepType, JobDetail,
-    JobDropButton, JobListType, JobRefreshButton, JobRow, JobShowOnMap, JobVerbsType, JobsPickType,
-    KvLine, SectionsView, GOAL_HAND_IN, JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE,
+    JobDropButton, JobListType, JobRefreshButton, JobRow, JobShowOnMap, JobsPickType, KvLine,
+    SectionsView, GOAL_HAND_IN, JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE,
     JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_ASK_BACK,
-    JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN, JOB_REFRESH_PREFIX,
+    JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_PREFIX, JOB_REFRESH_PREFIX,
     JOB_SHOW_ON_MAP,
 };
-use crate::{icons::InterfaceIcons, pane::gated_verb};
+use crate::icons::InterfaceIcons;
 
 /// Width of the Type column: the kind icon and the widest name,
 /// `Neutralize`.
@@ -324,8 +325,10 @@ fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &Av
     });
 }
 
-/// An Assigned row's verbs: the X, Drop, in its box. Drop asks: Confirm
-/// stands before the box and Back takes it.
+/// An Assigned row's verbs: Hand in, then the X, Drop, in its box. Hand in
+/// is a check like an offer's Accept, gated by the row's hand-in plan and
+/// its hover the reward. Drop asks: Confirm takes Hand in's place and Back
+/// the box.
 fn spawn_assigned_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &AssignedRow) {
     let step = |step| JobDropButton {
         step,
@@ -340,6 +343,26 @@ fn spawn_assigned_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &Ass
             step(JobAskStepType::Confirm),
         )
         .observe(on_job_drop_button);
+    } else {
+        cell.spawn((
+            Name::new(format!("{JOB_HAND_IN_PREFIX}{index}")),
+            icon_button(
+                IconButtonType::Confirm,
+                CHECK_GLYPH,
+                accept_hint(row.reward_cr),
+            ),
+            ButtonCueType::Owned,
+            row.hand_in.clone(),
+            JobActionButton {
+                list: if row.hail {
+                    JobListType::HailHeld
+                } else {
+                    JobListType::Held
+                },
+                id: row.id.clone(),
+            },
+        ))
+        .observe(on_job_button);
     }
     cell.spawn(drop_box()).with_children(|slot| {
         if row.asking {
@@ -524,8 +547,35 @@ fn spawn_goal_row(
         cells
             .spawn(table_cell(&cols[4]))
             .with_child(cell_text(step.place.clone(), CellInkType::Body));
-        cells.spawn(table_cell(&cols[5]));
+        cells.spawn(table_cell(&cols[5])).with_children(|cell| {
+            if let GoalStepStateType::Current { ready } = step.state {
+                spawn_goal_hand_in(cell, index, ready, step.reward_cr);
+            }
+        });
     });
+}
+
+/// The current goal step's Hand in: a check like an offer's Accept, its
+/// hover the reward, disabled until the step's line is met. The box after
+/// it stays empty, so it stands in the Hand in column of the jobs above.
+fn spawn_goal_hand_in(cell: &mut ChildSpawnerCommands, step: usize, ready: bool, reward_cr: u32) {
+    cell.spawn((
+        Name::new(GOAL_HAND_IN),
+        icon_button(
+            IconButtonType::Confirm,
+            CHECK_GLYPH,
+            accept_hint(reward_cr.into()),
+        ),
+        ButtonCueType::Owned,
+        if ready {
+            VerbGate::Ready
+        } else {
+            VerbGate::Disabled
+        },
+        GoalHandInButton(step),
+    ))
+    .observe(on_goal_hand_in_button);
+    cell.spawn(drop_box());
 }
 
 /// The column the detail's key values stack in.
@@ -640,35 +690,11 @@ fn spawn_job_detail(panel: &mut ChildSpawnerCommands, job: &JobDetail) {
     }
     panel
         .spawn(detail_verbs())
-        .with_children(|verbs| spawn_job_verbs(verbs, job));
+        .with_children(|verbs| spawn_show_on_map(verbs, job));
 }
 
-/// A job's verbs, the primary last: Show on map, then Hand in on a held
-/// job.
-fn spawn_job_verbs(verbs: &mut ChildSpawnerCommands, job: &JobDetail) {
-    spawn_show_on_map(verbs, job);
-    let JobVerbsType::Held { hand_in, hail } = &job.verbs else {
-        return;
-    };
-    let list = if *hail {
-        JobListType::HailHeld
-    } else {
-        JobListType::Held
-    };
-    gated_verb(
-        verbs,
-        JOB_HAND_IN.to_string(),
-        ButtonSpec::control("Hand in").primary(),
-        hand_in.clone(),
-    )
-    .insert(JobActionButton {
-        list,
-        id: job.id.clone(),
-    })
-    .observe(on_job_button);
-}
-
-/// Show on map, on the job's mark.
+/// Show on map, on the job's mark: the job detail's one verb. Accept, Hand
+/// in and Drop stand at the end of the job's row.
 fn spawn_show_on_map(verbs: &mut ChildSpawnerCommands, job: &JobDetail) {
     verbs
         .spawn((
@@ -679,8 +705,8 @@ fn spawn_show_on_map(verbs: &mut ChildSpawnerCommands, job: &JobDetail) {
         .observe(on_show_on_map);
 }
 
-/// A goal step's detail: head, bar, key values, and Hand in on the current
-/// step.
+/// A goal step's detail: head, bar and key values. The current step's Hand
+/// in stands at the end of its row.
 fn spawn_goal_detail(panel: &mut ChildSpawnerCommands, goal: &GoalDetail) {
     let row = &goal.row;
     panel
@@ -722,20 +748,4 @@ fn spawn_goal_detail(panel: &mut ChildSpawnerCommands, goal: &GoalDetail) {
             None => spawn_line(kv, &KvLine::plain("Hand in at", "Anywhere")),
         }
     });
-    if let GoalStepStateType::Current { ready } = row.state {
-        panel.spawn(detail_verbs()).with_children(|verbs| {
-            gated_verb(
-                verbs,
-                GOAL_HAND_IN.to_string(),
-                ButtonSpec::control("Hand in").primary(),
-                if ready {
-                    VerbGate::Ready
-                } else {
-                    VerbGate::Disabled
-                },
-            )
-            .insert(GoalHandInButton(goal.step))
-            .observe(on_goal_hand_in_button);
-        });
-    }
 }

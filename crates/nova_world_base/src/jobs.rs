@@ -44,7 +44,8 @@
 //! gets its hauler as [`AIPrey`] again, which no save keeps
 //! ([`fly_escort_legs`]). Each located kind is marked done by one observer
 //! over one existing `nova_events` kind: a recovery on `onundocked`
-//! ([`recover_on_undock`]), an escort on `onshipordercomplete`
+//! ([`recover_on_undock`]) once the units it took off its wreck
+//! ([`count_recover_transfers`]) are aboard, an escort on `onshipordercomplete`
 //! ([`escort_on_arrival`]), a distress call on the player's `ondocked` with
 //! its caller ([`distress_on_answer`]), a supply job on the same dock with
 //! the whole stack aboard, which the dock takes ([`supply_on_dock`]), a
@@ -74,13 +75,14 @@ use nova_events::prelude::{
 };
 use nova_gameplay::prelude::{
     escort_raider_size, plan_job_supply, station_job_offers, station_offers, unit_sphere_point,
-    Allegiance, DerelictShipMarker, Encounters, Fnv32, GameItems, GamePriceTable, Job, JobAccepted,
-    JobBoard, JobDone, JobDropped, JobField, JobHull, JobHullFit, JobId, JobMixType, JobOfferRule,
-    JobPostings, JobSpawns, JobType, JobWreck, Jobs, NeutralizedMarker, ObjectiveMarkerTarget,
-    PlayerSpaceshipMarker, RailgunSectionMarker, SectionInactiveMarker, SectionMarker, SeedStream,
-    ShipInventory, ShipInventoryStock, ShipRoleType, ShipSizeType, SlotPosting,
-    SpaceshipRootMarker, StarterBoardMarker, StationMarker, StationServiceType, StationServices,
-    SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker, JOBS_PER_BOARD,
+    Allegiance, DerelictShipMarker, Encounters, Fnv32, GameItems, GamePriceTable, ItemsTransferred,
+    Job, JobAccepted, JobBoard, JobDone, JobDropped, JobField, JobHull, JobHullFit, JobId,
+    JobMixType, JobOfferRule, JobPostings, JobSpawns, JobType, JobWreck, Jobs, NeutralizedMarker,
+    ObjectiveMarkerTarget, PlayerSpaceshipMarker, RailgunSectionMarker, SectionInactiveMarker,
+    SectionMarker, SeedStream, ShipInventory, ShipInventoryStock, ShipRoleType, ShipSizeType,
+    SlotPosting, SpaceshipRootMarker, StarterBoardMarker, StationMarker, StationServiceType,
+    StationServices, SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker,
+    JOBS_PER_BOARD,
 };
 use nova_scenario::prelude::{
     base_scenario_object, spaceship_scenario_object, AIControllerConfig, BaseScenarioObjectConfig,
@@ -1617,16 +1619,50 @@ pub(crate) fn drop_on_loss(event: On<GameEvent>, mut commands: Commands, mut job
     }
 }
 
+/// Count each Take and Give the Inventory pane moves between the player and
+/// a held recovery's wreck, of that recovery's item, against the job
+/// ([`Jobs::count_wreck_transfer`]). A transfer with any other body, or of
+/// another item, counts nothing: units bought or taken elsewhere do not
+/// recover the wreck's stack. Public for an app that brings its own game
+/// plugins and still counts recoveries.
+pub fn count_recover_transfers(
+    event: On<ItemsTransferred>,
+    mut jobs: ResMut<Jobs>,
+    ids: Query<&GeneratedBodyId>,
+) {
+    let Ok(partner) = ids.get(event.partner) else {
+        return;
+    };
+    let due: Vec<JobId> = jobs
+        .held()
+        .iter()
+        .filter(|job| {
+            matches!(&job.kind, JobType::Recover { wreck, item, .. }
+                if wreck == partner && *item == event.item)
+        })
+        .map(|job| job.id.clone())
+        .collect();
+    for id in due {
+        jobs.count_wreck_transfer(&id, event.transfer, event.count);
+        info!(
+            "nova_world_base: '{id}' counts {} taken off '{partner}' after a {:?} of {} {}",
+            jobs.taken(&id),
+            event.transfer,
+            event.count,
+            event.item
+        );
+    }
+}
+
 /// Mark a held recovery done on the `onundocked` from its wreck while the
-/// player's hold carries at least the asked units and the wreck carries none
-/// of the item. An undock that leaves units aboard marks nothing: the player
-/// docks again and takes the rest.
+/// units it took off that wreck and the hold still carries
+/// ([`Jobs::recovered`]) reach the asked units. An undock short of them
+/// marks nothing: the player docks again and takes the rest.
 pub(crate) fn recover_on_undock(
     event: On<GameEvent>,
     mut commands: Commands,
     mut jobs: ResMut<Jobs>,
     player: Query<&ShipInventory, With<PlayerSpaceshipMarker>>,
-    holds: Query<(&GeneratedBodyId, &ShipInventory), Without<PlayerSpaceshipMarker>>,
 ) {
     if event.name() != OnUndockedEvent::name() {
         return;
@@ -1653,22 +1689,19 @@ pub(crate) fn recover_on_undock(
         else {
             unreachable!()
         };
-        let aboard = holds
-            .iter()
-            .find(|(id, _)| *id == wreck)
-            .map_or(0, |(_, hold)| hold.count(item));
-        let carried = own.count(item);
-        if carried >= *count && aboard == 0 {
+        let recovered = jobs.recovered(&job, Some(own));
+        if recovered >= *count {
             jobs.mark_done(&job.id);
             commands.trigger(JobDone { job: job.clone() });
             info!(
-                "nova_world_base: '{}' is done: the hold carries {carried} {item}, '{wreck}' none",
+                "nova_world_base: '{}' is done: the hold carries {recovered} {item} taken off \
+                 '{wreck}'",
                 job.id
             );
         } else {
             info!(
-                "nova_world_base: '{}' is not done: the hold carries {carried} of {count} {item}, \
-                 '{wreck}' still {aboard}",
+                "nova_world_base: '{}' is not done: the hold carries {recovered} of {count} {item} \
+                 taken off '{wreck}'",
                 job.id
             );
         }
@@ -1978,8 +2011,8 @@ mod tests {
     };
     use nova_gameplay::{
         prelude::{
-            ItemDesignId, ItemRoleType, JobReward, OwnedStationMarker, SupplyRefusalType,
-            ESCORT_LEG_M, ESCORT_RAIDERS_MAX, NEUTRALIZE_LEG_M,
+            ItemDesignId, ItemRoleType, ItemTransferType, JobReward, OwnedStationMarker,
+            SupplyRefusalType, ESCORT_LEG_M, ESCORT_RAIDERS_MAX, NEUTRALIZE_LEG_M,
         },
         test_support::test_items,
     };
@@ -2179,6 +2212,19 @@ mod tests {
         )
     }
 
+    fn undocked_from(body: &GeneratedBodyId) -> GameEvent {
+        GameEvent::new(
+            OnUndockedEvent::name(),
+            DockingEventInfo {
+                id: body.to_string(),
+                type_name: "spaceship".to_string(),
+                other_id: "player".to_string(),
+                other_type_name: "spaceship".to_string(),
+            }
+            .into(),
+        )
+    }
+
     fn arrived(hauler: &GeneratedBodyId) -> GameEvent {
         GameEvent::new(
             OnShipOrderCompleteEvent::name(),
@@ -2215,6 +2261,7 @@ mod tests {
         app.insert_resource(jobs);
         app.insert_resource(test_items());
         app.init_resource::<FrozenSectors>();
+        app.add_observer(count_recover_transfers);
         app.add_observer(recover_on_undock);
         app.add_observer(escort_on_arrival);
         app.add_observer(distress_on_answer);
@@ -2769,6 +2816,78 @@ mod tests {
         fire(&mut app, taken_out(&wreck_id()));
         assert!(jobs(&app).holds(&recover.id), "the lift is done; it pays");
         assert!(jobs(&app).is_done(&recover.id));
+    }
+
+    /// A recovery counts the units moved between the player and its own
+    /// wreck only: plates aboard before the accept and a Take off another
+    /// hull count none. The undock from the wreck marks it done once the
+    /// taken units aboard reach the stack, not before.
+    #[test]
+    fn a_held_recovery_counts_takes_off_its_wreck_and_is_done_on_the_undock_with_them_aboard() {
+        let recover = recover(0);
+        let mut app = held_app([recover.clone()]);
+        let [wreck, other] = stand(&mut app, &[wreck_id(), hull_id()])[..] else {
+            unreachable!()
+        };
+        let player = app
+            .world_mut()
+            .spawn((
+                EntityId::new("player"),
+                PlayerSpaceshipMarker,
+                ShipInventory::new(&test_items(), 1_000_000, [(item(), 2)]),
+            ))
+            .id();
+        let take = |app: &mut App, partner: Entity, transfer, count| {
+            let mut hold = app
+                .world_mut()
+                .get_mut::<ShipInventory>(player)
+                .expect("the player has a hold");
+            match transfer {
+                ItemTransferType::Take => hold.add(&test_items(), &item(), count),
+                ItemTransferType::Give => hold.remove(&item(), count),
+            }
+            app.world_mut().trigger(ItemsTransferred {
+                partner,
+                transfer,
+                item: item(),
+                count,
+            });
+            app.world_mut().flush();
+        };
+        let progress = |app: &App| {
+            let hold = app.world().get::<ShipInventory>(player);
+            jobs(app).progress(&recover, hold)
+        };
+        assert_eq!(progress(&app), (0, 2), "the plates aboard count none");
+        fire(&mut app, undocked_from(&wreck_id()));
+        assert!(!jobs(&app).is_done(&recover.id));
+
+        take(&mut app, other, ItemTransferType::Take, 2);
+        assert_eq!(
+            progress(&app),
+            (0, 2),
+            "a take off another hull counts none"
+        );
+        take(&mut app, wreck, ItemTransferType::Take, 1);
+        assert_eq!(progress(&app), (1, 2));
+        fire(&mut app, undocked_from(&wreck_id()));
+        assert!(
+            !jobs(&app).is_done(&recover.id),
+            "an undock short of the stack marks nothing"
+        );
+
+        take(&mut app, wreck, ItemTransferType::Take, 2);
+        take(&mut app, wreck, ItemTransferType::Give, 1);
+        assert_eq!(jobs(&app).taken(&recover.id), 2);
+        assert_eq!(progress(&app), (2, 2));
+        fire(&mut app, undocked_from(&hull_id()));
+        assert!(
+            !jobs(&app).is_done(&recover.id),
+            "an undock from another hull marks nothing"
+        );
+        fire(&mut app, undocked_from(&wreck_id()));
+        assert!(jobs(&app).is_done(&recover.id));
+        jobs(&app).validate().unwrap();
     }
 
     /// The player's hull under the id `docked_with` names as the docker,

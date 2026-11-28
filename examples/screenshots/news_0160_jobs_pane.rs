@@ -524,7 +524,7 @@ fn the_pane_reads(world: &World) -> Result<(), String> {
         return Err("no Goal section".to_string());
     }
     let hold = player(world).and_then(|player| world.get::<ShipInventory>(player));
-    let (have, need) = held.job.progress(hold, false);
+    let (have, need) = world.resource::<Jobs>().progress(&held.job, hold);
     let held_row = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
     let row = named(world, &held_row).ok_or("no Assigned row")?;
     let row_texts = texts_under(world, row);
@@ -587,7 +587,7 @@ fn assert_the_pane(world: &mut World) {
     info!(
         "jobs pane: holding '{}' at {:?} on an unarmed hull",
         held.title,
-        held.job.progress(hold, false)
+        world.resource::<Jobs>().progress(&held.job, hold)
     );
 }
 

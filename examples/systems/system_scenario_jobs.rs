@@ -124,7 +124,8 @@ mod chain {
     use nova_protocol::{
         nova_debug::harness::{AutopilotPlugin, Predicate},
         nova_interface::jobs::prelude::{
-            JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOB_ACCEPT_PREFIX, JOB_HAND_IN,
+            JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOB_ACCEPT_PREFIX,
+            JOB_HAND_IN_PREFIX,
         },
         prelude::*,
     };
@@ -1009,12 +1010,12 @@ mod chain {
             .step("scenario jobs: the Hand in button shows")
             .until(and(
                 when(|world| picked_row(world) == Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0"))),
-                ui_node_present(JOB_HAND_IN),
+                ui_node_present(format!("{JOB_HAND_IN_PREFIX}0")),
             ))
             .deadline(BEAT_SECS)
             .add()
             .step("scenario jobs: click Hand in on the posted job")
-            .on_enter(|world: &mut World| activate_named(world, JOB_HAND_IN))
+            .on_enter(|world: &mut World| activate_named(world, &format!("{JOB_HAND_IN_PREFIX}0")))
             .until(and(
                 the_posted_job_is(Jobs::is_completed),
                 frames(SETTLE_FRAMES),

@@ -28,15 +28,17 @@
 //! its head and kind, its bar, its key values, where to get a short item
 //! (a ship recipe, a charted station's stock), then its verbs at the foot:
 //!
-//! - An offer: Show on map.
-//! - A held job: Show on map, Hand in.
-//! - The current goal step: Hand in.
+//! - A job, offered or held: Show on map.
+//! - A goal step: none.
 //!
-//! Accept and Drop are kit icon buttons at the end of their own row, not in
-//! the detail, so the verb sits beside the job it acts on. Owner-directed
-//! for Jobs only. Each hover reads the credits the press moves:
+//! Accept, Hand in and Drop are kit icon buttons at the end of their own
+//! row, not in the detail, so the verb sits beside the job it acts on.
+//! Owner-directed for Jobs only. Each hover reads the credits the press
+//! moves:
 //!
 //! - An offer's Accept, a check: `Pays <reward> cr`.
+//! - A held job's Hand in and the current goal step's, a check: `Pays
+//!   <reward> cr`.
 //! - A board offer's Drop, an X: `Costs <fee> cr`.
 //! - The hail offer's Decline and a held job's Drop, an X: `Costs 0 cr`.
 //!
@@ -136,7 +138,7 @@ pub mod prelude {
         GoalHandInCommand, JobAcceptCommand, JobHandInCommand, JobsRuntime, GOAL_HAND_IN,
         JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
         JOBS_DETAIL, JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_ASK_BACK,
-        JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN, JOB_REFRESH_PREFIX,
+        JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_PREFIX, JOB_REFRESH_PREFIX,
         JOB_SHOW_ON_MAP,
     };
 }
@@ -161,9 +163,11 @@ pub const JOBS_GOAL_STEP_PREFIX: &str = "JobsGoalStep-";
 /// The `Name` prefix of an Available row's Accept icon: `JobAccept-<row>`,
 /// the row's index as in [`JOBS_AVAILABLE_ROW_PREFIX`].
 pub const JOB_ACCEPT_PREFIX: &str = "JobAccept-";
-/// The `Name` of the detail's Hand in, on a held job.
-pub const JOB_HAND_IN: &str = "JobHandIn";
-/// The `Name` of the detail's Hand in, on the current goal step.
+/// The `Name` prefix of an Assigned row's Hand in icon: `JobHandIn-<row>`,
+/// the row's index as in [`JOBS_ASSIGNED_ROW_PREFIX`].
+pub const JOB_HAND_IN_PREFIX: &str = "JobHandIn-";
+/// The `Name` of the current goal step's Hand in icon, at the end of its
+/// Goal row.
 pub const GOAL_HAND_IN: &str = "GoalHandIn";
 /// The `Name` prefix of an Assigned row's Drop icon: `JobDrop-<row>`, the
 /// row's index as in [`JOBS_ASSIGNED_ROW_PREFIX`]. It asks.
@@ -675,6 +679,10 @@ pub(crate) struct AssignedRow {
     pub(crate) hand_in_at: String,
     /// Docked there: the cell is tagged `here`.
     pub(crate) here: bool,
+    /// The gate of the row's Hand in ([`hand_in_gate`]).
+    pub(crate) hand_in: VerbGate,
+    /// A hail job: its Hand in answers the caller it is docked with.
+    pub(crate) hail: bool,
     /// Its Drop was pressed: the row asks Confirm or Back.
     pub(crate) asking: bool,
 }
@@ -816,16 +824,6 @@ pub(crate) struct DetailMeter {
     pub(crate) short: bool,
 }
 
-/// The verbs at the foot of a job's detail, beside Show on map. Accept and
-/// Drop live in the job's row.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum JobVerbsType {
-    /// An offer: Show on map only.
-    Offer,
-    /// A held job: Hand in.
-    Held { hand_in: VerbGate, hail: bool },
-}
-
 /// A picked job as the detail panel reads it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct JobDetail {
@@ -837,7 +835,6 @@ pub(crate) struct JobDetail {
     pub(crate) lines: Vec<KvLine>,
     /// Where to get a short item: one line per source.
     pub(crate) sources: Vec<KvLine>,
-    pub(crate) verbs: JobVerbsType,
     /// The mark Show on map opens the chart on.
     pub(crate) show: MapChartMarkType,
 }
@@ -866,7 +863,8 @@ pub(crate) enum DetailView {
     Goal(GoalDetail),
 }
 
-/// The hover of an offer's Accept: the reward the job pays.
+/// The hover of an offer's Accept, a held job's Hand in and the current goal
+/// step's Hand in: the reward the press earns.
 pub(crate) fn accept_hint(reward_cr: u64) -> String {
     format!("Pays {} cr", cr_digits(reward_cr))
 }
@@ -1019,14 +1017,7 @@ fn update_jobs_pane(
         let (Some(hold), Some(own_cr)) = (hold, own_cr) else {
             return Some(JobHandInRefusalType::NotDocked);
         };
-        plan_job_hand_in(
-            job,
-            hand_in_partner.as_ref(),
-            hold,
-            own_cr,
-            jobs.is_done(&job.id),
-        )
-        .err()
+        plan_job_hand_in(job, hand_in_partner.as_ref(), hold, own_cr, &jobs).err()
     };
     let station_hand_in_gate =
         |job: &Job| hand_in_check(job).map_or(VerbGate::Ready, |refusal| hand_in_gate(&refusal));
@@ -1168,7 +1159,8 @@ fn update_jobs_pane(
         .iter()
         .map(|job| {
             let done = jobs.is_done(&job.id);
-            let (have, need) = job.progress(hold, done);
+            let (have, need) = jobs.progress(job, hold);
+            let hail = job.id.is_hail();
             AssignedRow {
                 id: job.id.clone(),
                 icon: JobIconType::of(&job.kind),
@@ -1181,6 +1173,12 @@ fn update_jobs_pane(
                 reward_cr: job.reward.total_cr().into(),
                 hand_in_at: hand_in_at(job),
                 here: here(job),
+                hand_in: if hail {
+                    hail_hand_in_gate(job)
+                } else {
+                    station_hand_in_gate(job)
+                },
+                hail,
                 asking: false,
             }
         })
@@ -1263,7 +1261,7 @@ fn update_jobs_pane(
             };
             let done = jobs.is_done(&job.id);
             let hailer = encounters.caller_name(&job.id);
-            let (have, need) = job.progress(hold, done);
+            let (have, need) = jobs.progress(job, hold);
             let item_count = match &job.kind {
                 JobType::Procure { item, count }
                 | JobType::Recover { item, count, .. }
@@ -1362,17 +1360,6 @@ fn update_jobs_pane(
                 }
                 _ => Vec::new(),
             };
-            let verbs = match (&offer, job.id.is_hail()) {
-                (Some(_), _) => JobVerbsType::Offer,
-                (None, hail) => JobVerbsType::Held {
-                    hand_in: if hail {
-                        hail_hand_in_gate(job)
-                    } else {
-                        station_hand_in_gate(job)
-                    },
-                    hail,
-                },
-            };
             let show = if offer.is_none() {
                 MapChartMarkType::Jobs(job_cell(job))
             } else if chart.station(job.posted_by()).is_some() {
@@ -1388,7 +1375,6 @@ fn update_jobs_pane(
                 meter,
                 lines,
                 sources,
-                verbs,
                 show,
             }))
         }
@@ -1781,8 +1767,7 @@ fn apply_job_commands(
         let Ok(hold) = holds.get(*player) else {
             panic!("hand in: the player ship {player:?} has no hold");
         };
-        let done = jobs.is_done(&job.id);
-        let plan = match plan_job_hand_in(&job, hand_in_partner.as_ref(), hold, own_cr, done) {
+        let plan = match plan_job_hand_in(&job, hand_in_partner.as_ref(), hold, own_cr, &jobs) {
             Ok(plan) => plan,
             Err(refusal) => {
                 debug!("nova_interface: refused: {refusal:?}");

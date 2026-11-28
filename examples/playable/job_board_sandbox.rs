@@ -13,7 +13,7 @@
 //!
 //! Try: click a row and read it in the detail panel, Accept it, close the
 //! interface with TAB, undock, open TAB > Jobs: Available lists no row and
-//! Hand in is gone, and picking the Assigned row reads where it hands in; Show
+//! the held row's Hand in is gone, and picking the Assigned row reads where it hands in; Show
 //! on Map opens the Map's chart view on the job mark of the cell of the body
 //! it is about, which lists the jobs there. A procurement hands in at once: dock again and Hand in, the
 //! goods leave the hold, the payout sound plays, the balance in the pane head
@@ -1517,7 +1517,9 @@ mod smoke {
                     and(
                         ui_node_present(&format!("{JOBS_ASSIGNED_ROW_PREFIX}0")),
                         // Hidden, not despawned: it holds no laid-out rect.
-                        when(|world| ui_node_rect(world, JOB_HAND_IN).is_none()),
+                        when(|world| {
+                            ui_node_rect(world, &format!("{JOB_HAND_IN_PREFIX}0")).is_none()
+                        }),
                     ),
                 ),
                 frames(SETTLE_FRAMES),
@@ -1638,9 +1640,10 @@ mod smoke {
             and(
                 and(
                     ui_node_present(JOBS_AVAILABLE),
-                    ui_node_present(JOB_HAND_IN),
+                    ui_node_present(format!("{JOB_HAND_IN_PREFIX}0")),
                 ),
-                and(a_text_reads(|text| text == "here"), frames(SETTLE_FRAMES)),
+                // The kit tag prints its word in capitals.
+                and(a_text_reads(|text| text == "HERE"), frames(SETTLE_FRAMES)),
             ),
             BEAT_SECS,
         )
@@ -1652,7 +1655,8 @@ mod smoke {
         .step(
             "job sandbox: hand the job in and the pane head counts up by the reward and the bonus",
         )
-        .on_enter(|world: &mut World| activate_named(world, JOB_HAND_IN))
+        // The second job was dropped: the procurement is the one held row.
+        .on_enter(|world: &mut World| activate_named(world, &format!("{JOB_HAND_IN_PREFIX}0")))
         .until(and(completed_count(1), the_head_counts_up()))
         .diagnose(|world| {
             format!(

@@ -54,12 +54,13 @@ pub mod prelude {
         HullStripPauseType, HullStripRefusalType, ItemCategoryType, ItemDesign, ItemDesignId,
         ItemJettison, ItemJettisonRefusalType, ItemRoleType, ItemStorageRefusalType,
         ItemStorageType, ItemTrade, ItemTradeRefusalType, ItemTransferRefusalType,
-        ItemTransferType, LootTake, LootableShipMarker, PlateRepair, PlateRepairRefusalType,
-        RebuildSiteType, RecipePayment, RecipePaymentRefusalType, SectionRebuildRefusalType,
-        ShipCredits, ShipInventory, ShipInventoryReport, ShipInventoryReports, ShipInventoryStock,
-        StationPartner, StationStorage, StripTarget, TradePriceType, CARGO_CANISTER_MAX_MASS_G,
-        FIELD_REBUILD_MIN_SECS, FIELD_REBUILD_SECS_PER_PART, HULL_PLATE_HEALTH, PLATE_REPAIR_SECS,
-        STRIP_MIN_SECS, STRIP_SECS_PER_PART,
+        ItemTransferType, ItemsTransferred, LootTake, LootableShipMarker, PlateRepair,
+        PlateRepairRefusalType, RebuildSiteType, RecipePayment, RecipePaymentRefusalType,
+        SectionRebuildRefusalType, ShipCredits, ShipInventory, ShipInventoryReport,
+        ShipInventoryReports, ShipInventoryStock, StationPartner, StationStorage, StripTarget,
+        TradePriceType, CARGO_CANISTER_MAX_MASS_G, FIELD_REBUILD_MIN_SECS,
+        FIELD_REBUILD_SECS_PER_PART, HULL_PLATE_HEALTH, PLATE_REPAIR_SECS, STRIP_MIN_SECS,
+        STRIP_SECS_PER_PART,
     };
 }
 
@@ -854,6 +855,22 @@ pub enum ItemTransferType {
     Take,
     /// From the player ship into the docked partner.
     Give,
+}
+
+/// Raised by the Inventory pane for each Take or Give it moves between the
+/// player ship and its docked `partner`, a Take All's stacks included. The
+/// open world counts a held recovery's units taken off its wreck from it
+/// ([`Jobs::count_wreck_transfer`](crate::jobs::prelude::Jobs::count_wreck_transfer)).
+#[derive(Event, Clone, Debug, PartialEq, Eq)]
+pub struct ItemsTransferred {
+    /// The docked partner's root.
+    pub partner: Entity,
+    /// Which way the items moved.
+    pub transfer: ItemTransferType,
+    /// The item that moved.
+    pub item: ItemDesignId,
+    /// Units that moved, above zero.
+    pub count: u32,
 }
 
 /// Why a transfer moves nothing, in check order.

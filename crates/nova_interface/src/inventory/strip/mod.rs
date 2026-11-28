@@ -818,7 +818,14 @@ pub(crate) fn apply_hull_strip_commands(
     let loot = hull.expect("a planned strip has a docked partner").loot;
     let partner = partner.expect("a planned strip has a docked partner");
     let pair = ships.pair().expect("a docked partner has a player ship");
-    take_loot(&items, &mut ships, pair, partner.entity, &loot);
+    take_loot(
+        &items,
+        &mut ships,
+        pair,
+        partner.entity,
+        &loot,
+        &mut commands,
+    );
     let looted = loot_text(&items, &loot.taken, loot.taken_cr);
     info!(
         "strip: {:?} starts, took {}, {} sections, {:.0} s, expected {}",
@@ -918,7 +925,14 @@ pub(crate) fn advance_hull_strip(
         let sweep = ships.loot(&items, player, partner.entity);
         if !sweep.is_empty() {
             let pair = ships.pair().expect("a docked partner has a player ship");
-            take_loot(&items, &mut ships, pair, partner.entity, &sweep);
+            take_loot(
+                &items,
+                &mut ships,
+                pair,
+                partner.entity,
+                &sweep,
+                &mut commands,
+            );
             info!(
                 "strip: swept {} from '{}'",
                 loot_text(&items, &sweep.taken, sweep.taken_cr),

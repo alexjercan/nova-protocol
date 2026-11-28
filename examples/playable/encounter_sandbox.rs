@@ -24,7 +24,7 @@
 //! moves it to Assigned and Decline declines it. `5`, fly to the caller and dock (or dock without Accept:
 //! the dock takes the offer): the job pays its reward at once and the notice
 //! reads `JOB-1 PAID <reward> CR`. `2`, `5`, dock without the goods: the job
-//! is held under Assigned, and its detail shows Hand in while the dock holds. `4`, `5`, fly in: within 1 km the `SIGNAL` chip
+//! is held under Assigned, and its row shows Hand in while the dock holds. `4`, `5`, fly in: within 1 km the `SIGNAL` chip
 //! goes and the wreck stays to dock with. `3`, `5`: fight the raiders, or
 //! press `6` three times to leave them 30 km behind, which ends the ambush.
 //! The diagnostics panel (`F3`) reads the record: draws spent, travel
@@ -339,7 +339,7 @@ mod smoke {
         nova_interface::{
             jobs::prelude::{
                 JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
-                JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN,
+                JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_PREFIX,
             },
             pane::InterfacePaneType,
         },
@@ -627,10 +627,11 @@ mod smoke {
 
     /// How the held row's Hand in answers a press, while the pane draws one.
     fn hand_in_gate(world: &World) -> Option<VerbGate> {
+        let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
         world
             .try_query::<(&Name, &VerbGate)>()?
             .iter(world)
-            .find(|(name, _)| name.as_str() == JOB_HAND_IN)
+            .find(|(name, _)| name.as_str() == hand_in)
             .map(|(_, gate)| gate.clone())
     }
 
@@ -1053,7 +1054,7 @@ mod smoke {
             .step("encounter sandbox: click Hand in")
             .on_enter(|world: &mut World| {
                 assert!(docked(world), "encounter sandbox: the dock still holds");
-                activate_named(world, JOB_HAND_IN);
+                activate_named(world, &format!("{JOB_HAND_IN_PREFIX}0"));
             })
             .until(the_split_lists(0, 0))
             .diagnose(describe)

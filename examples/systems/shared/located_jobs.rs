@@ -21,7 +21,7 @@
 //! | # | marker | claim |
 //! | - | - | - |
 //! | 1 | `outcome: a <kind> job is posted and accepted` | a living station's board posts the kind; after its row is picked and the detail panel's Accept clicked, the job is held and its bodies, if the kind puts any in the world, stand under the poster's cell root |
-//! | 2 | `outcome: the hand-in is refused until the <kind> job is done` | docked at the poster with the job held and its Assigned row picked, the detail panel greys the Hand in button |
+//! | 2 | `outcome: the hand-in is refused until the <kind> job is done` | docked at the poster with the job held and its Assigned row picked, the row greys its Hand in button |
 //! | 3 | `outcome: the world marks the <kind> job done` | after the work the job is listed done while still held |
 //! | 4 | `outcome: the hand-in pays the <kind> job` | docked again, with the done job's Assigned row picked, the Hand in click pays the reward from the station, the played scenario grants its [`HandInGrant`], nothing leaves the hold and the job is listed completed |
 //!
@@ -51,7 +51,7 @@ use nova_protocol::{
     nova_interface::{
         jobs::prelude::{
             JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOBS_DETAIL,
-            JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_HAND_IN,
+            JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_HAND_IN_PREFIX,
         },
         pane::InterfacePaneType,
     },
@@ -698,12 +698,17 @@ fn the_posted_accept(world: &World) -> String {
     format!("{JOB_ACCEPT_PREFIX}{row}")
 }
 
-/// The held job's row, `JobsAssignedRow-0`, is the picked row and the detail
-/// panel shows its Hand in.
+/// The Hand in icon of the held job's row, `JobsAssignedRow-0`.
+fn the_held_hand_in() -> String {
+    format!("{JOB_HAND_IN_PREFIX}0")
+}
+
+/// The held job's row, `JobsAssignedRow-0`, is the picked row and ends in
+/// its Hand in.
 fn the_held_job_is_picked() -> Arc<Predicate> {
     when(|world| {
         picked_row(world) == Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0"))
-            && ui_node_named(JOB_HAND_IN)(world)
+            && ui_node_named(the_held_hand_in())(world)
     })
 }
 
@@ -1265,8 +1270,8 @@ fn assert_the_leg(world: &World, job: &Job, entity: Entity) {
     );
 }
 
-/// Claim 2: with the held job picked, the detail panel greys the Hand in
-/// button while the job is not done.
+/// Claim 2: with the held job picked, its row greys the Hand in button
+/// while the job is not done.
 fn assert_the_refusal(world: &mut World) {
     let tag = tag(world);
     let (_, job) = the_job(world);
@@ -1275,14 +1280,13 @@ fn assert_the_refusal(world: &mut World) {
         Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0")),
         "{tag} job: the held job's row is picked"
     );
+    let hand_in = the_held_hand_in();
     let disabled = world
         .query::<(&Name, Has<InteractionDisabled>)>()
         .iter(world)
-        .find(|(name, _)| name.as_str() == JOB_HAND_IN)
+        .find(|(name, _)| name.as_str() == hand_in)
         .map(|(_, disabled)| disabled)
-        .unwrap_or_else(|| {
-            panic!("{tag} job: the detail panel shows a Hand in button for the held job")
-        });
+        .unwrap_or_else(|| panic!("{tag} job: the held job's row shows a Hand in button"));
     assert!(
         disabled,
         "{tag} job: the Hand in button is greyed while the job is not done"
@@ -2154,6 +2158,14 @@ fn do_the_work(world: &mut World) {
                     .get_mut::<ShipInventory>(player)
                     .expect("the player has a hold")
                     .add(&items, item, aboard);
+                // The Inventory pane's Take reports the move so the held
+                // recovery counts it; this direct move reports it the same.
+                world.trigger(ItemsTransferred {
+                    partner: target,
+                    transfer: ItemTransferType::Take,
+                    item: item.clone(),
+                    count: aboard,
+                });
                 world.resource_mut::<LocatedJobWatch>().worked = true;
                 info!("recover job: took {aboard} {item} off '{body}' ({count} asked)");
             } else if docked_with(world, Some(target)) {
@@ -2265,7 +2277,7 @@ fn assert_the_hand_in(world: &mut World) {
         .query::<&Name>()
         .iter(world)
         .map(|name| name.to_string())
-        .filter(|name| name == JOB_HAND_IN)
+        .filter(|name| name.starts_with(JOB_HAND_IN_PREFIX))
         .collect();
     assert!(
         buttons.is_empty(),
@@ -2560,8 +2572,8 @@ pub fn walk_to_done(kind: LocatedKindType) -> AutopilotPlugin<GameStates> {
             let accept = the_posted_accept(world);
             activate_named(world, &accept);
         })
-        // The pick follows the job into Assigned, so the detail shows its
-        // Hand in for the refusal assert.
+        // The pick follows the job into Assigned, whose row ends in the
+        // Hand in the refusal assert reads.
         .until(and(
             and(the_job_is_held(), the_held_job_is_picked()),
             frames(SETTLE_FRAMES),
@@ -2781,7 +2793,7 @@ pub fn hand_in(
         .deadline(BEAT_SECS)
         .add()
         .step("located jobs: click Hand in")
-        .on_enter(|world: &mut World| activate_named(world, JOB_HAND_IN))
+        .on_enter(|world: &mut World| activate_named(world, &the_held_hand_in()))
         .until(and(the_job_is_completed(), frames(SETTLE_FRAMES)))
         .deadline(BEAT_SECS)
         .add()

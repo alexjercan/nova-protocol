@@ -49,11 +49,11 @@ use nova_gameplay::prelude::{
     market_deals_in, plan_board_accept, plan_item_trade, plan_job_hand_in, plan_job_hull_fit,
     price, station_offers, BoardAcceptRefusalType, ClusterType, DerelictShipMarker, Encounters,
     GameConsumables, GameItems, GamePriceTable, GameTradeProfiles, ItemDesignId, ItemTradeType,
-    Job, JobField, JobHandInPartner, JobHullFit, JobId, JobKindType, JobPostings, JobType, Jobs,
-    NeutralizedMarker, PlayerSpaceshipMarker, PriceTable, RailgunSectionMarker, SectionMarker,
-    ShipInventory, SlotDraw, SpaceshipRootMarker, StanceType, StationMarker, StationServiceType,
-    StationServices, TorpedoSectionMarker, TradePriceType, TraderMarket, TurretSectionMarker,
-    WorldClock, JOBS_PER_BOARD, OFFENCE_STEP,
+    ItemTransferType, Job, JobField, JobHandInPartner, JobHullFit, JobId, JobKindType, JobPostings,
+    JobType, Jobs, NeutralizedMarker, PlayerSpaceshipMarker, PriceTable, RailgunSectionMarker,
+    SectionMarker, ShipInventory, SlotDraw, SpaceshipRootMarker, StanceType, StationMarker,
+    StationServiceType, StationServices, TorpedoSectionMarker, TradePriceType, TraderMarket,
+    TurretSectionMarker, WorldClock, JOBS_PER_BOARD, OFFENCE_STEP,
 };
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession,
@@ -1601,6 +1601,11 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -
                         .remove(item, *count);
                 }
                 purse.hold.add(items, item, *count);
+                mirror
+                    .app
+                    .world_mut()
+                    .resource_mut::<Jobs>()
+                    .count_wreck_transfer(&job.id, ItemTransferType::Take, *count);
                 lifted = Some((item, *count));
             }
             JobType::Neutralize { hull, .. } => {
@@ -1628,7 +1633,7 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -
             }),
             &purse.hold,
             purse.credits,
-            jobs.is_done(&job.id),
+            &jobs,
         )
         .unwrap_or_else(|refusal| {
             panic!(

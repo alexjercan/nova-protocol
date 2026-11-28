@@ -31,7 +31,7 @@ pub enum OpenObjectiveType {
         code: String,
         /// The one line it is called by ([`job_title`]).
         title: String,
-        /// Its `have / need` ([`crate::jobs::Job::progress`]).
+        /// Its `have / need` ([`Jobs::progress`]).
         have: u32,
         /// See `have`.
         need: u32,
@@ -66,7 +66,7 @@ pub fn open_objectives(
 ) -> Vec<OpenObjectiveType> {
     let held = jobs.held().iter().map(|job| {
         let done = jobs.is_done(&job.id);
-        let (have, need) = job.progress(hold, done);
+        let (have, need) = jobs.progress(job, hold);
         OpenObjectiveType::Job {
             id: job.id.clone(),
             code: jobs.mark_code(&job.id).expect("a held job has a mark code"),

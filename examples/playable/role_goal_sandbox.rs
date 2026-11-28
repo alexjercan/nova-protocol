@@ -14,8 +14,7 @@
 //!
 //! Try: TAB > Jobs: the Goal section lists `GOAL-1 Bounties handed in` and
 //! `GOAL-2 Stations owned` under the role's name, step 1 lit with its
-//! 3,000 cr reward, step 2 dim. Click step 1: the detail panel shows an
-//! enabled Hand in. TAB, `D` to undock, TAB > Jobs, step 1 > Hand in: the
+//! 3,000 cr reward, step 2 dim; step 1's row ends in an enabled Hand in. TAB, `D` to undock, TAB > Jobs, step 1 > Hand in: the
 //! payout sound plays, the balance counts up by 3,000 and step 1 reads dim
 //! with how long ago it was paid. TAB: the HUD notice
 //! reads `GOAL-1 PAID 3,000 CR`. Step 2 needs a station: dock again, `;` for
@@ -27,7 +26,7 @@
 //!
 //! With `NOVA_AUTOPILOT=1` a smoke walk reads step 1 ready on the Jobs tab
 //! (shot on the phosphor and the hardware theme), undocks, picks the step's
-//! row and presses the detail panel's `GoalHandIn` by name and checks the balance rose by 3,000 cr with one
+//! row and presses its `GoalHandIn` by name and checks the balance rose by 3,000 cr with one
 //! `OnGoalStepHandedIn`, and that step 2 is now the current step with its
 //! Hand in disabled. It shuts the interface, reads `GOAL-1 PAID 3,000 CR`
 //! in the HUD notice and hears one `OnCreditsChanged` of cause
@@ -484,14 +483,23 @@ mod smoke {
         texts
     }
 
-    /// While step `step`'s row is the picked row, whether the detail
-    /// panel's Hand in stands, and whether it is enabled. `None` while
-    /// another row is picked.
+    /// Whether step `step`'s row ends in Hand in, and whether it is
+    /// enabled. `None` when the row holds none.
     fn hand_in(world: &World, step: usize) -> Option<bool> {
         let row = named(world, &format!("{JOBS_GOAL_STEP_PREFIX}{step}"))?;
-        world.get::<nova_ui::prelude::Selected>(row)?;
-        let button = named(world, GOAL_HAND_IN)?;
-        Some(world.get::<InteractionDisabled>(button).is_none())
+        let mut open = vec![row];
+        while let Some(node) = open.pop() {
+            if world
+                .get::<Name>(node)
+                .is_some_and(|name| name.as_str() == GOAL_HAND_IN)
+            {
+                return Some(world.get::<InteractionDisabled>(node).is_none());
+            }
+            if let Some(children) = world.get::<Children>(node) {
+                open.extend(children.iter());
+            }
+        }
+        None
     }
 
     /// Step `step`'s row is the picked row.

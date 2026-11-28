@@ -256,6 +256,61 @@ fn confirm_moves_items_between_docked_ships_and_a_refusal_changes_nothing() {
     assert_eq!(plates(app.world(), player), 20);
 }
 
+/// The moves a held recovery counts.
+#[derive(Resource, Default)]
+struct HeardTransfers(Vec<ItemsTransferred>);
+
+/// A Take or a Give that moves items raises one [`ItemsTransferred`] with
+/// the partner and the units moved; a refused one raises none.
+#[test]
+fn a_moved_take_or_give_reports_its_partner_and_units_and_a_refusal_reports_none() {
+    use InventoryActionType::{Give, Take};
+
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+    app.insert_resource(test_items());
+    app.init_resource::<InventoryRuntime>();
+    app.init_resource::<HeardTransfers>();
+    app.add_message::<InventoryActionCommand>();
+    app.add_systems(Update, apply_inventory_action_commands);
+    app.add_observer(
+        |event: On<ItemsTransferred>, mut heard: ResMut<HeardTransfers>| {
+            heard.0.push(event.event().clone());
+        },
+    );
+    hear_ui_cues(&mut app);
+    let player = spawn_player(app.world_mut(), 12);
+    let partner = dock_partner(app.world_mut(), player, "Derelict", 8);
+    app.world_mut()
+        .entity_mut(partner)
+        .insert(LootableShipMarker);
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let mut confirm = |action, quantity: u32| {
+        app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
+            action,
+            item: plate.clone(),
+            quantity,
+        });
+        app.world_mut().write_message(InventoryActionCommand {
+            action,
+            item: plate.clone(),
+            quantity,
+        });
+        app.update();
+        std::mem::take(&mut app.world_mut().resource_mut::<HeardTransfers>().0)
+    };
+
+    let heard = |transfer, count| ItemsTransferred {
+        partner,
+        transfer,
+        item: ItemDesignId::from(ItemRoleType::HullPlate),
+        count,
+    };
+    assert_eq!(confirm(Take, 3), [heard(ItemTransferType::Take, 3)]);
+    assert_eq!(confirm(Give, 1), [heard(ItemTransferType::Give, 1)]);
+    assert!(confirm(Take, 40).is_empty(), "a refused Take reports none");
+}
+
 /// Buy and Sell move items one way and the exact price the other way, in
 /// one run; every refusal moves neither. Items and credits both conserve.
 #[test]

@@ -40,7 +40,7 @@
 //! | 5 | `outcome: the leave save holds the chart and the start` | the leave save, read with [`open_world`], holds the three cells, the station's summary and the starting station's id |
 //! | 6 | `outcome: a loaded world restores the chart` | after Load the live chart holds the same three cells and the same station summary, and the session names the same starting station |
 //! | 7 | `outcome: the chart's objectives list what the player has to do` | at the start, with a job held, the Objectives section displays `JOB-1` beside the job's title and `have / need`, plus the role goal's heading and its current step; no later goal step or met-goal row shows |
-//! | 8 | `outcome: the Jobs pane shows the goal's steps in flight` | after the undock, in flight, the interface's Jobs pane shows the `JobsGoal` section reading `0 / n` steps paid, one `JobsGoalStep-i` row per step reading `GOAL-i`, `<label>` and its `have / need`; picked in turn, only the current step's detail shows Hand in, and its detail reads the goal's title; the Assigned row `JobsAssignedRow-0` reads the job's title |
+//! | 8 | `outcome: the Jobs pane shows the goal's steps in flight` | after the undock, in flight, the interface's Jobs pane shows the `JobsGoal` section reading `0 / n` steps paid, one `JobsGoalStep-i` row per step reading `GOAL-i`, `<label>` and its `have / need`; picked in turn, only the current step's row holds Hand in, and its detail reads the goal's title; the Assigned row `JobsAssignedRow-0` reads the job's title |
 //!
 //! ONE SUBJECT: the chart a streamed world keeps. The save's refusal of an
 //! unknown item named by a chart is unit-tested in `nova_world_base::save`.
@@ -861,6 +861,28 @@ mod walk {
             .is_some_and(|mut query| query.iter(world).any(|found| found.as_str() == name))
     }
 
+    /// Whether the node named `name` stands under the node named `row`.
+    fn in_row(world: &mut World, name: &str, row: &str) -> bool {
+        let found = |world: &mut World, wanted: &str| {
+            world
+                .query::<(Entity, &Name)>()
+                .iter(world)
+                .find(|(_, found)| found.as_str() == wanted)
+                .map(|(entity, _)| entity)
+        };
+        let (Some(node), Some(row)) = (found(world, name), found(world, row)) else {
+            return false;
+        };
+        let mut at = node;
+        while let Some(parent) = world.get::<ChildOf>(at).map(ChildOf::parent) {
+            if parent == row {
+                return true;
+            }
+            at = parent;
+        }
+        false
+    }
+
     /// The starting station's first job's row is picked and shows its
     /// Accept.
     fn the_starter_row_is_picked() -> Arc<Predicate> {
@@ -886,8 +908,7 @@ mod walk {
     }
 
     /// Pick each queued goal step in turn and, once its detail has stood
-    /// [`SETTLE_FRAMES`] frames, note whether it shows Hand in. A verb
-    /// shows on the picked row's detail only.
+    /// [`SETTLE_FRAMES`] frames, note whether its row holds Hand in.
     fn read_the_goal_steps(world: &mut World, _: f32, _: u32) {
         let reading = world.resource::<ChartWatch>().goal_reading;
         let Some((step, frames)) = reading else {
@@ -910,7 +931,11 @@ mod walk {
             world.resource_mut::<ChartWatch>().goal_reading = Some((step, frames + 1));
             return;
         }
-        let hand_in = stands(world, GOAL_HAND_IN);
+        let hand_in = in_row(
+            world,
+            GOAL_HAND_IN,
+            &format!("{JOBS_GOAL_STEP_PREFIX}{step}"),
+        );
         let mut watch = world.resource_mut::<ChartWatch>();
         watch.goal_hand_ins.insert(step, hand_in);
         watch.goal_reading = None;
@@ -1009,7 +1034,7 @@ mod walk {
     }
 
     /// Claim 8: in flight, the Jobs pane's Goal section lists every step in
-    /// chain order, only the current step's detail shows Hand in, the
+    /// chain order, only the current step's row holds Hand in, the
     /// current step's detail reads the goal's title, and Assigned lists the
     /// held job.
     fn assert_the_jobs_goal(world: &mut World) {
@@ -1059,7 +1084,7 @@ mod walk {
             assert_eq!(
                 hand_ins.get(&index).copied(),
                 Some(index == 0),
-                "world chart: only the current step's detail has a Hand in ({GOAL_HAND_IN}); \
+                "world chart: only the current step's row has a Hand in ({GOAL_HAND_IN}); \
                  read {hand_ins:?}"
             );
             steps.push(row);

@@ -1096,7 +1096,10 @@ fn a_standing_offer_is_an_available_row_and_a_held_row_only_once_accepted() {
         Some(JobsPickType::Job(job_id)),
         "the pick follows the job from Available to Assigned"
     );
-    assert_eq!(pane_gate(&mut app, JOB_HAND_IN), VerbGate::Hidden);
+    assert_eq!(
+        pane_gate(&mut app, &format!("{JOB_HAND_IN_PREFIX}0")),
+        VerbGate::Hidden
+    );
 }
 
 #[test]
@@ -1118,7 +1121,7 @@ fn a_held_hail_job_shows_hand_in_only_while_docked_with_its_caller() {
     // Docked at the station, its board's offer is the first row: the held
     // job stays picked.
     app.world_mut().resource_mut::<JobsRuntime>().picked = Some(JobsPickType::Job(job.id.clone()));
-    let hand_in = JOB_HAND_IN;
+    let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
     app.update();
     assert_eq!(pane_gate(&mut app, &hand_in), VerbGate::Hidden, "in space");
 
@@ -1399,8 +1402,11 @@ fn a_row_press_picks_its_job_and_the_detail_follows_it() {
     );
     let accept = format!("{JOB_ACCEPT_PREFIX}0");
     let drop = format!("{JOB_DROP_PREFIX}0");
+    let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
     assert!(pane_has(&mut app, &accept) && pane_has(&mut app, &drop));
-    assert!(!pane_has(&mut app, JOB_HAND_IN), "an offer has no Hand in");
+    assert!(pane_has(&mut app, &hand_in), "the held row ends in Hand in");
+    assert_eq!(hand_ins_under(&mut app, &available), 0, "an offer has none");
+    assert_eq!(hand_ins_under(&mut app, JOBS_DETAIL), 0);
 
     pane_press(&mut app, &assigned);
     app.update();
@@ -1414,11 +1420,13 @@ fn a_row_press_picks_its_job_and_the_detail_follows_it() {
         .iter(world)
         .map(ToString::to_string)
         .collect();
-    assert_eq!(lit, [assigned], "only the picked row is lit");
+    assert_eq!(lit, [assigned.clone()], "only the picked row is lit");
     assert!(pane_has(&mut app, &accept) && pane_has(&mut app, &drop));
-    assert!(
-        pane_has(&mut app, JOB_HAND_IN),
-        "a held job's detail has Hand in"
+    assert_eq!(hand_ins_under(&mut app, &assigned), 1);
+    assert_eq!(
+        hand_ins_under(&mut app, JOBS_DETAIL),
+        0,
+        "a held job's detail has no Hand in: its row has"
     );
     assert!(pane_has(&mut app, &available), "a pick filters no row out");
 }
@@ -1569,6 +1577,43 @@ fn ship_needs_names_the_part_a_job_asks_and_the_part_the_hull_lacks() {
     );
 }
 
+/// How many Hand in buttons, a job's or a goal step's, stand under the
+/// node named `name`.
+fn hand_ins_under(app: &mut App, name: &str) -> usize {
+    let world = app.world_mut();
+    let root = world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find(|(_, each)| each.as_str() == name)
+        .map(|(entity, _)| entity)
+        .unwrap_or_else(|| panic!("the pane draws {name}"));
+    let mut count = 0;
+    let mut open = vec![root];
+    while let Some(node) = open.pop() {
+        let held = world
+            .get::<JobActionButton>(node)
+            .is_some_and(|button| matches!(button.list, JobListType::Held | JobListType::HailHeld));
+        if held || world.get::<GoalHandInButton>(node).is_some() {
+            count += 1;
+        }
+        if let Some(children) = world.get::<Children>(node) {
+            open.extend(children.iter());
+        }
+    }
+    count
+}
+
+/// The hover of the node named `name`.
+fn pane_tooltip(app: &mut App, name: &str) -> String {
+    let world = app.world_mut();
+    world
+        .query::<(&Name, &Tooltip)>()
+        .iter(world)
+        .find(|(each, _)| each.as_str() == name)
+        .map(|(_, tooltip)| tooltip.0.clone())
+        .unwrap_or_else(|| panic!("the pane draws {name} with a hover"))
+}
+
 /// The `StateChip` words under the node named `name`.
 fn chips_under(app: &mut App, name: &str) -> Vec<String> {
     let world = app.world_mut();
@@ -1610,7 +1655,7 @@ fn a_done_job_reads_done_in_its_row_and_detail_away_from_its_hand_in() {
     assert_eq!(chips_under(&mut app, &row), ["Done"]);
     assert_eq!(chips_under(&mut app, JOBS_DETAIL), ["Done"]);
     assert_eq!(
-        pane_gate(&mut app, JOB_HAND_IN),
+        pane_gate(&mut app, &format!("{JOB_HAND_IN_PREFIX}0")),
         VerbGate::Hidden,
         "Hand in waits for the dock at its station"
     );
@@ -1629,10 +1674,16 @@ fn docked_at_its_hand_in_a_job_reads_done_only_once_its_work_is_done() {
     let row = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
     assert!(chips_under(&mut app, &row).is_empty(), "here, not done");
     assert!(chips_under(&mut app, JOBS_DETAIL).is_empty());
-    assert_eq!(pane_gate(&mut app, JOB_HAND_IN), VerbGate::Disabled);
+    let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
+    assert_eq!(pane_gate(&mut app, &hand_in), VerbGate::Disabled);
+    assert_eq!(
+        pane_tooltip(&mut app, &hand_in),
+        accept_hint(job.reward.total_cr().into()),
+        "a disabled Hand in keeps its hover: the reward"
+    );
 
     app.world_mut().resource_mut::<Jobs>().mark_done(&job.id);
     app.update();
     assert_eq!(chips_under(&mut app, &row), ["Done"]);
-    assert_eq!(pane_gate(&mut app, JOB_HAND_IN), VerbGate::Ready);
+    assert_eq!(pane_gate(&mut app, &hand_in), VerbGate::Ready);
 }

@@ -8,7 +8,11 @@
 //! - SHOP and HOME are on the chart with their names; HOME's chart entry
 //!   lists [`HOME_HULL_PLATE`] Hull plate in stock. SHOP offers Jobs;
 //! - SHOP's board posts three offers: Rations for SHOP, an Escort (the
-//!   unarmed tender lacks the weapon it needs) and a recovery;
+//!   unarmed tender lacks the weapon it needs) and a recovery of
+//!   [`RECOVER_COUNT`] Hull plate from the Drifting spar, a lootable,
+//!   uncrewed spar with a port that drifts at [`WRECK_AT`] with the plates
+//!   aboard (spawned through [`VoidExtras`], it wears its generated id once
+//!   the jobs land);
 //! - the player holds a procurement of [`PROCURE_COUNT`] Hull plate for SHOP
 //!   with [`PROCURE_HAVE`] in the hold, and a distress call (a rescue) that
 //!   HOME posted, already done: the dock with its caller is staged as done
@@ -23,15 +27,19 @@
 //!    run, its `4 / 10` red and `here` beside SHOP, and the rescue reading
 //!    `Done` with HOME to hand in at; Goal lists three steps under the role;
 //! 2. each offer row ends in a check, Accept, and an X, the paid Drop; each
-//!    held row in an X, Drop. Hover one: it reads `Pays <reward> cr` or
-//!    `Costs <fee> cr`. The Escort's check is disabled (no weapon) and
-//!    still reads its reward. Drop asks: Confirm, the X lit red, and Back,
-//!    in the X's place, keeps the job;
-//! 3. pick a row: the detail panel reads it, with Show on map and Hand in at
-//!    the foot. The Hull plate run lists where to get Hull plate; Hand in
-//!    stands disabled while the hold is short;
-//! 4. the rescue's detail reads `Done` and HOME: Hand in shows only once you
-//!    dock at HOME.
+//!    held row in a check, Hand in, and an X, Drop. Hover one: it reads
+//!    `Pays <reward> cr` or `Costs <fee> cr`. The Escort's check is
+//!    disabled (no weapon) and still reads its reward; so is the Hull plate
+//!    run's Hand in while the hold is short. Drop asks: Confirm, the X lit
+//!    red, and Back, in the X's place, keeps the job;
+//! 3. pick a row: the detail panel reads it, with Show on map at the foot.
+//!    The Hull plate run lists where to get Hull plate;
+//! 4. the rescue reads `Done` with HOME: its Hand in shows only once you
+//!    dock at HOME;
+//! 5. accept the recovery: it reads `0 / 3`, though the hold carries Hull
+//!    plate. Undock, dock at the Drifting spar, take one Hull plate on the
+//!    Inventory tab: it reads `1 / 3`. Only plates taken off the spar and
+//!    still aboard count.
 //!
 //! ```text
 //! nix develop --command cargo run --example jobs_sandbox --features debug
@@ -46,11 +54,15 @@
 //! and reads its reward, clicks the Rations Accept and sees the job move to
 //! Assigned, hovers the Escort's paid Drop and the Rations Drop and reads
 //! their costs, clicks the Rations Drop, then Confirm, and sees it dropped.
-//! With `NOVA_CAPTURE=1` it shoots `jobs-phosphor.png`, `jobs-hardware.png`,
-//! `jobs-rescue-done-*.png` and, in both themes, `jobs-icons-accept-*.png`,
-//! `jobs-icons-disabled-*.png` and `jobs-icons-ask-*.png`, then exits.
+//! It accepts the recovery and reads `0 / 3` with the plates aboard, hovers
+//! its disabled Hand in and reads the reward, docks at the spar, takes one
+//! Hull plate through the Inventory tab's row and Confirm, and reads
+//! `1 / 3` with the Hand in hidden away from SHOP. With `NOVA_CAPTURE=1` it shoots `jobs-phosphor.png`,
+//! `jobs-hardware.png`, `jobs-rescue-done-*.png` and, in both themes,
+//! `jobs-icons-accept-*.png`, `jobs-icons-disabled-*.png`,
+//! `jobs-icons-ask-*.png`, `recover-count-before-*.png`,
+//! `jobs-handin-hover-*.png` and `recover-count-after-*.png`, then exits.
 
-#[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
 mod docking_pair;
 #[path = "../screenshots/shared/kit.rs"]
@@ -65,7 +77,7 @@ mod station_void;
 use bevy::prelude::*;
 use clap::Parser;
 use nova_protocol::prelude::*;
-use ships_stations_void::{body_id, Staging, HOME_ID, SHOP_ID};
+use ships_stations_void::{body_id, staged, Staging, VoidExtras, HOME_ID, SHOP_ID};
 
 #[derive(Parser)]
 #[command(name = "jobs_sandbox")]
@@ -82,6 +94,12 @@ const PROCURE_COUNT: u32 = 10;
 const PROCURE_HAVE: u32 = 4;
 /// The Hull plate HOME's chart entry lists in stock.
 const HOME_HULL_PLATE: u32 = 12;
+/// The scenario id of the derelict SHOP's recovery names.
+const WRECK_ID: &str = "jobs_wreck";
+/// Where the derelict drifts, clear of SHOP's collar and its workers.
+const WRECK_AT: Meters3 = Meters3::new(0.0, 400.0, 400.0);
+/// The Hull plate the recovery asks for, all of it aboard the derelict.
+const RECOVER_COUNT: u32 = 3;
 
 /// Whether the jobs fixture landed.
 #[derive(Resource, Default, Debug)]
@@ -95,6 +113,10 @@ fn main() -> bevy::app::AppExit {
         .with_game_plugins(ships_stations_void::plugin)
         .build();
     app.init_resource::<JobsStaging>();
+    app.insert_resource(VoidExtras(vec![wreck()]));
+    // The void brings its own game plugins, so not the open world's: the
+    // recovery counts its takes off the wreck through the same observer.
+    app.add_observer(nova_protocol::nova_world_base::prelude::count_recover_transfers);
     app.add_systems(Update, stage_the_jobs.run_if(in_state(GameStates::Playing)));
     if std::env::var_os("NOVA_AUTOPILOT").is_none() {
         app.add_plugins(
@@ -113,6 +135,27 @@ fn main() -> bevy::app::AppExit {
     }
     app.add_plugins(smoke::script());
     app.run()
+}
+
+/// The derelict of SHOP's recovery: a lootable spar with its port, nobody
+/// at the helm, the asked Hull plate in its hold.
+fn wreck() -> ScenarioObjectConfig {
+    ScenarioObjectConfig {
+        base: BaseScenarioObjectConfig {
+            id: WRECK_ID.to_string(),
+            name: "Drifting spar".to_string(),
+            position: WRECK_AT,
+            rotation: Quat::IDENTITY,
+        },
+        kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+            controller: SpaceshipController::None,
+            design: ShipDesignSource::Inline(docking_pair::spar()),
+            allegiance: Some(Allegiance::Neutral),
+            inventory: station_void::stock(&[("HullPlate", RECOVER_COUNT)]),
+            lootable: true,
+            ..default()
+        }),
+    }
 }
 
 /// A job of `kind` posted in `slot` of `station`'s board, posting
@@ -147,13 +190,18 @@ fn stage_the_jobs(world: &mut World) {
     if !docked || world.resource::<JobsStaging>().landed {
         return;
     }
-    let (Some(shop), Some(player)) = (
+    let wreck =
+        staged(world, WRECK_ID).filter(|wreck| world.get::<ShipInventory>(*wreck).is_some());
+    let (Some(shop), Some(player), Some(wreck)) = (
         station_void::station_root(world, SHOP_ID),
         station_void::player_root(world),
+        wreck,
     ) else {
         return;
     };
     world.resource_mut::<JobsStaging>().landed = true;
+    // The recovery counts what is taken off the body wearing its wreck id.
+    world.entity_mut(wreck).insert(body_id(WRECK_ID));
     let now = world.resource::<WorldClock>().play_seconds;
     let items = world.resource::<GameItems>().clone();
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
@@ -234,10 +282,10 @@ fn stage_the_jobs(world: &mut World) {
         2,
         0,
         JobType::Recover {
-            wreck: body_id("jobs_wreck"),
-            wreck_name: "Drifting tug".to_string(),
-            item: ItemRoleType::SalvagedParts.into(),
-            count: 6,
+            wreck: body_id(WRECK_ID),
+            wreck_name: "Drifting spar".to_string(),
+            item: plate.clone(),
+            count: RECOVER_COUNT,
         },
         reward(300, 240),
     );
@@ -595,9 +643,9 @@ mod smoke {
         );
     }
 
-    /// The Hull plate run's detail: short, where to get it, Hand in
-    /// disabled, Show on map live, no Accept or Drop: Drop stands live in
-    /// the run's row.
+    /// The Hull plate run's detail: short, where to get it, Show on map
+    /// live, no Accept, Hand in or Drop: the row holds a disabled Hand in
+    /// and a live Drop.
     fn assert_the_plate_detail(world: &mut World) {
         let detail = texts_under(world, JOBS_DETAIL);
         for word in [
@@ -613,10 +661,15 @@ mod smoke {
             );
         }
         assert!(chips_under(world, JOBS_DETAIL).is_empty());
+        let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
         assert_eq!(
-            verb(world, JOB_HAND_IN),
+            verb(world, &hand_in),
             Some(false),
             "short: Hand in is disabled"
+        );
+        assert!(
+            names_under(world, &assigned(0)).contains(&hand_in),
+            "jobs_sandbox: Hand in stands in the run's row"
         );
         assert_eq!(verb(world, JOB_SHOW_ON_MAP), Some(true));
         let drop = format!("{JOB_DROP_PREFIX}0");
@@ -628,9 +681,11 @@ mod smoke {
         let in_detail = names_under(world, JOBS_DETAIL);
         assert!(
             !in_detail.iter().any(|name| {
-                name.starts_with(JOB_ACCEPT_PREFIX) || name.starts_with(JOB_DROP_PREFIX)
+                name.starts_with(JOB_ACCEPT_PREFIX)
+                    || name.starts_with(JOB_DROP_PREFIX)
+                    || name.starts_with(JOB_HAND_IN_PREFIX)
             }),
-            "jobs_sandbox: the detail holds no Accept or Drop: {in_detail:?}"
+            "jobs_sandbox: the detail holds no Accept, Hand in or Drop: {in_detail:?}"
         );
         info!("jobs_sandbox: PASS the Hull plate run's detail lists sources and its verbs");
     }
@@ -645,9 +700,9 @@ mod smoke {
             "jobs_sandbox: the rescue hands in at HOME: {detail:?}"
         );
         assert_eq!(
-            verb(world, JOB_HAND_IN),
+            verb(world, &format!("{JOB_HAND_IN_PREFIX}1")),
             None,
-            "away from HOME the rescue shows no Hand in"
+            "away from HOME the rescue's row shows no Hand in"
         );
         info!("jobs_sandbox: PASS the done rescue's detail reads Done and HOME, with no Hand in");
     }
@@ -775,14 +830,251 @@ mod smoke {
         .step("jobs sandbox: the current step's Hand in waits on its count")
         .on_enter(|world: &mut World| {
             assert_eq!(verb(world, GOAL_HAND_IN), Some(false));
-            info!(
-                "jobs_sandbox: PASS the current goal step hands in from its detail, short for now"
+            assert!(
+                names_under(world, &format!("{JOBS_GOAL_STEP_PREFIX}1"))
+                    .iter()
+                    .any(|name| name == GOAL_HAND_IN),
+                "jobs_sandbox: the current step's Hand in stands in its row"
             );
+            info!("jobs_sandbox: PASS the current goal step hands in from its row, short for now");
         })
         .until(frames(1))
         .add();
-        row_icons(script)
+        recover_count(row_icons(script))
     }
+
+    /// The Hull plate in the player's hold.
+    fn plates_aboard(world: &World) -> u32 {
+        world
+            .try_query_filtered::<&ShipInventory, With<PlayerSpaceshipMarker>>()
+            .and_then(|mut holds| holds.iter(world).next().cloned())
+            .map_or(0, |hold| hold.count(&ItemRoleType::HullPlate.into()))
+    }
+
+    /// SHOP's recovery: slot 2's first posting.
+    fn recovery() -> JobId {
+        JobId::slot(body_id(SHOP_ID), 2, 0)
+    }
+
+    /// The player is docked with the derelict.
+    fn docked_at_the_wreck(world: &World) -> bool {
+        let Some(wreck) = staged(world, WRECK_ID) else {
+            return false;
+        };
+        world
+            .try_query_filtered::<&DockedShip, With<PlayerSpaceshipMarker>>()
+            .and_then(|mut docked| docked.iter(world).next().map(|docked| docked.connection))
+            .and_then(|connection| world.get::<DockingConnection>(connection))
+            .is_some_and(|connection| {
+                connection.first_ship == wreck || connection.second_ship == wreck
+            })
+    }
+
+    /// The recovery's count through the pointer: accept it with the Hull
+    /// plate the run left in the hold and read `0 / 3`; hover its row's
+    /// Hand in and read the reward; dock at the derelict, take one plate
+    /// off it on the Inventory tab and read `1 / 3`.
+    fn recover_count(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        // The Rations were dropped: the Escort and the recovery are the two
+        // offers left; held, the recovery is the third Assigned row.
+        let accept = format!("{JOB_ACCEPT_PREFIX}1");
+        let row = assigned(2);
+        let hand_in = format!("{JOB_HAND_IN_PREFIX}2");
+        let read_row = row.clone();
+        let script = script
+            .step("jobs sandbox: the second offer is the recovery")
+            .on_enter(|world: &mut World| {
+                let offer = texts_under(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}1"));
+                assert!(
+                    offer
+                        .iter()
+                        .any(|text| text == "Recover 3 Hull plate from Drifting spar"),
+                    "jobs_sandbox: the second offer is the recovery: {offer:?}"
+                );
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "jobs sandbox: accept the recovery",
+                &accept,
+                when(|world| world.resource::<Jobs>().holds(&recovery())),
+                BEAT_SECS,
+            )
+            .step("jobs sandbox: the recovery reads 0 / 3 with the plates aboard")
+            .until(and(
+                when(move |world| {
+                    world
+                        .try_query::<&Text>()
+                        .is_some_and(|mut texts| texts.iter(world).any(|text| text.0 == "0 / 3"))
+                        && ui_node_present(read_row.clone())(world)
+                }),
+                frames(SETTLE_FRAMES),
+            ))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("jobs sandbox: check the recovery before the take")
+            .on_enter(move |world: &mut World| {
+                let held = plates_aboard(world);
+                assert!(
+                    held >= RECOVER_COUNT,
+                    "jobs_sandbox: the hold carries {held} Hull plate, enough for the count"
+                );
+                let texts = texts_under(world, &assigned(2));
+                assert!(
+                    texts.iter().any(|text| text == "0 / 3"),
+                    "jobs_sandbox: the recovery counts none of the {held} plates aboard: {texts:?}"
+                );
+                info!("jobs_sandbox: PASS the recovery reads 0 / 3 with {held} Hull plate aboard");
+            })
+            .until(frames(1))
+            .add();
+        let script = shoot_both(
+            script,
+            "recover-count-before-phosphor.png",
+            "recover-count-before-hardware.png",
+        );
+        // The recovery pays 300 + 240 cr; short and not done, its Hand in is
+        // disabled and still reads the reward.
+        let script = hover_reads(
+            script,
+            "the recovery's disabled Hand in",
+            hand_in.clone(),
+            "Pays 540 cr",
+            true,
+        );
+        let script = shoot_both(
+            script,
+            "jobs-handin-hover-phosphor.png",
+            "jobs-handin-hover-hardware.png",
+        )
+        .step("jobs sandbox: undock from SHOP")
+        .on_enter(|world: &mut World| {
+            if let Some(player) = station_void::player_root(world) {
+                world.trigger(DockingReleaseRequest { entity: player });
+            }
+        })
+        .until(and(
+            when(|world| {
+                world
+                    .try_query_filtered::<(), (With<PlayerSpaceshipMarker>, With<DockedShip>)>()
+                    .is_some_and(|mut docked| docked.iter(world).next().is_none())
+            }),
+            frames(SETTLE_FRAMES),
+        ))
+        .deadline(BEAT_SECS)
+        .add()
+        .step("jobs sandbox: dock at the derelict")
+        .each(|world, _, _| {
+            if docked_at_the_wreck(world) {
+                return;
+            }
+            let (Some(player), Some(wreck)) =
+                (station_void::player_root(world), staged(world, WRECK_ID))
+            else {
+                return;
+            };
+            open_world_stage::berth_and_dock(world, player, wreck);
+        })
+        .until(and(when(docked_at_the_wreck), frames(SETTLE_FRAMES)))
+        .deadline(LOAD_SECS)
+        .add()
+        .step("jobs sandbox: open the Inventory tab at the derelict")
+        .on_enter(|world: &mut World| {
+            station_void::open_pane(world, InterfacePaneType::Inventory);
+        })
+        .until(and(
+            ui_node_present("InventoryRowPartnerHullPlate"),
+            frames(SETTLE_FRAMES),
+        ))
+        .deadline(BEAT_SECS)
+        .add()
+        .click_named(
+            "jobs sandbox: pick the derelict's Hull plate",
+            "InventoryRowPartnerHullPlate",
+            and(
+                ui_node_present("InventoryDraftConfirm"),
+                frames(SETTLE_FRAMES),
+            ),
+            BEAT_SECS,
+        )
+        .step("jobs sandbox: note the hold before the take")
+        .on_enter(|world: &mut World| {
+            let held = plates_aboard(world);
+            world.insert_resource(PlatesBefore(held));
+        })
+        .until(frames(1))
+        .add()
+        .click_named(
+            "jobs sandbox: take one Hull plate",
+            "InventoryDraftConfirm",
+            frames(1),
+            BEAT_SECS,
+        )
+        .step("jobs sandbox: the take moved one plate and the recovery counts it")
+        .until(when(|world| {
+            plates_aboard(world) == world.resource::<PlatesBefore>().0 + 1
+                && world.resource::<Jobs>().taken(&recovery()) == 1
+        }))
+        .diagnose(|world| {
+            let verb = world
+                .try_query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()
+                .and_then(|mut query| {
+                    query
+                        .iter(world)
+                        .find(|(name, _)| name.as_str() == "InventoryDraftConfirm")
+                        .map(|(_, disabled)| disabled)
+                });
+            format!(
+                "plates aboard {} (before {}), taken {}, verb disabled {verb:?}",
+                plates_aboard(world),
+                world.resource::<PlatesBefore>().0,
+                world.resource::<Jobs>().taken(&recovery())
+            )
+        })
+        .deadline(BEAT_SECS)
+        .add()
+        .step("jobs sandbox: back to the Jobs tab")
+        .on_enter(|world: &mut World| station_void::open_pane(world, InterfacePaneType::Jobs))
+        .until(and(
+            when(move |world| {
+                world
+                    .try_query::<&Text>()
+                    .is_some_and(|mut texts| texts.iter(world).any(|text| text.0 == "1 / 3"))
+                    && ui_node_present(row.clone())(world)
+            }),
+            frames(SETTLE_FRAMES),
+        ))
+        .deadline(BEAT_SECS)
+        .add()
+        .step("jobs sandbox: check the recovery after the take")
+        .on_enter(move |world: &mut World| {
+            let held = plates_aboard(world);
+            let texts = texts_under(world, &assigned(2));
+            assert!(
+                texts.iter().any(|text| text == "1 / 3"),
+                "jobs_sandbox: the recovery counts the one plate taken: {texts:?}"
+            );
+            info!("jobs_sandbox: PASS one plate taken off the derelict reads 1 / 3, {held} aboard");
+            // The recovery hands in at SHOP: docked at the spar its row
+            // keeps the node and hides it.
+            assert!(
+                named(world, &hand_in).is_some() && verb(world, &hand_in).is_none(),
+                "jobs_sandbox: the recovery's Hand in hides away from SHOP"
+            );
+            info!("jobs_sandbox: PASS the recovery's Hand in hides at the spar");
+        })
+        .until(frames(1))
+        .add();
+        shoot_both(
+            script,
+            "recover-count-after-phosphor.png",
+            "recover-count-after-hardware.png",
+        )
+    }
+
+    /// The Hull plate aboard before the take.
+    #[derive(Resource)]
+    struct PlatesBefore(u32);
 
     /// The row icons through the pointer: the Rations and Escort Accept
     /// hovers, the Rations accept, the Escort's paid Drop and the Rations

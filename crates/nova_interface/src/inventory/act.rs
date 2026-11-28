@@ -505,9 +505,14 @@ pub(crate) fn apply_inventory_action_commands(
     for command in actions.read() {
         let action = command.action;
         let result = match (action.transfer(), action.trade(), action.storage()) {
-            (Some(transfer), ..) => {
-                transfer_items(&items, &mut ships, pair, transfer, command.clone())
-            }
+            (Some(transfer), ..) => transfer_items(
+                &items,
+                &mut ships,
+                pair,
+                transfer,
+                command.clone(),
+                &mut commands,
+            ),
             (None, Some(trade), _) => trade_items(&items, &mut ships, pair, trade, command.clone()),
             (None, None, Some((direction, InventoryStoreType::Station))) => {
                 store_items(&items, &mut ships, pair, direction, command.clone())
@@ -618,7 +623,7 @@ pub(crate) fn apply_take_all_commands(
         return;
     };
     for _ in actions.read() {
-        let (cue, category) = match take_all(&items, &mut ships, pair, partner) {
+        let (cue, category) = match take_all(&items, &mut ships, pair, partner, &mut commands) {
             Ok(()) => {
                 runtime.draft = None;
                 (UiSfx::MenuSelect, SoundCategoryType::UiClick)
@@ -640,6 +645,7 @@ fn take_all(
     ships: &mut InventoryShips,
     pair: InventoryPair,
     partner: Entity,
+    commands: &mut Commands,
 ) -> Result<(), &'static str> {
     let (_, _, lootable, _) = ships.ship(partner);
     if !lootable {
@@ -652,12 +658,13 @@ fn take_all(
     if loot.is_empty() {
         return Err("no room");
     }
-    take_loot(items, ships, pair, partner, &loot);
+    take_loot(items, ships, pair, partner, &loot, commands);
     Ok(())
 }
 
 /// Move a planned [`LootTake`] from `partner` into the player ship: the hold
-/// part of each taken stack through the Take path a Confirm runs, the stored
+/// part of each taken stack through the Take path a Confirm runs, which
+/// raises its [`ItemsTransferred`], the stored
 /// part out of the dead station's storage with one
 /// [`ShipInventoryReport::Withdrawn`] per stack, then the credits.
 ///
@@ -672,6 +679,7 @@ pub(crate) fn take_loot(
     pair: InventoryPair,
     partner: Entity,
     loot: &LootTake,
+    commands: &mut Commands,
 ) {
     for (item, &count) in &loot.taken {
         let stored = loot.taken_stored.get(item).copied().unwrap_or(0);
@@ -681,8 +689,15 @@ pub(crate) fn take_loot(
                 item: item.clone(),
                 quantity: count - stored,
             };
-            transfer_items(items, ships, pair, ItemTransferType::Take, command)
-                .expect("a Take of what fits passes the transfer rule");
+            transfer_items(
+                items,
+                ships,
+                pair,
+                ItemTransferType::Take,
+                command,
+                commands,
+            )
+            .expect("a Take of what fits passes the transfer rule");
         }
         if stored > 0 {
             let (_, mut own, _, _, _, mut reports) = ships
@@ -733,13 +748,15 @@ fn list_text(parts: &[String]) -> String {
     }
 }
 
-/// Move one command's items, or name for the log why not.
+/// Move one command's items and raise [`ItemsTransferred`], or name for the
+/// log why not.
 fn transfer_items(
     items: &GameItems,
     ships: &mut InventoryShips,
     pair: InventoryPair,
     transfer: ItemTransferType,
     command: InventoryActionCommand,
+    commands: &mut Commands,
 ) -> Result<(), String> {
     let Some(partner) = pair.partner else {
         return Err("not docked".to_string());
@@ -768,6 +785,12 @@ fn transfer_items(
         .expect("InventoryShips::pair checked both ships, and a ship does not dock with itself");
     from.remove(&item, moved);
     to.add(items, &item, moved);
+    commands.trigger(ItemsTransferred {
+        partner,
+        transfer,
+        item,
+        count: moved,
+    });
     Ok(())
 }
 

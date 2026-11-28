@@ -37,7 +37,7 @@
 //! | 5 | `outcome: a loaded world restores the job and the board` | after the Load the job is held again and the station posts the same board, the saved offers |
 //! | 6 | `outcome: a passed window renews the unheld offers and pins the held job` | docked again, once the clock passes the offer window the two unheld slots renew, stamped at the clock, and the tab lists them with their reward, while the held slot and job stand unchanged |
 //! | 7 | `outcome: a thaw renews only the unheld offers` | after the station's cell retires and thaws with the clock again past the offer window, the two unheld slots renew and their old postings' bodies are gone, while the held slot still carries the pinned job |
-//! | 8 | `outcome: a hand-in pays the reward and completes the job` | docked a third time with the goods and the held job's row picked, the detail's Hand in click takes the goods, pays the reward from the station, the open world grants its first-delivery bonus and the job is listed completed |
+//! | 8 | `outcome: a hand-in pays the reward and completes the job` | docked a third time with the goods and the held job's row picked, the row's Hand in click takes the goods, pays the reward from the station, the open world grants its first-delivery bonus and the job is listed completed |
 //! | 9 | `outcome: a hand-in renews the slot under a new posting` | the hand-in's slot posts a new job one posting above the old, the other two slots hold, and the tab lists the new offer with its reward |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
@@ -126,7 +126,7 @@ mod walk {
         nova_interface::{
             jobs::prelude::{
                 JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
-                JOBS_DETAIL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_HAND_IN,
+                JOBS_DETAIL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_HAND_IN_PREFIX,
             },
             pane::InterfacePaneType,
         },
@@ -2048,12 +2048,12 @@ mod walk {
             })
             .until(and(
                 when(|world| picked_row(world) == Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0"))),
-                ui_node_present(JOB_HAND_IN),
+                ui_node_present(format!("{JOB_HAND_IN_PREFIX}0")),
             ))
             .deadline(BEAT_SECS)
             .add()
             .step("station jobs: click Hand in")
-            .on_enter(|world: &mut World| activate_named(world, JOB_HAND_IN))
+            .on_enter(|world: &mut World| activate_named(world, &format!("{JOB_HAND_IN_PREFIX}0")))
             .until(and(the_job_is_completed(), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()

@@ -129,7 +129,8 @@ pub use crate::{
     fleet_orders::{FleetOrderCommand, FleetOrderType, FLEET_DOCK_KEY, FLEET_HOLD_KEY},
     goal::{goal_progress, GoalFacts},
     jobs::{
-        post_station_boards, retire_dropped_job_bodies, FieldBodies, PlayerHull, HAULER_CRUISE,
+        count_recover_transfers, post_station_boards, retire_dropped_job_bodies, FieldBodies,
+        PlayerHull, HAULER_CRUISE,
     },
     layered::{NovaLayeredWorld, CLEARANCE_MARGIN},
     rescue::{find_rescue_station, RescueStation},
@@ -176,8 +177,8 @@ pub use crate::{
 /// the saved-world format into scope.
 pub mod prelude {
     pub use super::{
-        apply_offence, ceasefire, ceasefire_cr, civilization_hostility, enemy_neighbours,
-        find_rescue_station, generate_ship, generate_station, generate_wreck,
+        apply_offence, ceasefire, ceasefire_cr, civilization_hostility, count_recover_transfers,
+        enemy_neighbours, find_rescue_station, generate_ship, generate_station, generate_wreck,
         generated_planet_name, generated_station, goal_progress, mine_site, plan_ship,
         post_station_boards, record_merit, retire_dropped_job_bodies, role_style_id,
         sector_clusters, seeded_lawful, seeded_stance, ship_ceiling, ship_stock, slot_block,
@@ -350,6 +351,7 @@ impl Plugin for NovaWorldBasePlugin {
         // An accepted job puts its bodies in the world; one observer per
         // located kind marks the held job done off the existing event kinds.
         app.add_observer(jobs::spawn_job_bodies);
+        app.add_observer(jobs::count_recover_transfers);
         app.add_observer(jobs::recover_on_undock);
         app.add_observer(jobs::escort_on_arrival);
         app.add_observer(jobs::distress_on_answer);
