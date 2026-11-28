@@ -441,6 +441,7 @@ fn orbit_stage(
             SCENARIO_ID.to_string(),
             "News 0.16.0 Station Orbit".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

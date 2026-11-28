@@ -1389,7 +1389,7 @@ pub(crate) struct CraftParts<'w, 's> {
 /// Fill the head, the Recipes table, the queue rows and the Craft panel
 /// from the recipes and the player ship, rebuilding each only when what it
 /// shows changes. A page a new body spawned starts with nothing drawn, so
-/// it fills on its first frame.
+/// it fills on its first frame. A run that hides Craft builds none.
 #[expect(
     clippy::too_many_arguments,
     reason = "the catalogs, the ships, the stations and the containers"
@@ -1404,7 +1404,14 @@ pub(crate) fn update_craft_view(
     q_player: PlayerCraftQuery,
     stations: CraftStations,
     mut parts: CraftParts,
+    features: Option<Res<InterfaceFeatures>>,
 ) {
+    // A run that hides Craft has no Craft view: one left open by the last
+    // run shuts, and a body the feature change respawned builds no parts.
+    let craft = InterfaceFeatures::shown(features.as_deref(), InterfaceFeatureType::Craft);
+    if runtime.open && !craft {
+        runtime.open = false;
+    }
     let Ok(head) = parts.head.single() else {
         runtime.view = CraftView::default();
         return;
@@ -1424,6 +1431,9 @@ pub(crate) fn update_craft_view(
             body: Some(head),
             ..default()
         };
+    }
+    if !craft {
+        return;
     }
     let (Some(items), Some(recipes)) = (items.as_deref(), recipes.as_deref()) else {
         return;

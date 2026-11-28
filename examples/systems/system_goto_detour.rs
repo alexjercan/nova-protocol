@@ -291,6 +291,7 @@ fn lane(game_assets: &GameAssets) -> ScenarioConfig {
             "goto_detour".to_string(),
             "Goto Detour Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

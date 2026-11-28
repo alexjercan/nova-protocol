@@ -288,6 +288,7 @@ fn lance_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfi
             RANGE_ID.to_string(),
             "Railgun Lance Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

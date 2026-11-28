@@ -413,6 +413,7 @@ fn gallery_stage(game_assets: &GameAssets) -> ScenarioConfig {
             "thruster_gallery".to_string(),
             "Thruster Gallery".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

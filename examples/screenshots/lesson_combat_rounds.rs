@@ -254,6 +254,7 @@ fn the_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfi
             "round_travel".to_string(),
             "Round Travel".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

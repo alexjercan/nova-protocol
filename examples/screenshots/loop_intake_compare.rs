@@ -191,6 +191,7 @@ fn bench_stage(game_assets: &GameAssets) -> ScenarioConfig {
             "intake_compare".to_string(),
             "Intake Compare".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

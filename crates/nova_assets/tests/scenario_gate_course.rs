@@ -38,6 +38,7 @@ const SCENARIO_RON: &str = r#"[
         name: "Scenario One",
         description: "Synthetic gate-course fixture.",
         cubemap: "dep://base/textures/cubemap.png",
+        world: Void((interface: [Map, Ship, Inventory])),
         watches: [
             (variable: "scenario_elapsed", query: Scenario((property: Elapsed))),
         ],

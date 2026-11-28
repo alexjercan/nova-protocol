@@ -16,7 +16,8 @@
 //! the harness mute hand-over), `transient_light` (the capped brief lights combat throws),
 //! `soft_dot` (the round mask every glowing billboard is drawn through),
 //! `render_target` (the WebGL2-safe offscreen render-to-texture recipe every
-//! viewer above this crate is born through), `bounds` (how big a body
+//! viewer above this crate is born through), `interface_features` (the tabs
+//! and views a run shows), `bounds` (how big a body
 //! looks: the solid-collider subtree walk the HUD and the editor both size
 //! from), `chart` (the player's chart of a streamed world, which the Map
 //! reads and a world save carries), `jobs` (station job boards and the
@@ -54,6 +55,7 @@ pub mod hash;
 pub mod impact_sound;
 pub mod impact_spark;
 pub mod integrity;
+pub mod interface_features;
 pub mod inventory;
 pub mod jobs;
 pub mod juice;
@@ -138,13 +140,14 @@ pub mod prelude {
         consumable::prelude::*, contact_model::prelude::*, cooldown::prelude::*,
         crafting::prelude::*, damage::prelude::*, encounter::prelude::*, freeze::prelude::*,
         goal::prelude::*, gravity::prelude::*, hash::prelude::*, impact_sound::prelude::*,
-        impact_spark::prelude::*, integrity::prelude::*, inventory::prelude::*, jobs::prelude::*,
-        juice::prelude::*, lifetime::prelude::*, markers::prelude::*, market::prelude::*,
-        math::prelude::*, mesh::prelude::*, narrative_accent::prelude::*, objectives::prelude::*,
-        open_objectives::prelude::*, plugin::prelude::*, position_carry::prelude::*,
-        projectile_hooks::prelude::*, relations::prelude::*, render_target::prelude::*,
-        rescue::prelude::*, role_icon::prelude::*, rounds::prelude::*, saved_refs::prelude::*,
-        settings::prelude::*, shake::prelude::*, soft_dot::prelude::*, station_fleet::prelude::*,
+        impact_spark::prelude::*, integrity::prelude::*, interface_features::prelude::*,
+        inventory::prelude::*, jobs::prelude::*, juice::prelude::*, lifetime::prelude::*,
+        markers::prelude::*, market::prelude::*, math::prelude::*, mesh::prelude::*,
+        narrative_accent::prelude::*, objectives::prelude::*, open_objectives::prelude::*,
+        plugin::prelude::*, position_carry::prelude::*, projectile_hooks::prelude::*,
+        relations::prelude::*, render_target::prelude::*, rescue::prelude::*,
+        role_icon::prelude::*, rounds::prelude::*, saved_refs::prelude::*, settings::prelude::*,
+        shake::prelude::*, soft_dot::prelude::*, station_fleet::prelude::*,
         station_visits::prelude::*, trade_profile::prelude::*, transform::prelude::*,
         transient_light::prelude::*, waypoint::prelude::*, EscapeOwner, GameMode, GameStates,
         GuardedLeave, PauseStates, UnsavedWork,

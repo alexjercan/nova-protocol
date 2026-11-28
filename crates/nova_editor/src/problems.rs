@@ -4,7 +4,7 @@
 //! The lint runs on the lowered document: the range Play would load, on the
 //! world the open file states, so a problem here is one the start gate raises
 //! when the game loads the file. Play itself flies every range as a `Void`
-//! ([`crate::scenario::SANDBOX`]). It runs when the history
+//! ([`crate::scenario::sandbox`]). It runs when the history
 //! revision moves, after [`SETTLE_SECS`], and never while a mouse button is
 //! held. A frame with no edit costs one comparison.
 
@@ -29,7 +29,7 @@ use crate::{
     project::{package::asset_findings, ModProject, ProjectData},
     scenario::{
         linted_range, lower_fleet, lower_ship, range_scenario, ship_design, world_objects,
-        world_script, world_settings, HullForm,
+        world_script, world_settings, HullForm, EDITOR_WORLD,
     },
     station::{short_fault, StationCatalogs},
 };
@@ -344,13 +344,12 @@ impl ProblemSources<'_, '_> {
         let targeting = self.targeting.as_deref().cloned().unwrap_or_default();
         let fleet = lower_fleet(&self.q_ships, &self.nodes);
         // The world is the open file's: no node holds it. A document that no
-        // file stands behind is a `Void`, as a new scenario is.
-        let void = ScenarioWorldType::Void;
+        // file stands behind is on the editor's void, as a new scenario is.
         let world = self
             .project
             .as_deref()
             .and_then(|project| project.data.scenario(project.data.open_scenario()?))
-            .map_or(&void, |held| &held.world);
+            .map_or(&*EDITOR_WORLD, |held| &held.world);
         let scenario = self.assets.resolved(range_scenario(
             &world_settings(&self.context, &self.q_settings),
             linted_range(world),
@@ -553,8 +552,7 @@ mod tests {
     const JOBS: &str = "jobs";
 
     /// Open a hand-written scenario that hears a hand-in, posts a job and
-    /// spawns the start role, on the world `world_line` states. An empty
-    /// line leaves the world out, which is a `Void`.
+    /// spawns the start role, on the world `world_line` states.
     fn open_a_job_scenario(app: &mut App, world_line: &str) {
         let content = format!(
             r#"[
@@ -629,7 +627,10 @@ mod tests {
     #[test]
     fn a_void_file_that_uses_the_job_blocks_shows_each_as_an_error() {
         let mut app = project_app();
-        open_a_job_scenario(&mut app, "");
+        open_a_job_scenario(
+            &mut app,
+            "world: Void((interface: [Map, Ship, Inventory])),",
+        );
 
         let found = world_findings(&mut app);
 

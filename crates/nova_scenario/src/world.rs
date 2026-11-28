@@ -1470,7 +1470,9 @@ mod tests {
                 cubemap: "self://sky.png".into(),
                 thumbnail: None,
                 role: ScenarioRole::Chapter,
-                world: crate::loader::ScenarioWorldType::Void,
+                world: crate::loader::ScenarioWorldType::void(
+                    &nova_gameplay::prelude::InterfaceFeatureType::VOID_WORLD,
+                ),
                 skybox_brightness: nova_ship::prelude::DEFAULT_SKYBOX_BRIGHTNESS,
                 watches: vec![],
                 events: vec![],
@@ -2022,7 +2024,12 @@ mod tests {
         app.insert_resource(world);
         app.init_resource::<SpentHandlers>();
         app.init_resource::<GeneratedMarks>();
-        let scenario = ScenarioConfig::new("t", "T", nova_gameplay::prelude::AssetRef::default());
+        let scenario = ScenarioConfig::new(
+            "t",
+            "T",
+            nova_gameplay::prelude::AssetRef::default(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+        );
         let saved = SavedScenario::capture(&scenario, &app);
         (saved, app.remove_resource::<NovaEventWorld>().unwrap())
     }

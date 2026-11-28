@@ -493,12 +493,13 @@ mod tests {
     /// script's `Outcome` action does.
     fn finish(app: &mut App, scenario: &str, kind: ScenarioOutcomeKind) {
         use nova_gameplay::prelude::AssetRef;
-        use nova_scenario::prelude::ScenarioConfig;
+        use nova_scenario::prelude::{InterfaceFeatureType, ScenarioConfig, ScenarioWorldType};
 
         app.insert_resource(CurrentScenario(Some(ScenarioConfig::new(
             scenario.to_string(),
             "Test".to_string(),
             AssetRef::default(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         ))));
         app.insert_resource(CurrentOutcome(Some(
             nova_scenario::prelude::OutcomeActionConfig::new(kind, "done"),
@@ -548,7 +549,7 @@ mod tests {
     #[test]
     fn launching_practice_does_not_complete_the_lesson() {
         use nova_gameplay::prelude::AssetRef;
-        use nova_scenario::prelude::ScenarioConfig;
+        use nova_scenario::prelude::{InterfaceFeatureType, ScenarioConfig, ScenarioWorldType};
         use nova_training::prelude::LessonStatus;
 
         let mut app = completion_app(&["drill_stop"]);
@@ -556,6 +557,7 @@ mod tests {
             "drill_stop".to_string(),
             "Test".to_string(),
             AssetRef::default(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         ))));
         app.update();
         assert_eq!(status(&app, "flight_stop"), LessonStatus::New);

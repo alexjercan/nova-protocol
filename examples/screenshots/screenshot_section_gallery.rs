@@ -405,6 +405,7 @@ fn gallery_stage(game_assets: &GameAssets) -> ScenarioConfig {
             "section_gallery".to_string(),
             "Section Gallery".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

@@ -82,10 +82,6 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
         description: "An open world generated from your seed: sparse asteroid clusters, \
                       planetoids and generated ships, streamed in around your ship as you fly."
             .to_string(),
-        world: ScenarioWorldType::Generated(GeneratedWorldConfig {
-            seed: None,
-            bounds: None,
-        }),
         events: vec![
             // One spawn list for both openings: a fresh start and a resumed
             // load put the same ship and the same lights in the world, and
@@ -176,7 +172,15 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 )],
             },
         ],
-        ..ScenarioConfig::new(OPEN_WORLD_SCENARIO_ID, "Open World", assets.cubemap.clone())
+        ..ScenarioConfig::new(
+            OPEN_WORLD_SCENARIO_ID,
+            "Open World",
+            assets.cubemap.clone(),
+            ScenarioWorldType::Generated(GeneratedWorldConfig {
+                seed: None,
+                bounds: None,
+            }),
+        )
     }
 }
 

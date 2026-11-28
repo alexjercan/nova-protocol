@@ -131,6 +131,7 @@ fn standoff(game_assets: &GameAssets) -> ScenarioConfig {
             "loop_goto_standoff".to_string(),
             "GOTO Standoff".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

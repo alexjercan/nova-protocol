@@ -380,6 +380,7 @@ fn lane(game_assets: &GameAssets, subject: Subject) -> ScenarioConfig {
             subject.scenario().to_string(),
             format!("Flight Legs Range ({})", subject.ship()),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

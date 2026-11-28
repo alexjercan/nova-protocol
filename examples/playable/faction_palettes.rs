@@ -351,6 +351,7 @@ fn load_scenario(
             "faction_palettes".to_string(),
             "Faction Palettes".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
     let errors = lint_errors(&scenario, sections, &GameItems::default(), styles);

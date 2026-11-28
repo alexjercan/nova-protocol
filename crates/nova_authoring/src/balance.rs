@@ -821,7 +821,7 @@ mod tests {
             cubemap: "self://sky.png".into(),
             thumbnail: None,
             role: ScenarioRole::Chapter,
-            world: ScenarioWorldType::Void,
+            world: ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             skybox_brightness: nova_ship::prelude::DEFAULT_SKYBOX_BRIGHTNESS,
             watches: vec![],
             events,

@@ -8,8 +8,9 @@ use nova_gameplay::prelude::{
     ShipSizeType,
 };
 use nova_scenario::prelude::{
-    resolve_ship_design, GameShipDesigns, GeneratedWorldConfig, ScenarioConfig, ScenarioRole,
-    SectionSource, ShipDesign, SpaceshipController, SpaceshipSectionConfig,
+    resolve_ship_design, GameShipDesigns, GeneratedWorldConfig, InterfaceFeatureType,
+    ScenarioConfig, ScenarioRole, SectionSource, ShipDesign, SpaceshipController,
+    SpaceshipSectionConfig,
 };
 use nova_ship::prelude::GameSections;
 
@@ -76,7 +77,12 @@ fn fixed_world() -> ScenarioWorldType {
 fn scenario(world: ScenarioWorldType) -> CurrentScenario {
     CurrentScenario(Some(ScenarioConfig {
         world,
-        ..ScenarioConfig::new("under_test", "Under Test", "sky.png".into())
+        ..ScenarioConfig::new(
+            "under_test",
+            "Under Test",
+            "sky.png".into(),
+            ScenarioWorldType::void(&[]),
+        )
     }))
 }
 
@@ -589,11 +595,16 @@ fn a_fixed_seed_scenario_arms_with_its_own_seed_and_no_session() {
 fn a_void_scenario_or_none_disarms_the_world() {
     let void_backdrop = CurrentScenario(Some(ScenarioConfig {
         role: ScenarioRole::Backdrop,
-        ..ScenarioConfig::new("under_test", "Under Test", "sky.png".into())
+        ..ScenarioConfig::new(
+            "under_test",
+            "Under Test",
+            "sky.png".into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+        )
     }));
     for current in [
         void_backdrop,
-        scenario(ScenarioWorldType::Void),
+        scenario(ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD)),
         CurrentScenario(None),
     ] {
         let mut world = world(session_world());

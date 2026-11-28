@@ -184,6 +184,7 @@ fn hud_shell_set(game_assets: &GameAssets) -> ScenarioConfig {
             "hud_shell".to_string(),
             "HUD Shell".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

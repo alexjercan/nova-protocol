@@ -223,6 +223,7 @@ pub(crate) fn menu_weave(
             super::MENU_WEAVE_SCENARIO_ID.to_string(),
             "Asteroid Weave".to_string(),
             cubemap,
+            ScenarioWorldType::void(&[]),
         )
     }
 }

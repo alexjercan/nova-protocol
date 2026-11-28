@@ -164,6 +164,7 @@ fn cancel_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCo
             "cancel_range".to_string(),
             "Cancel Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

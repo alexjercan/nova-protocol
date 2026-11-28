@@ -257,6 +257,7 @@ fn outcome_pause_probe_a(game_assets: &GameAssets, sections: &GameSections) -> S
             SCENARIO_A.to_string(),
             "Outcome Pause Probe: The Fight".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -298,6 +299,7 @@ fn outcome_pause_probe_b(game_assets: &GameAssets, sections: &GameSections) -> S
             SCENARIO_B.to_string(),
             "Outcome Pause Probe: The Next Chapter".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

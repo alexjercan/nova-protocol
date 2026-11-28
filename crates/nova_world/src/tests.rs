@@ -2156,7 +2156,12 @@ mod cleanup_idempotence {
     }
 
     fn live() -> ScenarioConfig {
-        ScenarioConfig::new("probe", "Probe", AssetRef::Path(String::new()))
+        ScenarioConfig::new(
+            "probe",
+            "Probe",
+            AssetRef::Path(String::new()),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+        )
     }
 
     fn app() -> App {

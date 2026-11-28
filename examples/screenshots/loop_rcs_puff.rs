@@ -144,6 +144,7 @@ fn rcs_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioConfi
             "loop_rcs_puff".to_string(),
             "RCS Puff Loop".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

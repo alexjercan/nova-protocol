@@ -322,6 +322,7 @@ fn shell_range(
             "hud_shell_range".to_string(),
             "HUD Shell Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

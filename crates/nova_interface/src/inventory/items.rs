@@ -191,6 +191,9 @@ pub(crate) fn read_owned_stocks(
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HeadView {
     filter: Option<ItemCategoryType>,
+    /// Whether the run shows Craft, so the head holds the Items and Craft
+    /// switch.
+    craft: bool,
 }
 
 /// One figure cell of a table row.
@@ -499,10 +502,13 @@ pub(crate) fn head_row() -> Node {
     }
 }
 
-/// Spawn the Items view's head: the switch and the category filter.
+/// Spawn the Items view's head: the switch while the run shows Craft, and
+/// the category filter.
 fn spawn_head(head: &mut ChildSpawnerCommands, view: &HeadView) {
     head.spawn(head_row()).with_children(|row| {
-        spawn_view_switch(row, false);
+        if view.craft {
+            spawn_view_switch(row, false);
+        }
         row.spawn(segmented_container()).with_children(|seg| {
             let options = std::iter::once((None, "All")).chain(
                 FILTER_ORDER
@@ -647,7 +653,11 @@ pub(crate) fn update_inventory_view(
     mut runtime: ResMut<InventoryRuntime>,
     craft: Res<CraftRuntime>,
     icons: Res<InterfaceIcons>,
-    (stances, clock): (Option<Res<CivilizationStances>>, Option<Res<WorldClock>>),
+    (stances, clock, features): (
+        Option<Res<CivilizationStances>>,
+        Option<Res<WorldClock>>,
+        Option<Res<InterfaceFeatures>>,
+    ),
     mut q_page: Query<&mut Node, With<ItemsPage>>,
     mut q_sections: Query<(&ItemsSection, &mut Node), Without<ItemsPage>>,
     mut q_parts: ParamSet<(
@@ -789,7 +799,10 @@ pub(crate) fn update_inventory_view(
     settle_draft(runtime, &ships, pair, terms.as_ref(), has_intake);
 
     // Head.
-    let head_view = HeadView { filter };
+    let head_view = HeadView {
+        filter,
+        craft: InterfaceFeatures::shown(features.as_deref(), InterfaceFeatureType::Craft),
+    };
     if runtime.view.head.as_ref() != Some(&head_view) {
         commands.entity(head).despawn_children();
         commands

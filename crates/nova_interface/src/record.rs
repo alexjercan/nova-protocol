@@ -6,6 +6,7 @@
 //! Native only, as the world save is.
 
 use bevy::prelude::*;
+use nova_gameplay::prelude::InterfaceFeatures;
 use nova_world_base::prelude::{
     InterfaceRecord, ResumedInterface, SavedInterfaceState, SavedJobsPane, SavedJobsPickType,
     SavedMapMarkType, SavedMapOrbit, SavedMapPane, SavedPaneType,
@@ -145,12 +146,19 @@ pub(crate) fn record_interface(
 /// centred on its pick, as it was when the save was taken. A Load opens no
 /// Map camera, so its orbit waits for the next one
 /// ([`MapRuntime::resumed_orbit`]).
+///
+/// # Panics
+///
+/// When the run's [`InterfaceFeatures`] hide the saved tab. Only the open
+/// world saves, and it shows every feature, so this is a broken load path,
+/// not a bad save.
 pub(crate) fn apply_resumed_interface(
     mut commands: Commands,
     resumed: Res<ResumedInterface>,
     mut pane: ResMut<InterfacePaneType>,
     mut map: ResMut<MapRuntime>,
     mut jobs: ResMut<JobsRuntime>,
+    features: Option<Res<InterfaceFeatures>>,
 ) {
     let SavedInterfaceState {
         pane: saved_pane,
@@ -158,7 +166,14 @@ pub(crate) fn apply_resumed_interface(
         jobs: saved_jobs,
     } = resumed.0.clone();
     commands.remove_resource::<ResumedInterface>();
-    *pane = saved_pane.into();
+    let saved_pane = InterfacePaneType::from(saved_pane);
+    assert!(
+        InterfaceFeatures::shown(features.as_deref(), saved_pane.feature()),
+        "a Load resumes on the {saved_pane:?} tab, which this run's interface features \
+         {features:?} hide: only the open world saves, and it shows every feature",
+        features = features.as_deref(),
+    );
+    *pane = saved_pane;
     map.selected = saved_map.picked;
     map.focused_on = saved_map.picked;
     map.chart = saved_map.chart;

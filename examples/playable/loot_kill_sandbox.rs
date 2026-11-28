@@ -165,6 +165,7 @@ fn sandbox(world: &World) -> ScenarioConfig {
             "loot_kill_sandbox".to_string(),
             "Loot Kill Sandbox".to_string(),
             world.resource::<GameAssets>().cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

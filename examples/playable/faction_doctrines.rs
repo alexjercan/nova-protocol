@@ -376,6 +376,7 @@ fn load_scenario(
             "faction_doctrines".to_string(),
             "Faction Doctrines".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
     let errors = lint_errors(&scenario, sections, &GameItems::default(), styles);

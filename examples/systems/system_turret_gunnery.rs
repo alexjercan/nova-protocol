@@ -413,6 +413,7 @@ fn turret_range(game_assets: &GameAssets, sections: &GameSections, id: &str) -> 
             id.to_string(),
             "Turret Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

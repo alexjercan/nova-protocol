@@ -4,10 +4,14 @@
 //! Inventory pane's Craft button opens the Craft view over it
 //! (`crate::craft`).
 //!
+//! The running scenario's [`InterfaceFeatures`] set which panes exist: a
+//! generated world shows every pane, a void world the ones it lists. A
+//! hidden pane has no tab, no key stop and no link.
+//!
 //! TAB opens it from flight (`Unpaused -> Interface`) and closes it again.
 //! Keyboard M and gamepad Y step Map -> Ship -> Inventory -> Jobs ->
-//! Ships -> Stations -> Production -> Factions -> Map, and the buttons in the
-//! card's title row pick a pane. The first open shows Map; after that TAB reopens the
+//! Ships -> Stations -> Production -> Factions -> Map over the shown panes,
+//! and the buttons in the card's title row pick a pane. The first open shows Map; after that TAB reopens the
 //! last pane. The `;` command modal opens over the pane without tearing it
 //! down, so closing the modal returns to the same pane with its scene, camera
 //! and selection.
@@ -22,9 +26,10 @@
 use bevy::{prelude::*, ui_widgets::Activate, window::PrimaryWindow};
 use nova_gameplay::{
     prelude::{
-        cr_digits, play_menu_select, play_time_text, Chart, Clocks, DerelictShipMarker,
-        FreezeOwner, GameItems, ItemDesignId, PlayerSpaceshipMarker, ShipCredits,
-        SpaceshipRootMarker, StationMarker, WorldClock,
+        cr_digits, play_menu_select, play_time_text, Chart, ChartSectorEdge, Clocks,
+        DerelictShipMarker, FreezeOwner, GameItems, InterfaceFeatureType, InterfaceFeatures,
+        ItemDesignId, PlayerSpaceshipMarker, ShipCredits, SpaceshipRootMarker, StationMarker,
+        WorldClock,
     },
     GameStates, PauseStates,
 };
@@ -44,8 +49,7 @@ use crate::{
     inventory::{category_color, inventory_body},
     jobs::jobs_body,
     map::{
-        on_map_viewport_click, spawn_map_overlays, spawn_map_panel, MapRuntime,
-        MapViewportMarker,
+        on_map_viewport_click, spawn_map_overlays, spawn_map_panel, MapRuntime, MapViewportMarker,
     },
     production::production_body,
     ship::{ship_body, spawn_ship_rebind_click_guard, ShipRuntime},
@@ -110,20 +114,47 @@ impl InterfacePaneType {
         }
     }
 
-    /// The pane `interface_next_tab` steps to: Map -> Ship -> Inventory ->
-    /// Jobs -> Ships -> Stations -> Production -> Factions -> Map.
-    fn next(self) -> Self {
+    /// The interface feature that shows the pane.
+    pub(crate) fn feature(self) -> InterfaceFeatureType {
         match self {
-            Self::Map => Self::Ship,
-            Self::Ship => Self::Inventory,
-            Self::Inventory => Self::Jobs,
-            Self::Jobs => Self::Ships,
-            Self::Ships => Self::Stations,
-            Self::Stations => Self::Production,
-            Self::Production => Self::Factions,
-            Self::Factions => Self::Map,
+            Self::Map => InterfaceFeatureType::Map,
+            Self::Ship => InterfaceFeatureType::Ship,
+            Self::Inventory => InterfaceFeatureType::Inventory,
+            Self::Jobs => InterfaceFeatureType::Jobs,
+            Self::Ships => InterfaceFeatureType::Ships,
+            Self::Stations => InterfaceFeatureType::Stations,
+            Self::Production => InterfaceFeatureType::Production,
+            Self::Factions => InterfaceFeatureType::Factions,
         }
     }
+
+    /// The panes `features` shows, in title-row order, with their labels.
+    fn shown(
+        features: Option<&InterfaceFeatures>,
+    ) -> impl Iterator<Item = (Self, &'static str)> + '_ {
+        Self::ALL
+            .into_iter()
+            .filter(move |(pane, _)| InterfaceFeatures::shown(features, pane.feature()))
+    }
+
+    /// The shown pane `interface_next_tab` steps to, in title-row order and
+    /// back to the first: Map -> Ship -> Inventory -> Jobs -> Ships ->
+    /// Stations -> Production -> Factions -> Map when all show.
+    fn next(self, features: Option<&InterfaceFeatures>) -> Self {
+        let shown: Vec<Self> = Self::shown(features).map(|(pane, _)| pane).collect();
+        let at = shown.iter().position(|pane| *pane == self);
+        at.map_or(self, |at| shown[(at + 1) % shown.len()])
+    }
+}
+
+/// Whether the Map can show its Sectors view: the run shows Sectors, and the
+/// streamed world has armed its chart. A generated world arms only once its
+/// player ship stands.
+pub(crate) fn sectors_shown(
+    features: Option<&InterfaceFeatures>,
+    edge: Option<&ChartSectorEdge>,
+) -> bool {
+    edge.is_some() && InterfaceFeatures::shown(features, InterfaceFeatureType::Sectors)
 }
 
 /// The full-screen interface root. [`rebuild_interface_body`] builds the card
@@ -134,8 +165,10 @@ pub(crate) struct InterfaceRootMarker;
 /// `interface_toggle` opens the interface from flight and closes it again.
 /// This is the only reader of the key.
 ///
-/// Opening needs a ship: `Playing` also covers the editor's build mode, and an
-/// interface over a scene with no ship would have nothing to show. Closing is
+/// Opening needs a ship and a feature to show: `Playing` also covers the
+/// editor's build mode, and an interface over a scene with no ship would have
+/// nothing to show. A run with no [`InterfaceFeatures`], or an empty set, has
+/// no interface. Closing is
 /// ungated by the ship, but an armed section rebind owns the next key, so it
 /// refuses the toggle rather than lose the capture. Under the command modal the
 /// desk key is the prompt's completion, so `Commands` is left alone.
@@ -150,6 +183,7 @@ pub(crate) fn toggle_interface(
     current: Res<State<PauseStates>>,
     mut next: ResMut<NextState<PauseStates>>,
     ship: Option<Res<ShipRuntime>>,
+    features: Option<Res<InterfaceFeatures>>,
 ) {
     let Some(action) = bindings.get("interface_toggle") else {
         return;
@@ -162,19 +196,20 @@ pub(crate) fn toggle_interface(
     }
     toggle_interface_state(
         *current.get(),
-        !player.is_empty(),
+        !player.is_empty() && features.is_some_and(|features| !features.is_empty()),
         ship.is_some_and(|ship| ship.rebind_armed()),
         &mut next,
     );
 }
 
 /// The one open-or-close step the toggle key and the card's Close button
-/// share: flight opens the interface when a player ship exists, the interface
+/// share: flight opens the interface when a player ship exists and the run
+/// shows a feature (`can_open`), the interface
 /// closes to flight, and an armed section rebind refuses both so the capture
 /// is not lost.
 fn toggle_interface_state(
     current: PauseStates,
-    player_present: bool,
+    can_open: bool,
     rebind_armed: bool,
     next: &mut NextState<PauseStates>,
 ) {
@@ -182,7 +217,7 @@ fn toggle_interface_state(
         return;
     }
     match current {
-        PauseStates::Unpaused if player_present => next.set(PauseStates::Interface),
+        PauseStates::Unpaused if can_open => next.set(PauseStates::Interface),
         PauseStates::Interface => next.set(PauseStates::Unpaused),
         PauseStates::Unpaused
         | PauseStates::Paused
@@ -208,8 +243,8 @@ pub(crate) fn play_interface_toggle(mut commands: Commands, bank: Option<Res<Sou
     ));
 }
 
-/// `interface_next_tab` steps to the next pane while the interface owns the
-/// screen. An armed section rebind takes the key instead: leaving the Ship pane
+/// `interface_next_tab` steps to the next shown pane while the interface owns
+/// the screen. An armed section rebind takes the key instead: leaving the Ship pane
 /// would drop the capture. The plugin runs it in [`InputMode::Normal`] only, so
 /// a focused text field, such as the Inventory quantity, types the key instead.
 ///
@@ -220,6 +255,7 @@ pub(crate) fn next_interface_pane(
     current: Res<State<PauseStates>>,
     mut pane: ResMut<InterfacePaneType>,
     ship: Option<Res<ShipRuntime>>,
+    features: Option<Res<InterfaceFeatures>>,
 ) {
     if *current.get() != PauseStates::Interface {
         return;
@@ -233,7 +269,22 @@ pub(crate) fn next_interface_pane(
     if !sources.just_pressed(action) {
         return;
     }
-    *pane = pane.next();
+    pane.set_if_neq(pane.next(features.as_deref()));
+}
+
+/// Put the remembered pane back on Map when the run's features change and
+/// hide it: TAB reopens the last pane, and the last scenario may have shown
+/// one this one does not.
+pub(crate) fn keep_shown_pane(
+    features: Option<Res<InterfaceFeatures>>,
+    mut pane: ResMut<InterfacePaneType>,
+) {
+    let Some(features) = features.filter(|features| features.is_changed()) else {
+        return;
+    };
+    if !features.is_empty() && !features.shows(pane.feature()) {
+        *pane = InterfacePaneType::Map;
+    }
 }
 
 /// Whether the interface is on screen: open, or covered by the command modal
@@ -249,13 +300,23 @@ pub(crate) fn interface_shown(pause: &State<PauseStates>, close: &NovaOsCloseTra
 /// Spawn the interface root when the interface comes on screen, and despawn it
 /// when it goes. The root outlives the command modal over it, so the pane's
 /// scene is not rebuilt on the way back.
+///
+/// A change of the run's features while the root stands (a `scenario load`
+/// from the command modal over it) despawns it, so the next frame builds the
+/// tabs of the new run.
 pub(crate) fn spawn_interface_root(
     mut commands: Commands,
     pause: Res<State<PauseStates>>,
     close: Res<NovaOsCloseTransition>,
     q_root: Query<Entity, With<InterfaceRootMarker>>,
+    features: Option<Res<InterfaceFeatures>>,
+    mut had_features: Local<bool>,
 ) {
-    let shown = interface_shown(&pause, &close);
+    let moved = features
+        .as_ref()
+        .map_or(*had_features, |features| features.is_changed());
+    *had_features = features.is_some();
+    let shown = interface_shown(&pause, &close) && !moved;
     let roots: Vec<Entity> = q_root.iter().collect();
     assert!(
         roots.len() <= 1,
@@ -431,14 +492,14 @@ pub(crate) fn show_pane_mode_tags(
 /// takes.
 fn on_interface_close_click(
     _activate: On<Activate>,
-    player: Query<(), With<PlayerSpaceshipMarker>>,
     current: Res<State<PauseStates>>,
     mut next: ResMut<NextState<PauseStates>>,
     ship: Option<Res<ShipRuntime>>,
 ) {
+    // Close only closes: the button stands on an open interface.
     toggle_interface_state(
         *current.get(),
-        !player.is_empty(),
+        false,
         ship.is_some_and(|ship| ship.rebind_armed()),
         &mut next,
     );
@@ -779,10 +840,16 @@ pub(crate) fn show_pane_balance(
 /// switch moves [`Selected`] to the shown pane's
 /// tab in place, writing only a difference: a tab click has already moved it
 /// through `button_on_setting`, a keyboard or pad switch has not.
+///
+/// # Panics
+///
+/// Debug builds only: when the shown pane is one the run's features hide. A
+/// link or a key that set it is a bug.
 pub(crate) fn rebuild_interface_body(
     mut commands: Commands,
     pane: Res<InterfacePaneType>,
     icons: Res<InterfaceIcons>,
+    features: Option<Res<InterfaceFeatures>>,
     q_root: Query<(Entity, Ref<InterfaceRootMarker>)>,
     q_body: Query<Entity, With<InterfacePaneBody>>,
     q_tab: Query<(Entity, &ButtonValue<InterfacePaneType>, Has<Selected>)>,
@@ -790,8 +857,13 @@ pub(crate) fn rebuild_interface_body(
     let Ok((root, marker)) = q_root.single() else {
         return;
     };
+    debug_assert!(
+        InterfaceFeatures::shown(features.as_deref(), pane.feature()),
+        "the interface shows the {:?} pane, which the run's features hide",
+        *pane
+    );
     if marker.is_added() {
-        spawn_interface_card(&mut commands, root, *pane, &icons);
+        spawn_interface_card(&mut commands, root, *pane, &icons, features.as_deref());
         return;
     }
     if !pane.is_changed() {
@@ -826,6 +898,7 @@ fn spawn_interface_card(
     root: Entity,
     pane: InterfacePaneType,
     icons: &InterfaceIcons,
+    features: Option<&InterfaceFeatures>,
 ) {
     commands.entity(root).with_children(|root| {
         root.spawn((
@@ -841,7 +914,7 @@ fn spawn_interface_card(
                 ..default()
             },
         ))
-        .with_children(|head| spawn_head_row(head, pane));
+        .with_children(|head| spawn_head_row(head, pane, features));
         root.spawn((
             Node {
                 flex_grow: 1.0,
@@ -868,12 +941,16 @@ fn spawn_interface_card(
     });
 }
 
-/// The top row's parts, left to right: the pane tabs, the rule, the mode
-/// tags, the balance with the gain before it, the clock, the next-pane hint
-/// and Close.
-fn spawn_head_row(head: &mut ChildSpawnerCommands, pane: InterfacePaneType) {
+/// The top row's parts, left to right: the tabs of the shown panes, the
+/// rule, the mode tags, the balance with the gain before it, the clock, the
+/// next-pane hint while more than one pane shows, and Close.
+fn spawn_head_row(
+    head: &mut ChildSpawnerCommands,
+    pane: InterfacePaneType,
+    features: Option<&InterfaceFeatures>,
+) {
     head.spawn(tab_strip()).with_children(|strip| {
-        for (value, label) in InterfacePaneType::ALL {
+        for (value, label) in InterfacePaneType::shown(features) {
             let mut option = strip.spawn((
                 tab(label, false),
                 ButtonValue(value),
@@ -968,6 +1045,11 @@ fn spawn_head_row(head: &mut ChildSpawnerCommands, pane: InterfacePaneType) {
             TextLayout::new(Justify::Right, LineBreak::NoWrap),
         ));
     });
+    if InterfacePaneType::shown(features).count() < 2 {
+        head.spawn(head_gap());
+        spawn_close_button(head);
+        return;
+    }
     head.spawn((
         InterfaceNextHint,
         Name::new("InterfaceNextHint"),
@@ -987,6 +1069,11 @@ fn spawn_head_row(head: &mut ChildSpawnerCommands, pane: InterfacePaneType) {
         ));
     });
     head.spawn(head_gap());
+    spawn_close_button(head);
+}
+
+/// The Close button at the right end of the top row.
+fn spawn_close_button(head: &mut ChildSpawnerCommands) {
     head.spawn((
         InterfaceCloseButton,
         Name::new("InterfaceClose"),
@@ -1172,7 +1259,8 @@ pub(crate) enum HintWhenType {
     Rebindable,
     /// Shown only while the selected section can be deleted.
     Deletable,
-    /// Shown only while the Map shows live contacts, not the chart.
+    /// Shown only while the Map shows live contacts, not the chart, and can
+    /// switch to the chart ([`sectors_shown`]).
     MapContacts,
     /// Shown only while the Map shows the sector chart.
     MapChart,
@@ -1280,9 +1368,7 @@ pub(crate) fn refresh_pane_input_hints(
             .map(|name| {
                 bindings
                     .get(name)
-                    .unwrap_or_else(|| {
-                        panic!("view hint names `{name}`, which is not registered")
-                    })
+                    .unwrap_or_else(|| panic!("view hint names `{name}`, which is not registered"))
                     .hint_display(*device)
             })
             .chain(hint.raw_key.map(str::to_owned))
@@ -1296,19 +1382,21 @@ pub(crate) fn refresh_pane_input_hints(
 }
 
 /// Show each view hint by its [`HintWhenType`], from the part in hand,
-/// what the Ship pane cached for its selection and its dock, and whether the
-/// Map shows its chart.
+/// what the Ship pane cached for its selection and its dock, whether the
+/// Map shows its chart, and whether it can.
 pub(crate) fn show_pane_input_hints(
     held: Option<Res<HeldPart>>,
     ship: Option<Res<ShipRuntime>>,
     map: Option<Res<MapRuntime>>,
+    (features, edge): (Option<Res<InterfaceFeatures>>, Option<Res<ChartSectorEdge>>),
     mut q_key: Query<(&PaneInputHint, &mut Node), Without<PanePointerHint>>,
     mut q_pointer: Query<(&PanePointerHint, &mut Node), Without<PaneInputHint>>,
 ) {
     let placing = held.is_some_and(|held| held.0.is_some());
     let ship = ship.as_deref();
     // The chart view selects by click.
-    let contacts = map.as_ref().is_some_and(|map| !map.chart);
+    let contacts = map.as_ref().is_some_and(|map| !map.chart)
+        && sectors_shown(features.as_deref(), edge.as_deref());
     let chart = map.is_some_and(|map| map.chart);
     let shown = |when: HintWhenType| match when {
         HintWhenType::Always => true,

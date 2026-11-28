@@ -102,6 +102,7 @@ fn plate(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
             "loop_death_compare".to_string(),
             "Section Death".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

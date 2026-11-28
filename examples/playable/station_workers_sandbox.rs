@@ -115,6 +115,7 @@ fn main() -> bevy::app::AppExit {
 }
 
 fn sandbox_plugin(app: &mut App) {
+    station_void::stand_in_for_the_open_world(app);
     app.add_plugins(StationFleetPlugin);
     app.init_resource::<WorldClock>();
     app.init_resource::<Staging>();

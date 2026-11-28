@@ -734,7 +734,9 @@ fn on_failure_quit(_activate: On<bevy::ui_widgets::Activate>, mut exit: MessageW
 #[cfg(test)]
 mod tests {
     use bevy::state::app::StatesPlugin;
-    use nova_scenario::prelude::{ScenarioConfig, ScenarioStartFailureReport};
+    use nova_scenario::prelude::{
+        InterfaceFeatureType, ScenarioConfig, ScenarioStartFailureReport, ScenarioWorldType,
+    };
     use nova_training::prelude::{Lesson, LessonCategory, LessonMedia};
 
     use super::*;
@@ -1253,7 +1255,12 @@ mod tests {
     }
 
     fn scenario() -> ScenarioConfig {
-        ScenarioConfig::new("probe", "Probe", "sky.png".into())
+        ScenarioConfig::new(
+            "probe",
+            "Probe",
+            "sky.png".into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+        )
     }
 
     /// One lesson carrying one authored note, practised on `practice`.

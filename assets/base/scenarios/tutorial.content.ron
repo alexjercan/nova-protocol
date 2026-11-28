@@ -5,6 +5,13 @@
         description: "Fleet gunnery qualification: fly the pattern, take the flight computer out to the planetoid and back, clear the line of target hulks, then beat two live drones. Range Control talks you through it.",
         cubemap: "self://textures/cubemap.png",
         thumbnail: Some("self://thumbnails/tutorial.png"),
+        world: Void((
+            interface: [
+                Map,
+                Ship,
+                Inventory,
+            ],
+        )),
         events: [
             (
                 name: OnStart,

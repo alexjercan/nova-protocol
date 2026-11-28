@@ -16,16 +16,27 @@ pub(crate) fn known(ids: &[&str]) -> HashSet<String> {
     ids.iter().map(|s| s.to_string()).collect()
 }
 
-/// A plain chapter in a void, by id.
+/// A plain chapter in a void that shows every feature a void may, by id.
 pub(crate) fn chapter(id: &str) -> ScenarioConfig {
-    ScenarioConfig::new(id.to_string(), id.to_string(), AssetRef::default())
+    ScenarioConfig::new(
+        id.to_string(),
+        id.to_string(),
+        AssetRef::default(),
+        ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+    )
 }
 
-/// A chapter that declares `role`.
+/// A chapter that declares `role`. A backdrop shows no interface.
 pub(crate) fn with_role(id: &str, role: ScenarioRole) -> ScenarioConfig {
+    let chapter = chapter(id);
     ScenarioConfig {
         role,
-        ..chapter(id)
+        world: if role.is_backdrop() {
+            ScenarioWorldType::void(&[])
+        } else {
+            chapter.world.clone()
+        },
+        ..chapter
     }
 }
 
@@ -260,6 +271,7 @@ pub(crate) fn scenario(
             "test_scenario".to_string(),
             "Test".to_string(),
             AssetRef::default(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

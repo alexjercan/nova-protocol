@@ -212,6 +212,7 @@ fn planet_stage(game_assets: &GameAssets) -> ScenarioConfig {
             "planet_types".to_string(),
             "Planet Types".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

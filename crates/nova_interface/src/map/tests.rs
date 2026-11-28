@@ -1390,6 +1390,53 @@ fn the_map_shows_no_diplomacy_verb_and_opens_the_faction() {
         })
         .expect("a seed in [0, 64) holds a living origin with an Enemy neighbour");
 
+    let mut rig = docked_station_pick_rig(keeper, InterfaceFeatures::every());
+    let app = &mut rig.app;
+
+    let world = app.world_mut();
+    let texts: Vec<String> = world
+        .query::<&Text>()
+        .iter(world)
+        .map(|text| text.0.clone())
+        .collect();
+    assert!(texts.iter().any(|text| text == "Standing"));
+    assert!(texts.iter().any(|text| text == "Faction"));
+    for verb in ["Ceasefire", "Pay fine", "Fines"] {
+        assert!(
+            !texts.iter().any(|text| text == verb),
+            "the Map shows no {verb}"
+        );
+    }
+    assert!(
+        !texts.iter().any(|text| *text == enemy.name()),
+        "the Map lists no Enemy neighbour to buy off"
+    );
+
+    let open = world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find_map(|(entity, name)| (name.as_str() == MAP_OPEN_FACTIONS).then_some(entity))
+        .expect("the station pick has an Open in Faction row");
+    let at = rig_rect(&rig, open).center();
+    click_at(&mut rig, at);
+    settle(&mut rig.app);
+    assert_eq!(
+        *rig.app.world().resource::<InterfacePaneType>(),
+        InterfacePaneType::Factions
+    );
+    assert_eq!(
+        rig.app
+            .world()
+            .resource::<crate::factions::FactionsRuntime>()
+            .picked,
+        Some(keeper),
+        "Factions opens with the station's keeper picked"
+    );
+}
+
+/// The Map's Sectors view with the station the player is docked at picked:
+/// a station `keeper` keeps, in a run that shows `features`.
+fn docked_station_pick_rig(keeper: CivilizationId, features: InterfaceFeatures) -> PanePointerRig {
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
     app.add_plugins(nova_ui::NovaUiPlugin);
@@ -1405,6 +1452,7 @@ fn the_map_shows_no_diplomacy_verb_and_opens_the_faction() {
     app.init_resource::<crate::stations::StationsRuntime>();
     app.insert_resource(InterfacePaneType::Map);
     detail_resources(app);
+    app.insert_resource(features);
     app.add_systems(Update, update_map_detail);
 
     let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
@@ -1457,46 +1505,40 @@ fn the_map_shows_no_diplomacy_verb_and_opens_the_faction() {
         runtime.chart_selected = Some(MapChartMarkType::Station(station_id.clone()));
     }
     settle(app);
+    rig
+}
 
-    let world = app.world_mut();
+/// A run that hides Jobs, Ships and Factions builds no Open in row to them:
+/// no link opens a hidden tab.
+#[test]
+fn a_station_pick_builds_no_link_row_to_a_hidden_tab() {
+    use InterfaceFeatureType::*;
+
+    let keeper = CivilizationField::new(0).civilization([0, 0, 0]).id;
+    let features = InterfaceFeatures::from_list(&[Map, Sectors, Ship, Inventory, Stations]);
+    let mut rig = docked_station_pick_rig(keeper, features);
+    let world = rig.app.world_mut();
+    let names: Vec<String> = world
+        .query::<&Name>()
+        .iter(world)
+        .map(|name| name.to_string())
+        .collect();
+    assert!(
+        names.iter().any(|name| name == MAP_OPEN_STATIONS),
+        "{names:?}"
+    );
+    for hidden in [MAP_OPEN_JOBS, MAP_OPEN_SHIPS, MAP_OPEN_FACTIONS] {
+        assert!(
+            !names.iter().any(|name| name == hidden),
+            "{hidden}: {names:?}"
+        );
+    }
     let texts: Vec<String> = world
         .query::<&Text>()
         .iter(world)
         .map(|text| text.0.clone())
         .collect();
-    assert!(texts.iter().any(|text| text == "Standing"));
-    assert!(texts.iter().any(|text| text == "Faction"));
-    for verb in ["Ceasefire", "Pay fine", "Fines"] {
-        assert!(
-            !texts.iter().any(|text| text == verb),
-            "the Map shows no {verb}"
-        );
-    }
-    assert!(
-        !texts.iter().any(|text| *text == enemy.name()),
-        "the Map lists no Enemy neighbour to buy off"
-    );
-
-    let open = world
-        .query::<(Entity, &Name)>()
-        .iter(world)
-        .find_map(|(entity, name)| (name.as_str() == MAP_OPEN_FACTIONS).then_some(entity))
-        .expect("the station pick has an Open in Faction row");
-    let at = rig_rect(&rig, open).center();
-    click_at(&mut rig, at);
-    settle(&mut rig.app);
-    assert_eq!(
-        *rig.app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Factions
-    );
-    assert_eq!(
-        rig.app
-            .world()
-            .resource::<crate::factions::FactionsRuntime>()
-            .picked,
-        Some(keeper),
-        "Factions opens with the station's keeper picked"
-    );
+    assert!(!texts.iter().any(|text| text == "Jobs here"), "{texts:?}");
 }
 
 /// A Map with a live GOTO from the player at the origin to a raider 50 units
@@ -2894,7 +2936,10 @@ fn named(world: &mut World, name: &str) -> Option<Entity> {
 }
 
 /// Add what the detail panel reads to a map rig.
+/// The open world shows every interface feature, so the detail panel holds
+/// every row.
 fn detail_resources(app: &mut App) {
+    nova_gameplay::test_support::show_every_interface_feature(app);
     app.init_resource::<WorldClock>();
     app.init_resource::<CivilizationStances>();
     app.init_resource::<GoalProgress>();

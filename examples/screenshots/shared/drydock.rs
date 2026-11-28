@@ -136,6 +136,7 @@ pub fn drydock_drift(game_assets: &GameAssets, ships: &GameShipDesigns) -> Scena
             "drydock_drift".to_string(),
             "Drydock Drift".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

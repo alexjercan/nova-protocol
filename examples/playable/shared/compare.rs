@@ -268,6 +268,7 @@ pub fn compare_stage(game_assets: &GameAssets, id: &str, name: &str) -> Scenario
             id.to_string(),
             name.to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

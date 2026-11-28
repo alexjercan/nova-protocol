@@ -430,6 +430,7 @@ fn wfc_row(
             "wfc_ships".to_string(),
             "WFC Ships".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
     refuse_broken_ships(&scenario, sections, styles);

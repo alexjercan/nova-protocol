@@ -204,6 +204,7 @@ fn dart_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
             "rock_hollow_dart".to_string(),
             "Rock Hollow - Dart".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

@@ -200,6 +200,7 @@ pub fn free_play_scenario(game_assets: &GameAssets, id: &str, name: &str) -> Sce
             id.to_string(),
             name.to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

@@ -226,6 +226,7 @@ fn storage(game_assets: &GameAssets) -> ScenarioConfig {
             "storage_quick_loop".to_string(),
             "Storage Quick Loop".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

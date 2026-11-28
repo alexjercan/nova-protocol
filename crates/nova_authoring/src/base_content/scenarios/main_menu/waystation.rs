@@ -257,6 +257,7 @@ pub(crate) fn menu_waystation(
             super::MENU_WAYSTATION_SCENARIO_ID.to_string(),
             "Waystation Traffic".to_string(),
             cubemap,
+            ScenarioWorldType::void(&[]),
         )
     }
 }

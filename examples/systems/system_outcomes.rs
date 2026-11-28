@@ -377,6 +377,7 @@ fn outcome_probe_a(game_assets: &GameAssets, sections: &GameSections) -> Scenari
             SCENARIO_A.to_string(),
             "Outcome Probe A".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -421,6 +422,7 @@ fn outcome_probe_b(game_assets: &GameAssets) -> ScenarioConfig {
             SCENARIO_B.to_string(),
             "Outcome Probe B".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

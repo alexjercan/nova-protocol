@@ -45,6 +45,7 @@ pub(crate) fn scenario_with(id: &str, events: Vec<ScenarioEventConfig>) -> Scena
             id.to_string(),
             "Test Scenario".to_string(),
             AssetRef::default(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

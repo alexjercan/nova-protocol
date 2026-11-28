@@ -6,6 +6,7 @@
         name: "Rock Garden",
         description: "Three challengers in a rock-ring arena.",
         cubemap: "dep://base/textures/cubemap.png",
+        world: Void((interface: [Map, Ship, Inventory])),
         thumbnail: Some("self://thumbnails/ledger_02_rock_garden.png"),
         watches: [(variable: "elapsed", query: Scenario((property: Elapsed)))],
         events: [

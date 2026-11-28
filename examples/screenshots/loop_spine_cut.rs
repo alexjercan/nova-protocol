@@ -223,6 +223,7 @@ fn sever_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
             "loop_spine_cut".to_string(),
             "Spine Cut Loop".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

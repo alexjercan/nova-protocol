@@ -169,7 +169,7 @@ fn the_new_game_start_is_refused_unless_it_takes_the_session_seed() {
         resolve(start(Some("void")), pick(None), true),
         Err(NewGameStartFault::StartTakesNoSession {
             id: "void".to_string(),
-            world: ScenarioWorldType::Void,
+            world: ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         })
     );
     assert_eq!(

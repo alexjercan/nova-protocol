@@ -15,6 +15,7 @@
         name: "Bench: Arsenal",
         description: "A mixed-weapon demolition yard with a carvable rock, inert hulks, a late hostile and full NOVA OS access.",
         cubemap: "base/textures/cubemap.png",
+        world: Void((interface: [Map, Ship, Inventory])),
         events: [
             (
                 name: OnStart,

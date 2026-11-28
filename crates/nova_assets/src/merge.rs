@@ -1342,7 +1342,7 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
 mod tests {
     use bevy::ecs::world::CommandQueue;
     use nova_gameplay::prelude::AssetRef;
-    use nova_scenario::prelude::ScenarioConfig;
+    use nova_scenario::prelude::{InterfaceFeatureType, ScenarioConfig, ScenarioWorldType};
     use nova_ship::prelude::{BaseSectionConfig, HullSectionConfig, SectionKind};
 
     use super::*;
@@ -1399,6 +1399,7 @@ mod tests {
                 id.to_string(),
                 name,
                 AssetRef::from("dep://base/textures/cubemap.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         };
         let publish = |world: &mut World, ids: &[&str]| {
@@ -1444,6 +1445,7 @@ mod tests {
             id.clone(),
             "base",
             AssetRef::from("dep://base/textures/cubemap.png".to_string()),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         );
         let mut modded = base.clone();
         modded.name = "modded".to_string();

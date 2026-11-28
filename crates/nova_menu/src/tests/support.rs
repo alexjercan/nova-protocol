@@ -372,7 +372,12 @@ pub(crate) fn dummy_scenario(id: &str) -> (String, ScenarioConfig) {
         ScenarioConfig {
             description: "Test".to_string(),
             events: vec![],
-            ..ScenarioConfig::new(id.to_string(), "Test".to_string(), AssetRef::default())
+            ..ScenarioConfig::new(
+                id.to_string(),
+                "Test".to_string(),
+                AssetRef::default(),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+            )
         },
     )
 }
@@ -380,6 +385,7 @@ pub(crate) fn dummy_scenario(id: &str) -> (String, ScenarioConfig) {
 pub(crate) fn dummy_backdrop(id: &str) -> (String, ScenarioConfig) {
     let (key, mut config) = dummy_scenario(id);
     config.role = ScenarioRole::Backdrop;
+    config.world = ScenarioWorldType::void(&[]);
     (key, config)
 }
 

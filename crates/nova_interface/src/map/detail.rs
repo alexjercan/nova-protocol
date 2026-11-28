@@ -236,11 +236,12 @@ pub(crate) enum ObjectiveRowView {
 /// What the detail body last showed.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum MapDetailView {
-    /// Nothing picked: Objectives and Standing.
+    /// Nothing picked: Objectives while the run shows Jobs, and Standing
+    /// while it shows Factions.
     Overview {
         goal: Option<String>,
-        objectives: Vec<ObjectiveRowView>,
-        standing: Vec<StandingRowView>,
+        objectives: Option<Vec<ObjectiveRowView>>,
+        standing: Option<Vec<StandingRowView>>,
     },
     /// A contact or a mark picked.
     Pick(PickView),
@@ -260,6 +261,8 @@ pub(crate) struct MapDetailBuild {
     /// The body the well films: a body that despawns or leaves the stream
     /// rebuilds the body onto its icon.
     picture: Option<Entity>,
+    /// The run's features: a block or a row for a hidden one is not built.
+    features: Option<InterfaceFeatures>,
 }
 
 /// The facts the body reads beyond the selection.
@@ -280,6 +283,7 @@ struct DetailFacts<'a> {
     docked_at: Option<&'a GeneratedBodyId>,
     /// The job row Show on map lit.
     lit: Option<&'a JobId>,
+    features: Option<&'a InterfaceFeatures>,
 }
 
 /// A held job's state chip: Assigned, or Done once only the hand-in is
@@ -372,8 +376,12 @@ impl DetailFacts<'_> {
     }
 
     /// One Open in row per held job in `held`: its kind icon, `JOB-n` and
-    /// title, its state and a Jobs verb that picks it.
+    /// title, its state and a Jobs verb that picks it. None while the run
+    /// hides Jobs.
     fn job_rows(&self, held: &[&Job]) -> Vec<OpenRowView> {
+        if !InterfaceFeatures::shown(self.features, InterfaceFeatureType::Jobs) {
+            return Vec::new();
+        }
         held.iter()
             .map(|job| {
                 let code = self.code(&job.id);
@@ -417,10 +425,13 @@ impl DetailFacts<'_> {
                 FactValueType::Figure(play_time_text(station.found_at), ""),
             ));
         }
+        let shows = |feature| InterfaceFeatures::shown(self.features, feature);
         let held = body_jobs(self.jobs, id);
         let tags = held.iter().map(|job| self.code(&job.id)).collect();
         let mut open = self.job_rows(&held);
-        if let Some(pick) = station_link(id, owned, self.docked_at) {
+        if let Some(pick) = station_link(id, owned, self.docked_at)
+            .filter(|_| shows(InterfaceFeatureType::Stations))
+        {
             open.push(OpenRowView {
                 icon: None,
                 label: "Station".to_string(),
@@ -432,15 +443,17 @@ impl DetailFacts<'_> {
             });
         }
         let (jobs, first) = self.jobs_about(id);
-        open.push(OpenRowView {
-            icon: None,
-            label: "Jobs here".to_string(),
-            value: OpenValueType::Count(jobs.to_string()),
-            verb: "Jobs",
-            name: MAP_OPEN_JOBS.to_string(),
-            link: OpenLinkType::Jobs(first),
-            ready: jobs > 0,
-        });
+        if shows(InterfaceFeatureType::Jobs) {
+            open.push(OpenRowView {
+                icon: None,
+                label: "Jobs here".to_string(),
+                value: OpenValueType::Count(jobs.to_string()),
+                verb: "Jobs",
+                name: MAP_OPEN_JOBS.to_string(),
+                link: OpenLinkType::Jobs(first),
+                ready: jobs > 0,
+            });
+        }
         let ships = if owned {
             self.ledgers
                 .and_then(|ledgers| ledgers.get(id))
@@ -448,16 +461,18 @@ impl DetailFacts<'_> {
         } else {
             0
         };
-        open.push(OpenRowView {
-            icon: None,
-            label: "Your ships here".to_string(),
-            value: OpenValueType::Count(ships.to_string()),
-            verb: "Ships",
-            name: MAP_OPEN_SHIPS.to_string(),
-            link: OpenLinkType::Ships(Some(id.clone())),
-            ready: ships > 0,
-        });
-        if let Some(civilization) = civilization {
+        if shows(InterfaceFeatureType::Ships) {
+            open.push(OpenRowView {
+                icon: None,
+                label: "Your ships here".to_string(),
+                value: OpenValueType::Count(ships.to_string()),
+                verb: "Ships",
+                name: MAP_OPEN_SHIPS.to_string(),
+                link: OpenLinkType::Ships(Some(id.clone())),
+                ready: ships > 0,
+            });
+        }
+        if let Some(civilization) = civilization.filter(|_| shows(InterfaceFeatureType::Factions)) {
             open.push(OpenRowView {
                 icon: None,
                 label: "Faction".to_string(),
@@ -666,7 +681,8 @@ impl DetailFacts<'_> {
         view
     }
 
-    /// The overview: the open objectives and every civilization's standing.
+    /// The overview: the open objectives while the run shows Jobs, and every
+    /// civilization's standing while it shows Factions.
     fn overview(
         &self,
         hold: Option<&ShipInventory>,
@@ -711,10 +727,12 @@ impl DetailFacts<'_> {
             .iter()
             .any(|row| !matches!(row, ObjectiveRowView::Job { .. }))
             .then(|| progress.title.clone());
+        let shows = |feature| InterfaceFeatures::shown(self.features, feature);
         MapDetailView::Overview {
             goal,
-            objectives: rows,
-            standing: standing_rows(self.stances, self.now),
+            objectives: shows(InterfaceFeatureType::Jobs).then_some(rows),
+            standing: shows(InterfaceFeatureType::Factions)
+                .then(|| standing_rows(self.stances, self.now)),
         }
     }
 }
@@ -739,10 +757,11 @@ pub(crate) fn update_map_detail(
         Res<CivilizationStances>,
     ),
     (progress, record): (Res<GoalProgress>, Res<GoalRecord>),
-    (edge, ledgers, items): (
+    (edge, ledgers, items, features): (
         Option<Res<ChartSectorEdge>>,
         Option<Res<StationLedgers>>,
         Option<Res<GameItems>>,
+        Option<Res<InterfaceFeatures>>,
     ),
     q_player: Query<
         (Option<&DockedShip>, Option<&ShipInventory>),
@@ -785,6 +804,7 @@ pub(crate) fn update_map_detail(
         second: clock.play_seconds.max(0.0).floor() as u64,
         // A rig with no render assets has no picture to show.
         picture: runtime.picture.as_ref().and_then(|_| bodies.of(&runtime)),
+        features: features.as_deref().copied(),
     };
     if built.as_ref().is_some_and(|(last, _)| *last == build)
         && !chart.is_changed()
@@ -815,6 +835,7 @@ pub(crate) fn update_map_detail(
         edge,
         docked_at: build.docked_at.as_ref(),
         lit: runtime.chart_job.as_ref(),
+        features: build.features.as_ref(),
     };
     let pick = if runtime.chart {
         runtime
@@ -851,7 +872,12 @@ pub(crate) fn update_map_detail(
                 goal,
                 objectives,
                 standing,
-            } => spawn_overview(panel, goal.as_deref(), objectives, standing),
+            } => spawn_overview(
+                panel,
+                goal.as_deref(),
+                objectives.as_deref(),
+                standing.as_deref(),
+            ),
         });
     *built = Some((build, view));
 }
@@ -1090,12 +1116,28 @@ fn spawn_open_row(block: &mut ChildSpawnerCommands, row: &OpenRowView, icons: &I
     });
 }
 
-/// Nothing picked: Objectives, then Standing.
+/// Nothing picked: Objectives, then Standing, each only while the run shows
+/// its feature.
 fn spawn_overview(
     panel: &mut ChildSpawnerCommands,
     goal: Option<&str>,
+    objectives: Option<&[ObjectiveRowView]>,
+    standing: Option<&[StandingRowView]>,
+) {
+    if let Some(objectives) = objectives {
+        spawn_objectives(panel, goal, objectives);
+    }
+    let Some(standing) = standing.filter(|standing| !standing.is_empty()) else {
+        return;
+    };
+    spawn_standing(panel, standing);
+}
+
+/// The Objectives block: the held jobs, the goal's steps and its met stamp.
+fn spawn_objectives(
+    panel: &mut ChildSpawnerCommands,
+    goal: Option<&str>,
     objectives: &[ObjectiveRowView],
-    standing: &[StandingRowView],
 ) {
     panel
         .spawn((Name::new(MAP_OBJECTIVES), block()))
@@ -1151,9 +1193,10 @@ fn spawn_overview(
                 }
             }
         });
-    if standing.is_empty() {
-        return;
-    }
+}
+
+/// The Standing block: every civilization's standing.
+fn spawn_standing(panel: &mut ChildSpawnerCommands, standing: &[StandingRowView]) {
     panel
         .spawn((Name::new(MAP_STANDING), block()))
         .with_children(|block| {

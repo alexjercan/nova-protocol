@@ -375,6 +375,7 @@ fn the_battery(
             "the_battery".to_string(),
             "The Battery".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

@@ -66,6 +66,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Re
             "round_type_showcase".to_string(),
             "Round Type Showcase".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }));
 }

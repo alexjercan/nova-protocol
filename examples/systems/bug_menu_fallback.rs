@@ -289,6 +289,7 @@ fn menu_fallback_probe_live(game_assets: &GameAssets, sections: &GameSections) -
             SCENARIO_A.to_string(),
             "Menu Fallback Probe: The Leg".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&[]),
         )
     }
 }
@@ -306,6 +307,7 @@ fn menu_fallback_probe_backdrop(game_assets: &GameAssets) -> ScenarioConfig {
             BROKEN_BACKDROP.to_string(),
             "Menu Fallback Probe: The Broken Backdrop".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&[]),
         )
     }
 }

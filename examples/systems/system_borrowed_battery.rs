@@ -298,6 +298,7 @@ fn range_scenario(game_assets: &GameAssets, sections: &GameSections) -> Scenario
             SCENARIO_ID.to_string(),
             "Borrowed Battery".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

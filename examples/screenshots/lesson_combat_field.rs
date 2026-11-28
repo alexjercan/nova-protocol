@@ -404,6 +404,7 @@ fn the_field(
             "the_field".to_string(),
             "The Field".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

@@ -164,6 +164,7 @@ fn turn_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
             "turn_limit_range".to_string(),
             "Structural Turn Limit".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

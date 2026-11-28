@@ -37,6 +37,7 @@
         name: "Gauntlet Run",
         description: "A parkour course: thread six gates through asteroid slaloms and a gravity well, START to FINISH. Fly clean or wreck.",
         cubemap: "dep://base/textures/cubemap.png",
+        world: Void((interface: [Map, Ship, Inventory])),
         // A 2D image: a UI thumbnail must NOT be the skybox cubemap (that Image
         // is reinterpreted to a Cube texture, which the UI pipeline cannot bind).
         thumbnail: Some("self://thumbnails/gauntlet_run.png"),

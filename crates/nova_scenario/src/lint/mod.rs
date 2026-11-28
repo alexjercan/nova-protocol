@@ -19,6 +19,7 @@ use crate::prelude::*;
 
 #[cfg(test)]
 mod fixtures;
+mod interface;
 mod scenario;
 mod ship;
 mod start_role;

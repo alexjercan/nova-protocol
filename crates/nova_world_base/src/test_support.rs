@@ -20,9 +20,9 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     spaceship_scenario_object, CurrentScenario, GameShipDesigns, GameStartRoles, GeneratedMarks,
-    MusicDirector, MusicHits, NovaEventWorld, OpenWorldSession, RoleGoal, RoleGoalStep,
-    RoleGoalType, ScenarioConfig, ScenarioMusic, SpaceshipConfig, SpentHandlers, StartKit,
-    StartRole,
+    InterfaceFeatureType, MusicDirector, MusicHits, NovaEventWorld, OpenWorldSession, RoleGoal,
+    RoleGoalStep, RoleGoalType, ScenarioConfig, ScenarioMusic, ScenarioWorldType, SpaceshipConfig,
+    SpentHandlers, StartKit, StartRole,
 };
 use nova_ship::prelude::{
     targeting_state, BurnPush, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
@@ -205,6 +205,7 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
             FIXTURE_SCENARIO_ID,
             "Session",
             default(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         ))));
     }
     world.init_resource::<NovaEventWorld>();

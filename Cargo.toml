@@ -292,6 +292,15 @@ name = "market_sandbox"
 path = "examples/playable/market_sandbox.rs"
 required-features = ["debug"]
 
+# A scenario's interface list by hand: a void whose `interface` list,
+# picked by NOVA_INTERFACE_SET, sets the TAB tabs. Nothing ends it; under
+# NOVA_AUTOPILOT a smoke walk loads three, one, none and every feature and
+# checks the tabs, M, the refused TAB and the Next hint.
+[[example]]
+name = "scenario_interface_sandbox"
+path = "examples/playable/scenario_interface_sandbox.rs"
+required-features = ["debug"]
+
 # Field repair by hand: undocked in a void with three hurt plates, the docking
 # port lost, and hull plates and the port's recipe parts in the hold. Repair
 # and Rebuild run as jobs on the game clock. Nothing ends it; under

@@ -6,6 +6,7 @@
         name: "Blue Survey",
         description: "Survey scattered instruments above an ice belt.",
         cubemap: "dep://base/textures/cubemap_alt.png",
+        world: Void((interface: [Map, Ship, Inventory])),
         thumbnail: Some("self://thumbnails/ledger_03_blue_survey.png"),
         watches: [(variable: "elapsed", query: Scenario((property: Elapsed)))],
         events: [

@@ -178,6 +178,7 @@ fn load_the_void(
             "spin_dock_sandbox".to_string(),
             "Spin Dock Sandbox".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }));
 }

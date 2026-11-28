@@ -527,6 +527,7 @@ fn load_row(
             "generator_gallery".to_string(),
             "Generator Gallery".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }));
     commands.insert_resource(row);

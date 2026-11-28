@@ -339,6 +339,7 @@ fn range(game_assets: &GameAssets) -> ScenarioConfig {
             "bug_carve_apply".to_string(),
             "Carve Apply".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

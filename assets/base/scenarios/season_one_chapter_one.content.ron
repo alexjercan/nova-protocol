@@ -5,6 +5,13 @@
         description: "Season 1, chapter one. Kaveri is running home to Baikal with a replacement pump assembly when a stranded ship calls for help. Thread the working lane, come about, and bring three people off Gantry. No weapons.",
         cubemap: "self://textures/cubemap.png",
         thumbnail: Some("self://thumbnails/season_one_chapter_one.png"),
+        world: Void((
+            interface: [
+                Map,
+                Ship,
+                Inventory,
+            ],
+        )),
         events: [
             (
                 name: OnStart,

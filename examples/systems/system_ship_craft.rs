@@ -107,6 +107,7 @@ fn setup_void(mut commands: Commands, game_assets: Res<GameAssets>) {
             SCENARIO_ID.to_string(),
             "Ship Craft Rig".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }));
 }

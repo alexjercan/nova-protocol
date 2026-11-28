@@ -204,6 +204,7 @@ fn open_the_section_gate(mut commands: Commands, game_assets: Res<GameAssets>) {
         "docking_range",
         "Docking Range",
         game_assets.cubemap.clone().into(),
+        ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
     );
     scenario.events.push(ScenarioEventConfig {
         label: Some("seed the docking tallies".to_string()),

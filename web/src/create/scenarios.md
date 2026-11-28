@@ -19,6 +19,7 @@ A scenario can have its own content file:
         name: "Freight Wars: Arrival",
         description: "Clear the shipping lane.",
         cubemap: "dep://base/textures/cubemap.png",
+        world: Void((interface: [Map, Ship, Inventory])),
         events: [
             (
                 name: OnStart,
@@ -47,7 +48,7 @@ folder and bundle shape.
 | `cubemap` | asset ref | required | Skybox image, such as `dep://base/textures/cubemap.png` or `self://textures/sky.png`. |
 | `thumbnail` | `Option` asset ref | `None` | Plain 2D menu image, written as `Some("self://thumbnails/x.png")`. Do not use a cubemap. |
 | `role` | role | `Chapter` | What the scenario IS - see [Roles](#roles). `Chapter` is a level and the only role the Scenarios list shows. |
-| `world` | world | `Void` | Which world the scenario runs on - see [World](#world). Omit it for a scene of authored objects only. |
+| `world` | world | required | Which world the scenario runs on, and which interface tabs it shows - see [World](#world). |
 | `watches` | list | `[]` | Read-only queries sampled into auto-updating variables, entries of `(variable: "...", query: ...)`. See [Queries and watched variables](../expressions/#queries-and-watched-variables). |
 | `events` | list of handlers | `[]` | Scenario script. Empty is valid but does nothing. |
 
@@ -109,13 +110,17 @@ ranges in the handbook show:
 
 ## World
 
-`world` says which world the scenario runs on. It is independent of `role`.
+`world` says which world the scenario runs on, and with it which parts of the
+TAB interface the player gets. It is independent of `role`. Every scenario
+writes it; a scenario with no `world` line does not load.
 
 | world | what it is | who starts it |
 |---|---|---|
-| `Void` | No streamed world: the objects your handlers spawn are the whole scene. The default. | Whatever the role says. |
+| `Void((interface: [Map, Ship, Inventory]))` | No streamed world: the objects your handlers spawn are the whole scene. `interface` lists the interface parts it shows - see [Interface](#interface). | Whatever the role says. |
 | `Generated((seed: None))` | The generated open world, streamed around the one player ship your `OnStart` spawns, from the seed the player typed on New Game. Only this world may use [`SpawnStartRole`](../actions/#spawnstartrole), which spawns the start role the player picked beside the seed's starting station, the nearest allied one, where the world docks it. | New Game and Load only: the Scenarios list hides it, a campaign may not list it, and `--scenario` refuses it. The base `open_world` start. |
 | `Generated((seed: Some(42)))` | The same generator on a fixed seed: a bounded world that always comes up the same. Session-only: it makes no saved world, Retry reloads it, and Load last save is not offered. | The Scenarios list and campaigns, like any chapter. |
+
+A generated world shows every interface part and writes no `interface` list.
 
 A generated world must spawn EXACTLY ONE player ship in `OnStart`; zero or
 two is a content Error. Only a chapter may take `seed: None`: a `role:
@@ -149,6 +154,38 @@ edge of the streamed window (Error); no handler may spawn its own object or
 area named `bounds` (Error); a `bounds` that no `OnExit` handler reads does
 nothing and is a Warning. The example mod's `example_bounds` is the copyable
 instance.
+
+### Interface
+
+A void world lists the parts of the TAB interface the player gets. A part it
+leaves out is gone: no tab, no <kbd>M</kbd> stop, no link or hint to it.
+
+| id | what it shows |
+|---|---|
+| `Map` | The Map tab, Local view. |
+| `Ship` | The Ship tab: repair, rebind, and rebuild of a lost section in its own slot. |
+| `Inventory` | The Inventory tab, Items view. |
+| `Craft` | The Inventory tab's Craft view. |
+
+The other parts read sectors, stations, jobs or civilizations, which only a
+generated world has, so only a generated world shows them: the Map's Sectors
+view, the Ship's Catalogue (Refit), and the Jobs, Ships, Stations, Production
+and Factions tabs. Their ids are `Sectors`, `Refit`, `Jobs`, `Ships`,
+`Stations`, `Production` and `Factions`.
+
+`interface: []` shows nothing: <kbd>Tab</kbd> does nothing, and the flight
+hints and the objective list do not name it. A menu backdrop writes `[]`.
+
+```ron
+world: Void((interface: [Map, Ship, Inventory, Craft])),
+```
+
+Rules the content lint checks, each an Error that also stops the scenario at
+load: an id only a generated world shows (`interface lists Jobs; Jobs needs a
+generated world`); an id listed twice; a non-empty list without `Map`, where
+the interface opens; `Craft` without `Inventory`; a `role: Backdrop` with a
+non-empty list. The parse refuses an unknown id, a `Void` with no `interface`
+and a `Generated` world with one.
 
 ## Handler shape
 
@@ -277,6 +314,8 @@ find. In the game, enable the mod, open Scenarios, and play the visible entry.
 
 - A scenario with no `Light` object renders black.
 - Unknown fields and misspelled enum variants are parse errors.
+- Every scenario writes `world`. A void writes its `interface` list, even
+  when it is `[]`.
 - Optional values require `Some(...)`.
 - Initialize variables before filters read them.
 - Spawn an object before an action targets its id.

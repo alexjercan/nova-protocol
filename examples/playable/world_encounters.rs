@@ -419,6 +419,7 @@ fn encounters_scenario(game_assets: &GameAssets, sections: &GameSections) -> Sce
             "world_encounters_range".to_string(),
             "World Encounters Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

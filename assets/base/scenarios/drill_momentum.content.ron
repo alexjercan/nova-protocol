@@ -5,6 +5,13 @@
         description: "Fly to two marks with the flight computer switched off.",
         cubemap: "self://textures/cubemap.png",
         role: Lesson,
+        world: Void((
+            interface: [
+                Map,
+                Ship,
+                Inventory,
+            ],
+        )),
         events: [
             (
                 name: OnStart,

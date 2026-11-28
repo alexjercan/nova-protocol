@@ -290,7 +290,7 @@ pub(super) fn update_flight_verb_hints(
     ports: DockingPorts,
     admission: DockAdmission,
     sections: SectionHintQuery,
-    bindings: Option<Res<InputBindings>>,
+    (bindings, features): (Option<Res<InputBindings>>, Option<Res<InterfaceFeatures>>),
     device: Res<InputDeviceType>,
 ) {
     // The rig is the gate, not the source: a row is drawn only while the rig
@@ -460,11 +460,13 @@ pub(super) fn update_flight_verb_hints(
         }
     };
 
+    // TAB opens nothing in a run that shows no interface feature.
+    let interface = rig_exists && features.is_some_and(|features| !features.is_empty());
     let next = FlightVerbHints {
         interface: VerbHint {
             key: label("interface_toggle"),
-            shown: rig_exists,
-            available: rig_exists,
+            shown: interface,
+            available: interface,
             ..default()
         },
         drive: VerbHint {

@@ -161,6 +161,7 @@ fn main() -> bevy::app::AppExit {
 }
 
 fn second_tier_plugin(app: &mut App) {
+    station_void::stand_in_for_the_open_world(app);
     app.init_resource::<Staging>();
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_the_void);
     app.add_systems(Update, stage_the_dock.run_if(in_state(GameStates::Playing)));

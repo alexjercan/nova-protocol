@@ -642,6 +642,7 @@ fn collapse_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             RANGE_ID.to_string(),
             "Stress: Hull Collapse".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

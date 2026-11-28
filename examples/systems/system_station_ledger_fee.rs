@@ -230,6 +230,7 @@ fn ledger_range(
             SCENARIO_ID.to_string(),
             "Station Ledger Fee Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

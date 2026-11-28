@@ -122,6 +122,7 @@ fn craft_app() -> App {
         ship_panel(),
     ]));
     app.init_resource::<CraftRuntime>();
+    nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.add_message::<CraftStartCommand>();
     app.add_systems(
         Update,

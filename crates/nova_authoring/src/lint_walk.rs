@@ -1509,8 +1509,8 @@ mod tests {
     use nova_mod_format::{BundleManifest, ModMeta};
     use nova_modding::prelude::Content;
     use nova_scenario::prelude::{
-        GeneratedWorldConfig, KnownSections, KnownShipDesigns, LintSeverity, ScenarioBoundsConfig,
-        ScenarioConfig, ScenarioWorldType,
+        GeneratedWorldConfig, InterfaceFeatureType, KnownSections, KnownShipDesigns, LintSeverity,
+        ScenarioBoundsConfig, ScenarioConfig, ScenarioWorldType,
     };
     use nova_world_base::prelude::{
         ShipPartFamilyType, ShipPartFault, OPEN_WORLD_BOUNDS_RADIUS_MAX,
@@ -1526,6 +1526,7 @@ mod tests {
                 id.to_string(),
                 id.to_string(),
                 AssetRef::from(cubemap.to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         })
     }
@@ -2193,6 +2194,7 @@ mod tests {
                 id.to_string(),
                 id.to_string(),
                 AssetRef::from("dep://base/textures/cubemap.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         })
     }
@@ -2251,7 +2253,11 @@ mod tests {
         for (start, world, clean) in [
             ("open_world", session, true),
             ("bounded", fixed, false),
-            ("void", ScenarioWorldType::Void, false),
+            (
+                "void",
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+                false,
+            ),
         ] {
             let mut base = walked(
                 "base",
@@ -2310,6 +2316,7 @@ mod tests {
             name: "Staged Player",
             description: "",
             cubemap: "dep://base/textures/cubemap.png",
+            world: Void((interface: [Map, Ship, Inventory])),
             events: [
                 (
                     name: OnStart,
@@ -2370,6 +2377,7 @@ mod tests {
             name: "Bound",
             description: "",
             cubemap: "dep://base/textures/cubemap.png",
+            world: Void((interface: [Map, Ship, Inventory])),
             events: [
                 (
                     name: OnStart,

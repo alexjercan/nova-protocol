@@ -5,6 +5,13 @@
         description: "Stop on a mark, then move sideways onto a second one.",
         cubemap: "self://textures/cubemap.png",
         role: Lesson,
+        world: Void((
+            interface: [
+                Map,
+                Ship,
+                Inventory,
+            ],
+        )),
         events: [
             (
                 name: OnStart,

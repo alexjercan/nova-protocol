@@ -72,6 +72,9 @@ pub mod prelude {
     // `nova_events` so `nova_ship` can filter on it too, and it stays beside
     // `ScenarioScopedMarker` here because the two are read as a pair.
     pub use nova_events::prelude::ScenarioAddressableMarker;
+    // Re-exported, not owned: a void world's `interface` list names these
+    // ids, and the type lives in `nova_gameplay` for the HUD and ship crates.
+    pub use nova_gameplay::prelude::InterfaceFeatureType;
 
     pub use super::{
         echo_restored_dock, echo_restored_locks, freeze_orbit_echo, gate::prelude::*,
@@ -84,7 +87,7 @@ pub mod prelude {
         ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker, ScenarioStartFailure,
         ScenarioStartFailureReport, ScenarioWorldType, ScriptedCameraAnchor, ScriptedCameraBlend,
         ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform, UnloadScenario,
-        BOUNDS_AREA_ID, CAMERA_SHOT_RESUME_SECONDS_MAX, ORBIT_LAP_GRACE_SECS,
+        VoidWorldConfig, BOUNDS_AREA_ID, CAMERA_SHOT_RESUME_SECONDS_MAX, ORBIT_LAP_GRACE_SECS,
     };
 }
 
@@ -261,23 +264,26 @@ impl ScenarioRole {
 
 /// Which world a scenario runs on. ONE field, independent of `role`: a
 /// chapter, a backdrop or a lesson may sit on a generated world or on none.
-#[derive(Clone, Debug, Default, PartialEq)]
+///
+/// Required, with no default: the world type also sets the interface
+/// features the run shows ([`ScenarioWorldType::interface_features`]).
+#[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ScenarioWorldType {
     /// No streamed world: the scenario's authored objects are the whole scene.
     /// Every shipped chapter, backdrop and lesson today.
-    #[default]
-    Void,
+    Void(VoidWorldConfig),
     /// The base generator streams sectors around the one player ship the
-    /// scenario spawns in `OnStart`.
+    /// scenario spawns in `OnStart`. Shows every interface feature.
     Generated(GeneratedWorldConfig),
 }
 
 impl ScenarioWorldType {
-    /// Whether the scenario runs in a void. The `skip_serializing_if` predicate
-    /// for [`ScenarioConfig::world`]: a void writes no `world:` line.
-    pub fn is_void(&self) -> bool {
-        matches!(self, ScenarioWorldType::Void)
+    /// A void world that shows `interface`.
+    pub fn void(interface: &[InterfaceFeatureType]) -> Self {
+        Self::Void(VoidWorldConfig {
+            interface: interface.to_vec(),
+        })
     }
 
     /// Whether the scenario runs on a streamed world.
@@ -300,9 +306,30 @@ impl ScenarioWorldType {
     pub fn fixed_seed(&self) -> Option<u32> {
         match self {
             ScenarioWorldType::Generated(config) => config.seed,
-            ScenarioWorldType::Void => None,
+            ScenarioWorldType::Void(_) => None,
         }
     }
+
+    /// The interface features the run shows: a void world's list, or every
+    /// feature on a generated world.
+    pub fn interface_features(&self) -> InterfaceFeatures {
+        match self {
+            ScenarioWorldType::Void(config) => InterfaceFeatures::from_list(&config.interface),
+            ScenarioWorldType::Generated(_) => InterfaceFeatures::every(),
+        }
+    }
+}
+
+/// A void world's shape, as the scenario declares it.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct VoidWorldConfig {
+    /// The interface features the run shows. Lint allows only
+    /// [`InterfaceFeatureType::VOID_WORLD`], each once, Map in any non-empty
+    /// list, Craft only with Inventory, and none on a backdrop. `[]` shows no
+    /// interface: TAB does nothing.
+    pub interface: Vec<InterfaceFeatureType>,
 }
 
 /// A generated world's shape, as the scenario declares it.
@@ -343,7 +370,7 @@ pub struct ScenarioBoundsConfig {
 ///
 /// Build one with [`ScenarioConfig::new`] and fill the optional fields through
 /// struct-update syntax: `ScenarioConfig { role: ScenarioRole::Backdrop,
-/// ..ScenarioConfig::new(id, name, cubemap) }`. There is deliberately no
+/// ..ScenarioConfig::new(id, name, cubemap, ScenarioWorldType::void(&[])) }`. There is deliberately no
 /// `Default`: a defaulted `cubemap` is a handle-backed `AssetRef`, which errors
 /// on serialize (see `AssetRef`), so a fully default `ScenarioConfig` was never
 /// a valid scenario.
@@ -401,13 +428,10 @@ pub struct ScenarioConfig {
     /// writes no field; author the others as `role: Backdrop` or `role: Lesson`.
     #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_chapter"))]
     pub role: ScenarioRole,
-    /// Which world the scenario runs on. See [`ScenarioWorldType`]. Default
-    /// `Void`, and a void scenario writes no `world:` line, as `role` does for
-    /// a chapter; the open world authors `world: Generated((seed: None))`.
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "ScenarioWorldType::is_void")
-    )]
+    /// Which world the scenario runs on, and so which interface features it
+    /// shows. See [`ScenarioWorldType`]. Required: a scenario writes
+    /// `world: Void((interface: [Map, Ship, Inventory]))` or
+    /// `world: Generated((seed: None, bounds: None))`.
     pub world: ScenarioWorldType,
     /// Read-only queries sampled into auto-updating scenario variables.
     #[cfg_attr(
@@ -424,9 +448,9 @@ pub struct ScenarioConfig {
 }
 
 impl ScenarioConfig {
-    /// A scenario with only its three REQUIRED fields set: everything else
-    /// (`description`, `thumbnail`, `role`, `world`, `events`) takes
-    /// its empty value, to be overridden through struct-update syntax.
+    /// A scenario with only its four REQUIRED fields set: everything else
+    /// (`description`, `thumbnail`, `role`, `events`) takes its empty value,
+    /// to be overridden through struct-update syntax.
     ///
     /// # Panics
     ///
@@ -443,6 +467,7 @@ impl ScenarioConfig {
         id: impl Into<ScenarioId>,
         name: impl Into<String>,
         cubemap: AssetRef<Image>,
+        world: ScenarioWorldType,
     ) -> Self {
         let id = id.into();
         debug_assert!(
@@ -460,7 +485,7 @@ impl ScenarioConfig {
             skybox_brightness: DEFAULT_SKYBOX_BRIGHTNESS,
             thumbnail: None,
             role: ScenarioRole::Chapter,
-            world: ScenarioWorldType::Void,
+            world,
             watches: Vec::new(),
             events: Vec::new(),
         }
@@ -958,6 +983,7 @@ mod tests {
             "Sky Test".to_string(),
             "sky_test".to_string(),
             AssetRef::from("textures/sky.png".to_string()),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         );
     }
 
@@ -1110,6 +1136,7 @@ mod tests {
                 "roundtrip".to_string(),
                 "Round Trip".to_string(),
                 AssetRef::from("scenarios/space.cube.png"),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         };
 
@@ -1159,19 +1186,13 @@ mod tests {
     #[test]
     fn optional_scenario_fields_default_when_absent_and_round_trip_when_present() {
         // Only the required fields.
-        let bare_source =
-            r#"(id: "legacy", name: "Legacy", description: "old", cubemap: "sky.png")"#;
+        let bare_source = r#"(id: "legacy", name: "Legacy", description: "old", cubemap: "sky.png", world: Void((interface: [])))"#;
         let parsed: ScenarioConfig = ron::from_str(bare_source).expect("bare scenario parses");
         assert_eq!(parsed.thumbnail, None, "absent thumbnail defaults to None");
         assert_eq!(
             parsed.role,
             ScenarioRole::Chapter,
             "absent role defaults to a picker chapter"
-        );
-        assert_eq!(
-            parsed.world,
-            ScenarioWorldType::Void,
-            "absent world defaults to a void"
         );
         assert_eq!(
             parsed.skybox_brightness, DEFAULT_SKYBOX_BRIGHTNESS,
@@ -1219,7 +1240,6 @@ mod tests {
         let bare = ron::to_string(&parsed).expect("bare scenario re-serializes");
         assert!(!bare.contains("thumbnail"), "ron: {bare}");
         assert!(!bare.contains("role"), "ron: {bare}");
-        assert!(!bare.contains("world"), "ron: {bare}");
         assert!(!bare.contains("skybox_brightness"), "ron: {bare}");
     }
 

@@ -206,6 +206,7 @@ fn sandbox(world: &World) -> ScenarioConfig {
             "canister_chip_sandbox".to_string(),
             "Canister Chip Sandbox".to_string(),
             world.resource::<GameAssets>().cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

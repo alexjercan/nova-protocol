@@ -310,6 +310,7 @@ fn mission(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig 
             SCENARIO_ID.to_string(),
             "Mission HUD".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

@@ -674,7 +674,6 @@ pub(crate) fn range_scenario(
     ScenarioConfig {
         description: settings.description.clone(),
         skybox_brightness: settings.skybox_brightness,
-        world: range.file.world.clone(),
         events: range_events(
             range,
             sandbox_objects(world, fleet, range, &script, targeting),
@@ -684,6 +683,7 @@ pub(crate) fn range_scenario(
             range.id.to_string(),
             settings.name.clone(),
             settings.cubemap.clone(),
+            range.file.world.clone(),
         )
     }
 }
@@ -739,10 +739,16 @@ impl Default for FileFacts<'_> {
     fn default() -> Self {
         Self {
             unsigned: &[],
-            world: &ScenarioWorldType::Void,
+            world: &EDITOR_WORLD,
         }
     }
 }
+
+/// The world Play's range runs on, and a new scenario's: a void that shows
+/// every feature a void may. Play flies a ship the builder made, so its
+/// Ship, Inventory and Craft are what the builder tests.
+pub(crate) static EDITOR_WORLD: std::sync::LazyLock<ScenarioWorldType> =
+    std::sync::LazyLock::new(|| ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD));
 
 impl FileFacts<'_> {
     /// The ids the world brings with no spawn of its own. A handler naming
@@ -764,17 +770,20 @@ impl FileFacts<'_> {
 /// than installed content, and carrying its hulls inline because nothing has
 /// registered them as prototypes.
 ///
-/// A `Void`, whatever world the open file states: Play has no New Game
-/// session, and a session-seeded world cannot arm without one.
-pub(crate) const SANDBOX: Range<'static> = Range {
-    id: SANDBOX_ID,
-    form: HullForm::Inline,
-    flight: true,
-    file: FileFacts {
-        unsigned: &[],
-        world: &ScenarioWorldType::Void,
-    },
-};
+/// A `Void` ([`EDITOR_WORLD`]), whatever world the open file states: Play
+/// has no New Game session, and a session-seeded world cannot arm without
+/// one.
+pub(crate) fn sandbox() -> Range<'static> {
+    Range {
+        id: SANDBOX_ID,
+        form: HullForm::Inline,
+        flight: true,
+        file: FileFacts {
+            unsigned: &[],
+            world: &EDITOR_WORLD,
+        },
+    }
+}
 
 /// The range the Problems tab lints: the one Play flies, on the world the
 /// open file states.
@@ -788,7 +797,7 @@ pub(crate) fn linted_range(world: &ScenarioWorldType) -> Range<'_> {
             unsigned: &[],
             world,
         },
-        ..SANDBOX
+        ..sandbox()
     }
 }
 
@@ -804,7 +813,7 @@ pub(crate) fn sandbox_scenario(
     script: Vec<ScenarioEventConfig>,
     targeting: &TargetingSettings,
 ) -> ScenarioConfig {
-    range_scenario(settings, SANDBOX, world, fleet, script, targeting)
+    range_scenario(settings, sandbox(), world, fleet, script, targeting)
 }
 
 /// Everything the range spawns on start: the world's own objects, then the
@@ -1639,12 +1648,12 @@ mod tests {
             id: "ship_1".to_string(),
             ..default()
         };
-        let kept = player_ship(&flown, SANDBOX.form);
+        let kept = player_ship(&flown, sandbox().form);
 
         let objects = sandbox_objects(
             vec![kept],
             &LoweredFleet::default(),
-            SANDBOX,
+            sandbox(),
             &[],
             &TargetingSettings::default(),
         );
@@ -1673,14 +1682,14 @@ mod tests {
         sandbox_objects(
             default_world_objects(),
             &LoweredFleet::default(),
-            SANDBOX,
+            sandbox(),
             &[],
             &TargetingSettings::default(),
         )
     }
 
     fn events() -> Vec<ScenarioEventConfig> {
-        range_events(SANDBOX, objects(), default_script())
+        range_events(sandbox(), objects(), default_script())
     }
 
     /// Every id the SCRIPT names: the entities its filters match on, and the
@@ -1783,7 +1792,7 @@ mod tests {
                     &LoweredFleet::default(),
                     Range {
                         flight: false,
-                        ..SANDBOX
+                        ..sandbox()
                     },
                     &[],
                     &TargetingSettings::default(),
@@ -1796,7 +1805,7 @@ mod tests {
                     &flown,
                     Range {
                         flight: false,
-                        ..SANDBOX
+                        ..sandbox()
                     },
                     &[],
                     &TargetingSettings::default(),
@@ -1805,7 +1814,7 @@ mod tests {
         ];
 
         for (what, objects) in ranges {
-            let events = range_events(SANDBOX, objects, default_script());
+            let events = range_events(sandbox(), objects, default_script());
             let defined = defined_ids(&events);
             let mut dangling: Vec<String> = referenced_ids(&events)
                 .difference(&defined)
@@ -1849,7 +1858,7 @@ mod tests {
                     sandbox_objects(
                         world_objects(&context, &q_objects),
                         &lower_fleet(&q_ships, &nodes),
-                        SANDBOX,
+                        sandbox(),
                         &[],
                         &TargetingSettings::default(),
                     )
@@ -2440,7 +2449,7 @@ mod tests {
         let objects = sandbox_objects(
             default_world_objects(),
             &fleet,
-            SANDBOX,
+            sandbox(),
             &[],
             &TargetingSettings::default(),
         );
@@ -2511,7 +2520,7 @@ mod tests {
         let objects = sandbox_objects(
             default_world_objects(),
             &fleet,
-            SANDBOX,
+            sandbox(),
             &[],
             &TargetingSettings::default(),
         );
@@ -2598,7 +2607,7 @@ mod tests {
                 &sandbox_objects(
                     default_world_objects(),
                     &lowered,
-                    SANDBOX,
+                    sandbox(),
                     &[],
                     &TargetingSettings::default(),
                 ),

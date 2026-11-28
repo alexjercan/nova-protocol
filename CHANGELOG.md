@@ -113,6 +113,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A `PriceTable` needs `stations`: run fee share, patrol shift, settle step, mine and unload seconds, worker speed, `unkept_target` and `slot_prices_cr`.
 - Lint refuses a station number that is not finite and above 0, a fee share over 1, and an `unkept` factor under `glut`.
 - A lesson may carry a `cue` (`shown_on`, `done_on`): the signals that show it on a card in the open world and complete it. Lessons gain a seventh category, `OpenWorld`.
+- **(breaking)** Every scenario needs `world`. A void lists its interface tabs, `Void((interface: [Map, Ship, Inventory, Craft]))` or fewer; it hides the rest. A generated world shows all.
 
 ### Interface & HUD
 

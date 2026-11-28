@@ -74,6 +74,9 @@ fn teardown_scenario_entities(
     cheats: Option<&mut RunCheats>,
 ) {
     world.clear();
+    // The features are the scenario's: with none running, the interface
+    // does not open. A load inserts the next scenario's set after this.
+    commands.remove_resource::<InterfaceFeatures>();
     commands.queue(resume_player_control);
     // A sever spans two schedules - `Update` queues the cut, `FixedPostUpdate`
     // applies the motion - so a scenario that ends between them leaves a batch
@@ -453,6 +456,9 @@ pub(super) fn on_load_scenario(
 
     let scenario = (**load).clone();
     super::configure_scenario_shape(&mut world, &scenario);
+    // Derived from content, not saved: a Load reads the same list again from
+    // the scenario its save names.
+    commands.insert_resource(scenario.world.interface_features());
     **current_scenario = Some(scenario.clone());
     debug!("on_load_scenario: scenario {:?}", scenario.name);
 
@@ -1186,6 +1192,7 @@ mod tests {
                 "broken".to_string(),
                 "Broken Chapter".to_string(),
                 AssetRef::from("textures/x.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         };
 
@@ -1272,6 +1279,7 @@ mod tests {
                 id.to_string(),
                 name.to_string(),
                 AssetRef::from("textures/x.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         };
 
@@ -1367,6 +1375,7 @@ mod tests {
                 "saved_range".to_string(),
                 "Saved Range".to_string(),
                 AssetRef::from("textures/x.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         };
 
@@ -1439,6 +1448,7 @@ mod tests {
                 "typo_belt".to_string(),
                 "Typo Belt".to_string(),
                 AssetRef::from("textures/x.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         };
 
@@ -1497,6 +1507,7 @@ mod tests {
                 "sandbox".to_string(),
                 "Sandbox".to_string(),
                 AssetRef::from("textures/x.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         };
 
@@ -1535,6 +1546,7 @@ mod tests {
                 "sky_test".to_string(),
                 "Sky Test".to_string(),
                 AssetRef::from("textures/never_preloaded.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         }));
         app.update();
@@ -1585,6 +1597,7 @@ mod tests {
                 "sky_test".to_string(),
                 "Sky Test".to_string(),
                 AssetRef::from("textures/never_preloaded.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         };
 

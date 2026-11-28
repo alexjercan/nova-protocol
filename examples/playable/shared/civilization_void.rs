@@ -265,6 +265,7 @@ fn load_the_void(
             "civilization_void".to_string(),
             "Civilization Void".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
     info!(

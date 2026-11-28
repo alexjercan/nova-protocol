@@ -62,6 +62,7 @@ fn target_mode_lints_one_mod_in_repo_or_external() {
         name: "My Scenario",
         description: "external lint fixture",
         cubemap: "dep://base/textures/cubemap.png",
+        world: Void((interface: [Map, Ship, Inventory])),
         events: [
             (
                 name: OnStart,
@@ -199,6 +200,7 @@ const ACKED_SCENARIO_RON: &str = r#"[
         name: "Acked Scenario",
         description: "close-spawn ack fixture",
         cubemap: "dep://base/textures/cubemap.png",
+        world: Void((interface: [Map, Ship, Inventory])),
         events: [
             (
                 name: OnStart,

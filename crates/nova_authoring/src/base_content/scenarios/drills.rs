@@ -196,7 +196,16 @@ fn drill(
         description: description.to_string(),
         role: ScenarioRole::Lesson,
         events,
-        ..ScenarioConfig::new(id, name, cubemap)
+        ..ScenarioConfig::new(
+            id,
+            name,
+            cubemap,
+            ScenarioWorldType::void(&[
+                InterfaceFeatureType::Map,
+                InterfaceFeatureType::Ship,
+                InterfaceFeatureType::Inventory,
+            ]),
+        )
     }
 }
 

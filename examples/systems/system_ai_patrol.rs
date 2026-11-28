@@ -279,6 +279,7 @@ fn patrol_range(
             "ai_patrol_range".to_string(),
             "AI Patrol Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

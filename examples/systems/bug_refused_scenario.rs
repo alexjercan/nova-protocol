@@ -248,6 +248,7 @@ fn refused_probe_live(game_assets: &GameAssets, sections: &GameSections) -> Scen
             SCENARIO_A.to_string(),
             "Refused Probe: Live".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -279,6 +280,7 @@ fn refused_probe_broken(game_assets: &GameAssets) -> ScenarioConfig {
             SCENARIO_B.to_string(),
             "Refused Probe: Broken".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

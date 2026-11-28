@@ -719,6 +719,11 @@ pub(crate) fn tutorial(
             TUTORIAL_SCENARIO_ID.to_string(),
             "Basic Training".to_string(),
             cubemap,
+            ScenarioWorldType::void(&[
+                InterfaceFeatureType::Map,
+                InterfaceFeatureType::Ship,
+                InterfaceFeatureType::Inventory,
+            ]),
         )
     }
 }

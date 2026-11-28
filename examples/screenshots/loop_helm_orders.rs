@@ -105,6 +105,7 @@ fn orders(game_assets: &GameAssets) -> ScenarioConfig {
             "loop_helm_orders".to_string(),
             "Helm Orders".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

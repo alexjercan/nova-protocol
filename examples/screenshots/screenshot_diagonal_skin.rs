@@ -311,6 +311,7 @@ fn load_ship(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<Ga
             SCENARIO_ID.to_string(),
             "Diagonal Skin".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }));
 }

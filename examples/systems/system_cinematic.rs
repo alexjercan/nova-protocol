@@ -391,6 +391,7 @@ fn showcase(game_assets: &GameAssets) -> ScenarioConfig {
             SCENARIO_ID.to_string(),
             "Cinematic Showcase".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

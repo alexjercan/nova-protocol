@@ -93,6 +93,7 @@ fn picker_scenario(id: &str, name: &str) -> (String, ScenarioConfig) {
                 id,
                 name,
                 AssetRef::from("dep://base/textures/cubemap.png".to_string()),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         },
     )
@@ -102,6 +103,7 @@ fn picker_scenario(id: &str, name: &str) -> (String, ScenarioConfig) {
 fn picker_backdrop(id: &str, name: &str) -> (String, ScenarioConfig) {
     let (key, mut config) = picker_scenario(id, name);
     config.role = ScenarioRole::Backdrop;
+    config.world = ScenarioWorldType::void(&[]);
     (key, config)
 }
 

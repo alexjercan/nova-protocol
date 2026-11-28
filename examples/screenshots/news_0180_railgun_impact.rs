@@ -240,6 +240,7 @@ fn lance_range(
             RANGE_ID.to_string(),
             "Railgun Impact Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

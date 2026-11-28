@@ -1573,6 +1573,7 @@ fn arena(
             "wfc_arena".to_string(),
             "WFC Arena".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
     refuse_broken_ships(&scenario, sections, items, styles);
@@ -3495,6 +3496,7 @@ mod reserve_tests {
                 "wfc_arena".to_string(),
                 "WFC Arena".to_string(),
                 AssetRef::from("base/textures/cubemap.png"),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             )
         };
 

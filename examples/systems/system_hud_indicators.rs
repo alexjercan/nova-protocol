@@ -502,6 +502,7 @@ fn hud_indicators_scenario(game_assets: &GameAssets, sections: &GameSections) ->
             "hud_indicators".to_string(),
             "HUD Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

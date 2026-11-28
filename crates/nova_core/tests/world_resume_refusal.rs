@@ -27,7 +27,8 @@ use nova_gameplay::prelude::{
 };
 use nova_menu::prelude::NovaMenuPlugin;
 use nova_scenario::prelude::{
-    CurrentScenario, GameScenarios, GameShipDesigns, GameStartRoles, ScenarioConfig,
+    CurrentScenario, GameScenarios, GameShipDesigns, GameStartRoles, InterfaceFeatureType,
+    ScenarioConfig, ScenarioWorldType,
 };
 use nova_ship::prelude::{thaw_round, FrozenRound, GameSections, RoundSourceType};
 use nova_world::prelude::{CurrentSector, SectorCoord, SectorRoot, WorldConfig};
@@ -47,7 +48,12 @@ fn dummy_scenario(id: &str) -> ScenarioConfig {
     ScenarioConfig {
         description: "Test".to_string(),
         events: vec![],
-        ..ScenarioConfig::new(id.to_string(), "Test".to_string(), AssetRef::default())
+        ..ScenarioConfig::new(
+            id.to_string(),
+            "Test".to_string(),
+            AssetRef::default(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
+        )
     }
 }
 

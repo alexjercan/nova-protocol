@@ -248,6 +248,7 @@ fn damage_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCo
             "loop_damage_sequence".to_string(),
             "Damage Sequence Loop".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

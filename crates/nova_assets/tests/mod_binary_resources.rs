@@ -31,7 +31,9 @@ use nova_modding::prelude::{
     BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
     NovaModdingPlugin,
 };
-use nova_scenario::prelude::{ContentIssues, GameScenarios, ScenarioConfig};
+use nova_scenario::prelude::{
+    ContentIssues, GameScenarios, InterfaceFeatureType, ScenarioConfig, ScenarioWorldType,
+};
 
 /// A minimal valid price table, with no cluster or role rules. A synthetic base
 /// pack needs one: the merge refuses a base bundle that states none.
@@ -242,6 +244,7 @@ fn an_undeclared_self_ref_is_an_error_content_issue() {
             "greedy_scenario".to_string(),
             "Greedy".to_string(),
             nova_gameplay::prelude::AssetRef::from("self://textures/missing.png".to_string()),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
     let content = app
@@ -329,6 +332,7 @@ fn merge_cross_mod(reference: &str, consumer_deps: &[&str], art_resources: &[&st
             "consumer_scenario".to_string(),
             "Consumer".to_string(),
             nova_gameplay::prelude::AssetRef::from(reference.to_string()),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
     let content = app
@@ -464,6 +468,7 @@ fn a_nested_dep_ref_is_rewritten() {
         name: "Consumer",
         description: "",
         cubemap: "textures/base.png",
+        world: Void((interface: [Map, Ship, Inventory])),
         events: [
             (
                 name: OnStart,
@@ -587,6 +592,7 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
             "consumer_scenario".to_string(),
             "Consumer".to_string(),
             nova_gameplay::prelude::AssetRef::from("dep://base/textures/cubemap.png".to_string()),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         ) // No dependencies: ["base"] - base is implicit
     };
     let content = app

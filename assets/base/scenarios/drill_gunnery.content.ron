@@ -5,6 +5,13 @@
         description: "Five unarmed target ships to practise shooting.",
         cubemap: "self://textures/cubemap.png",
         role: Lesson,
+        world: Void((
+            interface: [
+                Map,
+                Ship,
+                Inventory,
+            ],
+        )),
         events: [
             (
                 name: OnStart,

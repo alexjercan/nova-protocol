@@ -74,6 +74,7 @@ fn fixture_files() -> Vec<(String, Vec<u8>)> {
         name: "Fixture Slalom Run",
         description: "A minimal scenario for install-pipeline assertions.",
         cubemap: "textures/cubemap.png",
+        world: Void((interface: [Map, Ship, Inventory])),
     )),
 ]
 "#;
@@ -633,6 +634,7 @@ fn escaping_bundle_manifest_cannot_read_outside_the_mods_root() {
                 name: "Evil",
                 description: "decoy outside the mods root",
                 cubemap: "textures/cubemap.png",
+                world: Void((interface: [Map, Ship, Inventory])),
                 events: [],
             )),
         ]"#,

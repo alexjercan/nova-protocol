@@ -23,9 +23,9 @@ use nova_modding::prelude::{
 };
 use nova_scenario::prelude::{
     BaseScenarioObjectConfig, ContentIssues, EventActionConfig, EventConfig, GameScenarios,
-    GameShipDesigns, ScenarioConfig, ScenarioEventConfig, ScenarioObjectConfig, ScenarioObjectKind,
-    SectionSource, ShipDesign, ShipDesignPrototype, ShipDesignSource, SpaceshipConfig,
-    SpaceshipSectionConfig,
+    GameShipDesigns, InterfaceFeatureType, ScenarioConfig, ScenarioEventConfig,
+    ScenarioObjectConfig, ScenarioObjectKind, ScenarioWorldType, SectionSource, ShipDesign,
+    ShipDesignPrototype, ShipDesignSource, SpaceshipConfig, SpaceshipSectionConfig,
 };
 use nova_ship::prelude::*;
 
@@ -229,6 +229,7 @@ fn scenario_spawning(id: &str, ship: &str) -> Content {
             id.to_string(),
             id.to_string(),
             AssetRef::from("dep://base/textures/cubemap.png".to_string()),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     })
 }

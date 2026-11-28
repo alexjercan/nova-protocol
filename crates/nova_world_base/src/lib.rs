@@ -548,7 +548,7 @@ fn sync_open_world(world: &mut World) {
     let fixed_seed = match world.resource::<CurrentScenario>().0.as_ref() {
         Some(scenario) => match &scenario.world {
             ScenarioWorldType::Generated(config) => config.seed,
-            ScenarioWorldType::Void => {
+            ScenarioWorldType::Void(_) => {
                 disarm(world);
                 return;
             }

@@ -161,6 +161,7 @@ pub fn section_ship(game_assets: &GameAssets, sections: &GameSections) -> Scenar
             "section_showcase".to_string(),
             "Section Showcase".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

@@ -144,6 +144,7 @@ fn range(sections: &GameSections, assets: &GameAssets) -> ScenarioConfig {
             SCENARIO_ID.to_string(),
             "Interface Chip".to_string(),
             assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

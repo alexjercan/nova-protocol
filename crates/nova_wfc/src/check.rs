@@ -17,10 +17,10 @@ use bevy::prelude::*;
 use nova_events::prelude::Meters3;
 use nova_gameplay::prelude::{AssetRef, GameItems};
 use nova_scenario::prelude::{
-    lint_scenario, BaseScenarioObjectConfig, EventActionConfig, EventConfig, KnownSections,
-    KnownShipDesigns, KnownStationDesigns, LintSeverity, ScenarioConfig, ScenarioEventConfig,
-    ScenarioObjectConfig, ScenarioObjectKind, SectionSource, ShipDesign, ShipDesignSource,
-    SpaceshipConfig, SpaceshipController,
+    lint_scenario, BaseScenarioObjectConfig, EventActionConfig, EventConfig, InterfaceFeatureType,
+    KnownSections, KnownShipDesigns, KnownStationDesigns, LintSeverity, ScenarioConfig,
+    ScenarioEventConfig, ScenarioObjectConfig, ScenarioObjectKind, ScenarioWorldType,
+    SectionSource, ShipDesign, ShipDesignSource, SpaceshipConfig, SpaceshipController,
 };
 use nova_ship::prelude::{
     derive_link_point_graph, GameSections, GameStyles, LinkPointRef, PlacedSectionLinkPoints,
@@ -299,6 +299,7 @@ pub fn hull_errors(
             LINT_SCENARIO_ID.to_string(),
             "Generated Hull".to_string(),
             AssetRef::from(LINT_CUBEMAP),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
     lint_errors(&scenario, sections, items, styles)

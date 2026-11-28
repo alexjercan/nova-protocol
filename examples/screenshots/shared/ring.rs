@@ -236,6 +236,7 @@ pub fn the_ring_with_hull(
             "the_ring".to_string(),
             "The Ring".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

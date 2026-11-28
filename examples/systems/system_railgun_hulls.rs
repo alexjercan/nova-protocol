@@ -481,6 +481,7 @@ fn hull_range(round: Round, game_assets: &GameAssets, sections: &GameSections) -
             round.scenario.to_string(),
             "Railgun Hull Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

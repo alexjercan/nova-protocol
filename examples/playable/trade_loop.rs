@@ -218,6 +218,7 @@ fn trade(game_assets: &GameAssets) -> ScenarioConfig {
             "trade_loop".to_string(),
             "Trade Loop".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

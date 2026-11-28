@@ -507,6 +507,7 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             SCENARIO_ID.to_string(),
             "Scenario Showcase".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

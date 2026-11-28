@@ -898,6 +898,7 @@ fn gallery(game_assets: &GameAssets) -> ScenarioConfig {
             "carve_asteroids".to_string(),
             "Carve Asteroids".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

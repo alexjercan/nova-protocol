@@ -448,7 +448,7 @@ pub fn capture_snapshot(world: &mut World, reason: &str) -> serde_json::Value {
                     .get_resource::<OpenWorldSession>()
                     .map(|session| session.seed)
             }),
-            ScenarioWorldType::Void => None,
+            ScenarioWorldType::Void(_) => None,
         });
 
     let mut q_ships = world.query_filtered::<Entity, With<SpaceshipRootMarker>>();
@@ -2267,13 +2267,15 @@ mod tests {
         );
 
         app.insert_resource(State::new(GameStates::Playing));
-        let open_world = ScenarioConfig {
-            world: ScenarioWorldType::Generated(nova_scenario::prelude::GeneratedWorldConfig {
+        let open_world = ScenarioConfig::new(
+            "open_world".to_string(),
+            "Open World",
+            AssetRef::default(),
+            ScenarioWorldType::Generated(nova_scenario::prelude::GeneratedWorldConfig {
                 seed: None,
                 bounds: None,
             }),
-            ..ScenarioConfig::new("open_world".to_string(), "Open World", AssetRef::default())
-        };
+        );
         app.insert_resource(CurrentScenario(Some(open_world)));
         assert_eq!(
             capture_snapshot(app.world_mut(), "test")["world_seed"],

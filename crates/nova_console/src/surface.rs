@@ -119,6 +119,7 @@ mod tests {
             id.to_string(),
             id.to_string(),
             Handle::default().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

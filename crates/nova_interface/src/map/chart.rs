@@ -52,7 +52,10 @@ use nova_ui::{
 use super::{app::*, contacts::*, *};
 use crate::{
     icons::{icon_node, ChartIconType, InterfaceIcons},
-    pane::{legend_entry, view_label_pad, ActionOutcomeType, InterfacePaneType, LEGEND_ICON_PX},
+    pane::{
+        legend_entry, sectors_shown, view_label_pad, ActionOutcomeType, InterfacePaneType,
+        LEGEND_ICON_PX,
+    },
     terminal::NovaOsAppInput,
 };
 
@@ -278,9 +281,10 @@ pub(crate) fn step_chart_layer(runtime: &mut MapRuntime, orbit: Option<Mut<MapOr
 
 /// Switch between the Local and the Sectors view while the map owns the
 /// screen: `map_chart` flips it, a switch option, an Objectives row or a
-/// Show on map asks for one ([`MapRuntime::view_requested`]). A scene with
-/// no streamed world has no chart: its switch is hidden
-/// ([`sync_map_view_controls`]), and the key plays the deny cue and stays
+/// Show on map asks for one ([`MapRuntime::view_requested`]). With no chart
+/// to show ([`sectors_shown`]: a run that hides Sectors, or a world not armed
+/// yet) the switch is hidden ([`sync_map_view_controls`]), the key does
+/// nothing and plays no cue, and a request plays the deny cue and stays
 /// Local. Each switch drops the Sectors selection and reframes the view it
 /// enters, with one click; a request that names a mark
 /// ([`MapRuntime::chart_show`]) selects it and focuses the view on it
@@ -290,6 +294,7 @@ pub(crate) fn switch_map_view(
     input: NovaOsAppInput,
     mut runtime: ResMut<MapRuntime>,
     edge: Option<Res<ChartSectorEdge>>,
+    features: Option<Res<InterfaceFeatures>>,
     contacts: MapContacts,
     mut q_camera: Query<&mut MapOrbit, With<MapCameraMarker>>,
 ) {
@@ -297,12 +302,13 @@ pub(crate) fn switch_map_view(
     if !input.app_is_active(InterfacePaneType::Map) {
         return;
     }
+    let chart = sectors_shown(features.as_deref(), edge.as_deref());
     let wanted = match requested {
         Some(wanted) => wanted,
-        None if input.just_pressed("map_chart") => !runtime.chart,
+        None if chart && input.just_pressed("map_chart") => !runtime.chart,
         None => return,
     };
-    let Some(edge) = edge.filter(|_| wanted) else {
+    let Some(edge) = edge.filter(|_| wanted && chart) else {
         if wanted {
             runtime.chart_show = None;
             runtime.chart_job = None;
@@ -340,7 +346,8 @@ pub(crate) fn switch_map_view(
     runtime.cue.raise(ActionOutcomeType::Done);
 }
 
-/// Show the view switch while a streamed world runs, light the option of
+/// Show the view switch while the Map can show its chart
+/// ([`sectors_shown`]), light the option of
 /// the view that shows, show the layer stepper in the Sectors view and
 /// write its layer, each only on a difference.
 #[expect(
@@ -350,13 +357,13 @@ pub(crate) fn switch_map_view(
 pub(crate) fn sync_map_view_controls(
     mut commands: Commands,
     runtime: Res<MapRuntime>,
-    edge: Option<Res<ChartSectorEdge>>,
+    (edge, features): (Option<Res<ChartSectorEdge>>, Option<Res<InterfaceFeatures>>),
     mut q_switch: Query<&mut Node, (With<MapViewSwitch>, Without<MapLayerControls>)>,
     q_option: Query<(Entity, &MapViewOption, Has<Selected>)>,
     mut q_layers: Query<&mut Node, (With<MapLayerControls>, Without<MapViewSwitch>)>,
     mut q_layer_text: Query<&mut Text, With<MapLayerText>>,
 ) {
-    let switch = if edge.is_some() {
+    let switch = if sectors_shown(features.as_deref(), edge.as_deref()) {
         Display::Flex
     } else {
         Display::None

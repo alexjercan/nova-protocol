@@ -110,6 +110,7 @@ fn bench(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
             "loop_sections_compare".to_string(),
             "Sections Bench".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

@@ -523,6 +523,7 @@ fn sync_objective_chips(
     assets: Option<Res<NovaHudAssets>>,
     bindings: Option<Res<InputBindings>>,
     device: Option<Res<InputDeviceType>>,
+    features: Option<Res<InterfaceFeatures>>,
     mut commands: Commands,
     q_stack: Query<Entity, With<ObjectiveStackHudMarker>>,
 ) {
@@ -543,6 +544,9 @@ fn sync_objective_chips(
         .iter()
         .map(|shown| (shown.clone(), holds.contains(&shown.id)))
         .collect();
+    // The footer names TAB, which opens nothing in a run that shows no
+    // interface feature.
+    let footer = features.is_some_and(|features| !features.is_empty());
     commands
         .entity(stack)
         .queue_silenced(rebuild_objective_stack_children(
@@ -550,6 +554,7 @@ fn sync_objective_chips(
             theme.clone(),
             key,
             tab_cap,
+            footer,
         ));
 }
 
@@ -571,6 +576,7 @@ fn rebuild_objective_stack_children(
     theme: ActiveUiTheme,
     key: String,
     tab_cap: Option<KeyCap>,
+    footer: bool,
 ) -> impl EntityCommand {
     move |mut entity: EntityWorldMut| {
         entity.despawn_related::<Children>();
@@ -602,7 +608,7 @@ fn rebuild_objective_stack_children(
                 // One TAB affordance for the ordinary chips, riding them: it
                 // leaves when the last one does. A held chip names the key
                 // itself.
-                if shown.iter().any(|(_, held)| !held) {
+                if footer && shown.iter().any(|(_, held)| !held) {
                     stack.spawn(tab_footer(&key, tab_cap, TAB_LABEL));
                 }
             },
@@ -987,6 +993,7 @@ mod tests {
         app.init_resource::<GameObjectives>();
         app.init_resource::<ObjectiveNotifications>();
         app.init_resource::<ObjectiveChipHolds>();
+        nova_gameplay::test_support::show_every_interface_feature(&mut app);
         // `NovaHudPlugin` keeps the pulse clock in the game.
         app.init_resource::<PresentationClock>();
         app.add_systems(
@@ -1100,6 +1107,18 @@ mod tests {
         let names = node_names(&mut app);
         assert!(names.iter().any(|name| name == "ObjectiveStackDiamond"));
         assert!(names.iter().any(|name| name == "ObjectiveStackTab"));
+    }
+
+    /// The footer names TAB, so a run whose TAB opens nothing has none.
+    #[test]
+    fn a_run_that_shows_no_interface_feature_has_no_tab_footer() {
+        let mut app = stack_app();
+        app.insert_resource(InterfaceFeatures::from_list(&[]));
+        post(&mut app, "salvage", "Salvage the wreck");
+        app.update();
+        let names = node_names(&mut app);
+        assert!(names.iter().any(|name| name == "ObjectiveStackDiamond"));
+        assert!(!names.iter().any(|name| name == "ObjectiveStackTab"));
     }
 
     /// A posting puts the objective's own TEXT on screen - not a count, which
@@ -1478,6 +1497,7 @@ mod tab_footer_sizing_tests {
         app.init_resource::<GameObjectives>();
         app.init_resource::<ObjectiveNotifications>();
         app.init_resource::<ObjectiveChipHolds>();
+        nova_gameplay::test_support::show_every_interface_feature(&mut app);
         // A pack that draws Tab and nothing else, with the interface moved onto a
         // key it has no art for.
         let tab = load_png(&mut app, &format!("{KEY_GLYPH_DIR}/T_Tab_Key_Alt.png"));
@@ -1538,6 +1558,7 @@ mod tab_footer_sizing_tests {
         app.init_resource::<GameObjectives>();
         app.init_resource::<ObjectiveNotifications>();
         app.init_resource::<ObjectiveChipHolds>();
+        nova_gameplay::test_support::show_every_interface_feature(&mut app);
 
         let tab = load_png(&mut app, &format!("{KEY_GLYPH_DIR}/T_Tab_Key_Alt.png"));
         let mut key_glyphs =

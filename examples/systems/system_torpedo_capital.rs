@@ -286,6 +286,7 @@ fn capital_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioC
             SCENARIO_ID.to_string(),
             "Torpedo Capital Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

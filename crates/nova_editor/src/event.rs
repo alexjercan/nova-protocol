@@ -2187,6 +2187,7 @@ mod name_coverage {
                     "name_coverage".to_string(),
                     "Name coverage".to_string(),
                     AssetRef::default(),
+                    ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
                 )
             };
             let issues = lint_scenario(

@@ -258,6 +258,7 @@ fn load_the_void(world: &mut World) {
             "pirate_goal_void".to_string(),
             "Pirate Goal Void".to_string(),
             world.resource::<GameAssets>().cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
     info!(

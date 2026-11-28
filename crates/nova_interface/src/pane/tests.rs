@@ -85,11 +85,17 @@ fn tab_centre(world: &mut World, pane: InterfacePaneType) -> Vec2 {
 }
 
 /// The interface card over the pointer rig, with the tab observer, cue capture
-/// and churn counter, showing Map.
+/// and churn counter, showing Map, in a run that shows every feature.
 fn card_rig() -> PanePointerRig {
+    card_rig_showing(InterfaceFeatures::every())
+}
+
+/// [`card_rig`] in a run that shows `features`.
+fn card_rig_showing(features: InterfaceFeatures) -> PanePointerRig {
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
     app.insert_resource(InterfaceIcons::blank());
+    app.insert_resource(features);
     app.init_resource::<InterfacePaneType>();
     app.init_resource::<BalanceCountUp>();
     app.init_resource::<crate::inventory::InventoryRuntime>();
@@ -178,6 +184,80 @@ fn a_pane_switch_keeps_the_top_row_tabs_and_card_and_replaces_only_the_body() {
     take_churn(&mut rig.app);
     settle(&mut rig.app);
     assert_eq!(take_churn(&mut rig.app), NodeChurn::default());
+}
+
+/// The panes whose tab stands in the top row, in row order.
+fn tab_panes(world: &mut World) -> Vec<InterfacePaneType> {
+    let mut panes: Vec<InterfacePaneType> = world
+        .query::<&ButtonValue<InterfacePaneType>>()
+        .iter(world)
+        .map(|value| value.0)
+        .collect();
+    panes.sort_by_key(|pane| {
+        InterfacePaneType::ALL
+            .iter()
+            .position(|(each, _)| each == pane)
+    });
+    panes
+}
+
+/// A void world that lists Map, Ship and Inventory gets those three tabs and
+/// no other, and M steps through the three and back to Map.
+#[test]
+fn a_set_of_three_spawns_three_tabs_and_m_cycles_the_three() {
+    use InterfaceFeatureType::{Inventory, Map, Ship};
+
+    let three = InterfaceFeatures::from_list(&[Map, Ship, Inventory]);
+    let mut rig = card_rig_showing(three);
+    assert_eq!(
+        tab_panes(rig.app.world_mut()),
+        [
+            InterfacePaneType::Map,
+            InterfacePaneType::Ship,
+            InterfacePaneType::Inventory
+        ],
+    );
+
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        bevy::state::app::StatesPlugin,
+        bevy::input::InputPlugin,
+    ));
+    app.insert_state(PauseStates::Interface);
+    app.register_input_actions(crate::bindings::interface_bindings());
+    app.init_resource::<InterfacePaneType>();
+    app.insert_resource(three);
+    app.add_systems(Update, next_interface_pane);
+    app.update();
+    let mut stops = Vec::new();
+    for _ in 0..3 {
+        press_m(&mut app);
+        stops.push(*app.world().resource::<InterfacePaneType>());
+    }
+    assert_eq!(
+        stops,
+        [
+            InterfacePaneType::Ship,
+            InterfacePaneType::Inventory,
+            InterfacePaneType::Map
+        ],
+    );
+}
+
+/// With one tab the top row has nothing to step to: no Next hint.
+#[test]
+fn a_set_of_one_spawns_one_tab_and_no_next_hint() {
+    let mut rig = card_rig_showing(InterfaceFeatures::from_list(&[InterfaceFeatureType::Map]));
+    let world = rig.app.world_mut();
+    assert_eq!(tab_panes(world), [InterfacePaneType::Map]);
+    assert_eq!(
+        world
+            .query_filtered::<(), With<InterfaceNextHint>>()
+            .iter(world)
+            .count(),
+        0
+    );
 }
 
 /// The window-space rect of a laid-out node.
@@ -352,6 +432,7 @@ fn a_focused_text_field_types_m_instead_of_switching_panes() {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.insert_resource(InterfacePaneType::Inventory);
+    nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.add_systems(
         Update,
         next_interface_pane.run_if(in_input_mode(InputMode::Normal)),
@@ -373,7 +454,7 @@ fn a_focused_text_field_types_m_instead_of_switching_panes() {
     press_m(&mut app);
     assert_eq!(
         *app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Inventory.next(),
+        InterfacePaneType::Inventory.next(Some(&InterfaceFeatures::every())),
         "with the field let go, M switches panes again"
     );
 }
@@ -405,6 +486,7 @@ fn tab_typed_into_a_focused_field_does_not_close_the_interface() {
     app.insert_state(GameStates::Playing);
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
+    nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.insert_resource(FieldHasKeyboard(true));
     app.add_systems(
         PreUpdate,
@@ -674,18 +756,20 @@ fn the_stations_tab_shows_docked_or_not_and_a_click_opens_it() {
 
 #[test]
 fn the_next_tab_key_steps_through_every_pane_from_jobs_to_factions() {
-    assert_eq!(InterfacePaneType::Inventory.next(), InterfacePaneType::Jobs);
-    assert_eq!(InterfacePaneType::Jobs.next(), InterfacePaneType::Ships);
-    assert_eq!(InterfacePaneType::Ships.next(), InterfacePaneType::Stations);
+    let every = Some(&InterfaceFeatures::every());
+    let next = |pane: InterfacePaneType| pane.next(every);
+    assert_eq!(next(InterfacePaneType::Inventory), InterfacePaneType::Jobs);
+    assert_eq!(next(InterfacePaneType::Jobs), InterfacePaneType::Ships);
+    assert_eq!(next(InterfacePaneType::Ships), InterfacePaneType::Stations);
     assert_eq!(
-        InterfacePaneType::Stations.next(),
+        next(InterfacePaneType::Stations),
         InterfacePaneType::Production
     );
     assert_eq!(
-        InterfacePaneType::Production.next(),
+        next(InterfacePaneType::Production),
         InterfacePaneType::Factions
     );
-    assert_eq!(InterfacePaneType::Factions.next(), InterfacePaneType::Map);
+    assert_eq!(next(InterfacePaneType::Factions), InterfacePaneType::Map);
 }
 
 #[test]

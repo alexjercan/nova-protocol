@@ -215,6 +215,7 @@ fn load_grid(
             SCENARIO_ID.to_string(),
             "Start Hulls".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }));
 }

@@ -53,6 +53,28 @@ fn tab_does_not_open_the_interface_without_a_ship() {
     );
 }
 
+/// A void world that lists no interface feature has no interface: TAB in
+/// flight opens nothing, and a run with no features at all is the same.
+#[test]
+fn tab_does_not_open_the_interface_when_the_run_shows_no_feature() {
+    let mut app = toggle_app();
+    app.insert_resource(InterfaceFeatures::from_list(&[]));
+    press_tab(&mut app);
+    assert_eq!(
+        pause_state(&app),
+        PauseStates::Unpaused,
+        "an empty interface list refuses TAB"
+    );
+
+    app.world_mut().remove_resource::<InterfaceFeatures>();
+    press_tab(&mut app);
+    assert_eq!(
+        pause_state(&app),
+        PauseStates::Unpaused,
+        "no running scenario, no interface"
+    );
+}
+
 #[test]
 fn tab_completes_a_command_in_the_modal() {
     let mut app = toggle_app();

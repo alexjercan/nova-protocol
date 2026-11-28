@@ -337,6 +337,7 @@ fn audio_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCon
             SCENARIO_ID.to_string(),
             "Ship Audio".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

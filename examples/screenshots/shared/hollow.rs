@@ -304,6 +304,7 @@ pub fn ambush_hollow(
             "rock_hollow".to_string(),
             "Rock Hollow".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -373,6 +374,7 @@ pub fn ordnance_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Sce
             "rock_hollow_ordnance".to_string(),
             "Rock Hollow - Ordnance".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -503,6 +505,7 @@ pub fn torpedo_types_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -
             "rock_hollow_types".to_string(),
             "Rock Hollow - Torpedo Types".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -583,6 +586,7 @@ pub fn solo_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Scenari
             "rock_hollow_solo".to_string(),
             "Rock Hollow - Solo".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -645,6 +649,7 @@ pub fn duel_hollow(
             "rock_hollow_duel".to_string(),
             "Rock Hollow - Duel".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -800,6 +805,7 @@ pub fn hunter_hollow(
             "rock_hollow_hunter".to_string(),
             "Rock Hollow - Hunter".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -948,6 +954,7 @@ pub fn flight_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Scena
             "rock_hollow_flight".to_string(),
             "Rock Hollow - Flight".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

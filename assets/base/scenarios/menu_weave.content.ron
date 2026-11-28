@@ -5,6 +5,9 @@
         description: "An AI ship weaves a waypoint circuit through a dense rock band.",
         cubemap: "self://textures/cubemap.png",
         role: Backdrop,
+        world: Void((
+            interface: [],
+        )),
         events: [
             (
                 name: OnStart,

@@ -60,6 +60,7 @@ fn toggle_app() -> App {
     // The interface belongs to a ship: with none on the field the toggle is
     // inert (see `toggle_interface`), so the rig flies one.
     app.world_mut().spawn(PlayerSpaceshipMarker);
+    nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.add_systems(
         Update,
         toggle_interface.run_if(in_state(GameStates::Playing)),

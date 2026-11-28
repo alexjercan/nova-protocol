@@ -467,6 +467,7 @@ mod tests {
             ..default()
         });
         app.init_resource::<HeldPart>();
+        nova_gameplay::test_support::show_every_interface_feature(&mut app);
         app.init_resource::<Removed>();
         app.add_message::<SectionDeleteCommand>();
         app.add_observer(

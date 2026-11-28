@@ -286,6 +286,7 @@ fn orbit_range(
             SCENARIO_ID.to_string(),
             "Station Orbit Rig".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

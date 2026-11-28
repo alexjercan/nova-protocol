@@ -408,7 +408,7 @@ mod tests {
             bounds: None,
         }));
         assert!(unbounded.is_empty(), "no bounds, no area: {unbounded:?}");
-        let void = areas(ScenarioWorldType::Void);
+        let void = areas(ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD));
         assert!(void.is_empty(), "a void queues no area: {void:?}");
     }
 

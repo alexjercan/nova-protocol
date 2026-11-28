@@ -4,6 +4,7 @@ use bevy::ecs::system::RunSystemOnce;
 use nova_assets::{mod_cache::prelude::InstalledModRecord, prelude::DownloadedMod};
 use nova_gameplay::prelude::AssetRef;
 use nova_modding::prelude::{CatalogEntry, ModEntry, ModMeta};
+use nova_scenario::prelude::{InterfaceFeatureType, ScenarioWorldType};
 
 use super::*;
 
@@ -207,6 +208,7 @@ fn the_sandbox_resolves_a_picked_ref_the_merge_will_never_see() {
         "editor_sandbox".to_string(),
         "Saved Range".to_string(),
         AssetRef::from("dep://base/textures/cubemap_alt.png"),
+        ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
     );
 
     let resolved = world
@@ -229,6 +231,7 @@ fn a_direct_path_is_left_exactly_as_it_was_authored() {
         "editor_sandbox".to_string(),
         "Saved Range".to_string(),
         AssetRef::from("base/textures/cubemap.png"),
+        ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
     );
 
     let resolved = world
@@ -259,6 +262,7 @@ fn sky_of(path: &str) -> ScenarioConfig {
         "editor_sandbox".to_string(),
         "Own".to_string(),
         AssetRef::from(path),
+        ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
     )
 }
 

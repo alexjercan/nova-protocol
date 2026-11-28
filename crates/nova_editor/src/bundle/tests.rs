@@ -7,9 +7,10 @@ use nova_input::prelude::InputSource;
 use nova_modding::prelude::serialize_content;
 use nova_scenario::prelude::{
     AnchorConfig, BaseScenarioObjectConfig, CinematicActionConfig, EntityFilterConfig, EventConfig,
-    EventFilterConfig, NextScenarioActionConfig, ObjectiveActionConfig, OutcomeActionConfig,
-    PlayerControllerConfig, ScenarioEventConfig, ScenarioOutcomeKind, SectionSource,
-    SequenceStepConfig, ShipDesign, ShipPresentationConfig, SpaceshipConfig,
+    EventFilterConfig, InterfaceFeatureType, NextScenarioActionConfig, ObjectiveActionConfig,
+    OutcomeActionConfig, PlayerControllerConfig, ScenarioEventConfig, ScenarioOutcomeKind,
+    ScenarioWorldType, SectionSource, SequenceStepConfig, ShipDesign, ShipPresentationConfig,
+    SpaceshipConfig,
 };
 use nova_ship::prelude::SectionConfigPatch;
 
@@ -111,6 +112,7 @@ fn scenario(actions: Vec<EventActionConfig>) -> Content {
             SAVED_ID.to_string(),
             "Saved Range".to_string(),
             "scenarios/space.cube.png".into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     })
 }
@@ -226,6 +228,7 @@ fn only_a_pure_start_spawn_handler_is_layout() {
             SAVED_ID.to_string(),
             "Saved Range".to_string(),
             "scenarios/space.cube.png".into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     })];
 

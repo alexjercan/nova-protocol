@@ -167,3 +167,11 @@ pub fn test_items() -> crate::inventory::GameItems {
         item("RepairKit", "Repair kit", Repair, 20_000, 1, 120, 90),
     ])
 }
+
+/// Show every interface feature, as a generated world does, in a test app
+/// that never runs the scenario loader. The loader inserts
+/// [`InterfaceFeatures`](crate::interface_features::InterfaceFeatures) at
+/// load; without it the interface does not open.
+pub fn show_every_interface_feature(app: &mut App) {
+    app.insert_resource(crate::interface_features::InterfaceFeatures::every());
+}

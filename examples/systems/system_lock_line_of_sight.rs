@@ -436,6 +436,7 @@ fn range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
             "lock_line_of_sight".to_string(),
             "Line of Sight Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

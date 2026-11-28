@@ -233,6 +233,7 @@ fn blast_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
             "loop_torpedo_blast".to_string(),
             "Torpedo Blast Loop".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

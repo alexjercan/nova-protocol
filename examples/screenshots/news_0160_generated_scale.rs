@@ -420,6 +420,7 @@ fn load_row(mut commands: Commands, game_assets: Res<GameAssets>, stands: Res<St
             SCENARIO_ID.to_string(),
             "Generated Scale".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }));
 }

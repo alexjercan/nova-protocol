@@ -226,6 +226,7 @@ fn sandbox(world: &World) -> ScenarioConfig {
             "surrender_sandbox".to_string(),
             "Surrender Sandbox".to_string(),
             world.resource::<GameAssets>().cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

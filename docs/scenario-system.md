@@ -64,8 +64,11 @@ it, because a save would otherwise drop the half-built block without a word.
 `ScenarioConfig::world` is a `ScenarioWorldType`, one field independent of
 `role`:
 
-- `Void` (the default, written as no `world:` line): the authored objects are
-  the whole scene. Every shipped chapter, backdrop and lesson.
+- `Void((interface: [..]))`: the authored objects are the whole scene. Every
+  shipped chapter, backdrop and lesson. The field is required; the list
+  names the TAB interface parts the run shows, from Map, Ship, Inventory and
+  Craft (`InterfaceFeatureType::VOID_WORLD`). A generated world shows all 11
+  (`InterfaceFeatures::every`) and writes no list.
 - `Generated((seed: Option<u32>, bounds: Option<(position, radius)>))`: the
   base generator streams sectors around the ONE player ship the scenario spawns
   in `OnStart` (lint refuses zero or two). `seed: None` takes the seed the

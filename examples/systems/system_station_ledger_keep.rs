@@ -213,6 +213,7 @@ fn keep_range(
             SCENARIO_ID.to_string(),
             "Station Ledger Keep Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

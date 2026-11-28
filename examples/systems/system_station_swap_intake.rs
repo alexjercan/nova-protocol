@@ -108,6 +108,7 @@ fn main() -> bevy::app::AppExit {
 }
 
 fn custom_plugin(app: &mut App) {
+    app.add_systems(PreUpdate, stand_in_for_the_open_world);
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_void);
 }
 
@@ -197,6 +198,7 @@ fn station_void(game_assets: &GameAssets, yard: StationDesign) -> ScenarioConfig
             SCENARIO_ID.to_string(),
             "Station Swap Intake Rig".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -843,5 +845,17 @@ mod walk {
             .step("station swap intake: assert the swap")
             .on_enter(assert_the_swap)
             .add()
+    }
+}
+
+/// Show every interface feature over the void, as a generated world does.
+///
+/// DISCLOSED FIXTURE STATE: a void may list only Map, Ship, Inventory and
+/// Craft. The walk opens the Ship's Catalogue, which only a generated world
+/// shows, on a void because a generated world streams for minutes on a
+/// software GPU.
+fn stand_in_for_the_open_world(features: Option<ResMut<InterfaceFeatures>>) {
+    if let Some(mut features) = features.filter(|features| features.is_changed()) {
+        features.set_if_neq(InterfaceFeatures::every());
     }
 }

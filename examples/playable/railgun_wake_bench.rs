@@ -625,6 +625,7 @@ fn bench_stage(game_assets: &GameAssets) -> ScenarioConfig {
             "railgun_wake_bench".to_string(),
             "Railgun Wake Bench".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

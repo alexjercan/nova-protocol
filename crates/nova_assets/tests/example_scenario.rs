@@ -31,8 +31,8 @@ use nova_modding::prelude::{
     BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, NovaModdingPlugin,
 };
 use nova_scenario::prelude::{
-    ContentIssues, EventActionConfig, GameScenarios, NewGameStart, ScenarioConfig,
-    ScenarioObjectKind,
+    ContentIssues, EventActionConfig, GameScenarios, InterfaceFeatureType, NewGameStart,
+    ScenarioConfig, ScenarioObjectKind, ScenarioWorldType,
 };
 use nova_ship::prelude::GameSections;
 
@@ -999,6 +999,7 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
             "broken_scenario".to_string(),
             "Broken".to_string(),
             nova_gameplay::prelude::AssetRef::from("textures/x.png".to_string()),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
     let content = app

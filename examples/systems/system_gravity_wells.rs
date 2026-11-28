@@ -236,6 +236,7 @@ fn crossing_range(game_assets: &GameAssets) -> ScenarioConfig {
             "gravity_wells_range".to_string(),
             "Gravity Wells Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

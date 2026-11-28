@@ -234,6 +234,7 @@ fn scaling_range(game_assets: &GameAssets) -> ScenarioConfig {
             "hull_scaling_range".to_string(),
             "Hull Scaling Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

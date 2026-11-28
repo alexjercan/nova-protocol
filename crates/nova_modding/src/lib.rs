@@ -712,6 +712,7 @@ mod tests {
                 name: "Demo",
                 description: "a tiny scenario",
                 cubemap: "scenarios/space.cube.png",
+                world: Void((interface: [Map, Ship, Inventory])),
                 events: [],
             )),
             Campaign((
@@ -756,6 +757,9 @@ mod tests {
             "demo".to_string(),
             "Demo".to_string(),
             "scenarios/space.cube.png".into(),
+            nova_scenario::prelude::ScenarioWorldType::void(
+                &nova_scenario::prelude::InterfaceFeatureType::VOID_WORLD,
+            ),
         ))];
 
         let body = serialize_content(&written).expect("serialize");

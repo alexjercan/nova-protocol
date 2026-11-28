@@ -528,6 +528,7 @@ fn torpedo_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioC
             RANGE_ID.to_string(),
             "Torpedo Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -567,6 +568,7 @@ fn crossing_range(game_assets: &GameAssets, sections: &GameSections) -> Scenario
             CROSSING_ID.to_string(),
             "Torpedo Crossing Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

@@ -202,6 +202,7 @@ fn catalog_stage(game_assets: &GameAssets) -> ScenarioConfig {
             "greeble_catalog".to_string(),
             "Greeble Catalog".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

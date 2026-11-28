@@ -309,6 +309,7 @@ fn load_row(
             SCENARIO_ID.to_string(),
             "Station Archetypes".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }));
 }

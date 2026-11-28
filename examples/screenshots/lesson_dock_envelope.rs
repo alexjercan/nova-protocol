@@ -548,6 +548,7 @@ fn envelope_scene(game_assets: &GameAssets) -> ScenarioConfig {
             "lesson_dock_envelope".to_string(),
             "Docking Envelope".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

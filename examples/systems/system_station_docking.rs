@@ -394,6 +394,7 @@ fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             SCENARIO_ID.to_string(),
             "Station Docking Rig".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

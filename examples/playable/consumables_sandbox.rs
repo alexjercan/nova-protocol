@@ -111,6 +111,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
             "consumables_sandbox".to_string(),
             "Consumables Sandbox".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }));
 }

@@ -5,6 +5,13 @@
         description: "Use GOTO and ORBIT to fly out to a planetoid and back.",
         cubemap: "self://textures/cubemap.png",
         role: Lesson,
+        world: Void((
+            interface: [
+                Map,
+                Ship,
+                Inventory,
+            ],
+        )),
         events: [
             (
                 name: OnStart,

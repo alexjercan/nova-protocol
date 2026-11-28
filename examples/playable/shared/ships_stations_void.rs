@@ -197,6 +197,7 @@ pub fn full_plugin(app: &mut App) {
 /// fixture.
 pub fn plugin(app: &mut App) {
     app.add_plugins(StationFleetPlugin);
+    station_void::stand_in_for_the_open_world(app);
     app.init_resource::<WorldClock>();
     app.init_resource::<Staging>();
     app.init_resource::<Cast>();

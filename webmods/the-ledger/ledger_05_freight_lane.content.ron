@@ -6,6 +6,7 @@
         name: "Freight Lane",
         description: "Screen two transports through a hostile debris lane.",
         cubemap: "dep://base/textures/cubemap_alt.png",
+        world: Void((interface: [Map, Ship, Inventory])),
         thumbnail: Some("self://thumbnails/ledger_05_freight_lane.png"),
         watches: [(variable: "elapsed", query: Scenario((property: Elapsed)))],
         events: [

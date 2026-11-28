@@ -177,6 +177,7 @@ fn stow_bench(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
             SCENARIO_ID.to_string(),
             "Turret Stow Loop".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

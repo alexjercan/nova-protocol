@@ -800,6 +800,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             super::MENU_DUEL_SCENARIO_ID.to_string(),
             "Duel Cycle".to_string(),
             cubemap,
+            ScenarioWorldType::void(&[]),
         )
     }
 }

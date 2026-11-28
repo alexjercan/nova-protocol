@@ -407,6 +407,7 @@ fn bench_row(
             "shape_bench".to_string(),
             "Shape Bench".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
     refuse_broken(&scenario, sections, items, styles);

@@ -387,6 +387,7 @@ pub(crate) fn menu_gauntlet(
             super::MENU_GAUNTLET_SCENARIO_ID.to_string(),
             "Torpedo Gauntlet".to_string(),
             cubemap,
+            ScenarioWorldType::void(&[]),
         )
     }
 }

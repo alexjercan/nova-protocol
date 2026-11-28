@@ -278,6 +278,7 @@ fn write_fixture_mod(root: &Path) -> Vec<(String, Vec<u8>)> {
         name: "Fixture Slalom Run",
         description: "A minimal scenario for install-pipeline assertions.",
         cubemap: "dep://base/textures/cubemap.png",
+        world: Void((interface: [Map, Ship, Inventory])),
     )),
 ]
 "#;

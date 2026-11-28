@@ -425,6 +425,7 @@ fn ram_range(game_assets: &GameAssets) -> ScenarioConfig {
             "collision_damage_range".to_string(),
             "Collision Damage Range".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

@@ -1229,6 +1229,8 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_gameplay::prelude::GoalProgress,
         nova_gameplay::prelude::PresentationClock,
         nova_gameplay::prelude::ChartSectorEdge,
+        // The tabs the run shows: a Load gives the same set.
+        nova_gameplay::prelude::InterfaceFeatures,
         nova_gameplay::prelude::UnsavedWork,
         nova_scenario::prelude::SpentHandlers,
         OpenWorldSession,

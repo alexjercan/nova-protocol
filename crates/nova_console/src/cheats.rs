@@ -410,6 +410,7 @@ mod tests {
                 "shakedown_run".to_string(),
                 "Shakedown Run".to_string(),
                 Handle::default().into(),
+                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
             ),
         );
         world.insert_resource(scenarios);

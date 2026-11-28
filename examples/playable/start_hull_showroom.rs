@@ -169,6 +169,7 @@ fn load_hull(
             "start_hull_showroom".to_string(),
             "Start Hull Showroom".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }));
 }

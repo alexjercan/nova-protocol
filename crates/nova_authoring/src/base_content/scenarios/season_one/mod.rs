@@ -713,6 +713,11 @@ pub(crate) fn chapter_one(
             CHAPTER_ONE_SCENARIO_ID.to_string(),
             "A Useful Job".to_string(),
             cubemap,
+            ScenarioWorldType::void(&[
+                InterfaceFeatureType::Map,
+                InterfaceFeatureType::Ship,
+                InterfaceFeatureType::Inventory,
+            ]),
         )
     }
 }

@@ -251,6 +251,7 @@ fn sandbox(world: &World) -> ScenarioConfig {
             "objective_chip_sandbox".to_string(),
             "Objective Chip Sandbox".to_string(),
             world.resource::<GameAssets>().cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

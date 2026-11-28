@@ -107,8 +107,12 @@ pub(crate) struct LiveSection {
 /// The read-only facts a station service (a rebuild or a swap) is planned
 /// from: the player ship's design and live sections, and the station it is
 /// docked with.
+///
+/// A run that hides Refit has no station that offers it: the layout stays
+/// as the scenario spawned it, so no catalogue, add, swap or delete runs.
 #[derive(SystemParam)]
 pub(crate) struct StationSite<'w, 's> {
+    features: Option<Res<'w, InterfaceFeatures>>,
     player: Query<
         'w,
         's,
@@ -215,7 +219,12 @@ impl StationSite<'_, '_> {
                     (_, Some(builds)) => builds.0.as_slice(),
                     (None, None) => &[],
                 };
-                (station_offers(services, derelict, service), builds)
+                let shown = service != StationServiceType::Refit
+                    || InterfaceFeatures::shown(
+                        self.features.as_deref(),
+                        InterfaceFeatureType::Refit,
+                    );
+                (shown && station_offers(services, derelict, service), builds)
             }
             Err(_) => (false, &[][..]),
         };

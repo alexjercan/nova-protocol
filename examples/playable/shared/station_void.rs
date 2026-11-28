@@ -127,6 +127,7 @@ pub fn void(
             id.to_string(),
             name.to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }
@@ -252,4 +253,21 @@ pub fn node_disabled(world: &mut World, name: &str) -> Option<bool> {
         .iter(world)
         .find(|(found, _)| found.as_str() == name)
         .map(|(_, disabled)| disabled)
+}
+
+/// Show every interface feature over the void, as a generated world does.
+///
+/// DISCLOSED FIXTURE STATE: a void may list only Map, Ship, Inventory and
+/// Craft, and the loader gives it that list. These examples stage open-world
+/// panes (Jobs, Ships, Stations, Production, Factions, Sectors, Refit) on a
+/// void because a generated world streams for minutes on a software GPU, so
+/// the staging swaps in the full set each time the loader's set lands.
+pub fn stand_in_for_the_open_world(app: &mut App) {
+    app.add_systems(PreUpdate, show_every_feature);
+}
+
+fn show_every_feature(features: Option<ResMut<InterfaceFeatures>>) {
+    if let Some(mut features) = features.filter(|features| features.is_changed()) {
+        features.set_if_neq(InterfaceFeatures::every());
+    }
 }

@@ -353,6 +353,7 @@ fn attitude_rig(
             layout.scenario_id().to_string(),
             "Controller Section Rig".to_string(),
             game_assets.cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

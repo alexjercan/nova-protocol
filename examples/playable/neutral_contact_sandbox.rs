@@ -259,6 +259,7 @@ fn sandbox(world: &World) -> ScenarioConfig {
             "neutral_contact_sandbox".to_string(),
             "Neutral Contact Sandbox".to_string(),
             world.resource::<GameAssets>().cubemap.clone().into(),
+            ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
 }

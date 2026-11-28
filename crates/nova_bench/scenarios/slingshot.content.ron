@@ -13,6 +13,7 @@
         name: "Bench: Slingshot",
         description: "A gravity-assist course past Kestrel, with a late pursuer and a distant exit mark.",
         cubemap: "base/textures/cubemap.png",
+        world: Void((interface: [Map, Ship, Inventory])),
         events: [
             (
                 name: OnStart,

@@ -180,6 +180,7 @@ pub fn lint_scenario(
 
     check_station_posts(scenario, id, &mut issues);
     check_generated_world_only(scenario, id, &mut issues);
+    super::interface::check_interface_features(scenario, id, &mut issues);
 
     // The menu owns the backdrop rotation: a backdrop reports that its act is
     // finished with BackdropDone and never names its successor. All three are
@@ -2536,7 +2537,7 @@ fn generated_world_only_uses(scenario: &ScenarioConfig) -> Vec<GeneratedWorldOnl
 /// that waits on it would wait for good. One issue per name, however many
 /// times the scenario uses it.
 fn check_generated_world_only(scenario: &ScenarioConfig, id: &str, issues: &mut Vec<LintIssue>) {
-    if !scenario.world.is_void() {
+    if scenario.world.is_generated() {
         return;
     }
     let uses = generated_world_only_uses(scenario);
@@ -3830,6 +3831,7 @@ mod tests {
         let done = || EventActionConfig::BackdropDone(BackdropDoneActionConfig);
         let mut poseless = scenario(vec![done()], vec![]);
         poseless.role = ScenarioRole::Backdrop;
+        poseless.world = ScenarioWorldType::void(&[]);
         let issues = lint_scenario(
             &poseless,
             &sections(&[]),
@@ -3856,6 +3858,7 @@ mod tests {
             vec![],
         );
         posed.role = ScenarioRole::Backdrop;
+        posed.world = ScenarioWorldType::void(&[]);
         let issues = lint_scenario(
             &posed,
             &sections(&[]),
@@ -3916,6 +3919,7 @@ mod tests {
         let backdrop = |actions| {
             let mut backdrop = scenario(actions, vec![]);
             backdrop.role = ScenarioRole::Backdrop;
+            backdrop.world = ScenarioWorldType::void(&[]);
             backdrop
         };
 
