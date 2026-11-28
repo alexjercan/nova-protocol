@@ -1,6 +1,6 @@
 # Miners: choose the ore to mine
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 40
 - TAGS: v0.19.0, interface, economy
 
