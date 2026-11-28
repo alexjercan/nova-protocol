@@ -26,7 +26,7 @@ use crate::{
 pub(crate) struct ShipStats {
     /// The attitude envelope, or `None` while the hull has no sections.
     pub(crate) envelope: Option<AttitudeEnvelope>,
-    /// Hull mass, at the only density a section has.
+    /// Hull mass in tonnes, at the only density a section has.
     pub(crate) mass: f32,
     /// Summed thruster magnitude.
     pub(crate) thrust: f32,
@@ -119,7 +119,7 @@ pub(crate) fn stat_block(stats: &ShipStats) -> String {
     };
     [
         ("Turn", turn),
-        ("Mass", format!("{:.1}", zeroed(stats.mass))),
+        ("Mass", format!("{:.1} t", zeroed(stats.mass))),
         ("Thrust", format!("{:.0}", zeroed(stats.thrust))),
         ("HP", format!("{:.0}", zeroed(stats.health))),
         ("Parts", format!("{}", stats.parts)),
@@ -325,10 +325,10 @@ mod tests {
         assert_eq!(stats.parts, 3);
         assert_eq!(stats.thrust, 120.0);
         assert_eq!(stats.health, 250.0);
-        // Unit boxes at density 1: three of them weigh three.
+        // Unit boxes at density 1: three of them weigh 3 t.
         assert!((stats.mass - 3.0).abs() < 0.01, "got {}", stats.mass);
         let block = stat_block(&stats);
-        for line in ["Mass   3.0", "Thrust 120", "HP     250", "Parts  3"] {
+        for line in ["Mass   3.0 t", "Thrust 120", "HP     250", "Parts  3"] {
             assert!(block.contains(line), "`{line}` is not in:\n{block}");
         }
     }

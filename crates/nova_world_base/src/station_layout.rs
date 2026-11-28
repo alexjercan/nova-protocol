@@ -22,8 +22,8 @@
 //! builds from the base parts.
 //!
 //! FITTINGS. Flight computers replace solid cells inside the frame, one per
-//! [`CELLS_PER_CONTROLLER`](nova_ship::prelude::CELLS_PER_CONTROLLER) cells of
-//! mass, as for a ship.
+//! [`TONNES_PER_CONTROLLER`](nova_ship::prelude::TONNES_PER_CONTROLLER) tonnes
+//! of mass, as for a ship.
 //!
 //! PORT ARMS. The station carries `4 + floor(6a)` docking ports
 //! ([`station_ports`]). Every port holds a ship at the same time: the

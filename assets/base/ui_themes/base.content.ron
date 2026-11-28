@@ -1292,28 +1292,28 @@
                 normal: (
                     fill: Linear(
                         base: (
-                            value: Variable(nominal),
+                            value: Variable(surface),
                             alpha: 1.0,
                         ),
                         degrees: 180.0,
                         stops: [
                             (
                                 color: (
-                                    value: Variable(nominal_light),
+                                    value: Variable(surface_lit),
                                     alpha: 1.0,
                                 ),
                                 percent: 0.0,
                             ),
                             (
                                 color: (
-                                    value: Variable(nominal),
+                                    value: Variable(surface),
                                     alpha: 1.0,
                                 ),
                                 percent: 55.0,
                             ),
                             (
                                 color: (
-                                    value: Variable(nominal_dark),
+                                    value: Variable(surface_sunken),
                                     alpha: 1.0,
                                 ),
                                 percent: 100.0,
@@ -1321,47 +1321,47 @@
                         ],
                     ),
                     border: (
-                        value: Variable(border),
+                        value: Variable(nominal_dark),
                         alpha: 1.0,
                     ),
                     text: (
-                        value: Variable(text_inverse),
+                        value: Variable(nominal),
                         alpha: 1.0,
                     ),
                     effect: Some((
                         color: (
-                            value: Variable(nominal),
-                            alpha: 0.51,
+                            value: Variable(shadow),
+                            alpha: 0.77,
                         ),
-                        offset_y: 0.0,
-                        blur: 7.0,
+                        offset_y: 2.0,
+                        blur: 8.0,
                     )),
                 ),
                 hovered: (
                     fill: Linear(
                         base: (
-                            value: Variable(nominal),
+                            value: Variable(surface_hover),
                             alpha: 1.0,
                         ),
                         degrees: 180.0,
                         stops: [
                             (
                                 color: (
-                                    value: Variable(nominal_light),
+                                    value: Variable(surface_hover_light),
                                     alpha: 1.0,
                                 ),
                                 percent: 0.0,
                             ),
                             (
                                 color: (
-                                    value: Variable(nominal),
+                                    value: Variable(surface_hover),
                                     alpha: 1.0,
                                 ),
                                 percent: 55.0,
                             ),
                             (
                                 color: (
-                                    value: Variable(nominal_dark),
+                                    value: Variable(surface_hover_dark),
                                     alpha: 1.0,
                                 ),
                                 percent: 100.0,
@@ -1369,47 +1369,40 @@
                         ],
                     ),
                     border: (
-                        value: Variable(border),
+                        value: Variable(nominal),
                         alpha: 1.0,
                     ),
                     text: (
-                        value: Variable(text_inverse),
+                        value: Variable(nominal_light),
                         alpha: 1.0,
                     ),
                     effect: Some((
                         color: (
-                            value: Variable(nominal),
-                            alpha: 0.51,
+                            value: Variable(shadow),
+                            alpha: 0.77,
                         ),
-                        offset_y: 0.0,
-                        blur: 7.0,
+                        offset_y: 2.0,
+                        blur: 8.0,
                     )),
                 ),
                 pressed: (
                     fill: Linear(
                         base: (
-                            value: Variable(nominal),
+                            value: Variable(surface_sunken),
                             alpha: 1.0,
                         ),
                         degrees: 180.0,
                         stops: [
                             (
                                 color: (
-                                    value: Variable(nominal_dark),
+                                    value: Variable(surface_sunken),
                                     alpha: 1.0,
                                 ),
                                 percent: 0.0,
                             ),
                             (
                                 color: (
-                                    value: Variable(nominal),
-                                    alpha: 1.0,
-                                ),
-                                percent: 55.0,
-                            ),
-                            (
-                                color: (
-                                    value: Variable(nominal_light),
+                                    value: Variable(surface),
                                     alpha: 1.0,
                                 ),
                                 percent: 100.0,
@@ -1417,11 +1410,11 @@
                         ],
                     ),
                     border: (
-                        value: Variable(border),
+                        value: Variable(nominal_dark),
                         alpha: 1.0,
                     ),
                     text: (
-                        value: Variable(text_inverse),
+                        value: Variable(nominal),
                         alpha: 1.0,
                     ),
                     effect: None,

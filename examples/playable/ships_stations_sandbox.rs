@@ -45,7 +45,9 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk waits for the full cast, checks each pane's rows and shoots
+//! walk waits for the full cast, opens the Stations tab first in Hardware,
+//! then in Phosphor, and shoots Buy station as it first paints
+//! (`stations-buy-first-<theme>.png`), checks each pane's rows and shoots
 //! `ships-game.png`, `ships-forhire-game.png`, `stations-owned-game.png`,
 //! `stations-docked-game.png`, `ships-trader-game.png`, the trader's detail
 //! after a Remove in both themes (`ships-trader-removed-<theme>-game.png`),
@@ -149,6 +151,7 @@ mod smoke {
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
+            deals::prelude::STATION_BUY_BUTTON,
             pane::InterfacePaneType,
             ships::prelude::{
                 ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_HIRE, SHIPS_MOVE,
@@ -497,6 +500,62 @@ mod smoke {
             .add()
     }
 
+    /// Open the Stations tab for the first time in each of [`THEMES`],
+    /// Hardware first, docked at SHOP, and shoot Buy station as the tab first
+    /// paints it: `stations-buy-first-{theme}.png`. The interface closes
+    /// between the two, so each open spawns the page afresh.
+    fn shoot_first_buy(mut script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        for (theme, tag) in [THEMES[1], THEMES[0]] {
+            let shot = format!("stations-buy-first-{tag}.png");
+            let wait = shot.clone();
+            script = script
+                .step(format!(
+                    "ships stations sandbox: {tag} before the Stations tab"
+                ))
+                .on_enter(move |world: &mut World| {
+                    world.resource_mut::<SelectedUiTheme>().0 = theme.to_string();
+                })
+                .until(when(move |world| {
+                    world.resource::<ActiveUiTheme>().id() == theme
+                }))
+                .deadline(BEAT_SECS)
+                .add()
+                .step(format!("ships stations sandbox: open Stations in {tag}"))
+                .on_enter(|world: &mut World| {
+                    station_void::open_pane(world, InterfacePaneType::Stations);
+                })
+                .until(ui_node_present(STATION_BUY_BUTTON))
+                .deadline(BEAT_SECS)
+                .add()
+                .step(format!("ships stations sandbox: settle Stations in {tag}"))
+                .until(frames(SETTLE_FRAMES))
+                .add()
+                .step(format!("ships stations sandbox: shoot {shot}"))
+                .on_enter(move |world: &mut World| shoot(world, &shot))
+                .until(shot_written(&wait))
+                .deadline(SHOT_DEADLINE_SECS)
+                .add()
+                .step(format!("ships stations sandbox: close Stations in {tag}"))
+                .on_enter(|world: &mut World| {
+                    world
+                        .resource_mut::<NextState<PauseStates>>()
+                        .set(PauseStates::Unpaused);
+                })
+                .until(when(|world| {
+                    !station_void::interface_up(world.get_resource::<State<PauseStates>>())
+                }))
+                .deadline(BEAT_SECS)
+                .add();
+        }
+        script
+            .step("ships stations sandbox: first Buy back to the default theme")
+            .on_enter(|world: &mut World| {
+                *world.resource_mut::<SelectedUiTheme>() = SelectedUiTheme::default();
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+    }
+
     /// Open `pane` with the Ships filter on `job`.
     fn open_ships(world: &mut World, job: ShipJobFilterType) {
         world.resource_mut::<ShipsRuntime>().show(job, None);
@@ -524,7 +583,8 @@ mod smoke {
                 )
             })
             .deadline(LOAD_SECS)
-            .add()
+            .add();
+        let script = shoot_first_buy(script)
             .step("ships stations sandbox: open the Ships tab")
             .on_enter(|world: &mut World| open_ships(world, ShipJobFilterType::All))
             .until(ui_node_present(format!("{SHIPS_ROW_PREFIX}Escort")))

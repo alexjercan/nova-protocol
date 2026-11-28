@@ -789,12 +789,12 @@ mod tests {
         assert_eq!(refused.err(), Some(SectionAddRefusalType::NotBuilt));
     }
 
-    /// The generator's floors judge the ship the add leaves: one more cell of
-    /// mass drops a ship under its thrust floor and is refused.
+    /// The generator's floors judge the ship the add leaves: one more tonne
+    /// drops a ship under its thrust floor and is refused.
     #[test]
     fn an_add_that_drops_the_ship_under_its_thrust_floor_is_refused() {
         let hull = hull();
-        // Two cells of mass need 0.12; three need 0.18.
+        // Two tonnes need 0.12; three need 0.18.
         let drive = part(
             "drive",
             SectionKind::Thruster(ThrusterSectionConfig {

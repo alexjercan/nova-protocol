@@ -31,7 +31,7 @@ Short definitions for the terms and units that recur across the wiki, grouped th
 ## Ships
 
 - **Section** - one part of a hull: a hull block, a controller, a thruster, a turret, a torpedo bay or a railgun. Each is its own body with its own mass, its own health and one job. See [Ship sections](../sections/).
-- **Cell** - one 10 m cube of the build grid, and the one world unit the engine counts it as. Sections are sized in cells - a torpedo tube is two, a railgun three - and a hull's mass is the sum of its boxes.
+- **Cell** - one 10 m cube of the build grid, and the one world unit the engine counts it as. Sections are sized in cells - a torpedo tube is two, a railgun three - and a hull's mass is the sum of its boxes, 1 t per solid cell.
 - **Hull section** - the passive structural block the other sections mount to, and where most of a ship's mass is. See [Hull](../sections/hull/).
 - **Controller** - the flight computer. It turns the ship, flies the autopilot verbs and works point defense; lose the last one and the ship is neutralized. See [Controller](../sections/controller/).
 - **Socket** - a face a section bolts on through. A thruster offers only its forward face, so it always seats nose-in with the plume clear of the ship. See [Thruster](../sections/thruster/).

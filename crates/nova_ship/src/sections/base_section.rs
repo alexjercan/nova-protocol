@@ -41,7 +41,8 @@ pub mod prelude {
 
 /// The density [`base_section`] hands avian for every section. Never
 /// authorable: a section is solid ship, so its mass is the volume of its
-/// [`SectionCollider`], counted in cells.
+/// [`SectionCollider`]. One mass unit is one tonne: a solid 1x1x1 cell weighs
+/// 1 t.
 pub const SECTION_DENSITY: f32 = 1.0;
 
 /// Authorable physics collider for a section. Content omits it and gets the unit
@@ -107,7 +108,7 @@ impl SectionCollider {
     }
 
     /// The mass avian gives a section with this collider: its volume at
-    /// [`SECTION_DENSITY`], in cells. Closed form, so a caller that measures
+    /// [`SECTION_DENSITY`], in tonnes. Closed form, so a caller that measures
     /// many sections builds no avian shape.
     pub fn mass(self) -> f32 {
         use std::f32::consts::PI;

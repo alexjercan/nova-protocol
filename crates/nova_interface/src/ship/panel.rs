@@ -348,19 +348,20 @@ fn status_chip(view: &ShipSectionView) -> Option<(&'static str, StateChipType)> 
     }
 }
 
-/// A size in cells, `1 x 1 x 2`: whole cells as integers, a part cell to
-/// one place.
-pub(crate) fn cells_text(size: Vec3) -> String {
+/// A section's size, its collider's full extent in cells as `WxHxD`: `3x2x1`.
+/// `extent` is the full side length per axis; a capsule or a cylinder gives its
+/// bounding box. Whole cells show bare, a part cell to one place (`0.5x0.5x0.5`).
+pub(crate) fn size_text(extent: Vec3) -> String {
     format!(
-        "{} x {} x {}",
-        cell_count_text(size.x),
-        cell_count_text(size.y),
-        cell_count_text(size.z)
+        "{}x{}x{}",
+        tenths_text(extent.x),
+        tenths_text(extent.y),
+        tenths_text(extent.z)
     )
 }
 
-/// A count of cells: whole bare (`3`), else to the tenth (`4.2`).
-fn cell_count_text(value: f32) -> String {
+/// A value whole bare (`3`), else to the tenth (`4.2`).
+fn tenths_text(value: f32) -> String {
     if (value - value.round()).abs() < 0.05 {
         format!("{:.0}", value.round())
     } else {
@@ -368,14 +369,15 @@ fn cell_count_text(value: f32) -> String {
     }
 }
 
-/// The unit a section's mass shows in. A section's mass is its collider's
-/// volume at `SECTION_DENSITY` (one), so the game counts it in cells: the
-/// thrust floor is `MIN_THRUST_PER_CELL`. No kilogram scale exists.
-pub(crate) const MASS_UNIT: &str = "cells";
+/// The unit a section's mass shows in. One physics mass unit is one tonne: a
+/// section's mass is its collider's volume at `SECTION_DENSITY` (one), so a
+/// solid 1x1x1 cell weighs 1 t.
+pub(crate) const MASS_UNIT: &str = "t";
 
-/// A section's mass as the panel shows it, before its [`MASS_UNIT`].
+/// A physics mass as the panel shows it, before its [`MASS_UNIT`]: the
+/// tonnes whole bare (`9`), else to the tenth (`0.1`).
 pub(crate) fn mass_text(mass: f32) -> String {
-    cell_count_text(mass)
+    tenths_text(mass)
 }
 
 /// The plates a Repair card asks for: the draft while the hold covers at
@@ -429,7 +431,7 @@ pub(crate) fn spawn_section_head(parent: &mut ChildSpawnerCommands, view: &Secti
             });
     }
     spawn_kv(parent, "Type", text(view.family.label(), TextRole::Value));
-    spawn_kv(parent, "Size", value_unit(view.size.clone(), "cells"));
+    spawn_kv(parent, "Size", text(view.size.clone(), TextRole::Value));
     spawn_kv(parent, "Mass", value_unit(view.mass.clone(), MASS_UNIT));
 }
 
@@ -441,7 +443,7 @@ fn live_head(view: &ShipSectionView) -> SectionHeadView {
         chip: status_chip(view),
         integrity: Some((view.integrity().unwrap_or(1.0), view.status_color())),
         family: SectionIconType::of(view.kind),
-        size: cells_text(view.half_extents * 2.0),
+        size: size_text(view.half_extents * 2.0),
         mass: mass_text(view.mass),
     }
 }
@@ -455,7 +457,7 @@ pub(crate) fn lost_head(code: String, section: &DesignSection) -> SectionHeadVie
         chip: Some(("Missing", StateChipType::Fault)),
         integrity: None,
         family: SectionIconType::of(section.config.kind.class()),
-        size: cells_text(collider.aabb_half_extents() * 2.0),
+        size: size_text(collider.aabb_half_extents() * 2.0),
         mass: mass_text(section_mass(&section.config)),
     }
 }
@@ -818,4 +820,50 @@ fn spawn_salvage_table(
             });
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::prelude::*;
+    use nova_ship::prelude::SectionCollider;
+
+    use super::{mass_text, size_text, MASS_UNIT};
+
+    #[test]
+    fn a_cuboid_shows_its_full_extent_in_cells() {
+        let cuboid = SectionCollider::Cuboid {
+            size: Vec3::new(3.0, 3.0, 1.0),
+        };
+        assert_eq!(size_text(cuboid.aabb_half_extents() * 2.0), "3x3x1");
+        let mount = SectionCollider::Cuboid {
+            size: Vec3::splat(0.5),
+        };
+        assert_eq!(size_text(mount.aabb_half_extents() * 2.0), "0.5x0.5x0.5");
+    }
+
+    #[test]
+    fn a_capsule_shows_its_bounding_extent() {
+        // Radius 0.5 and a 1-cell segment along Y: 1 wide, 2 tall, 1 deep.
+        let capsule = SectionCollider::Capsule {
+            radius: 0.5,
+            length: 1.0,
+        };
+        assert_eq!(size_text(capsule.aabb_half_extents() * 2.0), "1x2x1");
+    }
+
+    #[test]
+    fn mass_shows_the_physics_mass_in_tonnes() {
+        assert_eq!(MASS_UNIT, "t");
+        let cell = SectionCollider::default();
+        assert_eq!(mass_text(cell.mass()), "1");
+        let slab = SectionCollider::Cuboid {
+            size: Vec3::new(3.0, 3.0, 1.0),
+        };
+        assert_eq!(mass_text(slab.mass()), "9");
+        // A PDC mount: a 0.5-cell cube is 0.125 t.
+        let mount = SectionCollider::Cuboid {
+            size: Vec3::splat(0.5),
+        };
+        assert_eq!(mass_text(mount.mass()), "0.1");
+    }
 }

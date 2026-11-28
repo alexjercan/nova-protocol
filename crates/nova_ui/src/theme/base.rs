@@ -938,6 +938,15 @@ fn hardware_face(text: ThemeColor) -> StatePaint {
     )
 }
 
+/// [`hardware_face`] inside a `rim` frame of its own instead of the casing's
+/// black seam.
+fn hardware_face_rimmed(text: ThemeColor, rim: ThemeColor) -> StatePaint {
+    StatePaint {
+        border: rim,
+        ..hardware_face(text)
+    }
+}
+
 /// The three hardware button states that differ per variant, wrapped with the
 /// four this look shares.
 ///
@@ -981,29 +990,32 @@ fn hardware_amber_pressed() -> StatePaint {
     )
 }
 
-/// Primary wears the LAMP gradient the way the neutral button wears the case
-/// one - lit in every live state, sinking on press. Selection still wins: a
-/// selected primary button is amber, like every other selected control here.
+/// Primary is the casing's own moulded key with a LIT legend: lamp-green
+/// glyphs in a lamp-green rim, on the face the neutral button wears. A
+/// whole lamp-green face with dark glyphs and a glow read as a neon block
+/// whose legend could not be read, and stood outside the casing family.
+/// Hover brightens the legend, press sinks the key as the neutral one does,
+/// and selection still wins: a selected primary button is amber, like every
+/// other selected control here.
 fn hardware_primary_button() -> ButtonRole {
-    let lit = || {
+    hardware_button(
+        hardware_face_rimmed(var(C::Nominal), var(C::NominalDark)),
         state(
-            bevel3(C::Nominal, C::NominalLight, C::Nominal, C::NominalDark),
-            var(C::Border),
-            var(C::TextInverse),
-            Some(glow(C::Nominal, 0.51)),
-        )
-    };
-    ButtonRole {
-        normal: lit(),
-        hovered: lit(),
-        pressed: state(
-            bevel3(C::Nominal, C::NominalDark, C::Nominal, C::NominalLight),
-            var(C::Border),
-            var(C::TextInverse),
+            bevel3(
+                C::SurfaceHover,
+                C::SurfaceHoverLight,
+                C::SurfaceHover,
+                C::SurfaceHoverDark,
+            ),
+            var(C::Nominal),
+            var(C::NominalLight),
+            Some(drop_shadow()),
+        ),
+        state(
+            bevel2(C::SurfaceSunken, C::SurfaceSunken, C::Surface),
+            var(C::NominalDark),
+            var(C::Nominal),
             None,
         ),
-        selected: hardware_amber(),
-        selected_pressed: hardware_amber_pressed(),
-        disabled: hardware_disabled(),
-    }
+    )
 }

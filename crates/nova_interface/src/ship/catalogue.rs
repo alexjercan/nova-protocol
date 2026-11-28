@@ -40,7 +40,7 @@ use nova_ui::{
 
 use super::{
     app::{spawn_ship_view_switch, ShipCataloguePage, ShipScrollMarker},
-    panel::{cells_text, mass_text, MASS_UNIT},
+    panel::{mass_text, size_text, MASS_UNIT},
     rebuild::{ResolvedSite, StationSite},
     refit::{swap_refusal_gate, SectionSwapCommand},
     scene::{ShipCameraMarker, ShipRuntime, ShipViewType},
@@ -207,7 +207,7 @@ pub(crate) fn part_row(
         name: offered.base.name.clone(),
         family: SectionIconType::of(offered.kind.class()),
         category: GalleryCategory::of(&offered.kind),
-        size: cells_text(collider.aabb_half_extents() * 2.0),
+        size: size_text(collider.aabb_half_extents() * 2.0),
         mass: section_mass(offered),
         armor: offered.base.health,
         sockets: offered.base.link_points.len(),
@@ -754,7 +754,7 @@ fn spawn_part_detail(
             ..default()
         })
         .with_children(|facts| {
-            spawn_kv(facts, "Size", value_unit(row.size.clone(), "cells"));
+            spawn_kv(facts, "Size", text(row.size.clone(), TextRole::Value));
             spawn_kv(facts, "Mass", value_unit(mass_text(row.mass), MASS_UNIT));
             spawn_kv(
                 facts,

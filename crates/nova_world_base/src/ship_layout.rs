@@ -13,10 +13,10 @@
 //! joins by its type, footprint and sockets.
 //!
 //! MASS. A section's mass is its collider volume at density 1, so a structural
-//! cube weighs one cell. The drive bank grows until it pushes
-//! [`MIN_THRUST_PER_CELL`](nova_ship::prelude::MIN_THRUST_PER_CELL) per cell
-//! of the whole ship, and the ship carries one flight computer per
-//! [`CELLS_PER_CONTROLLER`](nova_ship::prelude::CELLS_PER_CONTROLLER) cells:
+//! cube weighs one tonne. The drive bank grows until it pushes
+//! [`MIN_THRUST_PER_TONNE`](nova_ship::prelude::MIN_THRUST_PER_TONNE) per
+//! tonne of the whole ship, and the ship carries one flight computer per
+//! [`TONNES_PER_CONTROLLER`](nova_ship::prelude::TONNES_PER_CONTROLLER) tonnes:
 //! the floors a section swap at a station also holds a ship to. A spine plan
 //! shrinks until its cubes leave room for the fittings under its size's
 //! section budget: [`MAX_SHIP_SECTIONS`], or a [`ShipSizeType::Budget`]'s own
@@ -3206,7 +3206,7 @@ pub(crate) mod fixture {
 pub(crate) mod tests {
     use std::collections::BTreeMap;
 
-    use nova_ship::prelude::{CELLS_PER_CONTROLLER, MIN_THRUST_PER_CELL};
+    use nova_ship::prelude::{MIN_THRUST_PER_TONNE, TONNES_PER_CONTROLLER};
 
     use super::{fixture::*, *};
 
@@ -3805,11 +3805,11 @@ pub(crate) mod tests {
                     let measure = ShipMeasure::of(carried.iter().map(|part| &part.config));
                     let context = format!("seed {seed}, {role:?}, advancement {advancement}");
                     assert!(
-                        measure.thrust >= MIN_THRUST_PER_CELL * measure.mass,
+                        measure.thrust >= MIN_THRUST_PER_TONNE * measure.mass,
                         "{context}: {measure:?}"
                     );
                     assert!(
-                        measure.controllers as f32 * CELLS_PER_CONTROLLER >= measure.mass,
+                        measure.controllers as f32 * TONNES_PER_CONTROLLER >= measure.mass,
                         "{context}: {measure:?}"
                     );
                     let drives = carried

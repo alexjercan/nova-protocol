@@ -523,9 +523,9 @@ fn mass_row(config: &SectionConfig) -> InspectorRow {
     fixed(
         FieldRoot::Asset,
         "Mass",
-        format!("{:.1} kg", section_mass(config)),
+        format!("{:.1} t", section_mass(config)),
     )
-    .saying("From the collider's volume: a section's density is one.")
+    .saying("From the collider's volume: a solid 1x1x1 cell weighs 1 t.")
 }
 
 /// The rows of a section's own fields. Its collider, mesh and sockets have rows

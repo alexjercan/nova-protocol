@@ -14,16 +14,16 @@ use crate::sections::base_section::prelude::{SectionConfig, SectionKind};
 /// The measure, its floors and the shortfall a ship can show.
 pub mod prelude {
     pub use super::{
-        section_mass, ShipMeasure, ShipMeasureShortfallType, CELLS_PER_CONTROLLER,
-        MIN_THRUST_PER_CELL,
+        section_mass, ShipMeasure, ShipMeasureShortfallType, MIN_THRUST_PER_TONNE,
+        TONNES_PER_CONTROLLER,
     };
 }
 
-/// The least drive thrust a ship carries per cell of its mass.
-pub const MIN_THRUST_PER_CELL: f32 = 0.06;
+/// The least drive thrust a ship carries per tonne of its mass.
+pub const MIN_THRUST_PER_TONNE: f32 = 0.06;
 
-/// The most cells of mass one flight computer turns.
-pub const CELLS_PER_CONTROLLER: f32 = 50.0;
+/// The most tonnes of mass one flight computer turns.
+pub const TONNES_PER_CONTROLLER: f32 = 50.0;
 
 /// A section's mass: [`SectionCollider::mass`] of its collider, the mass
 /// avian gives it.
@@ -36,7 +36,7 @@ pub fn section_mass(config: &SectionConfig) -> f32 {
 /// What a ship's sections add up to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShipMeasure {
-    /// Mass, in cells.
+    /// Mass, in tonnes: one physics mass unit.
     pub mass: f32,
     /// Summed drive thrust.
     pub thrust: f32,
@@ -93,15 +93,15 @@ impl ShipMeasure {
         measure
     }
 
-    /// The thrust the ship's mass needs: [`MIN_THRUST_PER_CELL`] per cell.
+    /// The thrust the ship's mass needs: [`MIN_THRUST_PER_TONNE`] per tonne.
     pub fn needed_thrust(self) -> f32 {
-        MIN_THRUST_PER_CELL * self.mass
+        MIN_THRUST_PER_TONNE * self.mass
     }
 
     /// The flight computers the ship's mass needs: one per
-    /// [`CELLS_PER_CONTROLLER`] cells, at least one.
+    /// [`TONNES_PER_CONTROLLER`] tonnes, at least one.
     pub fn needed_controllers(self) -> usize {
-        ((self.mass / CELLS_PER_CONTROLLER).ceil() as usize).max(1)
+        ((self.mass / TONNES_PER_CONTROLLER).ceil() as usize).max(1)
     }
 
     /// The first floor the ship falls short of: thrust, then flight

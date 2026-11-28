@@ -133,6 +133,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
 - Ship page: the ship you fly. Sections lists Hull %, Damaged, Missing and In progress over the pick's Repair and Remove; the Catalogue view lists parts with one 3D preview, Build, Swap and Place.
+- Section mass reads in tonnes, 1 t per solid 1x1x1 cell, and size in cells as `3x2x1`: Ship page, Catalogue and editor. The editor inspector read kg before.
+- Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.
 - Repair is a recipe card: plates needed and held, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
 - The job detail lists each part of the reward that pays: Base, Goods or Cargo, Range with the km, Threat with the weapon count.
