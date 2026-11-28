@@ -26,8 +26,9 @@ use crate::prelude::*;
 /// [`NovaRoundSystems`].
 pub mod prelude {
     pub use super::{
-        freeze_round_flight, thaw_round_flight, FrozenRoundFlight, NovaRoundPlugin,
-        NovaRoundSystems, ResumedRound, RoundBitten, RoundRake, RoundVelocity, PIERCE_SKIN,
+        freeze_round_flight, thaw_round_flight, FrozenRake, FrozenRoundFlight, NovaRoundPlugin,
+        NovaRoundSystems, ResumedRound, RoundBitten, RoundRake, RoundVelocity, SavedBodyKey,
+        PIERCE_SKIN,
     };
 }
 
@@ -151,6 +152,18 @@ impl RoundRake {
         self.radius
     }
 
+    /// The rake a Load gives a saved slug: `frozen`'s radius and clock,
+    /// armed against `armed` and having charged `charged`, the live bodies
+    /// and colliders its saved references resolved to.
+    pub fn resumed(frozen: &FrozenRake, armed: Vec<(Entity, f32)>, charged: Vec<Entity>) -> Self {
+        Self {
+            radius: frozen.radius,
+            clock: frozen.clock,
+            armed,
+            charged,
+        }
+    }
+
     fn is_armed(&self, body: Entity) -> bool {
         self.armed_at(body).is_some()
     }
@@ -204,22 +217,79 @@ pub struct FrozenRoundFlight {
     pub allegiance: Option<Allegiance>,
     /// The ship that fired it, or [`SavedOwner::Gone`].
     pub owner: SavedOwner,
-    /// The trailing [`RoundRake`]'s radius, if the round carries one. A
-    /// raking round only ever reaches [`freeze_round_flight`] with an empty
-    /// `armed` set, so a fresh [`RoundRake::new`] is the whole of what a
-    /// thaw has to rebuild.
-    pub rake_radius: Option<f32>,
+    /// The trailing [`RoundRake`], if the round carries one.
+    pub rake: Option<FrozenRake>,
 }
 
-/// The flight `entity` is riding, as a value a save can keep.
+/// A [`RoundRake`] as a save keeps it: the bodies and colliders by durable
+/// references. A body or collider that is gone is left out: the sweep can
+/// meet neither again.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct FrozenRake {
+    /// The trailing sphere's radius, in units.
+    pub radius: f32,
+    /// Seconds of flight behind the round when its next step begins.
+    pub clock: f32,
+    /// Each body the tip struck, with the flight time it struck it at.
+    pub armed: Vec<(SavedTargetRef, f32)>,
+    /// Each collider the round charged.
+    pub charged: Vec<SavedColliderRef>,
+}
+
+/// The key a save has for the body `entity`: `Ok(None)` when it is gone.
+/// The save wrapper names a transient body by its place in its own list,
+/// so it passes this in.
+pub type SavedBodyKey<'a> =
+    dyn Fn(Entity) -> Result<Option<SavedTargetRef>, TransientFreezeFault> + 'a;
+
+/// `rake` with its bodies and colliders by the keys `key` gives.
+fn freeze_rake(
+    world: &World,
+    rake: &RoundRake,
+    key: &SavedBodyKey,
+) -> Result<FrozenRake, TransientFreezeFault> {
+    let mut armed = Vec::new();
+    for &(body, at) in &rake.armed {
+        if let Some(body) = key(body)? {
+            armed.push((body, at));
+        }
+    }
+    let mut charged = Vec::new();
+    for &collider in &rake.charged {
+        if world.get_entity(collider).is_err() {
+            continue;
+        }
+        // The body the sweep reads: the one `SweepWorld::body_of` names.
+        let body = world
+            .get::<ColliderOf>(collider)
+            .map_or(collider, |of| of.body);
+        let Some(saved) = key(body)? else {
+            continue;
+        };
+        let path = collider_path(world, body, collider).ok_or_else(|| {
+            TransientFreezeFault::NoDurableId {
+                label: format!("collider {collider}, which hangs off no child of its body"),
+            }
+        })?;
+        charged.push(SavedColliderRef { body: saved, path });
+    }
+    Ok(FrozenRake {
+        radius: rake.radius,
+        clock: rake.clock,
+        armed,
+        charged,
+    })
+}
+
+/// The flight `entity` is riding, as a value a save can keep. `key` names
+/// each body a raking round's rake points at.
 ///
 /// # Errors
 ///
-/// [`TransientFreezeFault::Unsettled`] while a raking slug's tip is mid-body
-/// (`RoundRake` with a non-empty armed set): the rake's exemption bookkeeping
-/// is not saved, so a save taken there would let the slug re-open the same
-/// section on resume. [`TransientFreezeFault::NoDurableId`] from
-/// [`SavedOwner::of`] when the firing ship is alive but unidentifiable.
+/// [`TransientFreezeFault::NoDurableId`] from [`SavedOwner::of`] when the
+/// firing ship is alive but unidentifiable, and from `key` when a body the
+/// rake points at is.
 ///
 /// # Panics
 ///
@@ -232,15 +302,8 @@ pub struct FrozenRoundFlight {
 pub fn freeze_round_flight(
     world: &World,
     entity: Entity,
+    key: &SavedBodyKey,
 ) -> Result<FrozenRoundFlight, TransientFreezeFault> {
-    if let Some(rake) = world.get::<RoundRake>(entity) {
-        if !rake.armed.is_empty() {
-            return Err(TransientFreezeFault::Unsettled(UnsettledBody {
-                reason: "a raking slug is mid-body",
-            }));
-        }
-    }
-
     let transform = world
         .get::<Transform>(entity)
         .copied()
@@ -278,7 +341,10 @@ pub fn freeze_round_flight(
         damage,
         allegiance: world.get::<Allegiance>(entity).copied(),
         owner: SavedOwner::of(world, owner_entity)?,
-        rake_radius: world.get::<RoundRake>(entity).map(RoundRake::radius),
+        rake: world
+            .get::<RoundRake>(entity)
+            .map(|rake| freeze_rake(world, rake, key))
+            .transpose()?,
     })
 }
 
@@ -287,11 +353,12 @@ pub fn freeze_round_flight(
 /// sweep's first step. `owner` is the live ship [`SavedOwner`] already
 /// resolved to.
 ///
-/// Does not carry [`Allegiance`] or a fresh [`RoundRake`]: both are
+/// Does not carry [`Allegiance`] or the [`RoundRake`]: both are
 /// conditional on [`FrozenRoundFlight`]'s own optional fields, and `Option`
 /// has no `Bundle` impl to carry that condition through a single return
-/// value - the caller inserts them from `flight.allegiance` and
-/// `flight.rake_radius` the same way the live spawn paths do.
+/// value. The caller inserts the allegiance from `flight.allegiance`, and
+/// the save wrapper inserts [`RoundRake::resumed`] once the rake's bodies
+/// resolve.
 pub fn thaw_round_flight(flight: &FrozenRoundFlight, owner: Entity) -> impl Bundle {
     let transform = Transform {
         translation: flight.translation,
@@ -317,11 +384,12 @@ pub fn thaw_round_flight(flight: &FrozenRoundFlight, owner: Entity) -> impl Bund
     )
 }
 
-/// A resumed round's first sweep step only: every collider that step's
-/// forward cast meets at distance zero is a wound the round already had
-/// when it was saved (the save keeps no [`RoundBitten`] history), not a new
-/// one - [`advance_rounds`] bites it for free and forgets it the instant the
-/// step ends.
+/// A resumed narrow round's first sweep step only: every collider that
+/// step's forward cast meets at distance zero is a wound the round already
+/// had when it was saved (the save keeps no [`RoundBitten`] history), not a
+/// new one - [`advance_rounds`] bites it for free and forgets it the instant
+/// the step ends. A raking round ignores it: its save keeps the exact
+/// [`RoundRake`] charged set.
 #[derive(Component, Clone, Copy, Debug, Default, Reflect)]
 #[reflect(Component)]
 pub struct ResumedRound;
@@ -543,7 +611,6 @@ fn advance_rounds(
                     &mut damage,
                     owner,
                     &mut rake,
-                    resumed,
                     sweep,
                     &shape,
                 );
@@ -1017,7 +1084,6 @@ fn sweep_raking(
     damage: &mut ProjectileDamage,
     owner: Option<&ProjectileOwner>,
     rake: &mut RoundRake,
-    resumed: bool,
     sweep: Sweep,
     shape: &Collider,
 ) {
@@ -1031,16 +1097,8 @@ fn sweep_raking(
     let mut walk = TipWalk::new(sweep, shape);
     let mut provisional = *damage;
     while let Some(hit) = walk.next(world, sweep, owner, bitten, &rake.charged) {
-        if resumed && hit.impact == 0.0 {
-            // See `sweep_narrow`: a wound this round already had when saved,
-            // not a new one, and not a strike to arm the trailing sphere
-            // against either - a fresh `RoundRake` only ever resumes with an
-            // empty `armed` set (`freeze_round_flight` refuses otherwise),
-            // so this body was never mid-rake to begin with.
-            bitten.remember(hit.collider);
-            walk.advance(sweep, hit.impact);
-            continue;
-        }
+        // A resumed raking round needs no first-step exemption: its save
+        // keeps the exact charged set, which the walk already skips.
         let body = world.body_of(hit.collider);
         if !rake.is_armed(body) && !armed_now.iter().any(|&(known, _)| known == body) {
             armed_now.push((body, rake.clock + hit.elapsed));
@@ -3014,8 +3072,8 @@ mod tests {
 
         // Captured before the round-trip, since the round has flown since
         // spawn: what matters is that RON preserves it, not a specific value.
-        let before =
-            freeze_round_flight(app.world(), round).expect("an unraked round always freezes");
+        let before = freeze_round_flight(app.world(), round, &|_| Ok(None))
+            .expect("an unraked round always freezes");
         let lifetime =
             SavedLifetime::of(app.world(), round).expect("a TempEntity round always has one");
         assert!(
@@ -3146,8 +3204,8 @@ mod tests {
             "test setup: the round must still be flying, still inside the plate"
         );
 
-        let flight =
-            freeze_round_flight(app.world(), round).expect("an unraked round always freezes");
+        let flight = freeze_round_flight(app.world(), round, &|_| Ok(None))
+            .expect("an unraked round always freezes");
         app.world_mut().entity_mut(round).despawn();
 
         app.world_mut().spawn((
@@ -3195,8 +3253,8 @@ mod tests {
             .entity_mut(round)
             .insert(ProjectileOwner(shooter));
 
-        let flight =
-            freeze_round_flight(app.world(), round).expect("an unraked round always freezes");
+        let flight = freeze_round_flight(app.world(), round, &|_| Ok(None))
+            .expect("an unraked round always freezes");
         app.world_mut().entity_mut(round).despawn();
 
         let resumed = app

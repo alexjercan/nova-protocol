@@ -34,12 +34,12 @@ use nova_gameplay::prelude::{
     TraderMarket, TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
-    freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station,
-    spaceship_scenario_object, AsteroidKind, AsteroidKindId, AsteroidMarker, AsteroidRadius,
-    AsteroidSeed, AsteroidTexture, CurrentScenario, GameShipDesigns, GameStartRoles,
-    MinedCanisterQueue, MinedOre, MinedOreDrop, SpaceshipConfig, StartingStation,
-    StationAdvancement, StationBuilds, StationKeptPort, StationMarker, StationServices,
-    StationStorage,
+    freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station, restore_music,
+    save_music, spaceship_scenario_object, AsteroidKind, AsteroidKindId, AsteroidMarker,
+    AsteroidRadius, AsteroidSeed, AsteroidTexture, CurrentScenario, GameShipDesigns,
+    GameStartRoles, MinedCanisterQueue, MinedOre, MinedOreDrop, SavedMusic, SpaceshipConfig,
+    StartingStation, StationAdvancement, StationBuilds, StationKeptPort, StationMarker,
+    StationServices, StationStorage,
 };
 use nova_ship::prelude::{
     cargo_canister, docking_section, freeze_canister, freeze_wreck_fragment,
@@ -312,6 +312,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         },
         encounters: Encounters::default(),
         cheats: RunCheats::default(),
+        music: SavedMusic::default(),
     }
 }
 
@@ -2795,9 +2796,10 @@ fn a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refuse
         1,
         "the record is written once"
     );
+    // The music record follows it.
     std::fs::write(
         root.path().join("session/state.4.ron"),
-        text.replace(record, ""),
+        text.replace(&format!("{record},"), ""),
     )
     .unwrap();
     let refused = open(&designs_).map(drop);
@@ -3779,7 +3781,7 @@ fn round(owner: SavedOwner) -> FrozenRound {
             },
             allegiance: None,
             owner,
-            rake_radius: None,
+            rake: None,
         },
         source: RoundSourceType::Turret { render_mesh: None },
     }
@@ -4048,12 +4050,11 @@ fn a_load_saves_nothing_until_its_transients_are_back() {
     assert_eq!(state.transients.len(), 1, "the new save keeps the round");
 }
 
-/// A save waits while a blast resolves, while a raking slug is mid-body,
-/// and while a torpedo part is at zero health awaiting its destruction
-/// markers, and writes once all three are done: the slug is in the record
-/// and the blast and the torpedo are not.
+/// A save waits while a blast resolves and while a torpedo part is at zero
+/// health awaiting its destruction markers, and writes once both are done:
+/// a raking slug is in the record and the blast and the torpedo are not.
 #[test]
-fn a_save_waits_out_a_live_blast_and_a_raking_slug() {
+fn a_save_waits_out_a_live_blast_and_a_dying_torpedo_part() {
     let root = tempfile::tempdir().unwrap();
     let (mut world, player) = armed_session(root.path());
     run_until_idle(&mut world);
@@ -4072,9 +4073,6 @@ fn a_save_waits_out_a_live_blast_and_a_raking_slug() {
     world
         .entity_mut(slug)
         .insert((RailgunSlugProjectileMarker, RoundRake::new(0.5)));
-    // The sweep arms a rake when its tip strikes a body; this slug's tip is
-    // in the player's hull. The field is private to the sweep.
-    set_rake_armed(&mut world, slug, vec![(player, 0.1)]);
     world.resource_mut::<WorldSaveSession>().request_leave();
     let waiting = |world: &mut World| {
         frame(world);
@@ -4086,8 +4084,6 @@ fn a_save_waits_out_a_live_blast_and_a_raking_slug() {
 
     assert!(waiting(&mut world).contains("a blast is resolving"));
     world.entity_mut(blast).despawn();
-    assert!(waiting(&mut world).contains("a raking slug is mid-body"));
-    set_rake_armed(&mut world, slug, Vec::new());
 
     // A controller part at zero, the window before its destruction markers
     // land (see `freeze_torpedo`'s `part_health`), waits the same way.
@@ -4144,7 +4140,10 @@ fn a_save_waits_out_a_live_blast_and_a_raking_slug() {
         panic!("the record holds the slug alone");
     };
     assert!(matches!(round.source, RoundSourceType::Railgun));
-    assert_eq!(round.flight.rake_radius, Some(0.5));
+    assert_eq!(
+        round.flight.rake.as_ref().map(|rake| rake.radius),
+        Some(0.5)
+    );
 }
 
 /// A section throws a real kinematic damage spark; the save must accept
@@ -4244,16 +4243,149 @@ fn live_impact_sparks_have_no_frozen_records() {
     );
 }
 
-/// Set the bodies `slug`'s rake is armed against, through its reflection.
-fn set_rake_armed(world: &mut World, slug: Entity, armed: Vec<(Entity, f32)>) {
+/// The field `field` of `slug`'s rake, through its reflection: the fields
+/// are private to the sweep.
+fn rake_field<T: Clone + 'static>(world: &World, slug: Entity, field: &str) -> T {
+    let rake = world.get::<RoundRake>(slug).expect("the slug rakes");
+    let bevy::reflect::ReflectRef::Struct(rake) = rake.reflect_ref() else {
+        unreachable!("RoundRake is a struct");
+    };
+    rake.field(field)
+        .and_then(|value| value.try_downcast_ref::<T>())
+        .unwrap_or_else(|| panic!("RoundRake reflects its {field}"))
+        .clone()
+}
+
+/// Set the field `field` of `slug`'s rake to `value`, through its
+/// reflection.
+fn set_rake_field<T: 'static>(world: &mut World, slug: Entity, field: &str, value: T) {
     let mut rake = world.get_mut::<RoundRake>(slug).unwrap();
     let bevy::reflect::ReflectMut::Struct(rake) = rake.reflect_mut() else {
         unreachable!("RoundRake is a struct");
     };
     *rake
-        .field_mut("armed")
-        .and_then(|field| field.try_downcast_mut::<Vec<(Entity, f32)>>())
-        .expect("RoundRake reflects its armed bodies") = armed;
+        .field_mut(field)
+        .and_then(|value| value.try_downcast_mut::<T>())
+        .unwrap_or_else(|| panic!("RoundRake reflects its {field}")) = value;
+}
+
+/// A hull the rake can stand in: the section `hull` hung off `ship`, with
+/// two plates of one name bolted on it, each a collider of `ship`'s body as
+/// the physics hierarchy attaches it. Returns the section and the plates.
+fn spawn_rake_hull(world: &mut World, ship: Entity) -> [Entity; 3] {
+    use avian3d::prelude::{Collider, ColliderOf};
+
+    let hull = world
+        .spawn((
+            ChildOf(ship),
+            EntityId("hull".to_string()),
+            Name::new("Hull"),
+            Collider::cuboid(1.0, 1.0, 1.0),
+            ColliderOf { body: ship },
+        ))
+        .id();
+    let plate = |world: &mut World| {
+        world
+            .spawn((
+                ChildOf(hull),
+                Name::new("Plate"),
+                Collider::cuboid(0.5, 0.1, 0.5),
+                ColliderOf { body: ship },
+            ))
+            .id()
+    };
+    let first = plate(world);
+    let second = plate(world);
+    [hull, first, second]
+}
+
+/// The saved transients of the world under `root`, as RON.
+fn saved_transients(root: &Path, digest: u64) -> String {
+    let (_, _lock, _, state) = open_world(
+        root,
+        "session",
+        &catalog(digest),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+    )
+    .unwrap();
+    ron::to_string(&state.transients).unwrap()
+}
+
+/// A railgun slug saved while it rakes through a hull writes on that
+/// frame. The Load gives it the same rake: the same flight clock, armed
+/// against the same ship from the same instant, with the same section and
+/// plate already charged, so it never charges them again. A save of the
+/// loaded world writes the same slug again.
+#[test]
+fn a_raking_slug_saved_mid_body_loads_with_its_clock_armed_and_charged_sets() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let [hull, _, second_plate] = spawn_rake_hull(&mut world, player);
+    let slug = spawn_round(&mut world, player);
+    world
+        .entity_mut(slug)
+        .remove::<TurretBulletProjectileMarker>();
+    world
+        .entity_mut(slug)
+        .insert((RailgunSlugProjectileMarker, RoundRake::new(0.5)));
+    set_rake_field(&mut world, slug, "clock", 0.25_f32);
+    set_rake_field(&mut world, slug, "armed", vec![(player, 0.1_f32)]);
+    set_rake_field(&mut world, slug, "charged", vec![hull, second_plate]);
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let first = saved_transients(root.path(), digest);
+
+    let mut world = load(root.path(), digest);
+    let player = loaded_player(&mut world);
+    let [hull, _, second_plate] = spawn_rake_hull(&mut world, player);
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+    assert!(
+        !world.contains_resource::<ResumedTransients>(),
+        "the slug is back"
+    );
+    let [slug] = rounds_and_slugs(&mut world)[..] else {
+        panic!("one slug is back");
+    };
+    assert_eq!(rake_field::<f32>(&world, slug, "radius"), 0.5);
+    assert_eq!(rake_field::<f32>(&world, slug, "clock"), 0.25);
+    assert_eq!(
+        rake_field::<Vec<(Entity, f32)>>(&world, slug, "armed"),
+        vec![(player, 0.1)],
+        "armed against the loaded player from the same instant"
+    );
+    assert_eq!(
+        rake_field::<Vec<Entity>>(&world, slug, "charged"),
+        vec![hull, second_plate],
+        "with the same section and the same plate charged"
+    );
+
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_transients(root.path(), digest),
+        first,
+        "a save of the loaded world writes the same slug"
+    );
+}
+
+/// The live turret rounds and railgun slugs.
+fn rounds_and_slugs(world: &mut World) -> Vec<Entity> {
+    world
+        .query_filtered::<Entity, Or<(
+            With<TurretBulletProjectileMarker>,
+            With<RailgunSlugProjectileMarker>,
+        )>>()
+        .iter(world)
+        .collect()
 }
 
 /// A saved round or torpedo keeps who fired it. A live shooter with an id
@@ -8366,4 +8498,148 @@ fn a_save_mid_sequence_writes_with_the_sequence_on_its_step() {
     assert_eq!(saved.key, "briefing");
     assert_eq!(saved.step, 0, "the save stands on the first beat");
     assert_eq!(saved.steps.len(), 2, "with the beats still to run");
+}
+
+/// An app whose world can load clips by path, as the game's can.
+fn asset_app() -> App {
+    let mut app = App::new();
+    app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
+    app.init_asset::<bevy::audio::AudioSource>();
+    app
+}
+
+/// The saved music of the world under `root`, as RON.
+fn saved_music(root: &Path, digest: u64) -> String {
+    let (_, _lock, _, state) = open_world(
+        root,
+        "session",
+        &catalog(digest),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+    )
+    .unwrap();
+    ron::to_string(&state.music).unwrap()
+}
+
+/// The music of a world saved mid-crossfade from a cruise song into the
+/// scenario's song, under the pause duck, with a hit not read yet.
+fn crossfading_music() -> SavedMusic {
+    use nova_scenario::prelude::{
+        MusicContextType, MusicInCombatType, MusicThenType, SavedMusicSong, SavedScenarioSong,
+    };
+    use nova_sound::prelude::{MusicDeckStatusType, SavedMusicDeck, SavedMusicVoice};
+
+    let song = SavedScenarioSong {
+        sound: "music/beat.ogg".to_string(),
+        fade_in: Duration::from_secs(2),
+        then: MusicThenType::Resume,
+        in_combat: MusicInCombatType::Keep,
+    };
+    SavedMusic {
+        context: MusicContextType::Scenario,
+        current: Some(SavedMusicSong::Scenario(song.sound.clone())),
+        leaving: Some((
+            MusicContextType::Cruise,
+            SavedMusicSong::Track("cruise_a".into()),
+            41.5,
+        )),
+        ducked: true,
+        scenario_song: Some(song),
+        hit: true,
+        deck: SavedMusicDeck {
+            request: None,
+            duck: (-4.0, -8.0, 16.0),
+            status: MusicDeckStatusType::Playing,
+            next_serial: 2,
+            voices: vec![
+                SavedMusicVoice {
+                    sound: "music/cruise_a.ogg".to_string(),
+                    fade: (0.4, 0.0, 0.5),
+                    serial: 0,
+                    since_built: Some(Duration::from_millis(42_100)),
+                    position: Duration::from_millis(41_500),
+                },
+                SavedMusicVoice {
+                    sound: "music/beat.ogg".to_string(),
+                    fade: (0.6, 1.0, 0.5),
+                    serial: 1,
+                    since_built: Some(Duration::from_millis(1_300)),
+                    position: Duration::from_millis(1_200),
+                },
+            ],
+        },
+        ..SavedMusic::default()
+    }
+}
+
+/// A world saved mid-song keeps its music: the director's situation, the
+/// song that leaves and the one that comes in, the scenario's song, the
+/// duck and each deck voice at its fade and its place in the song. The Load
+/// cuts the music that played before it and puts the saved music back on
+/// the frame play resumes, and a save of the loaded world writes it again.
+#[test]
+fn music_saved_mid_crossfade_loads_at_the_same_songs_fades_and_places() {
+    let root = tempfile::tempdir().unwrap();
+    let mut app = asset_app();
+    app.add_plugins(crate::test_support::WorldSaveTestPlugin);
+    let mut world = std::mem::take(app.world_mut());
+    crate::test_support::arm_save_fixture(&mut world);
+    let (folder, lock) = create_world(root.path(), "Session").unwrap();
+    world.insert_resource(WorldSaveSession::created(
+        folder,
+        lock,
+        "Session".to_string(),
+        42,
+        FIXTURE_ROLE_ID.into(),
+    ));
+    run_until_idle(&mut world);
+    restore_music(&mut world, crossfading_music());
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let first = saved_music(root.path(), digest);
+
+    let mut world = load_in(asset_app(), root.path(), digest, &roles());
+    // The menu's song plays until the Load resumes.
+    restore_music(
+        &mut world,
+        SavedMusic {
+            deck: nova_sound::prelude::SavedMusicDeck {
+                voices: vec![nova_sound::prelude::SavedMusicVoice {
+                    sound: "music/theme.ogg".to_string(),
+                    fade: (1.0, 1.0, 0.5),
+                    serial: 0,
+                    since_built: Some(Duration::from_secs(5)),
+                    position: Duration::from_secs(5),
+                }],
+                next_serial: 1,
+                ..default()
+            },
+            ..SavedMusic::default()
+        },
+    );
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+    assert!(
+        !world.contains_resource::<ResumedTransients>(),
+        "the Load resumed"
+    );
+    assert_eq!(
+        save_music(&mut world).unwrap(),
+        crossfading_music(),
+        "the loaded world plays the saved music, and only it"
+    );
+
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_music(root.path(), digest),
+        first,
+        "a save of the loaded world writes the same music"
+    );
 }

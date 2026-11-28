@@ -952,3 +952,81 @@ fn a_neutral_that_answers_the_player_fights_with_the_combat_song() {
     let shot = rig.round(player);
     assert!(rig.hit(hauler_section, shot), "the player's round on it");
 }
+
+// --- The save ---------------------------------------------------------------
+
+/// The songs `rig` plays over `seconds`, each song ending 30 s after it
+/// started, so the director draws its gaps and its next picks.
+#[cfg(feature = "serde")]
+fn picks(rig: &mut Rig, seconds: f32) -> Vec<(MusicSong, Duration)> {
+    let mut since_play = 0_u32;
+    let mut cues = Vec::new();
+    for _ in 0..(seconds * 10.0).round() as usize {
+        let ended = since_play >= 300;
+        let tick = rig.tick(|tick| {
+            if ended {
+                tick.deck = MusicDeckStatusType::Ended;
+            }
+        });
+        since_play = if played(&tick).is_empty() {
+            since_play + 1
+        } else {
+            0
+        };
+        cues.extend(tick);
+    }
+    played(&cues)
+}
+
+/// The director's state as the world save writes it, with the rig's stream.
+#[cfg(feature = "serde")]
+fn saved_rig(rig: &mut Rig) -> String {
+    rig.director.rng = Some(rig.rng.clone());
+    let saved = SavedMusic::capture(
+        &rig.director,
+        &rig.scenario,
+        false,
+        nova_sound::prelude::SavedMusicDeck::default(),
+    )
+    .expect("a catalog song names no clip");
+    rig.director.rng = None;
+    ron::to_string(&saved).expect("the music saves as RON")
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn music_saved_mid_song_loads_with_the_same_song_and_the_same_next_picks() {
+    let mut played_on = Rig::new();
+    let first = picks(&mut played_on, 45.0);
+    assert_eq!(first.len(), 1, "one cruise song by 45 s: {first:?}");
+    let saved = saved_rig(&mut played_on);
+
+    let parsed: SavedMusic = ron::from_str(&saved).expect("the saved music reads back");
+    let (director, scenario, hit, _) = parsed.into_parts(|_| Handle::default());
+    let mut loaded = Rig::new();
+    loaded.director = director;
+    loaded.scenario = scenario;
+    loaded.rng = loaded
+        .director
+        .rng
+        .take()
+        .expect("the save holds the stream");
+    assert!(!hit);
+    assert_eq!(loaded.director.current(), played_on.director.current());
+    assert_eq!(
+        saved_rig(&mut loaded),
+        saved,
+        "a second save equals the first"
+    );
+
+    let expected = picks(&mut played_on, 600.0);
+    let after_load = picks(&mut loaded, 600.0);
+    assert!(
+        expected.len() >= 3,
+        "the run draws gaps and picks: {expected:?}"
+    );
+    assert_eq!(
+        after_load, expected,
+        "the loaded director plays the same songs at the same moments"
+    );
+}

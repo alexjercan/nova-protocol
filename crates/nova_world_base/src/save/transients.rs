@@ -31,14 +31,16 @@ use bevy::{
 use bevy_rand::prelude::{GlobalRng, WyRand};
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
-    resumed_lifetime, CargoCanisterRuntimeId, CarvedChunkMarker, Clocks, DetachedPieceMarker,
-    FreezeOwner, ImpactSparkMarker, NovaBlast, RailgunSlugProjectileMarker, RoundVelocity,
-    SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef, SpaceshipRootMarker,
+    resumed_lifetime, walk_collider_path, CargoCanisterRuntimeId, CarvedChunkMarker, Clocks,
+    DetachedPieceMarker, FreezeOwner, FrozenRake, ImpactSparkMarker, NovaBlast,
+    RailgunSlugProjectileMarker, RoundRake, RoundVelocity, SavedBodyRef, SavedLifetime, SavedOwner,
+    SavedPathFault, SavedPathStep, SavedSectionRef, SavedTargetRef, SpaceshipRootMarker,
     TempEntity, TorpedoProjectileMarker, TransientFreezeFault, TurretBulletProjectileMarker,
     UnsettledBody,
 };
 use nova_scenario::prelude::{
-    freeze_rock_chunk, thaw_rock_chunk, AsteroidSurfaceMaterial, FrozenRockChunk,
+    freeze_rock_chunk, restore_music, thaw_rock_chunk, AsteroidSurfaceMaterial, FrozenRockChunk,
+    SavedMusic,
 };
 use nova_ship::prelude::{
     freeze_detached_piece, freeze_round, freeze_shed_fixture, freeze_torpedo,
@@ -116,6 +118,21 @@ impl FrozenTransient {
                 {
                     return Err("a round's pose or velocity is not finite".to_string());
                 }
+                if let Some(rake) = &flight.rake {
+                    let times =
+                        std::iter::once(rake.clock).chain(rake.armed.iter().map(|(_, at)| *at));
+                    if !(rake.radius.is_finite() && rake.radius >= 0.0)
+                        || times
+                            .into_iter()
+                            .any(|time| !(time.is_finite() && time >= 0.0))
+                    {
+                        return Err(
+                            "a slug's rake radius, clock or arming time is not a finite \
+                             non-negative number"
+                                .to_string(),
+                        );
+                    }
+                }
             }
             FrozenTransientType::Torpedo(torpedo) => {
                 if !(torpedo.translation.is_finite()
@@ -190,13 +207,16 @@ pub(crate) struct ResumedTransients {
     pub(super) dock_forecasts: Vec<SavedDockForecast>,
     /// The shared seeded random stream the save kept.
     pub(super) rng: WyRand,
+    /// The saved music, put back on the frame the clocks are released, so
+    /// the song plays on from its saved place as play goes on.
+    music: SavedMusic,
     /// `Time<Real>` elapsed when the Load began.
     started: Duration,
 }
 
 /// Keep `transients`, `controls`, `fleet_orders`, `ship_orders`,
-/// `ship_legs`, `combat`, `dock_forecasts` and `rng` for the window this Load streams, and hold the clocks until they
-/// are back.
+/// `ship_legs`, `combat`, `dock_forecasts`, `rng` and `music` for the window
+/// this Load streams, and hold the clocks until they are back.
 pub(crate) fn hold_resumed_transients(
     world: &mut World,
     transients: Vec<FrozenTransient>,
@@ -208,6 +228,7 @@ pub(crate) fn hold_resumed_transients(
         Vec<SavedDockForecast>,
     ),
     rng: WyRand,
+    music: SavedMusic,
 ) {
     let started = world.resource::<Time<Real>>().elapsed();
     world.insert_resource(ResumedTransients {
@@ -219,6 +240,7 @@ pub(crate) fn hold_resumed_transients(
         ship_legs,
         dock_forecasts,
         rng,
+        music,
         started,
     });
     // The window is not known until the world arms.
@@ -298,7 +320,9 @@ pub(crate) fn freeze_transients(
     for (entity, label, kind) in bodies {
         let body = match kind {
             TransientKind::Visual => continue,
-            TransientKind::Round => freeze_round(world, entity).map(FrozenTransientType::Round),
+            TransientKind::Round => {
+                freeze_round(world, entity, &target).map(FrozenTransientType::Round)
+            }
             TransientKind::Blast => {
                 return Err(unsettled(label, "a blast is resolving"));
             }
@@ -526,7 +550,16 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                     Ok((orders, (ship_orders, legs))),
                     Ok((combat, forecasts)),
                 ) => {
-                    let spawned = spawn_resumed(world, refs);
+                    // Taken first: the transients' spawn takes the resource.
+                    let music =
+                        std::mem::take(&mut world.resource_mut::<ResumedTransients>().music);
+                    let spawned = match spawn_resumed(world, refs) {
+                        Ok(spawned) => spawned,
+                        Err(reason) => {
+                            refuse(world, slug, reason);
+                            return;
+                        }
+                    };
                     apply_controls(world, controls, &spawned);
                     apply_saved_fleet_orders(world, orders);
                     apply_ship_orders(world, ship_orders);
@@ -544,6 +577,7 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                     // Every ship a thawed record names stands now: the window
                     // is live and the player and its fleet are spawned.
                     resolve_thawed_ship_refs(world, true);
+                    restore_music(world, music);
                     end_resume(world);
                     return;
                 }
@@ -598,6 +632,109 @@ struct ResolvedRefs {
     /// A torpedo's live tracked body or canister. A tracked transient
     /// resolves after the spawn, from the spawned list.
     target: Option<Entity>,
+    /// A raking slug's armed bodies and charged colliders.
+    rake: Option<ResolvedRake>,
+}
+
+/// A body a saved reference names: live in the window now, or a saved
+/// transient this Load spawns, by its index.
+#[derive(Clone, Copy, Debug)]
+enum Anchor {
+    Live(Entity),
+    Spawned(usize),
+}
+
+/// A raking slug's saved rake, its bodies and colliders resolved as far as
+/// the live window goes. A collider under a saved transient keeps its path
+/// until that transient is spawned.
+struct ResolvedRake {
+    armed: Vec<(Anchor, f32)>,
+    charged: Vec<(Anchor, Vec<SavedPathStep>)>,
+}
+
+/// The body `target` names.
+fn resolve_anchor(world: &mut World, target: &SavedTargetRef) -> Result<Anchor, Resolve> {
+    match target {
+        SavedTargetRef::Transient(index) => Ok(Anchor::Spawned(*index)),
+        SavedTargetRef::Body(SavedBodyRef(id)) => match live_by_id::<With<RigidBody>>(world, id) {
+            Ok(entity) => Ok(Anchor::Live(entity)),
+            Err(TransientRefFault::Missing) => Err(Resolve::Wait(vec![format!(
+                "the body '{}' is not in the window",
+                id.0
+            )])),
+            Err(TransientRefFault::Ambiguous(count)) => Err(Resolve::Refuse(format!(
+                "{count} live bodies have the id '{}'",
+                id.0
+            ))),
+        },
+        SavedTargetRef::Canister(id) => {
+            let canisters: Vec<Entity> = world
+                .query::<(Entity, &CargoCanisterRuntimeId)>()
+                .iter(world)
+                .filter(|(_, live)| **live == *id)
+                .map(|(entity, _)| entity)
+                .collect();
+            match canisters.as_slice() {
+                [canister] => Ok(Anchor::Live(*canister)),
+                [] => Err(Resolve::Wait(vec![format!(
+                    "the canister {} is not in the window",
+                    id.0
+                )])),
+                many => Err(Resolve::Refuse(format!(
+                    "{} live canisters have the runtime id {}",
+                    many.len(),
+                    id.0
+                ))),
+            }
+        }
+    }
+}
+
+/// `rake`'s bodies and its colliders in the live window. A collider under a
+/// live body resolves here; one under a saved transient keeps its path.
+fn resolve_rake(world: &mut World, rake: &FrozenRake) -> Result<ResolvedRake, Resolve> {
+    let mut waiting = Vec::new();
+    let anchor = |world: &mut World, target: &SavedTargetRef, waiting: &mut Vec<String>| {
+        match resolve_anchor(world, target) {
+            Ok(anchor) => Ok(Some(anchor)),
+            Err(Resolve::Wait(reasons)) => {
+                waiting.extend(reasons);
+                Ok(None)
+            }
+            Err(refuse) => Err(refuse),
+        }
+    };
+    let mut armed = Vec::with_capacity(rake.armed.len());
+    for (body, at) in &rake.armed {
+        if let Some(body) = anchor(world, body, &mut waiting)? {
+            armed.push((body, *at));
+        }
+    }
+    let mut charged = Vec::with_capacity(rake.charged.len());
+    for collider in &rake.charged {
+        match anchor(world, &collider.body, &mut waiting)? {
+            Some(Anchor::Live(body)) => match walk_collider_path(world, body, &collider.path) {
+                Ok(live) => charged.push((Anchor::Live(live), Vec::new())),
+                Err(SavedPathFault::Missing) => waiting.push(format!(
+                    "a collider a slug charged is not live under {body}: {:?}",
+                    collider.path
+                )),
+                Err(SavedPathFault::Ambiguous) => {
+                    return Err(Resolve::Refuse(format!(
+                        "a collider a slug charged has more than one live match: {:?}",
+                        collider.path
+                    )));
+                }
+            },
+            Some(spawned) => charged.push((spawned, collider.path.clone())),
+            None => {}
+        }
+    }
+    if waiting.is_empty() {
+        Ok(ResolvedRake { armed, charged })
+    } else {
+        Err(Resolve::Wait(waiting))
+    }
 }
 
 /// The live bodies every saved transient points at, in order, and the
@@ -607,23 +744,34 @@ fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
         Option<SavedOwner>,
         Option<SavedSectionRef>,
         Option<SavedTargetRef>,
+        Option<FrozenRake>,
     );
     let transients = &world.resource::<ResumedTransients>().transients;
     let mut needs: Vec<(&'static str, bool)> = Vec::new();
     let refs: Vec<Refs> = transients
         .iter()
         .map(|transient| match &transient.body {
-            FrozenTransientType::Round(round) => (Some(round.flight.owner.clone()), None, None),
+            FrozenTransientType::Round(round) => (
+                Some(round.flight.owner.clone()),
+                None,
+                None,
+                round.flight.rake.clone(),
+            ),
             FrozenTransientType::Torpedo(torpedo) => {
                 let target = match &torpedo.target {
                     SavedTorpedoTarget::Tracking { target, .. } => Some(target.clone()),
                     _ => None,
                 };
-                (Some(torpedo.owner.clone()), torpedo.section.clone(), target)
+                (
+                    Some(torpedo.owner.clone()),
+                    torpedo.section.clone(),
+                    target,
+                    None,
+                )
             }
             FrozenTransientType::ShedFixture(_)
             | FrozenTransientType::RockChunk(_)
-            | FrozenTransientType::DetachedPiece(_) => (None, None, None),
+            | FrozenTransientType::DetachedPiece(_) => (None, None, None, None),
         })
         .collect();
     // A saved style or palette the pinned catalog does not have is invalid
@@ -694,7 +842,7 @@ fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
 
     let mut resolved = Vec::with_capacity(refs.len());
     let mut waiting = Vec::new();
-    for (owner, section, target) in refs {
+    for (owner, section, target, rake) in refs {
         // An owner that died before the save thaws to a handle that names
         // no entity, as the live projectile held.
         let owner = match owner {
@@ -762,48 +910,29 @@ fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
         };
         let target = match target {
             None | Some(SavedTargetRef::Transient(_)) => None,
-            Some(SavedTargetRef::Body(SavedBodyRef(id))) => {
-                match live_by_id::<With<RigidBody>>(world, &id) {
-                    Ok(entity) => Some(entity),
-                    Err(TransientRefFault::Missing) => {
-                        waiting.push(format!("the body '{}' is not in the window", id.0));
-                        None
-                    }
-                    Err(TransientRefFault::Ambiguous(count)) => {
-                        return Err(Resolve::Refuse(format!(
-                            "{count} live bodies have the id '{}'",
-                            id.0
-                        )));
-                    }
+            Some(target) => match resolve_anchor(world, &target) {
+                Ok(Anchor::Live(entity)) => Some(entity),
+                Ok(Anchor::Spawned(_)) => unreachable!("a transient target is matched above"),
+                Err(Resolve::Wait(reasons)) => {
+                    waiting.extend(reasons);
+                    None
                 }
+                Err(refuse) => return Err(refuse),
+            },
+        };
+        let rake = match rake.map(|rake| resolve_rake(world, &rake)).transpose() {
+            Ok(rake) => rake,
+            Err(Resolve::Wait(reasons)) => {
+                waiting.extend(reasons);
+                None
             }
-            Some(SavedTargetRef::Canister(id)) => {
-                let canisters: Vec<Entity> = world
-                    .query::<(Entity, &CargoCanisterRuntimeId)>()
-                    .iter(world)
-                    .filter(|(_, live)| **live == id)
-                    .map(|(entity, _)| entity)
-                    .collect();
-                match canisters.as_slice() {
-                    [canister] => Some(*canister),
-                    [] => {
-                        waiting.push(format!("the canister {} is not in the window", id.0));
-                        None
-                    }
-                    many => {
-                        return Err(Resolve::Refuse(format!(
-                            "{} live canisters have the runtime id {}",
-                            many.len(),
-                            id.0
-                        )));
-                    }
-                }
-            }
+            Err(refuse) => return Err(refuse),
         };
         resolved.push(ResolvedRefs {
             owner,
             section,
             target,
+            rake,
         });
     }
     if waiting.is_empty() {
@@ -831,8 +960,13 @@ type ThawResources<'w, 's> = (
 /// Spawn every saved transient with its references and remaining lifetime,
 /// then link each tracking torpedo to its target. Both passes queue on one
 /// command buffer, applied once, so no tick sees a torpedo without its
-/// target. Returns the spawned bodies in save order.
-fn spawn_resumed(world: &mut World, refs: Vec<ResolvedRefs>) -> Vec<Entity> {
+/// target. Each raking slug then gets its saved rake, before any tick.
+/// Returns the spawned bodies in save order.
+///
+/// # Errors
+///
+/// From [`resume_rakes`]: the Load is refused.
+fn spawn_resumed(world: &mut World, mut refs: Vec<ResolvedRefs>) -> Result<Vec<Entity>, String> {
     let ResumedTransients { transients, .. } = world
         .remove_resource::<ResumedTransients>()
         .expect("run only with saved transients");
@@ -851,6 +985,7 @@ fn spawn_resumed(world: &mut World, refs: Vec<ResolvedRefs>) -> Vec<Entity> {
         .expect("every thaw resource is an optional borrow");
     let checked = "resolve_all checks the resources the records need";
     let mut spawned = Vec::with_capacity(transients.len());
+    let mut rakes = Vec::new();
     for (transient, refs) in transients.iter().zip(&refs) {
         let entity = match &transient.body {
             FrozenTransientType::Round(round) => thaw_round(&mut commands, round, refs.owner),
@@ -881,6 +1016,17 @@ fn spawn_resumed(world: &mut World, refs: Vec<ResolvedRefs>) -> Vec<Entity> {
             .insert(resumed_lifetime(transient.lifetime));
         spawned.push(entity);
     }
+    for ((transient, refs), &slug) in transients.iter().zip(refs.iter_mut()).zip(&spawned) {
+        if let (FrozenTransientType::Round(round), Some(rake)) = (&transient.body, refs.rake.take())
+        {
+            let frozen = round
+                .flight
+                .rake
+                .clone()
+                .expect("resolve_all resolves a rake only for a slug that saved one");
+            rakes.push((slug, frozen, rake));
+        }
+    }
     for ((transient, refs), &torpedo) in transients.iter().zip(&refs).zip(&spawned) {
         let FrozenTransientType::Torpedo(record) = &transient.body else {
             continue;
@@ -897,11 +1043,48 @@ fn spawn_resumed(world: &mut World, refs: Vec<ResolvedRefs>) -> Vec<Entity> {
         commands.entity(torpedo).insert(TorpedoTargetEntity(target));
     }
     state.apply(world);
+    resume_rakes(world, rakes, &spawned)?;
     info!(
         "nova_world_base: the saved world is back with {} transient(s)",
         transients.len()
     );
-    spawned
+    Ok(spawned)
+}
+
+/// Give each spawned raking slug its saved rake. Runs after the spawn is
+/// applied: a collider under a saved transient exists only then.
+///
+/// # Errors
+///
+/// A collider path under a spawned transient that names no one live
+/// collider: the thaw did not rebuild the tree the save walked.
+fn resume_rakes(
+    world: &mut World,
+    rakes: Vec<(Entity, FrozenRake, ResolvedRake)>,
+    spawned: &[Entity],
+) -> Result<(), String> {
+    let at = |anchor: Anchor| match anchor {
+        Anchor::Live(entity) => entity,
+        Anchor::Spawned(index) => spawned[index],
+    };
+    for (slug, frozen, rake) in rakes {
+        let armed = rake
+            .armed
+            .into_iter()
+            .map(|(body, armed_at)| (at(body), armed_at))
+            .collect();
+        let mut charged = Vec::with_capacity(rake.charged.len());
+        for (body, path) in rake.charged {
+            let collider = walk_collider_path(world, at(body), &path).map_err(|fault| {
+                format!("a collider a slug charged is {fault:?} under its thawed body: {path:?}")
+            })?;
+            charged.push(collider);
+        }
+        world
+            .entity_mut(slug)
+            .insert(RoundRake::resumed(&frozen, armed, charged));
+    }
+    Ok(())
 }
 
 /// Refuse the Load: no transient spawns, the clocks run, and the menu takes

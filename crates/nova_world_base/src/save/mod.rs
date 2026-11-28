@@ -76,8 +76,8 @@ use nova_gameplay::prelude::{
     PLATE_REPAIR_SECS, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
-    FleetEscort, FrozenShip, GameScenarios, GameShipDesigns, GameStartRoles, SavedScenario,
-    ScenarioId, ShipDesignSource, StartRoleDesignId, StartingStation,
+    FleetEscort, FrozenShip, GameScenarios, GameShipDesigns, GameStartRoles, SavedMusic,
+    SavedScenario, ScenarioId, ShipDesignSource, StartRoleDesignId, StartingStation,
 };
 use nova_ship::prelude::{
     CameraView, RcsBudget, SavedRepairWorkType, SavedTorpedoTarget, FLEET_SIDES,
@@ -384,6 +384,9 @@ pub struct WorldSaveState {
     /// The encounters: how many fired, the travel counted toward the next,
     /// the standing hail offer and the live encounter's bodies.
     pub encounters: Encounters,
+    /// The music: the director, the scenario's song and the deck, each
+    /// voice at its place in the song. The Load's release puts it back.
+    pub music: SavedMusic,
 }
 
 /// The player ship as it was saved.

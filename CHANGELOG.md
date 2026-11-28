@@ -178,7 +178,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Audio & Visuals
 
-- Background music: 10 songs play by situation (menu, cruise, enemies near, combat, docked) with fades and gaps. Pause ducks it.
+- Background music: 10 songs play by situation (menu, cruise, enemies near, combat, docked) with fades and gaps. Pause ducks it. A Load plays on the saved song from its place.
 - Settings gain a Music slider, and `volume music` sets it. A v0.17 settings file loads its `music_volume` into the slider again.
 - The RCS hiss is 6 dB quieter: about half as loud, and 10 dB under the guns.
 
@@ -188,6 +188,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A Load also resumes a turret's wait to its next shot, the point-defence release grace, a follower's formation pace, a running hull strip and a hauler's flight leg. Before, each reset on Load.
 - A Load also keeps what each AI ship and turret aims at, a deployed mining beam, worker Dock and Mine orders, a pending berth, engine throttles, camera looks and random draws. Before, each reset.
 - A save mid-script keeps each sequence and cinematic at its step, script helm orders, AI range retunes, orbit laps, locks, area occupants, held chips and a held helm. Before, each waited or reset.
+- A save as a railgun slug rakes a hull keeps its rake, and a save keeps a scripted camera shot and its blend at its age. Before, the save waited for the slug and the shot reset on Load.
 - A Load keeps the name of the ship you fly. Before, after a Switch the ship took back the start ship's name on Load.
 - A GOTO at a moving ship now arrives beside it at its speed. Before, a ship orbiting a planet was trailed 550 to 800 m back and never reached, so the GOTO never ended.
 - A neutralized player ship that is repaired is back in the fight: enemies target it again. Before, it stayed neutralized and was never targeted again. AI ships stay neutralized.

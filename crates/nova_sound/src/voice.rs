@@ -242,7 +242,7 @@ pub(crate) fn voice_player(
     speed: f32,
     spatial: bool,
     gain: f32,
-) -> impl Bundle {
+) -> (AudioPlayer, PlaybackSettings) {
     (
         AudioPlayer(handle.clone()),
         PlaybackSettings {

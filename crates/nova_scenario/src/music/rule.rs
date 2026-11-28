@@ -134,6 +134,7 @@ pub fn crossfade_secs(from: MusicContextType, to: MusicContextType) -> f32 {
 
 /// How tense the player's situation is, from the mood's hysteresis.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum MusicMoodType {
     /// No hostile in contact.
     #[default]
@@ -157,6 +158,7 @@ pub enum MusicMoodType {
 /// Threat -> Calm    THREAT_RELEASE_SECS with no signal
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MusicMood {
     mood: MusicMoodType,
     /// How long the signal has held without a break, in seconds.

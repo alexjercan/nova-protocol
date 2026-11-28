@@ -20,8 +20,9 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     spaceship_scenario_object, CurrentScenario, GameShipDesigns, GameStartRoles, GeneratedMarks,
-    NovaEventWorld, OpenWorldSession, RoleGoal, RoleGoalStep, RoleGoalType, ScenarioConfig,
-    SpaceshipConfig, SpentHandlers, StartKit, StartRole,
+    MusicDirector, MusicHits, NovaEventWorld, OpenWorldSession, RoleGoal, RoleGoalStep,
+    RoleGoalType, ScenarioConfig, ScenarioMusic, SpaceshipConfig, SpentHandlers, StartKit,
+    StartRole,
 };
 use nova_ship::prelude::{
     targeting_state, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
@@ -214,6 +215,11 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     // The catalog the save names a prototype hull by; the fixture ship is
     // inline, so the save names it by the ship.
     world.init_resource::<GameShipDesigns>();
+    // The music a save keeps: the director and the deck the game adds.
+    world.init_resource::<MusicDirector>();
+    world.init_resource::<ScenarioMusic>();
+    world.init_resource::<MusicHits>();
+    world.init_resource::<nova_sound::prelude::MusicDeck>();
     world.insert_resource(CurrentSector(SectorCoord::ORIGIN));
     let player = world
         .spawn((

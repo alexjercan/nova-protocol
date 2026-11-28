@@ -19,7 +19,12 @@
 //!
 //! It plays through a frozen sim and through the end of a scenario: the
 //! freeze and the stop hooks touch world voices only. Its ramps run on the
-//! real clock for the same reason. Like every voice it publishes its
+//! real clock for the same reason.
+//!
+//! A save keeps the deck whole ([`SavedMusicDeck`]): the duck, the status,
+//! a request not applied yet, and each voice with its fade and its place in
+//! the song. A voice with no sink keeps its place on the real clock, so a
+//! headless run saves it too. Like every voice it publishes its
 //! [`VoiceMix`], and its player is built by the voice module's one
 //! constructor.
 //!
@@ -51,6 +56,7 @@ const MUSIC_SINK_GRACE: Duration = Duration::from_secs(2);
 
 /// What the deck's current track is doing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum MusicDeckStatusType {
     /// No track: nothing was played yet, or the deck was stopped. An
     /// outgoing track may still be fading out.
@@ -111,6 +117,8 @@ pub struct MusicDeck {
     request: Option<MusicRequest>,
     duck: MusicDuck,
     status: MusicDeckStatusType,
+    /// The serial the next voice spawns with.
+    next_serial: u64,
     /// Whether the missing output was logged in this run.
     no_output_logged: bool,
 }
@@ -160,11 +168,14 @@ pub struct MusicVoice {
     target: f32,
     /// The fade's speed, in progress per second.
     rate: f32,
-    /// When it was spawned, in real time: the newest outgoing voice is the
-    /// one a crossfade keeps.
-    started: Duration,
-    /// When its player was built, in real time.
-    player_built: Option<Duration>,
+    /// The deck's spawn count when it was spawned: the newest outgoing voice
+    /// is the one a crossfade keeps.
+    serial: u64,
+    /// Real time since its player was built; `None` before.
+    since_built: Option<Duration>,
+    /// Its place in the song: the sink's position, or real time played
+    /// since the player was built while there is no sink.
+    position: Duration,
 }
 
 impl MusicVoice {
@@ -177,6 +188,153 @@ impl MusicVoice {
     pub fn is_current(&self) -> bool {
         self.target > 0.0
     }
+}
+
+/// The asset path a save names `track` by.
+///
+/// # Errors
+///
+/// A clip built in code, with no asset path a Load could load again.
+#[cfg(feature = "serde")]
+pub fn saved_track(track: &Handle<AudioSource>) -> Result<String, String> {
+    track
+        .path()
+        .map(ToString::to_string)
+        .ok_or_else(|| format!("the music clip {:?} has no asset path to save", track.id()))
+}
+
+/// A [`MusicDeck`] and its voices as a save keeps them: each clip by its
+/// asset path.
+#[cfg(feature = "serde")]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedMusicDeck {
+    /// A [`MusicDeck::play`] or [`MusicDeck::stop`] not applied yet.
+    pub request: Option<SavedMusicRequest>,
+    /// The duck now, where it heads and how fast, in dB and dB per second.
+    pub duck: (f32, f32, f32),
+    /// What the current track is doing.
+    pub status: MusicDeckStatusType,
+    /// The serial the next voice spawns with.
+    pub next_serial: u64,
+    /// Every voice, in serial order.
+    pub voices: Vec<SavedMusicVoice>,
+}
+
+/// A deck request as a save keeps it.
+#[cfg(feature = "serde")]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum SavedMusicRequest {
+    /// Crossfade to the clip at this path.
+    Play {
+        /// The clip's asset path.
+        track: String,
+        /// The crossfade.
+        fade: Duration,
+    },
+    /// Fade every track out.
+    Stop {
+        /// The fade.
+        fade: Duration,
+    },
+}
+
+/// A [`MusicVoice`] as a save keeps it.
+#[cfg(feature = "serde")]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedMusicVoice {
+    /// The clip's asset path.
+    pub sound: String,
+    /// The fade's progress, its target and its speed.
+    pub fade: (f32, f32, f32),
+    /// The deck's spawn count when it was spawned.
+    pub serial: u64,
+    /// Real time since its player was built; `None` before.
+    pub since_built: Option<Duration>,
+    /// Its place in the song.
+    pub position: Duration,
+}
+
+/// `world`'s deck and its voices, as a save keeps them.
+///
+/// # Errors
+///
+/// From [`saved_track`]: a clip with no asset path.
+#[cfg(feature = "serde")]
+pub fn save_music_deck(world: &mut World) -> Result<SavedMusicDeck, String> {
+    let mut voices = world
+        .query::<&MusicVoice>()
+        .iter(world)
+        .map(|voice| {
+            Ok(SavedMusicVoice {
+                sound: saved_track(&voice.sound)?,
+                fade: (voice.fade, voice.target, voice.rate),
+                serial: voice.serial,
+                since_built: voice.since_built,
+                position: voice.position,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    voices.sort_by_key(|voice| voice.serial);
+    let deck = world.resource::<MusicDeck>();
+    let request = match &deck.request {
+        None => None,
+        Some(MusicRequest::Play { track, fade }) => Some(SavedMusicRequest::Play {
+            track: saved_track(track)?,
+            fade: *fade,
+        }),
+        Some(MusicRequest::Stop { fade }) => Some(SavedMusicRequest::Stop { fade: *fade }),
+    };
+    Ok(SavedMusicDeck {
+        request,
+        duck: (deck.duck.db, deck.duck.target, deck.duck.rate),
+        status: deck.status,
+        next_serial: deck.next_serial,
+        voices,
+    })
+}
+
+/// Put `saved` back as `world`'s deck: every live voice is cut, and each
+/// saved one comes back at its fade and its place in the song.
+#[cfg(feature = "serde")]
+pub fn restore_music_deck(world: &mut World, saved: SavedMusicDeck) {
+    let live: Vec<Entity> = world
+        .query_filtered::<Entity, With<MusicVoice>>()
+        .iter(world)
+        .collect();
+    for entity in live {
+        world.entity_mut(entity).despawn();
+    }
+    let load = |world: &World, path: String| world.resource::<AssetServer>().load(path);
+    let request = saved.request.map(|request| match request {
+        SavedMusicRequest::Play { track, fade } => MusicRequest::Play {
+            track: load(world, track),
+            fade,
+        },
+        SavedMusicRequest::Stop { fade } => MusicRequest::Stop { fade },
+    });
+    let voices: Vec<MusicVoice> = saved
+        .voices
+        .into_iter()
+        .map(|voice| MusicVoice {
+            sound: load(world, voice.sound),
+            fade: voice.fade.0,
+            target: voice.fade.1,
+            rate: voice.fade.2,
+            serial: voice.serial,
+            since_built: voice.since_built,
+            position: voice.position,
+        })
+        .collect();
+    for voice in voices {
+        world.spawn((Name::new("Music"), voice));
+    }
+    let mut deck = world.resource_mut::<MusicDeck>();
+    deck.request = request;
+    (deck.duck.db, deck.duck.target, deck.duck.rate) = saved.duck;
+    deck.status = saved.status;
+    deck.next_serial = saved.next_serial;
 }
 
 /// `value` moved toward `target` by `rate` per second over `dt`. An infinite
@@ -218,7 +376,6 @@ fn music_gain(voice: &MusicVoice, clip_gain: f32, duck: f32, bus_gain: f32) -> f
 /// Apply the deck's pending [`MusicDeck::play`] or [`MusicDeck::stop`].
 pub(crate) fn apply_music_requests(
     mut commands: Commands,
-    time: Res<Time<Real>>,
     mut deck: ResMut<MusicDeck>,
     mut q_voices: Query<(Entity, &mut MusicVoice)>,
 ) {
@@ -237,15 +394,15 @@ pub(crate) fn apply_music_requests(
             let revived = q_voices
                 .iter()
                 .filter(|(_, voice)| voice.sound == track)
-                .max_by_key(|(_, voice)| voice.started)
+                .max_by_key(|(_, voice)| voice.serial)
                 .map(|(entity, _)| entity);
-            let mut outgoing: Vec<(Duration, Entity)> = Vec::new();
+            let mut outgoing: Vec<(u64, Entity)> = Vec::new();
             for (entity, mut voice) in &mut q_voices {
                 if Some(entity) == revived {
                     voice.target = 1.0;
                 } else {
                     voice.target = 0.0;
-                    outgoing.push((voice.started, entity));
+                    outgoing.push((voice.serial, entity));
                 }
                 voice.rate = rate;
             }
@@ -258,6 +415,8 @@ pub(crate) fn apply_music_requests(
             if revived.is_some() {
                 return;
             }
+            let serial = deck.next_serial;
+            deck.next_serial += 1;
             commands.spawn((
                 Name::new("Music"),
                 MusicVoice {
@@ -265,8 +424,9 @@ pub(crate) fn apply_music_requests(
                     fade: 0.0,
                     target: 1.0,
                     rate,
-                    started: time.elapsed(),
-                    player_built: None,
+                    serial,
+                    since_built: None,
+                    position: Duration::ZERO,
                 },
             ));
         }
@@ -282,9 +442,9 @@ pub(crate) fn apply_music_requests(
 
 /// Build the player of every music voice whose clip is measured. A voice
 /// whose clip is not measured yet waits: playback applies the loudness gain.
+/// A voice a Load brought back starts at its saved place in the song.
 pub(crate) fn start_music_voices(
     mut commands: Commands,
-    time: Res<Time<Real>>,
     mixer: Mixer,
     loudness: Option<Res<SoundLoudness>>,
     deck: Res<MusicDeck>,
@@ -299,14 +459,13 @@ pub(crate) fn start_music_voices(
             continue;
         };
         let gain = music_gain(&voice, clip.gain(), deck.duck.gain(), bus_gain);
-        commands.entity(entity).try_insert(voice_player(
-            &voice.sound,
-            PlaybackMode::Once,
-            1.0,
-            false,
-            gain,
-        ));
-        voice.player_built = Some(time.elapsed());
+        let mut player = voice_player(&voice.sound, PlaybackMode::Once, 1.0, false, gain);
+        if voice.position > Duration::ZERO {
+            player.1.start_position = Some(voice.position);
+        }
+        commands.entity(entity).try_insert(player);
+        // A voice a Load brought back keeps the wait it had.
+        voice.since_built.get_or_insert(Duration::ZERO);
     }
 }
 
@@ -326,6 +485,7 @@ pub(crate) fn drive_music_voices(
     )>,
 ) {
     let dt = time.delta_secs();
+    let real_dt = time.delta();
     deck.duck.step(dt);
     let duck = deck.duck.gain();
     let bus_gain = mixer.bus_gain(SoundBus::Music);
@@ -333,6 +493,13 @@ pub(crate) fn drive_music_voices(
     let mut current = None;
     for (entity, mut voice, sink, voice_mix) in &mut q_voices {
         voice.fade = ramp(voice.fade, voice.target, voice.rate, dt);
+        if let Some(since_built) = &mut voice.since_built {
+            *since_built += real_dt;
+            voice.position = match &sink {
+                Some(sink) => sink.position(),
+                None => voice.position + real_dt,
+            };
+        }
         let faded_out = !voice.is_current() && voice.fade <= 0.0;
         let ended = sink.as_ref().is_some_and(|sink| sink.empty());
         if faded_out || ended {
@@ -346,8 +513,8 @@ pub(crate) fn drive_music_voices(
             current = Some(if sink.is_some() {
                 MusicDeckStatusType::Playing
             } else if voice
-                .player_built
-                .is_some_and(|built| time.elapsed().saturating_sub(built) >= MUSIC_SINK_GRACE)
+                .since_built
+                .is_some_and(|since_built| since_built >= MUSIC_SINK_GRACE)
             {
                 MusicDeckStatusType::NoOutput
             } else {
@@ -577,5 +744,79 @@ mod tests {
             app.world().get_entity(voice).is_ok(),
             "the deck holds the same voice"
         );
+    }
+
+    /// A rig whose clips are loaded by path, so a save can name them: the
+    /// app and the clips at `paths`, measured at the loudness target.
+    #[cfg(feature = "serde")]
+    fn path_deck_app(paths: &[&str]) -> (App, Vec<Handle<AudioSource>>) {
+        let (mut app, _) = deck_app(0);
+        let handles: Vec<Handle<AudioSource>> = paths
+            .iter()
+            .map(|path| app.world().resource::<AssetServer>().load(path.to_string()))
+            .collect();
+        let mut loudness = app.world_mut().resource_mut::<SoundLoudness>();
+        for handle in &handles {
+            loudness.insert(
+                handle.id(),
+                ClipLoudness {
+                    lufs: LOUDNESS_TARGET_LUFS,
+                },
+            );
+        }
+        (app, handles)
+    }
+
+    /// Every voice's clip, fade and place in the song, in serial order.
+    #[cfg(feature = "serde")]
+    fn heard(app: &mut App) -> Vec<(String, f32, Duration)> {
+        save_music_deck(app.world_mut())
+            .expect("every clip has a path")
+            .voices
+            .into_iter()
+            .map(|voice| (voice.sound, voice.fade.0, voice.position))
+            .collect()
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn a_deck_saved_mid_crossfade_loads_at_the_same_fades_and_places_in_the_song() {
+        let paths = ["music/old.ogg", "music/new.ogg"];
+        let (mut played_on, tracks) = path_deck_app(&paths);
+        deck(&mut played_on).play(tracks[0].clone(), Duration::ZERO);
+        run(&mut played_on, 30);
+        deck(&mut played_on).play(tracks[1].clone(), Duration::from_secs(2));
+        run(&mut played_on, 6);
+        let saved = save_music_deck(played_on.world_mut()).expect("every clip has a path");
+        assert_eq!(saved.voices.len(), 2, "both tracks sound: {saved:?}");
+        assert!(
+            saved.voices[0].position > Duration::from_secs(3),
+            "the old track kept its place with no sink: {saved:?}"
+        );
+        let ron = ron::to_string(&saved).expect("the deck saves as RON");
+
+        let (mut loaded, _) = path_deck_app(&paths);
+        // A deck that was playing before the Load: its voice is cut.
+        let other = loaded
+            .world()
+            .resource::<AssetServer>()
+            .load::<AudioSource>("music/menu.ogg");
+        deck(&mut loaded).play(other, Duration::ZERO);
+        run(&mut loaded, 3);
+        restore_music_deck(
+            loaded.world_mut(),
+            ron::from_str(&ron).expect("the saved deck reads back"),
+        );
+        let saved_again = save_music_deck(loaded.world_mut()).expect("every clip has a path");
+        assert_eq!(saved_again, saved, "a second save equals the first");
+
+        run(&mut played_on, 4);
+        run(&mut loaded, 4);
+        assert_eq!(
+            heard(&mut loaded),
+            heard(&mut played_on),
+            "the loaded deck plays on as the deck that never left"
+        );
+        assert_eq!(deck(&mut loaded).status(), deck(&mut played_on).status());
     }
 }

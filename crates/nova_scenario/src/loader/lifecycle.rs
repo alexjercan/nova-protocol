@@ -609,6 +609,14 @@ pub(crate) fn open_scenario_run(
         ));
         return;
     };
+    // Put back once the camera and the shot's subjects stand: an open world
+    // streams them in after this.
+    match saved.camera.clone() {
+        Some(shot) => world.insert_resource(super::ResumedCameraShot::new(shot)),
+        None => {
+            world.remove_resource::<super::ResumedCameraShot>();
+        }
+    }
     let spent: BTreeSet<usize> = saved.spent_handlers.iter().copied().collect();
     let skipped = spawn_scenario_handlers(world, scenario, &spent);
     world.resource_mut::<NovaEventWorld>().restore(&saved);

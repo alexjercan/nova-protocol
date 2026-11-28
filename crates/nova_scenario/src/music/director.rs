@@ -145,6 +145,7 @@ pub struct MusicHits(pub bool);
 /// One situation's playlist: its tracks in a shuffled order, drawn one at a
 /// time and shuffled again when spent.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MusicPlaylist {
     bag: Vec<MusicTrackDesignId>,
     last: Option<MusicTrackDesignId>,
@@ -231,6 +232,7 @@ struct LeavingSong {
 /// The owner asked for this (2026-11-21): where a change of situation would
 /// leave a pause with no music, the song that plays fills the pause.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PendingSwitch {
     /// The situation whose song plays on through the gap.
     pub held: MusicContextType,
@@ -281,7 +283,8 @@ pub struct MusicDirector {
     playlists: HashMap<MusicContextType, MusicPlaylist>,
     ducked: bool,
     stop_fade: Option<Duration>,
-    rng: Option<WyRand>,
+    /// Its own stream, forked from the global one on its first frame.
+    pub(crate) rng: Option<WyRand>,
 }
 
 impl Default for MusicDirector {
@@ -832,4 +835,242 @@ pub fn hear_music_hits(
 /// A scenario's song ends with it.
 fn end_scenario_music(_: On<UnloadScenario>, mut scenario_music: ResMut<ScenarioMusic>) {
     *scenario_music = ScenarioMusic::default();
+}
+
+/// The music as a save keeps it: the director whole, with its playlists and
+/// its random stream, the scenario's song, a hit not read yet and the deck
+/// with each voice at its place in the song. A Load puts it back with
+/// [`restore_music`], so the same song plays on from the same place and the
+/// next pick is the same.
+#[cfg(feature = "serde")]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedMusic {
+    /// The situation whose songs play.
+    pub context: MusicContextType,
+    /// The mood and its hysteresis clocks.
+    pub mood: MusicMood,
+    /// The song the director has the deck play.
+    pub current: Option<SavedMusicSong>,
+    /// The song that just left: its situation, the song and its seconds.
+    pub leaving: Option<(MusicContextType, SavedMusicSong, f32)>,
+    /// The silence left before the next song, in real seconds.
+    pub wait: Option<f32>,
+    /// A switch held back for a gap.
+    pub pending: Option<PendingSwitch>,
+    /// One playlist per situation, in situation order.
+    pub playlists: Vec<(MusicContextType, MusicPlaylist)>,
+    /// Whether the director has the deck ducked.
+    pub ducked: bool,
+    /// The fade of a stop the director waits to send.
+    pub stop_fade: Option<Duration>,
+    /// The director's own random stream; `None` before its first frame forks
+    /// it.
+    pub rng: Option<WyRand>,
+    /// The scenario's song, while it plays.
+    pub scenario_song: Option<SavedScenarioSong>,
+    /// A scenario music beat the director has not read yet.
+    pub scenario_request: Option<SavedScenarioMusicRequest>,
+    /// Whether a combat hit landed that the director has not read yet.
+    pub hit: bool,
+    /// The deck and its voices.
+    pub deck: SavedMusicDeck,
+}
+
+/// A [`MusicSong`] as a save keeps it: a scenario song by its asset path.
+#[cfg(feature = "serde")]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum SavedMusicSong {
+    /// A track of the music catalog.
+    Track(MusicTrackDesignId),
+    /// The scenario's song, by its asset path.
+    Scenario(String),
+}
+
+/// A [`ScenarioSong`] as a save keeps it.
+#[cfg(feature = "serde")]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedScenarioSong {
+    /// The song's asset path.
+    pub sound: String,
+    /// Its fade in.
+    pub fade_in: Duration,
+    /// What it does at its end.
+    pub then: MusicThenType,
+    /// What it does when a fight starts.
+    pub in_combat: MusicInCombatType,
+}
+
+/// A scenario music beat as a save keeps it.
+#[cfg(feature = "serde")]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum SavedScenarioMusicRequest {
+    /// Play the song.
+    Play(SavedScenarioSong),
+    /// End the scenario's song over the fade.
+    Stop(Duration),
+}
+
+#[cfg(feature = "serde")]
+impl Default for SavedMusic {
+    /// The music of a world that never ran the director: silent, nothing
+    /// queued, an empty deck.
+    fn default() -> Self {
+        Self::capture(
+            &MusicDirector::default(),
+            &ScenarioMusic::default(),
+            false,
+            SavedMusicDeck::default(),
+        )
+        .expect("an idle director names no clip")
+    }
+}
+
+#[cfg(feature = "serde")]
+impl SavedMusic {
+    pub(crate) fn capture(
+        director: &MusicDirector,
+        scenario: &ScenarioMusic,
+        hit: bool,
+        deck: SavedMusicDeck,
+    ) -> Result<Self, String> {
+        let song = |song: &MusicSong| -> Result<SavedMusicSong, String> {
+            Ok(match song {
+                MusicSong::Track(id) => SavedMusicSong::Track(id.clone()),
+                MusicSong::Scenario(handle) => SavedMusicSong::Scenario(saved_track(handle)?),
+            })
+        };
+        let scenario_song = |song: &ScenarioSong| -> Result<SavedScenarioSong, String> {
+            Ok(SavedScenarioSong {
+                sound: saved_track(&song.sound)?,
+                fade_in: song.fade_in,
+                then: song.then,
+                in_combat: song.in_combat,
+            })
+        };
+        let mut playlists: Vec<(MusicContextType, MusicPlaylist)> = director
+            .playlists
+            .iter()
+            .map(|(context, playlist)| (*context, playlist.clone()))
+            .collect();
+        playlists.sort_by_key(|(context, _)| *context);
+        Ok(Self {
+            context: director.context,
+            mood: director.mood,
+            current: director.current.as_ref().map(song).transpose()?,
+            leaving: director
+                .leaving
+                .as_ref()
+                .map(|leaving| {
+                    Ok::<_, String>((leaving.context, song(&leaving.song)?, leaving.secs))
+                })
+                .transpose()?,
+            wait: director.wait,
+            pending: director.pending,
+            playlists,
+            ducked: director.ducked,
+            stop_fade: director.stop_fade,
+            rng: director.rng.clone(),
+            scenario_song: scenario.song.as_ref().map(scenario_song).transpose()?,
+            scenario_request: scenario
+                .request
+                .as_ref()
+                .map(|request| {
+                    Ok::<_, String>(match request {
+                        ScenarioMusicRequest::Play(song) => {
+                            SavedScenarioMusicRequest::Play(scenario_song(song)?)
+                        }
+                        ScenarioMusicRequest::Stop(fade) => SavedScenarioMusicRequest::Stop(*fade),
+                    })
+                })
+                .transpose()?,
+            hit,
+            deck,
+        })
+    }
+}
+
+/// `world`'s music as a save keeps it.
+///
+/// # Errors
+///
+/// A song or a clip with no asset path a Load could load again.
+///
+/// # Panics
+///
+/// Without the director's resources or the deck: the game adds both.
+#[cfg(feature = "serde")]
+pub fn save_music(world: &mut World) -> Result<SavedMusic, String> {
+    let deck = save_music_deck(world)?;
+    SavedMusic::capture(
+        world.resource::<MusicDirector>(),
+        world.resource::<ScenarioMusic>(),
+        world.resource::<MusicHits>().0,
+        deck,
+    )
+}
+
+/// Put `saved` back as `world`'s music: the director, the scenario's song,
+/// the hit flag and the deck, whose live voices are cut for the saved ones.
+///
+/// # Panics
+///
+/// Without the director's resources or the deck, and without an
+/// [`AssetServer`] when the save names a clip.
+#[cfg(feature = "serde")]
+pub fn restore_music(world: &mut World, saved: SavedMusic) {
+    let (director, scenario, hit, deck) =
+        saved.into_parts(|path| world.resource::<AssetServer>().load(path));
+    world.insert_resource(director);
+    world.insert_resource(scenario);
+    world.resource_mut::<MusicHits>().0 = hit;
+    restore_music_deck(world, deck);
+}
+
+#[cfg(feature = "serde")]
+impl SavedMusic {
+    /// The director, the scenario's music, the hit flag and the deck this
+    /// save holds, each clip loaded by `load`.
+    pub(crate) fn into_parts(
+        self,
+        load: impl Fn(String) -> Handle<AudioSource>,
+    ) -> (MusicDirector, ScenarioMusic, bool, SavedMusicDeck) {
+        let song = |song: SavedMusicSong| match song {
+            SavedMusicSong::Track(id) => MusicSong::Track(id),
+            SavedMusicSong::Scenario(path) => MusicSong::Scenario(load(path)),
+        };
+        let scenario_song = |song: SavedScenarioSong| ScenarioSong {
+            sound: load(song.sound),
+            fade_in: song.fade_in,
+            then: song.then,
+            in_combat: song.in_combat,
+        };
+        let director = MusicDirector {
+            context: self.context,
+            mood: self.mood,
+            current: self.current.map(song),
+            leaving: self.leaving.map(|(context, left, secs)| LeavingSong {
+                context,
+                song: song(left),
+                secs,
+            }),
+            wait: self.wait,
+            pending: self.pending,
+            playlists: self.playlists.into_iter().collect(),
+            ducked: self.ducked,
+            stop_fade: self.stop_fade,
+            rng: self.rng,
+        };
+        let scenario = ScenarioMusic {
+            song: self.scenario_song.map(scenario_song),
+            request: self.scenario_request.map(|request| match request {
+                SavedScenarioMusicRequest::Play(saved) => {
+                    ScenarioMusicRequest::Play(scenario_song(saved))
+                }
+                SavedScenarioMusicRequest::Stop(fade) => ScenarioMusicRequest::Stop(fade),
+            }),
+        };
+        (director, scenario, self.hit, self.deck)
+    }
 }

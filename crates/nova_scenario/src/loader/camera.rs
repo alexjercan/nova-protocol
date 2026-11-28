@@ -20,7 +20,9 @@
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_ship::prelude::CameraAuthoritySystems;
+use nova_ship::prelude::{CameraAuthoritySystems, WASDCameraController};
+
+use super::lifecycle::ScenarioCameraMarker;
 
 /// A scripted camera pose that overrides the free-fly WASD controller, applied
 /// every frame by [`enforce_scripted_camera_pose`]. Set by the `SetCamera`
@@ -303,6 +305,204 @@ fn release_scripted_camera(camera: Entity, commands: &mut Commands, still_held: 
         .try_remove::<ScriptedCameraBlend>();
 }
 
+/// The scenario camera's shot as a save keeps it: the fixed pose or the
+/// anchored one, by the ids its subjects are addressed by, the blend at its
+/// age, and whether the free-fly controller is on the camera. A Load puts
+/// it back with [`resume_camera_shot`], so a cinematic shows the same shot
+/// at the same age.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SavedCameraShot {
+    /// The fixed pose: the position and the point it looks at.
+    pub pose: Option<(Meters3, Meters3)>,
+    /// The anchored pose.
+    pub anchor: Option<SavedCameraAnchor>,
+    /// The blend into the pose.
+    pub blend: Option<SavedCameraBlend>,
+    /// Whether the camera carries the free-fly controller. A shot takes it
+    /// off, and a release does not put it back.
+    pub free_fly: bool,
+}
+
+/// A [`ScriptedCameraAnchor`] as a save keeps it.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SavedCameraAnchor {
+    /// The subject's scenario id.
+    pub anchor: String,
+    /// The camera's offset from the subject.
+    pub offset: Meters3,
+    /// The frame of the offset.
+    pub frame: CameraOffsetFrame,
+    /// What the shot looks at.
+    pub look_at: SavedCameraLookAt,
+}
+
+/// A [`ScriptedCameraLookAt`] as a save keeps it: an object by its scenario
+/// id.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum SavedCameraLookAt {
+    /// The subject.
+    Anchor,
+    /// A fixed point.
+    Point(Meters3),
+    /// The object with this scenario id.
+    Object(String),
+}
+
+/// A [`ScriptedCameraBlend`] as a save keeps it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SavedCameraBlend {
+    /// The camera transform the blend started from; `None` before its first
+    /// enforced frame.
+    pub from: Option<Transform>,
+    /// The blend length.
+    pub seconds: f32,
+    /// The easing.
+    pub easing: CameraEasing,
+    /// The seconds spent.
+    pub elapsed: f32,
+}
+
+/// The scenario camera's shot in `world`, or `None` with no scenario
+/// camera.
+///
+/// An anchor whose subject is gone is saved as no anchor, and a look-at
+/// object that is gone as the subject: the next frame's tracking does the
+/// same to the live shot.
+pub(crate) fn saved_camera_shot(world: &World) -> Option<SavedCameraShot> {
+    let mut cameras = world.try_query_filtered::<(
+        Option<&ScriptedCameraPose>,
+        Option<&ScriptedCameraAnchor>,
+        Option<&ScriptedCameraBlend>,
+        Has<WASDCameraController>,
+    ), With<ScenarioCameraMarker>>()?;
+    let (pose, anchor, blend, free_fly) = cameras.iter(world).next()?;
+    let id = |entity: Entity| world.get::<EntityId>(entity).map(|id| id.0.clone());
+    let anchor = anchor.and_then(|anchor| {
+        Some(SavedCameraAnchor {
+            anchor: id(anchor.anchor)?,
+            offset: anchor.offset,
+            frame: anchor.frame,
+            look_at: match anchor.look_at {
+                ScriptedCameraLookAt::Anchor => SavedCameraLookAt::Anchor,
+                ScriptedCameraLookAt::Point(point) => SavedCameraLookAt::Point(point),
+                ScriptedCameraLookAt::Entity(entity) => {
+                    id(entity).map_or(SavedCameraLookAt::Anchor, SavedCameraLookAt::Object)
+                }
+            },
+        })
+    });
+    let held = pose.is_some() || anchor.is_some();
+    Some(SavedCameraShot {
+        pose: pose.map(|pose| (pose.position, pose.look_at)),
+        anchor,
+        // The release of a lost subject takes the blend with it.
+        blend: blend.filter(|_| held).map(|blend| SavedCameraBlend {
+            from: blend.from,
+            seconds: blend.seconds,
+            easing: blend.easing,
+            elapsed: blend.elapsed,
+        }),
+        free_fly,
+    })
+}
+
+/// A saved shot a Load waits to put back on the scenario camera, and the
+/// real time it began waiting.
+#[derive(Resource, Debug)]
+pub(crate) struct ResumedCameraShot {
+    shot: SavedCameraShot,
+    since: Option<std::time::Duration>,
+}
+
+impl ResumedCameraShot {
+    pub(crate) fn new(shot: SavedCameraShot) -> Self {
+        Self { shot, since: None }
+    }
+}
+
+/// How long a Load waits for the subjects of its saved shot, in real
+/// seconds: the cap a world Load waits for its window. A shot past it is
+/// dropped with an error, and the camera stays with its own rig.
+pub const CAMERA_SHOT_RESUME_SECONDS_MAX: f32 = 240.0;
+
+/// Put a Load's saved shot back on the scenario camera once the camera and
+/// every subject the shot names stand: the pose or the anchor, the blend at
+/// its age and the free-fly controller as saved. The subjects of an open
+/// world stream in after the load, so it waits for them.
+pub(super) fn resume_camera_shot(world: &mut World) {
+    let Some(resumed) = world.get_resource::<ResumedCameraShot>() else {
+        return;
+    };
+    let shot = resumed.shot.clone();
+    let now = world.resource::<Time<Real>>().elapsed();
+    let camera = {
+        let mut cameras = world.query_filtered::<Entity, With<ScenarioCameraMarker>>();
+        cameras.iter(world).next()
+    };
+    let subject = |world: &mut World, id: &str| crate::prelude::scoped_entity(world, id);
+    let anchor = match (&shot.anchor, camera) {
+        (_, None) => None,
+        (None, Some(_)) => Some(None),
+        (Some(anchor), Some(_)) => {
+            let look_at = match &anchor.look_at {
+                SavedCameraLookAt::Anchor => Some(ScriptedCameraLookAt::Anchor),
+                SavedCameraLookAt::Point(point) => Some(ScriptedCameraLookAt::Point(*point)),
+                SavedCameraLookAt::Object(id) => {
+                    subject(world, id).map(ScriptedCameraLookAt::Entity)
+                }
+            };
+            subject(world, &anchor.anchor)
+                .zip(look_at)
+                .map(|(entity, look_at)| {
+                    Some(ScriptedCameraAnchor {
+                        anchor: entity,
+                        offset: anchor.offset,
+                        frame: anchor.frame,
+                        look_at,
+                    })
+                })
+        }
+    };
+    let (Some(camera), Some(anchor)) = (camera, anchor) else {
+        let mut resumed = world.resource_mut::<ResumedCameraShot>();
+        let since = *resumed.since.get_or_insert(now);
+        if now.saturating_sub(since).as_secs_f32() > CAMERA_SHOT_RESUME_SECONDS_MAX {
+            error!(
+                "nova_scenario: the saved camera shot {shot:?} found no camera or subject in \
+                 {CAMERA_SHOT_RESUME_SECONDS_MAX} s; the camera stays with its rig"
+            );
+            world.remove_resource::<ResumedCameraShot>();
+        }
+        return;
+    };
+    world.remove_resource::<ResumedCameraShot>();
+    let mut entity = world.entity_mut(camera);
+    if !shot.free_fly {
+        entity.remove::<WASDCameraController>();
+    }
+    if let Some((position, look_at)) = shot.pose {
+        entity.insert(ScriptedCameraPose { position, look_at });
+    }
+    if let Some(anchor) = anchor {
+        entity.insert(anchor);
+    }
+    if let Some(blend) = shot.blend {
+        entity.insert(ScriptedCameraBlend {
+            from: blend.from,
+            seconds: blend.seconds,
+            easing: blend.easing,
+            elapsed: blend.elapsed,
+        });
+    }
+}
+
 /// Register the scripted-camera layer's systems and observers.
 ///
 /// The `SetCamera`/`SetCameraAnchor` actions pin their pose on the scenario
@@ -325,6 +525,13 @@ pub(super) fn register_scripted_camera(app: &mut App) {
                 .before(CameraAuthoritySystems::Override),
             enforce_scripted_camera_pose.in_set(CameraAuthoritySystems::Override),
         ),
+    );
+    app.add_systems(
+        PostUpdate,
+        resume_camera_shot
+            .run_if(resource_exists::<ResumedCameraShot>)
+            .before(derive_scripted_camera_transform)
+            .before(track_scripted_camera_anchor),
     );
     app.add_observer(drop_scripted_camera_transform);
     app.add_observer(drop_scripted_camera_anchor);
@@ -883,5 +1090,114 @@ mod tests {
 
         assert!(app.world().get::<ScriptedCameraBlend>(camera).is_none());
         assert!(app.world().get::<ScriptedCameraTransform>(camera).is_none());
+    }
+
+    /// The rig with the Load's shot restore before the producers, as the
+    /// plugin orders it.
+    fn resuming_camera_app() -> App {
+        let mut app = camera_app();
+        app.init_resource::<Time<Real>>();
+        app.add_systems(
+            PostUpdate,
+            resume_camera_shot
+                .run_if(resource_exists::<ResumedCameraShot>)
+                .before(derive_scripted_camera_transform)
+                .before(track_scripted_camera_anchor),
+        );
+        app
+    }
+
+    /// The scenario camera, and the ship it frames, addressed as `ship`, at
+    /// 100 m on x.
+    fn camera_and_ship(app: &mut App, camera_at: Transform) -> (Entity, Entity) {
+        use crate::prelude::{ScenarioAddressableMarker, ScenarioScopedMarker};
+
+        let ship_at = Transform::from_xyz(10.0, 0.0, 0.0);
+        let ship = app
+            .world_mut()
+            .spawn((
+                ScenarioScopedMarker,
+                ScenarioAddressableMarker,
+                EntityId("ship".to_string()),
+                ship_at,
+                GlobalTransform::from(ship_at),
+            ))
+            .id();
+        let camera = app
+            .world_mut()
+            .spawn((ScenarioCameraMarker, WASDCameraController, camera_at))
+            .id();
+        (camera, ship)
+    }
+
+    /// A cinematic saved mid-blend into an anchored shot loads with the same
+    /// shot: the same subject by its id, the same offset and look-at, the
+    /// blend from the same start at the same age, and no free-fly controller.
+    /// The loaded camera then moves frame by frame as the saved one does, and
+    /// a save of the loaded camera writes the same shot.
+    #[test]
+    fn a_camera_shot_saved_mid_blend_loads_at_the_same_shot_and_age() {
+        let mut played_on = resuming_camera_app();
+        let (camera, ship) = camera_and_ship(&mut played_on, Transform::from_xyz(0.0, 5.0, 0.0));
+        played_on
+            .world_mut()
+            .entity_mut(camera)
+            .remove::<WASDCameraController>()
+            .insert((
+                ScriptedCameraAnchor {
+                    anchor: ship,
+                    offset: Meters3::new(0.0, 0.0, 300.0),
+                    frame: CameraOffsetFrame::Local,
+                    look_at: ScriptedCameraLookAt::Anchor,
+                },
+                ScriptedCameraBlend {
+                    from: None,
+                    seconds: 2.0,
+                    easing: CameraEasing::Smooth,
+                    elapsed: 0.0,
+                },
+            ));
+        for _ in 0..3 {
+            tick(&mut played_on, 0.25);
+        }
+        let saved = saved_camera_shot(played_on.world()).expect("the run has a camera");
+        assert!(
+            saved.blend.is_some_and(|blend| blend.elapsed == 0.75),
+            "saved mid-blend: {saved:?}"
+        );
+        let ron = ron::to_string(&saved).expect("the shot saves as RON");
+
+        let mut loaded = resuming_camera_app();
+        let (camera_loaded, _) = camera_and_ship(&mut loaded, Transform::from_xyz(-50.0, 0.0, 0.0));
+        loaded.world_mut().insert_resource(ResumedCameraShot::new(
+            ron::from_str(&ron).expect("the saved shot reads back"),
+        ));
+        tick(&mut loaded, 0.0);
+        assert!(!loaded.world().contains_resource::<ResumedCameraShot>());
+        assert!(
+            loaded
+                .world()
+                .get::<WASDCameraController>(camera_loaded)
+                .is_none(),
+            "the shot holds the camera from its free-fly rig"
+        );
+        assert_eq!(
+            saved_camera_shot(loaded.world()),
+            Some(saved),
+            "a second save equals the first"
+        );
+
+        for _ in 0..3 {
+            tick(&mut played_on, 0.25);
+            tick(&mut loaded, 0.25);
+            let (left, right) = (
+                camera_at(&loaded, camera_loaded),
+                camera_at(&played_on, camera),
+            );
+            assert!(
+                left.distance(right) < 1e-4,
+                "the loaded camera moves as the saved one: {left} vs {right}"
+            );
+        }
     }
 }

@@ -35,9 +35,11 @@ mod wake;
 use bridges::register_bridged_events;
 pub(crate) use bridges::register_interface_opened;
 use camera::register_scripted_camera;
+pub(crate) use camera::{saved_camera_shot, ResumedCameraShot};
 pub use camera::{
-    CameraEasing, CameraOffsetFrame, ScriptedCameraAnchor, ScriptedCameraBlend,
-    ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform,
+    CameraEasing, CameraOffsetFrame, SavedCameraAnchor, SavedCameraBlend, SavedCameraLookAt,
+    SavedCameraShot, ScriptedCameraAnchor, ScriptedCameraBlend, ScriptedCameraLookAt,
+    ScriptedCameraPose, ScriptedCameraTransform, CAMERA_SHOT_RESUME_SECONDS_MAX,
 };
 use clock::register_clock_and_pulse;
 #[cfg(any(test, feature = "test-support"))]
@@ -76,12 +78,13 @@ pub mod prelude {
         lifecycle::scenario_bindings, preload::prelude::*, scenario_is_live, thaw_orbit_echo,
         CameraEasing, CameraOffsetFrame, CampaignConfig, CampaignId, ContentIssues,
         CurrentScenario, FrozenOrbitEcho, GameCampaigns, GameScenarios, GeneratedWorldConfig,
-        LoadScenario, NewGameStart, RuntimeScenarioSystems, ScenarioBoundsConfig,
-        ScenarioCameraMarker, ScenarioConfig, ScenarioEventConfig, ScenarioId, ScenarioLoaded,
-        ScenarioLoaderPlugin, ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker,
-        ScenarioStartFailure, ScenarioStartFailureReport, ScenarioWorldType, ScriptedCameraAnchor,
-        ScriptedCameraBlend, ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform,
-        UnloadScenario, BOUNDS_AREA_ID, ORBIT_LAP_GRACE_SECS,
+        LoadScenario, NewGameStart, RuntimeScenarioSystems, SavedCameraAnchor, SavedCameraBlend,
+        SavedCameraLookAt, SavedCameraShot, ScenarioBoundsConfig, ScenarioCameraMarker,
+        ScenarioConfig, ScenarioEventConfig, ScenarioId, ScenarioLoaded, ScenarioLoaderPlugin,
+        ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker, ScenarioStartFailure,
+        ScenarioStartFailureReport, ScenarioWorldType, ScriptedCameraAnchor, ScriptedCameraBlend,
+        ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform, UnloadScenario,
+        BOUNDS_AREA_ID, CAMERA_SHOT_RESUME_SECONDS_MAX, ORBIT_LAP_GRACE_SECS,
     };
 }
 

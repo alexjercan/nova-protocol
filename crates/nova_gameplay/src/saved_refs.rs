@@ -17,7 +17,8 @@ use crate::{inventory::CargoCanisterRuntimeId, lifetime::UnsettledBody};
 /// The saved-reference records and the freeze fault.
 pub mod prelude {
     pub use super::{
-        SavedBodyRef, SavedOwner, SavedSectionRef, SavedTargetRef, TransientFreezeFault,
+        collider_path, walk_collider_path, SavedBodyRef, SavedColliderRef, SavedOwner,
+        SavedPathFault, SavedPathStep, SavedSectionRef, SavedTargetRef, TransientFreezeFault,
     };
 }
 
@@ -88,6 +89,126 @@ pub enum SavedTargetRef {
     /// Another saved transient (a torpedo, rock chunk, detached piece or
     /// shed fixture), by its index in the same save's transient list.
     Transient(usize),
+}
+
+/// A live collider a saved transient points at: the body it hangs off, and
+/// the path from that body down to it.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct SavedColliderRef {
+    /// The body the collider hangs off, by the key the save has for its kind.
+    pub body: SavedTargetRef,
+    /// The steps from the body down to the collider; empty when the body is
+    /// its own collider.
+    pub path: Vec<SavedPathStep>,
+}
+
+/// One step of a [`SavedColliderRef`] path: a child of the entity before it.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum SavedPathStep {
+    /// The child with this id, such as a section of a ship.
+    Id(EntityId),
+    /// The `index`th child, in child order, of the children with no
+    /// [`EntityId`] and this name (`None`: no [`Name`]), such as a plate on a
+    /// section. A freeze writes plates and decor in child order and a thaw
+    /// spawns them in that order, so the index names the same piece.
+    Nth {
+        /// The name the child and its counted siblings share.
+        name: Option<String>,
+        /// The child's place among them.
+        index: usize,
+    },
+}
+
+/// The children of `parent` a [`SavedPathStep::Nth`] counts: no
+/// [`EntityId`], the name `name`.
+fn nth_siblings<'w>(
+    world: &'w World,
+    parent: Entity,
+    name: Option<&'w str>,
+) -> impl Iterator<Item = Entity> + 'w {
+    world
+        .get::<Children>(parent)
+        .into_iter()
+        .flat_map(|children| children.iter())
+        .filter(move |&child| {
+            world.get::<EntityId>(child).is_none()
+                && world.get::<Name>(child).map(Name::as_str) == name
+        })
+}
+
+/// The path from `body` down to `collider`, through [`ChildOf`]. `None`
+/// when `collider` is not `body` and does not hang under it.
+pub fn collider_path(world: &World, body: Entity, collider: Entity) -> Option<Vec<SavedPathStep>> {
+    let mut path = Vec::new();
+    let mut at = collider;
+    while at != body {
+        let parent = world.get::<ChildOf>(at)?.parent();
+        let step = match world.get::<EntityId>(at) {
+            Some(id) => SavedPathStep::Id(id.clone()),
+            None => {
+                let name = world.get::<Name>(at).map(Name::as_str);
+                SavedPathStep::Nth {
+                    name: name.map(str::to_string),
+                    index: nth_siblings(world, parent, name).position(|sibling| sibling == at)?,
+                }
+            }
+        };
+        path.push(step);
+        at = parent;
+    }
+    path.reverse();
+    Some(path)
+}
+
+/// The live entity `path` names under `body`.
+///
+/// # Errors
+///
+/// [`SavedPathFault::Missing`] when a step names no live child yet, and
+/// [`SavedPathFault::Ambiguous`] when an [`SavedPathStep::Id`] step names
+/// more than one.
+pub fn walk_collider_path(
+    world: &World,
+    body: Entity,
+    path: &[SavedPathStep],
+) -> Result<Entity, SavedPathFault> {
+    let mut at = body;
+    for step in path {
+        at = match step {
+            SavedPathStep::Id(id) => {
+                let matches: Vec<Entity> = world
+                    .get::<Children>(at)
+                    .into_iter()
+                    .flat_map(|children| children.iter())
+                    .filter(|&child| {
+                        world
+                            .get::<EntityId>(child)
+                            .is_some_and(|live| live.0 == id.0)
+                    })
+                    .collect();
+                match matches[..] {
+                    [child] => child,
+                    [] => return Err(SavedPathFault::Missing),
+                    _ => return Err(SavedPathFault::Ambiguous),
+                }
+            }
+            SavedPathStep::Nth { name, index } => nth_siblings(world, at, name.as_deref())
+                .nth(*index)
+                .ok_or(SavedPathFault::Missing)?,
+        };
+    }
+    Ok(at)
+}
+
+/// Why a saved collider path names no one live entity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SavedPathFault {
+    /// A step names no live child yet.
+    Missing,
+    /// A step's id names more than one live child.
+    Ambiguous,
 }
 
 /// Why a transient cannot be saved on this frame.

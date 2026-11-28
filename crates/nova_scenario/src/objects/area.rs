@@ -57,13 +57,21 @@ struct AreaOccupancy(
 
 /// The (area id, body id) pairs a Load put back inside, waiting for the
 /// contact that counts each one: that contact fires no `OnEnter`, as the
-/// saved run already reported the entry.
+/// saved run already reported the entry. Each pair holds the physics steps
+/// that ran while its area and its body were both live.
 ///
-/// A pair waits until its contact comes or the next scenario run opens. A
-/// Load restores every body where it was saved, so a pair that never meets
-/// its contact names a body that loaded outside its area.
+/// A pair goes when its contact comes, when its area or its body despawns,
+/// or after [`RESUMED_OCCUPANT_STEPS`] steps with both live and no contact:
+/// then the body loaded outside its area, which an exact Load never does, so
+/// that is an error, and its next real entry reports `OnEnter`.
 #[derive(Resource, Default)]
-struct ResumedAreaOccupants(std::collections::BTreeSet<(String, String)>);
+struct ResumedAreaOccupants(std::collections::BTreeMap<(String, String), u32>);
+
+/// The physics steps a resumed pair waits with its area and its body both
+/// live. The contact of a body inside its area is reported on the first
+/// step both colliders take part in; the second step covers a body whose
+/// collider joins the broad phase one step late.
+const RESUMED_OCCUPANT_STEPS: u32 = 2;
 
 /// Every body inside an area, by id, sorted: the counted ones and the ones a
 /// Load put back that wait for their contact. Empty in a world with no area
@@ -83,7 +91,7 @@ pub(crate) fn saved_area_occupants(world: &World) -> Vec<crate::resume::SavedAre
         }
     }
     if let Some(resumed) = world.get_resource::<ResumedAreaOccupants>() {
-        pairs.extend(resumed.0.iter().cloned());
+        pairs.extend(resumed.0.keys().cloned());
     }
     pairs
         .into_iter()
@@ -100,9 +108,42 @@ pub(crate) fn resume_area_occupants(
     world.insert_resource(ResumedAreaOccupants(
         occupants
             .iter()
-            .map(|occupant| (occupant.area.clone(), occupant.body.clone()))
+            .map(|occupant| ((occupant.area.clone(), occupant.body.clone()), 0))
             .collect(),
     ));
+}
+
+/// Count one physics step for every resumed pair whose area and body are
+/// both live, and drop each pair that reached [`RESUMED_OCCUPANT_STEPS`]
+/// with no contact, with an error. A pair whose side is gone is dropped
+/// with no error: the side despawned, as a live run would drop its row.
+/// Runs after the step's collision events, so a contact of this step has
+/// already taken its pair.
+fn settle_resumed_area_occupants(
+    mut resumed: ResMut<ResumedAreaOccupants>,
+    q_areas: Query<&EntityId, With<ScenarioAreaMarker>>,
+    q_bodies: Query<&EntityId, Without<ScenarioAreaMarker>>,
+) {
+    if resumed.0.is_empty() {
+        return;
+    }
+    let areas: std::collections::BTreeSet<&str> = q_areas.iter().map(|id| id.0.as_str()).collect();
+    let bodies: std::collections::BTreeSet<&str> =
+        q_bodies.iter().map(|id| id.0.as_str()).collect();
+    resumed.0.retain(|(area, body), steps| {
+        if !areas.contains(area.as_str()) || !bodies.contains(body.as_str()) {
+            return true;
+        }
+        *steps += 1;
+        if *steps < RESUMED_OCCUPANT_STEPS {
+            return true;
+        }
+        error!(
+            "nova_scenario: the Load put '{body}' inside the area '{area}', but it loaded \
+             outside it; its next entry reports OnEnter"
+        );
+        false
+    });
 }
 
 /// Turns [`ScenarioAreaMarker`] sensor overlaps into scenario `OnEnter`/`OnExit`
@@ -119,6 +160,12 @@ impl Plugin for ScenarioAreaPlugin {
         app.init_resource::<ResumedAreaOccupants>();
         app.add_observer(wire_area_collisions);
         app.add_observer(forget_body_occupancy);
+        app.add_observer(forget_resumed_occupant);
+        app.add_systems(
+            PhysicsSchedule,
+            settle_resumed_area_occupants
+                .after(avian3d::collision::narrow_phase::CollisionEventSystems),
+        );
         app.add_observer(forget_collider_occupancy);
         app.add_observer(rekey_severed_occupancy);
     }
@@ -149,6 +196,24 @@ fn forget_body_occupancy(despawn: On<Despawn<EntityId>>, mut occupancy: ResMut<A
     occupancy
         .0
         .retain(|(area, other), _| *area != despawn.entity && *other != despawn.entity);
+}
+
+/// Drop every resumed pair a despawned area or body is a side of: the pair
+/// can never meet its contact, as a live run's row goes with the despawn.
+fn forget_resumed_occupant(
+    despawn: On<Despawn<EntityId>>,
+    q_id: Query<&EntityId>,
+    mut resumed: ResMut<ResumedAreaOccupants>,
+) {
+    if resumed.0.is_empty() {
+        return;
+    }
+    let Ok(id) = q_id.get(despawn.entity) else {
+        return;
+    };
+    resumed
+        .0
+        .retain(|(area, body), _| *area != id.0 && *body != id.0);
 }
 
 /// Drop a dead COLLIDER from every occupancy set it is in - the sub-body twin of
@@ -286,7 +351,12 @@ fn on_collision_start_event(
         return;
     }
     // The saved run reported this entry before the save.
-    if !resumed.0.is_empty() && resumed.0.remove(&(area_id.0.clone(), other_id.0.clone())) {
+    if !resumed.0.is_empty()
+        && resumed
+            .0
+            .remove(&(area_id.0.clone(), other_id.0.clone()))
+            .is_some()
+    {
         return;
     }
 
@@ -960,5 +1030,100 @@ mod tests {
             1.0,
             "and leaving fires one OnExit"
         );
+    }
+
+    /// A Load puts back the bodies a save counted inside an area. One that is
+    /// inside meets its contact and reports no second `OnEnter`. One that
+    /// loaded outside never meets its contact: its pair is dropped after the
+    /// physics steps that would have reported it, so nothing is left over,
+    /// and its next real entry reports `OnEnter`.
+    #[test]
+    fn a_resumed_area_occupant_that_loaded_outside_is_dropped_and_enters_again() {
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            TransformPlugin,
+            AssetPlugin::default(),
+            bevy::mesh::MeshPlugin,
+            PhysicsPlugins::default(),
+        ));
+        app.insert_resource(Gravity(Vec3::ZERO));
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
+            0.02,
+        )));
+        app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<GameObjectives>();
+        app.add_plugins(ScenarioAreaPlugin);
+        app.finish();
+
+        let mut handler = EventHandler::<NovaEventWorld>::from(crate::events::EventConfig::OnEnter);
+        handler.add_filter(EventFilterConfig::Entity(EntityFilterConfig {
+            id: Some("ring".to_string()),
+            ..Default::default()
+        }));
+        handler.add_action(EventActionConfig::VariableSet(VariableSetActionConfig {
+            key: "entered".to_string(),
+            expression: VariableExpressionNode::new_term(VariableTermNode::new_factor(
+                VariableFactorNode::new_literal(VariableLiteral::Boolean(true)),
+            )),
+        }));
+        app.world_mut().spawn(handler);
+        let entered = |app: &App| -> bool {
+            matches!(
+                app.world()
+                    .resource::<NovaEventWorld>()
+                    .get_variable("entered"),
+                Some(VariableLiteral::Boolean(true))
+            )
+        };
+        let pair = |body: &str| crate::resume::SavedAreaOccupant {
+            area: "ring".to_string(),
+            body: body.to_string(),
+        };
+        resume_area_occupants(app.world_mut(), &[pair("inside"), pair("outside")]);
+        let ship = |app: &mut App, id: &str, at: Vec3| {
+            app.world_mut()
+                .spawn((
+                    EntityId::new(id.to_string()),
+                    EntityTypeName::new(SPACESHIP_TYPE_NAME),
+                    RigidBody::Dynamic,
+                    Collider::sphere(0.5),
+                    ColliderDensity(1.0),
+                    Transform::from_translation(at),
+                ))
+                .id()
+        };
+        ship(&mut app, "inside", Vec3::ZERO);
+        let outside = ship(&mut app, "outside", Vec3::new(500.0, 0.0, 0.0));
+        app.world_mut().spawn((
+            ScenarioAreaMarker,
+            EntityId::new("ring".to_string()),
+            RigidBody::Static,
+            Collider::sphere(50.0),
+            Sensor,
+            Transform::IDENTITY,
+        ));
+        for _ in 0..25 {
+            app.update();
+        }
+        assert!(!entered(&app), "the body inside reports no second entry");
+        assert!(
+            app.world().resource::<ResumedAreaOccupants>().0.is_empty(),
+            "no resumed pair is left over"
+        );
+        assert_eq!(
+            saved_area_occupants(app.world()),
+            vec![pair("inside")],
+            "a save counts only the body inside"
+        );
+
+        app.world_mut()
+            .entity_mut(outside)
+            .insert(Position(Vec3::ZERO));
+        for _ in 0..25 {
+            app.update();
+        }
+        assert!(entered(&app), "its next real entry reports OnEnter");
     }
 }

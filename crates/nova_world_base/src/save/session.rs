@@ -27,8 +27,9 @@ use nova_gameplay::prelude::{
     ShipCredits, StationVisits, UnsettledBody,
 };
 use nova_scenario::prelude::{
-    freeze_fleet, freeze_ship, CurrentScenario, GameShipDesigns, GameStartRoles, OpenWorldSession,
-    ResumedScenario, ResumedSpaceship, SavedScenario, ShipDesignSource, StartRoleDesignId,
+    freeze_fleet, freeze_ship, save_music, CurrentScenario, GameShipDesigns, GameStartRoles,
+    OpenWorldSession, ResumedScenario, ResumedSpaceship, SavedScenario, ShipDesignSource,
+    StartRoleDesignId,
 };
 use nova_ship::prelude::{CameraView, ResumedCameraView};
 use nova_world::prelude::{
@@ -314,6 +315,7 @@ pub fn resume_world(
         start,
         encounters,
         cheats,
+        music,
         ..
     } = state;
     world.insert_resource(WorldSaveSession::opened(folder, lock, header));
@@ -359,6 +361,7 @@ pub fn resume_world(
             dock_forecasts,
         ),
         rng,
+        music,
     );
 }
 
@@ -530,6 +533,8 @@ pub(crate) fn snapshot_world(world: &mut World) {
             let ship_orders = freeze_ship_orders(world)?;
             let dock_forecasts = freeze_dock_forecasts(world, &indices)?;
             let ship_legs = freeze_ship_legs(world, &indices)?;
+            let music = save_music(world)
+                .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })?;
             Ok((
                 sectors,
                 transients,
@@ -540,6 +545,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 controls,
                 fleet_orders,
                 view,
+                music,
             ))
         });
     let (
@@ -552,6 +558,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         controls,
         fleet_orders,
         view,
+        music,
     ) = match snapshot {
         Ok(snapshot) => snapshot,
         Err(unsettled @ SectorSnapshotError::Unsettled { .. }) => {
@@ -763,6 +770,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         start,
         encounters,
         cheats,
+        music,
     };
     let checked = check_saved_ids(&state)
         .map_err(|fault| match fault {

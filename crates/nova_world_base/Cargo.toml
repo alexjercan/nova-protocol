@@ -32,6 +32,8 @@ nova_scenario = { path = "../nova_scenario" }
 # snapshot hash reads.
 nova_ship = { path = "../nova_ship", features = ["serde"] }
 ron = { version = "0.12" }
+# `MusicDeck`: the save fixture arms the deck a saved world's music reads.
+nova_sound = { path = "../nova_sound" }
 # The mechanism: `SectorGenerator`, `WorldConfig`, `NovaWorldPlugin`.
 nova_world = { path = "../nova_world" }
 

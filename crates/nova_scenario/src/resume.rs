@@ -78,6 +78,8 @@ pub struct SavedScenario {
     /// Every body inside an area, as the area tracker counts it. A Load
     /// counts each one inside again with no second `OnEnter`.
     pub areas: Vec<SavedAreaOccupant>,
+    /// The scenario camera's shot; `None` in a run with no scenario camera.
+    pub camera: Option<SavedCameraShot>,
 }
 
 /// One running [`SequenceActionConfig`] or [`CinematicActionConfig`] in a
@@ -205,6 +207,7 @@ impl SavedScenario {
             hint_emphasis,
             chip_holds,
             areas: crate::objects::area::saved_area_occupants(app),
+            camera: crate::loader::saved_camera_shot(app),
         }
     }
 }
@@ -301,6 +304,22 @@ mod tests {
                 area: "ring".to_string(),
                 body: "player".to_string(),
             }],
+            camera: Some(SavedCameraShot {
+                pose: None,
+                anchor: Some(SavedCameraAnchor {
+                    anchor: "player".to_string(),
+                    offset: nova_events::prelude::Meters3::new(0.0, 20.0, 80.0),
+                    frame: CameraOffsetFrame::Local,
+                    look_at: SavedCameraLookAt::Object("station".to_string()),
+                }),
+                blend: Some(SavedCameraBlend {
+                    from: Some(Transform::from_xyz(1.0, 2.0, 3.0)),
+                    seconds: 2.0,
+                    easing: CameraEasing::Smooth,
+                    elapsed: 0.5,
+                }),
+                free_fly: false,
+            }),
         };
         let text = ron::ser::to_string(&saved).unwrap();
         let back: SavedScenario = ron::from_str(&text).unwrap();

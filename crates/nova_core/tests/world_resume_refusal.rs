@@ -390,7 +390,7 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
         },
         allegiance: None,
         owner: SavedOwner::Gone,
-        rake_radius: None,
+        rake: None,
     };
     let frozen_round = FrozenRound {
         flight,

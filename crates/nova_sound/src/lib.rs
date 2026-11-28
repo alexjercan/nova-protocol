@@ -97,6 +97,11 @@ mod voice;
 /// engine's own machinery, re-exported at the crate root for the tests that pin
 /// them.
 pub mod prelude {
+    #[cfg(feature = "serde")]
+    pub use super::{
+        restore_music_deck, save_music_deck, saved_track, SavedMusicDeck, SavedMusicRequest,
+        SavedMusicVoice,
+    };
     pub use super::{
         sounds_loaded, ClipLoudness, HarnessMute, InterfaceVolume, LoopVoice, MasterVolume,
         MusicDeck, MusicDeckStatusType, MusicVoice, MusicVolume, NovaSoundPlugin, PlaySound,
@@ -106,6 +111,11 @@ pub mod prelude {
     };
 }
 
+#[cfg(feature = "serde")]
+pub use self::music::{
+    restore_music_deck, save_music_deck, saved_track, SavedMusicDeck, SavedMusicRequest,
+    SavedMusicVoice,
+};
 pub use self::{
     bus::{slider_gain, InterfaceVolume, Mixer, MusicVolume, WorldVolume, SLIDER_FLOOR_DB},
     category::{db_to_gain, SoundBus, SoundCategory, SoundCategoryType},

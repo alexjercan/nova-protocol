@@ -24,6 +24,13 @@ bevy = { version = "0.20.1", features = ["wav"] }
 rodio = { version = "0.22.2", default-features = false }
 serde = { version = "1", features = ["derive"], optional = true }
 
+[dev-dependencies]
+# The deck save test writes the RON the world save is written in.
+ron = { version = "0.12" }
+# Self dev-dep enabling `serde`, so `cargo test -p nova_sound` builds the deck
+# save and its test.
+nova_sound = { path = ".", features = ["serde"] }
+
 [lints]
 workspace = true
 

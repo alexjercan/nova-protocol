@@ -5285,7 +5285,9 @@ version = "0.18.0"
 dependencies = [
  "bevy",
  "nova_events",
+ "nova_sound",
  "rodio",
+ "ron",
  "serde",
 ]
 
@@ -5351,6 +5353,7 @@ dependencies = [
  "nova_gameplay",
  "nova_scenario",
  "nova_ship",
+ "nova_sound",
  "nova_world",
  "rand 0.10.2",
  "ron",

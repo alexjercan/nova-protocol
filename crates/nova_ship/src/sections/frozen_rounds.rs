@@ -11,7 +11,7 @@
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
     freeze_round_flight, thaw_round_flight, AssetRef, FrozenRoundFlight,
-    RailgunSlugProjectileMarker, RoundRake, TransientFreezeFault, TurretBulletProjectileMarker,
+    RailgunSlugProjectileMarker, SavedBodyKey, TransientFreezeFault, TurretBulletProjectileMarker,
 };
 
 use super::turret_section::BulletProjectileRenderMesh;
@@ -49,7 +49,8 @@ pub enum RoundSourceType {
     Railgun,
 }
 
-/// The round `entity` is riding, as a value a save can keep.
+/// The round `entity` is riding, as a value a save can keep. `key` names
+/// each body a raking slug's rake points at.
 ///
 /// # Errors
 ///
@@ -65,8 +66,12 @@ pub enum RoundSourceType {
 /// (`AssetRef`'s `Serialize` impl errors on it), so this fails loudly, naming
 /// the round, instead of failing inside a later RON write with no entity to
 /// point at.
-pub fn freeze_round(world: &World, entity: Entity) -> Result<FrozenRound, TransientFreezeFault> {
-    let flight = freeze_round_flight(world, entity)?;
+pub fn freeze_round(
+    world: &World,
+    entity: Entity,
+    key: &SavedBodyKey,
+) -> Result<FrozenRound, TransientFreezeFault> {
+    let flight = freeze_round_flight(world, entity, key)?;
     let source = if world.get::<TurretBulletProjectileMarker>(entity).is_some() {
         let render_mesh = world
             .get::<BulletProjectileRenderMesh>(entity)
@@ -95,19 +100,18 @@ pub fn freeze_round(world: &World, entity: Entity) -> Result<FrozenRound, Transi
 
 /// Spawns the thawed round and returns it.
 ///
-/// Carries `Allegiance` and a fresh [`RoundRake`] when the flight had them
-/// (see [`thaw_round_flight`]'s doc for why those are inserted here rather
-/// than in its own bundle), and the turret or railgun marker and art -
+/// Carries `Allegiance` when the flight had it (see [`thaw_round_flight`]'s
+/// doc for why it is inserted here rather than in its own bundle), and the
+/// turret or railgun marker and art -
 /// without `TurretSectionPartOf`, `TurretSectionMuzzleEntity` or a wake. Those
 /// feed only the launch cues and the wake effect, and a resumed round was not
-/// launched.
+/// launched. A raking slug's `RoundRake` is the caller's: its saved
+/// bodies resolve only once every saved transient is spawned
+/// ([`RoundRake::resumed`](nova_gameplay::prelude::RoundRake::resumed)).
 pub fn thaw_round(commands: &mut Commands, round: &FrozenRound, owner: Entity) -> Entity {
     let mut entity = commands.spawn(thaw_round_flight(&round.flight, owner));
     if let Some(allegiance) = round.flight.allegiance {
         entity.insert(allegiance);
-    }
-    if let Some(radius) = round.flight.rake_radius {
-        entity.insert(RoundRake::new(radius));
     }
     match &round.source {
         RoundSourceType::Turret { render_mesh } => {
@@ -362,7 +366,7 @@ mod tests {
                 damage: ProjectileDamage::new(4.0, DamageType::Kinetic),
                 allegiance: None,
                 owner: SavedOwner::Gone,
-                rake_radius: None,
+                rake: None,
             },
             source: RoundSourceType::Turret { render_mesh: None },
         };
