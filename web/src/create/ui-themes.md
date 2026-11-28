@@ -15,7 +15,7 @@ such as double parentheses, `Some(...)`, and asset schemes, see
 
 ## What a theme can and cannot change
 
-A theme owns PAINT and two shapes:
+A theme owns PAINT and three shapes:
 
 - foreground, background and border colour;
 - corner radius;
@@ -23,9 +23,10 @@ A theme owns PAINT and two shapes:
 - glows and drop shadows;
 - whether a slider meters in blocks or in one continuous fill;
 - the whole checkbox: its side, frame width, corners and the shape of its
-  mark.
+  mark;
+- the band width of a progress ring. The ring's size stays fixed.
 
-Apart from the checkbox, a theme owns NO layout. It cannot set a position, a
+Apart from these, a theme owns NO layout. It cannot set a position, a
 size, a border width, padding, a gap, a flex or grid rule, a z order,
 visibility, pointer behaviour or a font size. Every control has the same
 height and alignment in every theme; a row that holds a checkbox keeps its
@@ -264,6 +265,7 @@ every one.
 | `state_chip` | A state chip's pip and word, plus `pip_radius` (`0.0` square, half of 6 px round). Each state is `pip`, `pip_effect`, `word`. | `working`, `waiting`, `fault`, `nav`, `off` |
 | `icon_button` | A glyph-only close or delete: `rest` and `disabled` glyph colours, the `hover_fill_alpha` and `press_fill_alpha` of its lit colour, and `radius`. | one table |
 | `ring` | The outline on a plain clickable box: `hover`, `press`. | two colours |
+| `progress_ring` | A radial ring that fills clockwise, such as the lock dwell over a target: `color`, and `stroke`, the band's width in logical pixels, above `0`. Its size is fixed. | one colour, one width |
 | `recipe` | The recipe card: `card`, `need`, `need_short` and `out` surfaces; the arrow's `arrow`, `arrow_run`, `arrow_run_effect`, `arrow_head`; the gain bar's `gain_track`, `gain_base`, `gain_add`. | four surfaces, seven colours |
 | `rules` | The thin lines in a pane: `table_head`, `block`, `divider`. | three colours |
 | `table` | A data table's cell inks: `dim`, the ink of an empty or placeholder cell such as `-`. A picked row lights it and a muted row dims it like any other cell. | one colour |

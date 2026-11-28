@@ -808,6 +808,7 @@ fn setup_hud_lock_dwell_ring(
     mut commands: Commands,
     q_spaceship: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     mut materials: ResMut<Assets<LockDwellRingMaterial>>,
+    theme: Res<nova_ui::theme::ActiveUiTheme>,
 ) {
     let entity = add.entity;
     trace!("setup_hud_lock_dwell_ring: entity {:?}", entity);
@@ -816,7 +817,7 @@ fn setup_hud_lock_dwell_ring(
         return;
     }
 
-    let material = materials.add(LockDwellRingMaterial::default());
+    let material = materials.add(LockDwellRingMaterial::new(theme.progress_ring(), 0.0));
     commands.spawn((HudTier::Chrome, lock_dwell_ring_hud(material)));
 }
 

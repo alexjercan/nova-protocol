@@ -32,10 +32,11 @@
 
 use super::config::{
     BadgeRole, BarRole, ButtonRole, CardRole, CheckMark, CheckboxPaint, CheckboxRole,
-    ChipStatePaint, Effect, FieldRole, Fill, HeadPaint, IconButtonRole, MeterRole, RadialAnchor,
-    RecipeRole, RingRole, RowPaint, RowRole, RulesRole, SliderMeter, SliderRole, StateChipRole,
-    StatePaint, Stop, SurfacePaint, TableRole, ThemeColor, ToggleRole, UiColorType as C, UiMetrics,
-    UiPalette, UiRoles, UiThemeConfig, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID,
+    ChipStatePaint, Effect, FieldRole, Fill, HeadPaint, IconButtonRole, MeterRole,
+    ProgressRingRole, RadialAnchor, RecipeRole, RingRole, RowPaint, RowRole, RulesRole,
+    SliderMeter, SliderRole, StateChipRole, StatePaint, Stop, SurfacePaint, TableRole, ThemeColor,
+    ToggleRole, UiColorType as C, UiMetrics, UiPalette, UiRoles, UiThemeConfig, HARDWARE_THEME_ID,
+    PHOSPHOR_THEME_ID,
 };
 
 /// Both shipped themes, in the order the generated content file carries them -
@@ -342,6 +343,10 @@ pub fn phosphor_theme() -> UiThemeConfig {
             ring: Some(RingRole {
                 hover: var(C::Accent),
                 press: var(C::Text),
+            }),
+            progress_ring: Some(ProgressRingRole {
+                color: va(C::Highlight, 0.95),
+                stroke: 5.0,
             }),
             recipe: Some(RecipeRole {
                 card: surface(solid(va(C::Shadow, 0.28)), va(C::Text, 0.16), None),
@@ -860,6 +865,10 @@ pub fn hardware_theme() -> UiThemeConfig {
             ring: Some(RingRole {
                 hover: va(C::Accent, 0.74),
                 press: var(C::Accent),
+            }),
+            progress_ring: Some(ProgressRingRole {
+                color: va(C::Highlight, 0.95),
+                stroke: 5.0,
             }),
             recipe: Some(RecipeRole {
                 // A sunken well holding moulded tiles; what the recipe makes

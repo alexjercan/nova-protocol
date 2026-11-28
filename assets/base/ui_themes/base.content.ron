@@ -867,6 +867,13 @@
                     alpha: 1.0,
                 ),
             )),
+            progress_ring: Some((
+                color: (
+                    value: Variable(highlight),
+                    alpha: 0.95,
+                ),
+                stroke: 5.0,
+            )),
             recipe: Some((
                 card: (
                     fill: Solid((
@@ -2493,6 +2500,13 @@
                     value: Variable(accent),
                     alpha: 1.0,
                 ),
+            )),
+            progress_ring: Some((
+                color: (
+                    value: Variable(highlight),
+                    alpha: 0.95,
+                ),
+                stroke: 5.0,
             )),
             recipe: Some((
                 card: (

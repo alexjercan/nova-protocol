@@ -1,11 +1,10 @@
-// Radial "lock-on dwell" ring: a thin annulus that
-// fills clockwise from the top as `progress` goes 0 -> 1, drawn on a UI node
-// via bevy's UiMaterial pipeline. Deliberately trivial maths (no textures, no
-// derivatives) so it is safe on the WebGL2 wasm target.
+// Radial "lock-on dwell" ring: a thin annulus that fills clockwise from the
+// top as `progress` goes 0 -> 1, drawn on a UI node via bevy's UiMaterial
+// pipeline. No textures and no derivatives, so it is safe on the WebGL2 wasm
+// target: the antialias width comes from the node's size in physical pixels.
 
 import bevy_ui_render::ui_vertex_output::UiVertexOutput;
 
-const PI: f32 = 3.1415926535;
 const TAU: f32 = 6.2831853072;
 
 struct LockDwellRingMaterial {
@@ -13,10 +12,8 @@ struct LockDwellRingMaterial {
     color: vec4<f32>,
     // Fill fraction along the arc, [0, 1].
     progress: f32,
-    // Inner radius of the annulus in normalized units (edge = 1.0).
+    // 1 - inner is the band's stroke as a share of the node's half-size.
     inner: f32,
-    // Edge softness (anti-alias width) in the same normalized units.
-    softness: f32,
 }
 
 @group(1) @binding(0)
@@ -29,19 +26,27 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     let p = in.uv - vec2<f32>(0.5, 0.5);
     let d = length(p) * 2.0;
 
-    // Annulus band: inside `inner`..1.0 with soft edges.
-    let sw = max(material.softness, 0.0001);
-    let band = smoothstep(material.inner - sw, material.inner + sw, d)
-        * (1.0 - smoothstep(1.0 - sw, 1.0 + sw, d));
+    // One physical pixel in `d` units. Every edge ramps over this one pixel,
+    // so the edge is smooth at any UI scale and never widens into a blur.
+    let radius_px = max(in.size.x, 1.0) * 0.5;
+    let px = 1.0 / radius_px;
+
+    // The outer edge sits one pixel inside the quad, so the ramp is not cut
+    // off by the node's own bounds. The band keeps its full stroke inward
+    // from that edge.
+    let outer = 1.0 - px;
+    let inner = outer - (1.0 - material.inner);
+    let band = clamp((outer - d) / px + 0.5, 0.0, 1.0)
+        * clamp((d - inner) / px + 0.5, 0.0, 1.0);
 
     // Angle measured clockwise from the top (screen-space UV has +y downward):
     // top = 0, right = 0.25, bottom = 0.5, left = 0.75.
-    let ang = atan2(p.x, -p.y);
-    let frac = fract(ang / TAU);
+    let frac = fract(atan2(p.x, -p.y) / TAU);
 
-    // Fill up to `progress`, with a soft leading edge.
-    let arc = 1.0 - smoothstep(material.progress, material.progress + sw, frac);
+    // Both arc ends ramp over one pixel of arc length at this radius.
+    let arc_px = TAU * d * radius_px;
+    let arc = clamp((material.progress - frac) * arc_px + 0.5, 0.0, 1.0)
+        * clamp(frac * arc_px + 0.5, 0.0, 1.0);
 
-    let a = band * arc * material.color.a;
-    return vec4<f32>(material.color.rgb, a);
+    return vec4<f32>(material.color.rgb, band * arc * material.color.a);
 }

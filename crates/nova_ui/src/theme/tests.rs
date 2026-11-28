@@ -11,9 +11,9 @@ use bevy::prelude::*;
 use super::{
     base::{base_ui_themes, phosphor_theme},
     config::{
-        BadgeRole, CheckMark, CheckboxRole, ColorValue, Fill, RowPaint, RowRole, SliderMeter,
-        ThemeColor, UiColorType, UiMetrics, UiPalette, UiRoles, UiThemeConfig, HARDWARE_THEME_ID,
-        PHOSPHOR_THEME_ID,
+        BadgeRole, CheckMark, CheckboxRole, ColorValue, Fill, ProgressRingRole, RowPaint, RowRole,
+        SliderMeter, ThemeColor, UiColorType, UiMetrics, UiPalette, UiRoles, UiThemeConfig,
+        HARDWARE_THEME_ID, PHOSPHOR_THEME_ID,
     },
     registry::{GameUiThemes, SelectedUiTheme, UiThemeDiagnostic},
     resolve::{lint_theme, resolve_theme, RowState, UiMetric},
@@ -598,6 +598,39 @@ fn a_slider_meter_with_a_negative_min_width_is_refused() {
         "a block meter with no blocks passed: {refused:?}"
     );
     assert!(findings(SliderMeter::Fill { min_width: 4.0 }).is_empty());
+}
+
+/// A progress ring's stroke is theme shape: the lint refuses a band of no
+/// width, which would draw nothing while a lock charges.
+#[test]
+fn a_progress_ring_with_no_stroke_is_refused() {
+    let findings = |stroke: f32| -> Vec<String> {
+        let child = derived(
+            "test/progress_ring",
+            UiRoles {
+                progress_ring: Some(ProgressRingRole {
+                    color: ThemeColor::var(UiColorType::Highlight),
+                    stroke,
+                }),
+                ..UiRoles::default()
+            },
+        );
+        let themes = vec![phosphor_theme(), child.clone()];
+        lint_theme(&child, &themes)
+            .into_iter()
+            .map(|issue| issue.to_string())
+            .collect()
+    };
+    for stroke in [0.0, -1.0, f32::NAN] {
+        let refused = findings(stroke);
+        assert!(
+            refused
+                .iter()
+                .any(|f| f.contains("progress_ring") && f.contains("stroke")),
+            "a {stroke} px stroke passed: {refused:?}"
+        );
+    }
+    assert!(findings(5.0).is_empty());
 }
 
 /// A checked box must show a mark that the unchecked box does not: a theme

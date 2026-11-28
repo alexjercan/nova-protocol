@@ -157,6 +157,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Mod editor: Events blocks take the theme corner, square on phosphor and 2 px on hardware, and redraw on a theme change. Before, hats had a round top and values round ends.
 - **(breaking)** UiTheme drops `metrics.border_width`, the slider `height` and the badge `bracketed`, `padding_x` and `border_width`. Lint refuses a disabled button state that looks live.
 - While Ctrl is held, a translucent white lock-on square at the screen centre shows where the radar picks. It closes in on the press and breathes while held.
+- **(breaking)** The lock dwell ring keeps one 39 px size on any target and draws smooth edges. A root UiTheme now sets `progress_ring`: its `color` and `stroke` width.
 - The HUD and Map GOTO line is the predicted flight to the leg's arrival, also for a docked pair you helm or a beacon, and the Map zooms out to its end. Before, it ended 30 s out, then a straight guide.
 - Map chart GOTO: fly to a charted station or sector outside your window. A nav chip shows its code and range, the leg hands over to the station when it streams in, and saves keep it.
 - Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with its icon, key values and Open in rows; Go to and Stop sit at its foot.

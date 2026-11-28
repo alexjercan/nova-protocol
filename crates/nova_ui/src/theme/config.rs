@@ -15,7 +15,8 @@
 //! shipped looks differ there and the difference is the look:
 //! [`SliderRole::meter`] picks the block meter or the solid fill, and
 //! [`CheckboxRole`] owns the whole box - its side, frame width, corners and
-//! the shape of its mark.
+//! the shape of its mark - and [`ProgressRingRole`] sets the ring's band width
+//! inside the ring's fixed size.
 //!
 //! Otherwise a theme may NOT say where anything goes or how big it is: no
 //! position, padding, gap, flex/grid, z order, visibility, pointer behaviour
@@ -739,6 +740,18 @@ pub struct RingRole {
     pub press: ThemeColor,
 }
 
+/// A radial progress ring: a band of fixed screen size that fills clockwise,
+/// such as the lock dwell over a target. Its diameter is layout (the widget's);
+/// the theme sets the paint and how thick the band is drawn.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProgressRingRole {
+    /// The filled band.
+    pub color: ThemeColor,
+    /// The band's width, in logical pixels. Above 0.
+    pub stroke: f32,
+}
+
 /// The recipe card: a well holding need tiles, an arrow, and out tiles.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -868,6 +881,8 @@ pub struct UiRoles {
     pub icon_button: Option<IconButtonRole>,
     /// The ring on a plain button.
     pub ring: Option<RingRole>,
+    /// A radial progress ring.
+    pub progress_ring: Option<ProgressRingRole>,
     /// The recipe card.
     pub recipe: Option<RecipeRole>,
     /// The rules that split a pane.

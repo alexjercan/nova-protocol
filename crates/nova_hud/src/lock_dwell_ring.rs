@@ -6,12 +6,13 @@
 //! (`assets/shaders/lock_dwell_ring.wesl`) driven by a `progress` uniform.
 //!
 //! A thin consumer of the [`screen_indicator`](mod@super::screen_indicator)
-//! widget: one ring node whose anchor is driven to
+//! widget: one ring node of a fixed screen size whose anchor is driven to
 //! [`RadarState::dwell_target`] each frame (so it rides the pending candidate,
 //! which can differ from the still-committed lock during a re-designation),
-//! and whose material `progress` tracks [`RadarState::dwell_fill`]. The widget
-//! shows/hides and sizes the node from the anchor for free; the layer
-//! spawns/despawns with the player ship via the hud/mod.rs observers.
+//! and whose material `progress` tracks [`RadarState::dwell_fill`]. The theme's
+//! `progress_ring` role paints it. The widget shows/hides the node from the
+//! anchor for free; the layer spawns/despawns with the player ship via the
+//! hud/mod.rs observers.
 
 use bevy::{
     prelude::*,
@@ -21,34 +22,17 @@ use bevy::{
 };
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
+use nova_ui::theme::{ActiveUiTheme, ResolvedProgressRing};
 
 use crate::prelude::*;
 
-/// Floor on the ring's on-screen diameter (px): the halo a reticle at its own
-/// floor gets, and the size a dwell on a target carrying no reticle yet draws
-/// at. The number IS the old fixed size, so a distant contact's ring is
-/// unchanged.
-const RING_PX: f32 = 39.2;
-
-/// The ring's diameter as a fraction of the live reticle it haloes.
+/// The ring's on-screen diameter (px), at every target size and distance.
 ///
-/// The ring was a fixed 39.2 px - exactly 0.98 of the travel crosshair's 40 px
-/// floor - which is a tight halo only while the crosshair sits AT that floor.
-/// The crosshairs track apparent size, so on a close carrier the reticle is
-/// hundreds of pixels across and the fixed ring is a dot lost inside it.
-const RING_RETICLE_SCALE: f32 = 0.98;
-
-/// Inner radius of the annulus in normalized node units (outer edge = 1.0):
-/// a thin band near the rim.
-const RING_INNER: f32 = 0.74;
-
-/// Anti-alias / edge softness of the band and the leading fill edge.
-const RING_SOFTNESS: f32 = 0.05;
-
-/// Acquiring accent: a near-white ring that reads as "scanning / charging"
-/// against the coloured lock reticles it fills toward. A feel knob (see the
-/// arc doc).
-const RING_COLOR: LinearRgba = LinearRgba::new(1.0, 1.0, 1.0, 0.9);
+/// 0.98 of the travel crosshair's 40 px floor, so on a distant contact the
+/// ring is a tight halo round the reticle. On a close hull the reticle grows
+/// and the ring does not: a ring sized off the reticle grew to hundreds of
+/// pixels and drew its edge as a wide stepped blur.
+const RING_PX: f32 = 39.2;
 
 /// The `lock_dwell_ring_hud` spawner, the ring marker and material, and `LockDwellRingHudPlugin`.
 pub mod prelude {
@@ -68,29 +52,37 @@ pub struct LockDwellRingMaterial {
 }
 
 /// The packed uniform (straight-alpha colour + fill fraction + band geometry).
-#[derive(ShaderType, Clone, Debug)]
+/// The shader takes its antialias width from the node's physical size, so no
+/// softness is passed.
+#[derive(ShaderType, Clone, Debug, PartialEq)]
 pub struct LockDwellRingUniform {
     /// Straight-alpha ring colour.
     pub color: LinearRgba,
     /// Fill fraction, 0..1, that the ring sweeps clockwise as the lock-on dwell charges.
     pub progress: f32,
-    /// Inner radius of the ring band, as a fraction of the quad.
+    /// One minus the band's stroke as a share of the ring's radius. The
+    /// shader lays the stroke inward from the edge it draws.
     pub inner: f32,
-    /// Edge softness (antialias width) of the band.
-    pub softness: f32,
 }
 
-impl Default for LockDwellRingMaterial {
-    fn default() -> Self {
+impl LockDwellRingMaterial {
+    /// The ring painted by the theme's `progress_ring` role, filled to `progress`.
+    pub fn new(ring: &ResolvedProgressRing, progress: f32) -> Self {
         Self {
             data: LockDwellRingUniform {
-                color: RING_COLOR,
-                progress: 0.0,
-                inner: RING_INNER,
-                softness: RING_SOFTNESS,
+                color: ring.color.to_linear(),
+                progress,
+                inner: ring_inner(ring.stroke),
             },
         }
     }
+}
+
+/// The band's inner radius as a share of the outer radius, for a stroke of
+/// `stroke` logical px on the [`RING_PX`] ring. A stroke as wide as the radius
+/// or wider draws the whole disc.
+fn ring_inner(stroke: f32) -> f32 {
+    (1.0 - stroke / (RING_PX * 0.5)).max(0.0)
 }
 
 impl UiMaterial for LockDwellRingMaterial {
@@ -121,8 +113,6 @@ pub fn lock_dwell_ring_hud(material: Handle<LockDwellRingMaterial>) -> impl Bund
             LockDwellRingMarker,
             screen_indicator(ScreenIndicatorConfig {
                 anchor: None,
-                // Re-sized every frame from the live reticle on the dwell
-                // target; this is the floor it starts and falls back to.
                 size: ScreenIndicatorSize::Fixed(Vec2::splat(RING_PX)),
                 offset: Vec2::ZERO,
                 offscreen: ScreenIndicatorOffscreen::Hide,
@@ -151,47 +141,17 @@ impl Plugin for LockDwellRingHudPlugin {
     }
 }
 
-/// The widest live reticle already drawn on `target`, in logical pixels.
-///
-/// The dwell ring haloes whatever the player can see on the pending contact -
-/// the travel crosshair, the combat reticle, or nothing at all during a fresh
-/// sweep. `ComputedNode::size` is PHYSICAL, so it is divided back to the
-/// logical pixels the indicator writes as `Val::Px`.
-fn reticle_px_on(target: Entity, reticles: &[(&ScreenIndicatorAnchor, &ComputedNode)]) -> f32 {
-    reticles
-        .iter()
-        .filter(|(anchor, _)| ***anchor == Some(ScreenIndicatorAnchorKind::Entity(target)))
-        .map(|(_, computed)| {
-            let size = computed.size() * computed.inverse_scale_factor();
-            size.x.max(size.y)
-        })
-        .fold(0.0f32, f32::max)
-}
-
-/// Point the ring at the pending dwell target, size it to the reticle already
-/// on that target, and fill it to the dwell fraction while a dwell is
-/// CHARGING; clear the anchor (the widget hides the node) otherwise. Runs
-/// every frame off the player [`RadarState`], which only exists while the radar
-/// gesture is held - so with no gesture the ring is hidden for free.
+/// Point the ring at the pending dwell target, paint it from the live theme
+/// and fill it to the dwell fraction while a dwell is CHARGING; clear the
+/// anchor (the widget hides the node) otherwise. Runs every frame off the
+/// player [`RadarState`], which only exists while the radar gesture is held -
+/// so with no gesture the ring is hidden for free.
 fn drive_lock_dwell_ring(
     q_player: Query<&RadarState, With<PlayerSpaceshipMarker>>,
-    // `Without` the ring itself: the reticles are read while the ring's own
-    // anchor is written, and the two queries must be provably disjoint.
-    q_travel: Query<
-        (&ScreenIndicatorAnchor, &ComputedNode),
-        (With<TravelCrosshairMarker>, Without<LockDwellRingMarker>),
-    >,
-    q_combat: Query<
-        (&ScreenIndicatorAnchor, &ComputedNode),
-        (
-            With<TorpedoTargetReticleMarker>,
-            Without<LockDwellRingMarker>,
-        ),
-    >,
+    theme: Res<ActiveUiTheme>,
     mut q_ring: Query<
         (
             &mut ScreenIndicatorAnchor,
-            &mut ScreenIndicatorSize,
             &MaterialNode<LockDwellRingMaterial>,
         ),
         With<LockDwellRingMarker>,
@@ -208,20 +168,15 @@ fn drive_lock_dwell_ring(
                 .map(|target| (target, radar.dwell_fill()))
         });
 
-    let reticles: Vec<(&ScreenIndicatorAnchor, &ComputedNode)> =
-        q_travel.iter().chain(q_combat.iter()).collect();
-
-    for (mut anchor, mut size, material) in &mut q_ring {
+    for (mut anchor, material) in &mut q_ring {
         match dwell {
             Some((target, fill)) => {
                 let want = Some(ScreenIndicatorAnchorKind::Entity(target));
                 if anchor.0 != want {
                     anchor.0 = want;
                 }
-                let diameter = (reticle_px_on(target, &reticles) * RING_RETICLE_SCALE).max(RING_PX);
-                size.set_if_neq(ScreenIndicatorSize::Fixed(Vec2::splat(diameter)));
                 if let Some(mut material) = materials.get_mut(&material.0) {
-                    material.data.progress = fill;
+                    *material = LockDwellRingMaterial::new(theme.progress_ring(), fill);
                 }
             }
             None => {
@@ -247,11 +202,16 @@ mod tests {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, AssetPlugin::default()));
         app.init_asset::<LockDwellRingMaterial>();
+        app.init_resource::<ActiveUiTheme>();
 
+        let material = LockDwellRingMaterial::new(
+            app.world().resource::<ActiveUiTheme>().progress_ring(),
+            0.0,
+        );
         let handle = app
             .world_mut()
             .resource_mut::<Assets<LockDwellRingMaterial>>()
-            .add(LockDwellRingMaterial::default());
+            .add(material);
         let ring = app
             .world_mut()
             .spawn((
@@ -394,50 +354,92 @@ mod tests {
             "the ring moved to the new pending candidate"
         );
     }
-    /// The ring haloes whatever reticle is on the dwell target, so it stays a
-    /// tight band at any target size. A fixed 39 px ring is a dot lost inside
-    /// the 300 px crosshair a close carrier wears.
+
+    /// The ring keeps one screen size on any target. Sized off the reticle,
+    /// it grew to 294 px round the 300 px crosshair a close carrier wears and
+    /// drew its edge as a wide stepped blur.
     #[test]
-    fn the_dwell_ring_haloes_the_live_reticle() {
-        let ring_diameter = |reticle_px: Option<f32>| -> f32 {
-            let (mut app, player, ring, _) = ring_app();
-            let target = app.world_mut().spawn_empty().id();
-            if let Some(px) = reticle_px {
-                app.world_mut().spawn((
-                    TravelCrosshairMarker,
-                    ScreenIndicatorAnchor(Some(ScreenIndicatorAnchorKind::Entity(target))),
-                    ComputedNode {
-                        size: Vec2::splat(px),
-                        ..ComputedNode::DEFAULT
-                    },
-                ));
-            }
-            set_radar(
-                &mut app,
-                player,
-                RadarState {
-                    dwell_target: Some(target),
-                    dwell_secs: 0.5,
-                    dwell_needed: 1.0,
-                    ..default()
-                },
-            );
-            app.world_mut()
-                .run_system_once(drive_lock_dwell_ring)
-                .unwrap();
-            match *app.world().get::<ScreenIndicatorSize>(ring).unwrap() {
-                ScreenIndicatorSize::Fixed(size) => size.x,
-                other => panic!("the ring is sized in pixels, got {other:?}"),
-            }
+    fn the_dwell_ring_keeps_one_screen_size_on_a_close_hull() {
+        let (mut app, player, ring, _) = ring_app();
+        let target = app.world_mut().spawn_empty().id();
+        app.world_mut().spawn((
+            TravelCrosshairMarker,
+            ScreenIndicatorAnchor(Some(ScreenIndicatorAnchorKind::Entity(target))),
+            ComputedNode {
+                size: Vec2::splat(300.0),
+                ..ComputedNode::DEFAULT
+            },
+        ));
+        set_radar(
+            &mut app,
+            player,
+            RadarState {
+                dwell_target: Some(target),
+                dwell_secs: 0.5,
+                dwell_needed: 1.0,
+                ..default()
+            },
+        );
+        app.world_mut()
+            .run_system_once(drive_lock_dwell_ring)
+            .unwrap();
+
+        assert_eq!(
+            *app.world().get::<ScreenIndicatorSize>(ring).unwrap(),
+            ScreenIndicatorSize::Fixed(Vec2::splat(RING_PX))
+        );
+    }
+
+    /// The live theme paints the ring: its colour, and its stroke sets the
+    /// band.
+    #[test]
+    fn the_dwell_ring_paints_from_the_live_theme() {
+        use nova_ui::theme::{
+            base::phosphor_theme,
+            config::{ProgressRingRole, ThemeColor, UiPalette, UiRoles, UiThemeConfig},
+            resolve_theme, UiColorType, PHOSPHOR_THEME_ID,
         };
 
-        // A close carrier's crosshair: the ring tracks it instead of sitting
-        // inside it as a dot.
-        assert!((ring_diameter(Some(300.0)) - 300.0 * RING_RETICLE_SCALE).abs() < 1e-3);
-        // A reticle at its own floor keeps the ring at the size it has always
-        // drawn at...
-        assert_eq!(ring_diameter(Some(40.0)), RING_PX);
-        // ...and a fresh sweep with no reticle yet floors there too.
-        assert_eq!(ring_diameter(None), RING_PX);
+        let (mut app, player, _, handle) = ring_app();
+        let wide = UiThemeConfig {
+            id: "t/wide_ring".to_string(),
+            name: "t/wide_ring".to_string(),
+            inherit: Some(PHOSPHOR_THEME_ID.to_string()),
+            palette: UiPalette::default(),
+            metrics: None,
+            roles: UiRoles {
+                progress_ring: Some(ProgressRingRole {
+                    color: ThemeColor::var(UiColorType::Danger),
+                    stroke: RING_PX * 0.25,
+                }),
+                ..UiRoles::default()
+            },
+        };
+        let theme = resolve_theme(&wide.id, &[phosphor_theme(), wide.clone()]).unwrap();
+        let danger = theme.color(UiColorType::Danger).to_linear();
+        app.insert_resource(theme);
+        let target = app.world_mut().spawn_empty().id();
+        set_radar(
+            &mut app,
+            player,
+            RadarState {
+                dwell_target: Some(target),
+                dwell_secs: 0.5,
+                dwell_needed: 1.0,
+                ..default()
+            },
+        );
+        app.world_mut()
+            .run_system_once(drive_lock_dwell_ring)
+            .unwrap();
+
+        let data = &app
+            .world()
+            .resource::<Assets<LockDwellRingMaterial>>()
+            .get(&handle)
+            .unwrap()
+            .data;
+        assert_eq!(data.color, danger);
+        assert!((data.inner - 0.5).abs() < 1e-6, "inner {}", data.inner);
     }
 }

@@ -254,6 +254,15 @@ pub struct ResolvedRing {
     pub press: Color,
 }
 
+/// A resolved radial progress ring.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedProgressRing {
+    /// The filled band.
+    pub color: Color,
+    /// The band's width, in logical pixels.
+    pub stroke: f32,
+}
+
 /// A resolved recipe card.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedRecipe {
@@ -328,6 +337,7 @@ pub struct ActiveUiTheme {
     state_chip: ResolvedStateChip,
     icon_button: ResolvedIconButton,
     ring: ResolvedRing,
+    progress_ring: ResolvedProgressRing,
     recipe: ResolvedRecipe,
     rules: ResolvedRules,
     table: ResolvedTable,
@@ -622,6 +632,11 @@ impl ActiveUiTheme {
         &self.ring
     }
 
+    /// The radial progress ring.
+    pub fn progress_ring(&self) -> &ResolvedProgressRing {
+        &self.progress_ring
+    }
+
     /// The recipe card.
     pub fn recipe(&self) -> &ResolvedRecipe {
         &self.recipe
@@ -848,6 +863,16 @@ pub fn resolve_theme(id: &str, themes: &[UiThemeConfig]) -> Result<ActiveUiTheme
             ResolvedRing {
                 hover: ctx.color(&role.hover)?,
                 press: ctx.color(&role.press)?,
+            }
+        },
+        progress_ring: {
+            let role = role!(progress_ring);
+            if !(role.stroke.is_finite() && role.stroke > 0.0) {
+                return Err(issue(id, "role 'progress_ring': stroke must be above 0"));
+            }
+            ResolvedProgressRing {
+                color: ctx.color(&role.color)?,
+                stroke: role.stroke,
             }
         },
         recipe: ctx.recipe(role!(recipe))?,
