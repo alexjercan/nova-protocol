@@ -16,11 +16,12 @@
 //! filter. The section head holds the Station select, the Job filter and
 //! the State select. One row is picked at a time ([`ShipsRuntime::picked`]);
 //! a row no longer shown hands the pick to the first. Every verb is in the detail
-//! panel (`detail`): Job, Repeat, Move and Release for a station ship, with
-//! a trader's Trade targets (`targets`), Follow, Hold and Dock at for a
-//! fleet ship, Assign with its fee for an owned one, Repeat and Dismiss for
-//! a hired one, Switch for a fleet or owned ship docked to the player's or
-//! at the player's station, and Hire for an offer, with Info (`hull_info`).
+//! panel (`detail`): Assignment first for every ship the player owns or
+//! hires, Follow or an owned station, with Hold and Dock at under it on
+//! Follow; Job and Repeat for a ship homed at a station, with a trader's
+//! Trade targets (`targets`); Repeat and Dismiss for a hired one; Switch
+//! for a fleet or owned ship docked to the player's or at the player's
+//! station; and Hire for an offer, with Info (`hull_info`).
 //!
 //! Each frame [`update_ships_view`] reads the world into rows and rebuilds
 //! the head, the table or the detail only where its part changed.
@@ -73,9 +74,9 @@ use crate::{
 pub mod prelude {
     pub use super::{
         detail::{
-            SHIPS_ASSIGN, SHIPS_ASSIGN_PICK, SHIPS_DISMISS, SHIPS_DOCK, SHIPS_FOLLOW, SHIPS_HIRE,
-            SHIPS_HIRE_REPEAT, SHIPS_HOLD, SHIPS_INFO, SHIPS_MOVE, SHIPS_MOVE_PICK, SHIPS_RELEASE,
-            SHIPS_REPEAT, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
+            SHIPS_DISMISS, SHIPS_DOCK, SHIPS_HIRE, SHIPS_HIRE_REPEAT, SHIPS_HIRE_TERMS_REPEAT,
+            SHIPS_HOLD, SHIPS_HOME_PREFIX, SHIPS_INFO, SHIPS_REPEAT, SHIPS_SWITCH,
+            SHIPS_WORKER_JOB_PREFIX,
         },
         hull_info::HULL_INFO_CLOSE,
         targets::{SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX, SHIPS_TARGET_REMOVE_PREFIX},
@@ -141,11 +142,6 @@ pub struct ShipsRuntime {
     pub(crate) sort: Option<TableSort>,
     /// The Repeat box of an offer's Hire, read when Hire raises the deal.
     pub(crate) hire_repeat: bool,
-    /// The picked Assign option of a fleet ship's Station block.
-    pub(crate) assign_pick: usize,
-    /// The station a station ship's Station list picks, the one Move sends
-    /// it to; `None` is its own. A new pick of a row clears it.
-    pub move_pick: Option<GeneratedBodyId>,
     /// The parts last built.
     pub(crate) view: ShipsView,
 }
@@ -157,8 +153,6 @@ impl Default for ShipsRuntime {
             filter: ShipFilter::default(),
             sort: Some(TableSort::ascending(0)),
             hire_repeat: false,
-            assign_pick: 0,
-            move_pick: None,
             view: ShipsView::default(),
         }
     }
@@ -327,8 +321,6 @@ pub(crate) fn update_ships_view(
     let detail_key = runtime.view.detail.as_ref().map(|detail| &detail.row.key);
     if detail_key.is_some() && picked.as_ref() != detail_key {
         runtime.hire_repeat = false;
-        runtime.assign_pick = 0;
-        runtime.move_pick = None;
     }
     runtime.picked.clone_from(&picked);
     let shown: Vec<ShipRow> = shown.into_iter().cloned().collect();
@@ -337,8 +329,6 @@ pub(crate) fn update_ships_view(
         Some(DetailView {
             row: row.clone(),
             hire_repeat: runtime.hire_repeat,
-            assign_pick: runtime.assign_pick,
-            move_pick: runtime.move_pick.clone(),
         })
     });
     if runtime.view.head.as_ref() != Some(&head_view) {

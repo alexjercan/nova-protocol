@@ -641,6 +641,18 @@ impl FrozenShip {
         self.market.as_ref()
     }
 
+    /// The side the ship froze on; `None` on a root that carried none.
+    pub fn allegiance(&self) -> Option<Allegiance> {
+        self.allegiance
+    }
+
+    /// Set what the ship prices by: a hire homed at an owned station takes
+    /// its civilization's market back when the hire ends while it stands
+    /// frozen.
+    pub fn set_market(&mut self, market: Option<TraderMarket>) {
+        self.market = market;
+    }
+
     /// The station the ship works for and its run, for a station worker;
     /// `None` on every other ship.
     pub fn assignment(&self) -> Option<&StationAssignment> {

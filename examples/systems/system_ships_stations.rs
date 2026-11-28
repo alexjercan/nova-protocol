@@ -18,8 +18,8 @@
 //! | 1 | `outcome: the stations list pins the docked station and lists the owned stations` | docked at SHOP, the list reads SHOP then HOME, SHOP tagged Docked; SHOP's detail shows Buy station |
 //! | 2 | `outcome: a remote owned station takes a typed transfer and refuses one it cannot pay` | at HOME, a typed 10,000 moves In from the player to HOME; a typed amount past HOME's balance disables Out |
 //! | 3 | `outcome: a remote owned station takes recipe edits` | Show in Production opens HOME's slots; slot 1's recipe select switches it to Docking collar and back to Alloy plate |
-//! | 4 | `outcome: an owned escort holds and follows from the Ships pane` | the Escort's Hold puts a `fleet_hold` helm order on it; Follow takes it off |
-//! | 5 | `outcome: an assign puts an owned ship on a roster for its fee` | the Escort's Assign puts it on HOME's Trade run, off the fleet, Repeat off, and HOME pays its fee |
+//! | 4 | `outcome: an owned escort holds and follows from the Ships pane` | the Escort's Hold puts a `fleet_hold` helm order on it; Assignment Follow takes it off |
+//! | 5 | `outcome: an assignment homes an owned ship at a station on Idle` | the Escort's Assignment HOME puts it on HOME's books on Idle, Repeat on, off the fleet |
 //! | 6 | `outcome: a bought docked station turns into its books in place` | Buy station on SHOP makes SHOP the player's, and the same row's detail shows Credits with In |
 //! | 7 | `outcome: undocked the stations list leads with the owned stations` | after an undock no row is tagged Docked and the first row is an owned station |
 //!
@@ -96,9 +96,7 @@ mod walk {
             deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
             pane::InterfacePaneType,
             production::prelude::PRODUCTION_RECIPE,
-            ships::prelude::{
-                SHIPS_ASSIGN, SHIPS_ASSIGN_PICK, SHIPS_FOLLOW, SHIPS_HOLD, SHIPS_ROW_PREFIX,
-            },
+            ships::prelude::{SHIPS_HOLD, SHIPS_HOME_PREFIX, SHIPS_ROW_PREFIX},
             stations::prelude::{
                 STATIONS_CREDITS, STATIONS_DETAIL, STATIONS_IN, STATIONS_OUT, STATIONS_ROW_PREFIX,
                 STATIONS_SHOW_PRODUCTION,
@@ -352,33 +350,28 @@ mod walk {
         info!("ships stations: PASS the Escort held and followed again");
     }
 
-    /// HOME's balance before the assign.
-    #[derive(Resource)]
-    struct BeforeAssign(u32);
+    /// The name of the Assignment option `label`.
+    fn home(label: &str) -> String {
+        format!("{SHIPS_HOME_PREFIX}{label}")
+    }
 
-    /// Claim 5. HOME's own workers may start a run, and pay its fee, in
-    /// the same beat, so the drop is at least the Escort's fee.
+    /// Claim 5. A home is free: the Job's run pays its fee at the gate.
     fn assert_the_assign(world: &mut World) {
-        let before = world.resource::<BeforeAssign>().0;
         let record = home_books(world)
             .and_then(|books| books.workers.get(&body_id(ESCORT_ID)))
             .cloned()
             .expect("ships stations: HOME's books name the Escort");
         let escort = escort(world).expect("ships stations: the Escort is up");
         assert!(
-            !record.repeat && record.fee_cr > 0,
-            "ships stations: one run, Repeat off: {record:?}"
-        );
-        assert!(
-            before.saturating_sub(credits_of(world, HOME_ID)) >= record.fee_cr,
-            "ships stations: HOME paid the Escort's fee"
+            record.repeat && record.hire.is_none(),
+            "ships stations: the player's own ship, Repeat on: {record:?}"
         );
         assert_eq!(
             world
                 .get::<StationAssignment>(escort)
                 .map(|a| a.run.clone()),
-            Some(WorkerRunType::Trade),
-            "ships stations: the Escort works HOME's Trade run"
+            Some(WorkerRunType::Idle),
+            "ships stations: the Escort waits at HOME on Idle"
         );
         assert!(
             world.get::<PlayerFleetMarker>(escort).is_none(),
@@ -386,13 +379,10 @@ mod walk {
         );
         nova_probe::probe_marker(
             world,
-            "outcome: an assign puts an owned ship on a roster for its fee",
-            serde_json::json!({ "fee_cr": record.fee_cr }),
+            "outcome: an assignment homes an owned ship at a station on Idle",
+            serde_json::json!({ "repeat": record.repeat }),
         );
-        info!(
-            "ships stations: PASS the Escort joined HOME's roster for {} cr",
-            record.fee_cr
-        );
+        info!("ships stations: PASS the Escort is homed at HOME on Idle");
     }
 
     /// Claim 6.
@@ -556,34 +546,16 @@ mod walk {
         let script = shoot_step(script, "the fleet", FLEET_SHOT)
             .click_named(
                 "ships stations: the Escort follows again",
-                SHIPS_FOLLOW,
+                &home("Follow"),
                 when(|world| escort_order(world).is_none()),
                 BEAT_SECS,
             )
             .step("ships stations: check Follow")
             .on_enter(assert_follow)
             .add()
-            .step("ships stations: note HOME's balance")
-            .on_enter(|world: &mut World| {
-                let before = credits_of(world, HOME_ID);
-                world.insert_resource(BeforeAssign(before));
-            })
-            .add()
             .click_named(
-                "ships stations: open the Assign list",
-                SHIPS_ASSIGN_PICK,
-                ui_node_present(option("HOME Trade")),
-                BEAT_SECS,
-            )
-            .click_named(
-                "ships stations: pick HOME's Trade run",
-                &option("HOME Trade"),
-                when(|world| disabled(world, SHIPS_ASSIGN) == Some(false)),
-                BEAT_SECS,
-            )
-            .click_named(
-                "ships stations: assign the Escort",
-                SHIPS_ASSIGN,
+                "ships stations: home the Escort at HOME",
+                &home("HOME"),
                 when(|world| {
                     home_books(world)
                         .is_some_and(|books| books.workers.contains_key(&body_id(ESCORT_ID)))

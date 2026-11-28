@@ -52,7 +52,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - An owned station's production slots craft station recipes from its hold for free; buy up to 3 more. Its traders sell stock over its Trade targets and buy the shortfall. Frozen workers keep running.
 - Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its hold sold to you at bid.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
-- The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, Assign to its runs for one fee, and a hired escort's Repeat and Dismiss. A save keeps each order and dock.
+- The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, and a hired escort's Repeat and Dismiss. A save keeps each order and dock.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
 
 ### Combat & Weapons
@@ -166,7 +166,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, always shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
 - Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for hire end the list; the detail holds the verbs.
-- Ships pane: a station ship sets its job (Mine, Trade, Patrol, Idle), Moves to another owned station or Releases. A trader sets its station's Trade targets; a removed item is never traded.
+- Ships pane: Assignment homes a ship you own or hire at an owned station or sets Follow; homed, it takes a Job. A trader sets its station's Trade targets; a removed item is never traded.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, buys slots and sums its slots, stock and ships. Buy station when docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks or stops a slot's recipe over its recipe card.

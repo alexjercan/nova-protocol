@@ -4,6 +4,7 @@ use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_ship::prelude::WorkerDealRefusalType;
 use nova_ui::prelude::{StateChipType, TableSort, VerbGate};
+use nova_world_base::prelude::FleetOrderType;
 
 use super::*;
 use crate::deals::deal_gate;
@@ -226,4 +227,131 @@ fn a_filter_never_changes_a_rows_content() {
             filters[0], filters[1]
         );
     }
+}
+
+fn owned(index: u32) -> GeneratedBodyId {
+    GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "owned_station", index)
+}
+
+/// A station ship of `owned(0)`, `worker` on its books.
+fn worker_kind(homes: Vec<HomeOption>) -> ShipRowKindType {
+    ShipRowKindType::Worker {
+        station: owned(0),
+        worker: owned(9),
+        fee_cr: None,
+        repeat: true,
+        hire: None,
+        homes,
+        jobs: Vec::new(),
+        targets: None,
+    }
+}
+
+/// A fleet ship on `order`.
+fn fleet_kind(order: FleetOrderType) -> ShipRowKindType {
+    ShipRowKindType::Fleet {
+        ship: Entity::from_raw_u32(7).expect("a valid index"),
+        order,
+        hire: None,
+        docks: Vec::new(),
+        homes: Vec::new(),
+        switch: VerbGate::Hidden,
+    }
+}
+
+#[test]
+fn assignment_lists_follow_first_then_each_owned_station_by_name() {
+    let homes = home_options(
+        &[
+            (owned(1), "OUTPOST".to_string()),
+            (owned(0), "HOME".to_string()),
+        ],
+        false,
+    );
+    let read: Vec<(String, bool)> = homes
+        .iter()
+        .map(|option| (option.label.clone(), option.open))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("Follow".to_string(), false),
+            ("HOME".to_string(), true),
+            ("OUTPOST".to_string(), true),
+        ]
+    );
+    assert_eq!(homes[0].home, ShipHomeType::Follow);
+    assert_eq!(homes[1].home, ShipHomeType::Station(owned(0)));
+}
+
+#[test]
+fn a_station_ship_s_job_lists_mine_trade_patrol_idle_and_a_run_its_station_cannot_fly_is_off() {
+    let jobs = job_choices(
+        None,
+        Some(WorkerRunType::Trade),
+        Some(WorkerRunType::Patrol),
+    );
+    assert_eq!(
+        jobs,
+        [
+            (ShipJobType::Mine, None),
+            (ShipJobType::Trade, Some(WorkerRunType::Trade)),
+            (ShipJobType::Patrol, Some(WorkerRunType::Patrol)),
+            (ShipJobType::Idle, Some(WorkerRunType::Idle)),
+        ]
+    );
+}
+
+#[test]
+fn a_station_ship_releases_to_follow_moves_to_another_station_and_its_own_raises_nothing() {
+    let kind = worker_kind(Vec::new());
+    assert_eq!(
+        assignment_command(&kind, &ShipHomeType::Follow),
+        Some(AssignmentCommandType::Ledger(
+            StationLedgerCommand::Release {
+                station: owned(0),
+                worker: owned(9),
+            }
+        ))
+    );
+    assert_eq!(
+        assignment_command(&kind, &ShipHomeType::Station(owned(1))),
+        Some(AssignmentCommandType::Ledger(StationLedgerCommand::Move {
+            station: owned(0),
+            worker: owned(9),
+            to: owned(1),
+        }))
+    );
+    assert_eq!(
+        assignment_command(&kind, &ShipHomeType::Station(owned(0))),
+        None
+    );
+}
+
+#[test]
+fn a_fleet_ship_assigns_to_a_station_and_follow_ends_only_a_hold_or_a_dock() {
+    let ship = Entity::from_raw_u32(7).expect("a valid index");
+    assert_eq!(
+        assignment_command(
+            &fleet_kind(FleetOrderType::Follow),
+            &ShipHomeType::Station(owned(1))
+        ),
+        Some(AssignmentCommandType::Ledger(
+            StationLedgerCommand::Assign {
+                station: owned(1),
+                ship,
+            }
+        ))
+    );
+    assert_eq!(
+        assignment_command(&fleet_kind(FleetOrderType::Follow), &ShipHomeType::Follow),
+        None
+    );
+    assert_eq!(
+        assignment_command(&fleet_kind(FleetOrderType::Hold), &ShipHomeType::Follow),
+        Some(AssignmentCommandType::Fleet(FleetOrderCommand {
+            ship,
+            order: FleetOrderType::Follow,
+        }))
+    );
 }

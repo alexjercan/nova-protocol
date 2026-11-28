@@ -942,102 +942,298 @@ fn a_bought_station_hands_its_workers_to_its_books_and_the_player() {
     );
 }
 
-/// A hull whose one section is worth `credits_cr` to build: its run fee at
-/// [`rule`] is 2% of that.
-fn hull_worth(credits_cr: u32) -> ShipDesignSections {
-    use nova_ship::prelude::{
-        BaseSectionConfig, DesignSection, HullSectionConfig, SectionConfig, SectionKind,
-    };
-    ShipDesignSections(vec![DesignSection {
-        id: "plate".to_string(),
-        position: Vec3::ZERO,
-        rotation: Quat::IDENTITY,
-        config: SectionConfig {
-            base: BaseSectionConfig {
-                id: "plate".to_string(),
-                build: nova_gameplay::prelude::BuildRecipe {
-                    credits: credits_cr,
-                    parts: BTreeMap::new(),
-                    strip_yield: 0.5,
-                },
-                ..default()
-            },
-            kind: SectionKind::Hull(HullSectionConfig::default()),
-        },
-    }])
+/// The player's ship: the leader of the fleet and the balance a homed
+/// hire's shift is paid from.
+fn spawn_player(app: &mut App, credits: u32) -> Entity {
+    app.world_mut()
+        .spawn((
+            SpaceshipRootMarker,
+            PlayerSpaceshipMarker,
+            ShipCredits(credits),
+            ShipInventoryReports::default(),
+        ))
+        .id()
 }
 
-/// Assign puts the player's own fleet ship on an owned station's roster: one
-/// run's fee leaves the station balance once, the books name the ship with
-/// Repeat off and its one run paid, and the ship leaves the fleet for the
-/// station's run. A balance short of the fee refuses it whole.
+/// A hire of `fee_cr` per 60 s shift to `ends_at`.
+fn contract(fee_cr: u32, ends_at: f64, repeat: bool) -> HireContract {
+    HireContract {
+        fee_cr,
+        shift_seconds: 60.0,
+        ends_at,
+        repeat,
+    }
+}
+
+/// The station `index` a hire was hired from, on its Trade run.
+fn hired_from(index: u32) -> StationAssignment {
+    StationAssignment {
+        station: GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "civ_station", index),
+        run: WorkerRunType::Trade,
+    }
+}
+
+/// Spawn a live fleet ship `id` on `side` of `leader`: the player's own
+/// with no `hire`, else hired under its contract from its station, at
+/// that station's market.
+fn spawn_fleet_ship(
+    app: &mut App,
+    id: GeneratedBodyId,
+    (leader, side): (Entity, Vec3),
+    hire: Option<HireContract>,
+) -> Entity {
+    let mut ship = app.world_mut().spawn((
+        id,
+        PlayerFleetMarker,
+        AISpaceshipMarker,
+        AIFollow { leader, side },
+        Allegiance::Player,
+    ));
+    match hire {
+        Some(contract) => ship.insert((contract, hired_from(1), market(&[]))),
+        None => ship.insert(OwnedShipMarker),
+    };
+    ship.id()
+}
+
+/// Assign homes a fleet ship at an owned station on Idle with Repeat on and
+/// no fee: the run its Job picks pays at the gate. The player's own ship
+/// takes a plain record; a hire takes its contract, the station it was
+/// hired from and its market onto its record, off the ship. A ship of no
+/// fleet is refused.
 #[test]
-fn assign_pays_one_fee_from_the_station_and_moves_the_ship_from_the_fleet_to_the_roster() {
+fn assign_homes_a_fleet_ship_on_idle_for_free_and_a_hire_keeps_its_terms_on_the_books() {
     let mut app = ledger_app(0.0);
-    let station = app
+    let station = spawn_owned_station(&mut app, station_id(), 100);
+    let player = spawn_player(&mut app, 0);
+    let own = spawn_fleet_ship(&mut app, worker_id(5), (player, FLEET_SIDES[0]), None);
+    let terms = contract(40, 60.0, true);
+    let hire = spawn_fleet_ship(
+        &mut app,
+        worker_id(6),
+        (player, FLEET_SIDES[1]),
+        Some(terms),
+    );
+    let stranger = app
         .world_mut()
-        .spawn((
-            station_id(),
-            StationMarker,
-            StationAdvancement(0.0),
-            market(&[]),
-            hold(1_000_000, &[]),
-            ShipCredits(100),
-            OwnedStationMarker,
-        ))
-        .id();
-    let leader = app.world_mut().spawn_empty().id();
-    let ship = app
-        .world_mut()
-        .spawn((
-            worker_id(5),
-            PlayerFleetMarker,
-            OwnedShipMarker,
-            AISpaceshipMarker,
-            AIFollow {
-                leader,
-                side: Vec3::X,
-            },
-            hull_worth(10_000),
-        ))
+        .spawn((worker_id(7), AISpaceshipMarker, OwnedShipMarker))
         .id();
     app.update();
-    let assign = StationLedgerCommand::Assign {
+    let assign = |ship| StationLedgerCommand::Assign {
         station: station_id(),
         ship,
-        run: WorkerRunType::Trade,
     };
 
-    app.world_mut().write_message(assign.clone());
-    app.update();
-    assert_eq!(
-        app.world().get::<ShipCredits>(station).unwrap().0,
-        100,
-        "a 200 cr fee is short of a 100 cr balance"
-    );
-    assert!(app.world().entity(ship).contains::<PlayerFleetMarker>());
+    send(&mut app, [assign(own), assign(hire), assign(stranger)]);
 
-    app.world_mut().get_mut::<ShipCredits>(station).unwrap().0 = 500;
-    app.world_mut().write_message(assign);
-    app.update();
-    assert_eq!(app.world().get::<ShipCredits>(station).unwrap().0, 300);
-    let ledger = app
-        .world()
-        .resource::<StationLedgers>()
-        .get(&station_id())
-        .unwrap();
-    assert_eq!(ledger.workers[&worker_id(5)], WorkerRecord::assigned(200));
-    let body = app.world().entity(ship);
-    assert!(!body.contains::<PlayerFleetMarker>());
-    assert!(!body.contains::<OwnedShipMarker>());
-    assert!(!body.contains::<AIFollow>());
+    assert_eq!(app.world().get::<ShipCredits>(station).unwrap().0, 100);
+    let ledger = books(&app, &station_id());
+    assert_eq!(ledger.workers[&worker_id(5)], WorkerRecord::new());
     assert_eq!(
-        body.get::<StationAssignment>(),
-        Some(&StationAssignment {
-            station: station_id(),
-            run: WorkerRunType::Trade,
-        })
+        ledger.workers[&worker_id(6)],
+        WorkerRecord {
+            hire: Some(WorkerHire {
+                contract: terms,
+                from: hired_from(1),
+                market: Some(market(&[])),
+            }),
+            ..WorkerRecord::new()
+        }
     );
+    assert!(!ledger.workers.contains_key(&worker_id(7)));
+    for ship in [own, hire] {
+        let body = app.world().entity(ship);
+        assert!(!body.contains::<PlayerFleetMarker>() && !body.contains::<AIFollow>());
+        assert!(!body.contains::<OwnedShipMarker>() && !body.contains::<HireContract>());
+        assert!(!body.contains::<TraderMarket>());
+        assert_eq!(
+            body.get::<StationAssignment>(),
+            Some(&StationAssignment {
+                station: station_id(),
+                run: WorkerRunType::Idle,
+            })
+        );
+    }
+}
+
+/// Release of a homed hire takes it back into the fleet under its contract,
+/// with the station and market it was hired from, and not as the player's
+/// own ship.
+#[test]
+fn release_takes_a_homed_hire_back_into_the_fleet_under_its_contract() {
+    let mut app = ledger_app(0.0);
+    spawn_owned_station(&mut app, station_id(), 0);
+    let player = spawn_player(&mut app, 0);
+    let terms = contract(40, 60.0, false);
+    let hire = spawn_fleet_ship(
+        &mut app,
+        worker_id(6),
+        (player, FLEET_SIDES[0]),
+        Some(terms),
+    );
+    app.update();
+    send(
+        &mut app,
+        [StationLedgerCommand::Assign {
+            station: station_id(),
+            ship: hire,
+        }],
+    );
+
+    send(
+        &mut app,
+        [StationLedgerCommand::Release {
+            station: station_id(),
+            worker: worker_id(6),
+        }],
+    );
+
+    assert!(books(&app, &station_id()).workers.is_empty());
+    let body = app.world().entity(hire);
+    assert!(body.contains::<PlayerFleetMarker>() && !body.contains::<OwnedShipMarker>());
+    assert_eq!(body.get::<HireContract>(), Some(&terms));
+    assert_eq!(body.get::<StationAssignment>(), Some(&hired_from(1)));
+    assert_eq!(body.get::<TraderMarket>(), Some(&market(&[])));
+    assert_eq!(
+        body.get::<AIFollow>().map(|follow| follow.leader),
+        Some(player)
+    );
+}
+
+/// A homed hire's wage clock runs on: with Repeat on and the player's
+/// balance covering the fee, the next shift is paid from it; a shift the
+/// balance cannot pay ends the hire, and the worker goes back to the
+/// station it was hired from, on its run, at its market.
+#[test]
+fn a_homed_hire_pays_each_shift_from_the_player_and_goes_back_when_it_ends() {
+    let mut app = ledger_app(0.0);
+    spawn_owned_station(&mut app, station_id(), 0);
+    let player = spawn_player(&mut app, 50);
+    let hire = spawn_fleet_ship(
+        &mut app,
+        worker_id(6),
+        (player, FLEET_SIDES[0]),
+        Some(contract(40, 60.0, true)),
+    );
+    app.update();
+    send(
+        &mut app,
+        [StationLedgerCommand::Assign {
+            station: station_id(),
+            ship: hire,
+        }],
+    );
+    let ends_at = |app: &App| {
+        books(app, &station_id())
+            .workers
+            .get(&worker_id(6))
+            .and_then(|record| record.hire.as_ref())
+            .map(|hire| hire.contract.ends_at)
+    };
+
+    app.world_mut().resource_mut::<WorldClock>().play_seconds = 59.0;
+    app.update();
+    assert_eq!(ends_at(&app), Some(60.0), "a shift runs to its end");
+
+    app.world_mut().resource_mut::<WorldClock>().play_seconds = 61.0;
+    app.update();
+    assert_eq!(app.world().get::<ShipCredits>(player).unwrap().0, 10);
+    assert_eq!(ends_at(&app), Some(121.0), "Repeat paid the next shift");
+    assert!(app
+        .world()
+        .get::<ShipInventoryReports>(player)
+        .unwrap()
+        .0
+        .iter()
+        .any(|report| matches!(
+            report,
+            ShipInventoryReport::EscortHired { price_cr: 40, .. }
+        )));
+
+    app.world_mut().resource_mut::<WorldClock>().play_seconds = 122.0;
+    app.update();
+    app.update();
+    assert_eq!(app.world().get::<ShipCredits>(player).unwrap().0, 10);
+    assert!(books(&app, &station_id()).workers.is_empty());
+    assert_eq!(assignment_of(&app, hire), Some(hired_from(1)));
+    assert_eq!(app.world().get::<TraderMarket>(hire), Some(&market(&[])));
+    assert!(!app.world().entity(hire).contains::<PlayerFleetMarker>());
+}
+
+/// Hire Repeat turns a homed hire's renewal on or off; Dismiss of a frozen
+/// homed hire ends it in its record: the frozen ship works for the station
+/// it was hired from again, at its market. A worker with no hire is
+/// refused.
+#[test]
+fn hire_orders_change_a_homed_hire_and_dismiss_sends_a_frozen_one_back() {
+    let frozen_station = other_station_id(7);
+    let mut app = ledger_app(0.0);
+    spawn_owned_station(&mut app, station_id(), 0);
+    spawn_worker(&mut app, worker_id(0), station_id(), WorkerRunType::Idle);
+    app.insert_resource(frozen_cell(
+        &frozen_station,
+        0,
+        &[(
+            worker_id(2),
+            StationAssignment {
+                station: frozen_station.clone(),
+                run: WorkerRunType::Idle,
+            },
+        )],
+    ));
+    app.update();
+    {
+        let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
+        ledgers.open(
+            frozen_station.clone(),
+            StationLedger::open(0.0, BTreeMap::new()),
+        );
+        ledgers.enlist(&frozen_station, worker_id(2));
+        ledgers
+            .get_mut(&frozen_station)
+            .and_then(|ledger| ledger.workers.get_mut(&worker_id(2)))
+            .expect("enlisted")
+            .hire = Some(WorkerHire {
+            contract: contract(40, 600.0, true),
+            from: hired_from(3),
+            market: Some(market(&[])),
+        });
+    }
+    let order = |station: &GeneratedBodyId, worker: u32, order| StationLedgerCommand::Hire {
+        station: station.clone(),
+        worker: worker_id(worker),
+        order,
+    };
+
+    send(
+        &mut app,
+        [
+            order(&frozen_station, 2, HireOrderType::Repeat(false)),
+            order(&station_id(), 0, HireOrderType::Dismiss),
+        ],
+    );
+    let record = &books(&app, &frozen_station).workers[&worker_id(2)];
+    assert!(!record.hire.as_ref().unwrap().contract.repeat);
+    assert!(books(&app, &station_id())
+        .workers
+        .contains_key(&worker_id(0)));
+
+    send(
+        &mut app,
+        [order(&frozen_station, 2, HireOrderType::Dismiss)],
+    );
+
+    assert!(books(&app, &frozen_station).workers.is_empty());
+    assert_eq!(
+        frozen_assignment_of(&app, &worker_id(2)),
+        Some(hired_from(3))
+    );
+    let market_of = app
+        .world()
+        .resource::<FrozenSectors>()
+        .ship(&worker_id(2).to_string())
+        .and_then(|(_, ship)| ship.market().cloned());
+    assert_eq!(market_of, Some(market(&[])));
 }
 
 /// A station's miner cuts at the nearest ore-bearing rock in reach, first
@@ -1599,4 +1795,287 @@ fn release_takes_a_live_worker_into_the_fleet_on_its_free_side() {
         .workers
         .contains_key(&worker_id(2)));
     assert!(frozen_assignment_of(&app, &worker_id(2)).is_some());
+}
+
+/// What a world save keeps of the ships a Ships pane Assignment or Job
+/// moves: the books, the fleet as `freeze_fleet` writes it, each other
+/// ship by its id as `freeze_ship` writes it, and the stations' balances.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedShips {
+    ledgers: StationLedgers,
+    fleet: Vec<nova_scenario::prelude::FleetEscort>,
+    workers: Vec<(GeneratedBodyId, nova_scenario::prelude::FrozenShip)>,
+    balances: Vec<(GeneratedBodyId, u32)>,
+}
+
+/// Spawn an AI-flown ship `id` a save can freeze: the scenario spawn's
+/// bundle, a hold, its marks and RCS budget, and its scenario id and name.
+fn spawn_saveable(app: &mut App, id: GeneratedBodyId) -> Entity {
+    use nova_events::prelude::EntityId;
+    use nova_gameplay::prelude::DamageMarks;
+    use nova_scenario::prelude::{spaceship_scenario_object, SpaceshipConfig};
+    use nova_ship::prelude::RcsBudget;
+
+    app.world_mut()
+        .spawn((
+            spaceship_scenario_object(SpaceshipConfig::default()),
+            hold(1_000_000, &[]),
+            DamageMarks::default(),
+            RcsBudget::default(),
+            EntityId(id.to_string()),
+            Name::new(id.to_string()),
+            id,
+            Transform::IDENTITY,
+            AISpaceshipMarker,
+        ))
+        .id()
+}
+
+/// The save of `app` as RON.
+fn save_ships(app: &mut App) -> String {
+    use nova_scenario::prelude::{freeze_fleet, freeze_ship};
+
+    let world = app.world_mut();
+    let fleet = freeze_fleet(world).expect("the fleet is settled");
+    let mut workers: Vec<(GeneratedBodyId, nova_scenario::prelude::FrozenShip)> = world
+        .query_filtered::<(Entity, &GeneratedBodyId), (
+            With<StationAssignment>,
+            Without<PlayerFleetMarker>,
+            Without<StationMarker>,
+        )>()
+        .iter(world)
+        .map(|(entity, id)| (entity, id.clone()))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|(entity, id)| (id, freeze_ship(world, entity).expect("a worker is settled")))
+        .collect();
+    workers.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut balances: Vec<(GeneratedBodyId, u32)> = world
+        .query_filtered::<(&GeneratedBodyId, &ShipCredits), With<StationMarker>>()
+        .iter(world)
+        .map(|(id, credits)| (id.clone(), credits.0))
+        .collect();
+    balances.sort();
+    ron::to_string(&SavedShips {
+        ledgers: world.resource::<StationLedgers>().clone(),
+        fleet,
+        workers,
+        balances,
+    })
+    .expect("the ships serialize")
+}
+
+/// A new app at `now` with `saved` loaded: the owned stations, the player
+/// ship with `credits`, the books, the fleet and each other ship as the
+/// save wrote them.
+fn load_ships(saved: &str, now: f64, credits: u32) -> (App, Entity) {
+    use nova_events::prelude::EntityId;
+    use nova_scenario::prelude::{thaw_fleet_escort, thaw_ship};
+
+    let saved: SavedShips = ron::from_str(saved).expect("the save reads back");
+    let mut app = ledger_app(now);
+    for (id, balance) in saved.balances {
+        spawn_owned_station(&mut app, id, balance);
+    }
+    let player = spawn_player(&mut app, credits);
+    app.update();
+    app.insert_resource(saved.ledgers);
+    // The bare app runs no section spawn (`insert_spaceship_sections`), which
+    // puts the record's hold, RCS magazine and side back on a thawed ship and
+    // marks an AI-flown one; this stands in for it.
+    let hull = |ship: &nova_scenario::prelude::FrozenShip| {
+        (
+            ship.inventory().clone(),
+            nova_ship::prelude::RcsBudget {
+                spent: ship.rcs_spent(),
+                idle: ship.rcs_idle(),
+                ..default()
+            },
+            AISpaceshipMarker,
+            ship.allegiance().expect("every test ship froze on a side"),
+        )
+    };
+    let mut hulls = Vec::new();
+    let world = app.world_mut();
+    for escort in saved.fleet {
+        hulls.push((
+            escort.id.0.parse::<GeneratedBodyId>().unwrap(),
+            hull(&escort.ship),
+        ));
+        thaw_fleet_escort(&mut world.commands(), escort, player);
+    }
+    for (id, ship) in saved.workers {
+        hulls.push((id.clone(), hull(&ship)));
+        let mut commands = world.commands();
+        let mut entity = commands.spawn((
+            EntityId(id.to_string()),
+            Name::new(id.to_string()),
+            id,
+            Transform::IDENTITY,
+        ));
+        thaw_ship(&mut entity, ship);
+    }
+    world.flush();
+    for (id, hull) in hulls {
+        let ship = ship_of(&mut app, &id);
+        app.world_mut().entity_mut(ship).insert(hull);
+    }
+    app.update();
+    (app, player)
+}
+
+/// Save `app`, load the save into a new app, check the load's books and
+/// ships read as the save's and that it saves to the same text, and go on
+/// in the loaded app.
+fn round_trip(app: &mut App, credits: u32) -> (App, Entity) {
+    let saved = save_ships(app);
+    let now = app.world().resource::<WorldClock>().play_seconds;
+    let (mut loaded, player) = load_ships(&saved, now, credits);
+    assert_eq!(
+        loaded.world().resource::<StationLedgers>(),
+        app.world().resource::<StationLedgers>(),
+        "the load holds the books as saved"
+    );
+    assert_eq!(
+        save_ships(&mut loaded),
+        saved,
+        "the load saves as it loaded"
+    );
+    (loaded, player)
+}
+
+/// The live ship `id`.
+fn ship_of(app: &mut App, id: &GeneratedBodyId) -> Entity {
+    let world = app.world_mut();
+    world
+        .query::<(Entity, &GeneratedBodyId)>()
+        .iter(world)
+        .find(|(_, each)| *each == id)
+        .map(|(entity, _)| entity)
+        .unwrap_or_else(|| panic!("'{id}' is live"))
+}
+
+/// Every Ships pane Assignment and Job change saves and loads exactly: a
+/// station ship to Follow, Follow back to a station, a hire homed at a
+/// station with its wage clock, a station to another, and a Job change.
+/// Each load then takes the next change.
+#[test]
+fn every_assignment_and_job_change_saves_and_loads_exactly() {
+    let other = other_station_id(1);
+    let mut app = ledger_app(0.0);
+    spawn_owned_station(&mut app, station_id(), 0);
+    spawn_owned_station(&mut app, other.clone(), 0);
+    let player = spawn_player(&mut app, 500);
+    let worker = spawn_saveable(&mut app, worker_id(0));
+    app.world_mut()
+        .entity_mut(worker)
+        .insert(StationAssignment {
+            station: station_id(),
+            run: WorkerRunType::Trade,
+        });
+    let hire = spawn_saveable(&mut app, worker_id(6));
+    let terms = contract(40, 60.0, true);
+    app.world_mut().entity_mut(hire).insert((
+        PlayerFleetMarker,
+        AIFollow {
+            leader: player,
+            side: FLEET_SIDES[0],
+        },
+        terms,
+        hired_from(1),
+        market(&[]),
+        Allegiance::Player,
+    ));
+    app.update();
+    assert!(books(&app, &station_id())
+        .workers
+        .contains_key(&worker_id(0)));
+
+    // Station -> Follow.
+    send(
+        &mut app,
+        [StationLedgerCommand::Release {
+            station: station_id(),
+            worker: worker_id(0),
+        }],
+    );
+    let (mut app, player) = round_trip(&mut app, 500);
+    let worker = ship_of(&mut app, &worker_id(0));
+    let body = app.world().entity(worker);
+    assert!(body.contains::<PlayerFleetMarker>() && body.contains::<OwnedShipMarker>());
+    assert_eq!(
+        body.get::<AIFollow>().map(|follow| follow.leader),
+        Some(player)
+    );
+
+    // Follow -> station, the player's own ship and a hire.
+    let hire = ship_of(&mut app, &worker_id(6));
+    send(
+        &mut app,
+        [
+            StationLedgerCommand::Assign {
+                station: station_id(),
+                ship: worker,
+            },
+            StationLedgerCommand::Assign {
+                station: other.clone(),
+                ship: hire,
+            },
+        ],
+    );
+    let (mut app, _) = round_trip(&mut app, 500);
+    let hire = ship_of(&mut app, &worker_id(6));
+    assert_eq!(
+        books(&app, &other).workers[&worker_id(6)].hire,
+        Some(WorkerHire {
+            contract: terms,
+            from: hired_from(1),
+            market: Some(market(&[])),
+        })
+    );
+    assert!(!app.world().entity(hire).contains::<HireContract>());
+
+    // Station -> station.
+    send(
+        &mut app,
+        [StationLedgerCommand::Move {
+            station: station_id(),
+            worker: worker_id(0),
+            to: other.clone(),
+        }],
+    );
+    let (mut app, _) = round_trip(&mut app, 500);
+    let worker = ship_of(&mut app, &worker_id(0));
+    assert_eq!(
+        assignment_of(&app, worker).map(|assignment| assignment.station),
+        Some(other.clone())
+    );
+
+    // A Job change.
+    send(
+        &mut app,
+        [StationLedgerCommand::Job {
+            station: other.clone(),
+            worker: worker_id(0),
+            run: WorkerRunType::Patrol,
+        }],
+    );
+    let (mut app, player) = round_trip(&mut app, 500);
+    let worker = ship_of(&mut app, &worker_id(0));
+    assert_eq!(
+        assignment_of(&app, worker).map(|assignment| assignment.run),
+        Some(WorkerRunType::Patrol)
+    );
+
+    // The loaded hire's wage clock runs on from the save.
+    app.world_mut().resource_mut::<WorldClock>().play_seconds = 61.0;
+    app.update();
+    assert_eq!(app.world().get::<ShipCredits>(player).unwrap().0, 460);
+    assert_eq!(
+        books(&app, &other).workers[&worker_id(6)]
+            .hire
+            .as_ref()
+            .map(|hire| hire.contract.ends_at),
+        Some(121.0)
+    );
 }

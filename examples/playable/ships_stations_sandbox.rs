@@ -13,17 +13,20 @@
 //!
 //! 1. `Tab`, then the Ships tab: every ship you own or hire in one table,
 //!    SHOP's offers muted at its end. Pick a row: its verbs are in the
-//!    detail panel. The Escort: Follow, Hold, Dock at, Assign. The Shop
-//!    Guard: Repeat and Dismiss. HOME's Hauler: Job, Repeat, the Station
-//!    list with Move and Release, and HOME's Trade targets: type a Target,
+//!    detail panel. Assignment leads: Follow or an owned station by name.
+//!    The Escort: Follow picked, Hold and Dock at under it; pick HOME to
+//!    home it there on Idle. The Shop Guard: the same Assignment, Repeat and
+//!    Dismiss. HOME's Hauler: HOME picked; Follow takes it into the fleet and
+//!    hides its Job, OUTPOST moves it there. Then Job, Repeat and HOME's
+//!    Trade targets: type a Target,
 //!    remove an item with the mark at its row's end so HOME's traders never
 //!    trade it, or Add item to put one back; Next run reads what its next
 //!    run sells or buys. The Home
 //!    Lighter's Job: Idle sends it home to wait. Patrol stays on though it
 //!    was HOME's only patrol: a patrol flies a loop round its station. Mine
 //!    is off: no rock stands near HOME. Patrol again flies it home first to
-//!    start the run and pay its fee; Move to OUTPOST flies it a loop round
-//!    OUTPOST;
+//!    start the run and pay its fee; OUTPOST under Assignment flies it a
+//!    loop round OUTPOST;
 //! 2. the Job filter's For hire: only SHOP's offers. The Escort and the
 //!    Guard hold both fleet sides, so Hire reads FLEET FULL; Dismiss the
 //!    Guard and it turns live: Hire with its fee per shift and Repeat, and
@@ -56,7 +59,12 @@
 //! `ships-polish-forhire-<theme>.png`, `stations-polish-credits-<theme>.png`)
 //! and `ships-idle-game.png` with `NOVA_CAPTURE=1`, puts Salvaged parts back
 //! with Add item, puts the Home Lighter back on Patrol and Moves it to
-//! OUTPOST. Last it hires the Shop Hauler, undocks the player from SHOP,
+//! OUTPOST. Then it walks Assignment by clicks: the Home Hauler to Follow,
+//! back to HOME, onto Trade, and shoots each in both themes
+//! (`ships-assign-follow-<theme>.png`, `ships-assign-home-<theme>.png`,
+//! `ships-assign-job-<theme>.png`). Last it hires the Shop Hauler, homes the
+//! hire at HOME (`ships-assign-hire-<theme>.png`), takes it back to Follow
+//! under its contract, undocks the player from SHOP,
 //! docks the Hauler to the player's ship, checks that its detail shows Switch
 //! and shoots it in both themes (`ships-switch-<theme>.png`), and exits.
 //! `system_ships_stations` walks every verb.
@@ -154,9 +162,10 @@ mod smoke {
             deals::prelude::STATION_BUY_BUTTON,
             pane::InterfacePaneType,
             ships::prelude::{
-                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_HIRE, SHIPS_MOVE,
-                SHIPS_ROW_PREFIX, SHIPS_SWITCH, SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX,
-                SHIPS_TARGET_REMOVE_PREFIX, SHIPS_WORKER_JOB_PREFIX,
+                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_DISMISS, SHIPS_DOCK,
+                SHIPS_HIRE, SHIPS_HOLD, SHIPS_HOME_PREFIX, SHIPS_ROW_PREFIX, SHIPS_SWITCH,
+                SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX, SHIPS_TARGET_REMOVE_PREFIX,
+                SHIPS_WORKER_JOB_PREFIX,
             },
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_CREDITS, STATIONS_ROW_PREFIX,
@@ -164,7 +173,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{Select, SelectChanged},
+        prelude::{Select, SelectChanged, Selected},
         theme::{ActiveUiTheme, SelectedUiTheme},
     };
     use ships_stations_void::{
@@ -311,7 +320,7 @@ mod smoke {
     }
 
     /// The Home Hauler's detail lists a Target for each item HOME keeps,
-    /// and Move is live with OUTPOST picked.
+    /// and its Assignment picks HOME with Follow and OUTPOST live.
     fn assert_trader_detail(world: &mut World) {
         let targets = rows_named(world, SHIPS_TARGET_PREFIX);
         for (item, _) in HOME_KEEP {
@@ -320,11 +329,41 @@ mod smoke {
                 "ships_stations_sandbox: Trade targets list {item}: {targets:?}"
             );
         }
-        assert!(
-            live(world, SHIPS_MOVE),
-            "ships_stations_sandbox: Move is live with another station picked"
+        assert_eq!(
+            rows_named(world, SHIPS_HOME_PREFIX),
+            ["Follow", "HOME", "OUTPOST"],
+            "ships_stations_sandbox: Assignment lists Follow, then each owned station"
         );
-        info!("ships_stations_sandbox: PASS the trader's detail lists HOME's targets and Move");
+        assert!(
+            picked(world, &home("HOME")),
+            "ships_stations_sandbox: a HOME worker's Assignment picks HOME"
+        );
+        assert!(
+            live(world, &home("Follow")) && live(world, &home("OUTPOST")),
+            "ships_stations_sandbox: Follow and OUTPOST are live with a fleet side free"
+        );
+        info!(
+            "ships_stations_sandbox: PASS the trader's detail lists HOME's targets and its \
+             Assignment"
+        );
+    }
+
+    /// The name of the Assignment option `label`.
+    fn home(label: &str) -> String {
+        format!("{SHIPS_HOME_PREFIX}{label}")
+    }
+
+    /// The segmented option named `name` is up and picked.
+    fn picked(world: &mut World, name: &str) -> bool {
+        let mut options = world.query::<(&Name, Has<Selected>)>();
+        options
+            .iter(world)
+            .any(|(each, selected)| each.as_str() == name && selected)
+    }
+
+    /// A node named `name` is up.
+    fn up(world: &mut World, name: &str) -> bool {
+        ui_entity(world, name).is_some()
     }
 
     /// HOME's target list holds [`REMOVED_ITEM`].
@@ -689,10 +728,7 @@ mod smoke {
             .until(ui_node_present(SHIPS_TARGET_ADD))
             .deadline(BEAT_SECS)
             .add()
-            .step("ships stations sandbox: pick OUTPOST to Move to")
-            .on_enter(|world: &mut World| {
-                world.resource_mut::<ShipsRuntime>().move_pick = Some(body_id(OUTPOST_ID));
-            })
+            .step("ships stations sandbox: settle the trader")
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("ships stations sandbox: check and shoot the trader")
@@ -741,8 +777,8 @@ mod smoke {
                     "ships_stations_sandbox: Mine is off with no rock near HOME"
                 );
                 assert!(
-                    !live(world, SHIPS_MOVE),
-                    "ships_stations_sandbox: a new pick lists its own station, so Move is off"
+                    picked(world, &home("HOME")),
+                    "ships_stations_sandbox: the Home Lighter's Assignment picks HOME"
                 );
                 info!("ships_stations_sandbox: PASS Job puts the Home Lighter on Idle");
                 shoot(world, IDLE_SHOT);
@@ -789,7 +825,218 @@ mod smoke {
             })
             .until(frames(1))
             .add();
-        switch_to_a_hire(script)
+        switch_to_a_hire(assign_a_worker(script))
+    }
+
+    /// The Home Hauler, a HOME trader.
+    fn home_hauler(world: &World) -> Option<Entity> {
+        staged(world, HOME_WORKER_IDS[0])
+    }
+
+    /// `ship` flies in the player's fleet.
+    fn follows(world: &World, ship: Option<Entity>) -> bool {
+        ship.is_some_and(|ship| world.get::<PlayerFleetMarker>(ship).is_some())
+    }
+
+    /// The worker `stem` is on `station`'s books and its ship works for it:
+    /// its run, when it is.
+    fn homed_run(
+        world: &World,
+        ship: Option<Entity>,
+        stem: &str,
+        station: &str,
+    ) -> Option<WorkerRunType> {
+        let ship = ship?;
+        books(world, station)?.workers.get(&body_id(stem))?;
+        let assignment = world.get::<StationAssignment>(ship)?;
+        (assignment.station == body_id(station) && world.get::<PlayerFleetMarker>(ship).is_none())
+            .then(|| assignment.run.clone())
+    }
+
+    /// The Home Hauler on Follow: Follow picked, Hold and Dock at under it,
+    /// no Job.
+    fn assert_follow_detail(world: &mut World) {
+        assert!(
+            picked(world, &home("Follow")),
+            "ships_stations_sandbox: a fleet ship's Assignment picks Follow"
+        );
+        assert!(
+            up(world, SHIPS_HOLD) && up(world, SHIPS_DOCK),
+            "ships_stations_sandbox: Hold and Dock at stand under Follow"
+        );
+        assert!(
+            rows_named(world, SHIPS_WORKER_JOB_PREFIX).is_empty(),
+            "ships_stations_sandbox: a ship on Follow shows no Job"
+        );
+        assert!(
+            live(world, &home("HOME")) && live(world, &home("OUTPOST")),
+            "ships_stations_sandbox: each owned station is live to home it at"
+        );
+        info!("ships_stations_sandbox: PASS Follow takes the Home Hauler into the fleet, no Job");
+    }
+
+    /// A ship homed at HOME: HOME picked, the Job choice up, no Hold.
+    fn assert_home_detail(world: &mut World) {
+        assert!(
+            picked(world, &home("HOME")),
+            "ships_stations_sandbox: a ship homed at HOME picks HOME"
+        );
+        assert_eq!(
+            rows_named(world, SHIPS_WORKER_JOB_PREFIX),
+            ["Mine", "Trade", "Patrol", "Idle"],
+            "ships_stations_sandbox: a station ship's Job lists Mine, Trade, Patrol and Idle"
+        );
+        assert!(
+            picked(world, &format!("{SHIPS_WORKER_JOB_PREFIX}Idle")),
+            "ships_stations_sandbox: a newly homed ship is on Idle"
+        );
+        assert!(
+            !up(world, SHIPS_HOLD),
+            "ships_stations_sandbox: a station ship has no Hold"
+        );
+    }
+
+    /// Pick `ship` on the Ships tab.
+    fn pick(world: &mut World, ship: Entity) {
+        world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(ship));
+    }
+
+    /// Walk the Home Hauler's Assignment by clicks: Follow, back to HOME on
+    /// Idle, then a Trade Job; shoot each in both themes.
+    fn assign_a_worker(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .step("ships stations sandbox: pick the Home Hauler")
+            .on_enter(|world: &mut World| {
+                let hauler = home_hauler(world).expect("the Home Hauler is up");
+                pick(world, hauler);
+            })
+            .until(ui_node_present(home("Follow")))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: settle the Home Hauler")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .click_named(
+                "ships stations sandbox: Assignment Follow",
+                &home("Follow"),
+                when(|world| follows(world, home_hauler(world))),
+                BEAT_SECS,
+            )
+            .step("ships stations sandbox: settle Follow")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check Follow")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    books(world, HOME_ID).is_some_and(|books| !books
+                        .workers
+                        .contains_key(&body_id(HOME_WORKER_IDS[0]))),
+                    "ships_stations_sandbox: Follow takes the Home Hauler off HOME's books"
+                );
+                assert_follow_detail(world);
+            })
+            .until(frames(1))
+            .add();
+        let script = shoot_in_themes(script, "ships-assign-follow")
+            .click_named(
+                "ships stations sandbox: Assignment HOME",
+                &home("HOME"),
+                when(|world| {
+                    homed_run(world, home_hauler(world), HOME_WORKER_IDS[0], HOME_ID)
+                        == Some(WorkerRunType::Idle)
+                }),
+                BEAT_SECS,
+            )
+            .step("ships stations sandbox: settle HOME")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check HOME")
+            .on_enter(|world: &mut World| {
+                assert_home_detail(world);
+                info!("ships_stations_sandbox: PASS HOME homes the Home Hauler back on Idle");
+            })
+            .until(frames(1))
+            .add();
+        let script = shoot_in_themes(script, "ships-assign-home")
+            .click_named(
+                "ships stations sandbox: Job Trade",
+                &format!("{SHIPS_WORKER_JOB_PREFIX}Trade"),
+                when(|world| {
+                    matches!(
+                        homed_run(world, home_hauler(world), HOME_WORKER_IDS[0], HOME_ID),
+                        Some(WorkerRunType::Trade { .. })
+                    )
+                }),
+                BEAT_SECS,
+            )
+            .step("ships stations sandbox: settle Trade")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check Trade")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    picked(world, &format!("{SHIPS_WORKER_JOB_PREFIX}Trade")),
+                    "ships_stations_sandbox: Job picks Trade"
+                );
+                info!("ships_stations_sandbox: PASS Job puts the homed Home Hauler on Trade");
+            })
+            .until(frames(1))
+            .add();
+        shoot_in_themes(script, "ships-assign-job")
+    }
+
+    /// The Shop Hauler homed at HOME under its hire.
+    fn hire_homed(world: &World) -> bool {
+        let hauler = ships_stations_void::joined(world, SHOP_WORKER_ID);
+        homed_run(world, hauler, SHOP_WORKER_ID, HOME_ID).is_some()
+            && books(world, HOME_ID)
+                .and_then(|books| books.workers.get(&body_id(SHOP_WORKER_ID)))
+                .is_some_and(|record| record.hire.is_some())
+            && hauler.is_some_and(|hauler| world.get::<HireContract>(hauler).is_none())
+    }
+
+    /// Home the hired Shop Hauler at HOME and shoot it, then take it back to
+    /// Follow: it rejoins under its contract.
+    fn home_a_hire(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .step("ships stations sandbox: pick the hired Shop Hauler")
+            .on_enter(|world: &mut World| {
+                open_ships(world, ShipJobFilterType::All);
+                let hauler = hired_hauler(world).expect("the Shop Hauler is hired");
+                pick(world, hauler);
+            })
+            .until(ui_node_present(home("HOME")))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations sandbox: settle the hire")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .click_named(
+                "ships stations sandbox: home the hire at HOME",
+                &home("HOME"),
+                when(hire_homed),
+                BEAT_SECS,
+            )
+            .step("ships stations sandbox: settle the homed hire")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check the homed hire")
+            .on_enter(|world: &mut World| {
+                assert_home_detail(world);
+                assert!(
+                    up(world, SHIPS_DISMISS),
+                    "ships_stations_sandbox: a homed hire keeps Dismiss"
+                );
+                info!("ships_stations_sandbox: PASS HOME homes the hire under its contract");
+            })
+            .until(frames(1))
+            .add();
+        shoot_in_themes(script, "ships-assign-hire").click_named(
+            "ships stations sandbox: the hire follows again",
+            &home("Follow"),
+            when(|world| hired_hauler(world).is_some()),
+            BEAT_SECS,
+        )
     }
 
     /// The hired Shop Hauler, once it flies in the fleet under a contract.
@@ -841,7 +1088,8 @@ mod smoke {
             })
             .until(when(|world| hired_hauler(world).is_some()))
             .deadline(BEAT_SECS)
-            .add()
+            .add();
+        let script = home_a_hire(script)
             .step("ships stations sandbox: undock the player from SHOP")
             .on_enter(|world: &mut World| {
                 // The interface freezes the world; the docks need it running.

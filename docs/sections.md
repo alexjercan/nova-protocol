@@ -622,16 +622,21 @@ or leaves the active window, and when a hire ends. The world save keeps
 each escort's order in `SavedPlayer::fleet_orders`
 (`nova_world_base/src/save/fleet_orders.rs`): the order, its latches, its
 autopilot leg and a Dock's dock at its station, and a Load puts them back as
-they stood. `StationLedgerCommand::Assign` puts an owned fleet ship
-(`AssignableShips`) on an owned station's books with Repeat off and one fee
-paid from the station's balance; the ship leaves the fleet with a
-`StationAssignment` whose run data comes from the station (`StationSites`):
-Mine cuts the station's nearest ore rock within `STATION_ROCK_REACH`, and
-Patrol flies a loop fitted round the station (`fit_station_patrol`).
-`StationLedgerCommand::Release` is the reverse: a live worker leaves the
-books for the fleet on the first free side, as the player's own ship. `Job`
-puts a worker on another run (Idle waits docked home for free) and `Move`
-takes it free to another owned station's books, its run fitted there. Both
+they stood. `StationLedgerCommand::Assign` homes a fleet ship, the player's
+own or hired (`AssignableShips`), on an owned station's books on Idle with
+Repeat on and no fee; the ship leaves the fleet with a `StationAssignment`
+whose run data comes from the station (`StationSites`): Mine cuts the
+station's nearest ore rock within `STATION_ROCK_REACH`, and Patrol flies a
+loop fitted round the station (`fit_station_patrol`). A hire takes its
+`HireContract`, the station it was hired from and its market onto its
+record (`WorkerHire`); `run_homed_hire_shifts` pays each next shift from the
+player ship's balance, and a hire that ends, or
+`StationLedgerCommand::Hire` Dismiss, sends it back to that station, live
+or frozen. `StationLedgerCommand::Release` is the reverse: a live worker
+leaves the books for the fleet on the first free side, as the player's own
+ship or under its contract. `Job` puts a worker on another run (Idle waits
+docked home for free) and `Move` takes it free to another owned station's
+books, its run fitted there. Both
 mark the record `due`: the worker flies home first and its first run pays
 its fee at the home gate like every later run.
 `update_follow_flight` (`nova_ship/src/input/ai/follow.rs`) flies the escort

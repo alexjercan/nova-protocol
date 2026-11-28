@@ -1170,7 +1170,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "a remote owned station takes a typed transfer and refuses one it cannot pay",
             "a remote owned station takes recipe edits",
             "an owned escort holds and follows from the Ships pane",
-            "an assign puts an owned ship on a roster for its fee",
+            "an assignment homes an owned ship at a station on Idle",
             "a bought docked station turns into its books in place",
             "undocked the stations list leads with the owned stations",
         ],
