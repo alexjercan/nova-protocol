@@ -453,18 +453,20 @@ td.mid { color: var(--accent); font-family: var(--mono); font-size: 12.5px; }
 
 <header>
   <h1>Scenario Interface Features</h1>
-  <p class="lead">A scenario names the interface features it shows. The interface shows only those. A hidden tab is gone, its key skips it, and no link or chip opens it.</p>
+  <p class="lead">The world type sets the interface. A generated world (the open world, of any size) shows every feature. A void world (a scenario) shows only Map, Ship and Inventory, as it lists them. A hidden tab is gone, its key skips it, and no link or chip opens it.</p>
   <ul class="chips">
     <li>Status <b>For review</b></li>
     <li>Task <b>20261128-211858</b></li>
-    <li>Code at <b>f7615ba34</b></li>
+    <li>Code at <b>d31be61f2</b></li>
     <li>Built <b>Nothing</b></li>
-    <li>Version <b>3</b></li>
+    <li>Version <b>4</b></li>
   </ul>
   <p class="note">Design pass, 2026-11-28. Tab row and Map mockups are HTML at game size in the real theme tokens and the in-game face. Frames of today come from a small lane example that loads the base scenario <code>season_one_chapter_one</code> under Xvfb and lavapipe, with no sound. All paths are under <code>crates/</code> unless they start with <code>assets/</code> or <code>examples/</code>.</p>
   <div class="spike"><b>OWNER BRIEF 2026-11-28</b>
     <ul class="plain">
       <li>"in scenarios we should be able to disable somehow features from the UI; basically we don't need "factions" or "jobs" or "stations" (probably) like certain things will not be needed in scenarios (inventory might be needed + also the map but without sectors because there are no sectors in a scenario); I would say that it's a good idea to create a design document on this topic and let's figure out first which features and how to disable them in the scenarios"</li>
+      <li>Comments on version 2, 2026-11-28. Sections: "you shouldn't be able to "craft" sections to the ship, only repair maybe (or re-add them if lost)". Tabs: "scenarios will *NEVER* have "factions" or "sectors" or tabs like these ... I think only "map" "ship" and "inventory" are needed for scenarios". Worlds: "can't we create "open-world" limited to one sector maybe? ... so "open-world" and "scenario" are just different types of worlds that can exist, with different features enabled for the UI".</li>
+      <li>Owner calls, 2026-11-28. A generated world always shows every feature, with no list: "make it always to keep it simple" (decision 2). A lost section: "keep the layout of the ship unchanged" (decision 13).</li>
       <li>Rules that apply: no Save in scenarios or tutorials; UI implies state with no prose; plain labels; the theme owns every look; explicit authoring, no silent defaults (a missing field or an unknown id fails at lint, then load); no backwards compatibility.</li>
     </ul>
   </div>
@@ -481,8 +483,8 @@ td.mid { color: var(--accent); font-family: var(--mono); font-size: 12.5px; }
         <tr class="group"><td colspan="5">Tabs</td></tr>
         <tr><td class="nw">Map, Local view</td><td class="ev">map/scene.rs, map/contacts.rs, map/detail.rs:618-741</td><td>MapContacts (live bodies), Autopilot GOTO</td><td>Contacts, rings, GOTO work. A pick shows a still of its live body in the image well (<code>map/picture.rs</code>, <code>map/detail.rs:747-783</code>, landed at f7615ba34), so a scenario ship or rock gets a picture too. With nothing picked the panel reads Objectives and Standing, from jobs and the role goal only (<code>nova_gameplay/src/open_objectives.rs:59-90</code>, <code>map/detail.rs:558-607</code>): the scenario's own objectives never show there.</td><td class="mid">Works; panel misleading</td></tr>
         <tr><td class="nw">Map, Sectors view</td><td class="ev">map/chart.rs:289-339, :347-391</td><td>Chart, ChartSectorEdge</td><td>The Local / Sectors switch hides with no <code>ChartSectorEdge</code> (<code>chart.rs:356-365</code>). But the hint row still shows <code>C Sectors</code> (<code>pane.rs:1198-1202</code>, <code>:1323</code>), and <code>C</code> plays the deny cue (<code>chart.rs:304-308</code>).</td><td class="bad">Misleading hint and key</td></tr>
-        <tr><td class="nw">Ship, Sections</td><td class="ev">ship/mod.rs, ship/panel.rs, ship/scene.rs</td><td>Player ship sections, hold plates, HeldPart</td><td>Sections, Repair, Rebind work. Distress is gated on <code>OpenWorldSession</code> already (<code>ship/rescue.rs:178</code>).</td><td class="y">Works</td></tr>
-        <tr><td class="nw">Ship, Catalogue</td><td class="ev">ship/catalogue.rs; ship/mod.rs:9-11</td><td>Docked station that refits</td><td>The Sections / Catalogue switch shows only when docked at a station that refits. No base scenario has one. Owner, 2026-11-28: in a scenario the player should not add sections, only repair them or put a lost one back. So Catalogue gets its own id, <code>Refit</code> (decision 3).</td><td class="x">Hidden by state</td></tr>
+        <tr><td class="nw">Ship, Sections</td><td class="ev">ship/mod.rs, ship/panel.rs, ship/scene.rs</td><td>Player ship sections, hold plates, HeldPart</td><td>Sections, Repair, Rebind work. Distress is gated on <code>OpenWorldSession</code> already (<code>ship/rescue.rs:178</code>). Owner, 2026-11-28: the ship layout stays unchanged. A lost section is rebuilt only as the same section in its own slot, from a held part or hold plates (today's Rebuild). No swaps, and no free slot is filled (decision 13).</td><td class="y">Works</td></tr>
+        <tr><td class="nw">Ship, Catalogue</td><td class="ev">ship/catalogue.rs; ship/mod.rs:9-11</td><td>Docked station that refits</td><td>The Sections / Catalogue switch shows only when docked at a station that refits. No base scenario has one. Fitting a different section or filling a free slot is the Catalogue's work only. So the Catalogue gets its own id, <code>Refit</code>, and only a generated world shows it (decisions 2, 6).</td><td class="x">Hidden by state</td></tr>
         <tr><td class="nw">Inventory, Items</td><td class="ev">inventory/mod.rs, inventory/items.rs</td><td>ShipInventory, partner sources, wrecks</td><td>Hold, docked partner hold, loot work. Chapter one docks to the Gantry hulk.</td><td class="y">Works</td></tr>
         <tr><td class="nw">Inventory, Craft</td><td class="ev">craft.rs:1-45</td><td>GameRecipes, ShipCraftQueue</td><td>Ship recipes run anywhere, so the table lists them. No base scenario uses crafting.</td><td class="mid">Works, unused</td></tr>
         <tr><td class="nw">Jobs</td><td class="ev">jobs.rs:935-965</td><td>Jobs, JobPostings, Encounters, GoalProgress, Chart</td><td>Available, Assigned with zero rows. Only the generator posts boards (<code>nova_world_base/src/jobs.rs:299</code>).</td><td class="bad">Empty</td></tr>
@@ -561,10 +563,13 @@ td.mid { color: var(--accent); font-family: var(--mono); font-size: 12.5px; }
   <h2 id="h-how">3. How the game tells a scenario from the open world</h2>
   <div class="body">
     <p>There is no "scenario mode" flag. Three signals exist, and each reader picks one.</p>
-<pre class="graph"><b>ScenarioConfig.world</b>  Void | Generated((seed, bounds))      <i>nova_scenario/src/loader/mod.rs:266-305</i>
+<pre class="graph"><b>ScenarioConfig.world</b>  Void | Generated((seed, bounds))      <i>nova_scenario/src/loader/mod.rs:266-305, field :411</i>
   Void                  -> no generator, no chart, no stations, no jobs, no civilizations
   Generated(seed: Some) -> fixed-seed world: generator runs     <i>example mod: example_bounds, example_survey</i>
   Generated(seed: None) -> the open world; needs a session      <i>needs_session() :291-297</i>
+<b>GeneratedWorldConfig</b>  seed: Option&lt;u32&gt;, bounds: Option&lt;sphere&gt;      <i>loader/mod.rs:309-320</i>
+  bounds is a scenario area only; the world streams on past it  <i>:326-330</i>
+  cell edge 32 km, window radius 2 (125 cells): constants       <i>nova_world_base/src/lib.rs:259, :265, set :651-655</i>
 
 <b>CurrentScenario</b>(Option&lt;ScenarioConfig&gt;)                    <i>loader/mod.rs:749; set by on_load_scenario, lifecycle.rs:383</i>
   generated_scenario_is_live -> arms the world                <i>nova_world_base/src/lib.rs:502-509</i>
@@ -598,57 +603,97 @@ td.mid { color: var(--accent); font-family: var(--mono); font-size: 12.5px; }
         <tr><td class="n">example_arena</td><td>Chapter, Void</td><td class="y">survey cores</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="ev">:272, :419</td></tr>
         <tr><td class="n">example_prospect</td><td>Chapter, Void</td><td class="y">trade, jettison, pick up</td><td class="x">no</td><td class="mid">with a trader ship</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="ev">:1132, :1218-1244, :1271-1381</td></tr>
         <tr><td class="n">example_menu</td><td>Backdrop, Void</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="x">no</td><td class="ev">:720-873</td></tr>
-        <tr><td class="n">example_bounds, example_survey</td><td>Chapter, Generated (seed 1701)</td><td class="mid">unverified</td><td class="x">no</td><td class="mid">unverified</td><td class="mid">unverified</td><td class="mid">unverified</td><td class="mid">unverified</td><td class="x">no</td><td class="mid">yes (edge set)</td><td class="ev">:935-941, :1447, :1569</td></tr>
+        <tr><td class="n">example_bounds, example_survey</td><td>Chapter, Generated (seed 1701)</td><td class="mid">unverified</td><td class="x">no</td><td class="mid">unverified</td><td class="mid">unverified</td><td class="mid">unverified</td><td class="mid">unverified</td><td class="x">no</td><td class="mid">yes (edge set)</td><td class="ev">:935-945, :1447-1454, :1569</td></tr>
       </tbody>
     </table></div>
-    <p class="note">Unverified: whether the fixed-seed worlds post station boards and spawn civilizations at runtime. <code>post_station_boards</code> needs only an armed world config (<code>nova_world_base/src/jobs.rs:299-305</code>), so they probably do. No base scenario authors a <code>Station</code>, <code>PostJob</code>, <code>SetStance</code> or a cargo item other than ammo.</p>
+    <p class="note">Unverified: whether the fixed-seed worlds post station boards and spawn civilizations at runtime. <code>post_station_boards</code> needs only an armed world config (<code>nova_world_base/src/jobs.rs:299-305</code>), so they probably do. It does not change the design: <code>example_bounds</code> (<code>seed: Some(1701)</code>, a 2 km <code>bounds</code>) and <code>example_survey</code> (<code>seed: Some(1701)</code>, <code>bounds: None</code>) are <code>Generated</code> worlds, so they count as open world and show every feature (decision 2). No base scenario authors a <code>Station</code>, <code>PostJob</code>, <code>SetStance</code> or a cargo item other than ammo.</p>
   </div>
 </section>
 
 <section id="proposal" aria-labelledby="h-proposal">
   <h2 id="h-proposal">5. The proposal</h2>
   <div class="body">
-    <p>Every scenario names the interface features it shows, in a required field. The interface reads that list and nothing else decides which tabs exist. A hidden feature leaves no trace: no tab, no key stop, no hint, no link row, no chip.</p>
+    <p>The world type sets the interface features. "Open world" and "scenario" are two types of world, not two modes. A <code>Generated</code> world, of any size, shows every feature and has no list (owner call). A <code>Void</code> world lists what it shows, from four ids only. Nothing else decides which tabs exist. A hidden feature leaves no trace: no tab, no key stop, no hint, no link row, no chip.</p>
 <pre class="graph"><b>InterfaceFeatureType</b>  closed enum, <em>nova_gameplay</em> (lowest crate the four readers share)
   Map  Sectors  Ship  Refit  Inventory  Craft  Jobs  Ships  Stations  Production  Factions
   Sectors is a Map view; Refit (the Catalogue) is a Ship view; Craft is an Inventory view.
-  Ship without Refit keeps Sections: Repair and Rebuild of a lost section in its own slot.
 
-<b>ScenarioConfig.interface</b>: Vec&lt;InterfaceFeatureType&gt;     required, no serde default
-  RON:  interface: [Map, Ship, Inventory],
-  Rust: ScenarioConfig::new(id, name, cubemap, &amp;[Map, Ship, Inventory])
+<b>ScenarioWorldType</b>  no Default any more: every scenario writes its world    <i>loader/mod.rs:263-275</i>
+  Void((interface: [..]))     a scenario: a list from Map, Ship, Inventory, Craft
+  Generated((seed, bounds))   the open world, any size: every feature, no list    <em>Owner</em>
 
-on_load_scenario  -> insert <b>InterfaceFeatures</b> (the shown set)     <i>lifecycle.rs:383</i>
+on_load_scenario  -> insert <b>InterfaceFeatures</b> from config.world          <i>lifecycle.rs:383</i>
+  Void(list)      -> exactly the list
+  Generated(..)   -> all eleven; Sectors also waits for ChartSectorEdge     <i>map/chart.rs:356-365</i>
 scenario unload   -> remove it
    |-- nova_interface: tab strip, M order, contexts, links, Map switch, hints, C key
    |-- nova_ship hints: INTERFACE verb shown only with a non-empty set      <i>hints.rs:464-468</i>
-   `-- nova_hud: objective stack TAB footer only with a non-empty set      <i>objective_stack.rs:603-606</i></pre>
+   `-- nova_hud: objective stack TAB footer only with a non-empty set      <i>objective_stack.rs:603-606</i>
+
+Ship without Refit: the ship layout stays unchanged (owner call).
+  Repair, Rebind, and Rebuild of a lost section as the same section in its own slot,
+  from a held part or hold plates. No swaps. No free slot is filled.
+  A different section or a free slot is Refit work, and only a generated world shows Refit.</pre>
+
+    <h3>A small open world</h3>
+    <p>A small open world is a <code>Generated</code> world with a fixed seed and a tight <code>bounds</code>. That exists today: <code>example_bounds</code> (<code>assets/mods/example/example.content.ron:935-945</code>). The picker starts it with no session, and under this design it shows every feature. It is not one sector, though. <code>GeneratedWorldConfig</code> holds only <code>seed</code> and <code>bounds</code> (<code>loader/mod.rs:309-320</code>). <code>bounds</code> is a scenario area, and the world streams on past it (<code>:326-330</code>). The cell edge and the window are constants (<code>nova_world_base/src/lib.rs:259</code>, <code>:265</code>, set at <code>:651-655</code>). <code>WorldConfig</code> refuses a window radius below 1 (<code>nova_world/src/lib.rs:440-444</code>), so the smallest live window is 27 cells, and the open world keeps 125.</p>
+<pre class="graph"><i>// the smallest change for a one-sector world (decision 15; not part of this build)</i>
+<b>GeneratedWorldConfig</b>
+  seed, bounds
+  <em>+ extent: Option&lt;u8&gt;</em>   cells out from the origin cell; Some(0) one sector, Some(1) 27; None unbounded
+NovaLayeredWorld::generate  a cell outside the extent -> empty SectorManifest  <i>nova_world_base/src/layered.rs:198-214</i>
+                            an empty manifest is valid                        <i>nova_world/src/generation.rs:254-257</i>
+jobs, encounters            place only inside the extent                       <i>jobs.rs:943, encounters.rs:405-412 (unverified: all sites)</i>
+lint                        bounds must sit inside the extent</pre>
+    <p class="note">Unverified: the cost. This page does not measure whether a mostly empty window loads or runs faster than the full one. Measure it before any slice relies on a small world.</p>
+
+    <h3>Test sandboxes that stage open-world state</h3>
+    <p>Decision 1 picks the world type, not <code>OpenWorldSession</code>. These are the call sites that put open-world state on a Void scenario or on no scenario. Count at d31be61f2: 11 <code>OpenWorldSession</code> inserts in <code>crates/</code>, 2 of them production (<code>nova_menu/src/world_setup.rs:1348</code>, <code>nova_world_base/src/save/session.rs:345</code>). Of the 9 test inserts, 4 sit on a Void scenario, and none of the 9 reads the interface tabs. 35 example files name <code>OpenWorldSession</code>; none inserts it: they reach it through New Game on <code>open_world</code>, a Generated world.</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Call site</th><th>World</th><th>Reads the tabs</th><th>Under decision 1 A</th></tr></thead>
+      <tbody>
+        <tr><td class="ev">nova_world_base/src/test_support.rs:171 <code>arm_save_fixture</code>; 18 calls in 5 files</td><td>Void stand-in, <code>ScenarioConfig::new</code> at :204-208, unless the rig loaded its own</td><td class="x">no: save and load</td><td>Stays Void. Writes <code>Void((interface: []))</code>; the compiler lists it.</td></tr>
+        <tr><td class="ev">nova_menu/src/tests/pause.rs:290</td><td>Void dummy (<code>tests/support.rs:369-378</code>)</td><td class="x">no: Retry</td><td>No change but the new argument.</td></tr>
+        <tr><td class="ev">nova_menu/src/tests/menu.rs:103</td><td>Void dummies</td><td class="x">no: New Game start</td><td>No change but the new argument.</td></tr>
+        <tr><td class="ev">nova_world_base/src/tests.rs:87</td><td>Void and Generated, by case</td><td class="x">no: arming</td><td>No change but the new argument.</td></tr>
+        <tr><td class="ev">nova_world_base/src/goal.rs:752; jobs.rs:3764; nova_authoring/tests/start_role_census.rs:877</td><td>no scenario</td><td class="x">no</td><td>No change.</td></tr>
+        <tr><td class="ev">nova_probe/src/capabilities/snapshot.rs:2250</td><td>none, then Generated <code>open_world</code> (:2270)</td><td class="x">no</td><td>No change.</td></tr>
+        <tr><td class="ev">nova_core/tests/save_continuity.rs:231</td><td>real New Game on <code>open_world</code></td><td class="y">full app</td><td>No change: Generated shows all.</td></tr>
+        <tr><td class="ev">nova_interface test modules that stage Chart, Jobs or StationLedgers: map, ship, inventory, jobs, stations, factions, pane, terminal (8)</td><td>no scenario</td><td class="y">yes</td><td>Insert <code>InterfaceFeatures</code> through one test helper. The same under every option: with no scenario the resource is absent (decision 14).</td></tr>
+        <tr><td class="ev">examples/ (35 files)</td><td>Generated <code>open_world</code> through New Game</td><td class="y">yes</td><td>No change.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">So no sandbox has to move to a small Generated world. The cost of the rule is the new constructor argument at each <code>ScenarioConfig::new</code> call, which slice 1 pays anyway.</p>
+
     <h3>Lint rules (Error at lint, then at start)</h3>
     <div class="scroll"><table class="mid-t">
       <thead><tr><th>Rule</th><th>How it fails</th><th>Proof</th></tr></thead>
       <tbody>
-        <tr><td>The field is missing</td><td>RON parse error at lint and at load (no serde default)</td><td>Unit test: a scenario without <code>interface</code> does not parse</td></tr>
-        <tr><td>An unknown id, for example <code>Fleet</code></td><td>RON parse error: unknown variant (closed enum)</td><td>Unit test per rule</td></tr>
-        <tr><td>An id listed twice</td><td>Error: "lists Jobs twice"</td><td>Unit test</td></tr>
+        <tr><td>A scenario with no <code>world</code></td><td>RON parse error: missing field (<code>ScenarioWorldType</code> has no default any more)</td><td>Unit test</td></tr>
+        <tr><td>A <code>Void</code> world with no <code>interface</code></td><td>RON parse error: missing field</td><td>Unit test</td></tr>
+        <tr><td>A <code>Generated</code> world with an <code>interface</code> (owner call)</td><td>RON parse error: unknown field (<code>GeneratedWorldConfig</code> is <code>deny_unknown_fields</code>, <code>loader/mod.rs:311</code>)</td><td>Unit test</td></tr>
+        <tr><td>An unknown id, for example <code>Fleet</code></td><td>RON parse error: unknown variant (closed enum)</td><td>Unit test</td></tr>
+        <tr><td>A <code>Void</code> world that lists <code>Sectors</code>, <code>Refit</code>, <code>Jobs</code>, <code>Ships</code>, <code>Stations</code>, <code>Production</code> or <code>Factions</code></td><td>Error: "Jobs needs a generated world", as <code>GENERATED_WORLD_ONLY</code> does (<code>lint/scenario.rs:2459</code>, check at <code>:2543</code>)</td><td>Unit test over the seven ids</td></tr>
+        <tr><td>An id listed twice</td><td>Error: "lists Map twice"</td><td>Unit test</td></tr>
         <tr><td>A non-empty list without <code>Map</code></td><td>Error: the interface opens on Map first (<code>pane.rs:64</code>)</td><td>Unit test</td></tr>
-        <tr><td><code>Sectors</code> without <code>Map</code>; <code>Refit</code> without <code>Ship</code>; <code>Craft</code> without <code>Inventory</code></td><td>Error: a view needs its tab</td><td>Unit test</td></tr>
+        <tr><td><code>Craft</code> without <code>Inventory</code></td><td>Error: a view needs its tab</td><td>Unit test</td></tr>
         <tr><td>A Backdrop with a non-empty list</td><td>Error: the menu owns input over a backdrop</td><td>Unit test</td></tr>
-        <tr><td>A <code>Void</code> world that lists <code>Sectors</code>, <code>Jobs</code>, <code>Production</code> or <code>Factions</code></td><td>Warning (decision 5): only a generated world fills them</td><td>Unit test</td></tr>
       </tbody>
     </table></div>
-    <h3>Base and mod migration</h3>
+    <p class="note">If the owner picks decision 4 A (a top-level field), the second and third rows become lint Errors at the same two points instead of parse errors.</p>
+
+    <h3>What each scenario shows</h3>
     <div class="scroll"><table class="mid-t">
-      <thead><tr><th>Scenario</th><th>interface</th></tr></thead>
+      <thead><tr><th>Scenario</th><th>world</th><th>Shows</th></tr></thead>
       <tbody>
-        <tr><td class="n">open_world</td><td><span class="feat">Map</span> <span class="feat">Sectors</span> <span class="feat">Ship</span> <span class="feat">Refit</span> <span class="feat">Inventory</span> <span class="feat">Craft</span> <span class="feat">Jobs</span> <span class="feat">Ships</span> <span class="feat">Stations</span> <span class="feat">Production</span> <span class="feat">Factions</span></td></tr>
-        <tr><td class="n">tutorial, season_one_chapter_one, drill_*</td><td><span class="feat">Map</span> <span class="feat">Ship</span> <span class="feat">Inventory</span></td></tr>
-        <tr><td class="n">menu_*</td><td><code>[]</code></td></tr>
-        <tr><td class="n">example_arena, example_prospect</td><td><span class="feat">Map</span> <span class="feat">Ship</span> <span class="feat">Inventory</span></td></tr>
-        <tr><td class="n">example_bounds, example_survey</td><td><span class="feat">Map</span> <span class="feat">Sectors</span> <span class="feat">Ship</span> <span class="feat">Inventory</span></td></tr>
-        <tr><td class="n">example_menu</td><td><code>[]</code></td></tr>
+        <tr><td class="n">tutorial, season_one_chapter_one, drill_*</td><td class="n">Void((interface: [..]))</td><td><span class="feat">Map</span> <span class="feat">Ship</span> <span class="feat">Inventory</span></td></tr>
+        <tr><td class="n">menu_*</td><td class="n">Void((interface: []))</td><td>nothing</td></tr>
+        <tr><td class="n">example_arena, example_prospect</td><td class="n">Void((interface: [..]))</td><td><span class="feat">Map</span> <span class="feat">Ship</span> <span class="feat">Inventory</span></td></tr>
+        <tr><td class="n">example_menu</td><td class="n">Void((interface: []))</td><td>nothing</td></tr>
+        <tr><td class="n">open_world, example_bounds, example_survey</td><td class="n">Generated((..)), no list, no change</td><td>every feature; Sectors once the chart has an edge</td></tr>
       </tbody>
     </table></div>
-    <p class="note">The Rust fixtures and tests build about 208 <code>ScenarioConfig::new</code> calls in 193 files (count at 7d3596659). The new argument makes the compiler list each one. Sandboxes that stage open-world state on a Void world list the tabs they test.</p>
+    <p class="note">Every Void scenario gains a <code>world</code> line, which it does not write today (<code>loader/mod.rs:407-411</code>). The Rust fixtures and tests have 208 <code>ScenarioConfig::new</code> calls in 178 files (count at d31be61f2). The new world argument makes the compiler list each one.</p>
 
     <h3>Authoring snippet</h3>
 <pre class="graph"><i>// assets/base/scenarios/season_one_chapter_one.content.ron (generated; edit the builder)</i>
@@ -656,7 +701,7 @@ Scenario((
     id: "season_one_chapter_one",
     name: "A Useful Job",
     ...
-    <em>interface: [Map, Ship, Inventory],</em>
+    <em>world: Void((interface: [Map, Ship, Inventory])),</em>
     events: [ ... ],
 ))
 
@@ -664,21 +709,26 @@ Scenario((
 use InterfaceFeatureType::{Inventory, Map, Ship};
 let mut scenario = ScenarioConfig::new(
     "season_one_chapter_one", "A Useful Job", cubemap,
-    <em>&amp;[Map, Ship, Inventory],</em>
+    <em>ScenarioWorldType::void(&amp;[Map, Ship, Inventory]),</em>
 );
 
 <i>// assets/mods/example/example.content.ron (hand-authored)</i>
 Scenario((
     id: "example_prospect",
     ...
-    <em>interface: [Map, Ship, Inventory],</em>
+    <em>world: Void((interface: [Map, Ship, Inventory])),</em>
+))
+Scenario((
+    id: "example_bounds",
+    ...
+    world: Generated((seed: Some(1701), bounds: Some((..)))),   <i>// no list: every feature</i>
 ))
 
 <i>// lint findings</i>
 <s>error</s> example_prospect: interface lists `Fleet`, which is not a feature
-      (Map, Sectors, Ship, Inventory, Craft, Jobs, Ships, Stations, Production, Factions)
-<s>error</s> example_arena: interface lists Sectors but not Map
-<s>warn </s> example_arena: interface lists Jobs on a Void world; only a generated world posts jobs</pre>
+      (Map, Sectors, Ship, Refit, Inventory, Craft, Jobs, Ships, Stations, Production, Factions)
+<s>error</s> example_arena: interface lists Jobs; Jobs needs a generated world
+<s>error</s> example_bounds: unknown field `interface`; a generated world shows every feature</pre>
   </div>
 </section>
 
@@ -690,10 +740,10 @@ Scenario((
     <h3>Tab row: open world, then chapter one</h3>
     <div class="pair">
       <div class="pbox" id="m-tabs"><span class="th">Phosphor</span>
-        <div class="trow"><div class="lbl">Open world: all eleven features</div>
+        <div class="trow"><div class="lbl">Generated world (open world, any size): every feature</div>
           <div class="g-top"><span class="g-tab on">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span class="bal">1,460 <span class="u">cr</span></span><span class="g-gap"></span><span class="mono">0:42:17</span><span class="g-gap"></span><span class="nx"><span class="g-key">M</span> Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
         </div>
-        <div class="trow"><div class="lbl">Chapter one: interface: [Map, Ship, Inventory]</div>
+        <div class="trow"><div class="lbl">Chapter one: world: Void((interface: [Map, Ship, Inventory]))</div>
           <div class="g-top newmark"><span class="g-tab on">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-fillrule"></span><span class="bal">2,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="nx"><span class="g-key">M</span> Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
         </div>
       </div>
@@ -732,8 +782,8 @@ Scenario((
       <li>This is today's Map, unchanged except for the Sectors parts. Reframe stays top left, where it is now in a scenario (frame <code>scenario-now-map</code>).</li>
       <li>Gone: the Local / Sectors switch, the layer stepper, the <code>C Sectors</code> hint. <code>C</code> does nothing and plays no cue. Today the switch already hides here, but the hint and the deny cue stay (section 1).</li>
       <li>The image well (master, f7615ba34) stays as it is: in the game it holds a still of the Gantry hulk; the mockup draws the icon.</li>
-      <li>Nothing picked: the Objectives block goes with Jobs, the Standing block goes with Factions (decision 9). The panel body is empty above Go to.</li>
-      <li>A picked station shows no Open in row for a hidden tab: no Jobs here, no Your ships here, no Faction (decision 7).</li>
+      <li>Nothing picked: the Objectives block goes with Jobs, the Standing block goes with Factions (decision 11). The panel body is empty above Go to.</li>
+      <li>A picked station shows no Open in row for a hidden tab: no Jobs here, no Your ships here, no Faction (decision 9).</li>
     </ul>
   </div>
 </section>
@@ -749,19 +799,23 @@ Scenario((
 <section id="decisions" aria-labelledby="h-decisions">
   <h2 id="h-decisions">8. Decisions</h2>
   <div class="body">
+    <p class="note">Owner marks a call the owner made on 2026-11-28. Rec marks a recommendation for the owner to approve.</p>
     <ol class="decisions">
-      <li><span class="q">Where the switch lives</span><ul class="opts"><li><b>A an explicit required scenario field</b> that lists the shown features.</li><li><b>B derived from what the world holds</b>: a tab shows when its resource has rows (no stations, no Stations tab).</li><li><b>C a fixed profile by mode</b>: Void shows Map, Ship, Inventory; Generated shows everything.</li></ul><span class="rec"><b>Rec</b>A. It is the owner rule: explicit authoring, no silent defaults. B makes tabs pop in and out during play (a Stations tab appears on the first dock), and it cannot hide a tab that has data but no use, such as Craft in chapter one. C is a silent default by another name, and it is wrong for the fixed-seed generated scenarios in the example mod, which have sectors but no jobs to give. A keeps B as a lint warning (decision 5).</span></li>
-      <li><span class="q">Shown list or hidden list</span><ul class="opts"><li><b>A shown</b>: <code>interface: [Map, Ship, Inventory]</code>.</li><li><b>B hidden</b>: <code>hidden: [Jobs, Ships, Stations, Production, Factions]</code>.</li></ul><span class="rec"><b>Rec</b>A. A new feature added to the game later stays out of every old scenario until an author adds it. With B it appears in every scenario at once, unasked. A also reads as what the player gets.</span></li>
-      <li><span class="q">ID type and granularity</span><ul class="opts"><li><b>A <code>InterfaceFeatureType</code></b>, a closed enum of the eight tabs plus three views, <code>Sectors</code>, <code>Refit</code> (the Ship Catalogue, where new sections are fitted) and <code>Craft</code>, in <code>nova_gameplay</code>.</li><li><b>B tabs only</b>; Sectors stays derived from <code>ChartSectorEdge</code> as today.</li><li><b>C reuse <code>InterfacePaneType</code></b> from <code>nova_interface</code>.</li></ul><span class="rec"><b>Rec</b>A. The owner named Sectors as a thing to turn off, so it needs an id. C cannot work: <code>nova_scenario</code>, <code>nova_ship</code> and <code>nova_hud</code> do not depend on <code>nova_interface</code>, and <code>InterfacePaneType</code> is the current-tab resource, not an id. <code>nova_gameplay</code> is the lowest crate all four readers share. Closed enum: unknown ids fail at parse, at lint and at load.</span></li>
-      <li><span class="q">The open world</span><ul class="opts"><li><b>A it declares its set too</b>, all eleven.</li><li><b>B it is always everything</b>, with no field.</li></ul><span class="rec"><b>Rec</b>A. One rule for every scenario, no special case for <code>Generated((seed: None))</code>. A mod's own open-world-like scenario can then drop Factions, for example.</span></li>
-      <li><span class="q">A Void world that lists a feature only the generator fills (Sectors, Jobs, Production, Factions)</span><ul class="opts"><li><b>A Error</b>, like <code>GENERATED_WORLD_ONLY</code>.</li><li><b>B Warning</b> at <code>content lint</code>; start does not refuse.</li><li><b>C no check</b>.</li></ul><span class="rec"><b>Rec</b>B. Many playable sandboxes stage open-world state (chart, jobs, ledgers) on a Void world and test those tabs; <code>start_errors</code> lints them at start, so A would refuse them, and moving them to a generated world costs minutes per run. The warning still tells a mod author the tab will be empty. Stations and Ships stay allowed on Void: a scenario can spawn a <code>Station</code> object.</span></li>
+      <li><span class="q">What sets the features</span><ul class="opts"><li><b>A the world type</b> in <code>ScenarioConfig.world</code>: Void shows its list, Generated shows everything.</li><li><b>B the presence of <code>OpenWorldSession</code></b>.</li><li><b>C the presence of an armed <code>WorldConfig</code></b>.</li><li><b>D an explicit list on every scenario</b>, any world (version 3).</li></ul><span class="rec"><b>Rec</b>A. It is the owner's model: two types of world with different features. It is content, known at load, and fixed for the run. B is wrong for <code>example_bounds</code> and <code>example_survey</code>: a fixed-seed world never inserts a session (<code>nova_world_base/src/lib.rs:499-500</code>), so they would show the Void set. A session also outlives the scenario it started (Retry keeps it, <code>nova_menu/src/tests/pause.rs:290</code>). C arms only once exactly one player ship exists and disarms when it is gone (<code>lib.rs:511-518</code>), so tabs would appear a frame after load and vanish on death. D is the list the owner turned down for generated worlds (decision 2). Under A no sandbox has to move to a generated world (section 5).</span></li>
+      <li><span class="q">A generated world</span><ul class="opts"><li><b>A every feature, always, with no list</b>. Sectors shows once the chart has a sector edge (<code>nova_interface/src/map/chart.rs:356-365</code>).</li><li><b>B a list, so a mod can drop a tab</b>.</li></ul><span class="rec"><b>Owner</b>A: "make it always to keep it simple". A generated world that carries <code>interface</code> is an Error at lint and at load. A list for mods comes later, only when a mod needs one.</span></li>
+      <li><span class="q">A void world: a list or a fixed set</span><ul class="opts"><li><b>A a required list</b> from Map, Ship, Inventory, Craft; <code>[]</code> is valid.</li><li><b>B a fixed set by role</b>: a Chapter or Lesson shows Map, Ship, Inventory; a Backdrop shows nothing. No field.</li></ul><span class="rec"><b>Rec</b>A. B has fewer knobs and matches every base and example scenario today. But it has no way to show Craft or to run a flight-only drill with <code>[]</code>, and it moves the backdrop rule into code. A keeps the content explicit with four ids, and the lint keeps it small. If the owner prefers B, the lint table shrinks to "a Void world has no <code>interface</code> field", and a list comes back when a scenario needs Craft.</span></li>
+      <li><span class="q">Where the void list lives</span><ul class="opts"><li><b>A a top-level field</b> <code>ScenarioConfig.interface</code>, plus a lint rule that pairs it with the world.</li><li><b>B inside the Void variant</b>: <code>world: Void((interface: [..]))</code>.</li></ul><span class="rec"><b>Rec</b>B. The type carries the rule. A Generated world cannot write the list (unknown field), and a Void world cannot omit it (missing field). No <code>Option</code>, no cross-field lint. The cost: <code>ScenarioWorldType</code> loses <code>Default</code>, so every scenario writes its <code>world</code> line and <code>ScenarioConfig::new</code> takes the world (208 calls, listed by the compiler). A needs <code>Option</code> with two meanings, which the change policy refuses.</span></li>
+      <li><span class="q">Shown list or hidden list</span><ul class="opts"><li><b>A shown</b>: <code>interface: [Map, Ship, Inventory]</code>.</li><li><b>B hidden</b>: <code>hidden: [Jobs, Ships, Stations, Production, Factions]</code>.</li></ul><span class="rec"><b>Rec</b>A. A new feature added later stays out of every scenario until an author adds it. With B it appears in every scenario at once. A also reads as what the player gets.</span></li>
+      <li><span class="q">ID type and granularity</span><ul class="opts"><li><b>A <code>InterfaceFeatureType</code></b>, a closed enum of the eight tabs plus three views, <code>Sectors</code>, <code>Refit</code> (the Ship Catalogue, where new sections are fitted) and <code>Craft</code>, in <code>nova_gameplay</code>. A Void list accepts four of them.</li><li><b>B two enums</b>: one for the Void list, one for the runtime set.</li><li><b>C reuse <code>InterfacePaneType</code></b> from <code>nova_interface</code>.</li></ul><span class="rec"><b>Rec</b>A. The runtime set needs all eleven, because a generated world shows them and each link and hint reads one. One enum lets the lint name the reason ("Jobs needs a generated world") where B gives only "unknown variant". C cannot work: <code>nova_scenario</code>, <code>nova_ship</code> and <code>nova_hud</code> do not depend on <code>nova_interface</code>.</span></li>
+      <li><span class="q">A void world that lists an open-world feature (Sectors, Refit, Jobs, Ships, Stations, Production, Factions)</span><ul class="opts"><li><b>A Error</b> at lint and at start, like <code>GENERATED_WORLD_ONLY</code>.</li><li><b>B Warning</b>.</li></ul><span class="rec"><b>Rec</b>A. The owner: scenarios never have these. Version 3 chose a warning so that Void sandboxes could test those tabs. With decision 1 A no sandbox needs it: the interface tests insert the set themselves, and the examples run on <code>open_world</code>. Stations and Ships are refused too, though a Void scenario can spawn a <code>Station</code> object (<code>nova_scenario/src/actions/spawn.rs:137</code>): a scenario that needs station tabs is a generated world.</span></li>
       <li><span class="q">What a hidden feature looks like</span><ul class="opts"><li><b>A gone</b>: no tab, <code>M</code> skips it, its pane context never rises, its hints are gone.</li><li><b>B disabled</b>: the tab shows dim and does not open.</li></ul><span class="rec"><b>Rec</b>A. The owner asked for gone. B is prose by look: it names a feature the scenario does not have.</span></li>
       <li><span class="q">Links into a hidden tab</span><ul class="opts"><li><b>A the link is not spawned</b>: Map Open in rows, Stations Show in, Production Open in, Factions Ceasefire at, Jobs Show on map (when Sectors is hidden).</li><li><b>B the link shows disabled</b>.</li><li><b>C the link opens the nearest shown tab</b>.</li></ul><span class="rec"><b>Rec</b>A. Same rule as the tab. C is a fallback that hides invalid state. Each link site reads the set; a link to a hidden tab that still fires is a bug and panics in debug.</span></li>
-      <li><span class="q">An empty list</span><ul class="opts"><li><b>A allowed</b>: the interface is off. TAB does nothing, the ribbon INTERFACE chip and the objective stack TAB footer are gone.</li><li><b>B refused</b> for any scenario with a player ship.</li></ul><span class="rec"><b>Rec</b>A. Backdrops need it (lint requires <code>[]</code> there), and a lesson range may want flight only. The rule is explicit in the content, not inferred.</span></li>
+      <li><span class="q">An empty list</span><ul class="opts"><li><b>A allowed on a void world</b>: the interface is off. TAB does nothing, the ribbon INTERFACE chip and the objective stack TAB footer are gone.</li><li><b>B refused</b> for any scenario with a player ship.</li></ul><span class="rec"><b>Rec</b>A. Backdrops need it (lint requires <code>[]</code> there), and a lesson range may want flight only. The rule is explicit in the content, not inferred.</span></li>
       <li><span class="q">Map panel with nothing picked, in a scenario</span><ul class="opts"><li><b>A each block follows its feature</b>: Objectives (jobs and the role goal) goes with Jobs, Standing goes with Factions.</li><li><b>B show the scenario's own objectives</b> (<code>GameObjectives</code>) in the Objectives block.</li><li><b>C leave it</b>.</li></ul><span class="rec"><b>Rec</b>A now. Today the block reads only jobs and the goal, so a scenario shows an empty Objectives head while its HUD has live objectives. B is a new feature; if the owner wants it, it is its own task.</span></li>
       <li><span class="q">Tutorials that turn features on step by step</span><ul class="opts"><li><b>A out of scope</b>: the list is fixed for the run.</li><li><b>B add a <code>SetInterfaceFeatures</code> action now</b>.</li></ul><span class="rec"><b>Rec</b>A. No base scenario reveals a tab mid-run, and Basic Training never opens the interface. The closed enum lets a later action reuse the same ids. Scenarios do not save, so a later action adds no save state either.</span></li>
-      <li><span class="q">Ship in a scenario without Refit: putting back a lost section</span><ul class="opts"><li><b>A same section, same slot</b>: today's Rebuild on the Sections view, from a held part or hold plates. The scenario's ship layout stays fixed.</li><li><b>B any spare section the player carries</b>, in any free slot.</li></ul><span class="rec"><b>Rec</b>A. It is the owner's "re-add them if lost" and nothing more. B is a light refit and belongs to Refit.</span></li>
-      <li><span class="q">Where the runtime reads the list</span><ul class="opts"><li><b>A a resource <code>InterfaceFeatures</code></b> in <code>nova_gameplay</code>, inserted by <code>on_load_scenario</code> and removed at unload.</li><li><b>B each reader reads <code>CurrentScenario</code></b>.</li></ul><span class="rec"><b>Rec</b>A. <code>nova_hud</code> and <code>nova_ship</code> cannot read <code>CurrentScenario</code>: <code>nova_scenario</code> depends on them. With no scenario loaded the resource is absent and TAB does nothing, which is the defined behavior of "no scenario".</span></li>
+      <li><span class="q">Ship without Refit: putting back a lost section</span><ul class="opts"><li><b>A same section, same slot</b>: today's Rebuild on the Sections view, from a held part or hold plates. The ship layout stays unchanged.</li><li><b>B any spare section the player carries</b>, in any free slot.</li></ul><span class="rec"><b>Owner</b>A: "keep the layout of the ship unchanged". No swaps, and no free slot is filled. Fitting a different section or using a free slot is Refit only, and only a generated world shows Refit.</span></li>
+      <li><span class="q">Where the runtime reads the set</span><ul class="opts"><li><b>A a resource <code>InterfaceFeatures</code></b> in <code>nova_gameplay</code>, inserted by <code>on_load_scenario</code> from the world type and removed at unload.</li><li><b>B each reader reads <code>CurrentScenario</code></b>.</li></ul><span class="rec"><b>Rec</b>A. <code>nova_hud</code> and <code>nova_ship</code> cannot read <code>CurrentScenario</code>: <code>nova_scenario</code> depends on them. With no scenario loaded the resource is absent and TAB does nothing, which is the defined behavior of "no scenario". A test that skips the loader inserts the resource through one helper.</span></li>
+      <li><span class="q">A one-sector or few-sector open world</span><ul class="opts"><li><b>A add <code>extent</code> to <code>GeneratedWorldConfig</code> in this build</b>: cells outside it generate empty (section 5).</li><li><b>B not in this build</b>: a fixed seed and a tight <code>bounds</code> is the small open world now, as <code>example_bounds</code> is; <code>extent</code> is its own task.</li></ul><span class="rec"><b>Rec</b>B. The feature rule does not need it, and no sandbox has to move. One sector is not expressible today: <code>GeneratedWorldConfig</code> holds only <code>seed</code> and <code>bounds</code> (<code>nova_scenario/src/loader/mod.rs:309-320</code>), and the window is a constant. Unverified: what a small world saves in load or run time. Measure it before any slice relies on it.</span></li>
     </ol>
   </div>
 </section>
@@ -772,11 +826,11 @@ Scenario((
     <div class="scroll"><table class="wide">
       <thead><tr><th>#</th><th>Slice</th><th>What dies</th><th>Risk, fails loudly</th><th>Proof</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td>Content: <code>InterfaceFeatureType</code> and <code>InterfaceFeatures</code> in <code>nova_gameplay</code>; required <code>ScenarioConfig.interface</code>; <code>ScenarioConfig::new</code> takes it; loader inserts and removes the resource; lint rules; base builders and <code>content gen</code>; example mod by hand.</td><td>Every scenario without the field stops loading <b>(breaking)</b>.</td><td>Medium: about 208 Rust call sites. The compiler lists them. A missing field, an unknown id or a bad pair fails at lint, then at start.</td><td>One unit test per lint rule in <code>nova_scenario/src/lint</code>; content parity test; <code>content lint</code> clean on base and the example mod.</td></tr>
-        <tr><td class="n">2</td><td>Interface: tab strip and <code>M</code> order from the set; contexts; TAB refuses an empty set; links not spawned for hidden tabs; Map switch, stepper, <code>C Sectors</code> hint and <code>C</code> key gated on <code>Sectors</code> and on <code>ChartSectorEdge</code> (the world may not be armed yet); Objectives and Standing blocks follow Jobs and Factions.</td><td><code>InterfacePaneType::ALL</code> as the only source of tabs; the deny cue on <code>C</code> with no chart.</td><td>Medium. A hidden tab set as the current pane (by a link or a test) panics in debug.</td><td>ECS tests: a set of three spawns three tabs and <code>M</code> cycles three; an empty set refuses TAB; a station pick with Jobs hidden has no Jobs here row.</td></tr>
+        <tr><td class="n">1</td><td>Content: <code>InterfaceFeatureType</code> and <code>InterfaceFeatures</code> in <code>nova_gameplay</code>; <code>ScenarioWorldType::Void</code> carries the required <code>interface</code> list and the enum loses <code>Default</code>; <code>ScenarioConfig::new</code> takes the world; the loader inserts the set from the world type and removes it at unload; lint rules; one test helper that inserts the set; base builders and <code>content gen</code>; example mod by hand.</td><td>Every scenario without a <code>world</code> line, and every Void world without a list, stops loading <b>(breaking)</b>. <code>world: Void</code> as a bare word dies.</td><td>Medium: 208 Rust call sites in 178 files. The compiler lists them. A missing list, a list on a generated world, an unknown id or an open-world id on Void fails at lint, then at start.</td><td>One unit test per lint rule in <code>nova_scenario/src/lint</code>; content parity test; <code>content lint</code> clean on base and the example mod.</td></tr>
+        <tr><td class="n">2</td><td>Interface: tab strip and <code>M</code> order from the set; contexts; TAB refuses an empty set; links not spawned for hidden tabs; Map switch, stepper, <code>C Sectors</code> hint and <code>C</code> key gated on <code>Sectors</code> and on <code>ChartSectorEdge</code> (a generated world arms only once the player ship exists); Objectives and Standing blocks follow Jobs and Factions.</td><td><code>InterfacePaneType::ALL</code> as the only source of tabs; the deny cue on <code>C</code> with no chart.</td><td>Medium. A hidden tab set as the current pane (by a link or a test) panics in debug.</td><td>ECS tests: a set of three spawns three tabs and <code>M</code> cycles three; an empty set refuses TAB; a station pick with Jobs hidden has no Jobs here row.</td></tr>
         <tr><td class="n">3</td><td>HUD: INTERFACE verb hint and the objective stack TAB footer read the set.</td><td>Nothing.</td><td>Low.</td><td>Existing dock tests plus one: an empty set hides the INTERFACE chip.</td></tr>
-        <tr><td class="n">4</td><td>Playable example <code>scenario_interface_sandbox</code>: loads chapter one and a three-tab fixture; walk asserts tabs, M order, no Sectors hint; frames in both themes.</td><td>Nothing.</td><td>Low.</td><td>Frames <code>scenario-features-&lt;tab&gt;-{phosphor,hardware}.png</code>; README index row.</td></tr>
-        <tr><td class="n">5</td><td>Docs: modding scenario reference (the field, the ids, the lint), wiki interface page, one changelog entry <b>(breaking)</b> under the scenario heading.</td><td>Lines that say every tab is always there.</td><td>Low.</td><td>Frames from slice 4.</td></tr>
+        <tr><td class="n">4</td><td>Playable example <code>scenario_interface_sandbox</code>: loads chapter one (Void, three tabs) and <code>example_bounds</code> (Generated, every tab); walk asserts tabs, M order, no Sectors hint on Void; frames in both themes.</td><td>Nothing.</td><td>Low. Unverified: how long the generated world takes to stream under lavapipe. Measure it before the walk relies on it.</td><td>Frames <code>scenario-features-&lt;tab&gt;-{phosphor,hardware}.png</code>; README index row.</td></tr>
+        <tr><td class="n">5</td><td>Docs: modding scenario reference (the field, the ids, the lint), wiki interface page, one changelog entry <b>(breaking)</b> under the scenario heading.</td><td>Lines that say every tab is always there. Lines that say a void scenario writes no <code>world</code> line.</td><td>Low.</td><td>Frames from slice 4.</td></tr>
       </tbody>
     </table></div>
     <p class="note">Each slice ships its playable example change, frames in both themes, wiki lines and one changelog entry. Small examples only; no full-game runs. Every example run sets an empty ALSA config.</p>

@@ -17,7 +17,14 @@
   unknown id fails at lint, then load); no backwards compatibility.
 
 ## Decisions
-None yet. The owner approves the design page first.
+- Owner, 2026-11-28: a generated world (the open world, of any size)
+  always shows every interface feature, with no list. A generated world
+  that carries an `interface` list is an Error at lint and at load.
+- Owner, 2026-11-28: the ship layout stays unchanged in a scenario. A
+  lost section is rebuilt only as the same section in its own slot, from
+  a held part or hold plates. Fitting a different section or using a
+  free slot is Refit only.
+- The rest waits for owner approval of the design page (version 4).
 
 ## Delivery
 1. Map every interface tab, Map view and HUD part a scenario shows
@@ -39,5 +46,6 @@ None yet. The owner approves the design page first.
 - Lint refuses an unknown feature id; a unit test per rule.
 
 ## Done when
-- A scenario names the features it shows, the interface shows only
-  those, and no key or chip opens a hidden one.
+- A void scenario names the features it shows, a generated world shows
+  every feature, the interface shows only those, and no key or chip
+  opens a hidden one.
