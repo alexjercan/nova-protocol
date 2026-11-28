@@ -138,6 +138,13 @@ version 28).
 - Section mass: show size and the real mass, e.g. "3x3x1 9 t". One mass
   unit is one tonne; the physics mass does not change.
 - No Save in scenarios or tutorials; only the open world saves.
+- Ships detail (queued): "Release" is confusing. Assignment comes first:
+  a choice of a home station (each owned station) or Follow (the
+  player's fleet). Below it, only while the ship has a home station, Job
+  as a list Mine | Trade | Patrol | Idle. A ship that follows shows no
+  Job. Release and the separate Move die into the Assignment choice.
+- Jobs: Hand in is an icon button in the row, like Accept, not a detail
+  panel button.
 - Map detail panel (queued): an image at the top for a picked objective,
   asteroid, planet, ship, station and the rest; an objective links to
   its job, so the player knows which job it is.
