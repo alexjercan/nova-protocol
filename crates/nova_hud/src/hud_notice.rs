@@ -87,8 +87,8 @@ use super::NovaHudSystems;
 /// `HudNotice`, the notice spawner and its markers, and `HudNoticePlugin`.
 pub mod prelude {
     pub use super::{
-        hud_notice_hud, HudNotice, HudNoticeCueType, HudNoticeMarker, HudNoticePlugin,
-        HudNoticeText,
+        hud_notice_hud, hud_notice_lines, restore_hud_notice_lines, HudNotice, HudNoticeCueType,
+        HudNoticeLine, HudNoticeMarker, HudNoticePlugin, HudNoticeText,
     };
 }
 
@@ -206,6 +206,50 @@ impl Notice {
     fn gone(&self) -> bool {
         self.age_secs >= NOTICE_DWELL_SECS + NOTICE_FADE_SECS
     }
+}
+
+/// The shown notice line as a save keeps it. Its age sets both the dwell
+/// left and the fade share; every line draws in the one amber tone.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HudNoticeLine {
+    /// The line.
+    pub text: String,
+    /// Virtual seconds it has shown.
+    pub age_secs: f32,
+    /// It was posted waiting ([`HudNotice::waiting`]).
+    pub waits: bool,
+}
+
+/// The shown notice line and the waiting line behind it, as they stand. A
+/// world without [`HudNoticePlugin`] shows none.
+pub fn hud_notice_lines(world: &World) -> (Option<HudNoticeLine>, Option<HudNotice>) {
+    let shown = world
+        .get_resource::<ShownNotice>()
+        .and_then(|shown| shown.0.as_ref())
+        .map(|notice| HudNoticeLine {
+            text: notice.text.clone(),
+            age_secs: notice.age_secs,
+            waits: notice.waits,
+        });
+    let queued = world
+        .get_resource::<QueuedNotice>()
+        .and_then(|queued| queued.0.clone());
+    (shown, queued)
+}
+
+/// Put a saved notice slot back: the shown line at its age and the waiting
+/// line behind it. The line plays no cue: it played when it first showed.
+pub fn restore_hud_notice_lines(
+    world: &mut World,
+    shown: Option<HudNoticeLine>,
+    queued: Option<HudNotice>,
+) {
+    world.insert_resource(ShownNotice(shown.map(|line| Notice {
+        text: line.text,
+        age_secs: line.age_secs,
+        waits: line.waits,
+    })));
+    world.insert_resource(QueuedNotice(queued));
 }
 
 /// Marker for the notice box; spawned by [`hud_notice_hud`].

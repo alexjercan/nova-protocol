@@ -1,7 +1,8 @@
 //! The player's flight controls a save keeps: the autopilot order, the
 //! chart GOTO's waypoint, the travel, combat and component locks, the dock,
-//! the hull strip that runs on it and the station berth the ship still has
-//! to take. The RCS magazine is the
+//! the hull strip that runs on it, the station berth the ship still has
+//! to take and the radar search the player holds open with its lock dwell.
+//! The RCS magazine is the
 //! player ship's own [`FrozenShip`](nova_scenario::prelude::FrozenShip)
 //! record, not a control.
 //!
@@ -39,8 +40,8 @@ use nova_ship::prelude::{
     restore_docking_connection, restore_flight_prediction, save_flight_prediction, Autopilot,
     AutopilotAction, AutopilotPhase, CombatLock, ComponentLock, ComponentLockMode, DockedHelmType,
     DockedPort, DockedShip, DockingConnection, DockingSectionMarker, HullStripJob, HullStripStep,
-    LockFocus, ManeuverTelemetry, OrbitPlan, SavedFlightPrediction, SavedJointFrame,
-    SensorContacts, TravelLock,
+    LockFocus, ManeuverTelemetry, OrbitPlan, RadarSlot, RadarState, SavedFlightPrediction,
+    SavedJointFrame, SensorContacts, TravelLock,
 };
 use nova_sound::prelude::{SoundRepeat, VoiceGroup};
 use nova_world::prelude::{
@@ -49,7 +50,7 @@ use nova_world::prelude::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    shown::{apply_shown, freeze_shown, resolve_shown, ResolvedShown, SavedShown},
+    shown::{apply_shown, freeze_shown, leaving_window, resolve_shown, ResolvedShown, SavedShown},
     transients::{live_by_id, Resolve, TransientRefFault},
 };
 use crate::NovaLayeredWorld;
@@ -71,6 +72,9 @@ pub struct SavedControls {
     pub focus_seconds: f32,
     /// The component fine-lock on the combat-locked ship.
     pub component_lock: SavedComponentLock,
+    /// The radar search the player holds open; `None` while the radar key
+    /// is up.
+    pub radar: Option<SavedRadar>,
     /// The dock the player ship is in; `None` floats free.
     pub dock: Option<SavedDock>,
     /// The hull strip the player ship runs on its dock partner; `None` runs
@@ -239,6 +243,37 @@ pub struct SavedLock {
     pub floor: Option<f32>,
 }
 
+/// A saved [`RadarState`]: the slot the hold latched, the candidate under
+/// the sight and the acquisition dwell charging on its pending target.
+/// Seconds.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedRadar {
+    /// The latched slot; `None` before the hold threshold.
+    pub engaged: Option<RadarSlot>,
+    /// The body under the sight; `None` sweeps empty space.
+    pub candidate: Option<SavedRadarBody>,
+    /// Whether this hold has acquired a target yet.
+    pub acquired: bool,
+    /// The body the dwell charges on; `None` charges nothing.
+    pub dwell_target: Option<SavedRadarBody>,
+    /// Seconds the dwell has charged on it.
+    pub dwell_secs: f32,
+    /// Seconds the dwell needs on it to commit.
+    pub dwell_needed: f32,
+}
+
+/// A body the radar search names.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum SavedRadarBody {
+    /// A body in the window.
+    Body(SavedTargetRef),
+    /// A body that was gone, or left with its cell, at the save. The
+    /// world that played on holds a dead handle until the next sweep
+    /// replaces it, so the Load holds one too.
+    Gone,
+}
+
 /// The saved component fine-lock.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -379,6 +414,20 @@ impl SavedControls {
             }
         };
         reading(self.focus_seconds, "focus dwell")?;
+        if let Some(radar) = &self.radar {
+            reading(radar.dwell_secs, "lock dwell")?;
+            reading(radar.dwell_needed, "lock dwell needed")?;
+        }
+        if let Some(line) = &self.shown.notice {
+            reading(line.age_secs, "notice age")?;
+        }
+        for line in &self.shown.pickup_ticks {
+            reading(line.age_secs, "pickup tick age")?;
+        }
+        if let Some(sight) = &self.shown.radar_sight {
+            reading(sight.held_secs.unwrap_or(0.0), "radar sight time open")?;
+            reading(sight.fade_secs, "radar sight fade")?;
+        }
         if self
             .autopilot
             .as_ref()
@@ -457,6 +506,16 @@ impl SavedControls {
         }
         if let Some(lock) = &self.combat_lock {
             target("the combat lock's", &lock.target)?;
+        }
+        for (what, body) in self.radar.iter().flat_map(|radar| {
+            [
+                ("the radar's candidate", &radar.candidate),
+                ("the lock dwell's target", &radar.dwell_target),
+            ]
+        }) {
+            if let Some(SavedRadarBody::Body(body)) = body {
+                target(what, body)?;
+            }
         }
         if let Some(section) = &self.component_lock.section {
             let Some(SavedLock {
@@ -785,6 +844,30 @@ pub(crate) fn freeze_controls(
         .get::<LockFocus>()
         .filter(|focus| focus.target.is_some() && focus.target == combat)
         .map_or(0.0, |focus| focus.seconds);
+    let radar = root
+        .get::<RadarState>()
+        .map(|radar| {
+            let body = |what: &str, entity: Option<Entity>| {
+                entity
+                    .map(|entity| {
+                        if world.get_entity(entity).is_err() || leaving_window(world, entity) {
+                            Ok(SavedRadarBody::Gone)
+                        } else {
+                            target(what, entity).map(SavedRadarBody::Body)
+                        }
+                    })
+                    .transpose()
+            };
+            Ok::<_, SectorSnapshotError>(SavedRadar {
+                engaged: radar.engaged,
+                candidate: body("the radar's candidate", radar.candidate)?,
+                acquired: radar.acquired,
+                dwell_target: body("the lock dwell's target", radar.dwell_target)?,
+                dwell_secs: radar.dwell_secs,
+                dwell_needed: radar.dwell_needed,
+            })
+        })
+        .transpose()?;
     let component = root.get::<ComponentLock>().cloned().unwrap_or_default();
     let component_lock = SavedComponentLock {
         section: component
@@ -914,6 +997,7 @@ pub(crate) fn freeze_controls(
         combat_lock,
         focus_seconds,
         component_lock,
+        radar,
         dock,
         strip,
         berth,
@@ -1073,6 +1157,8 @@ pub(crate) struct ResolvedControls {
     dock: Option<(DockingConnection, [JointFrame; 2])>,
     /// The dock partner and the section the strip takes off now.
     strip: Option<(Entity, Option<Entity>)>,
+    /// The radar's candidate and dwell target; `None` for a saved gone one.
+    radar: [Option<LiveRef>; 2],
     shown: ResolvedShown,
 }
 
@@ -1084,7 +1170,7 @@ pub(super) struct Faults {
 }
 
 impl Faults {
-    fn wait(&mut self, reason: String) {
+    pub(super) fn wait(&mut self, reason: String) {
         self.waiting.push(reason);
     }
 
@@ -1258,6 +1344,16 @@ pub(crate) fn resolve_controls(
                 .map_err(|reason| faults.refuse(format!("the hull strip: {reason}")))
                 .ok(),
         });
+    let mut radar_body = |what: &str, body: Option<&SavedRadarBody>| match body {
+        Some(SavedRadarBody::Body(body)) => resolve(world, &mut faults, what, body),
+        Some(SavedRadarBody::Gone) | None => None,
+    };
+    let radar = controls.radar.as_ref().map_or([None, None], |radar| {
+        [
+            radar_body("the radar's candidate", radar.candidate.as_ref()),
+            radar_body("the lock dwell's target", radar.dwell_target.as_ref()),
+        ]
+    });
     let shown = resolve_shown(world, &mut faults, &controls.shown);
     faults.into_result()?;
     Ok(ResolvedControls {
@@ -1271,6 +1367,7 @@ pub(crate) fn resolve_controls(
         component,
         dock,
         strip,
+        radar,
         shown,
     })
 }
@@ -1349,8 +1446,8 @@ pub(super) fn restorable_dock(
 }
 
 /// Write the resolved controls onto the player ship: the dock, the strip on
-/// it, the autopilot, the waypoint, the locks with their floors and focus and
-/// the component lock.
+/// it, the autopilot, the waypoint, the locks with their floors and focus,
+/// the component lock and the radar search with its dwell.
 /// `spawned` are the saved transients this frame spawned, in save order.
 ///
 /// # Panics
@@ -1369,6 +1466,7 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
         component,
         dock,
         strip,
+        radar,
         shown,
     } = resolved;
     if let Some((record, frames)) = dock {
@@ -1499,6 +1597,29 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
                 }),
         },
     ));
+    let [candidate, dwell_target] = radar.map(|body| body.map(|body| body.entity(spawned)));
+    match &controls.radar {
+        Some(saved) => {
+            let resolved = "resolve_controls resolves every radar body";
+            let body = |saved: &Option<SavedRadarBody>, live: Option<Entity>| match saved {
+                Some(SavedRadarBody::Body(_)) => Some(live.expect(resolved)),
+                // A handle no live body has, as the dead one has none.
+                Some(SavedRadarBody::Gone) => Some(Entity::PLACEHOLDER),
+                None => None,
+            };
+            world.entity_mut(player).insert(RadarState {
+                engaged: saved.engaged,
+                candidate: body(&saved.candidate, candidate),
+                acquired: saved.acquired,
+                dwell_target: body(&saved.dwell_target, dwell_target),
+                dwell_secs: saved.dwell_secs,
+                dwell_needed: saved.dwell_needed,
+            });
+        }
+        None => {
+            world.entity_mut(player).remove::<RadarState>();
+        }
+    }
     // After the autopilot: the path flies its leg.
     restore_flight_prediction(world, player, controls.prediction.as_ref());
     *world.resource_mut::<PresentationClock>() = controls.presentation;

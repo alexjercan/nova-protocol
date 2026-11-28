@@ -122,6 +122,7 @@ impl CombatLock {
 /// radar Start observer runs PreUpdate - which the threshold latch retires:
 /// by then the stance has settled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum RadarSlot {
     /// Writing the [`TravelLock`] (white crosshair).
     Travel,

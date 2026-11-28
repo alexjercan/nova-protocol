@@ -1,7 +1,9 @@
 //! What the saved frame showed and sounded besides the sim's own state:
 //! every eased body as the frame drew it, the HUD's eases, the juice
 //! throttle, the ammo reserve flashes, the objective chips' dwells, the map
-//! contact codes, the loop cap's incumbents and the world one-shot voices. A Load
+//! contact codes, the loop cap's incumbents, the world one-shot voices, the
+//! HUD notice slot with its waiting line, the pickup ticks and the radar
+//! sight's open and fade. A Load
 //! puts all of it back on its apply frame, so the first loaded frame draws
 //! and sounds as the saved one did.
 //!
@@ -19,9 +21,12 @@ use nova_gameplay::prelude::{
     SpaceshipRootMarker,
 };
 use nova_hud::prelude::{
+    hud_notice_lines, pickup_tick_lines, restore_hud_notice_lines, restore_pickup_tick_lines,
     AmmoReadoutReserveFlash, AmmoReadoutSection, AnchoredChipTarget, HudEmphasis, HudEmphasisEase,
-    HudEmphasisKey, ObjectiveChipDwell, ObjectiveChipType, ObjectiveMarkerChipHudMarker,
-    ResumedObjectiveChip, VelocityHudSource, VelocityHudTargetEntity,
+    HudEmphasisKey, HudNotice, HudNoticeCueType, HudNoticeLine, HudNoticeMarker,
+    ObjectiveChipDwell, ObjectiveChipType, ObjectiveMarkerChipHudMarker, PickupTickMarker,
+    PickupTickShown, RadarSightMarker, ResumedObjectiveChip, VelocityHudSource,
+    VelocityHudTargetEntity,
 };
 use nova_ship::prelude::{fixed_overstep, restore_fixed_overstep, ShownBodyPose};
 use nova_sound::{
@@ -68,6 +73,72 @@ pub struct SavedShown {
     pub contact_codes: Vec<SavedContactCode>,
     /// The sound loops that held a slot under the loop cap, by owner.
     pub loop_incumbents: Vec<SavedLoopOwner>,
+    /// The HUD notice line on screen; `None` while the slot is empty.
+    pub notice: Option<SavedNotice>,
+    /// The waiting line behind it; `None` while none waits.
+    pub queued_notice: Option<SavedQueuedNotice>,
+    /// Every showing pickup tick line, oldest first.
+    pub pickup_ticks: Vec<SavedPickupTick>,
+    /// The radar sight's open and fade; `None` while no HUD draws one.
+    pub radar_sight: Option<SavedRadarSight>,
+}
+
+/// The radar sight at the screen centre: how long the search has held it
+/// open, which sets its scale, and the release fade left.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedRadarSight {
+    /// Seconds since the search opened; `None` while it is closed.
+    pub held_secs: Option<f32>,
+    /// Seconds of the release fade left.
+    pub fade_secs: f32,
+}
+
+/// The HUD notice line on screen. Its age sets the dwell left and the fade
+/// share; every line draws in the one amber tone.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedNotice {
+    /// The line.
+    pub text: String,
+    /// Virtual seconds it has shown.
+    pub age_secs: f32,
+    /// It was posted waiting, so a later waiting line replaces it at once.
+    pub waits: bool,
+}
+
+/// The sound a waiting notice line plays when it shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SavedNoticeCue {
+    /// The notice cue.
+    Notice,
+    /// The payout sound.
+    Payout,
+    /// None.
+    Silent,
+}
+
+/// The waiting notice line, which shows with its cue when the shown line
+/// ends.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedQueuedNotice {
+    /// The line.
+    pub text: String,
+    /// The sound it plays when it shows.
+    pub cue: SavedNoticeCue,
+    /// It was posted waiting.
+    pub waits: bool,
+}
+
+/// One showing pickup tick line (`+4 IRON ORE`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedPickupTick {
+    /// The line.
+    pub text: String,
+    /// Virtual seconds it has shown.
+    pub age_secs: f32,
 }
 
 /// The owner of a sound loop: a body, or a section on a ship.
@@ -251,7 +322,7 @@ pub(crate) struct ShownBodies(Vec<Entity>);
 
 /// Whether `entity` stands in a cell that leaves the Load's window: a Load
 /// streams only the window back, so nothing of it comes back.
-fn leaving_window(world: &World, entity: Entity) -> bool {
+pub(super) fn leaving_window(world: &World, entity: Entity) -> bool {
     let coord = world.resource::<CurrentSector>().0;
     let radius = world
         .resource::<WorldConfig<NovaLayeredWorld>>()
@@ -489,6 +560,42 @@ pub(super) fn freeze_shown(
     }
     incumbents.sort_by_cached_key(|owner| format!("{owner:?}"));
 
+    let (notice, queued_notice) = hud_notice_lines(world);
+    let notice = notice.map(|line| SavedNotice {
+        text: line.text,
+        age_secs: line.age_secs,
+        waits: line.waits,
+    });
+    let queued_notice = queued_notice.map(|line| SavedQueuedNotice {
+        text: line.text,
+        cue: match line.cue {
+            HudNoticeCueType::Notice => SavedNoticeCue::Notice,
+            HudNoticeCueType::Payout => SavedNoticeCue::Payout,
+            HudNoticeCueType::Silent => SavedNoticeCue::Silent,
+        },
+        waits: line.waits,
+    });
+    let mut sights = Vec::new();
+    if let Some(mut query) = world.try_query::<&RadarSightMarker>() {
+        sights.extend(query.iter(world).map(|sight| SavedRadarSight {
+            held_secs: sight.held_secs,
+            fade_secs: sight.fade_secs,
+        }));
+    }
+    if sights.len() > 1 {
+        return Err(SectorSnapshotError::NoDurableId {
+            label: format!("{} radar sights stand", sights.len()),
+        });
+    }
+    let radar_sight = sights.pop();
+    let pickup_ticks = pickup_tick_lines(world)
+        .into_iter()
+        .map(|line| SavedPickupTick {
+            text: line.text,
+            age_secs: line.age_secs,
+        })
+        .collect();
+
     Ok(SavedShown {
         overstep: fixed_overstep(world),
         bodies,
@@ -500,6 +607,10 @@ pub(super) fn freeze_shown(
         objective_chips,
         contact_codes,
         loop_incumbents: incumbents,
+        notice,
+        queued_notice,
+        pickup_ticks,
+        radar_sight,
     })
 }
 
@@ -603,6 +714,39 @@ pub(super) fn resolve_shown(
             }
         })
         .collect();
+    // The notice box and the tick column spawn with the player ship's HUD;
+    // a line put back before them would show nowhere.
+    let mut hud = |what: &str, wanted: bool, live: bool| {
+        if wanted && !live {
+            faults.wait(format!("the {what} is not spawned yet"));
+        }
+    };
+    let notice_box = world
+        .query_filtered::<(), With<HudNoticeMarker>>()
+        .iter(world)
+        .next()
+        .is_some();
+    let tick_column = world
+        .query_filtered::<(), With<PickupTickMarker>>()
+        .iter(world)
+        .next()
+        .is_some();
+    hud(
+        "HUD notice box",
+        shown.notice.is_some() || shown.queued_notice.is_some(),
+        notice_box,
+    );
+    hud(
+        "pickup tick column",
+        !shown.pickup_ticks.is_empty(),
+        tick_column,
+    );
+    let sight = world
+        .query_filtered::<(), With<RadarSightMarker>>()
+        .iter(world)
+        .next()
+        .is_some();
+    hud("radar sight", shown.radar_sight.is_some(), sight);
     ResolvedShown {
         shown: shown.clone(),
         bodies,
@@ -883,6 +1027,45 @@ pub(super) fn apply_shown(world: &mut World, resolved: ResolvedShown, spawned: &
         })
         .collect();
     restore_loop_incumbents(world, &owners);
+
+    restore_hud_notice_lines(
+        world,
+        shown.notice.map(|line| HudNoticeLine {
+            text: line.text,
+            age_secs: line.age_secs,
+            waits: line.waits,
+        }),
+        shown.queued_notice.map(|line| HudNotice {
+            text: line.text,
+            cue: match line.cue {
+                SavedNoticeCue::Notice => HudNoticeCueType::Notice,
+                SavedNoticeCue::Payout => HudNoticeCueType::Payout,
+                SavedNoticeCue::Silent => HudNoticeCueType::Silent,
+            },
+            waits: line.waits,
+        }),
+    );
+    restore_pickup_tick_lines(
+        world,
+        shown
+            .pickup_ticks
+            .into_iter()
+            .map(|line| PickupTickShown {
+                text: line.text,
+                age_secs: line.age_secs,
+            })
+            .collect(),
+    )
+    .expect("resolve_shown waits for the pickup tick column");
+
+    if let Some(saved) = shown.radar_sight {
+        for mut sight in world.query::<&mut RadarSightMarker>().iter_mut(world) {
+            *sight = RadarSightMarker {
+                held_secs: saved.held_secs,
+                fade_secs: saved.fade_secs,
+            };
+        }
+    }
 }
 
 /// Date every body the apply frame put back to the last easing

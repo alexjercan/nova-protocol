@@ -90,6 +90,7 @@ fn free_flight() -> SavedControls {
             section: None,
             pinned_seconds: None,
         },
+        radar: None,
         dock: None,
         strip: None,
         berth: None,
@@ -8902,5 +8903,189 @@ fn the_hud_eases_spheres_juice_throttle_and_map_codes_load_as_saved() {
     assert!(
         world.get::<MapContactCode>(minted).is_none(),
         "a code the save does not hold goes, for the Map to mint again"
+    );
+}
+
+/// The saved player controls of the world under `root`.
+fn saved_controls(root: &Path, digest: u64) -> SavedControls {
+    let (_, _lock, _, state) = open_world(
+        root,
+        "session",
+        &catalog(digest),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+    )
+    .unwrap();
+    state.player.controls
+}
+
+/// A notice saved in its fade loads at the same age, with the waiting line
+/// and its payout cue behind it, and a save of the loaded world writes the
+/// same lines.
+#[test]
+fn a_fading_notice_and_its_waiting_line_load_as_saved() {
+    use nova_hud::prelude::{
+        hud_notice_hud, hud_notice_lines, restore_hud_notice_lines, HudNotice, HudNoticeLine,
+    };
+
+    let fading = HudNoticeLine {
+        text: "JOB-3 PAID 1,460 CR".to_string(),
+        age_secs: 4.2,
+        waits: false,
+    };
+    let waiting = HudNotice::payout("GOAL-1 PAID 3,000 CR").waiting();
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _) = armed_session(root.path());
+    run_until_idle(&mut world);
+    restore_hud_notice_lines(&mut world, Some(fading.clone()), Some(waiting.clone()));
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let first = saved_controls(root.path(), digest).shown;
+
+    let mut world = load(root.path(), digest);
+    world.spawn(hud_notice_hud());
+    // A line the menu left: the Load shows the saved one in its place.
+    restore_hud_notice_lines(
+        &mut world,
+        Some(HudNoticeLine {
+            text: "UNDOCKED".to_string(),
+            age_secs: 0.5,
+            waits: false,
+        }),
+        None,
+    );
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+    assert!(!world.contains_resource::<ResumedTransients>());
+    assert_eq!(
+        hud_notice_lines(&world),
+        (Some(fading), Some(waiting)),
+        "the notice loads at its age, the waiting line behind it"
+    );
+
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let again = saved_controls(root.path(), digest).shown;
+    assert_eq!(
+        (&again.notice, &again.queued_notice),
+        (&first.notice, &first.queued_notice),
+        "a save of the loaded world writes the same lines"
+    );
+}
+
+/// Pickup ticks saved mid-dwell load in their order at their ages, in place
+/// of a line the column showed, and a save of the loaded world writes the
+/// same lines.
+#[test]
+fn live_pickup_ticks_load_in_order_at_their_ages() {
+    use nova_hud::prelude::{
+        pickup_tick_hud, pickup_tick_lines, restore_pickup_tick_lines, PickupTickShown,
+    };
+
+    let ticks = vec![
+        PickupTickShown {
+            text: "+4 IRON ORE".to_string(),
+            age_secs: 1.1,
+        },
+        PickupTickShown {
+            text: "+1 MEDKIT".to_string(),
+            age_secs: 0.3,
+        },
+    ];
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _) = armed_session(root.path());
+    run_until_idle(&mut world);
+    world.spawn(pickup_tick_hud());
+    restore_pickup_tick_lines(&mut world, ticks.clone()).unwrap();
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let first = saved_controls(root.path(), digest).shown.pickup_ticks;
+    assert_eq!(first.len(), 2);
+
+    let mut world = load(root.path(), digest);
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+    assert!(
+        world.contains_resource::<ResumedTransients>(),
+        "the Load waits for the tick column"
+    );
+    world.spawn(pickup_tick_hud());
+    restore_pickup_tick_lines(
+        &mut world,
+        vec![PickupTickShown {
+            text: "+2 SCRAP".to_string(),
+            age_secs: 0.1,
+        }],
+    )
+    .unwrap();
+    frame(&mut world);
+    assert!(!world.contains_resource::<ResumedTransients>());
+    assert_eq!(
+        pickup_tick_lines(&world),
+        ticks,
+        "the ticks load oldest first at their ages, and only they show"
+    );
+
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_controls(root.path(), digest).shown.pickup_ticks,
+        first,
+        "a save of the loaded world writes the same ticks"
+    );
+}
+
+/// A half-charged lock dwell loads at the same fill on the respawned
+/// target, its candidate and slot with it, and a save of the loaded world
+/// writes the same dwell.
+#[test]
+fn a_half_charged_lock_dwell_loads_at_its_fill_on_its_target() {
+    use nova_ship::prelude::{RadarSlot, RadarState};
+
+    let radar = |target: Entity| RadarState {
+        engaged: Some(RadarSlot::Combat),
+        candidate: Some(target),
+        acquired: false,
+        dwell_target: Some(target),
+        dwell_secs: 0.45,
+        dwell_needed: 0.9,
+    };
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    world.insert_resource(ledger(&[(SectorCoord::new(1, 0, 0), &["target"])]));
+    let target = spawn_target(&mut world, "target");
+    world.entity_mut(player).insert(radar(target));
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    let first = format!("{:?}", saved_controls(root.path(), digest).radar);
+
+    let mut world = load(root.path(), digest);
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+    assert!(
+        world.contains_resource::<ResumedTransients>(),
+        "the Load waits while the dwell target is not in the window"
+    );
+    let target = spawn_target(&mut world, "target");
+    frame(&mut world);
+    assert!(!world.contains_resource::<ResumedTransients>());
+    let player = loaded_player(&mut world);
+    let loaded = *world.get::<RadarState>(player).expect("the radar is open");
+    assert_eq!(loaded, radar(target), "the dwell loads on its target");
+    assert_eq!(loaded.dwell_fill(), 0.5, "at the same fill");
+
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        format!("{:?}", saved_controls(root.path(), digest).radar),
+        first,
+        "a save of the loaded world writes the same dwell"
     );
 }

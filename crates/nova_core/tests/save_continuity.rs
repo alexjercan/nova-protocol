@@ -5,7 +5,9 @@
 //! real base content: the player flies, station workers run, a hired escort
 //! follows, a raider encounter engages, turrets fire, a job runs. After
 //! `PLAY_BEFORE` fixed frames the player pauses and the leave save writes,
-//! then A unpauses and plays `PLAY_AFTER` more. Branch B is a second shipped
+//! then A unpauses and plays `PLAY_AFTER` more. The save lands while the
+//! HUD shows a fading notice with a waiting line behind it and two pickup
+//! ticks, and the radar holds a half-charged lock dwell. Branch B is a second shipped
 //! app that boots to the menu and opens a copy of that save through the
 //! production Load path (`open_world`, `resume_world`, New Game handoff),
 //! then plays until its play clock reads what A's does. Both pause there and
@@ -44,13 +46,15 @@ use nova_gameplay::prelude::{
     JobBoard, JobPostings, Jobs, PauseStates, PlayerFleetMarker, PlayerSpaceshipMarker, RunCheats,
     ShipCredits, SpaceshipRootMarker, StationAssignment, StationMarker, StationVisits,
 };
+use nova_hud::prelude::{HudNotice, HudNoticeText, PickupTickLine};
 use nova_interface::jobs::JobAcceptCommand;
 use nova_menu::prelude::NewGameScenario;
 use nova_scenario::prelude::{GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession};
 use nova_ship::prelude::{
-    DockedShip, DockingReleaseRequest, FleetJoinRequest, FlightPrediction, GameStyles,
-    NovaFlightSystems, ShipHelmOrder, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports,
-    SpaceshipSectionSystems, FLEET_SIDES,
+    CargoCanisterTaken, CargoIntakeSectionMarker, DockedShip, DockingReleaseRequest,
+    FleetJoinRequest, FlightPrediction, GameStyles, NovaFlightSystems, RadarSlot, RadarState,
+    ShipHelmOrder, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports,
+    SpaceshipSectionSystems, TakenStack, FLEET_SIDES,
 };
 use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
 use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
@@ -386,6 +390,87 @@ fn fire_encounter(app: &mut App) {
     app.world_mut()
         .resource_mut::<Messages<EncounterFireCommand>>()
         .write(EncounterFireCommand { design });
+}
+
+/// Post a notice the save catches in its fade, 4.2 s on at 20 s, and a
+/// waiting line that shows behind it after the save.
+fn post_notices(app: &mut App) {
+    let mut notices = app.world_mut().resource_mut::<Messages<HudNotice>>();
+    notices.write(HudNotice::new("CONTINUITY NOTICE"));
+    notices.write(HudNotice::new("CONTINUITY WAITING").waiting());
+}
+
+/// Report a two-stack take on a player hull section that is no intake, so
+/// the pickup tick reads it and no intake light or take sound plays: those
+/// are the intake's own tests'.
+fn report_take(app: &mut App) {
+    let me = player(app).unwrap();
+    let section = app
+        .world_mut()
+        .query_filtered::<(Entity, &ChildOf), (With<EntityId>, Without<CargoIntakeSectionMarker>)>()
+        .iter(app.world())
+        .find(|(_, parent)| parent.parent() == me)
+        .map(|(section, _)| section)
+        .expect("the player hull has a section");
+    let items: Vec<_> = app
+        .world()
+        .resource::<GameItems>()
+        .iter()
+        .take(2)
+        .map(|design| design.id.clone())
+        .collect();
+    let stacks = items
+        .into_iter()
+        .zip([4, 1])
+        .map(|(item, count)| TakenStack { item, count })
+        .collect();
+    app.world_mut().trigger(CargoCanisterTaken {
+        entity: section,
+        stacks,
+    });
+}
+
+/// Hold the radar half way through a lock dwell on the hired escort.
+/// Disclosed fixture state: the headless app has no keyboard, and with the
+/// hold never past its threshold the dwell holds its fill, as a held key
+/// over the pause menu does.
+fn charge_dwell(app: &mut App) {
+    let me = player(app).unwrap();
+    let escort = app
+        .world_mut()
+        .query_filtered::<Entity, With<PlayerFleetMarker>>()
+        .iter(app.world())
+        .next()
+        .expect("the hired escort");
+    app.world_mut().entity_mut(me).insert(RadarState {
+        engaged: Some(RadarSlot::Combat),
+        candidate: Some(escort),
+        acquired: false,
+        dwell_target: Some(escort),
+        dwell_secs: 0.45,
+        dwell_needed: 0.9,
+    });
+}
+
+/// The HUD state the save must catch live: the notice text and its alpha,
+/// the pickup tick lines, and whether the radar dwell charges.
+fn live_hud(app: &mut App) -> (String, f32, usize, bool) {
+    let world = app.world_mut();
+    let (text, alpha) = world
+        .query_filtered::<(&Text, &TextColor), With<HudNoticeText>>()
+        .iter(world)
+        .next()
+        .map(|(text, color)| (text.0.clone(), color.0.alpha()))
+        .expect("the notice box");
+    let ticks = world
+        .query_filtered::<(), With<PickupTickLine>>()
+        .iter(world)
+        .count();
+    let dwelling = world
+        .query_filtered::<&RadarState, With<PlayerSpaceshipMarker>>()
+        .iter(world)
+        .any(RadarState::is_dwelling);
+    (text, alpha, ticks, dwelling)
 }
 
 /// The name a component type reads by: its registered type path, or else the
@@ -1325,9 +1410,24 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
     start_live_play(&mut a);
     play_to(&mut a, 11.0);
     fire_encounter(&mut a);
+    play_to(&mut a, 15.8);
+    post_notices(&mut a);
+    play_to(&mut a, 19.0);
+    report_take(&mut a);
+    play_to(&mut a, 19.5);
+    charge_dwell(&mut a);
     play_to(&mut a, 20.0);
     eprintln!("continuity A before the save: {}", census(&mut a));
     pause(&mut a, true);
+    let (notice, alpha, ticks, dwelling) = live_hud(&mut a);
+    eprintln!(
+        "continuity A at the save: notice '{notice}' at alpha {alpha}, {ticks} pickup tick(s), \
+         dwell charging {dwelling}"
+    );
+    assert!(
+        notice == "CONTINUITY NOTICE" && alpha > 0.0 && alpha < 1.0 && ticks == 2 && dwelling,
+        "the save catches the notice in its fade, two pickup ticks and a charging dwell"
+    );
     let saved_before = session_saved(&a).unwrap_or(0);
     a.world_mut()
         .resource_mut::<WorldSaveSession>()
@@ -1345,6 +1445,16 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
     });
     assert_eq!(play_seconds(&a), saved_at + STEP.as_secs_f64());
     let first = digest(a.world_mut());
+    let queued = first
+        .iter()
+        .find(|(key, _)| key.contains("QueuedNotice"))
+        .map(|(_, value)| value.clone());
+    assert!(
+        queued
+            .as_deref()
+            .is_some_and(|line| line.contains("CONTINUITY WAITING")),
+        "the waiting line stands behind the notice one tick past the save: {queued:?}"
+    );
     play(&mut a, PLAY_AFTER);
     pause(&mut a, true);
     let target = play_seconds(&a);

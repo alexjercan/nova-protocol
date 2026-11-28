@@ -35,7 +35,10 @@ use crate::prelude::HudKeepOutPanel;
 
 /// The pickup tick column spawner, its markers and `PickupTickPlugin`.
 pub mod prelude {
-    pub use super::{pickup_tick_hud, PickupTickLine, PickupTickMarker, PickupTickPlugin};
+    pub use super::{
+        pickup_tick_hud, pickup_tick_lines, restore_pickup_tick_lines, PickupTickLine,
+        PickupTickMarker, PickupTickPlugin, PickupTickShown,
+    };
 }
 
 /// How long one line shows, in virtual seconds.
@@ -137,26 +140,93 @@ fn post_pickup_tick(
         while showing.len() >= TICK_LINES {
             commands.entity(showing.remove(0)).despawn();
         }
-        let tone = ChipTone::Readout;
-        let spawned = commands
-            .spawn((
-                Name::new("PickupTickLine"),
-                PickupTickLine { age_secs: 0.0 },
-                ChildOf(column),
-                Text::new(line),
-                TextFont::from_font_size(CHIP_FONT),
-                UiText,
-                TextLayout {
-                    linebreak: LineBreak::NoWrap,
-                    ..default()
-                },
-                ChipText::value(tone),
-                TextColor(Color::NONE),
-                Pickable::IGNORE,
-            ))
-            .id();
+        let spawned = commands.spawn((tick_line(line, 0.0), ChildOf(column))).id();
         showing.push(spawned);
     }
+}
+
+/// One `+N <ITEM>` line that has shown for `age_secs`.
+fn tick_line(text: String, age_secs: f32) -> impl Bundle {
+    (
+        Name::new("PickupTickLine"),
+        PickupTickLine { age_secs },
+        Text::new(text),
+        TextFont::from_font_size(CHIP_FONT),
+        UiText,
+        TextLayout {
+            linebreak: LineBreak::NoWrap,
+            ..default()
+        },
+        ChipText::value(ChipTone::Readout),
+        TextColor(Color::NONE),
+        Pickable::IGNORE,
+    )
+}
+
+/// One showing pickup tick line as a save keeps it. A line holds full
+/// strength until it goes, so its age is all of its look.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PickupTickShown {
+    /// The line (`+4 IRON ORE`).
+    pub text: String,
+    /// Virtual seconds it has shown.
+    pub age_secs: f32,
+}
+
+/// Every showing pickup tick line, oldest first as the column stacks them.
+pub fn pickup_tick_lines(world: &World) -> Vec<PickupTickShown> {
+    let Some(mut q_column) = world.try_query_filtered::<&Children, With<PickupTickMarker>>() else {
+        return Vec::new();
+    };
+    q_column
+        .iter(world)
+        .flat_map(|children| children.iter())
+        .filter_map(|line| {
+            let age = world.get::<PickupTickLine>(line)?.age_secs;
+            let text = world.get::<Text>(line)?;
+            Some(PickupTickShown {
+                text: text.0.clone(),
+                age_secs: age,
+            })
+        })
+        .collect()
+}
+
+/// Put saved pickup tick lines back in the column, oldest first, in place
+/// of any line it shows.
+///
+/// # Errors
+///
+/// When `lines` holds a line and no column stands to show it.
+pub fn restore_pickup_tick_lines(
+    world: &mut World,
+    lines: Vec<PickupTickShown>,
+) -> Result<(), String> {
+    let column = world
+        .query_filtered::<Entity, With<PickupTickMarker>>()
+        .iter(world)
+        .next();
+    let shown: Vec<Entity> = world
+        .query_filtered::<Entity, With<PickupTickLine>>()
+        .iter(world)
+        .collect();
+    for line in shown {
+        world.entity_mut(line).despawn();
+    }
+    let Some(column) = column else {
+        return if lines.is_empty() {
+            Ok(())
+        } else {
+            Err(format!(
+                "{} pickup tick line(s) have no column",
+                lines.len()
+            ))
+        };
+    };
+    for line in lines {
+        world.spawn((tick_line(line.text, line.age_secs), ChildOf(column)));
+    }
+    Ok(())
 }
 
 /// Age every line on the virtual clock and drop the ones past their dwell.
