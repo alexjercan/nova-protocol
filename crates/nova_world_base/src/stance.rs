@@ -914,7 +914,7 @@ mod tests {
     /// A stance request moves the one civilization and raises one
     /// `StanceChanged` for it; a request for the stance it already holds
     /// changes nothing and raises none; a request for the seed's stance
-    /// leaves no record.
+    /// leaves no record, and the civilization stays met.
     #[test]
     fn a_stance_request_moves_one_civilization_and_raises_one_stance_changed() {
         let civilization = a_neutral_civilization_with_neighbours();
@@ -965,7 +965,17 @@ mod tests {
                 step(StanceType::Enemy, StanceType::Neutral)
             ]
         );
-        assert!(app.world().resource::<CivilizationStances>().is_empty());
+        let stances = app.world().resource::<CivilizationStances>();
+        assert_eq!(
+            stances.entries().count(),
+            0,
+            "the seed's stance is no record"
+        );
+        assert_eq!(
+            stances.met().iter().copied().collect::<Vec<_>>(),
+            [civilization],
+            "a civilization a script moved stays met"
+        );
     }
 
     /// The ceasefire price reads the low end at advancement 0 and the high

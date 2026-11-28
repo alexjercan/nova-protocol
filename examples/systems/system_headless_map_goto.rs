@@ -42,7 +42,7 @@ use bevy::{
 #[cfg(feature = "debug")]
 use nova_input::prelude::{InputBindings, InputSource};
 #[cfg(feature = "debug")]
-use nova_protocol::nova_interface::prelude::{InterfacePaneType, MapContactCode};
+use nova_protocol::nova_interface::prelude::InterfacePaneType;
 #[cfg(feature = "debug")]
 use nova_protocol::prelude::*;
 #[cfg(feature = "debug")]

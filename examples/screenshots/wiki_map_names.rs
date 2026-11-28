@@ -38,7 +38,7 @@ use bevy::{prelude::*, ui_widgets::Activate};
 use clap::Parser;
 use nova_protocol::{
     nova_debug::harness::{AutopilotPlugin, Predicate},
-    nova_interface::{map::MapContactCode, pane::InterfacePaneType},
+    nova_interface::pane::InterfacePaneType,
     prelude::*,
 };
 use open_world_stage::{jump_facing, the_player, window_settled, OpenWorldStartPlugin};

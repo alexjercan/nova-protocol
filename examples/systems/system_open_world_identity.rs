@@ -32,7 +32,7 @@
 use bevy::prelude::*;
 use clap::Parser;
 #[cfg(feature = "debug")]
-use nova_protocol::nova_interface::{map::MapContactCode, pane::InterfacePaneType};
+use nova_protocol::nova_interface::pane::InterfacePaneType;
 use nova_protocol::prelude::*;
 #[cfg(feature = "debug")]
 use nova_ui::widget::TextFieldValue;

@@ -267,7 +267,9 @@ fn record_the_trade(
         panic!("station trade dock: a trade step names a settled station");
     };
     let stock_delta = match &event.trade {
-        WorkerTradeType::Loaded { item, .. } | WorkerTradeType::Sold { item, .. } => {
+        WorkerTradeType::Loaded { item, .. }
+        | WorkerTradeType::Sold { item, .. }
+        | WorkerTradeType::Bought { item, .. } => {
             i64::from(hold.count(item)) - i64::from(was_hold.count(item))
         }
         WorkerTradeType::Paid { .. } => 0,

@@ -22,7 +22,7 @@ use crate::prelude::*;
 /// - the hull has no Docking section (nothing could dock), any Thruster
 ///   section (a station never flies) or no Controller section (nothing holds
 ///   its attitude);
-/// - `kept_port` names no Docking section of the hull;
+/// - the hull has a Docking section but `kept_port` names none of them;
 /// - the hull authors no `integrity.collapse_threshold` in `0..=1`: a
 ///   station states the share of its hull it collapses at;
 /// - `services` is empty;
@@ -66,13 +66,14 @@ pub fn lint_station_design(
             .iter()
             .any(|section| wanted(&section.config.kind))
     };
+    // A hull with no Docking section has no port to keep: the missing port
+    // is the one fault, not a second one about `kept_port`.
     if !has(|kind| matches!(kind, SectionKind::Docking(_))) {
         issues.push(LintIssue::error(
             source,
             format!("station '{id}': no Docking section; nothing could dock with it"),
         ));
-    }
-    if !resolved.sections.iter().any(|section| {
+    } else if !resolved.sections.iter().any(|section| {
         section.id == design.kept_port && matches!(section.config.kind, SectionKind::Docking(_))
     }) {
         issues.push(LintIssue::error(
