@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Map Detail Panel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+/* The in-game face: SGr-IosevkaTerm-Medium.ttf, ASCII subset, inlined. */
+@font-face { font-family: "Nova Iosevka Term"; src: url(data:font/woff;base64,d09GRgABAAAAABpUAA4AAAAAKhQAIhHrAAAAAAAAAAAAAAAAAAAAAAAAAABHREVGAAAZ5AAAABYAAAAWABAAYEdQT1MAABn8AAAAIAAAACBEdkx1R1NVQgAAGhwAAAA1AAAANpMVghZPUy8yAAAYaAAAAFAAAABgb0lwrWNtYXAAABi4AAAALAAAADQADADRZ2FzcAAAGdwAAAAIAAAACAAAABBnbHlmAAABRAAAFU4AACRSG8cMrmhlYWQAABeAAAAANgAAADbV3P+PaGhlYQAAGEgAAAAgAAAAJAVl/ytobXR4AAAXuAAAAJAAAADKD4QNh2xvY2EAABa0AAAAygAAAMrIs8AfbWF4cAAAFpQAAAAdAAAAIADBBD1uYW1lAAAY5AAAAN4AAAGUH2c4mXBvc3QAABnEAAAAFgAAACD/0QAzeJytWXuwHFWZ79Pz6NdMP6bfz3n0PO685965cychNzeAkgUDyZCERIZAQgwvKd4rpHywRXSrVthdEbHKgggqUqWgJetCtCIl4LKgi6wiumyBmtpStGDd0v1jXQnczn6ne2bu5OaCWrVz70yf7j7n9Plev+/3nSZI4qsn/oD+gjxGxAidIHZIXYma80hV4Um/0CJ780vk88Om6GkMo3ni6Iji6JWgdAOjZUUhi69kBRGOxIkTxGXoKPpELK4UCPowIZIEfYAgSMIkMugV8nnCJrIEcUvP73XDb1cNv6offv2er+Ib1+zEnxt3Rocbb8w8NHh28BB8osPxZwlY6/yJT6Nvx7YQPeJ0YgtB7O61YhtRV1U8UocmXnYfpvZiLvJ78y2yAk0sE6XGenwMd5OXYuGNF/KLdXXIyK7krWsYysx6b3vutBl5SEmWmN3QsrT6huwW3pRoJmOcLzgyyymWcPXtcXfu9DyTkAqOEj/Gl+Eku9i2E3fckfDmNuXgRs5R4y/z5e6ZhdzGlh2/ncwejYuGKwieqQSPxgUjK0g5S6GJJKGDBX5G/ppQQU9t4iziImIvWALL0AVTuGhki4TcjVFzS+RGBOv2Czy+A3Kc0k8/pQ8eqYuFpqY3CyIcdQ2OiBledOCXlMglEpxI0dHxmtW9bl7VIXjiwPlD9KOHtYbLcW5De1iv40Y9hTrBD2MJVqAfpgU2Hh81EsGRcQ99PEaY3Jx034hHg1UXQBO/Ak3MEZtBC8SlfoVHFI9Aqnho0siy3ZGDUh7Kon4XOlCxkbihAyzFYqCCfmW+XAltHUe/2lcQ2zajMOZsNSszgjOj8Y6elmuLXnaxJsu5hh5Lxs8v71qMJWM3UqIj8I5IsYLCCraa3pg2VIm6iURpXWQSjGg4p+n5JEmm7JnWrOmt7zYUrdnp2tnFpqo2N2azG3oNJcEl/3b/ZymBQt/jPSOdNl1BLhZyIu8VKoFE8zL3NAkzuvlSRnAdM0MTBCK+B9FTj8UJCuzfQr2ukqR+EIvtj8XQ0e0P7tjx4Hboc92Jvei+2DngK8SO+aV4X4/8Wadaies4q764pd7sXzCvqvMX9Jv1LYt1i0M7Z9+3d7jtDOOs3L6bbt206dab9uXOMs7YNtz7PphvF8z319F8u0cx0fcSoN84tWvVRNH0e06ZZXY0P8xWRJ9FP4x1CB5W16/09UqX6uuUTlWo4eWHnbupIXW3c/jyc3bvRt+/rXFu/wtf6J/buK390Y9i6ZeIO9ER0iA47P1jZPB7S3ftvOuunaj9nvvvh3/o96kTVTQgHiAMWPEYpCY+UVlCb5JS3mQ5oyBlCgarFJrW6fk+jc8lOGctX5rZds67sr38eeFTUQMdQR8G74On5tUldBA1BgN854vgjfg5Mjxn1WOOw0zcaEZ8pFlzNHt4zWTx+HUnbkCPx/p45t2oi9ahmT3Bv38i9sxbpxEjX/82+LpL1Ih++IR4TwKDwiPiqgTql3vjGI6BfbthVB+3F9oljLil9oI91d7GOg3DaDjs+EizdnV2wUbb7IXZqs1GZ8E/RGfojbLRLstyuW38YLjSDNcMP2dBNgAPvEmi2hBe0n/elpf+cUjednVRuns5D30Woc9RWPk89AGlsJN1YqwdCaDwSQqUSdKikSvV6lVPYOyars44qSFnFJtzpj3fKmq0XJnvd6tmHFnI7vW6nUa5kPUb87beLMtCtqrGKXO26WsMa1U7Pdt/94Z2vbP+TH8Aq5gH/T0Dq9ga6W6E/lhNsJ6435tbiq+9MMANnAviy1a3XbFSQyFb14ymm6ZltzijZIp5C0LfrKhKxeSGnOY3OqY51yhobMoqG3bT4zmj3OnRtOY3u1YiptWz6UyxbcgV35Hig7hg5v2MWstnxOyMkqCN2YavM6xRbs6adrdVTHGVufWu3etUwEkQsQC6PAL6hni5FHIiAPXY8VH7jd9d9Lv7ds3O3jNA/xNwR48O7sEWWgz95hgeieWudL1YN5I1jmWlfCmvYjceSRt/y5xtFI00GiLeqSgZ3xCYWIzmjUIGkpcIly8J3tJnDW99K5+hKDnfWU8zIPSsoVQ8nrcKfjGTKfp5m6eUnIQ+O/gnlhb8uf5pnruhP+cLkN0XRisqEJtGfgyRsgmFwLyyjsrKIuMURuXj7rqOr9CiU1Z277+Kt1NK37W6ZZNP0IrfWedCGElsLMZKEFqiZ0pcEoUndDrX6q13m7svOH/may86p3maJhU7cz3LXd9r5dIDTs/mfUny81mdY2TLywpKdBJhTKTvJPiunId4j/39c8Gr6OBz5CcGg+UbpuKyTbyL2L0iT5R7VvtQLELMSeqJsHjkhORxcN6KmVaKLVOfyWZSeqHe0vVWvaCnMtkZ3WwVlbRZAccAvBJTlp/J+FZKNPOSUvLA/WcUZSYryF6JppR8rWPmNvaaslyfW+fprZmcTNNybqale+vm6rLc7G3MmZ1aXqHQY7xXrGkwFeC1n9FqRe9mIVdpGWoFX6moRquSw1YDTWA5Q6vd1F9C/UminUgpIMik8f7YbNhq969hqSlDUtOWkqZMeKqhps2Irj7JUtMmxKwyRGJSBFYpEJhVvo/AV8M8EF5Nj6+GFj4PfZ+8CFv4GtQr6WmEPhfch/Y3gqNo83mvvPeVTd/9LuakS8SPAfd/DBanQuR3yXwPwD/4G/TxLVvev2ULnmsG5joSzXVLpYn6CXVnA20OjjbQ/vNgmk2vvBfPhCPyCGiySZwR8bYJBKr+/FJyBYXkVVlkEaCwMWsCRJQMjs2Ybk6jhrG05uTsTBq0qVbs1IFV3JussGan4Ws0rRTAJ4x2o1op1ju60WnVK6VK01DKdorPzqjJ5RfGxHxM1LHUJ74Oa/09rHQHyHRSvvFDFIUrG9DEpyXw5g1IxbdK2KmlCadcolW/2bOsXtNX6XhKcbC1HQVIYlp1C5kc5zUNo+lx+Hj33dZ8C7qhBCdRZC6VYWKQGG5FX7HmZ2dwcpqZnbeCb0qFvKOAXE6+IH0rAycyjfR2SZJKbT3YiVsDzoKufUnVOEQKqp76FqepErZBDcz1L2HeEnFkd2W/4lNyt9JCmELWDl95eI//Bb97qJnAtDNBHlvOP/ooiv/KmrfgH+djjAzPwAwWUcFZ8CZpVaj70iiq68hF0gRyl74CaaSks4xWUK2Gl+Kcem+9o9UdDlra9u2SnzXFZFI0s75EHmOMcmveMtq1PMf67b7jrO9WDAY9KPoNTWv44uuD4M2ob6aQg3E4Q4B3fRO8azVHGFU2EzNFBKGLl/q/dq9V1GlaL7Z6tjnXKhqpYdqpqnodK7uuq1UnPUwZxdYczYJCexbabfVmZywWA/+cScXVWpaXS009+LLeLMl8toYT8Rx4HRNFDhHivUT4Ez2FDhTmXAm0UkfS0ufcDQuRFhY2uJlizsJasHLFzGbyGGtW5ze4wQvuhvmqyQ6SkpUvZlAb514pufwUSL15hNMcfgJOaJAS4bgZXR+8/vOfI408NnhtEBwPedrFo75M1DesJqWL0YUnnn026vYQMaXH9biugCLQ/+PKhBoVHdmeNMtgsk7JEhJra9Sq63rdYvc/frPZKUq8V2t1jLfXqNYqyXKppd06mM5HoZzd8M+Hv6Xh08Ph0+Sx4Gm0uJxHO4KvQl8MSV8e9e1BP8hevtRVtxw6hC45dGhAboIM9lQ4awNkvRd65ldzI5AYhMLG+iWgSEEDgmNUFN7VgRQc+iml5ptdmtGLQHlgyZWcSMum4/HoucHyq1a3U7XDHAqMC31nZc3AWWQ/RqlbL/zGgaeeuvSTVVj2o+jc4OvBdWhx8+/HFnocRiSiEXn14iHCMXhDuNo2/Pwz3M2Ed22ERZtf6Mf8mAeh1r5q//6rdjGxve/eG2Ng6o+hDy/nP3XtT68N7kLXwuFTU1oUwhlkKJ2wHmG4Ki1d8XScGeIfeN6Rc+46B5WX8+R7oBG8POEumIV31+LglRD0pj3juN1rlzGklts9e7qtN1yWdRv66Igjq7OAI2uhA34QnQVfjs4GmVJLR7v1VimDWxBm0ILVbB1hUGYqsmAVdWSiMeDU0davO/1OCRKAVur0nQsvFPOWjCtu2cqLF5LHUk59fp3jrOs2HC74N/RBWnGzBVHK5xwljN6FE2eHEjeIM0HiVuJkgakVwO+fIvuLQMvtTHJa9qRgFWoaZ5VkC2KkXtTYyipFJOOSU2m09dWa0Jr1sptJyGWXHzBqod6+fE2ljPDmX0ErMlE8CZfB6/xpxSx9ByqigkKncvO5Oy/9u7OvFLOGBGSXkYyseCVoxm10+07+zA11NvgBqmHlMKqbzYliPuuo7KimwLrZslZNQffWAAvFo7GF3jC7rbKZGkLwq1rV4xW/0WxU8lqKg2CaM4EHFnVumLIrKs7p0d2cnkpBOuiCIQvQh0lo1WwaY63ZKZm6lZtpzlrhQCbi40xCBTqIqyKAGQs6VKCMsuaaRYzKUeX2+Lhyi7Dh+U+jj316RGxxlIQ8ZYIKOEaA0EWoEGLC8SibD4Gw4Z0q1wDyNgzzPM1BATZvkfbyq4LrmhmaBrbiCvjcmu9UrRAXxjk4BSuIdWUP6UAqAR2eObxnX5R29+05DBGsRUkXvR5Wk1kY9ZPJKIh++I/5HPrLC3Y15rbONXZdsHXdOojdF9Clwf1kG9Dw9uBmGNeEcc+OUEgOBwIMcaj5+c/vv/rq/eEvuh5dF7yJEsEngzvh982pNdJYS9Eo6fkH9l1//b4HUB09GjyFNgXnBj+ZwhScVXoIlwoIl1VS8Fsgib9F0jTe3gKV/p1Q6YPud0sRKt+CzCeegGJ/8NbLg5P3AnZ0kb9uD5rZE+vjnQBEHIB7HxmNDmFdyh944glkBr/eFCsPoj559AR6kXwZM9EdlX5XpyrXbf3S/i9tvQM90f7Nb9ovRPZ9BB0hMJchboKUGZJZ/OxdpIkGsZnw2X2d2nXeV5fI3637jxYxwr8jpEh0oNqZ5EVMUqdY4HT5TI3qgCgo0JEh7ZQaurfYUNLZBrC4bWmnImcKnjTkrXK9qQO3LRvscBvv2JbCSlkoSKoud4FaMlmpuiFrdauulGzKZYul5GyGTGjNEhAFKDVrHeMjsWRatvlMTqZwWITsNao0XWJDlEmWYlFARvSVrKgAWpjERvUKJqrxpSFtFVu62S6bQiIhmOW2qbeKFn25kIXiBHBTMnFUTdrgoM9pFSfN52rtWeOgMduu5XiQSrvkbDqDa5SDQtazcARMnUz4hTjmaSGTXoUWIXE+mae1ixjIi+2QVUAVELGKhs0wdiPiaZxRAp4G8TfXsw/avTkINsADwIZkXK3meKXc1g/q7bLC56pqPGmF2yUrlh3pasJ4xssidakb603rCeMAtueayhoOT9HTqH3JmrpCveXX1tJTeEJM8q64svc1pa/8xL+6J22DRbtfOj29+xX8CO94ZYpZeSjY5UZ7x6oNsIPT+18HFKh9ZUrOyUaz7IhJNK+MN7+UUcQ/C+jvRwjaHTk9eZIFMbd8+JprkoLpVxW3X5GHCV5N8ToXv+8+dMfgCqVWzutMptp3YySnK1DVOfwVg+ADocz5MNb6xAU40keMbCNabZmIoOFrsjoyzMSlF4dQHkmCh+vqtzEVAHa7Z+mNWsnmd7yd2c6VQH5attyscM3a3r78mt0D1XFY0jp64B2suYKV+emoVIHHjjcOgNBSZrGhG+2SwScgwYiGJwieIbIxiLfvq7ACAVbQMYIn0elC1rXw7gZeXPAkrvQj5vsLqPT3hZX+/gS+yoM+bw6vXhpd7Y/Z6ZMr7LTfBZ5Qwez0a+9/7LHLD83C89b9938Fr7606TNTnJoZc+ouZtQf/9BPPoTxHRPUMT8Vw/1OuBtKh98yrAg5okhTzfb2RFo20oKrpOPxlOoKoqumqNh2kslwXIaObY/RuMGQJN3mVJFKaY4gOFoqrXteVgz+Ct3G6aoAJS53cntF2+JI2+qfp2364ndU9kpkThjxVGSOGPHJb5febk/ant6PhuNaETk6GeAQPDiOxbARon11tJINOK+OJV1BexOdEh9vh/ZvFwcvkcfWRrDgOVL/IwhWDa0Qru6yNWLYl07F1z3/P/B6CbCg+98xIj848ln3JB/xI7uBh3xwmFSydV0uugobH8bTJp8BtkqDO16r1XyZ1fNFKPxtI51x/WIxE/xmtPOMJd62Fjtm12bHbMiOtUat7AhDxcsD1/YUxc3lcp5naRKdtkozdU2tV4sWP5TsrCh6jqQ4cD/r2prIAKjXmnSC16HKoGKiA2rjHVFyMhzLpSXVhBm1WgFrkzcKNRW62CJo1hZFN8MxHA9d3Lyk1X0IBKyXzSDDixDvVYI4K+TA/vhNkzRxpTA3o/VQ7FhCcjgcPvQQmaAFNZVSeSYBhFi0iw0auHwdiho0eOmlQXAiZeiazLEZVde5JKs1a0WgxGPGTeNIndpzmKbdkHHfLlSHU5GKTg+enI5UdPqEy9Jr8O1L9iWYeJxJ7LvkMEkHD4p5ScqL6KLlP0z49mQUcEl5Db5NBx944w10x/IfkBa8DqPmwpqfHrNtvY/ZdoWau+eeq/buvSr8RXEUf+SR4K3grUcewSMgPvAIFrylHzFtfwl9Q7t3zzVX7/nxxay88z1kJrgM3bucz58xQTV6Nd/Wg9eAx76G9AG6cjAIPhPy7fNPXAF8+wxiO0HcMj/aiBu98In2r9XRbvXU/l0IFSoY4ItxJp1mGNn2cJB5tszg87jkd3p9R8znPD3FpFNMIm2XNK1kpxNMKs2kdC+XF51+r+NLtuC5ju2KkIXBTAOwmekBvtuO6wnOQt3LUIM4IxhZScDdPBFzWoaxSk1N9HAvQcoaAhMfUBmvvgDSPA/8vzJ6TwjO8fxw9I4QVwZXoAciOXeviDd+FzESO9ojGIk3ETvuH/hTZHknXZzzp0vh/FGVgDQ68Q30M3QvcRneTV9KA1jweIOc7+t8GiKDx3SPv2xrnKGjTzrNSxmWElKpFAPXKAquUakkQyXjsUQ8Hk+En9ifO+BbVkpTMpLIp1NSmqMTsTjFMFyKS6XSfIpl44hmmGQShjIsx8E1CveXJUFIc9AfECCB+0P3VDqd4kb98bNYlsXXJqyCXotVgBcHZ2NWgdnL5dAnO8UFJ7tzGCj4IaflRN5WAJYP/RTUXJuztMZMXuU2gupZVjFtJ9qaM+c6VScFBVSljr3mMfJCtIn8BX5vvWP1e2uYjqYVmx8dyQunTsIjfu+NLsPvVdYcv+q9N7ps/MJ7/AL8/wAZsARbAAB4nGNgZGBgSGFqYLBj3MUgygDiIQAnAxMALiYCAgAAAAAAAAAAAAAnADIAWwDBAUYBxgHYAgACJwJFAlkCgAKNAq0CvAMHAxkDXAO/A9gEIQR3BIgE/AVSBV0FaAV8BY4FoQX3BmMGhAbQBxkHSwdhB3QHvwfVB+oIGQgyCEEIYgh/CMYI+AlRCYYJ5An1CiUKQApcCncKjAqiCrMKwQrTCuUK8Qr/C1YLpAvsDDsMhQy1DSINUg1dDWgNfw2RDdkOCA5NDpwO6w8VD3cPrg/dD/gQExAsEEQQWhDBEM4RNRGqEbwR6RIJEikAAAABAAAAIhHr+/By1F8PPPUAHwPoAAAAAOY8U/YAAAAAjvRWgPwY/agFQASpAAAAAAACAAAAAAAAeJxj/MJgx8DAsJYhlUGSwYRBnMGM4SRDPkMYgwpQfDIQL2GwAIpZMNgAZc2ApBlQzAwIl4Bl7Rg0gGJ2DFpgUTsGN4ZYMO3NoMPgB2Trg8X9wGImQFNAKuUZdMHqy4H8FAZFICsMbqoZ1BxvBj6gLm+ofhCuAtrjBtVvBIR2DIEMZ4H6xcFqtzIsAQBoAhwNeJxjYGRgYD76X5PBjfnFH4k/EqwODEARFMAIAI//BZJ4nGNgYfzC+IWBlYGBaSbTGQYGhn4IzfiawZiRk4OTiYGNkxkozMACxIwMSCDUO9yP4QCDAkMd89F/jxkYmI8yysLUMHEw3QcrYgEA1M0NynicY2BgYGJgYGAGYhEgyQimWRgUgDQLEIL4df//A0mF////PwTzGQBWIAbaeJyNkLFOwlAUhr9C0bg4OTJ0ajSxTS0CK8GJBBdCHNwg1tpQwbTQpDwFT8MT8FCO/lwaQzdyc26+c85//nNzgWveaWLZN8BOcWILV9mJG9yyr7jJM4eK7TNNiza/FV/hWne8sOKHkoyEmC/WOIQEPNHFMxTS41HVCRFLttIkysbmvmfGQuGLh+qnOhGFwmEkdSFVbqbnte5Ae0rtjbT9U9NL0ZoH0UiV3KiOvg5Tcca36FX0Ib+NsuNbYlEqTXbhjENHv+LTVwS8GU2u3krb6726n/fv5537/QFpkjseAAB4nGNgZgCD/+cYjIAUIwMaAAAvEgIEAAAAAQAB//8ADwABAAAADAAAAAAAAAACAAEAAABfAAEAAAABAAAACgAcAB4AAURGTFQACAAEAAAAAP//AAAAAAAAeJxjYGRgYOBiMGIwYWBxcfMJYZBKrizKYVBJL0rNZlDJSSzJY1BhYAGqYfj/nwEOAPqFCToAAAA=) format("woff"); font-weight: 400 700; font-display: block; }
+
+/* Layout: a document column for prose and tables; game screens bleed wider than the column and scale to fit. */
+:root {
+  color-scheme: light;
+  --bg: #f3f7f2; --panel: #ffffff; --raised: #e4f2e7; --rule: #7fb894;
+  --ink: #123b20; --ink-hi: #0a7a35; --ink-dim: #4a7a5a; --ink-lit: #06210f; --ink-inverse: #ffffff;
+  --accent: #a35f00; --danger: #b3261e; --nav: #00658f;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+
+  /* Game screen tokens: the base/phosphor theme palette (crates/nova_ui/src/theme/base.rs). A game screen is always this look. */
+  --g-font: "Nova Iosevka Term", "Iosevka Term", "JetBrains Mono", ui-monospace, monospace;
+  --g-bg: #03060b; --g-surface: #001304; --g-raised: #002b0f;
+  --g-ink: #36ff79; --g-body: #b9ffc9; --g-dim: #19a64f; --g-mute: #0d6e35; --g-lit: #d6ffe4; --g-inv: #04140a;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(54,255,121,.07); --g-l15: rgba(54,255,121,.15); --g-l16: rgba(54,255,121,.16); --g-l25: rgba(54,255,121,.25);
+  --g-l32: rgba(54,255,121,.32); --g-l35: rgba(54,255,121,.35); --g-l40: rgba(54,255,121,.40);
+  --g-w035: rgba(54,255,121,.035); --g-w05: rgba(54,255,121,.05); --g-w06: rgba(54,255,121,.06); --g-w12: rgba(54,255,121,.12); --g-w14: rgba(54,255,121,.14);
+  --g-rule: rgba(13,110,53,.6); --g-glow: rgba(54,255,121,.45); --g-well: rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+    --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+    --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+  --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+  --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--sans); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: var(--s5) var(--s6); display: grid; gap: var(--s6); }
+h1, h2, h3 { font-family: var(--mono); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--ink-hi); letter-spacing: 0.04em; text-transform: uppercase; }
+h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-inverse); background: var(--ink-hi); padding: 6px 10px; }
+h3 { font-size: 15px; font-weight: 600; color: var(--ink-hi); letter-spacing: 0.02em; }
+p { margin: 0; max-width: 72ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+code { color: var(--ink-lit); }
+section { display: grid; gap: var(--s4); border: 1px solid var(--rule); background: var(--panel); min-width: 0; }
+section > h2 { margin: -1px -1px 0; }
+.body { display: grid; gap: var(--s4); padding: 0 var(--s4) var(--s4); min-width: 0; }
+.body > * { min-width: 0; }
+header { display: grid; gap: var(--s3); }
+.lead { font-size: 17px; color: var(--ink-lit); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: 0; }
+.chips li { font: 600 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--rule); padding: 6px 8px; color: var(--ink); }
+.chips b { color: var(--ink-hi); font-weight: 700; }
+.note { font-size: 13px; color: var(--ink-dim); }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--rule); background: var(--bg); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { font: 600 11px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; background: var(--panel); }
+td { padding: 7px 10px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+td.nw { white-space: nowrap; }
+td.old { font: 12.5px/1.45 var(--mono); color: var(--danger); white-space: nowrap; text-decoration: line-through; text-decoration-thickness: 1px; }
+td.new { font: 700 12.5px/1.45 var(--mono); color: var(--ink-hi); white-space: nowrap; }
+td.n { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+td.ev { font: 12px/1.45 var(--mono); color: var(--ink-dim); overflow-wrap: anywhere; }
+tr.group td { font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-hi); background: color-mix(in srgb, var(--ink-hi) 8%, var(--bg)); border-bottom: 1px solid var(--rule); }
+.wide { min-width: 860px; }
+.mid-t { min-width: 600px; }
+figure { margin: 0; display: grid; gap: var(--s2); }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); background: #000; }
+figcaption { font: 12px/1.45 var(--mono); color: var(--ink-dim); }
+figcaption b { color: var(--ink-hi); }
+ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 78ch; }
+.spike { border: 1px dashed var(--accent); padding: var(--s3) var(--s4); color: var(--ink-lit); display: grid; gap: 6px; }
+.spike b { color: var(--accent); font-family: var(--mono); letter-spacing: 0.08em; }
+.decisions { list-style: none; padding: 0; margin: 0; display: grid; border: 1px solid var(--rule); background: var(--bg); counter-reset: d; }
+.decisions > li { counter-increment: d; padding: var(--s3) var(--s4); border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); display: grid; gap: 6px; }
+.decisions > li:last-child { border-bottom: 0; }
+.decisions .q { font-weight: 600; color: var(--ink-lit); }
+.decisions .q::before { content: counter(d) ". "; font-family: var(--mono); color: var(--ink-dim); }
+.decisions .opts { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.decisions .opts b { font-family: var(--mono); color: var(--ink-hi); font-weight: 600; }
+.decisions .rec { font-size: 14px; }
+.decisions .rec b { font: 700 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+.tag { display: inline-block; font: 700 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 6px; border: 1px solid currentColor; }
+.tag.ok { color: var(--ink-hi); } .tag.bad { color: var(--danger); } .tag.mid { color: var(--accent); } .tag.nav { color: var(--nav); }
+
+/* Current-state rows. */
+.now { display: grid; gap: var(--s4); }
+.nowrow { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s4); align-items: start; border-top: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding-top: var(--s4); }
+.nowrow:first-child { border-top: 0; padding-top: 0; }
+.nowrow h3 { margin-bottom: 6px; }
+.nowrow ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.nowrow .imgs { display: grid; gap: var(--s2); }
+@media (max-width: 760px) { .nowrow { grid-template-columns: minmax(0, 1fr); } }
+.missing { border: 1px dashed var(--rule); padding: var(--s3); font: 12px var(--mono); color: var(--ink-dim); }
+
+/* Page set strip. */
+.tabstrip { display: flex; flex-wrap: wrap; gap: 4px; padding: var(--s3); background: var(--g-bg); border: 1px solid var(--rule); font: 13px/1 var(--g-font); }
+.tabstrip span { padding: 6px 12px; border: 1px solid var(--g-l40); background: var(--g-w05); color: var(--g-ink); }
+.tabstrip span.on { background: var(--g-ink); color: var(--g-inv); border-color: var(--g-ink); }
+.tabstrip span.new::after { content: " NEW"; color: var(--g-amber); font-size: 10px; letter-spacing: .08em; }
+.tabstrip span.on.new::after { color: var(--g-inv); }
+
+/* Mockup frames: a 1600 x 900 game screen, scaled to the frame width. */
+.mfig { width: min(1600px, calc(100vw - 48px)); margin-left: calc(50% - min(800px, 50vw - 24px)); }
+.mfig figcaption { width: min(100%, 1048px); margin: 0 auto; padding: 0 var(--s4); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.mfig figcaption .cap { flex: 1 1 320px; min-width: 0; }
+.mfig button { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-hi); background: var(--bg); border: 1px solid var(--rule); padding: 4px 8px; cursor: pointer; }
+.mfig button:focus-visible { outline: 2px solid var(--nav); outline-offset: 2px; }
+.shot { position: relative; overflow: auto; border: 1px solid var(--rule); background: #000; }
+.shot.fit { overflow: hidden; }
+.shot .scr { transform-origin: 0 0; }
+
+/* ---------- The game kit (mockups and kit gallery) ---------- */
+.scr, .kitbox { font: 400 12px/16px var(--g-font); color: var(--g-body); font-variant-numeric: tabular-nums; }
+.scr *, .kitbox * { box-sizing: border-box; }
+.scr { position: relative; width: 1600px; height: 900px; padding: 16px; display: grid; grid-template-rows: 24px minmax(0, 1fr); gap: 12px; overflow: hidden;
+  background: radial-gradient(ellipse 70% 40% at 50% 0%, rgba(54,255,121,.07), transparent 70%), var(--g-bg); }
+.g-top { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+.g-tab { height: 24px; padding: 0 14px; display: inline-flex; align-items: center; border: 1px solid var(--g-l40); background: var(--g-w05); color: var(--g-ink); }
+.g-tab.on { background: var(--g-ink); border-color: var(--g-ink); color: var(--g-inv); box-shadow: 0 0 8px var(--g-glow); }
+.g-tab.hov { background: var(--g-w12); border-color: var(--g-ink); color: var(--g-lit); }
+.g-fillrule { flex: 1; height: 1px; background: var(--g-rule); margin: 0 8px; }
+.g-gap { width: 12px; }
+.g-panel { border: 1px solid var(--g-l16); padding: 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; overflow: hidden;
+  background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(54,255,121,.06), transparent 70%), var(--g-surface); }
+.g-panel.view { padding: 0; position: relative; background: var(--g-bg); }
+.g-two { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; min-height: 0; }
+.g-ld { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; min-height: 0; }
+.g-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; min-height: 0; align-items: start; }
+.g-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.g-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.g-sec.rule { border-top: 1px solid var(--g-rule); padding-top: 12px; }
+.g-sh { display: flex; align-items: center; gap: 8px; min-height: 20px; white-space: nowrap; }
+.g-sh .t { color: var(--g-amber); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.g-sh .n { color: var(--g-dim); font-size: 11px; }
+.g-sh .r { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.g-sh .r .lbl { color: var(--g-dim); font-size: 11px; margin-left: 8px; }
+.g-dh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 24px; }
+.g-dh .name { font-size: 14px; color: var(--g-ink); }
+.g-dh .sub { color: var(--g-dim); }
+.g-tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--g-ink); white-space: nowrap; }
+.g-tag.dim { color: var(--g-dim); } .g-tag.amb { color: var(--g-amber); } .g-tag.red { color: var(--g-red); } .g-tag.blue { color: var(--g-blue); } .g-tag.nav { color: var(--g-nav); }
+.g-st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--g-body); }
+.g-st::before { content: ""; width: 6px; height: 6px; background: var(--g-ink); box-shadow: 0 0 4px var(--g-glow); flex: none; }
+.g-st.wait::before { background: var(--g-amber); box-shadow: none; }
+.g-st.bad::before { background: var(--g-red); box-shadow: none; }
+.g-st.off { color: var(--g-dim); }
+.g-st.off::before { background: var(--g-mute); box-shadow: none; }
+.g-st.nav::before { background: var(--g-nav); box-shadow: none; }
+.g-btn { height: 24px; min-width: 56px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  border: 1px solid var(--g-l40); background: var(--g-w05); color: var(--g-ink); }
+.g-btn.hov { background: var(--g-w12); border-color: var(--g-ink); color: var(--g-lit); }
+.g-btn.pri { background: var(--g-ink); border-color: var(--g-ink); color: var(--g-inv); box-shadow: 0 0 8px var(--g-glow); }
+.g-btn.dis { background: none; border-color: var(--g-l15); color: var(--g-l35); box-shadow: none; }
+.g-btn.dng { border-color: rgba(255,78,66,.5); background: rgba(255,78,66,.06); color: var(--g-red); }
+.g-btn.sm { height: 20px; min-width: 0; padding: 0 8px; }
+.g-btn .g-key { margin-right: -4px; }
+.g-btns { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.g-btns.start { justify-content: flex-start; }
+.g-key { display: inline-flex; align-items: center; height: 16px; padding: 0 4px; border: 1px solid rgba(255,184,74,.5); background: rgba(0,0,0,.3); color: var(--g-amber); font-size: 11px; }
+.g-fld { height: 24px; width: 64px; display: inline-flex; align-items: center; justify-content: flex-end; padding: 0 6px; border: 1px solid var(--g-l32); background: var(--g-w035); color: var(--g-ink); white-space: nowrap; flex: none; }
+.g-fld.focus { border-color: var(--g-amber); background: rgba(54,255,121,.08); }
+.g-fld.sm { height: 20px; width: 48px; }
+.g-sel { height: 24px; display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 6px 0 8px; border: 1px solid var(--g-l32); background: var(--g-w035); color: var(--g-ink); white-space: nowrap; }
+.g-sel::after { content: "v"; color: var(--g-dim); }
+.g-sel.sm { height: 20px; }
+.g-chk { display: inline-flex; align-items: center; gap: 6px; height: 24px; color: var(--g-ink); white-space: nowrap; }
+.g-chk::before { content: ""; width: 14px; height: 14px; flex: none; border: 1px solid var(--g-l40); background: var(--g-w035); }
+.g-chk.on::before { background: var(--g-ink); border-color: var(--g-ink); box-shadow: inset 0 0 0 2px var(--g-surface); }
+.g-chk.box { height: auto; }
+.g-seg { display: inline-flex; gap: 2px; padding: 1px; border: 1px solid var(--g-l25); background: var(--g-well); flex: none; }
+.g-seg span { height: 20px; padding: 0 10px; display: inline-flex; align-items: center; color: var(--g-ink); white-space: nowrap; }
+.g-seg span.on { background: var(--g-ink); color: var(--g-inv); }
+.g-seg span.dis { color: var(--g-l35); }
+.g-meter { display: flex; gap: 2px; height: 12px; padding: 1px; flex: 1; min-width: 80px; border: 1px solid var(--g-l32); background: rgba(0,0,0,.5); }
+.g-meter i { flex: 1; background: var(--g-l16); }
+.g-meter i.on { background: var(--g-ink); }
+.g-bar { position: relative; height: 6px; flex: 1; min-width: 40px; background: var(--g-l16); }
+.g-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--g-ink); }
+.g-bar.red > i { background: var(--g-red); }
+.g-bar.mute > i { background: var(--g-dim); }
+.g-barrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.g-barrow .v { white-space: nowrap; color: var(--g-ink); }
+.g-amt { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.g-amt .of { color: var(--g-dim); white-space: nowrap; }
+.g-amt .of.short, .short { color: var(--g-red) !important; }
+.g-kv { display: grid; grid-template-columns: 110px minmax(0, 1fr); margin: 0; }
+.g-kv dt { color: var(--g-dim); font-size: 11px; line-height: 20px; white-space: nowrap; }
+.g-kv dd { margin: 0; line-height: 20px; text-align: right; color: var(--g-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-kv dd .u, .u { color: var(--g-dim); }
+.g-stats { display: flex; gap: 24px; flex-wrap: wrap; }
+.g-stats div { display: flex; flex-direction: column; gap: 2px; }
+.g-stats .k { color: var(--g-dim); font-size: 11px; }
+.g-stats .v { color: var(--g-ink); font-size: 14px; }
+.g-tb { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.g-tb th { height: 20px; padding: 0 8px; font: 400 11px/20px var(--g-font); letter-spacing: 0; text-transform: none; color: var(--g-dim); background: none; text-align: left; border-bottom: 1px solid var(--g-l16); white-space: nowrap; overflow: hidden; }
+.g-tb th.s { color: var(--g-ink); }
+.g-tb th.s::after { content: " v"; color: var(--g-amber); }
+.g-tb th.s.up::after { content: " ^"; }
+.g-tb td { height: 28px; padding: 0 8px; border-bottom: 1px solid var(--g-l07); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; color: var(--g-body); }
+.g-tb tbody tr:last-child td { border-bottom: 1px solid var(--g-l07); }
+.g-tb .num { text-align: right; }
+.g-tb .act { text-align: right; overflow: visible; }
+.g-tb td.hi { color: var(--g-ink); }
+.g-tb td.dim, .g-tb td .dim, .dim { color: var(--g-dim); }
+.g-tb tr.hov td { background: var(--g-w06); }
+.g-tb tr.sel td { background: var(--g-w14); color: var(--g-lit); border-top: 1px solid var(--g-ink); border-bottom: 1px solid var(--g-ink); }
+.g-tb tr.sel td:first-child { border-left: 1px solid var(--g-ink); }
+.g-tb tr.sel td:last-child { border-right: 1px solid var(--g-ink); }
+.g-tb tr.mut td { color: var(--g-mute); }
+.g-tb tr.mut td .g-tag { color: var(--g-dim); }
+.g-tb .g-barrow { height: 28px; }
+.g-tb td .g-st, .g-tb td .g-tag { vertical-align: middle; }
+.g-lr { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 28px; padding: 5px 8px; border: 1px solid transparent; border-bottom-color: var(--g-l07); }
+.g-lr.hov { background: var(--g-w06); }
+.g-lr.sel { background: var(--g-w14); border-color: var(--g-ink); }
+.g-lr .l1 { display: flex; gap: 8px; align-items: center; color: var(--g-ink); }
+.g-lr .l1 .r { margin-left: auto; display: flex; gap: 8px; }
+.g-lr .l2 { display: flex; gap: 12px; color: var(--g-dim); font-size: 11px; }
+.g-lr .l2 b { font-weight: 400; color: var(--g-body); }
+.g-ic { width: 12px; height: 12px; display: inline-block; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 28%, transparent); vertical-align: -2px; margin-right: 6px; flex: none; }
+.c-raw { color: var(--g-dim); } .c-rep { color: var(--g-ink); } .c-amm { color: var(--g-blue); } .c-food { color: var(--g-amber); } .c-part { color: var(--g-amber-l); }
+.g-tb td .c-raw, .g-tb td .c-rep, .g-tb td .c-amm, .g-tb td .c-food, .g-tb td .c-part { }
+.g-rc { border: 1px solid var(--g-l16); background: rgba(0,0,0,.28); padding: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.g-rc .hd { display: flex; align-items: center; gap: 8px; }
+.g-rc .hd .name { color: var(--g-ink); font-size: 14px; }
+.g-rc .hd .r { margin-left: auto; display: flex; gap: 8px; }
+.g-slots { display: flex; flex-direction: column; gap: 8px; }
+.g-rc.lock { border-style: dashed; background: none; }
+.g-rc .flow { display: flex; align-items: center; gap: 8px; color: var(--g-dim); font-size: 11px; white-space: nowrap; }
+.g-rc .flow::before, .g-rc .flow::after { content: ""; flex: 1; height: 1px; background: var(--g-l16); }
+.g-rc .flow b { color: var(--g-ink); font-weight: 400; }
+.g-rc .g-tb td { height: 24px; }
+.g-rc .g-tb th:first-child, .g-rc .g-tb td:first-child { padding-left: 0; }
+.g-rc .g-tb th:last-child, .g-rc .g-tb td:last-child { padding-right: 0; }
+/* Recipe flow: input tiles -> arrow (time, or live progress) -> output tiles. */
+.g-rf { display: grid; grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); gap: 6px; align-items: start; }
+.g-rf > .g-arr { padding-top: 16px; }
+.g-rf .side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.g-rf .lbl { font-size: 11px; color: var(--g-dim); white-space: nowrap; }
+.g-it { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 6px; align-items: center; padding: 4px 6px; border: 1px solid var(--g-l25); background: var(--g-w05); min-width: 0; }
+.g-it .ic { grid-row: 1 / 3; width: 22px; height: 22px; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 28%, transparent); }
+.g-it .nm { color: var(--g-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 16px; }
+.g-it .ct { font-size: 11px; line-height: 14px; color: var(--g-dim); white-space: nowrap; }
+.g-it .ct b { font-weight: 400; color: var(--g-body); }
+.g-it.short { border-color: rgba(255,78,66,.6); background: rgba(255,78,66,.06); }
+.g-it.short .ct b.h { color: var(--g-red); }
+.g-it.out { border-color: var(--g-ink); background: var(--g-w12); box-shadow: 0 0 6px rgba(54,255,121,.25); }
+.g-it .gain { grid-column: 1 / 3; display: flex; height: 6px; margin-top: 4px; background: var(--g-l16); }
+.g-it .gain .b { background: var(--g-dim); }
+.g-it .gain .a { background: var(--g-ink); box-shadow: 0 0 4px var(--g-glow); }
+.g-arr { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--g-amber); white-space: nowrap; }
+.g-arr .ln { position: relative; width: calc(100% - 8px); height: 2px; margin-right: 8px; background: var(--g-l25); }
+.g-arr .ln::after { content: ""; position: absolute; right: -8px; top: -4px; border-left: 8px solid var(--g-l40); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.g-arr .ln > i { position: absolute; left: 0; top: -1px; bottom: -1px; background: var(--g-ink); box-shadow: 0 0 4px var(--g-glow); }
+.g-arr .ln.live::after { border-left-color: var(--g-ink); }
+.g-arr .sub { color: var(--g-dim); }
+.g-hint { display: flex; gap: 16px; align-items: center; color: var(--g-dim); font-size: 11px; white-space: nowrap; }
+.g-hint b { font-weight: 400; color: var(--g-body); }
+.g-card { border: 1px solid var(--g-l16); background: rgba(0,0,0,.22); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+/* Select, open: one list, grouped by place; each option names its verb pair at the right. */
+.g-sel.open { border-color: var(--g-ink); background: var(--g-w12); }
+.g-menu { display: flex; flex-direction: column; padding: 2px; border: 1px solid var(--g-l40); background: var(--g-surface); box-shadow: 0 6px 16px rgba(0,0,0,.6); min-width: 0; }
+.g-menu .grp { font-size: 11px; color: var(--g-dim); padding: 6px 8px 2px; white-space: nowrap; }
+.g-menu .op { height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 8px; color: var(--g-ink); border: 1px solid transparent; white-space: nowrap; }
+.g-menu .op.on { background: var(--g-w14); border-color: var(--g-ink); color: var(--g-lit); }
+.g-menu .op.ro { color: var(--g-dim); }
+.g-menu .op .r { margin-left: auto; display: flex; gap: 8px; align-items: center; color: var(--g-dim); font-size: 11px; }
+/* Queue: a chain's sub-crafts sit indented over the step that needs them. */
+.g-tb tr.sub td:first-child { padding-left: 24px; background-image: linear-gradient(var(--g-l25), var(--g-l25)), linear-gradient(var(--g-l25), var(--g-l25)); background-size: 1px 100%, 8px 1px; background-position: 12px 0, 12px 50%; background-repeat: no-repeat; }
+.g-scrollbar { position: absolute; right: 2px; top: 40px; width: 4px; height: 160px; background: var(--g-l07); }
+.g-scrollbar i { display: block; height: 60px; background: var(--g-l35); }
+
+/* Kit gallery. */
+.kitbox { background: var(--g-bg); border: 1px solid var(--rule); padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 24px 20px; }
+.kc { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.kc.w { grid-column: 1 / -1; }
+.kc > .cap { font: 11px/1.4 var(--g-font); color: var(--g-amber); letter-spacing: .08em; text-transform: uppercase; }
+.kc > .cap span { color: var(--g-dim); text-transform: none; letter-spacing: 0; }
+.kc .xs { overflow-x: auto; }
+.kc .xs > * { min-width: 560px; }
+.kc .g-panel { overflow: visible; }
+
+/* Sector grid (Map mockup). */
+/* The chart is a 3D scene with an orbit camera today (map/chart.rs); the mockup tilts the grid the same way and billboards the marks. */
+.sgrid { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; transform: translate(-50%, -46%) perspective(1600px) rotateX(52deg) rotateZ(-28deg); display: grid; gap: 0; }
+.sc { width: 62px; height: 62px; border: 1px dashed rgba(54,255,121,.12); position: relative; }
+.sc.v { border: 1px solid rgba(54,255,121,.20); background: rgba(54,255,121,.03); }
+.sc.r { border: 1px solid rgba(54,255,121,.26); background: rgba(54,255,121,.12); }
+.sc.i { border: 1px solid rgba(54,163,255,.35); background: rgba(54,163,255,.14); }
+.sc.p { border: 1px solid rgba(255,184,74,.35); background: rgba(255,184,74,.12); }
+.sc.sel { outline: 2px solid var(--g-ink); outline-offset: -2px; z-index: 2; box-shadow: 0 0 12px var(--g-glow); }
+.sc.you { outline: 1px solid var(--g-nav); outline-offset: -1px; }
+.mk { position: absolute; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 11px; color: var(--g-body); transform-origin: 6px 6px; transform: translate(-6px, -6px) rotateZ(28deg) rotateX(-52deg) translateZ(6px); z-index: 3; }
+.mk i { width: 10px; height: 10px; border: 1px solid currentColor; display: inline-block; flex: none; }
+.mk.stn { color: var(--g-ink); } .mk.stn i { background: rgba(54,255,121,.35); }
+.mk.own { color: var(--g-nav); } .mk.own i { background: rgba(77,230,255,.35); }
+.mk.dead { color: var(--g-red); opacity: .7; } .mk.dead i { background: none; }
+.mk.wrk { color: var(--g-dim); } .mk.wrk i { transform: rotate(45deg) scale(.8); }
+.mk.job { color: var(--g-amber); } .mk.job i { transform: rotate(45deg) scale(.8); background: rgba(255,184,74,.3); }
+.mk.you { color: var(--g-nav); } .mk.you i { border: 0; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid var(--g-nav); }
+.mk .lbl { padding: 0 3px; background: rgba(3,6,11,.75); }
+.mk.sel .lbl { background: var(--g-ink); color: var(--g-inv); }
+.ovl { position: absolute; display: flex; gap: 8px; align-items: center; z-index: 4; }
+.legend-g { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 11px; color: var(--g-dim); }
+.legend-g span { display: inline-flex; gap: 6px; align-items: center; }
+.legend-g .sw { width: 12px; height: 12px; border: 1px solid; }
+/* Hardware theme on a mockup: the base/hardware palette (assets/base/ui_themes/base.content.ron:1015-1052), 2 px corners, gradient buttons, accent fill on the lit tab. An approximation for the page; the theme RON owns the real looks. */
+.scr.hw, .kitbox.hw { --g-bg: #05070a; --g-surface: #161b20; --g-raised: #232a31;
+  --g-ink: #dcefe0; --g-body: #c3d2d8; --g-dim: #8b9aa3; --g-mute: #69777f; --g-lit: #ffffff; --g-inv: #0a0d10;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(195,210,216,.07); --g-l15: rgba(195,210,216,.12); --g-l16: rgba(195,210,216,.12); --g-l25: rgba(195,210,216,.18);
+  --g-l32: rgba(195,210,216,.22); --g-l35: rgba(195,210,216,.32); --g-l40: rgba(195,210,216,.26);
+  --g-w035: rgba(255,255,255,.02); --g-w05: rgba(255,255,255,.03); --g-w06: rgba(255,255,255,.05); --g-w12: rgba(255,255,255,.08); --g-w14: rgba(255,184,74,.07);
+  --g-rule: rgba(139,154,163,.3); --g-glow: transparent; --g-well: rgba(0,0,0,.45); }
+.scr.hw { background: var(--g-bg); }
+.hw .g-panel { background: linear-gradient(180deg, #1b2127, #11161a); border-color: #05070a; border-radius: 2px; }
+.hw .g-tab, .hw .g-btn { background: linear-gradient(180deg, #2f383f 0%, #161b20 55%, #0a0d10 100%); border-color: #05070a; border-radius: 2px; color: var(--g-ink); box-shadow: 0 2px 8px rgba(0,0,0,.77); }
+.hw .g-tab.on, .hw .g-btn.pri { background: linear-gradient(180deg, #ffd07a 0%, #ffb84a 55%, #e6952f 100%); color: #0a0d10; border-color: #05070a; }
+.hw .g-btn.dis { background: none; border-color: #2f383f; color: #69777f; box-shadow: none; }
+.hw .g-sel, .hw .g-fld, .hw .g-seg, .hw .g-key { border-radius: 2px; }
+.hw .g-seg span.on { background: #ffb84a; color: #0a0d10; }
+.hw .g-tag.box { border-radius: 2px; }
+.hw .g-st::before { background: #36ff79; box-shadow: none; }
+.hw .g-tb tr.sel td { border-color: #ffb84a; }
+.hw .g-tb tr.sel td:first-child, .hw .g-tb tr.sel td:last-child { border-color: #ffb84a; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+
+/* ---------- This page: Map detail panel ---------- */
+pre.graph { margin: 0; padding: var(--s3) var(--s4); border: 1px solid var(--rule); background: var(--bg); font: 12px/1.55 var(--mono); color: var(--ink); overflow-x: auto; white-space: pre; }
+pre.graph b { color: var(--ink-hi); font-weight: 700; }
+pre.graph i { color: var(--ink-dim); font-style: normal; }
+pre.graph em { color: var(--accent); font-style: normal; }
+/* Current frames: each frame is the full 1920 x 1080 capture, cropped by CSS to the detail panel column. */
+.nowgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: var(--s4); }
+.nowcard { display: grid; gap: var(--s2); align-content: start; border: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding: var(--s3); background: var(--bg); }
+.nowcard h3 { font-size: 13px; }
+.nowcard ul { margin: 0; padding-left: 1.1em; display: grid; gap: 3px; font-size: 13px; }
+.crops { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.crop { position: relative; overflow: hidden; aspect-ratio: 400 / 520; border: 1px solid var(--rule); background: #000; display: block; }
+.crop img { position: absolute; width: 480%; left: -377.5%; top: -12.5%; max-width: none; border: 0; }
+.crops figcaption { font-size: 11px; }
+/* Panel mockups: one detail panel at game size (360 px), Phosphor and Hardware side by side. */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+@media (max-width: 820px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.pbox { font: 400 12px/16px var(--g-font); color: var(--g-body); font-variant-numeric: tabular-nums; background: var(--g-bg); border: 1px solid var(--rule); padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; overflow-x: auto; }
+.pbox * { box-sizing: border-box; }
+.pbox .th { align-self: stretch; font: 11px/1.4 var(--g-font); color: var(--g-amber); letter-spacing: .08em; text-transform: uppercase; }
+.pbox.hw { --g-bg: #05070a; --g-surface: #161b20; --g-raised: #232a31;
+  --g-ink: #dcefe0; --g-body: #c3d2d8; --g-dim: #8b9aa3; --g-mute: #69777f; --g-lit: #ffffff; --g-inv: #0a0d10;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(195,210,216,.07); --g-l15: rgba(195,210,216,.12); --g-l16: rgba(195,210,216,.12); --g-l25: rgba(195,210,216,.18);
+  --g-l32: rgba(195,210,216,.22); --g-l35: rgba(195,210,216,.32); --g-l40: rgba(195,210,216,.26);
+  --g-w035: rgba(255,255,255,.02); --g-w05: rgba(255,255,255,.03); --g-w06: rgba(255,255,255,.05); --g-w12: rgba(255,255,255,.08); --g-w14: rgba(255,184,74,.07);
+  --g-rule: rgba(139,154,163,.3); --g-glow: transparent; --g-well: rgba(0,0,0,.45); }
+.mp { width: 360px; flex: none; height: 540px; }
+.mp.short { height: auto; min-height: 0; }
+.mp .foot { margin-top: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.mp .dest { color: var(--g-dim); font-size: 11px; }
+/* The head icon: the blip's own mask at 16 px, tinted by the pick's tone. */
+.hi { width: 16px; height: 16px; flex: none; fill: currentColor; }
+.t-ink { color: var(--g-ink); } .t-dim { color: var(--g-dim); } .t-amb { color: var(--g-amber); } .t-nav { color: var(--g-nav); } .t-blue { color: var(--g-blue); } .t-mute { color: var(--g-mute); }
+/* The image well: 336 x 168 (2:1) at the top of the body, under the head. The theme owns the frame, never the picture. */
+.g-img { position: relative; width: 100%; aspect-ratio: 2 / 1; border: 1px solid var(--g-l16); background: #000; overflow: hidden; display: flex; align-items: center; justify-content: center; flex: none; }
+.g-img img { width: 100%; height: 100%; object-fit: cover; display: block; border: 0; }
+.g-img svg { width: 64px; height: 64px; fill: currentColor; }
+.hw .g-img { border-radius: 2px; border-color: #05070a; box-shadow: inset 0 0 0 1px rgba(195,210,216,.10); }
+.g-img.new { outline: 1px dashed var(--g-amber); outline-offset: 3px; }
+.newmark { outline: 1px dashed var(--g-amber); outline-offset: 2px; }
+.pbox .g-dh .name { white-space: nowrap; }
+.g-dh .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mp .g-tb .ic { width: 12px; height: 12px; fill: currentColor; vertical-align: -2px; margin-right: 6px; }
+.wells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-self: stretch; }
+.wells .cap { font-size: 11px; color: var(--g-dim); margin-top: 4px; }
+@media (max-width: 820px) { .wells { grid-template-columns: minmax(0, 1fr); } }
+.legend-n { font-size: 13px; color: var(--ink-dim); }
+.legend-n span { display: inline-block; width: 14px; height: 10px; outline: 1px dashed var(--accent); outline-offset: 1px; margin-right: 6px; vertical-align: 0; }
+pre.graph, code, .mono { font-variant-ligatures: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- The game's own masks (crates/nova_interface/src/icons.rs:377-423, :558-573), redrawn as vectors on the same [-1, 1] square. -->
+    <symbol id="i-ship" viewBox="-1 -1 2 2"><path d="M0 -0.9 L0.7 0.75 L0 0.4 L-0.7 0.75 Z"/></symbol>
+    <symbol id="i-station" viewBox="-1 -1 2 2"><g fill="none" stroke="currentColor"><rect x="-0.7" y="-0.4" width="1.1" height="1.1" stroke-width="0.12"/><rect x="-0.35" y="-0.75" width="1.1" height="1.1" stroke-width="0.08"/><path d="M-0.7 -0.4 L-0.35 -0.75 M0.4 -0.4 L0.75 -0.75 M0.4 0.7 L0.75 0.35" stroke-width="0.08"/></g></symbol>
+    <symbol id="i-asteroid" viewBox="-1 -1 2 2"><path d="M-0.2 -0.8 L0.45 -0.7 L0.82 -0.12 L0.62 0.6 L-0.05 0.82 L-0.68 0.45 L-0.78 -0.3 Z"/><circle cx="0.2" cy="0.1" r="0.18" fill="#000" fill-opacity="0.6"/></symbol>
+    <clipPath id="band"><rect x="-1" y="-0.18" width="2" height="0.36"/></clipPath>
+    <symbol id="i-planet" viewBox="-1 -1 2 2"><circle r="0.5"/><circle r="0.8" fill="none" stroke="currentColor" stroke-width="0.1" clip-path="url(#band)"/></symbol>
+    <symbol id="i-diamond" viewBox="-1 -1 2 2"><path d="M0 -0.8 L0.8 0 L0 0.8 L-0.8 0 Z" fill="none" stroke="currentColor" stroke-width="0.18"/><circle r="0.16"/></symbol>
+    <symbol id="i-sector" viewBox="-1 -1 2 2"><rect x="-0.72" y="-0.72" width="1.44" height="1.44" fill="none" stroke="currentColor" stroke-width="0.12"/><circle r="0.14"/></symbol>
+    <symbol id="i-bring" viewBox="-1 -1 2 2"><rect x="-0.7" y="-0.45" width="1.4" height="1.1" fill="none" stroke="currentColor" stroke-width="0.16"/><path d="M-0.7 -0.45 L0 -0.85 L0.7 -0.45" fill="none" stroke="currentColor" stroke-width="0.16"/></symbol>
+    <symbol id="i-escort" viewBox="-1 -1 2 2"><path d="M0 -0.85 L0.75 -0.5 L0.6 0.35 L0 0.85 L-0.6 0.35 L-0.75 -0.5 Z" fill="none" stroke="currentColor" stroke-width="0.16"/></symbol>
+  </defs>
+</svg>
+<div class="wrap">
+
+<header>
+  <h1>Map Detail Panel</h1>
+  <p class="lead">A picked thing gets a picture at the top of the Map detail panel, made by the game's own renderer. A thing a job points at says which job it is, and one press opens that job on the Jobs page.</p>
+  <ul class="chips">
+    <li>Status <b>Proposed</b></li>
+    <li>Task <b>20261126-124741</b></li>
+    <li>Code at <b>5a3bc665d</b></li>
+    <li>Built <b>Nothing</b></li>
+    <li>Version <b>1</b></li>
+  </ul>
+  <p class="note">Design pass, 2026-11-28. Companion to <a href="DESIGN-ui-overhaul.html">DESIGN-ui-overhaul.html</a> (slice 6 built the short detail panel). Panel mockups are HTML at game size (360 px wide) in the real theme tokens and the in-game face. Pictures in the mockups are crops of real game renders from <code>web/src/assets</code> and <code>tasks/20260815-231945</code>; in game the pick camera renders the picked body itself. Current frames come from <code>map_sectors_sandbox</code> under Xvfb and lavapipe.</p>
+  <div class="spike"><b>OWNER BRIEF 2026-11-28</b>
+    <ul class="plain">
+      <li>"in the map UI page we should add more details in the details side panel for example an "image" at the top for objectives/asteroids/planets/ships/stations/etc and for objectives might be useful to "link" the jobs and which job it is to make it simpler to know"</li>
+      <li>Rules that apply: use the game's own icons and images and keep them as they are; change the design and structure, not the art. UI implies state with no prose. Plain labels. Dense layout, no big buttons. The theme owns every look (Phosphor square, Hardware 2 px corners). No diplomacy verbs on the Map. Filters only filter. Everything saves.</li>
+    </ul>
+  </div>
+</header>
+
+<section id="now" aria-labelledby="h-now">
+  <h2 id="h-now">1. The panel now</h2>
+  <div class="body">
+    <p>One owner: <code>crates/nova_interface/src/map/detail.rs</code>. <code>update_map_detail</code> (<code>detail.rs:605-722</code>) builds a <code>PickView</code> (<code>:160-171</code>) and respawns the body only when the view differs. <code>spawn_pick</code> (<code>:726-789</code>) draws a head (the blip's icon at 16 px, <code>MAP_HEAD_ICON_PX</code> <code>:64</code>; code; name; kind tag; Owned; a Living, Dead or Not visited chip), the key values, a job mark's Jobs block, then Open in rows. The panel frame and its foot (destination line, Stop, Go to) are <code>spawn_map_panel</code> (<code>map/app.rs:124-187</code>), 360 px wide (<code>SIDE_PANEL_W</code>, <code>nova_ui/src/widget/layout.rs:112</code>).</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Pick</th><th>Head</th><th>Key values</th><th>Below</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">Station, Local or Sectors</td><td>Station cube in its stance tone; <code>STN-n</code>; name; Station; Owned; Living or Dead</td><td>Sector, Distance, Route; Bearing in Local; Standing (kept by a civilization, not owned); Found</td><td>Open in: Station (docked or owned only), Jobs here, Your ships here, Faction</td><td class="ev">detail.rs:315-400, :262-276, :509-542</td></tr>
+        <tr><td class="nw">Ship (Own, Ally, Neutral, Hostile)</td><td>Chevron in the kind tone; <code>SELF</code>, <code>ALLY-n</code>, <code>NEU-n</code>, <code>HOST-n</code>; its Name; kind tag</td><td>Distance, Bearing</td><td>Nothing</td><td class="ev">detail.rs:512-542; contacts.rs:31-90, :395-445</td></tr>
+        <tr><td class="nw">Asteroid</td><td>Lump; <code>AST-n</code>; "Ice asteroid"; Terrain</td><td>Distance, Bearing</td><td>Nothing</td><td class="ev">contacts.rs:469-509</td></tr>
+        <tr><td class="nw">Planet</td><td>Ringed disc; <code>PLN-n</code>; its name; Planet</td><td>Distance, Bearing</td><td>Nothing</td><td class="ev">contacts.rs:495-499; not in the sandbox, no frame</td></tr>
+        <tr><td class="nw">Objective (marked body)</td><td>The body's icon in Accent; <code>OBJ-n</code>; body name; Objective (replaces Hostile, Neutral, Terrain)</td><td>Distance, Bearing, Objective: the marker label, for example "JOB-1 Escort"</td><td>Nothing. No link to the job.</td><td class="ev">contacts.rs:10-14, :398-405; detail.rs:537-540</td></tr>
+        <tr><td class="nw">Nav marker (beacon)</td><td>Diamond; <code>OBJ-n</code>; the label in caps; Objective</td><td>Distance, Bearing, Objective</td><td>Nothing</td><td class="ev">contacts.rs:447-468; no frame</td></tr>
+        <tr><td class="nw">Derelict station</td><td>Station cube in Danger; Dead chip</td><td>As a station, no Standing</td><td>Open in: Jobs here, Your ships here</td><td class="ev">detail.rs:316-318, :391-395</td></tr>
+        <tr><td class="nw">Wreck (found hull)</td><td colspan="3">Not drawn in Sectors, so not pickable there. In Local a wreck reads as a ship contact with no side (unverified: <code>contacts.rs</code> has no wreck case).</td><td class="ev">chart.rs (Sectors marks); sandbox step "no wreck"</td></tr>
+        <tr><td class="nw">Sector cell</td><td>Cluster icon; <code>x, y, z</code>; cluster names; Sector; Not visited</td><td>Distance, Route, Visited</td><td>Nothing</td><td class="ev">detail.rs:407-444</td></tr>
+        <tr><td class="nw">Job mark (Sectors)</td><td>Diamond in Accent; <code>x, y, z</code>; Jobs</td><td>Distance, Route</td><td>Jobs block: kind icon and title, reward, Assigned, Done or Available; rows take no press. Open in: Jobs here, picks the first held job</td><td class="ev">detail.rs:454-507, :793-820</td></tr>
+        <tr><td class="nw">Nothing picked</td><td colspan="3">Objectives (each held job row picks its cell's job mark) and Standing, read only</td><td class="ev">detail.rs:545-594, :886-986</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Frames below: the panel column of each full 1920 x 1080 capture. Open a crop for the whole frame. Planet, beacon and derelict are not in the sandbox.</p>
+    <div class="nowgrid">
+      <div class="nowcard"><h3>Station, Local: HOME</h3>
+        <div class="crops">
+          <figure><a class="crop" href="frames/mapdetail-now-station-phosphor.png"><img src="frames/mapdetail-now-station-phosphor.png" alt="HOME picked, Phosphor" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+          <figure><a class="crop" href="frames/mapdetail-now-station-hardware.png"><img src="frames/mapdetail-now-station-hardware.png" alt="HOME picked, Hardware" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+        </div>
+        <ul><li>Five facts and three Open in rows, then the lower 70% of the panel is empty down to Go to.</li><li>Nothing shows what HOME looks like.</li></ul></div>
+      <div class="nowcard"><h3>Ship, Local</h3>
+        <div class="crops">
+          <figure><a class="crop" href="frames/mapdetail-now-ship-phosphor.png"><img src="frames/mapdetail-now-ship-phosphor.png" alt="A ship picked, Phosphor" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+          <figure><a class="crop" href="frames/mapdetail-now-ship-hardware.png"><img src="frames/mapdetail-now-ship-hardware.png" alt="A ship picked, Hardware" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+        </div>
+        <ul><li>Two values. No hull, no size, no picture.</li></ul></div>
+      <div class="nowcard"><h3>Asteroid, Local: AST-1</h3>
+        <div class="crops">
+          <figure><a class="crop" href="frames/mapdetail-now-asteroid-phosphor.png"><img src="frames/mapdetail-now-asteroid-phosphor.png" alt="AST-1 picked, Phosphor" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+          <figure><a class="crop" href="frames/mapdetail-now-asteroid-hardware.png"><img src="frames/mapdetail-now-asteroid-hardware.png" alt="AST-1 picked, Hardware" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+        </div>
+        <ul><li>Same two values as a ship. The kind word Terrain is the only cue.</li></ul></div>
+      <div class="nowcard"><h3>Sector cell, Sectors</h3>
+        <div class="crops">
+          <figure><a class="crop" href="frames/mapdetail-now-sector-phosphor.png"><img src="frames/mapdetail-now-sector-phosphor.png" alt="A cell picked, Phosphor" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+          <figure><a class="crop" href="frames/mapdetail-now-sector-hardware.png"><img src="frames/mapdetail-now-sector-hardware.png" alt="A cell picked, Hardware" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+        </div>
+        <ul><li>Cluster names and the visit. No art exists for a cell.</li></ul></div>
+      <div class="nowcard"><h3>Job mark, Sectors</h3>
+        <div class="crops">
+          <figure><a class="crop" href="frames/mapdetail-now-jobmark-phosphor.png"><img src="frames/mapdetail-now-jobmark-phosphor.png" alt="A job mark picked, Phosphor" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+          <figure><a class="crop" href="frames/mapdetail-now-jobmark-hardware.png"><img src="frames/mapdetail-now-jobmark-hardware.png" alt="A job mark picked, Hardware" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+        </div>
+        <ul><li>Two held jobs, no <code>JOB-n</code> code on either row.</li><li>Rows take no press. One Open in Jobs row picks the first job only.</li></ul></div>
+      <div class="nowcard"><h3>Station, Sectors: SHOP docked</h3>
+        <div class="crops">
+          <figure><a class="crop" href="frames/mapdetail-now-station-sectors-phosphor.png"><img src="frames/mapdetail-now-station-sectors-phosphor.png" alt="SHOP picked in Sectors, Phosphor" loading="lazy"></a><figcaption>Phosphor</figcaption></figure>
+          <figure><a class="crop" href="frames/mapdetail-now-station-sectors-hardware.png"><img src="frames/mapdetail-now-station-sectors-hardware.png" alt="SHOP picked in Sectors, Hardware" loading="lazy"></a><figcaption>Hardware</figcaption></figure>
+        </div>
+        <ul><li>Standing reads a tag; Faction links out. No diplomacy verb (keep).</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section id="jobs" aria-labelledby="h-jobs">
+  <h2 id="h-jobs">2. Objectives and jobs now</h2>
+  <div class="body">
+    <p>A job reaches the Map only as a text label. The marker carries <code>JOB-n verb</code> and nothing else; no <code>JobId</code> reaches the Map. The Jobs page never prints <code>JOB-n</code>, so the code on the HUD chip and on the Map has no match on the page that owns the job.</p>
+<pre class="graph"><b>Job</b> held, accept order n                       <i>nova_gameplay/src/jobs.rs:1320, JobId :272</i>
+  |-- Jobs::mark_code      -> "JOB-n"            <i>jobs.rs:2035-2041</i>
+  |-- Jobs::marked_body    -> GeneratedBodyId    <i>jobs.rs:2045-2052 (undone: the work body; done: the poster)</i>
+  v
+<b>mark_held_job_targets</b>                           <i>nova_world_base/src/jobs.rs:1926-2004</i>
+  ObjectiveMarkerTarget { label: "JOB-1 Escort" }   <i>nova_gameplay/src/objectives.rs:49-56 (label only)</i>
+  v
+<b>MapContacts</b>: kind Objective, code <em>OBJ-m</em>       <i>nova_interface/src/map/contacts.rs:398-405</i>
+<b>Map detail</b>: fact Objective "JOB-1 Escort"        <i>map/detail.rs:537-540</i>   (no link)
+<b>Map Sectors</b>: job mark per cell, rows by title   <i>map/detail.rs:454-507</i>    (no code, no press)
+
+<b>Jobs page</b>: rows and detail head without JOB-n    <i>nova_interface/src/jobs/page.rs:654</i>
+  Show on map -> MapRuntime.chart_show = Jobs(job_cell) -> Sectors job mark   <i>jobs.rs:1363-1369, :1581-1593</i>
+  Map Open in Jobs -> JobsRuntime.picked = Job(id), pane = Jobs              <i>map/detail.rs:863-868</i></pre>
+    <p><b>Proposed link.</b> The pick already knows its body: <code>contacts.generated</code> gives the <code>GeneratedBodyId</code> (<code>detail.rs:698</code>). The panel reads <code>Jobs::held()</code> and keeps each job whose <code>marked_body</code> is that id. That gives the <code>JobId</code>s with no new component and no new link field. A scenario marker on an authored body has no generated id; it keeps <code>OBJ-n</code> and its label, as today (<code>contacts.rs:13-14</code>).</p>
+<pre class="graph">pick (Entity) -> GeneratedBodyId -> Jobs::held().filter(marked_body == id) -> [JobId, ...]
+   head:    JOB-n, title, kind, state            (decision 5)
+   Open in: one row per job, verb <em>Jobs</em>  -> JobsRuntime.picked = Job(id), pane = Jobs   (decision 7)
+Jobs detail: head reads JOB-n (decision 9); Show on map -> Sectors job mark, that row lit (decision 10)</pre>
+  </div>
+</section>
+
+<section id="art" aria-labelledby="h-art">
+  <h2 id="h-art">3. Art the game has</h2>
+  <div class="body">
+    <p>No body has a 2D picture. Every map thing has a 64-texel icon mask, drawn in code at startup and tinted by the theme. Every body with a mesh can be rendered: the game already does this in three places. So the image block needs no new art. It needs one more camera.</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Source</th><th>What it is</th><th>Used by</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">Icon masks</td><td>White SDF masks, 64 x 64 texels (<code>ICON_TEXELS</code>): 5 body icons (ship, station, asteroid, planet, nav diamond), 9 chart icons (asteroids, rocks, planet, derelicts, sector, station, job, you, milestone), 6 job kinds, item categories, section families, start roles. Tinted per theme by <code>ThemedImageTint</code>.</td><td>Map blips, legend, head icon; Jobs; Inventory; Ship</td><td class="ev">nova_interface/src/icons.rs:1-10, :36-71, :377-423, :931, :973-985</td></tr>
+        <tr><td class="nw">Target inset</td><td>A live RTT camera on the locked body, 256 px, posed on the line from the target to the player and pulled back by the body's collider sphere. Ships, asteroids and planets are <code>InsetZoomable</code>; beacons are not.</td><td>Flight HUD corner</td><td class="ev">nova_hud/src/target_inset.rs:1-27, :67, :629-656, :668-686; nova_scenario/src/objects/planet.rs:149; asteroid.rs:390, :717</td></tr>
+        <tr><td class="nw">Hull preview</td><td>A design's sections on their own render layer, key and rim light, a turntable; 320 x 160 image. Needs a design; asteroids and planets have none.</td><td>New Game role step; Ship Catalogue part</td><td class="ev">nova_hud/src/preview/hull.rs:1-10, :31, :75-80; ship/catalogue.rs:929</td></tr>
+        <tr><td class="nw">Editor thumbnails</td><td>One asset at a time, framed and shot into an image.</td><td>Editor Assets tiles</td><td class="ev">nova_editor/src/ui/thumbnail.rs:1-7</td></tr>
+        <tr><td class="nw">PNG files</td><td>9 scenario portraits (faces), 2 scenario thumbnails, the asteroid surface texture, 2 sky cubemaps. None shows a body.</td><td>Scenarios, materials</td><td class="ev">assets/base/portraits, thumbnails, textures</td></tr>
+      </tbody>
+    </table></div>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Pick</th><th>Real art today</th><th>Image block source</th><th>When it cannot render</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">Ship (any side, own ship)</td><td>Mesh</td><td>Pick camera, live body</td><td>Icon: chevron in the kind tone</td></tr>
+        <tr><td class="nw">Station, Local or streamed</td><td>Mesh</td><td>Pick camera, live body</td><td>Icon: station cube in its tone</td></tr>
+        <tr><td class="nw">Station, Sectors, not streamed</td><td>None (no live body; the chart keeps no design)</td><td>Icon (decision 11)</td><td>-</td></tr>
+        <tr><td class="nw">Asteroid</td><td>Mesh and texture</td><td>Pick camera</td><td>Icon: lump</td></tr>
+        <tr><td class="nw">Planet</td><td>Mesh and surface material</td><td>Pick camera</td><td>Icon: ringed disc</td></tr>
+        <tr><td class="nw">Job-marked body</td><td>Mesh of the body</td><td>Pick camera on the body</td><td>Icon of the body, Accent</td></tr>
+        <tr><td class="nw">Nav marker (beacon)</td><td>None (not <code>InsetZoomable</code>)</td><td>Icon: diamond, Accent</td><td>-</td></tr>
+        <tr><td class="nw">Sector cell</td><td>None</td><td>Icon: its cluster icon</td><td>-</td></tr>
+        <tr><td class="nw">Job mark</td><td>None (many jobs, many bodies)</td><td>Icon: job diamond, Accent</td><td>-</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="image" aria-labelledby="h-image">
+  <h2 id="h-image">4. The image block</h2>
+  <div class="body">
+    <ul class="plain">
+      <li><b>Place.</b> Directly under the head, before the key values. Every pick has one, so the panel never jumps.</li>
+      <li><b>Size.</b> The full content width, 336 x 168 logical px (panel 360 less 12 px padding each side), 2:1. Same ratio as <code>HULL_PREVIEW_PX</code> (320 x 160). Render target 672 x 336 so it stays sharp at UI scale 2.</li>
+      <li><b>Live source.</b> A pick camera renders the picked body into the well's image: the target inset's pose (<code>inset_camera_pose</code>, <code>zoomable_framing_radius</code>, <code>target_inset.rs:629-656</code>) moves to <code>nova_hud::preview</code> and both callers use it. The face shown is the face the player sees. The interface pauses the sim, so the camera renders a still when the pick or the world changes, then stops (decision 3).</li>
+      <li><b>No art.</b> The pick's own icon mask at 64 px (its texel size, no scaling blur), centred, in the pick's tone. No text. A body that leaves the stream turns into its icon on the next rebuild.</li>
+      <li><b>Look.</b> The theme owns the frame: Phosphor square with a 1 px line, Hardware 2 px corners. The picture is never tinted or filtered; art stays as it is.</li>
+      <li><b>What dies.</b> Nothing. The head icon stays at 16 px: it is the link between the blip and the panel.</li>
+    </ul>
+    <div class="pair">
+      <div class="pbox"><span class="th">Phosphor</span><div class="wells">
+        <div><div class="g-img"><img src="frames/mapdetail-art-station.jpg" alt="Station render"></div><div class="cap">Live: station</div></div>
+        <div><div class="g-img t-ink"><svg><use href="#i-station"/></svg></div><div class="cap">Not streamed: station icon</div></div>
+        <div><div class="g-img t-amb"><svg><use href="#i-diamond"/></svg></div><div class="cap">Job mark: job icon</div></div>
+      </div></div>
+      <div class="pbox hw"><span class="th">Hardware</span><div class="wells">
+        <div><div class="g-img"><img src="frames/mapdetail-art-station.jpg" alt="Station render"></div><div class="cap">Live: station</div></div>
+        <div><div class="g-img t-ink"><svg><use href="#i-station"/></svg></div><div class="cap">Not streamed: station icon</div></div>
+        <div><div class="g-img t-amb"><svg><use href="#i-diamond"/></svg></div><div class="cap">Job mark: job icon</div></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<section id="mockups" aria-labelledby="h-mockups">
+  <h2 id="h-mockups">5. The panel in the new design</h2>
+  <div class="body">
+    <p class="legend-n"><span></span>Dashed amber outline: new on this page. Data is an example from <code>map_sectors_sandbox</code>; the planet and the escort job are examples.</p>
+
+    <h3>Station: HOME, owned, Local</h3>
+    <div class="pair">
+      <div class="pbox" id="m-station"><span class="th">Phosphor</span>
+        <div class="g-panel mp">
+          <div class="g-dh"><svg class="hi t-nav"><use href="#i-station"/></svg><span class="name">STN-2</span><span class="sub">HOME</span><span class="g-tag">Station</span><span class="g-tag nav">Owned</span><span class="g-st">Living</span></div>
+          <div class="g-img new"><img src="frames/mapdetail-art-station.jpg" alt="HOME, rendered"></div>
+          <dl class="g-kv"><dt>Sector</dt><dd>0, 0, 0</dd><dt>Distance</dt><dd>4.00 <span class="u">km</span></dd><dt>Route</dt><dd>0 <span class="u">sectors</span></dd><dt>Bearing</dt><dd>090 mark +00</dd><dt>Found</dt><dd>0:00:08</dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:48px"><col style="width:96px"></colgroup><tbody>
+              <tr><td>Station</td><td class="num dim">-</td><td class="act"><span class="g-btn sm">Stations</span></td></tr>
+              <tr class="mut"><td>Jobs here</td><td class="num">0</td><td class="act"><span class="g-btn sm dis">Jobs</span></td></tr>
+              <tr><td>Your ships here</td><td class="num">1</td><td class="act"><span class="g-btn sm">Ships</span></td></tr></tbody></table></div>
+          <div class="foot"><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
+        </div>
+      </div>
+      <div class="pbox hw" data-clone="m-station"><span class="th">Hardware</span></div>
+    </div>
+
+    <h3>Ship: a neutral trader, Local</h3>
+    <div class="pair">
+      <div class="pbox" id="m-ship"><span class="th">Phosphor</span>
+        <div class="g-panel mp">
+          <div class="g-dh"><svg class="hi t-dim"><use href="#i-ship"/></svg><span class="name">NEU-1</span><span class="sub">Trader</span><span class="g-tag dim">Neutral</span></div>
+          <div class="g-img new"><img src="frames/mapdetail-art-hauler.jpg" alt="NEU-1, rendered"></div>
+          <dl class="g-kv"><dt>Distance</dt><dd>1.17 <span class="u">km</span></dd><dt>Bearing</dt><dd>312 mark -04</dd></dl>
+          <div class="foot"><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
+        </div>
+      </div>
+      <div class="pbox hw" data-clone="m-ship"><span class="th">Hardware</span></div>
+    </div>
+
+    <h3>Planet, Local</h3>
+    <div class="pair">
+      <div class="pbox" id="m-planet"><span class="th">Phosphor</span>
+        <div class="g-panel mp">
+          <div class="g-dh"><svg class="hi t-dim"><use href="#i-planet"/></svg><span class="name">PLN-1</span><span class="sub">Temperate world</span><span class="g-tag dim">Planet</span></div>
+          <div class="g-img new"><img src="frames/mapdetail-art-planet.jpg" alt="PLN-1, rendered"></div>
+          <dl class="g-kv"><dt>Distance</dt><dd>128.40 <span class="u">km</span></dd><dt>Bearing</dt><dd>201 mark +11</dd></dl>
+          <div class="foot"><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
+        </div>
+      </div>
+      <div class="pbox hw" data-clone="m-planet"><span class="th">Hardware</span></div>
+    </div>
+
+    <h3>Asteroid: AST-1, Local</h3>
+    <div class="pair">
+      <div class="pbox" id="m-asteroid"><span class="th">Phosphor</span>
+        <div class="g-panel mp">
+          <div class="g-dh"><svg class="hi t-dim"><use href="#i-asteroid"/></svg><span class="name">AST-1</span><span class="sub">Ice asteroid</span><span class="g-tag dim">Terrain</span></div>
+          <div class="g-img new"><img src="frames/mapdetail-art-asteroid.jpg" alt="AST-1, rendered"></div>
+          <dl class="g-kv"><dt>Distance</dt><dd>1.88 <span class="u">km</span></dd><dt>Bearing</dt><dd>127 mark +00</dd></dl>
+          <div class="foot"><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
+        </div>
+      </div>
+      <div class="pbox hw" data-clone="m-asteroid"><span class="th">Hardware</span></div>
+    </div>
+
+    <h3 id="m-obj-h">Objective: JOB-1, escort the hauler, Local</h3>
+    <p class="note">Decisions 5 to 7. The blip reads <code>JOB-1</code>, like the HUD chip. The head names the job: code, title, kind, state. The body moves to a Target row. Open in has one row per job; Jobs opens the Jobs page with that job picked.</p>
+    <div class="pair">
+      <div class="pbox" id="m-obj"><span class="th">Phosphor</span>
+        <div class="g-panel mp">
+          <div class="g-dh newmark"><svg class="hi t-amb"><use href="#i-ship"/></svg><span class="name">JOB-1</span><span class="sub">Escort the hauler to SHOP</span><span class="g-tag">Escort</span><span class="g-st nav">Assigned</span></div>
+          <div class="g-img new"><img src="frames/mapdetail-art-hauler.jpg" alt="The hauler, rendered"></div>
+          <dl class="g-kv"><dt>Target</dt><dd>Hauler&nbsp; <span class="g-tag dim newmark">Neutral</span></dd><dt>Distance</dt><dd>2.40 <span class="u">km</span></dd><dt>Bearing</dt><dd>044 mark +02</dd><dt>Reward</dt><dd>420 <span class="u">cr</span></dd><dt>Hand in at</dt><dd>SHOP</dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
+            <table class="g-tb newmark"><colgroup><col><col style="width:48px"><col style="width:96px"></colgroup><tbody>
+              <tr><td>JOB-1</td><td class="num dim">-</td><td class="act"><span class="g-btn sm">Jobs</span></td></tr></tbody></table></div>
+          <div class="foot"><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
+        </div>
+      </div>
+      <div class="pbox hw" data-clone="m-obj"><span class="th">Hardware</span></div>
+    </div>
+
+    <h3>Objective: SHOP with a job to hand in, Local, docked</h3>
+    <p class="note">A station keeps its own head (decision 5). Each held job that points at it adds a <code>JOB-n</code> tag to the head and a row to Open in, with its state.</p>
+    <div class="pair">
+      <div class="pbox" id="m-handin"><span class="th">Phosphor</span>
+        <div class="g-panel mp">
+          <div class="g-dh"><svg class="hi t-amb"><use href="#i-station"/></svg><span class="name">STN-1</span><span class="sub">SHOP</span><span class="g-tag">Station</span><span class="g-st">Living</span><span class="g-tag amb newmark">JOB-2</span></div>
+          <div class="g-img new"><img src="frames/mapdetail-art-station.jpg" alt="SHOP, rendered"></div>
+          <dl class="g-kv"><dt>Sector</dt><dd>0, 0, 0</dd><dt>Distance</dt><dd>0 <span class="u">m</span></dd><dt>Route</dt><dd>0 <span class="u">sectors</span></dd><dt>Bearing</dt><dd>180 mark +00</dd><dt>Standing</dt><dd><span class="g-tag">Neutral</span></dd><dt>Found</dt><dd>0:00:08</dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:80px"></colgroup><tbody>
+              <tr class="newmark"><td><svg class="ic t-amb"><use href="#i-bring"/></svg>JOB-2 Bring 3 Hull plate</td><td class="num"><span class="g-st">Done</span></td><td class="act"><span class="g-btn sm">Jobs</span></td></tr>
+              <tr><td>Station</td><td class="num dim">-</td><td class="act"><span class="g-btn sm">Stations</span></td></tr>
+              <tr><td>Jobs here</td><td class="num">2</td><td class="act"><span class="g-btn sm">Jobs</span></td></tr>
+              <tr class="mut"><td>Your ships here</td><td class="num">0</td><td class="act"><span class="g-btn sm dis">Ships</span></td></tr>
+              <tr><td>Faction</td><td class="num dim">-</td><td class="act"><span class="g-btn sm">Factions</span></td></tr></tbody></table></div>
+          <div class="foot"><span class="g-btn pri">Go to <span class="g-key">G</span></span></div>
+        </div>
+      </div>
+      <div class="pbox hw" data-clone="m-handin"><span class="th">Hardware</span></div>
+    </div>
+
+    <h3>Job mark: two held jobs in 0, 0, -1, Sectors</h3>
+    <p class="note">Decision 8. Each row adds its <code>JOB-n</code> and ends in a Jobs verb that picks that job. Reward leaves the row (the Jobs page shows it). The Jobs here row dies: each row links. A posted offer has no code and reads Available.</p>
+    <div class="pair">
+      <div class="pbox" id="m-mark"><span class="th">Phosphor</span>
+        <div class="g-panel mp">
+          <div class="g-dh"><svg class="hi t-amb"><use href="#i-diamond"/></svg><span class="name">0, 0, -1</span><span class="g-tag amb">Jobs</span></div>
+          <div class="g-img new t-amb"><svg><use href="#i-diamond"/></svg></div>
+          <dl class="g-kv"><dt>Distance</dt><dd>32.00 <span class="u">km</span></dd><dt>Route</dt><dd>1 <span class="u">sector</span></dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Jobs</span><span class="n">2</span></div>
+            <table class="g-tb newmark"><colgroup><col><col style="width:88px"><col style="width:64px"></colgroup><tbody>
+              <tr><td><svg class="ic t-amb"><use href="#i-bring"/></svg>JOB-1 Bring 4 Iron ore</td><td><span class="g-st nav">Assigned</span></td><td class="act"><span class="g-btn sm">Jobs</span></td></tr>
+              <tr><td><svg class="ic t-amb"><use href="#i-bring"/></svg>JOB-2 Bring 3 Hull plate</td><td><span class="g-st nav">Assigned</span></td><td class="act"><span class="g-btn sm">Jobs</span></td></tr></tbody></table></div>
+        </div>
+      </div>
+      <div class="pbox hw" data-clone="m-mark"><span class="th">Hardware</span></div>
+    </div>
+
+    <h3>Reverse link: the Jobs page detail</h3>
+    <p class="note">Decisions 9 and 10. The detail head reads <code>JOB-1</code> beside the title, as do the Assigned rows. Show on map stays the one verb: Sectors opens on the job's cell mark with this job's row lit.</p>
+    <div class="pair">
+      <div class="pbox" id="m-jobs"><span class="th">Phosphor</span>
+        <div class="g-panel mp short">
+          <div class="g-dh"><span class="name">Escort the hauler to SHOP</span><span class="sub newmark">JOB-1</span><span class="g-tag">Escort</span><span class="g-st nav">Assigned</span></div>
+          <div class="g-barrow"><div class="g-bar"><i style="width:40%"></i></div><span class="v">2 / 5</span></div>
+          <dl class="g-kv"><dt>Escort</dt><dd>Hauler</dd><dt>Cargo</dt><dd>1,200 <span class="u">cr</span></dd><dt>Raiders</dt><dd>2</dd><dt>Sector</dt><dd>0, 0, -1 <span class="u">32.00 km</span></dd><dt>Reward</dt><dd>420 <span class="u">cr</span></dd><dt>From</dt><dd>SHOP <span class="u">board</span></dd></dl>
+          <div class="g-btns"><span class="g-btn">Show on map</span></div>
+        </div>
+      </div>
+      <div class="pbox hw" data-clone="m-jobs"><span class="th">Hardware</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="save" aria-labelledby="h-save">
+  <h2 id="h-save">6. Save</h2>
+  <div class="body">
+    <p>Today no interface state is in the world save: <code>MapRuntime</code> (<code>map/app.rs:403-449</code>) and <code>JobsRuntime</code> (<code>jobs.rs:245-256</code>) are plain resources, and <code>ResumedWorld</code> (<code>nova_world_base/src/save/session.rs:255-277</code>) carries none of them. The owner rule is that everything saves, so this design saves the state the panel reads. A Load gives the exact state: the same tab, view, layer, pick, lit job row and Jobs pick.</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>State</th><th>Today</th><th>Saved as</th><th>On Load</th></tr></thead>
+      <tbody>
+        <tr><td class="n">MapRuntime.selected</td><td>Entity (Local pick)</td><td>The body's durable id: <code>GeneratedBodyId</code>, or the own ship</td><td>Resolved to the thawed entity; the pick and its image return</td></tr>
+        <tr><td class="n">MapRuntime.chart, chart_layer</td><td>bool, i32</td><td>As is</td><td>Same view and layer</td></tr>
+        <tr><td class="n">MapRuntime.chart_selected</td><td>MapChartMarkType (ids and cells)</td><td>As is (serde)</td><td>Same mark</td></tr>
+        <tr><td class="n">MapRuntime.chart_job (new)</td><td>-</td><td><code>Option&lt;JobId&gt;</code>: the row Show on map lit</td><td>Same row lit</td></tr>
+        <tr><td class="n">Map orbit cameras</td><td>Yaw, pitch, zoom, pan of Local and Sectors</td><td>As is</td><td>Same framing</td></tr>
+        <tr><td class="n">JobsRuntime.picked</td><td>JobsPickType (JobId or goal index)</td><td>As is</td><td>Same job picked</td></tr>
+        <tr><td class="n">InterfacePaneType</td><td>Last tab</td><td>As is</td><td>The interface opens on the same tab</td></tr>
+        <tr><td class="n">Pick camera and its image</td><td>-</td><td>Not saved: no state of its own. The pose is a function of the pick's body, the player and the collider sphere, which all save.</td><td>Re-rendered from the saved world: the same picture</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Format: one new required interface record in the world save, marked <b>(breaking)</b>; old saves are not migrated (owner, 2026-11-23). Proof: a save round-trip unit test that compares <code>MapDetailView</code> and <code>JobsRuntime.picked</code> before the save and after the Load, plus the state rows in <code>nova_core/tests/save_continuity.rs</code> (run by CI, not locally).</p>
+  </div>
+</section>
+
+<section id="decisions" aria-labelledby="h-decisions">
+  <h2 id="h-decisions">7. Decisions</h2>
+  <div class="body">
+    <ol class="decisions">
+      <li><span class="q">Image size and place</span><ul class="opts"><li><b>A full-width well, 336 x 168 (2:1)</b>, under the head.</li><li><b>B a 96 x 96 thumbnail</b> beside the head.</li><li><b>C a 336 x 336 square</b>.</li></ul><span class="rec"><b>Rec</b>A. Hulls and stations are long; 2:1 matches the hull preview. The panel has space: today about 70% of it is empty. B is too small to read a hull; C pushes Open in down.</span></li>
+      <li><span class="q">Image source for a live body</span><ul class="opts"><li><b>A a pick camera on the world</b>, posed with the target inset's rule (shared from <code>nova_hud::preview</code>).</li><li><b>B the design turntable</b> (<code>preview/hull.rs</code>): clean light, but only for bodies with a design, and it hides damage.</li><li><b>C reuse the inset texture</b>: only when the pick is the locked target.</li></ul><span class="rec"><b>Rec</b>A. One path for ships, stations, asteroids and planets; shows the real body, damage included; the art stays as the game draws it.</span></li>
+      <li><span class="q">Still or turning</span><ul class="opts"><li><b>A still</b>: render when the pick or the world changes, then stop the camera.</li><li><b>B slow orbit</b> like the hull preview.</li></ul><span class="rec"><b>Rec</b>A. The sim is paused while the interface shows, so a still is the true state. A turn angle would be one more thing to save, and one more camera each frame on lavapipe.</span></li>
+      <li><span class="q">No art</span><ul class="opts"><li><b>A the pick's own icon at 64 px</b> in the same well, in its tone.</li><li><b>B hide the well</b>.</li><li><b>C a "No signal" overlay</b>.</li></ul><span class="rec"><b>Rec</b>A. The layout never jumps and the icon says the kind. C is prose; the owner rule says no.</span></li>
+      <li><span class="q">Head of a body a held job points at</span><ul class="opts"><li><b>A the head names the job</b>: <code>JOB-n</code>, title, kind, Assigned or Done. The body moves to a Target row with its kind tag. A station keeps its own head and gets a <code>JOB-n</code> tag per job.</li><li><b>B the head names the body</b> with <code>JOB-n</code> tags only.</li><li><b>C a two-line head</b>: body, then job.</li></ul><span class="rec"><b>Rec</b>A. It answers "which job is this" first, as the owner asked. Escort haulers, wrecks, callers and raiders exist for the job.</span></li>
+      <li><span class="q">Local blip label of a job-marked body</span><ul class="opts"><li><b>A <code>JOB-n</code></b> (the first held job by accept order), the code the HUD chip, Objectives and the Sectors rows use. <code>OBJ-n</code> stays for scenario markers.</li><li><b>B keep <code>OBJ-n</code></b>.</li></ul><span class="rec"><b>Rec</b>A. One code for one job on every surface. Stations keep <code>STN-n</code>.</span></li>
+      <li><span class="q">Where the job link sits</span><ul class="opts"><li><b>A one Open in row per job</b>: <code>JOB-n</code> and title, state, Jobs. It opens Jobs with that job picked.</li><li><b>B the whole head is a button</b>.</li><li><b>C a separate Jobs block</b>.</li></ul><span class="rec"><b>Rec</b>A. Open in already means "go to the page that owns this"; the verb is visible and gated like the others.</span></li>
+      <li><span class="q">Job mark rows (Sectors)</span><ul class="opts"><li><b>A each row adds <code>JOB-n</code> and a Jobs verb</b>; reward leaves the row; Jobs here dies.</li><li><b>B rows stay read only</b>; one Open in Jobs row picks the first job (today).</li></ul><span class="rec"><b>Rec</b>A. Today the second job of a stack cannot be reached from the Map. Reward is on the Jobs page.</span></li>
+      <li><span class="q"><code>JOB-n</code> on the Jobs page</span><ul class="opts"><li><b>A show it</b> in the Assigned rows and the job detail head.</li><li><b>B no code</b> (today, <code>jobs/page.rs:654</code>).</li></ul><span class="rec"><b>Rec</b>A. Without it the link lands on a page that does not name the job the Map named.</span></li>
+      <li><span class="q">Reverse link: Show on map</span><ul class="opts"><li><b>A keep the Sectors job mark</b>, with this job's row lit (new <code>chart_job</code>).</li><li><b>B open Local on the body</b> when it is streamed, else Sectors.</li></ul><span class="rec"><b>Rec</b>A. It works for frozen bodies and procurements (no body) alike; one path.</span></li>
+      <li><span class="q">Image for a station picked in Sectors that is not streamed</span><ul class="opts"><li><b>A its icon</b>.</li><li><b>B record the design in <code>ChartStation</code></b> and render it with the hull preview: save format change.</li><li><b>C re-derive the design from the world generator</b> (unverified that it is cheap and exact).</li></ul><span class="rec"><b>Rec</b>A now. Revisit B if the owner wants pictures of far stations.</span></li>
+      <li><span class="q">Save the Map and Jobs picks</span><ul class="opts"><li><b>A save them</b> in a new interface record (breaking).</li><li><b>B do not save</b> interface state.</li></ul><span class="rec"><b>Rec</b>A. Owner rule: everything saves, a Load gives the exact state. The image derives from saved state, so it saves nothing of its own.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="delivery" aria-labelledby="h-delivery">
+  <h2 id="h-delivery">8. Build slices</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>#</th><th>Slice</th><th>What dies</th><th>Risk, fails loudly</th><th>Proof</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Kit: <code>image_well</code> in <code>nova_ui</code> (2:1, theme roles for frame and corner) and the 64 px icon fallback.</td><td>Nothing.</td><td>Low. A local radius literal is a bug: the theme owns corners.</td><td><code>ui_gallery</code> shows the well with an image and with the fallback; frames in both themes.</td></tr>
+        <tr><td class="n">2</td><td>Pick camera: one RTT camera per Map, posed by the shared inset rule, still render; image block for every pick kind; fallback when the body is not zoomable or not streamed.</td><td>The inset's private pose functions move to <code>nova_hud::preview</code>.</td><td>Medium. Cost on lavapipe (one more camera while the Map is open, stopped after the still). A pick whose body despawns must fall back, never show a stale picture.</td><td><code>map_sectors_sandbox</code> gets a real asteroid and a planet; the walk picks each kind and asserts the well's source (render or icon); frames <code>mapdetail-&lt;kind&gt;-{phosphor,hardware}.png</code>.</td></tr>
+        <tr><td class="n">3</td><td>Job link: head of a job-marked body, Target row, Open in job rows, blip label <code>JOB-n</code>, job mark rows with a Jobs verb, <code>JOB-n</code> on the Jobs page, Show on map lights the row.</td><td>The Objective fact row (<code>detail.rs:537-540</code>), the reward cell and Jobs here row of a job mark, <code>OBJ-n</code> on job-marked bodies.</td><td>Low to medium. Two jobs on one non-station body; a dropped job must lose its row the same frame.</td><td>Unit tests for the body-to-jobs lookup. The sandbox holds a recovery job on a standing wreck; the walk picks it, reads <code>JOB-1</code>, presses Jobs and asserts the Jobs pick, presses Show on map and asserts the lit row; frames in both themes.</td></tr>
+        <tr><td class="n">4</td><td>Save the interface record: Map view, layer, picks, orbit cameras, lit job row, Jobs pick, last tab.</td><td>Nothing; old saves stop loading <b>(breaking)</b>.</td><td>Medium. A saved pick of a body that no longer exists must fail loudly at Load validation, not pick nothing.</td><td>Round-trip unit test in <code>nova_world_base/src/save/tests.rs</code>; state rows in <code>save_continuity</code> (CI).</td></tr>
+        <tr><td class="n">5</td><td>Wiki interface page (Map panel, job codes), one changelog entry per slice.</td><td>Old Map panel lines in <code>web/src/wiki/interface.md</code>.</td><td>Low.</td><td>Frames from slices 2 and 3.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Each slice ships its playable example change, its frames in both themes, its wiki lines and one changelog entry. Small examples only; no full-game runs. Every example run sets an empty ALSA config.</p>
+  </div>
+</section>
+
+</div>
+<script>
+(function () {
+  // Hardware copies: the same panel markup under the hardware tokens.
+  document.querySelectorAll('[data-clone]').forEach(function (box) {
+    var src = document.getElementById(box.getAttribute('data-clone'));
+    if (!src) return;
+    var panel = src.querySelector('.g-panel');
+    if (panel) box.appendChild(panel.cloneNode(true));
+  });
+})();
+</script>
+</body>
+</html>
