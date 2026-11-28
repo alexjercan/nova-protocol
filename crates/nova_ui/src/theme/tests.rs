@@ -158,6 +158,49 @@ fn a_disabled_button_that_looks_live_fails_the_lint() {
     assert!(issues[0].message.contains("button_ghost"), "{}", issues[0]);
 }
 
+/// A disabled icon glyph must read as dead and stay visible: the rest glyph's
+/// colour at half to 0.7 of its coverage. The 0.4 muted check vanished on a
+/// hardware row; a full one reads as live; another ink is refused.
+#[test]
+fn a_disabled_icon_glyph_that_vanishes_or_looks_live_fails_the_lint() {
+    let themes = base_ui_themes();
+    let phosphor = themes
+        .iter()
+        .find(|theme| theme.id == PHOSPHOR_THEME_ID)
+        .expect("phosphor ships");
+    let base = phosphor
+        .roles
+        .icon_button
+        .clone()
+        .expect("phosphor paints an icon button");
+    let mut registered = themes.clone();
+    for (id, disabled) in [
+        (
+            "t/faint_icon",
+            ThemeColor::var_alpha(UiColorType::TextMuted, 0.4),
+        ),
+        ("t/live_icon", ThemeColor::var(UiColorType::TextMuted)),
+        (
+            "t/other_ink_icon",
+            ThemeColor::var_alpha(UiColorType::Text, 0.6),
+        ),
+    ] {
+        let mut icon = base.clone();
+        icon.disabled = disabled;
+        let theme = derived(
+            id,
+            UiRoles {
+                icon_button: Some(icon),
+                ..UiRoles::default()
+            },
+        );
+        registered.push(theme.clone());
+        let issues = lint_theme(&theme, &registered);
+        assert_eq!(issues.len(), 1, "{id}: {issues:?}");
+        assert!(issues[0].message.contains("icon_button"), "{}", issues[0]);
+    }
+}
+
 /// An unknown field is REFUSED rather than ignored - a typo in a theme file is
 /// an authoring error, not a silently missing colour.
 #[test]

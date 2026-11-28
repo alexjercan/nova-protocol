@@ -927,7 +927,8 @@ fn css_coverage(alpha: f32) -> f32 {
 /// Every button table whose disabled face could pass for a live one: its
 /// legend must be at most [`DISABLED_LEGEND_SHARE`] of the idle legend's
 /// coverage, and its face flat - no gradient and no cast shadow. A gated
-/// verb says nothing else, so its paint is the whole message.
+/// verb says nothing else, so its paint is the whole message. The icon
+/// button's disabled glyph is judged too, by [`icon_disabled_issue`].
 fn disabled_issues(theme: &ActiveUiTheme) -> Vec<ThemeIssue> {
     [
         (ThemeButton::Default, "button"),
@@ -953,7 +954,35 @@ fn disabled_issues(theme: &ActiveUiTheme) -> Vec<ThemeIssue> {
             )
         })
     })
+    .chain(icon_disabled_issue(theme))
     .collect()
+}
+
+/// The coverage a disabled icon glyph may have, as a share of its rest
+/// glyph's. A glyph is a thin stroke, so it needs more than a button legend
+/// to stay visible: a check at 0.4 of the muted ink drew about 10 levels over
+/// a hardware row and vanished. Above the top it reads as a live one.
+const ICON_DISABLED_SHARE: std::ops::RangeInclusive<f32> = 0.5..=0.7;
+
+/// The icon button's disabled glyph, if it cannot read as dead yet visible:
+/// it must be the rest glyph's colour at a coverage in
+/// [`ICON_DISABLED_SHARE`] of the rest glyph's.
+fn icon_disabled_issue(theme: &ActiveUiTheme) -> Option<ThemeIssue> {
+    let role = theme.icon_button();
+    let (rest, dead) = (role.rest.to_srgba(), role.disabled.to_srgba());
+    let same_ink = rest.with_alpha(1.0) == dead.with_alpha(1.0);
+    let share = css_coverage(dead.alpha) / css_coverage(rest.alpha);
+    (!same_ink || !ICON_DISABLED_SHARE.contains(&share)).then(|| {
+        issue(
+            theme.id(),
+            format!(
+                "role 'icon_button': the disabled glyph must be the rest glyph's colour at {} \
+                 to {} of its coverage, so it reads as dead and stays visible",
+                ICON_DISABLED_SHARE.start(),
+                ICON_DISABLED_SHARE.end()
+            ),
+        )
+    })
 }
 
 /// The smallest side a square check mark may have, in logical px: below it the

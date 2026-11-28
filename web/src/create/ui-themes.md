@@ -263,7 +263,7 @@ every one.
 | `key_chip` | A keycap chip. | one state |
 | `separator` | A rule between sections. | one colour |
 | `state_chip` | A state chip's pip and word, plus `pip_radius` (`0.0` square, half of 6 px round). Each state is `pip`, `pip_effect`, `word`. | `working`, `waiting`, `fault`, `nav`, `off` |
-| `icon_button` | A glyph-only close or delete: `rest` and `disabled` glyph colours, the `hover_fill_alpha` and `press_fill_alpha` of its lit colour, and `radius`. | one table |
+| `icon_button` | A glyph-only close or delete: `rest` and `disabled` glyph colours, the `hover_fill_alpha` and `press_fill_alpha` of its lit colour, and `radius`. Lint refuses a `disabled` that is not the `rest` colour at 0.5 to 0.7 of its alpha. | one table |
 | `ring` | The outline on a plain clickable box: `hover`, `press`. | two colours |
 | `progress_ring` | A radial ring that fills clockwise, such as the lock dwell over a target: `color`, and `stroke`, the band's width in logical pixels, above `0`. Its size is fixed. | one colour, one width |
 | `recipe` | The recipe card: `card`, `need`, `need_short` and `out` surfaces; the arrow's `arrow`, `arrow_run`, `arrow_run_effect`, `arrow_head`; the gain bar's `gain_track`, `gain_base`, `gain_add`. | four surfaces, seven colours |

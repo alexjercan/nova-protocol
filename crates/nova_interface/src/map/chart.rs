@@ -997,7 +997,8 @@ fn legend_swatch(fill: Option<(UiColorType, f32)>, edge: (UiColorType, f32)) -> 
 
 /// The legend the Sectors view shows: a swatch per cluster tone, a visited
 /// and a never-entered cell, then the glyph of a station, the player's own
-/// station, a job mark and you.
+/// station, a dead station, a job mark and you. The list is fixed: a key
+/// entry stands whether or not the chart holds such a mark.
 pub(crate) fn spawn_chart_legend(legend: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
     let word = |entry: &mut ChildSpawnerCommands, label: &str| {
         entry.spawn((
@@ -1025,7 +1026,16 @@ pub(crate) fn spawn_chart_legend(legend: &mut ChildSpawnerCommands, icons: &Inte
             ChartIconType::Station.color(),
             "Station",
         ),
-        (ChartIconType::Station, UiColorType::Nav, "Yours"),
+        (
+            ChartIconType::Station,
+            chart_station_color(false, true),
+            "Yours",
+        ),
+        (
+            ChartIconType::Station,
+            chart_station_color(true, false),
+            "Dead station",
+        ),
         (ChartIconType::Job, ChartIconType::Job.color(), "Job"),
         (ChartIconType::You, ChartIconType::You.color(), "You"),
     ] {

@@ -335,7 +335,7 @@ pub fn phosphor_theme() -> UiThemeConfig {
             }),
             icon_button: Some(IconButtonRole {
                 rest: var(C::TextMuted),
-                disabled: va(C::TextMuted, 0.4),
+                disabled: va(C::TextMuted, 0.6),
                 hover_fill_alpha: 0.12,
                 press_fill_alpha: 0.24,
                 radius: 0.0,
@@ -857,7 +857,7 @@ pub fn hardware_theme() -> UiThemeConfig {
             }),
             icon_button: Some(IconButtonRole {
                 rest: var(C::TextSecondary),
-                disabled: va(C::TextMuted, 0.4),
+                disabled: va(C::TextSecondary, 0.6),
                 hover_fill_alpha: 0.18,
                 press_fill_alpha: 0.32,
                 radius: 2.0,

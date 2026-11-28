@@ -163,7 +163,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Map chart GOTO: fly to a charted station or sector outside your window. A nav chip shows its code and range, the leg hands over to the station when it streams in, and saves keep it.
 - Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with its icon, key values and Open in rows; Go to and Stop sit at its foot.
 - The Map drops the discovery log, the SECTOR block's contents, prices and jobs, and Pay fine. Open in Station shows only for the docked or an owned station.
-- Map Sectors draws stations and one job mark per sector with held or posted jobs; its pick lists each job and its state. Wreck marks, `JOB-n` marks and `STN-1 (3)` counts go.
+- Map Sectors draws stations and one job mark per sector with held or posted jobs; a pick lists each job and its state. The legend keys dead stations. Wreck, `JOB-n` and `STN-1 (3)` marks go.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, always shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.

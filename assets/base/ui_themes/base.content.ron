@@ -851,7 +851,7 @@
                 ),
                 disabled: (
                     value: Variable(text_muted),
-                    alpha: 0.4,
+                    alpha: 0.6,
                 ),
                 hover_fill_alpha: 0.12,
                 press_fill_alpha: 0.24,
@@ -2484,8 +2484,8 @@
                     alpha: 1.0,
                 ),
                 disabled: (
-                    value: Variable(text_muted),
-                    alpha: 0.4,
+                    value: Variable(text_secondary),
+                    alpha: 0.6,
                 ),
                 hover_fill_alpha: 0.18,
                 press_fill_alpha: 0.32,
