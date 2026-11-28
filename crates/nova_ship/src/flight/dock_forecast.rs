@@ -258,6 +258,30 @@ impl DockForecasts {
     }
 }
 
+/// The [`DockForecasts`] store and the observer that keeps it to live ship
+/// roots. [`NovaFlightPlugin`](super::NovaFlightPlugin) adds it; a save rig
+/// without that plugin adds it on its own.
+pub struct DockForecastPlugin;
+
+impl Plugin for DockForecastPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<DockForecasts>();
+        app.add_observer(forget_dock_forecast);
+    }
+}
+
+/// Drop the forecast of a ship root that is despawned or loses its root
+/// marker. The autopilot prunes the store only on its fixed tick, and a
+/// sector that retires in `Update` freezes and despawns its ships between
+/// two ticks: a save on that frame found a forecast of a ship that was gone
+/// and failed.
+fn forget_dock_forecast(
+    remove: On<Remove<SpaceshipRootMarker>>,
+    mut forecasts: ResMut<DockForecasts>,
+) {
+    forecasts.0.remove(&remove.entity);
+}
+
 /// One body stepped under the dominant-well pull.
 struct Stepper {
     position: Vec3,

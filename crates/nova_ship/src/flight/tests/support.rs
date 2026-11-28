@@ -95,8 +95,8 @@ pub(super) fn unfinished_flight_app() -> App {
     app.init_resource::<FlightSettings>();
     app.init_resource::<GravitySettings>();
     // `autopilot_system` keeps each dock approach's forecast in the store
-    // NovaFlightPlugin inits.
-    app.init_resource::<DockForecasts>();
+    // NovaFlightPlugin adds.
+    app.add_plugins(DockForecastPlugin);
     // Production requires the magazine through NovaFlightPlugin, which this
     // rig does not load.
     app.register_required_components::<SpaceshipRootMarker, RcsBudget>();

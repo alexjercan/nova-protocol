@@ -136,7 +136,9 @@ impl Plugin for WorldSaveTestPlugin {
         }
         // The save writes the dock forecasts NovaFlightPlugin keeps, and a
         // fixture without that plugin keeps none.
-        app.init_resource::<nova_ship::prelude::DockForecasts>();
+        if !app.is_plugin_added::<nova_ship::prelude::DockForecastPlugin>() {
+            app.add_plugins(nova_ship::prelude::DockForecastPlugin);
+        }
     }
 }
 

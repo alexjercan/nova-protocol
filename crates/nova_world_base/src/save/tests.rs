@@ -1509,6 +1509,59 @@ fn a_save_whose_goto_or_lock_names_a_body_with_no_id_fails() {
     );
 }
 
+/// A ship that flies a DOCK approach and leaves the world between two fixed
+/// ticks, as a retiring sector freezes its ships on a crossing frame, does
+/// not fail that frame's save: its held forecast goes with it, and the save
+/// keeps no forecast.
+#[test]
+fn a_save_on_the_frame_a_docking_ship_is_despawned_writes_and_keeps_no_forecast() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _player) = armed_session(root.path());
+    run_until_idle(&mut world);
+    let station = spawn_target(&mut world, "station");
+    let visitor = world
+        .spawn((
+            spaceship_scenario_object(SpaceshipConfig::default()),
+            EntityId("visitor".to_string()),
+        ))
+        .id();
+    // A held forecast as the autopilot leaves it, with no path bodies.
+    let forecast: nova_ship::prelude::DockForecast<SavedTargetRef> = ron::from_str(
+        "(station: Transient(0), age: 0.5, rotation: (0.0, 0.0, 0.0, 1.0), \
+         spin: (0.0, 0.0, 0.0), paths: [])",
+    )
+    .unwrap();
+    let forecast = forecast
+        .try_map(|_| Ok::<_, std::convert::Infallible>(station))
+        .unwrap();
+    world
+        .resource_mut::<nova_ship::prelude::DockForecasts>()
+        .insert(visitor, forecast);
+
+    world.entity_mut(visitor).despawn();
+    let digest = leave_and_save(&mut world);
+    world.remove_resource::<WorldSaveSession>();
+    let (.., state) = open_world(
+        root.path(),
+        "session",
+        &catalog(digest),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+    )
+    .unwrap();
+    assert!(
+        state.dock_forecasts.is_empty(),
+        "{:?}",
+        state.dock_forecasts
+    );
+}
+
 /// A docking port section `id` on `ship`, as a design assembles it.
 fn spawn_port(world: &mut World, ship: Entity, id: &str) -> Entity {
     world
@@ -7152,8 +7205,8 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
         let mut app = nova_gameplay::test_support::unfinished_integrity_physics_app();
         app.add_plugins(DockingSectionPlugin { render: false });
         // The Load restores the dock forecasts NovaFlightPlugin keeps; this
-        // rig skips `WorldSaveTestPlugin`, which inits them.
-        app.init_resource::<nova_ship::prelude::DockForecasts>();
+        // rig skips `WorldSaveTestPlugin`, which adds them.
+        app.add_plugins(nova_ship::prelude::DockForecastPlugin);
         app
     }
 

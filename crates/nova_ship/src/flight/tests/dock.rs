@@ -518,6 +518,51 @@ fn a_dock_approach_armed_off_the_stations_velocity_rearms_once_when_it_settles()
     );
 }
 
+/// A hull that leaves the world mid DOCK approach takes its held forecast
+/// with it on the same frame: a sector that retires freezes its ships into
+/// the ledger between two fixed ticks, and a save that frame must not find
+/// a forecast of a ship that is gone.
+#[test]
+fn a_dock_approach_hull_that_is_despawned_drops_its_held_forecast_at_once() {
+    let mut app = dock_flight_app();
+    let (station, _forward, _flush) = station_with_a_forward_port(&mut app);
+    let (ship, _port) = placed_visitor(
+        &mut app,
+        station,
+        Vec3::new(0.0, 10.0, 20.0),
+        Quat::IDENTITY,
+    );
+    engage_dock(
+        &mut app,
+        ship,
+        station,
+        AutopilotAction::DockApproach {
+            station,
+            plan: None,
+            deadline: None,
+            settled: false,
+            engaged_s: 0.0,
+            blocked_s: None,
+        },
+    );
+    for _ in 0..4 {
+        app.update();
+    }
+    let held = |app: &App| {
+        app.world()
+            .resource::<DockForecasts>()
+            .iter()
+            .any(|(held, _)| held == ship)
+    };
+    assert!(held(&app), "the flying approach holds its forecast");
+
+    app.world_mut().entity_mut(ship).despawn();
+    assert!(
+        !held(&app),
+        "the despawned hull's forecast is gone before the next fixed tick"
+    );
+}
+
 /// Two hulls ordered to dock at one station do not fly their approaches at
 /// once: the second waits at the station's velocity with no deadline armed
 /// until the first docks.

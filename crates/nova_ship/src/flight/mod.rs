@@ -67,7 +67,7 @@ pub(crate) use self::guidance::hull_turn_rate;
 pub use self::{
     authority::prelude::FlightAuthority,
     dock_corridor::DockCorridors,
-    dock_forecast::{DockForecast, DockForecasts, ForecastPath},
+    dock_forecast::{DockForecast, DockForecastPlugin, DockForecasts, ForecastPath},
     frozen_order::FrozenHelmOrder,
     guidance::orbit_radius_band,
     mine::{ShipMining, ShipMiningPhaseType},
@@ -122,14 +122,15 @@ pub mod prelude {
         orbit_radius_band, plan_leg, resolved_arrival_standoff, resolved_avoid_margin,
         resume_ship_order, retire_ship_order_execution, AIOrderInterrupted, Autopilot,
         AutopilotAction, AutopilotPhase, BodyRadius, DetourPolicy, DockCorridors, DockForecast,
-        DockForecasts, DockPlan, FlightArrivalStandoff, FlightAuthority, FlightAvoidMargin,
-        FlightCruiseCap, FlightIntent, FlightPrediction, FlightPredictionEndType, FlightSettings,
-        ForecastPath, FrozenHelmOrder, LegPlan, MainDriveCommanded, ManeuverTelemetry,
-        MatchRefusal, MatchRefusalType, NeutralizedBrakeType, NovaFlightPlugin, NovaFlightSystems,
-        OrbitPlan, PlayerAutopilotCompleted, RcsActive, RcsBudget, RcsIntent, RcsPuffMarker,
-        RcsPuffPlugin, ScriptedAlign, ScriptedAlignSettled, ShipHelmOrder, ShipMining,
-        ShipMiningPhaseType, ShipOrderDirective, ShipOrderEngaged, ShipOrderHelmAuthority,
-        ShipOrderOutcome, ShipOrderReport, ShipOrderReported, ShipOrderReports, StationPost,
+        DockForecastPlugin, DockForecasts, DockPlan, FlightArrivalStandoff, FlightAuthority,
+        FlightAvoidMargin, FlightCruiseCap, FlightIntent, FlightPrediction,
+        FlightPredictionEndType, FlightSettings, ForecastPath, FrozenHelmOrder, LegPlan,
+        MainDriveCommanded, ManeuverTelemetry, MatchRefusal, MatchRefusalType,
+        NeutralizedBrakeType, NovaFlightPlugin, NovaFlightSystems, OrbitPlan,
+        PlayerAutopilotCompleted, RcsActive, RcsBudget, RcsIntent, RcsPuffMarker, RcsPuffPlugin,
+        ScriptedAlign, ScriptedAlignSettled, ShipHelmOrder, ShipMining, ShipMiningPhaseType,
+        ShipOrderDirective, ShipOrderEngaged, ShipOrderHelmAuthority, ShipOrderOutcome,
+        ShipOrderReport, ShipOrderReported, ShipOrderReports, StationPost,
         SuspendedArrivalStandoff, WellTargetType,
     };
 }
@@ -196,7 +197,10 @@ impl Plugin for NovaFlightPlugin {
         // in nova_gameplay, which cannot name this crate's types.
         app.register_required_components::<SpaceshipRootMarker, RcsBudget>();
 
-        app.init_resource::<DockForecasts>();
+        // A save rig may add the store before this plugin.
+        if !app.is_plugin_added::<DockForecastPlugin>() {
+            app.add_plugins(DockForecastPlugin);
+        }
         app.add_observer(insert_flight_control);
         app.add_observer(on_autopilot_removed_cool_engines);
         app.add_observer(remove_maneuver_telemetry);
