@@ -344,7 +344,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
     <li>Task <b>20261128-113438</b></li>
     <li>Code at <b>d50bc771f</b></li>
     <li>Built <b>Nothing</b></li>
-    <li>Version <b>1</b></li>
+    <li>Version <b>2</b></li>
   </ul>
   <p class="note">Design pass, 2026-11-28, from the owner's HUD review of the same day. Current frames come from <code>system_hud_indicators</code> under Xvfb and lavapipe. Mockups are HTML in the real theme tokens (<code>assets/base/ui_themes/base.content.ron</code>), the in-game face (Iosevka Term) and the HUD chip metrics (<code>crates/nova_ui/src/hud.rs</code>). Each mockup shows Phosphor at the left and Hardware at the right. Data in mockups is an example.</p>
   <div class="spike"><b>OWNER BRIEF 2026-11-28</b>
@@ -532,7 +532,6 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
     <div class="ll">
       <div class="n1">RAIDER-2 <span class="st red">HOSTILE</span><span class="hp" style="margin-left:auto"><i style="width:62%"></i></span></div>
       <div><b>1.50 km</b><b>+42 m/s</b><span><span class="k">TTI</span> <b>3.2 s</b></span></div>
-      <div><span class="k">LOCK</span> <b>HULL-3</b></div>
     </div>
   </div>
   <div class="rtt">
@@ -543,14 +542,13 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
     </div>
   </div>
 </div></div></div></div>
-      <figcaption><b>Combat lock (left) and travel lock (right).</b> The view shows the combat lock when there is one, else the travel lock (today's rule, <code>target_inset.rs:698</code>). Line 1: name, then a short status; a combat lock adds the hull bar. Line 2: distance, closing speed (sign: + closing), then TTI for a combat lock with a torpedo estimate or ETA for a travel lock the GOTO flies to. Line 3 shows only when it has a fact: the pinned section of a component lock.</figcaption>
+      <figcaption><b>Combat lock (left) and travel lock (right).</b> The view shows the combat lock when there is one, else the travel lock (today's rule, <code>target_inset.rs:698</code>). Line 1: name, then a short status; a combat lock adds the hull bar. Line 2: distance, closing speed (sign: + closing), then TTI for a combat lock with a torpedo estimate or ETA for a travel lock the GOTO flies to. Two lines at most. The pinned section of a component lock shows only on the hull, where the reticle sits.</figcaption>
     </figure>
     <div class="scroll"><table class="mid-t">
       <thead><tr><th>Line</th><th>Combat lock</th><th>Travel lock</th><th>Source</th></tr></thead>
       <tbody>
         <tr><td class="n">1</td><td>Name; <code>HOSTILE</code> / <code>NEUTRAL</code> / <code>OWN</code> / <code>NEUTRALIZED</code> in the relation tone; hull bar</td><td>Name; what it is to you: <code>OWNED</code>, <code>STATION</code>, <code>BEACON</code>, <code>WRECK</code>, <code>ROCK</code></td><td class="ev">Name, ship_relation (target_inset.rs:1039), Health</td></tr>
         <tr><td class="n">2</td><td><code>1.50 km</code> <code>+42 m/s</code> <code>TTI 3.2 s</code></td><td><code>12.4 km</code> <code>+80 m/s</code> <code>ETA 42 s</code></td><td class="ev">closing_speed (torpedo_target.rs:515), PlayerTorpedoEta, ManeuverTelemetry.eta</td></tr>
-        <tr><td class="n">3</td><td><code>LOCK HULL-3</code> while a section is pinned</td><td>None</td><td class="ev">component lock (component_lock.rs)</td></tr>
       </tbody>
     </table></div>
     <p class="note">What dies: the reticle readout block (<code>torpedo_target.rs:172</code> text and health bar), the destination readout under the GOTO marker (<code>maneuver_instruments.rs:217</code>), the <code>DST</code> and <code>CLS</code> labels. What stays on the reticle: its frame, the focus meter while the dwell charges, the dwell ring. A travel lock without a GOTO shows no ETA; a chart GOTO to a point with no lock keeps its waypoint chip (<code>S-4  128 km</code>) and gets no RTT.</p>
