@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nova Diegetic HUD</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+/* The in-game face: SGr-IosevkaTerm-Medium.ttf, ASCII subset, inlined. */
+@font-face { font-family: "Nova Iosevka Term"; src: url(data:font/woff;base64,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) format("woff"); font-weight: 400 700; font-display: block; }
+
+:root {
+  color-scheme: light;
+  --bg: #f3f7f2; --panel: #ffffff; --raised: #e4f2e7; --rule: #7fb894;
+  --ink: #123b20; --ink-hi: #0a7a35; --ink-dim: #4a7a5a; --ink-lit: #06210f; --ink-inverse: #ffffff;
+  --accent: #a35f00; --danger: #b3261e; --nav: #00658f;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+
+  /* Game screen tokens: the base/phosphor theme palette (crates/nova_ui/src/theme/base.rs). A game screen is always this look. */
+  --g-font: "Nova Iosevka Term", "Iosevka Term", "JetBrains Mono", ui-monospace, monospace;
+  --g-bg: #03060b; --g-surface: #001304; --g-raised: #002b0f;
+  --g-ink: #36ff79; --g-body: #b9ffc9; --g-dim: #19a64f; --g-mute: #0d6e35; --g-lit: #d6ffe4; --g-inv: #04140a;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(54,255,121,.07); --g-l15: rgba(54,255,121,.15); --g-l16: rgba(54,255,121,.16); --g-l25: rgba(54,255,121,.25);
+  --g-l32: rgba(54,255,121,.32); --g-l35: rgba(54,255,121,.35); --g-l40: rgba(54,255,121,.40);
+  --g-w035: rgba(54,255,121,.035); --g-w05: rgba(54,255,121,.05); --g-w06: rgba(54,255,121,.06); --g-w12: rgba(54,255,121,.12); --g-w14: rgba(54,255,121,.14);
+  --g-rule: rgba(13,110,53,.6); --g-glow: rgba(54,255,121,.45); --g-well: rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+    --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+    --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+  --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+  --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--sans); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: var(--s5) var(--s6); display: grid; gap: var(--s6); }
+h1, h2, h3 { font-family: var(--mono); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--ink-hi); letter-spacing: 0.04em; text-transform: uppercase; }
+h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-inverse); background: var(--ink-hi); padding: 6px 10px; }
+h3 { font-size: 15px; font-weight: 600; color: var(--ink-hi); letter-spacing: 0.02em; }
+p { margin: 0; max-width: 72ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+code { color: var(--ink-lit); }
+section { display: grid; gap: var(--s4); border: 1px solid var(--rule); background: var(--panel); min-width: 0; }
+section > h2 { margin: -1px -1px 0; }
+.body { display: grid; gap: var(--s4); padding: 0 var(--s4) var(--s4); min-width: 0; }
+.body > * { min-width: 0; }
+header { display: grid; gap: var(--s3); }
+.lead { font-size: 17px; color: var(--ink-lit); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: 0; }
+.chips li { font: 600 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--rule); padding: 6px 8px; color: var(--ink); }
+.chips b { color: var(--ink-hi); font-weight: 700; }
+.note { font-size: 13px; color: var(--ink-dim); }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--rule); background: var(--bg); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { font: 600 11px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; background: var(--panel); }
+td { padding: 7px 10px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+td.nw { white-space: nowrap; }
+td.old { font: 12.5px/1.45 var(--mono); color: var(--danger); white-space: nowrap; text-decoration: line-through; text-decoration-thickness: 1px; }
+td.new { font: 700 12.5px/1.45 var(--mono); color: var(--ink-hi); white-space: nowrap; }
+td.n { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+td.ev { font: 12px/1.45 var(--mono); color: var(--ink-dim); overflow-wrap: anywhere; }
+tr.group td { font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-hi); background: color-mix(in srgb, var(--ink-hi) 8%, var(--bg)); border-bottom: 1px solid var(--rule); }
+.wide { min-width: 860px; }
+.mid-t { min-width: 600px; }
+figure { margin: 0; display: grid; gap: var(--s2); }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); background: #000; }
+figcaption { font: 12px/1.45 var(--mono); color: var(--ink-dim); }
+figcaption b { color: var(--ink-hi); }
+ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 78ch; }
+.spike { border: 1px dashed var(--accent); padding: var(--s3) var(--s4); color: var(--ink-lit); display: grid; gap: 6px; }
+.spike b { color: var(--accent); font-family: var(--mono); letter-spacing: 0.08em; }
+.decisions { list-style: none; padding: 0; margin: 0; display: grid; border: 1px solid var(--rule); background: var(--bg); counter-reset: d; }
+.decisions > li { counter-increment: d; padding: var(--s3) var(--s4); border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); display: grid; gap: 6px; }
+.decisions > li:last-child { border-bottom: 0; }
+.decisions .q { font-weight: 600; color: var(--ink-lit); }
+.decisions .q::before { content: counter(d) ". "; font-family: var(--mono); color: var(--ink-dim); }
+.decisions .opts { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.decisions .opts b { font-family: var(--mono); color: var(--ink-hi); font-weight: 600; }
+.decisions .rec { font-size: 14px; }
+.decisions .rec b { font: 700 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+.tag { display: inline-block; font: 700 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 6px; border: 1px solid currentColor; }
+.tag.ok { color: var(--ink-hi); } .tag.bad { color: var(--danger); } .tag.mid { color: var(--accent); } .tag.nav { color: var(--nav); }
+
+/* Current-state rows. */
+.now { display: grid; gap: var(--s4); }
+.nowrow { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s4); align-items: start; border-top: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding-top: var(--s4); }
+.nowrow:first-child { border-top: 0; padding-top: 0; }
+.nowrow h3 { margin-bottom: 6px; }
+.nowrow ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.nowrow .imgs { display: grid; gap: var(--s2); }
+@media (max-width: 760px) { .nowrow { grid-template-columns: minmax(0, 1fr); } }
+.missing { border: 1px dashed var(--rule); padding: var(--s3); font: 12px var(--mono); color: var(--ink-dim); }
+/* Mockup frames: a 1600 x 900 game screen, scaled to the frame width. */
+.mfig { width: min(1600px, calc(100vw - 48px)); margin-left: calc(50% - min(800px, 50vw - 24px)); }
+.mfig figcaption { width: min(100%, 1048px); margin: 0 auto; padding: 0 var(--s4); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.mfig figcaption .cap { flex: 1 1 320px; min-width: 0; }
+.mfig button { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-hi); background: var(--bg); border: 1px solid var(--rule); padding: 4px 8px; cursor: pointer; }
+.mfig button:focus-visible { outline: 2px solid var(--nav); outline-offset: 2px; }
+.shot { position: relative; overflow: auto; border: 1px solid var(--rule); background: #000; }
+.shot.fit { overflow: hidden; }
+.shot .scr { transform-origin: 0 0; }
+
+/* Hardware theme on a mockup: the base/hardware palette (assets/base/ui_themes/base.content.ron:1015-1052), 2 px corners, gradient buttons, accent fill on the lit tab. An approximation for the page; the theme RON owns the real looks. */
+.scr.hw, .kitbox.hw, .crop.hw { --g-bg: #05070a; --g-surface: #161b20; --g-raised: #232a31;
+  --g-ink: #dcefe0; --g-body: #c3d2d8; --g-dim: #8b9aa3; --g-mute: #69777f; --g-lit: #ffffff; --g-inv: #0a0d10;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(195,210,216,.07); --g-l15: rgba(195,210,216,.12); --g-l16: rgba(195,210,216,.12); --g-l25: rgba(195,210,216,.18);
+  --g-l32: rgba(195,210,216,.22); --g-l35: rgba(195,210,216,.32); --g-l40: rgba(195,210,216,.26);
+  --g-w035: rgba(255,255,255,.02); --g-w05: rgba(255,255,255,.03); --g-w06: rgba(255,255,255,.05); --g-w12: rgba(255,255,255,.08); --g-w14: rgba(255,184,74,.07);
+  --g-rule: rgba(139,154,163,.3); --g-glow: transparent; --g-well: rgba(0,0,0,.45); }
+.scr.hw { background: var(--g-bg); }
+/* ---------- The game kit (mockups and kit gallery) ---------- */
+.scr, .kitbox { font: 400 12px/16px var(--g-font); color: var(--g-body); font-variant-numeric: tabular-nums; }
+.scr *, .kitbox * { box-sizing: border-box; }
+.scr { position: relative; width: 1600px; height: 900px; padding: 16px; display: grid; grid-template-rows: 24px minmax(0, 1fr); gap: 12px; overflow: hidden;
+  background: radial-gradient(ellipse 70% 40% at 50% 0%, rgba(54,255,121,.07), transparent 70%), var(--g-bg); }
+.g-top { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+.g-tab { height: 24px; padding: 0 14px; display: inline-flex; align-items: center; border: 1px solid var(--g-l40); background: var(--g-w05); color: var(--g-ink); }
+.g-tab.on { background: var(--g-ink); border-color: var(--g-ink); color: var(--g-inv); box-shadow: 0 0 8px var(--g-glow); }
+.g-tab.hov { background: var(--g-w12); border-color: var(--g-ink); color: var(--g-lit); }
+.g-fillrule { flex: 1; height: 1px; background: var(--g-rule); margin: 0 8px; }
+.g-gap { width: 12px; }
+.g-panel { border: 1px solid var(--g-l16); padding: 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; overflow: hidden;
+  background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(54,255,121,.06), transparent 70%), var(--g-surface); }
+.g-panel.view { padding: 0; position: relative; background: var(--g-bg); }
+.g-two { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; min-height: 0; }
+.g-ld { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; min-height: 0; }
+.g-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; min-height: 0; align-items: start; }
+.g-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.g-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.g-sec.rule { border-top: 1px solid var(--g-rule); padding-top: 12px; }
+.g-sh { display: flex; align-items: center; gap: 8px; min-height: 20px; white-space: nowrap; }
+.g-sh .t { color: var(--g-amber); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.g-sh .n { color: var(--g-dim); font-size: 11px; }
+.g-sh .r { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.g-sh .r .lbl { color: var(--g-dim); font-size: 11px; margin-left: 8px; }
+.g-dh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 24px; }
+.g-dh .name { font-size: 14px; color: var(--g-ink); }
+.g-dh .sub { color: var(--g-dim); }
+.g-tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--g-ink); white-space: nowrap; }
+.g-tag.dim { color: var(--g-dim); } .g-tag.amb { color: var(--g-amber); } .g-tag.red { color: var(--g-red); } .g-tag.blue { color: var(--g-blue); } .g-tag.nav { color: var(--g-nav); }
+.g-st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--g-body); }
+.g-st::before { content: ""; width: 6px; height: 6px; background: var(--g-ink); box-shadow: 0 0 4px var(--g-glow); flex: none; }
+.g-st.wait::before { background: var(--g-amber); box-shadow: none; }
+.g-st.bad::before { background: var(--g-red); box-shadow: none; }
+.g-st.off { color: var(--g-dim); }
+.g-st.off::before { background: var(--g-mute); box-shadow: none; }
+.g-st.nav::before { background: var(--g-nav); box-shadow: none; }
+.g-btn { height: 24px; min-width: 56px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  border: 1px solid var(--g-l40); background: var(--g-w05); color: var(--g-ink); }
+.g-btn.hov { background: var(--g-w12); border-color: var(--g-ink); color: var(--g-lit); }
+.g-btn.pri { background: var(--g-ink); border-color: var(--g-ink); color: var(--g-inv); box-shadow: 0 0 8px var(--g-glow); }
+.g-btn.dis { background: none; border-color: var(--g-l15); color: var(--g-l35); box-shadow: none; }
+.g-btn.dng { border-color: rgba(255,78,66,.5); background: rgba(255,78,66,.06); color: var(--g-red); }
+.g-btn.sm { height: 20px; min-width: 0; padding: 0 8px; }
+.g-btn .g-key { margin-right: -4px; }
+.g-btns { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.g-btns.start { justify-content: flex-start; }
+.g-key { display: inline-flex; align-items: center; height: 16px; padding: 0 4px; border: 1px solid rgba(255,184,74,.5); background: rgba(0,0,0,.3); color: var(--g-amber); font-size: 11px; }
+.g-fld { height: 24px; width: 64px; display: inline-flex; align-items: center; justify-content: flex-end; padding: 0 6px; border: 1px solid var(--g-l32); background: var(--g-w035); color: var(--g-ink); white-space: nowrap; flex: none; }
+.g-fld.focus { border-color: var(--g-amber); background: rgba(54,255,121,.08); }
+.g-fld.sm { height: 20px; width: 48px; }
+.g-sel { height: 24px; display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 6px 0 8px; border: 1px solid var(--g-l32); background: var(--g-w035); color: var(--g-ink); white-space: nowrap; }
+.g-sel::after { content: "v"; color: var(--g-dim); }
+.g-sel.sm { height: 20px; }
+.g-chk { display: inline-flex; align-items: center; gap: 6px; height: 24px; color: var(--g-ink); white-space: nowrap; }
+.g-chk::before { content: ""; width: 14px; height: 14px; flex: none; border: 1px solid var(--g-l40); background: var(--g-w035); }
+.g-chk.on::before { background: var(--g-ink); border-color: var(--g-ink); box-shadow: inset 0 0 0 2px var(--g-surface); }
+.g-chk.box { height: auto; }
+.g-seg { display: inline-flex; gap: 2px; padding: 1px; border: 1px solid var(--g-l25); background: var(--g-well); flex: none; }
+.g-seg span { height: 20px; padding: 0 10px; display: inline-flex; align-items: center; color: var(--g-ink); white-space: nowrap; }
+.g-seg span.on { background: var(--g-ink); color: var(--g-inv); }
+.g-seg span.dis { color: var(--g-l35); }
+.g-meter { display: flex; gap: 2px; height: 12px; padding: 1px; flex: 1; min-width: 80px; border: 1px solid var(--g-l32); background: rgba(0,0,0,.5); }
+.g-meter i { flex: 1; background: var(--g-l16); }
+.g-meter i.on { background: var(--g-ink); }
+.g-bar { position: relative; height: 6px; flex: 1; min-width: 40px; background: var(--g-l16); }
+.g-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--g-ink); }
+.g-bar.red > i { background: var(--g-red); }
+.g-bar.mute > i { background: var(--g-dim); }
+.g-barrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.g-barrow .v { white-space: nowrap; color: var(--g-ink); }
+.g-amt { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.g-amt .of { color: var(--g-dim); white-space: nowrap; }
+.g-hint { display: flex; gap: 16px; align-items: center; color: var(--g-dim); font-size: 11px; white-space: nowrap; }
+.g-hint b { font-weight: 400; color: var(--g-body); }
+.g-card { border: 1px solid var(--g-l16); background: rgba(0,0,0,.22); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.hw .g-panel { background: linear-gradient(180deg, #1b2127, #11161a); border-color: #05070a; border-radius: 2px; }
+.hw .g-tab, .hw .g-btn { background: linear-gradient(180deg, #2f383f 0%, #161b20 55%, #0a0d10 100%); border-color: #05070a; border-radius: 2px; color: var(--g-ink); box-shadow: 0 2px 8px rgba(0,0,0,.77); }
+.hw .g-tab.on, .hw .g-btn.pri { background: linear-gradient(180deg, #ffd07a 0%, #ffb84a 55%, #e6952f 100%); color: #0a0d10; border-color: #05070a; }
+.hw .g-btn.dis { background: none; border-color: #2f383f; color: #69777f; box-shadow: none; }
+.hw .g-sel, .hw .g-fld, .hw .g-seg, .hw .g-key { border-radius: 2px; }
+.hw .g-seg span.on { background: #ffb84a; color: #0a0d10; }
+.hw .g-tag.box { border-radius: 2px; }
+.hw .g-st::before { background: #36ff79; box-shadow: none; }
+.hw .g-tb tr.sel td { border-color: #ffb84a; }
+.hw .g-tb tr.sel td:first-child, .hw .g-tb tr.sel td:last-child { border-color: #ffb84a; }
+
+
+/* ---------- HUD mockups ---------- */
+/* Two themes side by side. A pair holds one mockup; the script clones it and adds .hw to the copy. */
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); }
+.pair > .side { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.pair > .side > .lbl { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
+@media (max-width: 760px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.pairfig { margin: 0; display: grid; gap: var(--s2); }
+.pairfig figcaption b { color: var(--ink-hi); }
+
+/* Wide pair: two full 1600 x 900 screens, scaled; bleeds wider than the column. */
+.widepair { width: min(1800px, calc(100vw - 32px)); margin-left: calc(50% - min(900px, 50vw - 16px)); }
+.widepair figcaption { width: min(100%, 1048px); margin: 0 auto; padding: 0 var(--s4); }
+
+/* A crop: a slice of the flight screen at game size (1:1). */
+.crop { position: relative; overflow: hidden; border: 1px solid var(--rule); font: 400 12px/16px var(--g-font); color: var(--g-body); font-variant-numeric: tabular-nums;
+  background: radial-gradient(1px 1px at 12% 30%, rgba(255,255,255,.5), transparent 60%), radial-gradient(1px 1px at 68% 12%, rgba(255,255,255,.4), transparent 60%),
+    radial-gradient(1px 1px at 84% 70%, rgba(255,255,255,.35), transparent 60%), radial-gradient(ellipse 80% 70% at 50% 60%, #0b1410, #020403 75%); }
+.crop * { box-sizing: border-box; }
+.crop .row { position: absolute; display: flex; gap: 8px; align-items: center; }
+.crop .note-g { position: absolute; font-size: 11px; color: var(--g-dim); }
+.scr.hud { display: block; padding: 0;
+  background: radial-gradient(1px 1px at 12% 30%, rgba(255,255,255,.5), transparent 60%), radial-gradient(1px 1px at 68% 12%, rgba(255,255,255,.4), transparent 60%),
+    radial-gradient(1px 1px at 84% 70%, rgba(255,255,255,.35), transparent 60%), radial-gradient(1px 1px at 33% 80%, rgba(255,255,255,.35), transparent 60%),
+    radial-gradient(ellipse 80% 70% at 50% 60%, #0b1410, #020403 75%); }
+.scr.hud > * { position: absolute; }
+
+/* The HUD chip: theme text on a dark sheer slab, 1 px border at the tone. Corner from the theme. */
+.h-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; white-space: nowrap; line-height: 16px;
+  background: rgba(2,14,8,.62); border: 1px solid color-mix(in srgb, var(--g-ink) 34%, transparent); color: var(--g-ink); }
+.h-chip .u { color: var(--g-dim); }
+.h-chip.big { font-size: 14px; }
+.h-chip.amb { color: var(--g-amber); border-color: rgba(255,184,74,.45); }
+.h-chip.amb .u { color: #e6952f; }
+.h-chip.red { color: #ffd3d0; border-color: rgba(255,78,66,.45); background: rgba(14,4,4,.66); }
+.h-chip.red .u { color: var(--g-red); }
+.h-chip.nav { color: var(--g-nav); border-color: rgba(77,230,255,.45); }
+.h-chip.nav .u { color: rgba(77,230,255,.7); }
+.h-chip.quiet { background: rgba(2,14,8,.5); color: var(--g-dim); border-color: color-mix(in srgb, var(--g-ink) 12%, transparent); }
+.h-chip.old { outline: 1px dashed rgba(255,78,66,.8); outline-offset: 2px; }
+.hw .h-chip { border-radius: 2px; }
+/* The autopilot mark: an inverted tag at the chip's left, in the chip's tone. */
+.ap { display: inline-flex; align-items: center; height: 14px; padding: 0 3px; font-size: 10px; letter-spacing: .04em; background: currentColor; }
+.ap > span { color: #04140a; }
+.hw .ap { border-radius: 2px; }
+.ap.ring { background: none; width: 12px; height: 12px; padding: 0; border: 2px solid currentColor; border-radius: 50%; }
+.ap.tri { background: none; width: 0; height: 0; padding: 0; border-left: 8px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+/* Job icon with a fill ring: one running ship job at a glance. */
+.jobic { position: relative; width: 14px; height: 14px; display: inline-block; flex: none; }
+.jobic svg { position: absolute; inset: 0; }
+.pips { display: inline-flex; gap: 1px; }
+.pips i { width: 3px; height: 8px; background: currentColor; opacity: .25; }
+.pips i.on { opacity: 1; }
+.under { position: absolute; left: -1px; right: -1px; bottom: -4px; height: 2px; background: color-mix(in srgb, var(--g-ink) 18%, transparent); }
+.under > i { display: block; height: 100%; background: var(--g-ink); }
+
+/* The RTT target inset: a framed live render, lock lines at its bottom left. */
+.rtt { width: 256px; height: 256px; position: relative; border: 1px solid color-mix(in srgb, var(--g-ink) 60%, transparent); background: rgba(2,8,6,.55); overflow: hidden; }
+.hw .rtt { border-radius: 2px; }
+.rtt.threat { border-color: rgba(255,78,66,.7); background: rgba(14,4,4,.55); }
+.rtt .model { position: absolute; left: 34px; top: 56px; width: 188px; height: 96px; }
+.rtt .ll { position: absolute; left: 8px; bottom: 8px; right: 8px; display: grid; gap: 1px; font-size: 11px; line-height: 14px; }
+.rtt .ll div { display: flex; gap: 10px; white-space: nowrap; }
+.rtt .ll .n1 { color: var(--g-ink); font-size: 12px; }
+.rtt .ll .k { color: var(--g-dim); }
+.rtt .ll b { font-weight: 400; color: var(--g-body); }
+.rtt.threat .ll .n1 { color: #ffd3d0; }
+.rtt .ll .st { color: var(--g-dim); }
+.rtt .ll .st.red { color: var(--g-red); }
+.rtt .ll .st.amb { color: var(--g-amber); }
+.rtt .ll .st.nav { color: var(--g-nav); }
+.rtt .hp { display: block; height: 3px; width: 96px; background: rgba(255,78,66,.25); margin-top: 3px; }
+.rtt .hp > i { display: block; height: 100%; background: var(--g-red); }
+.rtt .hp.ok { background: color-mix(in srgb, var(--g-ink) 25%, transparent); }
+.rtt .hp.ok > i { background: var(--g-ink); }
+
+/* The keybind ribbon: keycap picture + verb word per chip. */
+.rib { display: flex; gap: 4px; align-items: center; justify-content: center; }
+.kc2 { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px; white-space: nowrap; font-size: 11px; letter-spacing: .04em;
+  background: rgba(2,14,8,.62); border: 1px solid color-mix(in srgb, var(--g-ink) 34%, transparent); color: var(--g-ink); }
+.hw .kc2 { border-radius: 2px; }
+.kc2 .cap { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px;
+  color: var(--g-lit); border: 1px solid color-mix(in srgb, var(--g-lit) 55%, transparent); border-bottom-width: 3px; background: rgba(255,255,255,.06); border-radius: 3px; }
+.kc2.kw .cap { font-style: italic; }
+.kc2.dim { color: var(--g-mute); border-color: color-mix(in srgb, var(--g-ink) 12%, transparent); background: rgba(2,14,8,.5); }
+.kc2.dim .cap { color: var(--g-mute); border-color: var(--g-mute); }
+.kc2.hot { background: var(--g-ink); color: var(--g-inv); border-color: var(--g-ink); }
+.kc2.hot .cap { color: var(--g-inv); border-color: var(--g-inv); }
+.kc2.spot { color: var(--g-amber); border-color: var(--g-amber); box-shadow: 0 0 0 2px rgba(255,184,74,.35), 0 0 12px rgba(255,184,74,.45); }
+.kc2.spot .cap { color: var(--g-amber); border-color: var(--g-amber); }
+.kc2.add { outline: 1px dashed var(--g-nav); outline-offset: 2px; }
+.rib.fade { opacity: .45; }
+.rib.gone { opacity: 0; }
+.timer { display: block; height: 2px; margin-top: 4px; background: color-mix(in srgb, var(--g-ink) 15%, transparent); }
+.timer > i { display: block; height: 100%; background: var(--g-dim); }
+
+/* Top notification column. */
+.ntop { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ntop .h-chip { min-width: 0; }
+
+/* State timeline for the ribbon. */
+.tl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 12px; font: 12px/1.4 var(--mono); }
+.tl .t { color: var(--ink-dim); }
+.lane { position: relative; height: 22px; background: color-mix(in srgb, var(--rule) 18%, transparent); border: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); }
+.lane > i { position: absolute; top: 3px; bottom: 3px; background: var(--ink-hi); }
+.lane > i.fade { background: color-mix(in srgb, var(--ink-hi) 45%, transparent); }
+.lane > i.tab { background: var(--nav); }
+.lane > i.spot { background: var(--accent); }
+.lane > b { position: absolute; top: 2px; font: 600 10px var(--mono); color: var(--ink-lit); }
+.axis { display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--ink-dim); }
+
+/* Option cards for strip and repair. */
+.opts3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--s3); }
+.optc { border: 1px solid var(--rule); background: var(--bg); padding: var(--s3); display: grid; gap: var(--s2); align-content: start; }
+.optc h3 { font-size: 13px; }
+.optc.rec { border-color: var(--accent); }
+.optc.rec h3::after { content: "  REC"; color: var(--accent); font-size: 11px; letter-spacing: .08em; }
+.optc p { font-size: 13.5px; }
+.optc .pair { grid-template-columns: minmax(0, 1fr); }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Diegetic HUD</h1>
+  <p class="lead">Fewer chips in flight. One speed chip carries the autopilot. The lock facts live in the target view. The GOTO line keeps only its turn-around mark. The keybind ribbon hides by itself. Notices go to the top.</p>
+  <ul class="chips">
+    <li>Status <b>Proposed</b></li>
+    <li>Task <b>20261128-113438</b></li>
+    <li>Code at <b>d50bc771f</b></li>
+    <li>Built <b>Nothing</b></li>
+    <li>Version <b>1</b></li>
+  </ul>
+  <p class="note">Design pass, 2026-11-28, from the owner's HUD review of the same day. Current frames come from <code>system_hud_indicators</code> under Xvfb and lavapipe. Mockups are HTML in the real theme tokens (<code>assets/base/ui_themes/base.content.ron</code>), the in-game face (Iosevka Term) and the HUD chip metrics (<code>crates/nova_ui/src/hud.rs</code>). Each mockup shows Phosphor at the left and Hardware at the right. Data in mockups is an example.</p>
+  <div class="spike"><b>OWNER BRIEF 2026-11-28</b>
+    <ul class="plain">
+      <li>Too much clutter. Ship status (autopilot, repair, strip, speed) becomes as few chips as possible, ideally one.</li>
+      <li>Autopilot goes into the speed chip: a different colour and a mark. No phase (align, burn).</li>
+      <li>Locked-target text moves into the target view (RTT), bottom left, 2 or 3 lines: name and short status, then speed, ETA, TTI. Combat facts for a combat lock, travel facts for a travel lock.</li>
+      <li>The GOTO line keeps its turn-around mark. Its floating number moves into the RTT or goes.</li>
+      <li>Job chips stay. Strip and repair: no place yet, use little space.</li>
+      <li>Keybind ribbon: a Settings toggle; hides by itself; shows for about 3 s after Tab closes; shows for a tutorial highlight; a new world starts with Tab highlighted until the first Tab; add Q and E.</li>
+      <li>"Entered sector", "objective completed" and other notices move to the top of the screen.</li>
+    </ul>
+  </div>
+</header>
+
+<section id="now" aria-labelledby="h-now">
+  <h2 id="h-now">1. The HUD now</h2>
+  <div class="body">
+    <div class="pair">
+      <figure class="side" style="margin:0"><img src="frames/hud-now-phosphor.png" alt="Flight HUD now, Phosphor theme" width="1024" height="768" style="width:100%;height:auto;border:1px solid var(--rule);background:#000"><figcaption><b>hud-now-phosphor.png</b> GOTO burn to a locked neutral ship, t = 10.0 s</figcaption></figure>
+      <figure class="side" style="margin:0"><img src="frames/hud-now-hardware.png" alt="Flight HUD now, Hardware theme" width="1024" height="768" style="width:100%;height:auto;border:1px solid var(--rule);background:#000"><figcaption><b>hud-now-hardware.png</b> 2.7 s later: GOTO done, target off screen</figcaption></figure>
+    </div>
+        <p class="note">Frames: <code>system_hud_indicators</code> at 1024 x 768, Xvfb and lavapipe, from <code>d50bc77</code>. The theme switch takes about 3 s of real time, so the two frames are not one beat: the left one is the GOTO burn, the right one is after arrival. The <code>TIME</code>, <code>HOLD</code>, <code>DRIFT</code> chips at the top and the fps line are example and debug readouts, not flight HUD.</p>
+    <ul class="note">
+      <li>Left, beside the ship: three chips stack at one point, the mode chip <code>AP GOTO - BURN</code>, the speed chip and, under them, the reticle readout <code>DST 683 m</code> / <code>CLS +168.0 m/s</code> with its bar. The readout covers the speed chip.</li>
+      <li>Left: the GOTO destination readout <code>ETA 2s | 638 m</code> sits on the reticle, a third copy of the distance (reticle, RTT caption, readout).</li>
+      <li>Right, after arrival: the mode chip is gone; the speed chip and the RCS pip chip stay. The target is off screen: an edge marker with <code>550 m</code>.</li>
+      <li>Both: the RTT at the top right already carries name, relation and <code>DST .. CLS ..</code>. The ribbon is always on at the bottom, eight chips, with the hot verbs filled.</li>
+    </ul>
+
+    <h3>Element map</h3>
+    <p class="note">Every flight HUD element the owner named, with the code that owns it, what it reads, where it sits and what a save keeps today. Rows marked <span class="tag bad">Goes</span> or <span class="tag mid">Moves</span> change in this design.</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Element</th><th>Owner</th><th>State source</th><th>Where</th><th>Saves today</th><th>Plan</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="6">Ship status (beside the ship)</td></tr>
+        <tr><td>Speed chip <code>11.7 m/s</code></td><td class="ev">nova_hud/src/flight_status.rs:178 (chip :211), drive_speed_chip :650, grow on burn :678</td><td class="ev">avian LinearVelocity; HudSituations.maneuver (situation.rs:48)</td><td>World-anchored right of the gravity shell, lift -90 px (:91, :551)</td><td>Text derived. Velocity saved (SavedPlayer.motion); grow ease saved (SavedShown.emphasis "speed_chip")</td><td><span class="tag ok">Keeps</span> gains mark, tone, meter, job icon</td></tr>
+        <tr><td>Mode chip <code>AP GOTO - BURN</code></td><td class="ev">flight_status.rs:233, drive_mode_chip :701, mode_chip_label :628 (format :641)</td><td class="ev">Autopilot (nova_ship/src/flight/state.rs:332), phase written autopilot.rs:2994</td><td>Same stack, lift -120 px (:100); hidden in manual flight</td><td>Text derived. Autopilot and phase saved (SavedAutopilot, save/controls.rs:256)</td><td><span class="tag bad">Goes</span> into the speed chip</td></tr>
+        <tr><td>Docked states <code>HELM FAULT</code> <code>STATION HELM</code> <code>NEUTRAL</code></td><td class="ev">flight_status.rs:724, :737, :741 (mode chip)</td><td class="ev">DockedShip, DockingConnection (docking_section/connection.rs:206, :160)</td><td>Mode chip slot</td><td>Derived. Dock saved (SavedControls.dock)</td><td><span class="tag mid">Moves</span> to the mark slot</td></tr>
+        <tr><td>Strip <code>STRIP 40%</code> <code>STRIP HELD: HOLD FULL</code></td><td class="ev">flight_status.rs:730-732 (mode chip)</td><td class="ev">HullStripJob (sections/section_strip.rs:48)</td><td>Mode chip slot</td><td>Derived. Strip saved (SavedControls.strip)</td><td><span class="tag mid">Moves</span> see section 9</td></tr>
+        <tr><td>Repair chip <code>REPAIR HULL-3 40% +1</code>, <code>SOS 14 S</code>, <code>KIT 6 S</code>, <code>CRAFT PDC ROUND 40%</code></td><td class="ev">flight_status.rs:275, drive_repair_chip :766 (formats :785, :795, :816, :843)</td><td class="ev">ShipRepairJobs, ShipRescueCall, ShipConsumableEffect, ShipCraftQueue</td><td>Same stack, lift -30 px (:107), closes up when RCS hides (:566)</td><td>Derived. Sources saved in FrozenShip (spaceship.rs:754-761)</td><td><span class="tag mid">Moves</span> see section 9</td></tr>
+        <tr><td>RCS magazine, 10 pips</td><td class="ev">flight_status.rs:250-273, drive_rcs_budget_chip :592</td><td class="ev">RcsBudget (state.rs:182), RcsIntent</td><td>Same stack, lift -60 px (:103); shown while commanded or not full</td><td>Derived. RcsBudget saved (FrozenShip rcs :747)</td><td><span class="tag mid">Moves</span> to a meter under the speed chip</td></tr>
+        <tr class="group"><td colspan="6">Lock and target</td></tr>
+        <tr><td>Reticle readout <code>DST</code> <code>CLS</code> <code>TTI 3.2 s</code>, health bar, focus meter</td><td class="ev">torpedo_target.rs:172, update_target_readout :577, formats :528-550, fit_lock_readout :424</td><td class="ev">CombatLock (targeting/state.rs:107), Health, LinearVelocity, PlayerTorpedoEta (eta.rs:47), LockFocus</td><td>Beside the red reticle, right side first (lock_readout_origin :389)</td><td>Text derived. Locks and focus saved (SavedControls :67-71); readout emphasis saved</td><td><span class="tag bad">Goes</span> facts move to the RTT; focus meter stays on the reticle</td></tr>
+        <tr><td>RTT target view, caption <code>far</code> / <code>DST 3.98 km  CLS -0.0 m/s</code></td><td class="ev">target_inset.rs:381, caption :444-459, text :1009-1051, inset_subject :698</td><td class="ev">CombatLock, else TravelLock; Name, allegiance, velocities</td><td>Top right, 256 x 256 (:67, :398), under the status bar</td><td>Derived. Only the locks save</td><td><span class="tag ok">Keeps</span> caption becomes the lock lines</td></tr>
+        <tr><td>Lock dwell ring</td><td class="ev">lock_dwell_ring.rs:106, drive_lock_dwell_ring :149</td><td class="ev">RadarState.dwell_target, dwell_fill (targeting/state.rs:139)</td><td>On the pending target, fixed 39.2 px (:35)</td><td><b>Not saved</b>: RadarState is not in the save</td><td><span class="tag ok">Keeps</span> must save (section 10)</td></tr>
+        <tr><td>Lock crosshairs, radar candidate box with distance</td><td class="ev">lock_crosshairs.rs:171, drive_travel_crosshair :304, drive_radar_candidate :322</td><td class="ev">TravelLock (state.rs:98), RadarState</td><td>On the target; sight square at screen centre</td><td>Derived. Locks saved</td><td><span class="tag ok">Keeps</span></td></tr>
+        <tr class="group"><td colspan="6">Path and jobs</td></tr>
+        <tr><td>GOTO line (trajectory ribbon) and flip gate ring</td><td class="ev">holo_instruments.rs:182 sync_trajectory_ribbon, :267 sync_flip_gate</td><td class="ev">FlightPrediction (flight/prediction.rs:98)</td><td>World space, NAV cyan</td><td>Prediction saved (SavedControls.prediction :84)</td><td><span class="tag ok">Keeps</span> line and gate</td></tr>
+        <tr><td>Flip chip <code>FLIP 12s</code></td><td class="ev">maneuver_instruments.rs:270, format :303</td><td class="ev">FlightPrediction.flip_index, Autopilot.flip_marker_consumed</td><td>On the predicted flip point</td><td>Derived. flip_marker_consumed saved</td><td><span class="tag bad">Goes</span></td></tr>
+        <tr><td>Destination readout <code>ETA  18s | 3.00 km</code></td><td class="ev">maneuver_instruments.rs:217, format :240-246</td><td class="ev">ManeuverTelemetry (state.rs:591)</td><td>Under the cyan destination marker (+28 px, :44-49)</td><td>Derived. Telemetry saved (:92)</td><td><span class="tag bad">Goes</span> ETA moves to the RTT travel line</td></tr>
+        <tr><td>Destination marker, 24 px cyan</td><td class="ev">flight_status.rs:332, drive_destination_anchor :860</td><td class="ev">Autopilot GOTO goal</td><td>On the GOTO goal</td><td>Derived</td><td><span class="tag ok">Keeps</span></td></tr>
+        <tr><td>Job chip <code>JOB-1 Hand in  12.4 km</code></td><td class="ev">objective_markers.rs:202, label format anchored_chip.rs:302; label from nova_world_base/src/jobs.rs:1942</td><td class="ev">ObjectiveMarkerTarget.label (objectives.rs:53), Jobs</td><td>On the target, edge-clamped; settles to a diamond after 4 s (:60, :393)</td><td>Jobs saved; chip dwell saved (SavedShown.objective_chips)</td><td><span class="tag ok">Keeps</span> owner: fine for now</td></tr>
+        <tr><td>Waypoint chip <code>S-4  128 km</code></td><td class="ev">waypoint_chip.rs:113, format :147</td><td class="ev">Waypoint (nova_gameplay/src/waypoint.rs:49)</td><td>On the chart GOTO goal</td><td>Waypoint saved (SavedControls.waypoint)</td><td><span class="tag ok">Keeps</span></td></tr>
+        <tr class="group"><td colspan="6">Notices and ribbon</td></tr>
+        <tr><td>Notice slot <code>SECTOR (4, -2, 0) - FIRST VISIT</code>, DOCKED, JOB-n PAID, REPAIRED</td><td class="ev">hud_notice.rs:223, show :747, fade :817; sector line nova_interface/src/sector_notice.rs:42-51</td><td class="ev">HudNotice messages; ShownNotice, QueuedNotice (:183-190)</td><td>Bottom centre, 72 px up (:104), above the ribbon; 4 s + 0.4 s fade</td><td><b>Not saved</b>: no notice field in WorldSaveState</td><td><span class="tag mid">Moves</span> to the top; must save</td></tr>
+        <tr><td>Objective stack (amber chips)</td><td class="ev">objective_stack.rs:295, post_objective_notifications :391</td><td class="ev">GameObjectives (objectives.rs:42)</td><td>Top centre, top 58 (:301), under the readout strip</td><td>Saved (SavedScenario.objective_chips, chip_holds)</td><td><span class="tag ok">Keeps</span> the notice column joins it</td></tr>
+        <tr><td>Objective completed</td><td class="ev">objective_feedback.rs:94 (sound only)</td><td class="ev">GameObjectives diff</td><td>No chip: the stack chip just leaves</td><td>Nothing to save</td><td><span class="tag mid">New</span> a notice line (decision 11)</td></tr>
+        <tr><td>Pickup ticks <code>+4 IRON ORE</code></td><td class="ev">pickup_tick.rs:65</td><td class="ev">Intake pickups</td><td>Bottom centre, above the notice</td><td>Not saved</td><td><span class="tag mid">Moves</span> with the notices (decision 11)</td></tr>
+        <tr><td>Keybind ribbon (dock), 15 verbs</td><td class="ev">keybind_dock.rs:346, DOCK_VERBS :150, update_dock :702, show rule :782, spotlight pulse :891</td><td class="ev">FlightVerbHints (input/player/hints.rs:71); HintEmphasis (:242)</td><td>Bottom centre, GAP_XL up (:95), wraps upward</td><td>Hot-chip grow saved; HintEmphasis saved (SavedScenario.hint_emphasis); no toggle, no timer</td><td><span class="tag mid">Changes</span> toggle, autohide, Tab latch, Q E</td></tr>
+        <tr><td>Anchored verb cues <code>G GOTO</code> on the lock, <code>O ORBIT</code> on a well</td><td class="ev">keybind_dock.rs:454, drive_goto_cue :989, drive_orbit_cue :936</td><td class="ev">FlightVerbHints</td><td>Under the thing they act on</td><td>Derived</td><td><span class="tag ok">Keeps</span> they do not autohide</td></tr>
+
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="rules" aria-labelledby="h-rules">
+  <h2 id="h-rules">2. Principles</h2>
+  <div class="body">
+    <ol class="plain">
+      <li><b>One ship chip.</b> The speed chip is the only ship-status chip. Other states become a colour, a mark, a meter or an icon on it. No second line of words.</li>
+      <li><b>Facts sit on the thing.</b> Lock facts sit in the target view. Path facts sit on the path. Job facts sit on the job chip. Nothing floats twice.</li>
+      <li><b>State without prose.</b> Tone, marks, fills and dimming carry state. No phase words, no refusal lines.</li>
+      <li><b>Plain labels.</b> A unit names a value (<code>1.50 km</code>, <code>+42 m/s</code>). A label stays only where a unit cannot say it (<code>ETA</code>, <code>TTI</code>).</li>
+      <li><b>The theme owns every look.</b> Tones come from palette roles (text, accent, danger, nav). Corners: Phosphor 0, Hardware 2 px. No local colour or radius literal.</li>
+      <li><b>Quiet by default.</b> The ribbon shows when it teaches or when the player just came back from Tab. Otherwise the bottom of the screen is the world.</li>
+      <li><b>Everything saves.</b> Each new state (latch, timer, mark) is world or settings state, and a Load gives the exact frame back.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="flight" aria-labelledby="h-flight">
+  <h2 id="h-flight">3. Flight screen in the new design</h2>
+  <div class="body">
+    <p class="note">One 1600 x 900 flight screen per theme. Combat lock on a raider, GOTO engaged to the station HOME, a supply job, a fresh sector notice. The ribbon is hidden (autohide). Press <b>1:1</b> to see one screen at game size.</p>
+    <figure class="widepair"><div class="pair" data-pair>
+      <div class="side"><span class="lbl">Phosphor</span><div class="shot fit"><div class="scr hud" data-w="1600" data-h="900">
+        <svg style="left:0;top:0" width="1600" height="900" viewBox="0 0 1600 900" aria-hidden="true">
+  <!-- station HOME, far left -->
+  <g transform="translate(250 196)" fill="#59626b" stroke="#2a3036">
+    <rect x="0" y="18" width="96" height="22"/><rect x="34" y="0" width="28" height="58"/><rect x="-14" y="24" width="14" height="10"/><rect x="96" y="24" width="14" height="10"/>
+  </g>
+  <!-- trajectory ribbon: the GOTO path, NAV cyan, from the hull to the goal -->
+  <path d="M800 520 C 720 440, 560 360, 360 238" fill="none" stroke="#4de6ff" stroke-opacity=".75" stroke-width="2"/>
+  <!-- flip gate: a ring across the path at the flip point -->
+  <ellipse cx="566" cy="372" rx="16" ry="30" transform="rotate(32 566 372)" fill="none" stroke="#4de6ff" stroke-width="2"/>
+  <!-- destination marker -->
+  <path d="M298 214l10 -10 10 10 -10 10z" fill="none" stroke="#4de6ff" stroke-width="2"/>
+  <!-- raider, right -->
+  <g transform="translate(1086 352)" fill="#6d757c" stroke="#30363b">
+    <rect x="0" y="10" width="92" height="20"/><rect x="26" y="0" width="40" height="12"/><circle cx="12" cy="30" r="5" fill="#a8f0ff"/><circle cx="80" cy="30" r="5" fill="#a8f0ff"/>
+  </g>
+  <!-- velocity sphere around the player ship -->
+  <ellipse cx="800" cy="640" rx="250" ry="150" fill="none" stroke="#ffffff" stroke-opacity=".10"/>
+  <path d="M800 640 L 760 500" stroke="#36a3ff" stroke-opacity=".5" stroke-width="2"/>
+  <!-- player ship from behind -->
+  <g transform="translate(620 560)">
+    <path d="M40 30 L120 0 L240 0 L320 30 L360 110 L320 160 L40 160 L0 110 Z" fill="#7d8790" stroke="#3a4248"/>
+    <rect x="140" y="-30" width="80" height="40" fill="#8b959e" stroke="#3a4248"/>
+    <circle cx="40" cy="120" r="22" fill="#a8f0ff" stroke="#7a8a90" stroke-width="4"/><circle cx="110" cy="140" r="22" fill="#a8f0ff" stroke="#7a8a90" stroke-width="4"/>
+    <circle cx="250" cy="140" r="22" fill="#a8f0ff" stroke="#7a8a90" stroke-width="4"/><circle cx="320" cy="120" r="22" fill="#a8f0ff" stroke="#7a8a90" stroke-width="4"/>
+    <circle cx="180" cy="60" r="20" fill="#a8f0ff" stroke="#7a8a90" stroke-width="4"/>
+  </g>
+</svg>
+<!-- lock reticle on the raider: frame only, red; facts are in the RTT -->
+<div style="left:1074px;top:338px;width:116px;height:64px;border:2px solid #ff4e42;box-shadow:0 0 6px rgba(255,78,66,.5)"></div>
+<!-- job chip at the station -->
+<div style="left:236px;top:150px"><span class="h-chip amb">JOB-1 Hand in <span class="u">12.4 km</span></span></div>
+<!-- speed chip: cyan, AP mark, one repair ring -->
+<div style="left:1062px;top:552px"><span class="h-chip big nav" style="position:relative"><span class="ap"><span>AP</span></span>142.0 <span class="u">m/s</span> <span class="jobic" style="color:currentColor"><svg viewBox="0 0 14 14" width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5"/><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="15.1 37.7" transform="rotate(-90 7 7)"/><path d="M7 4v6M4 7h6" stroke="currentColor" stroke-width="1.6"/></svg></span></span></div>
+<!-- top centre: objective chip, then the notice column -->
+<div style="left:0;right:0;top:58px" class="ntop">
+  <span class="h-chip amb">DELIVER 20 IRON ORE TO HOME</span>
+  <span class="h-chip">SECTOR (4, -2, 0) <span class="u">- FIRST VISIT</span></span>
+</div>
+<!-- RTT, top right -->
+<div style="right:16px;top:16px">
+  <div class="rtt threat">
+    <svg class="model" viewBox="0 0 188 96"><g fill="#6d757c" stroke="#30363b"><rect x="14" y="34" width="160" height="40"/><rect x="58" y="14" width="70" height="24"/><circle cx="34" cy="74" r="10" fill="#a8f0ff"/><circle cx="154" cy="74" r="10" fill="#a8f0ff"/></g></svg>
+    <div class="ll">
+      <div class="n1">RAIDER-2 <span class="st red">HOSTILE</span><span class="hp" style="margin-left:auto"><i style="width:62%"></i></span></div>
+      <div><b>1.50 km</b><b>+42 m/s</b><span><span class="k">TTI</span> <b>3.2 s</b></span></div>
+    </div>
+  </div>
+</div>
+
+      </div></div></div>
+    </div>
+    <figcaption><b>Flight.</b> Top centre: the objective chip, then the notice column under it. Right top: the target view with its two lock lines. Centre: the ship, its velocity sphere and the one speed chip (cyan, AP mark, a running repair icon). Left: the GOTO path with only its flip gate; the HOME job chip at the station. Bottom: empty; the ribbon is hidden. <button type="button" data-native>1:1</button></figcaption></figure>
+  </div>
+</section>
+
+<section id="speed" aria-labelledby="h-speed">
+  <h2 id="h-speed">4. The speed chip</h2>
+  <div class="body">
+    <p>Today the ship wears up to four chips beside the velocity sphere: speed, the mode chip (<code>AP GOTO - BURN</code>, <code>HELM FAULT</code>, <code>STRIP 40%</code>, <code>STATION HELM</code>, <code>NEUTRAL</code>), the RCS magazine pips and the job chip (<code>REPAIR HULL-3 40% +1</code>, <code>SOS 14 S</code>, <code>CRAFT PDC ROUND 40%</code>). The new chip is one slab. The value stays the speed. A mark slot at the left holds one mark; an icon slot at the right holds one running job.</p>
+        <figure class="pairfig">
+<div class="pair" data-pair><div class="side"><span class="lbl">Phosphor</span><div class="crop" style="">
+<div style="display:grid;grid-template-columns:150px 1fr;gap:14px 12px;align-items:center;padding:16px">
+  <span class="note-g" style="position:static">Today, AP and repair</span>
+  <span style="display:grid;gap:6px;justify-items:start"><span class="h-chip amb old">AP GOTO - BURN</span><span class="h-chip old" style="color:#b48cff;border-color:rgba(180,140,255,.4)"><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></span><span class="h-chip old">REPAIR HULL-3 40% +1</span><span class="h-chip big">142.0 <span class="u">m/s</span></span></span>
+  <span class="note-g" style="position:static">Manual</span><span><span class="h-chip big " style="position:relative">142.0 <span class="u">m/s</span></span></span>
+  <span class="note-g" style="position:static">Autopilot</span><span><span class="h-chip big nav" style="position:relative"><span class="ap"><span>AP</span></span>142.0 <span class="u">m/s</span></span></span>
+  <span class="note-g" style="position:static">Autopilot, RCS used</span><span><span class="h-chip big nav" style="position:relative"><span class="ap"><span>AP</span></span>142.0 <span class="u">m/s</span><span class="under"><i style="width:60%"></i></span></span></span>
+  <span class="note-g" style="position:static">Docked, not driving</span><span><span class="h-chip big quiet" style="position:relative"><span class="ap"><span>DK</span></span>0.0 <span class="u">m/s</span></span></span>
+  <span class="note-g" style="position:static">Helm fault</span><span><span class="h-chip big red" style="position:relative"><span class="ap"><span>DK</span></span>0.0 <span class="u">m/s</span></span></span>
+  <span class="note-g" style="position:static">Manual, 2 repairs</span><span><span class="h-chip big " style="position:relative">12.0 <span class="u">m/s</span> <span class="jobic" style="color:currentColor"><svg viewBox="0 0 14 14" width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5"/><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="15.1 37.7" transform="rotate(-90 7 7)"/><path d="M7 4v6M4 7h6" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="u">+1</span></span></span>
+</div></div></div></div>
+      <figcaption><b>Speed chip states.</b> Value is always the speed. Mark slot (left): <code>AP</code> while any autopilot order runs (GOTO, ORBIT, MATCH, DOCK, STOP); <code>DK</code> while docked and the ship does not drive its pair (station helm or neutral). Tone: text tone in manual flight, nav cyan under autopilot, quiet when docked, danger on a helm fault. The verb is not shown: the path, the orbit ring and the hot ribbon chip already show it. The RCS magazine becomes a 2 px meter under the chip, shown only while RCS is commanded or short of full. Job slot (right): see section 9.</figcaption>
+    </figure>
+    <figure class="pairfig">
+<div class="pair" data-pair><div class="side"><span class="lbl">Phosphor</span><div class="crop" style="">
+<div style="display:grid;grid-template-columns:150px 1fr;gap:14px 12px;align-items:center;padding:16px">
+  <span class="note-g" style="position:static">A. AP tag</span><span><span class="h-chip big nav" style="position:relative"><span class="ap"><span>AP</span></span>142.0 <span class="u">m/s</span></span></span>
+  <span class="note-g" style="position:static">B. Arrow glyph</span><span><span class="h-chip big nav"><span class="ap tri"></span>142.0 <span class="u">m/s</span></span></span>
+  <span class="note-g" style="position:static">C. Ring glyph</span><span><span class="h-chip big nav"><span class="ap ring"></span>142.0 <span class="u">m/s</span></span></span>
+  <span class="note-g" style="position:static">D. Amber, AP tag</span><span><span class="h-chip big amb" style="position:relative"><span class="ap"><span>AP</span></span>142.0 <span class="u">m/s</span></span></span>
+</div></div></div></div>
+      <figcaption><b>Mark and colour options</b> (decisions 1 and 2). A is the recommendation: a two-letter tag reads at a glance and needs no legend. Nav cyan matches the cyan path and destination marker the autopilot flies. Amber (D) is the tone the mode chip wears today, but amber also means objectives and jobs.</figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<section id="rtt" aria-labelledby="h-rtt">
+  <h2 id="h-rtt">5. Lock lines in the target view</h2>
+  <div class="body">
+    <p>The target view (RTT) already prints a name and <code>DST 3.98 km  CLS -0.0 m/s</code> at its bottom left. The reticle readout beside the lock prints the same distance again, plus TTI and a health bar. The new design keeps one copy: the lines in the RTT. The reticle keeps only its frame and the dwell ring.</p>
+        <figure class="pairfig">
+<div class="pair" data-pair><div class="side"><span class="lbl">Phosphor</span><div class="crop" style="">
+<div style="display:flex;flex-wrap:wrap;gap:12px;padding:12px">
+  <div class="rtt threat">
+    <svg class="model" viewBox="0 0 188 96"><g fill="#6d757c" stroke="#30363b"><rect x="14" y="34" width="160" height="40"/><rect x="58" y="14" width="70" height="24"/><circle cx="34" cy="74" r="10" fill="#a8f0ff"/><circle cx="154" cy="74" r="10" fill="#a8f0ff"/></g></svg>
+    <div class="ll">
+      <div class="n1">RAIDER-2 <span class="st red">HOSTILE</span><span class="hp" style="margin-left:auto"><i style="width:62%"></i></span></div>
+      <div><b>1.50 km</b><b>+42 m/s</b><span><span class="k">TTI</span> <b>3.2 s</b></span></div>
+      <div><span class="k">LOCK</span> <b>HULL-3</b></div>
+    </div>
+  </div>
+  <div class="rtt">
+    <svg class="model" viewBox="0 0 188 96"><g fill="#59626b" stroke="#2a3036"><rect x="10" y="40" width="168" height="26"/><rect x="74" y="8" width="40" height="84"/><rect x="0" y="46" width="12" height="14"/><rect x="176" y="46" width="12" height="14"/></g></svg>
+    <div class="ll">
+      <div class="n1">HOME <span class="st nav">OWNED</span></div>
+      <div><b>12.4 km</b><b>+80 m/s</b><span><span class="k">ETA</span> <b>42 s</b></span></div>
+    </div>
+  </div>
+</div></div></div></div>
+      <figcaption><b>Combat lock (left) and travel lock (right).</b> The view shows the combat lock when there is one, else the travel lock (today's rule, <code>target_inset.rs:698</code>). Line 1: name, then a short status; a combat lock adds the hull bar. Line 2: distance, closing speed (sign: + closing), then TTI for a combat lock with a torpedo estimate or ETA for a travel lock the GOTO flies to. Line 3 shows only when it has a fact: the pinned section of a component lock.</figcaption>
+    </figure>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Line</th><th>Combat lock</th><th>Travel lock</th><th>Source</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Name; <code>HOSTILE</code> / <code>NEUTRAL</code> / <code>OWN</code> / <code>NEUTRALIZED</code> in the relation tone; hull bar</td><td>Name; what it is to you: <code>OWNED</code>, <code>STATION</code>, <code>BEACON</code>, <code>WRECK</code>, <code>ROCK</code></td><td class="ev">Name, ship_relation (target_inset.rs:1039), Health</td></tr>
+        <tr><td class="n">2</td><td><code>1.50 km</code> <code>+42 m/s</code> <code>TTI 3.2 s</code></td><td><code>12.4 km</code> <code>+80 m/s</code> <code>ETA 42 s</code></td><td class="ev">closing_speed (torpedo_target.rs:515), PlayerTorpedoEta, ManeuverTelemetry.eta</td></tr>
+        <tr><td class="n">3</td><td><code>LOCK HULL-3</code> while a section is pinned</td><td>None</td><td class="ev">component lock (component_lock.rs)</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">What dies: the reticle readout block (<code>torpedo_target.rs:172</code> text and health bar), the destination readout under the GOTO marker (<code>maneuver_instruments.rs:217</code>), the <code>DST</code> and <code>CLS</code> labels. What stays on the reticle: its frame, the focus meter while the dwell charges, the dwell ring. A travel lock without a GOTO shows no ETA; a chart GOTO to a point with no lock keeps its waypoint chip (<code>S-4  128 km</code>) and gets no RTT.</p>
+
+  </div>
+</section>
+
+<section id="goto" aria-labelledby="h-goto">
+  <h2 id="h-goto">6. The GOTO line</h2>
+  <div class="body">
+        <p>The GOTO line is the trajectory ribbon (<code>holo_instruments.rs:182</code>), a cyan world-space path with a flip gate ring where the ship turns around to brake (<code>:267</code>). Two chips ride it today: <code>FLIP 12s</code> on the flip point and <code>ETA 18s | 3.00 km</code> under the destination marker. The new line keeps the path, the gate and the marker. Both chips go. ETA moves to the RTT travel line; the countdown to the flip goes, because the autopilot flies the flip and the gate shows where.</p>
+    <figure class="pairfig">
+<div class="pair" data-pair><div class="side"><span class="lbl">Phosphor</span><div class="crop" style="">
+<div style="position:relative;height:250px;width:480px;max-width:100%">
+  <svg style="position:absolute;left:0;top:0" width="480" height="250" viewBox="0 0 480 250">
+    <text x="12" y="20" font-size="11" style="fill:var(--g-dim)">Today</text>
+    <text x="252" y="20" font-size="11" style="fill:var(--g-dim)">New</text>
+    <line x1="240" y1="10" x2="240" y2="240" stroke="#ffffff" stroke-opacity=".08"/>
+    <path d="M20 230 C 60 170, 120 110, 200 60" fill="none" stroke="#4de6ff" stroke-opacity=".75" stroke-width="2"/>
+    <ellipse cx="96" cy="140" rx="9" ry="18" transform="rotate(40 96 140)" fill="none" stroke="#4de6ff" stroke-width="2"/>
+    <path d="M192 60l8 -8 8 8 -8 8z" fill="none" stroke="#4de6ff" stroke-width="2"/>
+    <path d="M260 230 C 300 170, 360 110, 440 60" fill="none" stroke="#4de6ff" stroke-opacity=".75" stroke-width="2"/>
+    <ellipse cx="336" cy="140" rx="9" ry="18" transform="rotate(40 336 140)" fill="none" stroke="#4de6ff" stroke-width="2"/>
+    <path d="M432 60l8 -8 8 8 -8 8z" fill="none" stroke="#4de6ff" stroke-width="2"/>
+  </svg>
+  <span class="h-chip nav old" style="position:absolute;left:106px;top:146px">FLIP  12s</span>
+  <span class="h-chip nav old" style="position:absolute;left:128px;top:80px">ETA  18s | 3.00 km</span>
+</div></div></div></div>
+      <figcaption><b>GOTO line.</b> Left: today, with the flip chip and the destination readout (dashed red: goes). Right: the path, the flip gate and the destination marker only. The gate hides once the leg brakes, as today (<code>Autopilot.flip_marker_consumed</code>). The ORBIT radius chip <code>r 1.20 km</code> on the radius spoke is not part of this change (decision 7).</figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<section id="ribbon" aria-labelledby="h-ribbon">
+  <h2 id="h-ribbon">7. The keybind ribbon</h2>
+  <div class="body">
+        <p>The ribbon (<code>keybind_dock.rs</code>) shows each verb that applies, as a keycap and a word, in three tones: dim, available, hot. It never hides by itself and has no setting; it goes only with the whole HUD (Cinematic, or Tab open). The new ribbon has one setting, hides by itself, comes back for 3 s when Tab closes, comes back for a tutorial spotlight, and starts each new world with Tab lit until the first Tab. Q and E (Roll Left, Roll Right, <code>nova_ship/src/input/bindings.rs:40-42</code>) join the core group as one chip.</p>
+    <figure class="pairfig widepair">
+<div class="pair" data-pair><div class="side"><span class="lbl">Phosphor</span><div class="crop" style="">
+<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px 16px 18px">
+  <span class="note-g" style="position:static">Shown, world start, Load</span>
+  <div class="rib" style="justify-content:flex-start;flex-wrap:wrap;margin-bottom:10px">
+    <span class="kc2 kw"><span class="cap">Tab</span>INTERFACE</span><span class="kc2"><span class="cap">W</span>DRIVE</span><span class="kc2 add"><span class="cap">Q</span><span class="cap">E</span>ROLL</span><span class="kc2"><span class="cap">X</span>STOP</span><span class="kc2 kw"><span class="cap">Shift</span>RCS</span><span class="kc2 kw"><span class="cap">Ctrl</span>RADAR</span><span class="kc2"><span class="cap">G</span>GOTO</span><span class="kc2 dim"><span class="cap">D</span>DOCK</span>
+  </div>
+  <span class="note-g" style="position:static">Autohidden</span>
+  <div style="height:30px;border:1px dashed rgba(255,255,255,.08);margin-bottom:10px"></div>
+  <span class="note-g" style="position:static">Tab closed, 3 s, then fade</span>
+  <div><div class="rib fade" style="justify-content:flex-start;flex-wrap:wrap;margin-bottom:10px">
+    <span class="kc2 kw"><span class="cap">Tab</span>INTERFACE</span><span class="kc2"><span class="cap">W</span>DRIVE</span><span class="kc2"><span class="cap">Q</span><span class="cap">E</span>ROLL</span><span class="kc2"><span class="cap">X</span>STOP</span><span class="kc2 kw"><span class="cap">Shift</span>RCS</span><span class="kc2 kw"><span class="cap">Ctrl</span>RADAR</span><span class="kc2 hot"><span class="cap">G</span>GOTO</span>
+  </div></div>
+  <span class="note-g" style="position:static">Tutorial spotlight</span>
+  <div class="rib" style="justify-content:flex-start;flex-wrap:wrap;margin-bottom:10px">
+    <span class="kc2 kw"><span class="cap">Tab</span>INTERFACE</span><span class="kc2"><span class="cap">W</span>DRIVE</span><span class="kc2"><span class="cap">Q</span><span class="cap">E</span>ROLL</span><span class="kc2"><span class="cap">X</span>STOP</span><span class="kc2 kw"><span class="cap">Shift</span>RCS</span><span class="kc2 kw"><span class="cap">Ctrl</span>RADAR</span><span class="kc2 dim spot"><span class="cap">G</span>GOTO</span>
+  </div>
+  <span class="note-g" style="position:static">New world, until first Tab</span>
+  <div class="rib" style="justify-content:flex-start;flex-wrap:wrap;margin-bottom:10px">
+    <span class="kc2 kw spot"><span class="cap">Tab</span>INTERFACE</span><span class="kc2"><span class="cap">W</span>DRIVE</span><span class="kc2"><span class="cap">Q</span><span class="cap">E</span>ROLL</span><span class="kc2"><span class="cap">X</span>STOP</span><span class="kc2 kw"><span class="cap">Shift</span>RCS</span><span class="kc2 kw"><span class="cap">Ctrl</span>RADAR</span>
+  </div>
+  <span class="note-g" style="position:static">Setting Off, spotlight set</span>
+  <div class="rib" style="justify-content:flex-start;flex-wrap:wrap;margin-bottom:10px">
+    <span class="kc2 dim spot"><span class="cap">G</span>GOTO</span>
+  </div>
+</div></div></div></div>
+      <figcaption><b>Ribbon states.</b> The dashed blue outline marks the new Q E chip. The spotlight is the existing <code>HintEmphasis</code> pulse (gold, about 1 Hz, <code>keybind_dock.rs:891</code>); the new-world Tab highlight uses the same pulse. The "Tab closed" row is drawn at the fade's midpoint. Rows are left-aligned here to compare; in game the ribbon stays centred.</figcaption>
+    </figure>
+
+    <h3>Show and hide rules (setting Auto)</h3>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Event</th><th>Ribbon</th><th>Ends</th></tr></thead>
+      <tbody>
+        <tr><td>Enter a world (New Game, Continue, Load)</td><td>Shows</td><td class="n">8 s, then 0.4 s fade (decision 8)</td></tr>
+        <tr><td>Tab opens</td><td>Hidden with the rest of the HUD (today)</td><td class="n">-</td></tr>
+        <tr><td>Tab closes</td><td>Shows</td><td class="n">3 s, then 0.4 s fade</td></tr>
+        <tr><td>Tutorial spotlight set (<code>HintEmphasisSet</code>)</td><td>Shows, spotlit chip pulses</td><td class="n">when <code>HintEmphasisClear</code> runs</td></tr>
+        <tr><td>New world, Tab never opened</td><td>Shows, Tab chip pulses</td><td class="n">the first time Tab opens; latch is set and saved</td></tr>
+        <tr><td>A new verb applies (port in reach, lock gained)</td><td>No change (decision 10)</td><td class="n">-</td></tr>
+        <tr><td>Cinematic (Backquote)</td><td>Hidden (today)</td><td class="n">-</td></tr>
+      </tbody>
+    </table></div>
+    <div class="tl" aria-label="Ribbon timeline example">
+      <span class="t">world start</span><div class="lane"><i style="left:0;width:24%"></i><i class="fade" style="left:24%;width:1.5%"></i><b style="left:4px">shown 8 s</b></div>
+      <span class="t">Tab open, close</span><div class="lane"><i class="tab" style="left:40%;width:14%"></i><b style="left:41%">Tab</b><i style="left:54%;width:9%"></i><i class="fade" style="left:63%;width:1.5%"></i><b style="left:55%">3 s</b></div>
+      <span class="t">spotlight</span><div class="lane"><i class="spot" style="left:74%;width:20%"></i><b style="left:75%">while set</b></div>
+      <span></span><div class="axis"><span>0 s</span><span>10 s</span><span>20 s</span><span>30 s</span></div>
+    </div>
+
+    <h3>Settings</h3>
+    <figure class="pairfig">
+<div class="pair" data-pair><div class="side"><span class="lbl">Phosphor</span><div class="crop" style="">
+<div style="padding:16px;display:grid;gap:8px;max-width:560px">
+  <div class="g-sh"><span class="t">HUD</span></div>
+  <div style="display:grid;grid-template-columns:180px auto;gap:8px 16px;align-items:center">
+    <span style="color:var(--g-body)">Keybind ribbon</span><span class="g-seg"><span class="on">Auto</span><span>Shown</span><span>Off</span></span>
+  </div>
+</div></div></div></div>
+      <figcaption><b>Settings toggle.</b> One segmented control in a HUD block of the Settings page: <b>Auto</b> (default; the rules above), <b>Shown</b> (today's behaviour), <b>Off</b> (never, except spotlit chips, decision 9). It saves in <code>settings.ron</code> (<code>PersistedSettings</code>, <code>nova_menu/src/settings_store.rs:35</code>).</figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<section id="notices" aria-labelledby="h-notices">
+  <h2 id="h-notices">8. Notices at the top</h2>
+  <div class="body">
+        <p>Today the notice slot sits at the bottom centre, 72 px up, just above the ribbon (<code>hud_notice.rs:104</code>). It holds one line for 4 s and a 0.4 s fade; a new line replaces the old one and one more may wait. The sector line is <code>SECTOR (4, -2, 0)</code> or <code>SECTOR (4, -2, 0) - FIRST VISIT</code> (<code>nova_interface/src/sector_notice.rs:42-48</code>). Other posters: DOCKED, UNDOCKED, JOB-n done and PAID, HAIL, SOS, REPAIRED, CRAFTED, ammo LOW and DRY. A completed objective has no line at all; its amber chip just leaves the stack.</p>
+    <figure class="pairfig">
+<div class="pair" data-pair><div class="side"><span class="lbl">Phosphor</span><div class="crop" style="">
+<div style="position:relative;height:220px">
+  <div class="ntop" style="position:absolute;left:0;right:0;top:12px">
+    <span class="h-chip" style="opacity:.9">TIME 02:14</span>
+    <span class="h-chip amb">DELIVER 20 IRON ORE TO HOME</span>
+    <span class="h-chip amb" style="opacity:.7;text-decoration:line-through">HOLD STATION AND READ THE STRIP</span>
+    <span class="h-chip">SECTOR (4, -2, 0) <span class="u">- FIRST VISIT</span></span>
+    <span class="h-chip">+4 <span class="u">IRON ORE</span></span>
+  </div>
+</div></div></div></div>
+      <figcaption><b>Top column.</b> From the top: the readout strip (scenario values, here a timer), the objective stack, then the notice column. The oldest line is first and fades first; a new line joins at the bottom. At most 3 notice lines; a fourth pushes the oldest out at once. The tone follows the meaning (<code>ChipTone</code>): jobs and objectives amber, ship and place plain. Here: a sector line, a completed objective (struck through, fading) and a pickup tick, which counts as a line (decision 11). Nothing stays at the bottom but the ribbon.</figcaption>
+    </figure>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Now</th><th>New</th></tr></thead>
+      <tbody>
+        <tr><td>One slot, bottom centre, one waiting line</td><td>A column of up to 3 lines under the objective stack</td></tr>
+        <tr><td>4 s dwell + 0.4 s fade, replaced by the next line</td><td>Same dwell and fade per line; lines do not replace each other</td></tr>
+        <tr><td>Objective completed: no line</td><td>One line, the objective text in amber, struck through with the fade (decision 11)</td></tr>
+        <tr><td>Pickup ticks: their own stack above the ribbon</td><td>Last line of the column (decision 11)</td></tr>
+        <tr><td>Not saved</td><td>Saved: each line's text, tone and time left (section 10)</td></tr>
+      </tbody>
+    </table></div>
+
+  </div>
+</section>
+
+<section id="status" aria-labelledby="h-status">
+  <h2 id="h-status">9. Strip and repair status</h2>
+  <div class="body">
+        <p>Status lines today: <code>STRIP 40%</code>, <code>STRIP HELD: HOLD FULL</code> (mode chip), <code>REPAIR HULL-3 40% +1</code>, <code>REBUILD DOCK-1 75%</code>, <code>CRAFT PDC ROUND 40%</code>, <code>SOS 14 S</code>, <code>KIT 6 S</code> (repair chip). Each is a timed job on the ship; each one saves today. The owner has no place for them yet and wants little space used. Three options, all inside or under the one speed chip:</p>
+    <div class="opts3">
+      <div class="optc rec"><h3>A. Job icon on the chip</h3>
+<div class="pair" data-pair><div class="side"><span class="lbl">Phosphor</span><div class="crop" style="">
+<div style="display:grid;gap:12px;padding:14px;justify-items:start">
+  <span class="h-chip big " style="position:relative">12.0 <span class="u">m/s</span> <span class="jobic" style="color:currentColor"><svg viewBox="0 0 14 14" width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5"/><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="15.1 37.7" transform="rotate(-90 7 7)"/><path d="M7 4v6M4 7h6" stroke="currentColor" stroke-width="1.6"/></svg></span></span>
+  <span class="h-chip big " style="position:relative">12.0 <span class="u">m/s</span> <span class="jobic" style="color:currentColor"><svg viewBox="0 0 14 14" width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5"/><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="28.3 37.7" transform="rotate(-90 7 7)"/><rect x="4.5" y="4.5" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span><span class="u">+1</span></span>
+  <span class="h-chip big " style="position:relative">0.0 <span class="u">m/s</span> <span class="jobic" style="color:currentColor"><svg viewBox="0 0 14 14" width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5"/><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="15.1 37.7" transform="rotate(-90 7 7)"/><path d="M4.5 9.5l5-5M4.5 6.5l2-2M7.5 9.5l2-2" stroke="currentColor" stroke-width="1.3"/></svg></span></span>
+  <span class="h-chip big " style="position:relative">0.0 <span class="u">m/s</span> <span class="jobic" style="color:var(--g-amber)"><svg viewBox="0 0 14 14" width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5"/><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="15.1 37.7" transform="rotate(-90 7 7)"/><path d="M4.5 9.5l5-5M4.5 6.5l2-2M7.5 9.5l2-2" stroke="currentColor" stroke-width="1.3"/></svg></span></span>
+  <span class="h-chip big nav" style="position:relative"><span class="ap"><span>AP</span></span>142.0 <span class="u">m/s</span> <span class="jobic" style="color:currentColor"><svg viewBox="0 0 14 14" width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5"/><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="22.6 37.7" transform="rotate(-90 7 7)"/><path d="M7 4l3 3-3 3-3-3z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></span></span>
+  <span class="h-chip big " style="position:relative">0.0 <span class="u">m/s</span> <span class="jobic" style="color:var(--g-red)"><svg viewBox="0 0 14 14" width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5"/><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="26.4 37.7" transform="rotate(-90 7 7)"/><path d="M7 4v4M7 9.6v.8" stroke="currentColor" stroke-width="1.6"/></svg></span></span>
+</div></div></div></div>
+        <p>One 14 px icon at the right end of the chip: the front job's kind as a glyph, its progress as a ring (an SOS or kit timer drains). <code>+n</code> when more run. Amber ring: held (strip with the hold full). Order: SOS, kit, repair, craft (as today), then strip. About 20 px of extra width, no new chip.</p>
+      </div>
+      <div class="optc"><h3>B. Underline bar</h3>
+<div class="pair" data-pair><div class="side"><span class="lbl">Phosphor</span><div class="crop" style="">
+<div style="display:grid;gap:14px;padding:14px;justify-items:start">
+  <span class="h-chip big " style="position:relative">12.0 <span class="u">m/s</span><span class="under"><i style="width:40%"></i></span></span>
+  <span class="h-chip big " style="position:relative">0.0 <span class="u">m/s</span><span class="under"><i style="width:40%;background:var(--g-amber)"></i></span></span>
+  <span class="h-chip big " style="position:relative">0.0 <span class="u">m/s</span><span class="under"><i style="width:70%;background:var(--g-red)"></i></span></span>
+</div></div></div></div>
+        <p>A 2 px bar under the chip, filled to the front job's progress, tone by state (plain, held, SOS). No width at all. The player cannot tell repair from strip from craft, and the RCS meter wants the same place.</p>
+      </div>
+      <div class="optc"><h3>C. Off the flight HUD</h3>
+<div class="pair" data-pair><div class="side"><span class="lbl">Phosphor</span><div class="crop" style="">
+<div style="display:grid;gap:12px;padding:14px;justify-items:start">
+  <span class="h-chip big " style="position:relative">12.0 <span class="u">m/s</span></span>
+  <span class="h-chip big " style="position:relative">0.0 <span class="u">m/s</span> <span class="jobic" style="color:var(--g-red)"><svg viewBox="0 0 14 14" width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5"/><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="26.4 37.7" transform="rotate(-90 7 7)"/><path d="M7 4v4M7 9.6v.8" stroke="currentColor" stroke-width="1.6"/></svg></span></span>
+</div></div></div></div>
+        <p>Progress lives on the Ship page and in the Ships table only. The chip shows an icon only when the player must act: SOS running, strip held. Least clutter. The player loses the "almost done" glance and must open Tab to see a repair finish.</p>
+      </div>
+    </div>
+    <p class="note">Glyphs in the mockups: plus = repair, square = rebuild, cut = strip, diamond = craft, bar = SOS, dot = kit. The real glyphs would be theme-owned icons (like the keycaps), not text.</p>
+
+  </div>
+</section>
+
+<section id="save" aria-labelledby="h-save">
+  <h2 id="h-save">10. Save</h2>
+  <div class="body">
+        <p>Owner rule: everything saves, and a Load gives the exact state. The world save is <code>WorldSaveState</code> (<code>nova_world_base/src/save/mod.rs:327</code>); shown-frame state sits in <code>SavedShown</code> (<code>save/shown.rs:48</code>); scenario HUD state in <code>SavedScenario</code> (<code>nova_scenario/src/resume.rs:41</code>, saved only where a save exists, i.e. the open world). Settings save in <code>settings.ron</code>, not in a world save.</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>State</th><th>Type (proposed)</th><th>Saves in</th><th>A Load gives</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="4">New state</td></tr>
+        <tr><td>Ribbon setting Auto / Shown / Off</td><td class="n">RibbonModeType</td><td class="n">settings.ron (PersistedSettings)</td><td>Settings are not world state; the setting in force stays</td></tr>
+        <tr><td>Tab highlight latch: Tab opened once in this world</td><td class="n">RibbonTabLatch(bool)</td><td class="n">WorldSaveState</td><td>A latched world never lights Tab again; an unlatched world lights it</td></tr>
+        <tr><td>Ribbon show window: time left, and the cause (world start, Tab closed)</td><td class="n">RibbonShow { left_secs, cause }</td><td class="n">SavedShown</td><td>The ribbon shown with the same time left, or hidden</td></tr>
+        <tr><td>Ribbon fade: share of the 0.4 s fade done</td><td class="n">in RibbonShow</td><td class="n">SavedShown</td><td>The same alpha on the first frame</td></tr>
+        <tr><td>Notice column: each line's text, tone, time left, fade share</td><td class="n">SavedNotice list</td><td class="n">SavedShown</td><td>The same lines in the same order and alpha</td></tr>
+        <tr><td>Speed chip tone ease (manual to autopilot) and mark</td><td class="n">keyed HudEmphasis</td><td class="n">SavedShown.emphasis</td><td>The same tone mid-ease; the mark is derived from the saved autopilot and dock</td></tr>
+        <tr class="group"><td colspan="4">Gaps found today (fix in the slice that touches them)</td></tr>
+        <tr><td>Notice slot and its waiting line (<code>ShownNotice</code>, <code>QueuedNotice</code>, <code>hud_notice.rs:183-190</code>)</td><td class="n">becomes the notice column</td><td class="n">SavedShown</td><td>Today: lost on Load</td></tr>
+        <tr><td>Pickup ticks (<code>pickup_tick.rs</code>)</td><td class="n">notice column lines</td><td class="n">SavedShown</td><td>Today: lost on Load</td></tr>
+        <tr><td>Lock dwell: the pending target and fill (<code>RadarState</code>)</td><td class="n">dwell target + seconds</td><td class="n">SavedControls</td><td>Today: a half-charged dwell restarts at 0</td></tr>
+        <tr class="group"><td colspan="4">Already saved (derived HUD, no new field)</td></tr>
+        <tr><td>Autopilot and phase, dock, strip, locks, focus seconds, prediction, telemetry, waypoint</td><td class="n">-</td><td class="n">SavedControls (save/controls.rs:60)</td><td>Speed chip mark and tone, RTT lines, GOTO line, ETA</td></tr>
+        <tr><td>Repair jobs, rescue call, craft queue, consumable effect, RCS budget</td><td class="n">-</td><td class="n">FrozenShip (spaceship.rs:747-761)</td><td>Job icon and ring, RCS meter</td></tr>
+        <tr><td>Tutorial spotlight (<code>HintEmphasis</code>)</td><td class="n">-</td><td class="n">SavedScenario.hint_emphasis (resume.rs:76)</td><td>The spotlit chip and the ribbon shown for it</td></tr>
+        <tr><td>Objective chips, holds, job chip dwells</td><td class="n">-</td><td class="n">SavedScenario, SavedShown.objective_chips</td><td>The top column's objective part</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Proof per slice: a save round trip unit test for each new field, and the <code>save_continuity</code> harness (<code>crates/nova_core/tests/save_continuity.rs</code>) must report 0 keys differ on the first tick after Load.</p>
+
+  </div>
+</section>
+
+<section id="decisions" aria-labelledby="h-decisions">
+  <h2 id="h-decisions">11. Decisions</h2>
+  <div class="body">
+        <ol class="decisions">
+      <li><span class="q">Speed chip colour under autopilot</span><ul class="opts"><li><b>A nav cyan</b>: a new HUD chip tone read from the palette's <code>nav</code> role (#4de6ff in both themes). Same colour as the path, the flip gate and the destination marker.</li><li><b>B amber</b>: the tone the mode chip wears today. Amber also means objectives and jobs.</li></ul><span class="rec"><b>Rec</b>A. The chip then matches the line the autopilot flies, and amber keeps one meaning.</span></li>
+      <li><span class="q">Autopilot mark</span><ul class="opts"><li><b>A <code>AP</code> tag</b>: an inverted two-letter tag at the chip's left.</li><li><b>B arrow glyph</b>: a small filled arrow.</li><li><b>C ring glyph</b>: a small open ring.</li></ul><span class="rec"><b>Rec</b>A. Readable at first sight with no legend; the verb (GOTO, ORBIT, MATCH, DOCK) is already shown by the path, the orbit ring and the hot ribbon chip.</span></li>
+      <li><span class="q">Docked states (HELM FAULT, STATION HELM, NEUTRAL)</span><ul class="opts"><li><b>A one <code>DK</code> mark</b>: station helm and neutral both mean "the ship does not drive"; quiet tone. A helm fault turns the chip to the danger tone.</li><li><b>B DK mark, plus a separate HELM FAULT chip</b>.</li><li><b>C keep the three words</b> in the mark slot.</li></ul><span class="rec"><b>Rec</b>A. One chip, no words; the fault still reads at once in red.</span></li>
+      <li><span class="q">RCS magazine (10 pips)</span><ul class="opts"><li><b>A 2 px meter under the speed chip</b>, shown while RCS is commanded or short of full (today's show rule).</li><li><b>B keep the pip chip</b>.</li><li><b>C drop it from the HUD</b>.</li></ul><span class="rec"><b>Rec</b>A. Same facts, no second chip.</span></li>
+      <li><span class="q">Strip and repair status (section 9)</span><ul class="opts"><li><b>A job icon with a progress ring</b> at the chip's right end, <code>+n</code> for more.</li><li><b>B underline bar</b>.</li><li><b>C off the flight HUD</b>; icon only for SOS or a held strip.</li></ul><span class="rec"><b>Rec</b>A. About 20 px of width, tells the job kind and its progress, and keeps B's place for the RCS meter.</span></li>
+      <li><span class="q">Lock line labels</span><ul class="opts"><li><b>A units only</b> for distance and closing speed (<code>1.50 km</code>, <code>+42 m/s</code>); <code>ETA</code> and <code>TTI</code> keep a label.</li><li><b>B keep DST and CLS</b>.</li></ul><span class="rec"><b>Rec</b>A. Plain labels: the unit names the value; DST and CLS are engine words.</span></li>
+      <li><span class="q">Numbers on the GOTO line</span><ul class="opts"><li><b>A both go</b>: the <code>FLIP 12s</code> chip and the <code>ETA | distance</code> readout die; ETA moves to RTT line 2 of a travel lock. The ORBIT radius chip stays.</li><li><b>B FLIP goes, the destination readout stays</b>.</li><li><b>C FLIP moves</b> to RTT line 3.</li></ul><span class="rec"><b>Rec</b>A. One copy of each fact; the gate already shows where the ship turns.</span></li>
+      <li><span class="q">How long the ribbon shows at world start and after a Load</span><ul class="opts"><li><b>A 8 s</b>.</li><li><b>B 15 s</b>.</li><li><b>C until the first flight input, then 3 s</b>.</li></ul><span class="rec"><b>Rec</b>A. Long enough to read eight chips once; the Tab latch already keeps a new player's ribbon up.</span></li>
+      <li><span class="q">A tutorial spotlight with the setting at Off</span><ul class="opts"><li><b>A show the spotlit chips only</b>, at the ribbon's place.</li><li><b>B Off wins</b>: nothing shows.</li></ul><span class="rec"><b>Rec</b>A. A tutorial that points at a key the player cannot see fails its step.</span></li>
+      <li><span class="q">Show the ribbon when a new verb applies (port in reach, lock gained)</span><ul class="opts"><li><b>A no</b>: only the owner's triggers (world start, Tab closed, spotlight, Tab latch).</li><li><b>B yes, 3 s</b>.</li></ul><span class="rec"><b>Rec</b>A. The anchored verb cues (<code>G GOTO</code> on the lock, <code>O ORBIT</code> on a well) already appear on the thing; B would make the ribbon flicker in a busy fight.</span></li>
+      <li><span class="q">What joins the top notice column</span><ul class="opts"><li><b>A every notice, a completed-objective line and the pickup ticks</b>, at most 3 lines.</li><li><b>B notices only</b>; pickup ticks stay at the bottom; no completed line.</li><li><b>C A with 5 lines</b>.</li></ul><span class="rec"><b>Rec</b>A. One place to read events; the bottom is free for the world and the ribbon.</span></li>
+      <li><span class="q">Scope of the Tab highlight latch</span><ul class="opts"><li><b>A per world</b>, in the world save.</li><li><b>B per profile</b>, in settings.ron: once ever.</li></ul><span class="rec"><b>Rec</b>A. The owner said "a new world starts with Tab highlighted".</span></li>
+      <li><span class="q">Q and E on the ribbon</span><ul class="opts"><li><b>A one chip</b> with two keycaps, <code>Q E ROLL</code>, in the core group after DRIVE.</li><li><b>B two chips</b>, ROLL L and ROLL R.</li></ul><span class="rec"><b>Rec</b>A. One verb, one chip; it saves a chip of width.</span></li>
+    </ol>
+
+  </div>
+</section>
+
+<section id="delivery" aria-labelledby="h-delivery">
+  <h2 id="h-delivery">12. Build slices</h2>
+  <div class="body">
+        <div class="scroll"><table class="wide">
+      <thead><tr><th>#</th><th>Slice</th><th>What dies</th><th>Risk</th><th>Proof</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>One speed chip (decisions 1 to 5): a nav chip tone from the palette; mark slot (<code>AP</code>, <code>DK</code>); danger tone on a helm fault; RCS meter; job icon and ring.</td><td>ModeChipUI, RcsBudgetChipUI, RepairChipUI (<code>flight_status.rs:233-290</code>), <code>mode_chip_label</code> and its phase words, the three chip lifts (<code>:100-107</code>), <code>closed_up_lift</code>.</td><td>Low to medium. Tests that read chip text; docked-pair fixtures.</td><td>Unit tests for the mark, tone and job pick (pure functions). New <code>examples/playable/speed_chip_sandbox.rs</code>: GOTO, dock, start a repair, strip; frames of each state in both themes.</td></tr>
+        <tr><td class="n">2</td><td>Lock lines in the RTT and a quiet GOTO line (decisions 6, 7): line builder for combat and travel locks; reticle keeps frame, focus meter, ring. Saves the lock dwell (RadarState gap).</td><td>Reticle readout text and health bar (<code>torpedo_target.rs:172</code>, <code>:577</code>), destination readout (<code>maneuver_instruments.rs:217</code>), flip chip (<code>:270</code>), DST and CLS labels.</td><td>Medium. <code>system_hud_indicators</code> asserts the readout text; that assertion moves to the RTT lines.</td><td>Unit tests for the line builder (combat, travel, pinned section, no ETA). <code>examples/playable/lock_lines_sandbox.rs</code>: a hostile and a station, combat lock then travel lock with GOTO; frames in both themes. Save round trip for the dwell.</td></tr>
+        <tr><td class="n">3</td><td>Ribbon (decisions 8 to 10, 12, 13): setting Auto / Shown / Off; autohide state; 3 s after Tab; spotlight show; Tab latch; Q E chip.</td><td>The always-on dock rule (<code>keybind_dock.rs:782</code> show rule gains the show window).</td><td>Medium. New settings field; world-save field; tutorial and drill scenarios rely on the spotlight.</td><td>Unit tests for the timing rules and the latch; save round trip for the latch and the show window. <code>examples/playable/ribbon_sandbox.rs</code>: world start, autohide, Tab, spotlight, Off; frames of each state and of the Settings row in both themes.</td></tr>
+        <tr><td class="n">4</td><td>Top notice column (decision 11): notices, completed objective line, pickup ticks; saved lines.</td><td>The bottom notice slot (<code>NOTICE_BOTTOM_PX</code>, <code>hud_notice.rs:104</code>), its one waiting line, the bottom pickup stack.</td><td>Low to medium. Every notice poster keeps its message; layout under the readout strip and objective stack.</td><td>Unit test for column order and the 3-line limit; save round trip. <code>examples/playable/notice_column_sandbox.rs</code>: posts a sector line, a completion, a pickup; frames in both themes.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Order: 1, 2, 3, 4; each is independent after 1 adds the nav tone. Each slice ships its playable example with a README row, its wiki HUD lines and one changelog entry. Every run is silent (<code>ALSA_CONFIG_PATH</code> set to an empty file), small, under Xvfb, never the full game. The lock ring bug (fixed in <code>fda440a26</code>) is not part of these slices.</p>
+
+  </div>
+</section>
+
+</div>
+<script>
+(function () {
+  // Each mockup is written once (Phosphor); the Hardware side is a clone with .hw.
+  document.querySelectorAll('[data-pair]').forEach(function (p) {
+    var a = p.querySelector('.side');
+    var b = a.cloneNode(true);
+    b.querySelector('.lbl').textContent = 'Hardware';
+    var inner = b.querySelector('.lbl').nextElementSibling;
+    inner.classList.add('hw');
+    inner.querySelectorAll('.scr').forEach(function (s) { s.classList.add('hw'); });
+    p.appendChild(b);
+  });
+  // Fit each scaled screen to its frame; 1:1 shows it at game size with scroll.
+  var shots = [].slice.call(document.querySelectorAll('.shot'));
+  function fit(shot) {
+    var scr = shot.querySelector('.scr');
+    var w = +scr.getAttribute('data-w') || 1600, h = +scr.getAttribute('data-h') || 900;
+    scr.style.width = w + 'px'; scr.style.height = h + 'px';
+    if (!shot.classList.contains('fit')) { scr.style.transform = ''; shot.style.height = ''; return; }
+    var k = Math.min(1, shot.clientWidth / w);
+    scr.style.transform = 'scale(' + k + ')';
+    shot.style.height = Math.ceil(h * k) + 2 + 'px';
+  }
+  shots.forEach(fit);
+  if (window.ResizeObserver) { var ro = new ResizeObserver(function (es) { es.forEach(function (e) { fit(e.target); }); }); shots.forEach(function (s) { ro.observe(s); }); }
+  document.querySelectorAll('[data-native]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      btn.closest('figure').querySelectorAll('.shot').forEach(function (shot) { shot.classList.toggle('fit'); fit(shot); });
+      btn.textContent = btn.textContent === '1:1' ? 'Fit' : '1:1';
+    });
+  });
+})();
+</script>
+
+</body>
+</html>
