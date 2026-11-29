@@ -20,6 +20,17 @@
 1. Verify each finding on master; close the item that no longer holds.
 2. Fix what still holds, with a reproduced failure first.
 
+## Delivered
+- Capture vs load hold: held on master (system_hull_damage capture
+  ABORTED simulation_stopped in warm-up, inside the hold). Fixed in
+  0ae2152a2: the warm-up restarts while the gate reads Loading; a
+  capture skips held frames and the release frame.
+- Mass-0 panic: was in stress_one_structure, fixed earlier by 86b33b2f1;
+  a correctness-only run passes.
+- Turret fixtures: no fixture freezes a live turret with joints, so none
+  needs SmoothLookRotationPlugin. No change.
+- Open: the full capture sweep on master (needs a quiet host).
+
 ## Done when
 - A probe capture sweep runs to the end on master, and every listed
   fixture either has the plugin or is shown not to need it.
