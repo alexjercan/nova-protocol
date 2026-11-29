@@ -260,6 +260,13 @@ name = "one_sector_world"
 path = "examples/playable/one_sector_world.rs"
 required-features = ["debug"]
 
+# The Map's Reframe button by hand: one top-right place in a void scenario,
+# in Local and in Sectors, with the layer stepper directly left of it.
+[[example]]
+name = "map_reframe_corner"
+path = "examples/playable/map_reframe_corner.rs"
+required-features = ["debug"]
+
 # A miner's Ore select by hand: HOME, a station you own, with rocks of
 # three ores near it. Nothing ends it; under NOVA_AUTOPILOT a smoke walk
 # puts the Home Lighter on Mine, reads the Ore select, picks Iron ore and

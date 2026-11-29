@@ -74,8 +74,9 @@ pub(crate) struct MapViewSwitch;
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MapViewOption(pub(crate) bool);
 
-/// The layer stepper beside the switch: `-`, the focused layer and `+`.
-/// Shown in the Sectors view only.
+/// The layer stepper directly left of Reframe in the top-right corner of the
+/// view: `-`, the focused layer and `+`. Shown in the Sectors view of a world
+/// with more than one layer only.
 #[derive(Component)]
 pub(crate) struct MapLayerControls;
 
@@ -204,10 +205,15 @@ fn map_overlay(place: impl FnOnce(&mut Node)) -> impl Bundle {
     (node, ZIndex(MAP_OVERLAY_Z))
 }
 
-/// Spawn the overlays over the map view: top left the Local / Sectors switch,
-/// the layer stepper (Sectors only) and Reframe; bottom left the legend
+/// Spawn the overlays over the map view: top left the Local / Sectors switch;
+/// top right Reframe, with the layer stepper (Sectors only) directly left of
+/// it; bottom left the legend
 /// [`refresh_map_legend`](super::refresh_map_legend) fills; bottom right the
 /// hints `hints` spawns.
+///
+/// Reframe is the last child of a row pinned by its right edge, so it keeps
+/// one place in Local, in Sectors and in a scene with no Sectors view, and
+/// the stepper grows the row to the left when it shows.
 pub(crate) fn spawn_map_overlays(
     view: &mut ChildSpawnerCommands,
     hints: impl FnOnce(&mut ChildSpawnerCommands),
@@ -237,6 +243,14 @@ pub(crate) fn spawn_map_overlays(
                 .observe(on_map_view_option);
             }
         });
+    });
+    view.spawn(map_overlay(|node| {
+        node.right = inset;
+        node.top = inset;
+        // A stepper of another height must not move Reframe down.
+        node.align_items = AlignItems::FlexStart;
+    }))
+    .with_children(|bar| {
         bar.spawn((
             MapLayerControls,
             Node {
@@ -457,4 +471,123 @@ pub(crate) struct MapRuntime {
     /// The last action result's cue: a GOTO or view key press the map
     /// refuses.
     pub(crate) cue: ActionCue,
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::{state::app::StatesPlugin, ui::UiGlobalTransform};
+    use nova_events::prelude::{Meters, WorldExtentType};
+    use nova_gameplay::prelude::{ChartSectorEdge, InterfaceFeatureType, InterfaceFeatures};
+
+    use super::*;
+    use crate::{
+        icons::InterfaceIcons,
+        map::sync_map_view_controls,
+        pane::{view_split, viewport_node},
+        pointer_rig::{pane_pointer_rig, settle},
+    };
+
+    /// The laid-out rect of `entity`, in physical px.
+    fn rect_of(app: &mut App, entity: Entity) -> Rect {
+        let world = app.world();
+        let node = world.get::<ComputedNode>(entity).expect("laid out");
+        let xf = world.get::<UiGlobalTransform>(entity).expect("placed");
+        Rect::from_center_size(xf.translation, node.size())
+    }
+
+    fn named(app: &mut App, name: &str) -> Entity {
+        let world = app.world_mut();
+        world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find_map(|(entity, n)| (n.as_str() == name).then_some(entity))
+            .unwrap_or_else(|| panic!("no {name}"))
+    }
+
+    /// Reframe keeps one rect in the top-right corner of the view, clear of
+    /// the detail panel: in Local, in Sectors with the layer stepper shown
+    /// directly left of it, and in a scenario world with no Sectors view,
+    /// where the switch hides.
+    #[test]
+    fn reframe_keeps_one_place_in_local_sectors_and_a_world_with_no_sectors() {
+        let mut rig = pane_pointer_rig();
+        let app = &mut rig.app;
+        app.add_plugins((StatesPlugin, nova_ui::NovaUiPlugin));
+        app.init_resource::<MapRuntime>();
+        app.insert_resource(InterfaceFeatures::every());
+        app.insert_resource(ChartSectorEdge(Meters(32_000.0)));
+        app.insert_resource(ChartExtent(WorldExtentType::Unbounded));
+        app.add_systems(Update, sync_map_view_controls);
+        let content = rig.content_root;
+        app.world_mut()
+            .commands()
+            .entity(content)
+            .with_children(|content| {
+                content.spawn(view_split()).with_children(|split| {
+                    split
+                        .spawn((MapViewportMarker, viewport_node()))
+                        .with_children(|view| spawn_map_overlays(view, |_| {}));
+                    spawn_map_panel(split, &InterfaceIcons::blank());
+                });
+            });
+        settle(app);
+        let (reframe, stepper, switch) = (
+            named(app, "MapReframe"),
+            app.world_mut()
+                .query_filtered::<Entity, With<MapLayerControls>>()
+                .single(app.world())
+                .unwrap(),
+            app.world_mut()
+                .query_filtered::<Entity, With<MapViewSwitch>>()
+                .single(app.world())
+                .unwrap(),
+        );
+        let viewport = app
+            .world_mut()
+            .query_filtered::<Entity, With<MapViewportMarker>>()
+            .single(app.world())
+            .unwrap();
+
+        let local = rect_of(app, reframe);
+        let view = rect_of(app, viewport);
+        let inset = metrics::GAP_L;
+        assert_eq!(
+            (local.max.x, local.min.y),
+            (view.max.x - inset, view.min.y + inset),
+            "Reframe sits GAP_L in from the view's top-right corner, left of the panel"
+        );
+        assert_eq!(
+            rect_of(app, stepper).size(),
+            Vec2::ZERO,
+            "Local shows no stepper"
+        );
+
+        app.world_mut().resource_mut::<MapRuntime>().chart = true;
+        settle(app);
+        let steps = rect_of(app, stepper);
+        assert!(steps.width() > 0.0, "Sectors shows the stepper");
+        assert_eq!(
+            rect_of(app, reframe),
+            local,
+            "the stepper does not move Reframe"
+        );
+        assert_eq!(
+            steps.max.x + metrics::GAP,
+            local.min.x,
+            "the stepper sits directly left of Reframe"
+        );
+        assert_eq!(steps.min.y, local.min.y, "the stepper shares Reframe's row");
+
+        app.world_mut().resource_mut::<MapRuntime>().chart = false;
+        app.world_mut().remove_resource::<ChartSectorEdge>();
+        app.world_mut().remove_resource::<ChartExtent>();
+        app.insert_resource(InterfaceFeatures::from_list(&[InterfaceFeatureType::Map]));
+        settle(app);
+        assert_eq!(
+            rect_of(app, switch).size(),
+            Vec2::ZERO,
+            "a world with no Sectors view hides the switch"
+        );
+        assert_eq!(rect_of(app, reframe), local, "Reframe keeps its place");
+    }
 }

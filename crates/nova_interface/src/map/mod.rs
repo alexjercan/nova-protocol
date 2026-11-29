@@ -11,8 +11,9 @@
 //! The camera is a `MapOrbit` you drive with the `viewer_orbit_*` and
 //! `viewer_pan_*` actions plus the wheel (zoom); a wheel over the detail
 //! panel scrolls the panel instead. Overlays sit on the view: top left the
-//! Local / Sectors switch, the layer stepper (Sectors only) and Reframe;
-//! bottom left the legend; bottom right the key and pointer hints.
+//! Local / Sectors switch; top right Reframe, with the layer stepper
+//! (Sectors only) to its left; bottom left the legend; bottom right the key
+//! and pointer hints.
 //!
 //! The detail panel reads the pick in either view ([`update_map_detail`]):
 //! a head led by the icon the map draws the pick with, an image well with a
