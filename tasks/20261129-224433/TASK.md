@@ -1,8 +1,8 @@
 # Crafting tree: items, intermediates, advancement unlocks
 
 - STATUS: OPEN
-- PRIORITY: 0
-- TAGS: backlog
+- PRIORITY: 50
+- TAGS: v0.19.0
 
 ## User facts
 - Owner, 2026-11-29: "start a design document on the topic of "items" and
@@ -21,8 +21,33 @@
   silent defaults; no backwards compatibility (mods migrate, breaking).
 - Owner, 2026-11-29, on the page: "I like the design for items, they look
   very good". The item tree (ores, refined, combined, intermediates,
-  products, section parts maps) is approved. The 14 decision picks are
-  not yet confirmed one by one.
+  products, section parts maps) is approved.
+- Owner, 2026-11-30: "yes take recommended and do it in v0.19.0".
+
+## Decisions
+All 14 recommended picks on DESIGN-crafting-tree.html are approved:
+1. Plain material names, new ids; the 11 old Parts items die (breaking).
+2. Water from ice; stone only in Ceramic and Silicon.
+3. 2 ore : 1 refined good; T2 adds 1 Armor plate, T3 takes Composite;
+   one hull value balance pass after the playable example.
+4. Build recipes stay; only section `parts` maps change.
+5. The station's advancement holds the tier; no player unlock state.
+6. `CraftTierType::{T1, T2, T3}` at 0, 0.25, 0.5, required `tier` on
+   every recipe; `Station.advancement` dies (breaking for mods).
+7. A recipe above the station tier shows dim with its tier chip, Can
+   make "-", Make disabled; the head shows the station tier.
+8. Ship recipes are T1 and never take ore; refining, combining, T2 and
+   T3 run at stations; Craft at every living station,
+   `CRAFT_ADVANCEMENT` dies.
+9. A generated station stocks the Material and Parts items of its tier.
+10. Prices derived in the builder (bid = 1.25 x input bids, ask = 4/3
+    bid), written out as plain numbers; role items keep their prices.
+11. `plan_craft` merges steps per recipe; `CRAFT_QUEUE_MAX` 8 -> 12.
+12. Rations and Salvaged parts keep no recipe; Strip is salvage.
+13. New `ItemCategoryType::Material` between Raw and Repair; Raw stays
+    mined ore; build parts must be Parts.
+14. Old worlds refuse; the example mod and docs migrate; changelog
+    (breaking).
 
 ## Delivery
 1. Map today's items, recipes, ores, consumables, section recipes,
@@ -31,7 +56,18 @@
    (iron, carbon, stone, water ice) through refined goods and
    intermediates to consumables and sections, advancement tiers that
    unlock recipes, options with a recommendation per decision.
-3. Build after approval.
+3. Build in the page's six slices: (1) model, (2) content, (3) stations,
+   (4) Craft and Production UI plus planner, (5) playable example
+   `crafting_tree`, (6) docs and changelog.
+
+## Verification
+- Unit: each new lint rule refuses its case; base content has no
+  recipe faults; a T1 station stocks iron plate and no steel, a T2
+  station stocks steel; every living station offers Craft.
+- ECS: a T1 dock shows Steel dim with Make disabled; a torpedo from ore
+  plans 10 merged steps.
+- Playable example frames in both themes.
 
 ## Done when
-- The owner approves the page. Build tasks follow from it.
+- All six slices are on master, content lint is clean, the example mod
+  loads, and the playable example passes with frames in both themes.
