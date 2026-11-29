@@ -1247,7 +1247,7 @@ pub(crate) fn job_hull(
 
 /// What a stranded civilian hull of `civilization` is called.
 pub(crate) fn caller_name(civilization: &Civilization) -> String {
-    format!("{} civilian, adrift", civilization.id.name())
+    format!("{} civilian", civilization.id.name())
 }
 
 /// A hull adrift under the cell `root`, as a distress caller, a supply

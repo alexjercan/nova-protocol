@@ -190,6 +190,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** UiTheme `checkbox` owns its size, frame, corner, mark shape and hover. New roles paint state chips, recipe cards, cards, rules, icon buttons, rings, bars and scrims.
 - UiTheme glows and shadows draw at the width a web page draws the same `blur`; they drew twice as wide, a halo round lit buttons.
 - New Game draws the seed chart on a worker thread, so the menu and its backdrop keep running through Randomize and Create. Next stays greyed until the typed seed's chart lands.
+- A distress or supply caller is named `Vell civilian`, not `Vell civilian, adrift`, on the HUD, Map, Jobs pane and notices. Its state chip already shows the wreck.
 
 ### Audio & Visuals
 

@@ -1401,7 +1401,7 @@ mod tests {
     fn live(design: &str, bodies: Vec<GeneratedBodyId>) -> EncounterLive {
         EncounterLive {
             design: design.into(),
-            name: "Vell civilian, adrift".to_string(),
+            name: "Vell civilian".to_string(),
             bodies,
             started_at: 0.0,
         }

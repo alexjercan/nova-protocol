@@ -720,7 +720,7 @@ mod tests {
             offer: Some(distress_offer(&caller)),
             live: Some(EncounterLive {
                 design: "base/distress_call".into(),
-                name: "Vell civilian, adrift".to_string(),
+                name: "Vell civilian".to_string(),
                 bodies: vec![caller],
                 started_at: 1_000.0,
             }),

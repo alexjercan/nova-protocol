@@ -2819,7 +2819,7 @@ fn a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refuse
         }),
         live: Some(EncounterLive {
             design: "fixture/hail".into(),
-            name: "Vell civilian, adrift".to_string(),
+            name: "Vell civilian".to_string(),
             bodies: vec![caller.clone()],
             started_at: 150.0,
         }),

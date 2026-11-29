@@ -1550,11 +1550,11 @@ mod tests {
         };
         app.init_resource::<Chart>();
         app.world_mut().trigger(HailRaised {
-            caller: "Vell civilian, adrift".to_string(),
+            caller: "Vell civilian".to_string(),
             job: job.clone(),
         });
         app.update();
-        assert_eq!(newest(&mut app).0, "HAIL VELL CIVILIAN, ADRIFT");
+        assert_eq!(newest(&mut app).0, "HAIL VELL CIVILIAN");
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
 
         let mut jobs = Jobs::default();
@@ -1565,7 +1565,7 @@ mod tests {
         app.update();
         assert_eq!(
             texts(&mut app),
-            ["HAIL VELL CIVILIAN, ADRIFT"],
+            ["HAIL VELL CIVILIAN"],
             "a done hail job names no hand-in"
         );
 
