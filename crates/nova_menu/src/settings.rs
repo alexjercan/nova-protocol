@@ -14,7 +14,7 @@ use bevy::{
 };
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
-use nova_hud::prelude::{KeyGlyphs, NovaHudAssets};
+use nova_hud::prelude::{KeyGlyphs, NovaHudAssets, RibbonModeType};
 use nova_input::prelude::*;
 use nova_ship::prelude::{
     SpaceshipMiningInputBinding, SpaceshipRailgunInputBinding, SpaceshipThrusterInputBinding,
@@ -937,9 +937,17 @@ pub(crate) struct SettingsValues<'w> {
     window_mode: Res<'w, WindowModeSetting>,
     vsync: Res<'w, VsyncSetting>,
     focus_pause: Res<'w, FocusPauseSetting>,
+    interface: InterfaceValues<'w>,
+}
+
+/// The Interface tab's choice rows in [`SettingsValues`], nested to keep that
+/// parameter under bevy's cap of sixteen.
+#[derive(bevy::ecs::system::SystemParam)]
+pub(crate) struct InterfaceValues<'w> {
     ui_scale: Res<'w, UiScaleSetting>,
     prompt: Res<'w, TrainingPromptSetting>,
     field_note: Res<'w, FieldNoteSetting>,
+    ribbon: Res<'w, RibbonModeType>,
 }
 
 /// Fill every [`SettingsTabBody`] with the open tab.
@@ -1013,9 +1021,7 @@ pub(crate) fn refresh_settings_tab(
                     &values.themes,
                     &values.theme_selection,
                     &values.theme_diagnostic,
-                    *values.ui_scale,
-                    *values.prompt,
-                    *values.field_note,
+                    &values.interface,
                 );
             }
         });
@@ -1328,8 +1334,9 @@ fn build_graphics_tab(
     );
 }
 
-/// INTERFACE - the UI theme choice, the interface scale and the two cards the
-/// menu's corner can carry. All of them are segmented controls wired through
+/// INTERFACE - the UI theme choice, the interface scale, when the flight
+/// HUD's keybind ribbon shows, and the two cards the menu's corner can carry.
+/// All of them are segmented controls wired through
 /// `ButtonValue<T>` + the app-global `button_on_setting::<T>` observer.
 ///
 /// The theme row is built from [`GameUiThemes`], not from a list this crate
@@ -1341,10 +1348,12 @@ fn build_interface_tab(
     themes: &GameUiThemes,
     selected: &SelectedUiTheme,
     diagnostic: &UiThemeDiagnostic,
-    ui_scale: UiScaleSetting,
-    prompt: TrainingPromptSetting,
-    field_note: FieldNoteSetting,
+    values: &InterfaceValues,
 ) {
+    let ui_scale = *values.ui_scale;
+    let ribbon = *values.ribbon;
+    let prompt = *values.prompt;
+    let field_note = *values.field_note;
     list.spawn(group_head("Theme"));
     build_option_row(
         list,
@@ -1385,6 +1394,15 @@ fn build_interface_tab(
         "UI Scale",
         "UI scale",
         UiScaleSetting::ALL.map(|choice| (choice, choice.label(), choice == ui_scale)),
+    );
+
+    list.spawn(divider());
+    list.spawn(group_head("HUD"));
+    build_choice_row(
+        list,
+        "Keybind Ribbon",
+        "Keybind ribbon",
+        RibbonModeType::ALL.map(|choice| (choice, choice.label(), choice == ribbon)),
     );
 
     list.spawn(divider());

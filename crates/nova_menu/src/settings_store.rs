@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use nova_assets::persist;
 use nova_gameplay::prelude::{harness_env_active, GraphicsBudget, GraphicsQuality};
+use nova_hud::prelude::RibbonModeType;
 use nova_input::prelude::{BindingSpec, InputBindings, MouseInvertY, MousePath, MouseSensitivity};
 use nova_interface::prelude::NovaOsMonitorSettings;
 use nova_sound::prelude::{InterfaceVolume, MasterVolume, MusicVolume, WorldVolume};
@@ -117,6 +118,10 @@ pub struct PersistedSettings {
     /// install does.
     #[serde(default)]
     pub field_note: FieldNoteSetting,
+    /// When the flight HUD's keybind ribbon shows. An older store with no
+    /// field takes the default, which hides the ribbon by itself.
+    #[serde(default)]
+    pub keybind_ribbon: RibbonModeType,
     /// Keybinds the player moved, by action name. Only the CHANGED rows are
     /// here, so a default the game later moves reaches a player who never
     /// touched that row.
@@ -241,6 +246,7 @@ impl Default for PersistedSettings {
             focus_pause: FocusPauseSetting::default(),
             training_prompt: TrainingPromptSetting::default(),
             field_note: FieldNoteSetting::default(),
+            keybind_ribbon: RibbonModeType::default(),
             keybinds: BTreeMap::new(),
         }
     }
@@ -487,6 +493,7 @@ impl Plugin for SettingsStorePlugin {
         app.init_resource::<FocusPauseSetting>();
         app.init_resource::<TrainingPromptSetting>();
         app.init_resource::<FieldNoteSetting>();
+        app.init_resource::<RibbonModeType>();
         // The keybind overrides land on the same table every rig is built
         // from, so the load needs it present even in an app that has not added
         // `NovaInputPlugin` yet.
@@ -551,10 +558,11 @@ pub(crate) fn load_persisted_settings(mut live: LiveSettingsMut, root: Res<Setti
     *live.monitor = saved.nova_os_monitor();
     *live.window_mode = saved.window_mode;
     *live.vsync = saved.vsync;
-    *live.ui_scale = saved.ui_scale;
+    *live.interface.ui_scale = saved.ui_scale;
     *live.focus_pause = saved.focus_pause;
-    *live.training_prompt = saved.training_prompt;
-    *live.field_note = saved.field_note;
+    *live.interface.training_prompt = saved.training_prompt;
+    *live.interface.field_note = saved.field_note;
+    *live.interface.keybind_ribbon = saved.keybind_ribbon;
     // Before the first rig is built: the flight rig spawns with the player
     // ship, which is a scenario away, so a saved keybind is on the table by
     // the time anything reads it.
@@ -583,11 +591,19 @@ pub(crate) struct LiveSettingsMut<'w> {
     monitor: ResMut<'w, NovaOsMonitorSettings>,
     window_mode: ResMut<'w, WindowModeSetting>,
     vsync: ResMut<'w, VsyncSetting>,
-    ui_scale: ResMut<'w, UiScaleSetting>,
     focus_pause: ResMut<'w, FocusPauseSetting>,
+    interface: InterfaceSettingsMut<'w>,
+    bindings: ResMut<'w, InputBindings>,
+}
+
+/// The Interface tab's own settings in [`LiveSettingsMut`], nested to keep
+/// that parameter under bevy's cap of sixteen.
+#[derive(bevy::ecs::system::SystemParam)]
+pub(crate) struct InterfaceSettingsMut<'w> {
+    ui_scale: ResMut<'w, UiScaleSetting>,
     training_prompt: ResMut<'w, TrainingPromptSetting>,
     field_note: ResMut<'w, FieldNoteSetting>,
-    bindings: ResMut<'w, InputBindings>,
+    keybind_ribbon: ResMut<'w, RibbonModeType>,
 }
 
 /// Put the chosen window mode on the primary window. Native only - see
@@ -704,11 +720,19 @@ pub(crate) struct LiveSettings<'w> {
     monitor: Res<'w, NovaOsMonitorSettings>,
     window_mode: Res<'w, WindowModeSetting>,
     vsync: Res<'w, VsyncSetting>,
-    ui_scale: Res<'w, UiScaleSetting>,
     focus_pause: Res<'w, FocusPauseSetting>,
+    interface: InterfaceSettings<'w>,
+    bindings: Res<'w, InputBindings>,
+}
+
+/// The Interface tab's own settings in [`LiveSettings`], nested to keep that
+/// parameter under bevy's cap of sixteen.
+#[derive(bevy::ecs::system::SystemParam)]
+pub(crate) struct InterfaceSettings<'w> {
+    ui_scale: Res<'w, UiScaleSetting>,
     training_prompt: Res<'w, TrainingPromptSetting>,
     field_note: Res<'w, FieldNoteSetting>,
-    bindings: Res<'w, InputBindings>,
+    keybind_ribbon: Res<'w, RibbonModeType>,
 }
 
 impl LiveSettings<'_> {
@@ -731,13 +755,8 @@ impl LiveSettings<'_> {
             || moved(self.monitor.is_changed(), self.monitor.is_added())
             || moved(self.window_mode.is_changed(), self.window_mode.is_added())
             || moved(self.vsync.is_changed(), self.vsync.is_added())
-            || moved(self.ui_scale.is_changed(), self.ui_scale.is_added())
             || moved(self.focus_pause.is_changed(), self.focus_pause.is_added())
-            || moved(
-                self.training_prompt.is_changed(),
-                self.training_prompt.is_added(),
-            )
-            || moved(self.field_note.is_changed(), self.field_note.is_added())
+            || self.interface.edited()
             || moved(self.bindings.is_changed(), self.bindings.is_added())
     }
 
@@ -763,12 +782,31 @@ impl LiveSettings<'_> {
             nova_os_sound_enabled: self.monitor.sound_enabled,
             window_mode: *self.window_mode,
             vsync: *self.vsync,
-            ui_scale: *self.ui_scale,
+            ui_scale: *self.interface.ui_scale,
             focus_pause: *self.focus_pause,
-            training_prompt: *self.training_prompt,
-            field_note: *self.field_note,
+            training_prompt: *self.interface.training_prompt,
+            field_note: *self.interface.field_note,
+            keybind_ribbon: *self.interface.keybind_ribbon,
             keybinds: self.bindings.overrides(),
         }
+    }
+}
+
+impl InterfaceSettings<'_> {
+    /// Whether the player moved one of these this frame; the initial add
+    /// does not count, as in [`LiveSettings::edited`].
+    fn edited(&self) -> bool {
+        let moved = |changed: bool, added: bool| changed && !added;
+        moved(self.ui_scale.is_changed(), self.ui_scale.is_added())
+            || moved(
+                self.training_prompt.is_changed(),
+                self.training_prompt.is_added(),
+            )
+            || moved(self.field_note.is_changed(), self.field_note.is_added())
+            || moved(
+                self.keybind_ribbon.is_changed(),
+                self.keybind_ribbon.is_added(),
+            )
     }
 }
 
@@ -813,6 +851,7 @@ mod tests {
         storage::NativeStorage,
     };
     use nova_gameplay::prelude::{GraphicsBudget, GraphicsQuality};
+    use nova_hud::prelude::RibbonModeType;
     use nova_input::prelude::{MousePath, MouseSensitivity};
     use nova_interface::prelude::NovaOsMonitorSettings;
     use nova_sound::prelude::{InterfaceVolume, MusicVolume, WorldVolume};
@@ -870,6 +909,7 @@ mod tests {
             focus_pause: FocusPauseSetting::Pause,
             training_prompt: TrainingPromptSetting::Hidden,
             field_note: FieldNoteSetting::Hidden,
+            keybind_ribbon: RibbonModeType::Off,
             keybinds: BTreeMap::new(),
         };
         save_to(&store, KEY, &settings);
@@ -955,6 +995,7 @@ mod tests {
                 focus_pause: FocusPauseSetting::default(),
                 training_prompt: TrainingPromptSetting::default(),
                 field_note: FieldNoteSetting::default(),
+                keybind_ribbon: RibbonModeType::default(),
                 keybinds: BTreeMap::new(),
             }),
             "a missing field falls back to its serde default"
@@ -1025,6 +1066,20 @@ mod tests {
         assert_eq!(
             load_from::<PersistedSettings>(&store, KEY).map(|saved| saved.field_note),
             Some(FieldNoteSetting::Shown)
+        );
+        clear(&store);
+    }
+
+    /// A store written before the ribbon row existed takes Auto, the ribbon
+    /// that hides by itself.
+    #[test]
+    fn a_store_with_no_keybind_ribbon_field_takes_auto() {
+        let store = temp_store("keybind_ribbon_absent");
+        clear(&store);
+        write_raw(&store, b"(master_volume: 0.5)");
+        assert_eq!(
+            load_from::<PersistedSettings>(&store, KEY).map(|saved| saved.keybind_ribbon),
+            Some(RibbonModeType::Auto)
         );
         clear(&store);
     }

@@ -88,8 +88,17 @@ fn teardown_scenario_entities(
     // next scenario streams its own world and owes the old one no chips. The
     // spent-handler record goes with it; a resumed load seeds its own after
     // this command, in the same queue. The chip holds go too: `OnResume` sets
-    // them again for an objective the save still has.
+    // them again for an objective the save still has. The keybind ribbon
+    // starts the next world: shown for its world-start window, with Tab not
+    // opened yet. A resumed load puts the saved latch back after this, and
+    // the saved show window on its apply frame.
     commands.queue(|world: &mut World| {
+        if let Some(mut show) = world.get_resource_mut::<RibbonShow>() {
+            show.set_if_neq(RibbonShow::world_start());
+        }
+        if let Some(mut latch) = world.get_resource_mut::<RibbonTabLatch>() {
+            latch.set_if_neq(RibbonTabLatch::default());
+        }
         if let Some(mut marks) = world.get_resource_mut::<GeneratedMarks>() {
             if !marks.is_empty() {
                 marks.clear();
@@ -666,6 +675,9 @@ pub(crate) fn open_scenario_run(
         for verb in &saved.hint_emphasis {
             emphasis.set(verb);
         }
+    }
+    if let Some(mut latch) = world.get_resource_mut::<RibbonTabLatch>() {
+        latch.set_if_neq(RibbonTabLatch(saved.ribbon_tab_latch));
     }
     if let Some(mut holds) = world.get_resource_mut::<ObjectiveChipHolds>() {
         holds.clear_all();
@@ -2154,6 +2166,33 @@ mod tests {
         );
     }
 
+    /// Scenario teardown starts the next world's ribbon: Tab not opened yet,
+    /// and the world-start show window.
+    #[test]
+    fn teardown_starts_the_ribbon_of_a_new_world() {
+        use nova_hud::prelude::{RibbonShow, RibbonTabLatch};
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<CurrentScenario>();
+        app.init_resource::<RibbonShow>();
+        app.insert_resource(RibbonTabLatch(true));
+        app.add_observer(unload_scenario);
+
+        app.world_mut().trigger(UnloadScenario);
+        app.update();
+
+        assert!(
+            !app.world().resource::<RibbonTabLatch>().0,
+            "Tab lights again"
+        );
+        assert_eq!(
+            *app.world().resource::<RibbonShow>(),
+            RibbonShow::world_start()
+        );
+    }
+
     /// Restarting the SAME scenario must re-show its objective text. The
     /// objectives panel is despawned+respawned on every (re)load (it rides the
     /// player ship), and the objectives panel repaints its lines only when
@@ -2663,13 +2702,14 @@ mod tests {
     }
 
     /// A resumed run keeps what the scenario's beats set on the HUD and the
-    /// helm: the emphasized dock chips, the held objective chips and a
-    /// suspended player helm. A Load that dropped them would hand the
-    /// player the helm mid-scene and stop the pulse the scenario pointed
-    /// at. A second save equals the first.
+    /// helm: the emphasized dock chips, the held objective chips, the
+    /// ribbon's Tab latch and a suspended player helm. A Load that dropped
+    /// them would hand the player the helm mid-scene, stop the pulse the
+    /// scenario pointed at, or light Tab again in a world that opened it. A
+    /// second save equals the first.
     #[test]
     fn a_resumed_run_keeps_the_emphasis_the_chip_holds_and_a_suspended_helm() {
-        use nova_hud::prelude::{HintEmphasis, ObjectiveChipHolds};
+        use nova_hud::prelude::{HintEmphasis, ObjectiveChipHolds, RibbonTabLatch};
         use nova_ship::prelude::PlayerControlSuspended;
 
         fn rig() -> App {
@@ -2681,6 +2721,7 @@ mod tests {
             app.init_resource::<GeneratedMarks>();
             app.init_resource::<HintEmphasis>();
             app.init_resource::<ObjectiveChipHolds>();
+            app.init_resource::<RibbonTabLatch>();
             app.init_resource::<PlayerControlSuspended>();
             app.add_observer(crate::resume::record_spent_handler);
             app
@@ -2710,6 +2751,7 @@ mod tests {
         app.world_mut()
             .resource_mut::<ObjectiveChipHolds>()
             .hold("dock");
+        app.world_mut().insert_resource(RibbonTabLatch(true));
         app.world_mut()
             .insert_resource(PlayerControlSuspended(true));
         let saved = capture(&app);
@@ -2730,6 +2772,10 @@ mod tests {
         assert!(
             world.resource::<ObjectiveChipHolds>().contains("dock"),
             "the held objective chip stays up after the Load"
+        );
+        assert!(
+            world.resource::<RibbonTabLatch>().0,
+            "a world that opened Tab does not light it again after the Load"
         );
         assert!(
             world.resource::<PlayerControlSuspended>().0,

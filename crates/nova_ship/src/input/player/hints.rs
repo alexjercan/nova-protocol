@@ -10,7 +10,9 @@ use nova_gameplay::prelude::*;
 use nova_input::prelude::*;
 
 use super::{
-    flight_rig::{AutopilotStopInput, FlightBurnInput, RcsModifierInput},
+    flight_rig::{
+        AutopilotStopInput, FlightBurnInput, RcsModifierInput, RollLeftInput, RollRightInput,
+    },
     weapons::{
         SpaceshipMiningInputBinding, SpaceshipRailgunInputBinding, SpaceshipTorpedoInputBinding,
         SpaceshipTurretInputBinding,
@@ -34,6 +36,10 @@ pub struct VerbHint {
     /// where [`key`](Self::key) is then the second button. `None` for a verb
     /// one button answers.
     pub modifier: Option<String>,
+    /// The second key of a verb split over two keys, drawn after
+    /// [`key`](Self::key): `E` beside ROLL's `Q`, one key for each way.
+    /// `None` for a verb one key answers.
+    pub pair: Option<String>,
     /// Whether the verb applies to the situation, so the dock draws its chip:
     /// a GOTO with a lock to fly to, a DOCK with a port in reach, a FIRE with
     /// the weapons hot. A shown verb may still be unavailable (the chip draws
@@ -77,6 +83,12 @@ pub struct FlightVerbHints {
     pub drive: VerbHint,
     /// Whether the main-drive burn is held, so the DRIVE chip paints hot.
     pub drive_held: bool,
+    /// The ROLL verb hint: `roll_left` is the key and `roll_right` the
+    /// [`pair`](VerbHint::pair). Available while the player steers the hull
+    /// by hand, the same gate the roll writer reads.
+    pub roll: VerbHint,
+    /// Whether a roll key is held, so the ROLL chip paints hot.
+    pub roll_held: bool,
     /// The hint for what the STOP key does now (flip retrograde and burn to
     /// rest). While the RCS modifier is held ([`rcs_held`](Self::rcs_held)) it
     /// is the MATCH chord's hint, gated like the chord.
@@ -209,6 +221,8 @@ pub(super) struct SectionHintQuery<'w, 's> {
     >,
     hot: Query<'w, 's, &'static WeaponsHot>,
     burn: Query<'w, 's, &'static TriggerState, With<Action<FlightBurnInput>>>,
+    roll_left: Query<'w, 's, &'static TriggerState, With<Action<RollLeftInput>>>,
+    roll_right: Query<'w, 's, &'static TriggerState, With<Action<RollRightInput>>>,
 }
 
 /// The keycap a section binding draws: the first source on the device the
@@ -383,6 +397,8 @@ pub(super) fn update_flight_verb_hints(
     );
     let rcs_held = crate::camera::action_held(&q_modifier);
     let drive_held = crate::camera::action_held(&sections.burn);
+    let roll_held = crate::camera::action_held(&sections.roll_left)
+        || crate::camera::action_held(&sections.roll_right);
     let stopping = matches!(autopilot.map(|ap| ap.action), Some(AutopilotAction::Stop));
     let (stop_verb, stop_flying) = if rcs_held {
         (StopVerbType::Match, matching)
@@ -475,6 +491,15 @@ pub(super) fn update_flight_verb_hints(
             ..helm_gate(thrusters)
         },
         drive_held,
+        // The roll writer (`apply_roll_input`) writes zero while RCS is held
+        // or an autopilot owns the command, so the chip is dim then.
+        roll: VerbHint {
+            key: label("roll_left"),
+            pair: rig_exists.then(|| label("roll_right")),
+            shown: rig_exists,
+            ..helm_gate(hardware && !engaged && !rcs_held)
+        },
+        roll_held,
         stop: VerbHint {
             key: label("autopilot_stop"),
             shown: rig_exists,
@@ -539,6 +564,7 @@ pub(super) fn update_flight_verb_hints(
         dock: VerbHint {
             key: dock_key,
             modifier: dock_modifier,
+            pair: None,
             shown: docked.is_some() || lock_has_port,
             available: docked.is_some()
                 || ship.is_some_and(|ship| {
@@ -560,6 +586,7 @@ pub(super) fn update_flight_verb_hints(
         helm: VerbHint {
             key: helm_key,
             modifier: helm_modifier,
+            pair: None,
             shown: docked.is_some(),
             // A fault refuses taking the helm, never handing it back; a
             // living station refuses both.
@@ -621,6 +648,28 @@ mod tests {
         assert_eq!(hints.goto.key, "G");
         assert_eq!(hints.orbit.key, "O");
         assert_eq!(hints.cancel.key, "Z");
+    }
+
+    /// ROLL is one chip over its two keys, and it dims while an autopilot
+    /// owns the command, because the roll writer then writes zero.
+    #[test]
+    fn the_roll_hint_draws_both_keys_and_dims_under_the_autopilot() {
+        let mut world = hint_world();
+        let (ship, _) = spawn_flyable_ship(&mut world);
+
+        world.run_system_once(update_flight_verb_hints).unwrap();
+        let roll = world.resource::<FlightVerbHints>().roll.clone();
+        assert_eq!(roll.key, "Q");
+        assert_eq!(roll.pair.as_deref(), Some("E"));
+        assert!(roll.shown && roll.available);
+
+        world
+            .entity_mut(ship)
+            .insert(Autopilot::engage(AutopilotAction::Stop));
+        world.run_system_once(update_flight_verb_hints).unwrap();
+        let roll = world.resource::<FlightVerbHints>().roll.clone();
+        assert!(roll.shown, "the chip keeps its slot");
+        assert!(!roll.available, "the autopilot holds the roll");
     }
 
     /// DOCK and HELM hold no pad button, so on a pad each hint is a chord: the

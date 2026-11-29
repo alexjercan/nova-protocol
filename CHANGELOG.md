@@ -127,6 +127,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map, Ship, Jobs and Inventory panes drop lines that repeat what a row, count, badge or bar shows, such as a job's hold count, its hand-in rule and the Inventory result line.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
 - The target inset's two lock lines hold the lock: name, status and a combat hull bar, then range, closing speed and TTI or a GOTO's ETA. The reticle readout, GOTO readout and FLIP chip are gone.
+- The keybind ribbon hides by itself: it shows at a scenario start, 3 s after Tab, for a spotlight, and until a new world's first Tab. Settings > Interface: Auto, Shown, Off. A Q E ROLL chip joins it.
 - The keybind dock along the bottom of the flight HUD is centred on the screen, one gap between chips. On a narrow screen each wrapped line is centred too.
 - HUD notices stack under the objective stack, three at most, oldest on top, each held 4 s. A completed objective posts a struck-through line; pickup ticks join the stack.
 - Floating HUD labels (objective, beacon, waypoint and cargo chips, readouts, verb cues, edge arrows) keep clear of panels and each other; the target inset draws on top and pushes them inward.

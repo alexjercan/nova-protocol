@@ -335,6 +335,14 @@ required-features = ["debug"]
 [[example]]
 name = "notice_column_sandbox"
 path = "examples/playable/notice_column_sandbox.rs"
+
+# The keybind ribbon in a void: shown at world start with Tab pulsing, 3 s
+# after Tab closes, hidden, brought back by a spotlight, and Off from the
+# Settings row. Nothing ends it; under NOVA_AUTOPILOT a smoke walk asserts
+# each state and shoots it in both themes.
+[[example]]
+name = "ribbon_sandbox"
+path = "examples/playable/ribbon_sandbox.rs"
 required-features = ["debug"]
 
 # SOS rescue by hand: New Game as the bounty hunter, 20 km off the start with

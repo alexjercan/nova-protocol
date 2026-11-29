@@ -17,6 +17,9 @@ nova_gameplay = { path = "../nova_gameplay" }
 nova_sound = { path = "../nova_sound" }
 nova_ship = { path = "../nova_ship" }
 nova_ui = { path = "../nova_ui" }
+# The ribbon setting goes to settings.ron and its show window to the world
+# save, both through serde.
+serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 # The headless avian app the bore-sight test builds on. The sight is a

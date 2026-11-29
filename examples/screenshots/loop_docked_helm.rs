@@ -78,6 +78,10 @@ const MAP_REACH_SHOT: &str = "docked-goto-map-reach.png";
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(custom_plugin).build();
+    // This run reads the keybind ribbon, so it pins the always-on ribbon in
+    // place of the player's Auto default. A scripted run's settings store is
+    // inert, so the startup load does not move it back.
+    app.insert_resource(RibbonModeType::Shown);
 
     #[cfg(feature = "debug")]
     {

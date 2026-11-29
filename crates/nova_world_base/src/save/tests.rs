@@ -9174,6 +9174,48 @@ fn the_notice_column_loads_its_lines_in_order_at_their_ages() {
     );
 }
 
+/// The keybind ribbon's show window loads with the same time left and the
+/// same cause, over the window the scenario start opened, and a save of the
+/// loaded world writes the same window.
+#[test]
+fn the_ribbon_show_window_loads_with_its_time_left() {
+    use nova_hud::prelude::{RibbonShow, RibbonShowCauseType};
+
+    let fading = RibbonShow {
+        left_secs: 0.25,
+        cause: RibbonShowCauseType::TabClosed,
+    };
+    let root = tempfile::tempdir().unwrap();
+    let (mut world, _) = armed_session(root.path());
+    run_until_idle(&mut world);
+    world.insert_resource(fading);
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_controls(root.path(), digest).shown.ribbon,
+        Some(fading)
+    );
+
+    let mut world = load(root.path(), digest);
+    world.insert_resource(RibbonShow::world_start());
+    world.spawn(SectorRoot(SectorCoord::ORIGIN));
+    frame(&mut world);
+    assert!(!world.contains_resource::<ResumedTransients>());
+    assert_eq!(
+        *world.resource::<RibbonShow>(),
+        fading,
+        "the window loads as saved"
+    );
+
+    let digest = leave_and_save(&mut world);
+    drop(world);
+    assert_eq!(
+        saved_controls(root.path(), digest).shown.ribbon,
+        Some(fading),
+        "a save of the loaded world writes the same window"
+    );
+}
+
 /// A half-charged lock dwell loads at the same fill on the respawned
 /// target, its candidate and slot with it, and a save of the loaded world
 /// writes the same dwell.

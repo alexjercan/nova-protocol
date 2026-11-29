@@ -111,6 +111,10 @@ fn main() -> bevy::app::AppExit {
     open_world_stage::isolate_the_profile(env!("CARGO_CRATE_NAME"));
 
     let mut app = editor_app(true, None);
+    // This run reads the keybind ribbon, so it pins the always-on ribbon in
+    // place of the player's Auto default. A scripted run's settings store is
+    // inert, so the startup load does not move it back.
+    app.insert_resource(RibbonModeType::Shown);
     app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
         bevy::ecs::error::panic,
     ));

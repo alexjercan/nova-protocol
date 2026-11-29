@@ -425,6 +425,9 @@ impl SavedControls {
             reading(sight.held_secs.unwrap_or(0.0), "radar sight time open")?;
             reading(sight.fade_secs, "radar sight fade")?;
         }
+        if let Some(ribbon) = &self.shown.ribbon {
+            reading(ribbon.left_secs, "keybind ribbon show window")?;
+        }
         if self
             .autopilot
             .as_ref()

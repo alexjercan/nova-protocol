@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, HandlerRetired};
-use nova_hud::prelude::{HintEmphasis, ObjectiveChipHolds, ObjectiveNotifications};
+use nova_hud::prelude::{HintEmphasis, ObjectiveChipHolds, ObjectiveNotifications, RibbonTabLatch};
 use nova_ship::prelude::PlayerControlSuspended;
 
 use crate::prelude::*;
@@ -74,6 +74,9 @@ pub struct SavedScenario {
     pub control_suspended: bool,
     /// The dock chips a beat emphasizes, by verb, sorted.
     pub hint_emphasis: Vec<String>,
+    /// Whether the player opened Tab in this world. While clear, the keybind
+    /// ribbon pulses its INTERFACE chip.
+    pub ribbon_tab_latch: bool,
     /// The objective chips a beat holds up, by objective id, sorted.
     pub chip_holds: Vec<String>,
     /// The objective chips on screen, oldest first, each with its pop,
@@ -235,6 +238,9 @@ impl SavedScenario {
                 .get_resource::<PlayerControlSuspended>()
                 .is_some_and(|suspended| suspended.0),
             hint_emphasis,
+            ribbon_tab_latch: app
+                .get_resource::<RibbonTabLatch>()
+                .is_some_and(|latch| latch.0),
             chip_holds,
             objective_chips,
             objectives_posted,
@@ -331,6 +337,7 @@ mod tests {
             cinematic_title: None,
             control_suspended: true,
             hint_emphasis: vec!["STOP".to_string()],
+            ribbon_tab_latch: true,
             chip_holds: vec!["dock".to_string()],
             objective_chips: vec![SavedObjectiveChip {
                 id: "dock".to_string(),

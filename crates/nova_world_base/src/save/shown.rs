@@ -24,8 +24,8 @@ use nova_hud::prelude::{
     hud_notice_lines, restore_hud_notice_lines, AmmoReadoutReserveFlash, AmmoReadoutSection,
     AnchoredChipTarget, HudEmphasis, HudEmphasisEase, HudEmphasisKey, HudNoticeColumnMarker,
     HudNoticeLine, HudNoticeType, ObjectiveChipDwell, ObjectiveChipType,
-    ObjectiveMarkerChipHudMarker, RadarSightMarker, ResumedObjectiveChip, VelocityHudSource,
-    VelocityHudTargetEntity,
+    ObjectiveMarkerChipHudMarker, RadarSightMarker, ResumedObjectiveChip, RibbonShow,
+    VelocityHudSource, VelocityHudTargetEntity,
 };
 use nova_ship::prelude::{fixed_overstep, restore_fixed_overstep, ShownBodyPose};
 use nova_sound::{
@@ -76,6 +76,9 @@ pub struct SavedShown {
     pub notices: Vec<SavedNotice>,
     /// The radar sight's open and fade; `None` while no HUD draws one.
     pub radar_sight: Option<SavedRadarSight>,
+    /// The keybind ribbon's show window, fade included; `None` in a run with
+    /// no HUD.
+    pub ribbon: Option<RibbonShow>,
 }
 
 /// The radar sight at the screen centre: how long the search has held it
@@ -577,6 +580,7 @@ pub(super) fn freeze_shown(
         loop_incumbents: incumbents,
         notices,
         radar_sight,
+        ribbon: world.get_resource::<RibbonShow>().copied(),
     })
 }
 
@@ -1010,6 +1014,10 @@ pub(super) fn apply_shown(world: &mut World, resolved: ResolvedShown, spawned: &
                 fade_secs: saved.fade_secs,
             };
         }
+    }
+
+    if let Some(ribbon) = shown.ribbon {
+        world.insert_resource(ribbon);
     }
 }
 

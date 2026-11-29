@@ -239,5 +239,6 @@ to feel like. If the old speed was right for you, put Look at `300%`.
 | --- | --- | --- |
 | Theme | Phosphor, Hardware, and any theme an enabled mod declares | The look of every panel, button and readout. A theme that fails to load shows as a greyed red choice on the row, and the game falls back to Phosphor. |
 | UI scale | 75%, 100%, 125%, 150% | How large the interface draws. Panels are capped at a share of the window, so a larger scale still keeps them on screen. |
+| Keybind ribbon | Auto, Shown, Off | When the [key row](../hud/#flight-readouts) at the bottom of the flight screen shows. Auto shows it after a scenario starts, after Tab closes and while a tutorial points at a key, then hides it. Shown keeps it up. Off shows only a key a tutorial points at. |
 | Training prompt | On, Off | The Basic Training offer in the main menu's corner. |
 | Field notes | On, Off | The handbook hint card beside it. |

@@ -5096,6 +5096,7 @@ dependencies = [
  "nova_ship",
  "nova_sound",
  "nova_ui",
+ "serde",
 ]
 
 [[package]]
