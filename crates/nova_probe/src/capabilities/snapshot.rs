@@ -2168,7 +2168,7 @@ mod tests {
     /// says no clamp holds either hull. The hull with no lock has no approach.
     #[test]
     fn the_docking_record_measures_the_pair_the_sight_draws() {
-        use avian3d::prelude::{Position, Rotation};
+        use avian3d::prelude::{ComputedCenterOfMass, Position, Rotation};
         use nova_ship::prelude::{docking_section, DockingSectionConfig};
 
         let mut app = rig();
@@ -2187,6 +2187,9 @@ mod tests {
                 Rotation(facing),
                 LinearVelocity(Vec3::ZERO),
                 AngularVelocity(Vec3::ZERO),
+                // The pair grades port-face motion about each hull's centre
+                // of mass; a root avian has not weighed has no pair.
+                ComputedCenterOfMass(Vec3::ZERO),
             ));
         }
         for (root, id) in [(tender, "dock_bow"), (spar, "dock_fore")] {
