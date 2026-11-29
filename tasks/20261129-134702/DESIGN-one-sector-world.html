@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One-Sector World</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+/* Layout: a document column for prose and tables; game screens bleed wider than the column and scale to fit. */
+:root {
+  color-scheme: light;
+  --bg: #f3f7f2; --panel: #ffffff; --raised: #e4f2e7; --rule: #7fb894;
+  --ink: #123b20; --ink-hi: #0a7a35; --ink-dim: #4a7a5a; --ink-lit: #06210f; --ink-inverse: #ffffff;
+  --accent: #a35f00; --danger: #b3261e; --nav: #00658f;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+
+  /* Game screen tokens: the base/phosphor theme palette (crates/nova_ui/src/theme/base.rs). A game screen is always this look. */
+  --g-font: "Nova Iosevka Term", "Iosevka Term", "JetBrains Mono", ui-monospace, monospace;
+  --g-bg: #03060b; --g-surface: #001304; --g-raised: #002b0f;
+  --g-ink: #36ff79; --g-body: #b9ffc9; --g-dim: #19a64f; --g-mute: #0d6e35; --g-lit: #d6ffe4; --g-inv: #04140a;
+  --g-amber: #ffb84a; --g-amber-l: #ffd07a; --g-red: #ff4e42; --g-blue: #36a3ff; --g-nav: #4de6ff;
+  --g-l07: rgba(54,255,121,.07); --g-l15: rgba(54,255,121,.15); --g-l16: rgba(54,255,121,.16); --g-l25: rgba(54,255,121,.25);
+  --g-l32: rgba(54,255,121,.32); --g-l35: rgba(54,255,121,.35); --g-l40: rgba(54,255,121,.40);
+  --g-w035: rgba(54,255,121,.035); --g-w05: rgba(54,255,121,.05); --g-w06: rgba(54,255,121,.06); --g-w12: rgba(54,255,121,.12); --g-w14: rgba(54,255,121,.14);
+  --g-rule: rgba(13,110,53,.6); --g-glow: rgba(54,255,121,.45); --g-well: rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+    --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+    --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+  --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+  --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--sans); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: var(--s5) var(--s6); display: grid; gap: var(--s6); }
+h1, h2, h3 { font-family: var(--mono); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--ink-hi); letter-spacing: 0.04em; text-transform: uppercase; }
+h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-inverse); background: var(--ink-hi); padding: 6px 10px; }
+h3 { font-size: 15px; font-weight: 600; color: var(--ink-hi); letter-spacing: 0.02em; }
+p { margin: 0; max-width: 72ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+code { color: var(--ink-lit); }
+section { display: grid; gap: var(--s4); border: 1px solid var(--rule); background: var(--panel); min-width: 0; }
+section > h2 { margin: -1px -1px 0; }
+.body { display: grid; gap: var(--s4); padding: 0 var(--s4) var(--s4); min-width: 0; }
+.body > * { min-width: 0; }
+header { display: grid; gap: var(--s3); }
+.lead { font-size: 17px; color: var(--ink-lit); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: 0; }
+.chips li { font: 600 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--rule); padding: 6px 8px; color: var(--ink); }
+.chips b { color: var(--ink-hi); font-weight: 700; }
+.note { font-size: 13px; color: var(--ink-dim); }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--rule); background: var(--bg); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { font: 600 11px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; background: var(--panel); }
+td { padding: 7px 10px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+td.nw { white-space: nowrap; }
+td.old { font: 12.5px/1.45 var(--mono); color: var(--danger); white-space: nowrap; text-decoration: line-through; text-decoration-thickness: 1px; }
+td.new { font: 700 12.5px/1.45 var(--mono); color: var(--ink-hi); white-space: nowrap; }
+td.n { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+td.ev { font: 12px/1.45 var(--mono); color: var(--ink-dim); overflow-wrap: anywhere; }
+tr.group td { font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-hi); background: color-mix(in srgb, var(--ink-hi) 8%, var(--bg)); border-bottom: 1px solid var(--rule); }
+.wide { min-width: 860px; }
+.mid-t { min-width: 600px; }
+figure { margin: 0; display: grid; gap: var(--s2); }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); background: #000; }
+figcaption { font: 12px/1.45 var(--mono); color: var(--ink-dim); }
+figcaption b { color: var(--ink-hi); }
+ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 78ch; }
+.spike { border: 1px dashed var(--accent); padding: var(--s3) var(--s4); color: var(--ink-lit); display: grid; gap: 6px; }
+.spike b { color: var(--accent); font-family: var(--mono); letter-spacing: 0.08em; }
+.decisions { list-style: none; padding: 0; margin: 0; display: grid; border: 1px solid var(--rule); background: var(--bg); counter-reset: d; }
+.decisions > li { counter-increment: d; padding: var(--s3) var(--s4); border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); display: grid; gap: 6px; }
+.decisions > li:last-child { border-bottom: 0; }
+.decisions .q { font-weight: 600; color: var(--ink-lit); }
+.decisions .q::before { content: counter(d) ". "; font-family: var(--mono); color: var(--ink-dim); }
+.decisions .opts { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.decisions .opts b { font-family: var(--mono); color: var(--ink-hi); font-weight: 600; }
+.decisions .rec { font-size: 14px; }
+.decisions .rec b { font: 700 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+.tag { display: inline-block; font: 700 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 6px; border: 1px solid currentColor; }
+.tag.ok { color: var(--ink-hi); } .tag.bad { color: var(--danger); } .tag.mid { color: var(--accent); } .tag.nav { color: var(--nav); }
+
+
+pre.graph { margin: 0; padding: var(--s3) var(--s4); border: 1px solid var(--rule); background: var(--bg); font: 12px/1.55 var(--mono); color: var(--ink); overflow-x: auto; white-space: pre; }
+pre.graph b { color: var(--ink-hi); font-weight: 700; }
+pre.graph i { color: var(--ink-dim); font-style: normal; }
+pre.graph em { color: var(--accent); font-style: normal; }
+pre.graph s { color: var(--danger); }
+pre.graph, code, .mono { font-variant-ligatures: none; }
+td.y { color: var(--ink-hi); font-family: var(--mono); font-size: 12.5px; }
+td.x { color: var(--ink-dim); font-family: var(--mono); font-size: 12.5px; }
+td.mid { color: var(--accent); font-family: var(--mono); font-size: 12.5px; }
+td.bad { color: var(--danger); font-family: var(--mono); font-size: 12.5px; }
+
+/* Window widget. */
+.wgt { display: grid; gap: var(--s3); border: 1px solid var(--rule); background: var(--bg); padding: var(--s3) var(--s4); }
+.wgt .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wgt .row > span.lbl { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); margin-right: 4px; min-width: 7em; }
+.wgt button { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-hi); background: var(--panel); border: 1px solid var(--rule); padding: 5px 8px; cursor: pointer; }
+.wgt button[aria-pressed="true"] { background: var(--ink-hi); color: var(--ink-inverse); border-color: var(--ink-hi); }
+.wgt button:focus-visible { outline: 2px solid var(--nav); outline-offset: 2px; }
+.grids { display: flex; flex-wrap: wrap; gap: var(--s5); }
+.grids figure { gap: 6px; }
+.grid { display: grid; grid-template-columns: repeat(7, 32px); grid-auto-rows: 32px; gap: 2px; }
+.grid div { border: 1px solid transparent; font: 9px/1 var(--mono); color: var(--ink-dim); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.grid .off { background: transparent; border-color: color-mix(in srgb, var(--rule) 25%, transparent); }
+.grid .empty { border: 1px dashed var(--rule); background: color-mix(in srgb, var(--rule) 10%, transparent); }
+.grid .gen { border: 1px solid var(--ink-hi); background: color-mix(in srgb, var(--ink-hi) 28%, transparent); color: var(--ink-lit); }
+.grid .none { background: transparent; border-color: transparent; }
+.grid .drawn { border: 1px solid var(--ink-dim); background: color-mix(in srgb, var(--ink-hi) 8%, transparent); }
+.grid .drawn.gen { border-color: var(--ink-hi); }
+.grid .me { outline: 2px solid var(--nav); outline-offset: -3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 11px var(--mono); color: var(--ink-dim); }
+.legend i { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-right: 5px; }
+.legend .l-gen { border: 1px solid var(--ink-hi); background: color-mix(in srgb, var(--ink-hi) 28%, transparent); }
+.legend .l-empty { border: 1px dashed var(--rule); }
+.legend .l-off { border: 1px solid color-mix(in srgb, var(--rule) 25%, transparent); }
+.legend .l-me { outline: 2px solid var(--nav); outline-offset: -3px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: var(--s2); }
+.stat { border: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding: 8px 10px; display: grid; gap: 2px; background: var(--panel); }
+.stat .k { font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
+.stat .v { font: 700 18px/1.2 var(--mono); color: var(--ink-hi); }
+.stat .v.bad { color: var(--danger); }
+.stat .v.mid { color: var(--accent); }
+.stat .s { font-size: 12px; color: var(--ink-dim); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>One-Sector World</h1>
+  <p class="lead">A generated world can stop at a list of sectors. Cells in the list generate as today. Cells outside it stream empty. The world stays a scenario: a fixed seed, every interface feature, no save. The player can fly past the edge into empty space; the scenario's own <code>bounds</code> and <code>OnExit</code> say what happens there.</p>
+  <ul class="chips">
+    <li>Status <b>Proposed</b></li>
+    <li>Task <b>20261129-134702</b></li>
+    <li>Code at <b>a673f6ded</b></li>
+    <li>Built <b>Nothing</b></li>
+    <li>Version <b>1</b></li>
+  </ul>
+  <p class="note">Design pass, 2026-11-29. Read-only: no build, no test, no frame. All paths are under <code>crates/</code> unless they start with <code>assets/</code>, <code>examples/</code>, <code>docs/</code> or <code>web/</code>. Line numbers are at a673f6ded. A claim marked <b>Unverified</b> was not run.</p>
+  <div class="spike"><b>OWNER BRIEF 2026-11-28</b>
+    <ul class="plain">
+      <li>"can't we create "open-world" limited to one sector maybe? ... so "open-world" and "scenario" are just different types of worlds that can exist, with different features enabled for the UI".</li>
+      <li>A generated world always shows every interface feature: "make it always to keep it simple" (<code>tasks/20261128-211858/TASK.md</code>, Decisions). That build landed: <code>ScenarioWorldType::interface_features</code> (<code>nova_scenario/src/loader/mod.rs:315-320</code>).</li>
+      <li>The scenario features page proposed <code>extent: Option&lt;u8&gt;</code>. Not approved. Here it is one option of four (decision 1).</li>
+      <li>Rules that apply: explicit authoring, no silent defaults; a missing field or unknown id fails at lint, then load; no backwards compatibility for unshipped formats; no save in scenarios or tutorials, only the open world saves; UI implies state with no prose; the Map has Local and Sectors; no diplomacy on the Map.</li>
+    </ul>
+  </div>
+</header>
+
+<section id="widget" aria-labelledby="h-widget">
+  <h2 id="h-widget">1. The window and the extent</h2>
+  <div class="body">
+    <p>One Y layer of the world round the player. The active window is 5 x 5 x 5 cells of 32 km (<code>nova_world_base/src/lib.rs:270</code>, <code>:276</code>). The Sectors view draws 7 x 7 cells on a layer (<code>nova_interface/src/map/chart.rs:62-66</code>). Pick an extent and where the extent acts, then click a cell to move the player.</p>
+    <div class="wgt" id="wgt">
+      <div class="row" role="group" aria-label="Extent"><span class="lbl">Extent</span>
+        <button type="button" data-ext="unbounded" aria-pressed="false">Unbounded</button>
+        <button type="button" data-ext="one" aria-pressed="true">Sectors([(0,0,0)])</button>
+        <button type="button" data-ext="row" aria-pressed="false">Sectors(3 in a row)</button>
+      </div>
+      <div class="row" role="group" aria-label="Where the extent acts"><span class="lbl">Acts in</span>
+        <button type="button" data-act="gen" aria-pressed="true">Generator (rec)</button>
+        <button type="button" data-act="stream" aria-pressed="false">Streaming window</button>
+      </div>
+      <div class="row" role="group" aria-label="Sectors view"><span class="lbl">Sectors view</span>
+        <button type="button" data-view="ext" aria-pressed="true">Extent cells (rec)</button>
+        <button type="button" data-view="grid" aria-pressed="false">7 x 7 grid (today)</button>
+      </div>
+      <div class="grids">
+        <figure><div class="grid" id="g-world" aria-label="World cells, layer y = 0"></div><figcaption>World, layer y = 0</figcaption></figure>
+        <figure><div class="grid" id="g-view" aria-label="Sectors view cells"></div><figcaption>Sectors view draws</figcaption></figure>
+      </div>
+      <div class="legend"><span><i class="l-gen"></i>generated</span><span><i class="l-empty"></i>live root, empty</span><span><i class="l-off"></i>off the window</span><span><i class="l-me"></i>player</span></div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <p class="note">The board check reads a station in cell (0,0,0). A board posts only when its cell and the 26 cells round it are live and settled (<code>nova_world_base/src/jobs.rs:258-262</code>, <code>:404-413</code>). The 5 Y layers are counted, not drawn.</p>
+  </div>
+</section>
+
+<section id="now" aria-labelledby="h-now">
+  <h2 id="h-now">2. Today: the slice</h2>
+  <div class="body">
+    <p>One sector is not expressible. <code>GeneratedWorldConfig</code> holds a seed and a sphere, and the world streams on past the sphere. Only one base scenario is generated: <code>open_world</code>. The example mod has two fixed-seed ones.</p>
+<pre class="graph"><b>ScenarioConfig.world</b>                                   <i>nova_scenario/src/loader/mod.rs:272-279</i>
+  Void((interface: [..]))     no stream, listed features
+  Generated(GeneratedWorldConfig)                       <i>:339-347</i>
+    seed:   Option&lt;u32&gt;   None = New Game session (saves); Some = fixed (no save)
+    bounds: Option&lt;ScenarioBoundsConfig&gt;  sphere -> area "bounds" -> OnExit  <i>loader/wake.rs:54-60</i>
+    <em>(no size field)</em>
+        |
+<b>sync_open_world</b>  arms WorldConfig on the one player ship  <i>nova_world_base/src/lib.rs:554-668</i>
+  seed, sector_edge 32 km, active_radius 2, NovaLayeredWorld   <i>:662-667</i>
+        |
+<b>nova_world streaming</b>  desired = 5x5x5 round the observer     <i>nova_world/src/streaming.rs:181-199</i>
+  radius &gt;= 1 (a docked pair across a face)                 <i>nova_world/src/lib.rs:490-500</i>
+  per cell: generator.generate(seed, coord) on a worker, one root a frame
+        |
+<b>NovaLayeredWorld::generate</b>  pure, per cell              <i>nova_world_base/src/layered.rs:198-214</i>
+  plan_sector: bodies whose owner cell is this one          <i>clusters.rs:1865, :1930-1950</i>
+  a cell never looks past its own faces; a station's roster is its own cell's  <i>clusters.rs:45, :52-60</i>
+        |
+<b>world records</b>  Chart, Jobs, JobPostings, StationVisits, stances, goal  <i>nova_world_base/src/chart.rs:28-80</i>
+  ChartSectorEdge kept on the armed edge                    <i>chart.rs:77</i>
+        |
+<b>interface</b>  Map Sectors view (7 x 7), Jobs, Ships, Stations, Production, Factions</pre>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Part</th><th>Owner</th><th>Today</th><th>With a one-sector extent</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="4">Content and lint</td></tr>
+        <tr><td class="nw">GeneratedWorldConfig</td><td class="ev">nova_scenario/src/loader/mod.rs:339-347; deny_unknown_fields :338</td><td><code>seed</code>, <code>bounds</code>. No size.</td><td>Gains a required <code>extent</code> (decision 1).</td></tr>
+        <tr><td class="nw">Builders</td><td class="ev">nova_authoring/src/base_content/scenarios/open_world.rs:176-182; assets/mods/example/example.content.ron:942-952, :1455-1462; nova_scenario/src/lint/fixtures.rs:53; nova_probe/src/capabilities/snapshot.rs:2274; nova_scenario/src/loader/mod.rs:1211</td><td><code>open_world</code> (seed None), <code>example_bounds</code> (seed 1701, 2 km bounds), <code>example_survey</code> (seed 1701, no bounds), fixtures.</td><td>Each writes <code>extent</code>. The compiler lists the Rust ones; the example mod is RON by hand.</td></tr>
+        <tr><td class="nw">One player ship</td><td class="ev">nova_scenario/src/lint/scenario.rs:239-250</td><td>Error unless OnStart spawns exactly one.</td><td>Stays. Adds: the spawn stands inside the extent.</td></tr>
+        <tr><td class="nw">Seed None rules</td><td class="ev">lint/scenario.rs:251-290, :305-325, :333-343; nova_authoring/src/lint_walk.rs:517-540</td><td>Seed None needs OnResume, owns SpawnStartRole, is a Chapter, and is the base New Game start.</td><td>Adds: seed None with a bounded extent is an Error (decision 6).</td></tr>
+        <tr><td class="nw">Bounds</td><td class="ev">lint/scenario.rs:486-515; lint_walk.rs:492-515; nova_world_base/src/lib.rs:281-282</td><td>Area id <code>bounds</code>; Warn when no OnExit reads it; radius in (0, 80 km].</td><td>Adds: a bounded world's sphere stands inside its extent (Error); a bounded world with no <code>bounds</code> is a Warn (decision 3).</td></tr>
+        <tr><td class="nw">Void vocabulary</td><td class="ev">lint/scenario.rs:2460-2500, :2539-2557</td><td>Jobs, goal, stance, sector events are Errors on Void.</td><td>No change: a bounded world is Generated.</td></tr>
+        <tr class="group"><td colspan="4">World</td></tr>
+        <tr><td class="nw">Arming</td><td class="ev">nova_world_base/src/lib.rs:381-391, :513-521, :554-668</td><td>Arms on a live Generated scenario and its one player ship. Re-arms when the config differs.</td><td>Passes the extent to the generator. <code>NovaLayeredWorld</code> equality compares two digests only (<code>layered.rs:68-75</code>): the extent joins it, or a changed extent never re-arms.</td></tr>
+        <tr><td class="nw">Window</td><td class="ev">nova_world/src/lib.rs:258, :484-500; streaming.rs:181-199</td><td>125 cells, radius at least 1.</td><td>No change under decision 2: 124 of 125 roots stream empty.</td></tr>
+        <tr><td class="nw">Generator</td><td class="ev">nova_world_base/src/layered.rs:59-66, :198-214; clusters.rs:322</td><td>Pure per cell. Many cells already hold nothing: the background scatter has a 35% chance at most.</td><td>A cell outside the extent returns an empty manifest. A cell inside returns the same manifest as the unbounded world.</td></tr>
+        <tr><td class="nw">Clusters at the face</td><td class="ev">clusters.rs:45, :52-60, :1930-1950</td><td>A body belongs to the cell that owns its centre. A station plans its roster in its own cell.</td><td>A cluster across the extent face loses its outside half. No station loses a worker. <b>Unverified</b>: no inside body reads an outside parent at runtime.</td></tr>
+        <tr><td class="nw">Civilizations</td><td class="ev">nova_world_base/src/civilizations.rs:42; sector_stations.rs:52-57</td><td>One civilization per 240 km lattice node; its stations stand near its centroid.</td><td>Most 32 km cells hold no station. The author picks a seed and a cell that hold what the scenario needs (decision 8).</td></tr>
+        <tr class="group"><td colspan="4">Interface</td></tr>
+        <tr><td class="nw">Features</td><td class="ev">nova_scenario/src/loader/mod.rs:315-320; nova_gameplay/src/interface_features.rs:22-53</td><td>Generated shows all eleven.</td><td>No change: every feature.</td></tr>
+        <tr><td class="nw">Sectors view</td><td class="ev">nova_interface/src/pane.rs:152-157; map/chart.rs:62-66, :255-256, :584-595; map/app.rs:249-269</td><td>Shows with <code>ChartSectorEdge</code>. 7 x 7 grid round the player, plus visited cells; layer stepper.</td><td>Draws the extent cells only; no stepper with one layer (decision 5).</td></tr>
+        <tr><td class="nw">Chart GOTO</td><td class="ev">map/scene.rs:612-660; nova_gameplay/src/waypoint.rs:25-31; nova_world_base/src/waypoint.rs</td><td>A cell pick flies <code>GotoPos</code> to the cell centre.</td><td>No outside cell is drawn, so none can be picked.</td></tr>
+        <tr><td class="nw">Sector notice</td><td class="ev">nova_interface/src/sector_notice.rs:51-60</td><td><code>SECTOR (x, y, z) - FIRST VISIT</code> on each crossing.</td><td>Skips a cell outside the extent (decision 5).</td></tr>
+        <tr class="group"><td colspan="4">Save</td></tr>
+        <tr><td class="nw">Who saves</td><td class="ev">nova_menu/src/world_setup.rs:1340-1348; nova_world_base/src/save/session.rs:323, :347; lint/scenario.rs:281-289</td><td>Only New Game Create and Load insert <code>WorldSaveSession</code>. A fixed-seed world never saves; the example mod says so (<code>example.content.ron:927-931</code>).</td><td>A bounded world has a fixed seed, so it never saves (decision 6).</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="shape" aria-labelledby="h-shape">
+  <h2 id="h-shape">3. Authoring shape</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Option</th><th>RON</th><th>One sector</th><th>Off the origin</th><th>Silent default</th><th>Lint needed</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">A <code>extent: Option&lt;u8&gt;</code></td><td class="n">extent: Some(0)</td><td class="y">Some(0)</td><td class="bad">no: cube round (0,0,0)</td><td class="bad">yes: serde reads a missing Option as None, so a forgotten field is the unbounded world</td><td>value at most 2 (window)</td></tr>
+        <tr><td class="nw">B <code>sectors: Vec&lt;SectorCoord&gt;</code></td><td class="n">sectors: [(x: 0, y: 0, z: 0)]</td><td class="y">one entry</td><td class="y">any cell</td><td class="mid">no, but <code>[]</code> must mean "unbounded", a list with two meanings</td><td>unique, connected</td></tr>
+        <tr><td class="nw">C <code>WorldExtentType::{Unbounded, Sectors(u8)}</code></td><td class="n">extent: Sectors(0)</td><td class="y">Sectors(0)</td><td class="bad">no</td><td class="y">no: required</td><td>value at most 2; "Sectors(0)" reads as zero sectors</td></tr>
+        <tr><td class="nw">D <code>WorldExtentType::{Unbounded, Sectors(Vec&lt;SectorCoord&gt;)}</code></td><td class="n">extent: Sectors([(x: 0, y: 0, z: 0)])</td><td class="y">one entry</td><td class="y">any cell</td><td class="y">no: required, closed</td><td>non-empty, unique, face-connected</td></tr>
+      </tbody>
+    </table></div>
+<pre class="graph"><i>// decision 1 D: the proposed shape (nova_scenario/src/loader/mod.rs)</i>
+pub struct GeneratedWorldConfig {
+    pub seed: Option&lt;u32&gt;,
+    pub bounds: Option&lt;ScenarioBoundsConfig&gt;,
+    <em>/// Which cells the generator fills. Required.</em>
+    <em>pub extent: WorldExtentType,</em>
+}
+<em>pub enum WorldExtentType {</em>
+    <em>/// Every cell: the open world.</em>
+    <em>Unbounded,</em>
+    <em>/// Only these cells; every other cell streams empty.</em>
+    <em>Sectors(Vec&lt;SectorCoord&gt;),</em>
+<em>}</em>
+
+<i>// example_bounds, migrated</i>
+world: Generated((
+    seed: Some(1701),
+    bounds: Some((position: (0.0, 0.0, 0.0), radius: 2000.0)),
+    <em>extent: Sectors([(x: 0, y: 0, z: 0)]),</em>
+)),</pre>
+    <h3>Lint and load rules (shape D)</h3>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Rule</th><th>Severity</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td>No <code>extent</code> on a Generated world</td><td class="bad">Error</td><td>serde load (missing field), so lint sees it as a parse fault</td></tr>
+        <tr><td><code>Sectors([])</code></td><td class="bad">Error</td><td>lint, then load</td></tr>
+        <tr><td>A cell listed twice</td><td class="bad">Error</td><td>lint, then load</td></tr>
+        <tr><td>Cells not face-connected</td><td class="bad">Error</td><td>lint, then load. A gap streams empty and the Sectors view would draw a hole.</td></tr>
+        <tr><td><code>seed: None</code> with <code>Sectors(..)</code></td><td class="bad">Error</td><td>lint, then load (decision 6)</td></tr>
+        <tr><td>The OnStart player spawn stands outside the extent</td><td class="bad">Error</td><td>lint</td></tr>
+        <tr><td><code>bounds</code> sphere not inside the extent cells (its box touches only listed cells)</td><td class="bad">Error</td><td>lint (nova_authoring, beside the radius rule)</td></tr>
+        <tr><td><code>Sectors(..)</code> with no <code>bounds</code></td><td class="mid">Warn</td><td>lint: the player can fly on into empty space and nothing happens</td></tr>
+        <tr><td>An authored object or area outside the extent</td><td class="mid">Warn</td><td>lint: it stands in empty space</td></tr>
+        <tr><td>Base New Game start not <code>Unbounded</code></td><td class="bad">Error</td><td>nova_authoring, with the seed None rule at <code>lint_walk.rs:517-540</code></td></tr>
+      </tbody>
+    </table></div>
+    <ol class="decisions">
+      <li><span class="q">Authoring shape</span><ul class="opts"><li><b>A <code>extent: Option&lt;u8&gt;</code></b> (scenario features page).</li><li><b>B a bare cell list</b>, <code>[]</code> for unbounded.</li><li><b>C closed enum with a count</b>, <code>Sectors(u8)</code>, a cube round the origin.</li><li><b>D closed enum with a list</b>, <code>Sectors([SectorCoord])</code>.</li></ul><span class="rec"><b>Rec</b>D. It is required, so a forgotten field fails at load, where A silently gives the unbounded world. A list of one is one sector, and the same membership test serves a few sectors later. It names any cell, so an author can pick the cell of a seed that holds a station (most cells hold none, section 2). C and A cannot leave the origin, and "Sectors(0)" reads as zero sectors. B gives <code>[]</code> two meanings. Cost: every Generated world writes one more line <b>(breaking)</b>; three content sites, five Rust sites.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="acts" aria-labelledby="h-acts">
+  <h2 id="h-acts">4. Where the extent acts</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Option</th><th>Outside cells</th><th>Job boards</th><th>Docked pair at a face</th><th>Bodies leaving</th><th>Code</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">A generator</td><td>live roots, empty manifest</td><td class="y">post: 27 roots stand (<code>jobs.rs:404-413</code>)</td><td class="y">unchanged</td><td class="y">fly on; freeze off the window as today (<code>nova_world/src/frozen.rs:1320-1346</code>)</td><td><code>NovaLayeredWorld</code> carries the extent; one membership test in <code>generate</code>; equality includes it</td></tr>
+        <tr><td class="nw">B streaming window</td><td>never requested, no root</td><td class="bad">never post: the 26 neighbours are never live</td><td class="bad">a partner across the face has no root</td><td class="bad">a ship past the face has no cell to join</td><td><code>nova_world</code> generic change in three window stages; a new rule for boards</td></tr>
+        <tr><td class="nw">C both</td><td>empty roots in the window, none past it</td><td class="y">post</td><td class="y">unchanged</td><td class="mid">as A</td><td>A plus a window clip that buys nothing measured</td></tr>
+      </tbody>
+    </table></div>
+    <ol class="decisions" style="counter-reset: d 1">
+      <li><span class="q">Where the extent acts</span><ul class="opts"><li><b>A the base generator</b>: an outside cell describes as empty.</li><li><b>B the streaming window</b>: outside cells never stream.</li><li><b>C both</b>.</li></ul><span class="rec"><b>Rec</b>A. The generator owns what fills a cell; the window rules stay as they are. B breaks the job board rule, the docked-pair rule (<code>nova_world/src/lib.rs:490-500</code>) and the freeze of a ship that leaves. The cost of 124 empty roots: <b>Unverified</b>. The window still fills one root a frame, as today. Measure load and frame time against <code>example_bounds</code> unbounded before any slice relies on a speed gain.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="edge" aria-labelledby="h-edge">
+  <h2 id="h-edge">5. The edge</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Option</th><th>Player flies out</th><th>AI ships</th><th>Autopilot</th><th>Scenario outcome</th><th>Code today</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">A hard wall</td><td>stopped at the face</td><td>must be stopped too, or they leave and freeze</td><td>refuses a goal past it</td><td>none needed</td><td class="bad">no wall exists; new physics and AI rules; a docked pair at the face</td></tr>
+        <tr><td class="nw">B open edge, empty space</td><td>flies into empty streamed cells</td><td>fly on; past the window they freeze as today</td><td>no new rule</td><td>the author's <code>bounds</code> and <code>OnExit</code>, as <code>example_bounds</code> does now</td><td class="y">exists: <code>loader/wake.rs:54-60</code>, <code>examples/systems/system_world_bounds.rs</code></td></tr>
+        <tr><td class="nw">C autopilot refusal</td><td>free by hand</td><td>-</td><td>deny cue on a goal outside the extent</td><td>still needs B</td><td class="mid">new gate in the Map GOTO (<code>map/scene.rs:612-660</code>)</td></tr>
+        <tr><td class="nw">D the extent box is the bounds area</td><td>OnExit at the face</td><td>-</td><td>-</td><td>no <code>bounds</code> field</td><td class="bad">areas are spheres (<code>ScenarioBoundsConfig</code>, <code>loader/mod.rs:361-367</code>)</td></tr>
+      </tbody>
+    </table></div>
+    <ol class="decisions" style="counter-reset: d 2">
+      <li><span class="q">What the edge does</span><ul class="opts"><li><b>A hard wall</b>.</li><li><b>B open edge</b>: empty cells past the face, the scenario's <code>bounds</code> authors the outcome.</li><li><b>C B plus an autopilot refusal</b>.</li><li><b>D the extent box as the area</b>.</li></ul><span class="rec"><b>Rec</b>B. It is the rule that ships today: "the engine ends nothing on its own" (<code>example.content.ron:934-938</code>). The extent says what generates; <code>bounds</code> says where the player should stay. C needs no code once the Sectors view draws only the extent (decision 5): a Local GOTO targets a live body, and a body past the face is still a real body. Lint: a bounded world with no <code>bounds</code> is a Warn; a <code>bounds</code> sphere past the extent is an Error.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="leave" aria-labelledby="h-leave">
+  <h2 id="h-leave">6. Jobs and workers that would leave</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Flow</th><th>Owner</th><th>Reach</th><th>Crosses a face today</th><th>In a bounded world</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">Job marks: Escort leg and its raiders, Distress and Supply callers, own wreck, own raider</td><td class="ev">nova_world_base/src/jobs.rs:1338-1380; nova_gameplay/src/jobs.rs:166-180, :1155</td><td>6 to 16 km from the poster</td><td>Prefers a mark in the poster's cell; after 8 draws takes the clearest one, in the cell or not (<code>:1365-1379</code>)</td><td class="mid">The test reads "in the extent", and the fallback may only take a draw in the extent. With none, the slot posts nothing on this posting and logs a warning.</td></tr>
+        <tr><td class="nw">Job field: wrecks and hostiles a board names</td><td class="ev">jobs.rs:9-14, :682-692</td><td>poster's cell and 26 round it</td><td>yes</td><td class="y">Outside cells hold none. No change.</td></tr>
+        <tr><td class="nw">Board posting</td><td class="ev">jobs.rs:258-262, :404-413</td><td>27 cells live and settled</td><td>-</td><td class="y">Empty roots are live (decision 2). No change.</td></tr>
+        <tr><td class="nw">Board mix</td><td class="ev">jobs.rs:277-280, :342</td><td>-</td><td>-</td><td class="y">No session: the Trade mix. No starter board. No change.</td></tr>
+        <tr><td class="nw">Encounters (hail, ambush, derelict)</td><td class="ev">encounters.rs:81, :232-260</td><td>6 to 40 km ahead of the player</td><td>yes, into any live cell (<code>:255</code>)</td><td class="mid">The place must also stand in the extent. With none, the draw waits and tries again, as it does today (<code>ENCOUNTER_RETRY_SECONDS</code>, <code>:88</code>).</td></tr>
+        <tr><td class="nw">Station visits (traders)</td><td class="ev">station_visits.rs:83, :207</td><td>20 km, live stations</td><td>yes</td><td class="y">Only live stations bind; outside cells have none. A leaving visitor flies 1 km past the hull.</td></tr>
+        <tr><td class="nw">Worker trade runs</td><td class="ev">station_fleet.rs:151, :501</td><td>100 km, live markets</td><td>yes</td><td class="y">Markets are live stations in the extent only. A one-station world has no market; the trader stays home. Defined.</td></tr>
+        <tr><td class="nw">Miners, patrols</td><td class="ev">clusters.rs:64-70</td><td>own cluster, in the station's cell</td><td>no</td><td class="y">No change.</td></tr>
+        <tr><td class="nw">Fleet Dock order</td><td class="ev">fleet_orders.rs:1-24, :89</td><td>stations the player owns</td><td>yes</td><td class="y">Owned stations stand in the extent.</td></tr>
+        <tr><td class="nw">Ships that fly out</td><td class="ev">nova_world/src/frozen.rs:1320-1346</td><td>-</td><td>yes</td><td class="y">Live in an empty root inside the window, frozen past it, thawed on return. No change.</td></tr>
+        <tr><td class="nw">SOS rescue</td><td class="ev">rescue.rs:106-136; nova_interface/src/ship/rescue.rs:178</td><td>civilization lattice block, 240 km nodes</td><td>yes: names a station by lattice, not by cell</td><td class="x">Hidden: SOS shows only with <code>OpenWorldSession</code>, and a fixed seed has none. If decision 6 B wins, the search must keep to the extent.</td></tr>
+        <tr><td class="nw">Start station, role goal</td><td class="ev">start.rs:157-176; goal.rs:215-235</td><td>3x3x3 lattice block</td><td>yes</td><td class="x">Session only. Not reached.</td></tr>
+        <tr><td class="nw">Civilization contact, stances</td><td class="ev">stance.rs; nova_interface/src/factions/mod.rs:206-230</td><td>seed data, no travel</td><td>no</td><td class="y">Factions lists what the chart met. No change.</td></tr>
+      </tbody>
+    </table></div>
+    <ol class="decisions" style="counter-reset: d 3">
+      <li><span class="q">Job marks and encounters that would land outside</span><ul class="opts"><li><b>A keep today's fallback</b>: a mark may leave the extent.</li><li><b>B keep them in the extent</b>: a job slot with no draw inside posts nothing this time; an encounter waits.</li><li><b>C no jobs or encounters</b> in a bounded world.</li></ul><span class="rec"><b>Rec</b>B. A leaves a job the player cannot do without leaving the <code>bounds</code>, which fires the scenario's OnExit: a trap. C breaks "every feature" for Jobs. B reuses two defined waits: the slot renews at its next posting, and the encounter retry exists. <b>Unverified</b>: how often 8 draws of a 6 to 16 km leg miss a 32 km cell. A board unit test over seeds counts it.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="sectors" aria-labelledby="h-sectors">
+  <h2 id="h-sectors">7. The Sectors view for one sector</h2>
+  <div class="body">
+    <p>The Map keeps Local and Sectors. Sectors shows in every generated world (owner call). What it draws changes.</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Part</th><th>Today</th><th>Bounded world</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">Cells</td><td>7 x 7 round the player on the focused layer, plus every visited cell (<code>chart.rs:584-595</code>)</td><td>the extent cells only; with one sector, one cell</td></tr>
+        <tr><td class="nw">Pick</td><td>any cell of the 7 x 7 (<code>chart.rs:245-256</code>)</td><td>extent cells only</td></tr>
+        <tr><td class="nw">Layer stepper</td><td>always (<code>map/app.rs:249-269</code>)</td><td>gone when the extent holds one Y layer</td></tr>
+        <tr><td class="nw">Framing</td><td>player cell at the centre (<code>chart.rs:259-262</code>)</td><td>the extent at the centre</td></tr>
+        <tr><td class="nw">Station labels, job marks</td><td>found stations, held and posted jobs</td><td>no change; all stand in the extent</td></tr>
+        <tr><td class="nw">Sector notice, chart visit</td><td>every crossing (<code>sector_notice.rs:51-60</code>; <code>nova_world_base/src/chart.rs:87</code>)</td><td>none for a cell outside the extent</td></tr>
+        <tr><td class="nw"><code>OnSectorEntered</code></td><td>every crossing (<code>nova_world/src/streaming.rs:628</code>)</td><td>no change: the author may answer it</td></tr>
+      </tbody>
+    </table></div>
+    <ol class="decisions" style="counter-reset: d 4">
+      <li><span class="q">What the Sectors view draws</span><ul class="opts"><li><b>A today's 7 x 7 grid</b>.</li><li><b>B the extent cells only</b>, no stepper on one layer; no notice or chart visit outside.</li><li><b>C hide Sectors</b> in a bounded world.</li></ul><span class="rec"><b>Rec</b>B. A draws 48 cells that are not part of the world and lets the player GOTO them. C breaks "every feature, always". B lets the view imply the world's size with no text. The interface reads the extent from a <code>ChartExtent</code> resource in <code>nova_gameplay</code> beside <code>ChartSectorEdge</code> (<code>nova_gameplay/src/chart.rs:414</code>), kept by <code>clear_chart</code> (<code>nova_world_base/src/chart.rs:73-80</code>), so the view never reads the scenario.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="save" aria-labelledby="h-save">
+  <h2 id="h-save">8. Save</h2>
+  <div class="body">
+    <p>Two owner rules meet here: only the open world saves, and scenarios never save. Today "saves" means <code>seed: None</code>: only New Game Create and Load insert <code>WorldSaveSession</code> (<code>nova_menu/src/world_setup.rs:1340</code>, <code>nova_world_base/src/save/session.rs:323</code>), and New Game always starts the one base start (<code>lint_walk.rs:517-540</code>). A Load re-reads the scenario by id (<code>save/mod.rs:794-798</code>), so an extent would never need its own save field.</p>
+    <ol class="decisions" style="counter-reset: d 5">
+      <li><span class="q">Does a bounded world save</span><ul class="opts"><li><b>A no: a bounded world needs a fixed seed</b>. It is a scenario. The Scenarios list starts it; the pause menu has no Save.</li><li><b>B yes: allow <code>seed: None</code></b>. A "small open world" New Game option, with save.</li></ul><span class="rec"><b>Rec</b>A. It follows both rules with no new code: a fixed seed already never saves. <code>seed: None</code> with <code>Sectors(..)</code> is an Error at lint and load. B is a second New Game start, which the base manifest cannot name today, plus a start station and an SOS search kept to the extent. <b>Owner decision</b>: if a small open world for New Game is wanted, it is its own task.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="content" aria-labelledby="h-content">
+  <h2 id="h-content">9. Content that uses it</h2>
+  <div class="body">
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Scenario</th><th>World today</th><th>After</th></tr></thead>
+      <tbody>
+        <tr><td class="n">open_world (base)</td><td>Generated, seed None</td><td><code>extent: Unbounded</code></td></tr>
+        <tr><td class="n">example_bounds (example mod)</td><td>Generated, seed 1701, 2 km bounds</td><td><code>extent: Sectors([(x: 0, y: 0, z: 0)])</code>: the reference one-sector world</td></tr>
+        <tr><td class="n">example_survey (example mod)</td><td>Generated, seed 1701, survey 64 km out</td><td><code>extent: Unbounded</code>: it needs cell (-2, 0, 0)</td></tr>
+        <tr><td class="n">10 base Void scenarios (drills, menu backdrops, chapter one, tutorial)</td><td>Void</td><td>No change</td></tr>
+      </tbody>
+    </table></div>
+    <ol class="decisions" style="counter-reset: d 6">
+      <li><span class="q">Which content moves</span><ul class="opts"><li><b>A migrate <code>example_bounds</code></b> to one sector, nothing in base.</li><li><b>B add a new base scenario</b> on one sector.</li></ul><span class="rec"><b>Rec</b>A. It is already "a fixed-seed slice" and its 2 km sphere fits one cell. <code>system_world_bounds</code> proves it. No base scenario needs one today. <b>Unverified</b>: what cell (0,0,0) of seed 1701 holds. If it holds no station, the example either keeps that (the Jobs tab is empty, a valid state) or moves to a seed and cell that hold one.</span></li>
+      <li><span class="q">Must a bounded world hold a station</span><ul class="opts"><li><b>A no rule</b>: empty Jobs, Stations and Ships tabs are valid state.</li><li><b>B lint Warn</b> by running the generator on the listed cells.</li></ul><span class="rec"><b>Rec</b>A. The lint has no generator today; building one needs the loaded section packs (<code>layered.rs:96-150</code>). An empty tab implies the world's state, as the owner's UI rule asks. The playable example shows the author what a cell holds.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="risk" aria-labelledby="h-risk">
+  <h2 id="h-risk">10. What dies, what may break, what fails loudly</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Kind</th><th>Item</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="3">Dies</td></tr>
+        <tr><td class="bad">Format</td><td>A Generated world with no <code>extent</code> stops loading <b>(breaking)</b>. Mods migrate; no shim.</td><td class="ev">loader/mod.rs:338-347</td></tr>
+        <tr><td class="bad">View</td><td>The 7 x 7 grid in a bounded world.</td><td class="ev">map/chart.rs:584-595</td></tr>
+        <tr><td class="bad">Fallback</td><td>A job mark outside the extent in a bounded world.</td><td class="ev">jobs.rs:1370-1379</td></tr>
+        <tr><td class="bad">Docs</td><td>Lines that say a generated world always streams the whole window of content.</td><td class="ev">docs/scenario-system.md:72-106; web/src/create/scenarios.md</td></tr>
+        <tr class="group"><td colspan="3">May break</td></tr>
+        <tr><td class="mid">Arming</td><td>The extent left out of <code>NovaLayeredWorld</code> equality: a Retry on another extent keeps the old world.</td><td class="ev">layered.rs:68-75; lib.rs:662-667</td></tr>
+        <tr><td class="mid">Orbits</td><td>A body inside that reads an outside parent. <b>Unverified</b>.</td><td class="ev">clusters.rs:733-800</td></tr>
+        <tr><td class="mid">Encounters</td><td>A director that never finds a place retries every 5 s for the whole run. Cheap; logs once.</td><td class="ev">encounters.rs:88, :232-260</td></tr>
+        <tr><td class="mid">Probe and editor</td><td>Snapshot and editor read the world shape; the compiler lists them.</td><td class="ev">nova_probe/src/capabilities/snapshot.rs:446, :2274; nova_editor/src/scenario.rs:752-765</td></tr>
+        <tr><td class="mid">Catalog test</td><td><code>example_bounds</code> is named by a probe catalog test.</td><td class="ev">nova_probe_cli/tests/catalog_drift.rs</td></tr>
+        <tr class="group"><td colspan="3">Fails loudly</td></tr>
+        <tr><td class="y">Load</td><td>Missing <code>extent</code>, unknown variant, <code>Sectors([])</code>, a duplicate cell, unconnected cells, <code>seed: None</code> with <code>Sectors</code>.</td><td class="ev">serde deny_unknown_fields; lint then loader</td></tr>
+        <tr><td class="y">Lint</td><td>Player spawn outside, <code>bounds</code> past the extent, base start not Unbounded. Warn: no <code>bounds</code>; objects outside.</td><td class="ev">lint/scenario.rs:239-250, :486-515; lint_walk.rs:492-540</td></tr>
+        <tr><td class="y">Runtime</td><td>A cell outside is empty by rule, never a fault. A slot with no mark inside posts nothing and warns.</td><td class="ev">layered.rs:198-214; jobs.rs:1338-1380</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="delivery" aria-labelledby="h-delivery">
+  <h2 id="h-delivery">11. Delivery slices</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>#</th><th>Slice</th><th>What dies</th><th>Risk</th><th>Proof</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Content: <code>WorldExtentType</code> in <code>nova_scenario</code>; required <code>GeneratedWorldConfig.extent</code>; lint rules; base builder <code>open_world</code> writes Unbounded; <code>content gen</code>; example mod by hand (<code>example_bounds</code> one sector, <code>example_survey</code> Unbounded).</td><td>Generated worlds with no <code>extent</code> <b>(breaking)</b>.</td><td>Low. Five Rust sites, three RON sites.</td><td>One unit test per lint rule; <code>content lint</code> clean on base and the example mod; content parity test.</td></tr>
+        <tr><td class="n">2</td><td>Generator: <code>NovaLayeredWorld</code> carries the extent; <code>generate</code> returns an empty manifest outside; equality includes it; <code>sync_open_world</code> passes it.</td><td>Nothing.</td><td>Medium: arming equality.</td><td>Unit: for 10 seeds, a cell inside equals the unbounded cell by <code>SectorDescription::canonical</code> (<code>nova_world/src/generation.rs:353</code>); a cell outside is empty. ECS: a changed extent re-arms.</td></tr>
+        <tr><td class="n">3</td><td>Placement: job marks and encounter places keep to the extent.</td><td>The out-of-cell fallback in a bounded world.</td><td>Medium: posting rate.</td><td>Unit: a board census over seeds on a one-sector world names no mark outside, and counts skipped slots.</td></tr>
+        <tr><td class="n">4</td><td>Interface: <code>ChartExtent</code>; Sectors view draws and picks extent cells only; stepper gone on one layer; framing; no notice or chart visit outside.</td><td>The 7 x 7 grid in a bounded world.</td><td>Low.</td><td>ECS: a one-sector extent builds one cell, no stepper, a pick outside selects nothing.</td></tr>
+        <tr><td class="n">5</td><td>Playable example <code>one_sector_world</code> (examples/playable, README row): starts <code>example_bounds</code>, asserts outside roots are empty, the board posts if the cell holds a station, the Sectors view holds one cell; frames in both themes. <code>system_world_bounds</code> stays green.</td><td>Nothing.</td><td>Low. <b>Unverified</b>: stream time under lavapipe.</td><td>Frames <code>one-sector-{map,sectors}-{phosphor,hardware}.png</code> in the task folder (not committed).</td></tr>
+        <tr><td class="n">6</td><td>Docs: <code>docs/scenario-system.md</code>, <code>web/src/create/scenarios.md</code>, <code>web/src/create/base-content.md</code>, <code>docs/concept-index.md</code>; one changelog entry under Scenarios &amp; Objectives <b>(breaking)</b>.</td><td>Lines in section 10.</td><td>Low.</td><td>Read back the docs against slice 1 lint text.</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="verify" aria-labelledby="h-verify">
+  <h2 id="h-verify">12. Verification</h2>
+  <div class="body">
+    <ul class="plain">
+      <li>Affected checks only: <code>nix develop --command cargo check</code> on the touched crates, then the new unit tests by filter. No workspace tests, no Clippy.</li>
+      <li>The key invariant is a pure test: inside the extent, a cell is the cell of the unbounded world, byte for byte by <code>canonical()</code>. A one-sector world must not be a different world.</li>
+      <li>Every example run: Xvfb, lavapipe, empty <code>ALSA_CONFIG_PATH</code>, sandboxed XDG dirs, its own <code>NOVA_CAPTURE_DIR</code>. Small examples only; no full-game play.</li>
+      <li>Judge assert steps, PASS lines and frames in both themes, not exit zero.</li>
+      <li>Cost claim (decision 2): one <code>nova-probe</code> set of the one-sector <code>example_bounds</code> against the unbounded one, on a quiet host, matched repeats. Only if a slice claims a speed gain.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="decisions" aria-labelledby="h-decisions">
+  <h2 id="h-decisions">13. Decisions at a glance</h2>
+  <div class="body">
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>#</th><th>Decision</th><th>Rec</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Authoring shape</td><td><code>extent: WorldExtentType::{Unbounded, Sectors([SectorCoord])}</code>, required</td></tr>
+        <tr><td class="n">2</td><td>Where the extent acts</td><td>The base generator: outside cells stream empty</td></tr>
+        <tr><td class="n">3</td><td>The edge</td><td>Open edge; <code>bounds</code> and <code>OnExit</code> author the outcome; Warn with no <code>bounds</code></td></tr>
+        <tr><td class="n">4</td><td>Job marks and encounters</td><td>Keep them in the extent; skip or wait when none fits</td></tr>
+        <tr><td class="n">5</td><td>Sectors view</td><td>Extent cells only; no stepper on one layer; no notice outside</td></tr>
+        <tr><td class="n">6</td><td>Save</td><td>No save: a bounded world needs a fixed seed. <b>Owner decision</b></td></tr>
+        <tr><td class="n">7</td><td>Content that moves</td><td><code>example_bounds</code> becomes the one-sector reference</td></tr>
+        <tr><td class="n">8</td><td>A station in the extent</td><td>No rule</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+</div>
+<script>
+(function () {
+  var R = 2, VIEW = 3;
+  var EXT = {
+    unbounded: null,
+    one: [[0, 0, 0]],
+    row: [[-1, 0, 0], [0, 0, 0], [1, 0, 0]]
+  };
+  var state = { ext: 'one', act: 'gen', view: 'ext', me: [0, 0, 0] };
+  function inExt(c) {
+    var e = EXT[state.ext];
+    if (!e) return true;
+    return e.some(function (x) { return x[0] === c[0] && x[1] === c[1] && x[2] === c[2]; });
+  }
+  function inWin(c) {
+    return Math.abs(c[0] - state.me[0]) <= R && Math.abs(c[1] - state.me[1]) <= R && Math.abs(c[2] - state.me[2]) <= R;
+  }
+  function live(c) { return inWin(c) && (state.act === 'gen' || inExt(c)); }
+  function cell(cls, c) {
+    var d = document.createElement('div');
+    d.className = cls;
+    d.title = '(' + c[0] + ', ' + c[1] + ', ' + c[2] + ')';
+    if (c[0] === state.me[0] && c[2] === state.me[2]) d.className += ' me';
+    d.addEventListener('click', function () { state.me = [c[0], 0, c[2]]; draw(); });
+    return d;
+  }
+  function draw() {
+    var gw = document.getElementById('g-world'), gv = document.getElementById('g-view');
+    gw.textContent = ''; gv.textContent = '';
+    for (var z = -VIEW; z <= VIEW; z++) {
+      for (var x = -VIEW; x <= VIEW; x++) {
+        var c = [x, 0, z];
+        var cls = !live(c) ? 'off' : (inExt(c) ? 'gen' : 'empty');
+        gw.appendChild(cell(cls, c));
+        var shown = state.view === 'grid' || inExt(c);
+        gv.appendChild(cell(shown ? ('drawn' + (inExt(c) ? ' gen' : '')) : 'none', c));
+      }
+    }
+    var roots = 0, gen = 0;
+    for (var a = -R; a <= R; a++) for (var b = -R; b <= R; b++) for (var d = -R; d <= R; d++) {
+      var k = [state.me[0] + a, state.me[1] + b, state.me[2] + d];
+      if (live(k)) { roots++; if (inExt(k)) gen++; }
+    }
+    var board = true;
+    for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) for (var m = -1; m <= 1; m++) {
+      if (!live([i, j, m])) board = false;
+    }
+    var viewCells = state.view === 'grid' ? 49 : (EXT[state.ext] ? EXT[state.ext].length : 49);
+    var outside = state.view === 'grid' && EXT[state.ext] ? 49 - EXT[state.ext].length : 0;
+    var stats = [
+      ['Live roots', roots, roots === 125 ? '' : 'mid', 'of 125 in the window'],
+      ['Generated', state.ext === 'unbounded' ? roots : gen, '', 'cells that hold content'],
+      ['Board at (0,0,0)', board ? 'posts' : 'never', board ? '' : 'bad', board ? '27 cells live' : 'a neighbour is not live, or out of the window'],
+      ['Sectors view', viewCells, outside ? 'mid' : '', outside ? outside + ' cells not in the world, each a GOTO target' : 'cells drawn']
+    ];
+    var s = document.getElementById('stats');
+    s.textContent = '';
+    stats.forEach(function (row) {
+      var box = document.createElement('div'); box.className = 'stat';
+      var k = document.createElement('span'); k.className = 'k'; k.textContent = row[0];
+      var v = document.createElement('span'); v.className = 'v ' + row[2]; v.textContent = row[1];
+      var t = document.createElement('span'); t.className = 's'; t.textContent = row[3];
+      box.appendChild(k); box.appendChild(v); box.appendChild(t); s.appendChild(box);
+    });
+  }
+  function bind(attr, key) {
+    var btns = document.querySelectorAll('#wgt [' + attr + ']');
+    Array.prototype.forEach.call(btns, function (btn) {
+      btn.addEventListener('click', function () {
+        state[key] = btn.getAttribute(attr);
+        Array.prototype.forEach.call(btns, function (o) { o.setAttribute('aria-pressed', o === btn ? 'true' : 'false'); });
+        draw();
+      });
+    });
+  }
+  bind('data-ext', 'ext'); bind('data-act', 'act'); bind('data-view', 'view');
+  draw();
+})();
+</script>
+</body>
+</html>
