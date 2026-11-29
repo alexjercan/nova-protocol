@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crafting Tree</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+/* Layout: a document column for prose and tables; the tree scrolls sideways inside its frame. */
+:root {
+  color-scheme: light;
+  --bg: #f3f7f2; --panel: #ffffff; --raised: #e4f2e7; --rule: #7fb894;
+  --ink: #123b20; --ink-hi: #0a7a35; --ink-dim: #4a7a5a; --ink-lit: #06210f; --ink-inverse: #ffffff;
+  --accent: #a35f00; --danger: #b3261e; --nav: #00658f;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+
+  /* Game screen tokens: the base/phosphor theme palette (crates/nova_ui/src/theme/base.rs). A game screen is always this look. */
+  --g-font: "Nova Iosevka Term", "Iosevka Term", "JetBrains Mono", ui-monospace, monospace;
+  --g-bg: #03060b; --g-surface: #001304; --g-raised: #002b0f;
+  --g-ink: #36ff79; --g-body: #b9ffc9; --g-dim: #19a64f; --g-mute: #0d6e35; --g-lit: #d6ffe4; --g-inv: #04140a;
+  --g-amber: #ffb84a; --g-red: #ff4e42; --g-nav: #4de6ff;
+  --g-l15: rgba(54,255,121,.15); --g-rule: rgba(13,110,53,.6);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+    --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+    --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+  --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+  --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--sans); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: var(--s5) var(--s6); display: grid; gap: var(--s6); }
+h1, h2, h3 { font-family: var(--mono); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--ink-hi); letter-spacing: 0.04em; text-transform: uppercase; }
+h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-inverse); background: var(--ink-hi); padding: 6px 10px; }
+h3 { font-size: 15px; font-weight: 600; color: var(--ink-hi); letter-spacing: 0.02em; }
+p { margin: 0; max-width: 72ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+code { color: var(--ink-lit); }
+section { display: grid; gap: var(--s4); border: 1px solid var(--rule); background: var(--panel); min-width: 0; }
+section > h2 { margin: -1px -1px 0; }
+.body { display: grid; gap: var(--s4); padding: 0 var(--s4) var(--s4); min-width: 0; }
+.body > * { min-width: 0; }
+header { display: grid; gap: var(--s3); }
+.lead { font-size: 17px; color: var(--ink-lit); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: 0; }
+.chips li { font: 600 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--rule); padding: 6px 8px; color: var(--ink); }
+.chips b { color: var(--ink-hi); font-weight: 700; }
+.note { font-size: 13px; color: var(--ink-dim); }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--rule); background: var(--bg); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { font: 600 11px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; background: var(--panel); }
+td { padding: 7px 10px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+td.nw { white-space: nowrap; }
+td.n { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+td.ev { font: 12px/1.45 var(--mono); color: var(--ink-dim); overflow-wrap: anywhere; }
+td.old-t { font: 12px/1.45 var(--mono); color: var(--danger); text-decoration: line-through; text-decoration-thickness: 1px; }
+tr.group td { font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-hi); background: color-mix(in srgb, var(--ink-hi) 8%, var(--bg)); border-bottom: 1px solid var(--rule); }
+td.y { color: var(--ink-hi); font-family: var(--mono); font-size: 12.5px; }
+td.x { color: var(--ink-dim); font-family: var(--mono); font-size: 12px; }
+td.mid { color: var(--accent); font-family: var(--mono); font-size: 12.5px; }
+td.bad { color: var(--danger); font-family: var(--mono); font-size: 12.5px; }
+.wide { min-width: 860px; }
+.mid-t { min-width: 600px; }
+ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 78ch; }
+.spike { border: 1px dashed var(--accent); padding: var(--s3) var(--s4); color: var(--ink-lit); display: grid; gap: 6px; }
+.spike b { color: var(--accent); font-family: var(--mono); letter-spacing: 0.08em; }
+.verdict { border: 1px solid var(--ink-hi); padding: var(--s3) var(--s4); background: var(--bg); font-family: var(--mono); font-size: 13px; }
+.verdict.mid { border-color: var(--accent); }
+.decisions { list-style: none; padding: 0; margin: 0; display: grid; border: 1px solid var(--rule); background: var(--bg); counter-reset: d; }
+.decisions > li { counter-increment: d; padding: var(--s3) var(--s4); border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); display: grid; gap: 6px; }
+.decisions > li:last-child { border-bottom: 0; }
+.decisions .q { font-weight: 600; color: var(--ink-lit); }
+.decisions .q::before { content: counter(d) ". "; font-family: var(--mono); color: var(--ink-dim); }
+.decisions .opts { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.decisions .opts b { font-family: var(--mono); color: var(--ink-hi); font-weight: 600; }
+.decisions .rec { font-size: 14px; }
+.decisions .rec b { font: 700 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+.tag { display: inline-block; font: 700 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 6px; border: 1px solid currentColor; }
+.tag.ok { color: var(--ink-hi); } .tag.bad { color: var(--danger); } .tag.mid { color: var(--accent); } .tag.nav { color: var(--nav); }
+.tier { display: inline-block; font: 700 10.5px/1 var(--mono); padding: 3px 5px; border: 1px solid currentColor; letter-spacing: .04em; }
+.tier.t0 { color: var(--ink-dim); } .tier.t1 { color: var(--ink-hi); } .tier.t2 { color: var(--accent); } .tier.t3 { color: var(--nav); }
+pre.graph { margin: 0; padding: var(--s3) var(--s4); border: 1px solid var(--rule); background: var(--bg); font: 12px/1.55 var(--mono); color: var(--ink); overflow-x: auto; white-space: pre; }
+pre.graph b { color: var(--ink-hi); font-weight: 700; }
+pre.graph i { color: var(--ink-dim); font-style: normal; }
+pre.graph em { color: var(--accent); font-style: normal; }
+pre.graph s { color: var(--danger); }
+pre.graph, code, .mono { font-variant-ligatures: none; }
+details { border-top: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding-top: var(--s2); }
+details > summary { cursor: pointer; font: 600 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: "[+] "; color: var(--ink-hi); }
+details[open] > summary::before { content: "[-] "; }
+details > summary:focus-visible { outline: 2px solid var(--nav); outline-offset: 2px; }
+details > .fold { display: grid; gap: var(--s3); padding-top: var(--s3); }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: var(--s2); }
+.stat { border: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding: 8px 10px; display: grid; gap: 2px; background: var(--panel); }
+.stat .k { font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
+.stat .v { font: 700 18px/1.2 var(--mono); color: var(--ink-hi); }
+.stat .v.mid { color: var(--accent); } .stat .v.bad { color: var(--danger); }
+.stat .s { font-size: 12px; color: var(--ink-dim); }
+
+/* Widget controls. */
+.wgt { display: grid; gap: var(--s3); border: 1px solid var(--rule); background: var(--bg); padding: var(--s3) var(--s4); min-width: 0; }
+.wgt .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wgt .row > span.lbl { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); margin-right: 4px; min-width: 9em; }
+.wgt button { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-hi); background: var(--panel); border: 1px solid var(--rule); padding: 5px 8px; cursor: pointer; }
+.wgt button[aria-pressed="true"] { background: var(--ink-hi); color: var(--ink-inverse); border-color: var(--ink-hi); }
+.wgt button:focus-visible, .wgt input:focus-visible, .wgt select:focus-visible { outline: 2px solid var(--nav); outline-offset: 2px; }
+.wgt input[type="range"] { width: min(320px, 100%); accent-color: var(--ink-hi); }
+.wgt select, .wgt input[type="number"] { font: 600 12px var(--mono); color: var(--ink); background: var(--panel); border: 1px solid var(--rule); padding: 4px 6px; }
+.wgt input[type="number"] { width: 6em; }
+.ro { font: 600 12px var(--mono); color: var(--ink-lit); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 11px var(--mono); color: var(--ink-dim); }
+.legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: 3px; margin-right: 5px; }
+.legend .l-in { border-color: var(--accent); } .legend .l-out { border-color: var(--nav); }
+.legend .l-lock { border-top: 2px dashed var(--ink-dim); }
+
+/* The tree. */
+.tree { display: block; font-family: var(--mono); }
+.tree .colh { font: 700 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; fill: var(--ink-hi); }
+.tree .cols { font: 11px var(--mono); fill: var(--ink-dim); }
+.tree .sep { stroke: var(--rule); stroke-dasharray: 2 3; }
+.tree .edge { fill: none; stroke: var(--rule); stroke-width: 1; opacity: .5; }
+.tree .node { cursor: pointer; outline: none; }
+.tree .node > rect:first-child { fill: var(--panel); stroke: var(--rule); stroke-width: 1; }
+.tree .node .lbl { font: 600 11.5px var(--mono); fill: var(--ink); }
+.tree .node use { fill: var(--ink-hi); stroke: var(--ink-hi); stroke-width: 0; }
+.tree .node.c-raw use { fill: var(--ink-dim); stroke: var(--ink-dim); }
+.tree .node.c-material use { fill: var(--accent); stroke: var(--accent); }
+.tree .node.c-section use { fill: var(--nav); stroke: var(--nav); }
+.tree .node .chip { fill: none; stroke: currentColor; stroke-width: 1; }
+.tree .node .tch { font: 700 10px var(--mono); text-anchor: middle; fill: currentColor; }
+.tree .node[data-tier="0"] { color: var(--ink-dim); }
+.tree .node[data-tier="1"] { color: var(--ink-hi); }
+.tree .node[data-tier="2"] { color: var(--accent); }
+.tree .node[data-tier="3"] { color: var(--nav); }
+.tree .node:focus-visible > rect:first-child { stroke: var(--nav); stroke-width: 2; }
+.tree .node.locked { opacity: .35; }
+.tree .node.locked > rect:first-child { stroke-dasharray: 3 3; }
+.tree.focus .node:not(.sel):not(.up):not(.down) { opacity: .22; }
+.tree.focus .edge { opacity: .06; }
+.tree.focus .edge.in { stroke: var(--accent); stroke-width: 2; opacity: 1; }
+.tree.focus .edge.out { stroke: var(--nav); stroke-width: 2; opacity: 1; }
+.tree .node.sel > rect:first-child { stroke: var(--ink-hi); stroke-width: 2.5; }
+.tree .node.up > rect:first-child { stroke: var(--accent); stroke-width: 1.5; }
+.tree .node.down > rect:first-child { stroke: var(--nav); stroke-width: 1.5; }
+.tree.focus .node.sel, .tree.focus .node.up, .tree.focus .node.down { opacity: 1; }
+.readout { display: grid; gap: var(--s2); border: 1px solid var(--rule); background: var(--panel); padding: var(--s3) var(--s4); min-height: 7.5em; }
+.readout h3 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.readout dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; font-size: 13.5px; }
+.readout dt { font: 600 11px/1.9 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
+.readout dd { margin: 0; overflow-wrap: anywhere; }
+.readout table { font-size: 13px; }
+
+/* Advancement band. */
+.band { display: block; width: 100%; height: auto; font-family: var(--mono); }
+.band .b1 { fill: color-mix(in srgb, var(--ink-hi) 16%, transparent); }
+.band .b2 { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
+.band .b3 { fill: color-mix(in srgb, var(--nav) 18%, transparent); }
+.band .bl { font: 700 12px var(--mono); fill: var(--ink-lit); }
+.band .tk { stroke: var(--ink-dim); }
+.band .tl { font: 10px var(--mono); fill: var(--ink-dim); text-anchor: middle; }
+.band .sm { fill: var(--ink-hi); }
+.band .sl { font: 10px var(--mono); fill: var(--ink); }
+.band .old { stroke: var(--danger); stroke-width: 2; stroke-dasharray: 3 2; }
+.band .oldl { font: 10px var(--mono); fill: var(--danger); text-anchor: middle; }
+
+/* Game screen mock: the phosphor look, square corners. */
+.screen { background: var(--g-bg); color: var(--g-body); font: 13px/1.4 var(--g-font); border: 1px solid var(--g-mute); padding: 10px 12px; display: grid; gap: 8px; min-width: 620px; }
+.screen .hd { display: flex; gap: 10px; align-items: center; color: var(--g-ink); font-weight: 700; letter-spacing: .1em; }
+.screen .chip { border: 1px solid currentColor; padding: 1px 6px; font-size: 11px; }
+.screen .chip.t1 { color: var(--g-ink); } .screen .chip.t2 { color: var(--g-amber); } .screen .chip.t3 { color: var(--g-nav); }
+.screen table { font: 12.5px var(--g-font); }
+.screen th { background: var(--g-surface); color: var(--g-dim); border-bottom: 1px solid var(--g-rule); font: 700 11px var(--g-font); }
+.screen td { border-bottom: 1px solid var(--g-rule); color: var(--g-body); }
+.screen tr.sel td { background: var(--g-l15); color: var(--g-lit); }
+.screen tr.lk td { color: var(--g-mute); }
+.screen tr.lk .chip { color: var(--g-amber); }
+.screen .zero { color: var(--g-red); }
+.screen .btn { display: inline-block; border: 1px solid var(--g-ink); color: var(--g-ink); padding: 2px 10px; font-weight: 700; letter-spacing: .08em; }
+.screen .btn.off { border-color: var(--g-mute); color: var(--g-mute); }
+.screens { display: grid; gap: var(--s3); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Crafting Tree</h1>
+  <p class="lead">Four ores become refined and combined materials at a station. The ship assembles eight intermediates from those materials. The intermediates build every section and most consumables. Each recipe has a tier, T1 to T3, and a station crafts a recipe only when its advancement reaches the tier.</p>
+  <ul class="chips">
+    <li>Status <b>Draft for review</b></li>
+    <li>Task <b>20261129-224433</b></li>
+    <li>Code at <b>58e8b0397</b></li>
+    <li>Built <b>Nothing</b></li>
+    <li>Version <b>1</b></li>
+  </ul>
+  <p class="note">Design pass, 2026-11-29. Read-only: no build, no test, no frame. All paths are under <code>crates/</code> unless they start with <code>assets/</code>, <code>examples/</code> or <code>web/</code>. Line numbers are at 58e8b0397. Every count, time and price on this page is provisional; the page checks them against today's recipe rules, not against play. A claim marked <b>Unverified</b> was not run.</p>
+  <div class="spike"><b>OWNER BRIEF 2026-11-29</b>
+    <ul class="plain">
+      <li>"I want something kind of like in factorio where you can create iron plates from iron ore, maybe something from carbon, maybe something combing stone with other things, maybe something from water ice too combined with other items, but it needs to be like a tree, then we can have some intermediates, and then these intermediates are used to craft the consumables and the sections".</li>
+      <li>"disregard the intermediates that we have now". "+ also advancement level to unlock them and be able to craft them".</li>
+      <li>Rules that apply: salvage, not blueprints; technical config, no fiction language in content rules; explicit authoring, no silent defaults; no backwards compatibility (mods migrate, breaking); UI implies state with no prose.</li>
+    </ul>
+  </div>
+</header>
+
+<section id="tree-s" aria-labelledby="h-tree">
+  <h2 id="h-tree">1. The tree</h2>
+  <div class="body">
+    <p>Click or focus a node. Amber lines lead to what it is made from, blue lines to what it makes. Set where the ship is and the docked station's advancement: a node the ship cannot craft there dims.</p>
+    <div class="wgt">
+      <div class="row" role="group" aria-label="Where the ship is"><span class="lbl">Ship is</span>
+        <button type="button" data-where="station" aria-pressed="true">Docked at a station</button>
+        <button type="button" data-where="ship" aria-pressed="false">Undocked</button>
+      </div>
+      <div class="row"><span class="lbl"><label for="adv">Station advancement</label></span>
+        <input type="range" id="adv" min="0" max="1" step="0.01" value="0.15">
+        <span class="ro" id="adv-ro"></span>
+      </div>
+      <div class="scroll" style="background: var(--bg)"><svg id="tree" class="tree" viewBox="0 0 978 656" width="978" height="656" role="img" aria-labelledby="tree-t"><title id="tree-t">Crafting tree: four ores to refined goods, combined goods, eight intermediates, then consumables and sections</title><defs>
+<symbol id="g-raw" viewBox="-1 -1 2 2"><circle cx="-0.4" cy="0.4" r="0.36"/><circle cx="0.4" cy="0.42" r="0.34"/><circle cx="0" cy="-0.2" r="0.4"/></symbol>
+<symbol id="g-mat" viewBox="-1 -1 2 2"><path d="M-0.55 -0.35 L0.55 -0.35 L0.85 0.45 L-0.85 0.45 Z"/></symbol>
+<symbol id="g-part" viewBox="-1 -1 2 2"><path d="M-0.15 -0.9h0.3l0.06 0.24 0.2 0.08 0.21-0.13 0.21 0.21-0.13 0.21 0.08 0.2 0.24 0.06v0.3l-0.24 0.06-0.08 0.2 0.13 0.21-0.21 0.21-0.21-0.13-0.2 0.08-0.06 0.24h-0.3l-0.06-0.24-0.2-0.08-0.21 0.13-0.21-0.21 0.13-0.21-0.08-0.2-0.24-0.06v-0.3l0.24-0.06 0.08-0.2-0.13-0.21 0.21-0.21 0.21 0.13 0.2-0.08z M0 -0.25a0.25 0.25 0 1 0 0.001 0z" fill-rule="evenodd"/></symbol>
+<symbol id="g-rep" viewBox="-1 -1 2 2"><circle cx="-0.35" cy="-0.35" r="0.32" fill="none" stroke-width="0.2"/><path d="M-0.2 -0.05 L0.55 0.7 L0.75 0.5 L0 -0.25 Z"/></symbol>
+<symbol id="g-ammo" viewBox="-1 -1 2 2"><path d="M-0.66 -0.2h0.32v1.05h-0.32z M-0.5 -0.85 L-0.34 -0.3 L-0.66 -0.3 Z M-0.16 -0.2h0.32v1.05h-0.32z M0 -0.85 L0.16 -0.3 L-0.16 -0.3 Z M0.34 -0.2h0.32v1.05h-0.32z M0.5 -0.85 L0.66 -0.3 L0.34 -0.3 Z"/></symbol>
+<symbol id="g-food" viewBox="-1 -1 2 2"><rect x="-0.6" y="-0.55" width="1.2" height="1.3" fill-opacity="0.55"/><rect x="-0.72" y="-0.8" width="1.44" height="0.16"/></symbol>
+<symbol id="g-sec" viewBox="-1 -1 2 2"><rect x="-0.75" y="-0.75" width="1.5" height="1.5" fill="none" stroke-width="0.2"/><rect x="-0.3" y="-0.3" width="0.6" height="0.6"/></symbol>
+<symbol id="g-con" viewBox="-1 -1 2 2"><rect x="-0.75" y="-0.6" width="1.5" height="1.2" fill="none" stroke-width="0.18"/><path d="M-0.9 0.8 L0.9 -0.8" stroke-width="0.18"/></symbol>
+</defs><text class="colh" x="8" y="16">Ore</text><text class="cols" x="8" y="32">T0, mined</text><text class="colh" x="204" y="16">Refined</text><text class="cols" x="204" y="32">one input</text><text class="colh" x="400" y="16">Combined</text><text class="cols" x="400" y="32">two inputs</text><text class="colh" x="604" y="16">Intermediates</text><text class="cols" x="604" y="32">parts</text><text class="colh" x="808" y="16">Products</text><text class="cols" x="808" y="32">consumables, then sections</text><line class="sep" x1="808" x2="970" y1="264" y2="264"/><g class="edges"><path class="edge" data-from="IronOre" data-to="IronPlate" d="M170 95 C187 95 187 95 204 95"/><path class="edge" data-from="CarbonOre" data-to="Graphite" d="M170 169 C187 169 187 169 204 169"/><path class="edge" data-from="WaterIce" data-to="Water" d="M170 317 C187 317 187 243 204 243"/><path class="edge" data-from="StoneOre" data-to="Ceramic" d="M170 243 C210 243 350 317 400 317"/><path class="edge" data-from="Water" data-to="Ceramic" d="M366 243 C383 243 383 317 400 317"/><path class="edge" data-from="StoneOre" data-to="Silicon" d="M170 243 C210 243 350 169 400 169"/><path class="edge" data-from="Graphite" data-to="Silicon" d="M366 169 C383 169 383 169 400 169"/><path class="edge" data-from="IronPlate" data-to="Steel" d="M366 95 C383 95 383 95 400 95"/><path class="edge" data-from="Graphite" data-to="Steel" d="M366 169 C383 169 383 95 400 95"/><path class="edge" data-from="Graphite" data-to="CarbonFibre" d="M366 169 C383 169 383 243 400 243"/><path class="edge" data-from="IronPlate" data-to="Frame" d="M366 95 C406 95 554 85 604 85"/><path class="edge" data-from="IronPlate" data-to="Panel" d="M366 95 C406 95 554 277 604 277"/><path class="edge" data-from="Ceramic" data-to="Panel" d="M562 317 C602 317 554 277 604 277"/><path class="edge" data-from="IronPlate" data-to="Mechanism" d="M366 95 C406 95 554 133 604 133"/><path class="edge" data-from="Graphite" data-to="Mechanism" d="M366 169 C406 169 554 133 604 133"/><path class="edge" data-from="Silicon" data-to="Circuit" d="M562 169 C602 169 554 181 604 181"/><path class="edge" data-from="IronPlate" data-to="Circuit" d="M366 95 C406 95 554 181 604 181"/><path class="edge" data-from="Ceramic" data-to="Nozzle" d="M562 317 C602 317 554 325 604 325"/><path class="edge" data-from="Graphite" data-to="Nozzle" d="M366 169 C406 169 554 325 604 325"/><path class="edge" data-from="Graphite" data-to="Capacitor" d="M366 169 C406 169 554 229 604 229"/><path class="edge" data-from="Ceramic" data-to="Capacitor" d="M562 317 C602 317 554 229 604 229"/><path class="edge" data-from="Steel" data-to="ArmorPlate" d="M562 95 C602 95 554 373 604 373"/><path class="edge" data-from="Ceramic" data-to="ArmorPlate" d="M562 317 C602 317 554 373 604 373"/><path class="edge" data-from="CarbonFibre" data-to="Composite" d="M562 243 C602 243 554 421 604 421"/><path class="edge" data-from="Steel" data-to="Composite" d="M562 95 C602 95 554 421 604 421"/><path class="edge" data-from="IronPlate" data-to="HullPlate" d="M366 95 C406 95 758 65 808 65"/><path class="edge" data-from="IronPlate" data-to="PdcRound" d="M366 95 C406 95 758 99 808 99"/><path class="edge" data-from="Graphite" data-to="PdcRound" d="M366 169 C406 169 758 99 808 99"/><path class="edge" data-from="HullPlate" data-to="RepairKit" d="M970 65 C889 65 889 167 808 167"/><path class="edge" data-from="Panel" data-to="RepairKit" d="M766 277 C806 277 758 167 808 167"/><path class="edge" data-from="Water" data-to="Medkit" d="M366 243 C406 243 758 133 808 133"/><path class="edge" data-from="Graphite" data-to="Medkit" d="M366 169 C406 169 758 133 808 133"/><path class="edge" data-from="Steel" data-to="Torpedo" d="M562 95 C602 95 758 201 808 201"/><path class="edge" data-from="Nozzle" data-to="Torpedo" d="M766 325 C806 325 758 201 808 201"/><path class="edge" data-from="Circuit" data-to="Torpedo" d="M766 181 C806 181 758 201 808 201"/><path class="edge" data-from="Mechanism" data-to="Torpedo" d="M766 133 C806 133 758 201 808 201"/><path class="edge" data-from="Steel" data-to="RailSlug" d="M562 95 C602 95 758 235 808 235"/><path class="edge" data-from="ArmorPlate" data-to="fam:Hull" d="M766 373 C806 373 758 287 808 287"/><path class="edge" data-from="Frame" data-to="fam:Hull" d="M766 85 C806 85 758 287 808 287"/><path class="edge" data-from="Panel" data-to="fam:Hull" d="M766 277 C806 277 758 287 808 287"/><path class="edge" data-from="Frame" data-to="fam:Truss" d="M766 85 C806 85 758 321 808 321"/><path class="edge" data-from="ArmorPlate" data-to="fam:Thruster" d="M766 373 C806 373 758 355 808 355"/><path class="edge" data-from="Composite" data-to="fam:Thruster" d="M766 421 C806 421 758 355 808 355"/><path class="edge" data-from="Frame" data-to="fam:Thruster" d="M766 85 C806 85 758 355 808 355"/><path class="edge" data-from="Nozzle" data-to="fam:Thruster" d="M766 325 C806 325 758 355 808 355"/><path class="edge" data-from="Panel" data-to="fam:Thruster" d="M766 277 C806 277 758 355 808 355"/><path class="edge" data-from="ArmorPlate" data-to="fam:Controller" d="M766 373 C806 373 758 389 808 389"/><path class="edge" data-from="Circuit" data-to="fam:Controller" d="M766 181 C806 181 758 389 808 389"/><path class="edge" data-from="Panel" data-to="fam:Controller" d="M766 277 C806 277 758 389 808 389"/><path class="edge" data-from="ArmorPlate" data-to="fam:PDC turret" d="M766 373 C806 373 758 423 808 423"/><path class="edge" data-from="Frame" data-to="fam:PDC turret" d="M766 85 C806 85 758 423 808 423"/><path class="edge" data-from="Mechanism" data-to="fam:PDC turret" d="M766 133 C806 133 758 423 808 423"/><path class="edge" data-from="Panel" data-to="fam:PDC turret" d="M766 277 C806 277 758 423 808 423"/><path class="edge" data-from="ArmorPlate" data-to="fam:Torpedo bay" d="M766 373 C806 373 758 457 808 457"/><path class="edge" data-from="Circuit" data-to="fam:Torpedo bay" d="M766 181 C806 181 758 457 808 457"/><path class="edge" data-from="Frame" data-to="fam:Torpedo bay" d="M766 85 C806 85 758 457 808 457"/><path class="edge" data-from="Mechanism" data-to="fam:Torpedo bay" d="M766 133 C806 133 758 457 808 457"/><path class="edge" data-from="Panel" data-to="fam:Torpedo bay" d="M766 277 C806 277 758 457 808 457"/><path class="edge" data-from="ArmorPlate" data-to="fam:Docking port" d="M766 373 C806 373 758 491 808 491"/><path class="edge" data-from="Frame" data-to="fam:Docking port" d="M766 85 C806 85 758 491 808 491"/><path class="edge" data-from="Mechanism" data-to="fam:Docking port" d="M766 133 C806 133 758 491 808 491"/><path class="edge" data-from="Panel" data-to="fam:Docking port" d="M766 277 C806 277 758 491 808 491"/><path class="edge" data-from="ArmorPlate" data-to="fam:Cargo intake" d="M766 373 C806 373 758 525 808 525"/><path class="edge" data-from="Frame" data-to="fam:Cargo intake" d="M766 85 C806 85 758 525 808 525"/><path class="edge" data-from="Mechanism" data-to="fam:Cargo intake" d="M766 133 C806 133 758 525 808 525"/><path class="edge" data-from="Panel" data-to="fam:Cargo intake" d="M766 277 C806 277 758 525 808 525"/><path class="edge" data-from="ArmorPlate" data-to="fam:Mining beam" d="M766 373 C806 373 758 559 808 559"/><path class="edge" data-from="Capacitor" data-to="fam:Mining beam" d="M766 229 C806 229 758 559 808 559"/><path class="edge" data-from="Mechanism" data-to="fam:Mining beam" d="M766 133 C806 133 758 559 808 559"/><path class="edge" data-from="Panel" data-to="fam:Mining beam" d="M766 277 C806 277 758 559 808 559"/><path class="edge" data-from="Capacitor" data-to="fam:Railgun" d="M766 229 C806 229 758 593 808 593"/><path class="edge" data-from="Composite" data-to="fam:Railgun" d="M766 421 C806 421 758 593 808 593"/><path class="edge" data-from="Frame" data-to="fam:Railgun" d="M766 85 C806 85 758 593 808 593"/><path class="edge" data-from="Panel" data-to="fam:Railgun" d="M766 277 C806 277 758 593 808 593"/><path class="edge" data-from="Circuit" data-to="fam:Solar panel" d="M766 181 C806 181 758 627 808 627"/><path class="edge" data-from="Composite" data-to="fam:Solar panel" d="M766 421 C806 421 758 627 808 627"/><path class="edge" data-from="Frame" data-to="fam:Solar panel" d="M766 85 C806 85 758 627 808 627"/></g><g class="nodes"><g class="node c-raw" data-id="IronOre" data-tier="0" data-site="Mined" tabindex="0" role="button" aria-label="Iron ore, T0"><rect x="8" y="82" width="162" height="26"/><use href="#g-raw" x="14" y="88" width="14" height="14"/><text class="lbl" x="33" y="99">Iron ore</text><rect class="chip" x="138" y="87" width="28" height="16"/><text class="tch" x="152" y="99">T0</text></g><g class="node c-raw" data-id="CarbonOre" data-tier="0" data-site="Mined" tabindex="0" role="button" aria-label="Carbon ore, T0"><rect x="8" y="156" width="162" height="26"/><use href="#g-raw" x="14" y="162" width="14" height="14"/><text class="lbl" x="33" y="173">Carbon ore</text><rect class="chip" x="138" y="161" width="28" height="16"/><text class="tch" x="152" y="173">T0</text></g><g class="node c-raw" data-id="StoneOre" data-tier="0" data-site="Mined" tabindex="0" role="button" aria-label="Stone ore, T0"><rect x="8" y="230" width="162" height="26"/><use href="#g-raw" x="14" y="236" width="14" height="14"/><text class="lbl" x="33" y="247">Stone ore</text><rect class="chip" x="138" y="235" width="28" height="16"/><text class="tch" x="152" y="247">T0</text></g><g class="node c-raw" data-id="WaterIce" data-tier="0" data-site="Mined" tabindex="0" role="button" aria-label="Water ice, T0"><rect x="8" y="304" width="162" height="26"/><use href="#g-raw" x="14" y="310" width="14" height="14"/><text class="lbl" x="33" y="321">Water ice</text><rect class="chip" x="138" y="309" width="28" height="16"/><text class="tch" x="152" y="321">T0</text></g><g class="node c-material" data-id="IronPlate" data-tier="1" data-site="Station" tabindex="0" role="button" aria-label="Iron plate, T1"><rect x="204" y="82" width="162" height="26"/><use href="#g-mat" x="210" y="88" width="14" height="14"/><text class="lbl" x="229" y="99">Iron plate</text><rect class="chip" x="334" y="87" width="28" height="16"/><text class="tch" x="348" y="99">T1</text></g><g class="node c-material" data-id="Graphite" data-tier="1" data-site="Station" tabindex="0" role="button" aria-label="Graphite, T1"><rect x="204" y="156" width="162" height="26"/><use href="#g-mat" x="210" y="162" width="14" height="14"/><text class="lbl" x="229" y="173">Graphite</text><rect class="chip" x="334" y="161" width="28" height="16"/><text class="tch" x="348" y="173">T1</text></g><g class="node c-material" data-id="Water" data-tier="1" data-site="Station" tabindex="0" role="button" aria-label="Water, T1"><rect x="204" y="230" width="162" height="26"/><use href="#g-mat" x="210" y="236" width="14" height="14"/><text class="lbl" x="229" y="247">Water</text><rect class="chip" x="334" y="235" width="28" height="16"/><text class="tch" x="348" y="247">T1</text></g><g class="node c-material" data-id="Steel" data-tier="2" data-site="Station" tabindex="0" role="button" aria-label="Steel, T2"><rect x="400" y="82" width="162" height="26"/><use href="#g-mat" x="406" y="88" width="14" height="14"/><text class="lbl" x="425" y="99">Steel</text><rect class="chip" x="530" y="87" width="28" height="16"/><text class="tch" x="544" y="99">T2</text></g><g class="node c-material" data-id="Silicon" data-tier="1" data-site="Station" tabindex="0" role="button" aria-label="Silicon, T1"><rect x="400" y="156" width="162" height="26"/><use href="#g-mat" x="406" y="162" width="14" height="14"/><text class="lbl" x="425" y="173">Silicon</text><rect class="chip" x="530" y="161" width="28" height="16"/><text class="tch" x="544" y="173">T1</text></g><g class="node c-material" data-id="CarbonFibre" data-tier="3" data-site="Station" tabindex="0" role="button" aria-label="Carbon fibre, T3"><rect x="400" y="230" width="162" height="26"/><use href="#g-mat" x="406" y="236" width="14" height="14"/><text class="lbl" x="425" y="247">Carbon fibre</text><rect class="chip" x="530" y="235" width="28" height="16"/><text class="tch" x="544" y="247">T3</text></g><g class="node c-material" data-id="Ceramic" data-tier="1" data-site="Station" tabindex="0" role="button" aria-label="Ceramic, T1"><rect x="400" y="304" width="162" height="26"/><use href="#g-mat" x="406" y="310" width="14" height="14"/><text class="lbl" x="425" y="321">Ceramic</text><rect class="chip" x="530" y="309" width="28" height="16"/><text class="tch" x="544" y="321">T1</text></g><g class="node c-parts" data-id="Frame" data-tier="1" data-site="Ship" tabindex="0" role="button" aria-label="Frame, T1"><rect x="604" y="72" width="162" height="26"/><use href="#g-part" x="610" y="78" width="14" height="14"/><text class="lbl" x="629" y="89">Frame</text><rect class="chip" x="734" y="77" width="28" height="16"/><text class="tch" x="748" y="89">T1</text></g><g class="node c-parts" data-id="Mechanism" data-tier="1" data-site="Ship" tabindex="0" role="button" aria-label="Mechanism, T1"><rect x="604" y="120" width="162" height="26"/><use href="#g-part" x="610" y="126" width="14" height="14"/><text class="lbl" x="629" y="137">Mechanism</text><rect class="chip" x="734" y="125" width="28" height="16"/><text class="tch" x="748" y="137">T1</text></g><g class="node c-parts" data-id="Circuit" data-tier="1" data-site="Ship" tabindex="0" role="button" aria-label="Circuit, T1"><rect x="604" y="168" width="162" height="26"/><use href="#g-part" x="610" y="174" width="14" height="14"/><text class="lbl" x="629" y="185">Circuit</text><rect class="chip" x="734" y="173" width="28" height="16"/><text class="tch" x="748" y="185">T1</text></g><g class="node c-parts" data-id="Capacitor" data-tier="1" data-site="Ship" tabindex="0" role="button" aria-label="Capacitor, T1"><rect x="604" y="216" width="162" height="26"/><use href="#g-part" x="610" y="222" width="14" height="14"/><text class="lbl" x="629" y="233">Capacitor</text><rect class="chip" x="734" y="221" width="28" height="16"/><text class="tch" x="748" y="233">T1</text></g><g class="node c-parts" data-id="Panel" data-tier="1" data-site="Ship" tabindex="0" role="button" aria-label="Panel, T1"><rect x="604" y="264" width="162" height="26"/><use href="#g-part" x="610" y="270" width="14" height="14"/><text class="lbl" x="629" y="281">Panel</text><rect class="chip" x="734" y="269" width="28" height="16"/><text class="tch" x="748" y="281">T1</text></g><g class="node c-parts" data-id="Nozzle" data-tier="1" data-site="Ship" tabindex="0" role="button" aria-label="Nozzle, T1"><rect x="604" y="312" width="162" height="26"/><use href="#g-part" x="610" y="318" width="14" height="14"/><text class="lbl" x="629" y="329">Nozzle</text><rect class="chip" x="734" y="317" width="28" height="16"/><text class="tch" x="748" y="329">T1</text></g><g class="node c-parts" data-id="ArmorPlate" data-tier="2" data-site="Station" tabindex="0" role="button" aria-label="Armor plate, T2"><rect x="604" y="360" width="162" height="26"/><use href="#g-part" x="610" y="366" width="14" height="14"/><text class="lbl" x="629" y="377">Armor plate</text><rect class="chip" x="734" y="365" width="28" height="16"/><text class="tch" x="748" y="377">T2</text></g><g class="node c-parts" data-id="Composite" data-tier="3" data-site="Station" tabindex="0" role="button" aria-label="Composite, T3"><rect x="604" y="408" width="162" height="26"/><use href="#g-part" x="610" y="414" width="14" height="14"/><text class="lbl" x="629" y="425">Composite</text><rect class="chip" x="734" y="413" width="28" height="16"/><text class="tch" x="748" y="425">T3</text></g><g class="node c-repair" data-id="HullPlate" data-tier="1" data-site="Ship" tabindex="0" role="button" aria-label="Hull plate, T1"><rect x="808" y="52" width="162" height="26"/><use href="#g-rep" x="814" y="58" width="14" height="14"/><text class="lbl" x="833" y="69">Hull plate</text><rect class="chip" x="938" y="57" width="28" height="16"/><text class="tch" x="952" y="69">T1</text></g><g class="node c-ammo" data-id="PdcRound" data-tier="1" data-site="Ship" tabindex="0" role="button" aria-label="PDC round, T1"><rect x="808" y="86" width="162" height="26"/><use href="#g-ammo" x="814" y="92" width="14" height="14"/><text class="lbl" x="833" y="103">PDC round</text><rect class="chip" x="938" y="91" width="28" height="16"/><text class="tch" x="952" y="103">T1</text></g><g class="node c-repair" data-id="Medkit" data-tier="1" data-site="Ship" tabindex="0" role="button" aria-label="Medkit, T1"><rect x="808" y="120" width="162" height="26"/><use href="#g-rep" x="814" y="126" width="14" height="14"/><text class="lbl" x="833" y="137">Medkit</text><rect class="chip" x="938" y="125" width="28" height="16"/><text class="tch" x="952" y="137">T1</text></g><g class="node c-repair" data-id="RepairKit" data-tier="1" data-site="Ship" tabindex="0" role="button" aria-label="Repair kit, T1"><rect x="808" y="154" width="162" height="26"/><use href="#g-rep" x="814" y="160" width="14" height="14"/><text class="lbl" x="833" y="171">Repair kit</text><rect class="chip" x="938" y="159" width="28" height="16"/><text class="tch" x="952" y="171">T1</text></g><g class="node c-ammo" data-id="Torpedo" data-tier="2" data-site="Station" tabindex="0" role="button" aria-label="Torpedo, T2"><rect x="808" y="188" width="162" height="26"/><use href="#g-ammo" x="814" y="194" width="14" height="14"/><text class="lbl" x="833" y="205">Torpedo</text><rect class="chip" x="938" y="193" width="28" height="16"/><text class="tch" x="952" y="205">T2</text></g><g class="node c-ammo" data-id="RailSlug" data-tier="3" data-site="Station" tabindex="0" role="button" aria-label="Rail slug, T3"><rect x="808" y="222" width="162" height="26"/><use href="#g-ammo" x="814" y="228" width="14" height="14"/><text class="lbl" x="833" y="239">Rail slug</text><rect class="chip" x="938" y="227" width="28" height="16"/><text class="tch" x="952" y="239">T3</text></g><g class="node c-section" data-id="fam:Hull" data-tier="1" data-site="Refit" tabindex="0" role="button" aria-label="Hull, T1-2"><rect x="808" y="274" width="162" height="26"/><use href="#g-sec" x="814" y="280" width="14" height="14"/><text class="lbl" x="833" y="291">Hull</text><rect class="chip" x="924" y="279" width="42" height="16"/><text class="tch" x="945" y="291">T1-2</text></g><g class="node c-section" data-id="fam:Truss" data-tier="1" data-site="Refit" tabindex="0" role="button" aria-label="Truss, T1"><rect x="808" y="308" width="162" height="26"/><use href="#g-sec" x="814" y="314" width="14" height="14"/><text class="lbl" x="833" y="325">Truss</text><rect class="chip" x="938" y="313" width="28" height="16"/><text class="tch" x="952" y="325">T1</text></g><g class="node c-section" data-id="fam:Thruster" data-tier="1" data-site="Refit" tabindex="0" role="button" aria-label="Thruster, T1-3"><rect x="808" y="342" width="162" height="26"/><use href="#g-sec" x="814" y="348" width="14" height="14"/><text class="lbl" x="833" y="359">Thruster</text><rect class="chip" x="924" y="347" width="42" height="16"/><text class="tch" x="945" y="359">T1-3</text></g><g class="node c-section" data-id="fam:Controller" data-tier="1" data-site="Refit" tabindex="0" role="button" aria-label="Controller, T1-2"><rect x="808" y="376" width="162" height="26"/><use href="#g-sec" x="814" y="382" width="14" height="14"/><text class="lbl" x="833" y="393">Controller</text><rect class="chip" x="924" y="381" width="42" height="16"/><text class="tch" x="945" y="393">T1-2</text></g><g class="node c-section" data-id="fam:PDC turret" data-tier="1" data-site="Refit" tabindex="0" role="button" aria-label="PDC turret, T1-2"><rect x="808" y="410" width="162" height="26"/><use href="#g-sec" x="814" y="416" width="14" height="14"/><text class="lbl" x="833" y="427">PDC turret</text><rect class="chip" x="924" y="415" width="42" height="16"/><text class="tch" x="945" y="427">T1-2</text></g><g class="node c-section" data-id="fam:Torpedo bay" data-tier="1" data-site="Refit" tabindex="0" role="button" aria-label="Torpedo bay, T1-2"><rect x="808" y="444" width="162" height="26"/><use href="#g-sec" x="814" y="450" width="14" height="14"/><text class="lbl" x="833" y="461">Torpedo bay</text><rect class="chip" x="924" y="449" width="42" height="16"/><text class="tch" x="945" y="461">T1-2</text></g><g class="node c-section" data-id="fam:Docking port" data-tier="1" data-site="Refit" tabindex="0" role="button" aria-label="Docking port, T1-2"><rect x="808" y="478" width="162" height="26"/><use href="#g-sec" x="814" y="484" width="14" height="14"/><text class="lbl" x="833" y="495">Docking port</text><rect class="chip" x="924" y="483" width="42" height="16"/><text class="tch" x="945" y="495">T1-2</text></g><g class="node c-section" data-id="fam:Cargo intake" data-tier="1" data-site="Refit" tabindex="0" role="button" aria-label="Cargo intake, T1-2"><rect x="808" y="512" width="162" height="26"/><use href="#g-sec" x="814" y="518" width="14" height="14"/><text class="lbl" x="833" y="529">Cargo intake</text><rect class="chip" x="924" y="517" width="42" height="16"/><text class="tch" x="945" y="529">T1-2</text></g><g class="node c-section" data-id="fam:Mining beam" data-tier="1" data-site="Refit" tabindex="0" role="button" aria-label="Mining beam, T1-2"><rect x="808" y="546" width="162" height="26"/><use href="#g-sec" x="814" y="552" width="14" height="14"/><text class="lbl" x="833" y="563">Mining beam</text><rect class="chip" x="924" y="551" width="42" height="16"/><text class="tch" x="945" y="563">T1-2</text></g><g class="node c-section" data-id="fam:Railgun" data-tier="3" data-site="Refit" tabindex="0" role="button" aria-label="Railgun, T3"><rect x="808" y="580" width="162" height="26"/><use href="#g-sec" x="814" y="586" width="14" height="14"/><text class="lbl" x="833" y="597">Railgun</text><rect class="chip" x="938" y="585" width="28" height="16"/><text class="tch" x="952" y="597">T3</text></g><g class="node c-section" data-id="fam:Solar panel" data-tier="3" data-site="Refit" tabindex="0" role="button" aria-label="Solar panel, T3"><rect x="808" y="614" width="162" height="26"/><use href="#g-sec" x="814" y="620" width="14" height="14"/><text class="lbl" x="833" y="631">Solar panel</text><rect class="chip" x="938" y="619" width="28" height="16"/><text class="tch" x="952" y="631">T3</text></g></g></svg></div>
+      <div class="legend"><span><i class="l-in"></i>made from</span><span><i class="l-out"></i>makes</span><span><i class="l-lock"></i>cannot craft here (dim)</span><span>T0 ore, <span class="tier t1">T1</span> <span class="tier t2">T2</span> <span class="tier t3">T3</span></span></div>
+      <div class="readout" id="readout" aria-live="polite"><p class="note">Pick a node.</p></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="k">Item types</span><span class="v">28</span><span class="s">today 24; 15 new, 11 die</span></div>
+      <div class="stat"><span class="k">Recipes</span><span class="v">21</span><span class="s">today 9; 10 ship, 11 station</span></div>
+      <div class="stat"><span class="k">Deepest chain</span><span class="v">4 steps</span><span class="s">ore, refined, combined, intermediate, product</span></div>
+      <div class="stat"><span class="k">Intermediates</span><span class="v">8</span><span class="s">each feeds 3 or more products</span></div>
+      <div class="stat"><span class="k">Tiers</span><span class="v">3</span><span class="s">15 + 3 + 3 recipes</span></div>
+      <div class="stat"><span class="k">Section build recipes</span><span class="v">26</span><span class="s">all from the 8 intermediates</span></div>
+    </div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p><b>Shape.</b> Five columns, left to right. Ore is mined and never crafted. Refined goods take one ore: iron plate, graphite, water. Stone has no single refine; the owner asked for stone "combined with other things", so it enters only in ceramic (stone and water) and silicon (stone and graphite). Steel combines iron plate and graphite; carbon fibre is graphite refined again. The eight intermediates each take two or three materials. Products take intermediates, and a few take materials straight: a hull plate is one iron plate, PDC rounds are iron plate and graphite.</p>
+      <p><b>Why this depth.</b> The player hauls ore by ship. Each step is a Make in the Craft view or a slot on a station line, so each extra layer is a real cost in clicks and hold space. Four steps from ore to the deepest product (torpedo, armor plate, composite) is the depth of Factorio's first science tier. A fifth layer (an intermediate made from intermediates) would push a torpedo chain past 15 queue steps (section 6, decision 11). Two inputs per recipe for most, three for the torpedo and none above four keeps each recipe row readable in one line of the Recipes table.</p>
+      <p><b>Why eight intermediates.</b> Today 11 parts exist and 7 of them have no recipe at all: a turret body, a drive bell or a flight core is only bought or stripped. Each served one section family. The new eight are by function, and each feeds three products or more: Frame (structure, 10 families), Panel (skin, 10 families and the repair kit), Mechanism (moving parts: turrets, bays, ports, intakes, beams, torpedoes), Circuit (controllers, bays, solar, torpedoes), Nozzle (thrusters, torpedoes), Capacitor (beams, railguns), Armor plate (every T2 variant) and Composite (every T3 section).</p>
+      <p><b>Tier marks.</b> Today a second-tier section is its base row plus one alloy plate at half again the credits (<code>nova_authoring/src/base_content/sections/recipes.rs:36-47</code>). The tree keeps that rule and makes it visible: every T2 variant adds one Armor plate, every T3 section takes Composite. A player reads a section's tier from its parts.</p>
+      <p><b>Icons.</b> The game draws one icon per item category, not per item: signed-distance masks in <code>nova_interface/src/icons.rs:678-705</code> (lumps for Raw, wrench for Repair, three rounds for Ammo, tin for Food, gear for Parts, struck crate for Contraband). The tree redraws those glyphs. The ingot for Material and the cube for a section family are new; the game has no such mask yet (decision 13).</p>
+    </div></details>
+    <ol class="decisions">
+      <li><span class="q">Names and ids of the new items</span><ul class="opts"><li><b>A plain material names</b>: <code>IronPlate</code>, <code>Graphite</code>, <code>Water</code>, <code>Ceramic</code>, <code>Silicon</code>, <code>Steel</code>, <code>CarbonFibre</code>; <code>Frame</code>, <code>Panel</code>, <code>Mechanism</code>, <code>Circuit</code>, <code>Nozzle</code>, <code>Capacitor</code>, <code>ArmorPlate</code>, <code>Composite</code>.</li><li><b>B keep old ids where a role maps</b>: <code>SectionPanel</code> for Panel, <code>FrameSpar</code> for Frame, <code>ActuatorPack</code> for Mechanism, <code>FlightCore</code> for Circuit, <code>DriveBell</code> for Nozzle, <code>CapacitorBank</code> for Capacitor, <code>AlloyPlate</code> for Armor plate.</li><li><b>C names per section</b> (turret body, torpedo tube): one use each.</li></ul><span class="rec"><b>Rec</b>A. The owner said to disregard today's intermediates, and B keeps names that describe the old one-family parts (a "flight core" in a torpedo). The old ids die with no alias <b>(breaking)</b>. C is today's problem. All names are plain materials, not fiction words.</span></li>
+      <li><span class="q">What stone and water ice make</span><ul class="opts"><li><b>A as drawn</b>: water ice melts to Water; stone enters only combined, in Ceramic (stone + water) and Silicon (stone + graphite).</li><li><b>B a stone refine</b>: Stone ore to Silica first, then Ceramic and Silicon from Silica. One more item and one more step on every panel, nozzle, capacitor and circuit.</li><li><b>C split water</b> into hydrogen and oxygen. A recipe has one output (<code>nova_gameplay/src/crafting.rs:147-160</code>) and nothing in the game burns fuel or breathes, so both would be inputs only.</li></ul><span class="rec"><b>Rec</b>A. It matches the brief word for word: stone combined with other things, water ice combined with other items. It keeps the panel, the most used intermediate, at three steps from ore.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="today" aria-labelledby="h-today">
+  <h2 id="h-today">2. Today: items and recipes</h2>
+  <div class="body">
+    <p>24 items, 9 recipes. Ores, role items and the repair kit stay. The 11 Parts items that section build recipes name all die.</p>
+<pre class="graph"><b>ItemDesign</b> id, name, about, category, mass_g, price_lot, ask_cr, bid_cr   <i>nova_gameplay/src/inventory.rs:202-235</i>
+  <b>ItemRoleType</b> 11 ids engine code names, each with a fixed category       <i>inventory.rs:113-188</i>
+  <b>ItemCategoryType</b> Raw, Repair, Ammo, Food, Parts, Contraband               <i>inventory.rs:337-353</i>
+        |
+<b>RecipeDesign</b> id, inputs [(item, n)], output (item, n), duration_secs, site <i>crafting.rs:147-160</i>
+  site Ship                    any player hull, anywhere, no fee              <i>crafting.rs:82-99</i>
+  site Station(fee_cr, advancement)  docked at a living Craft station at or above it
+  one recipe per output; inputs at ask + fee &gt;= output at bid; output mass &lt;= inputs  <i>:212-395, :755</i>
+        |
+<b>Make</b> plan_craft: own stocks, then a sub-craft that runs here, then the docked market  <i>:666-732</i>
+  queue at most 8 steps, no merge of steps of one recipe                     <i>:49-51, :551-586</i>
+<b>Production</b> an owned station's slots run any recipe its advancement reaches  <i>nova_world_base/src/station_ledger.rs:16-24, :2492-2505</i>
+        |
+<b>BuildRecipe</b> credits, parts {Parts item: n}, strip_yield on every section      <i>inventory.rs:1818-1840</i>
+  Refit Swap/Add, station Rebuild, field rebuild and Strip read it            <i>nova_interface/src/ship/refit.rs, rebuild.rs, inventory/strip</i>
+  lint: every part is Parts; strip value at bid &lt; recipe value at ask        <i>nova_scenario/src/lint/ship.rs:276-310</i>
+        |
+<b>Advancement</b> f32 per civilization: smoothstep of centroid radius to 4,000 km   <i>nova_world_base/src/civilizations.rs:57-67, :454-461</i>
+  a part is known from its advancement up                                    <i>ship_parts.rs:553-590</i>
+  <em>Craft service from 0.25 only</em> (CRAFT_ADVANCEMENT)                            <i>station_layout.rs:212-217, :791</i></pre>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Item</th><th>Category</th><th>kg</th><th>Ask / bid cr</th><th>Recipe today</th><th>In this design</th></tr></thead>
+      <tbody>
+<tr><td class="nw">Iron ore<br><code>IronOre</code></td><td class="n">Raw</td><td class="n">10</td><td class="n">16 / 12</td><td>mined (metal rock)</td><td class="y">Stays. Tier 0.</td></tr>
+<tr><td class="nw">Carbon ore<br><code>CarbonOre</code></td><td class="n">Raw</td><td class="n">10</td><td class="n">8 / 6</td><td>mined (carbon rock)</td><td class="y">Stays. Tier 0.</td></tr>
+<tr><td class="nw">Stone ore<br><code>StoneOre</code></td><td class="n">Raw</td><td class="n">10</td><td class="n">4 / 3</td><td>mined (rock)</td><td class="y">Stays. Tier 0.</td></tr>
+<tr><td class="nw">Water ice<br><code>WaterIce</code></td><td class="n">Raw</td><td class="n">10</td><td class="n">12 / 9</td><td>mined (ice rock)</td><td class="y">Stays. Tier 0.</td></tr>
+<tr><td class="nw">Hull plate<br><code>HullPlate</code></td><td class="n">Repair</td><td class="n">10</td><td class="n">40 / 30</td><td>2 Iron ore; Ship; 8 s</td><td class="mid">Stays (role). New recipe: 1 Iron plate.</td></tr>
+<tr><td class="nw">PDC round<br><code>PdcRound</code></td><td class="n">Ammo</td><td class="n">0.2</td><td class="n">10 / 7 per 100</td><td>1 Iron ore + 1 Stone ore -> 100; Ship; 8 s</td><td class="mid">Stays (role). New recipe: 1 Iron plate + 1 Graphite -> 150.</td></tr>
+<tr><td class="nw">Rail slug<br><code>RailSlug</code></td><td class="n">Ammo</td><td class="n">20</td><td class="n">40 / 30</td><td>2 Iron ore; Station 0.5, 10 cr; 10 s</td><td class="mid">Stays (role). New recipe: 1 Steel -> 2, T3.</td></tr>
+<tr><td class="nw">Torpedo<br><code>Torpedo</code></td><td class="n">Ammo</td><td class="n">150</td><td class="n">400 / 300</td><td>2 Alloy plate + 1 Actuator pack + 9 Carbon ore; Station 0.25, 40 cr; 30 s</td><td class="mid">Stays (role). New recipe from Steel, Nozzle, Circuit, Mechanism, T2.</td></tr>
+<tr><td class="nw">Repair kit<br><code>RepairKit</code></td><td class="n">Repair</td><td class="n">20</td><td class="n">120 / 90</td><td>2 Hull plate + 1 Section panel; Ship; 12 s</td><td class="mid">Stays (consumable). New recipe: 2 Hull plate + 1 Panel.</td></tr>
+<tr><td class="nw">Medkit<br><code>Medkit</code></td><td class="n">Repair</td><td class="n">2</td><td class="n">60 / 45</td><td>none (bought only)</td><td class="mid">Stays (role). New recipe: 2 Water + 1 Graphite.</td></tr>
+<tr><td class="nw">Rations<br><code>Rations</code></td><td class="n">Food</td><td class="n">2</td><td class="n">8 / 6</td><td>none (bought only)</td><td class="y">Stays. Trade good, no recipe (decision 12).</td></tr>
+<tr><td class="nw">Salvaged parts<br><code>SalvagedParts</code></td><td class="n">Parts</td><td class="n">25</td><td class="n">120 / 90</td><td>none (wrecks, trade)</td><td class="y">Stays. Trade good, no recipe (decision 12).</td></tr>
+<tr><td class="nw">Unmarked cores<br><code>UnmarkedCores</code></td><td class="n">Contraband</td><td class="n">10</td><td class="n">300 / 240</td><td>none</td><td class="y">Stays. Contraband, no recipe.</td></tr>
+<tr><td class="nw">Section panel<br><code>SectionPanel</code></td><td class="n">Parts</td><td class="n">10</td><td class="n">20 / 15</td><td>2 Carbon ore; Ship; 6 s</td><td class="bad">Dies. Panel takes its place.</td></tr>
+<tr><td class="nw">Frame spar<br><code>FrameSpar</code></td><td class="n">Parts</td><td class="n">40</td><td class="n">60 / 45</td><td>none (bought or stripped)</td><td class="bad">Dies. Frame takes its place.</td></tr>
+<tr><td class="nw">Actuator pack<br><code>ActuatorPack</code></td><td class="n">Parts</td><td class="n">15</td><td class="n">80 / 60</td><td>4 Iron ore; Ship; 10 s</td><td class="bad">Dies. Mechanism takes its place.</td></tr>
+<tr><td class="nw">Turret body<br><code>TurretBody</code></td><td class="n">Parts</td><td class="n">60</td><td class="n">200 / 150</td><td>none (bought or stripped)</td><td class="bad">Dies. Turrets take Mechanism.</td></tr>
+<tr><td class="nw">Turret barrel<br><code>TurretBarrel</code></td><td class="n">Parts</td><td class="n">20</td><td class="n">60 / 45</td><td>none (bought or stripped)</td><td class="bad">Dies. One Mechanism per barrel.</td></tr>
+<tr><td class="nw">Drive bell<br><code>DriveBell</code></td><td class="n">Parts</td><td class="n">80</td><td class="n">160 / 120</td><td>none (bought or stripped)</td><td class="bad">Dies. Nozzle takes its place.</td></tr>
+<tr><td class="nw">Flight computer core<br><code>FlightCore</code></td><td class="n">Parts</td><td class="n">10</td><td class="n">400 / 300</td><td>none (bought or stripped)</td><td class="bad">Dies. Circuit takes its place.</td></tr>
+<tr><td class="nw">Capacitor bank<br><code>CapacitorBank</code></td><td class="n">Parts</td><td class="n">40</td><td class="n">240 / 180</td><td>none (bought or stripped)</td><td class="bad">Dies. Capacitor takes its place.</td></tr>
+<tr><td class="nw">Torpedo tube<br><code>TorpedoTube</code></td><td class="n">Parts</td><td class="n">80</td><td class="n">240 / 180</td><td>none (bought or stripped)</td><td class="bad">Dies. Bays take Mechanism, Circuit, Frame.</td></tr>
+<tr><td class="nw">Docking collar<br><code>DockingCollar</code></td><td class="n">Parts</td><td class="n">80</td><td class="n">200 / 150</td><td>1 Alloy plate + 5 Iron ore; Ship; 20 s</td><td class="bad">Dies. Ports take Mechanism.</td></tr>
+<tr><td class="nw">Alloy plate<br><code>AlloyPlate</code></td><td class="n">Parts</td><td class="n">30</td><td class="n">90 / 68</td><td>2 Iron ore + 1 Carbon ore; Station 0.25, 30 cr; 10 s</td><td class="bad">Dies. Armor plate is the T2 mark.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Sources: <code>nova_authoring/src/base_content/items.rs:63-306</code>, <code>recipes.rs:33-135</code>, <code>consumables.rs:13-24</code>; generated <code>assets/base/items/base.content.ron</code> and <code>assets/base/recipes/base.content.ron</code>. Ore yield by asteroid kind: <code>nova_scenario/src/mining.rs:162-171</code>.</p>
+  </div>
+</section>
+
+<section id="recipes" aria-labelledby="h-recipes">
+  <h2 id="h-recipes">3. Every recipe</h2>
+  <div class="body">
+    <p>One batch per row. Ore bill is the ore one batch takes from scratch. Fee is per batch at a station the player does not own (an owned station pays none, <code>crafting.rs:113-119</code>).</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Makes</th><th>Takes</th><th>Category</th><th>Site</th><th>Time</th><th>Tier</th><th>Fee</th><th>kg each</th><th>Ask / bid cr</th><th>Ore bill</th></tr></thead>
+      <tbody>
+<tr class="group"><td colspan="10">Refined: one input</td></tr>
+<tr><td class="nw"><b>Iron plate</b><br><code>IronPlate</code> <span class="tag nav">new</span></td><td>2 Iron ore</td><td class="n">Material</td><td class="n">Station</td><td class="n">6 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">2 cr</td><td class="n">16 kg</td><td class="n">40 / 30</td><td class="x">2 Iron ore</td></tr>
+<tr><td class="nw"><b>Graphite</b><br><code>Graphite</code> <span class="tag nav">new</span></td><td>2 Carbon ore</td><td class="n">Material</td><td class="n">Station</td><td class="n">6 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">2 cr</td><td class="n">16 kg</td><td class="n">20 / 15</td><td class="x">2 Carbon ore</td></tr>
+<tr><td class="nw"><b>Water</b><br><code>Water</code> <span class="tag nav">new</span></td><td>1 Water ice</td><td class="n">Material</td><td class="n">Station</td><td class="n">4 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">2 cr</td><td class="n">10 kg</td><td class="n">15 / 11</td><td class="x">1 Water ice</td></tr>
+<tr class="group"><td colspan="10">Combined</td></tr>
+<tr><td class="nw"><b>Ceramic</b><br><code>Ceramic</code> <span class="tag nav">new</span></td><td>2 Stone ore, 1 Water</td><td class="n">Material</td><td class="n">Station</td><td class="n">8 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">2 cr</td><td class="n">20 kg</td><td class="n">28 / 21</td><td class="x">2 Stone ore, 1 Water ice</td></tr>
+<tr><td class="nw"><b>Silicon</b><br><code>Silicon</code> <span class="tag nav">new</span></td><td>2 Stone ore, 1 Graphite</td><td class="n">Material</td><td class="n">Station</td><td class="n">8 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">2 cr</td><td class="n">12 kg</td><td class="n">35 / 26</td><td class="x">2 Carbon ore, 2 Stone ore</td></tr>
+<tr><td class="nw"><b>Steel</b><br><code>Steel</code> <span class="tag nav">new</span></td><td>2 Iron plate, 1 Graphite</td><td class="n">Material</td><td class="n">Station</td><td class="n">12 s</td><td class="n"><span class="tier t2">T2</span></td><td class="n">8 cr</td><td class="n">40 kg</td><td class="n">124 / 93</td><td class="x">4 Iron ore, 2 Carbon ore</td></tr>
+<tr><td class="nw"><b>Carbon fibre</b><br><code>CarbonFibre</code> <span class="tag nav">new</span></td><td>3 Graphite</td><td class="n">Material</td><td class="n">Station</td><td class="n">16 s</td><td class="n"><span class="tier t3">T3</span></td><td class="n">20 cr</td><td class="n">20 kg</td><td class="n">75 / 56</td><td class="x">6 Carbon ore</td></tr>
+<tr class="group"><td colspan="10">Intermediates</td></tr>
+<tr><td class="nw"><b>Frame</b><br><code>Frame</code> <span class="tag nav">new</span></td><td>2 Iron plate</td><td class="n">Parts</td><td class="n">Ship</td><td class="n">8 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">-</td><td class="n">30 kg</td><td class="n">100 / 75</td><td class="x">4 Iron ore</td></tr>
+<tr><td class="nw"><b>Panel</b><br><code>Panel</code> <span class="tag nav">new</span></td><td>1 Iron plate, 1 Ceramic</td><td class="n">Parts</td><td class="n">Ship</td><td class="n">8 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">-</td><td class="n">30 kg</td><td class="n">84 / 63</td><td class="x">2 Iron ore, 2 Stone ore, 1 Water ice</td></tr>
+<tr><td class="nw"><b>Mechanism</b><br><code>Mechanism</code> <span class="tag nav">new</span></td><td>2 Iron plate, 1 Graphite</td><td class="n">Parts</td><td class="n">Ship</td><td class="n">10 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">-</td><td class="n">40 kg</td><td class="n">124 / 93</td><td class="x">4 Iron ore, 2 Carbon ore</td></tr>
+<tr><td class="nw"><b>Circuit</b><br><code>Circuit</code> <span class="tag nav">new</span></td><td>1 Silicon, 1 Iron plate</td><td class="n">Parts</td><td class="n">Ship</td><td class="n">10 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">-</td><td class="n">10 kg</td><td class="n">94 / 70</td><td class="x">2 Iron ore, 2 Carbon ore, 2 Stone ore</td></tr>
+<tr><td class="nw"><b>Nozzle</b><br><code>Nozzle</code> <span class="tag nav">new</span></td><td>2 Ceramic, 1 Graphite</td><td class="n">Parts</td><td class="n">Ship</td><td class="n">10 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">-</td><td class="n">50 kg</td><td class="n">95 / 71</td><td class="x">2 Carbon ore, 4 Stone ore, 2 Water ice</td></tr>
+<tr><td class="nw"><b>Capacitor</b><br><code>Capacitor</code> <span class="tag nav">new</span></td><td>2 Graphite, 1 Ceramic</td><td class="n">Parts</td><td class="n">Ship</td><td class="n">10 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">-</td><td class="n">40 kg</td><td class="n">84 / 63</td><td class="x">4 Carbon ore, 2 Stone ore, 1 Water ice</td></tr>
+<tr><td class="nw"><b>Armor plate</b><br><code>ArmorPlate</code> <span class="tag nav">new</span></td><td>1 Steel, 1 Ceramic</td><td class="n">Parts</td><td class="n">Station</td><td class="n">15 s</td><td class="n"><span class="tier t2">T2</span></td><td class="n">8 cr</td><td class="n">50 kg</td><td class="n">190 / 142</td><td class="x">4 Iron ore, 2 Carbon ore, 2 Stone ore, 1 Water ice</td></tr>
+<tr><td class="nw"><b>Composite</b><br><code>Composite</code> <span class="tag nav">new</span></td><td>2 Carbon fibre, 1 Steel</td><td class="n">Parts</td><td class="n">Station</td><td class="n">20 s</td><td class="n"><span class="tier t3">T3</span></td><td class="n">20 cr</td><td class="n">60 kg</td><td class="n">342 / 256</td><td class="x">4 Iron ore, 14 Carbon ore</td></tr>
+<tr class="group"><td colspan="10">Consumables and ammunition</td></tr>
+<tr><td class="nw"><b>Hull plate</b><br><code>HullPlate</code> <span class="tag ok">kept id</span></td><td>1 Iron plate</td><td class="n">Repair</td><td class="n">Ship</td><td class="n">4 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">-</td><td class="n">10 kg</td><td class="n">40 / 30</td><td class="x">2 Iron ore</td></tr>
+<tr><td class="nw"><b>150 x PDC round</b><br><code>PdcRound</code> <span class="tag ok">kept id</span></td><td>1 Iron plate, 1 Graphite</td><td class="n">Ammo</td><td class="n">Ship</td><td class="n">8 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">-</td><td class="n">0.2 kg</td><td class="n">10 / 7 per 100</td><td class="x">2 Iron ore, 2 Carbon ore</td></tr>
+<tr><td class="nw"><b>Repair kit</b><br><code>RepairKit</code> <span class="tag ok">kept id</span></td><td>2 Hull plate, 1 Panel</td><td class="n">Repair</td><td class="n">Ship</td><td class="n">12 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">-</td><td class="n">20 kg</td><td class="n">120 / 90</td><td class="x">6 Iron ore, 2 Stone ore, 1 Water ice</td></tr>
+<tr><td class="nw"><b>Medkit</b><br><code>Medkit</code> <span class="tag ok">kept id</span></td><td>2 Water, 1 Graphite</td><td class="n">Repair</td><td class="n">Ship</td><td class="n">8 s</td><td class="n"><span class="tier t1">T1</span></td><td class="n">-</td><td class="n">2 kg</td><td class="n">60 / 45</td><td class="x">2 Carbon ore, 2 Water ice</td></tr>
+<tr><td class="nw"><b>Torpedo</b><br><code>Torpedo</code> <span class="tag ok">kept id</span></td><td>2 Steel, 1 Nozzle, 1 Circuit, 1 Mechanism</td><td class="n">Ammo</td><td class="n">Station</td><td class="n">30 s</td><td class="n"><span class="tier t2">T2</span></td><td class="n">8 cr</td><td class="n">150 kg</td><td class="n">400 / 300</td><td class="x">14 Iron ore, 10 Carbon ore, 6 Stone ore, 2 Water ice</td></tr>
+<tr><td class="nw"><b>2 x Rail slug</b><br><code>RailSlug</code> <span class="tag ok">kept id</span></td><td>1 Steel</td><td class="n">Ammo</td><td class="n">Station</td><td class="n">10 s</td><td class="n"><span class="tier t3">T3</span></td><td class="n">20 cr</td><td class="n">20 kg</td><td class="n">40 / 30</td><td class="x">4 Iron ore, 2 Carbon ore</td></tr>
+      </tbody>
+    </table></div>
+    <div class="verdict">Checked by script against today's three recipe rules: every batch's inputs at ask plus its fee are worth at least its output at bid (<code>crafting.rs:304-395</code>); every output weighs at most its inputs; and (new) no recipe's tier is below an input's tier. 0 faults. One recipe per output holds: 21 outputs, 21 recipes.</div>
+    <h3>Sections</h3>
+    <p>Credits stay as today. Parts are the new intermediates. Value is credits plus parts at ask, the figure hull, station and rebuild prices sum.</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Section</th><th>Advancement</th><th>Parts</th><th>Parts today</th><th>Credits</th><th>Value today -> new</th><th>Ore bill</th></tr></thead>
+      <tbody>
+<tr class="group"><td colspan="7">Hull</td></tr>
+<tr><td class="nw">Light Hull Section<br><code>light_hull_section</code></td><td class="n">0 <span class="tier t1">T1</span></td><td>1 Frame, 1 Panel</td><td class="old-t">2 Section panel</td><td class="n">80 cr</td><td class="bad">120 -> 264 cr</td><td class="x">6 Iron ore, 2 Stone ore, 1 Water ice</td></tr>
+<tr><td class="nw">Reinforced Hull Section<br><code>reinforced_hull_section</code></td><td class="n">0.3 <span class="tier t2">T2</span></td><td>1 Frame, 2 Panel, 1 Armor plate</td><td class="old-t">2 Frame spar, 6 Section panel</td><td class="n">160 cr</td><td class="mid">400 -> 618 cr</td><td class="x">12 Iron ore, 2 Carbon ore, 6 Stone ore, 3 Water ice</td></tr>
+<tr><td class="nw">Cargo Hull Section<br><code>cargo_hull_section</code></td><td class="n">0.3 <span class="tier t2">T2</span></td><td>1 Frame, 2 Panel, 1 Armor plate</td><td class="old-t">2 Frame spar, 6 Section panel</td><td class="n">160 cr</td><td class="mid">400 -> 618 cr</td><td class="x">12 Iron ore, 2 Carbon ore, 6 Stone ore, 3 Water ice</td></tr>
+<tr><td class="nw">Tank Hull Section<br><code>tank_hull_section</code></td><td class="n">0.3 <span class="tier t2">T2</span></td><td>1 Frame, 2 Panel, 1 Armor plate</td><td class="old-t">2 Frame spar, 6 Section panel</td><td class="n">160 cr</td><td class="mid">400 -> 618 cr</td><td class="x">12 Iron ore, 2 Carbon ore, 6 Stone ore, 3 Water ice</td></tr>
+<tr class="group"><td colspan="7">Truss</td></tr>
+<tr><td class="nw">Truss Section<br><code>truss_hull_section</code></td><td class="n">0.2 <span class="tier t1">T1</span></td><td>2 Frame</td><td class="old-t">2 Frame spar, 1 Section panel</td><td class="n">60 cr</td><td class="mid">200 -> 260 cr</td><td class="x">8 Iron ore</td></tr>
+<tr class="group"><td colspan="7">Thruster</td></tr>
+<tr><td class="nw">Basic Thruster Section<br><code>basic_thruster_section</code></td><td class="n">0 <span class="tier t1">T1</span></td><td>1 Nozzle, 1 Frame, 1 Panel</td><td class="old-t">1 Drive bell, 2 Section panel</td><td class="n">60 cr</td><td class="mid">260 -> 339 cr</td><td class="x">6 Iron ore, 2 Carbon ore, 6 Stone ore, 3 Water ice</td></tr>
+<tr><td class="nw">Vector Thruster Section<br><code>vector_thruster_section</code></td><td class="n">0.25 <span class="tier t2">T2</span></td><td>4 Nozzle, 2 Frame, 2 Panel, 1 Armor plate</td><td class="old-t">4 Drive bell, 4 Frame spar, 8 Section panel</td><td class="n">400 cr</td><td class="y">1440 -> 1338 cr</td><td class="x">16 Iron ore, 10 Carbon ore, 22 Stone ore, 11 Water ice</td></tr>
+<tr><td class="nw">Capital Thruster Section<br><code>capital_thruster_section</code></td><td class="n">0.5 <span class="tier t3">T3</span></td><td>10 Nozzle, 6 Frame, 4 Panel, 2 Composite</td><td class="old-t">10 Drive bell, 10 Frame spar, 20 Section panel</td><td class="n">1200 cr</td><td class="y">3800 -> 3770 cr</td><td class="x">40 Iron ore, 48 Carbon ore, 48 Stone ore, 24 Water ice</td></tr>
+<tr class="group"><td colspan="7">Controller</td></tr>
+<tr><td class="nw">Basic Controller Section<br><code>basic_controller_section</code></td><td class="n">0 <span class="tier t1">T1</span></td><td>2 Circuit, 1 Panel</td><td class="old-t">1 Flight computer core, 2 Section panel</td><td class="n">100 cr</td><td class="y">540 -> 372 cr</td><td class="x">6 Iron ore, 4 Carbon ore, 6 Stone ore, 1 Water ice</td></tr>
+<tr><td class="nw">Armoured Controller Section<br><code>armoured_controller_section</code></td><td class="n">0.3 <span class="tier t2">T2</span></td><td>2 Circuit, 1 Panel, 1 Armor plate</td><td class="old-t">1 Alloy plate, 1 Flight computer core, 2 Section panel</td><td class="n">150 cr</td><td class="y">680 -> 612 cr</td><td class="x">10 Iron ore, 6 Carbon ore, 8 Stone ore, 2 Water ice</td></tr>
+<tr class="group"><td colspan="7">PDC turret</td></tr>
+<tr><td class="nw">PDC Turret (Kinetic)<br><code>pdc_kinetic_turret_section</code></td><td class="n">0 <span class="tier t1">T1</span></td><td>2 Mechanism, 1 Frame, 1 Panel</td><td class="old-t">1 Actuator pack, 2 Section panel, 1 Turret barrel, 1 Turret body</td><td class="n">100 cr</td><td class="y">480 -> 532 cr</td><td class="x">14 Iron ore, 4 Carbon ore, 2 Stone ore, 1 Water ice</td></tr>
+<tr><td class="nw">Twin PDC Turret (Kinetic)<br><code>pdc_twin_kinetic_turret_section</code></td><td class="n">0 <span class="tier t1">T1</span></td><td>3 Mechanism, 1 Frame, 1 Panel</td><td class="old-t">1 Actuator pack, 2 Section panel, 2 Turret barrel, 1 Turret body</td><td class="n">100 cr</td><td class="mid">540 -> 656 cr</td><td class="x">18 Iron ore, 6 Carbon ore, 2 Stone ore, 1 Water ice</td></tr>
+<tr><td class="nw">PDC Turret (Pierce)<br><code>pdc_pierce_turret_section</code></td><td class="n">0.25 <span class="tier t2">T2</span></td><td>2 Mechanism, 1 Frame, 1 Panel, 1 Armor plate</td><td class="old-t">1 Actuator pack, 2 Section panel, 1 Turret barrel, 1 Turret body</td><td class="n">100 cr</td><td class="mid">480 -> 722 cr</td><td class="x">18 Iron ore, 6 Carbon ore, 4 Stone ore, 2 Water ice</td></tr>
+<tr><td class="nw">Twin PDC Turret (Pierce)<br><code>pdc_twin_pierce_turret_section</code></td><td class="n">0.25 <span class="tier t2">T2</span></td><td>3 Mechanism, 1 Frame, 1 Panel, 1 Armor plate</td><td class="old-t">1 Actuator pack, 2 Section panel, 2 Turret barrel, 1 Turret body</td><td class="n">100 cr</td><td class="mid">540 -> 846 cr</td><td class="x">22 Iron ore, 8 Carbon ore, 4 Stone ore, 2 Water ice</td></tr>
+<tr class="group"><td colspan="7">Torpedo bay</td></tr>
+<tr><td class="nw">Torpedo Bay (Serpent)<br><code>torpedo_section</code></td><td class="n">0 <span class="tier t1">T1</span></td><td>1 Mechanism, 1 Circuit, 2 Frame, 2 Panel</td><td class="old-t">1 Actuator pack, 1 Frame spar, 4 Section panel, 1 Torpedo tube</td><td class="n">150 cr</td><td class="mid">610 -> 736 cr</td><td class="x">18 Iron ore, 4 Carbon ore, 6 Stone ore, 2 Water ice</td></tr>
+<tr><td class="nw">Torpedo Bay (Lance)<br><code>lance_torpedo_section</code></td><td class="n">0 <span class="tier t1">T1</span></td><td>1 Mechanism, 1 Circuit, 2 Frame, 2 Panel</td><td class="old-t">1 Actuator pack, 1 Frame spar, 4 Section panel, 1 Torpedo tube</td><td class="n">150 cr</td><td class="mid">610 -> 736 cr</td><td class="x">18 Iron ore, 4 Carbon ore, 6 Stone ore, 2 Water ice</td></tr>
+<tr><td class="nw">Torpedo Bay (Dart)<br><code>dart_torpedo_section</code></td><td class="n">0.25 <span class="tier t2">T2</span></td><td>1 Mechanism, 1 Circuit, 2 Frame, 2 Panel, 1 Armor plate</td><td class="old-t">1 Actuator pack, 1 Alloy plate, 1 Frame spar, 4 Section panel, 1 Torpedo tube</td><td class="n">225 cr</td><td class="mid">775 -> 1001 cr</td><td class="x">22 Iron ore, 6 Carbon ore, 8 Stone ore, 3 Water ice</td></tr>
+<tr class="group"><td colspan="7">Docking port</td></tr>
+<tr><td class="nw">Docking Port Section<br><code>docking_port_section</code></td><td class="n">0 <span class="tier t1">T1</span></td><td>2 Mechanism, 1 Frame, 1 Panel</td><td class="old-t">1 Actuator pack, 1 Docking collar, 2 Section panel</td><td class="n">80 cr</td><td class="mid">400 -> 512 cr</td><td class="x">14 Iron ore, 4 Carbon ore, 2 Stone ore, 1 Water ice</td></tr>
+<tr><td class="nw">Wide-Gate Docking Port Section<br><code>wide_docking_port_section</code></td><td class="n">0.3 <span class="tier t2">T2</span></td><td>2 Mechanism, 1 Frame, 1 Panel, 1 Armor plate</td><td class="old-t">1 Actuator pack, 1 Alloy plate, 1 Docking collar, 2 Section panel</td><td class="n">120 cr</td><td class="mid">530 -> 742 cr</td><td class="x">18 Iron ore, 6 Carbon ore, 4 Stone ore, 2 Water ice</td></tr>
+<tr class="group"><td colspan="7">Cargo intake</td></tr>
+<tr><td class="nw">Cargo Intake Section<br><code>cargo_intake_section</code></td><td class="n">0 <span class="tier t1">T1</span></td><td>2 Mechanism, 1 Frame, 2 Panel</td><td class="old-t">2 Actuator pack, 1 Frame spar, 4 Section panel</td><td class="n">60 cr</td><td class="mid">360 -> 576 cr</td><td class="x">16 Iron ore, 4 Carbon ore, 4 Stone ore, 2 Water ice</td></tr>
+<tr><td class="nw">Wide Intake Section<br><code>wide_intake_section</code></td><td class="n">0.3 <span class="tier t2">T2</span></td><td>2 Mechanism, 1 Frame, 2 Panel, 1 Armor plate</td><td class="old-t">2 Actuator pack, 1 Alloy plate, 1 Frame spar, 4 Section panel</td><td class="n">90 cr</td><td class="mid">480 -> 796 cr</td><td class="x">20 Iron ore, 6 Carbon ore, 6 Stone ore, 3 Water ice</td></tr>
+<tr class="group"><td colspan="7">Mining beam</td></tr>
+<tr><td class="nw">Mining Beam Section<br><code>mining_beam_section</code></td><td class="n">0 <span class="tier t1">T1</span></td><td>1 Capacitor, 1 Mechanism, 1 Panel</td><td class="old-t">1 Actuator pack, 1 Capacitor bank, 2 Section panel</td><td class="n">100 cr</td><td class="y">460 -> 392 cr</td><td class="x">6 Iron ore, 6 Carbon ore, 4 Stone ore, 2 Water ice</td></tr>
+<tr><td class="nw">Long Mining Beam Section<br><code>long_mining_beam_section</code></td><td class="n">0.3 <span class="tier t2">T2</span></td><td>1 Capacitor, 1 Mechanism, 1 Panel, 1 Armor plate</td><td class="old-t">1 Actuator pack, 1 Alloy plate, 1 Capacitor bank, 2 Section panel</td><td class="n">150 cr</td><td class="y">600 -> 632 cr</td><td class="x">10 Iron ore, 8 Carbon ore, 6 Stone ore, 3 Water ice</td></tr>
+<tr class="group"><td colspan="7">Railgun</td></tr>
+<tr><td class="nw">Railgun Lance<br><code>railgun_lance_section</code></td><td class="n">0.5 <span class="tier t3">T3</span></td><td>3 Capacitor, 2 Frame, 2 Panel, 1 Composite</td><td class="old-t">3 Capacitor bank, 3 Frame spar, 6 Section panel</td><td class="n">300 cr</td><td class="y">1320 -> 1262 cr</td><td class="x">16 Iron ore, 26 Carbon ore, 10 Stone ore, 5 Water ice</td></tr>
+<tr><td class="nw">Heavy Lance<br><code>heavy_railgun_section</code></td><td class="n">0.6 <span class="tier t3">T3</span></td><td>3 Capacitor, 2 Frame, 2 Panel, 2 Composite</td><td class="old-t">1 Alloy plate, 3 Capacitor bank, 3 Frame spar, 6 Section panel</td><td class="n">450 cr</td><td class="y">1560 -> 1754 cr</td><td class="x">20 Iron ore, 40 Carbon ore, 10 Stone ore, 5 Water ice</td></tr>
+<tr class="group"><td colspan="7">Solar panel</td></tr>
+<tr><td class="nw">Solar Panel Section<br><code>solar_panel_section</code></td><td class="n">0.5 <span class="tier t3">T3</span></td><td>2 Circuit, 1 Frame, 1 Composite</td><td class="old-t">2 Section panel</td><td class="n">40 cr</td><td class="bad">80 -> 670 cr</td><td class="x">12 Iron ore, 18 Carbon ore, 4 Stone ore</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Today's parts and advancements: <code>assets/base/sections/base.content.ron</code> (section rows at lines 4 to 4232), from <code>nova_authoring/src/base_content/sections/recipes.rs:49-189</code>. Value: red at 1.8 times today or more, amber at 1.2 or more.</p>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p><b>Counts.</b> A refine takes 2 ore for 1 good (water: 1 for 1). Ore is cheap and many: a pulse owes one ore per field corner it flips (<code>mining.rs:15-19</code>), and an owned station's miner brings a load of 120. Two to one makes the haul matter and drops mass: 2 iron ore (20 kg) refine to one 16 kg plate. An intermediate takes 2 or 3 materials. A section takes 2 to 5 intermediates, 22 for the capital thruster.</p>
+      <p><b>Times.</b> Refine 4 to 6 s, combine 8 s, steel 12 s, carbon fibre 16 s, intermediates 8 to 10 s, armor plate 15 s, composite 20 s, products 4 to 30 s. Today's recipes run 6 to 30 s (<code>recipes.rs:50-134</code>).</p>
+      <p><b>Value shift.</b> Hulls rise most: a light hull was 2 section panels at 20 cr; it is now a frame and a panel, 184 cr of parts. A ship has many hull cubes, so a hull's price (<code>nova_ship/src/sections/parked_hull.rs</code>), a station's price (<code>station_buy.rs</code>) and the 2 % worker run fee read from it all rise. Weapons, thrusters, ports and beams stay within a fifth of today, and a controller falls. A balance pass after the first playable build sets the hull rows (decision 3).</p>
+    </div></details>
+    <ol class="decisions" style="counter-reset: d 2">
+      <li><span class="q">Counts, times and the tier mark</span><ul class="opts"><li><b>A as tabled</b>: 2 ore to 1 refined good; 2 to 3 materials per intermediate; T2 adds 1 Armor plate, T3 takes Composite.</li><li><b>B Factorio ratios</b>: 1 ore to 1 plate. Half the ore, the hold matters less, and refining does not drop mass.</li><li><b>C per-section tuning</b> with no tier mark.</li></ul><span class="rec"><b>Rec</b>A, then one balance pass on hull values after the playable example. The tier mark keeps today's <code>second_tier</code> rule in a form the player can read.</span></li>
+      <li><span class="q">How a section is made</span><ul class="opts"><li><b>A build recipes stay</b>: Refit Swap and Add, station Rebuild and field rebuild spend the intermediates and the credits, Strip gives half back.</li><li><b>B section kits</b>: one new item per section, crafted, then fitted. 26 more items, a second path beside Refit, and every saved hull strip changes.</li></ul><span class="rec"><b>Rec</b>A. The owner's "craft the sections" is met where sections are already made. Only the <code>parts</code> maps change, so Refit, Rebuild, field rebuild and Strip keep their code.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="tiers" aria-labelledby="h-adv">
+  <h2 id="h-adv">4. Advancement and tiers</h2>
+  <div class="body">
+    <p>Three tiers on the one advancement scale that already gates sections. A tier's floor is the advancement a station needs to craft its recipes.</p>
+    <div class="scroll" style="background: var(--panel)"><svg class="band" viewBox="0 0 1000 250" role="img" aria-labelledby="band-t"><title id="band-t">Advancement 0 to 1 in three tier bands, civilization rings and the sections that open at each value</title><rect class="b1" x="30" y="20" width="235" height="34"/><text class="bl" x="38" y="42">T1 from 0</text><rect class="b2" x="265" y="20" width="235" height="34"/><text class="bl" x="273" y="42">T2 from 0.25</text><rect class="b3" x="500" y="20" width="470" height="34"/><text class="bl" x="508" y="42">T3 from 0.5</text><line class="old" x1="265" x2="265" y1="12" y2="62"/><text class="oldl" x="265" y="10">Craft service today from 0.25</text><line class="tk" x1="30" x2="970" y1="62" y2="62"/><line class="tk" x1="39.4" x2="39.4" y1="58" y2="66"/><text class="tl" x="39.4" y="78">r1</text><line class="tk" x1="67.6" x2="67.6" y1="58" y2="66"/><text class="tl" x="67.6" y="78">r2</text><line class="tk" x1="110.84" x2="110.84" y1="58" y2="66"/><text class="tl" x="110.84" y="78">r3</text><line class="tk" x1="166.3" x2="166.3" y1="58" y2="66"/><text class="tl" x="166.3" y="78">r4</text><line class="tk" x1="233.04" x2="233.04" y1="58" y2="66"/><text class="tl" x="233.04" y="78">r5</text><line class="tk" x1="307.3" x2="307.3" y1="58" y2="66"/><text class="tl" x="307.3" y="78">r6</text><line class="tk" x1="388.14" x2="388.14" y1="58" y2="66"/><text class="tl" x="388.14" y="78">r7</text><line class="tk" x1="471.8" x2="471.8" y1="58" y2="66"/><text class="tl" x="471.8" y="78">r8</text><line class="tk" x1="556.4" x2="556.4" y1="58" y2="66"/><text class="tl" x="556.4" y="78">r9</text><line class="tk" x1="639.12" x2="639.12" y1="58" y2="66"/><text class="tl" x="639.12" y="78">r10</text><line class="tk" x1="718.08" x2="718.08" y1="58" y2="66"/><text class="tl" x="718.08" y="78">r11</text><line class="tk" x1="790.46" x2="790.46" y1="58" y2="66"/><text class="tl" x="790.46" y="78">r12</text><text class="tl" x="30" y="92">0</text><text class="tl" x="265" y="92">0.25</text><text class="tl" x="500" y="92">0.5</text><text class="tl" x="735" y="92">0.75</text><text class="tl" x="970" y="92">1</text><circle class="sm" cx="30" cy="104" r="4"/><text class="sl" x="26" y="122" text-anchor="start">light hull</text><text class="sl" x="26" y="134" text-anchor="start">thruster</text><text class="sl" x="26" y="146" text-anchor="start">controller</text><text class="sl" x="26" y="158" text-anchor="start">PDC</text><text class="sl" x="26" y="170" text-anchor="start">twin PDC</text><text class="sl" x="26" y="182" text-anchor="start">Serpent</text><text class="sl" x="26" y="194" text-anchor="start">Lance</text><text class="sl" x="26" y="206" text-anchor="start">port</text><text class="sl" x="26" y="218" text-anchor="start">intake</text><text class="sl" x="26" y="230" text-anchor="start">beam</text><circle class="sm" cx="218" cy="104" r="4"/><text class="sl" x="222" y="122" text-anchor="end">truss</text><circle class="sm" cx="265" cy="104" r="4"/><text class="sl" x="265" y="122" text-anchor="middle">vector</text><text class="sl" x="265" y="134" text-anchor="middle">pierce</text><text class="sl" x="265" y="146" text-anchor="middle">twin pierce</text><text class="sl" x="265" y="158" text-anchor="middle">Dart</text><circle class="sm" cx="312" cy="104" r="4"/><text class="sl" x="308" y="122" text-anchor="start">reinforced</text><text class="sl" x="308" y="134" text-anchor="start">cargo hull</text><text class="sl" x="308" y="146" text-anchor="start">tank</text><text class="sl" x="308" y="158" text-anchor="start">armoured</text><text class="sl" x="308" y="170" text-anchor="start">wide port</text><text class="sl" x="308" y="182" text-anchor="start">wide intake</text><text class="sl" x="308" y="194" text-anchor="start">long beam</text><circle class="sm" cx="500" cy="104" r="4"/><text class="sl" x="500" y="122" text-anchor="middle">solar</text><text class="sl" x="500" y="134" text-anchor="middle">capital</text><text class="sl" x="500" y="146" text-anchor="middle">railgun</text><circle class="sm" cx="594" cy="104" r="4"/><text class="sl" x="594" y="122" text-anchor="middle">heavy rail</text></svg></div>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Tier</th><th>Advancement</th><th>Civilization ring (about)</th><th>Sections that open</th><th>Recipes that open</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tier t1">T1</span></td><td class="n">0 to below 0.25</td><td class="n">1 to 5 (0.01 to 0.22)</td><td>Light hull, truss, basic thruster, basic controller, kinetic PDC and twin, Serpent and Lance bays, docking port, cargo intake, mining beam (11)</td><td>Iron plate, graphite, water, ceramic, silicon; frame, panel, mechanism, circuit, nozzle, capacitor; hull plate, PDC round, repair kit, medkit (15)</td></tr>
+        <tr><td><span class="tier t2">T2</span></td><td class="n">0.25 to below 0.5</td><td class="n">6 to 8 (0.30 to 0.47)</td><td>Reinforced, cargo and tank hull, vector thruster, armoured controller, pierce PDC and twin, Dart bay, wide port, wide intake, long beam (11)</td><td>Steel, armor plate, torpedo (3)</td></tr>
+        <tr><td><span class="tier t3">T3</span></td><td class="n">0.5 to 1</td><td class="n">9 and out (0.56 and up)</td><td>Solar panel, capital thruster, railgun lance, heavy lance (4)</td><td>Carbon fibre, composite, rail slug (3)</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Ring r stands for a centroid r x 240 km out (<code>civilizations.rs:42</code>); advancement is <code>smoothstep(r x 240 / 4000)</code> (<code>:57-61</code>, <code>clusters.rs:1275-1278</code>) times 1 plus or minus up to 0.1 (<code>civilizations.rs:63-67</code>, <code>:256-258</code>). So ring 8 (0.47) can read up to 0.52, T3. The lattice is 3D; the ring is the radius, not a count of hops. The start stands in the first rings, at most 0.15 (<code>civilizations.rs:57-60</code>).</p>
+    <h3>What the player sees</h3>
+    <div class="screens">
+      <div class="scroll"><div class="screen" aria-label="Craft view mock, docked at a T1 station">
+        <div class="hd">CRAFT <span class="chip t1">STATION T1</span></div>
+        <table><thead><tr><th>Makes</th><th>Needs</th><th>Time</th><th>Tier</th><th>Cost</th><th>Can make</th></tr></thead>
+        <tbody>
+          <tr class="sel"><td>Iron plate</td><td>2 Iron ore</td><td>6 s</td><td><span class="chip t1">T1</span></td><td>2 cr</td><td>12</td></tr>
+          <tr><td>Ceramic</td><td>2 Stone ore, 1 Water</td><td>8 s</td><td><span class="chip t1">T1</span></td><td>2 cr</td><td>3</td></tr>
+          <tr><td>Panel</td><td>1 Iron plate, 1 Ceramic</td><td>8 s</td><td><span class="chip t1">T1</span></td><td>-</td><td class="zero">0</td></tr>
+          <tr class="lk"><td>Steel</td><td>2 Iron plate, 1 Graphite</td><td>12 s</td><td><span class="chip">T2</span></td><td>8 cr</td><td>-</td></tr>
+          <tr class="lk"><td>Torpedo</td><td>2 Steel, 1 Nozzle, 1 Circuit, 1 Mechanism</td><td>30 s</td><td><span class="chip">T2</span></td><td>8 cr</td><td>-</td></tr>
+        </tbody></table>
+        <div><span class="btn">MAKE</span> <span class="btn off">MAKE</span> <span style="color: var(--g-dim)">(Make on a T1 row, then on a T2 row)</span></div>
+      </div></div>
+    </div>
+    <p class="note">Mock, not a frame. The head names the docked station's tier. A row above it stays in the table, dim, its tier chip in amber, Can make "-", Make disabled. No refusal line. Undocked, the chip reads SHIP and every station row is dim the same way. The Production page's slot picker uses the same dim rows.</p>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p><b>Why these floors.</b> Section advancements in use are 0, 0.2, 0.25, 0.3, 0.5 and 0.6 (<code>sections/*.rs</code>, table in section 3). The breaks at 0.25 and 0.5 already split the catalog: no section sits between 0.3 and 0.5 or above 0.6. Three bands put every section in the tier of its parts with no exception: lint can require that a section's advancement reaches the floor of each part's recipe, so a civilization that builds a section can also make its parts.</p>
+      <p><b>Rail slug.</b> Today's rule stays: a station recipe whose output is ammo sits at or above the lowest section that fires it (<code>recipe_floor_fault</code>, <code>crafting.rs:278-297</code>). Railguns open at 0.5, so the rail slug is T3. Torpedo bays open at 0 but the torpedo needs steel, so it is T2, as today (0.25, <code>recipes.rs:122-133</code>).</p>
+      <p><b>Craft at every station.</b> Today only a station at 0.25 or more offers Craft (<code>nova_world_base/src/station_layout.rs:212-217</code>, <code>:791</code>), so the starting rings refine nothing. Here refining is station work (decision 8), so every living station offers Craft and <code>CRAFT_ADVANCEMENT</code> dies. The tier, not the service, sets what it crafts.</p>
+      <p><b>Owned stations.</b> A bought station keeps its civilization's advancement (<code>station_ledger.rs:2391-2425</code>), so a T1 station's lines run T1 recipes for good. To make torpedoes the player owns a T2 station, or carries steel in.</p>
+    </div></details>
+    <ol class="decisions" style="counter-reset: d 4">
+      <li><span class="q">Who holds the tier</span><ul class="opts"><li><b>A the station</b>: a recipe runs at a station whose advancement reaches its floor; ship recipes are T1. Today's model, for every recipe.</li><li><b>B the player</b>: a recipe unlocks when the player first holds or strips its output, saved per world.</li><li><b>C both</b>: the player must have unlocked it and the station must reach it.</li></ul><span class="rec"><b>Rec</b>A. Progression is the world gradient: fly outward to craft more. No new saved state, and no unlock that reads as a blueprint (owner: salvage, not blueprints). B and C add a list to save and to explain, and B lets the player make T3 parts at a T1 station.</span></li>
+      <li><span class="q">Tier bands and their authored form</span><ul class="opts"><li><b>A three bands, a closed enum</b>: <code>CraftTierType::{T1, T2, T3}</code> with floors 0, 0.25 and 0.5; a required <code>tier</code> on every recipe; <code>Station { fee_cr }</code> loses its <code>advancement</code>.</li><li><b>B three bands, f32 floors</b>: keep <code>advancement: f32</code> and lint it to 0, 0.25 or 0.5.</li><li><b>C four quarters</b>: T4 from 0.75 holds no section today.</li></ul><span class="rec"><b>Rec</b>A. The chip the player reads is the value the author writes, and a match over tiers is exhaustive. A mod cannot write a floor of 0.37. Sections keep their f32 advancement: it also drives which parts a civilization knows and draws (<code>ship_parts.rs:553-590</code>). <b>(breaking)</b> for mod recipes.</span></li>
+      <li><span class="q">A recipe the station cannot craft</span><ul class="opts"><li><b>A hide it</b> (today, <code>nova_interface/src/craft.rs:11-13</code>, <code>:518-528</code>).</li><li><b>B show it dim</b> with its tier chip, Can make "-", Make disabled; the head shows the station's tier.</li><li><b>C show only the next tier</b> dim, hide the rest.</li></ul><span class="rec"><b>Rec</b>B. The player sees what the next tier opens and where the tree goes, with no text. It costs rows: 21 recipes in one table, which the category filter already narrows.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="flow" aria-labelledby="h-flow">
+  <h2 id="h-flow">5. Economy and flow</h2>
+  <div class="body">
+<pre class="graph"><b>ore</b>       mined by the player's beam, an owned station's miners, or bought from ore haulers
+   |         metal rock -> Iron ore, carbon rock -> Carbon ore, rock -> Stone ore, ice rock -> Water ice
+   |         <i>nova_scenario/src/mining.rs:162-171; kind weights by density, volatiles, traffic: nova_world_base/src/clusters.rs:1296-1314</i>
+   v
+<b>station</b>   refine and combine: Iron plate, Graphite, Water, Ceramic, Silicon (T1); Steel (T2); Carbon fibre (T3)
+   |         Craft view (fee per batch) or an owned station's Production line (no fee)
+   v
+<b>ship</b>      assemble T1 anywhere: Frame, Panel, Mechanism, Circuit, Nozzle, Capacitor, Hull plate, PDC round, Repair kit, Medkit
+   |         <em>station only</em>: Armor plate (T2), Composite (T3), Torpedo (T2), Rail slug (T3)
+   v
+<b>use</b>       Refit Swap / Add, station Rebuild, field rebuild spend intermediates; Strip returns half
+          Hull plates patch; kits, rounds, slugs, torpedoes load; medkits answer rescues</pre>
+    <h3>Worked example</h3>
+    <div class="wgt" id="calc">
+      <div class="row"><span class="lbl"><label for="calc-item">Make</label></span>
+        <select id="calc-item"></select>
+        <label for="calc-n" class="ro">count</label> <input type="number" id="calc-n" min="1" max="99" value="5">
+      </div>
+      <div class="row" role="group" aria-label="Presets"><span class="lbl">Presets</span>
+        <button type="button" data-preset="HullPlate:5">10 iron ore to hull plates</button>
+        <button type="button" data-preset="Panel:1">1 panel</button>
+        <button type="button" data-preset="Torpedo:1">1 torpedo</button>
+        <button type="button" data-preset="sec:light_hull_section:1">1 light hull</button>
+        <button type="button" data-preset="sec:railgun_lance_section:1">1 railgun lance</button>
+      </div>
+      <div class="stats" id="calc-stats"></div>
+      <div class="scroll"><table class="mid-t"><thead><tr><th>#</th><th>Step</th><th>Batches</th><th>Makes</th><th>Site</th><th>Tier</th><th>Time</th><th>Fee</th></tr></thead><tbody id="calc-rows"></tbody></table></div>
+    </div>
+    <div class="verdict">10 iron ore -&gt; 5 iron plates at a station: 5 batches, 30 s, 10 cr fee (none at an owned station), 100 kg in, 80 kg out. Then 5 hull plates on the ship, anywhere: 5 batches, 20 s, 50 kg. A hull plate costs the same 2 iron ore as today (<code>recipes.rs:61-67</code>); what changes is that the plate step needs a station.</div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p><b>Steps.</b> The calculator merges each recipe into one step and orders steps so inputs come first. Today's planner queues one step per input occurrence and does not merge (<code>crafting.rs:551-586</code>): a torpedo from ore is about 15 steps there (<b>Unverified</b>, counted by hand), 10 merged. Both pass the queue cap of 8 (<code>crafting.rs:49-51</code>) (decision 11). Times add up serially, as the ship's queue runs one step at a time.</p>
+      <p><b>What stations stock.</b> Today a generated station's opening stock is half goods (ammo it reloads, plates, medkits, rations, salvage, consumables; <code>station_layout.rs:169-197</code>) and half the parts of every section its civilization builds, at least one recipe of each. No station keeps ore; it buys ore as an unkept item at 0.9 of reference (<code>nova_authoring/src/base_content/market.rs:28-30</code>, <code>:62-66</code>). With the new parts maps, the parts half becomes Frame, Panel and the rest by itself. Decision 9 adds the materials of the station's tier, so a Make can buy a missing plate at the docked market (<code>crafting.rs:666-732</code>).</p>
+      <p><b>Prices.</b> One rule in the builder: a material's or a part's bid is 1.25 times the bids of its inputs, its ask is 4/3 of its bid. The value rule (inputs at ask plus fee at least the output at bid) then always holds, since an ask is 4/3 of a bid. Each step adds a quarter at bid, so crafting your own ore pays and a buy, craft and sell loses. Role items keep today's prices. Ammo sells below its inputs: 150 rounds bid 10.5 cr from 60 cr of materials at ask. That is today's case too (2 ore at 20 cr for 100 rounds at 7 cr): the player crafts rounds from own ore, away from a market, and buys them at one.</p>
+      <p><b>Production.</b> An owned station runs up to four slots (one free, three at 10,000, 15,000 and 25,000 cr; <code>market.rs:70</code>). The T1 panel chain from ore is four recipes (water, iron plate, ceramic, panel): one station's full line. More parts need a second station or bought materials.</p>
+    </div></details>
+    <ol class="decisions" style="counter-reset: d 7">
+      <li><span class="q">Where crafting runs</span><ul class="opts"><li><b>A ship runs every T1 recipe</b>, refining too, as today's ship recipes take ore.</li><li><b>B ship assembles, station refines</b>: a ship recipe never takes ore and is T1; refining, combining and every T2 and T3 recipe are station recipes. Factorio's split: hand-craft gears, never smelt.</li><li><b>C ship crafts nothing</b>.</li><li><b>D a refinery section</b> gives one hull station refining (a later section, not here).</li></ul><span class="rec"><b>Rec</b>B. The haul has a reason: ore goes to a station, plates come back lighter (80 kg from 100 kg). The field keeps what matters there: rounds, hull plates and kits from carried plates, and the docking port's parts for a field rebuild (today's reason for ship collars, <code>recipes.rs:83-99</code>). Cost: a miner far from a station cannot turn ore into rounds; it carries plates and graphite. Every living station offers Craft (section 4).</span></li>
+      <li><span class="q">What a generated station stocks</span><ul class="opts"><li><b>A materials and parts of its tier</b>: every Material and Parts item whose recipe tier the station reaches, by category and tier, with no new item role.</li><li><b>B parts only</b> (today's rule: the parts its sections take).</li><li><b>C stations run production</b> off-screen from stocked ore.</li></ul><span class="rec"><b>Rec</b>A. A Make at a station can buy a short input, so a player without the ore still crafts. B leaves steel unbuyable anywhere. C is the owned-station ledger's job, not every station's.</span></li>
+      <li><span class="q">Where prices come from</span><ul class="opts"><li><b>A derived in the builder</b> by the rule above and written out to the generated RON as plain numbers; mods author their own.</li><li><b>B authored by hand</b> per item.</li><li><b>C derived at load</b> from the recipes.</li></ul><span class="rec"><b>Rec</b>A. A retune of an ore moves every price above it, and the content stays explicit. C hides authoring, and a mod's price would change when another mod changes an input.</span></li>
+      <li><span class="q">Deep chains and the craft queue</span><ul class="opts"><li><b>A merge and raise</b>: <code>plan_craft</code> merges the steps of one recipe in a chain; <code>CRAFT_QUEUE_MAX</code> goes from 8 to 12.</li><li><b>B keep 8</b>: a deep Make from ore is refused as QueueFull; the player crafts in stages or buys.</li><li><b>C no cap</b>.</li></ul><span class="rec"><b>Rec</b>A. The deepest product, the torpedo, is 10 merged steps from ore. The queue stays bounded for the In progress list. <b>Unverified</b>: how a merged step's Takes rows read.</span></li>
+      <li><span class="q">Rations and salvage</span><ul class="opts"><li><b>A no recipe</b>: Rations and Salvaged parts stay trade goods; Strip is the salvage path and gives intermediates back.</li><li><b>B a recycle recipe</b>: Salvaged parts to a material. One recipe per output (<code>crafting.rs:755-780</code>) forbids a second way to make iron plate, so it needs a new scrap item.</li></ul><span class="rec"><b>Rec</b>A. Food is grown, not made from ore. Wrecks already give parts through Strip and loot.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="cat" aria-labelledby="h-cat">
+  <h2 id="h-cat">6. Item categories</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Option</th><th>Categories</th><th>Filter</th><th>New icon mask</th><th>Price rules</th><th>Build-part lint</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">A keep six</td><td>Raw, Repair, Ammo, Food, Parts, Contraband. Materials and intermediates in Parts.</td><td class="y">no change</td><td class="y">none</td><td class="y">no change</td><td class="mid">a section could take Steel as a part</td></tr>
+        <tr><td class="nw">B add Material (rec)</td><td>Raw (ore only), Material (refined and combined), Parts (intermediates, salvage), Repair, Ammo, Food, Contraband.</td><td class="mid">7 entries</td><td class="mid">1 (ingot)</td><td class="mid">optional Material rules</td><td class="y">Parts only: no raw material in a section</td></tr>
+        <tr><td class="nw">C split four ways</td><td>Ore, Refined, Combined, Intermediate, plus the four end categories.</td><td class="bad">9 entries</td><td class="bad">3</td><td class="bad">Raw rules re-keyed</td><td class="y">Intermediate only</td></tr>
+      </tbody>
+    </table></div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p>Category consumers at 58e8b0397: the filter order (<code>nova_interface/src/inventory/items.rs:84-91</code>) and its names and colors (<code>:130-150</code>); the icon masks, which must list categories in declaration order or the build fails (<code>nova_interface/src/icons.rs:680-698</code>); the price table's cluster and civilization rules by category (<code>nova_authoring/src/base_content/market.rs:126-175</code>); procurement lots, where Raw asks lots of <code>RAW_PROCURE_LOT</code> (<code>nova_gameplay/src/jobs.rs:2928-2940</code>); the ore-delivery start goal, which counts Procure jobs of Raw items (<code>nova_world_base/src/goal.rs:85-93</code>); the build-part lint, Parts only (<code>nova_scenario/src/lint/ship.rs:276-310</code>); and the role table (<code>inventory.rs:113-188</code>).</p>
+      <p>B keeps Raw as mined ore, so the ore goal, the Raw price rules and Raw procure lots keep their meaning. Material is a new variant between Raw and Repair, so every exhaustive match on the category lists it and the compiler finds each site. A Material procure asks single units, like Parts.</p>
+    </div></details>
+    <ol class="decisions" style="counter-reset: d 12">
+      <li><span class="q">Item categories</span><ul class="opts"><li><b>A keep six</b>.</li><li><b>B add Material</b> between Raw and Parts.</li><li><b>C split four ways</b>.</li></ul><span class="rec"><b>Rec</b>B. The Inventory filter separates what you refine from what you build with, and the build-part lint keeps raw materials out of sections. Raw keeps its meaning everywhere it is read. <b>(breaking)</b> for a mod item that wants the new category; a mod with only today's categories still loads.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="save" aria-labelledby="h-save">
+  <h2 id="h-save">7. Saves and mods</h2>
+  <div class="body">
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>What</th><th>Today</th><th>After</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>Old saved world</td><td>Refused at its header when the content catalog differs.</td><td class="bad">Every world saved before the change is refused. Nothing is migrated.</td><td class="ev">nova_world_base/src/save/mod.rs:20-29, :146, :1405-1475</td></tr>
+        <tr><td>Example mod</td><td>Overrides hull sections with FrameSpar and SectionPanel; adds one recipe from Salvaged parts.</td><td class="mid">Migrated by hand to the new parts and to <code>tier</code>.</td><td class="ev">assets/mods/example/example.content.ron:61-62, :173-174, :896-925</td></tr>
+        <tr><td>Mod recipe</td><td><code>site: Station(fee_cr, advancement)</code></td><td class="bad">Fails to load until it writes <code>tier</code> (decision 6).</td><td class="ev">crafting.rs:82-99; serde deny_unknown_fields :146</td></tr>
+        <tr><td>Mod section</td><td>Parts may name any base Parts id.</td><td class="bad">An old part id is an unknown item: lint Error, then load Error.</td><td class="ev">lint/ship.rs:293-301</td></tr>
+      </tbody>
+    </table></div>
+    <ol class="decisions" style="counter-reset: d 13">
+      <li><span class="q">Saves and mods</span><ul class="opts"><li><b>A break and migrate</b>: old worlds refuse; the example mod and docs migrate in the same change; changelog <b>(breaking)</b>.</li><li><b>B a rename table</b> from old part ids at load.</li></ul><span class="rec"><b>Rec</b>A. Owner rule: no backwards compatibility, mods migrate, old saves are never a cost. B is a shim for unshipped content.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="risk" aria-labelledby="h-risk">
+  <h2 id="h-risk">8. What dies, what may break, what fails loudly</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Kind</th><th>Item</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="3">Dies</td></tr>
+        <tr><td class="bad">Items</td><td><code>SectionPanel</code>, <code>FrameSpar</code>, <code>ActuatorPack</code>, <code>TurretBody</code>, <code>TurretBarrel</code>, <code>DriveBell</code>, <code>FlightCore</code>, <code>CapacitorBank</code>, <code>TorpedoTube</code>, <code>DockingCollar</code>, <code>AlloyPlate</code> <b>(breaking)</b>. No engine code names them: every non-test hit is content, the gameplay test fixture, examples or docs.</td><td class="ev">nova_authoring/src/base_content/items.rs:35-58, :176-285; nova_gameplay/src/test_support.rs:80</td></tr>
+        <tr><td class="bad">Recipes</td><td><code>base/section_panel</code>, <code>base/docking_collar</code>, <code>base/actuator_pack</code>, <code>base/alloy_plate</code>. The other five keep their ids with new inputs.</td><td class="ev">recipes.rs:68-111</td></tr>
+        <tr><td class="bad">Constants</td><td><code>CRAFT_ADVANCEMENT</code> and the Craft gate; <code>RAIL_SLUG_ADVANCEMENT</code>; <code>second_tier</code> becomes the Armor plate mark.</td><td class="ev">nova_world_base/src/station_layout.rs:212-217, :791; nova_authoring/src/base_content/stations/mod.rs:75-94; recipes.rs:26-29; sections/recipes.rs:36-47</td></tr>
+        <tr><td class="bad">Field</td><td><code>CraftSiteType::Station.advancement</code> (decision 6).</td><td class="ev">nova_gameplay/src/crafting.rs:86-99, :121-131</td></tr>
+        <tr><td class="bad">View rule</td><td>Craft hides a recipe the station cannot run (decision 7).</td><td class="ev">nova_interface/src/craft.rs:11-13, :518-528</td></tr>
+        <tr><td class="bad">Content</td><td>Start role kits (6 Section panel each), the station designs' stock, the menu duel's inline torpedo bay, the example mod.</td><td class="ev">nova_authoring/src/base_content/start_roles.rs:32, :184-215; assets/base/roles, stations, scenarios/menu_duel.content.ron:166-169</td></tr>
+        <tr><td class="bad">Docs</td><td>Recipe and fix tables that name the old parts.</td><td class="ev">web/src/wiki/crafting.md; web/src/wiki/sections/torpedo-bay.md; web/src/create/sections.md, objects.md, base-content.md, mod-files.md, start-roles.md</td></tr>
+        <tr class="group"><td colspan="3">May break</td></tr>
+        <tr><td class="mid">Prices</td><td>Hull values rise about 2 times (section 3). Hull price, station price, the worker run fee (2 % of hull price) and the SOS bill read section values.</td><td class="ev">nova_ship/src/sections/parked_hull.rs; nova_ship/src/sections/station_buy.rs; nova_authoring/src/base_content/market.rs:51; nova_world_base/src/rescue.rs</td></tr>
+        <tr><td class="mid">Station stock</td><td>The parts half is by weight with one recipe of each part at least; new materials add mass. A small station may not fit its stock.</td><td class="ev">station_layout.rs:169-197</td></tr>
+        <tr><td class="mid">Craft queue</td><td>A deep Make refused as QueueFull until decision 11 lands.</td><td class="ev">crafting.rs:49-51, :551-586</td></tr>
+        <tr><td class="mid">Start kit</td><td>A start role has no frame or panel to field rebuild a lost section, and the starting rings are T1 only. <b>Unverified</b>: which parts each role should carry.</td><td class="ev">start_roles.rs:184-215</td></tr>
+        <tr><td class="mid">Tests</td><td>About 20 test modules name the old ids through <code>test_items()</code>; the compiler and the failing tests list them.</td><td class="ev">first hits in test modules: crafting.rs:841; nova_ship/src/sections/craft_job.rs:610; lint/ship.rs:2696; station_layout.rs:2376; section_add.rs:686; nova_interface/src/ship/catalogue.rs:1024</td></tr>
+        <tr><td class="mid">Examples</td><td><code>craft_sandbox</code>, <code>production_sandbox</code>, <code>field_repair_sandbox</code>, <code>start_role_sandbox</code>, <code>inventory_sandbox</code>, <code>editor_section_builder</code>, <code>system_ship_craft</code>, <code>system_station_add</code>, <code>_rebuild</code>, <code>_swap_intake</code>, <code>_storage</code>, <code>_round_trip</code>, <code>system_ships_stations</code>, the dev fixture sections.</td><td class="ev">examples/playable, examples/systems, examples/shared/dev_fixtures/sections.rs</td></tr>
+        <tr class="group"><td colspan="3">Fails loudly</td></tr>
+        <tr><td class="y">Lint, then load</td><td>An unknown item in a recipe or a build; a build part not Parts; a recipe with a tier below an input's recipe tier (new); a section whose advancement is below a part's recipe floor (new); a Ship recipe that takes ore or is above T1 (new); the value and mass rules; a second recipe for one output; a recipe with no <code>tier</code>.</td><td class="ev">crafting.rs:212-395, :755-780; lint/ship.rs:276-310; nova_authoring/src/lint_walk.rs</td></tr>
+        <tr><td class="y">Load</td><td>An old world: refused at its header.</td><td class="ev">save/mod.rs:20-29</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="slices" aria-labelledby="h-slices">
+  <h2 id="h-slices">9. Delivery slices</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>#</th><th>Slice</th><th>What dies</th><th>Risk</th><th>Proof</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Model: <code>CraftTierType</code> and a required <code>tier</code> on <code>RecipeDesign</code>; <code>ItemCategoryType::Material</code> with its filter entry, color and ingot mask; the new lint rules.</td><td><code>Station.advancement</code>.</td><td>Medium: every match on the category.</td><td>Unit: each new lint rule refuses its case and passes the base tree.</td></tr>
+        <tr><td class="n">2</td><td>Content: items, recipes and prices in the builders; section parts maps with the tier mark; start kits; station designs; menu duel; <code>content gen</code>; lint; the example mod by hand; the test fixture.</td><td>The 11 parts, 4 recipes, <code>second_tier</code>.</td><td>High: wide content diff.</td><td>Content lint clean; the fixture test (<code>items.rs:332-353</code>) and <code>base_recipes_have_no_faults</code> pass.</td></tr>
+        <tr><td class="n">3</td><td>Stations: Craft at every living station; stock materials and parts by tier.</td><td><code>CRAFT_ADVANCEMENT</code>.</td><td>Medium: stock mass.</td><td>Unit: a T1 station stocks iron plate and no steel; a T2 station stocks steel; every station offers Craft.</td></tr>
+        <tr><td class="n">4</td><td>Craft and Production: dim rows with tier chips; the station tier in the head; planner merges steps; queue cap 12.</td><td>The hide rule.</td><td>Medium: Takes table with merged steps.</td><td>ECS: a T1 dock shows Steel dim with Make disabled; a torpedo from ore plans 10 steps.</td></tr>
+        <tr><td class="n">5</td><td>Playable example <code>crafting_tree</code> (README row): docked at a T1 and a T2 station, mine, refine, assemble a panel on the ship, refit a light hull; Steel dim at T1, live at T2. Frames in both themes.</td><td>Nothing.</td><td>Low.</td><td>Autopilot smoke: assert steps, PASS lines, frames.</td></tr>
+        <tr><td class="n">6</td><td>Docs and changelog: wiki crafting page with the tree as a widget; create pages; one entry under Gameplay &amp; Flight and one under Modding &amp; Mod Portal, both <b>(breaking)</b>.</td><td>Old tables.</td><td>Low.</td><td>Read the docs back against slice 2's content.</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="plain">
+      <li>Affected checks only: <code>nix develop --command cargo check</code> on the touched crates, the new unit tests by filter, content lint. No workspace tests, no Clippy.</li>
+      <li>Every example run: Xvfb, lavapipe, empty <code>ALSA_CONFIG_PATH</code>, sandboxed XDG dirs, its own <code>NOVA_CAPTURE_DIR</code>. Small examples only; no open-world play.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="glance" aria-labelledby="h-glance">
+  <h2 id="h-glance">10. Decisions at a glance</h2>
+  <div class="body">
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>#</th><th>Decision</th><th>Rec</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Names and ids</td><td>Plain material names, new ids; old ids die</td></tr>
+        <tr><td class="n">2</td><td>Stone and water ice</td><td>Water from ice; stone only combined (ceramic, silicon)</td></tr>
+        <tr><td class="n">3</td><td>Counts, times, tier mark</td><td>2 ore : 1 refined; T2 adds Armor plate, T3 takes Composite; one hull balance pass</td></tr>
+        <tr><td class="n">4</td><td>How a section is made</td><td>Build recipes stay; only their parts change</td></tr>
+        <tr><td class="n">5</td><td>Who holds the tier</td><td>The station's advancement</td></tr>
+        <tr><td class="n">6</td><td>Tier bands and form</td><td><code>CraftTierType::{T1, T2, T3}</code> at 0, 0.25, 0.5, required on every recipe</td></tr>
+        <tr><td class="n">7</td><td>A recipe the station cannot craft</td><td>Shown dim with its tier chip, Make disabled</td></tr>
+        <tr><td class="n">8</td><td>Where crafting runs</td><td>Ship assembles T1, station refines; Craft at every station</td></tr>
+        <tr><td class="n">9</td><td>Station stock</td><td>Materials and parts of the station's tier</td></tr>
+        <tr><td class="n">10</td><td>Prices</td><td>Derived in the builder, written out explicitly</td></tr>
+        <tr><td class="n">11</td><td>Deep chains</td><td>Merge steps per recipe; queue cap 12</td></tr>
+        <tr><td class="n">12</td><td>Rations and salvage</td><td>No recipe; Strip is the salvage path</td></tr>
+        <tr><td class="n">13</td><td>Categories</td><td>Add Material; Raw stays mined ore</td></tr>
+        <tr><td class="n">14</td><td>Saves and mods</td><td>Break and migrate <b>(breaking)</b></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+</div>
+<script>
+(function () {
+  "use strict";
+  var DATA = {"items":{"IronOre":{"name":"Iron ore","cat":"Raw","layer":"ore","kg":10,"ask":16,"bid":12,"lot":1},"CarbonOre":{"name":"Carbon ore","cat":"Raw","layer":"ore","kg":10,"ask":8,"bid":6,"lot":1},"StoneOre":{"name":"Stone ore","cat":"Raw","layer":"ore","kg":10,"ask":4,"bid":3,"lot":1},"WaterIce":{"name":"Water ice","cat":"Raw","layer":"ore","kg":10,"ask":12,"bid":9,"lot":1},"IronPlate":{"name":"Iron plate","cat":"Material","layer":"mat","kg":16,"ask":40,"bid":30,"lot":1},"Graphite":{"name":"Graphite","cat":"Material","layer":"mat","kg":16,"ask":20,"bid":15,"lot":1},"Water":{"name":"Water","cat":"Material","layer":"mat","kg":10,"ask":15,"bid":11,"lot":1},"Ceramic":{"name":"Ceramic","cat":"Material","layer":"mat","kg":20,"ask":28,"bid":21,"lot":1},"Silicon":{"name":"Silicon","cat":"Material","layer":"mat","kg":12,"ask":35,"bid":26,"lot":1},"Steel":{"name":"Steel","cat":"Material","layer":"mat","kg":40,"ask":124,"bid":93,"lot":1},"CarbonFibre":{"name":"Carbon fibre","cat":"Material","layer":"mat","kg":20,"ask":75,"bid":56,"lot":1},"Frame":{"name":"Frame","cat":"Parts","layer":"part","kg":30,"ask":100,"bid":75,"lot":1},"Panel":{"name":"Panel","cat":"Parts","layer":"part","kg":30,"ask":84,"bid":63,"lot":1},"Mechanism":{"name":"Mechanism","cat":"Parts","layer":"part","kg":40,"ask":124,"bid":93,"lot":1},"Circuit":{"name":"Circuit","cat":"Parts","layer":"part","kg":10,"ask":94,"bid":70,"lot":1},"Nozzle":{"name":"Nozzle","cat":"Parts","layer":"part","kg":50,"ask":95,"bid":71,"lot":1},"Capacitor":{"name":"Capacitor","cat":"Parts","layer":"part","kg":40,"ask":84,"bid":63,"lot":1},"ArmorPlate":{"name":"Armor plate","cat":"Parts","layer":"part","kg":50,"ask":190,"bid":142,"lot":1},"Composite":{"name":"Composite","cat":"Parts","layer":"part","kg":60,"ask":342,"bid":256,"lot":1},"HullPlate":{"name":"Hull plate","cat":"Repair","layer":"end","kg":10,"ask":40,"bid":30,"lot":1},"PdcRound":{"name":"PDC round","cat":"Ammo","layer":"end","kg":0.2,"ask":10,"bid":7,"lot":100},"RailSlug":{"name":"Rail slug","cat":"Ammo","layer":"end","kg":20,"ask":40,"bid":30,"lot":1},"Torpedo":{"name":"Torpedo","cat":"Ammo","layer":"end","kg":150,"ask":400,"bid":300,"lot":1},"RepairKit":{"name":"Repair kit","cat":"Repair","layer":"end","kg":20,"ask":120,"bid":90,"lot":1},"Medkit":{"name":"Medkit","cat":"Repair","layer":"end","kg":2,"ask":60,"bid":45,"lot":1}},"recipes":{"IronPlate":{"in":[["IronOre",2]],"n":1,"s":6,"site":"Station","tier":1,"fee":2},"Graphite":{"in":[["CarbonOre",2]],"n":1,"s":6,"site":"Station","tier":1,"fee":2},"Water":{"in":[["WaterIce",1]],"n":1,"s":4,"site":"Station","tier":1,"fee":2},"Ceramic":{"in":[["StoneOre",2],["Water",1]],"n":1,"s":8,"site":"Station","tier":1,"fee":2},"Silicon":{"in":[["StoneOre",2],["Graphite",1]],"n":1,"s":8,"site":"Station","tier":1,"fee":2},"Steel":{"in":[["IronPlate",2],["Graphite",1]],"n":1,"s":12,"site":"Station","tier":2,"fee":8},"CarbonFibre":{"in":[["Graphite",3]],"n":1,"s":16,"site":"Station","tier":3,"fee":20},"Frame":{"in":[["IronPlate",2]],"n":1,"s":8,"site":"Ship","tier":1,"fee":0},"Panel":{"in":[["IronPlate",1],["Ceramic",1]],"n":1,"s":8,"site":"Ship","tier":1,"fee":0},"Mechanism":{"in":[["IronPlate",2],["Graphite",1]],"n":1,"s":10,"site":"Ship","tier":1,"fee":0},"Circuit":{"in":[["Silicon",1],["IronPlate",1]],"n":1,"s":10,"site":"Ship","tier":1,"fee":0},"Nozzle":{"in":[["Ceramic",2],["Graphite",1]],"n":1,"s":10,"site":"Ship","tier":1,"fee":0},"Capacitor":{"in":[["Graphite",2],["Ceramic",1]],"n":1,"s":10,"site":"Ship","tier":1,"fee":0},"ArmorPlate":{"in":[["Steel",1],["Ceramic",1]],"n":1,"s":15,"site":"Station","tier":2,"fee":8},"Composite":{"in":[["CarbonFibre",2],["Steel",1]],"n":1,"s":20,"site":"Station","tier":3,"fee":20},"HullPlate":{"in":[["IronPlate",1]],"n":1,"s":4,"site":"Ship","tier":1,"fee":0},"PdcRound":{"in":[["IronPlate",1],["Graphite",1]],"n":150,"s":8,"site":"Ship","tier":1,"fee":0},"RepairKit":{"in":[["HullPlate",2],["Panel",1]],"n":1,"s":12,"site":"Ship","tier":1,"fee":0},"Medkit":{"in":[["Water",2],["Graphite",1]],"n":1,"s":8,"site":"Ship","tier":1,"fee":0},"Torpedo":{"in":[["Steel",2],["Nozzle",1],["Circuit",1],["Mechanism",1]],"n":1,"s":30,"site":"Station","tier":2,"fee":8},"RailSlug":{"in":[["Steel",1]],"n":2,"s":10,"site":"Station","tier":3,"fee":20}},"fams":{"Hull":[{"id":"light_hull_section","name":"Light Hull Section","adv":0.0,"cr":80,"parts":{"Frame":1,"Panel":1}},{"id":"reinforced_hull_section","name":"Reinforced Hull Section","adv":0.3,"cr":160,"parts":{"Frame":1,"Panel":2,"ArmorPlate":1}},{"id":"cargo_hull_section","name":"Cargo Hull Section","adv":0.3,"cr":160,"parts":{"Frame":1,"Panel":2,"ArmorPlate":1}},{"id":"tank_hull_section","name":"Tank Hull Section","adv":0.3,"cr":160,"parts":{"Frame":1,"Panel":2,"ArmorPlate":1}}],"Truss":[{"id":"truss_hull_section","name":"Truss Section","adv":0.2,"cr":60,"parts":{"Frame":2}}],"Thruster":[{"id":"basic_thruster_section","name":"Basic Thruster Section","adv":0.0,"cr":60,"parts":{"Nozzle":1,"Frame":1,"Panel":1}},{"id":"vector_thruster_section","name":"Vector Thruster Section","adv":0.25,"cr":400,"parts":{"Nozzle":4,"Frame":2,"Panel":2,"ArmorPlate":1}},{"id":"capital_thruster_section","name":"Capital Thruster Section","adv":0.5,"cr":1200,"parts":{"Nozzle":10,"Frame":6,"Panel":4,"Composite":2}}],"Controller":[{"id":"basic_controller_section","name":"Basic Controller Section","adv":0.0,"cr":100,"parts":{"Circuit":2,"Panel":1}},{"id":"armoured_controller_section","name":"Armoured Controller Section","adv":0.3,"cr":150,"parts":{"Circuit":2,"Panel":1,"ArmorPlate":1}}],"PDC turret":[{"id":"pdc_kinetic_turret_section","name":"PDC Turret (Kinetic)","adv":0.0,"cr":100,"parts":{"Mechanism":2,"Frame":1,"Panel":1}},{"id":"pdc_twin_kinetic_turret_section","name":"Twin PDC Turret (Kinetic)","adv":0.0,"cr":100,"parts":{"Mechanism":3,"Frame":1,"Panel":1}},{"id":"pdc_pierce_turret_section","name":"PDC Turret (Pierce)","adv":0.25,"cr":100,"parts":{"Mechanism":2,"Frame":1,"Panel":1,"ArmorPlate":1}},{"id":"pdc_twin_pierce_turret_section","name":"Twin PDC Turret (Pierce)","adv":0.25,"cr":100,"parts":{"Mechanism":3,"Frame":1,"Panel":1,"ArmorPlate":1}}],"Torpedo bay":[{"id":"torpedo_section","name":"Torpedo Bay (Serpent)","adv":0.0,"cr":150,"parts":{"Mechanism":1,"Circuit":1,"Frame":2,"Panel":2}},{"id":"lance_torpedo_section","name":"Torpedo Bay (Lance)","adv":0.0,"cr":150,"parts":{"Mechanism":1,"Circuit":1,"Frame":2,"Panel":2}},{"id":"dart_torpedo_section","name":"Torpedo Bay (Dart)","adv":0.25,"cr":225,"parts":{"Mechanism":1,"Circuit":1,"Frame":2,"Panel":2,"ArmorPlate":1}}],"Docking port":[{"id":"docking_port_section","name":"Docking Port Section","adv":0.0,"cr":80,"parts":{"Mechanism":2,"Frame":1,"Panel":1}},{"id":"wide_docking_port_section","name":"Wide-Gate Docking Port Section","adv":0.3,"cr":120,"parts":{"Mechanism":2,"Frame":1,"Panel":1,"ArmorPlate":1}}],"Cargo intake":[{"id":"cargo_intake_section","name":"Cargo Intake Section","adv":0.0,"cr":60,"parts":{"Mechanism":2,"Frame":1,"Panel":2}},{"id":"wide_intake_section","name":"Wide Intake Section","adv":0.3,"cr":90,"parts":{"Mechanism":2,"Frame":1,"Panel":2,"ArmorPlate":1}}],"Mining beam":[{"id":"mining_beam_section","name":"Mining Beam Section","adv":0.0,"cr":100,"parts":{"Capacitor":1,"Mechanism":1,"Panel":1}},{"id":"long_mining_beam_section","name":"Long Mining Beam Section","adv":0.3,"cr":150,"parts":{"Capacitor":1,"Mechanism":1,"Panel":1,"ArmorPlate":1}}],"Railgun":[{"id":"railgun_lance_section","name":"Railgun Lance","adv":0.5,"cr":300,"parts":{"Capacitor":3,"Frame":2,"Panel":2,"Composite":1}},{"id":"heavy_railgun_section","name":"Heavy Lance","adv":0.6,"cr":450,"parts":{"Capacitor":3,"Frame":2,"Panel":2,"Composite":2}}],"Solar panel":[{"id":"solar_panel_section","name":"Solar Panel Section","adv":0.5,"cr":40,"parts":{"Circuit":2,"Frame":1,"Composite":1}}]}};
+  var FLOOR = { 0: 0, 1: 0, 2: 0.25, 3: 0.5 };
+  var ORES = ["IronOre", "CarbonOre", "StoneOre", "WaterIce"];
+  var items = DATA.items, recipes = DATA.recipes, fams = DATA.fams;
+
+  function tierOf(adv) { return adv < 0.25 ? 1 : (adv < 0.5 ? 2 : 3); }
+  function nm(id) { return id.indexOf("fam:") === 0 ? id.slice(4) : items[id].name; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function chip(t) { return '<span class="tier t' + t + '">' + (t === 0 ? "T0" : "T" + t) + "</span>"; }
+
+  // Graph: inputs and outputs per node, from the edges drawn in the SVG.
+  var svg = document.getElementById("tree");
+  var edges = Array.prototype.slice.call(svg.querySelectorAll(".edge"));
+  var nodes = {};
+  Array.prototype.forEach.call(svg.querySelectorAll(".node"), function (g) { nodes[g.getAttribute("data-id")] = g; });
+  var ins = {}, outs = {};
+  edges.forEach(function (e) {
+    var a = e.getAttribute("data-from"), b = e.getAttribute("data-to");
+    (outs[a] = outs[a] || []).push(b);
+    (ins[b] = ins[b] || []).push(a);
+  });
+  function closure(start, map) {
+    var seen = {}, stack = [start];
+    while (stack.length) {
+      var n = stack.pop();
+      (map[n] || []).forEach(function (m) { if (!seen[m]) { seen[m] = true; stack.push(m); } });
+    }
+    return seen;
+  }
+
+  // Ore bill of one unit.
+  function bill(id, count, acc) {
+    acc = acc || {};
+    if (items[id].layer === "ore") { acc[id] = (acc[id] || 0) + count; return acc; }
+    var r = recipes[id], b = count / r.n;
+    r["in"].forEach(function (p) { bill(p[0], p[1] * b, acc); });
+    return acc;
+  }
+  function billText(b) {
+    return ORES.filter(function (o) { return b[o]; }).map(function (o) { return (Math.round(b[o] * 100) / 100) + " " + items[o].name; }).join(", ");
+  }
+
+  var where = "station", adv = 0.15, selected = null;
+  function canCraft(id) {
+    if (id.indexOf("fam:") === 0) {
+      if (where === "ship") return false;
+      var lo = Math.min.apply(null, fams[id.slice(4)].map(function (s) { return tierOf(s.adv); }));
+      return adv >= FLOOR[lo];
+    }
+    if (items[id].layer === "ore") return true;
+    var r = recipes[id];
+    if (where === "ship") return r.site === "Ship";
+    return adv >= FLOOR[r.tier];
+  }
+
+  function paint() {
+    Object.keys(nodes).forEach(function (id) { nodes[id].classList.toggle("locked", !canCraft(id)); });
+    var t = tierOf(adv);
+    var ro = document.getElementById("adv-ro");
+    ro.innerHTML = where === "ship" ? "ship recipes only (T1)" : adv.toFixed(2) + " = " + chip(t);
+    document.getElementById("adv").disabled = where === "ship";
+    if (selected) select(selected);
+  }
+
+  function select(id) {
+    selected = id;
+    var up = closure(id, ins), down = closure(id, outs);
+    svg.classList.add("focus");
+    Object.keys(nodes).forEach(function (n) {
+      nodes[n].classList.toggle("sel", n === id);
+      nodes[n].classList.toggle("up", !!up[n]);
+      nodes[n].classList.toggle("down", !!down[n]);
+    });
+    edges.forEach(function (e) {
+      var a = e.getAttribute("data-from"), b = e.getAttribute("data-to");
+      e.classList.toggle("in", (b === id || !!up[b]) && !!up[a]);
+      e.classList.toggle("out", (a === id || !!down[a]) && !!down[b]);
+    });
+    readout(id);
+  }
+
+  function readout(id) {
+    var el = document.getElementById("readout"), h = "";
+    var state = canCraft(id) ? '<span class="tag ok">can craft here</span>' : '<span class="tag bad">not here</span>';
+    if (id.indexOf("fam:") === 0) {
+      var f = id.slice(4);
+      h += "<h3>" + esc(f) + " " + state + "</h3>";
+      h += '<div class="scroll"><table><thead><tr><th>Section</th><th>Adv.</th><th>Tier</th><th>Credits</th><th>Parts</th></tr></thead><tbody>';
+      fams[f].forEach(function (s) {
+        var parts = Object.keys(s.parts).map(function (p) { return s.parts[p] + " " + items[p].name; }).join(", ");
+        h += "<tr><td>" + esc(s.name) + "<br><code>" + s.id + "</code></td><td>" + s.adv + "</td><td>" + chip(tierOf(s.adv)) + "</td><td>" + s.cr + " cr</td><td>" + parts + "</td></tr>";
+      });
+      h += "</tbody></table></div><p class=\"note\">Built at a station's Refit (Swap, Add), Rebuild, or a field rebuild of a lost section. The station must know the section: its civilization's advancement reaches it.</p>";
+      el.innerHTML = h; return;
+    }
+    var it = items[id];
+    var used = (outs[id] || []).map(nm).join(", ") || "-";
+    h += "<h3>" + esc(it.name) + " " + chip(it.layer === "ore" ? 0 : recipes[id].tier) + " " + state + "</h3><dl>";
+    h += "<dt>Id</dt><dd><code>" + id + "</code>, " + it.cat + ", " + it.kg + " kg, " + it.ask + " / " + it.bid + " cr" + (it.lot > 1 ? " per " + it.lot : "") + "</dd>";
+    if (it.layer === "ore") {
+      h += "<dt>From</dt><dd>Mined. Never crafted.</dd>";
+    } else {
+      var r = recipes[id];
+      var inT = r["in"].map(function (p) { return p[1] + " " + items[p[0]].name; }).join(" + ");
+      h += "<dt>Recipe</dt><dd>" + inT + " -&gt; " + r.n + " " + esc(it.name) + ", " + r.s + " s</dd>";
+      h += "<dt>Where</dt><dd>" + (r.site === "Ship" ? "Ship, anywhere; also docked" : "Station at advancement " + FLOOR[r.tier] + " or more, " + r.fee + " cr a batch") + "</dd>";
+      h += "<dt>Ore each</dt><dd>" + billText(bill(id, 1)) + "</dd>";
+    }
+    h += "<dt>Used by</dt><dd>" + esc(used) + "</dd></dl>";
+    el.innerHTML = h;
+  }
+
+  Object.keys(nodes).forEach(function (id) {
+    var g = nodes[id];
+    g.addEventListener("click", function () { select(id); });
+    g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(id); } });
+    g.addEventListener("focus", function () { select(id); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-where]"), function (b) {
+    b.addEventListener("click", function () {
+      where = b.getAttribute("data-where");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-where]"), function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+      paint();
+    });
+  });
+  document.getElementById("adv").addEventListener("input", function (ev) { adv = parseFloat(ev.target.value); paint(); });
+  paint();
+  select("Panel");
+
+  // Calculator: one merged step per recipe, inputs first.
+  var depth = {};
+  function dep(id) {
+    if (depth[id] !== undefined) return depth[id];
+    if (items[id].layer === "ore") return (depth[id] = 0);
+    var d = 0;
+    recipes[id]["in"].forEach(function (p) { d = Math.max(d, dep(p[0]) + 1); });
+    return (depth[id] = d);
+  }
+  Object.keys(items).forEach(dep);
+  var sel = document.getElementById("calc-item");
+  var opts = Object.keys(recipes).sort(function (a, b) { return depth[a] - depth[b] || items[a].name.localeCompare(items[b].name); })
+    .map(function (id) { return '<option value="' + id + '">' + esc(items[id].name) + "</option>"; });
+  var secOpts = [];
+  Object.keys(fams).forEach(function (f) { fams[f].forEach(function (s) { secOpts.push('<option value="sec:' + s.id + '">' + esc(s.name) + "</option>"); }); });
+  sel.innerHTML = '<optgroup label="Items">' + opts.join("") + '</optgroup><optgroup label="Sections">' + secOpts.join("") + "</optgroup>";
+  var secById = {};
+  Object.keys(fams).forEach(function (f) { fams[f].forEach(function (s) { secById[s.id] = s; }); });
+
+  function calc() {
+    var id = sel.value, n = Math.max(1, Math.min(99, parseInt(document.getElementById("calc-n").value, 10) || 1));
+    var need = {}, credits = 0, secAdv = null, outKg = 0;
+    if (id.indexOf("sec:") === 0) {
+      var s = secById[id.slice(4)];
+      Object.keys(s.parts).forEach(function (p) { need[p] = (need[p] || 0) + s.parts[p] * n; });
+      credits = s.cr * n; secAdv = s.adv;
+    } else {
+      need[id] = n; outKg = items[id].kg * n;
+    }
+    var ids = Object.keys(items).filter(function (k) { return items[k].layer !== "ore"; }).sort(function (a, b) { return depth[b] - depth[a]; });
+    var steps = [];
+    ids.forEach(function (k) {
+      if (!need[k]) return;
+      var r = recipes[k], b = Math.ceil(need[k] / r.n);
+      steps.push({ id: k, b: b, r: r });
+      r["in"].forEach(function (p) { need[p[0]] = (need[p[0]] || 0) + p[1] * b; });
+    });
+    steps.reverse();
+    var time = 0, fee = 0, rows = "", maxT = 1, ship = 0;
+    steps.forEach(function (st, i) {
+      var t = st.b * st.r.s, f = st.b * st.r.fee;
+      time += t; fee += f; maxT = Math.max(maxT, st.r.tier); if (st.r.site === "Ship") ship++;
+      rows += "<tr><td>" + (i + 1) + "</td><td>" + esc(items[st.id].name) + "</td><td>" + st.b + "</td><td>" + (st.b * st.r.n) + "</td><td>" + st.r.site + "</td><td>" + chip(st.r.tier) + "</td><td>" + t + " s</td><td>" + (f ? f + " cr" : "-") + "</td></tr>";
+    });
+    if (secAdv !== null) {
+      maxT = Math.max(maxT, tierOf(secAdv));
+      rows += '<tr><td>' + (steps.length + 1) + '</td><td>Refit: ' + esc(secById[id.slice(4)].name) + "</td><td>" + n + "</td><td>" + n + "</td><td>Station</td><td>" + chip(tierOf(secAdv)) + "</td><td>at once</td><td>" + credits + " cr</td></tr>";
+    }
+    document.getElementById("calc-rows").innerHTML = rows;
+    var oreKg = 0, oreTxt = ORES.filter(function (o) { return need[o]; }).map(function (o) { oreKg += need[o] * items[o].kg; return need[o] + " " + items[o].name; }).join(", ");
+    var cap = steps.length > 8 ? (steps.length > 12 ? "bad" : "mid") : "";
+    document.getElementById("calc-stats").innerHTML =
+      '<div class="stat"><span class="k">Ore in</span><span class="v">' + oreKg + ' kg</span><span class="s">' + oreTxt + "</span></div>" +
+      '<div class="stat"><span class="k">Craft time</span><span class="v">' + time + ' s</span><span class="s">steps run one at a time</span></div>' +
+      '<div class="stat"><span class="k">Fees</span><span class="v">' + (fee + credits) + ' cr</span><span class="s">' + (credits ? "of which refit " + credits + " cr; " : "") + "none at an owned station for recipes</span></div>" +
+      '<div class="stat"><span class="k">Steps</span><span class="v ' + cap + '">' + steps.length + '</span><span class="s">' + ship + " on the ship; queue cap 8 today, 12 proposed</span></div>" +
+      '<div class="stat"><span class="k">Needs a station of</span><span class="v">' + chip(maxT) + '</span><span class="s">' + (outKg ? "out " + (Math.round(outKg * 10) / 10) + " kg" : "section fitted") + "</span></div>";
+  }
+  sel.addEventListener("change", calc);
+  document.getElementById("calc-n").addEventListener("input", calc);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function (b) {
+    b.addEventListener("click", function () {
+      var p = b.getAttribute("data-preset").split(":");
+      var count = p.pop();
+      sel.value = p.join(":");
+      document.getElementById("calc-n").value = count;
+      calc();
+    });
+  });
+  sel.value = "HullPlate";
+  calc();
+})();
+</script>
+</body>
+</html>
