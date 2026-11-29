@@ -146,11 +146,11 @@ td.bad { color: var(--danger); font-family: var(--mono); font-size: 12.5px; }
   <h1>One-Sector World</h1>
   <p class="lead">A generated world can stop at a list of sectors. Cells in the list generate as today. Cells outside it stream empty. The world stays a scenario: a fixed seed, every interface feature, no save. The player can fly past the edge into empty space; the scenario's own <code>bounds</code> and <code>OnExit</code> say what happens there.</p>
   <ul class="chips">
-    <li>Status <b>Proposed</b></li>
+    <li>Status <b>Approved 2026-11-29</b></li>
     <li>Task <b>20261129-134702</b></li>
     <li>Code at <b>a673f6ded</b></li>
     <li>Built <b>Nothing</b></li>
-    <li>Version <b>1</b></li>
+    <li>Version <b>2</b></li>
   </ul>
   <p class="note">Design pass, 2026-11-29. Read-only: no build, no test, no frame. All paths are under <code>crates/</code> unless they start with <code>assets/</code>, <code>examples/</code>, <code>docs/</code> or <code>web/</code>. Line numbers are at a673f6ded. A claim marked <b>Unverified</b> was not run.</p>
   <div class="spike"><b>OWNER BRIEF 2026-11-28</b>
@@ -480,7 +480,7 @@ world: Generated((
         <tr><td class="n">3</td><td>The edge</td><td>Open edge; <code>bounds</code> and <code>OnExit</code> author the outcome; Warn with no <code>bounds</code></td></tr>
         <tr><td class="n">4</td><td>Job marks and encounters</td><td>Keep them in the extent; skip or wait when none fits</td></tr>
         <tr><td class="n">5</td><td>Sectors view</td><td>Extent cells only; no stepper on one layer; no notice outside</td></tr>
-        <tr><td class="n">6</td><td>Save</td><td>No save: a bounded world needs a fixed seed. <b>Owner decision</b></td></tr>
+        <tr><td class="n">6</td><td>Save</td><td>No save: a bounded world needs a fixed seed. <b>Owner approved</b></td></tr>
         <tr><td class="n">7</td><td>Content that moves</td><td><code>example_bounds</code> becomes the one-sector reference</td></tr>
         <tr><td class="n">8</td><td>A station in the extent</td><td>No rule</td></tr>
       </tbody>
