@@ -187,6 +187,8 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
 .g-seg span { height: 20px; padding: 0 10px; display: inline-flex; align-items: center; color: var(--g-ink); white-space: nowrap; }
 .g-seg span.on { background: var(--g-ink); color: var(--g-inv); }
 .g-seg span.dis { color: var(--g-l35); }
+/* A filter option with no items (version 30): the theme's disabled label colour on a live option; hover still lights it. */
+.g-seg span.emp { color: var(--g-l35); }
 .g-meter { display: flex; gap: 2px; height: 12px; padding: 1px; flex: 1; min-width: 80px; border: 1px solid var(--g-l32); background: rgba(0,0,0,.5); }
 .g-meter i { flex: 1; background: var(--g-l16); }
 .g-meter i.on { background: var(--g-ink); }
@@ -234,7 +236,12 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
 .g-lr .l2 { display: flex; gap: 12px; color: var(--g-dim); font-size: 11px; }
 .g-lr .l2 b { font-weight: 400; color: var(--g-body); }
 .g-ic { width: 12px; height: 12px; display: inline-block; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 28%, transparent); vertical-align: -2px; margin-right: 6px; flex: none; }
-.c-raw { color: var(--g-dim); } .c-rep { color: var(--g-ink); } .c-amm { color: var(--g-blue); } .c-food { color: var(--g-amber); } .c-part { color: var(--g-amber-l); }
+.c-raw { color: var(--g-dim); } .c-rep { color: var(--g-ink); } .c-amm { color: var(--g-blue); } .c-food { color: var(--g-amber); } .c-part { color: var(--g-amber-l); } .c-con { color: var(--g-red); }
+/* Version 30 sketches: a small mockup in a grid cell, and option 3's cargo cells. */
+.mfig.minifig { width: auto; margin-left: 0; }
+.mfig.minifig figcaption { padding: 0; }
+.g-cells { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
+.g-cells i { height: 18px; border: 1px dashed var(--g-l16); }
 .g-tb td .c-raw, .g-tb td .c-rep, .g-tb td .c-amm, .g-tb td .c-food, .g-tb td .c-part { }
 .g-rc { border: 1px solid var(--g-l16); background: rgba(0,0,0,.28); padding: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .g-rc .hd { display: flex; align-items: center; gap: 8px; }
@@ -353,7 +360,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
     <li>Task <b>20261124-110115</b></li>
     <li>Code at <b>c04966a86</b> + unstaged</li>
     <li>Built <b>Nothing</b></li>
-    <li>Version <b>29</b></li>
+    <li>Version <b>30</b></li>
   </ul>
   <p class="note">Design pass, 2026-11-26, from the owner's review of the same day. Game screens below are HTML mockups at 1600 x 900 in the real phosphor tokens, the in-game face (Iosevka Term) and the kit metrics (<code>crates/nova_ui/src/widget/layout.rs</code>). Press <b>1:1</b> under a mockup to see it at game size. Data in mockups comes from <code>management_tab_sandbox</code> (SHOP, HOME, the Escort) and is an example.</p>
   <div class="spike"><b>OWNER BRIEF 2026-11-26</b>
@@ -380,6 +387,13 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li>Owner feedback of 2026-11-27 after slices 5 to 8: no diplomacy verbs on the Map, and not the word "fine". The verb is <b>Ceasefire</b> ("Make peace" also works). It lives in a new <b>Factions</b> tab. The Map keeps Standing read only.</li>
       <li>New page: <a href="#factions">Factions</a> in section 5, with the mechanics it reads (<a href="#factions-code">Factions: code today</a>). Names in section 6, decisions 26 to 34 in section 7, slice 9 in section 8.</li>
       <li>The mockups show the Phosphor and the Hardware theme. Each Factions figure has a Theme button.</li>
+    </ul>
+  </div>
+  <div class="spike"><b>REVISION 2026-11-29 (VERSION 30): EMPTY INVENTORY</b>
+    <ul class="plain">
+      <li>Owner feedback of 2026-11-29: the Inventory tab looks odd with an empty hold. Today it shows the heads, 0 items, a blank table and a blank detail panel.</li>
+      <li>Proposal: with nothing picked, the detail panel shows the hold: Hold, Items, Value and one row per category (decision 35). A filter with no items dims and stays live (decision 36). No sentence on the empty state; the table rule stays.</li>
+      <li>Mockups: <a href="#inv-empty">Inventory: empty hold</a> in section 5, empty and full, with a Theme button. Kit in section 4, slice 10 in section 8.</li>
     </ul>
   </div>
 </header>
@@ -592,9 +606,15 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
           <table class="g-tb"><thead><tr><th>Job</th><th>Progress</th><th>Hand in at</th><th class="num">Reward</th></tr></thead><tbody></tbody></table></div>
         <div class="g-sec rule"><div class="g-sh"><span class="t">For hire</span><span class="n">0</span></div>
           <table class="g-tb"><thead><tr><th>Ship</th><th>Offer</th><th class="num">Shift</th><th class="num">Price</th></tr></thead><tbody></tbody></table></div>
+        <p class="dim" style="font-size:11px;margin:0">The table rule stays. The detail panel with nothing picked is the page's overview, not a sentence: Map shows Objectives and Standing; Inventory shows the hold (version 30, decision 35).</p>
       </div>
 
-      <div class="kc"><div class="cap">Detail panel <span>NEW detail_panel: head, key values, then sections; a section's verb ends its amount row, the balance it moves against sits in its head</span></div>
+      <div class="kc"><div class="cap">Filter with no items <span>segmented option: dim, still live (version 30, decision 36)</span></div>
+        <div class="g-btns start"><span class="g-seg"><span class="on">All</span><span>Raw</span><span class="emp">Repair</span><span>Parts</span><span>Ammo</span><span class="emp">Food</span><span class="emp">Contraband</span></span></div>
+        <p class="dim" style="font-size:11px;margin:0">An option dims when no row of its category shows in either table. All never dims. A press still filters, and the rows still change only by the filter. The dim is the theme's disabled label colour; the option keeps its live fill, hover and press.</p>
+      </div>
+
+      <div class="kc"><div class="cap">Detail panel <span>NEW detail_panel: head, key values, then sections; a section's verb ends its amount row, the balance it moves against sits in its head; with nothing picked, the page's overview (version 30)</span></div>
         <div class="g-panel">
           <div class="g-dh"><span class="name">Iron ore</span><span class="g-tag dim">Raw</span></div>
           <dl class="g-kv"><dt>Each</dt><dd>10 <span class="u">kg</span></dd><dt>SHOP pays</dt><dd>46 <span class="u">cr</span> <span class="dim">+15%</span></dd></dl>
@@ -789,7 +809,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <div class="g-panel">
           <div class="g-sh"><span class="g-seg"><span class="on">Items</span><span>Craft</span></span><span class="g-gap"></span><span class="g-seg"><span class="on">All</span><span>Raw</span><span>Repair</span><span>Parts</span><span>Ammo</span><span>Food</span></span></div>
           <div class="g-cols">
-            <div class="g-sec"><div class="g-sh"><span class="t">Your ship</span><span class="n">14 items</span><span class="r"><span class="g-barrow" style="width:110px"><span class="g-bar"><i style="width:72%"></i></span></span><span class="dim" style="font-size:11px">1.16 / 1.6 t</span></span></div>
+            <div class="g-sec"><div class="g-sh"><span class="t">Your ship</span><span class="n">14 items</span><span class="r"><span class="g-barrow" style="width:110px"><span class="g-bar"><i style="width:84%"></i></span></span><span class="dim" style="font-size:11px">2 / 2.4 t</span></span></div>
               <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:84px"><col style="width:84px"></colgroup>
                 <thead><tr><th class="s up">Item</th><th class="num">Have</th><th class="num">Weight</th><th class="num">Value</th></tr></thead>
                 <tbody>
@@ -878,6 +898,120 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <p class="dim" style="font-size:11px;margin:0">The right table always shows the docked station; a select in the detail picks where a row of your ship goes. One control, but you cannot see what Mule-3 or Storage holds, so you cannot Take from them.</p>
       </div></div>
     </div>
+
+    <!-- EMPTY INVENTORY (version 30) -->
+    <h3 id="inv-empty">Inventory: empty hold (version 30)</h3>
+    <p class="note">Owner feedback 2026-11-29: the empty Items view looks odd. Decisions 35 and 36 applied. The ship is the Kestrel (Cargoa, 2.4 t hold) in both mockups; the full hold has the same 14 items as the Items view above. Data is an example. Code today: the first shown row is the pick (<code>inventory/items.rs:778-797</code>), so the panel is blank only when no row shows (<code>items.rs:928-958</code>); a filter option has no dim state (<code>items.rs:507-541</code>).</p>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px">
+      <figure class="mfig minifig" id="inv-empty-before"><div class="shot fit"><div class="scr">
+        <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab on">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span style="color:var(--g-ink)">12,400 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+        <div class="g-two">
+          <div class="g-panel">
+            <div class="g-sh"><span class="g-seg"><span class="on">Items</span><span>Craft</span></span><span class="g-gap"></span><span class="g-seg"><span class="on">All</span><span>Raw</span><span>Repair</span><span>Parts</span><span>Ammo</span><span>Food</span><span>Contraband</span></span></div>
+            <div class="g-sec"><div class="g-sh"><span class="t">Your ship</span><span class="n">0 items</span><span class="r"><span class="g-barrow" style="width:110px"><span class="g-bar"><i style="width:0%"></i></span></span><span class="dim" style="font-size:11px">0 / 2.4 t</span></span></div>
+              <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:84px"><col style="width:84px"></colgroup>
+                <thead><tr><th class="s up">Item</th><th class="num">Have</th><th class="num">Weight</th><th class="num">Value</th></tr></thead>
+                <tbody></tbody></table></div>
+          </div>
+          <div class="g-panel"></div>
+        </div>
+      </div></div><figcaption><span class="cap"><b>Before: today, empty hold.</b> Heads and 0 items, then a blank table and a blank detail panel. Every filter looks live, but each one shows nothing.</span><button type="button" data-hw>Theme: Phosphor</button><button type="button" data-native>1:1</button></figcaption></figure>
+
+      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">Option 3: cargo cells <span>sketch, not recommended</span></div>
+        <div class="g-sec"><div class="g-sh"><span class="t">Your ship</span><span class="n">0 items</span><span class="r"><span class="dim" style="font-size:11px">0 / 2.4 t</span></span></div>
+          <div class="g-cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <p class="dim" style="font-size:11px;margin:0">The blank table area becomes a grid of cells sized to capacity, filled by weight. A new widget that repeats the hold meter, in the area the table keeps for rows.</p>
+      </div></div>
+
+      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">Option 4: every item at 0 <span>sketch, not recommended</span></div>
+        <div class="g-sec"><div class="g-sh"><span class="t">Your ship</span><span class="n">0 items</span></div>
+          <table class="g-tb"><colgroup><col><col style="width:56px"><col style="width:76px"></colgroup>
+            <thead><tr><th class="s up">Item</th><th class="num">Have</th><th class="num">Weight</th></tr></thead>
+            <tbody>
+              <tr class="mut"><td><span class="g-ic c-part"></span>Actuator pack</td><td class="num">0</td><td class="num">0 <span class="u">kg</span></td></tr>
+              <tr class="mut"><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">0</td><td class="num">0 <span class="u">kg</span></td></tr>
+              <tr class="mut"><td><span class="g-ic c-raw"></span>Carbon ore</td><td class="num">0</td><td class="num">0 <span class="u">kg</span></td></tr>
+              <tr class="mut"><td><span class="g-ic c-part"></span>Docking collar</td><td class="num">0</td><td class="num">0 <span class="u">kg</span></td></tr>
+              <tr class="mut"><td><span class="g-ic c-part"></span>Drive bell</td><td class="num">0</td><td class="num">0 <span class="u">kg</span></td></tr>
+              <tr class="mut"><td><span class="g-ic c-part"></span>Frame spar</td><td class="num">0</td><td class="num">0 <span class="u">kg</span></td></tr>
+            </tbody></table></div>
+        <p class="dim" style="font-size:11px;margin:0">Dim rows for every item at 0, as Craft lists a recipe at Can make 0. One row of zeros per item design; undocked, it lists items the player cannot get.</p>
+      </div></div>
+    </div>
+
+    <figure class="mfig" id="inv-empty-after"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab on">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span style="color:var(--g-ink)">12,400 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
+        <div class="g-panel">
+          <div class="g-sh"><span class="g-seg"><span class="on">Items</span><span>Craft</span></span><span class="g-gap"></span><span class="g-seg"><span class="on">All</span><span class="emp">Raw</span><span class="emp">Repair</span><span class="emp">Parts</span><span class="emp">Ammo</span><span class="emp">Food</span><span class="emp">Contraband</span></span></div>
+          <div class="g-sec"><div class="g-sh"><span class="t">Your ship</span><span class="n">0 items</span><span class="r"><span class="g-barrow" style="width:110px"><span class="g-bar"><i style="width:0%"></i></span></span><span class="dim" style="font-size:11px">0 / 2.4 t</span></span></div>
+            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:84px"><col style="width:84px"></colgroup>
+              <thead><tr><th class="s up">Item</th><th class="num">Have</th><th class="num">Weight</th><th class="num">Value</th></tr></thead>
+              <tbody></tbody></table></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">Kestrel</span><span class="sub">Cargoa</span><span class="g-tag dim" style="margin-left:auto">Hold</span></div>
+          <div class="g-stats"><div><span class="k">Hold</span><span class="v">0 <span class="u">/ 2.4 t</span></span></div><div><span class="k">Items</span><span class="v">0</span></div><div><span class="k">Value</span><span class="v">0 <span class="u">cr</span></span></div></div>
+          <div class="g-barrow"><span class="g-bar"><i style="width:0%"></i></span></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Categories</span><span class="n">6</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:52px"><col style="width:84px"><col style="width:84px"></colgroup>
+              <thead><tr><th>Category</th><th class="num">Items</th><th class="num">Weight</th><th class="num">Value</th></tr></thead>
+              <tbody>
+                <tr><td><span class="g-ic c-raw"></span>Raw</td><td class="num dim">0</td><td class="num dim">0 <span class="u">kg</span></td><td class="num dim">0 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Repair</td><td class="num dim">0</td><td class="num dim">0 <span class="u">kg</span></td><td class="num dim">0 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-part"></span>Parts</td><td class="num dim">0</td><td class="num dim">0 <span class="u">kg</span></td><td class="num dim">0 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-amm"></span>Ammo</td><td class="num dim">0</td><td class="num dim">0 <span class="u">kg</span></td><td class="num dim">0 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-food"></span>Food</td><td class="num dim">0</td><td class="num dim">0 <span class="u">kg</span></td><td class="num dim">0 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-con"></span>Contraband</td><td class="num dim">0</td><td class="num dim">0 <span class="u">kg</span></td><td class="num dim">0 <span class="u">cr</span></td></tr>
+              </tbody></table></div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>After: empty hold, nothing picked (decisions 35, 36).</b> Undocked in a new game with no owned station, so there is no Target table. The table keeps its heads and 0 items (kit rule). Every filter but All is dim: no category has an item. Each one still filters. With nothing picked, the detail panel shows the hold: the ship, Hold 0 / 2.4 t with the hold bar at panel width, Items 0, Value 0 cr, and one row per category with its zeros dim. It reads as an empty hold from numbers only; no sentence says so.</span><button type="button" data-hw>Theme: Phosphor</button><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <figure class="mfig" id="inv-full-nopick"><div class="shot fit"><div class="scr hw">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab on">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span style="color:var(--g-ink)">12,400 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
+        <div class="g-panel">
+          <div class="g-sh"><span class="g-seg"><span class="on">Items</span><span>Craft</span></span><span class="g-gap"></span><span class="g-seg"><span class="on">All</span><span>Raw</span><span>Repair</span><span>Parts</span><span>Ammo</span><span>Food</span><span class="emp">Contraband</span></span></div>
+          <div class="g-sec"><div class="g-sh"><span class="t">Your ship</span><span class="n">14 items</span><span class="r"><span class="g-barrow" style="width:110px"><span class="g-bar"><i style="width:84%"></i></span></span><span class="dim" style="font-size:11px">2 / 2.4 t</span></span></div>
+            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:84px"><col style="width:84px"></colgroup>
+              <thead><tr><th class="s up">Item</th><th class="num">Have</th><th class="num">Weight</th><th class="num">Value</th></tr></thead>
+              <tbody>
+                <tr><td><span class="g-ic c-part"></span>Actuator pack</td><td class="num">2</td><td class="num">40 <span class="u">kg</span></td><td class="num">360 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-part"></span>Alloy plate</td><td class="num">3</td><td class="num">60 <span class="u">kg</span></td><td class="num">540 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-raw"></span>Carbon ore</td><td class="num">20</td><td class="num">200 <span class="u">kg</span></td><td class="num">700 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-part"></span>Frame spar</td><td class="num">2</td><td class="num">80 <span class="u">kg</span></td><td class="num">300 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Hull plate</td><td class="num">4</td><td class="num">200 <span class="u">kg</span></td><td class="num">480 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-raw"></span>Iron ore</td><td class="num">60</td><td class="num">600 <span class="u">kg</span></td><td class="num">2,400 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-food"></span>Medkit</td><td class="num">3</td><td class="num">6 <span class="u">kg</span></td><td class="num">270 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-amm"></span>PDC round</td><td class="num">400</td><td class="num">80 <span class="u">kg</span></td><td class="num">800 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-amm"></span>Rail slug</td><td class="num">40</td><td class="num">200 <span class="u">kg</span></td><td class="num">1,200 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-food"></span>Rations</td><td class="num">12</td><td class="num">24 <span class="u">kg</span></td><td class="num">180 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-raw"></span>Salvaged parts</td><td class="num">4</td><td class="num">0 <span class="u">kg</span></td><td class="num">0 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-amm"></span>Torpedo</td><td class="num">2</td><td class="num">160 <span class="u">kg</span></td><td class="num">2,400 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-part"></span>Turret barrel</td><td class="num">1</td><td class="num">60 <span class="u">kg</span></td><td class="num">420 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-raw"></span>Water ice</td><td class="num">30</td><td class="num">300 <span class="u">kg</span></td><td class="num">390 <span class="u">cr</span></td></tr>
+              </tbody></table></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">Kestrel</span><span class="sub">Cargoa</span><span class="g-tag dim" style="margin-left:auto">Hold</span></div>
+          <div class="g-stats"><div><span class="k">Hold</span><span class="v">2 <span class="u">/ 2.4 t</span></span></div><div><span class="k">Items</span><span class="v">14</span></div><div><span class="k">Value</span><span class="v">10,440 <span class="u">cr</span></span></div></div>
+          <div class="g-barrow"><span class="g-bar"><i style="width:84%"></i></span></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Categories</span><span class="n">6</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:52px"><col style="width:84px"><col style="width:84px"></colgroup>
+              <thead><tr><th>Category</th><th class="num">Items</th><th class="num">Weight</th><th class="num">Value</th></tr></thead>
+              <tbody>
+                <tr><td><span class="g-ic c-raw"></span>Raw</td><td class="num">4</td><td class="num">1,100 <span class="u">kg</span></td><td class="num">3,490 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-rep"></span>Repair</td><td class="num">1</td><td class="num">200 <span class="u">kg</span></td><td class="num">480 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-part"></span>Parts</td><td class="num">4</td><td class="num">240 <span class="u">kg</span></td><td class="num">1,620 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-amm"></span>Ammo</td><td class="num">3</td><td class="num">440 <span class="u">kg</span></td><td class="num">4,400 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-food"></span>Food</td><td class="num">2</td><td class="num">30 <span class="u">kg</span></td><td class="num">450 <span class="u">cr</span></td></tr>
+                <tr><td><span class="g-ic c-con"></span>Contraband</td><td class="num dim">0</td><td class="num dim">0 <span class="u">kg</span></td><td class="num dim">0 <span class="u">cr</span></td></tr>
+              </tbody></table></div>
+        </div>
+      </div>
+    </div></div><figcaption><span class="cap"><b>After: full hold, nothing picked (decision 35).</b> The same panel is the hold summary: 14 items, 2 / 2.4 t, 10,440 cr at the reference bid (the table's Value column), and the split by category. Contraband has no item, so only its filter is dim (decision 36). A click on a row shows that item, as in the Items view above. A click on the table area under the rows clears the pick and the summary comes back. The pick is kept while the interface is closed, as today. Docked, the panel is the same; the Target table does not change it.</span><button type="button" data-hw>Theme: Hardware</button><button type="button" data-native>1:1</button></figcaption></figure>
 
     <!-- CRAFT -->
     <h3>Inventory: Craft view</h3>
@@ -1447,6 +1581,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr><td class="old">Where (Craft filter and column)</td><td class="new">(removed)</td><td>the list shows only what runs here</td></tr>
         <tr><td class="old">Fee (Craft column)</td><td class="new">Cost</td><td>fee plus what one would buy</td></tr>
         <tr><td class="old">(none)</td><td class="new">Takes: Ship, Storage, Make, Buy, Cost</td><td>Craft panel, under the recipe card</td></tr>
+        <tr><td class="old">(blank detail panel)</td><td class="new">Hold, Items, Value, Categories</td><td>Items detail with nothing picked (version 30, decision 35)</td></tr>
         <tr class="group"><td colspan="3">Jobs</td></tr>
         <tr><td class="old">Your jobs</td><td class="new">Assigned</td><td>section</td></tr>
         <tr><td class="old">Hand-in, HAND IN HERE</td><td class="new">Hand in at, tag here</td><td>column, tag</td></tr>
@@ -1513,6 +1648,11 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li><span class="q">HUD notice</span><ul class="opts"><li><b>A none</b>: the Ceasefire result is the new tag in the open pane and one click (today's rule). The interface hides the HUD while open.</li><li><b>B a notice after Ceasefire</b>: hidden behind the open interface, so seen only after Tab.</li><li><b>C a notice on every step in flight</b>, as <code>MARANREN ENEMY</code>: today an offence step is silent and you find out at the dock. Cost: one HUD observer on <code>StanceChanged</code>, one text, one test.</li></ul><span class="rec"><b>Rec</b>A in slice 9. C is a separate proposal for the owner; it does not block the tab.</span></li>
       <li><span class="q">Ceasefire when not docked at a station that takes it</span><ul class="opts"><li><b>A disabled</b>, with At naming the charted stations that take it, and Open in Ceasefire at to the Map.</li><li><b>B hidden</b> (today's Pay fine, <code>VerbGate::Hidden</code>, <code>map/stance.rs:188-189</code>).</li></ul><span class="rec"><b>Rec</b>A. The disabled button and the At list say what to do with no text line. Short credits: price red, button disabled.</span></li>
     </ol>
+    <p class="note" style="margin-top:var(--s2)"><b>Owner feedback 2026-11-29: empty Inventory (version 30).</b> Open; each has a recommendation. Mockups: <a href="#inv-empty">Inventory: empty hold</a>.</p>
+    <ol class="decisions" style="counter-reset:d 34">
+      <li><span class="q">What the Inventory detail panel shows with nothing picked</span><ul class="opts"><li><b>A the hold summary, and no first-row pick</b>: the ship's name, then Hold (used / capacity) with the hold bar at panel width, Items and Value (the sum of the Value column), then a Categories table (Category, Items, Weight, Value), one row per filter category in filter order, zeros dim. The first-row pick dies (<code>inventory/items.rs:778-797</code>): the view opens with nothing picked. A pick lasts until its row leaves the shown rows (sold, moved, filtered out); a click on the table area under the rows clears it. The pick is kept while the interface is closed (<code>inventory/mod.rs:187-192</code>).</li><li><b>B the summary only when no row shows</b>: keep the first-row pick; the summary shows for an empty hold or a filter with no rows. Smallest change, but a player with cargo never sees it.</li><li><b>C blank, as today</b>: with no row there is no pick, and the panel spawns nothing (<code>items.rs:928-958</code>).</li><li><b>Rejected, option 3: cargo cells</b> in the blank table area, filled by weight: a new widget that repeats the hold meter, in the area the table keeps for rows.</li><li><b>Rejected, option 4: a dim row at 0 for every item</b>, as Craft lists a recipe at Can make 0: a long list of zeros, and undocked it lists items the player cannot get.</li></ul><span class="rec"><b>Rec</b>A. Empty, it reads as an empty hold from numbers only (0 / 2.4 t, 0 items, 0 cr); full, it is the hold at a glance. It is the Map's rule: with nothing picked the panel is the page's overview (<code>map/detail.rs:239</code>, <code>:1119</code>). A second click on the picked row does not clear the pick, because a double click moves the stack (<code>items.rs:1668-1695</code>). Cost: one summary view and a tally per category from the hold; no new kit part (<code>stat_row</code>, <code>bar</code>, <code>data_table</code>); no save change.</span></li>
+      <li><span class="q">A filter with no items</span><ul class="opts"><li><b>A dim, still live</b>: an option dims when no row of its category shows in Your ship or the Target. All never dims. A press still filters. The dim is the theme's disabled label colour on a live option: a marker the button paint reads, with no new theme field.</li><li><b>B disabled</b> (<code>InteractionDisabled</code>, the kit look today): the shown filter can lose its last item (sell the last Torpedo under Ammo), which leaves a selected option that is disabled, or forces a jump to All under the player.</li><li><b>C hide it</b>: the row changes width as items come and go, so each option moves under the pointer.</li><li><b>D a count in each option</b> (Raw 4): the owner rejected count text in filters and legends (2026-11-27). The counts go in the Categories table instead (decision 35).</li></ul><span class="rec"><b>Rec</b>A. The dim changes no row, so a filter still only filters. Empty, every option but All dims at once; full, only the empty categories dim. Today an option has no dim state (<code>items.rs:507-541</code>), and a button paints six states with no live dim (<code>nova_ui/src/theme/config.rs:438-458</code>), so the paint change goes in the kit, theme-owned, and is checked in both themes.</span></li>
+    </ol>
   </div>
 </section>
 
@@ -1533,6 +1673,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr><td class="n">7</td><td>Jobs restyle: three tables of one shape; detail panel.</td><td>Hand-built job rows and their inline confirm layout.</td><td>Low.</td><td><code>job_board_sandbox</code> frames.</td></tr>
         <tr><td class="n">8</td><td>Names pass (section 6) for any label the slices left, wiki interface page, changelog.</td><td>Old labels in <code>web/src/wiki/interface.md</code>.</td><td>Low.</td><td>grep for each old label; frames already taken.</td></tr>
         <tr><td class="n">9</td><td>Factions tab (version 29, decisions 26 to 34): <code>InterfacePaneType::Factions</code> as the 8th tab; table with the Standing filter; detail with key values, Neighbours and Ceasefire; Map Standing read only with an Open in row Faction; the ceasefire renames.</td><td>Map Fines block and Pay fine (<code>map/detail.rs:58</code>, <code>:690-694</code>, <code>:758-779</code>), <code>FineRowView</code>, <code>fine_rows</code>, <code>on_pay_fine_button</code>, the Map detail lines (<code>map/stance.rs:97-130</code>), <code>map/settle.rs</code> (moves to <code>factions/ceasefire.rs</code>), every fine and settle name, the payload name <code>Settle</code>. Wiki lines on Pay fine (<code>interface.md:98</code>, <code>:100</code>, <code>scenarios.md:29</code>, <code>create/events.md:1118</code>, <code>create/actions.md:1774</code>).</td><td>Low to medium. Payload rename is <b>(breaking)</b>. Eight tabs at 1280 px. The gate must not change: the Pay fine tests (<code>map/tests.rs:1499-1744</code>) move to Factions, not away.</td><td>A small <code>factions_sandbox</code> playable example: a seeded world with a met Enemy and a charted station that takes it. Frames undocked, docked short, docked ready and after Ceasefire, in phosphor and hardware, beside renders of these mockups. Unit tests: rows list met civilizations only; the five Ceasefire states; a Hostile Neutral has no Ceasefire; the Map shows no verb. Save round trip: save mid-war with offences in the window, a provocation and a running Clears time; Load; the Factions rows, the Clears times and the Ceasefire gate equal the state before the save, and the times keep running from the same clock.</td></tr>
+        <tr><td class="n">10</td><td>Empty Inventory (version 30, decisions 35, 36): the hold summary in the Items detail panel with nothing picked; no first-row pick; a click under the rows clears the pick; filter options with no items dim and stay live.</td><td>The first-row pick (<code>inventory/items.rs:778-797</code>) and the blank detail with nothing picked (<code>items.rs:928-958</code>). Any test that reads the first row as the pick.</td><td>Low. The pick rule touches the step keys (<code>items.rs:1740-1776</code>) and the double click; the dim is a new paint on a live kit button, so it must follow the theme, not a local colour.</td><td>The small <code>inventory_sandbox</code> playable example on Xvfb: start undocked with an empty hold, then load the hold. Frames empty with nothing picked, full with nothing picked and full with a pick, in phosphor and hardware, beside these mockups. Unit tests: the per-category tally (items, weight, value) from a hold; an option dims when no shown row has its category, All never dims, and a dim option still filters; a pick whose row leaves the shown rows returns the panel to the summary.</td></tr>
       </tbody>
     </table></div>
     <p class="note">Each slice ships its playable example change, its wiki lines and one changelog entry. Proof is small examples and inspected frames only; no full-game runs. Kit first so every page slice is a recomposition, not a restyle.</p>
@@ -1638,7 +1779,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
   var part = document.getElementById('partsvg');
   if (part) { iso(part, 167, 62, 70, [[0, 0, 0, HULL, false]]); }
 
-  // Theme button on a Factions mockup: phosphor or hardware tokens on the same markup.
+  // Theme button on a mockup (Factions, empty Inventory): phosphor or hardware tokens on the same markup.
   document.querySelectorAll('[data-hw]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var hw = btn.closest('figure').querySelector('.scr').classList.toggle('hw');
