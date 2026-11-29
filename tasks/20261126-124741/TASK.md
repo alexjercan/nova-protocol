@@ -1,6 +1,6 @@
 # Interface overhaul: build the approved design
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 44
 - TAGS: v0.19.0, interface
 
@@ -176,6 +176,8 @@ changelog entry.
 7. Jobs: 5dcecd5ca; Accept and Drop icons 7bb7a08bc.
 8. Names, wiki, ui_gallery and changelog: d93c92329.
 9. Factions with Ceasefire: 6dda1aa5e. No ship Buy: b0428eb18.
+10. 2026-11-28 feedback: section size and tonnes, Hardware primary key
+    9d058c322; Ships Assignment ef0ca77a6; Hand in row icon 068c873d5.
 
 ## Verification
 - Per slice: frames from a small Xvfb example under lavapipe, put beside
