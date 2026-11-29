@@ -35,7 +35,7 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 #[cfg(feature = "debug")]
-use avian3d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
+use avian3d::prelude::{AngularVelocity, LinearVelocity, Physics, Position, Rotation};
 use bevy::prelude::*;
 use clap::Parser;
 use nova_protocol::prelude::*;
@@ -242,8 +242,10 @@ struct StationEpoch {
     storage: Option<StationStorage>,
     /// The record `freeze_body` returned, kept for the thaw comparison.
     frozen: Option<FrozenBody>,
-    /// World seconds when the record was thawed: the frozen motion carries
-    /// the station on from there while its sections build.
+    /// Physics seconds when the record was thawed: the frozen motion carries
+    /// the station on from there while its sections build. The physics
+    /// clock, not the virtual one: a frame's virtual delta and the fixed
+    /// steps it runs differ by the fixed clock's overstep.
     thawed_at: f32,
 }
 
@@ -270,7 +272,7 @@ const REST_RAD_PER_SEC: f32 = 0.01;
 
 /// The thawed pose and velocity may differ from the record carried forward
 /// on its own motion by one physics step of integration, the RCS return's
-/// pull over the frames the thaw took and float noise, not by a cell or a
+/// pull over the steps the thaw took and float noise, not by a cell or a
 /// turn.
 #[cfg(feature = "debug")]
 const THAW_TOLERANCE: f32 = 0.01;
@@ -680,10 +682,42 @@ fn freeze_and_thaw_station(world: &mut World) {
     let mut commands = world.commands();
     thaw_record(&mut commands, root, vec![prepared], &clock);
     world.flush();
-    let now = world.resource::<Time>().elapsed_secs();
+    assert_thawed_where_it_froze(world, station, &frozen);
+    let now = world.resource::<Time<Physics>>().elapsed_secs();
     let mut epoch = world.resource_mut::<StationEpoch>();
     epoch.frozen = Some(frozen);
     epoch.thawed_at = now;
+}
+
+/// The thaw gives the exact state: no physics step runs between the freeze
+/// and the thaw, so the fresh root stands with the frozen pose and motion
+/// bit for bit, as the live station stood.
+#[cfg(feature = "debug")]
+fn assert_thawed_where_it_froze(world: &mut World, frozen_root: Entity, frozen: &FrozenBody) {
+    let thawed = live_station(world).expect("station probe: the thaw spawns a station root");
+    assert_ne!(
+        thawed, frozen_root,
+        "station probe: the thawed station is a fresh root"
+    );
+    let root = world.entity(thawed);
+    let (linear, angular) = frozen
+        .motion()
+        .expect("station probe: a physics body froze with motion");
+    assert_eq!(
+        (
+            root.get::<Position>().map(|p| p.0),
+            root.get::<Rotation>().map(|r| r.0),
+            root.get::<LinearVelocity>().map(|v| v.0),
+            root.get::<AngularVelocity>().map(|v| v.0),
+        ),
+        (
+            Some(frozen.transform().translation),
+            Some(frozen.transform().rotation),
+            Some(linear),
+            Some(angular),
+        ),
+        "station probe: the thawed station does not stand with the pose and motion it froze with"
+    );
 }
 
 /// A station root other than the one the freeze despawned stands with every
@@ -718,9 +752,10 @@ fn assert_thawed_station(world: &mut World) {
             epoch.thawed_at,
         )
     };
-    // The record was mid-return: carry its motion forward over the time the
-    // thaw took, and allow the return's pull over that time on top.
-    let since_thaw = world.resource::<Time>().elapsed_secs() - thawed_at;
+    // The record was mid-return: carry its motion forward over the physics
+    // time played since the thaw, and allow the return's pull over that time
+    // on top.
+    let since_thaw = world.resource::<Time<Physics>>().elapsed_secs() - thawed_at;
     let return_accel = world.resource::<FlightSettings>().station_rcs_accel;
     assert_ne!(
         Some(station),
