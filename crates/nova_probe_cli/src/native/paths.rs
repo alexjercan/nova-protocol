@@ -2,9 +2,14 @@
 //! commit dir it compares against.
 
 use std::{
+    ffi::OsStr,
     path::{Path, PathBuf},
     process::Command,
 };
+
+/// The environment variable that moves cargo's build output out of the
+/// checkout.
+pub(crate) const CARGO_TARGET_DIR_ENV: &str = "CARGO_TARGET_DIR";
 
 /// The repo root, derived from this crate's manifest dir at compile time
 /// (crates/nova_probe -> ../..). A dev tool run via cargo from the repo.
@@ -13,6 +18,15 @@ pub(crate) fn repo_root() -> PathBuf {
         .join("../..")
         .canonicalize()
         .unwrap_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+}
+
+/// Where cargo puts the build output of the checkout at `root`: `target_dir`
+/// (the value of [`CARGO_TARGET_DIR_ENV`]) when it is set, else
+/// `<root>/target`. A relative `target_dir` resolves against `root`, because
+/// the probe runs `cargo build` from `root` and cargo resolves it from its
+/// working directory.
+pub(crate) fn cargo_target_dir(root: &Path, target_dir: Option<&OsStr>) -> PathBuf {
+    target_dir.map_or_else(|| root.join("target"), |dir| root.join(dir))
 }
 
 /// Resolve an example's baseline against a baseline root: the run dir
@@ -111,6 +125,22 @@ mod tests {
         assert_eq!(baseline_for(&base, "scenario"), None);
         assert_eq!(baseline_for(&base, "missing"), None);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn the_build_output_is_the_checkout_target_unless_cargo_target_dir_moves_it() {
+        let root = Path::new("/repo");
+        assert_eq!(cargo_target_dir(root, None), PathBuf::from("/repo/target"));
+        assert_eq!(
+            cargo_target_dir(root, Some(OsStr::new("/scratch/target"))),
+            PathBuf::from("/scratch/target"),
+            "an absolute CARGO_TARGET_DIR is where cargo built"
+        );
+        assert_eq!(
+            cargo_target_dir(root, Some(OsStr::new("build/out"))),
+            PathBuf::from("/repo/build/out"),
+            "a relative CARGO_TARGET_DIR resolves from the root cargo runs in"
+        );
     }
 
     #[test]

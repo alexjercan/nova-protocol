@@ -19,7 +19,10 @@ use super::{
         clean_pass_env, fps_window_and_deadline_env, matrix_cells, render_env, samply_pass_env,
         sweep_cell_env, trace_pass_env,
     },
-    paths::{default_output_root, repo_root, resolve_full_git_sha},
+    paths::{
+        cargo_target_dir, default_output_root, repo_root, resolve_full_git_sha,
+        CARGO_TARGET_DIR_ENV,
+    },
     supervise::{build_example, build_game, ensure_display, run_supervised, GAME_BIN},
     web::web_capture,
 };
@@ -112,9 +115,11 @@ fn build_subject(
     }
 }
 
-/// Where `cargo build` left this run's subject.
+/// Where `cargo build` left this run's subject. The build inherits the
+/// probe's environment, so its `CARGO_TARGET_DIR` decides the target dir.
 fn subject_bin(root: &Path, opts: &RunOptions, profile_dir: &str) -> PathBuf {
-    let target = root.join("target").join(profile_dir);
+    let target =
+        cargo_target_dir(root, std::env::var_os(CARGO_TARGET_DIR_ENV).as_deref()).join(profile_dir);
     if opts.scenario_target.is_some() {
         target.join(GAME_BIN)
     } else {
