@@ -1,6 +1,6 @@
 # Probe capture under the load gate, and turret fixture debt
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 34
 - TAGS: v0.19.0
 
@@ -39,9 +39,12 @@
   exact); visits and damage_levels force the shot size only when
   capturing; probe honours CARGO_TARGET_DIR; cinematic takes no
   frame-time capture.
-- Open: system_station_orbit strays 3.264 u off its post (bound 1.25 u)
-  after the kick; it was hidden by the first assert. stress_torpedoes
-  hits a parry3d debug_assert (upstream).
+- system_station_orbit strayed 3.264 u off its post (bound 1.25 u) after
+  the kick. Cause: gravity, station keeping and the example all used the
+  root, not the centre of mass the body turns about. Fixed in 73ba6cd41;
+  the run holds 0.72 u. Two new tests fail before the fix.
+- Not fixed here: stress_torpedoes hits a parry3d debug_assert
+  (upstream, debug builds only).
 
 ## Done when
 - A probe capture sweep runs to the end on master, and every listed
