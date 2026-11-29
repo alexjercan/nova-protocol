@@ -1,6 +1,6 @@
 # One-sector open world: a bounded generated world
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 36
 - TAGS: v0.19.0
 
@@ -27,6 +27,19 @@
 ## Delivery
 Slices 1-6 of section 11 of the design page: content and lint,
 generator, placement, interface, playable example, docs.
+
+## Delivered
+- 73487eebf: `extent: WorldExtentType` (required, breaking), empty cells
+  outside it, jobs and encounters kept inside, Sectors draws only extent
+  cells (`ChartExtent`), example `one_sector_world`.
+- d89464070: Reframe keeps one top-right place in Local, Sectors and a
+  void scenario; the layer stepper sits left of it (owner, 2026-11-29).
+- Where the build differs from the design page:
+  - A slot whose job would leave the extent posts a procurement, not
+    nothing: boards have fixed slots and the leg is drawn at accept.
+  - The lint that needs the cell edge lives in nova_authoring.
+  - `manage_map_chart` is proven by pure tests and the example assert,
+    not an ECS test.
 
 ## Done when
 - A scenario can author a generated world limited to one sector, and it
