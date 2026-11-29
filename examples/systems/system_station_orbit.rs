@@ -341,6 +341,12 @@ const TURNED_RAD: f32 = 0.1;
 #[cfg(feature = "debug")]
 const REST_RAD_PER_SEC: f32 = 0.01;
 
+/// How far the station must move off its spawn point to count as under way,
+/// engine units: a few fixed steps of its orbit, well under the radius
+/// tolerance of [`START_TOLERANCE`].
+#[cfg(feature = "debug")]
+const STATION_UNDER_WAY: f32 = 0.5;
+
 /// How long the hull must stay under [`REST_RAD_PER_SEC`] to count as at
 /// rest, world seconds. The flight computer brakes the kick's spin to a stop
 /// past the parked attitude and turns back; on a software rasterizer one
@@ -438,19 +444,21 @@ fn live_well(world: &mut World) -> Option<(GravityWell, Vec3)> {
         .map(|(well, position)| (well.clone(), position.0))
 }
 
-/// The station is moving at more than half the circular speed: the spawn's
-/// velocity reached the physics body.
+/// The station has moved off the point it spawned at. Only a fixed step moves
+/// a body, and the first one also posts the station (`assign_station_post`).
+/// The spawn's velocity is no such proof: the station carries it while the
+/// scenario load still holds the world, before any fixed step has run.
 #[cfg(feature = "debug")]
 fn station_under_way() -> Arc<nova_protocol::nova_debug::harness::Predicate> {
     Arc::new(|world: &World| {
-        let Some(mut stations) = world.try_query_filtered::<&LinearVelocity, With<StationMarker>>()
+        let Some(mut stations) = world.try_query_filtered::<&Position, With<StationMarker>>()
         else {
             return false;
         };
-        let expected = circular_orbit_speed(PLANET_MASS, ORBIT_RADIUS.to_engine());
-        stations
-            .iter(world)
-            .any(|velocity| velocity.0.length() > expected * 0.5)
+        stations.iter(world).any(|position| {
+            *position != Position::PLACEHOLDER
+                && position.0.distance(station_start()) > STATION_UNDER_WAY
+        })
     })
 }
 
