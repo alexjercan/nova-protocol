@@ -405,7 +405,12 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandArg::Words(&["master", "effects", "interface", "music"]),
             CommandArg::Free,
         ],
-        examples: &["volume", "volume master", "volume effects 0.4", "volume music 0"],
+        examples: &[
+            "volume",
+            "volume master",
+            "volume effects 0.4",
+            "volume music 0",
+        ],
     },
     CommandSpec {
         name: "window",

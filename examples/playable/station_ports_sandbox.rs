@@ -934,8 +934,8 @@ mod smoke {
             posed += 1;
         }
         let radius = reach(world, station);
-        let eye = station_pose.0 + station_pose.1 * Vec3::new(1.0, 0.8, 1.2).normalize() * radius
-            * PORTS_EYE;
+        let eye = station_pose.0
+            + station_pose.1 * Vec3::new(1.0, 0.8, 1.2).normalize() * radius * PORTS_EYE;
         hide_hud(world);
         pose_camera(
             world,

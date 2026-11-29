@@ -18,9 +18,9 @@ use avian3d::prelude::{
 };
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
-    collider_path, AssetRef, Cooldown, FrozenPhysicsBody, Health, HealthZeroMarker,
-    HealthZeroedBy, IntegrityDestroyMarker, IntegrityDisabledMarker, ItemDesignId,
-    SavedBodyKey, SavedColliderRef, SectionInactiveMarker, TransientFreezeFault, UnsettledBody,
+    collider_path, AssetRef, Cooldown, FrozenPhysicsBody, Health, HealthZeroMarker, HealthZeroedBy,
+    IntegrityDestroyMarker, IntegrityDisabledMarker, ItemDesignId, SavedBodyKey, SavedColliderRef,
+    SectionInactiveMarker, TransientFreezeFault, UnsettledBody,
 };
 
 use super::{

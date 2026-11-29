@@ -116,8 +116,8 @@ use nova_ui::input_mode::prelude::{in_input_mode, InputMode};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use self::rescue::*;
 pub(crate) use self::{
-    app::*, catalogue::*, delete::*, ghost::*, held::*, panel::*, rebind::*, rebuild::*,
-    refit::*, repair_jobs::*, scene::*, sections::*,
+    app::*, catalogue::*, delete::*, ghost::*, held::*, panel::*, rebind::*, rebuild::*, refit::*,
+    repair_jobs::*, scene::*, sections::*,
 };
 pub use self::{
     delete::{delete_yield_lines, SectionDeleteCommand},
@@ -140,19 +140,19 @@ pub mod prelude {
     // `pub(crate)` (the module glob above), which rustc rejects as an
     // ambiguous import visibility through `super::`.
     pub use super::{
+        app::{SHIP_SIDE_COLUMN, SHIP_VIEW_PREFIX},
+        catalogue::{
+            SHIP_BUILD_CARD, SHIP_PART_FILTER_PREFIX, SHIP_PART_PREFIX, SHIP_PART_PREVIEW_SCENE,
+        },
         delete::{delete_yield_lines, SectionDeleteCommand},
         ghost::{
             ship_ghost_aim, ship_hovered_section, ship_placement, ship_view_window_px,
             socket_lane_open, ShipPlacement, SHIP_GHOST_CALLOUT,
         },
         held::SHIP_HELD_PANEL,
-        refit::{SectionAddCommand, SectionSwapCommand},
-        app::{SHIP_SIDE_COLUMN, SHIP_VIEW_PREFIX},
-        catalogue::{
-            SHIP_BUILD_CARD, SHIP_PART_FILTER_PREFIX, SHIP_PART_PREFIX, SHIP_PART_PREVIEW_SCENE,
-        },
         panel::{SHIP_REPAIR_CARD, SHIP_SECTION_HEAD, SHIP_SUMMARY},
         rebuild::SHIP_MISSING,
+        refit::{SectionAddCommand, SectionSwapCommand},
         repair_jobs::SHIP_REPAIR_JOBS,
         scene::{
             cuboid_edges, ease_orbit_center, ship_framing, ShipRuntime, ShipViewType,

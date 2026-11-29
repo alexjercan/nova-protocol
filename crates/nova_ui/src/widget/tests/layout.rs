@@ -383,13 +383,20 @@ fn a_row_turned_short_at_zero_holds_zero_and_fires_nothing() {
     let mut seen = Vec::new();
     for _ in 0..6 {
         app.update();
-        seen.push((app.world().get::<Amount>(row).unwrap().value, field_text(&mut app)));
+        seen.push((
+            app.world().get::<Amount>(row).unwrap().value,
+            field_text(&mut app),
+        ));
     }
     assert!(
         seen.iter().all(|(value, text)| *value == 0 && text == "0"),
         "a short row holds 0: {seen:?}"
     );
-    assert_eq!(fired.load(Ordering::SeqCst), 0, "the caller's write is not a move");
+    assert_eq!(
+        fired.load(Ordering::SeqCst),
+        0,
+        "the caller's write is not a move"
+    );
 }
 
 /// A typed amount past the range lands on its edge, the field is rewritten to

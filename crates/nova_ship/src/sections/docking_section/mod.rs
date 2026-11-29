@@ -44,8 +44,8 @@ pub use admission::{
     station_admission, DockAdmission, DockPressRefusal, DockPressRefusalType, DockRefusalType,
 };
 pub use assembly::DockedAssembly;
-pub(crate) use assembly::{assembly_root, assembly_roots, measure_docked_assembly};
 use assembly::{apply_docked_helm_wrench, measure_docked_assemblies};
+pub(crate) use assembly::{assembly_root, assembly_roots, measure_docked_assembly};
 pub use beacon::{StationBeacon, StationBeaconPort};
 pub use berth_room::{
     berth_volume, box_corners, dock_berth_gap, CorridorSweep, DesignPort, PortExtent,
@@ -72,9 +72,9 @@ pub mod prelude {
     pub use super::{
         berth_volume, box_corners, dock_berth_gap, docking_section, helm_on_capture,
         helm_request_admitted, preview_docking_section, restore_docking_connection,
-        station_admission, CorridorSweep, DesignPort, DockAdmission, DockClamped,
-        DockPartnerType, DockPressRefusal, DockPressRefusalType, DockRefusalType, DockReleased,
-        DockedAssembly, DockedHelmType, DockedPort, DockedShip, DockedStation, DockingConnection,
+        station_admission, CorridorSweep, DesignPort, DockAdmission, DockClamped, DockPartnerType,
+        DockPressRefusal, DockPressRefusalType, DockRefusalType, DockReleased, DockedAssembly,
+        DockedHelmType, DockedPort, DockedShip, DockedStation, DockingConnection,
         DockingConnectionRequest, DockingEnvelope, DockingHelmRequest, DockingPair, DockingPorts,
         DockingReleaseRequest, DockingSectionConfig, DockingSectionConfigHelper,
         DockingSectionMarker, DockingSectionPlugin, DockingSectionState, DockingSystems,
