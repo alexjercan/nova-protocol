@@ -13,7 +13,10 @@
 //! A node whose text must stay crisp while it grows takes
 //! [`HudEmphasisDrawType::Layout`]: this module eases the amount and leaves
 //! `UiTransform` at rest, and the widget lays itself out at
-//! [`HudEmphasis::scale`] (the speed chip, `flight_status.rs`).
+//! [`HudEmphasis::scale`] in [`grown_px`] sizes. Every emphasis on a node
+//! with text does so: the speed chip (`flight_status.rs`), a hot dock chip
+//! (`keybind_dock.rs`) and the objective pop (`objective_stack.rs`). The
+//! reticle pulse scales only its sprite, so a transform draws it.
 //!
 //! Why `UiTransform` and not `Node`: `screen_indicator` drives projected chips
 //! through `Node.left/top` and only ever touches `UiTransform` for the arrow
@@ -249,6 +252,15 @@ impl HudEmphasis {
         self.amount = ease.amount;
         self.active_secs = ease.active_secs;
     }
+}
+
+/// `base` px at the emphasis `scale`, in whole px: the size a
+/// [`HudEmphasisDrawType::Layout`] widget lays a part out at. Bevy keeps a
+/// glyph atlas for every font size it rasterizes and never frees one, so an
+/// ease through whole sizes adds two or three atlases per face, not one per
+/// frame.
+pub(crate) fn grown_px(base: f32, scale: f32) -> f32 {
+    (base * scale).round()
 }
 
 /// Ease every [`HudEmphasis`] and write its scale to `UiTransform::scale`;

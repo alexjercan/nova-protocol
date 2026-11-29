@@ -15,7 +15,7 @@ use nova_gameplay::{prelude::*, PauseStates};
 use nova_input::prelude::{BindingSpec, InputBindings, InputSource, RegisterInputActions};
 use nova_ship::prelude::*;
 use nova_ui::{
-    prelude::{metrics, Selected, VerbGate},
+    prelude::{metrics, EllipsisText, Selected, VerbGate},
     theme::{ActiveUiTheme, UiColorType},
     widget::ThemedFill,
 };
@@ -2908,7 +2908,9 @@ fn destination_text(world: &mut World) -> String {
         .clone()
 }
 
-/// Every text under the detail body, in tree order.
+/// Every text under the detail body, in tree order. A label that cuts to its
+/// cell reads its whole text: the rig's panel is narrow, so a row title shows
+/// cut, and the cut is the kit's to prove, not the row's.
 fn detail_texts(world: &mut World) -> Vec<String> {
     let body = world
         .query_filtered::<Entity, With<MapPanelBodyMarker>>()
@@ -2917,7 +2919,9 @@ fn detail_texts(world: &mut World) -> Vec<String> {
     let mut texts = Vec::new();
     let mut pending = vec![body];
     while let Some(entity) = pending.pop() {
-        if let Some(text) = world.get::<Text>(entity) {
+        if let Some(whole) = world.get::<EllipsisText>(entity) {
+            texts.push(whole.0.clone());
+        } else if let Some(text) = world.get::<Text>(entity) {
             texts.push(text.0.clone());
         }
         if let Some(children) = world.get::<Children>(entity) {

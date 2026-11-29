@@ -43,8 +43,11 @@ use nova_ship::input::prelude::*;
 use nova_ui::hud as chip;
 
 use super::{
-    emphasis::prelude::*, key_glyphs::prelude::*, screen_indicator::prelude::*,
-    situation::prelude::*, NovaHudAssets, OBJECTIVE_GOLD,
+    emphasis::{drive_hud_emphasis, grown_px, prelude::*},
+    key_glyphs::prelude::*,
+    screen_indicator::prelude::*,
+    situation::prelude::*,
+    NovaHudAssets, OBJECTIVE_GOLD,
 };
 use crate::prelude::HudKeepOutPanel;
 
@@ -183,7 +186,9 @@ const EMPHASIS_ALPHA_UNAVAILABLE: (f32, f32) = (0.3, 0.5);
 
 /// Peak scale of a HOT chip - demo 2's `.vchip.hot { transform: scale(1.08) }`.
 /// Small on purpose: the inversion already carries the state, the growth just
-/// pulls the eye.
+/// pulls the eye. The chip lays itself out at the scale ([`grow_dock_chips`])
+/// rather than taking a `UiTransform` scale, so its text is rasterized at the
+/// size it shows: a transform stretched the 11 px word soft.
 const HOT_CHIP_EMPHASIS: f32 = 1.08;
 
 /// Marker for the bottom-centre keybind dock root; spawned by
@@ -365,8 +370,9 @@ pub fn keybind_dock_hud() -> impl Bundle {
             DockChip(index),
             DockChipState::Dim,
             // A hot chip grows a little as well as inverting (demo 2's
-            // `.vchip.hot`), driven by `grow_hot_chips` from the state above.
-            HudEmphasis::settle(HOT_CHIP_EMPHASIS),
+            // `.vchip.hot`), driven by `grow_hot_chips` from the state above
+            // and laid out by `grow_dock_chips`.
+            HudEmphasis::settle(HOT_CHIP_EMPHASIS).laid_out(),
             HudEmphasisKey(format!("dock_chip/{index}")),
             Node {
                 display: Display::None,
@@ -558,7 +564,8 @@ pub fn verb_cues_hud() -> impl Bundle {
 /// Inits/registers [`HintEmphasis`] and the ribbon state, and runs
 /// `tick_ribbon_show`, then `update_dock`, then `pulse_emphasized_chips`, plus
 /// `drive_orbit_cue` and `drive_goto_cue`, in Update within
-/// [`super::NovaHudSystems`]. The Tab edges run on
+/// [`super::NovaHudSystems`]. `grow_dock_chips` runs in PostUpdate after
+/// [`drive_hud_emphasis`] and before the UI layout. The Tab edges run on
 /// `OnEnter`/`OnExit(PauseStates::Interface)`.
 #[derive(Default)]
 pub struct KeybindDockPlugin;
@@ -589,6 +596,13 @@ impl Plugin for KeybindDockPlugin {
                 (drive_orbit_cue, drive_goto_cue),
             )
                 .in_set(super::NovaHudSystems),
+        );
+        // After the ease this frame, before the layout that measures it.
+        app.add_systems(
+            PostUpdate,
+            grow_dock_chips
+                .after(drive_hud_emphasis)
+                .before(bevy::ui::UiSystems::Layout),
         );
     }
 }
@@ -690,7 +704,7 @@ fn dock_verb(index: usize) -> &'static str {
 fn paint_key_visual<FG, FT>(
     key: &str,
     cap: Option<KeyCap>,
-    size_of: fn(&KeyCap) -> Vec2,
+    size_of: impl Fn(&KeyCap) -> Vec2,
     tint: Color,
     children: &Children,
     q_glyph: &mut Query<(&mut ImageNode, &mut Node), FG>,
@@ -735,12 +749,13 @@ fn paint_key_visual<FG, FT>(
     }
 }
 
-/// Paint a chip's second-place key: `key` when the verb has one, else take
-/// both of its parts out of the layout. Shared by the chord's first button
-/// and a split verb's second key.
+/// Paint a chip's second-place key `glyph_px` tall: `key` when the verb has
+/// one, else take both of its parts out of the layout. Shared by the chord's
+/// first button and a split verb's second key.
 fn paint_extra_key<FG, FT>(
     key: Option<&str>,
     glyphs: Option<&KeyGlyphs>,
+    glyph_px: f32,
     tint: Color,
     children: &Children,
     q_glyph: &mut Query<(&mut ImageNode, &mut Node), FG>,
@@ -753,7 +768,7 @@ fn paint_extra_key<FG, FT>(
         paint_key_visual(
             key,
             glyphs.and_then(|glyphs| glyphs.get(key)),
-            |cap| cap.row_size(GLYPH_PX),
+            |cap| cap.row_size(glyph_px),
             tint,
             children,
             q_glyph,
@@ -795,6 +810,7 @@ fn update_dock(
     mut q_chip: Query<(
         &DockChip,
         &mut DockChipState,
+        &HudEmphasis,
         &mut Node,
         &mut BackgroundColor,
         &mut BorderColor,
@@ -890,7 +906,7 @@ fn update_dock(
     let glyphs = assets.as_ref().map(|a| &a.key_glyphs);
     let view = ribbon.view(&hints);
 
-    for (chip, mut state, mut node, mut fill, mut border, children) in &mut q_chip {
+    for (chip, mut state, emphasis, mut node, mut fill, mut border, children) in &mut q_chip {
         let hint = verb_hint(&hints, **chip);
         let next = chip_state(&hints, &situations, **chip);
         // No key means no flight rig: the whole row leaves the layout. A
@@ -909,11 +925,14 @@ fn update_dock(
             node.display = display;
         }
 
+        // The height `grow_dock_chips` keeps a hot chip's caps at, so the
+        // two writers agree.
+        let glyph_px = grown_px(GLYPH_PX, emphasis.scale());
         let cap = glyphs.and_then(|glyphs| glyphs.get(&hint.key));
         paint_key_visual(
             &hint.key,
             cap,
-            |cap| cap.row_size(GLYPH_PX),
+            |cap| cap.row_size(glyph_px),
             tint,
             children,
             &mut q_glyph,
@@ -925,6 +944,7 @@ fn update_dock(
         paint_extra_key(
             hint.modifier.as_deref(),
             glyphs,
+            glyph_px,
             tint,
             children,
             &mut q_modifier_glyph,
@@ -933,6 +953,7 @@ fn update_dock(
         paint_extra_key(
             hint.pair.as_deref(),
             glyphs,
+            glyph_px,
             tint,
             children,
             &mut q_pair_glyph,
@@ -980,6 +1001,69 @@ fn chip_word(hints: &FlightVerbHints, index: usize) -> &'static str {
 fn grow_hot_chips(mut q_chip: Query<(&DockChipState, &mut HudEmphasis), With<DockChip>>) {
     for (state, mut emphasis) in &mut q_chip {
         emphasis.set_held(*state == DockChipState::Hot);
+    }
+}
+
+/// Lay every dock chip out at its emphasis scale: its padding and gap, its
+/// text sizes and its keycap heights, in [`grown_px`] sizes. The border keeps
+/// its width. A chip's [`HudEmphasis`] is [`HudEmphasisDrawType::Layout`], so
+/// no transform resamples its glyphs. A keycap keeps the aspect
+/// [`update_dock`] gave it from its cap, as [`KeyCap::row_size`] is linear in
+/// the height.
+#[expect(
+    clippy::type_complexity,
+    reason = "each part carries the one size it grows"
+)]
+fn grow_dock_chips(
+    mut q_chips: Query<(&HudEmphasis, &mut Node, &Children), With<DockChip>>,
+    mut q_texts: Query<
+        &mut TextFont,
+        Or<(
+            With<ChipLabel>,
+            With<ChipKeyText>,
+            With<ChipModifierText>,
+            With<ChipPairText>,
+        )>,
+    >,
+    mut q_glyphs: Query<
+        &mut Node,
+        (
+            Or<(
+                With<ChipGlyph>,
+                With<ChipModifierGlyph>,
+                With<ChipPairGlyph>,
+            )>,
+            Without<DockChip>,
+        ),
+    >,
+) {
+    for (emphasis, mut node, children) in &mut q_chips {
+        let scale = emphasis.scale();
+        let padding = UiRect::all(Val::Px(grown_px(DOCK_CHIP_PAD_PX, scale)));
+        let gap = Val::Px(grown_px(metrics::GAP_S, scale));
+        if node.padding != padding || node.column_gap != gap {
+            node.padding = padding;
+            node.column_gap = gap;
+        }
+        let font_size = FontSize::Px(grown_px(CHIP_TEXT_PX, scale));
+        let glyph_px = grown_px(GLYPH_PX, scale);
+        for &child in children {
+            if let Ok(mut font) = q_texts.get_mut(child) {
+                if font.font_size != font_size {
+                    font.font_size = font_size;
+                }
+            }
+            if let Ok(mut glyph) = q_glyphs.get_mut(child) {
+                // A cap `update_dock` has not sized yet has no aspect to keep.
+                let (Val::Px(width), Val::Px(height)) = (glyph.width, glyph.height) else {
+                    continue;
+                };
+                if height != glyph_px && height > 0.0 {
+                    glyph.width = Val::Px(width * glyph_px / height);
+                    glyph.height = Val::Px(glyph_px);
+                }
+            }
+        }
     }
 }
 
@@ -2841,6 +2925,65 @@ pub(crate) mod keycap_sizing_tests {
                  canvas - otherwise the transparent bands eat the height again"
             );
         }
+    }
+
+    /// A hot chip grows by its layout, never by a transform: a `UiTransform`
+    /// scale resamples the word rasterized at the rest size, which reads
+    /// soft. At the peak the chip is laid out larger, its transform is at
+    /// rest, its text is rasterized at whole px and its wide cap keeps the
+    /// art's aspect.
+    #[test]
+    fn a_hot_chip_grows_by_its_layout_not_a_transform() {
+        let (mut app, chips) = dock_app();
+        app.add_systems(
+            PostUpdate,
+            (drive_hud_emphasis, grow_dock_chips)
+                .chain()
+                .before(bevy::ui::UiSystems::Layout),
+        );
+        settle(&mut app);
+        // RADAR's live key is CTRL, a wide cap.
+        let chip = chip_of(&chips, "RADAR");
+        let glyph = chip_glyph(&mut app, &chips, "RADAR");
+        let (rest, rest_glyph) = (measure(&app, chip).size, measure(&app, glyph).size);
+
+        app.world_mut()
+            .get_mut::<HudEmphasis>(chip)
+            .unwrap()
+            .set_ease(HudEmphasisEase {
+                held: true,
+                one_shot_secs: 0.0,
+                amount: 1.0,
+                active_secs: 0.0,
+            });
+        settle(&mut app);
+        let (peak, peak_glyph) = (measure(&app, chip).size, measure(&app, glyph).size);
+        assert!(
+            peak.x > rest.x && peak.y > rest.y,
+            "the hot chip grows at its peak: {rest} -> {peak}"
+        );
+        assert_eq!(
+            app.world().get::<UiTransform>(chip).unwrap().scale,
+            Vec2::ONE,
+            "no transform scales the chip's glyphs"
+        );
+        let label = only_descendant_with::<ChipLabel>(&mut app, chip);
+        assert_eq!(
+            app.world().get::<TextFont>(label).unwrap().font_size,
+            FontSize::Px((CHIP_TEXT_PX * HOT_CHIP_EMPHASIS).round()),
+            "the word is rasterized at the size it shows"
+        );
+        let glyph_px = (GLYPH_PX * HOT_CHIP_EMPHASIS).round();
+        assert!(
+            (peak_glyph.y - glyph_px).abs() <= 0.5,
+            "the cap grows to {glyph_px} px tall, got {peak_glyph}"
+        );
+        let cap = measured_cap("CTRL");
+        let width = glyph_px * cap.width() / cap.height();
+        assert!(
+            (peak_glyph.x - width).abs() <= 1.0,
+            "the cap keeps its art's aspect: {rest_glyph} -> {peak_glyph}, want {width:.1} wide"
+        );
     }
 
     /// The anchored cues carry the SAME sizing path at their OWN height - the

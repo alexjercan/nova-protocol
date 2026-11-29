@@ -49,7 +49,10 @@ use nova_ui::{
     widget::{metrics, ThemedRadius, UiText},
 };
 
-use super::{emphasis::prelude::*, HudTier, NovaHudAssets, NovaHudSystems};
+use super::{
+    emphasis::{grown_px, prelude::*},
+    HudTier, NovaHudAssets, NovaHudSystems,
+};
 use crate::prelude::*;
 
 /// The `objective_stack_hud` spawner, `ObjectiveNotifications`, the stack chip,
@@ -72,7 +75,10 @@ pub const OBJECTIVE_DWELL_SECS: f32 = 12.0;
 const OBJECTIVE_FADE_SECS: f32 = 0.4;
 
 /// The posting POP and the settle-into breath - demo 2's `.obj.emph` (1.16 for
-/// 1.2 s) and `@keyframes breathe` (2.4 s, down to 0.72 alpha).
+/// 1.2 s) and `@keyframes breathe` (2.4 s, down to 0.72 alpha). The chip lays
+/// itself out at the pop's scale rather than taking a `UiTransform` scale, so
+/// its text is rasterized at the size it shows: a transform stretched the
+/// label soft.
 const CHIP_POP_SCALE: f32 = 1.16;
 const CHIP_POP_SECS: f32 = 1.2;
 const CHIP_BREATH_PERIOD_SECS: f32 = 2.4;
@@ -98,10 +104,13 @@ const STACK_GAP_PX: f32 = 30.0;
 /// already uses for the same mark.
 const DIAMOND_PX: f32 = 11.0;
 const DIAMOND_BORDER_PX: f32 = 2.0;
-/// How far the diamond's 45 degree turn draws past its layout box on each
-/// side: half the square's diagonal less half its side. Its margin, so the chip
-/// gap and padding are measured from the drawn point, not from the box.
-const DIAMOND_OVERHANG_PX: f32 = DIAMOND_PX * (std::f32::consts::SQRT_2 - 1.0) / 2.0;
+/// How far a diamond `side` px across draws past its layout box on each side
+/// after its 45 degree turn: half the square's diagonal less half its side.
+/// Its margin, so the chip gap and padding are measured from the drawn point,
+/// not from the box.
+fn diamond_overhang_px(side: f32) -> f32 {
+    side * (std::f32::consts::SQRT_2 - 1.0) / 2.0
+}
 
 const CHIP_FONT_PX: f32 = 17.0;
 /// The TAB keycap's HEIGHT on the stack's footer, sized like the dock's
@@ -589,21 +598,28 @@ fn rebuild_objective_stack_children(
                 // Newest on top: the freshest posting is the one to read first.
                 for (shown, held) in shown.iter().rev() {
                     let alpha = shown.alpha();
+                    // The posting pop, seeded from the chip's age so a
+                    // rebuilt node keeps playing the same one-shot. The chip
+                    // and its parts are laid out at its scale.
+                    let pop =
+                        HudEmphasis::popped_at_age(CHIP_POP_SCALE, CHIP_POP_SECS, shown.age_secs)
+                            .laid_out();
+                    let scale = pop.scale();
                     stack
-                        .spawn(objective_chip(shown, &theme))
+                        .spawn(objective_chip(shown, pop, &theme))
                         .with_children(|chip| {
                             match (held, tab_cap.as_ref()) {
                                 (true, Some(cap)) => {
-                                    chip.spawn(held_key_cap(cap));
+                                    chip.spawn(held_key_cap(cap, scale));
                                 }
                                 (true, None) => {
-                                    chip.spawn(held_key_text(&key, alpha, &theme));
+                                    chip.spawn(held_key_text(&key, alpha, scale, &theme));
                                 }
                                 (false, _) => {
-                                    chip.spawn(chip_diamond(alpha, &theme));
+                                    chip.spawn(chip_diamond(alpha, scale, &theme));
                                 }
                             }
-                            chip.spawn(chip_label(&shown.message, alpha, &theme));
+                            chip.spawn(chip_label(&shown.message, alpha, scale, &theme));
                         });
                 }
                 // One TAB affordance for the ordinary chips, riding them: it
@@ -628,24 +644,34 @@ fn novaos_key_label(bindings: Option<&InputBindings>, device: InputDeviceType) -
         .unwrap_or_else(|| "Unbound".to_string())
 }
 
-/// One objective chip's amber demo-2 shell. Its children are the lead mark
+/// One objective chip's amber demo-2 shell, laid out at its `pop` scale
+/// ([`HudEmphasisDrawType::Layout`]). Its children are the lead mark
 /// ([`chip_diamond`], or [`held_key_cap`] on a held chip) and [`chip_label`].
 ///
 /// No `// <range>` suffix (demo 2 mocks one): an [`Objective`] carries no link
 /// to the world entity it is about - `ObjectiveMarkerTarget` has a free-form
 /// label and no objective id - so there is nothing to measure a distance to.
 /// Range stays the world-anchored marker chip's job, which HAS the target.
-fn objective_chip(shown: &ObjectiveNotification, theme: &ActiveUiTheme) -> impl Bundle {
+fn objective_chip(
+    shown: &ObjectiveNotification,
+    pop: HudEmphasis,
+    theme: &ActiveUiTheme,
+) -> impl Bundle {
     let alpha = shown.alpha();
+    let scale = pop.scale();
     let mut node = chip_node();
     node.max_width = Val::Percent(80.0);
+    // The border keeps its width.
+    node.padding = UiRect::axes(
+        Val::Px(grown_px(metrics::PAD_X, scale)),
+        Val::Px(grown_px(metrics::GAP_S, scale)),
+    );
+    node.column_gap = Val::Px(grown_px(metrics::GAP_S, scale));
     (
         Name::new("ObjectiveStackChip"),
         ObjectiveStackChip(shown.id.clone()),
         HudKeepOutPanel,
-        // The posting pop, seeded from the chip's age so a rebuilt node keeps
-        // playing the same one-shot.
-        HudEmphasis::popped_at_age(CHIP_POP_SCALE, CHIP_POP_SECS, shown.age_secs),
+        pop,
         node,
         // The chip paints itself (below), so the themed corner is named here.
         ThemedRadius::control(),
@@ -666,16 +692,18 @@ fn objective_chip(shown: &ObjectiveNotification, theme: &ActiveUiTheme) -> impl 
     )
 }
 
-/// The diamond that leads an ordinary chip.
-fn chip_diamond(alpha: f32, theme: &ActiveUiTheme) -> impl Bundle {
+/// The diamond that leads an ordinary chip, at the chip's pop `scale`. Its
+/// border keeps its width.
+fn chip_diamond(alpha: f32, scale: f32, theme: &ActiveUiTheme) -> impl Bundle {
+    let side = grown_px(DIAMOND_PX, scale);
     (
         Name::new("ObjectiveStackDiamond"),
         ObjectiveStackDiamondMarker,
         Node {
-            width: Val::Px(DIAMOND_PX),
-            height: Val::Px(DIAMOND_PX),
+            width: Val::Px(side),
+            height: Val::Px(side),
             border: UiRect::all(Val::Px(DIAMOND_BORDER_PX)),
-            margin: UiRect::horizontal(Val::Px(DIAMOND_OVERHANG_PX)),
+            margin: UiRect::horizontal(Val::Px(diamond_overhang_px(side))),
             ..default()
         },
         UiTransform {
@@ -687,37 +715,39 @@ fn chip_diamond(alpha: f32, theme: &ActiveUiTheme) -> impl Bundle {
     )
 }
 
-/// The interface key that leads a held chip: the dock's keycap picture.
-fn held_key_cap(cap: &KeyCap) -> impl Bundle {
+/// The interface key that leads a held chip: the dock's keycap picture, at
+/// the chip's pop `scale`.
+fn held_key_cap(cap: &KeyCap, scale: f32) -> impl Bundle {
     (
         Name::new("ObjectiveStackKey"),
         ObjectiveStackKeyMarker,
-        cap.node(HELD_KEY_PX),
+        cap.node(grown_px(HELD_KEY_PX, scale)),
         Pickable::IGNORE,
     )
 }
 
 /// The interface key's NAME in the chip's text paint, for a key the pack
 /// draws no cap for (the rule `key_glyphs` states for every consumer). Text,
-/// so the breath drives it with the label.
-fn held_key_text(key: &str, alpha: f32, theme: &ActiveUiTheme) -> impl Bundle {
+/// so the breath drives it with the label. At the chip's pop `scale`.
+fn held_key_text(key: &str, alpha: f32, scale: f32, theme: &ActiveUiTheme) -> impl Bundle {
     (
         Name::new("ObjectiveStackKey"),
         ObjectiveStackKeyMarker,
         Text::new(key.to_string()),
-        TextFont::from_font_size(CHIP_FONT_PX),
+        TextFont::from_font_size(grown_px(CHIP_FONT_PX, scale)),
         UiText,
         TextColor(chip_alpha(alpha, theme)),
         Pickable::IGNORE,
     )
 }
 
-/// The chip's text: the objective's message in capitals.
-fn chip_label(message: &str, alpha: f32, theme: &ActiveUiTheme) -> impl Bundle {
+/// The chip's text: the objective's message in capitals, at the chip's pop
+/// `scale`.
+fn chip_label(message: &str, alpha: f32, scale: f32, theme: &ActiveUiTheme) -> impl Bundle {
     (
         Name::new("ObjectiveStackLabel"),
         Text::new(message.to_uppercase()),
-        TextFont::from_font_size(CHIP_FONT_PX),
+        TextFont::from_font_size(grown_px(CHIP_FONT_PX, scale)),
         UiText,
         TextLayout {
             linebreak: LineBreak::WordBoundary,
@@ -1033,12 +1063,22 @@ mod tests {
             .push(Objective::new(id, message));
     }
 
-    fn chip_scale(app: &mut App) -> Option<f32> {
-        app.world_mut()
-            .query_filtered::<&UiTransform, With<ObjectiveStackChip>>()
+    /// The chip's transform scale and its label's font size.
+    fn chip_draw(app: &mut App) -> Option<(f32, FontSize)> {
+        let (scale, children) = app
+            .world_mut()
+            .query_filtered::<(&UiTransform, &Children), With<ObjectiveStackChip>>()
             .iter(app.world())
-            .map(|transform| transform.scale.x)
-            .next()
+            .map(|(transform, children)| (transform.scale.x, children.to_vec()))
+            .next()?;
+        let font = children.into_iter().find_map(|child| {
+            let child = app.world().entity(child);
+            (child.get::<Name>()?.as_str() == "ObjectiveStackLabel")
+                .then(|| child.get::<TextFont>())
+                .flatten()
+                .map(|font| font.font_size)
+        })?;
+        Some((scale, font))
     }
 
     fn chip_text_alpha(app: &mut App) -> Option<f32> {
@@ -1277,15 +1317,17 @@ mod tests {
     }
 
     /// The POP is the chip's arrival: it appears on the posting frame already
-    /// growing, reaches its peak, and settles back on its own.
+    /// growing, reaches its peak, and settles back on its own. The chip grows
+    /// by its layout, never by a transform: a `UiTransform` scale resamples
+    /// the label rasterized at the rest size, which reads soft.
     ///
-    /// Asserts the rendered SCALE, not the intent: a pop written straight onto the
+    /// Asserts the rendered SIZE, not the intent: a pop written straight onto the
     /// chip entity, which `sync_objective_chips` rebuilds every frame, is
-    /// overwritten before it can play, and only the rendered scale says so.
+    /// overwritten before it can play, and only the rendered size says so.
     #[test]
     fn the_chip_pops_on_the_posting_and_settles_back() {
         let mut app = stack_app();
-        assert_eq!(chip_scale(&mut app), None, "no chip before a posting");
+        assert_eq!(chip_draw(&mut app), None, "no chip before a posting");
 
         post(&mut app, "salvage", "Salvage the wreck");
         app.update();
@@ -1296,15 +1338,15 @@ mod tests {
         // happens at all, and at the posting.
         app.update();
         assert_eq!(
-            chip_scale(&mut app),
-            Some(CHIP_POP_SCALE),
-            "the posted chip arrives at full pop"
+            chip_draw(&mut app),
+            Some((1.0, FontSize::Px((CHIP_FONT_PX * CHIP_POP_SCALE).round()))),
+            "the posted chip arrives laid out at full pop, its label at whole px"
         );
 
         advance(&mut app, CHIP_POP_SECS);
         assert_eq!(
-            chip_scale(&mut app),
-            Some(1.0),
+            chip_draw(&mut app),
+            Some((1.0, FontSize::Px(CHIP_FONT_PX))),
             "and the pop settles by itself"
         );
     }

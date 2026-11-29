@@ -42,7 +42,7 @@ use nova_ui::{
 };
 
 use super::{
-    emphasis::prelude::*,
+    emphasis::{grown_px, prelude::*},
     hud_keep_out::HudKeepOuts,
     hull_shell::prelude::*,
     lock_dwell_ring::prelude::*,
@@ -985,13 +985,6 @@ fn paint_speed_chip(
     }
 }
 
-/// `base` px at the emphasis `scale`, in whole px. Bevy keeps a glyph atlas
-/// for every font size it rasterizes and never frees one, so an ease through
-/// whole sizes adds two or three atlases per face, not one per frame.
-fn grown(base: f32, scale: f32) -> f32 {
-    (base * scale).round()
-}
-
 /// Lay the speed chip out at its emphasis scale: the text sizes, the chip's
 /// padding and gap, the mark and the job ring. The hairlines (the border and
 /// the RCS meter) keep their width. The chip's [`HudEmphasis`] is
@@ -1013,10 +1006,10 @@ fn grow_speed_chip(
         let scale = emphasis.scale();
         scales.push((chip, scale));
         let padding = UiRect::axes(
-            Val::Px(grown(metrics::PAD_X, scale)),
-            Val::Px(grown(metrics::GAP_S, scale)),
+            Val::Px(grown_px(metrics::PAD_X, scale)),
+            Val::Px(grown_px(metrics::GAP_S, scale)),
         );
-        let gap = Val::Px(grown(metrics::GAP_S, scale));
+        let gap = Val::Px(grown_px(metrics::GAP_S, scale));
         if node.padding != padding || node.column_gap != gap {
             node.padding = padding;
             node.column_gap = gap;
@@ -1038,22 +1031,22 @@ fn grow_speed_chip(
             _ => None,
         };
         if let (Some(base), Some(mut font)) = (font_px, font) {
-            let size = FontSize::Px(grown(base, scale));
+            let size = FontSize::Px(grown_px(base, scale));
             if font.font_size != size {
                 font.font_size = size;
             }
         }
         match kind {
             SpeedChipPartType::Mark => {
-                let height = Val::Px(grown(MARK_H_PX, scale));
-                let padding = UiRect::horizontal(Val::Px(grown(MARK_PAD_X_PX, scale)));
+                let height = Val::Px(grown_px(MARK_H_PX, scale));
+                let padding = UiRect::horizontal(Val::Px(grown_px(MARK_PAD_X_PX, scale)));
                 if node.height != height || node.padding != padding {
                     node.height = height;
                     node.padding = padding;
                 }
             }
             SpeedChipPartType::Job => {
-                let side = Val::Px(grown(JOB_ICON_PX, scale));
+                let side = Val::Px(grown_px(JOB_ICON_PX, scale));
                 if node.width != side || node.height != side {
                     node.width = side;
                     node.height = side;

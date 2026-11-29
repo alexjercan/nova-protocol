@@ -2121,8 +2121,8 @@ mod observer {
 /// save).
 mod cleanup_idempotence {
     use bevy::{ecs::system::SystemId, prelude::*};
-    use nova_gameplay::prelude::AssetRef;
-    use nova_scenario::prelude::{CurrentScenario, ScenarioConfig};
+    use nova_gameplay::prelude::{AssetRef, InterfaceFeatureType};
+    use nova_scenario::prelude::{CurrentScenario, ScenarioConfig, ScenarioWorldType};
     use nova_ship::prelude::GameSections;
 
     use super::{rocks, Rocks};
