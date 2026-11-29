@@ -1,6 +1,6 @@
 # Small gaps: ore icons, Mine keeps its ore, AP tag, TTI frame
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 40
 - TAGS: v0.19.0
 
@@ -28,6 +28,12 @@
 ## Verification
 - Frames in both themes from small xvfb examples, silent.
 - A unit or ECS test for the kept ore, and save_continuity passes.
+
+## Delivered
+- Ore tones and the kept ore: 0550cb71f. The kept ore lives on the
+  station books (`WorkerRecord.ore`).
+- AP tag: b8f6c1baf (the chip grows by layout, not a transform).
+- TTI lock lines: frames in both themes, no defect, no code change.
 
 ## Done when
 - All four items above are delivered and proven.
