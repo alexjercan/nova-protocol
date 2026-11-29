@@ -806,8 +806,8 @@ fn relabel(text: &str, by_handle: &HashMap<String, String>) -> String {
 /// - avian's constraint graph, a bit set per colour indexed by entity
 ///   index: the contacts it colours are compared on the contact graph;
 /// - avian's last physics tick, a change tick of the app's own;
-/// - avian's diagnostics: step timings read off the wall clock, read by no
-///   system;
+/// - avian's diagnostics: step timings read off the wall clock and the step
+///   count since the app booted, read by no system;
 /// - bevy's UI stack and each node's index in it: ties between nodes of
 ///   equal `ZIndex` break by entity index, and no sim system reads either;
 /// - a text's glyph layout: render-only, each glyph's slot in the font
@@ -827,6 +827,8 @@ fn noise(type_path: &str) -> bool {
         "avian3d::collider_tree::diagnostics::ColliderTreeDiagnostics",
         "avian3d::dynamics::solver::diagnostics::SolverDiagnostics",
         "avian3d::spatial_query::diagnostics::SpatialQueryDiagnostics",
+        "avian3d::diagnostics::total::PhysicsTotalDiagnostics",
+        "avian3d::diagnostics::total::PhysicsStepStart",
         "bevy_ui::stack::UiStack",
         "bevy_ui::stack::ComputedStackIndex",
         "bevy_text::pipeline::TextLayoutInfo",
