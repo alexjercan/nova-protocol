@@ -992,10 +992,6 @@ fn own_run(
 /// starts at [`start_run`]: a trader with no trip pays nothing and leaves
 /// empty. `false` keeps the worker docked, without a dwell: the station has
 /// no room for all of it, or the gate holds the next run.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "both holds, both balances and the markets, changed as one hand-in"
-)]
 fn hand_in(
     commands: &mut Commands,
     items: &GameItems,

@@ -286,10 +286,6 @@ pub(super) fn open_select(
 
 /// Commit a pick from an open list: the label, and a [`select_icons`]
 /// button's icon.
-#[expect(
-    clippy::type_complexity,
-    reason = "the button icon's picture, room and tint, changed as one"
-)]
 pub(super) fn pick_select_option(
     activate: On<Activate>,
     mut commands: Commands,

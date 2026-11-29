@@ -828,7 +828,7 @@ pub(crate) fn update_inventory_view(
                 category: design.category,
                 cells: [
                     CellView::Count(count),
-                    CellView::Mass(u64::from(design.stack_mass_g(count))),
+                    CellView::Mass(design.stack_mass_g(count)),
                     CellView::Cr(design.reference_price().sell_cr(count)),
                 ],
             }
@@ -1754,7 +1754,6 @@ fn spawn_draft(block: &mut ChildSpawnerCommands, draft: &DraftShape, start: Amou
 /// amount runs from one to the source stock ([`draft_amount`]); the part that blocks the move
 /// turns to the danger tone and the verb is disabled while the plan rule
 /// would refuse it.
-#[expect(clippy::type_complexity, reason = "the draft's parts in one set")]
 pub(crate) fn sync_inventory_draft(
     mut commands: Commands,
     ships: InventoryShips,
@@ -1795,12 +1794,10 @@ pub(crate) fn sync_inventory_draft(
             }
         }
     }
-    let grams = u64::from(
-        ships
-            .items()
-            .design(&draft.item)
-            .stack_mass_g(draft.quantity),
-    );
+    let grams = ships
+        .items()
+        .design(&draft.item)
+        .stack_mass_g(draft.quantity);
     for (figure, mut text, children, mut themed) in &mut q_figure {
         let (value, unit, danger) = match figure {
             DraftFigureType::Weight => {

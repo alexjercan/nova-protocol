@@ -2604,7 +2604,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
         .collect();
     if !hunted.is_empty() {
         let of = |get: &dyn Fn(&Hunt) -> Option<f64>| -> Vec<f64> {
-            hunted.iter().filter_map(|hunt| get(hunt)).collect()
+            hunted.iter().filter_map(get).collect()
         };
         let _ = writeln!(
             out,

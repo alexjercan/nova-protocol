@@ -1972,7 +1972,7 @@ fn job_worker(
 /// change took.
 fn mine_ore(
     commands: &mut Commands,
-    (ledgers, stations, mut frozen): LedgerBooks,
+    (ledgers, stations, frozen): LedgerBooks,
     (workers, sites): (&mut LedgerWorkers, &StationSites),
     (station, worker, ore): (&GeneratedBodyId, &GeneratedBodyId, &MineOreType),
     world: SettleWorld<'_>,
@@ -1988,7 +1988,7 @@ fn mine_ore(
         .ok_or_else(|| format!("no rock of {ore:?} stands in reach of '{station}'"))?;
     job_worker(
         commands,
-        (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
+        (&mut *ledgers, &mut *stations, frozen),
         workers,
         (station, worker, &run),
         world,
@@ -2132,7 +2132,7 @@ fn release_worker(
         return Err("the fleet is full".to_string());
     };
     finish_worker_run(
-        (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
+        (&mut *ledgers, &mut *stations, frozen),
         station,
         worker,
         world,

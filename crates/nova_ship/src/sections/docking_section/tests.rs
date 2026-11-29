@@ -3016,6 +3016,10 @@ impl CrushBody {
 /// of rad/s within two seconds, broke the ports and threw the ships about
 /// 57 km. The station and the hulls must stay as still as they docked.
 #[test]
+#[expect(
+    clippy::approx_constant,
+    reason = "recorded crush rotations; -0.707_106_7 is one f32 step off FRAC_1_SQRT_2"
+)]
 fn a_light_station_holding_three_heavy_hulls_stays_still() {
     let mut app = docking_app();
     let station = CrushBody {

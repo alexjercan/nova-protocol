@@ -55,6 +55,7 @@ fn motion_word(world: &World) -> &'static str {
 #[cfg(test)]
 mod tests {
     use bevy::ecs::system::RunSystemOnce;
+    use nova_scenario::prelude::ScenarioWorldType;
 
     use super::*;
 

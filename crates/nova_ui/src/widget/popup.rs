@@ -183,6 +183,63 @@ pub(super) fn place_popups(
     }
 }
 
+/// A [`popup_row`] with `icon` before its label, tinted with the theme colour
+/// `tone`; `None` keeps the icon's room empty, so the labels of a list line
+/// up.
+pub fn popup_icon_row(label: &str, icon: Option<(Handle<Image>, UiColorType)>) -> impl Bundle {
+    let (image, tone, shown) = match icon {
+        Some((image, tone)) => (image, tone, Visibility::Inherited),
+        None => (Handle::default(), UiColorType::Text, Visibility::Hidden),
+    };
+    (
+        PopupRow,
+        ListRow,
+        Button,
+        Hovered::default(),
+        Node {
+            min_height: px(density::ROW_H),
+            flex_direction: FlexDirection::Row,
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::FlexStart,
+            column_gap: px(super::metrics::GAP),
+            padding: UiRect::axes(px(8), px(0)),
+            border: UiRect::all(px(BORDER_W)),
+            ..default()
+        },
+        ThemedRadius::control(),
+        BorderColor::all(Color::NONE),
+        BackgroundColor(Color::NONE),
+        children![
+            (
+                ImageNode::new(image),
+                shown,
+                Node {
+                    width: px(POPUP_ICON_PX),
+                    height: px(POPUP_ICON_PX),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                ThemedImageTint::new(tone),
+                Pickable::IGNORE,
+            ),
+            (
+                UiText,
+                Text::new(label.to_string()),
+                TextLayout {
+                    linebreak: LineBreak::NoWrap,
+                    ..default()
+                },
+                TextFont {
+                    font_size: FontSize::Px(density::TEXT),
+                    ..default()
+                },
+                TextColor(Color::NONE),
+                ThemedText::new(UiColorType::Text),
+            ),
+        ],
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use bevy::{prelude::*, ui_widgets::Activate};
@@ -251,61 +308,4 @@ mod tests {
             "the row press closes the popup"
         );
     }
-}
-
-/// A [`popup_row`] with `icon` before its label, tinted with the theme colour
-/// `tone`; `None` keeps the icon's room empty, so the labels of a list line
-/// up.
-pub fn popup_icon_row(label: &str, icon: Option<(Handle<Image>, UiColorType)>) -> impl Bundle {
-    let (image, tone, shown) = match icon {
-        Some((image, tone)) => (image, tone, Visibility::Inherited),
-        None => (Handle::default(), UiColorType::Text, Visibility::Hidden),
-    };
-    (
-        PopupRow,
-        ListRow,
-        Button,
-        Hovered::default(),
-        Node {
-            min_height: px(density::ROW_H),
-            flex_direction: FlexDirection::Row,
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::FlexStart,
-            column_gap: px(super::metrics::GAP),
-            padding: UiRect::axes(px(8), px(0)),
-            border: UiRect::all(px(BORDER_W)),
-            ..default()
-        },
-        ThemedRadius::control(),
-        BorderColor::all(Color::NONE),
-        BackgroundColor(Color::NONE),
-        children![
-            (
-                ImageNode::new(image),
-                shown,
-                Node {
-                    width: px(POPUP_ICON_PX),
-                    height: px(POPUP_ICON_PX),
-                    flex_shrink: 0.0,
-                    ..default()
-                },
-                ThemedImageTint::new(tone),
-                Pickable::IGNORE,
-            ),
-            (
-                UiText,
-                Text::new(label.to_string()),
-                TextLayout {
-                    linebreak: LineBreak::NoWrap,
-                    ..default()
-                },
-                TextFont {
-                    font_size: FontSize::Px(density::TEXT),
-                    ..default()
-                },
-                TextColor(Color::NONE),
-                ThemedText::new(UiColorType::Text),
-            ),
-        ],
-    )
 }

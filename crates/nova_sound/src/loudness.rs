@@ -209,7 +209,7 @@ impl BlockMeter {
             let filtered = filter.process(f64::from(*sample));
             energy += channel_weight(channel, self.channels) * filtered * filtered;
         }
-        if self.position % self.step == 0 {
+        if self.position.is_multiple_of(self.step) {
             self.open.push_back((self.position, 0.0));
         }
         for (_, sum) in &mut self.open {

@@ -1591,7 +1591,6 @@ pub(crate) fn update_craft_view(
     clippy::too_many_arguments,
     reason = "the catalogs, the ships, the stations and the parts written in place"
 )]
-#[expect(clippy::type_complexity, reason = "the parts written in place")]
 pub(crate) fn sync_craft_view(
     mut commands: Commands,
     recipes: Option<Res<GameRecipes>>,

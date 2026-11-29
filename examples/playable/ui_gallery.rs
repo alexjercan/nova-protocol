@@ -470,10 +470,6 @@ fn submit_fields(
 // ---------------------------------------------------------------------------
 
 /// Apply a click to the gallery state.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one ResMut per gallery state; a click may land on any page"
-)]
 pub fn on_click(
     activate: On<Activate>,
     mut commands: Commands,

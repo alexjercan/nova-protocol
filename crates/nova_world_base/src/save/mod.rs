@@ -1711,7 +1711,7 @@ fn check_saved_jobs(
                 ));
             }
             for rebuild in &call.chain {
-                if !ids.iter().any(|id| *id == rebuild.section) {
+                if !ids.contains(&rebuild.section) {
                     return Err(format!(
                         "{owner} carries a rescue call rebuilding section '{}', which its \
                          design lacks",

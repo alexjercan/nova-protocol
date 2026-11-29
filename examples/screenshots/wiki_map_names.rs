@@ -313,9 +313,7 @@ fn select_the_planet(world: &mut World) {
 fn the_panel_reads(name: impl Fn(&Picks) -> String + Send + Sync + 'static) -> Arc<Predicate> {
     when(move |world| {
         let name = name(picks(world));
-        texts_under(world, MAP_PANEL)
-            .iter()
-            .any(|text| *text == name)
+        texts_under(world, MAP_PANEL).contains(&name)
     })
 }
 

@@ -396,7 +396,7 @@ mod smoke {
                 );
                 let name = item_name(world, REMOVED_ITEM);
                 assert!(
-                    add_options(world).iter().any(|option| *option == name),
+                    add_options(world).contains(&name),
                     "ships_stations_sandbox: Add item lists the removed item"
                 );
                 info!(
@@ -964,7 +964,7 @@ mod smoke {
                 when(|world| {
                     matches!(
                         homed_run(world, home_hauler(world), HOME_WORKER_IDS[0], HOME_ID),
-                        Some(WorkerRunType::Trade { .. })
+                        Some(WorkerRunType::Trade)
                     )
                 }),
                 BEAT_SECS,

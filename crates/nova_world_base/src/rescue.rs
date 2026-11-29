@@ -389,7 +389,7 @@ mod answer {
                 .map(|(_, at, radius)| (at.0, radius.0))
                 .collect();
             let base = ship_radius + escort_radius + AI_FOLLOW_GAP;
-            let slots = (0..FLEET_SLOT_STEPS)
+            let mut slots = (0..FLEET_SLOT_STEPS)
                 .map(|step| spawn + side * (base + step as f32 * AI_FOLLOW_GAP));
             let clear = |at: &Vec3| {
                 bodies.iter().all(|(other, other_radius)| {
@@ -397,7 +397,7 @@ mod answer {
                 })
             };
             let at = slots.clone().find(clear).unwrap_or_else(|| {
-                let last = slots.last().expect("FLEET_SLOT_STEPS is not zero");
+                let last = slots.next_back().expect("FLEET_SLOT_STEPS is not zero");
                 warn!(
                     "answer_rescue_calls: no clear fleet slot for escort {escort:?}; it takes \
                      the outermost"

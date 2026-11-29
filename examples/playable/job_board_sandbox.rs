@@ -1525,7 +1525,7 @@ mod smoke {
                         ui_node_absent(format!("{JOBS_AVAILABLE_ROW_PREFIX}0")),
                     ),
                     and(
-                        ui_node_present(&format!("{JOBS_ASSIGNED_ROW_PREFIX}0")),
+                        ui_node_present(format!("{JOBS_ASSIGNED_ROW_PREFIX}0")),
                         // Hidden, not despawned: it holds no laid-out rect.
                         when(|world| {
                             ui_node_rect(world, &format!("{JOB_HAND_IN_PREFIX}0")).is_none()

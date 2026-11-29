@@ -989,10 +989,6 @@ fn paint_speed_chip(
 /// padding and gap, the mark and the job ring. The hairlines (the border and
 /// the RCS meter) keep their width. The chip's [`HudEmphasis`] is
 /// [`HudEmphasisDrawType::Layout`], so no transform resamples the glyphs.
-#[expect(
-    clippy::type_complexity,
-    reason = "each part carries the one size it grows"
-)]
 fn grow_speed_chip(
     mut q_chips: Query<(Entity, &HudEmphasis, &mut Node), With<SpeedChipUIMarker>>,
     mut q_parts: Query<

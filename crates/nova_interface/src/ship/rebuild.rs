@@ -683,10 +683,6 @@ fn spawn_rebuild_card(
 /// [`SectionRebuildRequest`] that spawns the section at full health.
 /// Undocked: start a field rebuild [`RepairJob`] on the parts free in the
 /// hold. A refusal changes nothing and buzzes: the row already shows why.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the site, both holds, the jobs and the cue bank"
-)]
 pub(crate) fn apply_ship_rebuild_commands(
     mut messages: MessageReader<SectionRebuildCommand>,
     mut commands: Commands,
@@ -733,7 +729,7 @@ pub(crate) fn apply_ship_rebuild_commands(
             let (own, own_cr, _) = q_holds
                 .get(resolved.player)
                 .expect("the player ship carries a ShipInventory and ShipCredits");
-            let free = jobs.cloned().unwrap_or_default().free_hold(&own);
+            let free = jobs.cloned().unwrap_or_default().free_hold(own);
             let partner = resolved
                 .partner
                 .and_then(|(partner, ..)| q_holds.get(partner).ok())

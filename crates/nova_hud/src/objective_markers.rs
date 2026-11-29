@@ -386,10 +386,6 @@ fn setup_objective_marker_chip(
 /// The in-view flag is read from whichever node holds the anchor now, the one
 /// the widget placed this frame. It is the TARGET's own projection, so it does
 /// not change when the look does.
-#[expect(
-    clippy::type_complexity,
-    reason = "one query for the layers, one for the nodes under them"
-)]
 fn settle_objective_chips(
     time: Res<Time>,
     mut q_layers: Query<

@@ -237,10 +237,6 @@ pub(crate) fn production_body(body: &mut ChildSpawnerCommands) {
 
 /// Read the slots, settle the books on open, and rebuild the head, the
 /// table and the detail where their part changed.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one system reading the world, the pane state and the containers it fills"
-)]
 #[expect(clippy::type_complexity, reason = "the containers in one set")]
 pub(crate) fn update_production_view(
     mut commands: Commands,

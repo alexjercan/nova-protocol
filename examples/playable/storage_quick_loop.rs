@@ -702,7 +702,7 @@ mod smoke {
             .click_named(
                 "open the Target select",
                 "InventoryTarget",
-                ui_node_present(&format!("Select Option {label}")),
+                ui_node_present(format!("Select Option {label}")),
                 STEP_DEADLINE,
             )
             .click_named(

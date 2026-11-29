@@ -1128,10 +1128,6 @@ fn drive_inset_camera(
 
 /// The frame carries the safety state (shape + color): hot = the lock
 /// red border + the armed corner ticks; safe = quiet steel, no ticks.
-#[expect(
-    clippy::type_complexity,
-    reason = "disjoint frame/tick queries need explicit Without filters"
-)]
 fn drive_inset_frame_state(
     q_player: Query<&WeaponsHot, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     mut q_frame: Query<&mut BorderColor, With<TargetInsetHudMarker>>,

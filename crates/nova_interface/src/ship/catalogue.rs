@@ -807,7 +807,7 @@ fn spawn_part_detail(
             gated_verb(
                 verbs,
                 "ShipSwap".to_string(),
-                ButtonSpec::control(&format!("Swap {}", against.code)),
+                ButtonSpec::control(format!("Swap {}", against.code)),
                 against.gate.clone(),
             )
             .observe(
@@ -984,6 +984,26 @@ pub(crate) fn manage_ship_part_preview(
     }
 }
 
+/// Repaint the ship camera's and the part preview's ground when the theme
+/// changes. Both read the theme only when they spawn, so a switch with the
+/// Ship pane open kept the old theme's ground behind the blocks.
+pub(crate) fn restyle_ship_cameras(
+    theme: Res<ActiveUiTheme>,
+    preview: Res<ShipPartPreview>,
+    mut q_camera: Query<(Entity, &mut Camera, Has<ShipCameraMarker>)>,
+) {
+    if !theme.is_changed() {
+        return;
+    }
+    let ground = ClearColorConfig::Custom(theme.color(UiColorType::Surface));
+    let part = preview.scene.as_ref().map(|scene| scene.camera);
+    for (entity, mut camera, ship) in &mut q_camera {
+        if ship || part == Some(entity) {
+            camera.clear_color = ground;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use nova_gameplay::test_support::test_items;
@@ -1141,25 +1161,5 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["pdc"]
         );
-    }
-}
-
-/// Repaint the ship camera's and the part preview's ground when the theme
-/// changes. Both read the theme only when they spawn, so a switch with the
-/// Ship pane open kept the old theme's ground behind the blocks.
-pub(crate) fn restyle_ship_cameras(
-    theme: Res<ActiveUiTheme>,
-    preview: Res<ShipPartPreview>,
-    mut q_camera: Query<(Entity, &mut Camera, Has<ShipCameraMarker>)>,
-) {
-    if !theme.is_changed() {
-        return;
-    }
-    let ground = ClearColorConfig::Custom(theme.color(UiColorType::Surface));
-    let part = preview.scene.as_ref().map(|scene| scene.camera);
-    for (entity, mut camera, ship) in &mut q_camera {
-        if ship || part == Some(entity) {
-            camera.clear_color = ground;
-        }
     }
 }

@@ -231,9 +231,9 @@ pub(crate) fn cluster_canisters(
         }
     }
     let mut clusters: BTreeMap<usize, Vec<Entity>> = BTreeMap::new();
-    for i in 0..spots.len() {
+    for (i, spot) in spots.iter().enumerate() {
         let at = find(&mut root, i);
-        clusters.entry(at).or_default().push(spots[i].canister);
+        clusters.entry(at).or_default().push(spot.canister);
     }
     let mut clusters: Vec<Vec<Entity>> = clusters.into_values().collect();
     for cluster in &mut clusters {

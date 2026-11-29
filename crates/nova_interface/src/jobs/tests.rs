@@ -1420,7 +1420,7 @@ fn a_row_press_picks_its_job_and_the_detail_follows_it() {
         .iter(world)
         .map(ToString::to_string)
         .collect();
-    assert_eq!(lit, [assigned.clone()], "only the picked row is lit");
+    assert_eq!(lit, [assigned.as_str()], "only the picked row is lit");
     assert!(pane_has(&mut app, &accept) && pane_has(&mut app, &drop));
     assert_eq!(hand_ins_under(&mut app, &assigned), 1);
     assert_eq!(

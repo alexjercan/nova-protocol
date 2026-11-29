@@ -4340,7 +4340,7 @@ mod tests {
 
     /// Whether `leg_m` is one of the legs a slot draws from `range`.
     fn drawn_leg(leg_m: u32, range: (u32, u32)) -> bool {
-        (range.0..=range.1).contains(&leg_m) && (leg_m - range.0) % JOB_LEG_STEP_M == 0
+        (range.0..=range.1).contains(&leg_m) && (leg_m - range.0).is_multiple_of(JOB_LEG_STEP_M)
     }
 
     /// One job of each kind over the test catalog, for the reward rule.

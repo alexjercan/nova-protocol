@@ -92,7 +92,7 @@ pub enum FrozenTransientType {
     /// A torpedo in flight.
     Torpedo(Box<FrozenTorpedo>),
     /// A plate or a piece of decor shed off a live hull.
-    ShedFixture(FrozenShedFixture),
+    ShedFixture(Box<FrozenShedFixture>),
     /// A chunk carved off a rock.
     RockChunk(FrozenRockChunk),
     /// A section that came off a destroyed ship, wearing its art.
@@ -364,9 +364,9 @@ pub(crate) fn freeze_transients(
             TransientKind::Torpedo => freeze_torpedo(world, entity, target)
                 .map(Box::new)
                 .map(FrozenTransientType::Torpedo),
-            TransientKind::ShedFixture => {
-                freeze_shed_fixture(world, entity, &target).map(FrozenTransientType::ShedFixture)
-            }
+            TransientKind::ShedFixture => freeze_shed_fixture(world, entity, &target)
+                .map(Box::new)
+                .map(FrozenTransientType::ShedFixture),
             TransientKind::RockChunk => {
                 freeze_rock_chunk(world, entity).map(FrozenTransientType::RockChunk)
             }
@@ -890,7 +890,9 @@ fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
                     None,
                 )
             }
-            FrozenTransientType::ShedFixture(shed) => (None, None, None, None, Some(shed.clone())),
+            FrozenTransientType::ShedFixture(shed) => {
+                (None, None, None, None, Some(shed.as_ref().clone()))
+            }
             FrozenTransientType::RockChunk(_) | FrozenTransientType::DetachedPiece(_) => {
                 (None, None, None, None, None)
             }

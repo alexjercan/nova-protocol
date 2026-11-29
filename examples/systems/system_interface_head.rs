@@ -135,7 +135,8 @@ mod walk {
 
     macro_rules! fault {
         ($world:expr, $ok:expr, $($message:tt)+) => {
-            if !$ok {
+            let ok: bool = $ok;
+            if !ok {
                 let message = format!($($message)+);
                 error!("{message}");
                 $world.resource_mut::<HeadFaults>().0.push(message);

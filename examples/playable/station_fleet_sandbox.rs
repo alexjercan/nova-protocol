@@ -379,7 +379,7 @@ fn draw_the_miner(
     let stock = q_ships
         .get(watched.station)
         .ok()
-        .and_then(|(at, hold, .., name)| {
+        .map(|(at, hold, .., name)| {
             let stock = hold.map_or(0, |hold| hold.count(&watched.ore));
             gizmos.line(miner_at, at.translation(), palette::MUTED);
             panel.label_tinted(
@@ -392,7 +392,7 @@ fn draw_the_miner(
                 ),
                 palette::TARGET,
             );
-            Some(stock)
+            stock
         })
         .unwrap_or(0);
     let units: u32 = sandbox

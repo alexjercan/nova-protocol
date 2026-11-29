@@ -1214,9 +1214,7 @@ pub(crate) fn end_encounters(
         }
         states.retain(|state| *state != BodyStateType::Lost);
     }
-    let thawing = states
-        .iter()
-        .any(|state| *state == BodyStateType::Frozen { thawing: true });
+    let thawing = states.contains(&BodyStateType::Frozen { thawing: true });
     let now = clock.play_seconds;
     let end = match &design.kind {
         EncounterType::Hail { .. } => {

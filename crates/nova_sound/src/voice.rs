@@ -1279,8 +1279,8 @@ mod tests {
             assert_eq!(voices.len(), 2, "both loops sound");
             for (emitter, mix) in voices {
                 let heard = rodio_ear_gains(app.world_mut(), emitter);
-                for ear in 0..2 {
-                    let error = (db(mix.gain * heard[ear]) - db(mix.channel_gains[ear])).abs();
+                for (heard, published) in heard.into_iter().zip(mix.channel_gains) {
+                    let error = (db(mix.gain * heard) - db(published)).abs();
                     worst = worst.max(error);
                 }
             }

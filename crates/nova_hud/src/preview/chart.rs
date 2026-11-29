@@ -358,10 +358,6 @@ fn unlit(color: Color) -> StandardMaterial {
 /// cell and per visited cell, a mark per find and the own ship. Answers where
 /// each mark stands, in the order of `view.marks`, so the host can label
 /// them.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one builder taking the scene assets, the theme, the view and its place"
-)]
 pub fn spawn_chart_scene(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,

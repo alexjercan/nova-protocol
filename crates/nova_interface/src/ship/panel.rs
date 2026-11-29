@@ -477,7 +477,6 @@ pub(crate) fn lost_head(code: String, section: &DesignSection) -> SectionHeadVie
 /// go of the keyboard.
 #[expect(
     clippy::too_many_arguments,
-    clippy::type_complexity,
     reason = "one system writing every gate of the panel"
 )]
 pub(crate) fn update_ship_panel(

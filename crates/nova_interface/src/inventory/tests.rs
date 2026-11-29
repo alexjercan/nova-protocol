@@ -98,10 +98,6 @@ fn dock_partner(world: &mut World, player: Entity, name: &str, plates: u32) -> E
     partner
 }
 
-/// Every text one side's column shows, in tree order. A badge's legend is
-/// empty until a theme writes it, which this rig has none of, so empty texts
-/// are left out.
-
 /// The window-space centre of the first node matching `pick`.
 fn centre_of<C: Component>(world: &mut World, pick: impl Fn(&C) -> bool) -> Vec2 {
     let (node, xf) = world
@@ -934,12 +930,12 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
         app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
             action,
             item: core.clone(),
-            quantity: quantity,
+            quantity,
         });
         app.world_mut().write_message(InventoryActionCommand {
             action,
             item: core.clone(),
-            quantity: quantity,
+            quantity,
         });
         app.update();
         take_cues(app)
@@ -1098,12 +1094,12 @@ mod generated_wreck {
         let command = InventoryActionCommand {
             action,
             item: item.clone(),
-            quantity: quantity,
+            quantity,
         };
         app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
             action,
             item,
-            quantity: quantity,
+            quantity,
         });
         app.world_mut().write_message(command);
         app.update();

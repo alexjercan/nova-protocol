@@ -81,12 +81,11 @@ fn a_theme_decodes_from_authored_ron() {
 /// of moving a control.
 #[test]
 fn a_theme_that_sets_a_size_is_refused() {
-    for authored in ["(border_width: 1.0, radius: 2.0, panel_radius: 2.0)"] {
-        assert!(
-            ron::from_str::<UiMetrics>(authored).is_err(),
-            "metrics decoded with a border width: {authored}"
-        );
-    }
+    let authored = "(border_width: 1.0, radius: 2.0, panel_radius: 2.0)";
+    assert!(
+        ron::from_str::<UiMetrics>(authored).is_err(),
+        "metrics decoded with a border width: {authored}"
+    );
     for authored in [
         "(bracketed: true, border_alpha: 0.0, fill_alpha: 0.0)",
         "(padding_x: 2.0, border_alpha: 0.0, fill_alpha: 0.0)",

@@ -2777,7 +2777,7 @@ fn a_retiring_station_with_a_fleet_escort_docked_waits_unsettled() {
         .entity_mut(visitor)
         .insert(PlayerFleetMarker)
         .remove::<ChildOf>();
-    let clock = world.resource::<WorldClock>().clone();
+    let clock = *world.resource::<WorldClock>();
     let held = freeze_body(world, station, DockPolicy::Refuse, &clock);
     assert_eq!(
         held.err().map(|unsettled| unsettled.reason),
