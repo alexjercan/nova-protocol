@@ -252,16 +252,18 @@ fn lock_the_planet(world: &mut World) {
     world.resource_mut::<Picks>().asteroid = Some(asteroid);
 }
 
-/// The inset caption's first line reads the planet's name.
+/// The inset's lock lines name the planet.
 fn the_inset_names_the_planet() -> Arc<Predicate> {
     when(|world| {
         let name = &picks(world).planet_name;
         world
-            .try_query_filtered::<&Text, With<TargetInsetCaptionMarker>>()
-            .is_some_and(|mut captions| {
-                captions
-                    .iter(world)
-                    .any(|caption| caption.0.lines().next() == Some(name.as_str()))
+            .try_query::<&TargetInsetLockLines>()
+            .is_some_and(|mut slabs| {
+                slabs.iter(world).any(|slab| {
+                    slab.0
+                        .as_ref()
+                        .is_some_and(|lines| lines.name == name.as_str())
+                })
             })
     })
 }

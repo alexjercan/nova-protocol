@@ -19,6 +19,10 @@
 //!
 //! INSET-ON-LOCK: one slot shows a live [`CombatLock`] target, else a live
 //! [`TravelLock`] target. The inset reads both locks and writes neither.
+//! Two lock lines sit at its bottom left and are the HUD's one copy of the
+//! lock facts: the name and a short status (a combat lock adds the hull
+//! bar), then the range, the closing speed and TTI for a combat lock or ETA
+//! for a travel lock the GOTO flies to. [`lock_lines`] builds them.
 //! During a radar sweep the panel is the VIEWFINDER. The focus dwell gates
 //! only the component fine-lock. A lock on a non-zoomable body (beacon) holds
 //! the panel with the NO-SIGNAL overlay instead of blinking, and a combat
@@ -28,7 +32,11 @@
 //! scope-like player-relative bearing.
 
 use avian3d::prelude::{ColliderAabb, ComputedCenterOfMass, LinearVelocity, Sensor};
-use bevy::{camera::RenderTarget, light::NotShadowCaster, prelude::*};
+use bevy::{camera::RenderTarget, ecs::query::QueryData, light::NotShadowCaster, prelude::*};
+use nova_events::{
+    prelude::{Meters, MetersPerSecond},
+    EntityTypeName, ASTEROID_TYPE_NAME, PLANET_TYPE_NAME,
+};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 use nova_ui::{
@@ -40,18 +48,18 @@ use nova_ui::{
 use crate::{
     hud_keep_out::{KeepOut, KeepOutExitType},
     prelude::*,
-    torpedo_target::{closing_line, closing_speed, distance_line},
 };
 
-/// The `target_inset_hud` spawner, the inset camera, caption, highlight and kill-cam components,
+/// The `target_inset_hud` spawner, the inset camera, lock-line, highlight and kill-cam components,
 /// and `TargetInsetHudPlugin`.
 pub mod prelude {
     pub use super::{
-        target_inset_hud, InsetZoomable, TargetInsetArmedTickMarker, TargetInsetCameraMarker,
-        TargetInsetCaptionMarker, TargetInsetDestroyedFlashMarker, TargetInsetHighlightAssets,
-        TargetInsetHighlightMarker, TargetInsetHudMarker, TargetInsetHudPlugin, TargetInsetKillCam,
-        TargetInsetLastFramed, TargetInsetNeutralizedFlashMarker, TargetInsetNoSignalMarker,
-        TargetInsetRenderTarget,
+        lock_lines, target_inset_hud, InsetSlotType, InsetZoomable, LockLines, LockStatusType,
+        LockTimerType, TargetInsetArmedTickMarker, TargetInsetCameraMarker,
+        TargetInsetDestroyedFlashMarker, TargetInsetHighlightAssets, TargetInsetHighlightMarker,
+        TargetInsetHudMarker, TargetInsetHudPlugin, TargetInsetKillCam, TargetInsetLastFramed,
+        TargetInsetLockLines, TargetInsetLockPartType, TargetInsetNeutralizedFlashMarker,
+        TargetInsetNoSignalMarker, TargetInsetRenderTarget,
     };
 }
 
@@ -110,20 +118,26 @@ const INSET_TICK_THICK_PX: f32 = 4.0;
 /// How far a tick stands off the panel edge it hugs.
 const INSET_TICK_OFFSET_PX: f32 = 2.0;
 
-/// The caption's left offset: past the bottom-left tick's arm (its offset plus
-/// its length) and a 2 px gap, so the caption never covers the armed corner.
-const INSET_CAPTION_LEFT_PX: f32 = INSET_TICK_OFFSET_PX + INSET_TICK_LEN_PX + 2.0;
+/// The lock lines' inset from each side edge: past a bottom tick's arm (its
+/// offset plus its length) and a 2 px gap, so the lines never cover an armed
+/// corner.
+const INSET_LINES_SIDE_PX: f32 = INSET_TICK_OFFSET_PX + INSET_TICK_LEN_PX + 2.0;
 
-/// The caption slab's alpha. Denser than a HUD chip's: a chip sits over
-/// space, the caption over the lit hull in the viewfinder image, where the
+/// The lock lines slab's alpha. Denser than a HUD chip's: a chip sits over
+/// space, the lines over the lit hull in the viewfinder image, where the
 /// chip fill left red text on pale plating.
-const INSET_CAPTION_FILL_ALPHA: f32 = 0.85;
+const INSET_LINES_FILL_ALPHA: f32 = 0.85;
 
-/// Faction-line colors: the relation palette the retired reticle tint used,
-/// now living on the inset's rich surface.
-const FACTION_HOSTILE_COLOR: Color = nova_ui::theme::semantic::THREAT;
-const FACTION_OWN_COLOR: Color = nova_ui::theme::semantic::ALLY;
-const FACTION_NEUTRAL_COLOR: Color = nova_ui::theme::semantic::NEUTRAL;
+/// The combat hull bar's size (px): a thin underline at the end of line 1.
+const HULL_BAR_SIZE: Vec2 = Vec2::new(96.0, 3.0);
+
+/// The closing speed (m/s) under which the line prints `+0.0`: half the
+/// shared policy's last printed digit.
+const CLOSING_ZERO_MPS: f32 = 0.05;
+
+/// The least the hull bar shrinks to (px) when a long name and status need
+/// the room: still a readable share.
+const HULL_BAR_MIN_PX: f32 = 24.0;
 
 /// Locked-target defeat confirmation. It lives inside the target inset instead
 /// of screen center, where the combat bracket and section markers already carry
@@ -172,11 +186,156 @@ struct TargetInsetNoSignalPulseMarker;
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct TargetInsetArmedTickMarker;
 
-/// Marker for the viewfinder's target-details caption: the shown target's
-/// name, then its `DST` and `CLS` line. A combat target adds a combat-state or
-/// relation tag and takes the relation color; a travel target stays quiet.
-#[derive(Component, Debug, Clone, Reflect)]
-pub struct TargetInsetCaptionMarker;
+/// One part of the lock lines. The slab carries [`TargetInsetLockLines`];
+/// `paint_lock_lines` writes every other part from it.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub enum TargetInsetLockPartType {
+    /// The slab that holds both lines; hidden while no lock shows.
+    Slab,
+    /// Line 1: the target's name.
+    Name,
+    /// Line 1: the short status word in its tone.
+    Status,
+    /// Line 1: the hull bar's track.
+    HullTrack,
+    /// Line 1: the hull bar's fill.
+    HullFill,
+    /// Line 2: the range.
+    Range,
+    /// Line 2: the signed closing speed.
+    Closing,
+    /// Line 2: `TTI` or `ETA`.
+    TimerLabel,
+    /// Line 2: the timer's seconds.
+    TimerValue,
+}
+
+/// What the lock lines say this frame, on the slab. `None` while no lock
+/// shows or while the kill cam films the destroyed target.
+#[derive(Component, Debug, Clone, Default, PartialEq, Reflect)]
+pub struct TargetInsetLockLines(pub Option<LockLines>);
+
+/// The lock lines for the target the inset shows.
+#[derive(Debug, Clone, PartialEq, Reflect)]
+pub struct LockLines {
+    /// The lock slot the view shows.
+    pub slot: InsetSlotType,
+    /// Line 1: the target's name.
+    pub name: String,
+    /// Line 1: the short status after the name. `None` for a body that has
+    /// no status word (a torpedo on a travel lock).
+    pub status: Option<LockStatusType>,
+    /// Line 1: the combat target's hull share in `[0, 1]`. `None` for a
+    /// travel lock and for a body with no hit points (a rock).
+    pub hull: Option<f32>,
+    /// Line 2: the range, such as `1.50 km`.
+    pub range: String,
+    /// Line 2: the signed closing speed, `+` while closing, such as
+    /// `+42.0 m/s`. `None` while either body has no velocity.
+    pub closing: Option<String>,
+    /// Line 2: TTI for a combat lock with a torpedo estimate, ETA for a
+    /// travel lock the GOTO flies to.
+    pub timer: Option<LockTimerType>,
+}
+
+impl LockLines {
+    /// Whether the lines take the threat look: a combat lock on a hostile,
+    /// neutralized or not.
+    pub fn threat(&self) -> bool {
+        self.slot == InsetSlotType::Combat
+            && matches!(
+                self.status,
+                Some(
+                    LockStatusType::Relation(Relation::Hostile)
+                        | LockStatusType::Neutralized(Relation::Hostile)
+                )
+            )
+    }
+}
+
+/// The short status on line 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub enum LockStatusType {
+    /// A live ship, by its relation to you.
+    Relation(Relation),
+    /// A neutralized ship. Keeps its relation's tone: neutralization is
+    /// combat state, not a side.
+    Neutralized(Relation),
+    /// A ship or a station you own.
+    Owned,
+    /// A living station you do not own.
+    Station,
+    /// A nav beacon.
+    Beacon,
+    /// A dead hull: a neutralized or derelict ship or station.
+    Wreck,
+    /// An asteroid.
+    Rock,
+    /// A planet.
+    Planet,
+}
+
+impl LockStatusType {
+    /// The word line 1 shows.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Relation(Relation::Hostile) => "HOSTILE",
+            Self::Relation(Relation::Neutral) => "NEUTRAL",
+            Self::Relation(Relation::Own) => "OWN",
+            Self::Neutralized(_) => "NEUTRALIZED",
+            Self::Owned => "OWNED",
+            Self::Station => "STATION",
+            Self::Beacon => "BEACON",
+            Self::Wreck => "WRECK",
+            Self::Rock => "ROCK",
+            Self::Planet => "PLANET",
+        }
+    }
+
+    /// The theme colour the word takes.
+    pub fn tone(self) -> UiColorType {
+        match self {
+            Self::Relation(relation) | Self::Neutralized(relation) => match relation {
+                Relation::Hostile => UiColorType::Danger,
+                Relation::Own => UiColorType::Nominal,
+                Relation::Neutral => UiColorType::TextSecondary,
+            },
+            Self::Owned => UiColorType::Nav,
+            Self::Station | Self::Beacon | Self::Wreck | Self::Rock | Self::Planet => {
+                UiColorType::TextSecondary
+            }
+        }
+    }
+}
+
+/// The timer on line 2.
+#[derive(Debug, Clone, Copy, PartialEq, Reflect)]
+pub enum LockTimerType {
+    /// Seconds until your soonest torpedo reaches the combat target
+    /// ([`PlayerTorpedoEta`]).
+    Tti(f32),
+    /// Seconds until the GOTO arrives at the travel target
+    /// ([`ManeuverTelemetry::eta`]).
+    Eta(f32),
+}
+
+impl LockTimerType {
+    /// The label before the seconds.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Tti(_) => "TTI",
+            Self::Eta(_) => "ETA",
+        }
+    }
+
+    /// The seconds with their unit: TTI to a tenth, ETA whole.
+    pub fn value(self) -> String {
+        match self {
+            Self::Tti(seconds) => format!("{seconds:.1} s"),
+            Self::Eta(seconds) => format!("{seconds:.0} s"),
+        }
+    }
+}
 
 /// Brief confirmation shown over the inset when its locked target becomes a
 /// neutralized wreck.
@@ -355,7 +514,7 @@ impl TargetInsetKeepOut<'_, '_> {
 /// `HudSelfDrivenVisibility` so it follows the HUD level yet the lock
 /// reconcile owns its moment-to-moment visibility (the gravity-sphere
 /// pattern). Children: the NO-SIGNAL overlay, eight armed corner
-/// ticks (two per corner, an L each) and the viewfinder caption.
+/// ticks (two per corner, an L each) and the lock lines.
 pub fn target_inset_hud(image: Handle<Image>) -> impl Bundle {
     (
         Name::new("TargetInsetHUD"),
@@ -414,27 +573,7 @@ pub fn target_inset_hud(image: Handle<Image>) -> impl Bundle {
                     BorderColor::all(INSET_BORDER_SAFE_COLOR),
                 )],
             ),
-            (
-                Name::new("InsetTargetDetails"),
-                TargetInsetCaptionMarker,
-                Text::new(""),
-                TextFont::from_font_size(nova_ui::hud::CHIP_LABEL_FONT),
-                UiText,
-                TextColor(INSET_BORDER_SAFE_COLOR),
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: Val::Px(INSET_CAPTION_LEFT_PX),
-                    bottom: Val::Px(metrics::GAP_S),
-                    // The caption is the inset's header cell (demo 2 `.zh`):
-                    // a small-caps line on the family's slab, not loose text
-                    // burned into the viewfinder image. A chip's padding, so
-                    // it reads as one of the family.
-                    padding: UiRect::axes(Val::Px(metrics::PAD_X), Val::Px(metrics::GAP_S)),
-                    ..default()
-                },
-                ThemedRadius::control(),
-                BackgroundColor(nova_ui::hud::CHIP_FILL.with_alpha(INSET_CAPTION_FILL_ALPHA)),
-            ),
+            lock_lines_slab(),
             armed_tick(true, false, false),
             armed_tick(false, false, false),
             armed_tick(true, true, false),
@@ -487,13 +626,126 @@ pub fn target_inset_hud(image: Handle<Image>) -> impl Bundle {
     )
 }
 
+/// One text part of the lock lines, at `font` px, unwrapped: the slab clips a
+/// long name rather than folding it into a third row.
+fn lock_text(part: TargetInsetLockPartType, font: f32) -> impl Bundle {
+    (
+        Name::new(format!("InsetLock{part:?}")),
+        part,
+        Text::new(""),
+        TextFont::from_font_size(font),
+        UiText,
+        TextLayout {
+            linebreak: LineBreak::NoWrap,
+            ..default()
+        },
+        TextColor(Color::NONE),
+        Node::default(),
+        Pickable::IGNORE,
+    )
+}
+
+/// The lock lines: a slab across the bottom of the panel, between the bottom
+/// corner ticks, on the family's chip fill so the words stay legible over a
+/// lit hull. Line 1 holds the name, the status and the hull bar; line 2 the
+/// range, the closing speed and the timer. Hidden until a lock shows.
+fn lock_lines_slab() -> impl Bundle {
+    let font = nova_ui::hud::CHIP_FONT;
+    (
+        Name::new("InsetLockLines"),
+        TargetInsetLockPartType::Slab,
+        TargetInsetLockLines::default(),
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(INSET_LINES_SIDE_PX),
+            right: Val::Px(INSET_LINES_SIDE_PX),
+            bottom: Val::Px(metrics::GAP_S),
+            display: Display::None,
+            flex_direction: FlexDirection::Column,
+            row_gap: Val::Px(metrics::GAP_S / 2.0),
+            // A chip's padding, so the slab reads as one of the family.
+            padding: UiRect::axes(Val::Px(metrics::PAD_X), Val::Px(metrics::GAP_S)),
+            overflow: Overflow::clip(),
+            ..default()
+        },
+        ThemedRadius::control(),
+        BackgroundColor(nova_ui::hud::CHIP_FILL.with_alpha(INSET_LINES_FILL_ALPHA)),
+        Pickable::IGNORE,
+        children![
+            (
+                Name::new("InsetLockLine1"),
+                Node {
+                    align_items: AlignItems::Center,
+                    column_gap: Val::Px(metrics::GAP_L),
+                    ..default()
+                },
+                Pickable::IGNORE,
+                children![
+                    lock_text(TargetInsetLockPartType::Name, font),
+                    lock_text(TargetInsetLockPartType::Status, font),
+                    (
+                        Name::new("InsetLockHullTrack"),
+                        TargetInsetLockPartType::HullTrack,
+                        Node {
+                            width: Val::Px(HULL_BAR_SIZE.x),
+                            min_width: Val::Px(HULL_BAR_MIN_PX),
+                            height: Val::Px(HULL_BAR_SIZE.y),
+                            margin: UiRect::left(Val::Auto),
+                            ..default()
+                        },
+                        BackgroundColor(Color::NONE),
+                        Pickable::IGNORE,
+                        children![(
+                            Name::new("InsetLockHullFill"),
+                            TargetInsetLockPartType::HullFill,
+                            Node {
+                                width: Val::Percent(100.0),
+                                height: Val::Percent(100.0),
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                            Pickable::IGNORE,
+                        )],
+                    ),
+                ],
+            ),
+            (
+                Name::new("InsetLockLine2"),
+                Node {
+                    align_items: AlignItems::Center,
+                    column_gap: Val::Px(metrics::GAP_L),
+                    ..default()
+                },
+                Pickable::IGNORE,
+                children![
+                    lock_text(TargetInsetLockPartType::Range, font),
+                    lock_text(TargetInsetLockPartType::Closing, font),
+                    (
+                        Name::new("InsetLockTimer"),
+                        Node {
+                            column_gap: Val::Px(metrics::GAP_S),
+                            ..default()
+                        },
+                        Pickable::IGNORE,
+                        children![
+                            lock_text(TargetInsetLockPartType::TimerLabel, font),
+                            lock_text(TargetInsetLockPartType::TimerValue, font),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
+}
+
 /// Drives the target inset: the offscreen RTT scope panel that frames the
-/// combat or travel target, its details caption, armed corner ticks, NO-SIGNAL
+/// combat or travel target, its lock lines, armed corner ticks, NO-SIGNAL
 /// cover and kill cam, plus the fine-locked section highlight.
 /// Inits [`TargetInsetRenderTarget`], registers the inset types, adds the
 /// [`InsetZoomable`] tagging observers, and runs `drive_inset_camera`,
-/// `drive_inset_frame_state`, `pulse_no_signal` and `sync_section_highlight`
-/// in Update within [`super::NovaHudSystems`].
+/// `drive_inset_frame_state`, `drive_lock_lines`, `paint_lock_lines`,
+/// `pulse_no_signal` and `sync_section_highlight` in Update within
+/// [`super::NovaHudSystems`].
 #[derive(Default)]
 pub struct TargetInsetHudPlugin;
 
@@ -511,7 +763,8 @@ impl Plugin for TargetInsetHudPlugin {
         app.register_type::<InsetZoomable>();
         app.register_type::<TargetInsetNoSignalMarker>();
         app.register_type::<TargetInsetArmedTickMarker>();
-        app.register_type::<TargetInsetCaptionMarker>();
+        app.register_type::<TargetInsetLockPartType>();
+        app.register_type::<TargetInsetLockLines>();
         app.register_type::<TargetInsetNeutralizedFlashMarker>();
         app.register_type::<TargetInsetDestroyedFlashMarker>();
         app.register_type::<TargetInsetDestroyedTarget>();
@@ -530,13 +783,17 @@ impl Plugin for TargetInsetHudPlugin {
             Update,
             (
                 // `drive_inset_camera` starts and ends the kill cam through
-                // Commands. The caption and the DESTROYED ribbon read that
+                // Commands. The lock lines and the DESTROYED ribbon read that
                 // component, so the sync point lets them see it the same
-                // frame: no travel caption sits over a kill-cam image.
+                // frame: no travel lines sit over a kill-cam image.
                 (
                     drive_inset_camera,
                     ApplyDeferred,
-                    (drive_inset_frame_state, show_confirmed_destruction),
+                    (
+                        drive_inset_frame_state,
+                        (drive_lock_lines, paint_lock_lines).chain(),
+                        show_confirmed_destruction,
+                    ),
                 )
                     .chain(),
                 flash_locked_target_neutralized,
@@ -630,8 +887,8 @@ fn inset_camera_bundle(image: Handle<Image>, pose: Transform) -> impl Bundle {
 }
 
 /// The lock slot the inset shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum InsetSlotType {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub enum InsetSlotType {
     /// The [`CombatLock`]: relation, neutralization and the kill cam.
     Combat,
     /// The [`TravelLock`]: quiet details only.
@@ -870,38 +1127,13 @@ fn drive_inset_camera(
 }
 
 /// The frame carries the safety state (shape + color): hot = the lock
-/// red border + the armed corner ticks; safe = quiet steel, no ticks. The
-/// caption names the [`inset_subject`] target over its `DST` and `CLS` line,
-/// the same readout the combat reticle carries. A combat target adds its
-/// neutralized state or relation and takes the relation color; a travel
-/// target stays in quiet steel.
+/// red border + the armed corner ticks; safe = quiet steel, no ticks.
 #[expect(
     clippy::type_complexity,
     reason = "disjoint frame/tick queries need explicit Without filters"
 )]
 fn drive_inset_frame_state(
-    q_player: Query<
-        (
-            Entity,
-            Option<&Allegiance>,
-            &WeaponsHot,
-            &CombatLock,
-            &TravelLock,
-            &GlobalTransform,
-            Option<&LinearVelocity>,
-        ),
-        (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
-    >,
-    q_alive: Query<Entity>,
-    q_target: Query<(
-        Option<&Name>,
-        Option<&Allegiance>,
-        Option<&RetaliationTarget>,
-        Has<NeutralizedMarker>,
-        &GlobalTransform,
-        Option<&LinearVelocity>,
-    )>,
-    q_kill_cam: Query<(), (With<TargetInsetHudMarker>, With<TargetInsetKillCam>)>,
+    q_player: Query<&WeaponsHot, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     mut q_frame: Query<&mut BorderColor, With<TargetInsetHudMarker>>,
     mut q_ticks: Query<
         &mut Visibility,
@@ -910,11 +1142,8 @@ fn drive_inset_frame_state(
             Without<TargetInsetHudMarker>,
         ),
     >,
-    mut q_caption: Query<(&mut Text, &mut TextColor), With<TargetInsetCaptionMarker>>,
 ) {
-    let Some((player, player_allegiance, hot, combat, travel, ship_transform, ship_vel)) =
-        q_player.iter().next()
-    else {
+    let Some(hot) = q_player.iter().next() else {
         return;
     };
 
@@ -937,83 +1166,376 @@ fn drive_inset_frame_state(
     for mut visibility in &mut q_ticks {
         visibility.set_if_neq(tick_visibility);
     }
+}
 
-    // The kill cam films the destroyed combat target, so no other target's
-    // caption may sit over it. The plugin's sync point after
-    // `drive_inset_camera` makes a kill cam started this frame visible here.
-    let subject = if q_kill_cam.is_empty() {
-        inset_subject(combat, travel, &q_alive)
+/// The facts the lock lines read off one target, before any formatting.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LockFacts {
+    /// The lock slot the view shows.
+    pub slot: InsetSlotType,
+    /// The target entity, matched against the GOTO's goal.
+    pub target: Entity,
+    /// The target's name. `None` reads `CONTACT`.
+    pub name: Option<String>,
+    /// The short status, from [`lock_status`].
+    pub status: Option<LockStatusType>,
+    /// The target's hit points as a share in `[0, 1]`. `None` for a body
+    /// with no hit points.
+    pub hull: Option<f32>,
+    /// Centre range, world units.
+    pub range: f32,
+    /// Closing speed, world units per second, positive while closing.
+    /// `None` while either body has no velocity.
+    pub closing: Option<f32>,
+    /// Seconds until your soonest torpedo reaches the combat target.
+    pub torpedo_tti: Option<f32>,
+    /// The GOTO leg's tracked goal and its arrival estimate in seconds.
+    pub goto: Option<(Entity, f32)>,
+}
+
+/// Builds the two lock lines from `facts`. Only a combat lock carries the
+/// hull bar and TTI; only a travel lock that the GOTO flies to carries ETA.
+/// World units cross into meters here, once.
+pub fn lock_lines(facts: LockFacts) -> LockLines {
+    let combat = facts.slot == InsetSlotType::Combat;
+    let timer = if combat {
+        facts.torpedo_tti.map(LockTimerType::Tti)
+    } else {
+        facts
+            .goto
+            .filter(|(goal, _)| *goal == facts.target)
+            .map(|(_, seconds)| LockTimerType::Eta(seconds))
+    };
+    LockLines {
+        slot: facts.slot,
+        name: facts.name.unwrap_or_else(|| "CONTACT".to_string()),
+        status: facts.status,
+        hull: facts
+            .hull
+            .filter(|_| combat)
+            .map(|hull| hull.clamp(0.0, 1.0)),
+        range: nova_ui::units::distance(Meters::from_engine(facts.range)),
+        closing: facts.closing.map(|closing| {
+            let closing = MetersPerSecond::from_engine(closing);
+            // The sign says closing or opening, so a speed that prints as
+            // zero reads `+0.0`, never `-0.0`.
+            let closing = if closing.get().abs() < CLOSING_ZERO_MPS {
+                MetersPerSecond(0.0)
+            } else {
+                closing
+            };
+            nova_ui::units::closing_speed(closing)
+        }),
+        timer,
+    }
+}
+
+/// What a target is, for its status word.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LockKind {
+    /// A spaceship root.
+    pub ship: bool,
+    /// A station.
+    pub station: bool,
+    /// You own it: an owned station, an owned ship or a fleet ship.
+    pub owned: bool,
+    /// Neutralized or derelict.
+    pub dead: bool,
+    /// Neutralized in combat (a live hull that lost its fight).
+    pub neutralized: bool,
+    /// A nav beacon.
+    pub beacon: bool,
+    /// An asteroid.
+    pub rock: bool,
+    /// A planet.
+    pub planet: bool,
+}
+
+/// The status word for a target of `kind` at `relation` in lock `slot`.
+/// A combat lock on a ship reads its relation, or NEUTRALIZED in that
+/// relation's tone. Every other lock reads what the body is: a wreck first,
+/// then owned, a station, a beacon, a ship's relation, a rock or a planet.
+pub fn lock_status(
+    slot: InsetSlotType,
+    kind: LockKind,
+    relation: Relation,
+) -> Option<LockStatusType> {
+    if slot == InsetSlotType::Combat && kind.ship {
+        return Some(if kind.neutralized {
+            LockStatusType::Neutralized(relation)
+        } else {
+            LockStatusType::Relation(relation)
+        });
+    }
+    if kind.dead && (kind.ship || kind.station) {
+        Some(LockStatusType::Wreck)
+    } else if kind.owned {
+        Some(LockStatusType::Owned)
+    } else if kind.station {
+        Some(LockStatusType::Station)
+    } else if kind.beacon {
+        Some(LockStatusType::Beacon)
+    } else if kind.ship {
+        Some(LockStatusType::Relation(relation))
+    } else if kind.rock {
+        Some(LockStatusType::Rock)
+    } else if kind.planet {
+        Some(LockStatusType::Planet)
     } else {
         None
-    };
-    let details =
-        subject.and_then(|(slot, target)| Some((slot, target, q_target.get(target).ok()?)));
-    let (caption, caption_color) = match details {
-        Some((
-            slot,
-            target,
-            (name, allegiance, retaliation, neutralized, target_transform, target_vel),
-        )) => {
-            let name = name.map_or_else(|| "CONTACT".to_string(), |name| name.to_string());
+    }
+}
+
+/// The target's hit points as a share, or `None` for a body that has none.
+fn hull_share(health: &Health) -> Option<f32> {
+    (health.max > 0.0).then(|| (health.current / health.max).clamp(0.0, 1.0))
+}
+
+/// Everything the lock lines read off the shown target.
+#[derive(QueryData)]
+struct LockTargetQuery {
+    name: Option<&'static Name>,
+    allegiance: Option<&'static Allegiance>,
+    retaliation: Option<&'static RetaliationTarget>,
+    health: Option<&'static Health>,
+    type_name: Option<&'static EntityTypeName>,
+    ship: Has<SpaceshipRootMarker>,
+    station: Has<StationMarker>,
+    owned_station: Has<OwnedStationMarker>,
+    owned_ship: Has<OwnedShipMarker>,
+    fleet: Has<PlayerFleetMarker>,
+    neutralized: Has<NeutralizedMarker>,
+    derelict: Has<DerelictShipMarker>,
+    beacon: Has<BeaconMarker>,
+    transform: &'static GlobalTransform,
+    velocity: Option<&'static LinearVelocity>,
+}
+
+/// Writes the [`inset_subject`] target's [`LockLines`] onto the slab. No
+/// lines while no lock shows or while the kill cam films the destroyed
+/// combat target: the plugin's sync point after `drive_inset_camera` makes a
+/// kill cam started this frame visible here.
+fn drive_lock_lines(
+    q_player: Query<
+        (
+            Entity,
+            Option<&Allegiance>,
+            &CombatLock,
+            &TravelLock,
+            &GlobalTransform,
+            Option<&LinearVelocity>,
+            Option<&ManeuverTelemetry>,
+        ),
+        (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
+    >,
+    q_alive: Query<Entity>,
+    q_target: Query<LockTargetQuery>,
+    q_kill_cam: Query<(), (With<TargetInsetHudMarker>, With<TargetInsetKillCam>)>,
+    torpedo_eta: Option<Res<PlayerTorpedoEta>>,
+    mut q_slab: Query<&mut TargetInsetLockLines>,
+) {
+    let lines = q_player.iter().next().and_then(
+        |(player, player_allegiance, combat, travel, ship_transform, ship_vel, telemetry)| {
+            if !q_kill_cam.is_empty() {
+                return None;
+            }
+            let (slot, target) = inset_subject(combat, travel, &q_alive)?;
+            let item = q_target.get(target).ok()?;
+            // The player's ship flies no civilization, so a civilization
+            // edge never decides a pair with it.
+            let relation = ship_relation(
+                RelationParty {
+                    entity: player,
+                    allegiance: player_allegiance,
+                    retaliation: None,
+                    civilization: None,
+                },
+                RelationParty {
+                    entity: target,
+                    allegiance: item.allegiance,
+                    retaliation: item.retaliation,
+                    civilization: None,
+                },
+            );
+            let type_name = item.type_name.map(|name| name.0.as_str());
+            let kind = LockKind {
+                ship: item.ship,
+                station: item.station,
+                owned: item.owned_station || item.owned_ship || item.fleet,
+                dead: item.neutralized || item.derelict,
+                neutralized: item.neutralized,
+                beacon: item.beacon,
+                rock: type_name == Some(ASTEROID_TYPE_NAME),
+                planet: type_name == Some(PLANET_TYPE_NAME),
+            };
             let ship_pos = ship_transform.translation();
-            let target_pos = target_transform.translation();
-            let closing = match (ship_vel, target_vel) {
+            let target_pos = item.transform.translation();
+            let closing = match (ship_vel, item.velocity) {
                 (Some(ship_vel), Some(target_vel)) => {
                     closing_speed(ship_pos, **ship_vel, target_pos, **target_vel)
                 }
                 _ => None,
             };
-            let readout = format!(
-                "{}  {}",
-                distance_line(ship_pos.distance(target_pos)),
-                closing_line(closing)
-            );
-            match slot {
-                InsetSlotType::Combat => {
-                    // The player's ship flies no civilization, so a
-                    // civilization edge never decides a pair with it.
-                    let viewer = RelationParty {
-                        entity: player,
-                        allegiance: player_allegiance,
-                        retaliation: None,
-                        civilization: None,
-                    };
-                    let contact = RelationParty {
-                        entity: target,
-                        allegiance,
-                        retaliation,
-                        civilization: None,
-                    };
-                    let (relation_tag, color) = match ship_relation(viewer, contact) {
-                        Relation::Hostile => ("HOSTILE", FACTION_HOSTILE_COLOR),
-                        Relation::Own => ("OWN", FACTION_OWN_COLOR),
-                        Relation::Neutral => ("NEUTRAL", FACTION_NEUTRAL_COLOR),
-                    };
-                    let tag = if neutralized {
-                        "NEUTRALIZED"
-                    } else {
-                        relation_tag
-                    };
-                    (format!("{name} - {tag}\n{readout}"), color)
+            Some(lock_lines(LockFacts {
+                slot,
+                target,
+                name: item.name.map(ToString::to_string),
+                status: lock_status(slot, kind, relation),
+                hull: item.health.and_then(hull_share),
+                range: ship_pos.distance(target_pos),
+                closing,
+                torpedo_tti: torpedo_eta
+                    .as_deref()
+                    .and_then(|eta| eta.0)
+                    .map(|eta| eta.seconds),
+                goto: telemetry
+                    .and_then(|telemetry| Some((telemetry.goal_entity?, telemetry.eta?))),
+            }))
+        },
+    );
+    for mut slab in &mut q_slab {
+        if slab.0 != lines {
+            slab.0 = lines.clone();
+        }
+    }
+}
+
+/// Closing speed (positive when approaching) of `target` relative to `ship`
+/// along the line of sight, or `None` when the two positions coincide (no
+/// line of sight to project onto).
+fn closing_speed(
+    ship_pos: Vec3,
+    ship_vel: Vec3,
+    target_pos: Vec3,
+    target_vel: Vec3,
+) -> Option<f32> {
+    let los_dir = (target_pos - ship_pos).try_normalize()?;
+    Some(-(target_vel - ship_vel).dot(los_dir))
+}
+
+/// Paints every lock-line part from its slab's [`TargetInsetLockLines`] and
+/// the active theme. Values take the reading ink and labels the secondary
+/// ink; the status word and the hull bar take the status tone. A hostile
+/// combat lock writes its name in the threat ink.
+fn paint_lock_lines(
+    theme: Res<ActiveUiTheme>,
+    q_slabs: Query<&TargetInsetLockLines>,
+    q_up: Query<&ChildOf>,
+    mut q_parts: Query<(
+        Entity,
+        &TargetInsetLockPartType,
+        &mut Node,
+        Option<&mut Text>,
+        Option<&mut TextColor>,
+        Option<&mut BackgroundColor>,
+    )>,
+) {
+    for (part, kind, mut node, text, ink, fill) in &mut q_parts {
+        let Some(lines) = q_up
+            .iter_ancestors(part)
+            .chain(std::iter::once(part))
+            .find_map(|entity| q_slabs.get(entity).ok())
+        else {
+            continue;
+        };
+        let Some(lines) = &lines.0 else {
+            if *kind == TargetInsetLockPartType::Slab {
+                show(&mut node, false);
+            }
+            continue;
+        };
+        let tone = lines
+            .status
+            .map_or(UiColorType::TextSecondary, LockStatusType::tone);
+        let (word, color, shown) = match kind {
+            TargetInsetLockPartType::Slab => {
+                show(&mut node, true);
+                continue;
+            }
+            TargetInsetLockPartType::Name => {
+                let color = if lines.threat() {
+                    nova_ui::hud::ChipTone::Threat.text(&theme)
+                } else {
+                    theme.color(UiColorType::Text)
+                };
+                (lines.name.clone(), color, true)
+            }
+            TargetInsetLockPartType::Status => (
+                lines
+                    .status
+                    .map(LockStatusType::word)
+                    .unwrap_or_default()
+                    .to_string(),
+                theme.color(tone),
+                lines.status.is_some(),
+            ),
+            TargetInsetLockPartType::HullTrack => {
+                show(&mut node, lines.hull.is_some());
+                if let Some(mut fill) = fill {
+                    fill.set_if_neq(BackgroundColor(
+                        theme.color_alpha(tone, theme.meter_track_alpha()),
+                    ));
                 }
-                InsetSlotType::Travel => (format!("{name}\n{readout}"), INSET_BORDER_SAFE_COLOR),
+                continue;
+            }
+            TargetInsetLockPartType::HullFill => {
+                let width = Val::Percent(lines.hull.unwrap_or(0.0) * 100.0);
+                if node.width != width {
+                    node.width = width;
+                }
+                if let Some(mut fill) = fill {
+                    fill.set_if_neq(BackgroundColor(theme.color(tone)));
+                }
+                continue;
+            }
+            TargetInsetLockPartType::Range => (
+                lines.range.clone(),
+                theme.color(UiColorType::TextBody),
+                true,
+            ),
+            TargetInsetLockPartType::Closing => (
+                lines.closing.clone().unwrap_or_default(),
+                theme.color(UiColorType::TextBody),
+                lines.closing.is_some(),
+            ),
+            TargetInsetLockPartType::TimerLabel => (
+                lines
+                    .timer
+                    .map(LockTimerType::label)
+                    .unwrap_or_default()
+                    .to_string(),
+                theme.color(UiColorType::TextSecondary),
+                lines.timer.is_some(),
+            ),
+            TargetInsetLockPartType::TimerValue => (
+                lines.timer.map(LockTimerType::value).unwrap_or_default(),
+                theme.color(UiColorType::TextBody),
+                lines.timer.is_some(),
+            ),
+        };
+        show(&mut node, shown);
+        if let Some(mut text) = text {
+            if text.0 != word {
+                text.0 = word;
             }
         }
-        None => (String::new(), FACTION_NEUTRAL_COLOR),
-    };
-    for (mut text, mut color) in &mut q_caption {
-        if text.0 != caption {
-            text.0 = caption.clone();
+        if let Some(mut ink) = ink {
+            ink.set_if_neq(TextColor(color));
         }
-        if color.0 != caption_color {
-            color.0 = caption_color;
-        }
+    }
+}
+
+/// Shows or collapses a part, so a hidden part takes no room in its line.
+fn show(node: &mut Mut<Node>, shown: bool) {
+    let display = if shown { Display::Flex } else { Display::None };
+    if node.display != display {
+        node.display = display;
     }
 }
 
 /// Confirm neutralization only for the player's held target. Other ships can
 /// defeat each other outside the player's view; those transitions must not
-/// produce player-facing credit. The persistent caption and hollow world marker
+/// produce player-facing credit. The persistent lock lines and hollow world marker
 /// remain after this inset-local flash fades.
 fn flash_locked_target_neutralized(
     time: Res<Time>,
@@ -1182,31 +1704,62 @@ mod tests {
 
     use super::*;
 
-    // -- caption --
+    // -- lock lines --
 
-    /// The caption sits on the inside of the bottom edge, so its box must stay
-    /// clear of every armed corner tick, the bottom-left L first.
+    /// The longest pair of lines this rig can write: a long name, the
+    /// longest status word, the hull bar and a full second line.
+    fn long_lines() -> LockLines {
+        LockLines {
+            slot: InsetSlotType::Combat,
+            name: "RAIDER 1".to_string(),
+            status: Some(LockStatusType::Neutralized(Relation::Hostile)),
+            hull: Some(0.4),
+            range: "12.50 km".to_string(),
+            closing: Some("+100.0 m/s".to_string()),
+            timer: Some(LockTimerType::Tti(12.4)),
+        }
+    }
+
+    fn lock_part(world: &mut World, part: TargetInsetLockPartType) -> Entity {
+        world
+            .query::<(Entity, &TargetInsetLockPartType)>()
+            .iter(world)
+            .find(|(_, kind)| **kind == part)
+            .map(|(entity, _)| entity)
+            .expect("the part exists")
+    }
+
+    fn lock_slab(world: &mut World) -> Entity {
+        lock_part(world, TargetInsetLockPartType::Slab)
+    }
+
+    /// The lines sit on the inside of the bottom edge, so their slab must
+    /// stay clear of every armed corner tick and inside the panel.
     #[test]
-    fn the_inset_caption_clears_the_corner_brackets() {
+    fn the_lock_lines_clear_the_corner_brackets() {
         use crate::chip_layout_rig::{chip_layout_app, measure, settle};
 
         let mut app = chip_layout_app();
-        app.world_mut()
-            .spawn(target_inset_hud(Handle::<Image>::default()));
-        let caption = app
+        let panel = app
             .world_mut()
-            .query_filtered::<Entity, With<TargetInsetCaptionMarker>>()
-            .single(app.world())
-            .expect("one caption");
-        app.world_mut().entity_mut(caption).insert(Text::new(
-            "RAIDER 1 - NEUTRALIZED\nDST 12.50 km  CLS +100.0 m/s",
-        ));
+            .spawn(target_inset_hud(Handle::<Image>::default()))
+            .id();
+        let slab = lock_slab(app.world_mut());
+        app.world_mut()
+            .entity_mut(slab)
+            .insert(TargetInsetLockLines(Some(long_lines())));
+        app.world_mut().run_system_once(paint_lock_lines).unwrap();
         settle(&mut app);
 
-        let caption_rect = measure(&app, caption).rect;
+        let slab_rect = measure(&app, slab).rect;
         assert!(
-            caption_rect.width() > 0.0,
-            "delivery guard: the caption was laid out"
+            slab_rect.width() > 0.0,
+            "delivery guard: the lines were laid out"
+        );
+        let panel_rect = measure(&app, panel).rect;
+        assert!(
+            panel_rect.contains(slab_rect.min) && panel_rect.contains(slab_rect.max),
+            "the lines {slab_rect:?} leave the panel {panel_rect:?}"
         );
         let ticks: Vec<Entity> = app
             .world_mut()
@@ -1217,10 +1770,305 @@ mod tests {
         for tick in ticks {
             let tick_rect = measure(&app, tick).rect;
             assert!(
-                tick_rect.intersect(caption_rect).is_empty(),
-                "the caption {caption_rect:?} covers the tick {tick_rect:?}"
+                tick_rect.intersect(slab_rect).is_empty(),
+                "the lines {slab_rect:?} cover the tick {tick_rect:?}"
             );
         }
+    }
+
+    fn facts(slot: InsetSlotType, target: Entity) -> LockFacts {
+        LockFacts {
+            slot,
+            target,
+            name: Some("RAIDER".to_string()),
+            status: Some(LockStatusType::Relation(Relation::Hostile)),
+            hull: Some(0.75),
+            range: 150.0,
+            closing: Some(4.2),
+            torpedo_tti: Some(3.24),
+            goto: Some((target, 41.6)),
+        }
+    }
+
+    #[test]
+    fn a_combat_lock_reads_its_hull_and_torpedo_time_to_impact() {
+        let target = Entity::from_raw_u32(7).unwrap();
+        assert_eq!(
+            lock_lines(facts(InsetSlotType::Combat, target)),
+            LockLines {
+                slot: InsetSlotType::Combat,
+                name: "RAIDER".to_string(),
+                status: Some(LockStatusType::Relation(Relation::Hostile)),
+                hull: Some(0.75),
+                range: "1.50 km".to_string(),
+                closing: Some("+42.0 m/s".to_string()),
+                timer: Some(LockTimerType::Tti(3.24)),
+            },
+            "a GOTO to the combat target gives no ETA"
+        );
+        assert_eq!(LockTimerType::Tti(3.24).value(), "3.2 s");
+    }
+
+    #[test]
+    fn a_travel_lock_the_goto_flies_to_reads_its_arrival() {
+        let target = Entity::from_raw_u32(7).unwrap();
+        let lines = lock_lines(LockFacts {
+            status: Some(LockStatusType::Station),
+            ..facts(InsetSlotType::Travel, target)
+        });
+        assert_eq!(lines.status, Some(LockStatusType::Station));
+        assert_eq!(lines.hull, None, "only a combat lock carries the hull bar");
+        assert_eq!(
+            lines.timer,
+            Some(LockTimerType::Eta(41.6)),
+            "ETA, never the torpedo TTI"
+        );
+        assert_eq!(LockTimerType::Eta(41.6).value(), "42 s");
+        assert_eq!(lines.range, "1.50 km");
+    }
+
+    #[test]
+    fn a_travel_lock_with_no_goto_to_it_has_no_arrival() {
+        let target = Entity::from_raw_u32(7).unwrap();
+        let elsewhere = Entity::from_raw_u32(8).unwrap();
+        let no_goto = lock_lines(LockFacts {
+            goto: None,
+            ..facts(InsetSlotType::Travel, target)
+        });
+        assert_eq!(no_goto.timer, None);
+        let goto_elsewhere = lock_lines(LockFacts {
+            goto: Some((elsewhere, 12.0)),
+            ..facts(InsetSlotType::Travel, target)
+        });
+        assert_eq!(
+            goto_elsewhere.timer, None,
+            "an arrival at another body is not this lock's ETA"
+        );
+        let unnamed = lock_lines(LockFacts {
+            name: None,
+            closing: None,
+            ..facts(InsetSlotType::Travel, target)
+        });
+        assert_eq!(unnamed.name, "CONTACT");
+        assert_eq!(unnamed.closing, None, "no velocity, no closing speed");
+    }
+
+    #[test]
+    fn a_body_at_rest_closes_at_plus_zero() {
+        let target = Entity::from_raw_u32(7).unwrap();
+        let resting = lock_lines(LockFacts {
+            closing: Some(-0.001),
+            ..facts(InsetSlotType::Travel, target)
+        });
+        assert_eq!(resting.closing.as_deref(), Some("+0.0 m/s"));
+        let opening = lock_lines(LockFacts {
+            closing: Some(-1.0),
+            ..facts(InsetSlotType::Travel, target)
+        });
+        assert_eq!(opening.closing.as_deref(), Some("-10.0 m/s"));
+    }
+
+    #[test]
+    fn the_status_names_what_the_body_is_and_a_combat_ship_its_side() {
+        use InsetSlotType::{Combat, Travel};
+        let ship = LockKind {
+            ship: true,
+            ..default()
+        };
+        assert_eq!(
+            lock_status(Combat, ship, Relation::Hostile),
+            Some(LockStatusType::Relation(Relation::Hostile))
+        );
+        assert_eq!(
+            lock_status(
+                Combat,
+                LockKind {
+                    neutralized: true,
+                    dead: true,
+                    ..ship
+                },
+                Relation::Hostile
+            ),
+            Some(LockStatusType::Neutralized(Relation::Hostile)),
+            "a combat lock on a neutralized ship keeps its side's tone"
+        );
+        let travel = |kind: LockKind| lock_status(Travel, kind, Relation::Neutral);
+        assert_eq!(
+            travel(LockKind {
+                dead: true,
+                owned: true,
+                ..ship
+            }),
+            Some(LockStatusType::Wreck),
+            "a dead hull is a wreck before it is yours"
+        );
+        assert_eq!(
+            travel(LockKind {
+                owned: true,
+                station: true,
+                ..default()
+            }),
+            Some(LockStatusType::Owned)
+        );
+        assert_eq!(
+            travel(LockKind {
+                station: true,
+                ..default()
+            }),
+            Some(LockStatusType::Station)
+        );
+        assert_eq!(
+            travel(LockKind {
+                beacon: true,
+                ..default()
+            }),
+            Some(LockStatusType::Beacon)
+        );
+        assert_eq!(
+            travel(ship),
+            Some(LockStatusType::Relation(Relation::Neutral))
+        );
+        assert_eq!(
+            travel(LockKind {
+                rock: true,
+                ..default()
+            }),
+            Some(LockStatusType::Rock)
+        );
+        assert_eq!(
+            lock_status(
+                Combat,
+                LockKind {
+                    rock: true,
+                    ..default()
+                },
+                Relation::Neutral
+            ),
+            Some(LockStatusType::Rock),
+            "a combat lock on a rock reads ROCK"
+        );
+        assert_eq!(
+            travel(LockKind {
+                planet: true,
+                ..default()
+            }),
+            Some(LockStatusType::Planet)
+        );
+        assert_eq!(travel(LockKind::default()), None);
+    }
+
+    #[test]
+    fn closing_speed_sign_convention() {
+        let ship = Vec3::ZERO;
+        let target = Vec3::new(0.0, 0.0, -100.0);
+        // Target flying toward the ship (+z): closing, positive.
+        assert_eq!(
+            closing_speed(ship, Vec3::ZERO, target, Vec3::new(0.0, 0.0, 50.0)),
+            Some(50.0)
+        );
+        // Target flying away (-z): opening, negative.
+        assert_eq!(
+            closing_speed(ship, Vec3::ZERO, target, Vec3::new(0.0, 0.0, -50.0)),
+            Some(-50.0)
+        );
+        // Pure crossing motion: no closing component.
+        assert_eq!(
+            closing_speed(ship, Vec3::ZERO, target, Vec3::new(50.0, 0.0, 0.0)),
+            Some(0.0)
+        );
+        // Coincident bodies have no line of sight.
+        assert_eq!(closing_speed(ship, Vec3::ZERO, ship, Vec3::Z), None);
+    }
+
+    /// The painter writes words and inks from the theme, collapses the parts
+    /// a lock lacks, and hides the slab while no lock shows.
+    #[test]
+    fn the_lock_lines_paint_from_the_theme_and_collapse_missing_parts() {
+        let mut world = World::new();
+        world.init_resource::<ActiveUiTheme>();
+        world.spawn(target_inset_hud(Handle::default()));
+        let slab = lock_slab(&mut world);
+        let text = |world: &mut World, part| {
+            let entity = lock_part(world, part);
+            world.entity(entity).get::<Text>().unwrap().0.clone()
+        };
+        let ink = |world: &mut World, part| {
+            let entity = lock_part(world, part);
+            world.entity(entity).get::<TextColor>().unwrap().0
+        };
+        let shown = |world: &mut World, part| {
+            let entity = lock_part(world, part);
+            world.entity(entity).get::<Node>().unwrap().display != Display::None
+        };
+
+        world.run_system_once(paint_lock_lines).unwrap();
+        assert!(!shown(&mut world, TargetInsetLockPartType::Slab));
+
+        world
+            .entity_mut(slab)
+            .insert(TargetInsetLockLines(Some(long_lines())));
+        world.run_system_once(paint_lock_lines).unwrap();
+        let theme = world.resource::<ActiveUiTheme>().clone();
+        assert!(shown(&mut world, TargetInsetLockPartType::Slab));
+        assert_eq!(text(&mut world, TargetInsetLockPartType::Name), "RAIDER 1");
+        assert_eq!(
+            ink(&mut world, TargetInsetLockPartType::Name),
+            nova_ui::hud::ChipTone::Threat.text(&theme),
+            "a hostile combat lock names in the threat ink"
+        );
+        assert_eq!(
+            text(&mut world, TargetInsetLockPartType::Status),
+            "NEUTRALIZED"
+        );
+        assert_eq!(
+            ink(&mut world, TargetInsetLockPartType::Status),
+            theme.color(UiColorType::Danger)
+        );
+        assert_eq!(text(&mut world, TargetInsetLockPartType::Range), "12.50 km");
+        assert_eq!(text(&mut world, TargetInsetLockPartType::TimerLabel), "TTI");
+        assert_eq!(
+            text(&mut world, TargetInsetLockPartType::TimerValue),
+            "12.4 s"
+        );
+        assert!(shown(&mut world, TargetInsetLockPartType::HullTrack));
+        let fill = lock_part(&mut world, TargetInsetLockPartType::HullFill);
+        assert_eq!(
+            world.entity(fill).get::<Node>().unwrap().width,
+            Val::Percent(40.0)
+        );
+
+        world
+            .entity_mut(slab)
+            .insert(TargetInsetLockLines(Some(LockLines {
+                slot: InsetSlotType::Travel,
+                name: "DEPOT".to_string(),
+                status: Some(LockStatusType::Owned),
+                hull: None,
+                range: "800 m".to_string(),
+                closing: None,
+                timer: None,
+            })));
+        world.run_system_once(paint_lock_lines).unwrap();
+        assert_eq!(
+            ink(&mut world, TargetInsetLockPartType::Name),
+            theme.color(UiColorType::Text)
+        );
+        assert_eq!(
+            ink(&mut world, TargetInsetLockPartType::Status),
+            theme.color(UiColorType::Nav)
+        );
+        for part in [
+            TargetInsetLockPartType::HullTrack,
+            TargetInsetLockPartType::Closing,
+            TargetInsetLockPartType::TimerLabel,
+            TargetInsetLockPartType::TimerValue,
+        ] {
+            assert!(!shown(&mut world, part), "{part:?} collapses");
+        }
+
+        world.entity_mut(slab).insert(TargetInsetLockLines(None));
+        world.run_system_once(paint_lock_lines).unwrap();
+        assert!(!shown(&mut world, TargetInsetLockPartType::Slab));
     }
 
     // -- placement --
@@ -1766,24 +2614,13 @@ mod tests {
     }
 
     #[test]
-    fn the_frame_carries_safety_and_target_details() {
-        // Shape + color for safety, plus target details whenever a lock exists.
+    fn the_frame_carries_the_safety_state() {
         let mut world = World::new();
-        let target = world
-            .spawn((
-                Name::new("SCAVENGER"),
-                Allegiance::Enemy,
-                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, -100.0)),
-            ))
-            .id();
         let player = world
             .spawn((
                 SpaceshipRootMarker,
                 PlayerSpaceshipMarker,
-                GlobalTransform::IDENTITY,
                 WeaponsHot(false),
-                CombatLock(Some(target)),
-                TravelLock(None),
             ))
             .id();
         let frame = world
@@ -1795,15 +2632,8 @@ mod tests {
         let tick = world
             .spawn((TargetInsetArmedTickMarker, Visibility::Hidden))
             .id();
-        let caption = world
-            .spawn((
-                TargetInsetCaptionMarker,
-                Text::new(""),
-                TextColor(FACTION_NEUTRAL_COLOR),
-            ))
-            .id();
 
-        // Safe, locked on an enemy: neutral frame, no ticks, details visible.
+        // Safe: neutral frame, no ticks.
         world.run_system_once(drive_inset_frame_state).unwrap();
         assert_eq!(
             *world.entity(frame).get::<BorderColor>().unwrap(),
@@ -1812,35 +2642,6 @@ mod tests {
         assert_eq!(
             *world.entity(tick).get::<Visibility>().unwrap(),
             Visibility::Hidden
-        );
-        assert_eq!(
-            world.entity(caption).get::<Text>().unwrap().0,
-            "SCAVENGER - HOSTILE\nDST 1.00 km  CLS   ---",
-            "target details show at lock time"
-        );
-        assert_eq!(
-            world.entity(caption).get::<TextColor>().unwrap().0,
-            FACTION_HOSTILE_COLOR,
-            "colored by relation"
-        );
-
-        // Neutralization replaces the relation tag but preserves the enemy
-        // relation color and the held lock.
-        world.entity_mut(target).insert(NeutralizedMarker);
-        world.run_system_once(drive_inset_frame_state).unwrap();
-        assert_eq!(
-            world.entity(caption).get::<Text>().unwrap().0,
-            "SCAVENGER - NEUTRALIZED\nDST 1.00 km  CLS   ---"
-        );
-        assert_eq!(
-            world.entity(caption).get::<TextColor>().unwrap().0,
-            FACTION_HOSTILE_COLOR,
-            "neutralization is combat state, not allegiance"
-        );
-        assert_eq!(
-            world.entity(player).get::<CombatLock>().unwrap().0,
-            Some(target),
-            "the wreck remains locked"
         );
 
         // Hot: red frame, ticks on.
@@ -1856,24 +2657,133 @@ mod tests {
             Visibility::Inherited,
             "hot: the armed ticks appear (shape half)"
         );
+    }
 
-        // A neutral lock reads NEUTRAL (delivery guard for the relation
-        // branch), and no lock clears the line.
-        let rock = world
-            .spawn(GlobalTransform::from_translation(Vec3::new(
-                0.0, 0.0, -50.0,
-            )))
+    #[test]
+    fn a_combat_lock_reads_its_side_and_keeps_it_when_neutralized() {
+        let mut world = World::new();
+        let target = world
+            .spawn((
+                Name::new("SCAVENGER"),
+                SpaceshipRootMarker,
+                Allegiance::Enemy,
+                Health {
+                    current: 30.0,
+                    max: 120.0,
+                },
+                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, -100.0)),
+            ))
             .id();
-        world.get_mut::<CombatLock>(player).unwrap().0 = Some(rock);
-        world.run_system_once(drive_inset_frame_state).unwrap();
+        let player = world
+            .spawn((
+                SpaceshipRootMarker,
+                PlayerSpaceshipMarker,
+                GlobalTransform::IDENTITY,
+                CombatLock(Some(target)),
+                TravelLock(None),
+            ))
+            .id();
+        world.insert_resource(PlayerTorpedoEta(Some(TorpedoEta {
+            torpedo: player,
+            seconds: 6.0,
+        })));
+        let slab = world.spawn(TargetInsetLockLines::default()).id();
+        let lines = |world: &mut World| {
+            world.run_system_once(drive_lock_lines).unwrap();
+            world
+                .entity(slab)
+                .get::<TargetInsetLockLines>()
+                .unwrap()
+                .0
+                .clone()
+        };
+
         assert_eq!(
-            world.entity(caption).get::<Text>().unwrap().0,
-            "CONTACT - NEUTRAL\nDST 500 m  CLS   ---",
-            "an unnamed neutral body still gets a line"
+            lines(&mut world),
+            Some(LockLines {
+                slot: InsetSlotType::Combat,
+                name: "SCAVENGER".to_string(),
+                status: Some(LockStatusType::Relation(Relation::Hostile)),
+                hull: Some(0.25),
+                range: "1.00 km".to_string(),
+                closing: None,
+                timer: Some(LockTimerType::Tti(6.0)),
+            }),
+            "the lines show at lock time"
         );
+
+        world.entity_mut(target).insert(NeutralizedMarker);
+        assert_eq!(
+            lines(&mut world).and_then(|lines| lines.status),
+            Some(LockStatusType::Neutralized(Relation::Hostile)),
+            "neutralization is combat state, not allegiance"
+        );
+        assert_eq!(
+            world.entity(player).get::<CombatLock>().unwrap().0,
+            Some(target),
+            "the wreck remains locked"
+        );
+
         world.get_mut::<CombatLock>(player).unwrap().0 = None;
-        world.run_system_once(drive_inset_frame_state).unwrap();
-        assert_eq!(world.entity(caption).get::<Text>().unwrap().0, "");
+        assert_eq!(lines(&mut world), None, "no lock clears the lines");
+    }
+
+    #[test]
+    fn a_travel_lock_reads_the_goto_arrival_only_for_its_own_target() {
+        let mut world = World::new();
+        let station = world
+            .spawn((
+                Name::new("DEPOT"),
+                StationMarker,
+                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, -80.0)),
+            ))
+            .id();
+        let player = world
+            .spawn((
+                SpaceshipRootMarker,
+                PlayerSpaceshipMarker,
+                GlobalTransform::IDENTITY,
+                CombatLock(None),
+                TravelLock(Some(station)),
+            ))
+            .id();
+        let slab = world.spawn(TargetInsetLockLines::default()).id();
+        let lines = |world: &mut World| {
+            world.run_system_once(drive_lock_lines).unwrap();
+            world
+                .entity(slab)
+                .get::<TargetInsetLockLines>()
+                .unwrap()
+                .0
+                .clone()
+                .expect("a travel lock shows lines")
+        };
+        let telemetry = |goal_entity| ManeuverTelemetry {
+            goal: Vec3::ZERO,
+            goal_entity,
+            park_point: Vec3::ZERO,
+            distance: 0.0,
+            braking: false,
+            closing_speed: 0.0,
+            brake_accel: 0.0,
+            flip_point: None,
+            seconds_to_flip: None,
+            eta: Some(42.0),
+        };
+
+        let quiet = lines(&mut world);
+        assert_eq!(quiet.status, Some(LockStatusType::Station));
+        assert_eq!(quiet.timer, None, "no GOTO, no ETA");
+
+        world.entity_mut(player).insert(telemetry(Some(station)));
+        assert_eq!(lines(&mut world).timer, Some(LockTimerType::Eta(42.0)));
+
+        world.entity_mut(player).insert(telemetry(None));
+        assert_eq!(
+            lines(&mut world).timer,
+            None,
+            "a GOTO to a point is not this lock's arrival"
+        );
     }
 
     #[test]
@@ -1974,12 +2884,17 @@ mod tests {
             .id()
     }
 
-    fn caption(world: &mut World) -> (String, Color) {
-        let (text, color) = world
-            .query_filtered::<(&Text, &TextColor), With<TargetInsetCaptionMarker>>()
+    fn shown_lines(world: &mut World) -> Option<LockLines> {
+        world
+            .query::<&TargetInsetLockLines>()
             .single(world)
-            .expect("one caption");
-        (text.0.clone(), color.0)
+            .expect("one slab")
+            .0
+            .clone()
+    }
+
+    fn shown_name(world: &mut World) -> Option<String> {
+        shown_lines(world).map(|lines| lines.name)
     }
 
     fn framed_target(world: &mut World) -> Option<Entity> {
@@ -2006,26 +2921,28 @@ mod tests {
 
         app.update();
         assert_eq!(framed_target(app.world_mut()), Some(raider));
+        let combat = shown_lines(app.world_mut()).expect("the combat lines");
         assert_eq!(
-            caption(app.world_mut()),
-            (
-                "RAIDER - HOSTILE\nDST 500 m  CLS   ---".to_string(),
-                FACTION_HOSTILE_COLOR
-            ),
+            (combat.slot, combat.name.as_str(), combat.range.as_str()),
+            (InsetSlotType::Combat, "RAIDER", "500 m"),
             "the combat lock owns the slot over a framable travel target"
         );
+        assert_eq!(combat.closing, None, "no target velocity, no closing speed");
 
         // Clearing the combat lock falls back to the travel target.
         app.world_mut().get_mut::<CombatLock>(player).unwrap().0 = None;
         app.update();
         assert_eq!(framed_target(app.world_mut()), Some(depot));
+        let travel = shown_lines(app.world_mut()).expect("the travel lines");
         assert_eq!(
-            caption(app.world_mut()),
             (
-                "DEPOT\nDST 800 m  CLS +10.0 m/s".to_string(),
-                INSET_BORDER_SAFE_COLOR
+                travel.slot,
+                travel.name.as_str(),
+                travel.range.as_str(),
+                travel.closing.as_deref()
             ),
-            "travel shows quiet details with a signed closing speed"
+            (InsetSlotType::Travel, "DEPOT", "800 m", Some("+10.0 m/s")),
+            "travel shows its range and a signed closing speed"
         );
 
         // A combat target that vanishes without destruction proof is stale:
@@ -2036,7 +2953,7 @@ mod tests {
         app.world_mut().despawn(raider);
         app.update();
         assert_eq!(framed_target(app.world_mut()), Some(depot));
-        assert!(caption(app.world_mut()).0.starts_with("DEPOT\n"));
+        assert_eq!(shown_name(app.world_mut()).as_deref(), Some("DEPOT"));
         assert!(app
             .world_mut()
             .query::<&TargetInsetKillCam>()
@@ -2074,15 +2991,15 @@ mod tests {
         app.world_mut().get_mut::<CombatLock>(player).unwrap().0 = None;
         app.update();
 
-        // The same frame: the frozen final shot, no travel caption over it,
+        // The same frame: the frozen final shot, no travel lines over it,
         // and the DESTROYED ribbon up.
         let panel = panel_entity(app.world_mut());
         assert!(app.world().get::<TargetInsetKillCam>(panel).is_some());
         assert_eq!(camera_pose(app.world_mut()), final_pose);
         assert_eq!(
-            caption(app.world_mut()).0,
-            "",
-            "no travel caption over the kill-cam image"
+            shown_lines(app.world_mut()),
+            None,
+            "no travel lines over the kill-cam image"
         );
         let ribbon = *app
             .world_mut()
@@ -2098,7 +3015,7 @@ mod tests {
         app.update();
         assert!(app.world().get::<TargetInsetKillCam>(panel).is_none());
         assert_eq!(framed_target(app.world_mut()), Some(depot));
-        assert!(caption(app.world_mut()).0.starts_with("DEPOT\n"));
+        assert_eq!(shown_name(app.world_mut()).as_deref(), Some("DEPOT"));
         assert_eq!(camera_count(app.world_mut()), 1);
         assert_eq!(
             app.world().get::<TravelLock>(player).unwrap().0,

@@ -5,8 +5,8 @@
 //! live rect from its last layout. Two panels own their rect instead: the HUD
 //! notice, which hides by alpha and must claim its widest box on the frame its
 //! line changes, and the target inset, which is placed in px from its own
-//! `Node`. The label pass in `update_screen_indicators` and the two owner-fit
-//! stacks (the flight chips and the lock readout) read the union.
+//! `Node`. The label pass in `update_screen_indicators` and the owner-fit
+//! flight chips read the union.
 //!
 //! A box leaves most panels by the shortest way. The target inset is the
 //! exception: it states an inward way out ([`KeepOutExitType::Toward`]), so a

@@ -113,7 +113,7 @@ pub(super) struct ClosingTone {
 /// The closing tone: the player's soonest torpedo on its locked target,
 /// ticking faster as it nears impact.
 ///
-/// Reads [`PlayerTorpedoEta`], the same estimate the lock readout shows, so
+/// Reads [`PlayerTorpedoEta`], the same estimate the HUD's lock lines show, so
 /// the tone and the number cannot disagree. Silent above
 /// [`CLOSING_TONE_START_SECS`]. A new torpedo taking the lead starts the
 /// count afresh with a tick at once, and the tone stops on the frame the

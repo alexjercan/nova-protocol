@@ -1,13 +1,8 @@
-//! The maneuver instruments: the engaged maneuver made visible in a hybrid
-//! language - projected chips for numbers, world-space holo geometry for
-//! spatial facts.
+//! The maneuver instruments: the engaged ORBIT made visible in a hybrid
+//! language - a projected chip for the number, world-space holo geometry for
+//! the spatial facts. A GOTO's range and ETA live on the target inset's lock
+//! lines, its flip point on the holo flip gate.
 //!
-//! - **Destination readout**: a text chip below the GOTO destination
-//!   marker with ETA and distance, fed by the physics-side
-//!   [`ManeuverTelemetry`] seam (the HUD computes nothing).
-//! - **Flip marker**: a `FLIP <n>s` chip on the predicted flip point of the
-//!   leg's [`FlightPrediction`], the point the holo flip gate rings, until
-//!   the leg first brakes.
 //! - **ORBIT holo ring**: a world-space torus at the engaged orbit plan's
 //!   ring (velocity-sphere visual family).
 //! - **Radius spoke**: while ORBIT is engaged, a thin holo line from the well
@@ -25,7 +20,6 @@ use nova_ui::{
 };
 
 use super::{
-    flight_status::prelude::DESTINATION_MARKER_PX,
     holo_instruments::{segment_transform, HoloAssets},
     screen_indicator::prelude::*,
 };
@@ -39,21 +33,12 @@ pub mod prelude {
     };
 }
 
-/// Clear space (px) between the destination marker's edge and the readout
-/// chip's centre line.
-const READOUT_GAP_PX: f32 = 16.0;
-
-/// The destination readout sits below the destination marker, clear of the
-/// marker's own radius. Derived from the marker rather than hand-matched to
-/// it: two numbers that have to agree eventually stop agreeing.
-const READOUT_OFFSET: Vec2 = Vec2::new(0.0, DESTINATION_MARKER_PX / 2.0 + READOUT_GAP_PX);
-
 /// The ring holo's tube thickness, world units - thin, an instrument line,
 /// not a solid.
 const RING_MINOR_RADIUS: f32 = 0.15;
 
-/// Marker for the maneuver-instruments chip layer (destination readout, flip
-/// marker, radius-spoke chip); spawned by [`maneuver_instruments_hud`]. The
+/// Marker for the maneuver-instruments chip layer (the radius-spoke chip);
+/// spawned by [`maneuver_instruments_hud`]. The
 /// world-space holo ring and spoke are separate entities, not children here.
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct ManeuverInstrumentsHudMarker;
@@ -61,14 +46,6 @@ pub struct ManeuverInstrumentsHudMarker;
 /// The ship whose maneuver these instruments show.
 #[derive(Component, Debug, Clone, Deref, DerefMut, Reflect)]
 struct ManeuverInstrumentsShipEntity(Entity);
-
-/// Marker for the destination readout chip.
-#[derive(Component, Debug, Clone, Reflect)]
-struct DestinationReadoutUIMarker;
-
-/// Marker for the flip-point chip.
-#[derive(Component, Debug, Clone, Reflect)]
-struct FlipMarkerUIMarker;
 
 /// Marker for the radius-spoke chip.
 #[derive(Component, Debug, Clone, Reflect)]
@@ -101,82 +78,46 @@ pub struct ManeuverInstrumentsHudConfig {
     pub ship: Entity,
 }
 
-/// UI bundle: one indicator layer with the three chips. The holo ring and
+/// UI bundle: one indicator layer with the radius-spoke chip. The holo ring and
 /// the radius spoke are not part of this layer - they are world-space
 /// entities owned by `sync_orbit_ring` and `sync_radius_spoke`.
 pub fn maneuver_instruments_hud(config: ManeuverInstrumentsHudConfig) -> impl Bundle {
     trace!("maneuver_instruments_hud: config {:?}", config);
-
-    // Content-sized: the destination readout's text length swings with the
-    // target name and range, and a bordered chip must hug it.
-    let chip = |offset: Vec2| {
-        (
-            ScreenLabelType::Maneuver,
-            screen_indicator_node(
-                ScreenIndicatorConfig {
-                    anchor: None,
-                    size: ScreenIndicatorSize::Content,
-                    offset,
-                    offscreen: ScreenIndicatorOffscreen::Hide,
-                },
-                chip_node(),
-            ),
-        )
-    };
 
     (
         Name::new("ManeuverInstrumentsHUD"),
         ManeuverInstrumentsHudMarker,
         ManeuverInstrumentsShipEntity(config.ship),
         screen_indicator_layer(),
-        children![
-            (
-                Name::new("DestinationReadoutUI"),
-                DestinationReadoutUIMarker,
-                chip(READOUT_OFFSET),
-                chip_paint(ChipTone::Readout),
-                Text::new(""),
-                TextFont::from_font_size(CHIP_FONT),
-                UiText,
-                TextLayout {
-                    linebreak: LineBreak::NoWrap,
-                    ..default()
+        children![(
+            Name::new("RadiusSpokeChipUI"),
+            RadiusSpokeChipUIMarker,
+            ScreenLabelType::Maneuver,
+            // Content-sized: a bordered chip must hug its text.
+            screen_indicator_node(
+                ScreenIndicatorConfig {
+                    anchor: None,
+                    size: ScreenIndicatorSize::Content,
+                    offset: Vec2::ZERO,
+                    offscreen: ScreenIndicatorOffscreen::Hide,
                 },
-                ChipText::value(ChipTone::Readout),
-                TextColor(Color::NONE),
+                chip_node(),
             ),
-            (
-                Name::new("FlipMarkerUI"),
-                FlipMarkerUIMarker,
-                chip(Vec2::ZERO),
-                chip_paint(ChipTone::Readout),
-                Text::new(""),
-                TextFont::from_font_size(CHIP_FONT),
-                UiText,
-                ChipText::value(ChipTone::Readout),
-                TextColor(Color::NONE),
-            ),
-            (
-                Name::new("RadiusSpokeChipUI"),
-                RadiusSpokeChipUIMarker,
-                chip(Vec2::ZERO),
-                chip_paint(ChipTone::Readout),
-                Text::new(""),
-                TextFont::from_font_size(CHIP_FONT),
-                UiText,
-                ChipText::value(ChipTone::Readout),
-                TextColor(Color::NONE),
-            ),
-        ],
+            chip_paint(ChipTone::Readout),
+            Text::new(""),
+            TextFont::from_font_size(CHIP_FONT),
+            UiText,
+            ChipText::value(ChipTone::Readout),
+            TextColor(Color::NONE),
+        )],
     )
 }
 
-/// Drives the maneuver instruments: the destination/flip/radius chips plus the
-/// world-space ORBIT holo ring and radius spoke.
+/// Drives the maneuver instruments: the radius chip plus the world-space
+/// ORBIT holo ring and radius spoke.
 /// Inits `HoloAssets`, registers [`OrbitRingMarker`]/[`RadiusSpokeMarker`],
-/// and runs `drive_destination_readout`, `drive_flip_marker`,
-/// `drive_radius_spoke_chip`, `sync_orbit_ring` and `sync_radius_spoke` in
-/// Update within [`super::NovaHudSystems`].
+/// and runs `drive_radius_spoke_chip`, `sync_orbit_ring` and
+/// `sync_radius_spoke` in Update within [`super::NovaHudSystems`].
 #[derive(Default)]
 pub struct ManeuverInstrumentsPlugin;
 
@@ -195,118 +136,14 @@ impl Plugin for ManeuverInstrumentsPlugin {
         app.add_systems(
             Update,
             (
-                // Drivers run in Update; the projection consumes their
-                // anchors in PostUpdate by schedule order.
-                (
-                    drive_destination_readout,
-                    drive_flip_marker,
-                    drive_radius_spoke_chip,
-                ),
+                // The driver runs in Update; the projection consumes its
+                // anchor in PostUpdate by schedule order.
+                drive_radius_spoke_chip,
                 sync_orbit_ring,
                 sync_radius_spoke,
             )
                 .in_set(super::NovaHudSystems),
         );
-    }
-}
-
-/// ETA, closing speed and distance below the destination marker, from the
-/// telemetry the autopilot publishes. No telemetry (manual, STOP, ORBIT,
-/// inside the standoff with the leg done) clears the anchor and the widget
-/// hides the chip.
-fn drive_destination_readout(
-    q_hud: Query<&ManeuverInstrumentsShipEntity, With<ManeuverInstrumentsHudMarker>>,
-    mut q_ui: Query<
-        (&mut ScreenIndicatorAnchor, &mut Text, &ChildOf),
-        With<DestinationReadoutUIMarker>,
-    >,
-    q_ship: Query<&ManeuverTelemetry>,
-) {
-    for (mut anchor, mut text, &ChildOf(parent)) in &mut q_ui {
-        let Ok(ship) = q_hud.get(parent) else {
-            continue;
-        };
-
-        match q_ship.get(**ship) {
-            Ok(telemetry) => {
-                // Anchor the tracked entity when there is one, so a moving
-                // GOTO target carries its caption with the (interpolated)
-                // destination marker instead of the fixed-tick snapshot.
-                **anchor = Some(match telemetry.goal_entity {
-                    Some(entity) => ScreenIndicatorAnchorKind::Entity(entity),
-                    None => ScreenIndicatorAnchorKind::Point(telemetry.goal),
-                });
-                let eta = match telemetry.eta {
-                    Some(eta) => format!("ETA {eta:3.0}s | "),
-                    None => String::new(),
-                };
-                // ETA and distance only: the ship's own speed chip already
-                // shows the velocity, and two speed readouts in one glance
-                // was playtest-flagged redundancy.
-                **text = format!(
-                    "{eta}{}",
-                    nova_ui::units::distance(Meters::from_engine(telemetry.distance))
-                );
-            }
-            Err(_) => {
-                **anchor = None;
-                text.clear();
-            }
-        }
-    }
-}
-
-/// `FLIP <n>s` on the predicted flip point, `points[flip_index]` of the ship's
-/// [`FlightPrediction`], with the seconds until the ship reaches it. That
-/// point is the state `flip_index` sample intervals after the prediction's
-/// `Time<Fixed>` seed, or [`FlightPrediction::final_point_time`] after the
-/// seed when it is the last point. The holo flip gate uses the same point and
-/// clock, so the chip and the gate show one flip and go together. Hidden when
-/// the ship has no prediction, when the prediction does not brake, and once
-/// the ship reaches the flip point. Hidden for the rest of the order once
-/// [`Autopilot::flip_marker_consumed`] is set, so a replan after the brake
-/// does not bring the chip back. There is no straight-line fallback: the
-/// telemetry's flip point is a plan the autopilot does not fly.
-fn drive_flip_marker(
-    time: Res<Time<Fixed>>,
-    q_hud: Query<&ManeuverInstrumentsShipEntity, With<ManeuverInstrumentsHudMarker>>,
-    mut q_ui: Query<(&mut ScreenIndicatorAnchor, &mut Text, &ChildOf), With<FlipMarkerUIMarker>>,
-    q_ship: Query<(&FlightPrediction, &Autopilot)>,
-) {
-    for (mut anchor, mut text, &ChildOf(parent)) in &mut q_ui {
-        let Ok(ship) = q_hud.get(parent) else {
-            continue;
-        };
-
-        let flip = q_ship.get(**ship).ok().and_then(|(prediction, autopilot)| {
-            if autopilot.flip_marker_consumed {
-                return None;
-            }
-            let index = prediction.flip_index?;
-            let flown = time
-                .elapsed()
-                .saturating_sub(prediction.seed_time)
-                .as_secs_f32();
-            let point_time = if index + 1 == prediction.points.len() {
-                prediction.final_point_time
-            } else {
-                index as f32 * prediction.sample_interval
-            };
-            let seconds = point_time - flown;
-            // A reached flip point hides the chip, so the countdown never
-            // goes negative.
-            (seconds > 0.0).then(|| (prediction.points[index], seconds))
-        });
-        match flip {
-            Some((point, seconds)) => {
-                **anchor = Some(ScreenIndicatorAnchorKind::Point(point));
-                **text = format!("FLIP {seconds:3.0}s");
-            }
-            None => {
-                **anchor = None;
-                text.clear();
-            }
-        }
     }
 }
 
@@ -494,20 +331,17 @@ fn sync_radius_spoke(
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
 
-    fn spawn_instruments(world: &mut World, ship: Entity) -> (Entity, Entity, Entity) {
+    fn spawn_instruments(world: &mut World, ship: Entity) -> Entity {
         let layer = world
             .spawn(maneuver_instruments_hud(ManeuverInstrumentsHudConfig {
                 ship,
             }))
             .id();
-        let children = world.entity(layer).get::<Children>().unwrap();
-        (children[0], children[1], children[2])
+        world.entity(layer).get::<Children>().unwrap()[0]
     }
 
     fn anchor_of(world: &World, entity: Entity) -> Option<ScreenIndicatorAnchorKind> {
@@ -516,166 +350,6 @@ mod tests {
 
     fn text_of(world: &World, entity: Entity) -> String {
         world.entity(entity).get::<Text>().unwrap().0.clone()
-    }
-
-    #[test]
-    fn destination_readout_follows_the_telemetry() {
-        let mut world = World::new();
-        let ship = world
-            .spawn(ManeuverTelemetry {
-                goal: Vec3::new(0.0, 0.0, -300.0),
-                goal_entity: None,
-                park_point: Vec3::new(0.0, 0.0, -250.0),
-                distance: 300.0,
-                braking: false,
-                closing_speed: 12.0,
-                brake_accel: 10.0,
-                flip_point: Some(Vec3::new(0.0, 0.0, -240.0)),
-                seconds_to_flip: Some(15.0),
-                eta: Some(18.0),
-            })
-            .id();
-        let (readout, _, _) = spawn_instruments(&mut world, ship);
-
-        world.run_system_once(drive_destination_readout).unwrap();
-
-        assert_eq!(
-            anchor_of(&world, readout),
-            Some(ScreenIndicatorAnchorKind::Point(Vec3::new(
-                0.0, 0.0, -300.0
-            )))
-        );
-        // 300 world units to the destination = 3000 m -> 3.00 km displayed.
-        assert_eq!(text_of(&world, readout), "ETA  18s | 3.00 km");
-
-        // The leg ends: telemetry gone, the chip clears and hides.
-        world.entity_mut(ship).remove::<ManeuverTelemetry>();
-        world.run_system_once(drive_destination_readout).unwrap();
-        assert_eq!(anchor_of(&world, readout), None);
-        assert!(text_of(&world, readout).is_empty());
-    }
-
-    #[test]
-    fn flip_marker_sits_on_the_predicted_flip_point_until_the_ship_reaches_it() {
-        const SAMPLE_INTERVAL: f32 = 4.0;
-        let predicted_flip = Vec3::new(3.0, 0.0, -20.0);
-
-        let mut world = World::new();
-        world.init_resource::<Time<Fixed>>();
-        let ship = world
-            .spawn((
-                // The straight plan puts its flip somewhere else; the chip
-                // must not follow it.
-                ManeuverTelemetry {
-                    goal: Vec3::new(0.0, 0.0, -300.0),
-                    goal_entity: None,
-                    park_point: Vec3::new(0.0, 0.0, -250.0),
-                    distance: 300.0,
-                    braking: false,
-                    closing_speed: 12.0,
-                    brake_accel: 10.0,
-                    flip_point: Some(Vec3::new(0.0, 0.0, -240.0)),
-                    seconds_to_flip: Some(15.0),
-                    eta: Some(18.0),
-                },
-                Autopilot::engage(AutopilotAction::GotoPos {
-                    position: Vec3::new(0.0, 0.0, -300.0),
-                }),
-                FlightPrediction {
-                    action: AutopilotAction::Stop,
-                    points: vec![
-                        Vec3::ZERO,
-                        Vec3::new(1.0, 0.0, -10.0),
-                        predicted_flip,
-                        Vec3::new(4.0, 0.0, -25.0),
-                    ],
-                    flip_index: Some(2),
-                    seed_time: Duration::ZERO,
-                    sample_interval: SAMPLE_INTERVAL,
-                    final_point_time: 3.0 * SAMPLE_INTERVAL,
-                    end: FlightPredictionEndType::Completed,
-                    flown_point: Vec3::ZERO,
-                },
-            ))
-            .id();
-        let (readout, flip, _) = spawn_instruments(&mut world, ship);
-
-        // One second after the seed, the flip sample is seven seconds ahead.
-        world
-            .resource_mut::<Time<Fixed>>()
-            .advance_by(Duration::from_secs(1));
-        world.run_system_once(drive_destination_readout).unwrap();
-        world.run_system_once(drive_flip_marker).unwrap();
-        assert_eq!(
-            anchor_of(&world, flip),
-            Some(ScreenIndicatorAnchorKind::Point(predicted_flip))
-        );
-        assert_eq!(text_of(&world, flip), "FLIP   7s");
-
-        // The ship reaches the flip sample: the chip hides with the gate,
-        // while the destination readout stays on the live telemetry.
-        world
-            .resource_mut::<Time<Fixed>>()
-            .advance_by(Duration::from_secs(7));
-        world.run_system_once(drive_destination_readout).unwrap();
-        world.run_system_once(drive_flip_marker).unwrap();
-        assert_eq!(anchor_of(&world, flip), None);
-        assert!(text_of(&world, flip).is_empty());
-        assert!(anchor_of(&world, readout).is_some(), "readout stays");
-
-        // The leg ends at 10 s, between samples 2 and 3, and flips at its
-        // last point: the countdown runs to that time, not to the grid's 12 s.
-        let last_point = Vec3::new(4.0, 0.0, -25.0);
-        let mut prediction = world.get_mut::<FlightPrediction>(ship).unwrap();
-        prediction.flip_index = Some(3);
-        prediction.final_point_time = 10.0;
-        world.run_system_once(drive_flip_marker).unwrap();
-        assert_eq!(
-            anchor_of(&world, flip),
-            Some(ScreenIndicatorAnchorKind::Point(last_point))
-        );
-        assert_eq!(text_of(&world, flip), "FLIP   2s");
-
-        // Past 10 s but before 12 s: the chip hides at the off-grid flip.
-        world
-            .resource_mut::<Time<Fixed>>()
-            .advance_by(Duration::from_secs(3));
-        world.run_system_once(drive_flip_marker).unwrap();
-        assert_eq!(anchor_of(&world, flip), None);
-        assert!(text_of(&world, flip).is_empty());
-
-        // The leg has braked, then a replan reseeds a prediction with the flip
-        // ahead again: the chip stays hidden for the rest of the order.
-        let mut prediction = world.get_mut::<FlightPrediction>(ship).unwrap();
-        prediction.seed_time = Duration::from_secs(11);
-        prediction.flip_index = Some(2);
-        prediction.final_point_time = 3.0 * SAMPLE_INTERVAL;
-        world
-            .get_mut::<Autopilot>(ship)
-            .unwrap()
-            .flip_marker_consumed = true;
-        world.run_system_once(drive_flip_marker).unwrap();
-        assert_eq!(anchor_of(&world, flip), None);
-        assert!(text_of(&world, flip).is_empty());
-
-        // A fresh engage to the same goal starts a new order with its own flip.
-        world
-            .entity_mut(ship)
-            .insert(Autopilot::engage(AutopilotAction::GotoPos {
-                position: Vec3::new(0.0, 0.0, -300.0),
-            }));
-        world.run_system_once(drive_flip_marker).unwrap();
-        assert_eq!(
-            anchor_of(&world, flip),
-            Some(ScreenIndicatorAnchorKind::Point(predicted_flip))
-        );
-        assert_eq!(text_of(&world, flip), "FLIP   8s");
-
-        // No prediction, no chip: nothing falls back to the straight plan.
-        world.entity_mut(ship).remove::<FlightPrediction>();
-        world.run_system_once(drive_flip_marker).unwrap();
-        assert_eq!(anchor_of(&world, flip), None);
-        assert!(text_of(&world, flip).is_empty());
     }
 
     #[test]
@@ -823,7 +497,7 @@ mod tests {
                 Autopilot::engage(AutopilotAction::Orbit { well, plan: None }),
             ))
             .id();
-        let (_, _, chip) = spawn_instruments(&mut world, ship);
+        let chip = spawn_instruments(&mut world, ship);
 
         world.run_system_once(sync_radius_spoke).unwrap();
         world.run_system_once(drive_radius_spoke_chip).unwrap();

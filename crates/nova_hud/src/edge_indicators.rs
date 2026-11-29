@@ -411,7 +411,7 @@ fn yield_edge_pointers_to_objective_chips(
 /// onto it, so the label shows exactly while the arrow is clamped to an
 /// edge. The widget owns the ARROW's visibility (Inherited while clamped,
 /// Hidden on-screen); the label follows it, and its text is the straight-
-/// line distance from the player ship, `{:.0}m` like the lock readout.
+/// line distance from the player ship, `{:.0}m`.
 #[expect(
     clippy::type_complexity,
     reason = "disjoint arrow/label queries need explicit Without filters"

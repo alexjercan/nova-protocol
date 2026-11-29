@@ -35,7 +35,7 @@ mod bay;
 /// warhead's shock shell (gated by the plugin's `render` flag).
 mod death;
 /// The player's torpedo time to impact on the locked hull, the shared source
-/// the cockpit closing tone and the lock readout read.
+/// the cockpit closing tone and the HUD's lock lines read.
 mod eta;
 /// Save/restore of a flying torpedo: [`frozen::FrozenTorpedo`] pairs the
 /// bay-launch bundle [`bay::TorpedoLaunch`]/[`bay::spawn_torpedo`] builds with

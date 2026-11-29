@@ -319,6 +319,15 @@ name = "speed_chip_sandbox"
 path = "examples/playable/speed_chip_sandbox.rs"
 required-features = ["debug"]
 
+# The target inset's lock lines in a void: a combat lock on a hurt hostile,
+# a travel lock on a station, then the GOTO that adds the ETA. Nothing ends
+# it; under NOVA_AUTOPILOT a smoke walk asserts each state and shoots it in
+# both themes.
+[[example]]
+name = "lock_lines_sandbox"
+path = "examples/playable/lock_lines_sandbox.rs"
+required-features = ["debug"]
+
 # SOS rescue by hand: New Game as the bounty hunter, 20 km off the start with
 # the bridge, drives and port collar lost. Call SOS from the Ship pane; the
 # nearest station that answers takes the bill, rebuilds and docks the ship.

@@ -2,8 +2,8 @@
 //! player's torpedoes reaches the hull the player has locked.
 //!
 //! [`PlayerTorpedoEta`] is the one shared source. The cockpit closing tone
-//! and the lock readout's time-to-impact line both read it, so the tone and
-//! the readout can never disagree.
+//! and the `TTI` on the HUD's lock lines both read it, so the tone and the
+//! number can never disagree.
 
 use super::*;
 
@@ -38,7 +38,7 @@ pub struct TorpedoEta {
 /// lock, or no torpedo of the player's is closing on it.
 ///
 /// The SHARED source for every cue about the player's own torpedo arriving:
-/// the cockpit closing tone and the lock readout both read this, and neither
+/// the cockpit closing tone and the HUD's lock lines both read this, and neither
 /// derives its own. Written by [`update_player_torpedo_eta`] in the torpedo
 /// Update chain, inside `SpaceshipSectionSystems`, so a reader ordered after
 /// that set sees this frame's value.

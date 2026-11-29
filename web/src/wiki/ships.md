@@ -42,7 +42,7 @@ A neutralized ship drops its patrol, its escort slot and any order, and brakes t
 
 A ship with no working flight computer cannot hold its heading either, so a kill can leave it tumbling. Its tumble settles on its own: the spin halves every 8 seconds, so a fast tumble falls to a dockable 5 degrees a second in about half a minute, while the drift stays. This holds for wrecks, derelicts, dead stations and your own ship once its last computer dies; a ship with a live computer holds its own turn, and a docked pair turns as one.
 
-The health bar on your combat lock's readout measures a target against the hull it was BUILT with, so it only ever falls as you work through the sections.
+The hull bar on your combat lock's lock lines measures a target against the hull it was BUILT with, so it only ever falls as you work through the sections.
 
 ## What damage looks like
 

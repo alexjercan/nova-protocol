@@ -589,12 +589,17 @@ fn reticle_anchor(world: &World) -> Option<ScreenIndicatorAnchorKind> {
     **query.iter(world).next()?
 }
 
-/// The target inset's caption line, the field that follows the lock whatever
-/// the inset's camera can or cannot frame.
+/// The name on the target inset's lock lines, the field that follows the
+/// lock whatever the inset's camera can or cannot frame.
 #[cfg(feature = "debug")]
-fn inset_caption(world: &World) -> Option<String> {
-    let mut query = world.try_query_filtered::<&Text, With<TargetInsetCaptionMarker>>()?;
-    query.iter(world).next().map(|text| text.0.clone())
+fn inset_lock_name(world: &World) -> Option<String> {
+    let mut query = world.try_query::<&TargetInsetLockLines>()?;
+    query
+        .iter(world)
+        .next()?
+        .0
+        .as_ref()
+        .map(|lines| lines.name.clone())
 }
 
 /// The live hit points of the section carrying `id`.
@@ -960,23 +965,23 @@ fn assert_the_hud_follows_the_fragment(world: &mut World) {
         "wreck lock: the combat reticle is anchored to {anchor:?} rather than the fragment the \
          pilot took; the reticle draws whatever the combat slot holds"
     );
-    let caption = inset_caption(world).expect("wreck lock: the target inset carries a caption");
+    let shown = inset_lock_name(world).expect("wreck lock: the target inset names the lock");
     let fragment_name = world
         .get::<Name>(fragment)
         .map(|name| name.to_string())
         .expect("wreck lock: a severed fragment is a named body");
     assert!(
-        caption.starts_with(&fragment_name),
-        "wreck lock: the target inset reads {caption:?} while the pilot holds {fragment_name:?}; \
-         the inset names what is locked, and a caption left on the old hull is a pilot looking at \
+        shown == fragment_name,
+        "wreck lock: the target inset reads {shown:?} while the pilot holds {fragment_name:?}; \
+         the inset names what is locked, and a name left on the old hull is a pilot looking at \
          the wrong body"
     );
-    info!("wreck lock: the reticle and the inset ({caption}) followed the fragment");
+    info!("wreck lock: the reticle and the inset ({shown}) followed the fragment");
     let elapsed = world.resource::<Time>().elapsed_secs();
     nova_probe::probe_marker(
         world,
         "outcome: the reticle and the inset follow the acquired fragment",
-        serde_json::json!({ "t": elapsed, "caption": caption }),
+        serde_json::json!({ "t": elapsed, "name": shown }),
     );
 }
 

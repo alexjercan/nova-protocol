@@ -284,18 +284,20 @@ fn lock_nearest_generated_ship(world: &mut World) {
     world.insert_resource(LockedShip { name });
 }
 
-/// Advance once the inset caption's first line is the locked ship's name.
+/// Advance once the inset's lock lines name the locked ship.
 #[cfg(feature = "debug")]
 fn the_inset_names_the_locked_ship() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate>
 {
     std::sync::Arc::new(|world: &World| {
         let name = &world.resource::<LockedShip>().name;
         world
-            .try_query_filtered::<&Text, With<TargetInsetCaptionMarker>>()
-            .is_some_and(|mut captions| {
-                captions
-                    .iter(world)
-                    .any(|caption| caption.0.lines().next() == Some(name.as_str()))
+            .try_query::<&TargetInsetLockLines>()
+            .is_some_and(|mut slabs| {
+                slabs.iter(world).any(|slab| {
+                    slab.0
+                        .as_ref()
+                        .is_some_and(|lines| lines.name == name.as_str())
+                })
             })
     })
 }

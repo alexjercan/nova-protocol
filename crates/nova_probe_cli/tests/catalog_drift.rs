@@ -624,7 +624,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "the focus meter fills during the dwell",
             "the dwell ring rides the dwell",
             "the reticle sits on the locked target",
-            "the readout carries distance and health",
+            "the lock lines carry range and hull",
             "one component marker per section",
             "the target inset films the lock",
             "the safety is hot while combat-locked",

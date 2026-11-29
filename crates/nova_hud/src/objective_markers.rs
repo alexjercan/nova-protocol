@@ -11,8 +11,8 @@
 //! [`CHIP_OPEN_SECS`] after the tag lands, after its label changes, or after
 //! the target comes back from [`REOPEN_AWAY_SECS`] or more out of view; then
 //! only the gold diamond stays, standing on the target above its allegiance
-//! triangle. A lock does not reopen it: the lock readout carries the range and
-//! the target inset the name.
+//! triangle. A lock does not reopen it: the target inset's lock lines carry
+//! the name and the range.
 //!
 //! The chip SHAPE - layer, pill, label leaf, chevron, despawn and the
 //! label-plus-distance walk - is [`anchored_chip`](super::anchored_chip)'s,
@@ -980,8 +980,8 @@ pub(crate) mod tests {
         assert_eq!(drawn(&mut app, body), FULL, "back after a long trip");
     }
 
-    /// A combat lock on a settled body leaves the diamond: the lock readout
-    /// and the target inset carry the range and the name.
+    /// A combat lock on a settled body leaves the diamond: the target inset's
+    /// lock lines carry the name and the range.
     #[test]
     fn a_lock_does_not_reopen_the_chip() {
         let mut app = dwell_app();

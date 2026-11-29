@@ -1,11 +1,11 @@
 //! system_hud_indicators: the screen-projected HUD indicators, verified live.
 //!
-//! The torpedo-lock reticle, the locked-target readout and the autopilot
-//! destination marker are consumers of the generic screen-indicator widget
+//! The torpedo-lock reticle and the autopilot destination marker are
+//! consumers of the generic screen-indicator widget
 //! (`hud/screen_indicator.rs`). This range checks the whole wiring in the real
 //! app: the camera glue observer tags the chase camera, the aim-assist lock
-//! drives the reticle anchor and fills the readout (distance, closing speed,
-//! health bar), the lock feed aims the turret at the locked ship, the engaged
+//! drives the reticle anchor and fills the target inset's lock lines (range,
+//! closing speed, hull bar), the lock feed aims the turret at the locked ship, the engaged
 //! GOTO drives the destination marker, and every indicator hides again when
 //! its anchor dies.
 //!
@@ -24,11 +24,12 @@
 //! # deliberate-radar model; assert the focus meter is filling mid-dwell;
 //! # inject a half-charged dwell and assert the acquisition ring rides it;
 //! # assert the reticle is centered on the locked target's projection, the
-//! # readout carries the real distance and a full health bar, the turret feed
+//! # lock lines carry the real range and a full hull bar, the turret feed
 //! # aims at the locked ship's live structure (not the camera-ray point) and
 //! # the completed dwell replaced the meter with one component marker per
 //! # section; engage a GOTO, pin a component lock on the tail section, and
-//! # assert the destination marker, the positive closing speed and the
+//! # assert the destination marker, the positive closing speed on the lock
+//! # lines and the
 //! # highlighted pinned marker; despawn the target, then assert every
 //! # indicator hid again. The last beat reports done, so the run ends on
 //! # the assertion rather than idling out a runway. A beat that never resolves
@@ -56,10 +57,10 @@ struct Cli;
 #[cfg(feature = "debug")]
 const CENTER_TOLERANCE_PX: f32 = 10.0;
 
-/// How far the distance readout may sit from the separation the scene measures.
-/// The line is rounded for a player (`DST 1.50 km`), so the slack has to cover a
-/// rounding step plus a frame of motion; 50 m is well under the 1.5 km the range
-/// is staged at, so a readout reading the wrong quantity still fails.
+/// How far the lock lines' range may sit from the separation the scene
+/// measures. The range is rounded for a player (`1.50 km`), so the slack has to
+/// cover a rounding step plus a frame of motion; 50 m is well under the 1.5 km
+/// the range is staged at, so a line reading the wrong quantity still fails.
 #[cfg(feature = "debug")]
 const READOUT_TOLERANCE: Meters = Meters(50.0);
 
@@ -555,6 +556,17 @@ fn project_through_indicator_camera(world: &mut World, world_pos: Vec3) -> Vec2 
         .expect("hud range: the anchor does not project onto the viewport")
 }
 
+/// Visibility of the single indicator node matching the marker component `M`.
+/// A hidden indicator drops its placed box, so this reads no layout.
+#[cfg(feature = "debug")]
+fn indicator_visibility<M: Component>(world: &mut World, what: &str) -> Visibility {
+    *world
+        .query_filtered::<&Visibility, With<M>>()
+        .iter(world)
+        .next()
+        .unwrap_or_else(|| panic!("hud range: no {what} indicator node found"))
+}
+
 /// Center and visibility of the single indicator node matching the marker
 /// component `M`. Every lookup is mandatory (expect, not if-let) so refactors
 /// fail loud.
@@ -577,22 +589,28 @@ fn indicator_state<M: Component>(world: &mut World, what: &str) -> (Vec2, Vec2, 
     (center, size, *visibility)
 }
 
-/// Text of the given readout line. Mandatory: the readout always fills DST and
-/// CLS, so a missing one is a broken HUD.
+/// Text of the given lock-line part on the target inset. Mandatory: both
+/// ships carry velocity, so the combat lock always fills the range and the
+/// closing speed, and a blank one is a broken HUD.
 #[cfg(feature = "debug")]
-fn readout_line(world: &mut World, which: TorpedoTargetReadoutLine) -> String {
-    world
-        .query::<(&Text, &TorpedoTargetReadoutLine)>()
+fn lock_part_text(world: &mut World, which: TargetInsetLockPartType) -> String {
+    let text = world
+        .query::<(&Text, &TargetInsetLockPartType)>()
         .iter(world)
-        .find(|(_, line)| **line == which)
+        .find(|(_, part)| **part == which)
         .map(|(text, _)| text.0.clone())
-        .unwrap_or_else(|| panic!("hud range: readout line {which:?} not found"))
+        .unwrap_or_else(|| panic!("hud range: lock line part {which:?} not found"));
+    assert!(
+        !text.is_empty(),
+        "hud range: lock line part {which:?} is blank"
+    );
+    text
 }
 
-/// Parse a readout line like `DST 1.50 km` or `CLS +12.3 m/s` back into BASE SI
+/// Parse a lock-line value like `1.50 km` or `+12.3 m/s` back into BASE SI
 /// (meters, meters per second) so it can be compared against the world.
 ///
-/// The readouts route through `nova_ui::units`, so they auto-scale to km /
+/// The lines route through `nova_ui::units`, so they auto-scale to km /
 /// km/s: a unit-naive digit scrape reads `1.50 km` as `1.5` and every distance
 /// assertion below it becomes a lie. The suffix is part of the value - read it.
 #[cfg(feature = "debug")]
@@ -603,7 +621,7 @@ fn readout_value(line: &str) -> f32 {
         .collect();
     let value: f32 = number
         .parse()
-        .unwrap_or_else(|_| panic!("hud range: no number in readout line '{line}'"));
+        .unwrap_or_else(|_| panic!("hud range: no number in lock line value '{line}'"));
     // `km` scales by 1000; plain `m`/`m/s` does not. The scene measures in
     // meters too, so nothing else has to happen to it.
     if line.contains("km") {
@@ -866,7 +884,7 @@ fn assert_dwell_ring(world: &mut World) {
 }
 
 /// The lock's whole HUD surface at once: the reticle centered on the target's
-/// projection, the readout's real distance and full health bar, the turret feed
+/// projection, the lock lines' real range and full hull bar, the turret feed
 /// aimed at the locked ship's live structure, and the completed focus dwell
 /// (meter gone, one component marker per section) with the inset viewfinder
 /// still single and visible.
@@ -916,9 +934,9 @@ fn assert_lock_indicators(world: &mut World) {
     );
     info!("hud range: lock + reticle OK (drift {drift:.1} px, size {size:?})");
 
-    // Readout: the distance line must match the actual separation, the
-    // closing line must carry real velocity data (both ships have
-    // LinearVelocity), and the untouched target's bar must be full.
+    // Lock lines: the range must match the actual separation, the closing
+    // speed must carry real velocity data (both ships have LinearVelocity),
+    // and the untouched target's hull bar must be full.
     let player = player_root(world);
     let player_pos = world
         .entity(player)
@@ -926,36 +944,42 @@ fn assert_lock_indicators(world: &mut World) {
         .expect("hud range: player has a GlobalTransform")
         .translation();
     let actual_distance = Meters::from_engine(player_pos.distance(target_pos));
-    let distance_text = readout_line(world, TorpedoTargetReadoutLine::Distance);
+    let distance_text = lock_part_text(world, TargetInsetLockPartType::Range);
     let shown_distance = Meters(readout_value(&distance_text));
     assert!(
         (shown_distance - actual_distance).abs() < READOUT_TOLERANCE,
-        "hud range: readout '{distance_text}' does not match the actual \
+        "hud range: lock range '{distance_text}' does not match the actual \
              distance {:.1} m",
         actual_distance.get()
     );
-    let closing_text = readout_line(world, TorpedoTargetReadoutLine::ClosingSpeed);
-    assert!(
-        !closing_text.contains("---"),
-        "hud range: closing-speed line is the no-data placeholder \
-             although both ships have LinearVelocity"
-    );
-    let fill = world
-        .query_filtered::<&Node, With<TorpedoTargetHealthFillMarker>>()
+    let closing_text = lock_part_text(world, TargetInsetLockPartType::Closing);
+    let (fill, fill_display) = world
+        .query::<(&Node, &TargetInsetLockPartType)>()
         .iter(world)
-        .next()
-        .expect("hud range: no health bar fill node");
+        .find(|(_, part)| **part == TargetInsetLockPartType::HullFill)
+        .map(|(node, _)| (node.width, node.display))
+        .expect("hud range: no hull bar fill node");
+    let track_display = world
+        .query::<(&Node, &TargetInsetLockPartType)>()
+        .iter(world)
+        .find(|(_, part)| **part == TargetInsetLockPartType::HullTrack)
+        .map(|(node, _)| node.display)
+        .expect("hud range: no hull bar track node");
+    assert!(
+        track_display != Display::None && fill_display != Display::None,
+        "hud range: the combat lock shows no hull bar"
+    );
     assert_eq!(
-        fill.width,
+        fill,
         Val::Percent(100.0),
-        "hud range: the untouched target's health bar is not full"
+        "hud range: the untouched target's hull bar is not full"
     );
     nova_probe::probe_marker(
         world,
-        "outcome: the readout carries distance and health",
+        "outcome: the lock lines carry range and hull",
         serde_json::json!({}),
     );
-    info!("hud range: readout OK ('{distance_text}', '{closing_text}', bar full)");
+    info!("hud range: lock lines OK ('{distance_text}', '{closing_text}', hull full)");
 
     // The turret aims where the player aims (a point 1 km down the
     // camera ray), so its intercept point exists from the first Playing
@@ -1095,7 +1119,7 @@ fn pin_component_lock(world: &mut World) {
 }
 
 /// The approach burn's HUD surface: the destination marker centered on the GOTO
-/// target, a positive closing speed in the readout, the velocity sphere
+/// target, a positive closing speed on the lock lines, the velocity sphere
 /// following the ship's actual velocity, and the pinned tail marker
 /// highlighted above its siblings.
 #[cfg(feature = "debug")]
@@ -1122,8 +1146,8 @@ fn assert_goto_indicators(world: &mut World) {
     );
 
     // One second into the approach burn the ship moves toward the parked
-    // target, so the readout's closing speed must be positive.
-    let closing_text = readout_line(world, TorpedoTargetReadoutLine::ClosingSpeed);
+    // target, so the lock lines' closing speed must be positive.
+    let closing_text = lock_part_text(world, TargetInsetLockPartType::Closing);
     let closing = readout_value(&closing_text);
     assert!(
         closing > 0.0,
@@ -1234,15 +1258,14 @@ fn kill_target(world: &mut World) {
 /// and the safety re-engaged by itself.
 #[cfg(feature = "debug")]
 fn assert_indicators_hid(world: &mut World) {
-    let (_, _, reticle_visibility) =
-        indicator_state::<TorpedoTargetReticleMarker>(world, "reticle");
+    let reticle_visibility = indicator_visibility::<TorpedoTargetReticleMarker>(world, "reticle");
     assert_eq!(
         reticle_visibility,
         Visibility::Hidden,
         "hud range: the reticle is still visible after its target died"
     );
-    let (_, _, marker_visibility) =
-        indicator_state::<AutopilotDestinationUIMarker>(world, "destination marker");
+    let marker_visibility =
+        indicator_visibility::<AutopilotDestinationUIMarker>(world, "destination marker");
     assert_eq!(
         marker_visibility,
         Visibility::Hidden,

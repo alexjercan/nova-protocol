@@ -593,10 +593,8 @@ pub struct ManeuverTelemetry {
     /// current position for GOTO).
     pub goal: Vec3,
     /// The tracked destination entity for GOTO legs (`None` for GotoPos),
-    /// so the HUD can anchor the readout to the same interpolated
-    /// transform as the destination marker instead of the fixed-tick
-    /// `goal` snapshot - a moving target would otherwise slide the
-    /// caption off its marker.
+    /// so the HUD's lock lines show [`Self::eta`] only on the travel lock
+    /// the GOTO flies to.
     pub goal_entity: Option<Entity>,
     /// Where the leg comes to rest, world coordinates: `goal` pulled back along
     /// the closing line by the whole centre distance (the resolved target
