@@ -1,6 +1,6 @@
 # Inventory: hold summary when nothing is picked
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 37
 - TAGS: v0.19.0
 
@@ -32,6 +32,9 @@ Slice 10 of section 8 of the design page, decision 35 only.
 - Unit tests: the per-category tally; the pick returns to the summary
   when its row leaves.
 - The no-pick state saves and loads exactly (save_continuity passes).
+
+## Delivered
+- Hold summary with nothing picked; the first-row auto pick died.
 
 ## Done when
 - The Inventory detail panel shows the hold summary whenever nothing is
