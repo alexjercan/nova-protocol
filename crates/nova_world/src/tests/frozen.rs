@@ -1827,19 +1827,32 @@ fn ship_cargo(
 }
 
 /// `text`, a [`FrozenShip`](nova_scenario::prelude::FrozenShip)'s RON, with
-/// its RCS `idle` field blanked: idle time keeps advancing while the dock
-/// sits still, so a snapshot taken after a different number of settle ticks
-/// never matches bit-for-bit on this one field alone.
+/// its RCS `idle` and its sleep timer `still_for` blanked: both count the
+/// seconds the dock sits still, so a record frozen after the thaw's settle
+/// ticks holds more of them than the record frozen before. The test proves
+/// the sleep timer on the live body instead.
 #[cfg(feature = "serde")]
-fn normalize_rcs_idle(text: &str) -> String {
-    let Some(start) = text.find("idle:") else {
-        return text.to_string();
-    };
-    let value_start = start + "idle:".len();
-    let value_end = text[value_start..]
-        .find([',', ')'])
-        .map_or(text.len(), |offset| value_start + offset);
-    format!("{}idle:_{}", &text[..start], &text[value_end..])
+fn normalize_still_clocks(text: &str) -> String {
+    ["idle:", "still_for:"]
+        .into_iter()
+        .fold(text.to_string(), |text, field| {
+            let Some(start) = text.find(field) else {
+                return text;
+            };
+            let value_start = start + field.len();
+            let value_end = text[value_start..]
+                .find([',', ')'])
+                .map_or(text.len(), |offset| value_start + offset);
+            format!("{}{field}_{}", &text[..start], &text[value_end..])
+        })
+}
+
+/// avian's [`SleepTimer`] of `body`, seconds it has been still.
+fn sleep_timer(world: &World, body: Entity) -> f32 {
+    world
+        .get::<SleepTimer>(body)
+        .expect("a dynamic body carries a sleep timer")
+        .0
 }
 
 /// A ship docked at a station through the real request freezes inside the
@@ -1847,8 +1860,9 @@ fn normalize_rcs_idle(text: &str) -> String {
 /// comes back: the same connection order and both ports, the same joint
 /// frames up to `restore_docking_connection`'s quaternion-cover negation, the
 /// same station-relative pose right after thaw and after settling more, no
-/// leftover [`UndockSeparation`], and the same controller, credits, market
-/// and hold.
+/// leftover [`UndockSeparation`], the sleep timer it froze with counted on by
+/// each step since the thaw, and the same controller, credits, market and
+/// hold.
 #[test]
 fn a_ship_docked_at_a_station_freezes_and_thaws_docked() {
     let (mut app, visitor, station, observer) = build_station_dock();
@@ -1859,6 +1873,7 @@ fn a_ship_docked_at_a_station_freezes_and_thaws_docked() {
     let world = app.world_mut();
     let before_dock = dock_snapshot(world, visitor, station);
     let before_cargo = ship_cargo(world, visitor);
+    let before_still = sleep_timer(world, visitor);
     #[cfg(feature = "serde")]
     let before_ship = freeze_ship(world, visitor).expect("the docked visitor is settled");
 
@@ -1914,6 +1929,7 @@ fn a_ship_docked_at_a_station_freezes_and_thaws_docked() {
 
     walk_to::<Answers>(world, home);
     materialize::<Answers>(world, home, observer);
+    let thawed_at = world.resource::<Time<Physics>>().elapsed();
 
     let world = app.world_mut();
     let [thawed_visitor] = body_with_id(world, &visitor_id)[..] else {
@@ -1959,17 +1975,25 @@ fn a_ship_docked_at_a_station_freezes_and_thaws_docked() {
         after_cargo, before_cargo,
         "the balance, market and hold thaw unchanged"
     );
+    let played = world.resource::<Time<Physics>>().elapsed() - thawed_at;
+    assert_eq!(
+        sleep_timer(world, thawed_visitor),
+        before_still + played.as_secs_f32(),
+        "the still docked visitor's sleep timer thaws at its frozen value and counts on by \
+         each step played since, as in a world that never froze"
+    );
     #[cfg(feature = "serde")]
     {
         let after_ship = freeze_ship(world, thawed_visitor).expect("the thawed visitor is settled");
         let before_text =
-            normalize_rcs_idle(&ron::to_string(&before_ship).expect("a ship freezes to RON"));
-        let after_text =
-            normalize_rcs_idle(&ron::to_string(&after_ship).expect("a thawed ship freezes to RON"));
+            normalize_still_clocks(&ron::to_string(&before_ship).expect("a ship freezes to RON"));
+        let after_text = normalize_still_clocks(
+            &ron::to_string(&after_ship).expect("a thawed ship freezes to RON"),
+        );
         assert_eq!(
             before_text, after_text,
-            "the ship's frozen record, including its controller, is unchanged but for RCS idle \
-             catch-up"
+            "the ship's frozen record, including its controller, is unchanged but for its \
+             still clocks"
         );
     }
 }
