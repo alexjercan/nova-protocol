@@ -1,7 +1,11 @@
 //! The Inventory pane's Items view: the head with the Items and Craft
 //! switch and the category filter, Your ship's table and the Target table
-//! with its Target select, and the detail panel of the picked row with its
-//! move section.
+//! with its Target select, and the detail panel: the picked row with its
+//! move section, or with nothing picked the hold summary.
+//!
+//! The view opens with nothing picked. A click picks a row; the pick lasts
+//! until its row leaves the shown rows (sold, moved, filtered out) or a
+//! click lands on a table's area under its rows.
 //!
 //! Each frame [`update_inventory_view`] reads the holds into view structs
 //! and rebuilds the head, a table or the detail only where its part
@@ -12,8 +16,14 @@
 //! Touch this module when changing what the Items view shows or how a row
 //! is picked.
 
-use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
+use bevy::{
+    input::mouse::MouseWheel,
+    picking::{events::PointerClick, hover::Hovered},
+    prelude::*,
+    ui_widgets::Activate,
+};
 use nova_gameplay::prelude::*;
+use nova_ship::prelude::{GameStyles, ShipStyle};
 use nova_sound::prelude::*;
 use nova_ui::{
     prelude::*,
@@ -78,6 +88,15 @@ pub(crate) const FILTER_ORDER: [ItemCategoryType; 6] = [
     ItemCategoryType::Ammo,
     ItemCategoryType::Food,
     ItemCategoryType::Contraband,
+];
+
+/// The hold summary's Categories table: one row per category of
+/// [`FILTER_ORDER`].
+const CATEGORY_COLUMNS: &[TableColumn] = &[
+    TableColumn::new("Category", ColumnWidthType::Share(1.0)),
+    TableColumn::new("Items", ColumnWidthType::Px(52.0)).end(),
+    TableColumn::new("Weight", ColumnWidthType::Px(84.0)).end(),
+    TableColumn::new("Value", ColumnWidthType::Px(84.0)).end(),
 ];
 
 /// Your ship's table: the same columns under every filter.
@@ -273,9 +292,70 @@ struct DraftShape {
     price: Option<&'static str>,
 }
 
+/// The stacks of one category in a hold: one row of the hold summary's
+/// Categories table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct CategoryTally {
+    pub(crate) category: ItemCategoryType,
+    /// The stacks: the rows the category shows in Your ship's table.
+    pub(crate) items: usize,
+    /// The mass of the stacks in grams.
+    pub(crate) grams: u64,
+    /// The stacks at the reference bid, as Your ship's Value column reads
+    /// them.
+    pub(crate) value_cr: u64,
+}
+
+/// The tally of `stacks` per category, in [`FILTER_ORDER`]: a category with
+/// no stack reads zeros.
+pub(crate) fn hold_tally<'a>(
+    items: &GameItems,
+    stacks: impl IntoIterator<Item = (&'a ItemDesignId, u32)>,
+) -> [CategoryTally; FILTER_ORDER.len()] {
+    let mut tally = FILTER_ORDER.map(|category| CategoryTally {
+        category,
+        items: 0,
+        grams: 0,
+        value_cr: 0,
+    });
+    for (item, count) in stacks {
+        let design = items.design(item);
+        for row in tally
+            .iter_mut()
+            .filter(|row| row.category == design.category)
+        {
+            row.items += 1;
+            row.grams += design.stack_mass_g(count);
+            row.value_cr += design.reference_price().sell_cr(count);
+        }
+    }
+    tally
+}
+
+/// The detail panel with nothing picked: the player ship's hold.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct HoldView {
+    name: String,
+    /// The hull's class, as the Ships table's Hull column reads it; empty
+    /// for a hull with no style.
+    class: String,
+    used_g: u64,
+    capacity_g: u64,
+    categories: [CategoryTally; FILTER_ORDER.len()],
+}
+
 /// The detail panel as built.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct DetailView {
+pub(crate) enum DetailView {
+    /// Nothing picked.
+    Hold(HoldView),
+    /// A row picked.
+    Item(ItemDetailView),
+}
+
+/// The detail of the picked row.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ItemDetailView {
     side: InventorySideType,
     item: ItemDesignId,
     name: String,
@@ -295,7 +375,7 @@ pub(crate) struct ItemsView {
     head: Option<HeadView>,
     own: Option<SectionView>,
     partner: Option<Option<SectionView>>,
-    detail: Option<Option<DetailView>>,
+    detail: Option<DetailView>,
 }
 
 /// Which table a section holds.
@@ -442,20 +522,41 @@ fn spawn_section(cols: &mut ChildSpawnerCommands, side: TableSideType) {
                 ..default()
             },
         ));
-        section.spawn((
-            SectionScroll(side),
-            ItemsScroll,
-            Node {
-                flex_grow: 1.0,
-                min_height: px(0),
-                flex_direction: FlexDirection::Column,
-                overflow: Overflow::scroll_y(),
-                ..default()
-            },
-            ScrollPosition::default(),
-            Hovered::default(),
-        ));
+        section
+            .spawn((
+                SectionScroll(side),
+                ItemsScroll,
+                Node {
+                    flex_grow: 1.0,
+                    min_height: px(0),
+                    flex_direction: FlexDirection::Column,
+                    overflow: Overflow::scroll_y(),
+                    ..default()
+                },
+                ScrollPosition::default(),
+                Hovered::default(),
+            ))
+            .observe(clear_pick_under_rows);
     });
+}
+
+/// A primary click on a table's area under its rows clears the pick, so the
+/// detail shows the hold again. A click on a row or a head stops at that
+/// node.
+fn clear_pick_under_rows(
+    click: On<PointerClick>,
+    mut runtime: ResMut<InventoryRuntime>,
+    bank: Option<Res<SoundBank<UiSfx>>>,
+    mut commands: Commands,
+) {
+    if click.button != PointerButton::Primary
+        || click.original_event_target() != click.entity
+        || runtime.selected.is_none()
+    {
+        return;
+    }
+    runtime.selected = None;
+    play_menu_select(&mut commands, bank.as_deref());
 }
 
 /// The Items and Craft switch, shared by both views' heads.
@@ -653,11 +754,13 @@ pub(crate) fn update_inventory_view(
     mut runtime: ResMut<InventoryRuntime>,
     craft: Res<CraftRuntime>,
     icons: Res<InterfaceIcons>,
-    (stances, clock, features): (
+    (stances, clock, features, styles): (
         Option<Res<CivilizationStances>>,
         Option<Res<WorldClock>>,
         Option<Res<InterfaceFeatures>>,
+        Option<Res<GameStyles>>,
     ),
+    q_style: Query<&ShipStyle>,
     mut q_page: Query<&mut Node, With<ItemsPage>>,
     mut q_sections: Query<(&ItemsSection, &mut Node), Without<ItemsPage>>,
     mut q_parts: ParamSet<(
@@ -775,24 +878,13 @@ pub(crate) fn update_inventory_view(
         Some((owner, credits, sorted_rows(rows, runtime.partner_sort)))
     });
 
-    // The pick: a row still shown, else the first.
-    let all_rows: Vec<&RowView> = own_rows
-        .iter()
-        .chain(partner.iter().flat_map(|(_, _, rows)| rows.iter()))
-        .collect();
-    let picked = runtime
-        .selected
-        .clone()
-        .filter(|(side, item)| {
-            all_rows
-                .iter()
-                .any(|row| row.side == *side && row.item == *item)
-        })
-        .or_else(|| {
-            all_rows
-                .first()
-                .map(|row| (row.side.clone(), row.item.clone()))
-        });
+    // The pick lasts while its row shows; nothing picked shows the hold.
+    let picked = runtime.selected.clone().filter(|(side, item)| {
+        own_rows
+            .iter()
+            .chain(partner.iter().flat_map(|(_, _, rows)| rows.iter()))
+            .any(|row| row.side == *side && row.item == *item)
+    });
     if runtime.selected != picked {
         runtime.selected.clone_from(&picked);
     }
@@ -926,8 +1018,8 @@ pub(crate) fn update_inventory_view(
     }
 
     // The detail.
-    let detail = picked.as_ref().map(|(side, item)| {
-        detail_view(
+    let detail = match &picked {
+        Some((side, item)) => DetailView::Item(detail_view(
             side,
             item,
             runtime,
@@ -936,21 +1028,41 @@ pub(crate) fn update_inventory_view(
             terms.as_ref(),
             &stocks,
             &own_name,
-        )
-    });
+        )),
+        None => DetailView::Hold(HoldView {
+            name: own_name.clone(),
+            class: q_style
+                .get(pair.own)
+                .ok()
+                .and_then(|style| style.style.as_deref())
+                .zip(styles.as_deref())
+                .and_then(|(id, styles)| styles.get_style(id))
+                .map_or_else(String::new, |style| style.name.clone()),
+            used_g: used,
+            capacity_g: capacity,
+            categories: hold_tally(items, own_hold.stacks()),
+        }),
+    };
     if runtime.view.detail.as_ref() != Some(&detail) {
         if let Ok(panel) = q_parts.p3().single() {
             commands.entity(panel).despawn_children();
-            if let Some(detail) = &detail {
-                // The amount row spawns at the draft's amount, so the rebuilt
-                // meter never shows a frame at the kit's 1 / 1.
-                let start = runtime.draft.as_ref().map_or_else(
-                    || draft_amount(1, 1),
-                    |draft| draft_amount(draft.quantity, ships.check_draft(pair, draft).have),
-                );
-                commands
-                    .entity(panel)
-                    .with_children(|panel| spawn_detail(panel, detail, start));
+            match &detail {
+                DetailView::Item(view) => {
+                    // The amount row spawns at the draft's amount, so the
+                    // rebuilt meter never shows a frame at the kit's 1 / 1.
+                    let start = runtime.draft.as_ref().map_or_else(
+                        || draft_amount(1, 1),
+                        |draft| draft_amount(draft.quantity, ships.check_draft(pair, draft).have),
+                    );
+                    commands
+                        .entity(panel)
+                        .with_children(|panel| spawn_detail(panel, view, start));
+                }
+                DetailView::Hold(view) => {
+                    commands
+                        .entity(panel)
+                        .with_children(|panel| spawn_hold(panel, view, &icons));
+                }
             }
         }
         runtime.view.detail = Some(detail);
@@ -1000,7 +1112,7 @@ fn detail_view(
     terms: Option<&PartnerTerms>,
     stocks: &OwnedStocks,
     own_name: &str,
-) -> DetailView {
+) -> ItemDetailView {
     let items = ships.items();
     let design = items.design(item);
     let reference = design.reference_price();
@@ -1120,7 +1232,7 @@ fn detail_view(
                 }),
             }
         });
-    DetailView {
+    ItemDetailView {
         side: side.clone(),
         item: item.clone(),
         name: design.name.clone(),
@@ -1447,7 +1559,7 @@ pub(crate) fn draft_amount(quantity: u32, have: u32) -> Amount {
 }
 
 /// Spawn the detail of `view` into the panel, its amount row at `start`.
-fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &DetailView, start: Amount) {
+fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
     panel
         .spawn(detail_head(&view.name, ""))
         .with_children(|head| {
@@ -1492,6 +1604,82 @@ fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &DetailView, start: Amou
             spawn_inventory_use_button(verbs);
         });
     }
+}
+
+/// Spawn the hold summary into the panel: the ship's name and hull class
+/// with the Hold tag, Hold, Items and Value, the hold bar at the panel's
+/// width, then the Categories table with each zero dim.
+fn spawn_hold(panel: &mut ChildSpawnerCommands, view: &HoldView, icons: &InterfaceIcons) {
+    panel
+        .spawn(detail_head(&view.name, &view.class))
+        .with_children(|head| {
+            head.spawn(tag("Hold", UiColorType::TextSecondary))
+                .entry::<Node>()
+                .and_modify(|mut node| node.margin.left = Val::Auto);
+        });
+    let (load, load_unit) = mass_pair(view.used_g, view.capacity_g);
+    let stacks: usize = view.categories.iter().map(|row| row.items).sum();
+    let value: u64 = view.categories.iter().map(|row| row.value_cr).sum();
+    panel.spawn(stat_row()).with_children(|stats| {
+        stats.spawn(stat("Hold", load, &load_unit, false));
+        stats.spawn(stat("Items", cr_digits(stacks as u64), "", false));
+        stats.spawn(stat("Value", cr_digits(value), "cr", false));
+    });
+    let fill = if view.capacity_g == 0 {
+        0.0
+    } else {
+        view.used_g as f32 / view.capacity_g as f32
+    };
+    panel.spawn(bar(fill, UiColorType::Text));
+    panel.spawn(block()).with_children(|block| {
+        block.spawn(block_header(
+            "Categories",
+            view.categories.len().to_string(),
+        ));
+        block
+            .spawn(data_table(CATEGORY_COLUMNS, None))
+            .with_children(|table| {
+                for row in &view.categories {
+                    let ink = if row.items == 0 {
+                        CellInkType::Dim
+                    } else {
+                        CellInkType::Body
+                    };
+                    let (grams, grams_unit) = mass_text(row.grams);
+                    table
+                        .spawn((table_row(), Pickable::IGNORE))
+                        .with_children(|cells| {
+                            cells
+                                .spawn(table_cell(&CATEGORY_COLUMNS[0]))
+                                .with_children(|cell| {
+                                    cell.spawn(cell_icon(
+                                        icons.category(row.category),
+                                        category_color(row.category),
+                                    ));
+                                    cell.spawn(cell_text(
+                                        category_label(row.category),
+                                        CellInkType::Body,
+                                    ));
+                                });
+                            cells
+                                .spawn(table_cell(&CATEGORY_COLUMNS[1]))
+                                .with_child(cell_text(cr_digits(row.items as u64), ink));
+                            cells.spawn(table_cell(&CATEGORY_COLUMNS[2])).with_child((
+                                value_unit_toned(grams, grams_unit, UiColorType::TextBody),
+                                ink,
+                            ));
+                            cells.spawn(table_cell(&CATEGORY_COLUMNS[3])).with_child((
+                                value_unit_toned(
+                                    cr_digits(row.value_cr),
+                                    "cr",
+                                    UiColorType::TextBody,
+                                ),
+                                ink,
+                            ));
+                        });
+                }
+            });
+    });
 }
 
 /// The move section: the head names the verb and the Target, with the

@@ -12,12 +12,14 @@
 //! 1. `Tab`, then the Inventory tab: Your ship and the Target are two
 //!    tables of one shape. The Target select in the right table's head
 //!    picks SHOP Market, SHOP Storage or HOME. A filter changes the rows of
-//!    both tables, never the columns;
+//!    both tables, never the columns. With nothing picked, the detail shows
+//!    the hold: Hold, Items, Value and one row per category;
 //! 2. pick a row: the detail shows the item and its price, then the move
 //!    section: the verb, the Target and the balance it moves against, the
 //!    amount row ending in the verb, the price and the Weight. At SHOP
 //!    Market an own row sells and a Market row buys; at SHOP Storage they
-//!    Give and Take. HOME reads only: its rows offer nothing;
+//!    Give and Take. HOME reads only: its rows offer nothing. A click on a
+//!    table's area under its rows clears the pick;
 //! 3. Craft in the head's switch: the recipe table, In progress and the
 //!    recipe card with its batches and Make;
 //! 4. press `D` to undock, fly to HOME and dock: every verb there is Give or
@@ -27,12 +29,15 @@
 //! nix develop --command cargo run --example inventory_sandbox --features debug
 //! ```
 //!
-//! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk checks the Target list, the Sell and Buy verbs, Give to SHOP
+//! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then the hold
+//! waits empty until the walk has checked the hold summary with nothing
+//! picked, and a smoke walk checks the summary of the stocked hold, the
+//! Target list, the Sell and Buy verbs, Give to SHOP
 //! Storage, a filter, the read-only HOME Target and the Craft view at SHOP, then undocks, docks at HOME and
 //! checks Give and Take with a Give that moves no credits. With
-//! `NOVA_CAPTURE=1` it shoots `inventory-items.png`, `inventory-craft.png`
-//! and `inventory-owned.png`, each again in the Hardware theme
+//! `NOVA_CAPTURE=1` it shoots `hold-empty.png`, `hold-full.png`,
+//! `hold-picked.png`, `inventory-items.png`, `inventory-craft.png` and
+//! `inventory-owned.png`, each again in the Hardware theme
 //! (`-hardware.png`), and exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -61,24 +66,27 @@ use ships_stations_void::{staged, Staging, HOME_ID};
 )]
 struct Cli;
 
-/// The fixture hold, put aboard once docked, each stack as far as it fits.
-const HOLD: [(&str, u32); 10] = [
-    ("IronOre", 60),
-    ("CarbonOre", 20),
-    ("WaterIce", 30),
-    ("HullPlate", 4),
-    ("SectionPanel", 4),
-    ("PdcRound", 400),
-    ("Rations", 12),
+/// The fixture hold, put aboard once docked, each stack as far as it fits:
+/// 280 kg of the tender's 300 kg, in every category but Contraband, so the
+/// hold summary's Categories table shows both counts and a dim zero row.
+/// Twelve Iron ore cover the walk's two Hull plate batches and the Give.
+const HOLD: [(&str, u32); 8] = [
+    ("IronOre", 12),
+    ("CarbonOre", 4),
+    ("WaterIce", 3),
+    ("HullPlate", 2),
     ("Medkit", 3),
-    ("AlloyPlate", 3),
-    ("RailSlug", 10),
+    ("SectionPanel", 2),
+    ("PdcRound", 100),
+    ("Rations", 12),
 ];
 
-/// Whether [`HOLD`] is aboard.
+/// Whether [`HOLD`] is aboard, and whether it waits: the smoke walk holds
+/// it back until it has checked the empty hold.
 #[derive(Resource, Default, Debug)]
 struct HoldStaging {
     stocked: bool,
+    held: bool,
 }
 
 fn main() -> bevy::app::AppExit {
@@ -86,7 +94,10 @@ fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
         .with_game_plugins(ships_stations_void::plugin)
         .build();
-    app.init_resource::<HoldStaging>();
+    app.insert_resource(HoldStaging {
+        stocked: false,
+        held: std::env::var_os("NOVA_AUTOPILOT").is_some(),
+    });
     app.add_systems(Update, stock_the_hold.run_if(in_state(GameStates::Playing)));
     if std::env::var_os("NOVA_AUTOPILOT").is_none() {
         app.add_plugins(
@@ -112,7 +123,8 @@ fn stock_the_hold(world: &mut World) {
     let docked = world
         .get_resource::<Staging>()
         .is_some_and(|staging| staging.docked);
-    if !docked || world.resource::<HoldStaging>().stocked {
+    let staging = world.resource::<HoldStaging>();
+    if !docked || staging.stocked || staging.held {
         return;
     }
     let Some(player) = station_void::player_root(world) else {
@@ -355,26 +367,71 @@ mod smoke {
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let script = AutopilotPlugin::<GameStates>::new()
-            .step("inventory sandbox: load the void, dock at SHOP and stock the hold")
+            .step("inventory sandbox: load the void and dock at SHOP")
             .enter(GameStates::Loading)
             .until(when(|world| {
                 world
-                    .get_resource::<HoldStaging>()
-                    .is_some_and(|staging| staging.stocked)
-                    && world
-                        .get_resource::<Staging>()
-                        .is_some_and(|staging| staging.booked)
+                    .get_resource::<Staging>()
+                    .is_some_and(|staging| staging.booked && staging.docked)
             }))
             .diagnose(|world| format!("{:?}", world.get_resource::<Staging>()))
             .deadline(LOAD_SECS)
             .add()
-            .step("inventory sandbox: open the Inventory tab")
+            .step("inventory sandbox: open the Inventory tab on the empty hold")
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Inventory);
             })
-            .until(ui_node_present(OWN_ORE))
+            .each(|world, _, _| {
+                if hold_summary(world).is_some() {
+                    world.insert_resource(SummaryShown);
+                }
+            })
+            .until(when(|world| world.contains_resource::<SummaryShown>()))
             .deadline(BEAT_SECS)
             .add()
+            .step("inventory sandbox: the empty hold's summary reads zeros")
+            .on_enter(|world: &mut World| {
+                let summary = hold_summary(world).expect("inventory_sandbox: the summary shows");
+                assert_summary(&summary, 0);
+                assert!(
+                    names_with(world, "InventoryRowOwn").is_empty(),
+                    "inventory_sandbox: the hold is empty"
+                );
+                info!("inventory_sandbox: PASS the empty hold's summary with nothing picked");
+            })
+            .until(frames(1))
+            .add();
+        let script = shots(script, "hold-empty")
+            .step("inventory sandbox: stock the hold")
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<HoldStaging>().held = false;
+            })
+            .until(and(
+                when(|world| world.resource::<HoldStaging>().stocked),
+                ui_node_present(OWN_ORE),
+            ))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("inventory sandbox: settle the stocked hold")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("inventory sandbox: the stocked hold's summary, nothing picked")
+            .on_enter(|world: &mut World| {
+                let rows = names_with(world, "InventoryRowOwn").len();
+                let summary =
+                    hold_summary(world).expect("inventory_sandbox: nothing picked, the summary");
+                assert_summary(&summary, rows);
+                info!("inventory_sandbox: PASS the stocked hold's summary, {rows} items");
+            })
+            .until(frames(1))
+            .add();
+        let script = shots(script, "hold-full").click_named(
+            "inventory sandbox: pick the hold's Iron ore over the summary",
+            OWN_ORE,
+            ui_node_present(VERB),
+            BEAT_SECS,
+        );
+        let script = shots(script, "hold-picked")
             .click_named(
                 "inventory sandbox: pick SHOP's Iron ore",
                 PARTNER_ORE,
@@ -701,6 +758,39 @@ mod smoke {
     /// The player is docked at HOME.
     #[derive(Resource)]
     struct AtHome;
+
+    /// The detail panel showed the hold summary.
+    #[derive(Resource)]
+    struct SummaryShown;
+
+    /// The detail panel's texts while it shows the hold summary.
+    fn hold_summary(world: &mut World) -> Option<Vec<String>> {
+        let detail = texts_under(world, INVENTORY_DETAIL);
+        detail
+            .iter()
+            .any(|text| text == "Category")
+            .then_some(detail)
+    }
+
+    /// The summary counts `items` stacks, and its Categories table lists
+    /// every filter category, in filter order.
+    fn assert_summary(summary: &[String], items: usize) {
+        let at = |word: &str| summary.iter().position(|text| text == word);
+        let count = at("Items").and_then(|label| summary.get(label + 1));
+        assert_eq!(
+            count.map(String::as_str),
+            Some(items.to_string().as_str()),
+            "inventory_sandbox: Items counts the stacks: {summary:?}"
+        );
+        let order: Vec<usize> = ["Raw", "Repair", "Parts", "Ammo", "Food", "Contraband"]
+            .into_iter()
+            .map(|word| at(word).unwrap_or_else(|| panic!("{word} in {summary:?}")))
+            .collect();
+        assert!(
+            order.windows(2).all(|pair| pair[0] < pair[1]),
+            "inventory_sandbox: the categories in filter order: {summary:?}"
+        );
+    }
 
     /// The column heads at the start of the filter check.
     #[derive(Resource)]

@@ -14,6 +14,10 @@
 //! ([`OwnedStocks`]). A station read away is read only. At a wreck the
 //! player may loot, the head also holds Take credits and Take all.
 //!
+//! With nothing picked, the detail panel shows the player ship's hold: the
+//! ship, Hold, Items and Value, the hold bar, then one row per filter
+//! category with its items, weight and value.
+//!
 //! Every verb is in the detail panel. A row of your ship shows the verb that
 //! moves it to the Target; a row of the Target shows the verb that brings it
 //! aboard. The rule is by ownership (`verbs`): a partner the player does not
@@ -197,7 +201,8 @@ pub struct InventoryRuntime {
     /// The partner table's source; `None`, or a source no longer listed,
     /// takes the first. A verb on a row of the player's ship moves to it.
     pub(crate) source: Option<InventorySideType>,
-    /// The row the detail panel shows.
+    /// The row the detail panel shows; `None` shows the hold summary. The
+    /// view opens with nothing picked and never picks a row by itself.
     pub(crate) selected: Option<(InventorySideType, ItemDesignId)>,
     /// The move the picked row offers, with its amount.
     pub(crate) draft: Option<InventoryDraft>,

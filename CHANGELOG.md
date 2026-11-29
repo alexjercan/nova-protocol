@@ -182,7 +182,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, buys slots and sums its slots, stock and ships. Buy station when docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks or stops a slot's recipe over its recipe card.
 - Factions pane, the 8th tab: each civilization you have met with its standing, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
-- Inventory Items view: your ship and a Target table picked by one select: Market, Storage, own ships, owned stations. Sell and Buy only with a partner you do not own; else Give and Take.
+- Inventory Items view: your ship and a Target table: Market, Storage, own ships, owned stations. Sell and Buy only with a partner you do not own, else Give and Take. No pick shows the hold.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, stance, SOS, crafting, stripping and docking.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
 - **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.

@@ -1811,3 +1811,90 @@ fn a_new_target_or_a_confirmed_move_never_flickers_the_amount_meter_full() {
         );
     }
 }
+
+/// The hold summary's Categories table: per category in filter order, the
+/// stacks, their mass and their value at the reference bid; a category with
+/// no stack reads zeros.
+#[test]
+fn the_hold_tally_sums_each_category_in_filter_order() {
+    use ItemCategoryType::{Ammo, Contraband, Food, Parts, Raw, Repair};
+
+    let items = test_items();
+    let hold = ShipInventory::new(
+        &items,
+        2_400_000,
+        [
+            (ItemDesignId::from(ItemRoleType::HullPlate), 12),
+            (ItemDesignId::from(ItemRoleType::Rations), 5),
+            (ItemDesignId::from(ItemRoleType::IronOre), 60),
+            (ItemDesignId::from(ItemRoleType::CarbonOre), 20),
+            (ItemDesignId::from(ItemRoleType::PdcRound), 400),
+        ],
+    );
+    let tally = hold_tally(&items, hold.stacks());
+    let rows: Vec<(ItemCategoryType, usize, u64, u64)> = tally
+        .iter()
+        .map(|row| (row.category, row.items, row.grams, row.value_cr))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (Raw, 2, 800_000, 60 * 12 + 20 * 6),
+            (Repair, 1, 120_000, 12 * 30),
+            (Parts, 0, 0, 0),
+            (Ammo, 1, 80_000, 400 * 7 / 100),
+            (Food, 1, 10_000, 5 * 6),
+            (Contraband, 0, 0, 0),
+        ]
+    );
+}
+
+/// Decision 35: the view opens with nothing picked and the detail shows the
+/// hold. A pick lasts until its row leaves the shown rows, here under a
+/// filter, and a click on the table area under the rows clears it; either
+/// way the hold summary comes back.
+#[test]
+fn the_detail_shows_the_hold_until_a_pick_and_again_once_its_row_leaves() {
+    let (mut rig, _player) = inventory_rig();
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let summary = |world: &mut World| {
+        let texts = detail_texts(world);
+        texts.iter().any(|text| text == "Category")
+            && texts.iter().any(|text| text == "Hold")
+            && !texts.iter().any(|text| text == "Hull plate")
+    };
+    let world = rig.app.world_mut();
+    assert_eq!(world.resource::<InventoryRuntime>().selected, None);
+    assert!(summary(world), "{:?}", detail_texts(world));
+
+    pick(&mut rig, InventorySideType::Own, &plate);
+    let world = rig.app.world_mut();
+    assert!(detail_texts(world).contains(&"Hull plate".to_string()));
+    assert!(!summary(world));
+
+    click_named(&mut rig, &format!("{INVENTORY_FILTER_PREFIX}Food"));
+    let world = rig.app.world_mut();
+    assert_eq!(world.resource::<InventoryRuntime>().selected, None);
+    assert!(summary(world), "{:?}", detail_texts(world));
+
+    click_named(&mut rig, &format!("{INVENTORY_FILTER_PREFIX}All"));
+    assert_eq!(
+        rig.app.world().resource::<InventoryRuntime>().selected,
+        None,
+        "the pick does not come back with its row"
+    );
+    pick(&mut rig, InventorySideType::Own, &plate);
+    let (scroll, size) = {
+        let world = rig.app.world_mut();
+        world
+            .query::<(&SectionScroll, &ComputedNode, &UiGlobalTransform)>()
+            .iter(world)
+            .find(|(scroll, ..)| scroll.0 == TableSideType::Own)
+            .map(|(_, node, xf)| (xf.translation, node.size()))
+            .expect("Your ship's table is laid out")
+    };
+    click_at(&mut rig, scroll + Vec2::new(0.0, size.y / 2.0 - 4.0));
+    let world = rig.app.world_mut();
+    assert_eq!(world.resource::<InventoryRuntime>().selected, None);
+    assert!(summary(world), "{:?}", detail_texts(world));
+}

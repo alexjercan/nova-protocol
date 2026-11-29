@@ -456,7 +456,8 @@ Docked with a derelict wreck or a neutralized ship, the Inventory pane shows a s
      `SpaceshipRootMarker`).
      Page: crates/nova_interface/src/inventory/items.rs `inventory_body`,
      `update_inventory_view` (partner through `DockedShip` ->
-     `DockingConnection`), `detail_view`, `inventory_keys`, filter order
+     `DockingConnection`), `detail_view`, hold summary `hold_tally`,
+     `spawn_hold`, `inventory_keys`, filter order
      `FILTER_ORDER`; remote owned stations: `read_owned_stocks`. The verb
      rule: crates/nova_interface/src/inventory/verbs.rs `partner_sources`,
      `offered_action`, `action_word`. Open-world stock:
@@ -502,7 +503,7 @@ In the open world your ship starts with its [start role](../getting-started/)'s 
 | **Food** | Provisions carried for trade. |
 | **Contraband** | Goods a lawful station's market does not buy or sell. See [Buy and sell](#buy-and-sell). |
 
-A filter changes the rows of both tables, never their columns. Click an item to show it in the detail panel, or step through the shown items with <kbd>[</kbd> / <kbd>]</kbd>. The detail shows its name, its category, the table it is in, how many that table has, the weight of one item, its **Ref price** and, at a trader, what the trader pays or asks. A PDC round weighs 0.2 kg. Under it is the move section. Its head names the verb, the Target and the balance the move acts against: the trader's credits for a Sell, yours for a Buy, or the room the move fills, such as `Room 280 kg`. Under the head, the amount row ends with the verb, such as `20 / 60` then **Max** and **Sell**; then the price of a trade and the **Weight** of the amount. Verbs are only in the detail panel, never in the rows.
+A filter changes the rows of both tables, never their columns. The pane opens with nothing picked, and the detail panel shows your hold: your ship's name, **Hold** with the hold bar, **Items** (how many stacks), **Value** at the reference price, then **Categories**: one row per filter with its items, weight and value. Click an item to show it in the detail panel, or step through the shown items with <kbd>[</kbd> / <kbd>]</kbd>. The pick stays until its row leaves the table, as when you sell the whole stack or filter it out, or until you click a table under its rows. Then the detail shows the hold again. The detail of an item shows its name, its category, the table it is in, how many that table has, the weight of one item, its **Ref price** and, at a trader, what the trader pays or asks. A PDC round weighs 0.2 kg. Under it is the move section. Its head names the verb, the Target and the balance the move acts against: the trader's credits for a Sell, yours for a Buy, or the room the move fills, such as `Room 280 kg`. Under the head, the amount row ends with the verb, such as `20 / 60` then **Max** and **Sell**; then the price of a trade and the **Weight** of the amount. Verbs are only in the detail panel, never in the rows.
 
 ### Take and give
 
