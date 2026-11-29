@@ -115,12 +115,18 @@ fn main() -> bevy::app::AppExit {
         );
         app.add_plugins(walk::VisitWatchPlugin);
         app.add_plugins(walk::script());
+        // The shot size only on the capture path: a probe frame-time pass
+        // sizes the window to its own capture and refuses a window resized
+        // over it.
+        if nova_protocol::prelude::capturing() {
+            app.add_systems(
+                Startup,
+                nova_protocol::nova_debug::harness::force_capture_resolution,
+            );
+        }
         app.add_systems(
             Startup,
-            (
-                nova_protocol::nova_debug::harness::force_capture_resolution,
-                nova_protocol::nova_debug::harness::hide_dev_overlays,
-            ),
+            nova_protocol::nova_debug::harness::hide_dev_overlays,
         );
     }
 

@@ -135,7 +135,13 @@ fn main() -> bevy::app::AppExit {
         app.add_plugins(nova_probe::NovaProbePlugin::default());
         app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
         app.add_plugins(gallery_script());
-        app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
+        // The shot size only on the capture path: a probe frame-time pass
+        // sizes the window to its own capture and refuses a window resized
+        // over it.
+        if capturing() {
+            app.add_systems(Startup, force_capture_resolution);
+        }
+        app.add_systems(Startup, hide_dev_overlays);
     }
 
     app.run()
