@@ -117,10 +117,29 @@ writes it; a scenario with no `world` line does not load.
 | world | what it is | who starts it |
 |---|---|---|
 | `Void((interface: [Map, Ship, Inventory]))` | No streamed world: the objects your handlers spawn are the whole scene. `interface` lists the interface parts it shows - see [Interface](#interface). | Whatever the role says. |
-| `Generated((seed: None))` | The generated open world, streamed around the one player ship your `OnStart` spawns, from the seed the player typed on New Game. Only this world may use [`SpawnStartRole`](../actions/#spawnstartrole), which spawns the start role the player picked beside the seed's starting station, the nearest allied one, where the world docks it. | New Game and Load only: the Scenarios list hides it, a campaign may not list it, and `--scenario` refuses it. The base `open_world` start. |
-| `Generated((seed: Some(42)))` | The same generator on a fixed seed: a bounded world that always comes up the same. Session-only: it makes no saved world, Retry reloads it, and Load last save is not offered. | The Scenarios list and campaigns, like any chapter. |
+| `Generated((seed: None, bounds: None, extent: Unbounded))` | The generated open world, streamed around the one player ship your `OnStart` spawns, from the seed the player typed on New Game. Only this world may use [`SpawnStartRole`](../actions/#spawnstartrole), which spawns the start role the player picked beside the seed's starting station, the nearest allied one, where the world docks it. | New Game and Load only: the Scenarios list hides it, a campaign may not list it, and `--scenario` refuses it. The base `open_world` start. |
+| `Generated((seed: Some(42), bounds: Some(..), extent: Sectors([(x: 0, y: 0, z: 0)])))` | The same generator on a fixed seed: a bounded world that always comes up the same. Session-only: it makes no saved world, Retry reloads it, and Load last save is not offered. | The Scenarios list and campaigns, like any chapter. |
 
 A generated world shows every interface part and writes no `interface` list.
+
+Every `Generated` world writes `extent`; a world with no `extent` does not
+load. `extent: Unbounded` fills every cell, as the open world does.
+`extent: Sectors([(x: 0, y: 0, z: 0), ..])` lists the 32 km cells that
+generate. A listed cell holds exactly what the open world puts there on that
+seed. Every other cell is empty space: no body, no job leg, no encounter,
+no sector notice, and the Map's Sectors view draws only the listed cells.
+The edge stays open, so author `bounds` and its `OnExit` to say what
+happens when the player flies out.
+
+Rules the content lint checks for `extent`:
+
+- `Sectors([])`, a cell listed twice, and a cell not joined face to face to
+  the first are Errors.
+- `Sectors(..)` needs a fixed seed (Error) and should have `bounds`
+  (Warning).
+- The `bounds` sphere must stay inside the listed cells, and the `OnStart`
+  player ship must spawn in one (Errors). Another object outside them is a
+  Warning.
 
 A generated world must spawn EXACTLY ONE player ship in `OnStart`; zero or
 two is a content Error. Only a chapter may take `seed: None`: a `role:
@@ -138,6 +157,7 @@ nothing on its own, and the world keeps streaming sectors past the edge.
 world: Generated((
     seed: Some(1701),
     bounds: Some((position: (0.0, 0.0, 0.0), radius: 2000.0)),
+    extent: Sectors([(x: 0, y: 0, z: 0)]),
 )),
 events: [
     // ...OnStart spawns the one player ship...
@@ -153,7 +173,7 @@ Rules the content lint checks: the radius may not exceed 80,000 m, the half
 edge of the streamed window (Error); no handler may spawn its own object or
 area named `bounds` (Error); a `bounds` that no `OnExit` handler reads does
 nothing and is a Warning. The example mod's `example_bounds` is the copyable
-instance.
+instance: one sector, cell (0, 0, 0).
 
 ### Interface
 

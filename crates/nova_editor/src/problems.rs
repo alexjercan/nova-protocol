@@ -617,7 +617,10 @@ mod tests {
     #[test]
     fn a_generated_world_file_may_use_the_job_blocks() {
         let mut app = project_app();
-        open_a_job_scenario(&mut app, "world: Generated((seed: None, bounds: None)),");
+        open_a_job_scenario(
+            &mut app,
+            "world: Generated((seed: None, bounds: None, extent: Unbounded)),",
+        );
 
         assert_eq!(world_findings(&mut app), Vec::<Problem>::new());
     }
@@ -650,7 +653,10 @@ mod tests {
     #[test]
     fn a_lowering_keeps_the_world_of_the_file() {
         let mut app = project_app();
-        open_a_job_scenario(&mut app, "world: Generated((seed: None, bounds: None)),");
+        open_a_job_scenario(
+            &mut app,
+            "world: Generated((seed: None, bounds: None, extent: Unbounded)),",
+        );
         let root = app
             .world()
             .resource::<crate::node::EditContext>()

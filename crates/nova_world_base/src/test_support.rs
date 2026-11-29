@@ -11,7 +11,7 @@ use avian3d::prelude::Rotation;
 use bevy::prelude::*;
 use bevy_rand::prelude::{GlobalRng, RngSeed, SeedSource, WyRand};
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack, LoadedSectionPacks};
-use nova_events::prelude::EntityId;
+use nova_events::prelude::{EntityId, WorldExtentType};
 use nova_gameplay::prelude::{
     CargoCanisterIdAllocator, Chart, CivilizationStances, ClockFreeze, DamageMarks,
     GameTradeProfiles, GoalRecord, JobMixType, JobPostings, Jobs, PlayerSpaceshipMarker,
@@ -164,6 +164,7 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
         &items,
         &nova_gameplay::prelude::GameConsumables::default(),
         &GameTradeProfiles::default(),
+        WorldExtentType::Unbounded,
     )
     .expect("the fixture packs build a snapshot and every role and station archetype has a style");
     // The session New Game would have inserted: the save snapshots its

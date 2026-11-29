@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPacks};
-use nova_events::prelude::Meters;
+use nova_events::prelude::{Meters, WorldExtentType};
 use nova_gameplay::prelude::{GameConsumables, GameItems, GameTradeProfiles, ShipRoleType};
 use nova_ship::prelude::GameStyles;
 use nova_world::prelude::*;
@@ -56,6 +56,9 @@ const SECTOR_EDGE_MAX: Meters = Meters(128_000.0);
 /// the loaded catalog it was built from, with that catalog's digest; every
 /// ship and station it plans is laid out from them. Generated stock reads
 /// masses from the pinned item catalog.
+///
+/// The extent says which cells it fills: a cell outside describes as empty,
+/// and a cell inside describes as the same cell of the unbounded world.
 #[derive(Clone, Debug)]
 pub struct NovaLayeredWorld {
     parts: Arc<ShipPartSnapshot>,
@@ -63,20 +66,25 @@ pub struct NovaLayeredWorld {
     items: Arc<GameItems>,
     consumables: Arc<GameConsumables>,
     profiles: Arc<GameTradeProfiles>,
+    extent: WorldExtentType,
 }
 
-/// Equal when both pin one catalog and one ship-part snapshot. Compares two
-/// digests, never the parts, so the arming check stays cheap every frame.
-/// The catalog digest also covers the items.
+/// Equal when both pin one catalog and one ship-part snapshot and fill one
+/// extent. Compares two digests, never the parts, so the arming check stays
+/// cheap every frame. The catalog digest also covers the items. The extent
+/// takes part, so a Retry on another extent re-arms the world.
 impl PartialEq for NovaLayeredWorld {
     fn eq(&self, other: &Self) -> bool {
-        self.catalog == other.catalog && self.parts.content_hash() == other.parts.content_hash()
+        self.catalog == other.catalog
+            && self.parts.content_hash() == other.parts.content_hash()
+            && self.extent == other.extent
     }
 }
 
 impl NovaLayeredWorld {
     /// Pin the ship parts of `loaded` and the digest of the catalog they came
-    /// from. Builds the snapshot once; a clone shares it.
+    /// from, and fill the cells of `extent`. Builds the snapshot once; a
+    /// clone shares it.
     ///
     /// `styles` is only checked, and its palette ids pinned: the digest
     /// already covers them, so the arming check refuses a style or palette
@@ -99,6 +107,7 @@ impl NovaLayeredWorld {
         items: &GameItems,
         consumables: &GameConsumables,
         profiles: &GameTradeProfiles,
+        extent: WorldExtentType,
     ) -> Result<Self, Vec<ShipPartFault>> {
         let packs: Vec<ShipPartPack> = loaded
             .packs
@@ -141,6 +150,7 @@ impl NovaLayeredWorld {
                         items: Arc::new(items.clone()),
                         consumables: Arc::new(consumables.clone()),
                         profiles: Arc::new(profiles.clone()),
+                        extent,
                     })
                 } else {
                     Err(faults)
@@ -173,6 +183,20 @@ impl NovaLayeredWorld {
     pub fn consumables(&self) -> &GameConsumables {
         &self.consumables
     }
+
+    /// The cells this world fills.
+    pub fn extent(&self) -> &WorldExtentType {
+        &self.extent
+    }
+
+    /// This world over `extent` instead: the same pinned content, sharing
+    /// the snapshot.
+    pub(crate) fn over(&self, extent: WorldExtentType) -> Self {
+        Self {
+            extent,
+            ..self.clone()
+        }
+    }
 }
 
 impl SectorGenerator for NovaLayeredWorld {
@@ -194,8 +218,20 @@ impl SectorGenerator for NovaLayeredWorld {
     }
 
     /// Every intact ship of the manifest carries the trade profile
-    /// [`draw_trade_profile`] gives it, on its market.
+    /// [`draw_trade_profile`] gives it, on its market. A cell outside the
+    /// extent holds nothing. A cell inside plans as it would in the unbounded
+    /// world: no draw reads the extent.
     fn generate(&self, input: SectorGenerationInput) -> Result<SectorManifest, SectorFault> {
+        if !self.extent.contains(input.coord) {
+            return Ok(SectorManifest {
+                coord: input.coord,
+                cluster_types: Vec::new(),
+                asteroids: Vec::new(),
+                planets: Vec::new(),
+                ships: Vec::new(),
+                stations: Vec::new(),
+            });
+        }
         let mut manifest = plan_sector(
             &EnvironmentFields::new(input.seed),
             &self.parts,

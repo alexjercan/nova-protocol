@@ -446,20 +446,16 @@ pub(crate) fn map_input(
             orbit.center += (forward * pan.y + right * pan.x) * speed;
         }
         // Sectors layers step once per key press, independent of held pan.
-        if runtime.chart {
+        if let (true, Some(extent)) = (runtime.chart, chart_world.extent.as_deref()) {
             let step = i32::from(input.just_pressed("map_layer_up"))
                 - i32::from(input.just_pressed("map_layer_down"));
-            step_chart_layer(&mut runtime, Some(orbit.reborrow()), step);
+            step_chart_layer(&mut runtime, Some(orbit.reborrow()), step, &extent.0);
         }
         // Re-frame on the selected object (or the player if nothing is picked);
         // on the chart, drop the selection and return to the overview.
         if input.just_pressed("viewer_reframe") {
             if runtime.chart {
-                runtime.chart_selected = None;
-                if let Some(player_cell) = runtime.chart_player_cell {
-                    runtime.chart_layer = player_cell.y;
-                }
-                frame_chart(&mut orbit);
+                reframe_chart(&mut runtime, &mut orbit, chart_world.extent.as_deref());
             } else {
                 reframe_map(&mut orbit, &contacts, &mut runtime);
             }
@@ -573,12 +569,15 @@ pub(crate) fn map_input(
 }
 
 /// What a chart GOTO resolves its mark from: the chart, the cell edge, the
-/// frozen ledger and the live stations.
+/// frozen ledger and the live stations; and the extent the Sectors view
+/// steps and frames over.
 #[derive(SystemParam)]
 pub(crate) struct ChartWorld<'w, 's> {
     chart: Res<'w, Chart>,
     /// Absent over a fixed scene, which has no chart to fly to.
     edge: Option<Res<'w, ChartSectorEdge>>,
+    /// The cells the Sectors view draws; present with `edge`.
+    extent: Option<Res<'w, ChartExtent>>,
     /// Absent until a streamed world arms its ledger; an absent ledger holds
     /// no record.
     frozen: Option<Res<'w, FrozenSectors>>,
@@ -1514,22 +1513,19 @@ pub(crate) fn reframe_map(orbit: &mut MapOrbit, contacts: &MapContacts, runtime:
     runtime.focused_on = runtime.selected;
 }
 
-/// Reframe the map, or drop the Sectors selection and return to the
-/// player's layer while that view shows, when the Reframe button is
-/// activated.
+/// Reframe the map, or drop the Sectors selection and return to the home
+/// layer while that view shows ([`reframe_chart`]), when the Reframe button
+/// is activated.
 pub(crate) fn on_map_reframe_button(
     _activate: On<Activate>,
     contacts: MapContacts,
     mut runtime: ResMut<MapRuntime>,
+    extent: Option<Res<ChartExtent>>,
     mut q_camera: Query<&mut MapOrbit, With<MapCameraMarker>>,
 ) {
     if let Ok(mut orbit) = q_camera.single_mut() {
         if runtime.chart {
-            runtime.chart_selected = None;
-            if let Some(player_cell) = runtime.chart_player_cell {
-                runtime.chart_layer = player_cell.y;
-            }
-            frame_chart(&mut orbit);
+            reframe_chart(&mut runtime, &mut orbit, extent.as_deref());
         } else {
             reframe_map(&mut orbit, &contacts, &mut runtime);
         }

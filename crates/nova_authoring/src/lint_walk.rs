@@ -10,6 +10,7 @@ use std::{
 };
 
 use nova_assets::items::{item_pack_faults, ItemPack};
+use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
     price_table_faults, trade_profile_faults, ConsumableDesign, EncounterDesign, GameItems,
     GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign, SectionClass, TradeProfileDesign,
@@ -22,10 +23,10 @@ use nova_mod_format::{
 use nova_modding::prelude::{Content, PRICE_TABLE_ID};
 use nova_scenario::prelude::{
     lint_campaign, lint_scenario, lint_ship_design_config, lint_start_role, lint_station_design,
-    CampaignConfig, EventActionConfig, GeneratedWorldConfig, KnownSections, KnownShipDesigns,
-    KnownStationDesigns, LintIssue, LintSeverity, MusicTrackDesign, ScenarioConfig,
-    ScenarioObjectKind, ScenarioWorldType, SectionSource, ShipDesignPrototype, ShipDesignSource,
-    SpaceshipConfig, SpaceshipController, StartRole, StationDesignPrototype,
+    CampaignConfig, EventActionConfig, EventConfig, GeneratedWorldConfig, KnownSections,
+    KnownShipDesigns, KnownStationDesigns, LintIssue, LintSeverity, MusicTrackDesign,
+    ScenarioConfig, ScenarioObjectKind, ScenarioWorldType, SectionSource, ShipDesignPrototype,
+    ShipDesignSource, SpaceshipConfig, SpaceshipController, StartRole, StationDesignPrototype,
 };
 use nova_ship::prelude::{
     flight_rig_reserved_sources, shared_section_sources, DecorTintType, FactionPaletteConfig,
@@ -38,6 +39,7 @@ use nova_training::prelude::{
 use nova_ui::theme::{lint_theme, UiThemeConfig};
 use nova_world_base::prelude::{
     ShipPartFault, ShipPartPack, ShipPartSnapshot, OPEN_WORLD_BOUNDS_RADIUS_MAX,
+    OPEN_WORLD_SECTOR_EDGE,
 };
 
 use crate::{
@@ -317,6 +319,90 @@ fn visible_designs(
     )
 }
 
+/// What a bounded generated world authors outside its extent, on the open
+/// world's cell edge ([`OPEN_WORLD_SECTOR_EDGE`]). Errors: a player ship
+/// `OnStart` spawns outside the listed cells, which the world would stream
+/// around in empty space, and a `bounds` sphere whose box reaches a cell
+/// not listed, so the player could stand inside the bounds and outside the
+/// world. Warns: any other authored object or area outside, which stands in
+/// empty space. Nothing for an unbounded or a void world.
+fn extent_issues(scenario: &ScenarioConfig) -> Vec<LintIssue> {
+    let ScenarioWorldType::Generated(GeneratedWorldConfig { bounds, extent, .. }) = &scenario.world
+    else {
+        return Vec::new();
+    };
+    let Some(cells) = extent.cells() else {
+        return Vec::new();
+    };
+    let edge = OPEN_WORLD_SECTOR_EDGE;
+    let id = scenario.id.as_str();
+    let mut issues = Vec::new();
+    if let Some(bounds) = bounds {
+        let reach = Meters3::new(bounds.radius.0, bounds.radius.0, bounds.radius.0);
+        let low = SectorCoord::containing(Meters3(bounds.position.0 - reach.0), edge);
+        let high = SectorCoord::containing(Meters3(bounds.position.0 + reach.0), edge);
+        let outside: Vec<SectorCoord> = (low.x..=high.x)
+            .flat_map(|x| (low.y..=high.y).map(move |y| (x, y)))
+            .flat_map(|(x, y)| (low.z..=high.z).map(move |z| SectorCoord::new(x, y, z)))
+            .filter(|cell| !cells.contains(cell))
+            .collect();
+        if let Some(first) = outside.first() {
+            issues.push(LintIssue::error(
+                id,
+                format!(
+                    "the `bounds` sphere reaches the cell {first}, which `extent` does not list; \
+                     keep the sphere inside the extent cells"
+                ),
+            ));
+        }
+    }
+    for event in &scenario.events {
+        for action in &event.actions {
+            action.walk(&mut |action| {
+                let (object, position, player) = match action {
+                    EventActionConfig::SpawnScenarioObject(config) => (
+                        &config.base.id,
+                        config.base.position,
+                        matches!(
+                            &config.kind,
+                            ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                                controller: SpaceshipController::Player(_),
+                                ..
+                            })
+                        ),
+                    ),
+                    EventActionConfig::CreateScenarioArea(config) => {
+                        (&config.id, config.position, false)
+                    }
+                    _ => return,
+                };
+                let cell = SectorCoord::containing(position, edge);
+                if extent.contains(cell) {
+                    return;
+                }
+                issues.push(if player && event.name == EventConfig::OnStart {
+                    LintIssue::error(
+                        id,
+                        format!(
+                            "the player ship '{object}' spawns in the cell {cell}, outside \
+                             `extent`; the world would stream around it in empty space"
+                        ),
+                    )
+                } else {
+                    LintIssue::warn(
+                        id,
+                        format!(
+                            "'{object}' stands in the cell {cell}, outside `extent`, in empty \
+                             space"
+                        ),
+                    )
+                });
+            });
+        }
+    }
+    issues
+}
+
 /// Lint `bundle`'s scenarios given the whole walked set (known sections
 /// = base + the bundle's own + its declared dependencies'; known
 /// scenarios = every id across `all` plus the bundle's own).
@@ -515,9 +601,18 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         }
     }
 
+    // A bounded generated world keeps what it authors inside its extent,
+    // on the open world's cell edge.
+    for scenario in &bundle.scenarios {
+        for issue in extent_issues(scenario) {
+            issues.push((bundle.id.clone(), issue));
+        }
+    }
+
     // The New Game start is the one scenario that takes the seed the player
     // typed, so the base bundle must name a generated world with no fixed
     // seed. A void or fixed-seed start would leave the typed seed unused.
+    // It is the open world, so it fills every cell.
     if bundle.id == BASE_MOD_ID {
         if let Some(start) = &bundle.manifest.new_game_scenario {
             let message = match scenarios_by_id.get(start) {
@@ -529,6 +624,13 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
                      supplies the seed, so the start must declare `world: Generated((seed: \
                      None))`",
                     scenario.world
+                )),
+                Some(ScenarioConfig {
+                    world: ScenarioWorldType::Generated(GeneratedWorldConfig { extent, .. }),
+                    ..
+                }) if *extent != WorldExtentType::Unbounded => Some(format!(
+                    "base declares new_game_scenario '{start}', whose extent is {extent:?}; the \
+                     New Game start is the open world, so it must declare `extent: Unbounded`"
                 )),
                 Some(_) => None,
             };
@@ -1504,7 +1606,7 @@ pub fn collect_target(dir: &Path) -> ContentReport {
 
 #[cfg(test)]
 mod tests {
-    use nova_events::prelude::{Meters, Meters3};
+    use nova_events::prelude::{Meters, Meters3, SectorCoord, WorldExtentType};
     use nova_gameplay::prelude::{AssetRef, ItemCategoryType, ItemDesign, ItemDesignId};
     use nova_mod_format::{BundleManifest, ModMeta};
     use nova_modding::prelude::Content;
@@ -1516,7 +1618,10 @@ mod tests {
         ShipPartFamilyType, ShipPartFault, OPEN_WORLD_BOUNDS_RADIUS_MAX,
     };
 
-    use super::{build_report, lint_bundle, scenario_input_overlaps, ReportSeverity, WalkedBundle};
+    use super::{
+        build_report, extent_issues, lint_bundle, scenario_input_overlaps, ReportSeverity,
+        WalkedBundle,
+    };
     use crate::base_content::items::item_catalog;
 
     fn scenario(id: &str, cubemap: &str) -> Content {
@@ -2210,6 +2315,7 @@ mod tests {
                     position: Meters3::ZERO,
                     radius: Meters(radius),
                 }),
+                extent: WorldExtentType::Unbounded,
             })
         };
         let all = vec![
@@ -2237,22 +2343,136 @@ mod tests {
         assert!(radius[0].contains("80001"), "{}", radius[0]);
     }
 
+    /// A one-sector scenario on cell (0, 0, 0): the player spawns at
+    /// `player`, a light stands at `light` and the bounds sphere of `radius`
+    /// stands at the origin.
+    fn one_sector(player: f32, light: f32, radius: f32) -> ScenarioConfig {
+        let ron = format!(
+            r#"Scenario((
+            id: "one_sector",
+            name: "One Sector",
+            description: "",
+            cubemap: "dep://base/textures/cubemap.png",
+            world: Generated((
+                seed: Some(1),
+                bounds: Some((position: (0.0, 0.0, 0.0), radius: {radius:.1})),
+                extent: Sectors([(x: 0, y: 0, z: 0)]),
+            )),
+            events: [
+                (
+                    name: OnStart,
+                    actions: [
+                        SpawnScenarioObject((
+                            base: (id: "player", name: "Player", position: ({player:.1}, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
+                            kind: Spaceship((
+                                initial_velocity: (0.0, 0.0, 0.0),
+                                controller: Player(()),
+                                design: Inline((sections: [])),
+                                inventory: {{}},
+                                lootable: false,
+                                credits: 0,
+                            )),
+                        )),
+                        SpawnScenarioObject((
+                            base: (id: "key", name: "Key", position: (0.0, 0.0, {light:.1}), rotation: (0.0, 0.0, 0.0, 1.0)),
+                            kind: Light(Directional(
+                                illuminance: 1000.0,
+                                color: Srgba((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0)),
+                                shadows: false,
+                                aim: None,
+                            )),
+                        )),
+                    ],
+                ),
+            ],
+        ))"#
+        );
+        let Content::Scenario(scenario) = ron::from_str::<Content>(&ron).expect("scenario parses")
+        else {
+            unreachable!("the fixture is a Scenario");
+        };
+        scenario
+    }
+
+    /// The findings [`extent_issues`] gives, with their severity.
+    fn extent_findings(scenario: &ScenarioConfig) -> Vec<(LintSeverity, String)> {
+        extent_issues(scenario)
+            .into_iter()
+            .map(|issue| (issue.severity, issue.message))
+            .collect()
+    }
+
+    /// Everything inside the one cell, which spans 16 km either way of the
+    /// origin, is clean.
+    #[test]
+    fn a_one_sector_world_that_keeps_inside_its_cell_is_clean() {
+        assert_eq!(
+            extent_findings(&one_sector(15_000.0, -15_000.0, 2_000.0)),
+            []
+        );
+    }
+
+    #[test]
+    fn a_player_spawn_outside_the_extent_is_a_lint_error() {
+        assert_eq!(
+            extent_findings(&one_sector(17_000.0, 0.0, 2_000.0)),
+            [(
+                LintSeverity::Error,
+                "the player ship 'player' spawns in the cell (1, 0, 0), outside `extent`; the \
+                 world would stream around it in empty space"
+                    .to_string()
+            )]
+        );
+    }
+
+    #[test]
+    fn a_bounds_sphere_past_the_extent_is_a_lint_error() {
+        assert_eq!(
+            extent_findings(&one_sector(0.0, 0.0, 16_500.0)),
+            [(
+                LintSeverity::Error,
+                "the `bounds` sphere reaches the cell (-1, -1, -1), which `extent` does not \
+                 list; keep the sphere inside the extent cells"
+                    .to_string()
+            )]
+        );
+    }
+
+    #[test]
+    fn an_object_outside_the_extent_is_a_lint_warning() {
+        assert_eq!(
+            extent_findings(&one_sector(0.0, 40_000.0, 2_000.0)),
+            [(
+                LintSeverity::Warn,
+                "'key' stands in the cell (0, 0, 1), outside `extent`, in empty space".to_string()
+            )]
+        );
+    }
+
     /// The base `new_game_scenario` is the one start that takes the typed
-    /// seed, so it must declare `world: Generated((seed: None))`; a void or a
-    /// fixed-seed start is an Error.
+    /// seed, so it must declare `world: Generated((seed: None))` on every
+    /// cell; a void, a fixed-seed or a bounded start is an Error.
     #[test]
     fn a_new_game_start_that_takes_no_session_seed_is_a_lint_error() {
         let session = ScenarioWorldType::Generated(GeneratedWorldConfig {
             seed: None,
             bounds: None,
+            extent: WorldExtentType::Unbounded,
         });
         let fixed = ScenarioWorldType::Generated(GeneratedWorldConfig {
             seed: Some(3),
             bounds: None,
+            extent: WorldExtentType::Unbounded,
+        });
+        let one_sector = ScenarioWorldType::Generated(GeneratedWorldConfig {
+            seed: None,
+            bounds: None,
+            extent: WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]),
         });
         for (start, world, clean) in [
             ("open_world", session, true),
             ("bounded", fixed, false),
+            ("one_sector", one_sector, false),
             (
                 "void",
                 ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),

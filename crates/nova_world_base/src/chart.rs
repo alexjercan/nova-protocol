@@ -13,10 +13,10 @@
 use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
-    Chart, ChartSectorEdge, CivilizationId, CivilizationStances, DerelictShipMarker, Encounters,
-    GoalProgress, GoalRecord, JobPostings, Jobs, OwnedStationMarker, PlayerSpaceshipMarker,
-    ShipInventory, StationMarker, StationServices, StationStorage, StationSummary, StationVisits,
-    TraderMarket, WorldClock,
+    Chart, ChartExtent, ChartSectorEdge, CivilizationId, CivilizationStances, DerelictShipMarker,
+    Encounters, GoalProgress, GoalRecord, JobPostings, Jobs, OwnedStationMarker,
+    PlayerSpaceshipMarker, ShipInventory, StationMarker, StationServices, StationStorage,
+    StationSummary, StationVisits, TraderMarket, WorldClock,
 };
 use nova_ship::prelude::{DockedShip, DockingConnection, SensorContacts};
 use nova_world::prelude::{CurrentSector, SectorClusterTypes, SectorRoot, WorldConfig};
@@ -26,7 +26,7 @@ use crate::NovaLayeredWorld;
 /// Forget the chart, the jobs, the job postings, the station visits, the
 /// civilization stances, the encounters and the role goal's record and progress on every
 /// frame `Cleanup` drops the frozen ledger, and keep [`ChartSectorEdge`] on
-/// the armed world's edge.
+/// the armed world's edge and [`ChartExtent`] on its extent.
 #[expect(
     clippy::too_many_arguments,
     reason = "one system clearing every session record the ledger owns"
@@ -34,7 +34,7 @@ use crate::NovaLayeredWorld;
 pub(crate) fn clear_chart(
     mut commands: Commands,
     config: Option<Res<WorldConfig<NovaLayeredWorld>>>,
-    edge: Option<Res<ChartSectorEdge>>,
+    (edge, extent): (Option<Res<ChartSectorEdge>>, Option<Res<ChartExtent>>),
     mut chart: ResMut<Chart>,
     mut jobs: ResMut<Jobs>,
     mut postings: ResMut<JobPostings>,
@@ -70,7 +70,7 @@ pub(crate) fn clear_chart(
     if !progress.is_empty() {
         *progress = GoalProgress::default();
     }
-    let armed = config.map(|config| config.sector_edge);
+    let armed = config.as_ref().map(|config| config.sector_edge);
     let shown = edge.map(|edge| edge.0);
     if armed != shown {
         match armed {
@@ -78,20 +78,28 @@ pub(crate) fn clear_chart(
             None => commands.remove_resource::<ChartSectorEdge>(),
         }
     }
+    let armed = config.as_deref().map(|config| config.generator.extent());
+    if armed != extent.as_deref().map(|extent| &extent.0) {
+        match armed {
+            Some(extent) => commands.insert_resource(ChartExtent(extent.clone())),
+            None => commands.remove_resource::<ChartExtent>(),
+        }
+    }
 }
 
 /// Record the cell the player stands in, with its cluster types, once
 /// its root is live. A cell the player crosses before its root spawns is
 /// recorded on the first frame the root stands while the player is still in
-/// it.
+/// it. A cell outside the world's extent is empty space, never charted.
 pub(crate) fn chart_visited_cell(
     current: Res<CurrentSector>,
+    config: Res<WorldConfig<NovaLayeredWorld>>,
     roots: Query<(&SectorRoot, &SectorClusterTypes)>,
     clock: Res<WorldClock>,
     mut chart: ResMut<Chart>,
 ) {
     let coord = current.0;
-    if chart.has_visited(coord) {
+    if chart.has_visited(coord) || !config.generator.extent().contains(coord) {
         return;
     }
     let Some((_, clusters)) = roots.iter().find(|(root, _)| root.0 == coord) else {

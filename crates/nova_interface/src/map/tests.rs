@@ -9,7 +9,7 @@ use bevy::{
     ui_widgets::Activate,
 };
 use nova_events::prelude::{
-    EntityId, EntityTypeName, GeneratedBodyId, SectorCoord, ASTEROID_TYPE_NAME,
+    EntityId, EntityTypeName, GeneratedBodyId, SectorCoord, WorldExtentType, ASTEROID_TYPE_NAME,
 };
 use nova_gameplay::{prelude::*, PauseStates};
 use nova_input::prelude::{BindingSpec, InputBindings, InputSource, RegisterInputActions};
@@ -2181,6 +2181,8 @@ fn map_input_app() -> App {
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<MapRuntime>();
     app.init_resource::<Chart>();
+    // The chart tests step and reframe the Sectors view of an open world.
+    app.insert_resource(ChartExtent(WorldExtentType::Unbounded));
     app.init_resource::<Jobs>();
     app.init_resource::<Encounters>();
     app.init_resource::<ActiveUiTheme>();

@@ -23,7 +23,7 @@ use bevy::{
 };
 use bevy_rand::prelude::*;
 use nova_assets::prelude::LoadedSectionPacks;
-use nova_events::prelude::{Meters, SectorCoord};
+use nova_events::prelude::{Meters, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{ChartSceneCell, ChartSceneMark, ChartSceneMarkType, ChartSceneView};
 use nova_interface::prelude::{icon_node, InterfaceIcons};
@@ -1113,15 +1113,21 @@ pub(crate) fn refresh_seed_preview(
         profiles.clone(),
     );
     let task = AsyncComputeTaskPool::get().spawn(async move {
-        let generator =
-            NovaLayeredWorld::from_loaded(&loaded, &styles, &items, &consumables, &profiles)
-                .map_err(|faults| {
-                    faults
-                        .iter()
-                        .map(ToString::to_string)
-                        .collect::<Vec<_>>()
-                        .join("; ")
-                })?;
+        let generator = NovaLayeredWorld::from_loaded(
+            &loaded,
+            &styles,
+            &items,
+            &consumables,
+            &profiles,
+            WorldExtentType::Unbounded,
+        )
+        .map_err(|faults| {
+            faults
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("; ")
+        })?;
         start_preview(seed, generator)
             .await
             .map_err(|fault| fault.to_string())

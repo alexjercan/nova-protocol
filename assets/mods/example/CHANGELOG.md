@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0
+
+- `example_bounds` is now a one-sector world: `extent: Sectors([(x: 0, y: 0,
+  z: 0)])` on seed 1701, so only cell (0, 0, 0) holds bodies.
+  `example_survey` writes `extent: Unbounded`. Needs a base game whose
+  `Generated` world reads `extent`.
+
 ## 1.9.0
 
 - Add `example_surveyor`, a `StartRole`: a New Game start on the base

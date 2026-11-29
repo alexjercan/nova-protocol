@@ -222,7 +222,8 @@ pub(crate) fn step_travel<'a>(
 /// `heading` at `speed`: [`PLACE_LEAD_SECONDS`] of flight ahead, inside
 /// [`PLACE_LEAD`], and [`PLACE_ASIDE`] off the line of flight. The first of
 /// [`PLACE_TRIES`] turns around the line, the first one drawn off `seed`,
-/// that stands in a cell of `live`, [`JOB_SPAWN_CLEARANCE`] from every
+/// that stands in a cell of `live` (live cells of the world's extent only),
+/// [`JOB_SPAWN_CLEARANCE`] from every
 /// position of `standing` and [`STATION_STANDOFF`] from every one of
 /// `stations`. `None` when no turn fits.
 #[expect(
@@ -391,7 +392,12 @@ pub(crate) fn drive_encounters(
                 .write(&serial.to_le_bytes())
                 .finish()
         };
-        let live = live_sectors(field.roots.iter());
+        // A bounded world places nothing in a cell outside it: such a cell
+        // streams empty, and the encounter would draw the player out of the
+        // world. With no place inside, the draw waits and tries again.
+        let extent = config.generator.extent();
+        let mut live = live_sectors(field.roots.iter());
+        live.retain(|coord, _| extent.contains(*coord));
         let standing: Vec<Meters3> = field
             .bodies
             .iter()

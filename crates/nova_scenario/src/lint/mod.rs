@@ -160,7 +160,8 @@ pub struct LintIssue {
 }
 
 impl LintIssue {
-    pub(crate) fn error(scenario: &str, message: String) -> Self {
+    /// An [`LintSeverity::Error`] finding about `scenario`.
+    pub fn error(scenario: &str, message: String) -> Self {
         Self {
             severity: LintSeverity::Error,
             scenario: scenario.to_string(),
@@ -168,7 +169,8 @@ impl LintIssue {
         }
     }
 
-    pub(crate) fn warn(scenario: &str, message: String) -> Self {
+    /// A [`LintSeverity::Warn`] finding about `scenario`.
+    pub fn warn(scenario: &str, message: String) -> Self {
         Self {
             severity: LintSeverity::Warn,
             scenario: scenario.to_string(),

@@ -151,6 +151,7 @@ fn the_new_game_start_is_refused_unless_it_takes_the_session_seed() {
         config.world = ScenarioWorldType::Generated(GeneratedWorldConfig {
             seed: Some(3),
             bounds: None,
+            extent: WorldExtentType::Unbounded,
         });
         (key, config)
     };

@@ -167,7 +167,7 @@ mod tests {
         refused("", "missing field named `world`");
         refused(", world: Void(())", "missing field named `interface`");
         refused(
-            ", world: Generated((seed: None, bounds: None, interface: [Map]))",
+            ", world: Generated((seed: None, bounds: None, extent: Unbounded, interface: [Map]))",
             "interface",
         );
         refused(", world: Void((interface: [Map, Fleet]))", "Fleet");

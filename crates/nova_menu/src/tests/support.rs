@@ -404,6 +404,7 @@ pub(crate) fn dummy_start(id: &str) -> (String, ScenarioConfig) {
     config.world = ScenarioWorldType::Generated(GeneratedWorldConfig {
         seed: None,
         bounds: None,
+        extent: WorldExtentType::Unbounded,
     });
     (key, config)
 }

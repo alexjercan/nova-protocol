@@ -341,6 +341,36 @@ pub fn lint_scenario(
         ));
     }
 
+    // A generated world's extent. The start gate runs this lint, so each
+    // Error here also refuses the load. A faulty list streams a world the
+    // author did not write: a gap is a hole of empty cells inside it. A
+    // bounded world is a scenario, and only the open world saves, so it
+    // needs a fixed seed. A bounded world with no `bounds` lets the player
+    // fly on into empty space with nothing to answer it (Warn).
+    if let ScenarioWorldType::Generated(config) = &scenario.world {
+        for fault in config.extent.faults() {
+            issues.push(LintIssue::error(id, fault.to_string()));
+        }
+        if config.extent.cells().is_some() {
+            if config.seed.is_none() {
+                issues.push(LintIssue::error(
+                    id,
+                    "`world: Generated((seed: None))` with `extent: Sectors(..)`; only the open \
+                     world saves, and it is `Unbounded` - give a bounded world a fixed seed"
+                        .to_string(),
+                ));
+            }
+            if config.bounds.is_none() {
+                issues.push(LintIssue::warn(
+                    id,
+                    "`extent: Sectors(..)` with no `bounds`; the player can fly on past the \
+                     extent into empty space and nothing happens"
+                        .to_string(),
+                ));
+            }
+        }
+    }
+
     let mut watch_names = HashSet::new();
     for watch in &scenario.watches {
         if watch.variable.trim().is_empty() {
@@ -3519,6 +3549,7 @@ mod tests {
                 position: Meters3::ZERO,
                 radius: Meters(1_000.0),
             }),
+            extent: WorldExtentType::Unbounded,
         });
         let player = || {
             spawn_armed_ship(
@@ -3604,6 +3635,151 @@ mod tests {
                 .iter()
                 .any(|issue| issue.message.contains("references id 'bounds'")),
             "{issues:?}"
+        );
+    }
+
+    /// The findings `lint_scenario` gives a one-player scenario on a
+    /// generated world of `seed` and `extent`, with a 1 km `bounds` its
+    /// `OnExit` reads when `bounded`.
+    fn extent_findings(
+        seed: Option<u32>,
+        extent: WorldExtentType,
+        bounded: bool,
+    ) -> Vec<(LintSeverity, String)> {
+        let player = spawn_armed_ship(
+            "player",
+            SpaceshipController::Player(PlayerControllerConfig::default()),
+        );
+        let mut config = scenario(vec![player], vec![]);
+        config.world = ScenarioWorldType::Generated(GeneratedWorldConfig {
+            seed,
+            bounds: bounded.then_some(ScenarioBoundsConfig {
+                position: Meters3::ZERO,
+                radius: Meters(1_000.0),
+            }),
+            extent,
+        });
+        if bounded {
+            config.events.push(ScenarioEventConfig {
+                label: None,
+                position: None,
+                name: EventConfig::OnExit,
+                once: true,
+                filters: vec![EventFilterConfig::Entity(EntityFilterConfig {
+                    id: Some(BOUNDS_AREA_ID.to_string()),
+                    other_id: Some("player".to_string()),
+                    ..default()
+                })],
+                actions: vec![EventActionConfig::DebugMessage(DebugMessageActionConfig {
+                    message: "out".to_string(),
+                })],
+            });
+        }
+        lint_scenario(
+            &config,
+            &sections(&["hull"]),
+            &ships(&[]),
+            &stations(&[]),
+            &known(&["test_scenario"]),
+            &GameItems::default(),
+            &GameStyles::default(),
+            &GameTradeProfiles::default(),
+        )
+        .into_iter()
+        .map(|issue| (issue.severity, issue.message))
+        .collect()
+    }
+
+    /// One listed cell with a fixed seed and bounds is clean, and so is the
+    /// unbounded world.
+    #[test]
+    fn a_one_sector_world_with_a_fixed_seed_and_bounds_is_clean() {
+        let one = WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]);
+        assert_eq!(extent_findings(Some(1), one, true), []);
+        assert_eq!(
+            extent_findings(Some(1), WorldExtentType::Unbounded, false),
+            []
+        );
+    }
+
+    #[test]
+    fn an_extent_that_lists_no_cell_is_an_error() {
+        assert_eq!(
+            extent_findings(Some(1), WorldExtentType::Sectors(vec![]), true),
+            [(
+                LintSeverity::Error,
+                "`extent: Sectors([])` lists no cell; list at least one, or author `Unbounded`"
+                    .to_string()
+            )]
+        );
+    }
+
+    #[test]
+    fn an_extent_that_lists_a_cell_twice_is_an_error() {
+        let twice = WorldExtentType::Sectors(vec![
+            SectorCoord::ORIGIN,
+            SectorCoord::new(1, 0, 0),
+            SectorCoord::ORIGIN,
+        ]);
+        assert_eq!(
+            extent_findings(Some(1), twice, true),
+            [(
+                LintSeverity::Error,
+                "`extent` lists the cell (0, 0, 0) twice".to_string()
+            )]
+        );
+    }
+
+    /// Cells that meet at an edge or a corner share no face, so the cell
+    /// between them would be a hole of empty space inside the world.
+    #[test]
+    fn extent_cells_not_joined_face_to_face_are_an_error() {
+        let corner = WorldExtentType::Sectors(vec![
+            SectorCoord::ORIGIN,
+            SectorCoord::new(1, 0, 0),
+            SectorCoord::new(2, 1, 0),
+        ]);
+        assert_eq!(
+            extent_findings(Some(1), corner, true),
+            [(
+                LintSeverity::Error,
+                "`extent` cell (2, 1, 0) is not joined face to face to the first cell; a gap \
+                 streams empty inside the world"
+                    .to_string()
+            )]
+        );
+        let row = WorldExtentType::Sectors(vec![
+            SectorCoord::new(1, 0, 0),
+            SectorCoord::new(-1, 0, 0),
+            SectorCoord::ORIGIN,
+        ]);
+        assert_eq!(extent_findings(Some(1), row, true), []);
+    }
+
+    /// Only the open world saves, and it is unbounded: a bounded world on
+    /// the session's seed would be a second New Game.
+    #[test]
+    fn a_bounded_world_with_no_fixed_seed_is_an_error() {
+        let one = WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]);
+        assert!(extent_findings(None, one, true).contains(&(
+            LintSeverity::Error,
+            "`world: Generated((seed: None))` with `extent: Sectors(..)`; only the open \
+                 world saves, and it is `Unbounded` - give a bounded world a fixed seed"
+                .to_string()
+        )),);
+    }
+
+    #[test]
+    fn a_bounded_world_with_no_bounds_is_a_warning() {
+        let one = WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]);
+        assert_eq!(
+            extent_findings(Some(1), one, false),
+            [(
+                LintSeverity::Warn,
+                "`extent: Sectors(..)` with no `bounds`; the player can fly on past the \
+                 extent into empty space and nothing happens"
+                    .to_string()
+            )]
         );
     }
 

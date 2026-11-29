@@ -179,6 +179,7 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
             ScenarioWorldType::Generated(GeneratedWorldConfig {
                 seed: None,
                 bounds: None,
+                extent: WorldExtentType::Unbounded,
             }),
         )
     }

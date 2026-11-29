@@ -72,6 +72,10 @@ pub mod prelude {
     // `nova_events` so `nova_ship` can filter on it too, and it stays beside
     // `ScenarioScopedMarker` here because the two are read as a pair.
     pub use nova_events::prelude::ScenarioAddressableMarker;
+    // Re-exported, not owned: a generated world's `extent` is one, and the
+    // type lives in `nova_events` beside `SectorCoord` for the generator and
+    // the chart.
+    pub use nova_events::prelude::WorldExtentType;
     // Re-exported, not owned: a void world's `interface` list names these
     // ids, and the type lives in `nova_gameplay` for the HUD and ship crates.
     pub use nova_gameplay::prelude::InterfaceFeatureType;
@@ -339,11 +343,17 @@ pub struct VoidWorldConfig {
 pub struct GeneratedWorldConfig {
     /// `None`: the seed the player typed on New Game, carried by the world
     /// session; only New Game and Load may start such a scenario. `Some`: a
-    /// fixed seed, so the scenario is a bounded world the picker may launch
-    /// with no session.
+    /// fixed seed, so the scenario is one the picker may launch with no
+    /// session, and it never saves.
     pub seed: Option<u32>,
-    /// A sphere the player is meant to stay in. `None` is an unbounded world.
+    /// A sphere the player is meant to stay in. `None`: no sensor, so leaving
+    /// any place ends nothing.
     pub bounds: Option<ScenarioBoundsConfig>,
+    /// Which cells the generator fills; every other cell streams empty.
+    /// Required. Lint and the start gate refuse a faulty list
+    /// ([`WorldExtentType::faults`]) and a `Sectors` list on a world with no
+    /// fixed seed: only the open world saves, and it is `Unbounded`.
+    pub extent: WorldExtentType,
 }
 
 /// The scenario `EntityId` of the area a generated world's `bounds` block
@@ -1211,6 +1221,7 @@ mod tests {
             world: ScenarioWorldType::Generated(GeneratedWorldConfig {
                 seed: Some(7),
                 bounds: None,
+                extent: WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]),
             }),
             skybox_brightness: 250.0,
             watches: vec![],
@@ -1221,7 +1232,9 @@ mod tests {
         assert!(ron.contains("thumbnail:Some(\"thumb.png\")"), "ron: {ron}");
         assert!(ron.contains("role:Backdrop"), "ron: {ron}");
         assert!(
-            ron.contains("world:Generated((seed:Some(7),bounds:None))"),
+            ron.contains(
+                "world:Generated((seed:Some(7),bounds:None,extent:Sectors([(x:0,y:0,z:0)])))"
+            ),
             "ron: {ron}"
         );
         assert!(ron.contains("skybox_brightness:250"), "ron: {ron}");
@@ -1263,6 +1276,41 @@ mod tests {
         assert!(
             message.contains("hidden"),
             "the refusal names the removed field: {message}"
+        );
+    }
+
+    /// A generated world states its extent: a world authored before the
+    /// field fails to load naming it, and an extent the format does not know
+    /// fails naming the spelling, so no world becomes the open world by an
+    /// omission.
+    #[test]
+    fn a_generated_world_with_no_extent_or_an_unknown_one_refuses_to_parse() {
+        let parse = |world: &str| {
+            let source = format!(
+                r#"(id: "s", name: "S", description: "", cubemap: "sky.png", world: {world})"#
+            );
+            ron::from_str::<ScenarioConfig>(&source).map_err(|error| error.to_string())
+        };
+        let missing = parse("Generated((seed: Some(1), bounds: None))")
+            .expect_err("a generated world with no extent must not parse");
+        assert!(
+            missing.contains("missing field named `extent`"),
+            "{missing}"
+        );
+        let unknown = parse("Generated((seed: Some(1), bounds: None, extent: Everywhere))")
+            .expect_err("an unknown extent must not parse");
+        assert!(unknown.contains("Everywhere"), "{unknown}");
+        let one = parse(
+            "Generated((seed: Some(1), bounds: None, extent: Sectors([(x: 0, y: 0, z: 0)])))",
+        )
+        .expect("one listed cell parses");
+        assert_eq!(
+            one.world,
+            ScenarioWorldType::Generated(GeneratedWorldConfig {
+                seed: Some(1),
+                bounds: None,
+                extent: WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]),
+            })
         );
     }
 

@@ -44,7 +44,7 @@ use nova_authoring::{
     },
     lint_walk::repo_ship_part_packs,
 };
-use nova_events::prelude::Meters;
+use nova_events::prelude::{Meters, WorldExtentType};
 use nova_gameplay::prelude::{
     market_deals_in, plan_board_accept, plan_item_trade, plan_job_hand_in, plan_job_hull_fit,
     price, station_offers, BoardAcceptRefusalType, ClusterType, DerelictShipMarker, Encounters,
@@ -502,6 +502,7 @@ fn catalog() -> Catalog {
                 .map(|profile| (profile.id.clone(), profile))
                 .collect(),
         ),
+        WorldExtentType::Unbounded,
     )
     .unwrap_or_else(|faults| panic!("the base part packs build a generator: {faults:?}"));
     let designs = GameShipDesigns(build_ships());

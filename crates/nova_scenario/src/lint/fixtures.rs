@@ -50,7 +50,11 @@ pub(crate) fn with_world(id: &str, world: ScenarioWorldType) -> ScenarioConfig {
 
 /// A generated, unbounded world with `seed`, or the session's seed on `None`.
 pub(crate) fn generated(seed: Option<u32>) -> ScenarioWorldType {
-    ScenarioWorldType::Generated(GeneratedWorldConfig { seed, bounds: None })
+    ScenarioWorldType::Generated(GeneratedWorldConfig {
+        seed,
+        bounds: None,
+        extent: WorldExtentType::Unbounded,
+    })
 }
 
 /// The registry `lint_campaign` resolves members against: `scenarios` by id.

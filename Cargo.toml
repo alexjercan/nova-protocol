@@ -253,6 +253,13 @@ name = "map_sectors_sandbox"
 path = "examples/playable/map_sectors_sandbox.rs"
 required-features = ["debug"]
 
+# The example mod's one-sector generated world: only cell (0, 0, 0) holds
+# bodies, the Sectors view draws the one cell, and its boards stay inside it.
+[[example]]
+name = "one_sector_world"
+path = "examples/playable/one_sector_world.rs"
+required-features = ["debug"]
+
 # A miner's Ore select by hand: HOME, a station you own, with rocks of
 # three ores near it. Nothing ends it; under NOVA_AUTOPILOT a smoke walk
 # puts the Home Lighter on Mine, reads the Ore select, picks Iron ore and

@@ -23,7 +23,7 @@ use bevy::{
 use nova_assets::prelude::LoadedSectionPacks;
 #[cfg(not(target_arch = "wasm32"))]
 use nova_events::prelude::{EntityId, GeneratedBodyId};
-use nova_events::prelude::{Meters3, SectorCoord};
+use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
     CivilizationId, ClusterType, GameConsumables, GameItems, GameTradeProfiles, StanceType,
 };
@@ -286,14 +286,21 @@ pub fn start_session(
     consumables: &GameConsumables,
     profiles: &GameTradeProfiles,
 ) -> Result<OpenWorldSession, String> {
-    let generator = NovaLayeredWorld::from_loaded(loaded, styles, items, consumables, profiles)
-        .map_err(|faults| {
-            faults
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join("; ")
-        })?;
+    let generator = NovaLayeredWorld::from_loaded(
+        loaded,
+        styles,
+        items,
+        consumables,
+        profiles,
+        WorldExtentType::Unbounded,
+    )
+    .map_err(|faults| {
+        faults
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("; ")
+    })?;
     let start = starting_station(seed, &generator).map_err(|fault| fault.to_string())?;
     Ok(OpenWorldSession { seed, role, start })
 }

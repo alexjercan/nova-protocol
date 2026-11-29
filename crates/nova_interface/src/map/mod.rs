@@ -85,7 +85,7 @@ pub mod prelude {
     // `pub(crate)` (the module glob above), which rustc rejects as an
     // ambiguous import visibility through `super::`.
     pub use super::{
-        chart::{map_sectors_cell_point, stack_chart_labels},
+        chart::{map_sectors_cell_point, map_sectors_cells, stack_chart_labels},
         contacts::{MapContactKind, MapContacts},
         detail::{
             MAP_DETAIL_ICON_PREFIX, MAP_DETAIL_WELL, MAP_MARK_JOBS, MAP_MARK_JOB_OPEN_PREFIX,

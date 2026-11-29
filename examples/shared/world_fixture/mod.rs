@@ -118,6 +118,7 @@ pub fn featured_world_config(
             items,
             &GameConsumables::default(),
             &GameTradeProfiles::default(),
+            WorldExtentType::Unbounded,
         )
         .unwrap_or_else(|faults| {
             panic!(
@@ -157,6 +158,7 @@ pub fn clustered_world_config(
         items,
         &GameConsumables::default(),
         &GameTradeProfiles::default(),
+        WorldExtentType::Unbounded,
     )
     .unwrap_or_else(|faults| {
         panic!(

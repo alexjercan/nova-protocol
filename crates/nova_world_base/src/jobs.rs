@@ -72,6 +72,7 @@ use nova_events::prelude::{
     EntityId, EventKind, GameEvent, GeneratedBodyId, JobDropCauseType, Meters, Meters3,
     MetersPerSecond, MetersPerSecond3, OnDestroyedEvent, OnDockedEvent, OnNeutralizedEvent,
     OnShipOrderCompleteEvent, OnShipOrderFailedEvent, OnUndockedEvent, SectorCoord,
+    WorldExtentType,
 };
 use nova_gameplay::prelude::{
     escort_raider_size, plan_job_supply, station_job_offers, station_offers, unit_sphere_point,
@@ -285,7 +286,10 @@ impl PlayerHull<'_, '_> {
 /// session; no other station does. Its draw alone reads the player's hull:
 /// every slot that renews there posts a job that hull can do
 /// ([`station_job_offers`]), so the board waits for the player's ship to
-/// stand before it draws, and renews or retires nothing while it waits. A
+/// stand before it draws, and renews or retires nothing while it waits. In a
+/// bounded world a slot whose drawn job would put a body outside the
+/// extent on every draw of its leg posts a procurement instead, and logs a
+/// warning ([`leg_fits_extent`]). A
 /// slot that does not renew stays as it is, so a
 /// board of held jobs posts nothing until one renews.
 #[expect(
@@ -315,6 +319,7 @@ pub fn post_station_boards(
             Has<DerelictShipMarker>,
             Option<&JobBoard>,
             Option<&TraderMarket>,
+            &GlobalTransform,
         ),
         With<StationMarker>,
     >,
@@ -393,7 +398,7 @@ pub fn post_station_boards(
     // body a board later in id order takes out on the same frame.
     let mut retired: BTreeSet<GeneratedBodyId> = BTreeSet::new();
     let mut passes = Vec::new();
-    for (entity, id, parent, services, derelict, posted, market) in ordered {
+    for (entity, id, parent, services, derelict, posted, market, at) in ordered {
         if !station_offers(services, derelict, StationServiceType::Jobs) {
             continue;
         }
@@ -478,6 +483,8 @@ pub fn post_station_boards(
         passes.push(BoardPass {
             entity,
             id,
+            // Engine boundary: a transform counts engine units.
+            at: Meters3::from_engine(at.translation()),
             around,
             clusters,
             posted,
@@ -491,6 +498,7 @@ pub fn post_station_boards(
         let BoardPass {
             entity,
             id,
+            at,
             around,
             clusters,
             posted,
@@ -518,6 +526,25 @@ pub fn post_station_boards(
                     .map(|(item, count)| (item.clone(), count))
                     .collect()
             };
+            // A bounded world posts no job whose bodies would stand outside
+            // it: the slot posts a procurement instead.
+            let leg_fits = |job: &Job| {
+                let fits = leg_fits_extent(
+                    config.seed,
+                    at,
+                    config.sector_edge,
+                    config.generator.extent(),
+                    job,
+                );
+                if !fits {
+                    warn!(
+                        "nova_world_base: no leg of '{}' from '{id}' stands in the extent; the \
+                         slot posts a procurement",
+                        job.id
+                    );
+                }
+                fits
+            };
             let offers = station_job_offers(
                 config.seed,
                 &renewing,
@@ -530,6 +557,7 @@ pub fn post_station_boards(
                     wreck_name: derelict_name(&civilization),
                     wreck_hold: &wreck_hold,
                     raider_name: raider_name(&civilization),
+                    leg_fits: &leg_fits,
                 },
                 &standing,
                 fitted,
@@ -591,6 +619,7 @@ pub fn post_station_boards(
 struct BoardPass<'a> {
     entity: Entity,
     id: &'a GeneratedBodyId,
+    at: Meters3,
     around: Vec<Entity>,
     clusters: &'a SectorClusterTypes,
     posted: Option<&'a JobBoard>,
@@ -862,8 +891,9 @@ impl FieldBodies<'_, '_> {
 /// direction is seeded by the job and chosen so every body stands [`JOB_SPAWN_CLEARANCE`] from
 /// other generated bodies, with only the hauler allowed
 /// [`STATION_SPAWN_CLEARANCE`] from its poster; the mark stays in the
-/// poster's cell. When none of [`JOB_SPAWN_TRIES`] draws fits, the clearest
-/// is taken and logged. A procurement, and a recovery or a neutralize of a
+/// poster's cell and every body in the world's extent. When none of
+/// [`JOB_SPAWN_TRIES`] draws fits, the clearest is taken and logged
+/// ([`leg_direction`]). A procurement, and a recovery or a neutralize of a
 /// body of the field ([`Job::spawns_target`]), put nothing there. Every hull is the poster's civilization's
 /// ([`poster_civilization`]), laid out at its advancement.
 ///
@@ -938,9 +968,10 @@ pub(crate) fn spawn_job_bodies(
             .finish()
     };
     let direction = leg_direction(
-        key(b"job_leg"),
+        config.seed,
         station_at,
         config.sector_edge,
+        config.generator.extent(),
         job,
         &standing,
     );
@@ -1330,26 +1361,98 @@ fn job_leg(job: &Job) -> Meters {
     Meters(job.leg_m as f32)
 }
 
-/// The unit direction of `job`'s leg from `from`: the first of
-/// [`JOB_SPAWN_TRIES`] draws off `seed` whose every body stands
-/// [`JOB_SPAWN_CLEARANCE`] from each position in `standing` (excluding the
-/// poster), and the mark and raiders stand that far from `from`. Only the
-/// hauler may stand [`STATION_SPAWN_CLEARANCE`] from the poster. The mark
-/// must be in the poster's cell; otherwise take the clearest draw.
-fn leg_direction(seed: u32, from: Meters3, edge: Meters, job: &Job, standing: &[Meters3]) -> Vec3 {
-    let cell = SectorCoord::containing(from, edge);
+/// The seed `job`'s leg is drawn off in a world of `seed`: the posting's
+/// fit check and the accept draw the same directions.
+fn leg_seed(seed: u32, job: &Job) -> u32 {
+    Fnv32::new()
+        .write(&seed.to_le_bytes())
+        .write(b"job_leg")
+        .write(job.id.to_string().as_bytes())
+        .finish()
+}
+
+/// Every place `job`'s leg from `from` along `direction` puts a body: the
+/// mark first, then for an escort the hauler and its raiders.
+fn leg_points(from: Meters3, direction: Vec3, job: &Job) -> Vec<Vec3> {
     let leg = job_leg(job);
+    let mut points = vec![from.get() + direction * leg.get()];
+    if matches!(job.kind, JobType::Escort { .. }) {
+        points.push(from.get() + direction * HAULER_STANDOFF.get());
+        let raiders = raider_wait_points(from, direction, leg, job.raider_ids().len());
+        points.extend(raiders.iter().map(|at| at.get()));
+    }
+    points
+}
+
+/// The [`JOB_SPAWN_TRIES`] directions `job`'s leg draws off `seed`, in draw
+/// order, each with whether every body of the leg from `from` stands in a
+/// cell of `extent`.
+fn leg_draws(
+    seed: u32,
+    from: Meters3,
+    edge: Meters,
+    extent: &WorldExtentType,
+    job: &Job,
+) -> Vec<(Vec3, bool)> {
     let mut stream = SeedStream::new(seed);
+    (0..JOB_SPAWN_TRIES)
+        .map(|_| {
+            let direction = unit_sphere_point(stream.next_u32());
+            let inside = leg_points(from, direction, job)
+                .into_iter()
+                .all(|point| extent.contains(SectorCoord::containing(Meters3(point), edge)));
+            (direction, inside)
+        })
+        .collect()
+}
+
+/// Whether a board at `from` may post `job` in a world of `seed` on cells of
+/// `edge`: a job that puts no body on a leg always may, and so may any job
+/// of the unbounded world; a bounded world needs one draw of the leg whose
+/// every body stands in `extent`, or the job would send the player out of
+/// the world.
+pub(crate) fn leg_fits_extent(
+    seed: u32,
+    from: Meters3,
+    edge: Meters,
+    extent: &WorldExtentType,
+    job: &Job,
+) -> bool {
+    if job.spawned_bodies().is_empty() || extent.cells().is_none() {
+        return true;
+    }
+    leg_draws(leg_seed(seed, job), from, edge, extent, job)
+        .into_iter()
+        .any(|(_, inside)| inside)
+}
+
+/// The unit direction of `job`'s leg from `from` in a world of `seed`: the
+/// first of [`JOB_SPAWN_TRIES`] draws ([`leg_draws`]) whose every body
+/// stands in `extent` and [`JOB_SPAWN_CLEARANCE`] from each position in
+/// `standing` (excluding the poster), and the mark and raiders stand that
+/// far from `from`. Only the hauler may stand [`STATION_SPAWN_CLEARANCE`]
+/// from the poster. The mark must be in the poster's cell; otherwise take
+/// the clearest draw in the extent. The board posts a job only when one
+/// draw stands in the extent ([`leg_fits_extent`]); a poster that drifted
+/// since the posting may find none, and then the clearest draw of all is
+/// taken and logged.
+fn leg_direction(
+    seed: u32,
+    from: Meters3,
+    edge: Meters,
+    extent: &WorldExtentType,
+    job: &Job,
+    standing: &[Meters3],
+) -> Vec3 {
+    let cell = SectorCoord::containing(from, edge);
+    let draws = leg_draws(leg_seed(seed, job), from, edge, extent, job);
+    let any_inside = draws.iter().any(|(_, inside)| *inside);
     let mut best: Option<(f32, Vec3)> = None;
-    for _ in 0..JOB_SPAWN_TRIES {
-        let direction = unit_sphere_point(stream.next_u32());
-        let mark = from.get() + direction * leg.get();
-        let mut points = vec![mark];
-        if matches!(job.kind, JobType::Escort { .. }) {
-            points.push(from.get() + direction * HAULER_STANDOFF.get());
-            let raiders = raider_wait_points(from, direction, leg, job.raider_ids().len());
-            points.extend(raiders.iter().map(|at| at.get()));
+    for (direction, inside) in draws {
+        if any_inside && !inside {
+            continue;
         }
+        let points = leg_points(from, direction, job);
         let nearest = points
             .iter()
             .flat_map(|point| standing.iter().map(move |body| point.distance(body.get())))
@@ -1362,7 +1465,7 @@ fn leg_direction(seed: u32, from: Meters3, edge: Meters, job: &Job, standing: &[
             };
             point.distance(from.get()) >= clearance.get()
         });
-        let in_cell = SectorCoord::containing(Meters3(mark), edge) == cell;
+        let in_cell = SectorCoord::containing(Meters3(points[0]), edge) == cell;
         if in_cell && clears_station && nearest >= JOB_SPAWN_CLEARANCE.get() {
             return direction;
         }
@@ -1372,11 +1475,19 @@ fn leg_direction(seed: u32, from: Meters3, edge: Meters, job: &Job, standing: &[
         }
     }
     let (score, direction) = best.expect("at least one draw");
-    warn!(
-        "nova_world_base: no leg of '{}' clears {} m; taking the one {score:.0} m clear",
-        job.id,
-        JOB_SPAWN_CLEARANCE.get()
-    );
+    if !any_inside {
+        warn!(
+            "nova_world_base: no leg of '{}' stands in the extent from where its poster stands \
+             now; taking the one {score:.0} m clear",
+            job.id
+        );
+    } else {
+        warn!(
+            "nova_world_base: no leg of '{}' clears {} m; taking the one {score:.0} m clear",
+            job.id,
+            JOB_SPAWN_CLEARANCE.get()
+        );
+    }
     direction
 }
 
@@ -2012,7 +2123,7 @@ mod tests {
     use nova_gameplay::{
         prelude::{
             ItemDesignId, ItemRoleType, ItemTransferType, JobReward, OwnedStationMarker,
-            SupplyRefusalType, ESCORT_LEG_M, ESCORT_RAIDERS_MAX, NEUTRALIZE_LEG_M,
+            SupplyRefusalType, ESCORT_LEG_M, ESCORT_RAIDERS_MAX, JOB_LEG_M, NEUTRALIZE_LEG_M,
         },
         test_support::test_items,
     };
@@ -2175,6 +2286,68 @@ mod tests {
                 count: 2,
             },
         )
+    }
+
+    /// A census of legs in a one-sector world: over twenty world seeds,
+    /// every kind that lays bodies on a leg, the shortest and the longest
+    /// leg and posters from the cell centre out to a corner, a board posts a
+    /// job only when a draw of its leg keeps every body in the cell, and the
+    /// accept then lays every body there. At the centre and 12 km off it no
+    /// slot posts a procurement instead; in a corner some do. The unbounded
+    /// world refuses no leg.
+    #[test]
+    fn a_one_sector_board_posts_no_leg_that_leaves_the_cell() {
+        let edge = crate::OPEN_WORLD_SECTOR_EDGE;
+        let one = WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]);
+        let posters = [
+            Meters3::ZERO,
+            Meters3::new(8_000.0, 0.0, 0.0),
+            Meters3::new(12_000.0, 4_000.0, -9_000.0),
+            Meters3::new(15_000.0, 15_000.0, -15_000.0),
+        ];
+        let jobs = [escort(0), distress(1), own_recover(2), own_neutralize(0)];
+        let (mut posted, mut refused, mut refused_off_corner) = (0, 0, 0);
+        for seed in 1..=20 {
+            for (at, from) in posters.into_iter().enumerate() {
+                for base in &jobs {
+                    for leg_m in [JOB_LEG_M.0, JOB_LEG_M.1] {
+                        let job = Job {
+                            leg_m,
+                            ..base.clone()
+                        };
+                        assert!(leg_fits_extent(
+                            seed,
+                            from,
+                            edge,
+                            &WorldExtentType::Unbounded,
+                            &job
+                        ));
+                        if !leg_fits_extent(seed, from, edge, &one, &job) {
+                            refused += 1;
+                            refused_off_corner += usize::from(at + 1 < posters.len());
+                            continue;
+                        }
+                        posted += 1;
+                        let direction = leg_direction(seed, from, edge, &one, &job, &[]);
+                        for point in leg_points(from, direction, &job) {
+                            assert_eq!(
+                                SectorCoord::containing(Meters3(point), edge),
+                                SectorCoord::ORIGIN,
+                                "seed {seed}: '{}' from {from:?} lays a body outside the cell",
+                                job.id
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        println!("one-sector leg census: {posted} posted, {refused} refused");
+        assert_eq!(
+            refused_off_corner, 0,
+            "a poster off the corner fits every leg"
+        );
+        assert!(refused > 0, "no poster in the corner refuses a leg");
+        assert!(posted > refused, "{posted} posted, {refused} refused");
     }
 
     fn taken_out(body: &GeneratedBodyId) -> GameEvent {
@@ -3668,6 +3841,7 @@ mod tests {
                 &items,
                 &nova_gameplay::prelude::GameConsumables::default(),
                 &GameTradeProfiles::default(),
+                WorldExtentType::Unbounded,
             )
             .unwrap(),
         });

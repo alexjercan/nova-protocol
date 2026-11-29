@@ -82,6 +82,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Basic Training now ends by pointing you at New Game for your first posting. Before, it pointed at the Scenarios board.
 - A new world's Take a job chip now shows the interface key beside it and leaves on your first interface open, also after a Load. Before, it stayed until your first accepted job.
 - New `OnInterfaceOpened` scenario event fires when the player opens the interface from flight. An `ObjectiveChipHold` chip now shows the interface key in place of its diamond.
+- **(breaking)** A `Generated` world needs `extent`: `Unbounded`, or `Sectors([cells])` for a fixed-seed world where only the listed cells hold bodies, jobs and encounters.
 
 ### Modding & Mod Portal
 

@@ -63,6 +63,7 @@ const CONTENT: &str = r#"[
         world: Generated((
             seed: None,
             bounds: None,
+            extent: Unbounded,
         )),
         events: [
             (

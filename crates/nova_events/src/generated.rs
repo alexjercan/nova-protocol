@@ -108,6 +108,119 @@ impl fmt::Display for SectorCoord {
     }
 }
 
+/// Which cells of the world grid a generated world fills.
+///
+/// Required on every generated world, with no default: a forgotten field is
+/// a load error, never the open world by accident. Here beside
+/// [`SectorCoord`], because the scenario that authors it, the generator that
+/// reads it and the chart that draws it sit in three crates above this one.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum WorldExtentType {
+    /// Every cell: the open world.
+    Unbounded,
+    /// Only these cells; every other cell streams empty. Lint and the start
+    /// gate refuse the [`WorldExtentFaultType`]s [`WorldExtentType::faults`]
+    /// finds.
+    Sectors(Vec<SectorCoord>),
+}
+
+impl WorldExtentType {
+    /// Whether the generator fills `coord`.
+    pub fn contains(&self, coord: SectorCoord) -> bool {
+        match self {
+            Self::Unbounded => true,
+            Self::Sectors(cells) => cells.contains(&coord),
+        }
+    }
+
+    /// The listed cells, or `None` for the unbounded world.
+    pub fn cells(&self) -> Option<&[SectorCoord]> {
+        match self {
+            Self::Unbounded => None,
+            Self::Sectors(cells) => Some(cells),
+        }
+    }
+
+    /// The lowest and the highest Y layer the listed cells stand on, or
+    /// `None` for the unbounded world and for an empty list.
+    pub fn layers(&self) -> Option<(i32, i32)> {
+        let cells = self.cells()?;
+        let low = cells.iter().map(|cell| cell.y).min()?;
+        let high = cells.iter().map(|cell| cell.y).max()?;
+        Some((low, high))
+    }
+
+    /// What is wrong with the list, in list order: an empty list, each cell
+    /// listed again, and each cell no chain of shared faces joins to the
+    /// first. Empty for the unbounded world. A gap would stream empty inside
+    /// the world and the Sectors view would draw a hole.
+    pub fn faults(&self) -> Vec<WorldExtentFaultType> {
+        let Some(cells) = self.cells() else {
+            return Vec::new();
+        };
+        let Some(first) = cells.first() else {
+            return vec![WorldExtentFaultType::Empty];
+        };
+        let mut faults: Vec<WorldExtentFaultType> = cells
+            .iter()
+            .enumerate()
+            .filter(|(at, cell)| cells[..*at].contains(cell))
+            .map(|(_, cell)| WorldExtentFaultType::Repeated(*cell))
+            .collect();
+        let mut joined = vec![*first];
+        let mut next = 0;
+        while let Some(cell) = joined.get(next).copied() {
+            next += 1;
+            for face in [
+                cell.offset(1, 0, 0),
+                cell.offset(-1, 0, 0),
+                cell.offset(0, 1, 0),
+                cell.offset(0, -1, 0),
+                cell.offset(0, 0, 1),
+                cell.offset(0, 0, -1),
+            ] {
+                if cells.contains(&face) && !joined.contains(&face) {
+                    joined.push(face);
+                }
+            }
+        }
+        for (at, cell) in cells.iter().enumerate() {
+            if !joined.contains(cell) && !cells[..at].contains(cell) {
+                faults.push(WorldExtentFaultType::Detached(*cell));
+            }
+        }
+        faults
+    }
+}
+
+/// One fault of a [`WorldExtentType::Sectors`] list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorldExtentFaultType {
+    /// The list holds no cell.
+    Empty,
+    /// The list holds this cell more than once.
+    Repeated(SectorCoord),
+    /// No chain of shared faces joins this cell to the first one listed.
+    Detached(SectorCoord),
+}
+
+impl fmt::Display for WorldExtentFaultType {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Empty => write!(
+                formatter,
+                "`extent: Sectors([])` lists no cell; list at least one, or author `Unbounded`"
+            ),
+            Self::Repeated(cell) => write!(formatter, "`extent` lists the cell {cell} twice"),
+            Self::Detached(cell) => write!(
+                formatter,
+                "`extent` cell {cell} is not joined face to face to the first cell; a gap \
+                 streams empty inside the world"
+            ),
+        }
+    }
+}
+
 /// What every cell slug, and so every generated id, starts with.
 const SECTOR_SLUG_PREFIX: &str = "sector_";
 

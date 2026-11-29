@@ -924,24 +924,34 @@
         duration_secs: 12.0,
         site: Ship,
     )),
-    // -- 6. BOUNDED GENERATED WORLD -----------------------------------------
-    // `world: Generated((seed: Some(n), bounds: Some(..)))` runs the base
-    // world generator on a FIXED seed, so the same sectors stream in every
-    // time around the ONE player ship OnStart spawns (lint refuses zero or
-    // two). The Scenarios list offers it like any chapter; it saves no world.
+    // -- 6. ONE-SECTOR GENERATED WORLD --------------------------------------
+    // `world: Generated((seed: Some(n), bounds: Some(..), extent: ..))` runs
+    // the base world generator on a FIXED seed, so the same sectors stream in
+    // every time around the ONE player ship OnStart spawns (lint refuses zero
+    // or two). The Scenarios list offers it like any chapter; it saves no
+    // world.
+    //
+    // `extent` is required. `Unbounded` fills every cell. `Sectors([..])`
+    // fills only the listed cells, 32 km each; every other cell streams
+    // empty, and the Sectors view draws the listed cells alone. Here it is
+    // the one cell round the origin. The cells must join face to face, each
+    // once; the player spawn must stand in them; and a `Sectors` world needs
+    // a fixed seed, because only the open world saves. Most cells hold no
+    // station: pick a seed and a cell that hold what the scenario needs.
     //
     // `bounds` is a sphere in meters the player is meant to stay in. The
     // loader spawns it as the scenario area `bounds` before OnStart runs, so
     // leaving it is an ordinary `OnExit` with `id: "bounds"` and the outcome
-    // is YOURS to author: the engine ends nothing on its own, and the world
-    // keeps streaming past the edge. A `bounds` no OnExit reads is a lint
-    // warning; a handler spawning its own `bounds` object is a lint error.
-    // The radius may not exceed 80,000 m, the half edge of the streamed
-    // window.
+    // is YOURS to author: the engine ends nothing on its own, and the player
+    // can fly on past the extent into empty space. A `bounds` no OnExit reads
+    // is a lint warning, and so is a `Sectors` extent with no `bounds`; a
+    // handler spawning its own `bounds` object is a lint error. The radius
+    // may not exceed 80,000 m, the half edge of the streamed window, and the
+    // sphere must stand inside the extent cells.
     Scenario((
         id: "example_bounds",
         name: "Example Bounded Range",
-        description: "A fixed-seed slice of the generated world: stay within 2 km of your start or the range closes.",
+        description: "One sector of the generated world on a fixed seed: stay within 2 km of your start or the range closes.",
         cubemap: "self://textures/nebula.png",
         world: Generated((
             seed: Some(1701),
@@ -949,6 +959,9 @@
                 position: (0.0, 0.0, 0.0),
                 radius: 2000.0,
             )),
+            extent: Sectors([
+                (x: 0, y: 0, z: 0),
+            ]),
         )),
         events: [
             (
@@ -994,7 +1007,7 @@
                         )),
                     )),
                     DebugMessage((
-                        message: "Example bounded range loaded: fixed seed 1701, bounds 2 km.",
+                        message: "Example bounded range loaded: fixed seed 1701, one sector, bounds 2 km.",
                     )),
                     NarrativeCue((
                         speaker: "Range Control",
@@ -1442,7 +1455,7 @@
         ],
     )),
     // -- 8. SURVEY CONTACT: a marker on a GENERATED body ---------------------
-    // The same fixed-seed world as `example_bounds`, unbounded, with a survey
+    // The same fixed seed as `example_bounds`, unbounded, with a survey
     // sphere 64 km out in the -X face of the streamed window. Whatever drifts
     // into it is a body the world generator placed - a rock, a derelict - and
     // its id (`sector_n2_0_0_background_rock_3`) is minted at runtime, so no
@@ -1459,6 +1472,9 @@
         world: Generated((
             seed: Some(1701),
             bounds: None,
+            // The survey sphere stands in cell (-2, 0, 0), so the world
+            // fills every cell.
+            extent: Unbounded,
         )),
         events: [
             (

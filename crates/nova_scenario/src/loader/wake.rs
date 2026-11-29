@@ -391,6 +391,7 @@ mod tests {
                 position: centre,
                 radius: Meters(2_500.0),
             }),
+            extent: WorldExtentType::Unbounded,
         }));
         assert_eq!(
             bounded,
@@ -406,6 +407,7 @@ mod tests {
         let unbounded = areas(ScenarioWorldType::Generated(GeneratedWorldConfig {
             seed: Some(7),
             bounds: None,
+            extent: WorldExtentType::Unbounded,
         }));
         assert!(unbounded.is_empty(), "no bounds, no area: {unbounded:?}");
         let void = areas(ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD));

@@ -69,7 +69,8 @@ it, because a save would otherwise drop the half-built block without a word.
   names the TAB interface parts the run shows, from Map, Ship, Inventory and
   Craft (`InterfaceFeatureType::VOID_WORLD`). A generated world shows all 11
   (`InterfaceFeatures::every`) and writes no list.
-- `Generated((seed: Option<u32>, bounds: Option<(position, radius)>))`: the
+- `Generated((seed: Option<u32>, bounds: Option<(position, radius)>, extent:
+  WorldExtentType))`: the
   base generator streams sectors around the ONE player ship the scenario spawns
   in `OnStart` (lint refuses zero or two). `seed: None` takes the seed the
   player typed on New Game, carried by `nova_scenario::OpenWorldSession`
@@ -105,6 +106,42 @@ sensor with no outcome (Warn). A `Void` scenario cannot carry `bounds`
 structurally. The example mod's `example_bounds` is the shipped instance, and
 `system_world_bounds` the asserted range.
 
+`extent` is required, with no default: `Unbounded` or `Sectors([cells])`
+(`nova_events::WorldExtentType`, beside `SectorCoord`). It says which cells
+generate. `NovaLayeredWorld` carries it, and its `generate` returns an empty
+manifest for a cell outside the list, so a listed cell holds exactly what the
+open world puts there on that seed, and every other cell streams an empty
+root. The streaming window does not change. The extent is part of the
+generator's equality, so a scenario with another extent re-arms the world.
+`bounds` says where the player should stay; `extent` says what exists. The
+edge stays open: nothing stops the player at a face.
+
+In a bounded world nothing the world places leaves the extent. A board posts
+a job that lays bodies on a leg only when a draw of its leg keeps every body
+in a listed cell (`leg_fits_extent` in `nova_world_base/src/jobs.rs`). Else
+the slot posts a procurement and logs a warning. An encounter places only in
+live cells of the extent, and with none it waits and retries. `clear_chart`
+keeps `ChartExtent` (`nova_gameplay`) beside `ChartSectorEdge`. The Sectors
+view draws and picks only the extent's cells, hides the layer stepper with
+one Y layer, and frames the extent at the centre. A crossing into a cell
+outside posts no sector notice and charts no visit.
+
+Lint for `extent`:
+
+- `Sectors([])`, a cell listed twice, and cells not joined face to face to
+  the first are Errors, at lint and at load.
+- `Sectors(..)` with `seed: None` is an Error, at lint and at load: only the
+  open world saves, and it is `Unbounded`.
+- `Sectors(..)` with no `bounds` is a Warn.
+- In `nova_authoring` (it knows the cell edge), lint only: the `bounds`
+  sphere must stay inside the listed cells (Error), the `OnStart` player
+  spawn must stand in a listed cell (Error), and another spawned object or
+  area outside is a Warn. The base `new_game_scenario` must be `Unbounded`
+  (Error).
+
+The example mod's `example_bounds` is the one-sector reference, on cell
+(0, 0, 0), and `one_sector_world` its playable example.
+
 Some vocabulary only a generated world can serve: a `Void` has no station
 that posts a job board, no civilization and no sector. `GENERATED_WORLD_ONLY`
 (`lint/scenario.rs`) is the one list of it, each row with its reason, and a
@@ -117,7 +154,7 @@ the `SetStance` and `PostJob` actions.
 `nova_world_base::sync_open_world` arms `WorldConfig` from this block and the
 player ship, and disarms it under a `Void` scenario or none. The base bundle's
 `new_game_scenario` must name a scenario whose world is
-`Generated((seed: None))`; the content lint checks it, and
+`Generated((seed: None, extent: Unbounded))`; the content lint checks it, and
 `nova_menu::start_new_game_scenario` checks it again on the way into Playing:
 a start that takes no session, a start or pick nobody registered, and a
 session-seeded scenario reached with no `OpenWorldSession` each log a

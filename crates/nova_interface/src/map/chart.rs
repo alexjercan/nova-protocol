@@ -1,7 +1,8 @@
 //! The map's Sectors view: the player's [`Chart`] drawn at cell scale.
 //!
 //! The view swaps the Local scene for a grid round the player's X/Z cell on
-//! the focused Y layer, painted flat by the shared chart painter
+//! the focused Y layer ([`chart_grid`]), painted flat by the shared chart
+//! painter
 //! ([`ChartPainter`]): a cell never entered is a faint edge, a visited cell a
 //! faint fill, a cell with a cluster body filled and edged in its type's
 //! tone; the selected cell wears a bright outline with a glow and the
@@ -18,8 +19,14 @@
 //! job mark is the job glyph alone, the same for one job or many. Found
 //! wrecks are not drawn.
 //!
+//! A bounded world ([`ChartExtent`]) draws its extent's cells of the focused
+//! layer in place of the grid, and nothing round them: the view shows the
+//! world's size with no text. Its layer steps only over the extent's layers,
+//! the stepper hides when the extent holds one, and the opening framing
+//! centres the extent.
+//!
 //! A click on a label selects what it names and focuses the view on its
-//! cell; a click on a cell of the focused layer selects the cell. A click on
+//! cell; a click on a drawn cell of the focused layer selects the cell. A click on
 //! the selection, Reframe or the last job of the selected job mark leaving
 //! its cell clears it. The detail panel reads the selection
 //! ([`update_map_detail`]).
@@ -36,7 +43,7 @@ use bevy::{
     camera::visibility::RenderLayers, picking::events::PointerClick, prelude::*,
     ui_widgets::Activate,
 };
-use nova_events::prelude::{GeneratedBodyId, SectorCoord};
+use nova_events::prelude::{GeneratedBodyId, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{
     chart_cell_look, chart_cell_position, chart_station_color, ChartPainter, CHART_CELL,
@@ -234,13 +241,38 @@ pub(crate) fn route_sectors(from: SectorCoord, to: SectorCoord) -> u32 {
     (to.x - from.x).unsigned_abs() + (to.y - from.y).unsigned_abs() + (to.z - from.z).unsigned_abs()
 }
 
+/// The cells the Sectors view draws on `layer` round `player_cell`: the
+/// grid [`MAP_CHART_REACH`] cells out on each horizontal axis in the
+/// unbounded world, or the extent's cells of the layer in a bounded one,
+/// wherever the player stands.
+pub(crate) fn chart_grid(
+    extent: &WorldExtentType,
+    player_cell: SectorCoord,
+    layer: i32,
+) -> Vec<SectorCoord> {
+    match extent.cells() {
+        None => (-MAP_CHART_REACH..=MAP_CHART_REACH)
+            .flat_map(|dx| {
+                (-MAP_CHART_REACH..=MAP_CHART_REACH)
+                    .map(move |dz| SectorCoord::new(player_cell.x + dx, layer, player_cell.z + dz))
+            })
+            .collect(),
+        Some(cells) => cells
+            .iter()
+            .copied()
+            .filter(|cell| cell.y == layer)
+            .collect(),
+    }
+}
+
 /// The cell of the focused `layer` that `ray` meets, in chart space round
-/// `player_cell`, if it meets the layer's plane in front of the camera
-/// within the grid's reach.
+/// `player_cell`, if it meets the layer's plane in front of the camera on a
+/// cell the view draws ([`chart_grid`]).
 pub(crate) fn chart_cell_under(
     ray: Ray3d,
     player_cell: SectorCoord,
     layer: i32,
+    extent: &WorldExtentType,
 ) -> Option<SectorCoord> {
     let height = (layer - player_cell.y) as f32 * MAP_CHART_CELL;
     if ray.direction.y.abs() < f32::EPSILON {
@@ -252,31 +284,93 @@ pub(crate) fn chart_cell_under(
     }
     let hit = ray.get_point(along) / MAP_CHART_CELL;
     let (dx, dz) = (hit.x.round() as i32, hit.z.round() as i32);
-    (dx.abs() <= MAP_CHART_REACH && dz.abs() <= MAP_CHART_REACH)
-        .then(|| SectorCoord::new(player_cell.x + dx, layer, player_cell.z + dz))
+    let cell = SectorCoord::new(player_cell.x + dx, layer, player_cell.z + dz);
+    let drawn = match extent.cells() {
+        None => dx.abs() <= MAP_CHART_REACH && dz.abs() <= MAP_CHART_REACH,
+        Some(_) => extent.contains(cell),
+    };
+    drawn.then_some(cell)
 }
 
-/// Put the camera on the Sectors view's opening framing: the player's cell
-/// at the centre of the whole grid.
-pub(crate) fn frame_chart(orbit: &mut MapOrbit) {
-    orbit.center = Vec3::ZERO;
-    orbit.radius = MAP_CHART_RADIUS;
+/// The layer the Sectors view opens and reframes on: the player's, or the
+/// nearest of a bounded world's layers when the player flew out past them.
+pub(crate) fn chart_home_layer(extent: &WorldExtentType, player_cell: SectorCoord) -> i32 {
+    extent
+        .layers()
+        .map_or(player_cell.y, |(low, high)| player_cell.y.clamp(low, high))
+}
+
+/// Put the camera on the Sectors view's opening framing: the whole grid
+/// round the player's cell, or a bounded world's whole extent at the centre
+/// on the home layer ([`chart_home_layer`]).
+pub(crate) fn frame_chart(
+    orbit: &mut MapOrbit,
+    extent: &WorldExtentType,
+    player_cell: SectorCoord,
+) {
     orbit.theta = MAP_THETA_DEFAULT;
     orbit.phi = MAP_PHI_DEFAULT;
+    let Some(cells) = extent.cells().filter(|cells| !cells.is_empty()) else {
+        orbit.center = Vec3::ZERO;
+        orbit.radius = MAP_CHART_RADIUS;
+        return;
+    };
+    let span = |axis: fn(&SectorCoord) -> i32| {
+        let low = cells.iter().map(axis).min().unwrap_or_default();
+        let high = cells.iter().map(axis).max().unwrap_or_default();
+        (low, high)
+    };
+    let ((x_low, x_high), (z_low, z_high)) = (span(|cell| cell.x), span(|cell| cell.z));
+    let middle = |(low, high): (i32, i32), from: i32| (low + high) as f32 * 0.5 - from as f32;
+    orbit.center = Vec3::new(
+        middle((x_low, x_high), player_cell.x),
+        (chart_home_layer(extent, player_cell) - player_cell.y) as f32,
+        middle((z_low, z_high), player_cell.z),
+    ) * MAP_CHART_CELL;
+    // The extent's spread is the half-diagonal of its cell box: the near
+    // corner of the box is the furthest point from the centre, and the map's
+    // framing margin fits a spread measured to its furthest point.
+    let half = |(low, high): (i32, i32)| (high - low + 1) as f32 * 0.5;
+    let spread = MAP_CHART_CELL * half((x_low, x_high)).hypot(half((z_low, z_high)));
+    orbit.radius = (spread * MAP_FRAMING_MARGIN).max(MAP_RADIUS_MIN);
 }
 
-/// Step the focused layer by `step` cells, drop the selection and move the
-/// orbit centre with it.
-pub(crate) fn step_chart_layer(runtime: &mut MapRuntime, orbit: Option<Mut<MapOrbit>>, step: i32) {
-    let next = runtime.chart_layer.saturating_add(step);
+/// Step the focused layer by `step` cells, within a bounded world's layers,
+/// drop the selection and move the orbit centre with it.
+pub(crate) fn step_chart_layer(
+    runtime: &mut MapRuntime,
+    orbit: Option<Mut<MapOrbit>>,
+    step: i32,
+    extent: &WorldExtentType,
+) {
+    let mut next = runtime.chart_layer.saturating_add(step);
+    if let Some((low, high)) = extent.layers() {
+        next = next.clamp(low, high);
+    }
     if next == runtime.chart_layer {
         return;
     }
+    let moved = next - runtime.chart_layer;
     runtime.chart_layer = next;
     runtime.chart_selected = None;
     if let Some(mut orbit) = orbit {
-        orbit.center.y += step as f32 * MAP_CHART_CELL;
+        orbit.center.y += moved as f32 * MAP_CHART_CELL;
     }
+}
+
+/// Drop the Sectors selection and put the view back on its opening framing
+/// on the home layer: `viewer_reframe` and Reframe in that view.
+pub(crate) fn reframe_chart(
+    runtime: &mut MapRuntime,
+    orbit: &mut MapOrbit,
+    extent: Option<&ChartExtent>,
+) {
+    runtime.chart_selected = None;
+    let (Some(player_cell), Some(extent)) = (runtime.chart_player_cell, extent) else {
+        return;
+    };
+    runtime.chart_layer = chart_home_layer(&extent.0, player_cell);
+    frame_chart(orbit, &extent.0, player_cell);
 }
 
 /// Switch between the Local and the Sectors view while the map owns the
@@ -293,7 +387,7 @@ pub(crate) fn step_chart_layer(runtime: &mut MapRuntime, orbit: Option<Mut<MapOr
 pub(crate) fn switch_map_view(
     input: NovaOsAppInput,
     mut runtime: ResMut<MapRuntime>,
-    edge: Option<Res<ChartSectorEdge>>,
+    (edge, extent): (Option<Res<ChartSectorEdge>>, Option<Res<ChartExtent>>),
     features: Option<Res<InterfaceFeatures>>,
     contacts: MapContacts,
     mut q_camera: Query<&mut MapOrbit, With<MapCameraMarker>>,
@@ -308,7 +402,7 @@ pub(crate) fn switch_map_view(
         None if chart && input.just_pressed("map_chart") => !runtime.chart,
         None => return,
     };
-    let Some(edge) = edge.filter(|_| wanted && chart) else {
+    let (Some(edge), Some(extent)) = (edge.filter(|_| wanted && chart), extent) else {
         if wanted {
             runtime.chart_show = None;
             runtime.chart_job = None;
@@ -331,13 +425,13 @@ pub(crate) fn switch_map_view(
     runtime.chart = true;
     runtime.chart_selected = show;
     let player_cell = SectorCoord::containing(Meters3::from_engine(contacts.focus()), edge.0);
-    runtime.chart_layer = runtime
-        .chart_selected
-        .as_ref()
-        .map_or(player_cell.y, |mark| chart_mark_cell(mark).y);
+    runtime.chart_layer = runtime.chart_selected.as_ref().map_or_else(
+        || chart_home_layer(&extent.0, player_cell),
+        |mark| chart_mark_cell(mark).y,
+    );
     if let Ok(mut orbit) = q_camera.single_mut() {
         if entering {
-            frame_chart(&mut orbit);
+            frame_chart(&mut orbit, &extent.0, player_cell);
         }
         if let Some(mark) = &runtime.chart_selected {
             focus_chart_mark(&mut orbit, mark, player_cell);
@@ -348,8 +442,9 @@ pub(crate) fn switch_map_view(
 
 /// Show the view switch while the Map can show its chart
 /// ([`sectors_shown`]), light the option of
-/// the view that shows, show the layer stepper in the Sectors view and
-/// write its layer, each only on a difference.
+/// the view that shows, show the layer stepper in the Sectors view of a
+/// world with more than one layer and write its layer, each only on a
+/// difference.
 #[expect(
     clippy::type_complexity,
     reason = "the switch, its options, the stepper and its number are disjoint node queries"
@@ -357,7 +452,11 @@ pub(crate) fn switch_map_view(
 pub(crate) fn sync_map_view_controls(
     mut commands: Commands,
     runtime: Res<MapRuntime>,
-    (edge, features): (Option<Res<ChartSectorEdge>>, Option<Res<InterfaceFeatures>>),
+    (edge, extent, features): (
+        Option<Res<ChartSectorEdge>>,
+        Option<Res<ChartExtent>>,
+        Option<Res<InterfaceFeatures>>,
+    ),
     mut q_switch: Query<&mut Node, (With<MapViewSwitch>, Without<MapLayerControls>)>,
     q_option: Query<(Entity, &MapViewOption, Has<Selected>)>,
     mut q_layers: Query<&mut Node, (With<MapLayerControls>, Without<MapViewSwitch>)>,
@@ -381,7 +480,10 @@ pub(crate) fn sync_map_view_controls(
             commands.entity(entity).remove::<Selected>();
         }
     }
-    let layers = if runtime.chart {
+    let one_layer = extent
+        .and_then(|extent| extent.0.layers())
+        .is_some_and(|(low, high)| low == high);
+    let layers = if runtime.chart && !one_layer {
         Display::Flex
     } else {
         Display::None
@@ -482,7 +584,7 @@ pub(crate) fn manage_map_chart(
     mut commands: Commands,
     mut runtime: ResMut<MapRuntime>,
     (chart, jobs): (Res<Chart>, Res<Jobs>),
-    edge: Option<Res<ChartSectorEdge>>,
+    (edge, extent): (Option<Res<ChartSectorEdge>>, Option<Res<ChartExtent>>),
     contacts: MapContacts,
     admission: DockAdmission,
     q_stations: Query<(Entity, &GeneratedBodyId, Option<&JobBoard>), With<StationMarker>>,
@@ -502,8 +604,8 @@ pub(crate) fn manage_map_chart(
         visibility.set_if_neq(local);
     }
     let wanted = runtime.active && runtime.chart && runtime.scene_root.is_some();
-    let (Some(edge), Some(mut meshes), Some(mut materials), Ok(viewport), true) =
-        (edge, meshes, materials, q_viewport.single(), wanted)
+    let (Some(edge), Some(extent), Some(mut meshes), Some(mut materials), Ok(viewport), true) =
+        (edge, extent, meshes, materials, q_viewport.single(), wanted)
     else {
         if runtime.chart_root.is_some() || !runtime.chart_labels.is_empty() {
             drop_map_chart(&mut commands, &mut runtime);
@@ -511,10 +613,12 @@ pub(crate) fn manage_map_chart(
         if runtime.chart_player_cell.is_some()
             || !runtime.chart_live.is_empty()
             || !runtime.chart_jobs.is_empty()
+            || !runtime.chart_cells.is_empty()
         {
             runtime.chart_player_cell = None;
             runtime.chart_live.clear();
             runtime.chart_jobs.clear();
+            runtime.chart_cells.clear();
         }
         *built_for = None;
         return;
@@ -555,6 +659,7 @@ pub(crate) fn manage_map_chart(
         && built_for.as_ref() == Some(&build)
         && !chart.is_changed()
         && !jobs.is_changed()
+        && !extent.is_changed()
         && !theme.is_changed()
     {
         return;
@@ -581,18 +686,16 @@ pub(crate) fn manage_map_chart(
     runtime.chart_root = Some(root);
 
     // The cells: every cell of the grid on the focused layer, plus every
-    // visited cell off it.
+    // visited cell off it. A bounded world charts no cell outside its
+    // extent.
     let mut painter = ChartPainter::new(&mut meshes);
     let mut cells: Vec<SectorCoord> = chart.visited().map(|(coord, _)| coord).collect();
-    for dx in -MAP_CHART_REACH..=MAP_CHART_REACH {
-        for dz in -MAP_CHART_REACH..=MAP_CHART_REACH {
-            let coord =
-                SectorCoord::new(player_cell.x + dx, runtime.chart_layer, player_cell.z + dz);
-            if !cells.contains(&coord) {
-                cells.push(coord);
-            }
+    for coord in chart_grid(&extent.0, player_cell, runtime.chart_layer) {
+        if !cells.contains(&coord) {
+            cells.push(coord);
         }
     }
+    runtime.chart_cells.clone_from(&cells);
     for coord in cells {
         let look = chart_cell_look(chart.cell(coord).map(|cell| cell.clusters.as_slice()));
         let parts = painter.cell(
@@ -841,6 +944,7 @@ fn map_view_ray(
 pub(crate) fn on_map_viewport_click(
     click: On<PointerClick>,
     mut runtime: ResMut<MapRuntime>,
+    extent: Option<Res<ChartExtent>>,
     mut q_camera: Query<(&Camera, &Transform, &mut MapOrbit), With<MapCameraMarker>>,
     q_viewport: Query<(&ComputedNode, &UiGlobalTransform), With<MapViewportMarker>>,
     bank: Option<Res<SoundBank<UiSfx>>>,
@@ -852,17 +956,18 @@ pub(crate) fn on_map_viewport_click(
     {
         return;
     }
-    let (Ok((camera, transform, orbit)), Ok((node, ui)), Some(player_cell)) = (
+    let (Ok((camera, transform, orbit)), Ok((node, ui)), Some(player_cell), Some(extent)) = (
         q_camera.single_mut(),
         q_viewport.get(click.entity),
         runtime.chart_player_cell,
+        extent,
     ) else {
         return;
     };
     // The camera's parent, the scene root, stands at the origin.
     let pose = GlobalTransform::from(*transform);
     let Some(cell) = map_view_ray(click.pointer.position, camera, &pose, node, ui)
-        .and_then(|ray| chart_cell_under(ray, player_cell, runtime.chart_layer))
+        .and_then(|ray| chart_cell_under(ray, player_cell, runtime.chart_layer, &extent.0))
     else {
         return;
     };
@@ -888,6 +993,14 @@ pub fn map_sectors_cell_point(world: &mut World, cell: SectorCoord) -> Option<Ve
     let size = node.size();
     (local.cmpge(Vec2::ZERO).all() && local.cmple(size).all())
         .then(|| (local + ui.translation - size * 0.5) * node.inverse_scale_factor())
+}
+
+/// The cells the Sectors view draws while it stands, in draw order; empty
+/// with the view down. For walks that check what the view shows.
+pub fn map_sectors_cells(world: &World) -> Vec<SectorCoord> {
+    world
+        .get_resource::<MapRuntime>()
+        .map_or_else(Vec::new, |runtime| runtime.chart_cells.clone())
 }
 
 /// Lay chart labels out in screen space. Each `(anchor, size)`, in logical
@@ -1297,6 +1410,8 @@ mod tests {
     /// reach or points away from the layer picks nothing.
     #[test]
     fn a_click_picks_the_cell_of_the_focused_layer_under_the_pointer() {
+        let chart_cell_under =
+            |ray, player, layer| chart_cell_under(ray, player, layer, &WorldExtentType::Unbounded);
         let player = SectorCoord::new(4, 2, -1);
         let down = |x: f32, z: f32| Ray3d::new(Vec3::new(x, 500.0, z), Dir3::NEG_Y);
         assert_eq!(
@@ -1323,6 +1438,77 @@ mod tests {
         );
         let up = Ray3d::new(Vec3::new(0.0, 500.0, 0.0), Dir3::Y);
         assert_eq!(chart_cell_under(up, player, 2), None, "away from the layer");
+    }
+
+    /// A one-sector world draws its one cell and picks nothing else, from
+    /// inside it or after the player flew out past its face; the view opens
+    /// on the cell, framed at the centre, on its layer.
+    #[test]
+    fn a_one_sector_world_draws_and_picks_its_cell_alone() {
+        let one = WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]);
+        let down = |x: f32, z: f32| Ray3d::new(Vec3::new(x, 500.0, z), Dir3::NEG_Y);
+        for player in [SectorCoord::ORIGIN, SectorCoord::new(1, 0, 0)] {
+            assert_eq!(chart_grid(&one, player, 0), [SectorCoord::ORIGIN]);
+            let at = chart_cell_position(SectorCoord::ORIGIN, player);
+            assert_eq!(
+                chart_cell_under(down(at.x, at.z), player, 0, &one),
+                Some(SectorCoord::ORIGIN)
+            );
+            assert_eq!(
+                chart_cell_under(down(at.x + MAP_CHART_CELL, at.z), player, 0, &one),
+                None,
+                "the cell past the face is not drawn"
+            );
+        }
+        assert!(chart_grid(&one, SectorCoord::ORIGIN, 1).is_empty());
+        assert_eq!(
+            chart_grid(&WorldExtentType::Unbounded, SectorCoord::ORIGIN, 0).len(),
+            49
+        );
+
+        let mut orbit = MapOrbit {
+            theta: 0.0,
+            phi: 0.0,
+            radius: 0.0,
+            center: Vec3::ONE,
+        };
+        let outside = SectorCoord::new(1, -1, 0);
+        frame_chart(&mut orbit, &one, outside);
+        assert_eq!(chart_home_layer(&one, outside), 0);
+        assert_eq!(
+            orbit.center,
+            chart_cell_position(SectorCoord::ORIGIN, outside)
+        );
+        assert!(orbit.radius < MAP_CHART_RADIUS, "one cell fills the view");
+    }
+
+    /// The layer stepper shows in the Sectors view of a world with more than
+    /// one layer and hides in one with a single layer, where the keys step
+    /// nowhere.
+    #[test]
+    fn a_one_layer_world_shows_no_layer_stepper() {
+        let mut world = World::new();
+        world.insert_resource(MapRuntime {
+            chart: true,
+            ..default()
+        });
+        let stepper = world.spawn((MapLayerControls, Node::default())).id();
+        let shown = |world: &mut World, cells: Vec<SectorCoord>| {
+            world.insert_resource(ChartExtent(WorldExtentType::Sectors(cells)));
+            world.run_system_once(sync_map_view_controls).unwrap();
+            world.get::<Node>(stepper).unwrap().display
+        };
+        let row = vec![SectorCoord::ORIGIN, SectorCoord::new(1, 0, 0)];
+        assert_eq!(shown(&mut world, row), Display::None);
+        let column = vec![SectorCoord::ORIGIN, SectorCoord::new(0, 1, 0)];
+        assert_eq!(shown(&mut world, column), Display::Flex);
+
+        let one = WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]);
+        let mut runtime = MapRuntime::default();
+        step_chart_layer(&mut runtime, None, 1, &one);
+        assert_eq!(runtime.chart_layer, 0, "the keys step nowhere");
+        step_chart_layer(&mut runtime, None, 1, &WorldExtentType::Unbounded);
+        assert_eq!(runtime.chart_layer, 1);
     }
 
     /// Open in links a station to the Stations page only when that page

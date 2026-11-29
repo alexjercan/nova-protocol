@@ -6,7 +6,7 @@
 
 use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
-use nova_gameplay::prelude::play_menu_select;
+use nova_gameplay::prelude::{play_menu_select, ChartExtent};
 use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{
     prelude::{
@@ -325,6 +325,7 @@ fn on_map_layer_step(
     activate: On<Activate>,
     q_step: Query<&MapLayerStep>,
     mut runtime: ResMut<MapRuntime>,
+    extent: Option<Res<ChartExtent>>,
     mut q_camera: Query<&mut MapOrbit, With<MapCameraMarker>>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
@@ -332,8 +333,8 @@ fn on_map_layer_step(
     let Ok(MapLayerStep(step)) = q_step.get(activate.entity) else {
         return;
     };
-    if runtime.chart {
-        super::step_chart_layer(&mut runtime, q_camera.single_mut().ok(), *step);
+    if let (true, Some(extent)) = (runtime.chart, extent) {
+        super::step_chart_layer(&mut runtime, q_camera.single_mut().ok(), *step, &extent.0);
         play_menu_select(&mut commands, bank.as_deref());
     }
 }
@@ -445,6 +446,8 @@ pub(crate) struct MapRuntime {
     pub(crate) chart_labels: Vec<Entity>,
     /// The player's cell the Sectors view was built around, while it stands.
     pub(crate) chart_player_cell: Option<SectorCoord>,
+    /// The cells the Sectors view draws, in draw order, while it stands.
+    pub(crate) chart_cells: Vec<SectorCoord>,
     /// The live facts of every found station standing in the streamed
     /// window, in id order, as the Sectors view last drew them.
     pub(crate) chart_live: Vec<(GeneratedBodyId, ChartStationLive)>,

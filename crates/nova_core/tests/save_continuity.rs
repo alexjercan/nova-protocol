@@ -40,7 +40,7 @@ use bevy_rand::prelude::{GlobalRng, WyRand};
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_core::AppBuilder;
 use nova_editor::EditorLogFeed;
-use nova_events::prelude::{EntityId, GeneratedBodyId};
+use nova_events::prelude::{EntityId, GeneratedBodyId, WorldExtentType};
 use nova_gameplay::prelude::{
     Chart, CivilizationStances, EncounterFireCommand, Encounters, GameConsumables, GameEncounters,
     GameItems, GameMode, GameRecipes, GameStates, GameTradeProfiles, GoalRecord, HireContract,
@@ -223,6 +223,7 @@ fn new_game(app: &mut App, worlds: &Path) {
         world.resource::<GameItems>(),
         world.resource::<GameConsumables>(),
         world.resource::<GameTradeProfiles>(),
+        WorldExtentType::Unbounded,
     )
     .expect("the base content builds the generator");
     let start = starting_station(SEED, &generator).expect("the seed has a start");

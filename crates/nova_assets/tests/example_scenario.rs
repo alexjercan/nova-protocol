@@ -368,7 +368,10 @@ fn mod_catalog_lists_installed_mods_metadata() {
         "The copy-me tutorial mod: a section overlay, a new section, a playable arena, mod-shipped art, a menu backdrop, an item, a bounded fixed-seed world, a hold tour, a survey contact on a generated body, and a station - a little of everything.",
         "example's description comes from its bundle meta (the catalog has none)"
     );
-    assert_eq!(mods[1].meta.version, "1.9.0", "bundle meta version decodes");
+    assert_eq!(
+        mods[1].meta.version, "1.10.0",
+        "bundle meta version decodes"
+    );
     assert_eq!(mods[1].meta.author, "Nova Protocol");
 }
 

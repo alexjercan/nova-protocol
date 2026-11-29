@@ -529,9 +529,11 @@ fn generated_scenario_is_live(current: Option<Res<CurrentScenario>>) -> bool {
 /// - Exactly one player ship: put the [`WorldObserver`] on it, and insert the
 ///   config unless the same config is already armed. The seed is the
 ///   scenario's own fixed seed, or the [`OpenWorldSession`]'s for a scenario
-///   that declares none. An armed world keeps the generator it armed with; an
-///   unarmed one builds its ship-part snapshot from [`LoadedSectionPacks`],
-///   once, and checks [`GameStyles`] for every role's style.
+///   that declares none. The generator fills the scenario's extent. An
+///   armed world keeps the content it armed with, over the scenario's
+///   extent, so a changed extent writes a new config and re-arms; an unarmed
+///   one builds its ship-part snapshot from [`LoadedSectionPacks`], once,
+///   and checks [`GameStyles`] for every role's style.
 ///
 /// The plugin runs it only while an [`OpenWorldSession`] or an armed
 /// [`WorldConfig`] exists or a generated scenario is live; an app that never
@@ -552,9 +554,9 @@ fn generated_scenario_is_live(current: Option<Res<CurrentScenario>>) -> bool {
 /// retire every sector and regenerate the world from content it was not
 /// armed over.
 fn sync_open_world(world: &mut World) {
-    let fixed_seed = match world.resource::<CurrentScenario>().0.as_ref() {
+    let (fixed_seed, extent) = match world.resource::<CurrentScenario>().0.as_ref() {
         Some(scenario) => match &scenario.world {
-            ScenarioWorldType::Generated(config) => config.seed,
+            ScenarioWorldType::Generated(config) => (config.seed, config.extent.clone()),
             ScenarioWorldType::Void(_) => {
                 disarm(world);
                 return;
@@ -646,8 +648,8 @@ fn sync_open_world(world: &mut World) {
             armed.generator.catalog().0,
             loaded.digest.0
         ),
-        Some(armed) => armed.generator.clone(),
-        None => NovaLayeredWorld::from_loaded(loaded, styles, items, consumables, profiles)
+        Some(armed) => armed.generator.over(extent),
+        None => NovaLayeredWorld::from_loaded(loaded, styles, items, consumables, profiles, extent)
             .unwrap_or_else(|faults| {
                 panic!(
                     "nova_world_base: the loaded content does not arm the open world:\n  {}",

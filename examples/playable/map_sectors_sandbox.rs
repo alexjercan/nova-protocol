@@ -25,7 +25,8 @@
 //! - a real ice asteroid, `AST-1`, floats [`ROCK_AT`] off SHOP, and a real
 //!   planet, `PLN-1`, stands [`PLANET_AT`] off it, its well short of every
 //!   ship. Both spawn with the void through [`VoidExtras`];
-//! - [`ChartSectorEdge`] is [`SECTOR_EDGE`], as a streamed world sets it.
+//! - [`ChartSectorEdge`] is [`SECTOR_EDGE`] and [`ChartExtent`] is
+//!   unbounded, as the open world sets them.
 //!
 //! What to try:
 //!
@@ -270,6 +271,7 @@ fn stage_the_chart(world: &mut World) {
     world.resource_mut::<MapStaging>().landed = true;
     let now = world.resource::<WorldClock>().play_seconds;
     world.insert_resource(ChartSectorEdge(SECTOR_EDGE));
+    world.insert_resource(ChartExtent(WorldExtentType::Unbounded));
     if !world.contains_resource::<Chart>() {
         world.init_resource::<Chart>();
     }

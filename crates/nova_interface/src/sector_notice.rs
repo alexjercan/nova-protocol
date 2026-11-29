@@ -2,14 +2,16 @@
 //! column the frame the open world's observer leaves one cell for another,
 //! with a dimmer `- FIRST VISIT` tail for a cell the player's chart has not
 //! recorded. The cell is written as the chart view labels it. No sound of its
-//! own: the column plays the interface cue on a new line.
+//! own: the column plays the interface cue on a new line. A crossing into a
+//! cell outside a bounded world's [`ChartExtent`] posts nothing: that cell is
+//! empty space, not a sector of the world.
 //!
 //! Here, and not in `nova_hud` or `nova_world_base`: the crossing is a
 //! `nova_world` message and the line is a `nova_hud` message, and this is the
 //! lowest crate that names both.
 
 use bevy::prelude::*;
-use nova_gameplay::prelude::Chart;
+use nova_gameplay::prelude::{Chart, ChartExtent};
 use nova_hud::prelude::HudNotice;
 use nova_world::prelude::{NovaWorldSystems, SectorCrossed};
 use nova_world_base::prelude::NovaWorldBaseSystems;
@@ -48,13 +50,21 @@ pub fn sector_notice(to: nova_events::prelude::SectorCoord, first_visit: bool) -
     }
 }
 
-/// Post one notice per crossing this frame.
+/// Post one notice per crossing this frame into a cell of the world's
+/// extent.
 pub fn post_sector_crossing_notice(
     mut crossings: MessageReader<SectorCrossed>,
     chart: Res<Chart>,
+    extent: Option<Res<ChartExtent>>,
     mut notices: MessageWriter<HudNotice>,
 ) {
     for crossing in crossings.read() {
+        if extent
+            .as_ref()
+            .is_some_and(|extent| !extent.0.contains(crossing.to))
+        {
+            continue;
+        }
         let notice = sector_notice(crossing.to, !chart.has_visited(crossing.to));
         debug!(
             "hud_notice: {} {} (from {})",
@@ -66,7 +76,7 @@ pub fn post_sector_crossing_notice(
 
 #[cfg(test)]
 mod tests {
-    use nova_events::prelude::SectorCoord;
+    use nova_events::prelude::{SectorCoord, WorldExtentType};
 
     use super::*;
 
@@ -110,6 +120,22 @@ mod tests {
         cross(&mut app, SectorCoord::ORIGIN, SectorCoord::new(1, 0, 0));
         app.update();
         assert_eq!(notices(&app), ["SECTOR (1, 0, 0) | "]);
+    }
+
+    /// A bounded world names only its own cells: the crossing out into
+    /// empty space posts nothing, the crossing back in posts the cell.
+    #[test]
+    fn a_crossing_out_of_a_bounded_world_posts_nothing() {
+        let mut app = app();
+        app.insert_resource(ChartExtent(WorldExtentType::Sectors(vec![
+            SectorCoord::ORIGIN,
+        ])));
+        cross(&mut app, SectorCoord::ORIGIN, SectorCoord::new(1, 0, 0));
+        app.update();
+        assert!(notices(&app).is_empty());
+        cross(&mut app, SectorCoord::new(1, 0, 0), SectorCoord::ORIGIN);
+        app.update();
+        assert_eq!(notices(&app), ["SECTOR (0, 0, 0) | - FIRST VISIT"]);
     }
 
     #[test]

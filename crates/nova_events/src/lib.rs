@@ -42,7 +42,10 @@ pub mod prelude {
             EventKind, EventWorld, GameEvent, GameEventField, GameEventInfo, GameEventsPlugin,
             HandlerRetired,
         },
-        generated::{GeneratedBodyId, NotAGeneratedBodyId, SectorCoord},
+        generated::{
+            GeneratedBodyId, NotAGeneratedBodyId, SectorCoord, WorldExtentFaultType,
+            WorldExtentType,
+        },
         scale::LOAD_LIMIT,
         units::prelude::*,
         ActionRefusedEventInfo, AddedEventInfo, CargoEventInfo, CinematicEventInfo,

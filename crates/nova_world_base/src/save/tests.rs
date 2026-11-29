@@ -136,7 +136,13 @@ fn job_spawns() -> JobSpawns<'static> {
         wreck_name: "Vell derelict".to_string(),
         wreck_hold: &own_wreck_hold,
         raider_name: "Vell raider".to_string(),
+        leg_fits: &any_leg,
     }
+}
+
+/// The leg answer of the unbounded world: every leg can be laid.
+fn any_leg(_: &Job) -> bool {
+    true
 }
 
 /// The scenario registry every opened world is checked against: the

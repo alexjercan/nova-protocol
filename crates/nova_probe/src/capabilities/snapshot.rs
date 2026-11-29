@@ -2226,7 +2226,9 @@ mod tests {
     fn the_mission_block_and_the_beacons_say_what_the_player_is_asked_to_do() {
         use nova_gameplay::prelude::{default_comms_accent, AssetRef, Objective};
         use nova_hud::prelude::StoryLine;
-        use nova_scenario::prelude::{OutcomeActionConfig, ScenarioConfig, ScenarioOutcomeKind};
+        use nova_scenario::prelude::{
+            OutcomeActionConfig, ScenarioConfig, ScenarioOutcomeKind, WorldExtentType,
+        };
 
         let mut app = rig();
         // Before any scenario resource exists, the block is empty, not absent.
@@ -2274,6 +2276,7 @@ mod tests {
             ScenarioWorldType::Generated(nova_scenario::prelude::GeneratedWorldConfig {
                 seed: None,
                 bounds: None,
+                extent: WorldExtentType::Unbounded,
             }),
         );
         app.insert_resource(CurrentScenario(Some(open_world)));

@@ -17,7 +17,7 @@
 use std::collections::BTreeMap;
 
 use bevy::prelude::*;
-use nova_events::prelude::{GeneratedBodyId, Meters, SectorCoord};
+use nova_events::prelude::{GeneratedBodyId, Meters, SectorCoord, WorldExtentType};
 
 use crate::{
     civilization::CivilizationId, inventory::prelude::ItemDesignId,
@@ -27,8 +27,8 @@ use crate::{
 /// Glob-import surface: `use nova_gameplay::chart::prelude::*`.
 pub mod prelude {
     pub use super::{
-        Chart, ChartCell, ChartLogEntry, ChartLogEntryType, ChartSectorEdge, ChartStation,
-        ChartWreck, ClusterType, MapContactCode, StationSummary,
+        Chart, ChartCell, ChartExtent, ChartLogEntry, ChartLogEntryType, ChartSectorEdge,
+        ChartStation, ChartWreck, ClusterType, MapContactCode, StationSummary,
     };
 }
 
@@ -412,6 +412,13 @@ fn validate_stamp(at: f64, what: impl FnOnce() -> String) -> Result<(), String> 
 /// while a world streams, so the Map draws no chart over a fixed scene.
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
 pub struct ChartSectorEdge(pub Meters);
+
+/// The cells the streamed world fills, beside [`ChartSectorEdge`] and present
+/// with it. The Sectors view draws and picks only these cells, and no cell
+/// outside is noticed or charted, so the interface implies the world's size
+/// without reading the scenario.
+#[derive(Resource, Clone, Debug, PartialEq, Eq)]
+pub struct ChartExtent(pub WorldExtentType);
 
 #[cfg(test)]
 mod tests {

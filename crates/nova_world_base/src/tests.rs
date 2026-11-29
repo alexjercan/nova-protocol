@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, panic::AssertUnwindSafe};
 
 use bevy::ecs::system::RunSystemOnce;
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack};
-use nova_events::prelude::{Meters, Meters3};
+use nova_events::prelude::{Meters, Meters3, WorldExtentType};
 use nova_gameplay::prelude::{
     Allegiance, Fnv64, GameItems, ItemCategoryType, ItemDesignId, ItemRoleType, ShipRoleType,
     ShipSizeType,
@@ -52,6 +52,7 @@ pub(crate) fn fixture_world() -> NovaLayeredWorld {
         &nova_gameplay::test_support::test_items(),
         &nova_gameplay::prelude::GameConsumables::default(),
         &nova_gameplay::prelude::GameTradeProfiles::default(),
+        WorldExtentType::Unbounded,
     )
     .expect("the fixture packs build a snapshot and every role and archetype has a style")
 }
@@ -61,6 +62,7 @@ fn session_world() -> ScenarioWorldType {
     ScenarioWorldType::Generated(GeneratedWorldConfig {
         seed: None,
         bounds: None,
+        extent: WorldExtentType::Unbounded,
     })
 }
 
@@ -71,6 +73,7 @@ fn fixed_world() -> ScenarioWorldType {
     ScenarioWorldType::Generated(GeneratedWorldConfig {
         seed: Some(FIXED_SEED),
         bounds: None,
+        extent: WorldExtentType::Unbounded,
     })
 }
 
@@ -470,6 +473,87 @@ fn a_pinned_window_generates_the_recorded_bodies() {
         0xb036_1b98_9cf2_6ad6,
         "the pinned window's bodies changed"
     );
+}
+
+/// The key promise of a bounded world: it is the open world with cells left
+/// out, never a different world. For ten seeds, every listed cell describes
+/// byte for byte as the same cell of the unbounded world, and every cell
+/// round them describes as empty.
+#[test]
+fn a_bounded_world_fills_its_cells_as_the_open_world_and_leaves_the_rest_empty() {
+    let listed = [SectorCoord::ORIGIN, SectorCoord::new(1, 0, 0)];
+    let outside = [
+        SectorCoord::new(-1, 0, 0),
+        SectorCoord::new(2, 0, 0),
+        SectorCoord::new(0, 1, 0),
+        SectorCoord::new(1, 0, -1),
+    ];
+    let mut bodies = 0;
+    for seed in 1..=10 {
+        let open = WorldConfig {
+            seed,
+            ..session_config()
+        };
+        let bounded = WorldConfig {
+            generator: open
+                .generator
+                .over(WorldExtentType::Sectors(listed.to_vec())),
+            ..open.clone()
+        };
+        let describe = |config: &WorldConfig<NovaLayeredWorld>, coord| {
+            generate_sector(config, coord)
+                .unwrap_or_else(|fault| panic!("seed {seed} sector {coord:?}: {fault}"))
+        };
+        for coord in listed {
+            let (whole, kept) = (describe(&open, coord), describe(&bounded, coord));
+            assert_eq!(
+                kept.canonical(),
+                whole.canonical(),
+                "seed {seed}: the listed cell {coord} changed"
+            );
+            assert_eq!(kept.cluster_types(), whole.cluster_types());
+            bodies += kept.object_count();
+        }
+        for coord in outside {
+            let empty = describe(&bounded, coord);
+            assert_eq!(
+                (empty.object_count(), empty.cluster_types()),
+                (0, &[][..]),
+                "seed {seed}: the cell {coord} outside the extent holds something"
+            );
+        }
+    }
+    assert!(bodies > 0, "no listed cell of ten seeds holds a body");
+}
+
+/// A Retry on a scenario with another extent is a new world: the arming
+/// check sees the extent, so the config is written again and `nova_world`
+/// retires the old cells.
+#[test]
+fn a_changed_extent_re_arms_the_world() {
+    let mut world = world(fixed_world());
+    world.spawn(PlayerSpaceshipMarker);
+    sync(&mut world);
+    world.clear_trackers();
+
+    let one = WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]);
+    world.insert_resource(scenario(ScenarioWorldType::Generated(
+        GeneratedWorldConfig {
+            seed: Some(FIXED_SEED),
+            bounds: None,
+            extent: one.clone(),
+        },
+    )));
+    sync(&mut world);
+
+    assert!(world.is_resource_changed::<WorldConfig<NovaLayeredWorld>>());
+    assert_eq!(
+        armed(&world).map(|config| config.generator.extent()),
+        Some(&one)
+    );
+    world.clear_trackers();
+    sync(&mut world);
+    assert!(!world.is_resource_changed::<WorldConfig<NovaLayeredWorld>>());
 }
 
 #[test]

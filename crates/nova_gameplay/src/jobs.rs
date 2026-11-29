@@ -2425,6 +2425,11 @@ pub struct JobSpawns<'a> {
     pub wreck_hold: &'a dyn Fn(&JobId) -> Vec<(ItemDesignId, u32)>,
     /// What a neutralize's own raider is called.
     pub raider_name: String,
+    /// Whether the accept can lay this job's leg in the world. Asked only
+    /// for a job that puts bodies in the world ([`Job::spawned_bodies`]).
+    /// The open world answers false when every draw of the leg would put a
+    /// body outside a bounded world's extent.
+    pub leg_fits: &'a dyn Fn(&Job) -> bool,
 }
 
 /// The offers the slots `ids` of one station's board post in the world of
@@ -2455,8 +2460,9 @@ pub struct JobSpawns<'a> {
 /// two); a recovery and a neutralize of the field read theirs off the body.
 /// Every offer is priced by [`job_reward`] on a drawn fee of one to
 /// [`FEE_STEPS`] times [`FEE_STEP_CR`]. A supply job drawn with an empty
-/// pool posts a procurement instead; a wreck or a hull is named once per
-/// board.
+/// pool posts a procurement instead, and so does an offer whose leg
+/// `spawns` says cannot be laid ([`JobSpawns::leg_fits`]); a wreck or a hull
+/// is named once per board.
 ///
 /// Each slot's draws come off its own `WyRand`, seeded from the world seed,
 /// the station id, the slot and its posting, in a fixed number, so the same
@@ -2587,6 +2593,14 @@ pub fn station_job_offers(
                 }
                 _ => drawn,
             };
+            let job = posting.job(id.clone(), draw.fee, advancement, items);
+            if job.spawned_bodies().is_empty() || (spawns.leg_fits)(&job) {
+                board.take(taken);
+                return job;
+            }
+            let (posting, taken) = board
+                .posting(id, draw, JobKindType::Procure)
+                .expect("a procurement always posts");
             board.take(taken);
             posting.job(id.clone(), draw.fee, advancement, items)
         })
@@ -3728,7 +3742,13 @@ mod tests {
             wreck_name: "Vell derelict".to_string(),
             wreck_hold: &own_hold,
             raider_name: "Vell raider".to_string(),
+            leg_fits: &any_leg,
         }
+    }
+
+    /// The leg answer of the unbounded world: every leg can be laid.
+    fn any_leg(_: &Job) -> bool {
+        true
     }
 
     /// The ids of `station`'s first postings, in slot order.
