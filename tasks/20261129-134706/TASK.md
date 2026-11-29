@@ -34,12 +34,14 @@
   ab3703cc5: severing and blast exit inside the window, training
   journey / ui scale / hud indicators resize the window (opt out),
   `entity_count_sanity` read allocated slots, not live entities.
-- Left after the sweep: system_cinematic pauses in warm-up;
-  system_station_visits and screenshot_damage_levels force 1920x1080
-  over the capture size; system_station_orbit "posted by its first
-  fixed tick" fails; system_station_body thaws 0.019 u off; probe
-  ignores CARGO_TARGET_DIR; stress_torpedoes hits a parry3d
-  debug_assert (upstream).
+- Fixed after the sweep (d7b2f9555..0b633a9bb): station_orbit waited on
+  speed, not a fixed step; station_body read the virtual clock (thaw is
+  exact); visits and damage_levels force the shot size only when
+  capturing; probe honours CARGO_TARGET_DIR; cinematic takes no
+  frame-time capture.
+- Open: system_station_orbit strays 3.264 u off its post (bound 1.25 u)
+  after the kick; it was hidden by the first assert. stress_torpedoes
+  hits a parry3d debug_assert (upstream).
 
 ## Done when
 - A probe capture sweep runs to the end on master, and every listed
