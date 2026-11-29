@@ -9,6 +9,13 @@
 //! each root's centre of mass, so the Controller section's attitude hold is
 //! untouched and the dock joints see no load.
 //!
+//! The point held on the post is the station's centre of mass, the point the
+//! push and the well pull act on. avian turns a body about it, so a station
+//! that turns moves its root and not its centre: the root of a generated
+//! station sits metres off its mass, and a keeper that held the root pushed
+//! the whole station off its orbit to follow the root round while the
+//! station levelled.
+//!
 //! Intentional motion wins: a scenario order on the station
 //! ([`ShipOrderHelmAuthority`]), a dead station a docked player tows
 //! ([`DerelictShipMarker`], or a hub that does not drive its group) and the
@@ -25,8 +32,8 @@ use nova_gameplay::prelude::*;
 use super::guidance::{arrival_speed_limit, orbit_ring_offset, orbit_ring_radial};
 use crate::prelude::*;
 
-/// The body-frame RCS command that moves a station at `position` with
-/// `velocity` and attitude `rotation` back onto `post`: the velocity error
+/// The body-frame RCS command that moves a station whose centre of mass is
+/// at `position` with `velocity` and attitude `rotation` back onto `post`: the velocity error
 /// toward the post's desired velocity over
 /// [`FlightSettings::orbit_hold_enter`], each axis clamped to unit. Zero
 /// inside both deadbands - within [`FlightSettings::station_post_deadband`]
@@ -147,6 +154,7 @@ pub(super) fn station_keeping_system(
             &StationPost,
             &Position,
             &Rotation,
+            &ComputedCenterOfMass,
             &LinearVelocity,
             Option<&DockedStation>,
             Has<DerelictShipMarker>,
@@ -159,8 +167,18 @@ pub(super) fn station_keeping_system(
     // Orbit posts whose well is missing and already logged.
     mut unmatched: Local<EntityHashSet>,
 ) {
-    for (station, post, position, rotation, velocity, hub, derelict, ordered, intent) in
-        &mut q_station
+    for (
+        station,
+        post,
+        position,
+        rotation,
+        center_of_mass,
+        velocity,
+        hub,
+        derelict,
+        ordered,
+        intent,
+    ) in &mut q_station
     {
         let mu = match post {
             StationPost::Orbit { centre, .. } => {
@@ -183,7 +201,14 @@ pub(super) fn station_keeping_system(
         let command = if held {
             Vec3::ZERO
         } else {
-            station_keeping_command(post, mu, position.0, velocity.0, rotation.0, &settings)
+            station_keeping_command(
+                post,
+                mu,
+                position.0 + rotation.0 * center_of_mass.0,
+                velocity.0,
+                rotation.0,
+                &settings,
+            )
         };
         // A station without the component only needs one once it pushes, as
         // the autopilot's step does.

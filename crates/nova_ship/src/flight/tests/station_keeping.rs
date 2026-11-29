@@ -22,9 +22,10 @@ const LAP_TICKS: usize = 3200;
 /// onto the ring, engine units.
 const POST_OVERSHOOT: f32 = 0.25;
 
-/// A station root on the ring at circular speed, with a hull to carry mass,
-/// posted on the orbit it rides. Returns (station, velocity).
-fn spawn_posted_station(app: &mut App) -> (Entity, Vec3) {
+/// A station on the ring at circular speed, with a hull to carry mass
+/// `mass_offset` from its root, posted on the orbit its centre of mass
+/// rides. Returns (station, velocity).
+fn spawn_posted_station(app: &mut App, mass_offset: Vec3) -> (Entity, Vec3) {
     let normal = Vec3::Y;
     let position = Vec3::X * RADIUS;
     let velocity = normal.cross(position.normalize()) * circular_orbit_speed(MU, RADIUS);
@@ -32,7 +33,7 @@ fn spawn_posted_station(app: &mut App) -> (Entity, Vec3) {
         .world_mut()
         .spawn((
             RigidBody::Dynamic,
-            Transform::from_translation(position),
+            Transform::from_translation(position - mass_offset),
             LinearVelocity(velocity),
             SpaceshipRootMarker,
             StationMarker,
@@ -47,7 +48,7 @@ fn spawn_posted_station(app: &mut App) -> (Entity, Vec3) {
     app.world_mut().spawn((
         ChildOf(station),
         Name::new("hull"),
-        Transform::default(),
+        Transform::from_translation(mass_offset),
         Collider::cuboid(2.0, 2.0, 2.0),
         ColliderDensity(1.0),
     ));
@@ -55,8 +56,16 @@ fn spawn_posted_station(app: &mut App) -> (Entity, Vec3) {
     (station, velocity)
 }
 
+fn center_of_mass_of(app: &App, station: Entity) -> Vec3 {
+    let world = app.world();
+    position_of(app, station)
+        + world.get::<Rotation>(station).unwrap().0
+            * world.get::<ComputedCenterOfMass>(station).unwrap().0
+}
+
+/// How far the station's centre of mass is off its ring.
 fn radius_error(app: &App, station: Entity) -> f32 {
-    (position_of(app, station).length() - RADIUS).abs()
+    (center_of_mass_of(app, station).length() - RADIUS).abs()
 }
 
 fn budget_of(app: &App, station: Entity) -> RcsBudget {
@@ -72,7 +81,7 @@ fn budget_of(app: &App, station: Entity) -> RcsBudget {
 fn a_kicked_station_rides_back_onto_its_orbit_post_and_idles_its_rcs() {
     let mut app = orbit_app();
     spawn_strong_well(&mut app);
-    let (station, velocity) = spawn_posted_station(&mut app);
+    let (station, velocity) = spawn_posted_station(&mut app, Vec3::ZERO);
     let settings = app.world().resource::<FlightSettings>().clone();
 
     run(&mut app, 64);
@@ -144,6 +153,52 @@ fn a_kicked_station_rides_back_onto_its_orbit_post_and_idles_its_rcs() {
     );
 }
 
+/// The post holds the centre of mass, not the root: a station whose hull
+/// sits 2.5 u off its root, as a generated yard's does, spins for a lap with
+/// nothing to stop it, so its root swings round its centre of mass. Its
+/// centre rides the same path as the same station not spinning, held on
+/// its ring, and the spin costs the keeper nothing.
+#[test]
+fn a_spinning_station_holds_its_centre_of_mass_on_its_orbit_post() {
+    let lap = |spin: Vec3| {
+        let mut app = orbit_app();
+        spawn_strong_well(&mut app);
+        let (station, _) = spawn_posted_station(&mut app, Vec3::new(-1.9, 0.0, -1.7));
+        app.world_mut()
+            .entity_mut(station)
+            .insert(AngularVelocity(spin));
+        let mut path = Vec::with_capacity(LAP_TICKS);
+        let mut worst = 0.0f32;
+        for _ in 0..LAP_TICKS {
+            app.update();
+            path.push(center_of_mass_of(&app, station));
+            worst = worst.max(radius_error(&app, station));
+        }
+        (path, worst, budget_of(&app, station).spent)
+    };
+    let settings = FlightSettings::default();
+    let (still, _, still_spent) = lap(Vec3::ZERO);
+    let (spinning, worst, spent) = lap(Vec3::Y * 0.3);
+
+    let apart = still
+        .iter()
+        .zip(&spinning)
+        .map(|(a, b)| a.distance(*b))
+        .fold(0.0f32, f32::max);
+    assert!(
+        apart < 0.05,
+        "the spin moved the centre of mass up to {apart} u off the still station's path"
+    );
+    assert!(
+        worst <= settings.station_post_deadband + POST_OVERSHOOT,
+        "the spinning station's centre of mass strayed {worst} u off its ring"
+    );
+    assert!(
+        (spent - still_spent).abs() < 1e-3,
+        "the spin cost the keeper {spent} u/s against {still_spent} u/s still"
+    );
+}
+
 /// Intentional motion wins: the same kick on a station under a scenario
 /// order, or on a dead one, is left alone - the radius walks off and no RCS
 /// is spent.
@@ -160,7 +215,7 @@ fn an_ordered_or_dead_station_is_not_pushed_back_onto_its_post() {
     for (case, hold_off) in hold_offs {
         let mut app = orbit_app();
         spawn_strong_well(&mut app);
-        let (station, velocity) = spawn_posted_station(&mut app);
+        let (station, velocity) = spawn_posted_station(&mut app, Vec3::ZERO);
         let settings = app.world().resource::<FlightSettings>().clone();
         hold_off(&mut app.world_mut().entity_mut(station));
         app.world_mut()

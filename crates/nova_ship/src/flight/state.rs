@@ -295,6 +295,7 @@ pub enum NeutralizedBrakeType {
 }
 
 /// The post a station holds with its RCS, on the station root. Engine units.
+/// The point on the post is the station's centre of mass, not its root.
 ///
 /// Derived once at spawn from the authored position and velocity
 /// (`nova_scenario`'s `assign_station_post`), frozen with the station and

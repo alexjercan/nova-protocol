@@ -2,6 +2,7 @@
 //! into a dead station, and a frozen copy of it thaws dead with its post and
 //! its PDC reserve.
 
+use avian3d::prelude::{ComputedCenterOfMass, Position, Rotation};
 use bevy::prelude::*;
 use nova_events::prelude::{
     EntityId, EntityTypeName, MetersPerSecond3, DERELICT_STATION_TYPE_NAME,
@@ -315,12 +316,14 @@ fn a_station_spawned_dead_gets_its_post_on_the_first_tick_and_freezes_with_it() 
     settle(&mut app);
     assert_dead(&app, station, "spawned dead");
     let post = app.world().get::<StationPost>(station).copied();
+    let world = app.world();
+    let center = world.get::<Position>(station).unwrap().0
+        + world.get::<Rotation>(station).unwrap().0
+            * world.get::<ComputedCenterOfMass>(station).unwrap().0;
     assert_eq!(
         post,
-        Some(StationPost::Fixed {
-            position: Vec3::ZERO
-        }),
-        "at rest out of every well the post is where it stands"
+        Some(StationPost::Fixed { position: center }),
+        "at rest out of every well the post is where its centre of mass stands"
     );
     let frozen = freeze_station(app.world(), station).expect("a posted station freezes");
     assert_eq!(Some(frozen.post()), post, "the record carries the post");

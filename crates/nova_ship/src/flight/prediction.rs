@@ -360,14 +360,12 @@ pub(super) struct FlightPredictionRun {
 }
 
 /// One root of the mover that `gravity_well_system` pulls: the ship itself, or
-/// each pulled root of its docked assembly. The system pulls each root at its
-/// own origin with its own dominant well, at its centre of mass; on a rigid
-/// assembly that is a push of the mass share and a torque about the
+/// each pulled root of its docked assembly. The system finds and applies each
+/// root's pull at that root's centre of mass, with its own dominant well; on
+/// a rigid assembly that is a push of the mass share and a torque about the
 /// assembly's centre of mass.
 #[derive(Clone)]
 struct PulledRoot {
-    /// The root origin in the mover's root frame; zero for the mover's root.
-    origin: Vec3,
     /// The root's centre of mass in the mover's root frame.
     center_of_mass: Vec3,
     /// The root's mass over the mover's: exactly 1 for an undocked ship.
@@ -378,7 +376,7 @@ struct PulledRoot {
 
 /// A GOTO target as avian moves it with no input: it coasts and tumbles. A
 /// dynamic body feels avian's [`Gravity`] and, as [`GravityAffected`] without
-/// a [`GravityWell`], the dominant-well pull at its origin, as in
+/// a [`GravityWell`], the dominant-well pull at its centre of mass, as in
 /// `gravity_well_system`; a kinematic body keeps its velocities.
 ///
 /// It assumes a body with no damping, `GravityScale`, `LockedAxes` or speed
@@ -412,7 +410,7 @@ struct BallisticTarget {
 }
 
 impl BallisticTarget {
-    /// One fixed tick: the pull at [`Self::position`] as
+    /// One fixed tick: the pull at the centre of mass as
     /// `gravity_well_system` finds it, then avian's `substeps` (count, substep
     /// duration) as [`step_flight_body`] integrates them, with no torque.
     fn step(
@@ -427,7 +425,7 @@ impl BallisticTarget {
         let mut linear_increment = Vec3::ZERO;
         if self.feels_wells {
             let pull = dominant_well_acceleration(
-                self.position,
+                self.position + self.rotation * self.local_center_of_mass,
                 self.dominant_well,
                 wells,
                 gravity,
@@ -614,7 +612,7 @@ fn well_pull(
     let mut torque = Vec3::ZERO;
     for root in pulled {
         let pull = dominant_well_acceleration(
-            body.position + rotation.mul_vec3(root.origin),
+            body.position + rotation.mul_vec3(root.center_of_mass),
             root.dominant_well,
             wells,
             gravity,
@@ -675,9 +673,8 @@ fn docked_assembly(
     let pulled = readings
         .iter()
         .filter_map(|&(root, root_mass, center, ..)| {
-            let (_, (origin, ..), _, (dominant, affected, is_well)) = q_roots.get(root).ok()?;
+            let (.., (dominant, affected, is_well)) = q_roots.get(root).ok()?;
             (affected && !is_well).then(|| PulledRoot {
-                origin: inverse * (origin.0 - position.0),
                 center_of_mass: inverse * (center - position.0),
                 share: root_mass / assembly.mass,
                 dominant_well: dominant.map(|well| **well),
@@ -1039,7 +1036,6 @@ pub(super) fn predict_flight_path(
                 let pulled = match &assembly {
                     None => (gravity_affected && !is_well)
                         .then(|| PulledRoot {
-                            origin: Vec3::ZERO,
                             center_of_mass: body.local_center_of_mass,
                             share: 1.0,
                             dominant_well: dominant_well.map(|well| **well),

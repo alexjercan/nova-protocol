@@ -10,10 +10,10 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: station rides its orbit` | the station moves at the circular speed of the planet's well, on the radius it was placed at, posted on that orbit |
+//! | 1 | `outcome: station rides its orbit` | the station's root stands where it was placed, and its centre of mass moves at the circular speed of the planet's well, posted on the orbit through it |
 //! | 2 | `outcome: station takes a hit` | a hit on one of its sections drops the hull pool below the hull it was built with; the root is not collapsed, marked at zero, disabled, neutralized or derelict |
 //! | 3 | `outcome: station levels after a hit under gravity` | spun and shoved, the station comes to rest within `STATION_LEVEL_TOLERANCE_RAD` of its parked attitude while the well pulls on it |
-//! | 4 | `outcome: station holds its orbit` | after three orbits and the hit the radius never left the post deadband plus [`POST_OVERSHOOT`] of where it started, the RCS magazine never emptied, the station is still level and no pool on the station changed since the hit |
+//! | 4 | `outcome: station holds its orbit` | after three orbits and the hit the radius of the centre of mass never left the post deadband plus [`POST_OVERSHOOT`] of where it started, the RCS magazine never emptied, the station is still level and no pool on the station changed since the hit |
 //!
 //! The planet is scaled for the walk, not for the world. A generated
 //! planetoid is 500-1600 m with the mass that reaches 3.5 radii of influence
@@ -22,9 +22,14 @@
 //! software-rendered run. The tolerances are the shipped constants, unscaled.
 //!
 //! The yard is generated at advancement 0.35, which gives it six docking
-//! ports and a clearance of at most 170 m, so at the 450 m orbit the station
-//! passes no closer than 280 m to the planet's centre, over its 211 m outer
-//! surface.
+//! ports. Its clearance sphere, logged at setup, is wider than the orbit;
+//! the hull inside it is a sparse frame that stays clear of the planet.
+//!
+//! The orbit is the centre of mass's, not the root's. The yard's root sits
+//! about 26 m off its centre of mass, the station turns about that centre,
+//! and the well pulls and the keeper holds it there, so the kick swings the
+//! root round the centre while the orbit stays put. The proof follows the
+//! centre.
 //!
 //! The hit is scripted, half of one section's pool, because a station
 //! collapses as a ship does: one Serpent torpedo takes a station under its
@@ -106,7 +111,7 @@ const ORBIT_RADIUS: Meters = Meters(450.0);
 const PLAYER_POSITION: Meters3 = Meters3::new(0.0, 1500.0, 0.0);
 
 /// The advancement the yard is generated at: `4 + floor(6 * 0.35)` is six
-/// docking ports, and its clearance ceiling is 170 m.
+/// docking ports.
 const STATION_ADVANCEMENT: f32 = 0.35;
 
 /// The seed the yard is generated from.
@@ -321,13 +326,11 @@ const KICK_RAD_PER_SEC: f32 = 0.3;
 #[cfg(feature = "debug")]
 const KICK_SPEED_FRACTION: f32 = 0.01;
 
-/// How far past the post deadband the radius may swing while the station
-/// holds its ring, engine units. Measured on this rig: the return from the
-/// kick's outward swing carried the then docked assembly 0.53 u inside the
-/// deadband (43.97 u on the 45 u ring), where the 0.21 rad/s orbit turns
-/// the hold deadband's 0.05 u/s residual into a radial swing of its own;
-/// 7.5 m leaves room for the sampling and is still a tenth of the unheld
-/// kick's swing.
+/// How far past the post deadband the radius of the centre of mass may swing
+/// while the station holds its ring, engine units. Measured on this rig:
+/// after the kick the centre rode out to 0.72 u off its post, 0.22 u past
+/// the deadband, where the energy the pull adds every step holds it against
+/// the keeper; 7.5 m leaves room for the sampling.
 #[cfg(feature = "debug")]
 const POST_OVERSHOOT: f32 = 0.75;
 
@@ -388,7 +391,7 @@ struct OrbitEpoch {
     well: Vec3,
     /// The attitude the station was parked at.
     spawn_rotation: Quat,
-    /// The orbit radius at the start, engine units.
+    /// The centre of mass's orbit radius at the start, engine units.
     radius: f32,
     /// The orbit plane's normal: radial crossed with velocity at the start.
     normal: Vec3,
@@ -432,6 +435,21 @@ fn live_station(world: &mut World) -> Option<Entity> {
         .query_filtered::<Entity, With<StationMarker>>()
         .iter(world)
         .next()
+}
+
+/// Where the station's centre of mass is: the point avian turns it about, the
+/// well pulls and the keeper holds on its post.
+#[cfg(feature = "debug")]
+fn center_of_mass(world: &World, station: Entity) -> Vec3 {
+    let root = world.entity(station);
+    let (Some(position), Some(rotation), Some(center)) = (
+        root.get::<Position>(),
+        root.get::<Rotation>(),
+        root.get::<ComputedCenterOfMass>(),
+    ) else {
+        panic!("station probe: the station has no physics pose or centre of mass");
+    };
+    position.0 + rotation.0 * center.0
 }
 
 /// The planet's well and centre.
@@ -490,8 +508,8 @@ fn health_under(world: &World, root: Entity) -> BTreeMap<Entity, f32> {
 }
 
 /// Invariant 1: the station rides the orbit it was placed on - the well is
-/// the authored one, the speed is the circular speed for it and the radius
-/// is where the spawn put it.
+/// the authored one, the root is where the spawn put it, and the centre of
+/// mass moves at the circular speed for its radius, posted on that ring.
 #[cfg(feature = "debug")]
 fn assert_station_orbits(world: &mut World) {
     let station = live_station(world).expect("station probe: the station must be up");
@@ -514,15 +532,16 @@ fn assert_station_orbits(world: &mut World) {
         .get::<Rotation>()
         .map(|r| r.0)
         .expect("station probe: the station has a physics rotation");
-    let radial = position - centre;
-    let radius = radial.length();
-    let expected_radius = ORBIT_RADIUS.to_engine();
-    let expected_speed = circular_orbit_speed(well.mu, expected_radius);
-    let speed = velocity.length();
+    let placed = ORBIT_RADIUS.to_engine();
+    let root_radius = (position - centre).length();
     assert!(
-        ((radius - expected_radius) / expected_radius).abs() < START_TOLERANCE,
-        "station probe: the station orbits at {radius:.2} u, not {expected_radius:.2} u"
+        ((root_radius - placed) / placed).abs() < START_TOLERANCE,
+        "station probe: the station root stands {root_radius:.2} u from the planet, not {placed:.2} u"
     );
+    let radial = center_of_mass(world, station) - centre;
+    let radius = radial.length();
+    let expected_speed = circular_orbit_speed(well.mu, radius);
+    let speed = velocity.length();
     assert!(
         ((speed - expected_speed) / expected_speed).abs() < START_TOLERANCE,
         "station probe: the station moves at {speed:.3} u/s, not the circular {expected_speed:.3} u/s"
@@ -545,9 +564,9 @@ fn assert_station_orbits(world: &mut World) {
     };
     assert!(
         post_centre.distance(centre) < f32::EPSILON
-            && ((post_radius - expected_radius) / expected_radius).abs() < START_TOLERANCE,
-        "station probe: the station is posted on {post:?}, not the {expected_radius:.2} u orbit \
-         of the planet at {centre:?}"
+            && ((post_radius - radius) / radius).abs() < START_TOLERANCE,
+        "station probe: the station is posted on {post:?}, not the {radius:.2} u orbit of its \
+         centre of mass about the planet at {centre:?}"
     );
     let ports = station_ports(world, station);
     let health = health_under(world, station);
@@ -557,8 +576,8 @@ fn assert_station_orbits(world: &mut World) {
     );
     let elapsed = world.resource::<Time>().elapsed_secs();
     info!(
-        "station probe: the yard rides its orbit at {radius:.2} u and {speed:.3} u/s \
-         with {ports} ports and {} pools on it",
+        "station probe: the yard rides its orbit at {radius:.2} u and {speed:.3} u/s, its root \
+         at {root_radius:.2} u, with {ports} ports and {} pools on it",
         health.len()
     );
     nova_probe::probe_marker(
@@ -567,6 +586,7 @@ fn assert_station_orbits(world: &mut World) {
         serde_json::json!({
             "t": elapsed,
             "radius": radius,
+            "root_radius": root_radius,
             "speed": speed,
             "mu": well.mu,
             "ports": ports,
@@ -587,24 +607,27 @@ fn assert_station_orbits(world: &mut World) {
     epoch.rcs_emptied = false;
 }
 
-/// Follow the station round the well from the epoch on: the angle it has
-/// swept, the widest and narrowest radius it has had and the most its RCS
-/// magazine was drawn down. Nothing here reads a frame, so a slow frame
-/// samples a longer arc, not a different orbit.
+/// Follow the station's centre of mass round the well from the epoch on: the
+/// angle it has swept, the widest and narrowest radius it has had and the
+/// most its RCS magazine was drawn down. Nothing here reads a frame, so a
+/// slow frame samples a longer arc, not a different orbit.
 #[cfg(feature = "debug")]
 fn track_orbit(
     mut epoch: ResMut<OrbitEpoch>,
-    q_station: Query<(&Position, &RcsBudget), With<StationMarker>>,
+    q_station: Query<
+        (&Position, &Rotation, &ComputedCenterOfMass, &RcsBudget),
+        With<StationMarker>,
+    >,
 ) {
     let Some(station) = epoch.spawned else {
         return;
     };
-    let Ok((position, budget)) = q_station.get(station) else {
+    let Ok((position, rotation, center_of_mass, budget)) = q_station.get(station) else {
         return;
     };
     epoch.rcs_spent_max = epoch.rcs_spent_max.max(budget.spent);
     epoch.rcs_emptied |= budget.is_empty();
-    let radial = position.0 - epoch.well;
+    let radial = position.0 + rotation.0 * center_of_mass.0 - epoch.well;
     let radius = radial.length();
     let Some(direction) = radial.try_normalize() else {
         return;

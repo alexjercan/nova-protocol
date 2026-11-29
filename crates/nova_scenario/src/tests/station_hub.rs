@@ -225,6 +225,14 @@ fn budget_of(app: &App, root: Entity) -> RcsBudget {
     *app.world().get::<RcsBudget>(root).unwrap()
 }
 
+/// Where the station's centre of mass is: the point its post holds.
+fn center_of_mass(app: &App, station: Entity) -> Vec3 {
+    let world = app.world();
+    world.get::<Position>(station).unwrap().0
+        + world.get::<Rotation>(station).unwrap().0
+            * world.get::<ComputedCenterOfMass>(station).unwrap().0
+}
+
 /// A tender facing the collar at `position`/`rotation` on the station at the
 /// origin, its collar face `GAP` cells off the station's.
 fn spawn_tender(app: &mut App, position: Vec3, rotation: Quat) -> Entity {
@@ -428,8 +436,8 @@ fn a_shoved_station_hub_rides_back_onto_its_post_with_its_hulls_and_idles() {
         panic!("a station out of every well stands at a fixed post, got {post:?}");
     };
     assert!(
-        home.distance(app.world().get::<Position>(station).unwrap().0) < 1e-3,
-        "the post is where the station was spawned"
+        home.distance(center_of_mass(&app, station)) < 1e-3,
+        "the post is where the station's centre of mass was spawned"
     );
     let starts: Vec<(Vec3, Quat)> = tenders
         .iter()
@@ -446,12 +454,7 @@ fn a_shoved_station_hub_rides_back_onto_its_post_with_its_hulls_and_idles() {
     let mut back_at = None;
     for tick in 0..TICK_CAP {
         app.update();
-        let offset = app
-            .world()
-            .get::<Position>(station)
-            .unwrap()
-            .0
-            .distance(home);
+        let offset = center_of_mass(&app, station).distance(home);
         let speed = app
             .world()
             .get::<LinearVelocity>(station)
@@ -481,11 +484,7 @@ fn a_shoved_station_hub_rides_back_onto_its_post_with_its_hulls_and_idles() {
     assert!(
         back_at.is_some(),
         "the hub never rode back inside its deadbands and idled: peak {peak} u, now {} u off",
-        app.world()
-            .get::<Position>(station)
-            .unwrap()
-            .0
-            .distance(home)
+        center_of_mass(&app, station).distance(home)
     );
     let error = app
         .world()
@@ -539,12 +538,7 @@ fn a_shoved_dead_station_keeps_its_post_and_coasts() {
     for _ in 0..100 {
         app.update();
     }
-    let offset = app
-        .world()
-        .get::<Position>(station)
-        .unwrap()
-        .0
-        .distance(home);
+    let offset = center_of_mass(&app, station).distance(home);
     assert!(
         offset > DEAD_COAST && offset > settings.station_post_deadband,
         "a dead station coasts: {offset} u off its post"

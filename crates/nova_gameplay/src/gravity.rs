@@ -27,8 +27,9 @@
 //! only stable one here, since the noise mesh puts the geometric radius
 //! anywhere in 3.5-6.0x the authored radius depending on the seed.
 //!
-//! Engine units throughout: a well is applied against an avian `Position` and
-//! written back as a `Forces` acceleration every tick, so `mu` is u^3/s^2,
+//! Engine units throughout: a well pulls at a body's centre of mass (its avian
+//! `Position` plus the rotated `ComputedCenterOfMass`) and is written back as
+//! a `Forces` acceleration every tick, so `mu` is u^3/s^2,
 //! every radius here is a world unit (10 m) and every acceleration is u/s^2.
 //! A scenario authors a body's radius in METERS and the loader crosses the
 //! seam before [`GravityWell::from_mass`] ever sees it, so where a doc below
@@ -40,10 +41,12 @@
 //! and so the autopilot can plan and predict with the same rule the force
 //! system integrates.
 
-use avian3d::prelude::*;
+use avian3d::{
+    dynamics::rigid_body::mass_properties::components::RecomputeMassProperties, prelude::*,
+};
 use bevy::prelude::*;
 
-use crate::prelude::*;
+use crate::{position_carry::ThawedMass, prelude::*};
 
 /// The gravity wells and settings, the orbit-speed and acceleration maths, and `NovaGravityPlugin`
 /// with `NovaGravitySystems`.
@@ -407,11 +410,21 @@ pub fn dominant_well_acceleration(
 }
 
 /// The one force system: every `FixedUpdate` tick, each [`GravityAffected`]
-/// entity finds the wells whose SOI contains it, keeps the dominant one
-/// (with hysteresis, tracked in [`DominantWell`]), and feels its pull as a
-/// central linear acceleration - mass-independent, exactly like gravity, and
-/// torque-free (ships are point masses to the well). The rule is
+/// entity finds the wells whose SOI contains its centre of mass, keeps the
+/// dominant one (with hysteresis, tracked in [`DominantWell`]), and feels its
+/// pull as a central linear acceleration - mass-independent, exactly like
+/// gravity, and torque-free (ships are point masses to the well). The rule is
 /// [`dominant_well_acceleration`].
+///
+/// The pull is found at the centre of mass, not at the body origin, because
+/// avian turns a body about its centre of mass: a hull whose origin sits off
+/// its mass, as a generated station's root does by tens of metres, swings
+/// that origin when it turns, and a pull found there changed the orbit of a
+/// hull that only turned. A body avian has yet to weigh for its colliders
+/// (`RecomputeMassProperties`, as on a fresh spawn's first tick, when its
+/// `ComputedCenterOfMass` can be tens of units off) is pulled at its origin;
+/// a thawed body carries its saved weighing (`ThawedMass`) and is pulled
+/// at its centre of mass from its first tick, as the saved world was.
 ///
 /// `Without<GravityWell>` on the affected query is the belt-and-braces half
 /// of "wells never pull wells": even a misconfigured entity carrying both
@@ -421,7 +434,15 @@ pub(crate) fn gravity_well_system(
     mut commands: Commands,
     q_wells: Query<(Entity, &Position, &GravityWell)>,
     mut q_affected: Query<
-        (Entity, &Position, Option<&DominantWell>, Forces),
+        (
+            Entity,
+            &Position,
+            &Rotation,
+            &ComputedCenterOfMass,
+            (Has<RecomputeMassProperties>, Has<ThawedMass>),
+            Option<&DominantWell>,
+            Forces,
+        ),
         (With<GravityAffected>, Without<GravityWell>),
     >,
     // Rebuilt once per tick from `q_wells`, not per affected entity.
@@ -446,10 +467,17 @@ pub(crate) fn gravity_well_system(
 
     // O(wells x affected) at nova's scale (a handful of wells, tens to a few
     // thousand affected bodies once turret rounds opt in).
-    for (entity, position, current, mut forces) in &mut q_affected {
+    for (entity, position, rotation, center_of_mass, (unweighed, thawed), current, mut forces) in
+        &mut q_affected
+    {
         let current = current.map(|d| **d);
+        let pulled_at = if unweighed && !thawed {
+            position.0
+        } else {
+            position.0 + rotation.0 * center_of_mass.0
+        };
         let Some((owner, acceleration)) = dominant_well_acceleration(
-            **position,
+            pulled_at,
             current,
             &wells,
             &settings,
@@ -764,6 +792,50 @@ mod tests {
         assert!(
             app.world().get::<DominantWell>(probe).is_some(),
             "an orbiting body knows whose orbit it is in"
+        );
+    }
+
+    /// The pull is found at the centre of mass, not the body origin: a body
+    /// whose only collider sits 20 u inside its origin falls as fast as a
+    /// body whose origin is at that centre, not as slowly as its origin's
+    /// distance would make it.
+    #[test]
+    fn a_body_is_pulled_at_its_centre_of_mass_not_its_origin() {
+        let mut app = gravity_app();
+        spawn_well(&mut app, Vec3::ZERO);
+        let centred = spawn_probe(&mut app, Vec3::new(0.0, 0.0, 40.0), Vec3::ZERO);
+        let offset = app
+            .world_mut()
+            .spawn((
+                RigidBody::Dynamic,
+                Transform::from_translation(Vec3::new(60.0, 0.0, 0.0)),
+                LinearVelocity(Vec3::ZERO),
+                GravityAffected,
+            ))
+            .id();
+        app.world_mut().spawn((
+            ChildOf(offset),
+            Transform::from_translation(Vec3::new(-20.0, 0.0, 0.0)),
+            Collider::sphere(0.5),
+            ColliderDensity(1.0),
+        ));
+        settle(&mut app);
+        // Measured from a settled body: avian places a collider only in its
+        // first physics step, so that step pulls the body at its origin.
+        let before = (velocity_of(&app, offset), velocity_of(&app, centred));
+        for _ in 0..10 {
+            app.update();
+        }
+
+        let (fell, centred_fell) = (
+            (velocity_of(&app, offset) - before.0).length(),
+            (velocity_of(&app, centred) - before.1).length(),
+        );
+        assert!(
+            centred_fell > 0.0 && (fell - centred_fell).abs() < 0.01 * centred_fell,
+            "the body with its mass 40 u from the well fell at {fell} u/s, the body centred \
+             there at {centred_fell} u/s; pulled at its 60 u origin it would fall {:.3}x slower",
+            accel_at(40.0) / accel_at(60.0)
         );
     }
 

@@ -306,7 +306,7 @@ fn written_back(body: &EntityWorldMut, saved: Transform) -> Transform {
 /// A thawed body's saved mass, held until avian has weighed the body for its
 /// first step.
 #[derive(Component, Clone, Copy, Debug)]
-struct ThawedMass(FrozenMass);
+pub(crate) struct ThawedMass(FrozenMass);
 
 /// A thawed body's sleep state, held until its first physics step.
 #[derive(Component, Clone, Copy, Debug)]

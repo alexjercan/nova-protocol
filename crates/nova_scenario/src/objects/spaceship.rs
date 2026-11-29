@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 
-use avian3d::prelude::*;
+use avian3d::{dynamics::rigid_body::mass_properties::MassPropertySystems, prelude::*};
 use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
@@ -1494,10 +1494,16 @@ impl Plugin for SpaceshipPlugin {
         // owns the same resource and init_resource is idempotent.
         app.init_resource::<GravitySettings>();
         app.register_type::<OwnedStationMarker>();
-        // A station's post, from its first real avian pose. No ordering
-        // against the flight layer: the post lands through commands and the
-        // keeper reads it next tick.
-        app.add_systems(FixedUpdate, assign_station_post);
+        // A station's post, from its first real avian pose and weighing:
+        // after avian weighs the body for its colliders in the step's
+        // prepare, so the post holds its real centre of mass. The post lands
+        // through commands and the keeper reads it next tick.
+        app.add_systems(
+            FixedPostUpdate,
+            assign_station_post
+                .in_set(PhysicsSystems::Prepare)
+                .after(MassPropertySystems::UpdateComputedMassProperties),
+        );
 
         app.add_observer(insert_spaceship_sections);
         app.add_observer(rebuild_design_section);

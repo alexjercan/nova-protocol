@@ -21,7 +21,8 @@
 //! Its place is held by its post: [`assign_station_post`] derives a
 //! [`StationPost`] from the authored position and velocity on the first
 //! fixed tick - a circular orbit of the well that holds it, or a fixed point
-//! in flat space - and a living station rides back onto it on its RCS
+//! in flat space, moved onto the station's centre of mass - and a living
+//! station rides back onto it on its RCS
 //! (`nova_ship`'s `station_keeping_system`), pushing every hull docked at it
 //! along. A dead station keeps its post and nothing reads it, so a docked
 //! player tows it freely. Thrust stays zero because only a Thruster section
@@ -42,10 +43,10 @@
 //! or out of every well with a velocity at all, has no post: the scenario
 //! lint refuses it ([`derive_station_post`]) and the spawn panics.
 
-use avian3d::prelude::{LinearVelocity, Position};
+use avian3d::prelude::{ComputedCenterOfMass, LinearVelocity, Position, Rotation};
 use bevy::prelude::*;
 use nova_events::prelude::{
-    EntityId, EntityTypeName, MetersPerSecond3, DERELICT_STATION_TYPE_NAME,
+    EntityId, EntityTypeName, Meters3, MetersPerSecond3, DERELICT_STATION_TYPE_NAME,
     LIVING_STATION_TYPE_NAME,
 };
 use nova_gameplay::prelude::{
@@ -199,10 +200,17 @@ pub fn derive_station_post(
 
 /// Give every station root without a post the one its authored position and
 /// velocity define ([`derive_station_post`]), living or dead, so a thaw and a
-/// freeze always find one. `FixedUpdate`, on the first tick a station's
-/// avian pose is real: avian seeds `Position::PLACEHOLDER` until the body
-/// resolves its `Transform`, and a post written from the placeholder would
-/// be permanent. A thawed station carries its frozen post and is skipped.
+/// freeze always find one. In the physics step's prepare, after avian weighs
+/// the body, on the first step a station's avian pose is real: avian seeds
+/// `Position::PLACEHOLDER` until the body resolves its `Transform`, and its
+/// centre of mass is not real before its colliders are weighed; a post
+/// written from either would be permanent. A thawed station carries its
+/// frozen post and is skipped.
+///
+/// The authored motion names the root, as the lint reads it; the post is
+/// moved onto the station's centre of mass ([`post_at_center_of_mass`]),
+/// which the well pulls and the keeper holds, and an orbiting station gets
+/// the circular velocity of that post.
 ///
 /// # Panics
 ///
@@ -215,11 +223,13 @@ pub fn derive_station_post(
 pub(crate) fn assign_station_post(
     settings: Res<GravitySettings>,
     mut commands: Commands,
-    q_station: Query<
+    mut q_station: Query<
         (
             Entity,
             &Position,
-            &LinearVelocity,
+            &Rotation,
+            &ComputedCenterOfMass,
+            &mut LinearVelocity,
             Option<&EntityId>,
             Option<&Name>,
         ),
@@ -234,14 +244,24 @@ pub(crate) fn assign_station_post(
         .iter()
         .map(|(position, well)| (position.0, well.clone()))
         .collect();
-    for (station, position, velocity, id, name) in &q_station {
+    for (station, position, rotation, center_of_mass, mut velocity, id, name) in &mut q_station {
         if !position.0.is_finite() || position.0 == Position::PLACEHOLDER.0 {
             continue;
         }
         let well = station_well(position.0, &wells, &settings);
-        match derive_station_post(position.0, velocity.0, well) {
-            Ok(post) => {
-                debug!("assign_station_post: station {station:?} holds {post:?}");
+        let center = position.0 + rotation.0 * center_of_mass.0;
+        match derive_station_post(position.0, velocity.0, well)
+            .and_then(|post| post_at_center_of_mass(post, center, well))
+        {
+            Ok((post, held)) => {
+                debug!(
+                    "assign_station_post: station {station:?} holds {post:?} with its centre of \
+                     mass {:?} off its root",
+                    center_of_mass.0
+                );
+                if velocity.0 != held {
+                    velocity.0 = held;
+                }
                 commands.entity(station).insert(post);
             }
             Err(fault) => {
@@ -253,6 +273,52 @@ pub(crate) fn assign_station_post(
             }
         }
     }
+}
+
+/// `post`, derived from the station's root, moved onto its centre of mass at
+/// `center`, with the velocity the centre holds on it, engine units: an
+/// `Orbit` becomes the ring of the same `well` (its centre and `mu`) through
+/// `center`, in the plane nearest the authored one, ridden at the circular
+/// speed; a `Fixed` post stands at `center`, at rest.
+///
+/// # Errors
+///
+/// A centre of mass on the authored orbit's axis, where no plane through it
+/// is nearest: a hull that reaches past its own well's centre.
+fn post_at_center_of_mass(
+    post: StationPost,
+    center: Vec3,
+    well: Option<(Vec3, f32)>,
+) -> Result<(StationPost, Vec3), String> {
+    let (centre, normal, mu) = match (post, well) {
+        (StationPost::Fixed { .. }, _) => {
+            return Ok((StationPost::Fixed { position: center }, Vec3::ZERO));
+        }
+        (StationPost::Orbit { centre, normal, .. }, Some((_, mu))) => (centre, normal, mu),
+        (StationPost::Orbit { .. }, None) => {
+            return Err("is posted on an orbit with no well to hold it".to_string());
+        }
+    };
+    let radial = center - centre;
+    let (Some(radial_direction), Some(normal)) = (
+        radial.try_normalize(),
+        (normal - radial * normal.dot(radial) / radial.length_squared()).try_normalize(),
+    ) else {
+        return Err(format!(
+            "has its centre of mass at {:?}, on the axis of its orbit of the well at {:?}",
+            Meters3::from_engine(center),
+            Meters3::from_engine(centre)
+        ));
+    };
+    let radius = radial.length();
+    Ok((
+        StationPost::Orbit {
+            centre,
+            radius,
+            normal,
+        },
+        normal.cross(radial_direction) * circular_orbit_speed(mu, radius),
+    ))
 }
 
 /// The velocity a station spawns with to ride a circular orbit of the well at
