@@ -88,11 +88,6 @@ const DEBRIEF_GAP: f64 = 1.0;
 #[cfg(feature = "debug")]
 const REFUSAL_FRAMES: u32 = 12;
 
-/// The first step's name, so `loop_from` restarts the cycle at the scene
-/// reload without repeating the string.
-#[cfg(feature = "debug")]
-const LOAD_STEP: &str = "load the cinematic showcase";
-
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     // NovaMenuPlugin explicitly: ESC-to-pause lives in nova_menu, and
@@ -108,22 +103,11 @@ fn main() -> bevy::app::AppExit {
     {
         app.add_plugins(nova_screenshot(
             nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
-                // OnStart seeds `act` and clears `skip_seen`, so waiting for
-                // both is also the gate a looped scene reload needs: the old
-                // cycle's variables outlive the load replacing them
-                // (ScenarioLoaded fires BEFORE OnStart runs).
-                .step(LOAD_STEP)
+                // OnStart seeds `act`.
+                .step("load the cinematic showcase")
                 .enter(GameStates::Loading)
-                .until(and(
-                    scenario_variable_is("act", 1.0),
-                    scenario_variable_is("skip_seen", 0.0),
-                ))
+                .until(scenario_variable_is("act", 1.0))
                 .deadline(30.0)
-                .add()
-                // The scene is live again: close the reload interval so a frame
-                // capture excludes it. A no-op on the first cycle.
-                .step("close the reload interval")
-                .on_enter(nova_probe::capture_reload_end)
                 .add()
                 // The scene's first beat wrote its latch, the prompt names the
                 // skip action and the card is on the HUD - three separate
@@ -238,26 +222,26 @@ fn main() -> bevy::app::AppExit {
                 .add()
                 .step("report the whole scene")
                 .on_enter(report_scene)
-                .add()
-                // Enrolled in capture looping: when a frame capture outlives
-                // the script, the scene reloads and the scenes replay, so the
-                // capture measures ACTIVITY.
-                .loop_from(LOAD_STEP)
-                .on_loop(reload_the_showcase),
+                .add(),
         ));
         app.add_plugins(assert_scenario_loaded(SCENARIO_ID));
-        // Every latch this scenario keeps is one-way by design. A reload
-        // re-seeds them, which the checker forgets at teardown.
-        app.add_plugins(nova_probe::NovaProbePlugin::default().monotonic([
-            "beat_one",
-            "skip_seen",
-            "finish_seen",
-            "finish_saw_skip",
-            "late_beat",
-            "debrief_beat",
-            "debrief_finish",
-            "debrief_skip",
-        ]));
+        // Every latch this scenario keeps is one-way by design. No frame-time
+        // capture: the walk holds the pause overlay open, and a capture
+        // refuses a stopped simulation.
+        app.add_plugins(
+            nova_probe::NovaProbePlugin::default()
+                .without_frametime()
+                .monotonic([
+                    "beat_one",
+                    "skip_seen",
+                    "finish_seen",
+                    "finish_saw_skip",
+                    "late_beat",
+                    "debrief_beat",
+                    "debrief_finish",
+                    "debrief_skip",
+                ]),
+        );
     }
 
     app.run()
@@ -394,21 +378,6 @@ fn showcase(game_assets: &GameAssets) -> ScenarioConfig {
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }
-}
-
-/// Restart the cycle on an autopilot loop: mark the reload interval and
-/// re-trigger the SAME showcase scenario. The step after the loop point closes
-/// the interval once the fixture has re-seeded itself.
-///
-/// Silently does nothing before the loader has inserted the asset resources -
-/// a loop cannot happen that early, but reading them unguarded would panic.
-#[cfg(feature = "debug")]
-fn reload_the_showcase(world: &mut World) {
-    let Some(game_assets) = world.get_resource::<GameAssets>().cloned() else {
-        return;
-    };
-    nova_probe::capture_reload_begin(world);
-    world.trigger(LoadScenario(showcase(&game_assets)));
 }
 
 /// Read a Number variable from the live event world, or panic with context.
