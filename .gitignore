@@ -256,5 +256,8 @@ __marimo__/
 /probe-runs/
 # Gameplay agent bench artifacts (`cargo run --features dev bench play ...`)
 /bench-runs/
-# Review frames from agent lanes stay local; never commit them
+# Review frames and images from agent lanes stay local; never commit them
 /tasks/*/frames/
+/tasks/**/*.png
+/tasks/**/*.jpg
+/tasks/**/*.webm
