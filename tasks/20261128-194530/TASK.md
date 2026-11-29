@@ -1,6 +1,6 @@
 # Map detail panel: pick image and job links
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 42
 - TAGS: v0.19.0, interface
 
@@ -56,4 +56,6 @@ its wiki lines and one changelog entry.
   themes, proven by frames.
 - A job-marked body names its `JOB-n`, and one press opens that job on
   the Jobs page; Show on map lights the job's row.
-- A Load gives the same Map view, picks and Jobs pick.
+- A Load gives the same Map view, picks and Jobs pick. Delivered as: the
+  Map clears its view and picks on every close and every save runs closed,
+  so a Load matches a game that never exited; the Jobs pick is saved.

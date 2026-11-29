@@ -1,6 +1,6 @@
 # Diegetic HUD: fewer chips, lock lines in the RTT, ribbon autohide
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 43
 - TAGS: v0.19.0, interface, hud
 
