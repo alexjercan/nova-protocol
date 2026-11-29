@@ -11,9 +11,9 @@ use nova_ui::prelude::TableSort;
 use nova_world_base::prelude::{
     InterfaceRecord, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedInterfaceState,
     SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
-    SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedMapPane, SavedPaneType,
-    SavedProductionPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane,
-    SavedSlotKey, SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
+    SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane,
+    SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotKey,
+    SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
 
 use crate::{
@@ -24,7 +24,6 @@ use crate::{
         InventoryStoreType,
     },
     jobs::{JobsPickType, JobsRuntime},
-    map::MapRuntime,
     pane::{interface_shown, InterfacePaneType},
     production::{ProductionFilter, ProductionRuntime, SlotKey, SlotStateType},
     ship::{ShipRuntime, RESCUE_NO_STATION},
@@ -298,7 +297,7 @@ pub(crate) fn record_interface(
         Res<NovaOsCloseTransition>,
         Res<InterfacePaneType>,
     ),
-    (map, jobs): (Res<MapRuntime>, Res<JobsRuntime>),
+    jobs: Res<JobsRuntime>,
     (ship, inventory, craft, ships, stations, production, factions): PaneReads,
     mut record: ResMut<InterfaceRecord>,
 ) {
@@ -306,9 +305,6 @@ pub(crate) fn record_interface(
         shown: interface_shown(&pause, &close),
         state: SavedInterfaceState {
             pane: (*pane).into(),
-            map: SavedMapPane {
-                chart_layer: map.chart_layer,
-            },
             ship: SavedShipPane {
                 catalogue_filter: ship.catalogue.filter,
                 catalogue_sort: saved_sort(ship.catalogue.sort),
@@ -379,7 +375,7 @@ pub(crate) fn apply_resumed_interface(
     mut commands: Commands,
     resumed: Res<ResumedInterface>,
     mut pane: ResMut<InterfacePaneType>,
-    (mut map, mut jobs): (ResMut<MapRuntime>, ResMut<JobsRuntime>),
+    mut jobs: ResMut<JobsRuntime>,
     (
         mut ship,
         mut inventory,
@@ -393,7 +389,6 @@ pub(crate) fn apply_resumed_interface(
 ) {
     let SavedInterfaceState {
         pane: saved_pane,
-        map: saved_map,
         ship: saved_ship,
         inventory: saved_inventory,
         craft: saved_craft,
@@ -412,7 +407,6 @@ pub(crate) fn apply_resumed_interface(
         features = features.as_deref(),
     );
     *pane = saved_pane;
-    map.chart_layer = saved_map.chart_layer;
     ship.catalogue.filter = saved_ship.catalogue_filter;
     ship.catalogue.sort = live_sort(saved_ship.catalogue_sort);
     ship.rescue_refused = saved_ship.rescue_refused.then_some(RESCUE_NO_STATION);

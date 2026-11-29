@@ -113,7 +113,7 @@ pub use interface::{
     InterfaceRecord, ResumedInterface, SavedBodyPickType, SavedCraftPane, SavedFactionsPane,
     SavedInterface, SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft,
     SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
-    SavedJobsPickType, SavedMapPane, SavedPaneType, SavedProductionPane, SavedShipJobFilterType,
+    SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedShipJobFilterType,
     SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
     SavedStationPickType, SavedStationsPane, SavedTableSort,
 };

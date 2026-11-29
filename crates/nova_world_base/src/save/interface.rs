@@ -1,9 +1,10 @@
 //! The interface the player left, as a save keeps it: the open tab and the
-//! state every pane keeps while the interface is closed. That is the Map's
-//! Sectors layer, the Jobs pane's pick and asks, the Ship
-//! pane's Catalogue filter and sort and its SOS refusal, the Inventory and
-//! Craft views' filters, sorts, picks and drafts, and the picks, filters and
-//! sorts of Ships, Stations, Production and Factions.
+//! state every pane keeps while the interface is closed. That is the Jobs
+//! pane's pick and asks, the Ship pane's Catalogue filter and sort and its
+//! SOS refusal, the Inventory and Craft views' filters, sorts, picks and
+//! drafts, and the picks, filters and sorts of Ships, Stations, Production
+//! and Factions. The Map keeps nothing: a close resets it, and entering
+//! Sectors sets the layer from the player's cell.
 //!
 //! `nova_interface` owns that state and writes it to [`InterfaceRecord`]
 //! whenever it changes; the save reads the record and keeps each picked body
@@ -90,15 +91,6 @@ pub enum SavedBodyPickType {
     OwnShip,
     /// Another body, by its durable id.
     Body(SavedBodyRef),
-}
-
-/// The Map pane's Sectors layer. A close clears the rest of the Map, and a
-/// save waits for the close, so nothing else is left to keep.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SavedMapPane {
-    /// The Sectors view's focused layer, in sector cells.
-    pub chart_layer: i32,
 }
 
 /// The Ship pane beyond the ship: the Catalogue view's filter and sort, and
@@ -333,8 +325,6 @@ pub struct SavedFactionsPane {
 pub struct SavedInterfaceState<P> {
     /// The tab the interface shows, and opens on next.
     pub pane: SavedPaneType,
-    /// The Map pane.
-    pub map: SavedMapPane,
     /// The Ship pane.
     pub ship: SavedShipPane,
     /// The Inventory pane's Items view.
@@ -408,7 +398,6 @@ impl<P> Default for SavedInterfaceState<P> {
     fn default() -> Self {
         Self {
             pane: SavedPaneType::default(),
-            map: SavedMapPane::default(),
             ship: SavedShipPane::default(),
             inventory: SavedInventoryPane::default(),
             craft: SavedCraftPane::default(),
@@ -500,7 +489,6 @@ impl<P> SavedInterfaceState<P> {
     ) -> Result<SavedInterfaceState<Q>, E> {
         let Self {
             pane,
-            map,
             ship,
             inventory,
             craft,
@@ -534,7 +522,6 @@ impl<P> SavedInterfaceState<P> {
         };
         Ok(SavedInterfaceState {
             pane,
-            map,
             ship,
             inventory: SavedInventoryPane {
                 filter: inventory.filter,

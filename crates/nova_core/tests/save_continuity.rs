@@ -67,9 +67,9 @@ use nova_world_base::prelude::{
     create_world, open_world, resume_world, starting_station, InterfaceRecord, NovaLayeredWorld,
     RegisteredScenarios, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedInterfaceState,
     SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
-    SavedJobsPane, SavedJobsPickType, SavedMapPane, SavedPaneType, SavedProductionPane,
-    SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotStateType,
-    SavedStationPickType, SavedStationsPane, SavedTableSort, WorldSaveSession, WorldSaveStatus,
+    SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedShipJobFilterType,
+    SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotStateType, SavedStationPickType,
+    SavedStationsPane, SavedTableSort, WorldSaveSession, WorldSaveStatus,
 };
 
 /// One update: one fixed tick of the default 64 Hz loop, exact in binary.
@@ -428,7 +428,6 @@ fn stage_interface(app: &mut App) {
     app.world_mut()
         .insert_resource(ResumedInterface(SavedInterfaceState {
             pane: SavedPaneType::Jobs,
-            map: SavedMapPane { chart_layer: 1 },
             ship: SavedShipPane {
                 catalogue_filter: nova_ship::prelude::GalleryCategory::Weapons,
                 catalogue_sort: sort(1),

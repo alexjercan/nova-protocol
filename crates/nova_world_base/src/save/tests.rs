@@ -70,12 +70,12 @@ use super::{
     SavedComponentLock, SavedControls, SavedCraftPane, SavedDock, SavedDockHelm, SavedFactionsPane,
     SavedFleet, SavedInterface, SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft,
     SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
-    SavedJobsPickType, SavedLock, SavedMapPane, SavedObjective, SavedObjectiveLine,
-    SavedObjectiveType, SavedPaneType, SavedPlayer, SavedProductionPane, SavedScenario,
-    SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotKey,
-    SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort, SavedWaypoint,
-    WorldRefusal, WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession,
-    WorldSaveState, WorldSaveStatus, WORLD_SAVE_VERSION,
+    SavedJobsPickType, SavedLock, SavedObjective, SavedObjectiveLine, SavedObjectiveType,
+    SavedPaneType, SavedPlayer, SavedProductionPane, SavedScenario, SavedShipJobFilterType,
+    SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
+    SavedStationPickType, SavedStationsPane, SavedTableSort, SavedWaypoint, WorldRefusal,
+    WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
+    WorldSaveStatus, WORLD_SAVE_VERSION,
 };
 use crate::{
     test_support::{fixture_roles, FIXTURE_ROLE_ID, FIXTURE_SCENARIO_ID},
@@ -9239,7 +9239,6 @@ fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInt
     let plate: ItemDesignId = ItemRoleType::HullPlate.id().into();
     SavedInterfaceState {
         pane: SavedPaneType::Jobs,
-        map: SavedMapPane { chart_layer: -2 },
         ship: SavedShipPane {
             catalogue_filter: nova_ship::prelude::GalleryCategory::Weapons,
             catalogue_sort: sort(2),
