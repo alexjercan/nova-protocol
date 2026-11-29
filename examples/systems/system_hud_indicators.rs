@@ -97,9 +97,10 @@ fn main() -> bevy::app::AppExit {
     {
         app.init_resource::<LayoutProbe>();
         // Probe wiring (each plugin is inert without its NOVA_PROBE_* env):
-        // run timeline + engine-bound invariants + frame-time capture, so
-        // `probe run` can measure this example.
-        app.add_plugins(nova_probe::NovaProbePlugin::default());
+        // run timeline + engine-bound invariants. No frame-time capture: this
+        // walk sets the window's scale factor, and a capture refuses a window
+        // whose logical size leaves the capture resolution.
+        app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
         // Not the stock nova_autopilot(): the script is its own beat list. The
         // first beat waits for the ship to EXIST rather than for a guessed
         // load duration, and every later beat is a gesture or an assertion

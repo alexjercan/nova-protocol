@@ -18,7 +18,10 @@
 use avian3d::prelude::*;
 use bevy::{color::palettes::tailwind, prelude::*};
 use clap::Parser;
-use nova_protocol::prelude::*;
+use nova_protocol::{
+    nova_debug::harness::{completion, HarnessCompletion},
+    prelude::*,
+};
 
 #[derive(Parser)]
 #[command(name = "system_section_severing")]
@@ -69,10 +72,17 @@ struct SeverProbe {
     exit_delay: u32,
 }
 
+/// This range's name in the harness completion set. The range reports done
+/// and the watcher exits, so an armed frame-time capture keeps its window.
+const RANGE_COLLECTOR: &str = "section_severing";
+
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(range_plugin).build();
     app.add_plugins(nova_probe::NovaProbePlugin::default());
+    if std::env::var_os("NOVA_AUTOPILOT").is_some() {
+        completion::register(&mut app, RANGE_COLLECTOR);
+    }
     app.run()
 }
 
@@ -272,8 +282,9 @@ fn drive_range(world: &mut World) {
                 probe.exit_delay += 1;
                 probe.exit_delay >= 90
             };
-            if exit {
-                world.write_message(AppExit::Success);
+            let mut completion = world.resource_mut::<HarnessCompletion>();
+            if exit && completion.is_pending(RANGE_COLLECTOR) {
+                completion.done(RANGE_COLLECTOR);
             }
         }
         return;

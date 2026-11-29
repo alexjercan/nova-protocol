@@ -755,8 +755,10 @@ fn assert_the_answer_went_to_the_settings(world: &mut World) {
 fn again_app(root: &std::path::Path) -> App {
     let mut app = shipped_app_on(root);
     // The LAST phase owns the run's timeline and the invariant stream - see the
-    // module docs.
-    app.add_plugins(nova_probe::NovaProbePlugin::default());
+    // module docs. No frame-time capture: it forces the primary window to the
+    // capture resolution at build, and this walk needs the TALL window from
+    // `shipped_app_on` to put the pointer on a handbook row below the fold.
+    app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
     app.add_plugins(
         nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
             .step("training journey: the third launch reaches the main menu")

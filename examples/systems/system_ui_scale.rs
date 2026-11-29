@@ -82,7 +82,9 @@ fn main() -> bevy::app::AppExit {
 
     #[cfg(feature = "debug")]
     {
-        app.add_plugins(nova_probe::NovaProbePlugin::default());
+        // No frame-time capture: this walk resizes the primary window, and a
+        // capture refuses a window that leaves the capture resolution.
+        app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
         app.add_plugins(scale_script());
     }
 

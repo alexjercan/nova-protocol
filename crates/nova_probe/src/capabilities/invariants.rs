@@ -328,9 +328,16 @@ fn check_invariants(world: &mut World) {
         }
     }
 
-    // (d) Entity-count sanity (leak detector).
+    // (d) Entity-count sanity (leak detector). Counts LIVE entities through the
+    // archetypes, as the census does. `Entities::len` is the count of allocated
+    // indices, a high-water mark that never falls after a despawn, so a scene
+    // that only churns entities read 262144 against a live count of 43960.
     {
-        let count = world.entities().len();
+        let count: u32 = world
+            .archetypes()
+            .iter()
+            .map(|archetype| archetype.len())
+            .sum();
         if count > ENTITY_SANITY_CAP {
             violations.push(Violation {
                 name: "entity_count_sanity",
@@ -455,6 +462,23 @@ mod tests {
             state.health_subjects, 0,
             "...but it also checked nothing, and that is now visible"
         );
+    }
+
+    #[test]
+    fn the_leak_detector_counts_live_entities_not_freed_indices() {
+        let mut app = rig();
+        let spawned: Vec<Entity> = (0..=ENTITY_SANITY_CAP)
+            .map(|_| app.world_mut().spawn_empty().id())
+            .collect();
+        app.update();
+        assert_eq!(violations(&app), 1, "cap + 1 live entities is a leak");
+
+        for entity in spawned {
+            app.world_mut().despawn(entity);
+        }
+        assert!(app.world().entities().len() > ENTITY_SANITY_CAP);
+        app.update();
+        assert_eq!(violations(&app), 1, "freed indices are not live entities");
     }
 
     #[test]

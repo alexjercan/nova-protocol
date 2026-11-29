@@ -22,7 +22,10 @@
 use avian3d::prelude::*;
 use bevy::{color::palettes::tailwind, prelude::*};
 use clap::Parser;
-use nova_protocol::prelude::*;
+use nova_protocol::{
+    nova_debug::harness::{completion, HarnessCompletion},
+    prelude::*,
+};
 
 #[derive(Parser)]
 #[command(name = "system_blast_penetration")]
@@ -54,10 +57,17 @@ struct DamageSeen {
     exit_delay: u32,
 }
 
+/// This range's name in the harness completion set. The range reports done
+/// and the watcher exits, so an armed frame-time capture keeps its window.
+const RANGE_COLLECTOR: &str = "blast_penetration";
+
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(range_plugin).build();
     app.add_plugins(nova_probe::NovaProbePlugin::default());
+    if std::env::var_os("NOVA_AUTOPILOT").is_some() {
+        completion::register(&mut app, RANGE_COLLECTOR);
+    }
     app.run()
 }
 
@@ -65,7 +75,7 @@ fn range_plugin(app: &mut App) {
     app.init_resource::<DamageSeen>();
     app.add_observer(record_probe_damage);
     app.add_systems(Startup, setup_range);
-    // Gated on `Playing`, because the range EXITS on a frame count once its
+    // Gated on `Playing`, because the range ENDS the run on a frame count once its
     // assertions hold. Headless the blasts resolve inside 32 frames, which is
     // sooner than the loading screen finishes, so an ungated range shut the app
     // down before it ever entered `Playing` and failed `reached_playing` while
@@ -288,8 +298,9 @@ fn verify_range(world: &mut World) {
                 seen.exit_delay += 1;
                 seen.exit_delay >= 30
             };
-            if exit {
-                world.write_message(AppExit::Success);
+            let mut completion = world.resource_mut::<HarnessCompletion>();
+            if exit && completion.is_pending(RANGE_COLLECTOR) {
+                completion.done(RANGE_COLLECTOR);
             }
         }
         return;
