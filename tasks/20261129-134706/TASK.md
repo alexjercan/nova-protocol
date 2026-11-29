@@ -1,8 +1,8 @@
 # Probe capture under the load gate, and turret fixture debt
 
 - STATUS: OPEN
-- PRIORITY: 0
-- TAGS: backlog
+- PRIORITY: 34
+- TAGS: v0.19.0
 
 ## User facts
 - Owner, 2026-11-29: record the next things as tatr tasks.

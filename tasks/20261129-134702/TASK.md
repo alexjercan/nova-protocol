@@ -1,8 +1,8 @@
 # One-sector open world: a bounded generated world
 
 - STATUS: OPEN
-- PRIORITY: 0
-- TAGS: backlog
+- PRIORITY: 36
+- TAGS: v0.19.0
 
 ## User facts
 - Owner, 2026-11-29: record the next things as tatr tasks.
