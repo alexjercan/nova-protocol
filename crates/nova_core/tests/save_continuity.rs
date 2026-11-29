@@ -44,17 +44,14 @@ use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::{
     Chart, CivilizationStances, EncounterFireCommand, Encounters, GameConsumables, GameEncounters,
     GameItems, GameMode, GameRecipes, GameStates, GameTradeProfiles, GoalRecord, HireContract,
-    ItemDesignId, JobBoard, JobPostings, Jobs, MineOreType, PauseStates, PlayerFleetMarker,
+    ItemDesignId, JobBoard, JobPostings, Jobs, PauseStates, PlayerFleetMarker,
     PlayerSpaceshipMarker, RunCheats, ShipCredits, SpaceshipRootMarker, StationAssignment,
-    StationMarker, StationVisits, WorkerRunType,
+    StationMarker, StationVisits,
 };
 use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeText, HudNoticeType};
 use nova_interface::jobs::JobAcceptCommand;
 use nova_menu::prelude::NewGameScenario;
-use nova_scenario::prelude::{
-    ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, GameScenarios, GameShipDesigns,
-    GameStartRoles, OpenWorldSession,
-};
+use nova_scenario::prelude::{GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession};
 use nova_ship::prelude::{
     CargoCanisterTaken, CargoIntakeSectionMarker, DockedShip, DockingReleaseRequest,
     FleetJoinRequest, FlightPrediction, GameStyles, NovaFlightSystems, RadarSlot, RadarState,
@@ -356,7 +353,6 @@ fn start_live_play(app: &mut App) {
         });
     }
     app.update();
-    set_a_miner_s_ore(app, workers.first().copied());
     let held = app.world().resource::<Jobs>().held().len();
     let escorts = app
         .world_mut()
@@ -497,39 +493,6 @@ fn stage_interface(app: &mut App) {
         nova_ship::prelude::GalleryCategory::Weapons,
         "the record reads the staged panes back"
     );
-}
-
-/// Disclosed fixture state: the first live miner on Nearest, other than
-/// `hired`, set to the ore of its own rock, as a Ships pane Ore pick leaves
-/// it. The save must carry the choice.
-fn set_a_miner_s_ore(app: &mut App, hired: Option<Entity>) {
-    let rocks: HashMap<GeneratedBodyId, ItemDesignId> = app
-        .world_mut()
-        .query_filtered::<(&GeneratedBodyId, &AsteroidKind), With<AsteroidMarker>>()
-        .iter(app.world())
-        .filter_map(|(id, kind)| Some((id.clone(), ore_for_asteroid_kind(&kind.0)?.into())))
-        .collect();
-    let miner = app
-        .world_mut()
-        .query::<(Entity, &StationAssignment)>()
-        .iter(app.world())
-        .filter(|(entity, _)| Some(*entity) != hired)
-        .find_map(|(entity, assignment)| match &assignment.run {
-            WorkerRunType::Mine {
-                site,
-                ore: MineOreType::Nearest,
-            } => Some((entity, site.clone(), rocks.get(site)?.clone())),
-            _ => None,
-        });
-    let (miner, site, ore) = miner.expect("a live miner cuts at a live rock");
-    eprintln!("continuity: a miner set to {ore}");
-    app.world_mut()
-        .get_mut::<StationAssignment>(miner)
-        .unwrap()
-        .run = WorkerRunType::Mine {
-        site,
-        ore: MineOreType::Ore(ore),
-    };
 }
 
 /// Fire the first encounter of the catalog ahead of the player.

@@ -41,7 +41,6 @@ use super::{
 use crate::{
     deals::{ShipSwitchCommand, WorkerDealCommand},
     icons::InterfaceIcons,
-    inventory::category_color,
     pane::gated_verb,
 };
 
@@ -422,9 +421,10 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
     }
 }
 
-/// Ore: a miner's Ore select, Nearest and each ore in reach of its station
-/// with its item icon, the one it cuts picked; another pick raises the
-/// [`StationLedgerCommand::Job`] of its run.
+/// Ore: a station ship's Ore select, Nearest and each ore in reach of its
+/// station with its item glyph in the ore's own tone, the ore its books
+/// keep picked; another pick with a rock in reach raises its
+/// [`StationLedgerCommand::Ore`].
 fn spawn_ore_select(
     line: &mut ChildSpawnerCommands,
     station: &GeneratedBodyId,
@@ -441,17 +441,17 @@ fn spawn_ore_select(
         .options
         .iter()
         .map(|option| {
-            let icon = option.category.map(|category| SelectIcon {
+            let icon = option.icon.map(|(category, tone)| SelectIcon {
                 image: icons.category(category),
-                tone: category_color(category),
+                tone,
             });
             (option.label.clone(), icon)
         })
         .collect();
-    let runs: Vec<Option<WorkerRunType>> = ores
+    let picks: Vec<Option<MineOreType>> = ores
         .options
         .iter()
-        .map(|option| option.run.clone())
+        .map(|option| option.open.then(|| option.ore.clone()))
         .collect();
     let (station, worker, chosen) = (station.clone(), worker.clone(), ores.chosen);
     line.spawn((
@@ -463,13 +463,13 @@ fn spawn_ore_select(
             if change.chosen == chosen {
                 return;
             }
-            let Some(Some(run)) = runs.get(change.chosen) else {
+            let Some(Some(ore)) = picks.get(change.chosen) else {
                 return;
             };
-            writer.write(StationLedgerCommand::Job {
+            writer.write(StationLedgerCommand::Ore {
                 station: station.clone(),
                 worker: worker.clone(),
-                run: run.clone(),
+                ore: ore.clone(),
             });
         },
     );

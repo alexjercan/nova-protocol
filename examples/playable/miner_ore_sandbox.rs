@@ -16,11 +16,13 @@
 //!    no Ore row shows. Pick Mine: the Ore row shows under Job on Nearest,
 //!    and the Lighter cuts at the carbon rock, the nearest;
 //! 2. open Ore: Nearest, then Carbon ore, Iron ore and Water ice, each with
-//!    its item icon. Pick Iron ore: the Lighter cuts at the nearer metal
-//!    rock;
-//! 3. shoot the nearer metal rock to pieces: the Lighter takes the far one.
-//!    Shoot that too: its Job turns Idle. It never takes the carbon or the
-//!    ice rock.
+//!    the Raw glyph in its own tone. Pick Iron ore: the Lighter cuts at the
+//!    nearer metal rock;
+//! 3. pick Job Idle: Ore still shows Iron ore. Pick Mine again: the Lighter
+//!    cuts at the nearer metal rock, not on Nearest;
+//! 4. shoot the nearer metal rock to pieces: the Lighter takes the far one.
+//!    Shoot that too: its Job turns Idle, Ore still reads Iron ore and Mine
+//!    is off. It never takes the carbon or the ice rock.
 //!
 //! ```text
 //! nix develop --command cargo run --example miner_ore_sandbox --features debug
@@ -29,11 +31,14 @@
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk picks the Home Lighter and finds no Ore row on Patrol; clicks Job
 //! Mine and asserts the run cuts at the carbon rock on Nearest; reads the
-//! Ore select's options and icons; opens it by a click in each theme; clicks
-//! Iron ore and asserts the run cuts at the nearer metal rock; closes the
-//! interface, removes the nearer metal rock and asserts the run moves to the
-//! far one; removes that and asserts the run turns Idle. With
-//! `NOVA_CAPTURE=1` it shoots `mineore-open` and `mineore-picked`, each
+//! Ore select's options, icons and tones; opens it by a click in each theme;
+//! clicks Iron ore and asserts the run cuts at the nearer metal rock; clicks
+//! Job Idle and asserts Ore keeps Iron ore, then Job Mine and asserts the run
+//! cuts at the nearer metal rock again; closes the interface, removes the
+//! nearer metal rock and asserts the run moves to the far one; removes that,
+//! asserts the run turns Idle, and opens the pane again to assert Ore keeps
+//! Iron ore with Mine off. With `NOVA_CAPTURE=1` it shoots `mineore-open`,
+//! `mineore-picked`, `keptore-idle`, `keptore-mine` and `keptore-gone`, each
 //! `-phosphor.png` and `-hardware.png`, then exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -188,7 +193,7 @@ mod smoke {
     };
     use nova_ui::{
         prelude::{Select, SelectIcons},
-        theme::{ActiveUiTheme, SelectedUiTheme},
+        theme::{ActiveUiTheme, SelectedUiTheme, UiColorType},
     };
     use ships_stations_void::{HOME_ID, HOME_WORKER_IDS};
 
@@ -218,13 +223,19 @@ mod smoke {
         Some(world.get::<StationAssignment>(lighter)?.run.clone())
     }
 
-    /// The Home Lighter cuts at `rock` for `ore`.
+    /// The ore HOME's books keep for the Home Lighter.
+    fn lighter_ore(world: &World) -> Option<MineOreType> {
+        let books = ships_stations_void::books(world, HOME_ID)?;
+        Some(books.workers.get(&body_id(HOME_WORKER_IDS[1]))?.ore.clone())
+    }
+
+    /// The Home Lighter cuts at `rock`, its books keeping `ore`.
     fn mines(world: &World, rock: &str, ore: &MineOreType) -> bool {
         lighter_run(world)
             == Some(WorkerRunType::Mine {
                 site: body_id(rock),
-                ore: ore.clone(),
             })
+            && lighter_ore(world).as_ref() == Some(ore)
     }
 
     /// The Ore pick for Iron ore.
@@ -284,9 +295,18 @@ mod smoke {
             [false, true, true, true],
             "miner_ore_sandbox: each ore shows its item icon, Nearest none"
         );
+        let tones: Vec<UiColorType> = icons.0.iter().flatten().map(|icon| icon.tone).collect();
+        let distinct: std::collections::BTreeSet<&str> =
+            tones.iter().map(|tone| tone.name()).collect();
+        assert_eq!(
+            distinct.len(),
+            tones.len(),
+            "miner_ore_sandbox: each ore shows its own tone, {tones:?}"
+        );
         info!(
-            "miner_ore_sandbox: PASS Ore lists Nearest, then {:?} with icons, on {}",
+            "miner_ore_sandbox: PASS Ore lists Nearest, then {:?} in tones {:?}, on {}",
             &want[1..],
+            tones,
             want[chosen]
         );
     }
@@ -401,6 +421,70 @@ mod smoke {
         info!("miner ore sandbox: the rock '{id}' is gone");
     }
 
+    /// Pick the Home Lighter on the Ships pane, all ships listed, and open
+    /// the pane.
+    fn pick_the_lighter(world: &mut World) {
+        world
+            .resource_mut::<ShipsRuntime>()
+            .show(ShipJobFilterType::All, None);
+        let lighter = staged(world, HOME_WORKER_IDS[1]).expect("the Home Lighter is up");
+        world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(lighter));
+        station_void::open_pane(world, InterfacePaneType::Ships);
+    }
+
+    /// Job Idle on the Iron ore miner, then Job Mine again: Ore keeps Iron
+    /// ore across Idle and Mine cuts at the nearer metal rock, each state
+    /// shot as `keptore-idle` and `keptore-mine`.
+    fn kept_ore_round(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let (idle, mine) = (
+            format!("{SHIPS_WORKER_JOB_PREFIX}Idle"),
+            format!("{SHIPS_WORKER_JOB_PREFIX}Mine"),
+        );
+        let script = script
+            .click_named(
+                "miner ore sandbox: Job Idle",
+                &idle,
+                when(|world| lighter_run(world) == Some(WorkerRunType::Idle)),
+                BEAT_SECS,
+            )
+            .step("miner ore sandbox: settle Idle")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("miner ore sandbox: check Idle keeps the ore")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    lighter_ore(world),
+                    Some(iron()),
+                    "miner_ore_sandbox: the books keep Iron ore on Idle"
+                );
+                assert_ore_select(world, 2);
+                info!("miner_ore_sandbox: PASS Idle keeps Iron ore on the books and the Ore row");
+            })
+            .until(frames(1))
+            .add();
+        let script = shoot_in_themes(script, "keptore-idle")
+            .click_named(
+                "miner ore sandbox: Job Mine again",
+                &mine,
+                when(|world| mines(world, IRON_NEAR, &iron())),
+                BEAT_SECS,
+            )
+            .step("miner ore sandbox: settle Mine again")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("miner ore sandbox: check Mine again")
+            .on_enter(|world: &mut World| {
+                assert_ore_select(world, 2);
+                info!(
+                    "miner_ore_sandbox: PASS Mine after Idle cuts Iron ore at the nearer metal \
+                     rock, not Nearest"
+                );
+            })
+            .until(frames(1))
+            .add();
+        shoot_in_themes(script, "keptore-mine")
+    }
+
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let mine = format!("{SHIPS_WORKER_JOB_PREFIX}Mine");
@@ -419,14 +503,7 @@ mod smoke {
             .deadline(LOAD_SECS)
             .add()
             .step("miner ore sandbox: pick the Home Lighter")
-            .on_enter(|world: &mut World| {
-                world
-                    .resource_mut::<ShipsRuntime>()
-                    .show(ShipJobFilterType::All, None);
-                let lighter = staged(world, HOME_WORKER_IDS[1]).expect("the Home Lighter is up");
-                world.resource_mut::<ShipsRuntime>().picked = Some(ShipKeyType::Ship(lighter));
-                station_void::open_pane(world, InterfacePaneType::Ships);
-            })
+            .on_enter(pick_the_lighter)
             .until(ui_node_present(mine.clone()))
             .deadline(BEAT_SECS)
             .add()
@@ -495,7 +572,8 @@ mod smoke {
             })
             .until(frames(1))
             .add();
-        shoot_in_themes(script, "mineore-picked")
+        let script = kept_ore_round(shoot_in_themes(script, "mineore-picked"));
+        let script = script
             .step("miner ore sandbox: close the interface")
             .on_enter(|world: &mut World| {
                 world
@@ -540,6 +618,11 @@ mod smoke {
                     books.workers.contains_key(&body_id(HOME_WORKER_IDS[1])),
                     "miner_ore_sandbox: the Lighter stays on HOME's books"
                 );
+                assert_eq!(
+                    lighter_ore(world),
+                    Some(iron()),
+                    "miner_ore_sandbox: the books keep Iron ore with no metal rock left"
+                );
                 info!(
                     "miner_ore_sandbox: PASS with no metal rock left the run turns Idle, past \
                      the carbon and ice rocks"
@@ -547,5 +630,31 @@ mod smoke {
             })
             .until(frames(1))
             .add()
+            .step("miner ore sandbox: open the Lighter again")
+            .on_enter(pick_the_lighter)
+            .until(ui_node_present(SHIPS_ORE))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("miner ore sandbox: settle the Idle Lighter")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("miner ore sandbox: check the kept ore with no rock")
+            .on_enter(|world: &mut World| {
+                let mine = format!("{SHIPS_WORKER_JOB_PREFIX}Mine");
+                let button = ui_entity(world, &mine).expect("the Job Mine option is up");
+                assert!(
+                    world
+                        .entity(button)
+                        .contains::<bevy::ui::InteractionDisabled>(),
+                    "miner_ore_sandbox: Mine is off with no rock of the kept ore"
+                );
+                assert_ore_select(world, 2);
+                info!(
+                    "miner_ore_sandbox: PASS with no rock left Ore keeps Iron ore and Mine is off"
+                );
+            })
+            .until(frames(1))
+            .add();
+        shoot_in_themes(script, "keptore-gone")
     }
 }

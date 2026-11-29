@@ -6303,19 +6303,21 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
     }
 }
 
+/// The ore an owned station's books keep for a worker on Idle comes back
+/// as written; one the catalog lacks refuses the open.
 #[test]
-fn a_world_whose_miner_cuts_an_ore_the_catalog_lacks_is_refused_on_open() {
+fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
     use nova_gameplay::prelude::{MineOreType, StationAssignment, WorkerRunType};
+
+    use crate::{StationLedger, StationLedgers, WorkerRecord};
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Miner").unwrap();
     drop(lock);
     let east = SectorCoord::new(1, 0, 0);
     let station_id = GeneratedBodyId::new(east, "cluster_1_0_0_station", 0);
     let miner_id = GeneratedBodyId::new(east, "cluster_1_0_0_station_miner", 0).to_string();
-    let rock_id = GeneratedBodyId::new(east, "rock", 0);
-    // One cell: a station nobody owns, so it keeps no books, and a miner it
-    // assigns to cut `ore`.
-    let cell = |ore: ItemDesignId| -> FrozenSectors {
+    // One cell: a station the player owns and its worker on Idle.
+    let cell = || -> FrozenSectors {
         let mut world = World::new();
         let station = world
             .spawn((
@@ -6333,6 +6335,7 @@ fn a_world_whose_miner_cuts_an_ore_the_catalog_lacks_is_refused_on_open() {
                 StationKeptPort("port".to_string()),
                 StationPdcReserve::full(),
                 StationStorage::default(),
+                OwnedStationMarker,
             ))
             .id();
         let miner = world
@@ -6343,10 +6346,7 @@ fn a_world_whose_miner_cuts_an_ore_the_catalog_lacks_is_refused_on_open() {
                 RcsBudget::default(),
                 StationAssignment {
                     station: station_id.clone(),
-                    run: WorkerRunType::Mine {
-                        site: rock_id.clone(),
-                        ore: MineOreType::Ore(ore),
-                    },
+                    run: WorkerRunType::Idle,
                 },
             ))
             .id();
@@ -6374,6 +6374,20 @@ fn a_world_whose_miner_cuts_an_ore_the_catalog_lacks_is_refused_on_open() {
         ))
         .unwrap()
     };
+    // Its books keep `ore` for the worker.
+    let books = |ore: ItemDesignId| {
+        let mut ledgers = StationLedgers::default();
+        let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+        ledger.workers.insert(
+            miner_id.parse().expect("a generated id"),
+            WorkerRecord {
+                ore: MineOreType::Ore(ore),
+                ..WorkerRecord::new()
+            },
+        );
+        ledgers.open(station_id.clone(), ledger);
+        ledgers
+    };
     let open = || {
         open_world(
             root.path(),
@@ -6388,26 +6402,32 @@ fn a_world_whose_miner_cuts_an_ore_the_catalog_lacks_is_refused_on_open() {
             &GameConsumables::default(),
             &GameEncounters::default(),
         )
-        .map(|_| ())
     };
 
     let kept = WorldSaveState {
-        sectors: cell(ItemDesignId::from(ItemRoleType::IronOre)),
+        sectors: cell(),
+        ledgers: books(ItemDesignId::from(ItemRoleType::IronOre)),
         ..state(1, 750)
     };
     write_world(&folder, &header("Miner", 1), &kept).unwrap();
-    assert_eq!(open(), Ok(()), "a miner on an ore the catalog holds opens");
+    let (_, lock, _, loaded) = open().expect("a kept ore the catalog holds opens");
+    drop(lock);
+    assert_eq!(
+        loaded.ledgers, kept.ledgers,
+        "the kept ore comes back as written"
+    );
 
     let lost = WorldSaveState {
-        sectors: cell("ghost_ore".into()),
+        sectors: cell(),
+        ledgers: books("ghost_ore".into()),
         ..state(2, 750)
     };
     write_world(&folder, &header("Miner", 2), &lost).unwrap();
     assert_eq!(
-        open(),
+        open().map(|_| ()),
         Err(WorldRefusal::Unreadable(format!(
-            "state.2.ron: the miner '{miner_id}' cuts the ore 'ghost_ore', which is not in the \
-             catalog"
+            "state.2.ron: the ledger of '{station_id}' names the item 'ghost_ore', which is not \
+             in the catalog"
         )))
     );
 }

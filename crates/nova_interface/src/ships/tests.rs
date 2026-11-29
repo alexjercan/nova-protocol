@@ -304,47 +304,70 @@ fn a_station_ship_s_job_lists_mine_trade_patrol_idle_and_a_run_its_station_canno
 }
 
 #[test]
-fn a_miner_s_ore_select_lists_nearest_then_its_ores_by_item_name_with_its_own_picked() {
-    let rock = |index| GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "rock", index);
-    let ore = |id: &str| ItemDesignId::from(id);
-    let mine = |index, picked: MineOreType| WorkerRunType::Mine {
-        site: rock(index),
-        ore: picked,
-    };
-    let iron = MineOreType::Ore(ore("iron_ore"));
+fn a_miner_s_ore_select_lists_nearest_then_its_ores_by_item_name_each_in_its_own_tone() {
+    let ore = |id: ItemRoleType| ItemDesignId::from(id);
+    let iron = MineOreType::Ore(ore(ItemRoleType::IronOre));
     let ores = vec![
         (
-            ore("water_ice"),
+            ore(ItemRoleType::WaterIce),
             "Water ice".to_string(),
             ItemCategoryType::Raw,
-            Some(mine(2, MineOreType::Ore(ore("water_ice")))),
+            true,
         ),
+        // The kept ore, its last rock gone.
         (
-            ore("iron_ore"),
+            ore(ItemRoleType::IronOre),
             "Iron ore".to_string(),
             ItemCategoryType::Raw,
-            Some(mine(1, iron.clone())),
+            false,
         ),
         (
-            ore("carbon_ore"),
+            ore(ItemRoleType::CarbonOre),
             "Carbon ore".to_string(),
             ItemCategoryType::Raw,
-            Some(mine(3, MineOreType::Ore(ore("carbon_ore")))),
+            true,
+        ),
+        (
+            ore(ItemRoleType::StoneOre),
+            "Stone ore".to_string(),
+            ItemCategoryType::Raw,
+            true,
         ),
     ];
 
-    let choice = ore_choice(Some(mine(1, MineOreType::Nearest)), ores, &iron);
+    let choice = ore_choice(true, ores, &iron);
 
     let labels: Vec<&str> = choice
         .options
         .iter()
         .map(|option| option.label.as_str())
         .collect();
-    assert_eq!(labels, ["Nearest", "Carbon ore", "Iron ore", "Water ice"]);
-    assert_eq!(choice.chosen, 2);
-    assert_eq!(choice.options[0].category, None);
-    assert_eq!(choice.options[0].run, Some(mine(1, MineOreType::Nearest)));
-    assert_eq!(choice.options[2].run, Some(mine(1, iron)));
+    assert_eq!(
+        labels,
+        [
+            "Nearest",
+            "Carbon ore",
+            "Iron ore",
+            "Stone ore",
+            "Water ice"
+        ]
+    );
+    assert_eq!(choice.chosen, 2, "the kept ore stays picked with no rock");
+    assert!(choice.options[0].icon.is_none() && choice.options[0].open);
+    assert!(
+        !choice.options[2].open,
+        "no iron rock: the pick starts nothing"
+    );
+    let tones: Vec<UiColorType> = choice.options[1..]
+        .iter()
+        .map(|option| option.icon.expect("an ore shows its glyph").1)
+        .collect();
+    let distinct: std::collections::BTreeSet<&str> = tones.iter().map(|tone| tone.name()).collect();
+    assert_eq!(
+        distinct.len(),
+        tones.len(),
+        "each ore its own tone: {tones:?}"
+    );
 }
 
 #[test]

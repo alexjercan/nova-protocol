@@ -96,7 +96,7 @@ use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, MetersPerSecondSqu
 use nova_gameplay::prelude::{
     circular_orbit_speed, seeded_name, station_roster, unit_sphere_point, Allegiance, AssetRef,
     CivilizationId, ClusterType, Fnv32, GameConsumables, GameItems, GravitySettings, GravityWell,
-    MineOreType, SeedStream, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
+    SeedStream, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
     asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetType,
@@ -2242,10 +2242,7 @@ fn assign_workers(bodies: &mut [PlannedBody]) {
                 // Miners come first in a roster, so a miner's roster index is
                 // its ordinal among the station's miners.
                 match sites.get(index % sites.len().max(1)) {
-                    Some((_, site, _)) => WorkerRunType::Mine {
-                        site: site.clone(),
-                        ore: MineOreType::Nearest,
-                    },
+                    Some((_, site, _)) => WorkerRunType::Mine { site: site.clone() },
                     None => WorkerRunType::Idle,
                 }
             }

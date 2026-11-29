@@ -1355,6 +1355,17 @@ fn spawn_worker(
         .id()
 }
 
+/// Disclosed fixture state: the books of `station` keep `ore` for
+/// `worker`, as a Ships pane Ore pick leaves them.
+fn keep_ore(app: &mut App, station: &GeneratedBodyId, worker: &GeneratedBodyId, ore: MineOreType) {
+    app.world_mut()
+        .resource_mut::<StationLedgers>()
+        .get_mut(station)
+        .and_then(|ledger| ledger.workers.get_mut(worker))
+        .unwrap_or_else(|| panic!("'{worker}' is on the books of '{station}'"))
+        .ore = ore;
+}
+
 fn books(app: &App, station: &GeneratedBodyId) -> StationLedger {
     app.world()
         .resource::<StationLedgers>()
@@ -1377,7 +1388,6 @@ fn send(app: &mut App, commands: impl IntoIterator<Item = StationLedgerCommand>)
 fn mine_at(index: u32) -> WorkerRunType {
     WorkerRunType::Mine {
         site: GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", index),
-        ore: MineOreType::Nearest,
     }
 }
 
@@ -1746,14 +1756,13 @@ fn move_keeps_a_miner_s_ore_where_the_new_station_reaches_it_and_idles_it_elsewh
             place(x),
         ));
     }
-    let iron_ore = MineOreType::Ore(iron());
-    let on_iron = WorkerRunType::Mine {
-        site: rock(1),
-        ore: iron_ore.clone(),
-    };
+    let on_iron = WorkerRunType::Mine { site: rock(1) };
     let kept = spawn_worker(&mut app, worker_id(0), home.clone(), on_iron.clone());
     let idled = spawn_worker(&mut app, worker_id(1), home.clone(), on_iron);
     app.update();
+    for worker in [worker_id(0), worker_id(1)] {
+        keep_ore(&mut app, &home, &worker, MineOreType::Ore(iron()));
+    }
 
     send(
         &mut app,
@@ -1769,10 +1778,7 @@ fn move_keeps_a_miner_s_ore_where_the_new_station_reaches_it_and_idles_it_elsewh
 
     assert_eq!(
         assignment_of(&app, kept).map(|assignment| assignment.run),
-        Some(WorkerRunType::Mine {
-            site: rock(3),
-            ore: iron_ore,
-        }),
+        Some(WorkerRunType::Mine { site: rock(3) }),
         "the new station's nearest iron, past its nearer stone"
     );
     assert_eq!(
@@ -1781,6 +1787,13 @@ fn move_keeps_a_miner_s_ore_where_the_new_station_reaches_it_and_idles_it_elsewh
         "no iron in reach there: it turns Idle, not onto the stone"
     );
     assert!(books(&app, &stony).workers.contains_key(&worker_id(1)));
+    for (station, worker) in [(&there, worker_id(0)), (&stony, worker_id(1))] {
+        assert_eq!(
+            books(&app, station).workers[&worker].ore,
+            MineOreType::Ore(iron()),
+            "the record keeps its ore on the new books, Idle or not"
+        );
+    }
 }
 
 /// Move of a frozen worker of a frozen station yields its run in flight
@@ -2085,11 +2098,13 @@ fn ship_of(app: &mut App, id: &GeneratedBodyId) -> Entity {
 
 /// Every Ships pane Assignment and Job change saves and loads exactly: a
 /// station ship to Follow, Follow back to a station, a hire homed at a
-/// station with its wage clock, a station to another, a Job change, and a
-/// Job change to Mine on one ore.
+/// station with its wage clock, a station to another, a Job change, an Ore
+/// pick, and Idle after it, which keeps the picked ore on the books.
 /// Each load then takes the next change.
 #[test]
 fn every_assignment_and_job_change_saves_and_loads_exactly() {
+    use nova_scenario::prelude::KIND_METAL;
+
     let other = other_station_id(1);
     let mut app = ledger_app(0.0);
     spawn_owned_station(&mut app, station_id(), 0);
@@ -2196,24 +2211,52 @@ fn every_assignment_and_job_change_saves_and_loads_exactly() {
         Some(WorkerRunType::Patrol)
     );
 
-    // A Job change to Mine on one ore: the ore saves with the run.
-    let on_iron = WorkerRunType::Mine {
-        site: GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", 1),
-        ore: MineOreType::Ore(iron()),
-    };
+    // An Ore pick: Mine at the station's iron rock, the ore on the books.
+    let iron_rock = GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", 1);
+    app.world_mut().spawn((
+        iron_rock.clone(),
+        AsteroidMarker,
+        AsteroidKind(KIND_METAL.into()),
+        GlobalTransform::from_translation(Meters3::new(2_000.0, 0.0, 0.0).to_engine()),
+    ));
+    send(
+        &mut app,
+        [StationLedgerCommand::Ore {
+            station: other.clone(),
+            worker: worker_id(0),
+            ore: MineOreType::Ore(iron()),
+        }],
+    );
+    let (mut app, _) = round_trip(&mut app, 500);
+    let worker = ship_of(&mut app, &worker_id(0));
+    assert_eq!(
+        assignment_of(&app, worker).map(|assignment| assignment.run),
+        Some(WorkerRunType::Mine { site: iron_rock })
+    );
+    assert_eq!(
+        books(&app, &other).workers[&worker_id(0)].ore,
+        MineOreType::Ore(iron())
+    );
+
+    // Idle after it: no run, and the books still keep the ore.
     send(
         &mut app,
         [StationLedgerCommand::Job {
             station: other.clone(),
             worker: worker_id(0),
-            run: on_iron.clone(),
+            run: WorkerRunType::Idle,
         }],
     );
     let (mut app, player) = round_trip(&mut app, 500);
     let worker = ship_of(&mut app, &worker_id(0));
     assert_eq!(
         assignment_of(&app, worker).map(|assignment| assignment.run),
-        Some(on_iron)
+        Some(WorkerRunType::Idle)
+    );
+    assert_eq!(
+        books(&app, &other).workers[&worker_id(0)].ore,
+        MineOreType::Ore(iron()),
+        "Idle keeps the picked ore, and the save keeps it"
     );
 
     // The loaded hire's wage clock runs on from the save.

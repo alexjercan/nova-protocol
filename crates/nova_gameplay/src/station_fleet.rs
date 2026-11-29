@@ -138,10 +138,10 @@ pub enum WorkerRunType {
     /// unload into the station's hold, then go again.
     Mine {
         /// The rock the worker cuts: the nearest rock in reach of its station
-        /// that `ore` allows.
+        /// that its ore allows. A worker of a station the player owns cuts
+        /// the ore its books keep for it, which outlives the run; any other
+        /// cuts any ore ([`MineOreType::Nearest`]).
         site: GeneratedBodyId,
-        /// The ore the worker cuts.
-        ore: MineOreType,
     },
     /// Load the station's surplus that a market in reach takes, fly to that
     /// market, dock, sell, fly home, dock, and hand in the credits and what
@@ -160,7 +160,8 @@ pub enum WorkerRunType {
 }
 
 /// The ore a [`WorkerRunType::Mine`] worker cuts. The player picks it per
-/// ship on the Ships pane.
+/// ship of a station the player owns on the Ships pane; the station's books
+/// keep it across every job, so a Mine again cuts the same ore.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum MineOreType {

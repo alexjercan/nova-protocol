@@ -66,6 +66,9 @@
 //!   run starts once at the gate even with Repeat off: a miner or a patrol
 //!   flies home first, so every run pays its fee at the same gate. A frozen
 //!   worker starts it after its station thaws.
+//! - [`StationLedgerCommand::Ore`] keeps the ore its Mine runs cut
+//!   ([`WorkerRecord::ore`]) and puts it on Mine at the station's nearest
+//!   rock of it. The books keep the ore across every other job.
 //! - [`StationLedgerCommand::Move`] takes its record, free, to another owned
 //!   station's books, its run fitted there.
 //! - [`StationLedgerCommand::Release`] takes a live worker off the books into
@@ -74,7 +77,7 @@
 //!
 //! A run's data comes from its station, never from another worker
 //! ([`StationSites`]): a miner cuts at the station's nearest rock of its
-//! ore ([`MineOreType`]: any ore, or one the player picked), a trader picks
+//! kept ore ([`MineOreType`]: any ore, or one the player picked), a trader picks
 //! its market per trip, and a patrol flies a loop the live driver fits
 //! round the station ([`WorkerRecord::refit_patrol`]).
 //!
@@ -98,8 +101,8 @@ use nova_gameplay::prelude::{
     OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable,
     RecipeDesign, RecipeDesignId, ShipCredits, ShipInventory, ShipInventoryReport,
     ShipInventoryReports, SpaceshipRootMarker, StationAdvancement, StationAssignment,
-    StationEconomyRule, StationMarker, StationWorkerType, TradeIntent, TradeKeepType, TraderMarket,
-    WorkerRunType, WorldClock,
+    StationEconomyRule, StationMarker, TradeIntent, TradeKeepType, TraderMarket, WorkerRunType,
+    WorldClock,
 };
 use nova_scenario::prelude::{ore_for_asteroid_kind, AsteroidKind, AsteroidMarker};
 use nova_ship::prelude::{
@@ -353,11 +356,15 @@ pub struct WorkerRecord {
     /// The hire of a worker the player hired from another station; `None`
     /// for the player's own ship.
     pub hire: Option<WorkerHire>,
+    /// The ore its Mine runs cut ([`StationLedgerCommand::Ore`]). The books
+    /// keep it across every job and move, not the run, so a worker put on
+    /// Idle or another job and back on Mine cuts the same ore again.
+    pub ore: MineOreType,
 }
 
 impl WorkerRecord {
     /// A worker new to the books: Repeat on, no run started, the player's
-    /// own.
+    /// own, its Mine on any ore.
     pub fn new() -> Self {
         Self {
             repeat: true,
@@ -369,6 +376,7 @@ impl WorkerRecord {
             due: false,
             refit_patrol: false,
             hire: None,
+            ore: MineOreType::Nearest,
         }
     }
 }
@@ -981,11 +989,10 @@ pub enum StationLedgerCommand {
         ship: Entity,
     },
     /// Put worker `worker` of `station` on `run`, a run of the station's own
-    /// ([`StationSites::run`], [`StationSites::mine_run`] for a miner's ore);
-    /// a mining run of an ore the catalog lacks is refused. A new ore is a
-    /// new job. [`WorkerRunType::Idle`] is no run: the
-    /// worker waits docked at its station, starts nothing and pays no fee.
-    /// Any other run starts once at the gate ([`start_run`]) even with
+    /// ([`StationSites::mine_run`] for the ore its books keep,
+    /// [`WorkerRecord::ore`]); the kept ore stays as it is.
+    /// [`WorkerRunType::Idle`] is no run: the worker waits docked at its
+    /// station, starts nothing and pays no fee. Any other run starts once at the gate ([`start_run`]) even with
     /// Repeat off, so a miner or a patrol flies home first
     /// ([`WorkerRecord::due`]); a patrol flies a loop fitted round
     /// `station`. The old run's order is cancelled, and a frozen run in
@@ -998,6 +1005,19 @@ pub enum StationLedgerCommand {
         worker: GeneratedBodyId,
         /// The new run, for this station.
         run: WorkerRunType,
+    },
+    /// Keep `ore` as the ore worker `worker` of `station` mines
+    /// ([`WorkerRecord::ore`]) and put it on Mine at the station's nearest
+    /// rock of it ([`StationSites::mine_run`]), a new job as
+    /// [`Self::Job`] starts one. Refused, changing nothing, for an item the
+    /// catalog lacks and while no rock of the ore stands in reach.
+    Ore {
+        /// The station.
+        station: GeneratedBodyId,
+        /// The worker on its books.
+        worker: GeneratedBodyId,
+        /// The ore to mine.
+        ore: MineOreType,
     },
     /// Move worker `worker` from `station` to the owned station `to`, free.
     /// Its record moves books with its Repeat and fee and no run started,
@@ -1052,6 +1072,7 @@ impl StationLedgerCommand {
             | Self::Settle { station }
             | Self::Assign { station, .. }
             | Self::Job { station, .. }
+            | Self::Ore { station, .. }
             | Self::Move { station, .. }
             | Self::Release { station, .. }
             | Self::Hire { station, .. } => station,
@@ -1196,7 +1217,9 @@ pub(crate) fn open_owned_ledgers(
             })
             .map(|worker| {
                 worker.parse().unwrap_or_else(|_| {
-                    panic!("station ledger: the frozen worker '{worker}' of '{id}' has no generated id")
+                    panic!(
+                        "station ledger: the frozen worker '{worker}' of '{id}' has no generated id"
+                    )
                 })
             })
             .collect();
@@ -1212,7 +1235,9 @@ pub(crate) fn open_owned_ledgers(
                     .take_if(|hire| hire.from.station == *id)
                     .is_some()
                 {
-                    info!("station ledger: hired '{worker}' of '{home}' ends its hire and stays yours");
+                    info!(
+                        "station ledger: hired '{worker}' of '{home}' ends its hire and stays yours"
+                    );
                 }
             }
         }
@@ -1510,6 +1535,17 @@ pub(crate) fn apply_station_ledger_commands(
                     (&mut ledgers, &mut stations, frozen.as_deref_mut()),
                     &mut workers,
                     (id, worker, run),
+                    world,
+                ) {
+                    warn!("station ledger: {command:?} refused: {reason}");
+                }
+            }
+            StationLedgerCommand::Ore { worker, ore, .. } => {
+                if let Err(reason) = mine_ore(
+                    &mut commands,
+                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
+                    (&mut workers, &sites),
+                    (id, worker, ore),
                     world,
                 ) {
                     warn!("station ledger: {command:?} refused: {reason}");
@@ -1897,15 +1933,6 @@ fn job_worker(
     world: SettleWorld<'_>,
 ) -> Result<(), String> {
     on_books(ledgers, station, worker)?;
-    if let WorkerRunType::Mine {
-        ore: MineOreType::Ore(ore),
-        ..
-    } = run
-    {
-        if world.items.get(ore).is_none() {
-            return Err(format!("no item '{ore}'"));
-        }
-    }
     let at = locate_worker(workers, frozen.as_deref_mut(), worker)?;
     finish_worker_run(
         (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
@@ -1941,6 +1968,39 @@ fn job_worker(
     Ok(())
 }
 
+/// [`StationLedgerCommand::Ore`]: the kept ore changes only once the job
+/// change took.
+fn mine_ore(
+    commands: &mut Commands,
+    (ledgers, stations, mut frozen): LedgerBooks,
+    (workers, sites): (&mut LedgerWorkers, &StationSites),
+    (station, worker, ore): (&GeneratedBodyId, &GeneratedBodyId, &MineOreType),
+    world: SettleWorld<'_>,
+) -> Result<(), String> {
+    on_books(ledgers, station, worker)?;
+    if let MineOreType::Ore(item) = ore {
+        if world.items.get(item).is_none() {
+            return Err(format!("no item '{item}'"));
+        }
+    }
+    let run = sites
+        .mine_run(station, ore, frozen.as_deref())
+        .ok_or_else(|| format!("no rock of {ore:?} stands in reach of '{station}'"))?;
+    job_worker(
+        commands,
+        (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
+        workers,
+        (station, worker, &run),
+        world,
+    )?;
+    ledgers
+        .get_mut(station)
+        .and_then(|ledger| ledger.workers.get_mut(worker))
+        .expect("on_books checked the record")
+        .ore = ore.clone();
+    Ok(())
+}
+
 /// [`StationLedgerCommand::Move`].
 fn move_worker(
     commands: &mut Commands,
@@ -1956,7 +2016,7 @@ fn move_worker(
     match ledgers.get(to) {
         None => return Err(format!("'{to}' is not an owned station")),
         Some(ledger) if ledger.workers.contains_key(worker) => {
-            return Err(format!("'{worker}' is on the books of '{to}' already"))
+            return Err(format!("'{worker}' is on the books of '{to}' already"));
         }
         Some(_) => {}
     }
@@ -1979,9 +2039,16 @@ fn move_worker(
     // A miner keeps its ore and cuts at the new station's own site of it;
     // with none there it idles.
     let fitted = match current {
-        WorkerRunType::Mine { ore, .. } => sites
-            .mine_run(to, &ore, frozen.as_deref())
-            .unwrap_or(WorkerRunType::Idle),
+        WorkerRunType::Mine { .. } => {
+            let ore = &ledgers
+                .get(station)
+                .and_then(|ledger| ledger.workers.get(worker))
+                .expect("on_books checked the record")
+                .ore;
+            sites
+                .mine_run(to, ore, frozen.as_deref())
+                .unwrap_or(WorkerRunType::Idle)
+        }
         run => run,
     };
     finish_worker_run(
@@ -2048,7 +2115,7 @@ fn release_worker(
         WorkerAtType::Frozen => {
             return Err(format!(
                 "'{worker}' cannot join the fleet from a frozen record"
-            ))
+            ));
         }
     };
     let Ok(leader) = workers.leader.single() else {
@@ -2199,23 +2266,6 @@ pub struct StationSites<'w, 's> {
 }
 
 impl StationSites<'_, '_> {
-    /// The run a `worker` of station `station` flies: a miner cuts at
-    /// [`Self::mine_site`] for any ore ([`MineOreType::Nearest`]), a trader
-    /// trades and a patrol patrols. `None` for a miner when the station has
-    /// no site.
-    pub fn run(
-        &self,
-        station: &GeneratedBodyId,
-        worker: StationWorkerType,
-        frozen: Option<&FrozenSectors>,
-    ) -> Option<WorkerRunType> {
-        match worker {
-            StationWorkerType::Miner => self.mine_run(station, &MineOreType::Nearest, frozen),
-            StationWorkerType::Trader => Some(WorkerRunType::Trade),
-            StationWorkerType::Patrol => Some(WorkerRunType::Patrol),
-        }
-    }
-
     /// A mining run of station `station` for `ore`, at [`Self::mine_site`].
     /// `None` when the station has no rock of the ore in reach.
     pub fn mine_run(
@@ -2225,10 +2275,7 @@ impl StationSites<'_, '_> {
         frozen: Option<&FrozenSectors>,
     ) -> Option<WorkerRunType> {
         self.mine_site(station, ore, frozen)
-            .map(|site| WorkerRunType::Mine {
-                site,
-                ore: ore.clone(),
-            })
+            .map(|site| WorkerRunType::Mine { site })
     }
 
     /// The rock a miner of station `station` cuts at for `ore`

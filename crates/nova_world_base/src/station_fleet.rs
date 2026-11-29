@@ -81,8 +81,8 @@
 //! window, on its books (`station_ledger`).
 //!
 //! A site the window holds no rock for while its station is live is gone
-//! (cut out, or destroyed). A miner of one picked ore
-//! ([`MineOreType::Ore`]) takes the next nearest rock of that ore in reach
+//! (cut out, or destroyed). A miner of one ore its owned station's books
+//! keep ([`MineOreType::Ore`]) takes the next nearest rock of that ore in reach
 //! of its station; any other, or one with no such rock left, brings home
 //! what it carries, then its run turns [`WorkerRunType::Idle`] with a
 //! warning. A miner never changes ore by itself. A station that stops
@@ -418,10 +418,15 @@ pub(crate) fn drive_worker_runs(
             // A script ordered the worker elsewhere: the run gives way.
             continue;
         }
-        if let WorkerRunType::Mine {
-            site,
-            ore: ore @ MineOreType::Ore(_),
-        } = &assignment.run
+        // Only a station the player owns keeps a picked ore, on its books.
+        let picked = station
+            .owned
+            .then(|| ledgers.get(&assignment.station))
+            .flatten()
+            .and_then(|ledger| ledger.workers.get(id))
+            .map(|record| record.ore.clone());
+        if let (WorkerRunType::Mine { site }, Some(ore @ MineOreType::Ore(_))) =
+            (&assignment.run, &picked)
         {
             if !live_rocks.contains_key(site) {
                 // Its rock is gone: it takes the next nearest rock of its
@@ -433,8 +438,7 @@ pub(crate) fn drive_worker_runs(
                             "nova_world_base: miner '{id}' moves from its gone rock '{site}' to \
                              '{next}'"
                         );
-                        let ore = ore.clone();
-                        assignment.run = WorkerRunType::Mine { site: next, ore };
+                        assignment.run = WorkerRunType::Mine { site: next };
                     }
                     None => {
                         warn!(
@@ -2009,10 +2013,7 @@ mod tests {
             rig.miner = rig.spawn_miner(
                 StationAssignment {
                     station: station_id,
-                    run: WorkerRunType::Mine {
-                        site: rock_id,
-                        ore: MineOreType::Nearest,
-                    },
+                    run: WorkerRunType::Mine { site: rock_id },
                 },
                 hold,
             );
@@ -2563,7 +2564,8 @@ mod tests {
         );
     }
 
-    /// A miner set to one ore whose rock is gone takes the station's next
+    /// A miner its owned station's books keep on one ore, whose rock is
+    /// gone, takes the station's next
     /// nearest rock of that ore, past a nearer rock of another ore. When the
     /// last rock of its ore is gone, its run turns Idle: it never takes
     /// another ore.
@@ -2595,15 +2597,28 @@ mod tests {
                 place(50.0),
             ))
             .id();
-        let on_stone = MineOreType::Ore(ore());
+        // Only an owned station's books keep a picked ore.
+        let (station_id, miner_id) = (
+            GeneratedBodyId::new(coord, "station", 0),
+            rig.miner_id.clone(),
+        );
         rig.app
             .world_mut()
-            .get_mut::<StationAssignment>(rig.miner)
-            .unwrap()
-            .run = WorkerRunType::Mine {
-            site: rock(0),
-            ore: on_stone.clone(),
-        };
+            .entity_mut(rig.station)
+            .insert(OwnedStationMarker);
+        {
+            let mut ledgers = rig.app.world_mut().resource_mut::<StationLedgers>();
+            ledgers.open(
+                station_id.clone(),
+                StationLedger::open(0.0, BTreeMap::new()),
+            );
+            assert!(ledgers.enlist(&station_id, miner_id.clone()));
+            ledgers
+                .get_mut(&station_id)
+                .and_then(|ledger| ledger.workers.get_mut(&miner_id))
+                .expect("the miner is on the books")
+                .ore = MineOreType::Ore(ore());
+        }
         let run = |rig: &Rig| {
             rig.app
                 .world()
@@ -2615,10 +2630,7 @@ mod tests {
         rig.at(0.0);
         assert_eq!(
             run(&rig),
-            Some(WorkerRunType::Mine {
-                site: rock(2),
-                ore: on_stone,
-            }),
+            Some(WorkerRunType::Mine { site: rock(2) }),
             "the next stone rock, past the nearer metal one"
         );
         assert_eq!(
@@ -2638,7 +2650,11 @@ mod tests {
             Some(WorkerRunType::Idle),
             "no stone left: Idle, not onto the metal"
         );
-        assert_eq!(rig.order(), None);
+        assert_eq!(
+            rig.order(),
+            rig.home_order(),
+            "an owned station's Idle worker flies home to wait"
+        );
         assert!(rig.app.world().get_entity(metal).is_ok());
     }
 

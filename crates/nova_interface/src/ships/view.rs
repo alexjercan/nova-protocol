@@ -7,7 +7,10 @@ use nova_events::prelude::{GeneratedBodyId, Meters};
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::{FrozenShip, ShipDesignSource};
 use nova_ship::prelude::*;
-use nova_ui::prelude::{StateChipType, TableSort, VerbGate};
+use nova_ui::{
+    prelude::{StateChipType, TableSort, VerbGate},
+    theme::UiColorType,
+};
 use nova_world::prelude::{FrozenBodyType, FrozenSectors};
 use nova_world_base::prelude::{
     FleetOrderCommand, FleetOrderType, StationLedger, StationLedgerCommand, StationLedgers,
@@ -20,6 +23,7 @@ use crate::{
         deal_gate, held_sides, hull_length_text, plan_worker_offer, FleetQuery, WorkerQuery,
         ALLIES_ONLY_TAG,
     },
+    inventory::category_color,
     jobs::range_text,
     ship::StationSite,
 };
@@ -165,7 +169,8 @@ pub(crate) fn home_options(
 
 /// The Job choice of a station ship: Mine, Trade, Patrol and Idle, each
 /// with the run it puts the ship on, `None` while the station cannot run
-/// it (Mine with no ore rock in reach). Idle is always open.
+/// it (Mine with no rock of the ship's kept ore in reach). Idle is always
+/// open.
 pub(crate) fn job_choices(
     mine: Option<WorkerRunType>,
     trade: Option<WorkerRunType>,
@@ -184,13 +189,34 @@ pub(crate) fn job_choices(
 pub(crate) struct OreOption {
     /// `Nearest`, or the ore's item name.
     pub(crate) label: String,
-    /// The ore's item category, for its icon; `None` for Nearest.
-    pub(crate) category: Option<ItemCategoryType>,
+    /// The ore's item category, for its glyph, and the tone that tells the
+    /// ore from the others ([`ore_color`]); `None` for Nearest.
+    pub(crate) icon: Option<(ItemCategoryType, UiColorType)>,
     /// The ore the option picks.
     pub(crate) ore: MineOreType,
-    /// The run it puts the miner on; `None` while its station has no rock
-    /// of the ore in reach.
-    pub(crate) run: Option<WorkerRunType>,
+    /// A rock of the ore stands in reach of the station, so the pick puts
+    /// the miner on Mine ([`StationLedgerCommand::Ore`]).
+    pub(crate) open: bool,
+}
+
+/// The tone the icon of item `id` of `category` takes where one ore stands
+/// beside another, as on a miner's Ore select. Every ore shares the Raw
+/// category glyph and no item carries art of its own, so each rock ore
+/// takes the theme colour nearest the look of the rock that yields it
+/// (`asteroid_kind_look`): stone the warm amber, metal the bright text, ice
+/// the pale cyan, carbon the dim text. Any other item takes its category's
+/// tone ([`category_color`]).
+pub(crate) fn ore_color(id: &ItemDesignId, category: ItemCategoryType) -> UiColorType {
+    let role = ItemRoleType::ALL
+        .into_iter()
+        .find(|role| role.id() == id.as_str());
+    match role {
+        Some(ItemRoleType::StoneOre) => UiColorType::AccentDark,
+        Some(ItemRoleType::IronOre) => UiColorType::Text,
+        Some(ItemRoleType::WaterIce) => UiColorType::Nav,
+        Some(ItemRoleType::CarbonOre) => UiColorType::TextSecondary,
+        _ => category_color(category),
+    }
 }
 
 /// The Ore select of a station miner: its options and the one it cuts.
@@ -201,36 +227,32 @@ pub(crate) struct OreChoice {
     pub(crate) chosen: usize,
 }
 
-/// An ore of the Ore select: its id, item name and category, and the run
-/// that picks it.
-pub(crate) type OreEntry = (
-    ItemDesignId,
-    String,
-    ItemCategoryType,
-    Option<WorkerRunType>,
-);
+/// An ore of the Ore select: its id, item name and category, and whether a
+/// rock of it stands in reach.
+pub(crate) type OreEntry = (ItemDesignId, String, ItemCategoryType, bool);
 
-/// The Ore choice of a miner cutting `current`: Nearest, with its run, first,
-/// then each ore of `ores` by item name, `current` picked.
+/// The Ore choice of a miner that keeps `current`: Nearest, open while any
+/// rock stands in reach, first, then each ore of `ores` by item name,
+/// `current` picked.
 pub(crate) fn ore_choice(
-    nearest: Option<WorkerRunType>,
+    nearest: bool,
     mut ores: Vec<OreEntry>,
     current: &MineOreType,
 ) -> OreChoice {
     ores.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
     let options: Vec<OreOption> = std::iter::once(OreOption {
         label: "Nearest".to_string(),
-        category: None,
+        icon: None,
         ore: MineOreType::Nearest,
-        run: nearest,
+        open: nearest,
     })
     .chain(
         ores.into_iter()
-            .map(|(id, label, category, run)| OreOption {
+            .map(|(id, label, category, open)| OreOption {
                 label,
-                category: Some(category),
+                icon: Some((category, ore_color(&id, category))),
                 ore: MineOreType::Ore(id),
-                run,
+                open,
             }),
     )
     .collect();
@@ -327,7 +349,8 @@ pub(crate) enum ShipRowKindType {
         homes: Vec<HomeOption>,
         /// The Job choice ([`job_choices`]) its station can run.
         jobs: Vec<(ShipJobType, Option<WorkerRunType>)>,
-        /// Its Ore choice ([`ore_choice`]), while it flies a Mine run.
+        /// Its Ore choice ([`ore_choice`]) of the ore its books keep, while
+        /// its job is Mine or Idle.
         ores: Option<OreChoice>,
         /// Its station's Trade targets, while it flies a Trade run.
         targets: Option<TargetsView>,
@@ -859,7 +882,6 @@ impl ShipsReads<'_, '_> {
                 owned: Some(station_id.clone()),
             };
             let credits = self.station_credits(station_id);
-            let jobs = self.job_options(station_id);
             for (worker_id, record) in &ledger.workers {
                 let busy = record
                     .busy_until
@@ -893,10 +915,10 @@ impl ShipsReads<'_, '_> {
                 let targets = (row.job == ShipJobType::Trade)
                     .then(|| self.targets(station_id, &station.name, ledger))
                     .flatten();
-                let ores = match self.worker_run(worker_id) {
-                    Some(WorkerRunType::Mine { ore, .. }) => self.ore_options(station_id, &ore),
-                    _ => None,
-                };
+                let ores = matches!(row.job, ShipJobType::Mine | ShipJobType::Idle)
+                    .then(|| self.ore_options(station_id, &record.ore))
+                    .flatten();
+                let jobs = self.job_options(station_id, &record.ore);
                 row.kind = ShipRowKindType::Worker {
                     station: station_id.clone(),
                     worker: worker_id.clone(),
@@ -907,7 +929,7 @@ impl ShipsReads<'_, '_> {
                         .as_ref()
                         .map(|hire| self.hire_read(&hire.contract, Some(&hire.from.station), now)),
                     homes: home_options(&stations, live.is_some() && fleet_open),
-                    jobs: jobs.clone(),
+                    jobs,
                     ores,
                     targets,
                 };
@@ -916,22 +938,26 @@ impl ShipsReads<'_, '_> {
         }
     }
 
-    /// The runs Job can put a worker of the owned station `station` on, each
-    /// from the station's own data ([`StationSites::run`]): Mine is off
-    /// only while the station has no site.
-    fn job_options(&self, station: &GeneratedBodyId) -> Vec<(ShipJobType, Option<WorkerRunType>)> {
-        let run = |worker| self.sites.run(station, worker, self.sectors.as_deref());
+    /// The runs Job can put a worker of the owned station `station` that
+    /// keeps the ore `ore` on, each from the station's own data: Mine cuts
+    /// at the station's nearest rock of `ore` ([`StationSites::mine_run`])
+    /// and is off while none stands in reach.
+    fn job_options(
+        &self,
+        station: &GeneratedBodyId,
+        ore: &MineOreType,
+    ) -> Vec<(ShipJobType, Option<WorkerRunType>)> {
         job_choices(
-            run(StationWorkerType::Miner),
-            run(StationWorkerType::Trader),
-            run(StationWorkerType::Patrol),
+            self.sites.mine_run(station, ore, self.sectors.as_deref()),
+            Some(WorkerRunType::Trade),
+            Some(WorkerRunType::Patrol),
         )
     }
 
-    /// The Ore choice of a miner of the owned station `station` cutting
+    /// The Ore choice of a worker of the owned station `station` that keeps
     /// `current`: each ore a rock in reach of the station yields
-    /// ([`StationSites::mine_ores`]), and the ore it cuts while no rock in
-    /// reach yields it, so the select never shows another ore than the run.
+    /// ([`StationSites::mine_ores`]), and the kept ore while no rock in reach
+    /// yields it, so the select never shows another ore than the books keep.
     /// `None` while the item catalog is not on hand.
     fn ore_options(&self, station: &GeneratedBodyId, current: &MineOreType) -> Option<OreChoice> {
         let items = self.items.as_deref()?;
@@ -945,14 +971,17 @@ impl ShipsReads<'_, '_> {
             .map(|ore| {
                 let design = items.design(&ore);
                 let (name, category) = (design.name.clone(), design.category);
-                let run = self
+                let open = self
                     .sites
-                    .mine_run(station, &MineOreType::Ore(ore.clone()), frozen);
-                (ore, name, category, run)
+                    .mine_site(station, &MineOreType::Ore(ore.clone()), frozen)
+                    .is_some();
+                (ore, name, category, open)
             })
             .collect();
         Some(ore_choice(
-            self.sites.mine_run(station, &MineOreType::Nearest, frozen),
+            self.sites
+                .mine_site(station, &MineOreType::Nearest, frozen)
+                .is_some(),
             ores,
             current,
         ))
