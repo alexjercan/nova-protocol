@@ -29,7 +29,17 @@
   a correctness-only run passes.
 - Turret fixtures: no fixture freezes a live turret with joints, so none
   needs SmoothLookRotationPlugin. No change.
-- Open: the full capture sweep on master (needs a quiet host).
+- Sweep on 143921e48 (curated 25, 11 scenarios, 35 capture examples,
+  lavapipe dev build): no capture refused for the load hold. Fixed in
+  ab3703cc5: severing and blast exit inside the window, training
+  journey / ui scale / hud indicators resize the window (opt out),
+  `entity_count_sanity` read allocated slots, not live entities.
+- Left after the sweep: system_cinematic pauses in warm-up;
+  system_station_visits and screenshot_damage_levels force 1920x1080
+  over the capture size; system_station_orbit "posted by its first
+  fixed tick" fails; system_station_body thaws 0.019 u off; probe
+  ignores CARGO_TARGET_DIR; stress_torpedoes hits a parry3d
+  debug_assert (upstream).
 
 ## Done when
 - A probe capture sweep runs to the end on master, and every listed
