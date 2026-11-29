@@ -19,6 +19,10 @@
 - Earlier owner rules that apply: salvage, not blueprints; technical
   config, no fiction language in content rules; explicit authoring, no
   silent defaults; no backwards compatibility (mods migrate, breaking).
+- Owner, 2026-11-29, on the page: "I like the design for items, they look
+  very good". The item tree (ores, refined, combined, intermediates,
+  products, section parts maps) is approved. The 14 decision picks are
+  not yet confirmed one by one.
 
 ## Delivery
 1. Map today's items, recipes, ores, consumables, section recipes,
