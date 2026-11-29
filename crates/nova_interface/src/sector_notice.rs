@@ -1,8 +1,8 @@
-//! The HUD line for a sector crossing: `SECTOR (x, y, z)` on the notice slot
-//! the frame the open world's observer leaves one cell for another, with
-//! `- FIRST VISIT` for a cell the player's chart has not recorded. The cell
-//! is written as the chart view labels it. No sound of its own: the notice
-//! slot plays the interface cue on a new line.
+//! The HUD line for a sector crossing: `SECTOR (x, y, z)` in the notice
+//! column the frame the open world's observer leaves one cell for another,
+//! with a dimmer `- FIRST VISIT` tail for a cell the player's chart has not
+//! recorded. The cell is written as the chart view labels it. No sound of its
+//! own: the column plays the interface cue on a new line.
 //!
 //! Here, and not in `nova_hud` or `nova_world_base`: the crossing is a
 //! `nova_world` message and the line is a `nova_hud` message, and this is the
@@ -37,13 +37,14 @@ impl Plugin for SectorNoticePlugin {
     }
 }
 
-/// The notice line for a crossing into `to`, `first_visit` when the chart
-/// had not recorded that cell.
-pub fn sector_notice_line(to: nova_events::prelude::SectorCoord, first_visit: bool) -> String {
+/// The notice for a crossing into `to`, `first_visit` when the chart had
+/// not recorded that cell.
+pub fn sector_notice(to: nova_events::prelude::SectorCoord, first_visit: bool) -> HudNotice {
+    let notice = HudNotice::new(format!("SECTOR {to}"));
     if first_visit {
-        format!("SECTOR {to} - FIRST VISIT")
+        notice.tail("- FIRST VISIT")
     } else {
-        format!("SECTOR {to}")
+        notice
     }
 }
 
@@ -54,9 +55,12 @@ pub fn post_sector_crossing_notice(
     mut notices: MessageWriter<HudNotice>,
 ) {
     for crossing in crossings.read() {
-        let line = sector_notice_line(crossing.to, !chart.has_visited(crossing.to));
-        debug!("hud_notice: {line} (from {})", crossing.from);
-        notices.write(HudNotice::new(line));
+        let notice = sector_notice(crossing.to, !chart.has_visited(crossing.to));
+        debug!(
+            "hud_notice: {} {} (from {})",
+            notice.text, notice.tail, crossing.from
+        );
+        notices.write(notice);
     }
 }
 
@@ -79,12 +83,13 @@ mod tests {
         app.world_mut().write_message(SectorCrossed { from, to });
     }
 
-    /// The notices posted this update.
+    /// The notices posted this update, each with its tail as the player
+    /// reads it.
     fn notices(app: &App) -> Vec<String> {
         app.world()
             .resource::<Messages<HudNotice>>()
             .iter_current_update_messages()
-            .map(|notice| notice.text.clone())
+            .map(|notice| format!("{} | {}", notice.text, notice.tail))
             .collect()
     }
 
@@ -93,7 +98,7 @@ mod tests {
         let mut app = app();
         cross(&mut app, SectorCoord::ORIGIN, SectorCoord::new(1, 0, 0));
         app.update();
-        assert_eq!(notices(&app), ["SECTOR (1, 0, 0) - FIRST VISIT"]);
+        assert_eq!(notices(&app), ["SECTOR (1, 0, 0) | - FIRST VISIT"]);
     }
 
     #[test]
@@ -104,7 +109,7 @@ mod tests {
             .visit(SectorCoord::new(1, 0, 0), Vec::new(), 0.0);
         cross(&mut app, SectorCoord::ORIGIN, SectorCoord::new(1, 0, 0));
         app.update();
-        assert_eq!(notices(&app), ["SECTOR (1, 0, 0)"]);
+        assert_eq!(notices(&app), ["SECTOR (1, 0, 0) | "]);
     }
 
     #[test]
@@ -129,7 +134,7 @@ mod tests {
         );
         cross(&mut app, SectorCoord::ORIGIN, SectorCoord::new(1, 0, 0));
         app.update();
-        assert_eq!(notices(&app), ["SECTOR (1, 0, 0) - FIRST VISIT"]);
+        assert_eq!(notices(&app), ["SECTOR (1, 0, 0) | - FIRST VISIT"]);
         assert!(app
             .world()
             .resource::<Chart>()

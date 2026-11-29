@@ -701,16 +701,13 @@ pub(crate) mod tests {
     }
 
     /// A held job's chip whose target is behind the camera clamps to the
-    /// bottom edge, where the key row and the notice box stand. It stands
-    /// above both, at 100 % and at 150 % UI scale.
+    /// bottom edge, where the key row stands. It stands above the row, at
+    /// 100 % and at 150 % UI scale.
     #[test]
     fn the_job_chip_sits_above_the_key_row() {
         use std::f32::consts::FRAC_PI_2;
 
-        use crate::{
-            hud_notice::{NOTICE_BOTTOM_PX, NOTICE_MAX_HEIGHT_PX},
-            keybind_dock::{keycap_sizing_tests::dock_app, prelude::KeybindDockMarker},
-        };
+        use crate::keybind_dock::{keycap_sizing_tests::dock_app, prelude::KeybindDockMarker};
 
         const VIEW: Vec2 = Vec2::new(1280.0, 720.0);
         for scale in [1.0, 1.5] {
@@ -770,11 +767,6 @@ pub(crate) mod tests {
             assert!(
                 chip.max.y <= row_top,
                 "the job chip prints through the key row at {scale}: {chip:?} vs row top {row_top}"
-            );
-            let notice_top = VIEW.y - (NOTICE_BOTTOM_PX + NOTICE_MAX_HEIGHT_PX) * scale;
-            assert!(
-                chip.max.y <= notice_top,
-                "the job chip prints through the notice box at {scale}: {chip:?} vs {notice_top}"
             );
         }
     }

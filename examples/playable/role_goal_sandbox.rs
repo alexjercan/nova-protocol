@@ -748,13 +748,9 @@ mod smoke {
         info!("role goal sandbox: PASS goal step 2 is current: {row:?}");
     }
 
-    /// The HUD notice slot reads `line`.
+    /// The HUD notice column shows `line`.
     fn the_notice_reads(line: String) -> Arc<Predicate> {
-        when(move |world| {
-            world
-                .try_query_filtered::<&Text, With<HudNoticeText>>()
-                .is_some_and(|mut texts| texts.iter(world).any(|text| text.0 == line))
-        })
+        when(move |world| hud_notice_texts(world).contains(&line))
     }
 
     fn set_virtual_paused(paused: bool) -> impl Fn(&mut World) + Send + Sync + 'static {

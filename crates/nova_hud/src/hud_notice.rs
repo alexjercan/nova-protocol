@@ -1,5 +1,5 @@
-//! The HUD notice slot: one line of text the game posts once, holds for a
-//! moment and fades, with one interface cue.
+//! The HUD notice column: lines the game posts once, under the objective
+//! stack at the top of the screen. Each line holds for a moment and fades.
 //!
 //! A STATUS holds while its state holds and stays where it is: the speed
 //! chip, the keybind dock. A NOTICE says that something just
@@ -17,54 +17,53 @@
 //! ([`HudNotice::payout`]): the pane plays none for it. The role goal's
 //! current step turning met ([`GoalStepDone`]) posts `GOAL-n done: hand in`
 //! with the cue, and its hand-in ([`GoalStepHandedIn`]) posts `GOAL-n PAID
-//! 3,000 CR` silent, as a job's do; both wait behind the shown line
-//! ([`HudNotice::waiting`]). A hull that hails the
-//! player ([`HailRaised`]) posts `HAIL <CALLER>`. A dock
-//! with a held supply job's
+//! 3,000 CR` silent, as a job's do. A hull that hails the player
+//! ([`HailRaised`]) posts `HAIL <CALLER>`. A dock with a held supply job's
 //! caller that delivers nothing ([`SupplyRefused`]) posts what the hold
 //! lacks, `JOB-n: SHORT 3 MEDKIT`, once per dock; it is raised after the
-//! clamp closes, so it replaces that dock's `DOCKED <NAME>`. A MATCH refused
-//! for its target,
-//! RCS or magazine, or cut short ([`MatchRefusal`]), posts why. The gates the
-//! chord shares with STOP (no STOP capability, docked without the helm, the
-//! docked partner) stay silent, as STOP does. A `DOCK` press that did nothing
-//! ([`DockPressRefusal`]) posts why, once per press; a target that refuses
-//! writes no press line, so a station's line is never said twice. The
-//! player's clamp closing ([`DockClamped`]) posts `DOCKED <NAME>` and letting
-//! go on a request ([`DockReleased`]) posts `UNDOCKED`, on whichever end of
-//! the dock the player's hull is; a dock a Load rebuilds and a dock damage
-//! takes apart raise neither. A player repair job that ends on its own
-//! ([`RepairJobEnded`]) posts how: `HULL-3 REPAIRED: 2 PLATES`,
-//! `DOCK-1 REBUILT` or `HULL-3 REPAIR STOPPED: NO PLATES`. A player rescue
-//! call that ends on its own ([`RescueCallEnded`]) posts how:
-//! `SOS ANSWERED: PAID 1,400 CR` when the answer takes the bill,
+//! clamp closes, so it joins under that dock's `DOCKED <NAME>`. A MATCH
+//! refused for its target, RCS or magazine, or cut short ([`MatchRefusal`]),
+//! posts why. The gates the chord shares with STOP (no STOP capability,
+//! docked without the helm, the docked partner) stay silent, as STOP does. A
+//! `DOCK` press that did nothing ([`DockPressRefusal`]) posts why, once per
+//! press; a target that refuses writes no press line, so a station's line is
+//! never said twice. The player's clamp closing ([`DockClamped`]) posts
+//! `DOCKED <NAME>` and letting go on a request ([`DockReleased`]) posts
+//! `UNDOCKED`, on whichever end of the dock the player's hull is; a dock a
+//! Load rebuilds and a dock damage takes apart raise neither. A player repair
+//! job that ends on its own ([`RepairJobEnded`]) posts how: `HULL-3
+//! REPAIRED: 2 PLATES`, `DOCK-1 REBUILT` or `HULL-3 REPAIR STOPPED: NO
+//! PLATES`. A player rescue call that ends on its own ([`RescueCallEnded`])
+//! posts how: `SOS ANSWERED: PAID 1,400 CR` when the answer takes the bill,
 //! `SOS FAILED: NO ANSWER` when the station refuses and nothing is taken,
-//! `SOS ENDED: DOCKED` when the ship docks before the answer, and
-//! `NO FREE BERTH: SHIP FIXED` when the paid berth gives up.
-//! A craft step the player asked for that finishes ([`CraftJobEnded`])
-//! posts `CRAFTED 500 PDC ROUND`; a step that feeds it posts nothing, and
-//! a craft never stops on its own. A cancel posts nothing: the player
-//! pressed it in the Craft view, where its row goes. The player's hold
-//! reserve of an ammunition item crossing into
-//! LOW or DRY ([`AmmoReserveCrossed`]) posts `PDC ROUND LOW: 400` or
-//! `TORPEDO DRY`, once per crossing.
+//! `SOS ENDED: DOCKED` when the ship docks before the answer, and `NO FREE
+//! BERTH: SHIP FIXED` when the paid berth gives up. A craft step the player
+//! asked for that finishes ([`CraftJobEnded`]) posts `CRAFTED 500 PDC
+//! ROUND`; a step that feeds it posts nothing, and a craft never stops on its
+//! own. A cancel posts nothing: the player pressed it in the Craft view,
+//! where its row goes. The player's hold reserve of an ammunition item
+//! crossing into LOW or DRY ([`AmmoReserveCrossed`]) posts `PDC ROUND LOW:
+//! 400` or `TORPEDO DRY`, once per crossing. Two posters live elsewhere and
+//! write the same message: a completed objective (`objective_feedback`) and
+//! a stack the intake took (`pickup_tick`).
 //!
-//! One slot: a new text replaces the shown one and plays the cue, unless it
-//! was posted silent; the same text again while it shows restarts the dwell
-//! and stays quiet. A waiting line is the one exception: posted while a line
-//! that does not wait shows, it holds one place behind it and shows when
-//! that line ends, and a later waiting line takes its place. So the step
-//! that the third bounty's hand-in meets shows `JOB-3 PAID` first, then
-//! `GOAL-1 done: hand in`, or `GOAL-1 PAID` if the step was handed in in
-//! the same pane visit. The dwell runs on virtual time, so a paused game,
-//! and an open interface, holds the notice and the line behind it.
+//! The column holds at most [`NOTICE_LINES`] lines. A new line joins at the
+//! bottom, so the oldest is first and fades first; a line past the cap
+//! pushes the oldest out at once. Lines never replace each other: each holds
+//! its own dwell and fade. The same line again while it shows restarts its
+//! dwell at the bottom and stays quiet; a pickup line is the exception, as
+//! every take is news. A new line plays its cue unless it was posted silent,
+//! and a frame plays each cue once however many lines it posts. The dwell
+//! runs on virtual time, so a paused game and an open interface hold the
+//! lines.
 //!
-//! The box is centred on the screen midline over the key row, so its centre
-//! stays on the dock's centre for any line length. Centred, it reaches left
-//! under the comms panel's right end, so the comms stack stands over the
-//! box's tallest top on the column floor (`column_floor_px`).
+//! What a line is about ([`HudNoticeType`]) sets its look: jobs and goals in
+//! the objective amber, a completed objective in amber and struck through,
+//! the ship's and the place's news in the plain readout tone. A line may end
+//! in a dimmer tail in the tone's unit ink: the `- FIRST VISIT` of a sector
+//! line, the item of a pickup line. The theme owns every colour and corner.
 
-use bevy::prelude::*;
+use bevy::{ecs::relationship::RelatedSpawner, prelude::*};
 use nova_gameplay::prelude::*;
 use nova_ship::{
     flight::prelude::{MatchRefusal, MatchRefusalType},
@@ -78,17 +77,25 @@ use nova_ship::{
 use nova_sound::prelude::*;
 use nova_ui::{
     hud::{chip_node, ChipTone},
-    theme::ActiveUiTheme,
-    widget::{ThemedRadius, UiText},
+    prelude::bottom_edge_px,
+    theme::{ActiveUiTheme, BORDER_W},
+    widget::{metrics, ThemedRadius, UiText},
 };
 
-use super::NovaHudSystems;
+use super::{
+    objective_stack::{ObjectiveStackHudMarker, STACK_TOP_MIN_PX},
+    NovaHudSystems,
+};
+use crate::prelude::HudKeepOutPanel;
 
-/// `HudNotice`, the notice spawner and its markers, and `HudNoticePlugin`.
+/// `HudNotice`, the column spawner, its markers and lines, and
+/// `HudNoticePlugin`.
 pub mod prelude {
     pub use super::{
-        hud_notice_hud, hud_notice_lines, restore_hud_notice_lines, HudNotice, HudNoticeCueType,
-        HudNoticeLine, HudNoticeMarker, HudNoticePlugin, HudNoticeText,
+        hud_notice_column_hud, hud_notice_lines, hud_notice_texts, restore_hud_notice_lines,
+        HudNotice, HudNoticeColumnMarker, HudNoticeCueType, HudNoticeLine, HudNoticeLineMarker,
+        HudNoticePlugin, HudNoticeStrike, HudNoticeTailText, HudNoticeText, HudNoticeType,
+        NOTICE_LINES,
     };
 }
 
@@ -99,22 +106,18 @@ pub(crate) const NOTICE_DWELL_SECS: f32 = 4.0;
 /// card's tail.
 const NOTICE_FADE_SECS: f32 = 0.4;
 
-/// How far off the bottom of the screen the notice box sits: clear above the
-/// keybind dock row.
-pub(crate) const NOTICE_BOTTOM_PX: f32 = 72.0;
+/// The most lines the column shows. A line past it pushes the oldest out at
+/// once.
+pub const NOTICE_LINES: usize = 3;
 
-/// The widest the box grows, as a share of the window. Centred, that leaves
+/// The widest a line grows, as a share of the window. Centred, that leaves
 /// 27.5 % at each side; a longer line clips instead of wrapping.
 const NOTICE_MAX_WIDTH_PERCENT: f32 = 45.0;
 
 /// Notice text size (px).
 const NOTICE_FONT_PX: f32 = 13.0;
 
-/// The box height (px): `LineBreak::NoWrap` holds the text to one line of
-/// [`NOTICE_FONT_PX`], and `chip_node` adds 10 px of padding and border.
-pub(crate) const NOTICE_MAX_HEIGHT_PX: f32 = 26.0;
-
-/// The sound a new notice text plays.
+/// The sound a new notice line plays.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HudNoticeCueType {
     /// The notice cue.
@@ -126,78 +129,132 @@ pub enum HudNoticeCueType {
     Silent,
 }
 
-/// A line to post to the HUD notice slot.
+/// What a notice line is about, which sets its tone and its repeat rule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
+pub enum HudNoticeType {
+    /// The ship's or the place's news: the plain readout tone.
+    Plain,
+    /// A job or a goal step: the objective amber.
+    Job,
+    /// A completed objective: its text in the objective amber, struck
+    /// through.
+    ObjectiveDone,
+    /// One stack the intake took: the plain readout tone. Every take is its
+    /// own line, so a repeat never merges into a shown one.
+    Pickup,
+}
+
+impl HudNoticeType {
+    /// The chip tone the line draws in.
+    fn tone(self) -> ChipTone {
+        match self {
+            Self::Plain | Self::Pickup => ChipTone::Readout,
+            Self::Job | Self::ObjectiveDone => ChipTone::Amber,
+        }
+    }
+
+    /// Whether the line's text is struck through.
+    fn struck(self) -> bool {
+        self == Self::ObjectiveDone
+    }
+
+    /// Whether the same line again restarts the shown one rather than
+    /// joining as another.
+    fn restarts(self) -> bool {
+        self != Self::Pickup
+    }
+}
+
+/// A line to post to the HUD notice column.
 #[derive(Message, Clone, Debug, PartialEq, Eq)]
 pub struct HudNotice {
     /// The line.
     pub text: String,
-    /// The sound a new text plays.
+    /// The dimmer tail after it, empty for none.
+    pub tail: String,
+    /// What the line is about.
+    pub kind: HudNoticeType,
+    /// The sound a new line plays.
     pub cue: HudNoticeCueType,
-    /// It waits behind a shown line that does not wait
-    /// ([`waiting`](Self::waiting)).
-    pub waits: bool,
 }
 
 impl HudNotice {
-    /// A line that plays the notice cue when it shows.
+    /// A plain line that plays the notice cue when it shows.
     pub fn new(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
+            tail: String::new(),
+            kind: HudNoticeType::Plain,
             cue: HudNoticeCueType::Notice,
-            waits: false,
         }
     }
 
-    /// A line that shows without a cue: its event has its own sound.
+    /// A plain line that shows without a cue: its event has its own sound.
     pub fn silent(text: impl Into<String>) -> Self {
         Self {
-            text: text.into(),
             cue: HudNoticeCueType::Silent,
-            waits: false,
+            ..Self::new(text)
         }
     }
 
-    /// A line that plays the payout sound when it shows.
+    /// A plain line that plays the payout sound when it shows.
     pub fn payout(text: impl Into<String>) -> Self {
         Self {
-            text: text.into(),
             cue: HudNoticeCueType::Payout,
-            waits: false,
+            ..Self::new(text)
         }
     }
 
-    /// This line, waiting: posted while a line that does not wait shows, it
-    /// shows, with its cue, when that line ends, and a later waiting line
-    /// takes its place. A role goal step's line waits, because the hand-in
-    /// that meets a step posts its own `PAID` line the same frame.
-    pub fn waiting(self) -> Self {
+    /// The line of a completed objective, `message` as its chip read it.
+    /// Silent: the completion chime plays for it.
+    pub fn objective_done(message: &str) -> Self {
         Self {
-            waits: true,
+            kind: HudNoticeType::ObjectiveDone,
+            ..Self::silent(message.to_uppercase())
+        }
+    }
+
+    /// The line of `count` of the item `name` the intake took: `+4 IRON
+    /// ORE`, the item in the tail. Silent: the take sound is the intake's.
+    pub fn pickup(count: u32, name: &str) -> Self {
+        Self {
+            kind: HudNoticeType::Pickup,
+            ..Self::silent(format!("+{count}")).tail(name.to_uppercase())
+        }
+    }
+
+    /// This line about a job or a goal step.
+    pub fn job(self) -> Self {
+        Self {
+            kind: HudNoticeType::Job,
+            ..self
+        }
+    }
+
+    /// This line with `tail` after it in the dimmer ink.
+    pub fn tail(self, tail: impl Into<String>) -> Self {
+        Self {
+            tail: tail.into(),
             ..self
         }
     }
 }
 
-/// The notice on screen and how long it has been there, or `None` when the
-/// slot is empty.
-#[derive(Resource, Clone, Debug, Default, Reflect)]
-#[reflect(opaque, Debug)]
-struct ShownNotice(Option<Notice>);
-
-/// The waiting line behind the shown one, or `None`.
-#[derive(Resource, Clone, Debug, Default, Reflect)]
-#[reflect(opaque, Debug)]
-struct QueuedNotice(Option<HudNotice>);
-
-#[derive(Clone, Debug)]
-struct Notice {
-    text: String,
-    age_secs: f32,
-    /// It was posted waiting: a later waiting line replaces it at once.
-    waits: bool,
+/// One line in the column as a save keeps it. Its age sets both the dwell
+/// left and the fade share.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HudNoticeLine {
+    /// The line.
+    pub text: String,
+    /// The dimmer tail after it, empty for none.
+    pub tail: String,
+    /// What the line is about.
+    pub kind: HudNoticeType,
+    /// Virtual seconds it has shown.
+    pub age_secs: f32,
 }
 
-impl Notice {
+impl HudNoticeLine {
     /// Full strength through the dwell, then a linear fade to zero.
     fn alpha(&self) -> f32 {
         (1.0 - (self.age_secs - NOTICE_DWELL_SECS) / NOTICE_FADE_SECS).clamp(0.0, 1.0)
@@ -206,141 +263,116 @@ impl Notice {
     fn gone(&self) -> bool {
         self.age_secs >= NOTICE_DWELL_SECS + NOTICE_FADE_SECS
     }
-}
 
-/// The shown notice line as a save keeps it. Its age sets both the dwell
-/// left and the fade share; every line draws in the one amber tone.
-#[derive(Clone, Debug, PartialEq)]
-pub struct HudNoticeLine {
-    /// The line.
-    pub text: String,
-    /// Virtual seconds it has shown.
-    pub age_secs: f32,
-    /// It was posted waiting ([`HudNotice::waiting`]).
-    pub waits: bool,
-}
+    /// Whether this line shows what `notice` posts.
+    fn shows(&self, notice: &HudNotice) -> bool {
+        self.kind == notice.kind && self.text == notice.text && self.tail == notice.tail
+    }
 
-/// The shown notice line and the waiting line behind it, as they stand. A
-/// world without [`HudNoticePlugin`] shows none.
-pub fn hud_notice_lines(world: &World) -> (Option<HudNoticeLine>, Option<HudNotice>) {
-    let shown = world
-        .get_resource::<ShownNotice>()
-        .and_then(|shown| shown.0.as_ref())
-        .map(|notice| HudNoticeLine {
-            text: notice.text.clone(),
-            age_secs: notice.age_secs,
-            waits: notice.waits,
-        });
-    let queued = world
-        .get_resource::<QueuedNotice>()
-        .and_then(|queued| queued.0.clone());
-    (shown, queued)
-}
-
-/// Put a saved notice slot back: the shown line at its age and the waiting
-/// line behind it. The line plays no cue: it played when it first showed.
-pub fn restore_hud_notice_lines(
-    world: &mut World,
-    shown: Option<HudNoticeLine>,
-    queued: Option<HudNotice>,
-) {
-    world.insert_resource(ShownNotice(shown.map(|line| Notice {
-        text: line.text,
-        age_secs: line.age_secs,
-        waits: line.waits,
-    })));
-    world.insert_resource(QueuedNotice(queued));
-}
-
-/// Marker for the notice box; spawned by [`hud_notice_hud`].
-#[derive(Component, Debug, Clone, Reflect)]
-pub struct HudNoticeMarker;
-
-/// Marker for the notice text. Public so probes can read the line the player
-/// sees.
-#[derive(Component, Debug, Clone, Reflect)]
-pub struct HudNoticeText;
-
-/// UI bundle for the notice box: empty and fully transparent until a notice
-/// shows. It hides by alpha, never `Display::None`, so showing a notice never
-/// relayouts anything else.
-pub fn hud_notice_hud() -> impl Bundle {
-    let mut node = chip_node();
-    node.position_type = PositionType::Absolute;
-    node.left = Val::Percent(50.0);
-    node.bottom = Val::Px(NOTICE_BOTTOM_PX);
-    node.max_width = Val::Percent(NOTICE_MAX_WIDTH_PERCENT);
-    node.overflow = Overflow::clip();
-    (
-        Name::new("HudNotice"),
-        HudNoticeMarker,
-        node,
-        // Back by half the box's own width, so the midline `left` names its
-        // centre for a line of any length.
-        UiTransform::from_translation(Val2::percent(-50.0, 0.0)),
-        ThemedRadius::control(),
-        BackgroundColor(Color::NONE),
-        BorderColor::all(Color::NONE),
-        Pickable::IGNORE,
-        children![(
-            HudNoticeText,
-            Text::new(""),
-            TextFont::from_font_size(NOTICE_FONT_PX),
-            UiText,
-            TextLayout {
-                linebreak: LineBreak::NoWrap,
-                ..default()
-            },
-            TextColor(Color::NONE),
-            Pickable::IGNORE,
-        )],
-    )
-}
-
-/// The shown notice box as a rect other HUD pieces keep clear of.
-///
-/// The box's centre and `bottom` are fixed, so only its size needs layout. On
-/// the frame the text changes, layout has not measured the new line yet, so
-/// the rect takes the widest and tallest box the node allows: a pass before
-/// layout would otherwise clear last frame's line.
-#[derive(bevy::ecs::system::SystemParam)]
-pub(crate) struct HudNoticeKeepOut<'w, 's> {
-    // Absent without `HudNoticePlugin`: no notice, no keep-out.
-    shown: Option<Res<'w, ShownNotice>>,
-    q_box: Query<'w, 's, &'static ComputedNode, With<HudNoticeMarker>>,
-    q_text: Query<'w, 's, Ref<'static, Text>, With<HudNoticeText>>,
-}
-
-impl HudNoticeKeepOut<'_, '_> {
-    /// The box's rect in UI px on a `view` of that size, or `None` while the
-    /// slot is empty.
-    pub(crate) fn rect(&self, view: Vec2) -> Option<Rect> {
-        self.shown.as_ref()?.0.as_ref()?;
-        let computed = self.q_box.iter().next()?;
-        let text = self.q_text.iter().next()?;
-        let size = if text.is_changed() {
-            Vec2::new(
-                view.x * NOTICE_MAX_WIDTH_PERCENT / 100.0,
-                NOTICE_MAX_HEIGHT_PX,
-            )
+    /// The whole line as the player reads it.
+    pub fn read(&self) -> String {
+        if self.tail.is_empty() {
+            self.text.clone()
         } else {
-            computed.size() * computed.inverse_scale_factor()
-        };
-        let left = (view.x - size.x) / 2.0;
-        let bottom = view.y - NOTICE_BOTTOM_PX;
-        Some(Rect::new(left, bottom - size.y, left + size.x, bottom))
+            format!("{} {}", self.text, self.tail)
+        }
     }
 }
 
+/// The lines in the column, oldest first.
+#[derive(Resource, Clone, Debug, Default, Reflect)]
+#[reflect(opaque, Debug)]
+struct HudNoticeColumn(Vec<HudNoticeLine>);
+
+/// Every line in the column, oldest first. A world without
+/// [`HudNoticePlugin`] shows none.
+pub fn hud_notice_lines(world: &World) -> Vec<HudNoticeLine> {
+    world
+        .get_resource::<HudNoticeColumn>()
+        .map(|column| column.0.clone())
+        .unwrap_or_default()
+}
+
+/// Every line in the column as the player reads it, oldest first. Probes
+/// judge the column by this.
+pub fn hud_notice_texts(world: &World) -> Vec<String> {
+    hud_notice_lines(world)
+        .iter()
+        .map(HudNoticeLine::read)
+        .collect()
+}
+
+/// Put a saved column back, oldest first, in place of any line it shows. The
+/// lines play no cue: each played when it first showed.
+pub fn restore_hud_notice_lines(world: &mut World, lines: Vec<HudNoticeLine>) {
+    world.insert_resource(HudNoticeColumn(lines));
+}
+
+/// Marker for the column root; spawned by [`hud_notice_column_hud`].
+#[derive(Component, Debug, Clone, Reflect)]
+pub struct HudNoticeColumnMarker;
+
+/// One line's chip in the column, naming the line it draws.
+#[derive(Component, Debug, Clone, PartialEq, Reflect)]
+pub struct HudNoticeLineMarker {
+    text: String,
+    tail: String,
+    kind: HudNoticeType,
+}
+
+impl HudNoticeLineMarker {
+    fn of(line: &HudNoticeLine) -> Self {
+        Self {
+            text: line.text.clone(),
+            tail: line.tail.clone(),
+            kind: line.kind,
+        }
+    }
+}
+
+/// Marker for a line's text.
+#[derive(Component, Debug, Clone, Reflect)]
+pub struct HudNoticeText;
+
+/// Marker for a line's dimmer tail.
+#[derive(Component, Debug, Clone, Reflect)]
+pub struct HudNoticeTailText;
+
+/// Marker for the rule across a completed objective's line. A drawn rule
+/// and not bevy's `Strikethrough`: the font's strikeout stroke is 0.05 em,
+/// under one pixel at the notice size, and does not show.
+#[derive(Component, Debug, Clone, Reflect)]
+pub struct HudNoticeStrike;
+
+/// UI bundle for the column: a top-centre column the lines are reconciled
+/// into, under the objective stack. Empty until a line posts.
+pub fn hud_notice_column_hud() -> impl Bundle {
+    (
+        Name::new("HudNoticeColumn"),
+        HudNoticeColumnMarker,
+        Node {
+            position_type: PositionType::Absolute,
+            top: Val::Px(STACK_TOP_MIN_PX),
+            left: Val::Px(0.0),
+            width: Val::Percent(100.0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            row_gap: Val::Px(metrics::GAP_S),
+            ..default()
+        },
+        Pickable::IGNORE,
+    )
+}
+
 /// Registers [`HudNotice`], posts a station's dock refusal, a MATCH refusal,
-/// a refused `DOCK` press, the player's clamp closing and letting go, a
-/// held job's done, a paid hand-in, a hail, a refused supply dock and a player repair
-/// job's end to it, and runs `post_dock_refusal_notice`, `post_match_refusal_notice`,
-/// `post_dock_press_notice`, `post_repair_job_notice`, `post_rescue_notice`,
-/// `post_craft_job_notice`, `show_hud_notice` and
-/// `paint_hud_notice` chained
-/// in Update within [`NovaHudSystems`]. The box itself is a player-scoped
-/// widget spawned by `NovaHudPlugin`.
+/// a refused `DOCK` press, the player's clamp closing and letting go, a held
+/// job's done, a paid hand-in, a hail, a refused supply dock and a player
+/// repair job's end to it, and runs `post_dock_refusal_notice`,
+/// `post_match_refusal_notice`, `post_dock_press_notice`,
+/// `post_repair_job_notice`, `post_rescue_notice`, `post_craft_job_notice`,
+/// `show_hud_notices`, `stand_under_the_objective_stack` and
+/// `paint_hud_notices` chained in Update within [`NovaHudSystems`]. The
+/// column itself is a player-scoped widget spawned by `NovaHudPlugin`.
 #[derive(Default)]
 pub struct HudNoticePlugin;
 
@@ -354,12 +386,12 @@ impl Plugin for HudNoticePlugin {
         app.add_message::<RepairJobEnded>();
         app.add_message::<RescueCallEnded>();
         app.add_message::<CraftJobEnded>();
-        app.init_resource::<ShownNotice>();
-        app.init_resource::<QueuedNotice>();
-        app.register_type::<ShownNotice>();
-        app.register_type::<QueuedNotice>();
-        app.register_type::<HudNoticeMarker>();
+        app.init_resource::<HudNoticeColumn>();
+        app.register_type::<HudNoticeColumn>();
+        app.register_type::<HudNoticeColumnMarker>();
+        app.register_type::<HudNoticeLineMarker>();
         app.register_type::<HudNoticeText>();
+        app.register_type::<HudNoticeTailText>();
         app.add_observer(post_job_done_notice);
         app.add_observer(post_job_paid_notice);
         app.add_observer(post_goal_step_done_notice);
@@ -378,8 +410,9 @@ impl Plugin for HudNoticePlugin {
                 post_repair_job_notice,
                 post_rescue_notice,
                 post_craft_job_notice,
-                show_hud_notice,
-                paint_hud_notice,
+                show_hud_notices,
+                stand_under_the_objective_stack,
+                paint_hud_notices,
             )
                 .chain()
                 .in_set(NovaHudSystems),
@@ -660,7 +693,7 @@ fn post_job_done_notice(
     let station = chart
         .station_code(&done.job.target)
         .expect("a held job's poster is charted: the accept docked there");
-    notices.write(HudNotice::new(format!("{code} done: hand in at {station}")));
+    notices.write(HudNotice::new(format!("{code} done: hand in at {station}")).job());
 }
 
 /// Post `JOB-n PAID <reward> CR` when a held job is paid. A station hand-in
@@ -671,38 +704,37 @@ fn post_job_paid_notice(handed_in: On<JobHandedIn>, mut notices: MessageWriter<H
     let line = job_paid_line(&handed_in.code, handed_in.job.reward.total_cr());
     debug!("hud_notice: {line} ('{}')", handed_in.job.id);
     notices.write(if handed_in.job.id.is_hail() {
-        HudNotice::payout(line)
+        HudNotice::payout(line).job()
     } else {
-        HudNotice::silent(line)
+        HudNotice::silent(line).job()
     });
 }
 
 /// Post `GOAL-n done: hand in` with the notice cue when the role goal's
-/// current step reads met. It waits behind the shown line: the step a job
-/// hand-in meets is met while that hand-in's `PAID` line shows.
+/// current step reads met. The step a job hand-in meets joins under that
+/// hand-in's `PAID` line.
 fn post_goal_step_done_notice(done: On<GoalStepDone>, mut notices: MessageWriter<HudNotice>) {
     let line = format!("GOAL-{} done: hand in", done.step + 1);
     debug!("hud_notice: {line}");
-    notices.write(HudNotice::new(line).waiting());
+    notices.write(HudNotice::new(line).job());
 }
 
 /// Post `GOAL-n PAID <reward> CR` when a goal step is handed in, without a
-/// cue: the Jobs pane plays the payout sound. It waits behind the shown
-/// line and takes the place of a waiting `done` line for the step.
+/// cue: the Jobs pane plays the payout sound.
 fn post_goal_step_paid_notice(
     handed_in: On<GoalStepHandedIn>,
     mut notices: MessageWriter<HudNotice>,
 ) {
     let line = job_paid_line(&format!("GOAL-{}", handed_in.step + 1), handed_in.reward_cr);
     debug!("hud_notice: {line}");
-    notices.write(HudNotice::silent(line).waiting());
+    notices.write(HudNotice::silent(line).job());
 }
 
 /// Post `HAIL <CALLER>` when a hull hails the player with a job.
 fn post_hail_notice(raised: On<HailRaised>, mut notices: MessageWriter<HudNotice>) {
     let line = format!("HAIL {}", raised.caller.to_uppercase());
     debug!("hud_notice: {line} ('{}')", raised.job.id);
-    notices.write(HudNotice::new(line));
+    notices.write(HudNotice::new(line).job());
 }
 
 /// The notice line of the held job `code` for a hand-in that paid
@@ -729,7 +761,7 @@ fn post_supply_refused_notice(
         .expect("a refused supply job is held: the world refuses a held job's dock");
     let line = supply_refusal_line(&code, &refused.refusal, &items);
     debug!("hud_notice: {line} ('{}')", refused.id);
-    notices.write(HudNotice::new(line));
+    notices.write(HudNotice::new(line).job());
 }
 
 /// The notice line of the held job `code` for a refused supply dock.
@@ -773,116 +805,277 @@ fn ammo_reserve_line(crossed: &AmmoReserveCrossed, items: &GameItems) -> String 
     }
 }
 
-/// Age the shown notice and drop it once faded, then take this frame's
-/// posts: the last line that does not wait replaces the shown one, and the
-/// last waiting line waits behind a shown line that does not wait, or
-/// replaces the shown one. A waiting line shows once the slot empties. A
-/// new text plays its cue once on the interface route, so the master,
-/// interface and harness mutes apply, unless it is silent; the same text
-/// again restarts the dwell quietly.
+/// Age the lines and drop the faded ones, then take this frame's posts in
+/// order: a new line joins at the bottom, the same line again restarts the
+/// shown one at the bottom quietly, and the column keeps its newest
+/// [`NOTICE_LINES`]. Each cue a new line asks for plays once on the
+/// interface route, so the master, interface and harness mutes apply.
 ///
-/// The slot and the line behind it empty while no notice box exists: the
-/// box is player-scoped, and a notice left over from a ship that despawned
-/// must not show on the next one's box.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one system reading the clock, the posts, the slot, the line behind it, the bank and the box"
-)]
-fn show_hud_notice(
+/// The column empties while no column node exists: the node is
+/// player-scoped, and a line left over from a ship that despawned must not
+/// show on the next one's HUD.
+fn show_hud_notices(
     time: Res<Time<Virtual>>,
     mut notices: MessageReader<HudNotice>,
-    mut shown: ResMut<ShownNotice>,
-    mut queued: ResMut<QueuedNotice>,
+    mut column: ResMut<HudNoticeColumn>,
     bank: Option<Res<SoundBank<UiSfx>>>,
-    q_box: Query<(), With<HudNoticeMarker>>,
+    q_column: Query<(), With<HudNoticeColumnMarker>>,
     mut commands: Commands,
 ) {
-    if q_box.is_empty() {
+    if q_column.is_empty() {
         notices.clear();
-        if shown.0.is_some() {
-            shown.0 = None;
-        }
-        if queued.0.is_some() {
-            queued.0 = None;
+        if !column.0.is_empty() {
+            column.0.clear();
         }
         return;
     }
-    // Checked through `Deref` first: an empty slot must not mark the resource
-    // changed, or the painter would repaint every frame.
-    if shown.0.is_some() {
-        let gone = shown.0.as_mut().is_some_and(|notice| {
-            notice.age_secs += time.delta_secs();
-            notice.gone()
+    // Checked through `Deref` first: an empty column must not mark the
+    // resource changed, or the painter would repaint every frame.
+    if !column.0.is_empty() {
+        let delta = time.delta_secs();
+        for line in &mut column.0 {
+            line.age_secs += delta;
+        }
+        column.0.retain(|line| !line.gone());
+    }
+    let mut cues: Vec<HudNoticeCueType> = Vec::new();
+    for notice in notices.read() {
+        let restarts = notice.kind.restarts();
+        let repeat = restarts && column.0.iter().any(|line| line.shows(notice));
+        if repeat {
+            column.0.retain(|line| !line.shows(notice));
+        }
+        column.0.push(HudNoticeLine {
+            text: notice.text.clone(),
+            tail: notice.tail.clone(),
+            kind: notice.kind,
+            age_secs: 0.0,
         });
-        if gone {
-            shown.0 = None;
+        if !repeat && notice.cue != HudNoticeCueType::Silent && !cues.contains(&notice.cue) {
+            cues.push(notice.cue);
         }
     }
-    let posted: Vec<HudNotice> = notices.read().cloned().collect();
-    let mut show = |notice: HudNotice, shown: &mut ShownNotice| {
-        let repeat = shown.0.as_ref().is_some_and(|old| old.text == notice.text);
-        shown.0 = Some(Notice {
-            text: notice.text,
-            age_secs: 0.0,
-            waits: notice.waits,
-        });
-        let sound = match notice.cue {
+    let over = column.0.len().saturating_sub(NOTICE_LINES);
+    if over > 0 {
+        column.0.drain(..over);
+    }
+    let Some(bank) = bank.as_deref() else {
+        return;
+    };
+    for cue in cues {
+        let (sound, category) = match cue {
             HudNoticeCueType::Notice => (UiSfx::HudNotice, SoundCategoryType::Notice),
             // The category the Jobs pane plays a station hand-in's payout on.
             HudNoticeCueType::Payout => (UiSfx::Payout, SoundCategoryType::UiConfirm),
-            HudNoticeCueType::Silent => return,
+            HudNoticeCueType::Silent => continue,
         };
-        if !repeat {
-            if let Some(bank) = bank.as_deref() {
-                commands.trigger(PlaySound::ui(bank.get(sound.0), sound.1));
+        commands.trigger(PlaySound::ui(bank.get(sound), category));
+    }
+}
+
+/// Stand the column under the objective stack's live bottom edge, one stack
+/// gap below its last chip, or at the stack's own top while it shows none.
+/// The stack clears the scenario readout strip, so the column does too.
+/// Without a stack the column sits where an empty stack would.
+///
+/// Measured, so one frame late when the stack grows, as the stack is behind
+/// the strip.
+fn stand_under_the_objective_stack(
+    q_stack: Query<(&Node, &ComputedNode), With<ObjectiveStackHudMarker>>,
+    mut q_column: Query<
+        &mut Node,
+        (
+            With<HudNoticeColumnMarker>,
+            Without<ObjectiveStackHudMarker>,
+        ),
+    >,
+) {
+    let top = q_stack
+        .iter()
+        .map(|(node, computed)| {
+            let bottom = bottom_edge_px(node, computed);
+            if computed.size().y > 0.0 {
+                bottom + metrics::GAP_S
+            } else {
+                bottom
             }
-        }
-    };
-    if let Some(plain) = posted.iter().rev().find(|notice| !notice.waits) {
-        show(plain.clone(), &mut shown);
-    }
-    if let Some(waiting) = posted.iter().rev().find(|notice| notice.waits) {
-        if shown.0.as_ref().is_some_and(|notice| !notice.waits) {
-            queued.0 = Some(waiting.clone());
-        } else {
-            queued.0 = None;
-            show(waiting.clone(), &mut shown);
-        }
-    }
-    if shown.0.is_none() {
-        if let Some(waiting) = queued.0.take() {
-            show(waiting, &mut shown);
+        })
+        .reduce(f32::max)
+        .unwrap_or(STACK_TOP_MIN_PX);
+    let want = Val::Px(top);
+    for mut node in &mut q_column {
+        if node.top != want {
+            node.top = want;
         }
     }
 }
 
-/// Paint the box and its text from the shown notice: amber at the notice's
-/// alpha, transparent while the slot is empty.
-fn paint_hud_notice(
-    shown: Res<ShownNotice>,
+/// A line's paint at its alpha: the chip fill and border, the text and the
+/// tail, each a fraction of what the tone draws at rest.
+struct LinePaint {
+    fill: Color,
+    border: Color,
+    text: Color,
+    tail: Color,
+}
+
+impl LinePaint {
+    fn of(line: &HudNoticeLine, theme: &ActiveUiTheme) -> Self {
+        let tone = line.kind.tone();
+        let alpha = line.alpha();
+        let scaled = |color: Color| color.with_alpha(color.alpha() * alpha);
+        Self {
+            fill: scaled(tone.fill()),
+            border: scaled(tone.border(theme)),
+            text: scaled(tone.text(theme)),
+            tail: scaled(tone.unit(theme)),
+        }
+    }
+}
+
+/// One line's chip, painted at its alpha: the text, and the tail when the
+/// line has one, struck through on a completed objective.
+fn notice_line(line: &HudNoticeLine, theme: &ActiveUiTheme) -> impl Bundle {
+    let paint = LinePaint::of(line, theme);
+    let mut node = chip_node();
+    node.max_width = Val::Percent(NOTICE_MAX_WIDTH_PERCENT);
+    node.overflow = Overflow::clip();
+    let struck = line.kind.struck();
+    let words = |text: &str, color: Color| {
+        (
+            Text::new(text.to_string()),
+            TextFont::from_font_size(NOTICE_FONT_PX),
+            UiText,
+            TextLayout {
+                linebreak: LineBreak::NoWrap,
+                ..default()
+            },
+            TextColor(color),
+            Pickable::IGNORE,
+        )
+    };
+    let text = words(&line.text, paint.text);
+    let tail = (!line.tail.is_empty()).then(|| words(&line.tail, paint.tail));
+    (
+        Name::new("HudNoticeLine"),
+        HudNoticeLineMarker::of(line),
+        HudKeepOutPanel,
+        node,
+        // The line paints itself for its fade, so the themed corner is named
+        // here.
+        ThemedRadius::control(),
+        BackgroundColor(paint.fill),
+        BorderColor::all(paint.border),
+        Pickable::IGNORE,
+        Children::spawn(SpawnWith(move |chip: &mut RelatedSpawner<ChildOf>| {
+            chip.spawn((HudNoticeText, text));
+            if let Some(tail) = tail {
+                chip.spawn((HudNoticeTailText, tail));
+            }
+            if struck {
+                chip.spawn(strike_rule(paint.text));
+            }
+        })),
+    )
+}
+
+/// The rule across a struck line: the chip's hairline in the text ink, over
+/// the text's midline from padding to padding. Spawned after the words so it
+/// draws over them.
+fn strike_rule(ink: Color) -> impl Bundle {
+    (
+        HudNoticeStrike,
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(metrics::PAD_X),
+            right: Val::Px(metrics::PAD_X),
+            top: Val::Percent(50.0),
+            height: Val::Px(BORDER_W),
+            ..default()
+        },
+        BackgroundColor(ink),
+        Pickable::IGNORE,
+    )
+}
+
+/// Draw the column from [`HudNoticeColumn`]: rebuild its chips when the
+/// lines differ from the drawn ones, else repaint each at its alpha. Runs on
+/// a column change, a theme change and a column node's first frame.
+///
+/// The rebuild is one silenced entity command, as the objective stack's is:
+/// the player HUD's teardown can despawn the column the same frame.
+fn paint_hud_notices(
+    column: Res<HudNoticeColumn>,
     theme: Res<ActiveUiTheme>,
-    mut q_box: Query<(&mut BackgroundColor, &mut BorderColor), With<HudNoticeMarker>>,
-    mut q_text: Query<(&mut Text, &mut TextColor), With<HudNoticeText>>,
-    q_added: Query<(), Added<HudNoticeMarker>>,
+    q_root: Query<(Entity, Option<&Children>), With<HudNoticeColumnMarker>>,
+    q_added: Query<(), Added<HudNoticeColumnMarker>>,
+    mut q_chip: Query<(
+        &HudNoticeLineMarker,
+        &Children,
+        &mut BackgroundColor,
+        &mut BorderColor,
+    )>,
+    mut q_text: Query<(&mut TextColor, Has<HudNoticeTailText>)>,
+    mut q_strike: Query<
+        &mut BackgroundColor,
+        (With<HudNoticeStrike>, Without<HudNoticeLineMarker>),
+    >,
+    mut commands: Commands,
 ) {
-    if !shown.is_changed() && !theme.is_changed() && q_added.is_empty() {
+    if !column.is_changed() && !theme.is_changed() && q_added.is_empty() {
         return;
     }
-    let (text, alpha) = shown
-        .0
-        .as_ref()
-        .map_or(("", 0.0), |notice| (notice.text.as_str(), notice.alpha()));
-    let tone = ChipTone::Amber;
-    let scaled = |color: Color| color.with_alpha(color.alpha() * alpha);
-    for (mut fill, mut border) in &mut q_box {
-        fill.set_if_neq(BackgroundColor(scaled(tone.fill())));
-        border.set_if_neq(BorderColor::all(scaled(tone.border(&theme))));
-    }
-    for (mut line, mut color) in &mut q_text {
-        if line.0 != text {
-            line.0 = text.to_string();
+    for (root, children) in &q_root {
+        let drawn: Vec<Entity> = children
+            .map(|children| {
+                children
+                    .iter()
+                    .filter(|chip| q_chip.contains(*chip))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let same = drawn.len() == column.0.len()
+            && drawn.iter().zip(&column.0).all(|(chip, line)| {
+                q_chip
+                    .get(*chip)
+                    .is_ok_and(|(marker, ..)| *marker == HudNoticeLineMarker::of(line))
+            });
+        if !same {
+            let lines = column.0.clone();
+            let theme = theme.clone();
+            commands
+                .entity(root)
+                .queue_silenced(move |mut entity: EntityWorldMut| {
+                    entity.despawn_related::<Children>();
+                    if lines.is_empty() {
+                        return;
+                    }
+                    entity.insert(Children::spawn(SpawnWith(
+                        move |stack: &mut RelatedSpawner<ChildOf>| {
+                            for line in &lines {
+                                stack.spawn(notice_line(line, &theme));
+                            }
+                        },
+                    )));
+                });
+            continue;
         }
-        color.set_if_neq(TextColor(scaled(tone.text(&theme))));
+        for (chip, line) in drawn.iter().zip(&column.0) {
+            let paint = LinePaint::of(line, &theme);
+            let Ok((_, words, mut fill, mut border)) = q_chip.get_mut(*chip) else {
+                continue;
+            };
+            fill.set_if_neq(BackgroundColor(paint.fill));
+            border.set_if_neq(BorderColor::all(paint.border));
+            for word in words.iter() {
+                if let Ok((mut color, tail)) = q_text.get_mut(word) {
+                    color.set_if_neq(TextColor(if tail { paint.tail } else { paint.text }));
+                }
+                if let Ok(mut rule) = q_strike.get_mut(word) {
+                    rule.set_if_neq(BackgroundColor(paint.text));
+                }
+            }
+        }
     }
 }
 
@@ -944,7 +1137,7 @@ mod tests {
             },
         );
         app.add_plugins(HudNoticePlugin);
-        app.world_mut().spawn(hud_notice_hud());
+        app.world_mut().spawn(hud_notice_column_hud());
         app.update();
         app
     }
@@ -955,57 +1148,270 @@ mod tests {
             .dock_refusal = line.map(str::to_string);
     }
 
+    fn post(app: &mut App, notice: HudNotice) {
+        app.world_mut()
+            .resource_mut::<Messages<HudNotice>>()
+            .write(notice);
+    }
+
     fn advance(app: &mut App, secs: f32) {
         for _ in 0..(secs / FRAME_SECS).ceil() as usize {
             app.update();
         }
     }
 
-    /// The rendered line and its text alpha.
-    fn rendered(app: &mut App) -> (String, f32) {
-        let mut q = app
-            .world_mut()
-            .query_filtered::<(&Text, &TextColor), With<HudNoticeText>>();
-        let (text, color) = q.single(app.world()).expect("one notice text");
-        (text.0.clone(), color.0.alpha())
+    /// Every drawn line, top first: its whole text and its text alpha.
+    fn drawn(app: &mut App) -> Vec<(String, f32)> {
+        let world = app.world_mut();
+        let column = world
+            .query_filtered::<Option<&Children>, With<HudNoticeColumnMarker>>()
+            .single(world)
+            .expect("one column")
+            .map(|children| children.iter().collect::<Vec<_>>())
+            .unwrap_or_default();
+        column
+            .into_iter()
+            .filter(|chip| world.get::<HudNoticeLineMarker>(*chip).is_some())
+            .map(|chip| {
+                let mut words = Vec::new();
+                let mut alpha = 0.0;
+                for word in world
+                    .get::<Children>(chip)
+                    .expect("a line has words")
+                    .iter()
+                {
+                    let Some(text) = world.get::<Text>(word) else {
+                        continue;
+                    };
+                    if world.get::<HudNoticeText>(word).is_some() {
+                        alpha = world.get::<TextColor>(word).unwrap().0.alpha();
+                    }
+                    words.push(text.0.clone());
+                }
+                (words.join(" "), alpha)
+            })
+            .collect()
+    }
+
+    /// The newest drawn line and its alpha, or an empty line and zero.
+    fn newest(app: &mut App) -> (String, f32) {
+        drawn(app).pop().unwrap_or_default()
+    }
+
+    fn texts(app: &mut App) -> Vec<String> {
+        drawn(app).into_iter().map(|(text, _)| text).collect()
     }
 
     #[test]
-    fn a_refusal_posts_one_notice_and_one_cue_then_fades() {
+    fn a_line_holds_its_dwell_then_fades_and_leaves_with_one_cue() {
         let mut app = notice_app();
         refuse(&mut app, Some("ENEMY POST REFUSES DOCKING"));
         app.update();
 
-        let (text, alpha) = rendered(&mut app);
-        assert_eq!(text, "ENEMY POST REFUSES DOCKING");
-        assert_eq!(alpha, 1.0, "a fresh notice shows at full strength");
+        assert_eq!(
+            drawn(&mut app),
+            [("ENEMY POST REFUSES DOCKING".to_string(), 1.0)],
+            "a fresh line shows at full strength"
+        );
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
 
         // Still full strength just before the dwell ends.
         advance(&mut app, NOTICE_DWELL_SECS - 2.0 * FRAME_SECS);
-        assert_eq!(
-            rendered(&mut app).1,
-            1.0,
-            "the notice holds through its dwell"
-        );
+        assert_eq!(newest(&mut app).1, 1.0, "the line holds through its dwell");
 
         // Fading partway through the fade, gone after it.
         advance(&mut app, 2.0 * FRAME_SECS + FRAME_SECS);
-        let (_, fading) = rendered(&mut app);
+        let (_, fading) = newest(&mut app);
         assert!(
             fading > 0.0 && fading < 1.0,
-            "the notice fades after its dwell, read {fading}"
+            "the line fades after its dwell, read {fading}"
         );
         advance(&mut app, NOTICE_FADE_SECS);
-        assert_eq!(
-            rendered(&mut app),
-            (String::new(), 0.0),
-            "the slot empties after the fade"
+        assert!(
+            drawn(&mut app).is_empty(),
+            "the column empties after the fade"
         );
 
         let cues = app.world().resource::<NoticeCues>();
-        assert_eq!(cues.interface, 1, "one notice, one cue");
+        assert_eq!(cues.interface, 1, "one line, one cue");
         assert_eq!(cues.other, 0, "the cue plays only on the interface route");
+    }
+
+    /// Lines join at the bottom and keep their own clocks, so the oldest is
+    /// first and leaves first while the newer ones hold.
+    #[test]
+    fn lines_join_at_the_bottom_and_the_oldest_leaves_first() {
+        let mut app = notice_app();
+        post(
+            &mut app,
+            HudNotice::new("SECTOR (4, -2, 0)").tail("- FIRST VISIT"),
+        );
+        app.update();
+        advance(&mut app, 1.0);
+        post(&mut app, HudNotice::objective_done("Hold station"));
+        app.update();
+        post(&mut app, HudNotice::pickup(4, "Iron ore"));
+        app.update();
+        assert_eq!(
+            texts(&mut app),
+            [
+                "SECTOR (4, -2, 0) - FIRST VISIT",
+                "HOLD STATION",
+                "+4 IRON ORE"
+            ],
+            "oldest first, newest at the bottom"
+        );
+
+        // Past the first line's dwell and fade, inside the others'.
+        advance(&mut app, NOTICE_DWELL_SECS + NOTICE_FADE_SECS - 1.0);
+        let shown = drawn(&mut app);
+        assert_eq!(
+            shown
+                .iter()
+                .map(|(text, _)| text.as_str())
+                .collect::<Vec<_>>(),
+            ["HOLD STATION", "+4 IRON ORE"],
+            "the oldest left first"
+        );
+        assert!(
+            shown.iter().all(|(_, alpha)| *alpha == 1.0),
+            "the newer lines hold full strength: {shown:?}"
+        );
+    }
+
+    /// The column holds three lines: a fourth pushes the oldest out at once,
+    /// whatever its dwell left.
+    #[test]
+    fn a_fourth_line_pushes_the_oldest_out_at_once() {
+        let mut app = notice_app();
+        for line in ["UNDOCKED", "DOCK: TOO FAR", "TORPEDO DRY"] {
+            post(&mut app, HudNotice::new(line));
+        }
+        app.update();
+        assert_eq!(
+            texts(&mut app),
+            ["UNDOCKED", "DOCK: TOO FAR", "TORPEDO DRY"]
+        );
+        assert_eq!(
+            app.world().resource::<NoticeCues>().interface,
+            1,
+            "a frame plays each cue once"
+        );
+
+        post(&mut app, HudNotice::pickup(2, "Scrap"));
+        app.update();
+        assert_eq!(
+            texts(&mut app),
+            ["DOCK: TOO FAR", "TORPEDO DRY", "+2 SCRAP"],
+            "the oldest went at once"
+        );
+        assert_eq!(drawn(&mut app).len(), NOTICE_LINES);
+    }
+
+    /// The same line again restarts its dwell at the bottom with no cue; a
+    /// second take of the same stack is a line of its own.
+    #[test]
+    fn a_repeat_restarts_its_line_quietly_and_a_pickup_never_merges() {
+        let mut app = notice_app();
+        post(&mut app, HudNotice::new("DOCK: TOO FAR"));
+        app.update();
+        post(&mut app, HudNotice::new("UNDOCKED"));
+        app.update();
+        advance(&mut app, 2.0);
+        post(&mut app, HudNotice::new("DOCK: TOO FAR"));
+        app.update();
+        assert_eq!(texts(&mut app), ["UNDOCKED", "DOCK: TOO FAR"]);
+        assert_eq!(
+            app.world().resource::<NoticeCues>().interface,
+            2,
+            "the repeat plays no cue"
+        );
+        advance(&mut app, NOTICE_DWELL_SECS + NOTICE_FADE_SECS - 2.0);
+        assert_eq!(
+            texts(&mut app),
+            ["DOCK: TOO FAR"],
+            "the repeat restarted its dwell"
+        );
+
+        post(&mut app, HudNotice::pickup(4, "Iron ore"));
+        app.update();
+        post(&mut app, HudNotice::pickup(4, "Iron ore"));
+        app.update();
+        assert_eq!(
+            texts(&mut app),
+            ["DOCK: TOO FAR", "+4 IRON ORE", "+4 IRON ORE"]
+        );
+    }
+
+    /// A job line and a completed objective draw in the objective amber, a
+    /// plain line and a pickup in the readout tone, and only the completed
+    /// objective is struck through. The tail draws in the tone's unit ink.
+    #[test]
+    fn the_tone_follows_what_the_line_is_about() {
+        let mut app = notice_app();
+        post(&mut app, HudNotice::new("JOB-1 PAID 300 CR").job());
+        post(&mut app, HudNotice::objective_done("Hold station"));
+        post(&mut app, HudNotice::pickup(4, "Iron ore"));
+        app.update();
+        let theme = app.world().resource::<ActiveUiTheme>().clone();
+        let world = app.world_mut();
+        let mut q_words = world.query::<(&Text, &TextColor, &ChildOf, Has<HudNoticeTailText>)>();
+        let mut q_struck = world.query_filtered::<&ChildOf, With<HudNoticeStrike>>();
+        let struck: Vec<Entity> = q_struck.iter(world).map(ChildOf::parent).collect();
+        let words: Vec<(String, Color, bool, bool)> = q_words
+            .iter(world)
+            .map(|(text, color, chip, tail)| {
+                (
+                    text.0.clone(),
+                    color.0,
+                    struck.contains(&chip.parent()),
+                    tail,
+                )
+            })
+            .collect();
+        let find = |want: &str| {
+            words
+                .iter()
+                .find(|(text, ..)| text == want)
+                .cloned()
+                .unwrap_or_else(|| panic!("no word {want}: {words:?}"))
+        };
+        assert_eq!(
+            find("JOB-1 PAID 300 CR"),
+            (
+                "JOB-1 PAID 300 CR".to_string(),
+                ChipTone::Amber.text(&theme),
+                false,
+                false
+            )
+        );
+        assert_eq!(
+            find("HOLD STATION"),
+            (
+                "HOLD STATION".to_string(),
+                ChipTone::Amber.text(&theme),
+                true,
+                false
+            )
+        );
+        assert_eq!(
+            find("+4"),
+            (
+                "+4".to_string(),
+                ChipTone::Readout.text(&theme),
+                false,
+                false
+            )
+        );
+        assert_eq!(
+            find("IRON ORE"),
+            (
+                "IRON ORE".to_string(),
+                ChipTone::Readout.unit(&theme),
+                false,
+                true
+            )
+        );
     }
 
     /// A held job marked done posts `JOB-n done: hand in at STN-m` once, with
@@ -1044,19 +1450,23 @@ mod tests {
         app.world_mut().resource_mut::<Jobs>().mark_done(&id);
         app.world_mut().trigger(JobDone { job });
         app.update();
-        assert_eq!(rendered(&mut app).0, "JOB-1 done: hand in at STN-1");
+        assert_eq!(newest(&mut app).0, "JOB-1 done: hand in at STN-1");
+        assert_eq!(
+            hud_notice_lines(app.world())[0].kind,
+            HudNoticeType::Job,
+            "a job line draws in the objective amber"
+        );
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
 
         advance(&mut app, NOTICE_DWELL_SECS + NOTICE_FADE_SECS + 1.0);
-        assert_eq!(rendered(&mut app).0, "", "the notice fades out");
+        assert!(drawn(&mut app).is_empty(), "the line fades out");
 
         // A Load restores a done job whole and raises no `JobDone`.
         let restored = app.world().resource::<Jobs>().clone();
         *app.world_mut().resource_mut::<Jobs>() = restored;
         app.update();
-        assert_eq!(
-            rendered(&mut app).0,
-            "",
+        assert!(
+            drawn(&mut app).is_empty(),
             "a restored done job posts nothing"
         );
         assert_eq!(
@@ -1102,7 +1512,7 @@ mod tests {
             code: "JOB-2".to_string(),
         });
         app.update();
-        assert_eq!(rendered(&mut app), ("JOB-2 PAID 1,460 CR".to_string(), 1.0));
+        assert_eq!(newest(&mut app), ("JOB-2 PAID 1,460 CR".to_string(), 1.0));
         let cues = app.world().resource::<NoticeCues>();
         assert_eq!(
             (cues.interface, cues.other),
@@ -1112,7 +1522,10 @@ mod tests {
 
         refuse(&mut app, Some("RELAY DOCK OCCUPIED"));
         app.update();
-        assert_eq!(rendered(&mut app).0, "RELAY DOCK OCCUPIED");
+        assert_eq!(
+            texts(&mut app),
+            ["JOB-2 PAID 1,460 CR", "RELAY DOCK OCCUPIED"]
+        );
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
     }
 
@@ -1141,7 +1554,7 @@ mod tests {
             job: job.clone(),
         });
         app.update();
-        assert_eq!(rendered(&mut app).0, "HAIL VELL CIVILIAN, ADRIFT");
+        assert_eq!(newest(&mut app).0, "HAIL VELL CIVILIAN, ADRIFT");
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
 
         let mut jobs = Jobs::default();
@@ -1151,8 +1564,8 @@ mod tests {
         app.world_mut().trigger(JobDone { job: job.clone() });
         app.update();
         assert_eq!(
-            rendered(&mut app).0,
-            "HAIL VELL CIVILIAN, ADRIFT",
+            texts(&mut app),
+            ["HAIL VELL CIVILIAN, ADRIFT"],
             "a done hail job names no hand-in"
         );
 
@@ -1161,7 +1574,7 @@ mod tests {
             code: "JOB-1".to_string(),
         });
         app.update();
-        assert_eq!(rendered(&mut app), ("JOB-1 PAID 300 CR".to_string(), 1.0));
+        assert_eq!(newest(&mut app), ("JOB-1 PAID 300 CR".to_string(), 1.0));
         app.update();
         let cues = app.world().resource::<NoticeCues>();
         assert_eq!(
@@ -1171,11 +1584,11 @@ mod tests {
         );
     }
 
-    /// A refused supply dock posts `JOB-n: SHORT <missing> <ITEM>` with one
-    /// cue, over the `DOCKED <NAME>` line of the same dock, and again on the
-    /// next refused dock.
+    /// A refused supply dock posts `JOB-n: SHORT <missing> <ITEM>` under the
+    /// `DOCKED <NAME>` line of the same dock, one cue for the two, and again
+    /// on the next refused dock.
     #[test]
-    fn a_refused_supply_dock_posts_what_the_hold_lacks_over_the_docked_line() {
+    fn a_refused_supply_dock_posts_what_the_hold_lacks_under_the_docked_line() {
         use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 
         let mut app = notice_app();
@@ -1217,15 +1630,18 @@ mod tests {
         });
         app.world_mut().trigger(short());
         app.update();
-        assert_eq!(rendered(&mut app).0, "JOB-1: SHORT 3 MEDKIT");
+        assert_eq!(
+            texts(&mut app),
+            ["DOCKED VELL CALLER", "JOB-1: SHORT 3 MEDKIT"]
+        );
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
 
         advance(&mut app, NOTICE_DWELL_SECS + NOTICE_FADE_SECS + 1.0);
         app.world_mut().trigger(short());
         app.update();
         assert_eq!(
-            rendered(&mut app).0,
-            "JOB-1: SHORT 3 MEDKIT",
+            texts(&mut app),
+            ["JOB-1: SHORT 3 MEDKIT"],
             "the next refused dock posts again"
         );
         assert_eq!(app.world().resource::<NoticeCues>().interface, 2);
@@ -1257,7 +1673,7 @@ mod tests {
             partner: station,
         });
         app.update();
-        assert_eq!(rendered(&mut app).0, "DOCKED WAYSTATION");
+        assert_eq!(newest(&mut app).0, "DOCKED WAYSTATION");
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
 
         // The partner lets go: the player's hull is the other end.
@@ -1266,7 +1682,7 @@ mod tests {
             partner: player,
         });
         app.update();
-        assert_eq!(rendered(&mut app).0, "UNDOCKED");
+        assert_eq!(newest(&mut app).0, "UNDOCKED");
         assert_eq!(app.world().resource::<NoticeCues>().interface, 2);
 
         advance(&mut app, NOTICE_DWELL_SECS + NOTICE_FADE_SECS + 1.0);
@@ -1279,7 +1695,10 @@ mod tests {
             partner: raider,
         });
         app.update();
-        assert_eq!(rendered(&mut app).0, "", "another pair's dock is not news");
+        assert!(
+            drawn(&mut app).is_empty(),
+            "another pair's dock is not news"
+        );
         assert_eq!(app.world().resource::<NoticeCues>().interface, 2);
     }
 
@@ -1305,7 +1724,10 @@ mod tests {
             400,
         ));
         app.update();
-        assert_eq!(rendered(&mut app).0, "", "another ship's hold is not news");
+        assert!(
+            drawn(&mut app).is_empty(),
+            "another ship's hold is not news"
+        );
 
         app.world_mut().trigger(crossed(
             player,
@@ -1314,7 +1736,7 @@ mod tests {
             400,
         ));
         app.update();
-        assert_eq!(rendered(&mut app).0, "PDC ROUND LOW: 400");
+        assert_eq!(newest(&mut app).0, "PDC ROUND LOW: 400");
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
 
         app.world_mut().trigger(crossed(
@@ -1324,7 +1746,7 @@ mod tests {
             0,
         ));
         app.update();
-        assert_eq!(rendered(&mut app).0, "TORPEDO DRY");
+        assert_eq!(newest(&mut app).0, "TORPEDO DRY");
         assert_eq!(app.world().resource::<NoticeCues>().interface, 2);
     }
 
@@ -1336,16 +1758,15 @@ mod tests {
         // and the fade.
         advance(&mut app, NOTICE_DWELL_SECS + NOTICE_FADE_SECS + 1.0);
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
-        assert_eq!(
-            rendered(&mut app).0,
-            "",
+        assert!(
+            drawn(&mut app).is_empty(),
             "a held refusal posts once and leaves"
         );
 
         // Another station's line is a new notice.
         refuse(&mut app, Some("RELAY DOCK OCCUPIED"));
         app.update();
-        assert_eq!(rendered(&mut app).0, "RELAY DOCK OCCUPIED");
+        assert_eq!(newest(&mut app).0, "RELAY DOCK OCCUPIED");
         assert_eq!(app.world().resource::<NoticeCues>().interface, 2);
     }
 
@@ -1394,8 +1815,8 @@ mod tests {
     }
 
     /// A step turning met posts `GOAL-n done: hand in` with the notice cue,
-    /// and its hand-in posts `GOAL-n PAID <reward> CR` in its place at once,
-    /// silent: the Jobs pane plays the payout sound.
+    /// and its hand-in posts `GOAL-n PAID <reward> CR` under it, silent: the
+    /// Jobs pane plays the payout sound.
     #[test]
     fn a_done_step_posts_goal_done_and_a_paid_step_posts_goal_paid() {
         let mut app = notice_app();
@@ -1404,10 +1825,7 @@ mod tests {
             reward_cr: 3_000,
         });
         app.update();
-        assert_eq!(
-            rendered(&mut app),
-            ("GOAL-1 done: hand in".to_string(), 1.0)
-        );
+        assert_eq!(newest(&mut app), ("GOAL-1 done: hand in".to_string(), 1.0));
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
 
         app.world_mut().trigger(GoalStepHandedIn {
@@ -1416,8 +1834,8 @@ mod tests {
         });
         app.update();
         assert_eq!(
-            rendered(&mut app),
-            ("GOAL-1 PAID 3,000 CR".to_string(), 1.0)
+            texts(&mut app),
+            ["GOAL-1 done: hand in", "GOAL-1 PAID 3,000 CR"]
         );
         let cues = app.world().resource::<NoticeCues>();
         assert_eq!(
@@ -1427,46 +1845,11 @@ mod tests {
         );
     }
 
-    /// The third bounty's hand-in meets step 1 while its `JOB-3 PAID` line
-    /// shows: the goal's line waits behind it and shows, with its cue, once
-    /// the paid line ends, so the player sees both. A step handed in before
-    /// then takes the waiting line's place: `GOAL-1 PAID` follows `JOB-3
-    /// PAID`, and the done line never shows. A plain notice in between
-    /// replaces the shown line and keeps the waiting one.
+    /// The third bounty's hand-in meets step 1 on the same frame: its `JOB-3
+    /// PAID` line shows first and the goal's line joins under it with its
+    /// cue, so the player sees both at once.
     #[test]
-    fn a_goal_line_waits_behind_the_job_paid_line_and_shows_after_it() {
-        let mut app = notice_app();
-        app.world_mut().trigger(bounty_paid("JOB-3"));
-        app.update();
-        app.world_mut().trigger(GoalStepDone {
-            step: 0,
-            reward_cr: 3_000,
-        });
-        app.update();
-        assert_eq!(
-            rendered(&mut app).0,
-            "JOB-3 PAID 400 CR",
-            "the paid line holds the slot"
-        );
-        assert_eq!(app.world().resource::<NoticeCues>().interface, 0);
-
-        refuse(&mut app, Some("RELAY DOCK OCCUPIED"));
-        app.update();
-        assert_eq!(rendered(&mut app).0, "RELAY DOCK OCCUPIED");
-        refuse(&mut app, None);
-
-        advance(&mut app, NOTICE_DWELL_SECS + NOTICE_FADE_SECS + FRAME_SECS);
-        assert_eq!(
-            rendered(&mut app),
-            ("GOAL-1 done: hand in".to_string(), 1.0),
-            "the goal's line shows once the line before it ends"
-        );
-        assert_eq!(
-            app.world().resource::<NoticeCues>().interface,
-            2,
-            "the refusal's cue, then the goal line's"
-        );
-
+    fn a_goal_line_joins_under_the_job_paid_line_of_the_same_hand_in() {
         let mut app = notice_app();
         app.world_mut().trigger(bounty_paid("JOB-3"));
         app.world_mut().trigger(GoalStepDone {
@@ -1474,53 +1857,85 @@ mod tests {
             reward_cr: 3_000,
         });
         app.update();
-        app.world_mut().trigger(GoalStepHandedIn {
-            step: 0,
-            reward_cr: 3_000,
-        });
-        app.update();
-        assert_eq!(rendered(&mut app).0, "JOB-3 PAID 400 CR");
-        advance(&mut app, NOTICE_DWELL_SECS + NOTICE_FADE_SECS + FRAME_SECS);
-        assert_eq!(rendered(&mut app).0, "GOAL-1 PAID 3,000 CR");
         assert_eq!(
-            app.world().resource::<NoticeCues>().interface,
-            0,
-            "the done line never showed, so its cue never played"
+            texts(&mut app),
+            ["JOB-3 PAID 400 CR", "GOAL-1 done: hand in"]
         );
-        advance(&mut app, NOTICE_DWELL_SECS + NOTICE_FADE_SECS + FRAME_SECS);
-        assert_eq!(
-            rendered(&mut app).0,
-            "",
-            "nothing waits after the goal's line"
-        );
+        assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
     }
 
-    /// The notice box stands centred on the screen midline for a short and a
-    /// long line, on a 1280 and a 1024 px wide window, the same as the key
-    /// row's centred chips under it.
+    /// The column stands at the empty stack's top, then one stack gap under
+    /// the stack's last chip once the stack shows one.
     #[test]
-    fn a_notice_box_of_any_length_is_centred_on_the_midline() {
+    fn the_column_stands_under_the_objective_stack() {
+        use bevy::ecs::system::RunSystemOnce;
+
+        let mut world = World::new();
+        world.spawn(hud_notice_column_hud());
+        let top = |world: &mut World| {
+            let node = world
+                .query_filtered::<&Node, With<HudNoticeColumnMarker>>()
+                .single(world)
+                .expect("one column");
+            match node.top {
+                Val::Px(px) => px,
+                other => panic!("the column is placed in pixels, got {other:?}"),
+            }
+        };
+        let stack = world
+            .spawn((
+                ObjectiveStackHudMarker,
+                Node {
+                    top: Val::Px(95.0),
+                    ..default()
+                },
+                ComputedNode::DEFAULT,
+            ))
+            .id();
+        world
+            .run_system_once(stand_under_the_objective_stack)
+            .unwrap();
+        assert_eq!(top(&mut world), 95.0, "an empty stack: its own top");
+
+        world.get_mut::<ComputedNode>(stack).unwrap().size.y = 60.0;
+        world
+            .run_system_once(stand_under_the_objective_stack)
+            .unwrap();
+        assert_eq!(top(&mut world), 95.0 + 60.0 + metrics::GAP_S);
+    }
+
+    /// A line of any length stands centred on the screen midline, on a 1280
+    /// and a 1024 px wide window, as the objective chips above it do.
+    #[test]
+    fn a_line_of_any_length_is_centred_on_the_midline() {
         use crate::chip_layout_rig::{chip_layout_app, measure, set_rig_width, settle};
 
         let mut app = chip_layout_app();
-        let notice = app.world_mut().spawn(hud_notice_hud()).id();
+        let theme = app.world().resource::<ActiveUiTheme>().clone();
+        let column = app.world_mut().spawn(hud_notice_column_hud()).id();
         let mut widths = Vec::new();
         for view_width in [1280_u32, 1024] {
             set_rig_width(&mut app, view_width);
-            for line in ["UNDOCKED", "HULL-3 REPAIR STOPPED: NO PLATES"] {
-                let mut q_text = app
+            for text in ["UNDOCKED", "HULL-3 REPAIR STOPPED: NO PLATES"] {
+                app.world_mut()
+                    .entity_mut(column)
+                    .despawn_related::<Children>();
+                let line = HudNoticeLine {
+                    text: text.to_string(),
+                    tail: String::new(),
+                    kind: HudNoticeType::Plain,
+                    age_secs: 0.0,
+                };
+                let chip = app
                     .world_mut()
-                    .query_filtered::<&mut Text, With<HudNoticeText>>();
-                q_text
-                    .single_mut(app.world_mut())
-                    .expect("one notice text")
-                    .0 = line.to_string();
+                    .spawn((notice_line(&line, &theme), ChildOf(column)))
+                    .id();
                 settle(&mut app);
-                let rect = measure(&app, notice).rect;
+                let rect = measure(&app, chip).rect;
                 let midline = view_width as f32 / 2.0;
                 assert!(
                     (rect.center().x - midline).abs() <= 1.0,
-                    "`{line}` at {view_width} px: box {rect:?} centres at {} not {midline}",
+                    "`{text}` at {view_width} px: line {rect:?} centres at {} not {midline}",
                     rect.center().x
                 );
                 widths.push(rect.width());
@@ -1528,7 +1943,7 @@ mod tests {
         }
         assert!(
             widths[1] > 2.0 * widths[0],
-            "delivery guard: the long line draws a much wider box: {widths:?}"
+            "delivery guard: the long line draws a much wider chip: {widths:?}"
         );
     }
 }

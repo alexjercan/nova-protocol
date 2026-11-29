@@ -305,16 +305,13 @@ fn spawn_comms_panel(mut commands: Commands) {
 }
 
 /// Stand the stack on the bottom-centre column floor ([`column_floor_px`]):
-/// over the keybind dock and the HUD notice box, not through them.
+/// over the keybind dock, not through it.
 ///
 /// The panel spans the bottom-left to 48 % of the width, and the dock's
-/// centred row and the centred notice both reach left of the screen's centre
-/// line, so the three share a strip of screen. The floor counts the notice's
-/// tallest box whether or not a notice shows, so a card never moves when a
-/// notice comes or goes.
-/// The stack grows upward from its bottom edge, so that edge is the one thing
-/// to place. A card of any length then clears a row of any height and the
-/// notice. With no dock on screen the stack sits on the panel's own floor.
+/// centred row reaches left of the screen's centre line, so the two share a
+/// strip of screen. The stack grows upward from its bottom edge, so that edge
+/// is the one thing to place. A card of any length then clears a row of any
+/// height. With no dock on screen the stack sits on the panel's own floor.
 fn stand_the_cards_on_the_column_floor(
     q_dock: LaidOutDock,
     mut q_panel: Query<&mut Node, With<CommsPanelMarker>>,
@@ -1499,34 +1496,16 @@ mod tests {
         row_bottom: f32,
         /// The left edge of the first chip on the row.
         row_left: f32,
-        /// The left edge of the pickup tick column.
-        tick_left: f32,
-        /// The HUD notice box, showing a long line.
-        notice: Rect,
     }
 
     /// The real dock with every verb on the row, the comms panel with one
-    /// card of `text`, the pickup tick column and the HUD notice box showing
-    /// a long line, laid out at UI scale `scale` on a `width` px wide window.
+    /// card of `text`, laid out at UI scale `scale` on a `width` px wide window.
     /// With every verb shown the row is the tallest it gets (the AIM chip
     /// draws a mouse cap) and the furthest left.
     fn card_over_the_dock(scale: f32, width: u32, text: &str) -> CardOverDock {
-        use crate::{
-            chip_layout_rig::{measure, settle},
-            hud_notice::prelude::{hud_notice_hud, HudNoticeText},
-            pickup_tick::prelude::pickup_tick_hud,
-        };
+        use crate::chip_layout_rig::{measure, settle};
 
         let (mut app, chips) = comms_over_dock_app(scale, width);
-        let tick = app.world_mut().spawn(pickup_tick_hud()).id();
-        let notice = app.world_mut().spawn(hud_notice_hud()).id();
-        let mut q_notice = app
-            .world_mut()
-            .query_filtered::<&mut Text, With<HudNoticeText>>();
-        q_notice
-            .single_mut(app.world_mut())
-            .expect("one notice text")
-            .0 = "HULL-3 REPAIR STOPPED: NO PLATES".to_string();
         push_line(&mut app, "STATION CONTROL", text, None);
         // The panel reads the dock's last layout, so its own layout settles a
         // pass after the dock's.
@@ -1546,8 +1525,6 @@ mod tests {
             row_top: shown.iter().map(|chip| chip.min.y).fold(f32::MAX, f32::min),
             row_bottom: shown.iter().map(|chip| chip.max.y).fold(0.0, f32::max),
             row_left: shown.iter().map(|chip| chip.min.x).fold(f32::MAX, f32::min),
-            tick_left: measure(&app, tick).rect.min.x,
-            notice: measure(&app, notice).rect,
         }
     }
 
@@ -1600,7 +1577,7 @@ mod tests {
     /// the panel spans to 48 % of the width and the centred row reaches left
     /// of the centre line. The card gives way upward. Its bottom edge stays
     /// above the row's measured top for a line that wraps to any length, at
-    /// 100 % and at 150 % UI scale, and it stays left of the pickup tick.
+    /// 100 % and at 150 % UI scale.
     #[test]
     fn a_card_of_any_length_sits_above_the_key_row() {
         let one = "Docked.";
@@ -1617,8 +1594,6 @@ mod tests {
                     row_top,
                     row_bottom,
                     row_left,
-                    tick_left,
-                    ..
                 } = found;
                 assert!(
                     card.height() > last_height,
@@ -1646,32 +1621,6 @@ mod tests {
                 assert!(
                     row_bottom <= RIG_VIEW.y,
                     "the key row leaves the window at {scale}: {row_bottom}"
-                );
-                assert!(
-                    tick_left >= card.max.x,
-                    "the card reaches the pickup tick column at {scale}: {card:?} vs {tick_left}"
-                );
-            }
-        }
-    }
-
-    /// The centred HUD notice box reaches left under the comms card's right
-    /// end, so the card stands on the column floor over the notice's top,
-    /// on a 1280 and a 1024 px wide window, at 100 % and 150 % UI scale.
-    #[test]
-    fn a_comms_card_stands_over_the_notice_box() {
-        for width in [1280_u32, 1024] {
-            for scale in [1.0, 1.5] {
-                let CardOverDock { card, notice, .. } = card_over_the_dock(scale, width, "Docked.");
-                assert!(
-                    notice.width() > 100.0 * scale && card.max.x > notice.min.x,
-                    "delivery guard: the long notice reaches under the card at {width} px, \
-                     {scale}: {notice:?} vs {card:?}"
-                );
-                assert!(
-                    card.max.y <= notice.min.y,
-                    "the card prints through the notice at {width} px, {scale}: {card:?} vs \
-                     {notice:?}"
                 );
             }
         }

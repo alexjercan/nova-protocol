@@ -26,7 +26,7 @@ use nova_ui::widget::metrics;
 
 use crate::{
     hud_keep_out::{HudKeepOuts, KeepOut, KeepOutExitType},
-    keybind_dock::{column_top_px, LaidOutDock},
+    keybind_dock::{dock_top_px, LaidOutDock},
     target_inset::TargetInsetHudMarker,
 };
 
@@ -162,7 +162,7 @@ pub enum ScreenIndicatorOffscreen {
     ///
     /// A [`ScreenLabelType`] indicator then slides along the edge past any
     /// fixed HUD panel it would cover, and stands over the bottom-centre
-    /// column (the key row and the notice slot) across the whole width; the
+    /// key row across the whole width; the
     /// arrow keeps pointing at the anchor.
     ClampToEdge {
         /// Inset (px) from the viewport edges the indicator is clamped to.
@@ -972,10 +972,9 @@ fn update_screen_indicators(
             .then(a.anchor_pos.z.total_cmp(&b.anchor_pos.z))
     });
     let mut taken = keep_outs.shown(viewport);
-    // A pinned label stands over the whole bottom-centre column, shown notice
-    // or not, so it does not hop when a notice comes.
+    // A pinned label stands over the whole bottom-centre key row.
     let column =
-        column_top_px(&q_dock).map(|top| Rect::new(0.0, viewport.y - top, viewport.x, viewport.y));
+        dock_top_px(&q_dock).map(|top| Rect::new(0.0, viewport.y - top, viewport.x, viewport.y));
     for label in labels {
         let drawn = Rect {
             min: label.center + label.drawn.min,

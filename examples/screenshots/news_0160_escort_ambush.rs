@@ -651,14 +651,10 @@ fn assert_the_done_on_screen(world: &mut World) {
         .station_code(&job.target)
         .unwrap_or_else(|| panic!("escort loops: the poster '{}' is not charted", job.target));
     let notice = format!("{MARK_CODE} done: hand in at {station}");
-    let shown = world
-        .query_filtered::<(&Text, &TextColor), With<HudNoticeText>>()
-        .iter(world)
-        .map(|(text, color)| (text.0.clone(), color.0.alpha()))
-        .collect::<Vec<_>>();
+    let shown = hud_notice_texts(world);
     assert!(
-        matches!(shown.as_slice(), [(text, alpha)] if *text == notice && *alpha > 0.0),
-        "escort loops: the HUD notice reads {shown:?}, not '{notice}'"
+        shown.contains(&notice),
+        "escort loops: the HUD notice column reads {shown:?}, without '{notice}'"
     );
     let hauler = the_hauler(world, &job);
     assert!(

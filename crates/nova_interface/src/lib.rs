@@ -87,7 +87,7 @@ pub mod prelude {
         map::prelude::*,
         pane::{add_interface_clock_hold, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
         production::prelude::*,
-        sector_notice::{post_sector_crossing_notice, sector_notice_line, SectorNoticePlugin},
+        sector_notice::{post_sector_crossing_notice, sector_notice, SectorNoticePlugin},
         ship::prelude::*,
         ships::prelude::*,
         stations::prelude::*,

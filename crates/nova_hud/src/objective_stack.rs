@@ -82,7 +82,7 @@ const CHIP_BREATH_MIN_ALPHA: f32 = 0.72;
 /// The floor, not the answer: the game's scenario readout strip
 /// (`super::readout`) is a top-centre column that grows DOWNWARD, and the stack
 /// clears whatever height that strip currently has.
-const STACK_TOP_MIN_PX: f32 = 58.0;
+pub(crate) const STACK_TOP_MIN_PX: f32 = 58.0;
 
 /// Clear space (px) between the readout strip's live bottom edge and the first
 /// objective chip. One two-line readout (a time trial's `RELIEF 01:09.7`)
@@ -384,8 +384,9 @@ impl Plugin for ObjectiveStackPlugin {
 ///
 /// A removed objective is completed or cleared: its chip leaves rather than
 /// re-posting, because a chip for an objective that no longer exists would be
-/// stale text. The chip going, with `objective_feedback`'s chime under it, IS
-/// the completion cue.
+/// stale text. A completed objective's struck-through line in the notice
+/// column under the stack, with `objective_feedback`'s chime, is the
+/// completion cue.
 /// Emptying the feed entirely is scenario teardown, which resets the whole
 /// stack (`state-diff-aliases-reset`, like the comms panel).
 fn post_objective_notifications(

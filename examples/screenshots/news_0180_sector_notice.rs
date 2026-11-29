@@ -164,14 +164,12 @@ fn run_at_the_face(world: &mut World) {
     ));
 }
 
-/// The HUD notice reads the recorded line.
+/// The HUD notice column shows the recorded line, its tail read after it.
 fn notice_reads_the_line(world: &World) -> bool {
     let Some(expected) = world.get_resource::<ExpectedLine>() else {
         return false;
     };
-    world
-        .try_query_filtered::<&Text, With<HudNoticeText>>()
-        .is_some_and(|mut lines| lines.iter(world).any(|text| text.0 == expected.0))
+    hud_notice_texts(world).contains(&expected.0)
 }
 
 /// The walk: into the world, off the clamp, across the face, then the still.

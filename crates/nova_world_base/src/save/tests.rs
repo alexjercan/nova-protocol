@@ -8998,119 +8998,70 @@ fn saved_controls(root: &Path, digest: u64) -> SavedControls {
     state.player.controls
 }
 
-/// A notice saved in its fade loads at the same age, with the waiting line
-/// and its payout cue behind it, and a save of the loaded world writes the
-/// same lines.
+/// The notice column saved with a job line in its fade, a completed
+/// objective and a pickup loads the same lines in their order, kinds, tails
+/// and ages, in place of a line the column showed, once the column stands;
+/// a save of the loaded world writes the same lines.
 #[test]
-fn a_fading_notice_and_its_waiting_line_load_as_saved() {
+fn the_notice_column_loads_its_lines_in_order_at_their_ages() {
     use nova_hud::prelude::{
-        hud_notice_hud, hud_notice_lines, restore_hud_notice_lines, HudNotice, HudNoticeLine,
+        hud_notice_column_hud, hud_notice_lines, restore_hud_notice_lines, HudNoticeLine,
+        HudNoticeType,
     };
 
-    let fading = HudNoticeLine {
-        text: "JOB-3 PAID 1,460 CR".to_string(),
-        age_secs: 4.2,
-        waits: false,
+    let line = |text: &str, tail: &str, kind, age_secs| HudNoticeLine {
+        text: text.to_string(),
+        tail: tail.to_string(),
+        kind,
+        age_secs,
     };
-    let waiting = HudNotice::payout("GOAL-1 PAID 3,000 CR").waiting();
-    let root = tempfile::tempdir().unwrap();
-    let (mut world, _) = armed_session(root.path());
-    run_until_idle(&mut world);
-    restore_hud_notice_lines(&mut world, Some(fading.clone()), Some(waiting.clone()));
-    let digest = leave_and_save(&mut world);
-    drop(world);
-    let first = saved_controls(root.path(), digest).shown;
-
-    let mut world = load(root.path(), digest);
-    world.spawn(hud_notice_hud());
-    // A line the menu left: the Load shows the saved one in its place.
-    restore_hud_notice_lines(
-        &mut world,
-        Some(HudNoticeLine {
-            text: "UNDOCKED".to_string(),
-            age_secs: 0.5,
-            waits: false,
-        }),
-        None,
-    );
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
-    frame(&mut world);
-    assert!(!world.contains_resource::<ResumedTransients>());
-    assert_eq!(
-        hud_notice_lines(&world),
-        (Some(fading), Some(waiting)),
-        "the notice loads at its age, the waiting line behind it"
-    );
-
-    let digest = leave_and_save(&mut world);
-    drop(world);
-    let again = saved_controls(root.path(), digest).shown;
-    assert_eq!(
-        (&again.notice, &again.queued_notice),
-        (&first.notice, &first.queued_notice),
-        "a save of the loaded world writes the same lines"
-    );
-}
-
-/// Pickup ticks saved mid-dwell load in their order at their ages, in place
-/// of a line the column showed, and a save of the loaded world writes the
-/// same lines.
-#[test]
-fn live_pickup_ticks_load_in_order_at_their_ages() {
-    use nova_hud::prelude::{
-        pickup_tick_hud, pickup_tick_lines, restore_pickup_tick_lines, PickupTickShown,
-    };
-
-    let ticks = vec![
-        PickupTickShown {
-            text: "+4 IRON ORE".to_string(),
-            age_secs: 1.1,
-        },
-        PickupTickShown {
-            text: "+1 MEDKIT".to_string(),
-            age_secs: 0.3,
-        },
+    let lines = vec![
+        line("JOB-3 PAID 1,460 CR", "", HudNoticeType::Job, 4.2),
+        line(
+            "DELIVER 20 IRON ORE TO HOME",
+            "",
+            HudNoticeType::ObjectiveDone,
+            1.5,
+        ),
+        line("+4", "IRON ORE", HudNoticeType::Pickup, 0.3),
     ];
     let root = tempfile::tempdir().unwrap();
     let (mut world, _) = armed_session(root.path());
     run_until_idle(&mut world);
-    world.spawn(pickup_tick_hud());
-    restore_pickup_tick_lines(&mut world, ticks.clone()).unwrap();
+    world.spawn(hud_notice_column_hud());
+    restore_hud_notice_lines(&mut world, lines.clone());
     let digest = leave_and_save(&mut world);
     drop(world);
-    let first = saved_controls(root.path(), digest).shown.pickup_ticks;
-    assert_eq!(first.len(), 2);
+    let first = saved_controls(root.path(), digest).shown.notices;
+    assert_eq!(first.len(), 3);
 
     let mut world = load(root.path(), digest);
     world.spawn(SectorRoot(SectorCoord::ORIGIN));
     frame(&mut world);
     assert!(
         world.contains_resource::<ResumedTransients>(),
-        "the Load waits for the tick column"
+        "the Load waits for the notice column"
     );
-    world.spawn(pickup_tick_hud());
-    restore_pickup_tick_lines(
+    world.spawn(hud_notice_column_hud());
+    // A line the menu left: the Load shows the saved ones in its place.
+    restore_hud_notice_lines(
         &mut world,
-        vec![PickupTickShown {
-            text: "+2 SCRAP".to_string(),
-            age_secs: 0.1,
-        }],
-    )
-    .unwrap();
+        vec![line("UNDOCKED", "", HudNoticeType::Plain, 0.5)],
+    );
     frame(&mut world);
     assert!(!world.contains_resource::<ResumedTransients>());
     assert_eq!(
-        pickup_tick_lines(&world),
-        ticks,
-        "the ticks load oldest first at their ages, and only they show"
+        hud_notice_lines(&world),
+        lines,
+        "the lines load oldest first at their ages, and only they show"
     );
 
     let digest = leave_and_save(&mut world);
     drop(world);
     assert_eq!(
-        saved_controls(root.path(), digest).shown.pickup_ticks,
+        saved_controls(root.path(), digest).shown.notices,
         first,
-        "a save of the loaded world writes the same ticks"
+        "a save of the loaded world writes the same lines"
     );
 }
 

@@ -128,7 +128,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
 - The target inset's two lock lines hold the lock: name, status and a combat hull bar, then range, closing speed and TTI or a GOTO's ETA. The reticle readout, GOTO readout and FLIP chip are gone.
 - The keybind dock along the bottom of the flight HUD is centred on the screen, one gap between chips. On a narrow screen each wrapped line is centred too.
-- The HUD notice box is centred on the screen above the keybind dock for a line of any length, and comms cards stand above it. Before, its left edge sat on the screen centre.
+- HUD notices stack under the objective stack, three at most, oldest on top, each held 4 s. A completed objective posts a struck-through line; pickup ticks join the stack.
 - Floating HUD labels (objective, beacon, waypoint and cargo chips, readouts, verb cues, edge arrows) keep clear of panels and each other; the target inset draws on top and pushes them inward.
 - Objective, beacon and waypoint chips are tighter. A gold objective chip in view settles to its diamond after 4 s; a new label or 1 s off screen shows it again. Off screen it replaces a red arrow.
 - Cargo canister tags are smaller, and three or more close on screen share one list tag: a row per item with the summed count, five rows at most, the last `+3` for the kinds left.
@@ -207,7 +207,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A Load also keeps a rock mid-carve, hum levels, the chase camera's exact place and burn lean and a shed plate's drift, and plays no lock, hull or objective cue the save had already sounded.
 - A Load also keeps the predicted path, the ETA and FLIP chips, objective notices, HUD pulses and each world sound's repeat gap, which now counts play time and holds in the pause menu.
 - A Load also keeps HUD grows and spheres mid-ease, objective chip timers, map contact codes, reserve flashes, the camera-kick gap, each body's shown pose and world sounds mid-clip.
-- **(breaking)** A Load also keeps the HUD notice mid-fade and its waiting line, pickup ticks at their age, the radar sight and a half-charged lock dwell on its target. Before, each was lost.
+- **(breaking)** A Load also keeps the HUD notice lines in their order at their age, the radar sight and a half-charged lock dwell on its target. Before, each was lost.
 - A GOTO at a moving ship now arrives beside it at its speed. Before, a ship orbiting a planet was trailed 550 to 800 m back and never reached, so the GOTO never ended.
 - A neutralized player ship that is repaired is back in the fight: enemies target it again. Before, it stayed neutralized and was never targeted again. AI ships stay neutralized.
 - A section destroyed in the same frame its ship's section graph was built no longer stops the game with an "Entity despawned" command error.

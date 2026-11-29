@@ -418,11 +418,8 @@ impl SavedControls {
             reading(radar.dwell_secs, "lock dwell")?;
             reading(radar.dwell_needed, "lock dwell needed")?;
         }
-        if let Some(line) = &self.shown.notice {
+        for line in &self.shown.notices {
             reading(line.age_secs, "notice age")?;
-        }
-        for line in &self.shown.pickup_ticks {
-            reading(line.age_secs, "pickup tick age")?;
         }
         if let Some(sight) = &self.shown.radar_sight {
             reading(sight.held_secs.unwrap_or(0.0), "radar sight time open")?;

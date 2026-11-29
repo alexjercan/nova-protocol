@@ -2357,13 +2357,11 @@ fn short_notice(world: &World) -> String {
     format!("{code}: SHORT 1 {name}")
 }
 
-/// The HUD notice slot shows the short-dock line.
+/// The HUD notice column shows the short-dock line.
 fn the_short_notice_shows() -> Arc<Predicate> {
     when(|world| {
         let line = short_notice(world);
-        world
-            .try_query_filtered::<&Text, With<HudNoticeText>>()
-            .is_some_and(|mut texts| texts.iter(world).any(|text| text.0 == line))
+        hud_notice_texts(world).contains(&line)
     })
 }
 

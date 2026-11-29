@@ -37,12 +37,8 @@ use nova_ship::input::prelude::*;
 use nova_ui::hud as chip;
 
 use super::{
-    emphasis::prelude::*,
-    hud_notice::{NOTICE_BOTTOM_PX, NOTICE_MAX_HEIGHT_PX},
-    key_glyphs::prelude::*,
-    screen_indicator::prelude::*,
-    situation::prelude::*,
-    NovaHudAssets, OBJECTIVE_GOLD,
+    emphasis::prelude::*, key_glyphs::prelude::*, screen_indicator::prelude::*,
+    situation::prelude::*, NovaHudAssets, OBJECTIVE_GOLD,
 };
 use crate::prelude::HudKeepOutPanel;
 
@@ -117,20 +113,11 @@ pub(crate) fn dock_top_px(q_dock: &LaidOutDock) -> Option<f32> {
 /// Clearance (px) between the column floor and what stands under it.
 const COLUMN_GAP_PX: f32 = metrics::GAP;
 
-/// The top of the bottom-centre column, in logical px off the bottom of the
-/// screen: the key row's measured top or the notice slot's ceiling, whichever
-/// stands taller. The slot counts while no notice shows, so what stands on
-/// the column does not jump when a notice comes. `None` with no dock on
-/// screen.
-pub(crate) fn column_top_px(q_dock: &LaidOutDock) -> Option<f32> {
-    dock_top_px(q_dock).map(|top| top.max(NOTICE_BOTTOM_PX + NOTICE_MAX_HEIGHT_PX))
-}
-
-/// The lowest a panel may stand over the bottom-centre column, in logical px
-/// off the bottom of the screen: [`column_top_px`] and a gap. The pickup tick
-/// and the comms stack stand here. `None` with no dock on screen.
+/// The lowest a panel may stand over the key row, in logical px off the
+/// bottom of the screen: [`dock_top_px`] and a gap. The comms stack stands
+/// here. `None` with no dock on screen.
 pub(crate) fn column_floor_px(q_dock: &LaidOutDock) -> Option<f32> {
-    column_top_px(q_dock).map(|top| top + COLUMN_GAP_PX)
+    dock_top_px(q_dock).map(|top| top + COLUMN_GAP_PX)
 }
 
 /// The margin the dock row keeps from the left and right screen edges: the

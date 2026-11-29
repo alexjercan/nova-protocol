@@ -518,14 +518,10 @@ fn stand_off_the_berth(world: &mut World, id: &str, speed: f32) {
     ));
 }
 
-/// The HUD notice reads `line`.
+/// The HUD notice column shows `line`.
 #[cfg(feature = "debug")]
 fn notice_reads(line: String) -> Arc<nova_protocol::nova_debug::harness::Predicate> {
-    Arc::new(move |world: &World| {
-        world
-            .try_query_filtered::<&Text, With<HudNoticeText>>()
-            .is_some_and(|mut lines| lines.iter(world).any(|text| text.0 == line))
-    })
+    Arc::new(move |world: &World| hud_notice_texts(world).contains(&line))
 }
 
 /// The player's hull stands on the berth of station `id`, at rest.
@@ -885,15 +881,10 @@ fn refusal_line() -> String {
     format!("{ENEMY_NAME} REFUSES DOCKING")
 }
 
-/// What the HUD notice reads, empty while the slot is empty.
+/// The newest line in the HUD notice column, empty while it shows none.
 #[cfg(feature = "debug")]
 fn notice_text(world: &mut World) -> String {
-    world
-        .query_filtered::<&Text, With<HudNoticeText>>()
-        .iter(world)
-        .map(|text| text.0.clone())
-        .next()
-        .unwrap_or_default()
+    hud_notice_texts(world).pop().unwrap_or_default()
 }
 
 /// The hints carry the refusal line and the HUD notice shows it.
@@ -904,9 +895,7 @@ fn refusal_line_shown() -> Arc<nova_protocol::nova_debug::harness::Predicate> {
             return false;
         };
         hints.dock_refusal.as_deref() == Some(refusal_line().as_str())
-            && world
-                .try_query_filtered::<&Text, With<HudNoticeText>>()
-                .is_some_and(|mut lines| lines.iter(world).any(|text| text.0 == refusal_line()))
+            && hud_notice_texts(world).contains(&refusal_line())
     })
 }
 

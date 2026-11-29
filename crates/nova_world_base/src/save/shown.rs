@@ -21,11 +21,10 @@ use nova_gameplay::prelude::{
     SpaceshipRootMarker,
 };
 use nova_hud::prelude::{
-    hud_notice_lines, pickup_tick_lines, restore_hud_notice_lines, restore_pickup_tick_lines,
-    AmmoReadoutReserveFlash, AmmoReadoutSection, AnchoredChipTarget, HudEmphasis, HudEmphasisEase,
-    HudEmphasisKey, HudNotice, HudNoticeCueType, HudNoticeLine, HudNoticeMarker,
-    ObjectiveChipDwell, ObjectiveChipType, ObjectiveMarkerChipHudMarker, PickupTickMarker,
-    PickupTickShown, RadarSightMarker, ResumedObjectiveChip, VelocityHudSource,
+    hud_notice_lines, restore_hud_notice_lines, AmmoReadoutReserveFlash, AmmoReadoutSection,
+    AnchoredChipTarget, HudEmphasis, HudEmphasisEase, HudEmphasisKey, HudNoticeColumnMarker,
+    HudNoticeLine, HudNoticeType, ObjectiveChipDwell, ObjectiveChipType,
+    ObjectiveMarkerChipHudMarker, RadarSightMarker, ResumedObjectiveChip, VelocityHudSource,
     VelocityHudTargetEntity,
 };
 use nova_ship::prelude::{fixed_overstep, restore_fixed_overstep, ShownBodyPose};
@@ -73,12 +72,8 @@ pub struct SavedShown {
     pub contact_codes: Vec<SavedContactCode>,
     /// The sound loops that held a slot under the loop cap, by owner.
     pub loop_incumbents: Vec<SavedLoopOwner>,
-    /// The HUD notice line on screen; `None` while the slot is empty.
-    pub notice: Option<SavedNotice>,
-    /// The waiting line behind it; `None` while none waits.
-    pub queued_notice: Option<SavedQueuedNotice>,
-    /// Every showing pickup tick line, oldest first.
-    pub pickup_ticks: Vec<SavedPickupTick>,
+    /// Every line in the HUD notice column, oldest first.
+    pub notices: Vec<SavedNotice>,
     /// The radar sight's open and fade; `None` while no HUD draws one.
     pub radar_sight: Option<SavedRadarSight>,
 }
@@ -94,51 +89,32 @@ pub struct SavedRadarSight {
     pub fade_secs: f32,
 }
 
-/// The HUD notice line on screen. Its age sets the dwell left and the fade
-/// share; every line draws in the one amber tone.
+/// One line in the HUD notice column. Its age sets the dwell left and the
+/// fade share; its kind sets its tone.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedNotice {
     /// The line.
     pub text: String,
+    /// The dimmer tail after it, empty for none.
+    pub tail: String,
+    /// What the line is about.
+    pub kind: SavedNoticeType,
     /// Virtual seconds it has shown.
     pub age_secs: f32,
-    /// It was posted waiting, so a later waiting line replaces it at once.
-    pub waits: bool,
 }
 
-/// The sound a waiting notice line plays when it shows.
+/// What a saved notice line is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SavedNoticeCue {
-    /// The notice cue.
-    Notice,
-    /// The payout sound.
-    Payout,
-    /// None.
-    Silent,
-}
-
-/// The waiting notice line, which shows with its cue when the shown line
-/// ends.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SavedQueuedNotice {
-    /// The line.
-    pub text: String,
-    /// The sound it plays when it shows.
-    pub cue: SavedNoticeCue,
-    /// It was posted waiting.
-    pub waits: bool,
-}
-
-/// One showing pickup tick line (`+4 IRON ORE`).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SavedPickupTick {
-    /// The line.
-    pub text: String,
-    /// Virtual seconds it has shown.
-    pub age_secs: f32,
+pub enum SavedNoticeType {
+    /// The ship's or the place's news.
+    Plain,
+    /// A job or a goal step.
+    Job,
+    /// A completed objective, struck through.
+    ObjectiveDone,
+    /// One stack the intake took.
+    Pickup,
 }
 
 /// The owner of a sound loop: a body, or a section on a ship.
@@ -560,21 +536,20 @@ pub(super) fn freeze_shown(
     }
     incumbents.sort_by_cached_key(|owner| format!("{owner:?}"));
 
-    let (notice, queued_notice) = hud_notice_lines(world);
-    let notice = notice.map(|line| SavedNotice {
-        text: line.text,
-        age_secs: line.age_secs,
-        waits: line.waits,
-    });
-    let queued_notice = queued_notice.map(|line| SavedQueuedNotice {
-        text: line.text,
-        cue: match line.cue {
-            HudNoticeCueType::Notice => SavedNoticeCue::Notice,
-            HudNoticeCueType::Payout => SavedNoticeCue::Payout,
-            HudNoticeCueType::Silent => SavedNoticeCue::Silent,
-        },
-        waits: line.waits,
-    });
+    let notices = hud_notice_lines(world)
+        .into_iter()
+        .map(|line| SavedNotice {
+            text: line.text,
+            tail: line.tail,
+            kind: match line.kind {
+                HudNoticeType::Plain => SavedNoticeType::Plain,
+                HudNoticeType::Job => SavedNoticeType::Job,
+                HudNoticeType::ObjectiveDone => SavedNoticeType::ObjectiveDone,
+                HudNoticeType::Pickup => SavedNoticeType::Pickup,
+            },
+            age_secs: line.age_secs,
+        })
+        .collect();
     let mut sights = Vec::new();
     if let Some(mut query) = world.try_query::<&RadarSightMarker>() {
         sights.extend(query.iter(world).map(|sight| SavedRadarSight {
@@ -588,13 +563,6 @@ pub(super) fn freeze_shown(
         });
     }
     let radar_sight = sights.pop();
-    let pickup_ticks = pickup_tick_lines(world)
-        .into_iter()
-        .map(|line| SavedPickupTick {
-            text: line.text,
-            age_secs: line.age_secs,
-        })
-        .collect();
 
     Ok(SavedShown {
         overstep: fixed_overstep(world),
@@ -607,9 +575,7 @@ pub(super) fn freeze_shown(
         objective_chips,
         contact_codes,
         loop_incumbents: incumbents,
-        notice,
-        queued_notice,
-        pickup_ticks,
+        notices,
         radar_sight,
     })
 }
@@ -714,32 +680,22 @@ pub(super) fn resolve_shown(
             }
         })
         .collect();
-    // The notice box and the tick column spawn with the player ship's HUD;
-    // a line put back before them would show nowhere.
+    // The notice column spawns with the player ship's HUD, and it empties
+    // while none stands: a line put back before it would be dropped.
     let mut hud = |what: &str, wanted: bool, live: bool| {
         if wanted && !live {
             faults.wait(format!("the {what} is not spawned yet"));
         }
     };
-    let notice_box = world
-        .query_filtered::<(), With<HudNoticeMarker>>()
-        .iter(world)
-        .next()
-        .is_some();
-    let tick_column = world
-        .query_filtered::<(), With<PickupTickMarker>>()
+    let notice_column = world
+        .query_filtered::<(), With<HudNoticeColumnMarker>>()
         .iter(world)
         .next()
         .is_some();
     hud(
-        "HUD notice box",
-        shown.notice.is_some() || shown.queued_notice.is_some(),
-        notice_box,
-    );
-    hud(
-        "pickup tick column",
-        !shown.pickup_ticks.is_empty(),
-        tick_column,
+        "HUD notice column",
+        !shown.notices.is_empty(),
+        notice_column,
     );
     let sight = world
         .query_filtered::<(), With<RadarSightMarker>>()
@@ -1030,33 +986,22 @@ pub(super) fn apply_shown(world: &mut World, resolved: ResolvedShown, spawned: &
 
     restore_hud_notice_lines(
         world,
-        shown.notice.map(|line| HudNoticeLine {
-            text: line.text,
-            age_secs: line.age_secs,
-            waits: line.waits,
-        }),
-        shown.queued_notice.map(|line| HudNotice {
-            text: line.text,
-            cue: match line.cue {
-                SavedNoticeCue::Notice => HudNoticeCueType::Notice,
-                SavedNoticeCue::Payout => HudNoticeCueType::Payout,
-                SavedNoticeCue::Silent => HudNoticeCueType::Silent,
-            },
-            waits: line.waits,
-        }),
-    );
-    restore_pickup_tick_lines(
-        world,
         shown
-            .pickup_ticks
+            .notices
             .into_iter()
-            .map(|line| PickupTickShown {
+            .map(|line| HudNoticeLine {
                 text: line.text,
+                tail: line.tail,
+                kind: match line.kind {
+                    SavedNoticeType::Plain => HudNoticeType::Plain,
+                    SavedNoticeType::Job => HudNoticeType::Job,
+                    SavedNoticeType::ObjectiveDone => HudNoticeType::ObjectiveDone,
+                    SavedNoticeType::Pickup => HudNoticeType::Pickup,
+                },
                 age_secs: line.age_secs,
             })
             .collect(),
-    )
-    .expect("resolve_shown waits for the pickup tick column");
+    );
 
     if let Some(saved) = shown.radar_sight {
         for mut sight in world.query::<&mut RadarSightMarker>().iter_mut(world) {

@@ -394,8 +394,7 @@ impl Plugin for NovaHudPlugin {
         add_player_hud::<AmmoReadoutHudMarker, _>(app, HudTier::Instrument, ammo_readout_hud);
         add_player_hud::<ComponentLockHudMarker, _>(app, HudTier::Chrome, component_lock_hud);
         add_player_hud::<EdgeIndicatorsHudMarker, _>(app, HudTier::Chrome, edge_indicators_hud);
-        add_player_hud::<HudNoticeMarker, _>(app, HudTier::Chrome, hud_notice_hud);
-        add_player_hud::<PickupTickMarker, _>(app, HudTier::Chrome, pickup_tick_hud);
+        add_player_hud::<HudNoticeColumnMarker, _>(app, HudTier::Chrome, hud_notice_column_hud);
 
         app.add_observer(setup_hud_lock_dwell_ring);
         app.add_observer(despawn_player_hud::<LockDwellRingHudMarker>);

@@ -1,11 +1,10 @@
 //! The fixed HUD panels a floating label keeps clear of.
 //!
 //! A fixed panel (the keybind dock, the comms stack, the objective stack, the
-//! status bar, ...) carries [`HudKeepOutPanel`], and [`HudKeepOuts`] reads its
-//! live rect from its last layout. Two panels own their rect instead: the HUD
-//! notice, which hides by alpha and must claim its widest box on the frame its
-//! line changes, and the target inset, which is placed in px from its own
-//! `Node`. The label pass in `update_screen_indicators` and the owner-fit
+//! status bar, the notice lines, ...) carries [`HudKeepOutPanel`], and
+//! [`HudKeepOuts`] reads its live rect from its last layout. The target inset
+//! owns its rect instead: it is placed in px from its own `Node`. The label
+//! pass in `update_screen_indicators` and the owner-fit
 //! flight chips read the union.
 //!
 //! A box leaves most panels by the shortest way. The target inset is the
@@ -20,7 +19,7 @@
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_ui::prelude::StatusBarRootMarker;
 
-use crate::{hud_notice::HudNoticeKeepOut, target_inset::TargetInsetKeepOut};
+use crate::target_inset::TargetInsetKeepOut;
 
 /// The keep-out marker and its plugin.
 pub mod prelude {
@@ -72,7 +71,6 @@ impl From<Rect> for KeepOut {
 /// Every shown fixed panel as a keep-out in UI px.
 #[derive(SystemParam)]
 pub(crate) struct HudKeepOuts<'w, 's> {
-    notice: HudNoticeKeepOut<'w, 's>,
     inset: TargetInsetKeepOut<'w, 's>,
     q_panel: Query<
         'w,
@@ -100,11 +98,9 @@ impl HudKeepOuts<'_, '_> {
                     computed.size() * scale,
                 ))
             });
-        self.notice
-            .rect(view)
-            .map(KeepOut::from)
+        self.inset
+            .keep_out(view)
             .into_iter()
-            .chain(self.inset.keep_out(view))
             .chain(laid_out)
             .collect()
     }

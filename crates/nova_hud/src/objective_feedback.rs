@@ -4,14 +4,11 @@
 //! UI sound per change kind - `UiSfx::ObjectiveComplete` for removals,
 //! `UiSfx::ObjectiveNew` for additions, both non-positional one-shots.
 //!
-//! Sound is ALL it owns. Everything the player SEES about an objective is the
-//! objective stack's chip at the top of the screen (`objective_stack`): it
-//! posts when the objective arrives and it leaves when the objective is done.
-//! This module used to draw a second cue of its own as well - a green "ghost"
-//! of the finished message, fading down its own column on the right - and it
-//! is gone. It repeated the line the player had already read, in a corner they
-//! were not looking at, while the chime and the chip leaving said the same
-//! thing at the top of the screen.
+//! A completion also posts the finished objective's line to the HUD notice
+//! column ([`HudNotice::objective_done`]), struck through in the objective
+//! amber, under the stack its chip just left (`objective_stack`). The line is
+//! silent: the chime above is its sound. A posting draws nothing here: the
+//! stack's chip is the posting.
 //!
 //! GameObjectives is write-on-diff (nova_scenario's state_to_world), so
 //! `resource_changed` here means a REAL change, not the per-frame pulse.
@@ -19,6 +16,8 @@
 use bevy::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::*;
+
+use super::hud_notice::HudNotice;
 
 /// `ObjectiveFeedbackPlugin`.
 pub mod prelude {
@@ -57,10 +56,10 @@ struct NewCueState {
 }
 
 /// Answers each [`GameObjectives`] change with a UI cue per completion and
-/// per addition.
+/// per addition, and posts a [`HudNotice`] line per completion.
 ///
-/// Registers [`ObjectiveFeedbackSettings`], inits it and the pending-cue
-/// state, and runs `objective_change_feedback` and `play_pending_new_cue`
+/// Registers [`ObjectiveFeedbackSettings`] and [`HudNotice`], inits the
+/// settings and the pending-cue state, and runs `objective_change_feedback` and `play_pending_new_cue`
 /// (chained) in Update within [`super::NovaHudSystems`].
 #[derive(Default)]
 pub struct ObjectiveFeedbackPlugin;
@@ -69,6 +68,9 @@ impl Plugin for ObjectiveFeedbackPlugin {
     fn build(&self, app: &mut App) {
         trace!("ObjectiveFeedbackPlugin: build");
 
+        // Owned by `HudNoticePlugin`; registered here as well so the feedback
+        // stands alone. A second registration is a no-op.
+        app.add_message::<HudNotice>();
         app.register_type::<ObjectiveFeedbackSettings>();
         app.init_resource::<ObjectiveFeedbackSettings>();
         app.init_resource::<NewCueState>();
@@ -86,13 +88,14 @@ impl Plugin for ObjectiveFeedbackPlugin {
 }
 
 /// Diff the objective ids against the previous frame's list: removals are
-/// completions, additions are new postings, and each kind gets its cue.
-/// The snapshot starts empty, so a scenario's opening objective plays the
+/// completions, additions are new postings, and each kind gets its cue. Each
+/// completion posts its struck line. The snapshot starts empty, so a scenario's opening objective plays the
 /// "new" cue once on load - correct, it IS new. A Load of a saved world
-/// takes the restored list as heard and plays nothing
+/// takes the restored list as heard: it plays and posts nothing
 /// ([`ClockFreeze::is_resuming`]).
 fn objective_change_feedback(
     mut commands: Commands,
+    mut notices: MessageWriter<HudNotice>,
     objectives: Res<GameObjectives>,
     freeze: Option<Res<ClockFreeze>>,
     bank: Option<Res<SoundBank<UiSfx>>>,
@@ -102,8 +105,8 @@ fn objective_change_feedback(
 ) {
     // A transition to an EMPTY list is scenario teardown (death restart,
     // quit to menu - NovaEventWorld.clear() empties the resource), not a
-    // sweep of completions: dying must not play the success chime over the
-    // objectives you failed.
+    // sweep of completions: dying must not play the success chime or strike
+    // through the objectives you failed.
     // Mid-scenario the list never empties - a chapter's final handler
     // completes its last beat and posts "done" in one action list.
     if objectives.objectives.is_empty() {
@@ -121,8 +124,9 @@ fn objective_change_feedback(
         .iter()
         .filter(|old| !objectives.objectives.iter().any(|new| new.id == old.id))
         .collect();
-    // Both VISUALS are the objective stack's chip (`objective_stack`) - the
-    // posting and the completion alike. This module owns the audio only.
+    for done in &completed {
+        notices.write(HudNotice::objective_done(&done.message));
+    }
     let added = objectives
         .objectives
         .iter()
@@ -197,6 +201,7 @@ mod tests {
     fn feedback_app() -> App {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
+        app.add_message::<HudNotice>();
         app.init_resource::<GameObjectives>();
         app.init_resource::<ObjectiveFeedbackSettings>();
         app.init_resource::<NewCueState>();
@@ -324,28 +329,43 @@ mod tests {
         );
     }
 
-    /// The completion is the objective stack's chip and nothing else. This
-    /// module drew a second one for a while - a green ghost of the finished
-    /// message, fading down its own column on the right - and it is gone: it
-    /// said what the chip already says, somewhere the player is not looking.
-    /// Nothing here spawns UI.
+    /// A completion posts its struck line with the objective's words and
+    /// draws nothing of its own; a posting and a teardown post nothing.
     #[test]
-    fn a_completion_draws_nothing_of_its_own() {
+    fn a_completion_posts_its_struck_line_and_nothing_else_does() {
         let mut app = feedback_app();
+        let posted = |app: &mut App| -> Vec<HudNotice> {
+            app.world_mut()
+                .resource_mut::<Messages<HudNotice>>()
+                .drain()
+                .collect()
+        };
 
         app.world_mut().resource_mut::<GameObjectives>().objectives =
             vec![Objective::new("b1", "Burn for Beacon 1")];
         app.update();
+        assert!(posted(&mut app).is_empty(), "a posting is the stack's chip");
+
         app.world_mut().resource_mut::<GameObjectives>().objectives =
             vec![Objective::new("b2", "Find Beacon 2")];
         app.update();
+        assert_eq!(
+            posted(&mut app),
+            [HudNotice::objective_done("Burn for Beacon 1")]
+        );
+
+        app.world_mut().resource_mut::<GameObjectives>().objectives = Vec::new();
+        app.update();
+        assert!(
+            posted(&mut app).is_empty(),
+            "a teardown strikes nothing through"
+        );
 
         let mut q = app.world_mut().query::<&Text>();
         assert_eq!(
             q.iter(app.world()).count(),
             0,
-            "objective feedback spawned text of its own - the chip is the only \
-             visual a completion gets"
+            "the line is the notice column's to draw"
         );
     }
 

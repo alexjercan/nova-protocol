@@ -1285,15 +1285,13 @@ mod smoke {
         Some(format!("JOB-1 PAID {}", cr_text(reward).to_uppercase()))
     }
 
-    /// The HUD notice slot reads what the hand-in paid.
+    /// The HUD notice column shows what the hand-in paid.
     fn the_paid_notice_shows() -> Arc<Predicate> {
         when(|world| {
             let Some(line) = paid_line(world) else {
                 return false;
             };
-            world
-                .try_query_filtered::<&Text, With<HudNoticeText>>()
-                .is_some_and(|mut texts| texts.iter(world).any(|text| text.0 == line))
+            hud_notice_texts(world).contains(&line)
         })
     }
 

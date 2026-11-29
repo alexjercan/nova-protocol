@@ -277,12 +277,9 @@ mod smoke {
             .unwrap_or_default()
     }
 
-    /// The text of the first node carrying `M`, empty when there is none.
-    fn text_of<M: Component>(world: &World) -> String {
-        world
-            .try_query_filtered::<&Text, With<M>>()
-            .and_then(|mut query| query.iter(world).next().map(|text| text.0.clone()))
-            .unwrap_or_default()
+    /// The newest line in the HUD notice column, empty when it shows none.
+    fn newest_notice(world: &World) -> String {
+        hud_notice_texts(world).pop().unwrap_or_default()
     }
 
     /// The reserve flash on the PDC's gauge, if one is armed or running.
@@ -321,9 +318,9 @@ mod smoke {
         }
     }
 
-    /// The HUD shows `line` in the notice slot.
+    /// The HUD shows `line` as the notice column's newest line.
     fn shows(line: &'static str) -> Arc<Predicate> {
-        when(move |world| text_of::<HudNoticeText>(world) == line)
+        when(move |world| newest_notice(world) == line)
     }
 
     fn magazine(world: &World) -> u32 {
@@ -495,8 +492,7 @@ mod smoke {
             .step("ammo warning sandbox: the notice posts LOW and the gauge flashes")
             .on_enter(|world: &mut World| world.resource_mut::<StopAtTheFlashPeak>().0 = true)
             .until(when(|world| {
-                text_of::<HudNoticeText>(world) == LOW_LINE
-                    && world.resource::<Time<Virtual>>().is_paused()
+                newest_notice(world) == LOW_LINE && world.resource::<Time<Virtual>>().is_paused()
             }))
             .deadline(SHOW_SECS)
             .add()

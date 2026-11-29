@@ -260,12 +260,9 @@ mod walk {
         })
     }
 
-    /// The line in the HUD notice slot, or an empty one.
+    /// The newest line in the HUD notice column, or an empty one.
     fn notice(world: &World) -> String {
-        world
-            .try_query_filtered::<&Text, With<HudNoticeText>>()
-            .and_then(|mut texts| texts.iter(world).next().map(|text| text.0.clone()))
-            .unwrap_or_default()
+        hud_notice_texts(world).pop().unwrap_or_default()
     }
 
     /// The label of the marker the body `id` wears, if it stands and wears

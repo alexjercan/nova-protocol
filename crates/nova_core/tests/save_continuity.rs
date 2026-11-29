@@ -6,8 +6,9 @@
 //! follows, a raider encounter engages, turrets fire, a job runs. After
 //! `PLAY_BEFORE` fixed frames the player pauses and the leave save writes,
 //! then A unpauses and plays `PLAY_AFTER` more. The save lands while the
-//! HUD shows a fading notice with a waiting line behind it and two pickup
-//! ticks, and the radar holds a half-charged lock dwell. Branch B is a second shipped
+//! HUD notice column shows a completed objective's line in its fade over two
+//! pickup lines, a fourth line having pushed the oldest out, and the radar
+//! holds a half-charged lock dwell. Branch B is a second shipped
 //! app that boots to the menu and opens a copy of that save through the
 //! production Load path (`open_world`, `resume_world`, New Game handoff),
 //! then plays until its play clock reads what A's does. Both pause there and
@@ -47,7 +48,7 @@ use nova_gameplay::prelude::{
     PlayerSpaceshipMarker, RunCheats, ShipCredits, SpaceshipRootMarker, StationAssignment,
     StationMarker, StationVisits, WorkerRunType,
 };
-use nova_hud::prelude::{HudNotice, HudNoticeText, PickupTickLine};
+use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeText, HudNoticeType};
 use nova_interface::jobs::JobAcceptCommand;
 use nova_menu::prelude::NewGameScenario;
 use nova_scenario::prelude::{
@@ -548,12 +549,11 @@ fn fire_encounter(app: &mut App) {
         .write(EncounterFireCommand { design });
 }
 
-/// Post a notice the save catches in its fade, 4.2 s on at 20 s, and a
-/// waiting line that shows behind it after the save.
-fn post_notices(app: &mut App) {
-    let mut notices = app.world_mut().resource_mut::<Messages<HudNotice>>();
-    notices.write(HudNotice::new("CONTINUITY NOTICE"));
-    notices.write(HudNotice::new("CONTINUITY WAITING").waiting());
+/// Post `line` to the notice column.
+fn post_notice(app: &mut App, line: HudNotice) {
+    app.world_mut()
+        .resource_mut::<Messages<HudNotice>>()
+        .write(line);
 }
 
 /// Report a two-stack take on a player hull section that is no intake, so
@@ -608,25 +608,25 @@ fn charge_dwell(app: &mut App) {
     });
 }
 
-/// The HUD state the save must catch live: the notice text and its alpha,
-/// the pickup tick lines, and whether the radar dwell charges.
-fn live_hud(app: &mut App) -> (String, f32, usize, bool) {
+/// The HUD state the save must catch live: the notice column's lines by
+/// kind, the drawn alpha of the completed objective's line, and whether the
+/// radar dwell charges.
+fn live_hud(app: &mut App) -> (Vec<(HudNoticeType, String)>, f32, bool) {
+    let lines = hud_notice_lines(app.world())
+        .into_iter()
+        .map(|line| (line.kind, line.text))
+        .collect();
     let world = app.world_mut();
-    let (text, alpha) = world
+    let alpha = world
         .query_filtered::<(&Text, &TextColor), With<HudNoticeText>>()
         .iter(world)
-        .next()
-        .map(|(text, color)| (text.0.clone(), color.0.alpha()))
-        .expect("the notice box");
-    let ticks = world
-        .query_filtered::<(), With<PickupTickLine>>()
-        .iter(world)
-        .count();
+        .find(|(text, _)| text.0 == "CONTINUITY DONE")
+        .map_or(0.0, |(_, color)| color.0.alpha());
     let dwelling = world
         .query_filtered::<&RadarState, With<PlayerSpaceshipMarker>>()
         .iter(world)
         .any(RadarState::is_dwelling);
-    (text, alpha, ticks, dwelling)
+    (lines, alpha, dwelling)
 }
 
 /// The name a component type reads by: its registered type path, or else the
@@ -1570,8 +1570,13 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
     stage_interface(&mut a);
     play_to(&mut a, 11.0);
     fire_encounter(&mut a);
+    // The plain line goes first; the completed objective follows and the
+    // save catches it 4.2 s on, in its fade. The take's two stacks make
+    // four lines, so the plain one leaves at once.
+    play_to(&mut a, 15.6);
+    post_notice(&mut a, HudNotice::new("CONTINUITY NOTICE"));
     play_to(&mut a, 15.8);
-    post_notices(&mut a);
+    post_notice(&mut a, HudNotice::objective_done("Continuity done"));
     play_to(&mut a, 19.0);
     report_take(&mut a);
     play_to(&mut a, 19.5);
@@ -1579,14 +1584,25 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
     play_to(&mut a, 20.0);
     eprintln!("continuity A before the save: {}", census(&mut a));
     pause(&mut a, true);
-    let (notice, alpha, ticks, dwelling) = live_hud(&mut a);
+    let (lines, alpha, dwelling) = live_hud(&mut a);
     eprintln!(
-        "continuity A at the save: notice '{notice}' at alpha {alpha}, {ticks} pickup tick(s), \
+        "continuity A at the save: notice lines {lines:?}, the done line at alpha {alpha}, \
          dwell charging {dwelling}"
     );
+    let kinds: Vec<HudNoticeType> = lines.iter().map(|(kind, _)| *kind).collect();
     assert!(
-        notice == "CONTINUITY NOTICE" && alpha > 0.0 && alpha < 1.0 && ticks == 2 && dwelling,
-        "the save catches the notice in its fade, two pickup ticks and a charging dwell"
+        kinds
+            == [
+                HudNoticeType::ObjectiveDone,
+                HudNoticeType::Pickup,
+                HudNoticeType::Pickup
+            ]
+            && lines[0].1 == "CONTINUITY DONE"
+            && alpha > 0.0
+            && alpha < 1.0
+            && dwelling,
+        "the save catches the done line in its fade over two pickup lines, the plain line \
+         pushed out, and a charging dwell"
     );
     let saved_before = session_saved(&a).unwrap_or(0);
     a.world_mut()
@@ -1605,15 +1621,15 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
     });
     assert_eq!(play_seconds(&a), saved_at + STEP.as_secs_f64());
     let first = digest(a.world_mut());
-    let queued = first
+    let column = first
         .iter()
-        .find(|(key, _)| key.contains("QueuedNotice"))
+        .find(|(key, _)| key.starts_with("@resource") && key.contains("HudNoticeColumn"))
         .map(|(_, value)| value.clone());
     assert!(
-        queued
+        column
             .as_deref()
-            .is_some_and(|line| line.contains("CONTINUITY WAITING")),
-        "the waiting line stands behind the notice one tick past the save: {queued:?}"
+            .is_some_and(|lines| lines.contains("CONTINUITY DONE")),
+        "the digest reads the notice column one tick past the save: {column:?}"
     );
     play(&mut a, PLAY_AFTER);
     pause(&mut a, true);

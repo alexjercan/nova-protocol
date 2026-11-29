@@ -288,14 +288,10 @@ mod walk {
             .0
     }
 
-    /// What the HUD notice reads, empty while the slot is empty.
+    /// Every line in the HUD notice column, oldest first and joined, empty
+    /// while it shows none.
     fn notice_text(world: &mut World) -> String {
-        world
-            .query_filtered::<&Text, With<HudNoticeText>>()
-            .iter(world)
-            .map(|text| text.0.clone())
-            .next()
-            .unwrap_or_default()
+        hud_notice_texts(world).join(" | ")
     }
 
     fn the_interface_shows(pane: InterfacePaneType) -> Arc<Predicate> {
