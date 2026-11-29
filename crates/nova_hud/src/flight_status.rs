@@ -102,14 +102,16 @@ const CHIP_PANEL_GAP_PX: f32 = metrics::GAP_L;
 /// rather than becoming screen furniture.
 const SPEED_CHIP_LIFT_PX: f32 = -90.0;
 
-/// Half the height the chip's fitted box holds clear (px): the 28 px chip at
-/// its burn peak of 32 px, plus the RCS meter hung [`RCS_METER_DROP_PX`] under
+/// Half the height the chip's fitted box holds clear (px): the chip laid out
+/// at its burn peak, plus the RCS meter hung [`RCS_METER_DROP_PX`] under
 /// it. The box does not change with what the chip shows, so the chip does not
 /// hop when the meter comes on.
 const CHIP_BOX_HALF_HEIGHT_PX: f32 = 20.0;
 
 /// Peak scale of the speed chip while the autopilot flies - demo 2's
-/// `.speed.emph`.
+/// `.speed.emph`. The chip lays itself out at the scale ([`grow_speed_chip`])
+/// rather than taking a `UiTransform` scale, so its text is rasterized at the
+/// size it shows: a transform stretched the `AP` tag's glyphs soft.
 const SPEED_CHIP_EMPHASIS: f32 = 1.14;
 
 /// The mark's height (px): it sits inside the chip's text line.
@@ -314,7 +316,7 @@ pub fn flight_status_hud(config: FlightStatusHudConfig) -> impl Bundle {
             chip_paint(look.tone()),
             // Grows while the autopilot is burning - the readout you are
             // actually watching during a maneuver (demo 2's `.speed.emph`).
-            HudEmphasis::settle(SPEED_CHIP_EMPHASIS),
+            HudEmphasis::settle(SPEED_CHIP_EMPHASIS).laid_out(),
             HudEmphasisKey("speed_chip".to_string()),
             children![
                 (
@@ -516,6 +518,13 @@ impl Plugin for FlightStatusHudPlugin {
             anchor_flight_chips
                 .after(CameraAuthoritySystems::Override)
                 .before(ScreenIndicatorSystems),
+        );
+        // After the ease this frame, before the layout that measures it.
+        app.add_systems(
+            PostUpdate,
+            grow_speed_chip
+                .after(super::emphasis::drive_hud_emphasis)
+                .before(bevy::ui::UiSystems::Layout),
         );
     }
 }
@@ -972,6 +981,85 @@ fn paint_speed_chip(
                     fill.set_if_neq(BackgroundColor(theme.color(UiColorType::Text)));
                 }
             }
+        }
+    }
+}
+
+/// `base` px at the emphasis `scale`, in whole px. Bevy keeps a glyph atlas
+/// for every font size it rasterizes and never frees one, so an ease through
+/// whole sizes adds two or three atlases per face, not one per frame.
+fn grown(base: f32, scale: f32) -> f32 {
+    (base * scale).round()
+}
+
+/// Lay the speed chip out at its emphasis scale: the text sizes, the chip's
+/// padding and gap, the mark and the job ring. The hairlines (the border and
+/// the RCS meter) keep their width. The chip's [`HudEmphasis`] is
+/// [`HudEmphasisDrawType::Layout`], so no transform resamples the glyphs.
+#[expect(
+    clippy::type_complexity,
+    reason = "each part carries the one size it grows"
+)]
+fn grow_speed_chip(
+    mut q_chips: Query<(Entity, &HudEmphasis, &mut Node), With<SpeedChipUIMarker>>,
+    mut q_parts: Query<
+        (Entity, &SpeedChipPartType, &mut Node, Option<&mut TextFont>),
+        Without<SpeedChipUIMarker>,
+    >,
+    q_up: Query<&ChildOf>,
+) {
+    let mut scales = Vec::new();
+    for (chip, emphasis, mut node) in &mut q_chips {
+        let scale = emphasis.scale();
+        scales.push((chip, scale));
+        let padding = UiRect::axes(
+            Val::Px(grown(metrics::PAD_X, scale)),
+            Val::Px(grown(metrics::GAP_S, scale)),
+        );
+        let gap = Val::Px(grown(metrics::GAP_S, scale));
+        if node.padding != padding || node.column_gap != gap {
+            node.padding = padding;
+            node.column_gap = gap;
+        }
+    }
+    for (part, kind, mut node, font) in &mut q_parts {
+        let Some(scale) = q_up.iter_ancestors(part).take(2).find_map(|up| {
+            scales
+                .iter()
+                .find(|(chip, _)| *chip == up)
+                .map(|(_, scale)| *scale)
+        }) else {
+            continue;
+        };
+        let font_px = match kind {
+            SpeedChipPartType::MarkWord => Some(CHIP_FONT),
+            SpeedChipPartType::Value => Some(SPEED_FONT_PX),
+            SpeedChipPartType::More => Some(MORE_FONT_PX),
+            _ => None,
+        };
+        if let (Some(base), Some(mut font)) = (font_px, font) {
+            let size = FontSize::Px(grown(base, scale));
+            if font.font_size != size {
+                font.font_size = size;
+            }
+        }
+        match kind {
+            SpeedChipPartType::Mark => {
+                let height = Val::Px(grown(MARK_H_PX, scale));
+                let padding = UiRect::horizontal(Val::Px(grown(MARK_PAD_X_PX, scale)));
+                if node.height != height || node.padding != padding {
+                    node.height = height;
+                    node.padding = padding;
+                }
+            }
+            SpeedChipPartType::Job => {
+                let side = Val::Px(grown(JOB_ICON_PX, scale));
+                if node.width != side || node.height != side {
+                    node.width = side;
+                    node.height = side;
+                }
+            }
+            _ => {}
         }
     }
 }
@@ -1651,12 +1739,11 @@ mod tests {
         }
     }
 
-    /// The box the placement holds clear covers the chip at its burn peak
-    /// with every part shown, and the RCS meter hung under it: nothing the
-    /// chip shows can reach a panel or the view edge the fit kept it off.
-    #[test]
-    fn the_held_box_covers_the_chip_at_its_peak_with_the_meter_shown() {
-        use crate::chip_layout_rig::{chip_layout_app, measure, only_descendant_with, settle};
+    /// A live chip rig: the HUD on a ship flying a STOP with its RCS spent,
+    /// so the mark and the meter show, driven, painted and grown each frame.
+    /// Returns the app and the chip.
+    fn grown_chip_rig() -> (App, Entity) {
+        use crate::chip_layout_rig::{chip_layout_app, only_descendant_with};
 
         let mut app = chip_layout_app();
         let ship = app
@@ -1675,16 +1762,90 @@ mod tests {
             .spawn(flight_status_hud(FlightStatusHudConfig { target: ship }))
             .id();
         app.add_systems(Update, (drive_speed_chip, paint_speed_chip).chain());
+        app.add_systems(
+            PostUpdate,
+            (super::super::emphasis::drive_hud_emphasis, grow_speed_chip)
+                .chain()
+                .before(bevy::ui::UiSystems::Layout),
+        );
+        let chip = only_descendant_with::<SpeedChipUIMarker>(&mut app, hud);
+        (app, chip)
+    }
+
+    /// Hold the chip's emphasis at its peak, as a burn does once eased in.
+    fn hold_at_peak(app: &mut App, chip: Entity) {
+        let mut emphasis = app.world_mut().get_mut::<HudEmphasis>(chip).unwrap();
+        emphasis.set_held(true);
+        emphasis.set_ease(HudEmphasisEase {
+            held: true,
+            one_shot_secs: 0.0,
+            amount: 1.0,
+            active_secs: 0.0,
+        });
+    }
+
+    fn part(app: &mut App, kind: SpeedChipPartType) -> Entity {
+        let mut q = app.world_mut().query::<(Entity, &SpeedChipPartType)>();
+        q.iter(app.world())
+            .find(|(_, k)| **k == kind)
+            .map(|(e, _)| e)
+            .unwrap()
+    }
+
+    /// The burn grows the chip by its layout, never by a transform: a
+    /// `UiTransform` scale resamples glyphs rasterized at the rest size, which
+    /// read soft (the `AP` tag). At the peak the chip is laid out larger, its
+    /// transform is at rest, and every text size is whole px.
+    #[test]
+    fn the_burn_grows_the_speed_chip_by_its_layout_not_a_transform() {
+        use crate::chip_layout_rig::{measure, settle};
+
+        let (mut app, chip) = grown_chip_rig();
+        settle(&mut app);
+        let mark = part(&mut app, SpeedChipPartType::Mark);
+        let (rest, rest_mark) = (measure(&app, chip).size, measure(&app, mark).size);
+
+        hold_at_peak(&mut app, chip);
+        settle(&mut app);
+        let (peak, peak_mark) = (measure(&app, chip).size, measure(&app, mark).size);
+        assert!(
+            peak.x > rest.x && peak.y > rest.y && peak_mark.y > rest_mark.y,
+            "the chip and its mark grow at the peak: {rest} -> {peak}, mark {rest_mark} -> {peak_mark}"
+        );
+        assert_eq!(
+            app.world().get::<UiTransform>(chip).unwrap().scale,
+            Vec2::ONE,
+            "no transform scales the chip's glyphs"
+        );
+        let mut fonts = app
+            .world_mut()
+            .query_filtered::<(&SpeedChipPartType, &TextFont), With<Text>>();
+        for (kind, font) in fonts.iter(app.world()) {
+            let FontSize::Px(px) = font.font_size else {
+                panic!("{kind:?} is sized in px");
+            };
+            assert_eq!(px, px.round(), "{kind:?} is laid out at whole px, not {px}");
+        }
+        let value = part(&mut app, SpeedChipPartType::Value);
+        assert_eq!(
+            app.world().get::<TextFont>(value).unwrap().font_size,
+            FontSize::Px((SPEED_FONT_PX * SPEED_CHIP_EMPHASIS).round()),
+            "the speed is rasterized at the size it shows"
+        );
+    }
+
+    /// The box the placement holds clear covers the chip laid out at its
+    /// burn peak with every part shown, and the RCS meter hung under it:
+    /// nothing the chip shows can reach a panel or the view edge the fit kept
+    /// it off.
+    #[test]
+    fn the_held_box_covers_the_chip_at_its_peak_with_the_meter_shown() {
+        use crate::chip_layout_rig::{measure, settle};
+
+        let (mut app, chip) = grown_chip_rig();
+        hold_at_peak(&mut app, chip);
         settle(&mut app);
 
-        let chip = only_descendant_with::<SpeedChipUIMarker>(&mut app, hud);
-        let part = |app: &mut App, kind: SpeedChipPartType| {
-            let mut q = app.world_mut().query::<(Entity, &SpeedChipPartType)>();
-            q.iter(app.world())
-                .find(|(_, k)| **k == kind)
-                .map(|(e, _)| e)
-                .unwrap()
-        };
         let (mark, meter) = (
             part(&mut app, SpeedChipPartType::Mark),
             part(&mut app, SpeedChipPartType::Rcs),
@@ -1696,8 +1857,8 @@ mod tests {
             "delivery guard: the mark and the meter were laid out"
         );
         let centre = chip_rect.center().y;
-        let half_at_peak = chip_rect.height() / 2.0 * SPEED_CHIP_EMPHASIS;
-        let meter_bottom = centre + (meter_rect.max.y - centre) * SPEED_CHIP_EMPHASIS;
+        let half_at_peak = chip_rect.height() / 2.0;
+        let meter_bottom = meter_rect.max.y;
         assert!(
             half_at_peak <= CHIP_BOX_HALF_HEIGHT_PX && meter_bottom - centre <= CHIP_BOX_HALF_HEIGHT_PX,
             "the chip reaches {half_at_peak} px and the meter {} px from the row, the box holds {CHIP_BOX_HALF_HEIGHT_PX}",

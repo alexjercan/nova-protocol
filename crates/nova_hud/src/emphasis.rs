@@ -8,6 +8,13 @@
 //! attach [`HudEmphasis`] to the node, let the widget's own driver say when the
 //! situation is live, and [`drive_hud_emphasis`] writes `UiTransform::scale`.
 //!
+//! A `UiTransform` scale stretches text that was rasterized at its laid-out
+//! size, so the glyphs are resampled and read soft at any scale other than 1.
+//! A node whose text must stay crisp while it grows takes
+//! [`HudEmphasisDrawType::Layout`]: this module eases the amount and leaves
+//! `UiTransform` at rest, and the widget lays itself out at
+//! [`HudEmphasis::scale`] (the speed chip, `flight_status.rs`).
+//!
 //! Why `UiTransform` and not `Node`: `screen_indicator` drives projected chips
 //! through `Node.left/top` and only ever touches `UiTransform` for the arrow
 //! ROTATION, so scale is a free axis - an emphasized chip keeps its projected
@@ -20,7 +27,9 @@ use bevy::prelude::*;
 /// The `HudEmphasis` setting, its `HudEmphasisMode`, and the key and ease a
 /// save keeps.
 pub mod prelude {
-    pub use super::{HudEmphasis, HudEmphasisEase, HudEmphasisKey, HudEmphasisMode};
+    pub use super::{
+        HudEmphasis, HudEmphasisDrawType, HudEmphasisEase, HudEmphasisKey, HudEmphasisMode,
+    };
 }
 
 /// Seconds to ease between rest and full emphasis - demo 2's `transition:
@@ -41,6 +50,18 @@ pub enum HudEmphasisMode {
         /// One full rest -> peak -> rest cycle, in seconds.
         period_secs: f32,
     },
+}
+
+/// How the emphasis scale reaches the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub enum HudEmphasisDrawType {
+    /// [`drive_hud_emphasis`] writes the scale to `UiTransform::scale`. Text
+    /// under the node is resampled and reads soft while it is scaled.
+    Transform,
+    /// The widget lays itself out at [`HudEmphasis::scale`] (font sizes,
+    /// paddings), so its text is rasterized at the size it shows.
+    /// [`drive_hud_emphasis`] holds `UiTransform::scale` at 1.
+    Layout,
 }
 
 /// The durable name of a retained [`HudEmphasis`] node: a save keeps the
@@ -66,7 +87,8 @@ pub struct HudEmphasisEase {
 /// Scale emphasis on one HUD node. The widget's driver owns WHEN
 /// ([`set_held`](Self::set_held) for a situation that holds,
 /// [`pop`](Self::pop) for a one-shot); this component owns HOW MUCH, and
-/// [`drive_hud_emphasis`] writes the result to `UiTransform::scale`.
+/// [`drive_hud_emphasis`] writes the result to `UiTransform::scale`, or the
+/// widget lays itself out at it ([`HudEmphasisDrawType::Layout`]).
 #[derive(Component, Debug, Clone, Reflect)]
 #[require(UiTransform)]
 pub struct HudEmphasis {
@@ -75,6 +97,8 @@ pub struct HudEmphasis {
     pub peak: f32,
     /// Hold-while-live or oscillate-while-live.
     pub mode: HudEmphasisMode,
+    /// Whether a transform or the widget's own layout draws the scale.
+    pub draw: HudEmphasisDrawType,
     /// Whether the driving situation is live right now.
     held: bool,
     /// Remaining seconds of a one-shot pop; 0.0 when none is playing.
@@ -93,6 +117,7 @@ impl HudEmphasis {
         Self {
             peak,
             mode: HudEmphasisMode::Settle,
+            draw: HudEmphasisDrawType::Transform,
             held: false,
             one_shot_secs: 0.0,
             amount: 0.0,
@@ -128,6 +153,15 @@ impl HudEmphasis {
             amount,
             active_secs: age,
             ..Self::settle(peak)
+        }
+    }
+
+    /// The same emphasis, drawn by the widget's own layout
+    /// ([`HudEmphasisDrawType::Layout`]).
+    pub fn laid_out(self) -> Self {
+        Self {
+            draw: HudEmphasisDrawType::Layout,
+            ..self
         }
     }
 
@@ -217,15 +251,19 @@ impl HudEmphasis {
     }
 }
 
-/// Drive every [`HudEmphasis`] node's `UiTransform::scale` from its eased
-/// amount. One system for the whole HUD - widgets only decide when their
-/// situation is live. A Load puts each keyed node's ease back
+/// Ease every [`HudEmphasis`] and write its scale to `UiTransform::scale`;
+/// a [`HudEmphasisDrawType::Layout`] node keeps `UiTransform` at rest and
+/// reads the scale itself. One system for the whole HUD - widgets only decide
+/// when their situation is live. A Load puts each keyed node's ease back
 /// ([`HudEmphasisKey`]) before this runs.
 pub fn drive_hud_emphasis(time: Res<Time>, mut q: Query<(&mut HudEmphasis, &mut UiTransform)>) {
     let delta = time.delta_secs();
     for (mut emphasis, mut transform) in &mut q {
         emphasis.advance(delta);
-        let scale = Vec2::splat(emphasis.scale());
+        let scale = match emphasis.draw {
+            HudEmphasisDrawType::Transform => Vec2::splat(emphasis.scale()),
+            HudEmphasisDrawType::Layout => Vec2::ONE,
+        };
         if transform.scale != scale {
             transform.scale = scale;
         }
