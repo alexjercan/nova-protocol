@@ -146,11 +146,10 @@ fn main() -> ExitCode {
     // autopilot is what makes such a run terminate.
     #[cfg(feature = "debug")]
     {
-        // The loader holds `Time<Virtual>` while a scenario builds, and a
-        // frame-time capture that opens on a held clock is refused, so the
-        // capture waits for the scene to be built: its camera is up and the
-        // load gate is released. A build that fails never releases the gate,
-        // so the capture never opens and the probe's own bounded timeout ends
+        // The capture opens once the scene is built: its camera is up and the
+        // load gate is released. The capture waits out a load hold on its
+        // own; this gate is for a build that FAILS, which never releases, so
+        // the capture never opens and the probe's own bounded timeout ends
         // the run with the capture armed and silent, never with a window.
         let camera = nova_protocol::nova_debug::harness::scenario_camera_present();
         let built = nova_protocol::nova_debug::harness::scenario_is_built();

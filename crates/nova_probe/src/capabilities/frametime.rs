@@ -56,6 +56,7 @@ use nova_gameplay::{
     prelude::{GraphicsBudget, Health, HealthZeroMarker, PlayerSpaceshipMarker},
     GameStates,
 };
+use nova_scenario::prelude::ScenarioLoadGate;
 use nova_ship::prelude::WeaponsHot;
 
 use crate::stats::prelude::*;
@@ -576,6 +577,21 @@ fn simulation_running(virtual_time: Option<&Time<Virtual>>) -> bool {
     virtual_time.is_none_or(|time| !time.is_paused() && time.relative_speed() > 0.0)
 }
 
+/// Whether the scenario loader holds the world while a scenario builds.
+///
+/// The loader stops the clocks from `ScenarioLoaded` until the spawns and art
+/// have landed, at the first load and at every reload, and `Playing` can
+/// arrive inside that hold. Those frames are not scene frames, so the capture
+/// waits them out: a held warm-up starts again, and a held capture frame is
+/// excluded like a [`ReloadGate`] reload. Without this wait every scenario
+/// example refused its window as [`ABORT_SIMULATION_STOPPED`].
+///
+/// Only `Loading` is a wait. A `Failed` build never releases, so it stays a
+/// stopped simulation and the capture refuses it.
+fn scenario_building(gate: Option<&ScenarioLoadGate>) -> bool {
+    gate.is_some_and(|gate| *gate == ScenarioLoadGate::Loading)
+}
+
 /// The token [`parse_present_mode`] accepts for `mode`, so the log NAMES the
 /// mode in the same vocabulary the operator sets it with.
 fn present_name(mode: PresentMode) -> &'static str {
@@ -839,6 +855,8 @@ fn perf_capture(
     // The SIMULATION clock, read only to find out whether it moved. Optional
     // for the same reason `GameStates` is: a bare `App` rig may have neither.
     virtual_time: Option<Res<Time<Virtual>>>,
+    // Optional: a rig without the scenario loader has no load to wait for.
+    load: Option<Res<ScenarioLoadGate>>,
     // OPTIONAL, and the reason is a real crash: a `systems/` rig that wires
     // `NovaProbePlugin` on a bare `App` has no `GameStates` at all, and a
     // required `Res` there fails parameter validation and takes the whole run
@@ -883,6 +901,11 @@ fn perf_capture(
             }
         }
         Phase::Warmup => {
+            // Warm up on the built scene, not on the frames that built it.
+            if scenario_building(load.as_deref()) {
+                state.warmed = 0;
+                return;
+            }
             if !simulation_running(virtual_time.as_deref()) {
                 abort_capture(
                     &config,
@@ -935,6 +958,12 @@ fn perf_capture(
             // frame right after the gate closes (its delta spans the
             // reload boundary).
             if gate.reloading {
+                return;
+            }
+            // A reload the example did not announce: the same exclusion,
+            // including the release frame, whose delta spans the hold.
+            if scenario_building(load.as_deref()) {
+                gate.skip_next = true;
                 return;
             }
             if gate.skip_next {
@@ -1427,6 +1456,83 @@ mod tests {
         app.update();
         assert_eq!(app.world().resource::<PerfState>().phase, Phase::Warmup);
         app.world_mut().resource_mut::<Time<Virtual>>().pause();
+        app.update();
+        assert_eq!(app.world().resource::<PerfState>().phase, Phase::Aborted);
+    }
+
+    /// Hold the clock the way the scenario loader does, or release it.
+    fn set_load_hold(app: &mut App, gate: ScenarioLoadGate) {
+        app.insert_resource(gate);
+        let mut time = app.world_mut().resource_mut::<Time<Virtual>>();
+        if gate.is_held() {
+            time.pause();
+        } else {
+            time.unpause();
+        }
+    }
+
+    /// `Playing` arrives inside the loader's hold: the warm-up waits for the
+    /// release and then counts from zero, instead of refusing the window.
+    #[test]
+    fn a_warm_up_waits_out_the_scenario_load_hold_and_starts_again() {
+        let mut app = armed_app(3, 100);
+        app.update();
+        app.update();
+        assert_eq!(app.world().resource::<PerfState>().warmed, 1);
+
+        set_load_hold(&mut app, ScenarioLoadGate::Loading);
+        for _ in 0..5 {
+            app.update();
+        }
+        let state = app.world().resource::<PerfState>();
+        assert_eq!(state.phase, Phase::Warmup, "the hold is not a refusal");
+        assert_eq!(
+            state.warmed, 0,
+            "the warm-up starts again on the built scene"
+        );
+
+        set_load_hold(&mut app, ScenarioLoadGate::Idle);
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(app.world().resource::<PerfState>().phase, Phase::Capture);
+    }
+
+    /// A reload inside the window: its held frames and the release frame are
+    /// excluded, and the window then fills.
+    #[test]
+    fn a_capture_excludes_a_scenario_reload_hold_and_its_release_frame() {
+        let mut app = armed_app(1, 4);
+        // WaitPlaying, one warm-up frame, two captured frames.
+        for _ in 0..4 {
+            app.update();
+        }
+        assert_eq!(app.world().resource::<PerfState>().samples.len(), 2);
+
+        set_load_hold(&mut app, ScenarioLoadGate::Loading);
+        for _ in 0..5 {
+            app.update();
+        }
+        set_load_hold(&mut app, ScenarioLoadGate::Idle);
+        app.update();
+        let state = app.world().resource::<PerfState>();
+        assert_eq!(state.phase, Phase::Capture, "the hold is not a refusal");
+        assert_eq!(state.samples.len(), 2, "no held or release frame joins");
+
+        app.update();
+        app.update();
+        let state = app.world().resource::<PerfState>();
+        assert_eq!(state.phase, Phase::Done);
+        assert_eq!(state.samples.len(), 4);
+    }
+
+    /// A failed build never releases its hold, so it is a stopped simulation
+    /// and the window is refused.
+    #[test]
+    fn a_failed_scenario_build_is_refused_as_a_stopped_simulation() {
+        let mut app = armed_app(10, 100);
+        app.update();
+        set_load_hold(&mut app, ScenarioLoadGate::Failed);
         app.update();
         assert_eq!(app.world().resource::<PerfState>().phase, Phase::Aborted);
     }

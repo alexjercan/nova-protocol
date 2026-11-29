@@ -163,6 +163,12 @@ refused capture. A refusal rather than a flag, because a stopped scene keeps
 drawing at a steady cost - the mean and median it produces are exactly the shape
 a validity gate admits.
 
+The scenario loader's hold is the one stopped clock the capture waits out
+instead of refusing. While `ScenarioLoadGate` reads `Loading` - the first build,
+or any reload - a warm-up starts again and a capture frame is excluded with the
+release frame after it, the same as an announced reload. A `Failed` build never
+releases, so it is still refused as `simulation_stopped`.
+
 So a scene that can REACH AN END needs a window that closes before it does. An
 example declares its own with `NovaProbePlugin::frametime_window(warmup,
 frames)`, sized from a measured run of that scene rather than guessed;
@@ -360,10 +366,9 @@ To measure a named SHIPPED scenario, use the `probe scenario` verb rather than
 reads on the native side; on `--platform web` it is load-bearing, because
 `nova_perf_web` takes the scenario id from the URL. The shipped binary opens
 its window only once the scenario is BUILT - its camera is up and the loader's
-gate is released - because the loader holds `Time<Virtual>` through the build
-and a window opened on that hold is refused as `simulation_stopped`. A build
-that fails never releases the gate, so the capture stays armed and silent and
-the probe's own timeout ends the run; nothing admits a failed start.
+gate is released. A build that fails never releases the gate, so the capture
+stays armed and silent and the probe's own timeout ends the run; nothing admits
+a failed start.
 
 Every capture records run metadata (wgpu backend + GPU adapter, resolution,
 graphics preset, git SHA, host and the BUILD PROFILE) so a results file names
