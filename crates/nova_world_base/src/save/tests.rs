@@ -6304,6 +6304,115 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
 }
 
 #[test]
+fn a_world_whose_miner_cuts_an_ore_the_catalog_lacks_is_refused_on_open() {
+    use nova_gameplay::prelude::{MineOreType, StationAssignment, WorkerRunType};
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Miner").unwrap();
+    drop(lock);
+    let east = SectorCoord::new(1, 0, 0);
+    let station_id = GeneratedBodyId::new(east, "cluster_1_0_0_station", 0);
+    let miner_id = GeneratedBodyId::new(east, "cluster_1_0_0_station_miner", 0).to_string();
+    let rock_id = GeneratedBodyId::new(east, "rock", 0);
+    // One cell: a station nobody owns, so it keeps no books, and a miner it
+    // assigns to cut `ore`.
+    let cell = |ore: ItemDesignId| -> FrozenSectors {
+        let mut world = World::new();
+        let station = world
+            .spawn((
+                spaceship_scenario_object(SpaceshipConfig::default()),
+                ShipInventory::new(&items(), 10_000, []),
+                DamageMarks::default(),
+                RcsBudget::default(),
+                StationMarker,
+                StationPost::Fixed {
+                    position: Vec3::ZERO,
+                },
+                StationServices(vec![StationServiceType::Storage]),
+                StationBuilds(Vec::new()),
+                StationAdvancement(0.0),
+                StationKeptPort("port".to_string()),
+                StationPdcReserve::full(),
+                StationStorage::default(),
+            ))
+            .id();
+        let miner = world
+            .spawn((
+                spaceship_scenario_object(SpaceshipConfig::default()),
+                ShipInventory::new(&items(), 10_000, []),
+                DamageMarks::default(),
+                RcsBudget::default(),
+                StationAssignment {
+                    station: station_id.clone(),
+                    run: WorkerRunType::Mine {
+                        site: rock_id.clone(),
+                        ore: MineOreType::Ore(ore),
+                    },
+                },
+            ))
+            .id();
+        let station = FrozenBodyType::Station(
+            Box::new(freeze_station(&world, station).expect("a bare station is settled")),
+            Vec::new(),
+        );
+        let miner = FrozenBodyType::Ship(Box::new(
+            freeze_ship(&world, miner).expect("a bare ship is settled"),
+        ));
+        let transform = ron::to_string(&Transform::IDENTITY).unwrap();
+        let entry = |id: &str, body: &FrozenBodyType| {
+            format!(
+                "(id: Some({}), name: None, transform: {transform}, visibility: None, \
+                 motion: None, body: {}, frozen_at: 0.0)",
+                ron::to_string(id).unwrap(),
+                ron::to_string(body).unwrap()
+            )
+        };
+        ron::from_str(&format!(
+            "{{{}: Visited([{}, {}])}}",
+            ron::to_string(&east).unwrap(),
+            entry(&station_id.to_string(), &station),
+            entry(&miner_id, &miner)
+        ))
+        .unwrap()
+    };
+    let open = || {
+        open_world(
+            root.path(),
+            "miner",
+            &catalog(7),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &profiles(),
+            &recipes(),
+            &GameConsumables::default(),
+            &GameEncounters::default(),
+        )
+        .map(|_| ())
+    };
+
+    let kept = WorldSaveState {
+        sectors: cell(ItemDesignId::from(ItemRoleType::IronOre)),
+        ..state(1, 750)
+    };
+    write_world(&folder, &header("Miner", 1), &kept).unwrap();
+    assert_eq!(open(), Ok(()), "a miner on an ore the catalog holds opens");
+
+    let lost = WorldSaveState {
+        sectors: cell("ghost_ore".into()),
+        ..state(2, 750)
+    };
+    write_world(&folder, &header("Miner", 2), &lost).unwrap();
+    assert_eq!(
+        open(),
+        Err(WorldRefusal::Unreadable(format!(
+            "state.2.ron: the miner '{miner_id}' cuts the ore 'ghost_ore', which is not in the \
+             catalog"
+        )))
+    );
+}
+
+#[test]
 fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open() {
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Stock").unwrap();

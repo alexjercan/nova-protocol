@@ -4773,7 +4773,7 @@ mod tests {
             count: 2,
             cargo_cr: 1_000,
             raiders,
-            // The first step of an escort's range: 10 km.
+            // The first step of an escort's range.
             leg_pick: 0,
             redraw: 0,
         };
@@ -4785,7 +4785,7 @@ mod tests {
                 let posting = escort_posting(&id, draw(raiders), advancement);
                 assert_eq!(
                     (posting.leg_m, posting.threat),
-                    (10_000, raiders * weapons),
+                    (ESCORT_LEG_M.0, raiders * weapons),
                     "{raiders} raider(s) at advancement {advancement}"
                 );
             }

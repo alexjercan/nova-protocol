@@ -34,8 +34,8 @@ use nova_ship::prelude::{DockedShip, DockingConnection};
 use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{
     prelude::{
-        block, block_header, cell_icon, cell_text, detail_head, detail_sub, dim_line, image_well,
-        metrics, spawn_kv, state_chip, table_cell, table_row, tag, text, value_unit,
+        block, block_header, cell_icon, cell_text, cell_title, detail_head, detail_sub, dim_line,
+        image_well, metrics, spawn_kv, state_chip, table_cell, table_row, tag, text, value_unit,
         value_unit_toned, ButtonCueType, ButtonSpec, CellInkType, ColumnWidthType, ImageWellType,
         Selected, StateChipType, TableColumn, TableRow, TextRole, VerbGate,
     },
@@ -1010,7 +1010,7 @@ fn spawn_mark_job_row(
             .spawn(table_cell(&STACK_COLUMNS[0]))
             .with_children(|cell| {
                 cell.spawn(cell_icon(icons.job(row.icon), row.icon.color()));
-                cell.spawn(cell_text(row.title.clone(), CellInkType::Body));
+                cell.spawn(cell_title(row.title.clone(), CellInkType::Body));
             });
         cells
             .spawn(table_cell(&STACK_COLUMNS[1]))
@@ -1058,7 +1058,7 @@ fn spawn_open_row(block: &mut ChildSpawnerCommands, row: &OpenRowView, icons: &I
                 if let Some(icon) = row.icon {
                     cell.spawn(cell_icon(icons.job(icon), icon.color()));
                 }
-                cell.spawn(cell_text(row.label.clone(), CellInkType::Body));
+                cell.spawn(cell_title(row.label.clone(), CellInkType::Body));
             });
         let mut value = cells.spawn(table_cell(&OPEN_COLUMNS[1]));
         match &row.value {

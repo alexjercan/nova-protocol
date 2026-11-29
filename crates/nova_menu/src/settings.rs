@@ -1555,7 +1555,9 @@ fn build_controls_tab(
                 .with_children(|slot| {
                     let mut reset = slot.spawn((
                         Name::new("Reset Bindings"),
-                        segmented_option("Reset Defaults"),
+                        nova_ui::widget::button(
+                            ButtonSpec::control("Reset Defaults").ghost().fill(),
+                        ),
                         ResetBindings,
                         observe(on_reset_bindings),
                     ));
@@ -1567,12 +1569,13 @@ fn build_controls_tab(
         }
         // Cancel takes the whole box Reset Defaults had, so the second press
         // of a double click lands on it, not on Confirm. Any button but the
-        // reset disarms, so it needs no handler of its own.
+        // reset disarms, so it needs no handler of its own. All three are
+        // control height: a shorter one would move when Confirm grows the row.
         row.spawn(button_slot("Reset Bindings Slot", MAIN_SLOT_W))
             .with_children(|slot| {
                 slot.spawn((
                     Name::new("Reset Bindings Cancel"),
-                    segmented_option("Cancel"),
+                    nova_ui::widget::button(ButtonSpec::control("Cancel").ghost().fill()),
                     ButtonCueType::Back,
                 ));
             });

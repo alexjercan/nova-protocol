@@ -25,7 +25,10 @@ use super::{
     metrics::{LIST_ROW_H, PAD_X, ROW_H, TEXT, TEXT_LABEL},
     ListRow, Selected, ThemedImageTint, ThemedRoleBorder, ThemedText, UiPaintType, UiText,
 };
-use crate::theme::{ActiveUiTheme, UiColorType, BORDER_W};
+use crate::{
+    screen::EllipsisText,
+    theme::{ActiveUiTheme, UiColorType, BORDER_W},
+};
 
 /// The side of an icon in a table cell.
 pub const TABLE_ICON_PX: f32 = 12.0;
@@ -357,6 +360,25 @@ pub fn cell_text(value: impl Into<String>, ink: CellInkType) -> impl Bundle {
     )
 }
 
+/// A cell's title: a [`cell_text`] in a clip that takes the cell's width
+/// left after an icon before it, and ends in `...` only when the whole text
+/// does not fit there. Spawn it last into a [`ColumnWidthType::Share`] cell,
+/// whose width the row decides; a fixed column sizes its text itself.
+pub fn cell_title(value: impl Into<String>, ink: CellInkType) -> impl Bundle {
+    let value = value.into();
+    (
+        Node {
+            flex_grow: 1.0,
+            flex_basis: px(0),
+            min_width: px(0),
+            overflow: Overflow::clip(),
+            ..default()
+        },
+        Pickable::IGNORE,
+        children![(cell_text(value.clone(), ink), EllipsisText(value))],
+    )
+}
+
 /// The game's icon for a row's thing (an item category mask), tinted `tone`,
 /// [`TABLE_ICON_PX`] square, before the cell's text.
 pub fn cell_icon(image: Handle<Image>, tone: UiColorType) -> impl Bundle {
@@ -459,7 +481,8 @@ pub(super) fn sync_table_heads(
     }
 }
 
-/// How many parents up from a cell text its row can be: text, cell, row.
+/// How many parents up from a cell text its row can be: a [`cell_title`]'s
+/// clip, the cell, the row.
 const CELL_TEXT_DEPTH: usize = 3;
 
 /// Write the ink of every cell text in a row whose pick or mute moved, and

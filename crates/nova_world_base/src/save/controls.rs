@@ -1024,9 +1024,8 @@ fn save_sound_repeat(
             VoiceGroup::Cell(cell) => SavedVoiceGroup::Cell(cell),
             VoiceGroup::Ui => unreachable!("the world budget keeps no interface sound"),
         };
-        let path = world
-            .get_resource::<AssetServer>()
-            .and_then(|server| server.get_path(sound))
+        let path = sound
+            .path()
             .ok_or_else(|| SectorSnapshotError::NoDurableId {
                 label: format!("the world sound {sound:?}"),
             })?;
@@ -1504,8 +1503,7 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
             };
             let sound = world
                 .resource::<AssetServer>()
-                .load::<bevy::audio::AudioSource>(saved.sound.clone())
-                .id();
+                .load::<bevy::audio::AudioSource>(saved.sound.clone());
             (sound, group, saved.age)
         })
         .collect();

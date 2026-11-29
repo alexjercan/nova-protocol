@@ -23,9 +23,10 @@
 //!   the hire gate needs an Ally and the start kit cannot pay;
 //! - hires the station's first worker through [`WorkerDealCommand`], the
 //!   message the Ships tab's Hire button writes;
-//! - accepts the board's first Procure through [`JobAcceptCommand`], the
+//! - accepts the board's first offer through [`JobAcceptCommand`], the
 //!   message the Jobs pane's Accept button writes, so a held job stands
-//!   open beside the role goal.
+//!   open beside the role goal. Any kind does: the scavenger's salvage mix
+//!   can fill a whole board with recoveries.
 //!
 //! The saved-ago column reads the wall clock, so it is shown, not asserted.
 //!
@@ -357,26 +358,22 @@ fn hire_the_escort(world: &mut World) {
     });
 }
 
-/// Accept the starting station's first Procure as the Accept button does.
+/// Accept the starting station's first offer as the Accept button does.
 ///
 /// # Panics
 ///
-/// When the board posts no Procure.
-fn accept_a_procure(world: &mut World, seed: u32) {
+/// When the board posts no offer.
+fn accept_the_first_offer(world: &mut World, seed: u32) {
     let station = start_station(world).expect("load screen: the starting station stands");
     let board = world
         .get::<JobBoard>(station)
         .expect("load screen: the starting station posted its board");
     let job = board
         .0
-        .iter()
-        .find(|job| matches!(job.kind, JobType::Procure { .. }))
-        .unwrap_or_else(|| {
-            let kinds: Vec<&str> = board.0.iter().map(|job| job.kind.label()).collect();
-            panic!("load screen: seed {seed}'s starter board posts no Procure: {kinds:?}")
-        });
+        .first()
+        .unwrap_or_else(|| panic!("load screen: seed {seed}'s starter board posts no offer"));
     let id = job.id.clone();
-    info!("load screen: accepting the Procure '{id}'");
+    info!("load screen: accepting the {} '{id}'", job.kind.label());
     world.write_message(JobAcceptCommand { id });
 }
 
@@ -480,8 +477,8 @@ fn play_world(
             .until(when(|world| fleet_len(world) == 1))
             .deadline(BEAT_DEADLINE_SECS)
             .add()
-            .step(format!("{name}: accept a Procure"))
-            .on_enter(move |world: &mut World| accept_a_procure(world, seed))
+            .step(format!("{name}: accept the first offer"))
+            .on_enter(move |world: &mut World| accept_the_first_offer(world, seed))
             .until(when(|world| world.resource::<Jobs>().held().len() == 1))
             .deadline(BEAT_DEADLINE_SECS)
             .add();

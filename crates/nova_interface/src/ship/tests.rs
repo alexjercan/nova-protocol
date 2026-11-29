@@ -2734,3 +2734,105 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
         );
     }
 }
+
+/// Whether `StationSite` let the player ship refit, read the way the
+/// Catalogue's part list and the placement ghost read it.
+#[derive(Resource, Default)]
+struct RefitOffered(bool);
+
+/// A run that hides Refit, docked at a living station that refits: the Ship
+/// page stays on Sections with no Catalogue switch, and the station offers
+/// no refit. The same dock in a run that shows Refit shows both, so the
+/// fixture dock is one that refits.
+#[test]
+fn a_run_that_hides_refit_shows_no_catalogue_switch_or_refit_while_docked_at_a_refit() {
+    use InterfaceFeatureType::{Inventory, Map, Ship};
+    for (features, refits) in [
+        (InterfaceFeatures::every(), true),
+        (InterfaceFeatures::from_list(&[Map, Ship, Inventory]), false),
+    ] {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.insert_resource(features);
+        app.insert_resource(ShipRuntime {
+            active: true,
+            view: ShipViewType::Catalogue,
+            ..default()
+        });
+        app.init_resource::<ShipViewSubject>();
+        app.init_resource::<RefitOffered>();
+        app.add_systems(
+            Update,
+            (
+                update_ship_view,
+                |site: StationSite, mut offered: ResMut<RefitOffered>| {
+                    offered.0 = site.gate(StationServiceType::Refit);
+                },
+            ),
+        );
+        let world = app.world_mut();
+        let player = world
+            .spawn((
+                SpaceshipRootMarker,
+                PlayerSpaceshipMarker,
+                ShipDesignSections(Vec::new()),
+            ))
+            .id();
+        let port = world.spawn((SectionMarker, ChildOf(player))).id();
+        let station = world
+            .spawn((
+                SpaceshipRootMarker,
+                StationMarker,
+                StationServices(vec![StationServiceType::Refit]),
+                StationBuilds(Vec::new()),
+            ))
+            .id();
+        let station_port = world.spawn(ChildOf(station)).id();
+        let connection = world
+            .spawn(DockingConnection {
+                first_ship: player,
+                first_section: port,
+                second_ship: station,
+                second_section: station_port,
+                helm: DockedHelmType::Neutral,
+                measurement_fault: false,
+            })
+            .id();
+        world.entity_mut(player).insert(DockedShip {
+            connection,
+            helm: Quat::IDENTITY,
+            drives: false,
+        });
+        let display = if refits { Display::Flex } else { Display::None };
+        // The switch starts the other way, so only the view update shows it.
+        let switch = world
+            .spawn((
+                ShipViewSwitch,
+                Node {
+                    display: if refits { Display::None } else { Display::Flex },
+                    ..default()
+                },
+            ))
+            .id();
+        app.update();
+
+        let runtime = app.world().resource::<ShipRuntime>();
+        assert_eq!(runtime.refits, refits, "Refit shown: {refits}");
+        let view = if refits {
+            ShipViewType::Catalogue
+        } else {
+            ShipViewType::Sections
+        };
+        assert_eq!(runtime.view, view, "Refit shown: {refits}");
+        assert_eq!(
+            app.world().get::<Node>(switch).unwrap().display,
+            display,
+            "the Catalogue switch, Refit shown: {refits}"
+        );
+        assert_eq!(
+            app.world().resource::<RefitOffered>().0,
+            refits,
+            "the station's refit, Refit shown: {refits}"
+        );
+    }
+}

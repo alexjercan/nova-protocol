@@ -103,6 +103,12 @@ fn teardown_scenario_entities(
         if let Some(mut holds) = world.get_resource_mut::<ObjectiveChipHolds>() {
             holds.clear_all();
         }
+        // The world sounds' repeat gaps are the old world's: a gap's group
+        // names one of its bodies or cells. A Load restores its own after
+        // this command.
+        if let Some(mut repeat) = world.get_resource_mut::<SoundRepeat>() {
+            repeat.forget_world();
+        }
     });
     // The objectives HUD mirror dies with the scenario too (same reset class as
     // the event world / emphasis / outcome above). The panel rides the player
@@ -1970,6 +1976,56 @@ mod tests {
         assert!(
             app.world().get_entity(menu_sfx).is_ok(),
             "scoping claims only what a live scenario spawns"
+        );
+    }
+
+    /// A world sound's repeat gap belongs to the world that played it. A gap
+    /// the menu backdrop left over went into the next world's first save.
+    #[test]
+    fn the_next_scenario_keeps_no_world_sound_repeat_gap() {
+        use bevy::audio::AudioSource;
+
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default()));
+        app.init_asset::<Image>();
+        app.init_asset::<AudioSource>();
+        app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<CurrentScenario>();
+        app.init_resource::<GameObjectives>();
+        app.add_plugins(NovaSoundPlugin);
+        app.register_input_actions(scenario_bindings());
+        app.add_observer(on_load_scenario);
+        register_scenario_scoping(&mut app);
+        // The first manual-Time frame runs at dt 0; warm up before asserting.
+        app.update();
+
+        app.world_mut()
+            .trigger(LoadScenario(scenario_with("repeat_scope", vec![])));
+        app.update();
+        let clip = app
+            .world()
+            .resource::<Assets<AudioSource>>()
+            .reserve_handle();
+        let now = app.world().resource::<Time<Virtual>>().elapsed_secs();
+        app.world_mut()
+            .resource_mut::<SoundRepeat>()
+            .restore_world(now, [(clip, VoiceGroup::Cell(IVec3::ZERO), 0.0)]);
+        assert_eq!(
+            app.world().resource::<SoundRepeat>().world_ages(now).len(),
+            1,
+            "delivery guard: the scenario played one world sound"
+        );
+
+        app.world_mut()
+            .trigger(LoadScenario(scenario_with("next_world", vec![])));
+        app.update();
+
+        let now = app.world().resource::<Time<Virtual>>().elapsed_secs();
+        assert_eq!(
+            app.world().resource::<SoundRepeat>().world_ages(now),
+            Vec::new(),
+            "the next scenario starts with no world sound repeat gap"
         );
     }
 

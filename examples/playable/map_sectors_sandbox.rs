@@ -1270,12 +1270,25 @@ mod smoke {
                         vec!["JOB-1"],
                         "map_sectors_sandbox: one Open in row per job: {shown:?}"
                     );
+                    // The row's title is wider than its cell: it ends in the
+                    // ellipsis, cut from the whole title, not mid-glyph.
+                    let whole =
+                        format!("JOB-1  Recover {RECOVER_COUNT} Hull plate from Drifting spar");
+                    assert!(
+                        shown.iter().any(|text| text
+                            .strip_suffix("...")
+                            .is_some_and(
+                                |kept| kept.len() > "JOB-1  ".len() && whole.starts_with(kept)
+                            )),
+                        "map_sectors_sandbox: the Open in title {whole:?} ends in '...': \
+                         {shown:?}"
+                    );
                     assert!(stands(world, &open_row));
                     assert_the_well(world, "the wreck", WellSourceType::Render, Some(WRECK_ID));
                     info!(
                         "map_sectors_sandbox: PASS the wreck's blip reads JOB-1, its head names \
                          the recovery, the wreck stands in its Target row, one Open in row links \
-                         the job"
+                         the job, its title cut to its cell with '...'"
                     );
                 }
             })

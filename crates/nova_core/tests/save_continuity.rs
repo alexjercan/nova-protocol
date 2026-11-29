@@ -1212,7 +1212,7 @@ fn components<'w>(
             .world_ages(now)
             .into_iter()
             .map(|(sound, group, age)| {
-                let path = world.resource::<AssetServer>().get_path(sound);
+                let path = sound.path();
                 format!("{path:?} {group:?} age {age:?}")
             })
             .collect();

@@ -15,7 +15,7 @@
 //! # }
 //! ```
 
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
 use bevy::{
     audio::{AudioSinkPlayback, SpatialAudioSink},
@@ -310,20 +310,38 @@ pub fn restore_one_shot(world: &mut World, state: OneShotState) {
 /// it. A world sound counts the play clock (`Time<Virtual>`): its interval
 /// stands still while play is paused, so a save keeps it and a Load puts
 /// it back by [`SoundRepeat::world_ages`] and [`SoundRepeat::restore_world`].
+///
+/// A world key holds its clip's handle. A save names the clip by its asset
+/// path, and a clip with no voice left unloads and forgets its path while
+/// its key still counts down: a save in that gap was refused.
 #[derive(Resource, Default)]
 pub struct SoundRepeat {
     ui: CueThrottle<(AssetId<AudioSource>, VoiceGroup)>,
     world: CueThrottle<(AssetId<AudioSource>, VoiceGroup)>,
+    world_clips: HashMap<AssetId<AudioSource>, Handle<AudioSource>>,
 }
 
 impl SoundRepeat {
-    /// Each world sound's key and the play seconds since it last fired, at
-    /// play time `now`.
-    pub fn world_ages(&self, now: f32) -> Vec<(AssetId<AudioSource>, VoiceGroup, f32)> {
+    /// Each world sound's clip, its group and the play seconds since it last
+    /// fired, at play time `now`.
+    pub fn world_ages(&self, now: f32) -> Vec<(Handle<AudioSource>, VoiceGroup, f32)> {
         self.world
             .stamps()
-            .map(|((sound, group), last)| (sound, group, now - last))
+            .map(|((sound, group), last)| {
+                let clip = self
+                    .world_clips
+                    .get(&sound)
+                    .expect("every world repeat key holds its clip");
+                (clip.clone(), group, now - last)
+            })
             .collect()
+    }
+
+    /// Drop the world sounds' budget. A key's group names a body or cell of
+    /// the world that played it, so it means nothing in the next one.
+    pub fn forget_world(&mut self) {
+        self.world = CueThrottle::default();
+        self.world_clips.clear();
     }
 
     /// Replace the world sounds' budget: each key last fired `age` play
@@ -331,11 +349,12 @@ impl SoundRepeat {
     pub fn restore_world(
         &mut self,
         now: f32,
-        ages: impl IntoIterator<Item = (AssetId<AudioSource>, VoiceGroup, f32)>,
+        ages: impl IntoIterator<Item = (Handle<AudioSource>, VoiceGroup, f32)>,
     ) {
-        self.world = CueThrottle::default();
+        self.forget_world();
         for (sound, group, age) in ages {
-            self.world.stamp((sound, group), now - age);
+            self.world.stamp((sound.id(), group), now - age);
+            self.world_clips.insert(sound.id(), sound);
         }
     }
 }
@@ -460,6 +479,9 @@ pub(crate) fn on_play_sound(
     if !throttle.allow((sound.id(), group), clock, spec.repeat_interval) {
         return;
     }
+    if group != VoiceGroup::Ui {
+        repeat.world_clips.insert(sound.id(), sound.clone());
+    }
 
     // The voice count: stop the oldest one-shots of this sound in this group
     // until the new one fits.
@@ -581,6 +603,10 @@ pub(crate) fn prune_sound_repeat(
     repeat
         .world
         .prune(play.elapsed_secs(), SOUND_REPEAT_PRUNE_WINDOW);
+    let SoundRepeat {
+        world, world_clips, ..
+    } = &mut *repeat;
+    world_clips.retain(|clip, _| world.tracked_keys().any(|(sound, _)| sound == *clip));
 }
 
 #[cfg(test)]
@@ -762,12 +788,74 @@ mod tests {
         assert_eq!(voices_in(&mut app, VoiceGroup::Root(ship)), 1);
 
         let ages = app.world().resource::<SoundRepeat>().world_ages(0.0);
-        assert_eq!(ages, vec![(door.id(), VoiceGroup::Root(ship), 0.0)]);
+        assert_eq!(ages, vec![(door.clone(), VoiceGroup::Root(ship), 0.0)]);
         let mut loaded = SoundRepeat::default();
         loaded.restore_world(100.0, ages);
         assert_eq!(
             loaded.world_ages(100.0),
-            vec![(door.id(), VoiceGroup::Root(ship), 0.0)]
+            vec![(door.clone(), VoiceGroup::Root(ship), 0.0)]
+        );
+    }
+
+    /// A world sound's clip stays loaded while its repeat key counts down,
+    /// so a save in that gap still names the clip by its path. The prune
+    /// lets the clip go with the key.
+    #[test]
+    fn a_world_repeat_key_holds_its_clip_until_the_prune() {
+        let mut app = app();
+        app.add_systems(Update, prune_sound_repeat);
+        let ship = app.world_mut().spawn(GlobalTransform::IDENTITY).id();
+        let clip = app
+            .world_mut()
+            .resource_mut::<Assets<AudioSource>>()
+            .add(AudioSource {
+                bytes: Vec::<u8>::new().into(),
+            });
+        let id = clip.id();
+        app.world_mut().trigger(PlaySound {
+            sound: clip,
+            category: SoundCategoryType::Machinery,
+            at: SoundAt::Entity(ship),
+        });
+        app.world_mut().flush();
+        // The voice ends: only the repeat key is left to hold the clip.
+        let voices: Vec<Entity> = app
+            .world_mut()
+            .query_filtered::<Entity, With<SoundVoice>>()
+            .iter(app.world())
+            .collect();
+        assert_eq!(voices.len(), 1, "delivery guard: the sound played");
+        for voice in voices {
+            app.world_mut().despawn(voice);
+        }
+        app.update();
+        app.update();
+        assert!(
+            app.world()
+                .resource::<Assets<AudioSource>>()
+                .get(id)
+                .is_some(),
+            "the repeat key holds the clip"
+        );
+
+        app.world_mut()
+            .resource_mut::<Time<Virtual>>()
+            .advance_by(Duration::from_secs_f32(SOUND_REPEAT_PRUNE_WINDOW + 1.0));
+        app.update();
+        app.update();
+        assert!(
+            app.world()
+                .resource::<SoundRepeat>()
+                .world_ages(0.0)
+                .is_empty(),
+            "delivery guard: the key is pruned"
+        );
+        assert!(
+            app.world()
+                .resource::<Assets<AudioSource>>()
+                .get(id)
+                .is_none(),
+            "the pruned key lets the clip unload"
         );
     }
 }
