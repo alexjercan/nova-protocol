@@ -287,6 +287,20 @@ impl Chart {
         station.summary = Some(summary);
     }
 
+    /// Name the found station `id` `name` in what the player last saw
+    /// there, as the player renames a station of theirs. A station the
+    /// player never docked at holds no summary and nothing changes.
+    pub fn rename_station(&mut self, id: &GeneratedBodyId, name: &str) {
+        if let Some(summary) = self
+            .stations
+            .iter_mut()
+            .find(|station| station.id == *id)
+            .and_then(|station| station.summary.as_mut())
+        {
+            summary.name = name.to_string();
+        }
+    }
+
     /// Every found wreck, in the order it was found.
     pub fn wrecks(&self) -> &[ChartWreck] {
         &self.wrecks

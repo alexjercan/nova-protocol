@@ -5,7 +5,7 @@ use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{prelude::*, theme::UiColorType};
-use nova_world_base::prelude::StationLedgerCommand;
+use nova_world_base::prelude::{HullRenameTargetType, StationLedgerCommand};
 
 use super::{
     stance_tag, CreditPicker, DetailView, DockedView, OwnedView, StationsRuntime, StockRow,
@@ -19,6 +19,7 @@ use crate::{
     inventory::category_color,
     pane::{gated_verb, InterfacePaneType},
     production::{ProductionRuntime, SlotStateType},
+    rename::{spawn_rename, RenamePlaceType},
     ships::{mass_text, raise, tonnes, ShipJobFilterType, ShipsRuntime},
 };
 
@@ -189,6 +190,12 @@ fn spawn_owned(
     if let Some(jobs) = view.jobs {
         spawn_jobs(panel, jobs);
     }
+    spawn_rename(
+        panel,
+        HullRenameTargetType::Body(view.id.clone()),
+        &view.name,
+        RenamePlaceType::Stations,
+    );
     if let Some(station) = view.switch {
         panel.spawn(detail_verbs()).with_children(|verbs| {
             gated_verb(

@@ -52,7 +52,9 @@ use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{prelude::*, screen::drive_wheel_scroll, theme::UiColorType};
-use nova_world_base::prelude::{FleetOrderCommand, StationLedgerCommand};
+use nova_world_base::prelude::{
+    FleetOrderCommand, HullRenameCommand, HullRenameTargetType, StationLedgerCommand,
+};
 
 pub(crate) use self::{
     detail::*,
@@ -67,6 +69,7 @@ pub use self::{
 use crate::{
     icons::InterfaceIcons,
     pane::{interface_shown, InterfacePaneType},
+    rename::{editing, RenameEdits, RenamePlaceType},
     terminal::NovaOsCloseTransition,
 };
 
@@ -277,7 +280,7 @@ pub(crate) fn update_ships_view(
         Res<InterfacePaneType>,
         Res<InterfaceIcons>,
     ),
-    q_typing: TypingTarget,
+    (q_typing, q_rename): (TypingTarget, RenameEdits),
     mut settle: MessageWriter<StationLedgerCommand>,
     mut q_parts: ParamSet<(
         Query<Entity, With<ShipsHead>>,
@@ -359,8 +362,13 @@ pub(crate) fn update_ships_view(
         }
         runtime.view.table = Some(table);
     }
-    // A rebuild would drop what the player is typing into a Target field.
-    if runtime.view.detail != detail && q_typing.is_empty() {
+    // A rebuild would drop what the player is typing into a Target field,
+    // and a name typed into the shown ship's Name field and the press on its
+    // Rename.
+    let same_ship = runtime.view.detail.as_ref().map(|shown| &shown.row.key)
+        == detail.as_ref().map(|next| &next.row.key);
+    let typing = !q_typing.is_empty() || (same_ship && editing(&q_rename, RenamePlaceType::Ships));
+    if runtime.view.detail != detail && !typing {
         if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
             if let Some(detail) = &detail {
@@ -782,12 +790,29 @@ impl Plugin for ShipsPanePlugin {
                 sync_hull_info_header,
                 scroll_ships_pane,
                 submit_trade_targets,
+                follow_parked_rename,
                 update_ships_view,
                 close_pane_popups(InterfacePaneType::Ships),
             )
                 .chain()
                 .in_set(ShipsPaneSystems),
         );
+    }
+}
+
+/// Keep the pick on a hull parked at a frozen station as it is renamed: its
+/// row is keyed by its name.
+fn follow_parked_rename(
+    mut renames: MessageReader<HullRenameCommand>,
+    mut runtime: ResMut<ShipsRuntime>,
+) {
+    for rename in renames.read() {
+        let (HullRenameTargetType::Parked { .. }, Some(ShipKeyType::Parked { name, .. })) =
+            (&rename.target, runtime.picked.as_mut())
+        else {
+            continue;
+        };
+        rename.name.trim().clone_into(name);
     }
 }
 

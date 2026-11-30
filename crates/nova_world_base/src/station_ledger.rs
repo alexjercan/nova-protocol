@@ -2540,4 +2540,4 @@ pub(crate) fn clear_station_ledgers(mut ledgers: ResMut<StationLedgers>) {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

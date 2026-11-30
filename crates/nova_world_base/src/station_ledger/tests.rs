@@ -1397,7 +1397,7 @@ fn mine_at(index: u32) -> WorkerRunType {
 /// `credits`, and each worker of `workers` on its assignment, frozen by the
 /// production path and read back through the record's RON form: no record
 /// has a public constructor outside `nova_world`.
-fn frozen_cell(
+pub(crate) fn frozen_cell(
     station: &GeneratedBodyId,
     credits: u32,
     workers: &[(GeneratedBodyId, StationAssignment)],

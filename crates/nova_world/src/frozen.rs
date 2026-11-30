@@ -287,6 +287,33 @@ impl FrozenSectors {
         None
     }
 
+    /// Name the body `id`, standing alone or docked at a frozen station,
+    /// `name`, as the player renames a frozen hull of theirs. `None` when no
+    /// record holds it, and when its cell's record is shared, as
+    /// [`Self::station_mut`] says.
+    pub fn rename_body(&mut self, id: &str, name: String) -> Option<()> {
+        let record = self
+            .0
+            .values_mut()
+            .find(|record| record.each_body().any(|body| body.id() == Some(id)))?;
+        let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
+            Arc::get_mut(record)?;
+        let body = bodies.iter_mut().find_map(|body| {
+            if body.id() == Some(id) {
+                return Some(body);
+            }
+            match &mut body.body {
+                FrozenBodyType::Station(_, docked) => docked
+                    .iter_mut()
+                    .map(|docked| &mut docked.body)
+                    .find(|body| body.id() == Some(id)),
+                _ => None,
+            }
+        })?;
+        body.name = Some(name);
+        Some(())
+    }
+
     /// Drop every record. Returns how many cells held one.
     pub(crate) fn clear(&mut self) -> usize {
         let cells = self.0.len();

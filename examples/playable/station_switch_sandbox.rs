@@ -10,7 +10,8 @@
 //! What to try:
 //!
 //! 1. `Tab`, the Stations tab: SHOP leads, Docked. Buy station, then
-//!    Confirm: SHOP is yours;
+//!    Confirm: SHOP is yours. Type a name in its Name block and press
+//!    Rename: the list names SHOP so;
 //! 2. SHOP's detail shows Switch. Press it: the camera orbits SHOP, `D`
 //!    (Undock) is gone from the hints and your tender stays docked, parked
 //!    at SHOP with no input;
@@ -19,27 +20,33 @@
 //! 4. the Hull tab shows SHOP under a `Station` tag with Catalogue: parts
 //!    come from SHOP's hold and credits; a Thruster reads NO DRIVE. The
 //!    Inventory tab's Craft view runs recipes on SHOP;
-//! 5. the Ships tab lists your tender parked at SHOP: Switch on its row
-//!    gives you the tender back, and SHOP holds a fixed post where it
-//!    stands.
+//! 5. the Ships tab lists your tender parked at SHOP: rename it in its
+//!    Name block, and Switch on its row gives you the tender back, and
+//!    SHOP holds a fixed post where it stands.
 //!
 //! ```text
 //! nix develop --command cargo run --example station_switch_sandbox --features debug
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk buys SHOP through the Stations pane's deal, clicks Switch on its
-//! detail and checks the control on SHOP and none on the tender, raises
+//! walk buys SHOP through the Stations pane's deal, types a name into its
+//! Name field and clicks Rename, checks the list row under the new name,
+//! clicks Switch on its detail and checks the control on SHOP and none on the tender, raises
 //! SHOP's guns, pushes SHOP on a held RCS command and checks that it coasts
-//! once the command stops, opens the Catalogue and the Craft view, clicks
-//! Switch on the tender's Ships row and checks the control back on the
+//! once the command stops, opens the Catalogue and the Craft view, renames
+//! the tender on its Ships row as it renamed SHOP, clicks Switch on the
+//! tender's Ships row and checks the control back on the
 //! tender and SHOP's fixed post. Raising the guns and holding the RCS
 //! command write the components the player's keys write. With
 //! `NOVA_CAPTURE=1` it shoots each stage in both themes:
-//! `station-switch-stations-<theme>.png`, `station-switch-guns-<theme>.png`,
+//! `station-switch-rename-station-<theme>.png` (the typed name, Rename
+//! lit), `station-switch-stations-<theme>.png` (the list and the detail
+//! under the new name), `station-switch-guns-<theme>.png`,
 //! `station-switch-rcs-<theme>.png`, `station-switch-catalogue-<theme>.png`,
-//! `station-switch-craft-<theme>.png`, `station-switch-ships-<theme>.png`
-//! and `station-switch-back-<theme>.png`.
+//! `station-switch-craft-<theme>.png`,
+//! `station-switch-rename-ship-<theme>.png`,
+//! `station-switch-ships-<theme>.png` (the table under the tender's new
+//! name) and `station-switch-back-<theme>.png`.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -103,15 +110,23 @@ mod smoke {
             hull::prelude::{HullRuntime, HullViewType, HULL_PART_FILTER_PREFIX, HULL_VIEW_PREFIX},
             inventory::prelude::INVENTORY_VIEW_PREFIX,
             pane::InterfacePaneType,
-            ships::prelude::{ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_SWITCH},
-            stations::prelude::{StationPickType, StationsRuntime, STATIONS_SWITCH},
+            prelude::{HULL_RENAME, HULL_RENAME_FIELD},
+            ships::prelude::{
+                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_ROW_PREFIX, SHIPS_SWITCH,
+            },
+            stations::prelude::{
+                StationPickType, StationsRuntime, STATIONS_ROW_PREFIX, STATIONS_SWITCH,
+            },
         },
         nova_ship::prelude::{
             live_structure_anchor, ChaseCameraInput, FlightVerbHints, ParkedHull, RcsIntent,
             SpaceshipTurretInputBinding, StationPost, WeaponsRaised,
         },
     };
-    use nova_ui::theme::{ActiveUiTheme, SelectedUiTheme};
+    use nova_ui::{
+        prelude::TextFieldValue,
+        theme::{ActiveUiTheme, SelectedUiTheme},
+    };
     use ships_stations_void::{body_id, staged, Staging, SHOP_ID};
 
     use super::*;
@@ -131,6 +146,10 @@ mod smoke {
     /// The share of [`PUSH_SPEED`] SHOP keeps once the command stops: no
     /// keeper burns against it.
     const COAST_SHARE: f32 = 0.9;
+    /// The name the walk gives SHOP.
+    const STATION_NAME: &str = "Harbor";
+    /// The name the walk gives the tender.
+    const SHIP_NAME: &str = "Kestrel";
     /// The themes each stage is shot in, by id and file tag.
     const THEMES: [(&str, &str); 2] = [
         (nova_ui::theme::PHOSPHOR_THEME_ID, "phosphor"),
@@ -249,6 +268,77 @@ mod smoke {
             .any(|(each, disabled)| each.as_str() == name && !disabled)
     }
 
+    /// Type `name` into the open pane's Name field, as the keys type it.
+    fn type_name(world: &mut World, name: &str) {
+        let mut fields = world.query::<(&Name, &mut TextFieldValue)>();
+        for (each, mut value) in fields.iter_mut(world) {
+            if each.as_str() == HULL_RENAME_FIELD {
+                name.clone_into(&mut value.0);
+            }
+        }
+    }
+
+    /// Whether the open pane's Rename is up and enabled.
+    fn rename_ready(world: &World) -> bool {
+        world
+            .try_query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()
+            .is_some_and(|mut buttons| {
+                buttons
+                    .iter(world)
+                    .any(|(each, disabled)| each.as_str() == HULL_RENAME && !disabled)
+            })
+    }
+
+    /// The name `root` carries.
+    fn name_of(world: &World, root: Entity) -> Option<&str> {
+        world.get::<Name>(root).map(Name::as_str)
+    }
+
+    /// Type `name` into the Name field of the hull `root` shown in the open
+    /// pane, shoot it as `{prefix}-<theme>.png`, click Rename, and wait for
+    /// the hull and its list row `{row_prefix}{name}` to carry the name.
+    fn rename(
+        script: AutopilotPlugin<GameStates>,
+        prefix: &'static str,
+        root: fn(&World) -> Entity,
+        name: &'static str,
+        row_prefix: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .step(format!("station switch sandbox: type {name}"))
+            .on_enter(move |world: &mut World| type_name(world, name))
+            .until(when(rename_ready))
+            .deadline(BEAT_SECS)
+            .add()
+            .step(format!("station switch sandbox: settle {name} typed"))
+            .until(frames(SETTLE_FRAMES))
+            .add();
+        let row = format!("{row_prefix}{name}");
+        let landed = ui_node_present(row.clone());
+        shoot_in_themes(script, prefix)
+            .click_named(
+                &format!("station switch sandbox: rename to {name}"),
+                HULL_RENAME,
+                when(move |world| name_of(world, root(world)) == Some(name) && landed(world)),
+                BEAT_SECS,
+            )
+            .step(format!("station switch sandbox: settle the row of {name}"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(format!("station switch sandbox: check the row of {name}"))
+            .on_enter(move |world: &mut World| {
+                let texts = texts_under(world, &row);
+                assert!(
+                    texts.iter().any(|text| text == name) && !rename_ready(world),
+                    "station_switch_sandbox: the list names the hull {name} and Rename rests \
+                     disabled on the name it has: {texts:?}"
+                );
+                info!("station_switch_sandbox: PASS Rename names the hull {name}");
+            })
+            .until(frames(1))
+            .add()
+    }
+
     /// Close the interface: the world runs and the camera follows again.
     fn close(script: AutopilotPlugin<GameStates>, label: &str) -> AutopilotPlugin<GameStates> {
         script
@@ -355,6 +445,13 @@ mod smoke {
             })
             .until(frames(1))
             .add();
+        let script = rename(
+            script,
+            "station-switch-rename-station",
+            shop,
+            STATION_NAME,
+            STATIONS_ROW_PREFIX,
+        );
         let script = shoot_in_themes(script, "station-switch-stations").click_named(
             "station switch sandbox: switch to SHOP",
             STATIONS_SWITCH,
@@ -513,6 +610,13 @@ mod smoke {
             .step("station switch sandbox: settle the tender's row")
             .until(frames(SETTLE_FRAMES))
             .add();
+        let script = rename(
+            script,
+            "station-switch-rename-ship",
+            tender,
+            SHIP_NAME,
+            SHIPS_ROW_PREFIX,
+        );
         let script = shoot_in_themes(script, "station-switch-ships").click_named(
             "station switch sandbox: switch back to the tender",
             SHIPS_SWITCH,

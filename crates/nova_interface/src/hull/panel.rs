@@ -26,6 +26,7 @@ use nova_gameplay::prelude::*;
 use nova_input::prelude::InputBindings;
 use nova_ship::prelude::{section_mass, DesignSection, RepairJobKey, ShipRepairJobs};
 use nova_ui::{prelude::*, theme::UiColorType};
+use nova_world_base::prelude::{HullRenameTargetType, OwnedHulls};
 
 use super::{
     delete::on_hull_delete_button,
@@ -38,6 +39,7 @@ use crate::{
     icons::{InterfaceIcons, SectionIconType},
     inventory::category_color,
     pane::gated_verb,
+    rename::{editing, spawn_rename, RenameEdits, RenamePlaceType},
 };
 
 /// The name of the Hull panel's summary, for driven runs.
@@ -64,6 +66,9 @@ pub(crate) struct SummaryView {
     /// The lost design sections; `None` for a hull shown read-only, which
     /// has no design to lose from.
     missing: Option<usize>,
+    /// The hull its Name block renames: the controlled hull while the
+    /// player owns it; `None` for a hull shown read-only or a hire.
+    rename: Option<HullRenameTargetType>,
 }
 
 /// The Section panel's head, with what it last drew.
@@ -278,13 +283,17 @@ pub(crate) fn update_hull_summary(
     sections: HullSections,
     site: StationSite,
     mut q_summary: Query<(Entity, &mut HullSummary)>,
+    (hulls, q_rename): (OwnedHulls, RenameEdits),
 ) {
     if !runtime.active {
         return;
     }
-    let Some((_, name)) = sections.ship() else {
+    let Some((ship, name)) = sections.ship() else {
         return;
     };
+    let rename = (!sections.read_only())
+        .then(|| hulls.resolve(&HullRenameTargetType::Live(ship)))
+        .flatten();
     let views = sections.collect();
     let missing = (!sections.read_only()).then(|| {
         site.resolve(StationServiceType::Rebuild)
@@ -304,9 +313,19 @@ pub(crate) fn update_hull_summary(
             .filter(|view| view.integrity().is_some_and(|f| f < 1.0))
             .count(),
         missing,
+        rename,
     };
     for (entity, mut shown) in &mut q_summary {
         if shown.0.as_ref() == Some(&view) {
+            continue;
+        }
+        // A rebuild would drop a name typed into the hull's Name field and
+        // the press on its Rename.
+        let same_hull = shown
+            .0
+            .as_ref()
+            .is_some_and(|drawn| drawn.rename.is_some() && drawn.rename == view.rename);
+        if same_hull && editing(&q_rename, RenamePlaceType::Hull) {
             continue;
         }
         commands.entity(entity).despawn_children();
@@ -338,6 +357,9 @@ pub(crate) fn update_hull_summary(
                     "Missing",
                     value_unit(missing.to_string(), sections_unit(missing)),
                 );
+            }
+            if let Some(target) = drawn.rename.clone() {
+                spawn_rename(summary, target, &drawn.name, RenamePlaceType::Hull);
             }
         });
         shown.0 = Some(view.clone());

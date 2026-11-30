@@ -64,12 +64,13 @@ use nova_ship::prelude::{
 use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
 use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
 use nova_world_base::prelude::{
-    create_world, open_world, resume_world, starting_station, InterfaceRecord, NovaLayeredWorld,
-    RegisteredScenarios, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedHullPane,
-    SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
-    SavedInventorySideType, SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane,
-    SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotStateType,
-    SavedStationPickType, SavedStationsPane, SavedTableSort, WorldSaveSession, WorldSaveStatus,
+    create_world, open_world, resume_world, starting_station, HullRenameCommand,
+    HullRenameTargetType, InterfaceRecord, NovaLayeredWorld, RegisteredScenarios, ResumedInterface,
+    SavedCraftPane, SavedFactionsPane, SavedHullPane, SavedInterfaceState,
+    SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
+    SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedShipJobFilterType,
+    SavedShipKeyType, SavedShipsPane, SavedSlotStateType, SavedStationPickType, SavedStationsPane,
+    SavedTableSort, WorldSaveSession, WorldSaveStatus,
 };
 
 /// One update: one fixed tick of the default 64 Hz loop, exact in binary.
@@ -1732,10 +1733,16 @@ fn start_station(app: &mut App) -> Entity {
         .expect("the start station is live")
 }
 
+/// The name branch A gives the station it owns.
+const STATION_NAME: &str = "Home port";
+/// The name branch A gives the ship it leaves at the station.
+const SHIP_NAME: &str = "Kestrel";
+
 /// Branch A of a docked save: a New Game docked at its start station, with
-/// `station` the station made the player's, the control switched onto it
-/// and the station pushed off its post, a leave save made while the ship is
-/// still docked and copied to `loads`, and more play past it.
+/// `station` the station made the player's, the control switched onto it,
+/// the station and the ship renamed and the station pushed off its post, a
+/// leave save made while the ship is still docked and copied to `loads`,
+/// and more play past it.
 fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
     let mut a = boot();
     new_game(&mut a, worlds);
@@ -1761,6 +1768,24 @@ fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
             Some(start),
             "the Switch hands the control to the start station"
         );
+        // The player names the station and the ship it left; the Load
+        // gives both names back.
+        for (target, name) in [(start, STATION_NAME), (ship, SHIP_NAME)] {
+            a.world_mut()
+                .resource_mut::<Messages<HullRenameCommand>>()
+                .write(HullRenameCommand {
+                    target: HullRenameTargetType::Live(target),
+                    name: name.to_string(),
+                });
+        }
+        a.update();
+        for (root, name) in [(start, STATION_NAME), (ship, SHIP_NAME)] {
+            assert_eq!(
+                a.world().get::<Name>(root).map(Name::as_str),
+                Some(name),
+                "Rename names the station and the ship"
+            );
+        }
         // The keeper stands down on a controlled station: the push carries
         // the docked pair on, and the save holds it mid-drift.
         let drift = a.world().get::<LinearVelocity>(start).unwrap().0 + Vec3::new(0.0, 0.0, 0.3);
@@ -1903,6 +1928,20 @@ fn a_loaded_save_keeps_the_controlled_station_drifting() {
         id.as_ref() == Some(&start_id) && anchor.distance(at) < 1e-3,
         "the Load gives the control back on the start station and the camera orbits it: \
          {id:?}, anchor {anchor} against {at}"
+    );
+    let start = start_station(&mut b);
+    let mut roots = b
+        .world_mut()
+        .query_filtered::<&Name, With<SpaceshipRootMarker>>();
+    let names: Vec<String> = roots.iter(b.world()).map(ToString::to_string).collect();
+    assert_eq!(
+        b.world().get::<Name>(start).map(Name::as_str),
+        Some(STATION_NAME),
+        "the Load gives the station its new name"
+    );
+    assert!(
+        names.iter().any(|name| name == SHIP_NAME),
+        "the Load gives the ship its new name: {names:?}"
     );
     assert_docked_match("station", &a, &first_b, &digest_b);
 }

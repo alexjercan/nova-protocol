@@ -30,6 +30,7 @@ fn row(name: &str, job: ShipJobType, index: u32) -> ShipRow {
         repeat: None,
         kind: ShipRowKindType::Parked {
             hull: None,
+            rename: None,
             switch: VerbGate::Hidden,
         },
     }

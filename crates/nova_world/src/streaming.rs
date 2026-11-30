@@ -26,8 +26,8 @@ use nova_events::prelude::{
     ScenarioAddressableMarker, SectorEnteredEventInfo,
 };
 use nova_gameplay::prelude::{
-    ClusterType, DerelictShipMarker, IntegrityEnvelope, PlayerFleetMarker, TempEntity,
-    UnsettledBody,
+    ClusterType, DerelictShipMarker, IntegrityEnvelope, OwnedStationMarker, PlayerFleetMarker,
+    TempEntity, UnsettledBody,
 };
 use nova_scenario::prelude::{
     asteroid_scenario_object_prepared, base_scenario_object, planet_scenario_object_prepared,
@@ -443,16 +443,21 @@ fn generated_asteroid_name(kind: &AsteroidKindId) -> String {
 const LIVING_STATION_SUFFIX: &str = "station";
 const DEAD_STATION_SUFFIX: &str = "dead station";
 
-/// The name a generated station named `name` carries once it is dead: `None`
-/// when it already carries a dead station's name.
+/// The name a generated station named `name` carries once it is dead:
+/// `None` when it keeps the name it has.
+///
+/// A station the player owns (`owned`) keeps any name it has: the player
+/// may have named it, and its derelict state shows that it is dead. A
+/// civilization's station turns its living [`generated_station_name`] into
+/// the dead one, and keeps a dead one.
 ///
 /// # Panics
 ///
-/// On a name neither [`generated_station_name`] nor the station buy
-/// ([`OWNED_STATION_NAME`](nova_ship::prelude::OWNED_STATION_NAME)) wrote: a generated station is named only there,
-/// so another name is a station this module did not spawn.
-fn dead_station_name(name: &str) -> Option<String> {
-    if name.ends_with(&format!(" {DEAD_STATION_SUFFIX}")) {
+/// On a civilization's station whose name [`generated_station_name`] did
+/// not write: only the player renames a station, and only one it owns, so
+/// another name is a station this module did not spawn.
+fn dead_station_name(name: &str, owned: bool) -> Option<String> {
+    if owned || name.ends_with(&format!(" {DEAD_STATION_SUFFIX}")) {
         return None;
     }
     let Some(civilization) = name.strip_suffix(&format!(" {LIVING_STATION_SUFFIX}")) else {
@@ -461,18 +466,21 @@ fn dead_station_name(name: &str) -> Option<String> {
     Some(generated_station_name(civilization, true))
 }
 
-/// Rename a generated station that has just died, as one generated dead is
-/// named, so the chart and the target readout name what it is now. A
-/// station spawned or thawed dead already carries that name. An authored
+/// Rename a generated station that has just died, by [`dead_station_name`],
+/// so the chart and the target readout name what it is now. A station
+/// spawned or thawed dead already carries its dead name. An authored
 /// scenario station has no [`GeneratedBodyId`] and keeps its author's name.
 pub(crate) fn rename_dead_generated_station(
     add: On<Add<DerelictShipMarker>>,
-    mut q_station: Query<&mut Name, (With<StationMarker>, With<GeneratedBodyId>)>,
+    mut q_station: Query<
+        (&mut Name, Has<OwnedStationMarker>),
+        (With<StationMarker>, With<GeneratedBodyId>),
+    >,
 ) {
-    let Ok(mut name) = q_station.get_mut(add.entity) else {
+    let Ok((mut name, owned)) = q_station.get_mut(add.entity) else {
         return;
     };
-    if let Some(dead) = dead_station_name(name.as_str()) {
+    if let Some(dead) = dead_station_name(name.as_str(), owned) {
         name.set(dead);
     }
 }
@@ -1331,30 +1339,64 @@ pub fn clear_sector_work<G: SectorGenerator>(
 
 #[cfg(test)]
 mod generated_name_tests {
-    use nova_ship::prelude::OWNED_STATION_NAME;
-
     use super::*;
 
-    /// A generated living station's name turns into the dead one's, a bought
-    /// station's too, a dead name stays, and a name the generator never
-    /// writes is refused.
+    /// A civilization's living station takes the dead station's name and a
+    /// dead name stays; a station the player owns keeps any name it has; a
+    /// civilization's station with a name the generator never writes is
+    /// refused.
     #[test]
-    fn a_dead_generated_station_takes_the_dead_station_name() {
+    fn a_dead_station_takes_its_dead_name_and_an_owned_one_keeps_its_own() {
         let living = generated_station_name("Vessa", false);
         assert_eq!(living, "Vessa station");
         assert_eq!(
-            dead_station_name(&living).as_deref(),
+            dead_station_name(&living, false).as_deref(),
             Some("Vessa dead station")
         );
         assert_eq!(
-            dead_station_name(OWNED_STATION_NAME).as_deref(),
-            Some("Owned dead station")
-        );
-        assert_eq!(
-            dead_station_name(&generated_station_name("Vessa", true)),
+            dead_station_name(&generated_station_name("Vessa", true), false),
             None
         );
-        assert!(std::panic::catch_unwind(|| dead_station_name("Outpost 9")).is_err());
+        for owned in ["Owned station", "Outpost 9", "Vessa station", "x"] {
+            assert_eq!(dead_station_name(owned, true), None, "{owned}");
+        }
+        assert!(std::panic::catch_unwind(|| dead_station_name("Outpost 9", false)).is_err());
+    }
+
+    /// A station the player owns and renamed dies with its name, and a
+    /// civilization's station takes its dead name, through the observer.
+    #[test]
+    fn a_renamed_owned_station_dies_with_its_name() {
+        let mut app = App::new();
+        app.add_observer(rename_dead_generated_station);
+        let id = |index| GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "station", index);
+        let owned = app
+            .world_mut()
+            .spawn((
+                StationMarker,
+                id(0),
+                OwnedStationMarker,
+                Name::new("Outpost 9"),
+            ))
+            .id();
+        let theirs = app
+            .world_mut()
+            .spawn((StationMarker, id(1), Name::new("Vessa station")))
+            .id();
+        for station in [owned, theirs] {
+            app.world_mut()
+                .entity_mut(station)
+                .insert(DerelictShipMarker);
+        }
+        let name = |station| {
+            app.world()
+                .get::<Name>(station)
+                .unwrap()
+                .as_str()
+                .to_string()
+        };
+        assert_eq!(name(owned), "Outpost 9");
+        assert_eq!(name(theirs), "Vessa dead station");
     }
 
     /// A generated asteroid is named by its kind, one capitalised word per

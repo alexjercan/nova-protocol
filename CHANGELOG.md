@@ -201,6 +201,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - New Game draws the seed chart on a worker thread, so the menu and its backdrop keep running through Randomize and Create. Next stays greyed until the typed seed's chart lands.
 - A distress or supply caller is named `Vell civilian`, not `Vell civilian, adrift`, on the HUD, Map, Jobs pane and notices. Its state chip already shows the wreck.
 - Inventory pane: a Research filter, with its own flask icon and colour. A research pack shows no price and adds nothing to the hold's value.
+- Rename a ship or station you own in the Ships, Stations or Hull pane: 1 to 24 characters, unique among yours. A save keeps it, and an owned station keeps its name when it dies.
 
 ### Audio & Visuals
 

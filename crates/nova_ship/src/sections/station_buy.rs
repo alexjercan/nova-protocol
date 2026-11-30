@@ -34,10 +34,9 @@ pub mod prelude {
     };
 }
 
-/// The name a station the player owns carries in place of its
-/// civilization's (`"<civilization> station"`). It ends in `" station"` as
-/// every generated station name does, so a bought station that dies is
-/// renamed as a generated one is (`"Owned dead station"`).
+/// The name a bought station carries in place of its civilization's
+/// (`"<civilization> station"`), until the player renames it. A station the
+/// player owns keeps its name when it dies.
 pub const OWNED_STATION_NAME: &str = "Owned station";
 
 /// What a bought station's root takes: [`OwnedStationMarker`], the Player

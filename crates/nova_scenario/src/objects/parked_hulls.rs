@@ -65,6 +65,11 @@ impl FrozenParkedHull {
         &self.name
     }
 
+    /// Name the hull `name`: the player renamed it while it stands frozen.
+    pub(crate) fn set_name(&mut self, name: String) {
+        self.name = name;
+    }
+
     /// The hull's ship record.
     pub fn ship(&self) -> &FrozenShip {
         &self.ship

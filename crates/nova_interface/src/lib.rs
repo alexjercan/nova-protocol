@@ -49,6 +49,7 @@ pub mod pane;
 pub mod production;
 #[cfg(not(target_arch = "wasm32"))]
 mod record;
+pub mod rename;
 pub mod sector_notice;
 pub mod ships;
 pub mod stations;
@@ -88,6 +89,7 @@ pub mod prelude {
         map::prelude::*,
         pane::{add_interface_clock_hold, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
         production::prelude::*,
+        rename::{HULL_RENAME, HULL_RENAME_FIELD},
         sector_notice::{post_sector_crossing_notice, sector_notice, SectorNoticePlugin},
         ships::prelude::*,
         stations::prelude::*,
@@ -259,6 +261,7 @@ impl Plugin for InterfacePlugin {
         app.add_plugins(stations::StationsPanePlugin);
         app.add_plugins(production::ProductionPanePlugin);
         app.add_plugins(factions::FactionsPanePlugin);
+        rename::build(app);
         app.add_plugins(sector_notice::SectorNoticePlugin);
 
         // The world save reads the record in `Update`, as the frame before

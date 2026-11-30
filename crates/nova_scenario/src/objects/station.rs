@@ -678,6 +678,13 @@ impl FrozenStation {
         &self.parked
     }
 
+    /// Name the parked hull at `at` of [`Self::parked`] `name`, as the
+    /// player renames it. `None` when no hull is parked there.
+    pub fn rename_parked(&mut self, at: usize, name: String) -> Option<()> {
+        self.parked.get_mut(at)?.set_name(name);
+        Some(())
+    }
+
     /// Whether the player owns the station.
     pub fn owned(&self) -> bool {
         self.owned

@@ -31,7 +31,9 @@ use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{prelude::*, theme::UiColorType};
-use nova_world_base::prelude::{FleetOrderCommand, FleetOrderType, StationLedgerCommand};
+use nova_world_base::prelude::{
+    FleetOrderCommand, FleetOrderType, HullRenameTargetType, StationLedgerCommand,
+};
 
 use super::{
     assignment_command, mass_pair, observe_repeat, raise, raise_clicked, spawn_hull_info_button,
@@ -42,6 +44,7 @@ use crate::{
     deals::{ShipSwitchCommand, WorkerDealCommand},
     icons::InterfaceIcons,
     pane::gated_verb,
+    rename::{spawn_rename, RenamePlaceType},
 };
 
 /// The name prefix of an Assignment option; its label follows: `Follow`
@@ -70,9 +73,36 @@ pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
 /// The name of a miner's Ore select.
 pub const SHIPS_ORE: &str = "ShipsOre";
 
-/// The Switch to the hull `target`, while the rule allows it: no
+/// The hull a row's Rename names: a ship of the player's own, never a hire
+/// or an offer.
+fn rename_target(kind: &ShipRowKindType) -> Option<HullRenameTargetType> {
+    match kind {
+        ShipRowKindType::Worker {
+            worker, hire: None, ..
+        } => Some(HullRenameTargetType::Body(worker.clone())),
+        ShipRowKindType::Fleet {
+            ship, hire: None, ..
+        } => Some(HullRenameTargetType::Live(*ship)),
+        ShipRowKindType::Parked { rename, .. } => rename.clone(),
+        _ => None,
+    }
+}
+
+/// The row's last blocks: the Name block of a ship of the player's own,
+/// then the Switch to its live root `hull`, while the rule allows it: no
 /// verb row at all while it is hidden.
-fn spawn_switch(panel: &mut ChildSpawnerCommands, target: Entity, switch: &VerbGate) {
+fn spawn_hull_verbs(
+    panel: &mut ChildSpawnerCommands,
+    row: &ShipRow,
+    hull: Option<Entity>,
+    switch: &VerbGate,
+) {
+    if let Some(target) = rename_target(&row.kind) {
+        spawn_rename(panel, target, &row.name, RenamePlaceType::Ships);
+    }
+    let Some(target) = hull else {
+        return;
+    };
     if matches!(switch, VerbGate::Hidden) {
         return;
     }
@@ -161,17 +191,15 @@ pub(crate) fn spawn_detail(
             if let Some(hire) = hire {
                 spawn_hire_terms(panel, HireTermsType::Escort(*ship), hire.repeat);
             }
-            spawn_switch(panel, *ship, switch);
+            spawn_hull_verbs(panel, row, Some(*ship), switch);
         }
-        ShipRowKindType::Parked { hull, switch } => {
+        ShipRowKindType::Parked { hull, switch, .. } => {
             panel.spawn(kv_list()).with_children(|kv| {
                 spawn_hull_kv(kv, row);
                 spawn_where_kv(kv, row);
                 spawn_cargo_kv(kv, row);
             });
-            if let Some(hull) = *hull {
-                spawn_switch(panel, hull, switch);
-            }
+            spawn_hull_verbs(panel, row, *hull, switch);
         }
         ShipRowKindType::Hire {
             worker,
@@ -421,9 +449,7 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
     if let Some(targets) = targets {
         spawn_targets(panel, targets, icons);
     }
-    if let Some(hull) = *hull {
-        spawn_switch(panel, hull, switch);
-    }
+    spawn_hull_verbs(panel, row, *hull, switch);
 }
 
 /// Ore: a station ship's Ore select, Nearest and each ore in reach of its

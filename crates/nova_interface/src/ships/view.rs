@@ -13,8 +13,8 @@ use nova_ui::{
 };
 use nova_world::prelude::{FrozenBodyType, FrozenSectors};
 use nova_world_base::prelude::{
-    FleetOrderCommand, FleetOrderType, StationLedger, StationLedgerCommand, StationLedgers,
-    StationSites, FLEET_DOCK_KEY, FLEET_HOLD_KEY,
+    FleetOrderCommand, FleetOrderType, HullRenameTargetType, StationLedger, StationLedgerCommand,
+    StationLedgers, StationSites, FLEET_DOCK_KEY, FLEET_HOLD_KEY,
 };
 
 use super::targets::{targets_view, TargetsView};
@@ -372,10 +372,11 @@ pub(crate) enum ShipRowKindType {
         /// Shown while the player may switch to it ([`SwitchTargets`]).
         switch: VerbGate,
     },
-    /// An owned hull parked at a station: its live root, if any, and
-    /// whether Switch shows ([`SwitchTargets`]).
+    /// An owned hull parked at a station: its live root, if any, the hull
+    /// Rename names, and whether Switch shows ([`SwitchTargets`]).
     Parked {
         hull: Option<Entity>,
+        rename: Option<HullRenameTargetType>,
         switch: VerbGate,
     },
     /// A worker the docked station offers for hire.
@@ -1125,6 +1126,7 @@ impl ShipsReads<'_, '_> {
             repeat: None,
             kind: ShipRowKindType::Parked {
                 hull: None,
+                rename: None,
                 switch: VerbGate::Hidden,
             },
         }
@@ -1178,6 +1180,7 @@ impl ShipsReads<'_, '_> {
             repeat: None,
             kind: ShipRowKindType::Parked {
                 hull: None,
+                rename: None,
                 switch: VerbGate::Hidden,
             },
         }
@@ -1297,6 +1300,7 @@ impl ShipsReads<'_, '_> {
                 repeat: None,
                 kind: ShipRowKindType::Parked {
                     hull: Some(entity),
+                    rename: Some(HullRenameTargetType::Live(entity)),
                     switch: self.switch_gate(entity),
                 },
             });
@@ -1309,7 +1313,8 @@ impl ShipsReads<'_, '_> {
                 continue;
             };
             let station_name = body.name().unwrap_or_default().to_string();
-            for hull in station.parked() {
+            let station_id = body.id();
+            for (at, hull) in station.parked().iter().enumerate() {
                 rows.push(ShipRow {
                     key: ShipKeyType::Parked {
                         station: station_name.clone(),
@@ -1332,6 +1337,10 @@ impl ShipsReads<'_, '_> {
                     repeat: None,
                     kind: ShipRowKindType::Parked {
                         hull: None,
+                        rename: station_id.map(|station| HullRenameTargetType::Parked {
+                            station: station.to_string(),
+                            at,
+                        }),
                         switch: VerbGate::Hidden,
                     },
                 });

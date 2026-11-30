@@ -78,6 +78,7 @@ mod environment;
 mod fleet_orders;
 mod goal;
 mod hire_shifts;
+mod hull_names;
 mod jobs;
 mod layered;
 mod pdc_reserve;
@@ -137,6 +138,10 @@ pub use crate::{
     environment::{Environment, EnvironmentFieldType, EnvironmentFields},
     fleet_orders::{FleetOrderCommand, FleetOrderType, FLEET_DOCK_KEY, FLEET_HOLD_KEY},
     goal::{goal_progress, GoalFacts},
+    hull_names::{
+        apply_hull_renames, hull_name, HullNameRefusalType, HullRenameCommand,
+        HullRenameTargetType, OwnedHulls, HULL_NAME_MAX_CHARS,
+    },
     jobs::{
         count_recover_transfers, post_station_boards, retire_dropped_job_bodies, FieldBodies,
         PlayerHull, HAULER_CRUISE,
@@ -186,33 +191,34 @@ pub use crate::{
 /// the saved-world format into scope.
 pub mod prelude {
     pub use super::{
-        apply_offence, ceasefire, ceasefire_cr, civilization_hostility, count_recover_transfers,
-        enemy_neighbours, find_rescue_station, generate_ship, generate_station, generate_wreck,
-        generated_planet_name, generated_station, goal_progress, mine_site, ores_in_reach,
-        plan_ship, post_station_boards, record_merit, retire_dropped_job_bodies, role_style_id,
-        sector_clusters, seeded_lawful, seeded_stance, ship_ceiling, ship_stock, slot_block,
-        standing, start_preview, start_session, starting_station, station_archetype,
-        station_ceiling, station_count, station_visitor, station_worker_distance,
-        sync_civilization_hostility, waypoint_mark, BuildDoctrine, Civilization, CivilizationField,
-        CivilizationReach, CivilizationStatusType, ClusterSummary, CubePatternType,
-        EncounterPlugin, EncounterSystems, Environment, EnvironmentFieldType, EnvironmentFields,
-        FieldBodies, FleetOrderCommand, FleetOrderType, GoalFacts, HullLineageType, HullRoleType,
-        HullSlot, NovaLayeredWorld, NovaWorldBasePlugin, NovaWorldBaseSystems, OreRock,
-        PlannedShip, PlayerHull, ProductionSlot, RescueStation, SavedDockForecast, SectorClusters,
-        ShipDriveLayoutType, ShipLayout, ShipLayoutConstraintType, ShipLayoutFailure,
-        ShipLayoutRequest, ShipMiningType, ShipPart, ShipPartExclusionType, ShipPartFamilyType,
-        ShipPartFault, ShipPartPack, ShipPartSnapshot, ShipSpareDriveType, SlotBlockType,
-        StanceStanding, StartPreview, StationArchetypeType, StationFleetPlugin,
-        StationFleetSystems, StationLayout, StationLayoutConstraintType, StationLayoutFailure,
-        StationLayoutRequest, StationLedger, StationLedgerCommand, StationLedgerSystems,
-        StationLedgers, StationSites, WaypointFault, WaypointPlugin, WaypointSystems, WorkerHire,
-        WorkerRecord, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID, CEASEFIRE_CR,
-        CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, FLEET_DOCK_KEY, FLEET_HOLD_KEY, HAIL_CHIP,
-        HAULER_CRUISE, INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS,
-        OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID, OPEN_WORLD_SECTOR_EDGE,
-        PATROL_STYLE_ID, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP, STANCE_ALLY_SHARE,
-        STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS, START_PREVIEW_REACH, STATION_STYLE_ID,
-        TRADE_REACH,
+        apply_hull_renames, apply_offence, ceasefire, ceasefire_cr, civilization_hostility,
+        count_recover_transfers, enemy_neighbours, find_rescue_station, generate_ship,
+        generate_station, generate_wreck, generated_planet_name, generated_station, goal_progress,
+        hull_name, mine_site, ores_in_reach, plan_ship, post_station_boards, record_merit,
+        retire_dropped_job_bodies, role_style_id, sector_clusters, seeded_lawful, seeded_stance,
+        ship_ceiling, ship_stock, slot_block, standing, start_preview, start_session,
+        starting_station, station_archetype, station_ceiling, station_count, station_visitor,
+        station_worker_distance, sync_civilization_hostility, waypoint_mark, BuildDoctrine,
+        Civilization, CivilizationField, CivilizationReach, CivilizationStatusType, ClusterSummary,
+        CubePatternType, EncounterPlugin, EncounterSystems, Environment, EnvironmentFieldType,
+        EnvironmentFields, FieldBodies, FleetOrderCommand, FleetOrderType, GoalFacts,
+        HullLineageType, HullNameRefusalType, HullRenameCommand, HullRenameTargetType,
+        HullRoleType, HullSlot, NovaLayeredWorld, NovaWorldBasePlugin, NovaWorldBaseSystems,
+        OreRock, OwnedHulls, PlannedShip, PlayerHull, ProductionSlot, RescueStation,
+        SavedDockForecast, SectorClusters, ShipDriveLayoutType, ShipLayout,
+        ShipLayoutConstraintType, ShipLayoutFailure, ShipLayoutRequest, ShipMiningType, ShipPart,
+        ShipPartExclusionType, ShipPartFamilyType, ShipPartFault, ShipPartPack, ShipPartSnapshot,
+        ShipSpareDriveType, SlotBlockType, StanceStanding, StartPreview, StationArchetypeType,
+        StationFleetPlugin, StationFleetSystems, StationLayout, StationLayoutConstraintType,
+        StationLayoutFailure, StationLayoutRequest, StationLedger, StationLedgerCommand,
+        StationLedgerSystems, StationLedgers, StationSites, WaypointFault, WaypointPlugin,
+        WaypointSystems, WorkerHire, WorkerRecord, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID,
+        CEASEFIRE_CR, CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, FLEET_DOCK_KEY, FLEET_HOLD_KEY,
+        HAIL_CHIP, HAULER_CRUISE, HULL_NAME_MAX_CHARS, INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS,
+        OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID,
+        OPEN_WORLD_SECTOR_EDGE, PATROL_STYLE_ID, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP,
+        STANCE_ALLY_SHARE, STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS, START_PREVIEW_REACH,
+        STATION_STYLE_ID, TRADE_REACH,
     };
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::{

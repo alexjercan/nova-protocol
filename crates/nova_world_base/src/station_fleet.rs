@@ -241,6 +241,7 @@ impl Plugin for StationFleetPlugin {
         app.add_observer(drop_run_progress_with_assignment);
         crate::station_ledger::build(app);
         crate::fleet_orders::build(app);
+        crate::hull_names::build(app);
         app.configure_sets(
             Update,
             crate::station_ledger::StationLedgerSystems.before(StationFleetSystems),

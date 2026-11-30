@@ -753,7 +753,9 @@ charges the player (cause `StationBuy`), pushes
 `Allegiance::Player` and `OWNED_STATION_NAME` ("Owned station"). The
 station leaves its civilization: its AI targets the player's foes, the
 relation model, the HUD and the Map read it as the player's side, and its
-name no longer carries the civilization's. The price goes to the
+name no longer carries the civilization's; the player may rename it, as any
+owned hull (`HullRenameCommand` in `nova_world_base::hull_names`), and an
+owned station keeps its name when it dies. The price goes to the
 civilization, so the station keeps its balance, stock and services. An owned
 station admits the player whatever the player's side (see "Who lets a dock
 in"), and its hold is the player's: a trade with it is free on both sides

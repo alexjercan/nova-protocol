@@ -71,6 +71,7 @@ use crate::{
     deals::DealsRuntime,
     icons::InterfaceIcons,
     pane::{interface_shown, InterfacePaneType},
+    rename::{editing, RenameEdits, RenamePlaceType},
     ships::close_pane_popups,
     terminal::NovaOsCloseTransition,
 };
@@ -228,6 +229,7 @@ pub(crate) fn update_stations_view(
         Query<Entity, With<StationsDetail>>,
     )>,
     mut was_open: Local<bool>,
+    q_rename: RenameEdits,
 ) {
     let open = interface_shown(&pause, &close) && *pane == InterfacePaneType::Stations;
     let Ok(head) = q_parts.p0().single() else {
@@ -288,7 +290,14 @@ pub(crate) fn update_stations_view(
         }
         runtime.view.totals = Some(totals);
     }
-    if runtime.view.detail.as_ref() != Some(&detail) {
+    // A rebuild would drop a name typed into the shown station's Name field
+    // and the press on its Rename.
+    let same_station = match (runtime.view.detail.as_ref(), &detail) {
+        (Some(DetailView::Owned(shown)), DetailView::Owned(next)) => shown.id == next.id,
+        _ => false,
+    };
+    let typing = same_station && editing(&q_rename, RenamePlaceType::Stations);
+    if runtime.view.detail.as_ref() != Some(&detail) && !typing {
         if let DetailView::Owned(owned) = &detail {
             let picker = CreditPicker {
                 station_cr: owned.credits_cr,
