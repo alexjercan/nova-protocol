@@ -19,7 +19,10 @@ use bevy::prelude::*;
 use nova_gameplay::prelude::*;
 
 use super::maneuver::ai_radial_speed;
-use crate::prelude::*;
+use crate::{
+    flight::{kept_spheres, LegObstacles},
+    prelude::*,
+};
 
 /// Gap (world units, 200 m) beside the leader at the formation slot, between
 /// the leader's hull and the follower's.
@@ -165,7 +168,10 @@ pub(super) struct FollowFeed {
 ///
 /// The goal comes from [`formation_goal`], and the leg to it is planned in
 /// the leader's frame by `flight::navigation`, round the leader and every
-/// hull and sized body within [`AI_FOLLOW_CLEARANCE`] of the leg. The held
+/// hull and sized body within [`AI_FOLLOW_CLEARANCE`] of the leg: the same
+/// obstacles and exclusion every leg reads (`flight::obstacles`), so a hull
+/// is sized by its envelope and the follower's own escorts are not in its
+/// way. The held
 /// velocity is the leader's heading at the [`FollowFeed`] speed plus a
 /// closing speed toward the leg's next point that the hull can still brake
 /// from at the goal, as the combat pilot closes on its ring, and never more
@@ -222,23 +228,19 @@ pub(super) fn update_follow_flight(
         ),
         Without<AIFollow>,
     >,
-    // Every other hull on the leg: stations, the rest of the fleet, traffic.
-    q_hull: Query<
-        (
-            Entity,
-            &Transform,
-            Option<&ComputedCenterOfMass>,
-            &HullRadius,
-        ),
-        With<SpaceshipRootMarker>,
-    >,
-    // Sized solid bodies, as the patrol rounds them; a beacon is a mark.
-    q_body: Query<(&Transform, &BodyRadius), (Without<AISpaceshipMarker>, Without<BeaconMarker>)>,
+    // Every other hull and sized body on the leg: stations, the rest of the
+    // fleet, traffic, rocks.
+    leg_obstacles: LegObstacles,
     // As `update_combat_flight` asks: a hull with no live thruster would see
     // the autopilot disengage and this driver re-engage every frame.
     q_engine: Query<&ChildOf, (With<ThrusterSectionMarker>, Without<SectionInactiveMarker>)>,
 ) {
     let lag = 1.0 - (-time.delta_secs() / AI_FOLLOW_FEED_LAG).exp();
+    let field = if q_follower.is_empty() {
+        Default::default()
+    } else {
+        leg_obstacles.field()
+    };
     for (
         ship,
         follow,
@@ -356,23 +358,15 @@ pub(super) fn update_follow_flight(
                 own_arm + leader_arm,
             );
             // The leg in the leader's frame, where the leader stands still
-            // and the formation goal holds.
+            // and the formation goal holds. The leader is the one hull the
+            // exclusion leaves out that the leg still rounds, by its arm.
+            let exclusion = leg_obstacles.exclusion(ship, None);
             let obstacles: Vec<(Vec3, f32)> = std::iter::once((Vec3::ZERO, leader_arm))
                 .chain(
-                    q_hull
-                        .iter()
-                        .filter(|(hull, ..)| *hull != ship && *hull != follow.leader)
-                        .map(|(_, hull, hull_com, radius)| {
-                            (
-                                live_structure_anchor(hull, hull_com) - leader_anchor,
-                                **radius,
-                            )
-                        }),
-                )
-                .chain(
-                    q_body
-                        .iter()
-                        .map(|(body, radius)| (body.translation - leader_anchor, **radius)),
+                    kept_spheres(&field.bodies, &exclusion)
+                        .into_iter()
+                        .chain(kept_spheres(&field.hulls, &exclusion))
+                        .map(|(center, radius)| (center - leader_anchor, radius)),
                 )
                 .collect();
             let plan = plan_leg(

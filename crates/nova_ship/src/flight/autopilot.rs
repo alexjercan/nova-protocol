@@ -30,6 +30,7 @@ use super::{
         ship_turn_rate, slew_rotation, slew_urgency, spool_tail, stop_rest_distance, FlipEstimate,
     },
     navigation::{goal_outside, search_leg},
+    obstacles::{kept_spheres, leg_target, routes_around_bodies, LegField, LegObstacles},
     state::DOCK_BLOCKED_SECS,
     thrusters::{
         balance_throttles, burn_input, choose_group, cluster_thrusters, hold_for_opposed_wind_down,
@@ -206,10 +207,15 @@ pub(super) struct FlightEnvironment<'a> {
     /// The mover's resolved arrival margin.
     pub(super) arrival_standoff: f32,
     /// The mover's resolved detour margin: the daylight a GOTO leg keeps
-    /// between the mover's skin and a body's.
+    /// between the mover's skin and a body's or a hull's.
     pub(super) avoid_margin: f32,
-    /// The sized bodies a GOTO leg routes around. See [`ObstacleQuery`].
-    pub(super) obstacles: &'a [FieldBody],
+    /// The sized bodies a GOTO leg routes around, as (centre, radius), with
+    /// the mover's [`LegExclusion`](super::obstacles::LegExclusion) applied.
+    pub(super) bodies: &'a [(Vec3, f32)],
+    /// The hulls a GOTO leg and a DOCK approach's leg A route around, as
+    /// (centre, radius), the same exclusion applied. Leg A reads them where
+    /// they stand this tick beside its station-frame forecast of the bodies.
+    pub(super) hulls: &'a [(Vec3, f32)],
     /// The mover's [`FlightCruiseCap`], engine units per second, when it
     /// wears one.
     pub(super) cruise_cap: Option<f32>,
@@ -363,89 +369,6 @@ const DOCK_SETTLE_SPEED: f32 = 2.6;
 /// blocked/clear every tick - each flip moves the goal and resets the
 /// maneuver to its align phase.
 pub(super) const DETOUR_HYSTERESIS: f32 = 10.0;
-
-/// The bodies a GOTO, GotoPos or DOCK leg routes around: everything that
-/// publishes a geometric [`BodyRadius`] - field rocks, planetoids - except a
-/// nav beacon (a mark to fly TO, whose volume stops nothing), a ship (hulls are
-/// flown AT and fought around, never detoured) and a station (a dock to arrive
-/// at; a DOCK approach adds its own station's bubble).
-/// Avian `Position` where the body has one, the render pose otherwise; a
-/// static body, or one with no `LinearVelocity`, does not move.
-pub(super) type ObstacleQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        Entity,
-        Option<&'static Position>,
-        &'static GlobalTransform,
-        &'static BodyRadius,
-        (
-            Option<&'static RigidBody>,
-            Option<&'static LinearVelocity>,
-            Has<GravityAffected>,
-            Has<GravityWell>,
-        ),
-        (Option<&'static Rotation>, Option<&'static AngularVelocity>),
-    ),
-    (
-        Without<BeaconMarker>,
-        Without<SpaceshipRootMarker>,
-        Without<StationMarker>,
-    ),
->;
-
-/// Whether `action` plans its leg around sized bodies. GOTO, GotoPos and a
-/// DOCK approach's leg A do; ORBIT, STOP and MatchVelocity never read the
-/// field.
-pub(super) fn routes_around_bodies(action: AutopilotAction) -> bool {
-    matches!(
-        action,
-        AutopilotAction::Goto { .. }
-            | AutopilotAction::GotoPos { .. }
-            | AutopilotAction::DockApproach { .. }
-    )
-}
-
-/// Every obstacle as a step reads it, in query order, when at least one of
-/// `legs` routes around bodies; empty otherwise, so a tick with no GOTO or
-/// GotoPos leg never walks every sized body in the world. Collected once per
-/// system run; the field does not change per ship. The live system passes
-/// every flying autopilot's action, the prediction seed its one leg, so both
-/// read the same bodies or none.
-pub(super) fn obstacle_field(
-    q_obstacles: &ObstacleQuery,
-    legs: impl IntoIterator<Item = AutopilotAction>,
-) -> Vec<FieldBody> {
-    if !legs.into_iter().any(routes_around_bodies) {
-        return Vec::new();
-    }
-    q_obstacles
-        .iter()
-        .map(
-            |(
-                entity,
-                position,
-                transform,
-                radius,
-                (body, velocity, affected, well),
-                (rotation, spin),
-            )| {
-                let moves = !body.is_some_and(RigidBody::is_static);
-                FieldBody {
-                    entity,
-                    center: position.map_or_else(|| transform.translation(), |p| p.0),
-                    radius: **radius,
-                    velocity: velocity.filter(|_| moves).map(|velocity| velocity.0),
-                    // The physics pulls an affected body that is no well
-                    // itself.
-                    feels_wells: affected && !well,
-                    rotation: rotation.map_or_else(|| transform.rotation(), |r| r.0),
-                    spin: spin.filter(|_| moves).map_or(Vec3::ZERO, |spin| spin.0),
-                }
-            },
-        )
-        .collect()
-}
 
 /// Why a step disengaged the autopilot before flying the tick.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -1326,7 +1249,7 @@ pub(super) fn autopilot_system(
     mut q_rotation_input: HelmControllerQuery,
     q_target: ArrivalTargetQuery,
     q_wells: FlightWellQuery,
-    q_obstacles: ObstacleQuery,
+    obstacles: LegObstacles,
     // Docked drivers whose missing assembly is already logged, so the error
     // is said once per loss, not at the fixed rate.
     mut missing_assembly: Local<EntityHashSet>,
@@ -1346,14 +1269,17 @@ pub(super) fn autopilot_system(
 
     let wells = well_samples(&q_wells, &q_target);
     // Only a driving hull's leg counts: a suppressed docked partner is frozen
-    // below and never plans one.
-    let obstacles = obstacle_field(
-        &q_obstacles,
-        q_ship
-            .iter()
-            .filter(|(.., (docked, _), _)| docked.is_none_or(|docked| docked.drives))
-            .map(|(_, autopilot, ..)| autopilot.action),
-    );
+    // below and never plans one. A tick with no leg that routes round
+    // anything never walks the field.
+    let field = if q_ship
+        .iter()
+        .filter(|(.., (docked, _), _)| docked.is_none_or(|docked| docked.drives))
+        .any(|(_, autopilot, ..)| routes_around_bodies(autopilot.action))
+    {
+        obstacles.field()
+    } else {
+        LegField::default()
+    };
 
     missing_assembly.retain(|ship| {
         q_ship
@@ -1447,7 +1373,7 @@ pub(super) fn autopilot_system(
                 &mut forecasts.0,
                 (ship, station),
                 &dock_corridors,
-                (&obstacles, &wells, &gravity_settings),
+                (&field.bodies, &wells, &gravity_settings),
                 body.center_of_mass,
                 // The corridor entry stands within the bubble plus the
                 // clearance, the hysteresis and the hull's arm, and the
@@ -1484,6 +1410,15 @@ pub(super) fn autopilot_system(
                 continue;
             }
         };
+        let (bodies, hulls) = if routes_around_bodies(autopilot.action) {
+            let exclusion = obstacles.exclusion(ship, leg_target(autopilot.action));
+            (
+                kept_spheres(&field.bodies, &exclusion),
+                kept_spheres(&field.hulls, &exclusion),
+            )
+        } else {
+            (Vec::new(), Vec::new())
+        };
         let env = FlightEnvironment {
             dt,
             settings: &settings,
@@ -1491,7 +1426,8 @@ pub(super) fn autopilot_system(
             wells: &wells,
             arrival_standoff,
             avoid_margin,
-            obstacles: &obstacles,
+            bodies: &bodies,
+            hulls: &hulls,
             cruise_cap: cruise_cap.map(|cap| **cap),
             capabilities: ship_capabilities(ship, &q_capabilities),
             dock,
@@ -2173,8 +2109,8 @@ pub(super) fn autopilot_step(
             let Some(target) = target else {
                 return disengaged(DisengageType::TargetGone);
             };
-            // The leg is planned around every sized body but its own target
-            // before it is flown. The clearance is this hull's arm plus the
+            // The leg is planned around every sized body and hull the mover's
+            // exclusion keeps (never its own target) before it is flown. The clearance is this hull's arm plus the
             // daylight it wants past its skin, and a corner is let go only
             // inside the window the leg would otherwise park in, so the
             // computer never comes to rest on a corner.
@@ -2184,12 +2120,7 @@ pub(super) fn autopilot_step(
                 hysteresis: DETOUR_HYSTERESIS,
                 arrive_radius: mover_radius + arrival_standoff + DETOUR_HYSTERESIS,
             };
-            let obstacles: Vec<(Vec3, f32)> = env
-                .obstacles
-                .iter()
-                .filter(|body| Some(body.entity) != target.entity)
-                .map(|body| (body.center, body.radius))
-                .collect();
+            let obstacles: Vec<(Vec3, f32)> = env.bodies.iter().chain(env.hulls).copied().collect();
             let plan = plan_leg(com_world, target.goal, autopilot.detour, policy, &obstacles);
             // A plan that is not finite was planned against a body that is
             // not finite. Flying it would fly nothing sane, so the leg ends
@@ -2261,7 +2192,11 @@ pub(super) fn autopilot_step(
             };
             // Leg A flies in the station's frame: the field enters as its
             // forecast paths relative to the station, which stand still in
-            // that frame, beside the station's own bubble.
+            // that frame, beside the station's own bubble. Every other hull
+            // enters where it stands this tick and is read again next tick:
+            // a hull is flown, and a forecast of its coast would wall off
+            // the station with the path of a ship about to turn. The station
+            // and the hulls docked at it are its target, never obstacles.
             let forecast: Vec<(Vec3, f32)> = dock
                 .forecast
                 .iter()
@@ -2271,6 +2206,7 @@ pub(super) fn autopilot_step(
                 .iter()
                 .copied()
                 .chain([dock.station_bubble])
+                .chain(env.hulls.iter().copied())
                 .collect();
             // A hull inside a forecast path stands where that body will be
             // within the horizon: a planet the station orbits closely sweeps

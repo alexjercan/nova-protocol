@@ -22,6 +22,7 @@ use super::{
     support::*,
 };
 use crate::{
+    flight::LegObstacles,
     prelude::*,
     sections::docking_section::{CorridorSweep, PortExtent},
 };
@@ -2305,5 +2306,106 @@ fn a_stern_port_miner_turning_its_port_on_at_the_corridor_entry_keeps_it_on_and_
         (connection.first_section, connection.second_section),
         (port, station_port),
         "the capture joins the miner's stern port to the slab's"
+    );
+}
+
+/// Every docked tender of `station`.
+fn docked_at(app: &mut App, station: Entity) -> Vec<Entity> {
+    let mut docked = app.world_mut().query::<(Entity, &DockedShip)>();
+    docked
+        .iter(app.world())
+        .filter_map(|(ship, docked)| {
+            app.world()
+                .get::<DockingConnection>(docked.connection)
+                .is_some_and(|connection| connection.joins(station))
+                .then_some(ship)
+        })
+        .collect()
+}
+
+/// A DOCK approach reads the one obstacle filter every leg reads: a hull
+/// parked beside the station is in its way, the station it docks at and the
+/// hull docked there are not, and neither is its own hull.
+#[test]
+fn a_dock_approach_routes_round_a_parked_hull_but_never_its_station_or_the_hulls_docked_there() {
+    let mut app = dock_flight_app();
+    let (station, ..) = station_with_one_free_port(&mut app);
+    let tender = docked_at(&mut app, station);
+    assert_eq!(tender.len(), 1, "the rig docks one tender");
+    let (ship, _) = visitor(&mut app, Vec3::new(0.0, 10.0, 20.0));
+    let parked = spawn_block(&mut app, Vec3::new(0.0, 8.0, 10.0), STATION_VELOCITY, 1.0);
+    for hull in [tender[0], ship, parked] {
+        app.world_mut()
+            .entity_mut(hull)
+            .insert(HullEnvelopeRadius(CELL_ENVELOPE));
+    }
+    settle(&mut app);
+
+    let kept = app
+        .world_mut()
+        .run_system_once(move |obstacles: LegObstacles| {
+            let field = obstacles.field();
+            let exclusion = obstacles.exclusion(ship, Some(station));
+            field
+                .hulls
+                .iter()
+                .map(|hull| hull.entity)
+                .filter(|&hull| exclusion.keeps(hull))
+                .collect::<Vec<_>>()
+        })
+        .expect("the obstacle source reads the rig");
+    assert_eq!(kept, vec![parked], "only the parked hull is in the way");
+}
+
+/// A busy station still takes a visitor: with a tender docked at one port and
+/// a hull parked across the way to the other, the order routes round the
+/// parked hull, touches nothing and captures on the free port.
+#[test]
+fn a_dock_order_at_a_busy_station_routes_round_a_parked_hull_and_captures() {
+    let mut app = dock_flight_app();
+    let (station, _held, free) = station_with_one_free_port(&mut app);
+    let tender = docked_at(&mut app, station);
+    let (ship, port) = visitor(&mut app, Vec3::new(0.0, 10.0, 20.0));
+    let parked = spawn_block(&mut app, Vec3::new(0.0, 8.0, 10.0), STATION_VELOCITY, 1.0);
+    for hull in tender.into_iter().chain([parked]) {
+        app.world_mut()
+            .entity_mut(hull)
+            .insert(HullEnvelopeRadius(CELL_ENVELOPE));
+    }
+    order_dock(&mut app, ship, station);
+
+    let mut frames = 0;
+    let mut detoured = false;
+    while app.world().get::<ShipOrderReported>(ship).is_none() && frames < APPROACH_FRAMES {
+        app.update();
+        frames += 1;
+        detoured |= app
+            .world()
+            .get::<Autopilot>(ship)
+            .is_some_and(|autopilot| autopilot.detour.is_some());
+        let contacts = touching(&app, ship, parked);
+        assert!(
+            contacts.is_empty(),
+            "the hull touches the parked hull at tick {frames}: {contacts:?}"
+        );
+    }
+    assert_eq!(
+        report_outcomes(&app, ship),
+        vec![ShipOrderOutcome::Complete],
+        "the order completes once, after {frames} ticks"
+    );
+    assert!(detoured, "the approach held a corner round the parked hull");
+    let docked = *app
+        .world()
+        .get::<DockedShip>(ship)
+        .expect("the captured ship is docked");
+    let connection = *app
+        .world()
+        .get::<DockingConnection>(docked.connection)
+        .expect("the dock names its connection");
+    assert_eq!(
+        (connection.first_section, connection.second_section),
+        (port, free),
+        "the capture joins the free port"
     );
 }

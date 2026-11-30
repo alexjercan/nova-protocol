@@ -44,9 +44,9 @@ pub(super) const DOCK_FORECAST_REFRESH: f32 = 1.0;
 /// cover the gap. The last point is kept too, so a path can keep a few more.
 const DOCK_FORECAST_SPHERES_MAX: usize = 64;
 
-/// A sized field body as the forecast reads it.
+/// A sized field body or hull as the forecast and the leg planners read it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct FieldBody {
+pub(crate) struct FieldBody {
     /// The body entity.
     pub(super) entity: Entity,
     /// Its centre, world frame.

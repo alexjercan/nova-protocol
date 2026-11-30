@@ -25,8 +25,9 @@ use super::prediction::{FlightPrediction, FlightPredictionRun};
 /// when both exist.
 ///
 /// A ship's own extent is [`HullRadius`](crate::prelude::HullRadius) instead -
-/// it is derived from live sections and shrinks as they die, and a hull is not
-/// something patrol legs detour around. The arrival resolve takes the largest
+/// it is derived from live sections and shrinks as they die - and a leg routes
+/// round a ship or a station by its
+/// [`HullEnvelopeRadius`](crate::prelude::HullEnvelopeRadius). The arrival resolve takes the largest
 /// size the target publishes, whichever component carries it, so it never grows
 /// a per-target-kind branch.
 #[derive(Component, Clone, Copy, Debug, Deref, DerefMut, Reflect)]
@@ -408,8 +409,9 @@ pub enum AutopilotAction {
     /// Fly to `target` and come to rest one resolved margin off its surface -
     /// centre distance is the target's radius plus this hull's plus the margin.
     /// Replans toward the target's current position every tick, so a drifting
-    /// target is tracked, and routes around any sized body on the leg (see
-    /// [`Autopilot::detour`]); the target itself is never an obstacle.
+    /// target is tracked, and routes around any sized body, ship or station on
+    /// the leg (see [`Autopilot::detour`]); the target, the hulls docked to
+    /// it, the hull's own escorts and its leader are never obstacles.
     Goto {
         /// The destination entity (the aim-assist lock at engage time).
         target: Entity,
@@ -703,8 +705,10 @@ pub struct FlightSettings {
     /// field at an arrival site.
     pub arrival_standoff: f32,
     /// The default daylight a GOTO or GotoPos leg keeps between this hull's
-    /// SKIN and a sized body's [`BodyRadius`] on its way, world units: a leg
-    /// counts as blocked inside `body radius + hull radius + this`, and the
+    /// SKIN and a sized body's [`BodyRadius`] or another hull's
+    /// [`HullEnvelopeRadius`](crate::prelude::HullEnvelopeRadius) on its way,
+    /// world units: a leg counts as blocked inside
+    /// `obstacle radius + hull radius + this`, and the
     /// corner that rounds the body is planned outside it. A face distance,
     /// so the same number is the same visible gap for a skiff and a carrier.
     /// Overridable per ship with [`FlightAvoidMargin`]; resolve it through

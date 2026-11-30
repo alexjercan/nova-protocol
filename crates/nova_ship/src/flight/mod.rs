@@ -49,6 +49,7 @@ mod manual;
 mod mine;
 mod navigation;
 mod neutralized_brake;
+mod obstacles;
 mod order;
 mod prediction;
 mod rcs_puff;
@@ -111,6 +112,7 @@ pub(crate) use self::{
     },
     guidance::{arrival_speed_limit, flip_lead, ship_turn_rate, slew_rotation},
     manual::accumulate_rcs_axis,
+    obstacles::{kept_spheres, LegObstacles},
     thrusters::spool,
     well_target::{LiveWells, WellTargetFault},
 };

@@ -351,6 +351,15 @@ name = "lock_lines_sandbox"
 path = "examples/playable/lock_lines_sandbox.rs"
 required-features = ["debug"]
 
+# A GOTO leg past a station and a parked ship on its line, to a depot. The
+# leg and the Map's GOTO line bend round both hulls. Nothing ends it; under
+# NOVA_AUTOPILOT a smoke walk asserts the bend and each hull's daylight and
+# shoots the Map in both themes.
+[[example]]
+name = "goto_round_hulls_sandbox"
+path = "examples/playable/goto_round_hulls_sandbox.rs"
+required-features = ["debug"]
+
 # The HUD notice column under the objective stack: a sector line, a struck
 # completed objective, a pickup, a goal line and the cap of three. Nothing
 # ends it; under NOVA_AUTOPILOT a smoke walk asserts each state and shoots it

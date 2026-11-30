@@ -1,8 +1,9 @@
-//! Leg navigation around sized bodies: the sphere-detour planner.
+//! Leg navigation around sized bodies and hulls: the sphere-detour planner.
 //!
 //! `autopilot_step` plans every GOTO and GotoPos leg here, one tick at a time,
 //! and flies the corner it gets back; the AI formation leg plans its own goal
-//! the same way in the leader's frame.
+//! the same way in the leader's frame. What a leg routes round comes from one
+//! source, `flight::obstacles`; here every obstacle is a sphere.
 //!
 //! Nothing in this module decides policy. A caller states the clearance it
 //! wants in a [`DetourPolicy`] and gets geometry back: there is no default
@@ -160,18 +161,39 @@ pub fn goal_outside(goal: Vec3, clearance: f32, obstacles: &[(Vec3, f32)]) -> Ve
     adjusted
 }
 
-/// The corner that rounds `blocker`: pushed out from the body's centre
-/// through the leg's closest point, past the clear check and past the
-/// corner's own arrival window.
+/// How far (u, 10 m) every corner leans to the mover's right of its leg.
 ///
-/// A body dead on the leg line has no side to prefer; any perpendicular
-/// works, and the pick only has to be deterministic.
+/// Two hulls that meet head-on each find the other dead on its leg. Each
+/// rounds the other from the side the other's centre is off its own line,
+/// and the two lines are the same offset seen from either end, so the sides
+/// agree; dead on the line there is no side, and float rounding can pick
+/// the same one for both, so both swerve into each other. With the lean the
+/// side is the offset plus this much to the mover's right, and the two
+/// movers' sides are exactly opposite: each passes the other on its own
+/// right. A body well off the leg is still rounded on its own side.
+const PASSING_HAND: f32 = 1.0;
+
+/// The mover's right of a leg along `leg`: across it, level with the world's
+/// +Y, or with +X for a leg along Y. The right of the reversed leg is the
+/// opposite side.
+fn right_of(leg: Vec3) -> Vec3 {
+    let level = leg.cross(Vec3::Y);
+    if level.length_squared() > 1e-6 * leg.length_squared() {
+        level.normalize()
+    } else {
+        leg.cross(Vec3::X).normalize_or_zero()
+    }
+}
+
+/// The corner that rounds `blocker`: pushed out from the body's centre
+/// through the leg's closest point, leaning [`PASSING_HAND`] to the mover's
+/// right, past the clear check and past the corner's own arrival window.
 pub fn corner_around(from: Vec3, to: Vec3, blocker: LegBlocker, policy: DetourPolicy) -> Vec3 {
-    let side = (blocker.closest - blocker.center)
+    let right = right_of(to - from);
+    let side = (blocker.closest - blocker.center + right * PASSING_HAND)
         .try_normalize()
-        .unwrap_or_else(|| {
-            Dir3::new(to - from).map_or(Vec3::X, |leg| leg.any_orthonormal_vector())
-        });
+        .or_else(|| right.try_normalize())
+        .unwrap_or(Vec3::X);
     blocker.center + side * (blocker.radius + policy.clear_clearance() + policy.arrive_radius)
 }
 

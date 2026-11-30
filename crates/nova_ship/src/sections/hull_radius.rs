@@ -38,9 +38,10 @@ pub mod prelude {
 /// by it for the structural turn ceiling, and the autopilot adds it to the
 /// arrival so a leg parks the hull's FACE at the authored margin instead of
 /// putting its origin there. It is also the size a ship publishes as a GOTO
-/// TARGET - deliberately not [`BodyRadius`](crate::prelude::BodyRadius), which
-/// additionally means "a solid body patrol legs steer around", and a hull is
-/// not something the AI detours past.
+/// TARGET - deliberately not [`BodyRadius`](crate::prelude::BodyRadius), the
+/// size of a rock or a world. A leg that routes round a hull sizes it by its
+/// [`HullEnvelopeRadius`] instead, so no corner of the hull stands outside the
+/// sphere the leg keeps clear of.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Deref, DerefMut, Reflect)]
 #[reflect(Component)]
 pub struct HullRadius(pub f32);
@@ -55,9 +56,10 @@ pub struct HullRadius(pub f32);
 /// because a shell drawn at the arm would still have corners of the hull
 /// standing through it.
 ///
-/// The HUD's velocity and gravity shells are the readers: each stands a stated
-/// clearance outside this, so the promise "the hull is inside the sphere" is
-/// kept by a hull of any size.
+/// The HUD's velocity and gravity shells stand a stated clearance outside
+/// this, so the promise "the hull is inside the sphere" is kept by a hull of
+/// any size. Every leg planner keeps its avoid margin outside it too: a ship
+/// or a station is an obstacle of this size about its centre of mass.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Deref, DerefMut, Reflect)]
 #[reflect(Component)]
 pub struct HullEnvelopeRadius(pub f32);

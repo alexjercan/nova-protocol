@@ -6,7 +6,10 @@
 //! which applies the RCS push, the PD torque, the dominant-well pull and the
 //! thruster impulses the live systems apply, and integrates them the way avian
 //! 0.8 does. A GOTO target flies with it as a [`BallisticTarget`]: as avian
-//! moves and turns a body with no input. The predicted centre of mass
+//! moves and turns a body with no input. The leg routes round the same sized
+//! bodies and hulls the live leg does (`flight::obstacles`): the bodies stand
+//! where the seed found them, and every hull coasts on its seed velocity. The
+//! predicted centre of mass
 //! therefore matches the flown one for as long as the world the run froze at
 //! its seed holds. A run flies the leg to its end, wherever that is, so the
 //! path always reaches the arrival point; there is no horizon and nothing
@@ -34,14 +37,13 @@ use nova_gameplay::prelude::*;
 
 use super::{
     autopilot::{
-        arrival_target, autopilot_step, flight_body, flight_helm, obstacle_field, well_samples,
-        ArrivalAnchorType, ArrivalTarget, ArrivalTargetQuery, AutopilotEndType, FlightBody,
-        FlightEnvironment, FlightHelm, FlightWellQuery, HelmControllerQuery, HelmThrusterQuery,
-        ObstacleQuery, WellSample,
+        arrival_target, autopilot_step, flight_body, flight_helm, well_samples, ArrivalAnchorType,
+        ArrivalTarget, ArrivalTargetQuery, AutopilotEndType, FlightBody, FlightEnvironment,
+        FlightHelm, FlightWellQuery, HelmControllerQuery, HelmThrusterQuery, WellSample,
     },
     capability::{ship_capabilities, LiveFlightComputers, ShipCapabilityQuery},
-    dock_forecast::FieldBody,
     manual::rcs_push,
+    obstacles::{kept_spheres, leg_target, routes_around_bodies, LegObstacles},
 };
 use crate::{
     physics::compute_pd_torque,
@@ -340,9 +342,15 @@ pub(super) struct FlightPredictionRun {
     arrival_standoff: f32,
     /// The mover's resolved detour margin.
     avoid_margin: f32,
-    /// The sized bodies the leg routes around, frozen at the seed. A body
-    /// that moves after the seed is not foreseen, like a moving target.
-    obstacles: Vec<FieldBody>,
+    /// The sized bodies the leg routes around, (centre, radius), frozen at the
+    /// seed. A body that moves after the seed is not foreseen, like a moving
+    /// target.
+    bodies: Vec<(Vec3, f32)>,
+    /// The hulls the leg routes around at the seed, (centre, radius,
+    /// velocity). Each coasts on its seed velocity through the run
+    /// ([`HullCoast::at`]): a hull is flown, so a later burn or turn of it
+    /// shows in the next run, as a target's does.
+    hulls: Vec<HullCoast>,
     /// The mover's cruise cap, engine units per second, when it wears one.
     cruise_cap: Option<f32>,
     /// What the mover is permitted to do.
@@ -357,6 +365,25 @@ pub(super) struct FlightPredictionRun {
     flown_point: Vec3,
     /// See [`FlightPrediction::points`].
     pub(super) points: Vec<Vec3>,
+}
+
+/// A hull a predicted leg routes around, coasting on the velocity it had at
+/// the seed.
+#[derive(Clone, Copy, Debug)]
+struct HullCoast {
+    /// Its centre of mass at the seed.
+    center: Vec3,
+    /// Its containment radius.
+    radius: f32,
+    /// Its centre-of-mass velocity at the seed; zero for a static hull.
+    velocity: Vec3,
+}
+
+impl HullCoast {
+    /// Its (centre, radius) `elapsed` seconds after the seed.
+    fn at(self, elapsed: f32) -> (Vec3, f32) {
+        (self.center + self.velocity * elapsed, self.radius)
+    }
 }
 
 /// One root of the mover that `gravity_well_system` pulls: the ship itself, or
@@ -808,10 +835,10 @@ pub(super) fn predict_flight_path(
         LiveFlightComputers,
         ShipCapabilityQuery,
     ),
-    (q_target, q_wells, q_obstacles, q_gravity_wells, q_motion): (
+    (q_target, q_wells, obstacles, q_gravity_wells, q_motion): (
         ArrivalTargetQuery,
         FlightWellQuery,
-        ObstacleQuery,
+        LegObstacles,
         Query<(Entity, &Position, &GravityWell)>,
         Query<(
             (Option<&Position>, Option<&Rotation>, Option<&PositionCarry>),
@@ -849,10 +876,11 @@ pub(super) fn predict_flight_path(
     // Ships whose failed prediction is already logged, so the error is said
     // once per leg, not at the fixed rate; then the scratch buffers of the
     // well pull.
-    (mut failed, mut candidates, mut pulls): (
+    (mut failed, mut candidates, mut pulls, mut hulls): (
         Local<EntityHashSet>,
         Local<Vec<(Entity, f32, Vec3)>>,
         Local<Vec<(Entity, f32)>>,
+        Local<Vec<(Vec3, f32)>>,
     ),
 ) {
     let dt = time.delta_secs();
@@ -1051,6 +1079,26 @@ pub(super) fn predict_flight_path(
                             predicted: body,
                             anchor: goal.anchor,
                         });
+                // The same source and exclusion the live leg reads.
+                let leg_field = if routes_around_bodies(autopilot.action) {
+                    let field = obstacles.field();
+                    let exclusion = obstacles.exclusion(ship, leg_target(autopilot.action));
+                    (
+                        kept_spheres(&field.bodies, &exclusion),
+                        field
+                            .hulls
+                            .iter()
+                            .filter(|hull| exclusion.keeps(hull.entity))
+                            .map(|hull| HullCoast {
+                                center: hull.center,
+                                radius: hull.radius,
+                                velocity: hull.velocity.unwrap_or(Vec3::ZERO),
+                            })
+                            .collect(),
+                    )
+                } else {
+                    (Vec::new(), Vec::new())
+                };
                 let seed = FlightPredictionRun {
                     action: autopilot.action,
                     autopilot: *autopilot,
@@ -1074,7 +1122,8 @@ pub(super) fn predict_flight_path(
                     pulled,
                     arrival_standoff: resolved_arrival_standoff(standoff_override, &settings),
                     avoid_margin: resolved_avoid_margin(avoid_margin, &settings),
-                    obstacles: obstacle_field(&q_obstacles, [autopilot.action]),
+                    bodies: leg_field.0,
+                    hulls: leg_field.1,
                     cruise_cap: cruise_cap.map(|cap| **cap),
                     capabilities: ship_capabilities(ship, &q_capabilities),
                     ticks: 0,
@@ -1106,6 +1155,9 @@ pub(super) fn predict_flight_path(
                 goal.goal = motion.predicted.goal(motion.anchor);
                 goal.velocity = motion.predicted.velocity;
             }
+            let elapsed = run.ticks as f32 * dt;
+            hulls.clear();
+            hulls.extend(run.hulls.iter().map(|hull| hull.at(elapsed)));
             let env = FlightEnvironment {
                 dt,
                 settings: &settings,
@@ -1113,7 +1165,8 @@ pub(super) fn predict_flight_path(
                 wells: &run.wells,
                 arrival_standoff: run.arrival_standoff,
                 avoid_margin: run.avoid_margin,
-                obstacles: &run.obstacles,
+                bodies: &run.bodies,
+                hulls: &hulls,
                 cruise_cap: run.cruise_cap,
                 capabilities: run.capabilities,
                 // Only GOTO, GotoPos and STOP legs are predicted.
