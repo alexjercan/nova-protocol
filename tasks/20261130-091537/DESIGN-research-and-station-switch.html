@@ -547,15 +547,13 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
       <div class="qrow"><span class="k">QUEUE 3</span><span class="rn sel"><span class="qn" style="margin:0 6px 0 0">1</span>Pierce PDC<span class="pc">40 %</span></span><span class="rn"><span class="qn" style="margin:0 6px 0 0">2</span>Vector thrust<span class="pc">0 %</span></span><span class="rn"><span class="qn" style="margin:0 6px 0 0">3</span>Line speed II<span class="pc">0 %</span></span><span class="r">Slots 2 / 3</span></div>
       <div class="kv">
         <span class="k">Pierce PDC</span><span><span class="chip t2">T2</span> Running</span>
-        <span class="k">Needs</span><span><span class="tagw">T2 metallurgy</span></span>
         <span class="k">Research pack</span><span>34 / 12</span>
         <span class="k">Advanced research pack</span><span>14 / 6</span>
         <span class="k">Units</span><span>4 / 10 &nbsp;<span class="bar"><i style="width: 40%"></i></span> &nbsp;40 % &nbsp;<span class="btn">Cancel</span></span>
-        <span class="k">Opens</span><span>PDC Turret (Pierce), Twin PDC Turret (Pierce)</span>
         <span class="k">Queue</span><span>1 of 3, 2 Research slots, 30 s a unit</span>
       </div>
     </div></div>
-    <p class="note">Mock, not a frame; the screen is drawn on the interface page (task 20261126-124741, Research, version 32). The station select at the left of the head picks one owned station. Researched nodes are bright and filled, available ones plain, locked ones dim and dashed; the selected node has the thick border; a queued node carries its place; a node with units kept after a Cancel has a dim bottom edge (Torpedoes). Pack counts read "in this station's hold / needed for the units left"; a short count turns red. Research adds the node to the end of the station's queue, with its missing prerequisites ahead of it; a queued node shows Cancel instead, which takes it out and keeps its units, so its bar keeps its percentage. Research slots in Production run the head. No sentence states a state.</p>
+    <p class="note">Mock, not a frame; the screen is drawn on the interface page (task 20261126-124741, Research, version 32). The station select at the left of the head picks one owned station. Researched nodes are bright and filled, available ones plain, locked ones dim and dashed; the selected node has the thick border; a queued node carries its place; a node with units kept after a Cancel has a dim bottom edge (Torpedoes). Pack counts read "in this station's hold / needed for the units left"; a short count turns red. Research adds the node to the end of the station's queue, with its missing prerequisites ahead of it; a queued node shows Cancel instead, which takes it out and keeps its units, so its bar keeps its percentage. Research slots in Production run the head. The panel has no Needs or Opens rows: the tree shows them (owner, 2026-11-30). No sentence states a state.</p>
 
 <pre class="graph"><b>StationLedger.research_queue</b>: Vec&lt;ResearchNodeDesignId&gt;   new; in order, each node once; the head runs
    Research(node): its prerequisites not done and not queued, in tree order, then the node, join the end
