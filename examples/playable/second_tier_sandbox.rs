@@ -173,11 +173,16 @@ fn second_tier_plugin(app: &mut App) {
 ///
 /// When no seed under [`YARD_SEEDS`] builds them: the sandbox has no yard to
 /// swap at.
-fn the_yard(loaded: &LoadedSectionPacks, items: &GameItems) -> StationDesign {
+fn the_yard(
+    loaded: &LoadedSectionPacks,
+    research: &GameResearchTree,
+    items: &GameItems,
+) -> StationDesign {
     let (seed, yard) = (0..YARD_SEEDS)
         .map(|seed| {
             let (_, yard) = generated_station_design(
                 loaded,
+                research,
                 items,
                 StationArchetypeType::Yard,
                 YARD_ADVANCEMENT,
@@ -188,7 +193,7 @@ fn the_yard(loaded: &LoadedSectionPacks, items: &GameItems) -> StationDesign {
         .find(|(_, yard)| {
             SWAPS
                 .iter()
-                .all(|(_, second)| yard.builds.iter().any(|id| id == second))
+                .all(|(_, second)| builds(research, yard).iter().any(|id| id == second))
         })
         .unwrap_or_else(|| {
             panic!(
@@ -199,9 +204,14 @@ fn the_yard(loaded: &LoadedSectionPacks, items: &GameItems) -> StationDesign {
     info!(
         "second_tier_sandbox: the yard of seed {seed} builds {} parts, all six second-tier \
          parts among them",
-        yard.builds.len()
+        builds(research, &yard).len()
     );
     yard
+}
+
+/// The sections a generated station's research set opens.
+fn builds(research: &GameResearchTree, design: &StationDesign) -> Vec<String> {
+    research.sections(&design.research.iter().cloned().collect())
 }
 
 /// One recipe of the second-tier part for every first-tier part on `hull`.
@@ -232,12 +242,13 @@ fn load_the_void(
     mut commands: Commands,
     game_assets: Res<GameAssets>,
     loaded: Res<LoadedSectionPacks>,
+    research: Res<GameResearchTree>,
     items: Res<GameItems>,
     designs: Res<GameShipDesigns>,
     sections: Res<GameSections>,
     cli: Res<Cli>,
 ) {
-    let yard = the_yard(&loaded, &items);
+    let yard = the_yard(&loaded, &research, &items);
     let design = ShipDesignSource::prototype(cli.hull.ship_id());
     let (hull, errors) = resolve_ship_design(&design, &designs, &sections);
     assert!(

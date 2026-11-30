@@ -93,6 +93,12 @@ pub fn fixture_loaded() -> LoadedSectionPacks {
     }
 }
 
+/// The research tree over the fixture packs
+/// ([`ship_layout::fixture::research_tree`](crate::ship_layout::fixture::research_tree)).
+pub fn fixture_research() -> nova_gameplay::prelude::GameResearchTree {
+    crate::ship_layout::fixture::research_tree(&crate::ship_layout::fixture::packs())
+}
+
 /// One style for each role's [`role_style_id`] and each station archetype's
 /// [`StationArchetypeType::style_id`], and the fixture palettes a generated
 /// hull names.
@@ -164,6 +170,7 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
         &items,
         &nova_gameplay::prelude::GameConsumables::default(),
         &nova_gameplay::prelude::GameRecipes::default(),
+        &crate::test_support::fixture_research(),
         &GameTradeProfiles::default(),
         WorldExtentType::Unbounded,
     )
@@ -178,6 +185,9 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     });
     world.insert_resource(loaded);
     world.insert_resource(items);
+    // The tree the generator was built from: a Load checks each saved
+    // station's research against it.
+    world.insert_resource(fixture_research());
     world.insert_resource(fixture_roles());
     world.insert_resource(WorldConfig {
         seed: 42,

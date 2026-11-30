@@ -474,10 +474,9 @@ impl fmt::Display for ShipLayoutConstraintType {
                 f,
                 "docking port '{id}' does not open sideways with structural cubes across its back"
             ),
-            Self::PortBehindHull(id) => write!(
-                f,
-                "the hull stands past the face of docking port '{id}'"
-            ),
+            Self::PortBehindHull(id) => {
+                write!(f, "the hull stands past the face of docking port '{id}'")
+            }
             Self::Underpowered { thrust, needed } => write!(
                 f,
                 "the drives push {thrust:.2} where the ship's mass needs {needed:.2}"
@@ -2846,7 +2845,7 @@ fn resolve_and_mate<'a>(
                 return Err(Constraint::UnknownPrototype {
                     section: section.id.clone(),
                     prototype: prototype.to_string(),
-                })
+                });
             }
         };
         if part.advancement > request.advancement {
@@ -2979,6 +2978,7 @@ fn prototype_of(section: &SpaceshipSectionConfig) -> Option<&str> {
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) mod fixture {
     use nova_events::prelude::MetersPerSecond;
+    use nova_gameplay::prelude::GameResearchTree;
     use nova_ship::prelude::{
         BaseSectionConfig, CargoIntakeSectionConfig, ControllerSectionConfig, DockingSectionConfig,
         FactionPaletteConfig, HullSectionConfig, LinkPoint, LinkPointSkinType, MiningSectionConfig,
@@ -2988,6 +2988,72 @@ pub(crate) mod fixture {
 
     use super::*;
     use crate::ship_parts::ShipPartPack;
+
+    /// A research tree over `packs` that keeps the knowledge rule the
+    /// tests were written for: a root opens every section at advancement 0,
+    /// and each section above it has its own drawn node at its advancement.
+    /// A section several packs define gets one node. The tree is not a
+    /// lintable one (no tier nodes, no costs); the snapshot does not lint it.
+    pub fn research_tree(packs: &[ShipPartPack]) -> GameResearchTree {
+        use std::collections::BTreeSet;
+
+        use nova_gameplay::prelude::{
+            CraftTierType, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
+            ResearchNodeDesignId,
+        };
+        let mut seen = BTreeSet::new();
+        let sections: Vec<&SectionConfig> = packs
+            .iter()
+            .flat_map(|pack| &pack.sections)
+            .filter(|section| seen.insert(section.base.id.as_str()))
+            .collect();
+        let node = |id: String, needs: Vec<ResearchNodeDesignId>, effects, generation| {
+            ResearchNodeDesign {
+                id: ResearchNodeDesignId(id.clone()),
+                name: id.clone(),
+                about: id,
+                tier: CraftTierType::T1,
+                needs,
+                units: 0,
+                unit_secs: 0.0,
+                packs: Default::default(),
+                effects,
+                generation,
+            }
+        };
+        let root = ResearchNodeDesignId::from("fixture/root");
+        let opens =
+            |section: &SectionConfig| ResearchEffectType::UnlockSection(section.base.id.clone());
+        let mut nodes = vec![node(
+            root.0.clone(),
+            Vec::new(),
+            std::iter::once(ResearchEffectType::UnlockTier(CraftTierType::T1))
+                .chain(
+                    sections
+                        .iter()
+                        .filter(|section| section.base.advancement <= 0.0)
+                        .map(|section| opens(section)),
+                )
+                .collect(),
+            ResearchGenerationType::Always { threshold: 0.0 },
+        )];
+        nodes.extend(
+            sections
+                .iter()
+                .filter(|section| section.base.advancement > 0.0)
+                .map(|section| {
+                    node(
+                        format!("fixture/{}", section.base.id),
+                        vec![root.clone()],
+                        vec![opens(section)],
+                        ResearchGenerationType::Drawn {
+                            threshold: section.base.advancement,
+                        },
+                    )
+                }),
+        );
+        GameResearchTree::new(nodes)
+    }
 
     /// The fewest palettes a snapshot takes, by id only: a generated hull
     /// names one, and nothing in a test that names it reads its colours.
@@ -3239,15 +3305,23 @@ pub(crate) mod tests {
 
     #[test]
     fn pack_and_section_order_do_not_change_a_generated_ship() {
-        let forward = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let forward = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let mut reversed = packs();
         reversed.reverse();
         for pack in &mut reversed {
             pack.sections.reverse();
         }
-        let backward = ShipPartSnapshot::build(&reversed, &crate::ship_layout::fixture::palettes())
-            .expect("the reversed packs build");
+        let backward = ShipPartSnapshot::build(
+            &reversed,
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&reversed),
+        )
+        .expect("the reversed packs build");
 
         let mut layouts = BTreeSet::new();
         let mut sources = BTreeSet::new();
@@ -3277,8 +3351,12 @@ pub(crate) mod tests {
     /// keeps can fly.
     #[test]
     fn an_escort_hauler_keeps_a_drive_on_the_body_with_its_primary_flight_computer() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
             .parts()
             .iter()
@@ -3367,8 +3445,12 @@ pub(crate) mod tests {
 
     #[test]
     fn a_generated_ship_carries_only_what_its_role_and_advancement_allow() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
             .parts()
             .iter()
@@ -3430,22 +3512,6 @@ pub(crate) mod tests {
             BTreeSet::from(["mining_beam", "mod_mining_beam"]),
             "mounted mining beams"
         );
-
-        // A fighter with no eligible weapon is refused, not built unarmed.
-        let mut unarmed = packs();
-        for pack in &mut unarmed {
-            pack.sections
-                .retain(|section| !matches!(section.kind, SectionKind::Turret(_)));
-        }
-        let unarmed = ShipPartSnapshot::build(&unarmed, &crate::ship_layout::fixture::palettes())
-            .expect("the unarmed packs build");
-        let failure = generate_ship(&unarmed, request(0, ShipRoleType::Scavenger, 1.0))
-            .expect_err("a scavenger needs a weapon");
-        assert_eq!(failure.attempts, 0);
-        assert_eq!(
-            failure.constraint,
-            ShipLayoutConstraintType::NoEligiblePart(ShipPartFamilyType::Weapon)
-        );
     }
 
     #[test]
@@ -3458,11 +3524,24 @@ pub(crate) mod tests {
                     cube("cube", 100.0, 0.0),
                     controller("controller"),
                     drive("huge_drive", 1.0, UVec3::new(15, 15, 1), 0.0),
+                    turret("turret", 1.0, 0.0),
                     intake("intake"),
                     dock("dock", &DOCK_FACES),
                 ],
             )],
             &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&[pack(
+                "base",
+                &[],
+                vec![
+                    cube("cube", 100.0, 0.0),
+                    controller("controller"),
+                    drive("huge_drive", 1.0, UVec3::new(15, 15, 1), 0.0),
+                    turret("turret", 1.0, 0.0),
+                    intake("intake"),
+                    dock("dock", &DOCK_FACES),
+                ],
+            )]),
         )
         .expect("the packs build");
 
@@ -3497,12 +3576,26 @@ pub(crate) mod tests {
                     cube("cube", 100.0, 0.0),
                     controller("controller"),
                     drive("small_drive", 1.0, UVec3::ONE, 0.0),
+                    turret("turret", 1.0, 0.0),
                     intake("intake"),
                     dock("dock", &DOCK_FACES),
                     mining("lopsided_beam", 1.0, &[Vec3::X, Vec3::Y], 0.0),
                 ],
             )],
             &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&[pack(
+                "base",
+                &[],
+                vec![
+                    cube("cube", 100.0, 0.0),
+                    controller("controller"),
+                    drive("small_drive", 1.0, UVec3::ONE, 0.0),
+                    turret("turret", 1.0, 0.0),
+                    intake("intake"),
+                    dock("dock", &DOCK_FACES),
+                    mining("lopsided_beam", 1.0, &[Vec3::X, Vec3::Y], 0.0),
+                ],
+            )]),
         )
         .expect("the packs build");
         let outcomes: Vec<Result<ShipLayout, ShipLayoutFailure>> = (0..16)
@@ -3529,8 +3622,12 @@ pub(crate) mod tests {
     /// base voice or its RCS pushes make no sound at all.
     #[test]
     fn every_generated_hull_hisses_its_rcs() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         for role in [
             ShipRoleType::Civilian,
             ShipRoleType::Industrial,
@@ -3549,15 +3646,23 @@ pub(crate) mod tests {
 
     #[test]
     fn a_wreck_keeps_its_fittings_size_and_connection_and_breaks_its_mirror() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let mut reversed = packs();
         reversed.reverse();
         for pack in &mut reversed {
             pack.sections.reverse();
         }
-        let backward = ShipPartSnapshot::build(&reversed, &crate::ship_layout::fixture::palettes())
-            .expect("the reversed packs build");
+        let backward = ShipPartSnapshot::build(
+            &reversed,
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&reversed),
+        )
+        .expect("the reversed packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
             .parts()
             .iter()
@@ -3681,8 +3786,12 @@ pub(crate) mod tests {
     /// and a fitting reserve, and nothing else counts the fitted total.
     #[test]
     fn a_design_over_the_section_budget_is_refused() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let request = request(0, ShipRoleType::Civilian, 0.0);
         let mut design = generate_ship(&snapshot, request)
             .expect("the ship generates")
@@ -3710,8 +3819,12 @@ pub(crate) mod tests {
     /// refused and drawn again, and one at the budget passes.
     #[test]
     fn a_budget_design_over_its_own_sections_is_refused() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let request = request(0, ShipRoleType::Civilian, 0.0);
         let design = generate_ship(&snapshot, request)
             .expect("the ship generates")
@@ -3751,6 +3864,7 @@ pub(crate) mod tests {
                     cube("cube", 100.0, 0.0),
                     controller("controller"),
                     drive("deep_drive", 1.0, UVec3::new(1, 1, 10), 0.0),
+                    turret("turret", 1.0, 0.0),
                     block(
                         "intake",
                         100.0,
@@ -3763,6 +3877,25 @@ pub(crate) mod tests {
                 ],
             )],
             &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&[pack(
+                "base",
+                &[],
+                vec![
+                    cube("cube", 100.0, 0.0),
+                    controller("controller"),
+                    drive("deep_drive", 1.0, UVec3::new(1, 1, 10), 0.0),
+                    turret("turret", 1.0, 0.0),
+                    block(
+                        "intake",
+                        100.0,
+                        0.0,
+                        intake("intake").kind,
+                        UVec3::ONE,
+                        &DOCK_FACES,
+                    ),
+                    dock("dock", &DOCK_FACES),
+                ],
+            )]),
         )
         .expect("the packs build");
 
@@ -3783,8 +3916,12 @@ pub(crate) mod tests {
 
     #[test]
     fn a_generated_ship_has_the_thrust_and_flight_computers_its_mass_needs() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
             .parts()
             .iter()
@@ -3835,8 +3972,12 @@ pub(crate) mod tests {
     /// a sector accepts.
     #[test]
     fn every_generated_hull_is_long_for_its_role_and_inside_its_ceiling() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
             .parts()
             .iter()
@@ -3884,8 +4025,12 @@ pub(crate) mod tests {
     /// docking port's face, where a berthed hull parks.
     #[test]
     fn every_generated_ship_carries_a_backed_intake_clear_of_its_ports() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
             .parts()
             .iter()
@@ -3964,8 +4109,12 @@ pub(crate) mod tests {
             "armoured_controller",
             "long_mining_beam",
         ];
-        let snapshot = ShipPartSnapshot::build(&packs, &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs,
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs),
+        )
+        .expect("the packs build");
         let civilization = knowing(&snapshot, &variants);
         let mut mounted: BTreeSet<String> = BTreeSet::new();
         for seed in 0..12 {
@@ -3986,8 +4135,12 @@ pub(crate) mod tests {
 
     #[test]
     fn a_high_advancement_ship_draws_its_drives_from_its_tier() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
             .parts()
             .iter()
@@ -4025,8 +4178,12 @@ pub(crate) mod tests {
         let mut packs = packs();
         packs[0].sections.push(cube("plate_cube", 150.0, 0.25));
         packs[0].sections.push(cube("rib_cube", 300.0, 0.4));
-        let snapshot = ShipPartSnapshot::build(&packs, &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs,
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs),
+        )
+        .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
             .parts()
             .iter()
@@ -4081,8 +4238,12 @@ pub(crate) mod tests {
 
     #[test]
     fn every_generated_ship_docks_through_a_backed_flank_pair_down_a_clear_lane() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
             .parts()
             .iter()
@@ -4174,8 +4335,12 @@ pub(crate) mod tests {
     /// design with a mirrored pair of cubes past a port's face is refused.
     #[test]
     fn every_generated_ship_opens_its_ports_proud_and_check_refuses_a_hull_past_one() {
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
             .parts()
             .iter()
@@ -4266,8 +4431,12 @@ pub(crate) mod tests {
                 *section = dock("dock", &[Vec3::Z, Vec3::X]);
             }
         }
-        let snapshot = ShipPartSnapshot::build(&packs, &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs,
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs),
+        )
+        .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
             .parts()
             .iter()
@@ -4297,8 +4466,12 @@ pub(crate) mod tests {
         // A sector fault: 6 outer cubes of this hull can each go alone and one
         // pass loses 6 together, but every seeded plan's earlier omissions
         // leave the rest holding its bounds or its socket graph.
-        let snapshot = ShipPartSnapshot::build(&packs(), &crate::ship_layout::fixture::palettes())
-            .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs()),
+        )
+        .expect("the packs build");
         let request = ShipLayoutRequest {
             seed: 1_078_648_573,
             civilization: CivilizationId {

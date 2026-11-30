@@ -13,8 +13,8 @@ use nova_assets::items::{item_pack_faults, ItemPack};
 use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
     price_table_faults, trade_profile_faults, ConsumableDesign, EncounterDesign, GameItems,
-    GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign, ResearchPackDesign, SectionClass,
-    TradeProfileDesign,
+    GameResearchTree, GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign, ResearchNodeDesign,
+    ResearchPackDesign, SectionClass, TradeProfileDesign,
 };
 use nova_input::prelude::InputSource;
 use nova_mod_format::{
@@ -56,7 +56,7 @@ use crate::{
 pub mod prelude {
     pub use super::{
         audit_bundles, collect_target, collect_tree, lint_content_tree, lint_target,
-        repo_ship_part_packs, resolve_target, tree_acks, AuditBundle,
+        repo_research_tree, repo_ship_part_packs, resolve_target, tree_acks, AuditBundle,
     };
 }
 
@@ -77,6 +77,7 @@ struct WalkedBundle {
     recipes: Vec<RecipeDesign>,
     consumables: Vec<ConsumableDesign>,
     research_packs: Vec<ResearchPackDesign>,
+    research_nodes: Vec<ResearchNodeDesign>,
     encounters: Vec<EncounterDesign>,
     music_tracks: Vec<MusicTrackDesign>,
     scenarios: Vec<ScenarioConfig>,
@@ -156,6 +157,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
     let mut recipes = Vec::new();
     let mut consumables = Vec::new();
     let mut research_packs = Vec::new();
+    let mut research_nodes = Vec::new();
     let mut encounters = Vec::new();
     let mut music_tracks = Vec::new();
     let mut scenarios = Vec::new();
@@ -176,6 +178,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
             Content::Recipe(recipe) => recipes.push(recipe.clone()),
             Content::Consumable(consumable) => consumables.push(consumable.clone()),
             Content::ResearchPack(pack) => research_packs.push(pack.clone()),
+            Content::ResearchNode(node) => research_nodes.push(node.clone()),
             Content::Encounter(encounter) => encounters.push(encounter.clone()),
             Content::MusicTrack(track) => music_tracks.push(track.clone()),
             Content::Scenario(scenario) => scenarios.push(scenario.clone()),
@@ -199,6 +202,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
         recipes,
         consumables,
         research_packs,
+        research_nodes,
         encounters,
         music_tracks,
         scenarios,
@@ -457,7 +461,8 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         }
     }
     visible_stations.extend(bundle.stations.iter());
-    let known_stations = KnownStationDesigns::from_configs(visible_stations);
+    let known_research = visible_research(bundle, all);
+    let known_stations = KnownStationDesigns::from_configs(visible_stations, &known_research);
 
     // Visible items: the catalog the merge builds when this bundle loads with
     // what it depends on, a dependent's replacement winning.
@@ -516,6 +521,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             &known_sections,
             &known_items,
             &known_styles,
+            &known_research,
             station.id.as_str(),
         ) {
             issues.push((bundle.id.clone(), issue));
@@ -990,6 +996,37 @@ pub fn repo_ship_part_packs(ids: &[&str]) -> Vec<ShipPartPack> {
     packs.into_values().collect()
 }
 
+/// The research tree the merge builds from the repo bundles `ids`, base and
+/// every bundle each depends on, in load order; the tree
+/// [`repo_ship_part_packs`]'s snapshot generates sets from.
+///
+/// # Panics
+///
+/// If the repo tree holds no bundle with one of the ids.
+pub fn repo_research_tree(ids: &[&str]) -> GameResearchTree {
+    let all = walk_repo_bundles();
+    let mut nodes: Vec<ResearchNodeDesign> = Vec::new();
+    let mut loaded: BTreeSet<&str> = BTreeSet::new();
+    for id in ids {
+        let bundle = all
+            .iter()
+            .find(|bundle| bundle.id == *id)
+            .unwrap_or_else(|| panic!("the repo tree holds no bundle '{id}'"));
+        for walked in effective_bundles(bundle, &all) {
+            if !loaded.insert(walked.id.as_str()) {
+                continue;
+            }
+            for node in &walked.research_nodes {
+                match nodes.iter_mut().find(|kept| kept.id == node.id) {
+                    Some(kept) => *kept = node.clone(),
+                    None => nodes.push(node.clone()),
+                }
+            }
+        }
+    }
+    GameResearchTree::new(nodes)
+}
+
 /// The bundles whose content loads with `bundle`: base, every bundle it
 /// depends on directly or through another, and itself, each after every
 /// bundle it depends on, so a later item or section replaces an earlier one
@@ -1047,6 +1084,22 @@ fn visible_catalog(bundle: &WalkedBundle, all: &[WalkedBundle]) -> GameStyles {
         }
     }
     GameStyles::new(styles, palettes)
+}
+
+/// The research tree the merge builds when `bundle` loads with what it
+/// depends on: nodes in the order each id first loads, a dependent's
+/// override in the place of the node it replaces.
+fn visible_research(bundle: &WalkedBundle, all: &[WalkedBundle]) -> GameResearchTree {
+    let mut nodes: Vec<ResearchNodeDesign> = Vec::new();
+    for walked in effective_bundles(bundle, all) {
+        for node in &walked.research_nodes {
+            match nodes.iter_mut().find(|kept| kept.id == node.id) {
+                Some(kept) => *kept = node.clone(),
+                None => nodes.push(node.clone()),
+            }
+        }
+    }
+    GameResearchTree::new(nodes)
 }
 
 /// Whether the glTF binary `bytes` has a material whose base colour is the
@@ -1315,6 +1368,7 @@ fn build_report(
             ShipPartSnapshot::build(
                 &ship_part_packs(base, all),
                 &visible_catalog(base, all).palettes,
+                &visible_research(base, all),
             )
             .err()
         })
@@ -1324,6 +1378,7 @@ fn build_report(
         let Err(faults) = ShipPartSnapshot::build(
             &ship_part_packs(bundle, all),
             &visible_catalog(bundle, all).palettes,
+            &visible_research(bundle, all),
         ) else {
             continue;
         };
@@ -1342,10 +1397,14 @@ fn build_report(
                     };
                     (owner, id.as_str())
                 }
-                ShipPartFault::MissingFamily(_) if base_ship_part_faults.contains(&fault) => {
+                ShipPartFault::MissingFamily(_) | ShipPartFault::MissingRootTurret
+                    if base_ship_part_faults.contains(&fault) =>
+                {
                     (&base_id, "ship parts")
                 }
-                ShipPartFault::MissingFamily(_) => (&bundle.id, "ship parts"),
+                ShipPartFault::MissingFamily(_) | ShipPartFault::MissingRootTurret => {
+                    (&bundle.id, "ship parts")
+                }
                 ShipPartFault::TooFewPalettes { .. } if base_ship_part_faults.contains(&fault) => {
                     (&base_id, "palettes")
                 }
@@ -1398,6 +1457,7 @@ fn build_report(
             recipes: walked.recipes.iter().collect(),
             consumables: walked.consumables.iter().collect(),
             research_packs: walked.research_packs.iter().collect(),
+            research_nodes: walked.research_nodes.iter().collect(),
             encounters: walked.encounters.iter().collect(),
             music_tracks: walked.music_tracks.iter().collect(),
             sections: walked.sections.iter().collect(),
@@ -1614,7 +1674,8 @@ pub fn collect_target(dir: &Path) -> ContentReport {
 mod tests {
     use nova_events::prelude::{Meters, Meters3, SectorCoord, WorldExtentType};
     use nova_gameplay::prelude::{
-        AssetRef, ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType,
+        AssetRef, CraftTierType, ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType,
+        ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
     };
     use nova_mod_format::{BundleManifest, ModMeta};
     use nova_modding::prelude::Content;
@@ -1633,6 +1694,14 @@ mod tests {
     use crate::base_content::{
         items::item_catalog, recipes::recipe_catalog, research::research_pack_catalog,
     };
+
+    /// Whether `message` is a [`ShipPartFault::MissingFamily`] of some
+    /// family.
+    fn missing_family(message: &str) -> bool {
+        ShipPartFamilyType::ALL
+            .into_iter()
+            .any(|family| ShipPartFault::MissingFamily(family).to_string() == message)
+    }
 
     fn scenario(id: &str, cubemap: &str) -> Content {
         Content::Scenario(ScenarioConfig {
@@ -1763,6 +1832,13 @@ mod tests {
                 _ => None,
             })
             .collect();
+        let research_nodes = content
+            .iter()
+            .filter_map(|c| match c {
+                Content::ResearchNode(node) => Some(node.clone()),
+                _ => None,
+            })
+            .collect();
         WalkedBundle {
             id: id.to_string(),
             dir: std::path::PathBuf::new(),
@@ -1785,6 +1861,7 @@ mod tests {
             recipes,
             consumables: Vec::new(),
             research_packs,
+            research_nodes,
             encounters: Vec::new(),
             music_tracks: Vec::new(),
             scenarios,
@@ -1956,7 +2033,11 @@ mod tests {
             .findings
             .into_iter()
             .filter(|finding| {
-                finding.element == "items" && finding.severity == ReportSeverity::Error
+                // The fixture base carries no research tree, so its tree
+                // faults are reported too; only the item rule is under test.
+                finding.element == "items"
+                    && finding.severity == ReportSeverity::Error
+                    && finding.message.starts_with("item ")
             })
             .map(|finding| (finding.bundle, finding.message))
             .collect();
@@ -2024,7 +2105,7 @@ mod tests {
         let missing: Vec<String> = build_report(&empty, &target_ids, None)
             .findings
             .into_iter()
-            .filter(|finding| finding.message.starts_with("no usable"))
+            .filter(|finding| missing_family(&finding.message))
             .map(|finding| finding.bundle)
             .collect();
         assert!(
@@ -2100,6 +2181,24 @@ mod tests {
                 "Docking((capture_distance: 10.0, capture_angle: 15.0, maximum_relative_speed: 5.0, maximum_relative_angular_speed: 5.0))",
             ),
         ];
+        let mut base = base;
+        base.push(Content::ResearchNode(ResearchNodeDesign {
+            id: "base/root".into(),
+            name: "Root".to_string(),
+            about: "Opens the fixture parts.".to_string(),
+            tier: CraftTierType::T1,
+            needs: Vec::new(),
+            units: 0,
+            unit_secs: 0.0,
+            packs: Default::default(),
+            effects: std::iter::once(ResearchEffectType::UnlockTier(CraftTierType::T1))
+                .chain(
+                    ["hull", "controller", "thruster", "intake", "dock"]
+                        .map(|id| ResearchEffectType::UnlockSection(id.to_string())),
+                )
+                .collect(),
+            generation: ResearchGenerationType::Always { threshold: 0.0 },
+        }));
         let all = vec![
             walked("base", &[], &[], base),
             walked("left", &["base"], &[], vec![intake(&[])]),
@@ -2113,7 +2212,7 @@ mod tests {
         let mut missing: Vec<(String, String)> = build_report(&all, &report_ids, None)
             .findings
             .into_iter()
-            .filter(|finding| finding.message.starts_with("no usable"))
+            .filter(|finding| missing_family(&finding.message))
             .map(|finding| (finding.bundle, finding.message))
             .collect();
         missing.sort();

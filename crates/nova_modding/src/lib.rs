@@ -20,8 +20,10 @@
 //! - [`Content::Item`] - an [`ItemDesign`], a thing a ship carries and trades,
 //! - [`Content::Station`] - a [`StationDesignPrototype`], a parked hull a scenario spawns by id,
 //! - [`Content::StartRole`] - a [`StartRole`], one New Game start: a hull and a kit,
-//! - [`Content::PriceTable`] - a [`PriceTable`], the factors a generated trader prices by, and
-//! - [`Content::TradeProfile`] - a [`TradeProfileDesign`], what a visiting ship trades and posts.
+//! - [`Content::PriceTable`] - a [`PriceTable`], the factors a generated trader prices by,
+//! - [`Content::TradeProfile`] - a [`TradeProfileDesign`], what a visiting ship trades and posts,
+//! - [`Content::ResearchPack`] - a [`ResearchPackDesign`], a Research item's pack tier, and
+//! - [`Content::ResearchNode`] - a [`ResearchNodeDesign`], one node of the station research tree.
 //!
 //! The kind lives IN the RON structure (an externally-tagged enum), so ONE
 //! loader reads any content file and a downstream router (`nova_assets`'s
@@ -52,8 +54,8 @@ use bevy::{
     reflect::TypePath,
 };
 use nova_gameplay::prelude::{
-    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchPackDesign,
-    TradeProfileDesign,
+    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchNodeDesign,
+    ResearchPackDesign, TradeProfileDesign,
 };
 // The pure serde format types live in the engine-free `nova_mod_format`
 // crate so the portal generator builds without bevy; re-exported here so game
@@ -220,6 +222,18 @@ pub enum Content {
     /// item outside Research, a Research item with no pack and a second pack
     /// of one item in a pack fail at lint and refuse the owning mod at load.
     ResearchPack(ResearchPackDesign),
+    /// A [`ResearchNodeDesign`] - registers into `GameResearchTree` keyed by
+    /// its id, in merge order. One node of the station research tree: what
+    /// it needs, what a unit costs and what it opens.
+    ///
+    /// A mod adds a node by declaring a new id and replaces a base one by
+    /// declaring its id, restating the whole node; only a mod that depends
+    /// on the node's owner may declare its id again, and two packs that
+    /// declare one id without that are both refused, like an item. Lint
+    /// judges the merged tree; a fault refuses the pack that last set the
+    /// nodes, section or recipe it names. Saves and authored stations name
+    /// the id, so an id is a promise.
+    ResearchNode(ResearchNodeDesign),
     /// An [`EncounterDesign`] - registers into `GameEncounters` keyed by its
     /// id. One thing the open world may put ahead of the player on a long
     /// flight: a hull that hails with a job, an ambush or a derelict, with
@@ -271,6 +285,7 @@ impl Content {
             Content::Recipe(_) => "recipe",
             Content::Consumable(_) => "consumable",
             Content::ResearchPack(_) => "research pack",
+            Content::ResearchNode(_) => "research node",
             Content::Encounter(_) => "encounter",
             Content::MusicTrack(_) => "music track",
         }
@@ -296,6 +311,7 @@ impl Content {
             Content::Recipe(recipe) => recipe.id.as_str(),
             Content::Consumable(consumable) => consumable.item.as_str(),
             Content::ResearchPack(pack) => pack.item.as_str(),
+            Content::ResearchNode(node) => node.id.as_str(),
             Content::Encounter(encounter) => encounter.id.as_str(),
             Content::MusicTrack(track) => track.id.as_str(),
         }

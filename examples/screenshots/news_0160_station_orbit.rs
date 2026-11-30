@@ -277,10 +277,12 @@ fn setup_stage(
     game_assets: Res<GameAssets>,
     sections: Res<GameSections>,
     loaded: Res<LoadedSectionPacks>,
+    research: Res<GameResearchTree>,
     items: Res<GameItems>,
 ) {
     let (layout, ring) = generated_station_design(
         &loaded,
+        &research,
         &items,
         StationArchetypeType::Ring,
         STATION_ADVANCEMENT,
@@ -295,8 +297,12 @@ fn setup_stage(
             sections: pack.sections.clone(),
         })
         .collect();
-    let snapshot = ShipPartSnapshot::build(&packs, &nova_authoring::generation::build_palettes())
-        .unwrap_or_else(|faults| panic!("station orbit: the loaded parts are refused: {faults:?}"));
+    let snapshot = ShipPartSnapshot::build(
+        &packs,
+        &nova_authoring::generation::build_palettes(),
+        &research,
+    )
+    .unwrap_or_else(|faults| panic!("station orbit: the loaded parts are refused: {faults:?}"));
     // The civilization `generated_station_design` builds the ring for.
     let civilization = CivilizationId {
         world_seed: STATION_SEED,

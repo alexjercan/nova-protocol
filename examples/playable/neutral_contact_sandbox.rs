@@ -210,6 +210,7 @@ fn sandbox(world: &World) -> ScenarioConfig {
         design: StationDesignSource::Inline(
             generated_station_design(
                 world.resource::<LoadedSectionPacks>(),
+                world.resource::<GameResearchTree>(),
                 world.resource::<GameItems>(),
                 StationArchetypeType::Ring,
                 STATION_ADVANCEMENT,

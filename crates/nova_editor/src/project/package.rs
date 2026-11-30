@@ -23,7 +23,8 @@ use nova_assets::{
     mod_refs::prelude::{bare_asset_refs, resource_ref_violations, DEP_SCHEME, SELF_SCHEME},
 };
 use nova_gameplay::prelude::{
-    price_table_faults, trade_profile_faults, GameItems, GameTradeProfiles,
+    price_table_faults, trade_profile_faults, GameItems, GameResearchTree, GameTradeProfiles,
+    ResearchNodeDesign,
 };
 use nova_modding::prelude::{Content, BASE_MOD_ID};
 use nova_scenario::prelude::*;
@@ -158,7 +159,8 @@ fn lint_judged(
 
     let sections = KnownSections::from_configs(outcome.sections.iter());
     let ships = KnownShipDesigns::from_configs(outcome.ships.iter());
-    let stations = KnownStationDesigns::from_configs(outcome.stations.iter());
+    let research = GameResearchTree::new(outcome.research_nodes.clone());
+    let stations = KnownStationDesigns::from_configs(outcome.stations.iter(), &research);
     let scenario_ids: HashSet<String> = outcome.scenarios.keys().cloned().collect();
     let by_id: HashMap<String, &ScenarioConfig> = outcome
         .scenarios
@@ -232,6 +234,7 @@ fn lint_judged(
                 &sections,
                 &items,
                 &styles,
+                &research,
                 station.id.as_str(),
             )),
             Content::StartRole(role) => issues.extend(lint_start_role(
@@ -255,13 +258,14 @@ fn lint_judged(
                     .into_iter()
                     .map(|issue| error(issue.to_string())),
             ),
-            // The item rule judges recipes, consumables, research packs,
-            // encounters and music tracks with every visible pack.
+            // The item rule judges recipes, consumables, research packs and
+            // nodes, encounters and music tracks with every visible pack.
             Content::Lesson(_)
             | Content::Item(_)
             | Content::Recipe(_)
             | Content::Consumable(_)
             | Content::ResearchPack(_)
+            | Content::ResearchNode(_)
             | Content::Encounter(_)
             | Content::MusicTrack(_) => {}
         }
@@ -332,19 +336,37 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
             }
         }
     };
+    // The research tree the merge would hold, in load order, an override
+    // in the place of the node it replaces: its root opens the parts every
+    // civilization knows.
+    let overlay_research = |nodes: &mut Vec<ResearchNodeDesign>, items: &[&Content]| {
+        for item in items {
+            if let Content::ResearchNode(node) = item {
+                match nodes.iter_mut().find(|held| held.id == node.id) {
+                    Some(held) => *held = node.clone(),
+                    None => nodes.push(node.clone()),
+                }
+            }
+        }
+    };
     let mut palettes = Vec::new();
+    let mut nodes = Vec::new();
     for pack in packs {
         overlay(&mut palettes, &pack.items);
+        overlay_research(&mut nodes, &pack.items);
     }
-    let faults = |parts: &[ShipPartPack], palettes: &[FactionPaletteConfig]| -> Vec<String> {
-        ShipPartSnapshot::build(parts, palettes)
+    let faults = |parts: &[ShipPartPack],
+                  palettes: &[FactionPaletteConfig],
+                  nodes: &[ResearchNodeDesign]|
+     -> Vec<String> {
+        ShipPartSnapshot::build(parts, palettes, &GameResearchTree::new(nodes.to_vec()))
             .err()
             .into_iter()
             .flatten()
             .map(|fault| fault.to_string())
             .collect()
     };
-    let before = faults(&parts, &palettes);
+    let before = faults(&parts, &palettes, &nodes);
     let own_items: Vec<&Content> = data.items().collect();
     parts.push(ShipPartPack {
         id: own.to_string(),
@@ -352,7 +374,8 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
         sections: sections_of(&own_items),
     });
     overlay(&mut palettes, &own_items);
-    faults(&parts, &palettes)
+    overlay_research(&mut nodes, &own_items);
+    faults(&parts, &palettes, &nodes)
         .into_iter()
         .filter(|fault| !before.contains(fault))
         .map(error)
@@ -454,6 +477,13 @@ fn item_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> Vec<Pr
                 .iter()
                 .filter_map(|item| match item {
                     Content::ResearchPack(design) => Some(design),
+                    _ => None,
+                })
+                .collect(),
+            research_nodes: content
+                .iter()
+                .filter_map(|item| match item {
+                    Content::ResearchNode(design) => Some(design),
                     _ => None,
                 })
                 .collect(),

@@ -118,6 +118,7 @@ pub fn featured_world_config(
             items,
             &GameConsumables::default(),
             &GameRecipes::default(),
+            &base_research(),
             &GameTradeProfiles::default(),
             WorldExtentType::Unbounded,
         )
@@ -132,6 +133,13 @@ pub fn featured_world_config(
             )
         }),
     }
+}
+
+/// The base game's research tree: the root opens the parts every
+/// generated hull needs, and the rest decide which parts each
+/// civilization knows.
+fn base_research() -> GameResearchTree {
+    GameResearchTree::new(nova_authoring::generation::build_research_nodes())
 }
 
 /// The cell the featured examples open in.
@@ -159,6 +167,7 @@ pub fn clustered_world_config(
         items,
         &GameConsumables::default(),
         &GameRecipes::default(),
+        &base_research(),
         &GameTradeProfiles::default(),
         WorldExtentType::Unbounded,
     )

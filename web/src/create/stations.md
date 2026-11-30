@@ -50,7 +50,7 @@ capability set) off it.
                 integrity: (collapse_threshold: Some(0.5)),
             ),
             services: [Trade, Storage],
-            builds: [],
+            research: ["base/t1_core"],
             advancement: 0.0,
             storage_cap_g: 50000,
             stock: {"HullPlate": 4},
@@ -72,7 +72,7 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 | `design` | station | the station itself: the eight fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
 | `hull` | design | the same fields a [ship design](../ships/#the-design) takes: `sections`, `integrity`, `presentation`. It must hold a `Docking` section and a `Controller` section and no `Thruster` section, and author `integrity.collapse_threshold`: the share of its hull a station collapses at, see below |
 | `services` | list | what a docked ship may do here, from the closed set `Rebuild`, `Refit`, `Trade`, `Storage`, `Craft`, `Jobs`, `Roster`. At least one |
-| `builds` | list | the section prototype ids this station crafts, each listed once. Nonempty exactly when `services` lists `Refit` or `Rebuild`, empty otherwise |
+| `research` | list | the [research nodes](../mod-files/#research-nodes) this station holds, each listed once: the root `base/t1_core` and every node a held one needs. The sections those nodes open are what it crafts |
 | `advancement` | number | the station's advancement, in [0, 1]. It runs a `Station` recipe only when this reaches the floor of the recipe's `tier`: 0 for `T1`, 0.25 for `T2`, 0.5 for `T3` (see [Craft](#craft)). A generated station takes its civilization's advancement; the base waystation is 0.25, `T2` |
 | `storage_cap_g` | whole number | how many grams the station's storage takes. Above zero exactly when `services` lists `Storage` |
 | `stock` | stock | what the hull's own hold opens with, in the [stock format](../objects/#inventory). It must fit the hull's hold (100 kg per hull section) and list no `Research` item |
@@ -210,11 +210,11 @@ a `Station` recipe is refused undocked and its step waits, and the
 A ship docked to a living station that offers `Rebuild` can rebuild a section
 it lost. The Hull pane lists each lost section under its old code (`PDC-1`)
 with a price or the reason it cannot be built. A lost section is one the
-ship's design places and the ship no longer has. A station crafts only what
-its `builds` lists, whatever its hold carries: a generated station builds the
-sections its civilization knows, which is every section at advancement 0 and
-a seeded subset of those above it, and the base waystation builds the
-sections open at advancement 0. So any station rebuilds a start hull's parts.
+ship's design places and the ship no longer has. A station crafts only the
+sections its `research` opens, whatever its hold carries: a generated station
+holds every `Always` node its advancement reaches and a seeded half of the
+`Drawn` ones, and the base waystation holds the `T2` spine. Every station
+holds the root, so any station rebuilds a start hull's parts.
 
 | rule | what happens |
 |---|---|
@@ -457,8 +457,8 @@ The static lint and the load gate both refuse a station that:
 - authors no `integrity.collapse_threshold`, or one outside `0..=1` (a
   station states the share it collapses at);
 - lists no service;
-- has a `builds` entry that no loaded content declares or that repeats, an
-  empty `builds` with `Refit` or `Rebuild`, or a nonempty one with neither;
+- has a `research` entry that no loaded node declares or that repeats, lacks
+  the root `base/t1_core`, or holds a node without one it needs;
 - lists `Storage` with `storage_cap_g: 0`, or sets `storage_cap_g` above zero
   without `Storage`;
 - seeds its `stock` with an unknown item, or more than the hull's hold takes.
@@ -525,9 +525,10 @@ is drawn again.
 Every generated station offers Rebuild, Refit, Trade, Storage, Jobs and
 Craft. Its stock is half goods and half parts: the recipe parts of every
 section its civilization builds, and every `Material` and `Parts` item whose
-recipe tier its advancement reaches. It builds every section at advancement
-0, and of the sections above 0 that its advancement opens, each with chance
-0.5 keyed to the civilization and the part id. The parts hold at least one
+recipe tier its advancement reaches. It builds the sections its research
+set opens: every `Always` node whose threshold its advancement reaches, and
+each `Drawn` one with chance 0.5 keyed to the civilization and the node id,
+when every node it needs is held. The parts hold at least one
 recipe of every section it builds: for each item, the largest count any one
 of those recipes asks, so the Catalogue can sell every part it lists from the
 station's own stock. Each item of its tier has at least one unit. Its goods are hull

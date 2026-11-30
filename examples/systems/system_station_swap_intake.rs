@@ -122,12 +122,14 @@ fn setup_void(
     mut commands: Commands,
     game_assets: Res<GameAssets>,
     loaded: Res<LoadedSectionPacks>,
+    research: Res<GameResearchTree>,
     items: Res<GameItems>,
 ) {
     let (seed, yard) = (0..STATION_SEEDS)
         .map(|seed| {
             let (_, yard) = generated_station_design(
                 &loaded,
+                &research,
                 &items,
                 StationArchetypeType::Yard,
                 STATION_ADVANCEMENT,
@@ -135,7 +137,12 @@ fn setup_void(
             );
             (seed, yard)
         })
-        .find(|(_, yard)| yard.builds.iter().any(|id| id == WIDE_INTAKE_SECTION_ID))
+        .find(|(_, yard)| {
+            research
+                .sections(&yard.research.iter().cloned().collect())
+                .iter()
+                .any(|id| id == WIDE_INTAKE_SECTION_ID)
+        })
         .unwrap_or_else(|| {
             panic!(
                 "station swap intake: no yard of seeds 0..{STATION_SEEDS} at advancement \
@@ -145,7 +152,9 @@ fn setup_void(
     info!(
         "station swap intake probe: the yard of seed {seed} builds {} parts, the wide intake \
          among them",
-        yard.builds.len()
+        research
+            .sections(&yard.research.iter().cloned().collect())
+            .len()
     );
     commands.trigger(LoadScenario(station_void(&game_assets, yard)));
 }

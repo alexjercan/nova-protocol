@@ -156,6 +156,7 @@ fn load_row(
     game_assets: Res<GameAssets>,
     stations: Res<GameStationDesigns>,
     loaded: Res<LoadedSectionPacks>,
+    research: Res<GameResearchTree>,
     items: Res<GameItems>,
 ) {
     let mut catalog: Vec<&StationDesignPrototype> = stations.0.iter().collect();
@@ -175,6 +176,7 @@ fn load_row(
     for archetype in StationArchetypeType::ALL {
         let (_, design) = generated_station_design(
             &loaded,
+            &research,
             &items,
             archetype,
             GENERATED_ADVANCEMENT,

@@ -231,13 +231,20 @@ fn load_row(
     mut commands: Commands,
     game_assets: Res<GameAssets>,
     loaded: Res<LoadedSectionPacks>,
+    research: Res<GameResearchTree>,
     items: Res<GameItems>,
 ) {
     let roster: Vec<(StationArchetypeType, StationDesign, Quat, (Vec3, Vec3))> = ARCHETYPES
         .into_iter()
         .map(|(archetype, advancement)| {
-            let (_, design) =
-                generated_station_design(&loaded, &items, archetype, advancement, GENERATED_SEED);
+            let (_, design) = generated_station_design(
+                &loaded,
+                &research,
+                &items,
+                archetype,
+                advancement,
+                GENERATED_SEED,
+            );
             assert_feature(archetype, advancement, &design.hull);
             let rotation = station_rotation(archetype);
             let bounds = turned_box(&design.hull, rotation);

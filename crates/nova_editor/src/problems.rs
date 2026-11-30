@@ -12,7 +12,7 @@ use std::collections::HashSet;
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_assets::mod_refs::prelude::{resource_ref_violations, SELF_SCHEME};
-use nova_gameplay::prelude::{GameItems, GameTradeProfiles};
+use nova_gameplay::prelude::{GameItems, GameResearchTree, GameTradeProfiles};
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::{GameSections, GameStyles, TargetingSettings};
@@ -182,6 +182,7 @@ pub(crate) struct ProblemSources<'w, 's> {
     sections: Option<Res<'w, GameSections>>,
     ships: Option<Res<'w, GameShipDesigns>>,
     stations: Option<Res<'w, GameStationDesigns>>,
+    research: Option<Res<'w, GameResearchTree>>,
     scenarios: Option<Res<'w, GameScenarios>>,
     items: Option<Res<'w, GameItems>>,
     styles: Option<Res<'w, GameStyles>>,
@@ -405,12 +406,14 @@ impl ProblemSources<'_, '_> {
             .into_iter()
             .map(|(design, _)| design)
             .collect();
+        let no_research = GameResearchTree::default();
         let known_stations = KnownStationDesigns::from_configs(
             self.stations
                 .as_deref()
                 .map_or(&[][..], |registry| &registry.0)
                 .iter()
                 .chain(&designs),
+            self.research.as_deref().unwrap_or(&no_research),
         );
         let mut known_scenarios: HashSet<String> = self
             .scenarios

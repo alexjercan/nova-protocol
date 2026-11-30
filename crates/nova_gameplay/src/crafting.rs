@@ -13,9 +13,10 @@
 //! batch, none at a station the player owns ([`CraftStationAt::owned`]). A
 //! ship recipe is [`CraftTierType::T1`] and takes no Raw item: a ship
 //! assembles, a station refines. The mod merge publishes the effective
-//! recipes as [`GameRecipes`]; [`recipe_faults`], [`recipe_floor_fault`],
-//! [`recipe_tier_faults`] and [`build_part_tier_fault`] are the rules the
-//! merge and content lint share.
+//! recipes as [`GameRecipes`]; [`recipe_faults`], [`recipe_floor_fault`]
+//! and [`recipe_tier_faults`] are the rules the merge and content lint
+//! share. Which station may build a section is the research tree's rule
+//! (`crate::research`).
 //!
 //! A Make queues a chain of steps on the ship's craft queue (`nova_ship`'s
 //! `ShipCraftQueue`, which holds any number of steps). [`plan_craft`]
@@ -43,11 +44,11 @@ use crate::{
 /// Glob-import surface: `use nova_gameplay::crafting::prelude::*`.
 pub mod prelude {
     pub use super::{
-        build_part_tier_fault, craft_batches_max, craft_max, plan_craft, recipe_faults,
-        recipe_floor_fault, recipe_output_faults, recipe_shape_faults, recipe_tier_faults,
-        recipe_value_faults, CraftOffer, CraftPlan, CraftPlanStep, CraftRefusalType, CraftSiteType,
-        CraftStationAt, CraftStocks, CraftTake, CraftTierType, GameRecipes, RecipeDesign,
-        RecipeDesignId, CRAFT_BATCHES_MAX,
+        craft_batches_max, craft_max, plan_craft, recipe_faults, recipe_floor_fault,
+        recipe_output_faults, recipe_shape_faults, recipe_tier_faults, recipe_value_faults,
+        CraftOffer, CraftPlan, CraftPlanStep, CraftRefusalType, CraftSiteType, CraftStationAt,
+        CraftStocks, CraftTake, CraftTierType, GameRecipes, RecipeDesign, RecipeDesignId,
+        CRAFT_BATCHES_MAX,
     };
 }
 
@@ -404,28 +405,6 @@ pub fn recipe_tier_faults<'a>(
         }
     }
     faults
-}
-
-/// The fault of a section build part whose recipe a station that builds the
-/// section cannot craft: `section` opens at `advancement`, below the floor of
-/// `recipe`'s tier, and `recipe` makes the part. `None` when the advancement
-/// reaches the floor.
-pub fn build_part_tier_fault(
-    section: &str,
-    advancement: f32,
-    recipe: &RecipeDesign,
-) -> Option<String> {
-    (!recipe.tier.reached_by(advancement)).then(|| {
-        format!(
-            "section '{section}' opens at advancement {advancement} and takes '{}', which the {} \
-             recipe '{}' makes from {}; a section must not open below the floor of a part's \
-             recipe",
-            recipe.output_item(),
-            recipe.tier,
-            recipe.id,
-            recipe.tier.floor()
-        )
-    })
 }
 
 /// The faults of `recipe` that the market forms, prices and masses of its
@@ -1660,21 +1639,6 @@ mod tests {
             recipe_tier_faults(chain().iter().chain([&slug()])),
             Vec::new()
         );
-    }
-
-    /// A section must not open below the floor of a part's recipe: a T2
-    /// part in a section at 0.2 is refused, at 0.25 it passes.
-    #[test]
-    fn a_section_below_a_part_recipe_floor_is_refused() {
-        assert_eq!(
-            build_part_tier_fault("cheap_hull", 0.2, &steel()).as_deref(),
-            Some(
-                "section 'cheap_hull' opens at advancement 0.2 and takes 'Steel', which the T2 \
-                 recipe 'base/steel' makes from 0.25; a section must not open below the floor \
-                 of a part's recipe"
-            )
-        );
-        assert_eq!(build_part_tier_fault("hull", 0.25, &steel()), None);
     }
 }
 

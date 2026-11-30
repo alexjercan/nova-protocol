@@ -41,7 +41,7 @@ use nova_world::prelude::{
 use super::{
     check_saved_assignments, check_saved_controls, check_saved_encounters, check_saved_fleet,
     check_saved_ids, check_saved_items, check_saved_ledgers, check_saved_markets, check_saved_rcs,
-    check_saved_stock, check_saved_visits,
+    check_saved_research, check_saved_stock, check_saved_visits,
     combat::freeze_combat,
     controls::freeze_controls,
     dock_forecasts::freeze_dock_forecasts,
@@ -667,6 +667,12 @@ pub(crate) fn snapshot_world(world: &mut World) {
         .generator
         .items()
         .clone();
+    let research = world
+        .resource::<WorldConfig<NovaLayeredWorld>>()
+        .generator
+        .parts()
+        .research()
+        .clone();
     let canister_ids_next = world
         .resource::<CargoCanisterIdAllocator>()
         .next_unminted()
@@ -824,6 +830,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| check_saved_fleet(&state))
                 .and_then(|()| check_saved_controls(&state))
                 .and_then(|()| check_saved_items(&state, &items))
+                .and_then(|()| check_saved_research(&state, &research))
                 .and_then(|()| check_saved_stock(&state, &items))
                 .and_then(|()| check_saved_rcs(&state, &designs))
                 .and_then(|()| check_saved_markets(&state, &profiles))

@@ -3541,7 +3541,7 @@ fn frozen_station_ledger(id: &GeneratedBodyId, at: Vec3) -> nova_world::prelude:
                 position: Vec3::ZERO,
             },
             StationServices(Vec::new()),
-            StationBuilds(Vec::new()),
+            StationResearch::default(),
             StationAdvancement(0.0),
             StationKeptPort("port".to_string()),
             StationPdcReserve::full(),

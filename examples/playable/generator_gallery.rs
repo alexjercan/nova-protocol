@@ -389,9 +389,16 @@ impl Orbit {
 ///
 /// When the packs are missing or refused: the open world would refuse to arm
 /// on the same catalog.
-fn pin_snapshot(mut commands: Commands, loaded: Option<Res<LoadedSectionPacks>>) {
-    let Some(loaded) = loaded else {
-        panic!("generator_gallery: no LoadedSectionPacks; the content merge refused the catalog");
+fn pin_snapshot(
+    mut commands: Commands,
+    loaded: Option<Res<LoadedSectionPacks>>,
+    research: Option<Res<GameResearchTree>>,
+) {
+    let (Some(loaded), Some(research)) = (loaded, research) else {
+        panic!(
+            "generator_gallery: no LoadedSectionPacks or GameResearchTree; the content merge \
+             refused the catalog"
+        );
     };
     let packs: Vec<ShipPartPack> = loaded
         .packs
@@ -402,17 +409,21 @@ fn pin_snapshot(mut commands: Commands, loaded: Option<Res<LoadedSectionPacks>>)
             sections: pack.sections.clone(),
         })
         .collect();
-    let snapshot = ShipPartSnapshot::build(&packs, &nova_authoring::generation::build_palettes())
-        .unwrap_or_else(|faults| {
-            panic!(
-                "generator_gallery: the loaded parts are refused:\n  {}",
-                faults
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join("\n  ")
-            )
-        });
+    let snapshot = ShipPartSnapshot::build(
+        &packs,
+        &nova_authoring::generation::build_palettes(),
+        &research,
+    )
+    .unwrap_or_else(|faults| {
+        panic!(
+            "generator_gallery: the loaded parts are refused:\n  {}",
+            faults
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\n  ")
+        )
+    });
     commands.insert_resource(Snapshot(snapshot));
 }
 
@@ -665,12 +676,19 @@ fn generate_row(
             station.hull.presentation.style = Some(style.clone());
         }
         let name = format!("station_{generation}_{index}");
-        let errors: Vec<String> =
-            lint_station_design(&name, &station, &known, items, styles, "generator_gallery")
-                .into_iter()
-                .filter(|issue| issue.severity == LintSeverity::Error)
-                .map(|issue| issue.message)
-                .collect();
+        let errors: Vec<String> = lint_station_design(
+            &name,
+            &station,
+            &known,
+            items,
+            styles,
+            snapshot.research(),
+            "generator_gallery",
+        )
+        .into_iter()
+        .filter(|issue| issue.severity == LintSeverity::Error)
+        .map(|issue| issue.message)
+        .collect();
         if !errors.is_empty() {
             failures.push(format!(
                 "{} station at advancement {advancement:.2}, seed {}: the lint refuses it: {}",

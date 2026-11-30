@@ -1056,6 +1056,28 @@ mod generated_wreck {
         (sections, ships, GameStyles::new(styles, palettes))
     }
 
+    /// One entry of the shipped research catalog.
+    #[derive(Deserialize)]
+    enum ResearchEntry {
+        ResearchPack(serde::de::IgnoredAny),
+        ResearchNode(ResearchNodeDesign),
+    }
+
+    /// The shipped research tree: it decides which parts a civilization
+    /// knows, so a generated wreck's hull.
+    fn research() -> GameResearchTree {
+        let file = format!(
+            "{}/../../assets/base/research/base.content.ron",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let entries: Vec<ResearchEntry> =
+            ron::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        GameResearchTree::new(entries.into_iter().filter_map(|entry| match entry {
+            ResearchEntry::ResearchNode(node) => Some(node),
+            ResearchEntry::ResearchPack(_) => None,
+        }))
+    }
+
     /// A generator whose every cell holds one ship.
     #[derive(Clone, Debug)]
     struct OneShip(SectorShip);
@@ -1118,6 +1140,7 @@ mod generated_wreck {
                 sections: sections.clone(),
             }],
             &styles.palettes,
+            &research(),
         )
         .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
 

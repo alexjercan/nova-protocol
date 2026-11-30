@@ -2176,11 +2176,13 @@ mod tests {
         GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_1_0_0_hull", 0)
     }
 
+    /// The first fixture item a market prices: a wreck's goods a board
+    /// posts as a job, which a craft-only research pack never is.
     fn item() -> ItemDesignId {
         test_items()
             .iter()
-            .next()
-            .expect("the fixture catalog has an item")
+            .find(|design| nova_gameplay::prelude::market_deals_in(design, true))
+            .expect("the fixture catalog has a traded item")
             .id
             .clone()
     }
@@ -3931,6 +3933,7 @@ mod tests {
                 &items,
                 &nova_gameplay::prelude::GameConsumables::default(),
                 &nova_gameplay::prelude::GameRecipes::default(),
+                &crate::test_support::fixture_research(),
                 &GameTradeProfiles::default(),
                 WorldExtentType::Unbounded,
             )

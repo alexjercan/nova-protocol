@@ -16,7 +16,7 @@ use nova_gameplay::{
         DamageMark, DamageMarks, DerelictShipMarker, GravitySettings, GravityWell, Health,
         HealthApplyDamage, IntegrityDestroyMarker, ItemDesignId, ItemRoleType, NovaGravityPlugin,
         PlayerSpaceshipMarker, SectionMarker, ShipCredits, ShipInventory, ShipInventoryStock,
-        SpaceshipRootMarker, TempEntity, TraderMarket,
+        SpaceshipRootMarker, StationResearch, TempEntity, TraderMarket,
     },
     test_support::{settle, test_items, unfinished_integrity_physics_app},
 };
@@ -37,8 +37,8 @@ use nova_ship::prelude::{
 };
 
 use super::{
-    answering, design_mut, empty, one_ship, rock_config, rocks, ship, station, test_sections,
-    Answers, Rocks, TEST_HULL_SECTION_ID,
+    answering, design_mut, empty, one_ship, rock_config, rocks, ship, station, test_research,
+    test_sections, Answers, Rocks, TEST_HULL_SECTION_ID,
 };
 use crate::{
     adopt_moving_bodies, clear_sector_work, frozen::SettlingBodies, generation::prepare_cell,
@@ -808,6 +808,7 @@ fn unfinished_ship_app() -> App {
         AsteroidCarvePlugin { render: false },
     ));
     app.insert_resource(test_sections());
+    app.insert_resource(test_research());
     app.insert_resource(test_items());
     app.init_resource::<nova_gameplay::inventory::CargoCanisterIdAllocator>();
     app.init_resource::<Remeshes>();
@@ -1120,8 +1121,9 @@ fn a_generated_station_retires_and_thaws_with_its_cell() {
     assert_eq!(
         builds,
         StationBuilds(vec![TEST_HULL_SECTION_ID.to_string()]),
-        "a generated station builds what its manifest design lists"
+        "a generated station builds what its manifest research opens"
     );
+    let research = root.get::<StationResearch>().cloned().expect("research");
     let storage = root.get::<StationStorage>().cloned().expect("storage");
     let held: Vec<String> = world
         .query::<&PendingSectorStation>()
@@ -1201,6 +1203,11 @@ fn a_generated_station_retires_and_thaws_with_its_cell() {
         thawed_root.get::<StationBuilds>().cloned(),
         Some(builds),
         "a thawed station builds what it froze with"
+    );
+    assert_eq!(
+        thawed_root.get::<StationResearch>().cloned(),
+        Some(research),
+        "a thawed station holds the research it froze with"
     );
     assert_eq!(thawed_root.get::<StationStorage>().cloned(), Some(storage));
     let thawed_transform = *thawed_root.get::<Transform>().unwrap();

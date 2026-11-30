@@ -12,7 +12,7 @@ use nova_authoring::{
         build_consumables, build_items, build_palettes, build_recipes, build_section_catalog,
         build_styles,
     },
-    lint_walk::repo_ship_part_packs,
+    lint_walk::{repo_research_tree, repo_ship_part_packs},
 };
 use nova_events::prelude::Meters3;
 use nova_gameplay::prelude::{
@@ -21,7 +21,7 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
-    ShipDesign, ShipDesignSource,
+    ShipDesign, ShipDesignSource, StationDesign,
 };
 use nova_ship::prelude::{
     design_envelope, section_swap_family, DesignPort, DesignSection, GameSections, GameStyles,
@@ -56,8 +56,12 @@ const CIVILIZATIONS: [CivilizationId; 3] = [
 /// passes the station lint with no error.
 #[test]
 fn every_base_station_passes_the_station_lint_at_every_advancement() {
-    let parts = ShipPartSnapshot::build(&repo_ship_part_packs(&["base"]), &build_palettes())
-        .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
+    let parts = ShipPartSnapshot::build(
+        &repo_ship_part_packs(&["base"]),
+        &build_palettes(),
+        &repo_research_tree(&["base"]),
+    )
+    .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     let catalog = build_section_catalog();
     let sections = KnownSections::from_configs(catalog.iter());
     let items = GameItems::new(build_items());
@@ -105,6 +109,7 @@ fn every_base_station_passes_the_station_lint_at_every_advancement() {
                         &sections,
                         &items,
                         &styles,
+                        parts.research(),
                         "generated",
                     )
                     .into_iter()
@@ -125,8 +130,12 @@ fn every_base_station_passes_the_station_lint_at_every_advancement() {
 /// torpedo too.
 #[test]
 fn a_seeded_station_stocks_its_known_weapons_ammunition_within_its_hold() {
-    let parts = ShipPartSnapshot::build(&repo_ship_part_packs(&["base"]), &build_palettes())
-        .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
+    let parts = ShipPartSnapshot::build(
+        &repo_ship_part_packs(&["base"]),
+        &build_palettes(),
+        &repo_research_tree(&["base"]),
+    )
+    .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     let sections = GameSections(build_section_catalog());
     let items = GameItems::new(build_items());
     let mut stocked = BTreeSet::new();
@@ -218,8 +227,12 @@ fn a_seeded_station_stocks_its_known_weapons_ammunition_within_its_hold() {
 /// PDC needs.
 #[test]
 fn every_base_station_stocks_one_recipe_of_every_part_it_builds() {
-    let parts = ShipPartSnapshot::build(&repo_ship_part_packs(&["base"]), &build_palettes())
-        .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
+    let parts = ShipPartSnapshot::build(
+        &repo_ship_part_packs(&["base"]),
+        &build_palettes(),
+        &repo_research_tree(&["base"]),
+    )
+    .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     let sections = GameSections(build_section_catalog());
     let items = GameItems::new(build_items());
     for id in CIVILIZATIONS {
@@ -259,7 +272,7 @@ fn every_base_station_stocks_one_recipe_of_every_part_it_builds() {
                         .stacks()
                         .map(|(item, count)| (item.as_str(), count))
                         .collect();
-                    for built in &design.builds {
+                    for built in &builds(&parts, &design) {
                         let recipe = &sections
                             .get_section(built)
                             .unwrap_or_else(|| panic!("{context}: builds unknown '{built}'"))
@@ -295,8 +308,12 @@ fn every_base_station_stocks_one_recipe_of_every_part_it_builds() {
 /// civilization at advancement 0.5 that knows the lance lists it.
 #[test]
 fn a_generated_station_builds_what_its_civilization_knows_and_no_more() {
-    let parts = ShipPartSnapshot::build(&repo_ship_part_packs(&["base"]), &build_palettes())
-        .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
+    let parts = ShipPartSnapshot::build(
+        &repo_ship_part_packs(&["base"]),
+        &build_palettes(),
+        &repo_research_tree(&["base"]),
+    )
+    .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     let items = GameItems::new(build_items());
     let station = |id: CivilizationId, advancement: f32| {
         let civilization = Civilization {
@@ -333,16 +350,16 @@ fn a_generated_station_builds_what_its_civilization_knows_and_no_more() {
         .into_iter()
         .map(|part| part.id())
         .collect();
-    let built: BTreeSet<&str> = ring0.builds.iter().map(String::as_str).collect();
+    let ring0_builds = builds(&parts, &ring0);
+    let built: BTreeSet<&str> = ring0_builds.iter().map(String::as_str).collect();
     assert_eq!(
         built, known,
         "a ring-0 station builds what its civilization knows"
     );
     assert_eq!(
-        ring0.builds.len(),
+        ring0_builds.len(),
         built.len(),
-        "each id once: {:?}",
-        ring0.builds
+        "each id once: {ring0_builds:?}"
     );
     assert!(
         !built.contains(RAILGUN_LANCE_SECTION_ID),
@@ -359,11 +376,20 @@ fn a_generated_station_builds_what_its_civilization_knows_and_no_more() {
         })
         .expect("a sweep civilization knows the railgun lance at advancement 0.5");
     let advanced_station = station(advanced, 0.5);
-    let built: BTreeSet<&str> = advanced_station.builds.iter().map(String::as_str).collect();
+    let advanced_builds = builds(&parts, &advanced_station);
+    let built: BTreeSet<&str> = advanced_builds.iter().map(String::as_str).collect();
     assert!(
         built.contains(RAILGUN_LANCE_SECTION_ID),
         "{advanced} at 0.5 builds the railgun lance it knows: {built:?}"
     );
+}
+
+/// The sections a station's research set opens in the snapshot's tree:
+/// what it builds.
+fn builds(parts: &ShipPartSnapshot, design: &StationDesign) -> Vec<String> {
+    parts
+        .research()
+        .sections(&design.research.iter().cloned().collect())
 }
 
 /// The second tier of every kind that had one variant, and the Dart bay over
@@ -388,8 +414,12 @@ const SECOND_TIER: [(&str, &str); 6] = [
 /// section the player already flies.
 #[test]
 fn generated_stations_build_second_tier_sections_that_swap_for_their_base() {
-    let parts = ShipPartSnapshot::build(&repo_ship_part_packs(&["base"]), &build_palettes())
-        .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
+    let parts = ShipPartSnapshot::build(
+        &repo_ship_part_packs(&["base"]),
+        &build_palettes(),
+        &repo_research_tree(&["base"]),
+    )
+    .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     let catalog = build_section_catalog();
     let items = GameItems::new(build_items());
     for (base, variant) in SECOND_TIER {
@@ -439,7 +469,7 @@ fn generated_stations_build_second_tier_sections_that_swap_for_their_base() {
         )
         .unwrap_or_else(|constraint| panic!("{id} at 0.5: {constraint}"));
         for (_, variant) in SECOND_TIER {
-            if design.builds.iter().any(|built| built == variant) {
+            if builds(&parts, &design).iter().any(|built| built == variant) {
                 built.insert(variant);
             }
         }
@@ -463,8 +493,12 @@ fn generated_stations_build_second_tier_sections_that_swap_for_their_base() {
 #[test]
 #[ignore = "heavy: about 7,000 station layouts"]
 fn every_base_station_lays_out_its_ports_over_a_wide_sweep() {
-    let parts = ShipPartSnapshot::build(&repo_ship_part_packs(&["base"]), &build_palettes())
-        .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
+    let parts = ShipPartSnapshot::build(
+        &repo_ship_part_packs(&["base"]),
+        &build_palettes(),
+        &repo_research_tree(&["base"]),
+    )
+    .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     let advancements = [
         0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.34, 0.5, 0.67, 0.75, 0.84, 1.0,
     ];

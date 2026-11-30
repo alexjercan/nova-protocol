@@ -365,7 +365,7 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
     use nova_events::prelude::{Meters, SectorCoord};
     use nova_gameplay::prelude::{
-        DamageMarks, ShipInventory, StationAdvancement, StationBuilds, StationKeptPort,
+        DamageMarks, ShipInventory, StationAdvancement, StationKeptPort, StationResearch,
         StationServices, StationStorage,
     };
     use nova_scenario::prelude::{freeze_station, spaceship_scenario_object, SpaceshipConfig};
@@ -419,7 +419,7 @@ mod tests {
                     position: Vec3::ZERO,
                 },
                 StationServices(Vec::new()),
-                StationBuilds(Vec::new()),
+                StationResearch::default(),
                 StationAdvancement(0.0),
                 StationKeptPort("port".to_string()),
                 StationPdcReserve::full(),

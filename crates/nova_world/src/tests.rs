@@ -23,10 +23,11 @@ use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_events::prelude::{EntityId, Meters, Meters3, MetersPerSecond3};
 use nova_gameplay::{
     prelude::{
-        Allegiance, AssetRef, CivilizationId, ClusterType, DerelictShipMarker, GravityAffected,
-        GravityWell, IntegrityEnvelope, ItemDesignId, ItemRoleType, LootableShipMarker,
-        ShipCredits, ShipInventory, ShipInventoryStock, ShipRoleType, StationAssignment,
-        TraderMarket, WorkerRunType,
+        Allegiance, AssetRef, CivilizationId, ClusterType, CraftTierType, DerelictShipMarker,
+        GameResearchTree, GravityAffected, GravityWell, IntegrityEnvelope, ItemDesignId,
+        ItemRoleType, LootableShipMarker, ResearchEffectType, ResearchGenerationType,
+        ResearchNodeDesign, ShipCredits, ShipInventory, ShipInventoryStock, ShipRoleType,
+        StationAssignment, TraderMarket, WorkerRunType,
     },
     test_support::test_items,
 };
@@ -228,7 +229,7 @@ fn station(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorSta
             ..default()
         },
         services: vec![StationServiceType::Trade, StationServiceType::Refit],
-        builds: vec![prototype.to_string()],
+        research: vec![TEST_RESEARCH_ROOT.into()],
         advancement: 0.0,
         storage_cap_g: 0,
         stock: ShipInventoryStock::default(),
@@ -287,6 +288,29 @@ fn test_sections() -> GameSections {
             ..default()
         },
         kind: SectionKind::Hull(HullSectionConfig::default()),
+    }])
+}
+
+/// The research root every test station holds.
+const TEST_RESEARCH_ROOT: &str = "test/root";
+
+/// The research tree a test station's set opens in: one root that opens
+/// the [`test_sections`] hull.
+fn test_research() -> GameResearchTree {
+    GameResearchTree::new(vec![ResearchNodeDesign {
+        id: TEST_RESEARCH_ROOT.into(),
+        name: "Root".to_string(),
+        about: "The test root.".to_string(),
+        tier: CraftTierType::T1,
+        needs: Vec::new(),
+        units: 0,
+        unit_secs: 0.0,
+        packs: Default::default(),
+        effects: vec![
+            ResearchEffectType::UnlockTier(CraftTierType::T1),
+            ResearchEffectType::UnlockSection(TEST_HULL_SECTION_ID.to_string()),
+        ],
+        generation: ResearchGenerationType::Always { threshold: 0.0 },
     }])
 }
 

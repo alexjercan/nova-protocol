@@ -2,11 +2,10 @@
 
 A Nova Protocol mod is a folder that contains one bundle manifest, one or more
 content files, and any art or audio that the mod owns. Content files can define
-seventeen kinds of reusable item: campaigns, scenarios, ship sections, whole
+nineteen kinds of reusable item: campaigns, scenarios, ship sections, whole
 ships, stations, ship skin styles, faction palettes, training lessons, UI
-themes, items, start
-roles, price tables, trade profiles, recipes, consumables, encounters, and
-music tracks.
+themes, items, start roles, price tables, trade profiles, recipes,
+consumables, research packs, research nodes, encounters, and music tracks.
 
 The editor writes this same layout. Open **Sandbox** on the main menu to
 make a mod without hand-editing a file. Its Assets tab shows the items as file
@@ -166,7 +165,7 @@ content is rebalanced, prune the entry.
 ## Content files
 
 Every `*.content.ron` file is a RON list. One file may contain any mix of the
-seventeen item kinds:
+nineteen item kinds:
 
 ```ron
 [
@@ -420,6 +419,51 @@ item; the mod that depends on the other replaces the whole entry.
 The base game ships three: `ResearchPack` (T1, a ship recipe),
 `AdvancedResearchPack` (T2) and `ExpertResearchPack` (T3, both station
 recipes).
+
+### Research nodes
+
+<!-- Format and rules: crates/nova_gameplay/src/research.rs
+     (`ResearchNodeDesign`, `research_tree_faults`, `GameResearchTree`);
+     merged-tree rules: crates/nova_assets/src/items.rs `item_pack_faults`;
+     base: assets/base/research/base.content.ron. -->
+
+A `ResearchNode` is one node of the station research tree. A station holds a
+set of nodes; the sections those nodes open are what it builds. Its key is
+`id`. Every field is required. The example mod's node:
+
+```ron
+ResearchNode((
+    id: "example/plated_hulls",
+    name: "Plated hulls (Example Mod)",
+    about: "The plated hull section.",
+    tier: T1,
+    needs: ["base/t1_core"],
+    units: 15,
+    unit_secs: 20.0,
+    packs: {"ResearchPack": 1},
+    effects: [UnlockSection("example_plated_hull_section")],
+    generation: Always(threshold: 0.1),
+)),
+```
+
+| field | meaning |
+|---|---|
+| `id` | the node id; a station's `research` names it |
+| `name`, `about` | what the Research tab shows |
+| `tier` | `T1`, `T2` or `T3`: the band it shows in, the highest tier its closure opens |
+| `needs` | the nodes it needs: known ids, no repeats, no cycle. Empty only at the one root, `base/t1_core` |
+| `units`, `unit_secs` | how many units it takes and the game seconds of one. Above 0; 0 only at the root |
+| `packs` | the research packs one unit spends, by pack item. Each a known research pack of at most the node's tier, each count above 0. Empty only at the root |
+| `effects` | at least one: `UnlockTier(T2)` or `UnlockTier(T3)` (each tier opened by exactly one node; the root opens `T1`), `UnlockRecipe(id)` of a `Station` recipe, `UnlockSection(id)`, or `Bonus(stat: .., percent: ..)` of `CraftTime`, `AmmoTime`, `RefitCost` or `StorageCap` |
+| `generation` | `Always(threshold: ..)`: every generated station at or above the threshold holds it. `Drawn(threshold: ..)`: a seeded half of them do. The threshold is in [0, 1], at least each need's, each opened section's advancement and each opened recipe's tier floor |
+
+Lint, then load, refuse a tree with no root or two, a tier opened by no node
+or by two, a node of the root or a tier node's needs that is `Drawn`, a
+section or `Station` recipe that no node opens or two nodes open, a ship
+recipe a node opens, and a stat whose bonuses pass its cap. Two mods define
+one node only along a dependency chain, as an item; the mod that depends on
+the other replaces the whole node, and the node keeps its row on the
+Research tab. A mod that adds a section adds the node that opens it.
 
 ### Consumables
 

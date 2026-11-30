@@ -36,6 +36,9 @@
 //  11. ADD an encounter         - `example/survey_call` (a stranded survey
 //                                  boat that may hail the player in the
 //                                  open world and ask for supplies)
+//  12. ADD a research node      - `example/plated_hulls` (opens the plated
+//                                  hull), and OVERRIDE `base/t2_metallurgy`
+//                                  so the T2 node needs it
 //
 // Everything here is pure data - no engine changes. For the field-by-field
 // syntax behind it see the wiki: "Author a section", "Author a scenario",
@@ -259,6 +262,57 @@
         kind: Hull((
             render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
         )),
+    )),
+    // -- 12. RESEARCH NODE --------------------------------------------------
+    // Every section a station builds is opened by exactly one research node;
+    // lint refuses a mod section no node opens. A `ResearchNode` names its
+    // `tier` band (T1, T2, T3), the nodes it `needs` (known ids, no cycle),
+    // `units` above 0 of `unit_secs` game seconds each, the research `packs`
+    // one unit spends (none above its tier), at least one effect
+    // (`UnlockSection`, `UnlockRecipe` of a Station recipe, `UnlockTier`,
+    // `Bonus`) and its `generation`: `Always(threshold: ..)` joins every
+    // generated station at that advancement, `Drawn(threshold: ..)` joins
+    // a seeded half of them. The threshold is at least each need's and each
+    // opened section's advancement. A station's set always holds the root,
+    // `base/t1_core`.
+    ResearchNode((
+        id: "example/plated_hulls",
+        name: "Plated hulls (Example Mod)",
+        about: "The plated hull section.",
+        tier: T1,
+        needs: ["base/t1_core"],
+        units: 15,
+        unit_secs: 20.0,
+        packs: {"ResearchPack": 1},
+        effects: [UnlockSection("example_plated_hull_section")],
+        generation: Always(threshold: 0.1),
+    )),
+    // The same id as a base node REPLACES it, and keeps its row on the
+    // Research tab. Two mods may define one node only when one depends on
+    // the other. This one is the base T2 node with the plated hulls added
+    // to `needs`, so every T2 station holds them. A node a tier node needs
+    // is `Always`.
+    ResearchNode((
+        id: "base/t2_metallurgy",
+        name: "T2 metallurgy",
+        about: "Steel and armor plate, and with them the Advanced research pack. The station reaches T2.",
+        tier: T2,
+        needs: [
+            "base/twin_pdc",
+            "base/torpedo_bays",
+            "base/line_speed_1",
+            "example/plated_hulls",
+        ],
+        units: 40,
+        unit_secs: 30.0,
+        packs: {"ResearchPack": 1},
+        effects: [
+            UnlockTier(T2),
+            UnlockRecipe("base/steel"),
+            UnlockRecipe("base/armor_plate"),
+            UnlockRecipe("base/advanced_research_pack"),
+        ],
+        generation: Always(threshold: 0.25),
     )),
     // -- 3. PLAYABLE SCENARIO ----------------------------------------------
     // A small, self-contained shooting gallery. Its LOOK is owned by this mod:
@@ -1630,9 +1684,11 @@
     // spawned by id with `kind: Station((design: Prototype("example_outpost"),
     // ..))`. `design` holds the station, and every field is required.
     // `services` is the closed set Rebuild, Refit, Trade, Storage, Craft,
-    // Jobs, Roster; at least one, each once. Craft runs the Station recipes. `builds` lists the section prototype
-    // ids the station crafts (swap, add, rebuild): nonempty exactly when
-    // Refit or Rebuild is listed, each a known id, each once. `advancement`
+    // Jobs, Roster; at least one, each once. Craft runs the Station recipes. `research` lists the research
+    // nodes the station holds: known ids, each once, the root
+    // `base/t1_core` among them, and every node a held one needs. The
+    // sections those nodes open are what it crafts (swap, add, rebuild).
+    // `advancement`
     // is in [0, 1]: it runs a Station recipe only when it reaches the floor
     // of the recipe's tier (T1 0, T2 0.25, T3 0.5). `storage_cap_g`
     // is above zero exactly when Storage is listed. `stock` seeds the hull's
@@ -1691,7 +1747,7 @@
                 integrity: (collapse_threshold: Some(0.5)),
             ),
             services: [Trade, Storage],
-            builds: [],
+            research: ["base/t1_core"],
             advancement: 0.0,
             storage_cap_g: 50000,
             stock: {"example_survey_core": 4},

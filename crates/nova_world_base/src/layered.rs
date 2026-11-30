@@ -10,7 +10,7 @@ use std::sync::Arc;
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPacks};
 use nova_events::prelude::{Meters, WorldExtentType};
 use nova_gameplay::prelude::{
-    GameConsumables, GameItems, GameRecipes, GameTradeProfiles, ShipRoleType,
+    GameConsumables, GameItems, GameRecipes, GameResearchTree, GameTradeProfiles, ShipRoleType,
 };
 use nova_ship::prelude::GameStyles;
 use nova_world::prelude::*;
@@ -103,7 +103,7 @@ impl NovaLayeredWorld {
     /// [`ShipPartFault::MissingStationStyle`] for each station archetype
     /// whose [`StationArchetypeType::style_id`] it does not hold, and
     /// [`ShipPartFault::MissingStationPart`] for each family a station
-    /// carries with no part usable at advancement 0, and
+    /// carries with no part the research root opens, and
     /// [`ShipPartFault::TooFewPalettes`] for a palette catalog too small to
     /// keep neighbours apart.
     pub fn from_loaded(
@@ -112,6 +112,7 @@ impl NovaLayeredWorld {
         items: &GameItems,
         consumables: &GameConsumables,
         recipes: &GameRecipes,
+        research: &GameResearchTree,
         profiles: &GameTradeProfiles,
         extent: WorldExtentType,
     ) -> Result<Self, Vec<ShipPartFault>> {
@@ -141,12 +142,12 @@ impl NovaLayeredWorld {
                     style: archetype.style_id(),
                 }),
         );
-        match ShipPartSnapshot::build(&packs, &styles.palettes) {
+        match ShipPartSnapshot::build(&packs, &styles.palettes, research) {
             Ok(parts) => {
                 faults.extend(
                     STATION_FAMILIES
                         .into_iter()
-                        .filter(|family| !parts.open(*family, 0.0).any(station_carries))
+                        .filter(|family| !parts.rooted(*family).any(station_carries))
                         .map(|family| ShipPartFault::MissingStationPart { family }),
                 );
                 if faults.is_empty() {

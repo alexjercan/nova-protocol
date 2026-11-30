@@ -52,6 +52,7 @@ pub(crate) fn fixture_world() -> NovaLayeredWorld {
         &nova_gameplay::test_support::test_items(),
         &nova_gameplay::prelude::GameConsumables::default(),
         &nova_gameplay::prelude::GameRecipes::default(),
+        &crate::test_support::fixture_research(),
         &nova_gameplay::prelude::GameTradeProfiles::default(),
         WorldExtentType::Unbounded,
     )
@@ -106,6 +107,7 @@ fn world(on: ScenarioWorldType) -> World {
     world.init_resource::<nova_gameplay::prelude::GameConsumables>();
     world.init_resource::<nova_gameplay::prelude::GameRecipes>();
     world.init_resource::<GameTradeProfiles>();
+    world.insert_resource(crate::test_support::fixture_research());
     world
 }
 

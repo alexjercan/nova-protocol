@@ -10,11 +10,11 @@
 //! choice.
 //!
 //! Every usable part belongs to one [`ShipPartFamilyType`] and carries the
-//! advancement and draw weight its section authors: a civilization builds a
-//! part from the part's advancement up, and a generator draws it against the
-//! other parts of its family by weight. Every part at advancement 0 is known
-//! by every civilization; a part above advancement 0 is known only by the
-//! seeded draw in [`KNOWN_CHANCE`], see [`ShipPartSnapshot::known`].
+//! advancement and draw weight its section authors: a generator draws it
+//! against the other parts of its family by weight. A civilization knows the
+//! parts its generated research set opens, see [`ShipPartSnapshot::known`];
+//! the research root, which every set holds, opens a part of every family
+//! a minimum ship needs, a structural cube hull and a turret.
 //! A valid part that a generator cannot place is excluded. A socketed part
 //! that fires or docks down a non-cardinal lane, or through a face that
 //! carries one of its own sockets, is not excluded: it is an authoring fault,
@@ -32,7 +32,10 @@ use std::{
 };
 
 use bevy::prelude::{Quat, UVec3, Vec3};
-use nova_gameplay::prelude::{CivilizationId, Fnv32, Fnv64, SeedStream, ShipRoleType};
+use nova_gameplay::prelude::{
+    CivilizationId, Fnv32, Fnv64, GameResearchTree, ResearchGenerationType, ResearchNodeDesignId,
+    SeedStream, ShipRoleType,
+};
 use nova_ship::prelude::{
     cell_grid_fit, oriented_part, CellGridFault, FactionPaletteConfig, FactionPaletteDesignId,
     SectionCollider, SectionConfig, SectionKind, TurretJoint, GRID_EPSILON, MIN_FACTION_PALETTES,
@@ -43,12 +46,7 @@ use crate::station_layout::StationArchetypeType;
 /// The version of the canonical form [`ShipPartSnapshot::content_hash`]
 /// reads. Change it with any change to what the hash covers or how it is
 /// written, so an old pin cannot match a new form.
-const SHIP_PART_HASH_VERSION: u32 = 2;
-
-/// The chance that a civilization knows one part open above advancement 0,
-/// drawn once per civilization and part, see [`ShipPartSnapshot::known`].
-/// Every part at advancement 0 is known by every civilization outright.
-pub const KNOWN_CHANCE: f32 = 0.5;
+const SHIP_PART_HASH_VERSION: u32 = 3;
 
 /// One content pack's sections as a snapshot reads them.
 #[derive(Clone, Debug)]
@@ -230,11 +228,14 @@ pub enum ShipPartFault {
         /// The authored value.
         value: f32,
     },
-    /// No usable part of a family every civilian or industrial ship needs
-    /// is open at advancement 0, so the least advanced civilization could
-    /// not build one. A hull counts only as a structural cube: a ship spine
-    /// and a station frame stand on nothing else.
+    /// The research root opens no usable part of a family every civilian or
+    /// industrial ship needs, so a civilization that holds only the root
+    /// could not build one. A hull counts only as a structural cube: a ship
+    /// spine and a station frame stand on nothing else.
     MissingFamily(ShipPartFamilyType),
+    /// The research root opens no usable turret, so a civilization that
+    /// holds only the root could not arm a ship or a station.
+    MissingRootTurret,
     /// A weapon, thruster or mining beam fires down a lane the grid cannot
     /// keep clear, or one of those, a cargo intake or a docking port fires,
     /// opens or docks through a face that carries one of its own sockets.
@@ -261,8 +262,8 @@ pub enum ShipPartFault {
         /// Its [`StationArchetypeType::style_id`].
         style: &'static str,
     },
-    /// No part of a family every generated station carries is usable at
-    /// advancement 0, so the least advanced civilization could not build
+    /// The research root opens no part of a family every generated station
+    /// carries, so a civilization that holds only the root could not build
     /// one.
     MissingStationPart {
         /// The family: hull, flight computer, docking port or turret.
@@ -306,8 +307,13 @@ impl fmt::Display for ShipPartFault {
             ),
             Self::MissingFamily(family) => write!(
                 f,
-                "no usable {family} part at advancement 0, a structural cube for a hull: a \
-                 minimum-advancement civilian and industrial ship needs one"
+                "the research root opens no usable {family} part, a structural cube for a \
+                 hull: a civilian and an industrial ship of the root alone needs one"
+            ),
+            Self::MissingRootTurret => write!(
+                f,
+                "the research root opens no usable turret: every station and armed ship of the \
+                 root alone needs one"
             ),
             Self::UnlanedExit { pack, id, fault } => write!(f, "section '{id}' ({pack}) {fault}"),
             Self::MissingRoleStyle { role, style } => write!(
@@ -321,8 +327,8 @@ impl fmt::Display for ShipPartFault {
             ),
             Self::MissingStationPart { family } => write!(
                 f,
-                "no {family} part a station may carry at advancement 0: every generated \
-                 station needs one"
+                "the research root opens no {family} part a station may carry: every \
+                 generated station needs one"
             ),
             Self::TooFewPalettes { count } => write!(
                 f,
@@ -340,18 +346,22 @@ pub struct ShipPartSnapshot {
     parts: Vec<ShipPart>,
     excluded: BTreeMap<String, ShipPartExclusionType>,
     palettes: Vec<FactionPaletteDesignId>,
+    research: GameResearchTree,
     content_hash: u64,
 }
 
 impl ShipPartSnapshot {
     /// Validate `packs` as one effective catalog, in any order, and collect
     /// its usable parts, with the ids of the faction `palettes` the world
-    /// deals to its civilizations. Returns every pack, definition, stat and
-    /// palette fault, not only the first; family floors are checked once
-    /// those are clear.
+    /// deals to its civilizations and the merged `research` tree that
+    /// decides which parts a civilization knows. Returns every pack,
+    /// definition, stat and palette fault, not only the first; the root's
+    /// families are checked once those are clear. The tree's own rules are
+    /// the content lint's (`research_tree_faults`).
     pub fn build(
         packs: &[ShipPartPack],
         palettes: &[FactionPaletteConfig],
+        research: &GameResearchTree,
     ) -> Result<Self, Vec<ShipPartFault>> {
         let mut faults = Vec::new();
         let palettes: Vec<FactionPaletteDesignId> = palettes
@@ -476,17 +486,24 @@ impl ShipPartSnapshot {
         if !faults.is_empty() {
             return Err(faults);
         }
+        let root: BTreeSet<&str> = research
+            .root()
+            .map(|root| root.sections().collect())
+            .unwrap_or_default();
+        let rooted = || parts.iter().filter(|part| root.contains(part.id()));
         for family in ShipPartFamilyType::ALL {
             let floor_needed = family.required_by(ShipRoleType::Civilian)
                 || family.required_by(ShipRoleType::Industrial);
-            let open = parts.iter().any(|part| {
+            let open = rooted().any(|part| {
                 part.family == family
-                    && part.advancement <= 0.0
                     && (family != ShipPartFamilyType::Hull || is_structural_cube(part))
             });
             if floor_needed && !open {
                 faults.push(ShipPartFault::MissingFamily(family));
             }
+        }
+        if !rooted().any(|part| matches!(part.config.kind, SectionKind::Turret(_))) {
+            faults.push(ShipPartFault::MissingRootTurret);
         }
         if palettes.len() < MIN_FACTION_PALETTES {
             faults.push(ShipPartFault::TooFewPalettes {
@@ -501,8 +518,9 @@ impl ShipPartSnapshot {
             sources: by_id.keys().map(|id| id.to_string()).collect(),
             parts,
             excluded,
-            content_hash: content_hash(&effective, &palettes),
+            content_hash: content_hash(&effective, &palettes, research),
             palettes,
+            research: research.clone(),
         })
     }
 
@@ -550,63 +568,45 @@ impl ShipPartSnapshot {
         self.content_hash
     }
 
-    /// The parts of `family` that `advancement` opens, in id order: every
-    /// part a civilization at that advancement could know.
-    pub(crate) fn open(
-        &self,
-        family: ShipPartFamilyType,
-        advancement: f32,
-    ) -> impl Iterator<Item = &ShipPart> {
+    /// The parts of `family` the research root opens, in id order: every
+    /// part every civilization knows.
+    pub(crate) fn rooted(&self, family: ShipPartFamilyType) -> impl Iterator<Item = &ShipPart> {
+        let root: BTreeSet<&str> = self
+            .research
+            .root()
+            .map(|root| root.sections().collect())
+            .unwrap_or_default();
         self.parts
             .iter()
-            .filter(move |part| part.family == family && part.advancement <= advancement)
+            .filter(move |part| part.family == family && root.contains(part.id()))
+    }
+
+    /// The research tree the snapshot generates sets from.
+    pub fn research(&self) -> &GameResearchTree {
+        &self.research
+    }
+
+    /// The research set a station of `civilization` generated at
+    /// `advancement` holds, see [`GameResearchTree::generated`].
+    pub fn generated_research(
+        &self,
+        civilization: CivilizationId,
+        advancement: f32,
+    ) -> BTreeSet<ResearchNodeDesignId> {
+        self.research.generated(civilization, advancement)
     }
 
     /// Every part `civilization` builds at `advancement`, in id order: the
-    /// parts its advancement opens that it knows.
-    ///
-    /// An open part at advancement 0 is known by every civilization. An open
-    /// part above advancement 0 is known with [`KNOWN_CHANCE`], drawn once
-    /// from the civilization's identity and the part id, so the same part is
-    /// known or not from every cell and at any advancement that opens it. A
-    /// family with an open part always has a known one: when no draw knows
-    /// one, the open part with the lowest draw is known. A structural cube
-    /// hull and a turret are guaranteed the same way before their families
-    /// are, so a ship spine and a station frame always have a cube and a
-    /// generated station, which carries turrets alone, always has a gun.
+    /// usable parts its [generated research set](Self::generated_research)
+    /// opens. The set holds the root, so every family the root opens a part
+    /// of has a known one, a structural cube hull and a turret among them.
     pub fn known(&self, civilization: CivilizationId, advancement: f32) -> Vec<&ShipPart> {
-        let mut known = Vec::new();
-        for family in ShipPartFamilyType::ALL {
-            let draws: Vec<(&ShipPart, f32)> = self
-                .open(family, advancement)
-                .map(|part| (part, known_draw(civilization, part.id())))
-                .collect();
-            let mut chosen: Vec<&ShipPart> = draws
-                .iter()
-                .filter(|(part, draw)| part.advancement <= 0.0 || *draw < KNOWN_CHANCE)
-                .map(|(part, _)| *part)
-                .collect();
-            if family == ShipPartFamilyType::Weapon {
-                let turrets: Vec<(&ShipPart, f32)> = draws
-                    .iter()
-                    .filter(|(part, _)| matches!(part.config.kind, SectionKind::Turret(_)))
-                    .copied()
-                    .collect();
-                guarantee_one(&turrets, &mut chosen);
-            }
-            if family == ShipPartFamilyType::Hull {
-                let cubes: Vec<(&ShipPart, f32)> = draws
-                    .iter()
-                    .filter(|(part, _)| is_structural_cube(part))
-                    .copied()
-                    .collect();
-                guarantee_one(&cubes, &mut chosen);
-            }
-            guarantee_one(&draws, &mut chosen);
-            chosen.sort_by(|a, b| a.id().cmp(b.id()));
-            known.extend(chosen);
-        }
-        known
+        let set = self.generated_research(civilization, advancement);
+        let opened: BTreeSet<String> = self.research.sections(&set).into_iter().collect();
+        self.parts
+            .iter()
+            .filter(|part| opened.contains(part.id()))
+            .collect()
     }
 
     /// The parts of `family` a ship of `role` built by `civilization` at
@@ -678,19 +678,6 @@ impl ShipPartSnapshot {
     }
 }
 
-/// Keep one part of `pool` known: when `chosen` holds none of them, the one
-/// with the lowest draw joins it. An empty pool needs nothing.
-fn guarantee_one<'p>(pool: &[(&'p ShipPart, f32)], chosen: &mut Vec<&'p ShipPart>) {
-    if pool.is_empty() || pool.iter().any(|(part, _)| chosen.contains(part)) {
-        return;
-    }
-    let (lowest, _) = pool
-        .iter()
-        .min_by(|(_, a), (_, b)| a.total_cmp(b))
-        .expect("a non-empty pool has a lowest draw");
-    chosen.push(lowest);
-}
-
 /// Whether `part` can stand as a structural cube, the spine of a ship and
 /// the block of a station frame: one filled cell with a socket on every face.
 pub(crate) fn is_structural_cube(part: &ShipPart) -> bool {
@@ -714,17 +701,6 @@ pub(crate) fn station_carries(part: &ShipPart) -> bool {
         | ShipPartFamilyType::CargoIntake
         | ShipPartFamilyType::Mining => false,
     }
-}
-
-/// The unit draw that decides whether `civilization` knows the part `id`:
-/// FNV-1a 32 over the civilization's identity and the id, so it is the same
-/// from every cell and does not depend on the other parts loaded.
-fn known_draw(civilization: CivilizationId, id: &str) -> f32 {
-    let mut hash = Fnv32::new().write(&civilization.world_seed.to_le_bytes());
-    for axis in civilization.node {
-        hash = hash.write(&axis.to_le_bytes());
-    }
-    SeedStream::new(hash.write(b"known_part").write(id.as_bytes()).finish()).unit()
 }
 
 /// Every pack `id` depends on, directly or through another pack. A missing
@@ -871,9 +847,14 @@ fn for_each_muzzle_rate(joint: &TurretJoint, visit: &mut impl FnMut(f32)) {
 }
 
 /// FNV-1a 64 over the version, then every effective section in id order as
-/// its id, its source and its RON form, then every palette id in order, each
-/// closed by a zero byte.
-fn content_hash(effective: &[(&str, &SectionConfig)], palettes: &[FactionPaletteDesignId]) -> u64 {
+/// its id, its source and its RON form, then every palette id in order, then
+/// every research node in tree order as what generation reads of it (id,
+/// needs, generation, opened sections), each closed by a zero byte.
+fn content_hash(
+    effective: &[(&str, &SectionConfig)],
+    palettes: &[FactionPaletteDesignId],
+    research: &GameResearchTree,
+) -> u64 {
     let mut hash = Fnv64::new().write(&SHIP_PART_HASH_VERSION.to_le_bytes());
     for (source, config) in effective {
         let canonical = ron::to_string(config).expect("a section config serializes to RON");
@@ -883,6 +864,21 @@ fn content_hash(effective: &[(&str, &SectionConfig)], palettes: &[FactionPalette
     }
     for palette in palettes {
         hash = hash.write(palette.as_str().as_bytes()).write(&[0]);
+    }
+    for node in research.iter() {
+        hash = hash.write(node.id.as_str().as_bytes()).write(&[0]);
+        for need in &node.needs {
+            hash = hash.write(need.as_str().as_bytes()).write(&[0]);
+        }
+        let (kind, threshold) = match node.generation {
+            ResearchGenerationType::Always { threshold } => (b'A', threshold),
+            ResearchGenerationType::Drawn { threshold } => (b'D', threshold),
+        };
+        hash = hash.write(&[kind]).write(&threshold.to_le_bytes());
+        for section in node.sections() {
+            hash = hash.write(section.as_bytes()).write(&[0]);
+        }
+        hash = hash.write(&[0]);
     }
     hash.finish()
 }
@@ -907,6 +903,7 @@ mod tests {
         let snapshot = ShipPartSnapshot::build(
             &crate::ship_layout::fixture::packs(),
             &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&crate::ship_layout::fixture::packs()),
         )
         .expect("the packs build");
         for world_seed in [0, 7, 0xdead_beef] {
@@ -945,8 +942,12 @@ mod tests {
     fn a_catalog_with_too_few_palettes_is_refused() {
         let mut palettes = crate::ship_layout::fixture::palettes();
         palettes.pop();
-        let faults = ShipPartSnapshot::build(&crate::ship_layout::fixture::packs(), &palettes)
-            .expect_err("the catalog is refused");
+        let faults = ShipPartSnapshot::build(
+            &crate::ship_layout::fixture::packs(),
+            &palettes,
+            &crate::ship_layout::fixture::research_tree(&crate::ship_layout::fixture::packs()),
+        )
+        .expect_err("the catalog is refused");
         assert!(
             faults.contains(&ShipPartFault::TooFewPalettes {
                 count: MIN_FACTION_PALETTES - 1
@@ -1037,7 +1038,16 @@ mod tests {
         }
     }
 
-    /// The minimum flyable civilian and industrial set.
+    fn pdc(id: &str) -> SectionConfig {
+        let kind = SectionKind::Turret(TurretSectionConfig {
+            bullet_damage: 10.0,
+            ..default()
+        });
+        section(id, kind, &[Vec3::NEG_Y])
+    }
+
+    /// The minimum flyable civilian and industrial set, with the turret the
+    /// research root must open.
     fn floor() -> Vec<SectionConfig> {
         vec![
             hull("hull"),
@@ -1045,12 +1055,17 @@ mod tests {
             thruster("thruster", 1.0),
             intake("intake"),
             dock("dock", DockingSectionConfig::default()),
+            pdc("pdc"),
         ]
     }
 
     fn faults(packs: &[ShipPartPack]) -> Vec<ShipPartFault> {
-        ShipPartSnapshot::build(packs, &crate::ship_layout::fixture::palettes())
-            .expect_err("the packs are refused")
+        ShipPartSnapshot::build(
+            packs,
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(packs),
+        )
+        .expect_err("the packs are refused")
     }
 
     #[test]
@@ -1065,10 +1080,21 @@ mod tests {
             pack("drives", &["base"], vec![thruster("big_drive", 9.0)]),
             pack("base", &[], reversed),
         ];
-        let forward = ShipPartSnapshot::build(&forward, &crate::ship_layout::fixture::palettes())
-            .expect("the forward packs build");
-        let backward = ShipPartSnapshot::build(&backward, &crate::ship_layout::fixture::palettes())
-            .expect("the backward packs build");
+        // One tree for both: its node order is the Research tab's row
+        // order, not a pack order.
+        let research = crate::ship_layout::fixture::research_tree(&forward);
+        let forward = ShipPartSnapshot::build(
+            &forward,
+            &crate::ship_layout::fixture::palettes(),
+            &research,
+        )
+        .expect("the forward packs build");
+        let backward = ShipPartSnapshot::build(
+            &backward,
+            &crate::ship_layout::fixture::palettes(),
+            &research,
+        )
+        .expect("the backward packs build");
 
         assert_eq!(forward.content_hash(), backward.content_hash());
         assert_eq!(forward.parts(), backward.parts());
@@ -1100,6 +1126,11 @@ mod tests {
                 pack("base", &[], floor()),
             ],
             &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&[
+                pack("right", &["left"], overlay()),
+                pack("left", &["base"], overlay()),
+                pack("base", &[], floor()),
+            ]),
         )
         .expect("a dependency chain overlays");
         let drive = chained
@@ -1233,9 +1264,12 @@ mod tests {
             vec![pack("base", &[], sections)]
         };
 
-        let snapshot =
-            ShipPartSnapshot::build(&twin(3.0), &crate::ship_layout::fixture::palettes())
-                .expect("the packs build");
+        let snapshot = ShipPartSnapshot::build(
+            &twin(3.0),
+            &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&twin(3.0)),
+        )
+        .expect("the packs build");
         assert!(snapshot.parts().iter().any(|part| part.id() == "twin"));
 
         assert_eq!(
@@ -1259,9 +1293,11 @@ mod tests {
         };
         let mut sections = floor();
         sections.push(tiered("rare_drive", 0.5, 0.1));
+        let packs = [pack("base", &[], sections)];
         let snapshot = ShipPartSnapshot::build(
-            &[pack("base", &[], sections)],
+            &packs,
             &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs),
         )
         .expect("the packs build");
         let rare = snapshot
@@ -1303,21 +1339,29 @@ mod tests {
         );
     }
 
-    /// Across many civilizations, every part at advancement 0 is known
-    /// outright, every family with an open part above advancement 0 still
-    /// has a known one, a structural cube hull and a turret are known
-    /// wherever one is open, no part is known before its advancement, and
-    /// the seeded subset above advancement 0 is a real one: some
-    /// civilization lacks some open part.
+    /// A catalog whose research root opens no turret is refused: the root
+    /// is in every station's set, so it alone keeps a gun on each station.
     #[test]
-    fn every_civilization_knows_every_part_at_advancement_zero_and_a_seeded_subset_above_it() {
-        let turret = |id: &str| {
-            let kind = SectionKind::Turret(TurretSectionConfig {
-                bullet_damage: 10.0,
-                ..default()
-            });
-            section(id, kind, &[Vec3::NEG_Y])
-        };
+    fn a_research_root_that_opens_no_turret_is_refused() {
+        let mut sections = floor();
+        sections.retain(|section| section.base.id != "pdc");
+        let mut late = pdc("late_pdc");
+        late.base.advancement = 0.5;
+        sections.push(late);
+
+        assert_eq!(
+            faults(&[pack("base", &[], sections)]),
+            [ShipPartFault::MissingRootTurret]
+        );
+    }
+
+    /// Across many civilizations, every part the research root opens is
+    /// known outright, no part is known before its advancement, and the
+    /// node draw above advancement 0 is a real one: some civilization
+    /// lacks some open part.
+    #[test]
+    fn every_civilization_knows_every_root_part_and_a_drawn_subset_above_it() {
+        let turret = pdc;
         let bay = |id: &str| {
             let kind = SectionKind::Torpedo(TorpedoSectionConfig {
                 spawn_offset: Vec3::NEG_Z,
@@ -1338,11 +1382,19 @@ mod tests {
         let mut late = thruster("late_drive", 20.0);
         late.base.advancement = 0.5;
         sections.push(late);
+        let packs = [pack("base", &[], sections)];
         let snapshot = ShipPartSnapshot::build(
-            &[pack("base", &[], sections)],
+            &packs,
             &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs),
         )
         .expect("the packs build");
+        let open = |family: ShipPartFamilyType| {
+            snapshot
+                .parts()
+                .iter()
+                .filter(move |part| part.family == family && part.advancement <= 0.5)
+        };
         let at_zero: BTreeSet<&str> = snapshot
             .parts()
             .iter()
@@ -1377,7 +1429,7 @@ mod tests {
                 let known = snapshot.known(civilization, 0.5);
                 let ids: BTreeSet<&str> = known.iter().map(|part| part.id()).collect();
                 for family in ShipPartFamilyType::ALL {
-                    let open = snapshot.open(family, 0.5).count();
+                    let open = open(family).count();
                     let known = known.iter().filter(|part| part.family == family).count();
                     assert!(
                         open == 0 || known >= 1,
@@ -1396,7 +1448,7 @@ mod tests {
                 );
                 let open: usize = ShipPartFamilyType::ALL
                     .iter()
-                    .map(|family| snapshot.open(*family, 0.5).count())
+                    .map(|family| open(*family).count())
                     .sum();
                 lacking += usize::from(ids.len() < open);
             }
@@ -1481,9 +1533,11 @@ mod tests {
 
         let mut only_socketless = floor();
         only_socketless.push(socketless_bay);
+        let packs = [pack("base", &[], only_socketless)];
         let snapshot = ShipPartSnapshot::build(
-            &[pack("base", &[], only_socketless)],
+            &packs,
             &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&packs),
         )
         .expect("a socketless part is excluded, not faulted, so the catalog still builds");
         assert_eq!(

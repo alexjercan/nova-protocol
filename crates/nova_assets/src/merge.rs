@@ -2,8 +2,8 @@
 //! order and overlay it by id into the game's registries (`GameSections`,
 //! `GameShipDesigns`, `GameScenarios`, `GameCampaigns`, `GameStyles`,
 //! `GameItems`, `GameStationDesigns`, `GameStartRoles`, `GameTradeProfiles`,
-//! `GameRecipes`, `GameConsumables`, `GameResearchPacks`, `GameEncounters`,
-//! `GameMusicTracks`), linting the result
+//! `GameRecipes`, `GameConsumables`, `GameResearchPacks`, `GameResearchTree`,
+//! `GameEncounters`, `GameMusicTracks`), linting the result
 //! as it goes.
 
 /// Glob-import surface: `use nova_assets::merge::prelude::*` re-exports the
@@ -23,8 +23,8 @@ use bevy::prelude::*;
 use nova_gameplay::prelude::{
     price_table_faults, trade_profile_faults, ConsumableDesign, EncounterDesign, Fnv64,
     GameConsumables, GameEncounters, GameItems, GamePriceTable, GameRecipes, GameResearchPacks,
-    GameStates, GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign, ResearchPackDesign,
-    TradeProfileDesign,
+    GameResearchTree, GameStates, GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign,
+    ResearchNodeDesign, ResearchPackDesign, TradeProfileDesign,
 };
 use nova_modding::prelude::{BundleAsset, Content, ContentAsset, InstalledCatalog, BASE_MOD_ID};
 use nova_scenario::prelude::{
@@ -218,6 +218,13 @@ pub fn register_bundles(
                     .iter()
                     .filter_map(|item| match item {
                         Content::ResearchPack(design) => Some(design),
+                        _ => None,
+                    })
+                    .collect(),
+                research_nodes: content
+                    .iter()
+                    .filter_map(|item| match item {
+                        Content::ResearchNode(design) => Some(design),
                         _ => None,
                     })
                     .collect(),
@@ -576,8 +583,11 @@ pub fn register_bundles(
     let merged_sections =
         nova_scenario::prelude::KnownSections::from_configs(outcome.sections.iter());
     let merged_ships = nova_scenario::prelude::KnownShipDesigns::from_configs(outcome.ships.iter());
-    let merged_stations =
-        nova_scenario::prelude::KnownStationDesigns::from_configs(outcome.stations.iter());
+    let merged_research = GameResearchTree::new(outcome.research_nodes.clone());
+    let merged_stations = nova_scenario::prelude::KnownStationDesigns::from_configs(
+        outcome.stations.iter(),
+        &merged_research,
+    );
     let merged_scenarios: std::collections::HashSet<String> =
         outcome.scenarios.keys().cloned().collect();
     // Every merged scenario by id, so campaign lint can refuse a member that
@@ -659,6 +669,7 @@ pub fn register_bundles(
             &merged_sections,
             &merged_items,
             &merged_styles,
+            &merged_research,
             station.id.as_str(),
         );
         for issue in &found {
@@ -834,6 +845,7 @@ pub fn register_bundles(
     commands.insert_resource(GameRecipes::new(outcome.recipes));
     commands.insert_resource(GameConsumables::new(outcome.consumables));
     commands.insert_resource(GameResearchPacks::new(outcome.research_packs));
+    commands.insert_resource(merged_research);
     commands.insert_resource(GameEncounters::new(outcome.encounters));
     commands.insert_resource(GameMusicTracks::new(outcome.music_tracks));
     // The gate above refuses a base that states no table, so a merge over a
@@ -1147,6 +1159,10 @@ pub struct MergeOutcome {
     /// Research packs in registration order, overlaid last-wins by item - so
     /// a mod replaces a base pack by declaring the same item.
     pub research_packs: Vec<ResearchPackDesign>,
+    /// Research nodes in registration order, overlaid last-wins by id in
+    /// the place of the node replaced - so a mod replaces a base node by
+    /// declaring the same id, and the tree keeps its row order.
+    pub research_nodes: Vec<ResearchNodeDesign>,
     /// Encounters in registration order, overlaid last-wins by id - so a mod
     /// replaces a base encounter by declaring the same id.
     pub encounters: Vec<EncounterDesign>,
@@ -1344,6 +1360,16 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
             {
                 Some(existing) => *existing = pack.clone(),
                 None => into.research_packs.push(pack.clone()),
+            }
+        }
+        Content::ResearchNode(node) => {
+            match into
+                .research_nodes
+                .iter_mut()
+                .find(|existing| existing.id == node.id)
+            {
+                Some(existing) => *existing = node.clone(),
+                None => into.research_nodes.push(node.clone()),
             }
         }
         Content::Encounter(encounter) => {

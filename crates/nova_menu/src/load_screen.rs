@@ -153,6 +153,7 @@ pub(crate) struct CraftCatalogs<'w> {
     recipes: Res<'w, GameRecipes>,
     consumables: Res<'w, GameConsumables>,
     encounters: Res<'w, GameEncounters>,
+    research: Res<'w, GameResearchTree>,
 }
 
 /// The details pane's Load button.
@@ -172,6 +173,7 @@ fn read_listings(
     recipes: &GameRecipes,
     consumables: &GameConsumables,
     encounters: &GameEncounters,
+    research: &GameResearchTree,
     checks: &mut WorldChecks,
 ) -> Result<Vec<WorldListing>, WorldRefusal> {
     let listings = list_worlds(root, packs, roles);
@@ -184,6 +186,7 @@ fn read_listings(
     let recipes = Arc::new(recipes.clone());
     let consumables = Arc::new(consumables.clone());
     let encounters = Arc::new(encounters.clone());
+    let research = Arc::new(research.clone());
     checks.0 = listings
         .iter()
         .flatten()
@@ -198,6 +201,7 @@ fn read_listings(
             let recipes = Arc::clone(&recipes);
             let consumables = Arc::clone(&consumables);
             let encounters = Arc::clone(&encounters);
+            let research = Arc::clone(&research);
             let task = IoTaskPool::get().spawn(async move {
                 check_world(
                     &root,
@@ -211,6 +215,7 @@ fn read_listings(
                     &recipes,
                     &consumables,
                     &encounters,
+                    &research,
                 )
             });
             (listing.folder.slug.clone(), task)
@@ -278,6 +283,7 @@ pub(crate) fn on_load_screen(
             &crafting.recipes,
             &crafting.consumables,
             &crafting.encounters,
+            &crafting.research,
             &mut checks,
         ),
         None => Ok(Vec::new()),
@@ -375,6 +381,7 @@ pub(crate) fn on_delete_world_confirm(
         &crafting.recipes,
         &crafting.consumables,
         &crafting.encounters,
+        &crafting.research,
         &mut checks,
     );
     // A refused delete leaves the row standing; the deny cue is the answer
@@ -403,6 +410,7 @@ pub(crate) fn open_world_task(
     recipes: &GameRecipes,
     consumables: &GameConsumables,
     encounters: &GameEncounters,
+    research: &GameResearchTree,
 ) -> Task<OpenedWorld> {
     let (root, slug) = (root.to_path_buf(), slug.to_string());
     let (packs, roles, items) = (packs.clone(), roles.clone(), items.clone());
@@ -410,6 +418,7 @@ pub(crate) fn open_world_task(
     let (designs, profiles, recipes) = (designs.clone(), profiles.clone(), recipes.clone());
     let consumables = consumables.clone();
     let encounters = encounters.clone();
+    let research = research.clone();
     IoTaskPool::get().spawn(async move {
         open_world(
             &root,
@@ -423,6 +432,7 @@ pub(crate) fn open_world_task(
             &recipes,
             &consumables,
             &encounters,
+            &research,
         )
     })
 }
@@ -466,6 +476,7 @@ pub(crate) fn on_load_world(
         &crafting.recipes,
         &crafting.consumables,
         &crafting.encounters,
+        &crafting.research,
     );
     opening.0 = Some((slug.to_string(), task));
 }
@@ -621,6 +632,7 @@ pub(crate) fn on_continue_world(
         &crafting.recipes,
         &crafting.consumables,
         &crafting.encounters,
+        &crafting.research,
         &mut checks,
     );
     selected.0 = Some(button.0.clone());
@@ -637,6 +649,7 @@ pub(crate) fn on_continue_world(
         &crafting.recipes,
         &crafting.consumables,
         &crafting.encounters,
+        &crafting.research,
     );
     opening.0 = Some((button.0.clone(), task));
 }
@@ -733,6 +746,7 @@ pub(crate) fn refuse_resumed_world(
             &crafting.recipes,
             &crafting.consumables,
             &crafting.encounters,
+            &crafting.research,
             &mut checks,
         ),
         None => Ok(Vec::new()),

@@ -2629,6 +2629,18 @@ mod tests {
                 ],
             )],
             &crate::ship_layout::fixture::palettes(),
+            &crate::ship_layout::fixture::research_tree(&[pack(
+                "base",
+                &[],
+                vec![
+                    cube("cube", 100.0, 0.0),
+                    controller("controller"),
+                    drive("deep_drive", 1.0, bevy::math::UVec3::new(1, 1, 50), 0.0),
+                    turret("turret", 1.0, 0.0),
+                    intake("intake"),
+                    dock("dock", &DOCK_FACES),
+                ],
+            )]),
         )
         .expect("the packs build");
         let owner = scanned_clusters()

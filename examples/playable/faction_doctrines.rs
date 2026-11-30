@@ -151,17 +151,21 @@ fn main() -> bevy::app::AppExit {
         cli.advancement
     );
     let packs = nova_authoring::lint_walk::repo_ship_part_packs(&["base"]);
-    let snapshot = ShipPartSnapshot::build(&packs, &nova_authoring::generation::build_palettes())
-        .unwrap_or_else(|faults| {
-            panic!(
-                "faction_doctrines: the base snapshot is refused:\n  {}",
-                faults
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join("\n  ")
-            )
-        });
+    let snapshot = ShipPartSnapshot::build(
+        &packs,
+        &nova_authoring::generation::build_palettes(),
+        &nova_authoring::lint_walk::repo_research_tree(&["base"]),
+    )
+    .unwrap_or_else(|faults| {
+        panic!(
+            "faction_doctrines: the base snapshot is refused:\n  {}",
+            faults
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\n  ")
+        )
+    });
     let civilizations: Vec<CivilizationId> = (-REACH..=REACH)
         .flat_map(|x| {
             (-REACH..=REACH).map(move |y| CivilizationId {

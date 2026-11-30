@@ -11,7 +11,10 @@
 use std::{collections::BTreeMap, thread};
 
 use bevy::math::{Quat, Vec3};
-use nova_authoring::{generation::build_palettes, lint_walk::repo_ship_part_packs};
+use nova_authoring::{
+    generation::build_palettes,
+    lint_walk::{repo_research_tree, repo_ship_part_packs},
+};
 use nova_events::prelude::Meters;
 use nova_gameplay::prelude::{escort_raider_size, CivilizationId, ShipRoleType, ShipSizeType};
 use nova_ship::prelude::{hull_mass_properties, structural_arm, AttitudeEnvelope};
@@ -69,8 +72,12 @@ fn hull_seed(civilization: CivilizationId, seed: u32) -> u32 {
 }
 
 fn snapshot() -> ShipPartSnapshot {
-    ShipPartSnapshot::build(&repo_ship_part_packs(&["base"]), &build_palettes())
-        .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"))
+    ShipPartSnapshot::build(
+        &repo_ship_part_packs(&["base"]),
+        &build_palettes(),
+        &repo_research_tree(&["base"]),
+    )
+    .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"))
 }
 
 /// The sustained turn rate of `layout` in deg/s, `sqrt(LOAD_LIMIT / arm)`,

@@ -268,11 +268,13 @@ fn stage_the_docks(world: &mut World) {
             panic!("storage_quick_loop: the catalog has no '{DEPOT_DESIGN}' station");
         };
         let services = StationServices(waystation.design.services.clone());
-        let builds = StationBuilds(waystation.design.builds.clone());
+        let research = StationResearch(waystation.design.research.iter().cloned().collect());
+        let builds = StationBuilds(world.resource::<GameResearchTree>().sections(&research.0));
         let advancement = StationAdvancement(waystation.design.advancement);
         world.entity_mut(depot).insert((
             StationMarker,
             services,
+            research,
             builds,
             advancement,
             StationStorage::new(STORAGE_CAP_G),

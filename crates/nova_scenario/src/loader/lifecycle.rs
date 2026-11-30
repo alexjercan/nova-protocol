@@ -217,6 +217,7 @@ pub(super) struct ContentGate<'w> {
     items: Option<Res<'w, GameItems>>,
     styles: Option<Res<'w, GameStyles>>,
     profiles: Option<Res<'w, GameTradeProfiles>>,
+    research: Option<Res<'w, GameResearchTree>>,
 }
 
 /// The Error-level findings against a scenario about to start: what the merge
@@ -251,10 +252,12 @@ fn start_errors(scenario: &ScenarioConfig, gate: &ContentGate) -> Vec<String> {
             .as_deref()
             .map_or(&[][..], |registry| &registry.0),
     );
+    let no_research = GameResearchTree::default();
     let known_stations = KnownStationDesigns::from_configs(
         gate.stations
             .as_deref()
             .map_or(&[][..], |registry| &registry.0),
+        gate.research.as_deref().unwrap_or(&no_research),
     );
     let mut known_scenarios: std::collections::HashSet<String> = gate
         .scenarios

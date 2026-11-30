@@ -21,8 +21,8 @@
 //! does not hold refuses the world. Nothing is migrated. A missing or
 //! unknown field or variant names a save of another build under the same
 //! format, and refuses as one; there is no exception. A save of another
-//! content catalog, v0.18.0 included, is refused at its header, so no older
-//! save reaches a saved ship's repair jobs, rescue call or craft job. A
+//! format, v0.18.0 included, or of another content catalog is refused at
+//! its header, so no older save reaches a saved ship's repair jobs, rescue call or craft job. A
 //! loaded job is checked like every other record: one naming a section the
 //! ship's design lacks, a recipe the loaded catalog lacks, or a station
 //! recipe on a ship not saved docked, or docked at a station below the
@@ -70,9 +70,9 @@ use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
 use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::{
     kg_text, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType, Encounters,
-    GameConsumables, GameEncounters, GameItems, GameRecipes, GameTradeProfiles, GoalRecord,
-    ItemDesignId, JobPostings, JobSourceType, Jobs, MineOreType, RunCheats, SavedBodyRef,
-    SavedOwner, SavedSectionRef, SavedTargetRef, StationServiceType, StationVisits,
+    GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree, GameTradeProfiles,
+    GoalRecord, ItemDesignId, JobPostings, JobSourceType, Jobs, MineOreType, RunCheats,
+    SavedBodyRef, SavedOwner, SavedSectionRef, SavedTargetRef, StationServiceType, StationVisits,
     PLATE_REPAIR_SECS, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
@@ -144,7 +144,7 @@ pub use transients::{
 /// the player never visited regenerates from the seed on Load, so another
 /// generator would change it silently. It is not `CARGO_PKG_VERSION`: the
 /// crates keep the last release's version until the release bump.
-pub const WORLD_SAVE_VERSION: &str = "v0.18.0";
+pub const WORLD_SAVE_VERSION: &str = "v0.19.0";
 
 /// The most characters a world name has, after trimming.
 const WORLD_NAME_MAX: usize = 32;
@@ -672,6 +672,7 @@ pub fn open_world(
     recipes: &GameRecipes,
     consumables: &GameConsumables,
     encounters: &GameEncounters,
+    research: &GameResearchTree,
 ) -> Result<(WorldFolder, WorldLock, WorldSaveHeader, WorldSaveState), WorldRefusal> {
     check_slug(slug)?;
     let path = root.join(slug);
@@ -688,6 +689,7 @@ pub fn open_world(
         recipes,
         consumables,
         encounters,
+        research,
     )?;
     sweep_orphans(&path, &state_file(header.generation));
     Ok((
@@ -722,6 +724,7 @@ pub fn check_world(
     recipes: &GameRecipes,
     consumables: &GameConsumables,
     encounters: &GameEncounters,
+    research: &GameResearchTree,
 ) -> Result<(), WorldRefusal> {
     check_slug(slug)?;
     let path = root.join(slug);
@@ -737,6 +740,7 @@ pub fn check_world(
         recipes,
         consumables,
         encounters,
+        research,
     )
     .map(drop)
 }
@@ -753,6 +757,7 @@ fn read_state(
     recipes: &GameRecipes,
     consumables: &GameConsumables,
     encounters: &GameEncounters,
+    research: &GameResearchTree,
 ) -> Result<WorldSaveState, WorldRefusal> {
     let state_name = state_file(header.generation);
     let text = std::fs::read_to_string(path.join(&state_name))
@@ -824,6 +829,8 @@ fn read_state(
     check_saved_controls(&state)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     check_saved_items(&state, items)
+        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
+    check_saved_research(&state, research)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     check_saved_stock(&state, items)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
@@ -1514,6 +1521,40 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), St
                 (None, _) => format!("a body in sector {coord}"),
             };
             return Err(format!("unknown item '{item}' held by {owner}"));
+        }
+    }
+    Ok(())
+}
+
+/// Every saved station's research set is one the merged `research` tree
+/// holds: each node in the tree, the root among them, every node a held one
+/// needs held too. A save checks before it writes; Load checks after the
+/// header's catalog digest has matched, so a set that names the node of a
+/// mod the game no longer loads is refused, never dropped: the thaw derives
+/// the station's catalogue from it.
+pub(crate) fn check_saved_research(
+    state: &WorldSaveState,
+    research: &GameResearchTree,
+) -> Result<(), String> {
+    let root = research.root().map(|root| &root.id);
+    for (coord, record) in state.sectors.iter() {
+        for body in record.each_body() {
+            let FrozenBodyType::Station(station, _) = body.body() else {
+                continue;
+            };
+            let owner = body.id().map_or_else(
+                || format!("a station in sector {coord}"),
+                |id| format!("'{id}'"),
+            );
+            let held = &station.research().0;
+            if let Some(fault) = research.set_fault(held) {
+                return Err(format!("the station {owner} {fault}"));
+            }
+            if let Some(root) = root.filter(|root| !held.contains(*root)) {
+                return Err(format!(
+                    "the station {owner} holds no research root '{root}'; every station holds it"
+                ));
+            }
         }
     }
     Ok(())

@@ -7,24 +7,19 @@
 //! drive. Generated worlds generate their own stations
 //! (`nova_world_base`'s `generate_station`).
 
-use nova_gameplay::prelude::{CraftTierType, ItemRoleType, ShipInventoryStock};
+use nova_gameplay::prelude::{
+    CraftTierType, ItemRoleType, ResearchNodeDesignId, ShipInventoryStock,
+};
 use nova_scenario::prelude::{
     ShipDesign, ShipIntegrityConfig, StationDesign, StationDesignPrototype, StationServiceType,
     STATION_COLLAPSE_THRESHOLD,
-};
-use nova_ship::prelude::{
-    BASIC_CONTROLLER_SECTION_ID, BASIC_THRUSTER_SECTION_ID, DOCKING_PORT_SECTION_ID,
-    LIGHT_HULL_SECTION_ID, PDC_KINETIC_TURRET_SECTION_ID, TORPEDO_SECTION_ID,
 };
 use nova_world_base::prelude::BLOCK_WAYSTATION_STATION_ID;
 
 use super::{
     assets::BaseContentAssets,
     items::{CIRCUIT, FRAME, MECHANISM, NOZZLE, PANEL},
-    sections::{
-        CARGO_INTAKE_SECTION_ID, LANCE_TORPEDO_SECTION_ID, MINING_BEAM_SECTION_ID,
-        PDC_TWIN_KINETIC_TURRET_SECTION_ID,
-    },
+    research::T1_CORE,
     ships,
 };
 
@@ -32,21 +27,17 @@ use super::{
 /// plates' worth, a tenth of its own 1.7 t hold.
 const WAYSTATION_STORAGE_CAP_G: u32 = 100_000;
 
-/// The sections the waystation builds: every base section open at
-/// advancement 0. It has no civilization to know a subset, and it must not
-/// craft a mid-advancement railgun lance or capital drive for a ring-0
-/// hull, whatever parts its hold carries.
-const WAYSTATION_BUILDS: [&str; 10] = [
-    LIGHT_HULL_SECTION_ID,
-    BASIC_THRUSTER_SECTION_ID,
-    BASIC_CONTROLLER_SECTION_ID,
-    PDC_KINETIC_TURRET_SECTION_ID,
-    PDC_TWIN_KINETIC_TURRET_SECTION_ID,
-    TORPEDO_SECTION_ID,
-    LANCE_TORPEDO_SECTION_ID,
-    DOCKING_PORT_SECTION_ID,
-    CARGO_INTAKE_SECTION_ID,
-    MINING_BEAM_SECTION_ID,
+/// The research nodes the waystation holds: the T2 spine. It opens the
+/// root's sections, the twin PDC and the Serpent and Lance bays. It has no
+/// civilization to draw a branch, and it must not build a mid-tier railgun
+/// lance or capital drive for a ring-0 hull, whatever parts its hold
+/// carries.
+const WAYSTATION_RESEARCH: [&str; 5] = [
+    T1_CORE,
+    "base/twin_pdc",
+    "base/torpedo_bays",
+    "base/line_speed_1",
+    "base/t2_metallurgy",
 ];
 
 /// Every shipped station, in stable generated-content order.
@@ -68,7 +59,7 @@ fn waystation(assets: &BaseContentAssets) -> StationDesignPrototype {
 }
 
 /// The waystation's design: the block hull, the five dock services, the
-/// advancement-0 sections it builds and a repair and trade stock. It stands
+/// T2 spine it holds and a repair and trade stock. It stands
 /// at the [`CraftTierType::T2`] floor: it crafts steel, armor plate and
 /// torpedoes, and no T3 recipe such as rail slugs, as it builds no railgun.
 fn waystation_design(assets: &BaseContentAssets) -> StationDesign {
@@ -86,7 +77,10 @@ fn waystation_design(assets: &BaseContentAssets) -> StationDesign {
             StationServiceType::Storage,
             StationServiceType::Craft,
         ],
-        builds: WAYSTATION_BUILDS.iter().map(ToString::to_string).collect(),
+        research: WAYSTATION_RESEARCH
+            .into_iter()
+            .map(ResearchNodeDesignId::from)
+            .collect(),
         advancement: CraftTierType::T2.floor(),
         storage_cap_g: WAYSTATION_STORAGE_CAP_G,
         // Repair and rescue stock, the two trade goods and enough section

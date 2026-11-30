@@ -1,9 +1,9 @@
 //! Structural checks over one station design: a parked hull that can be
 //! docked with, offers something, and holds only what fits.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
-use nova_gameplay::prelude::{kg_text, GameItems, ItemCategoryType};
+use nova_gameplay::prelude::{kg_text, GameItems, GameResearchTree, ItemCategoryType};
 use nova_ship::prelude::{GameStyles, SectionKind};
 
 use super::{ship::check_design_sections, KnownSections, LintIssue};
@@ -26,9 +26,8 @@ use crate::prelude::*;
 /// - the hull authors no `integrity.collapse_threshold` in `0..=1`: a
 ///   station states the share of its hull it collapses at;
 /// - `services` is empty;
-/// - `builds` names a section `sections` lacks, lists one twice, is empty
-///   while `services` lists Refit or Rebuild, or is nonempty while it lists
-///   neither;
+/// - `research` names a node the merged `research` tree lacks, lists one
+///   twice, lacks the tree's root or holds a node without one it needs;
 /// - `stock` names an item `items` does not hold or a Research item, which
 ///   no station stock lists, or weighs more than the hull's hold;
 /// - `storage_cap_g` is above zero without a Storage service, or zero with
@@ -41,6 +40,7 @@ pub fn lint_station_design(
     sections: &KnownSections,
     items: &GameItems,
     styles: &GameStyles,
+    research: &GameResearchTree,
     source: &str,
 ) -> Vec<LintIssue> {
     let mut issues = Vec::new();
@@ -141,41 +141,31 @@ pub fn lint_station_design(
             ));
         }
     }
-    let crafts = design.services.contains(&StationServiceType::Refit)
-        || design.services.contains(&StationServiceType::Rebuild);
-    if crafts && design.builds.is_empty() {
-        issues.push(LintIssue::error(
-            source,
-            format!(
-                "station '{id}': builds is empty but services lists Refit or Rebuild; a \
-                 station crafts only what it builds"
-            ),
-        ));
-    }
-    if !crafts && !design.builds.is_empty() {
-        issues.push(LintIssue::error(
-            source,
-            format!(
-                "station '{id}': builds lists {} sections but services lists neither Refit \
-                 nor Rebuild",
-                design.builds.len()
-            ),
-        ));
-    }
-    let mut built = HashSet::new();
-    for prototype in &design.builds {
-        if sections.get(prototype).is_none() {
+    let mut held = BTreeSet::new();
+    for node in &design.research {
+        if !held.insert(node.clone()) {
             issues.push(LintIssue::error(
                 source,
-                format!("station '{id}': builds names unknown section '{prototype}'"),
+                format!("station '{id}': research lists '{node}' more than once"),
             ));
         }
-        if !built.insert(prototype) {
+    }
+    if let Some(root) = research.root() {
+        if !held.contains(&root.id) {
             issues.push(LintIssue::error(
                 source,
-                format!("station '{id}': builds lists '{prototype}' more than once"),
+                format!(
+                    "station '{id}': research lacks the root '{}'; every station holds it",
+                    root.id
+                ),
             ));
         }
+    }
+    if let Some(fault) = research.set_fault(&held) {
+        issues.push(LintIssue::error(
+            source,
+            format!("station '{id}': research {fault}"),
+        ));
     }
     let offers_storage = design.services.contains(&StationServiceType::Storage);
     if design.storage_cap_g > 0 && !offers_storage {
@@ -240,7 +230,7 @@ mod tests {
     use bevy::prelude::*;
     use nova_gameplay::prelude::{
         Allegiance, GameItems, ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType,
-        ShipInventoryStock,
+        ResearchNodeDesignId, ShipInventoryStock,
     };
     use nova_ship::prelude::{
         BaseSectionConfig, ControllerSectionConfig, DockingSectionConfig, HullSectionConfig,
@@ -254,6 +244,31 @@ mod tests {
     const BRIDGE: &str = "bridge";
     const PLATE: &str = "plate";
     const DRIVE: &str = "drive";
+    const CORE: &str = "base/core";
+    const PLATING: &str = "base/plating";
+
+    /// A root that opens the plate, and a node past it.
+    fn tree() -> GameResearchTree {
+        use nova_gameplay::prelude::{
+            CraftTierType, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
+        };
+        let node = |id: &str, needs: &[&str]| ResearchNodeDesign {
+            id: ResearchNodeDesignId::from(id),
+            name: id.to_string(),
+            about: id.to_string(),
+            tier: CraftTierType::T1,
+            needs: needs
+                .iter()
+                .map(|need| ResearchNodeDesignId::from(*need))
+                .collect(),
+            units: 0,
+            unit_secs: 0.0,
+            packs: Default::default(),
+            effects: vec![ResearchEffectType::UnlockSection(PLATE.to_string())],
+            generation: ResearchGenerationType::Always { threshold: 0.0 },
+        };
+        GameResearchTree::new([node(CORE, &[]), node(PLATING, &[CORE])])
+    }
 
     /// The four prototypes a station lint resolves against.
     fn sections() -> KnownSections {
@@ -331,7 +346,7 @@ mod tests {
                 ..default()
             },
             services: vec![StationServiceType::Trade, StationServiceType::Storage],
-            builds: Vec::new(),
+            research: vec![ResearchNodeDesignId::from(CORE)],
             advancement: 0.0,
             storage_cap_g: 100_000,
             stock: ShipInventoryStock::new([(ItemDesignId::from("crate"), 1)]),
@@ -347,6 +362,7 @@ mod tests {
             &sections(),
             &items(),
             &GameStyles::default(),
+            &tree(),
             "test",
         )
         .into_iter()
@@ -364,6 +380,7 @@ mod tests {
                 &sections(),
                 &items(),
                 &GameStyles::default(),
+                &tree(),
                 "test"
             )
             .is_empty(),
@@ -556,45 +573,45 @@ mod tests {
         assert!(errors(&clean).is_empty(), "{clean:?}");
     }
 
-    /// `builds` is knowledge, not stock: each id a known prototype listed
-    /// once, present exactly when the station crafts (Refit or Rebuild).
+    /// A station's research set holds the root, names only nodes of the
+    /// tree, each once, and every node it needs.
     #[test]
-    fn builds_are_known_listed_once_and_match_the_crafting_services() {
-        let mut idle = sound();
-        idle.builds = vec![PLATE.to_string()];
-        let found = errors(&idle);
+    fn a_station_research_set_holds_the_root_and_is_closed_under_needs() {
+        let mut rootless = sound();
+        rootless.research = vec![ResearchNodeDesignId::from(PLATING)];
+        let found = errors(&rootless);
         assert!(
             found
                 .iter()
-                .any(|error| error.contains("services lists neither Refit nor Rebuild")),
+                .any(|error| error.contains("research lacks the root 'base/core'")),
+            "{found:?}"
+        );
+        assert!(
+            found.iter().any(|error| error
+                .contains("holds the research node 'base/plating' without 'base/core'")),
             "{found:?}"
         );
 
-        let mut crafts = sound();
-        crafts.services.push(StationServiceType::Refit);
-        let found = errors(&crafts);
-        assert!(
-            found.iter().any(|error| error.contains("builds is empty")),
-            "{found:?}"
-        );
-
-        crafts.builds = vec![PLATE.to_string(), "laser".to_string(), PLATE.to_string()];
-        let found = errors(&crafts);
-        assert!(
-            found
-                .iter()
-                .any(|error| error.contains("unknown section 'laser'")),
-            "{found:?}"
-        );
+        let mut odd = sound();
+        odd.research = ["base/core", "base/laser", "base/core"]
+            .map(ResearchNodeDesignId::from)
+            .to_vec();
+        let found = errors(&odd);
         assert!(
             found
                 .iter()
-                .any(|error| error.contains("lists 'plate' more than once")),
+                .any(|error| error.contains("lists 'base/core' more than once")),
+            "{found:?}"
+        );
+        assert!(
+            found.iter().any(|error| error
+                .contains("names the research node 'base/laser', which is not in the tree")),
             "{found:?}"
         );
 
-        crafts.builds = vec![PLATE.to_string(), DOCK.to_string()];
-        assert_eq!(errors(&crafts), Vec::<String>::new());
+        let mut closed = sound();
+        closed.research = [CORE, PLATING].map(ResearchNodeDesignId::from).to_vec();
+        assert_eq!(errors(&closed), Vec::<String>::new());
     }
 
     #[test]
@@ -607,6 +624,7 @@ mod tests {
             &sections(),
             &items(),
             &GameStyles::default(),
+            &tree(),
             "test",
         );
         assert!(issues

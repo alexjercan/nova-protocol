@@ -182,6 +182,9 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     app.insert_resource(nova_gameplay::test_support::test_items());
     app.insert_resource(nova_world_base::test_support::fixture_loaded());
     app.insert_resource(nova_world_base::test_support::fixture_styles());
+    // The research tree whose root the fixture packs build from; a station
+    // drawn for the start holds it.
+    app.insert_resource(nova_world_base::test_support::fixture_research());
     // The start roles and ship catalog the New Game modal lists and names
     // hulls from, the trade profiles Create draws the traffic's from, and
     // the recipes Load checks a saved craft job against; the content merge

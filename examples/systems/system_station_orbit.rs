@@ -198,10 +198,12 @@ fn setup_range(
     game_assets: Res<GameAssets>,
     sections: Res<GameSections>,
     loaded: Res<LoadedSectionPacks>,
+    research: Res<GameResearchTree>,
     items: Res<GameItems>,
 ) {
     let (layout, yard) = generated_station_design(
         &loaded,
+        &research,
         &items,
         StationArchetypeType::Yard,
         STATION_ADVANCEMENT,

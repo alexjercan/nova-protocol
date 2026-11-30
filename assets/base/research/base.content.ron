@@ -11,4 +11,556 @@
         item: "ExpertResearchPack",
         tier: T3,
     )),
+    ResearchNode((
+        id: "base/t1_core",
+        name: "T1 core",
+        about: "The refined materials and the first sections. Every station holds it.",
+        tier: T1,
+        needs: [],
+        units: 0,
+        unit_secs: 0.0,
+        packs: {},
+        effects: [
+            UnlockTier(T1),
+            UnlockRecipe("base/iron_plate"),
+            UnlockRecipe("base/graphite"),
+            UnlockRecipe("base/water"),
+            UnlockRecipe("base/ceramic"),
+            UnlockRecipe("base/silicon"),
+            UnlockSection("light_hull_section"),
+            UnlockSection("basic_thruster_section"),
+            UnlockSection("basic_controller_section"),
+            UnlockSection("pdc_kinetic_turret_section"),
+            UnlockSection("docking_port_section"),
+            UnlockSection("cargo_intake_section"),
+            UnlockSection("mining_beam_section"),
+        ],
+        generation: Always(
+            threshold: 0.0,
+        ),
+    )),
+    ResearchNode((
+        id: "base/twin_pdc",
+        name: "Twin PDC",
+        about: "The twin PDC mount.",
+        tier: T1,
+        needs: [
+            "base/t1_core",
+        ],
+        units: 10,
+        unit_secs: 20.0,
+        packs: {
+            "ResearchPack": 1,
+        },
+        effects: [
+            UnlockSection("pdc_twin_kinetic_turret_section"),
+        ],
+        generation: Always(
+            threshold: 0.04,
+        ),
+    )),
+    ResearchNode((
+        id: "base/torpedo_bays",
+        name: "Torpedo bays",
+        about: "The Serpent and Lance torpedo bays.",
+        tier: T1,
+        needs: [
+            "base/t1_core",
+        ],
+        units: 15,
+        unit_secs: 20.0,
+        packs: {
+            "ResearchPack": 1,
+        },
+        effects: [
+            UnlockSection("torpedo_section"),
+            UnlockSection("lance_torpedo_section"),
+        ],
+        generation: Always(
+            threshold: 0.08,
+        ),
+    )),
+    ResearchNode((
+        id: "base/line_speed_1",
+        name: "Line speed I",
+        about: "Station recipes run faster in this station\'s Production slots.",
+        tier: T1,
+        needs: [
+            "base/t1_core",
+        ],
+        units: 20,
+        unit_secs: 20.0,
+        packs: {
+            "ResearchPack": 1,
+        },
+        effects: [
+            Bonus(
+                stat: CraftTime,
+                percent: -10,
+            ),
+        ],
+        generation: Always(
+            threshold: 0.1,
+        ),
+    )),
+    ResearchNode((
+        id: "base/ammo_time_1",
+        name: "Ammo time I",
+        about: "Ammo recipes run faster in this station\'s Production slots.",
+        tier: T1,
+        needs: [
+            "base/t1_core",
+        ],
+        units: 15,
+        unit_secs: 20.0,
+        packs: {
+            "ResearchPack": 1,
+        },
+        effects: [
+            Bonus(
+                stat: AmmoTime,
+                percent: -20,
+            ),
+        ],
+        generation: Drawn(
+            threshold: 0.12,
+        ),
+    )),
+    ResearchNode((
+        id: "base/truss_frames",
+        name: "Truss frames",
+        about: "The truss section.",
+        tier: T1,
+        needs: [
+            "base/t1_core",
+        ],
+        units: 20,
+        unit_secs: 20.0,
+        packs: {
+            "ResearchPack": 1,
+        },
+        effects: [
+            UnlockSection("truss_hull_section"),
+        ],
+        generation: Drawn(
+            threshold: 0.2,
+        ),
+    )),
+    ResearchNode((
+        id: "base/t2_metallurgy",
+        name: "T2 metallurgy",
+        about: "Steel and armor plate, and with them the Advanced research pack. The station reaches T2.",
+        tier: T2,
+        needs: [
+            "base/twin_pdc",
+            "base/torpedo_bays",
+            "base/line_speed_1",
+        ],
+        units: 40,
+        unit_secs: 30.0,
+        packs: {
+            "ResearchPack": 1,
+        },
+        effects: [
+            UnlockTier(T2),
+            UnlockRecipe("base/steel"),
+            UnlockRecipe("base/armor_plate"),
+            UnlockRecipe("base/advanced_research_pack"),
+        ],
+        generation: Always(
+            threshold: 0.25,
+        ),
+    )),
+    ResearchNode((
+        id: "base/pierce_pdc",
+        name: "Pierce PDC",
+        about: "Pierce rounds for the single and the twin PDC mount.",
+        tier: T2,
+        needs: [
+            "base/t2_metallurgy",
+        ],
+        units: 10,
+        unit_secs: 30.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ResearchPack": 2,
+        },
+        effects: [
+            UnlockSection("pdc_pierce_turret_section"),
+            UnlockSection("pdc_twin_pierce_turret_section"),
+        ],
+        generation: Drawn(
+            threshold: 0.25,
+        ),
+    )),
+    ResearchNode((
+        id: "base/vector_thrust",
+        name: "Vector thrust",
+        about: "The vector thruster.",
+        tier: T2,
+        needs: [
+            "base/t2_metallurgy",
+        ],
+        units: 10,
+        unit_secs: 30.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ResearchPack": 2,
+        },
+        effects: [
+            UnlockSection("vector_thruster_section"),
+        ],
+        generation: Drawn(
+            threshold: 0.25,
+        ),
+    )),
+    ResearchNode((
+        id: "base/torpedoes",
+        name: "Torpedoes",
+        about: "Torpedoes, and the Dart torpedo bay.",
+        tier: T2,
+        needs: [
+            "base/t2_metallurgy",
+            "base/torpedo_bays",
+        ],
+        units: 15,
+        unit_secs: 30.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ResearchPack": 1,
+        },
+        effects: [
+            UnlockRecipe("base/torpedo"),
+            UnlockSection("dart_torpedo_section"),
+        ],
+        generation: Drawn(
+            threshold: 0.27,
+        ),
+    )),
+    ResearchNode((
+        id: "base/armored_hulls",
+        name: "Armored hulls",
+        about: "The reinforced hull and the armoured controller.",
+        tier: T2,
+        needs: [
+            "base/t2_metallurgy",
+        ],
+        units: 20,
+        unit_secs: 30.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ResearchPack": 1,
+        },
+        effects: [
+            UnlockSection("reinforced_hull_section"),
+            UnlockSection("armoured_controller_section"),
+        ],
+        generation: Always(
+            threshold: 0.3,
+        ),
+    )),
+    ResearchNode((
+        id: "base/freight_hulls",
+        name: "Freight hulls",
+        about: "The cargo and tank hulls and the wide-gate docking port.",
+        tier: T2,
+        needs: [
+            "base/t2_metallurgy",
+        ],
+        units: 20,
+        unit_secs: 30.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ResearchPack": 1,
+        },
+        effects: [
+            UnlockSection("cargo_hull_section"),
+            UnlockSection("tank_hull_section"),
+            UnlockSection("wide_docking_port_section"),
+        ],
+        generation: Always(
+            threshold: 0.3,
+        ),
+    )),
+    ResearchNode((
+        id: "base/deep_mining",
+        name: "Deep mining",
+        about: "The wide intake and the long mining beam.",
+        tier: T2,
+        needs: [
+            "base/t2_metallurgy",
+        ],
+        units: 15,
+        unit_secs: 30.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ResearchPack": 1,
+        },
+        effects: [
+            UnlockSection("wide_intake_section"),
+            UnlockSection("long_mining_beam_section"),
+        ],
+        generation: Drawn(
+            threshold: 0.3,
+        ),
+    )),
+    ResearchNode((
+        id: "base/line_speed_2",
+        name: "Line speed II",
+        about: "Station recipes run faster again in this station\'s Production slots.",
+        tier: T2,
+        needs: [
+            "base/t2_metallurgy",
+            "base/line_speed_1",
+        ],
+        units: 30,
+        unit_secs: 30.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ResearchPack": 1,
+        },
+        effects: [
+            Bonus(
+                stat: CraftTime,
+                percent: -10,
+            ),
+        ],
+        generation: Always(
+            threshold: 0.35,
+        ),
+    )),
+    ResearchNode((
+        id: "base/refit_cost_1",
+        name: "Refit cost I",
+        about: "Sections cost fewer credits at this station.",
+        tier: T2,
+        needs: [
+            "base/t2_metallurgy",
+        ],
+        units: 25,
+        unit_secs: 30.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+        },
+        effects: [
+            Bonus(
+                stat: RefitCost,
+                percent: -15,
+            ),
+        ],
+        generation: Drawn(
+            threshold: 0.35,
+        ),
+    )),
+    ResearchNode((
+        id: "base/storage_1",
+        name: "Storage I",
+        about: "This station\'s storage holds more.",
+        tier: T2,
+        needs: [
+            "base/t2_metallurgy",
+        ],
+        units: 25,
+        unit_secs: 30.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+        },
+        effects: [
+            Bonus(
+                stat: StorageCap,
+                percent: 25,
+            ),
+        ],
+        generation: Drawn(
+            threshold: 0.4,
+        ),
+    )),
+    ResearchNode((
+        id: "base/t3_composites",
+        name: "T3 composites",
+        about: "Carbon fibre and composite, and with them the Expert research pack. The station reaches T3.",
+        tier: T3,
+        needs: [
+            "base/armored_hulls",
+            "base/freight_hulls",
+            "base/line_speed_2",
+        ],
+        units: 40,
+        unit_secs: 45.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ResearchPack": 1,
+        },
+        effects: [
+            UnlockTier(T3),
+            UnlockRecipe("base/carbon_fibre"),
+            UnlockRecipe("base/composite"),
+            UnlockRecipe("base/expert_research_pack"),
+        ],
+        generation: Always(
+            threshold: 0.5,
+        ),
+    )),
+    ResearchNode((
+        id: "base/railgun",
+        name: "Railgun",
+        about: "Rail slugs and the railgun lance.",
+        tier: T3,
+        needs: [
+            "base/t3_composites",
+            "base/pierce_pdc",
+        ],
+        units: 20,
+        unit_secs: 45.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ExpertResearchPack": 1,
+        },
+        effects: [
+            UnlockRecipe("base/rail_slug"),
+            UnlockSection("railgun_lance_section"),
+        ],
+        generation: Drawn(
+            threshold: 0.5,
+        ),
+    )),
+    ResearchNode((
+        id: "base/capital_thrust",
+        name: "Capital thrust",
+        about: "The capital thruster.",
+        tier: T3,
+        needs: [
+            "base/t3_composites",
+            "base/vector_thrust",
+        ],
+        units: 20,
+        unit_secs: 45.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ExpertResearchPack": 1,
+        },
+        effects: [
+            UnlockSection("capital_thruster_section"),
+        ],
+        generation: Drawn(
+            threshold: 0.5,
+        ),
+    )),
+    ResearchNode((
+        id: "base/solar_panels",
+        name: "Solar panels",
+        about: "The solar panel section.",
+        tier: T3,
+        needs: [
+            "base/t3_composites",
+        ],
+        units: 15,
+        unit_secs: 45.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ExpertResearchPack": 1,
+        },
+        effects: [
+            UnlockSection("solar_panel_section"),
+        ],
+        generation: Drawn(
+            threshold: 0.5,
+        ),
+    )),
+    ResearchNode((
+        id: "base/ammo_time_2",
+        name: "Ammo time II",
+        about: "Ammo recipes run faster again in this station\'s Production slots.",
+        tier: T3,
+        needs: [
+            "base/t3_composites",
+            "base/ammo_time_1",
+            "base/torpedoes",
+        ],
+        units: 25,
+        unit_secs: 45.0,
+        packs: {
+            "ExpertResearchPack": 1,
+        },
+        effects: [
+            Bonus(
+                stat: AmmoTime,
+                percent: -20,
+            ),
+        ],
+        generation: Drawn(
+            threshold: 0.55,
+        ),
+    )),
+    ResearchNode((
+        id: "base/line_speed_3",
+        name: "Line speed III",
+        about: "Station recipes run faster again in this station\'s Production slots.",
+        tier: T3,
+        needs: [
+            "base/t3_composites",
+            "base/line_speed_2",
+        ],
+        units: 30,
+        unit_secs: 60.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ExpertResearchPack": 1,
+            "ResearchPack": 1,
+        },
+        effects: [
+            Bonus(
+                stat: CraftTime,
+                percent: -10,
+            ),
+        ],
+        generation: Drawn(
+            threshold: 0.6,
+        ),
+    )),
+    ResearchNode((
+        id: "base/refit_cost_2",
+        name: "Refit cost II",
+        about: "Sections cost fewer credits again at this station.",
+        tier: T3,
+        needs: [
+            "base/t3_composites",
+            "base/refit_cost_1",
+        ],
+        units: 30,
+        unit_secs: 45.0,
+        packs: {
+            "ExpertResearchPack": 1,
+        },
+        effects: [
+            Bonus(
+                stat: RefitCost,
+                percent: -15,
+            ),
+        ],
+        generation: Drawn(
+            threshold: 0.6,
+        ),
+    )),
+    ResearchNode((
+        id: "base/heavy_railgun",
+        name: "Heavy railgun",
+        about: "The heavy lance.",
+        tier: T3,
+        needs: [
+            "base/railgun",
+        ],
+        units: 30,
+        unit_secs: 60.0,
+        packs: {
+            "AdvancedResearchPack": 1,
+            "ExpertResearchPack": 1,
+        },
+        effects: [
+            UnlockSection("heavy_railgun_section"),
+        ],
+        generation: Drawn(
+            threshold: 0.6,
+        ),
+    )),
 ]

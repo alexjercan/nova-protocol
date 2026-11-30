@@ -46,8 +46,8 @@ use nova_editor::EditorLogFeed;
 use nova_events::prelude::{EntityId, GeneratedBodyId, WorldExtentType};
 use nova_gameplay::prelude::{
     Chart, CivilizationStances, EncounterFireCommand, Encounters, GameConsumables, GameEncounters,
-    GameItems, GameMode, GameRecipes, GameStates, GameTradeProfiles, GoalRecord, HireContract,
-    ItemDesignId, JobBoard, JobPostings, Jobs, PauseStates, PlayerFleetMarker,
+    GameItems, GameMode, GameRecipes, GameResearchTree, GameStates, GameTradeProfiles, GoalRecord,
+    HireContract, ItemDesignId, JobBoard, JobPostings, Jobs, PauseStates, PlayerFleetMarker,
     PlayerSpaceshipMarker, RunCheats, ShipCredits, SpaceshipRootMarker, StationAssignment,
     StationMarker, StationVisits,
 };
@@ -227,6 +227,7 @@ fn new_game(app: &mut App, worlds: &Path) {
         world.resource::<GameItems>(),
         world.resource::<GameConsumables>(),
         world.resource::<GameRecipes>(),
+        world.resource::<GameResearchTree>(),
         world.resource::<GameTradeProfiles>(),
         WorldExtentType::Unbounded,
     )
@@ -273,6 +274,7 @@ fn load_game(app: &mut App, worlds: &Path, slug: &str) {
         world.resource::<GameRecipes>(),
         world.resource::<GameConsumables>(),
         world.resource::<GameEncounters>(),
+        world.resource::<GameResearchTree>(),
     );
     let (folder, lock, header, state) = opened.unwrap_or_else(|refusal| {
         panic!("the saved world opens: {refusal}");
@@ -1312,6 +1314,7 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         GameRecipes,
         GameConsumables,
         GameEncounters,
+        GameResearchTree,
         GameTradeProfiles,
         nova_gameplay::prelude::GameObjectives,
         nova_gameplay::prelude::GamePriceTable,

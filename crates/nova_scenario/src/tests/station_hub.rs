@@ -111,7 +111,7 @@ fn station_design() -> StationDesign {
             ..default()
         },
         services: vec![StationServiceType::Trade],
-        builds: Vec::new(),
+        research: Vec::new(),
         advancement: 0.0,
         storage_cap_g: 0,
         stock: ShipInventoryStock::default(),

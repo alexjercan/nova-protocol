@@ -9,8 +9,8 @@
 //! helpers, lint, and serialization tooling stay outside it.
 
 use nova_gameplay::prelude::{
-    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchPackDesign,
-    TradeProfileDesign,
+    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchNodeDesign,
+    ResearchPackDesign, TradeProfileDesign,
 };
 use nova_scenario::prelude::{
     CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype, StartRole,
@@ -46,6 +46,7 @@ pub(crate) struct BaseContent {
     pub(crate) recipes: Vec<RecipeDesign>,
     pub(crate) consumables: Vec<ConsumableDesign>,
     pub(crate) research_packs: Vec<ResearchPackDesign>,
+    pub(crate) research_nodes: Vec<ResearchNodeDesign>,
     pub(crate) encounters: Vec<EncounterDesign>,
     pub(crate) music_tracks: Vec<MusicTrackDesign>,
     pub(crate) sections: Vec<SectionConfig>,
@@ -69,6 +70,7 @@ pub(crate) fn build() -> BaseContent {
         recipes: recipes::recipe_catalog(),
         consumables: consumables::consumable_catalog(),
         research_packs: research::research_pack_catalog(),
+        research_nodes: research::research_node_catalog(),
         encounters: encounters::encounter_catalog(),
         music_tracks: music::music_catalog(),
         sections: sections::section_catalog(&assets),

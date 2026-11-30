@@ -15,7 +15,7 @@ use nova_authoring::{
         build_consumables, build_items, build_palettes, build_price_table, build_recipes,
         build_section_catalog, build_trade_profiles,
     },
-    lint_walk::repo_ship_part_packs,
+    lint_walk::{repo_research_tree, repo_ship_part_packs},
 };
 use nova_events::prelude::Meters3;
 use nova_gameplay::prelude::{
@@ -95,8 +95,12 @@ fn sell_at_a_generated_station(
     good: &str,
     lawful: bool,
 ) -> (u32, u32) {
-    let parts = ShipPartSnapshot::build(&repo_ship_part_packs(&["base"]), &build_palettes())
-        .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
+    let parts = ShipPartSnapshot::build(
+        &repo_ship_part_packs(&["base"]),
+        &build_palettes(),
+        &repo_research_tree(&["base"]),
+    )
+    .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     let sections = GameSections(build_section_catalog());
     let items = GameItems::new(build_items());
     let table = build_price_table();

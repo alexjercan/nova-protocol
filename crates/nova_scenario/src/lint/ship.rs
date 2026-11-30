@@ -55,6 +55,7 @@ pub(super) fn check_object_prototypes(
                 sections,
                 items,
                 styles,
+                stations.research(),
                 scenario,
             )),
         }
@@ -474,7 +475,9 @@ fn check_reload_config(
     if ammunition.rounds().is_none_or(|rounds| rounds == 0) {
         issues.push(LintIssue::error(
             source,
-            format!("section '{section_id}': reload requires a Limited ammunition of at least one round"),
+            format!(
+                "section '{section_id}': reload requires a Limited ammunition of at least one round"
+            ),
         ));
     }
     if reload.delay <= 0.0 || !reload.delay.is_finite() {

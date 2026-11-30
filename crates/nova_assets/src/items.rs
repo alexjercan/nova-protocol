@@ -26,11 +26,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use nova_gameplay::prelude::{
-    build_part_tier_fault, consumable_faults, encounter_faults, recipe_floor_fault,
-    recipe_output_faults, recipe_shape_faults, recipe_tier_faults, recipe_value_faults,
-    research_pack_faults, ConsumableDesign, EncounterDesign, GameItems, ItemCategoryType,
-    ItemDesign, ItemMarketType, ItemRoleType, RecipeDesign, RecipeDesignId, ResearchPackDesign,
-    CARGO_CANISTER_MAX_MASS_G,
+    consumable_faults, encounter_faults, recipe_floor_fault, recipe_output_faults,
+    recipe_shape_faults, recipe_tier_faults, recipe_value_faults, research_pack_faults,
+    research_tree_faults, ConsumableDesign, EncounterDesign, GameItems, GameRecipes,
+    GameResearchPacks, GameResearchTree, ItemCategoryType, ItemDesign, ItemMarketType,
+    ItemRoleType, RecipeDesign, RecipeDesignId, ResearchNodeDesign, ResearchPackDesign,
+    ResearchSectionFacts, CARGO_CANISTER_MAX_MASS_G,
 };
 use nova_mod_format::deps::{transitive_deps, DepGraph};
 use nova_modding::prelude::BASE_MOD_ID;
@@ -58,6 +59,8 @@ pub struct ItemPack<'a> {
     pub consumables: Vec<&'a ConsumableDesign>,
     /// Every research pack it defines, in authored order.
     pub research_packs: Vec<&'a ResearchPackDesign>,
+    /// Every research node it defines, in authored order, repeats included.
+    pub research_nodes: Vec<&'a ResearchNodeDesign>,
     /// Every encounter it defines, in authored order, repeats included.
     pub encounters: Vec<&'a EncounterDesign>,
     /// Every music track it defines, in authored order, repeats included.
@@ -94,9 +97,6 @@ pub struct ItemPack<'a> {
 ///
 /// Of the recipes the merge keeps, one below the tier of an input's recipe
 /// refuses the last pack that set either recipe ([`recipe_tier_faults`]).
-/// Of the sections the merge keeps, one that opens below the floor of a
-/// part's recipe refuses the last pack that set the section or the recipe
-/// ([`build_part_tier_fault`]).
 ///
 /// A consumable is judged against the same catalog: the pack that set the
 /// consumable the merge keeps is refused for each [`consumable_faults`]
@@ -115,17 +115,34 @@ pub struct ItemPack<'a> {
 /// [`encounter_faults`] finding of an encounter it defines, kept by the
 /// merge or not, and for an encounter id it defines twice. A pack with no
 /// encounter is valid.
+///
+/// A research node follows the item rule: two packs define one node id
+/// only along a dependency chain, else both are refused, and a pack is
+/// refused for a node id it defines twice. The tree the merge keeps, in
+/// `packs` order with an override in the place of the node it replaces, is
+/// judged by [`research_tree_faults`]; each fault refuses the last pack
+/// that set one of the nodes, the section or the recipe it names, and the
+/// base game when it names none (a tree with no root).
 pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
-    let mut faults: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut fault = |pack: &str, message: String| {
-        faults.entry(pack.to_string()).or_default().push(message);
-    };
+    let mut faults = catalog_faults(packs);
+    for (pack, messages) in research_faults(packs) {
+        faults.entry(pack).or_default().extend(messages);
+    }
+    faults
+}
 
+/// The pack ids each pack in `packs` depends on, directly or through
+/// others, the base game included; and the fault of each pack whose
+/// dependency walk fails.
+fn reaches<'p>(
+    packs: &[ItemPack<'p>],
+) -> (HashMap<&'p str, HashSet<String>>, Vec<(&'p str, String)>) {
     let graph: DepGraph = packs
         .iter()
         .map(|pack| (pack.id.to_string(), pack.dependencies.to_vec()))
         .collect();
-    let mut reaches: HashMap<&str, HashSet<String>> = HashMap::new();
+    let mut reaches = HashMap::new();
+    let mut faults = Vec::new();
     for pack in packs {
         match transitive_deps(&graph, pack.id) {
             Ok(deps) => {
@@ -135,8 +152,229 @@ pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>>
                 }
                 reaches.insert(pack.id, deps);
             }
-            Err(error) => fault(pack.id, error.to_string()),
+            Err(error) => faults.push((pack.id, error.to_string())),
         }
+    }
+    (reaches, faults)
+}
+
+/// Of the packs that define one id, the pack whose definition the merge
+/// keeps: the one that depends on every other, or the first when none does
+/// (a fight the item rule refuses).
+fn kept_owner<'p>(owners: &BTreeSet<&'p str>, depends: impl Fn(&str, &str) -> bool) -> &'p str {
+    owners
+        .iter()
+        .copied()
+        .find(|owner| {
+            owners
+                .iter()
+                .all(|other| other == owner || (depends(owner, other) && !depends(other, owner)))
+        })
+        .or_else(|| owners.first().copied())
+        .expect("an id has at least one owner")
+}
+
+/// The faults of the item rule pairs over `definers`: two packs that define
+/// one `kind` id with no one-way dependency chain between them.
+fn fight_faults<'p>(
+    kind: &str,
+    definers: &BTreeMap<&str, BTreeSet<&'p str>>,
+    depends: impl Fn(&str, &str) -> bool,
+) -> Vec<(&'p str, String)> {
+    let mut faults = Vec::new();
+    for (id, owners) in definers {
+        let owners: Vec<&str> = owners.iter().copied().collect();
+        for (at, a) in owners.iter().enumerate() {
+            for b in &owners[at + 1..] {
+                let reason = match (depends(a, b), depends(b, a)) {
+                    (true, false) | (false, true) => continue,
+                    (true, true) => "they depend on each other",
+                    (false, false) => "neither depends on the other",
+                };
+                let message = format!("{kind} '{id}' is defined by '{a}' and '{b}', and {reason}");
+                faults.push((*a, message.clone()));
+                faults.push((*b, message));
+            }
+        }
+    }
+    faults
+}
+
+/// The recipes the merge keeps, in the order each id first loads, with the
+/// pack that set each last.
+fn kept_recipes<'p>(packs: &[ItemPack<'p>]) -> Vec<(&'p str, &'p RecipeDesign)> {
+    let mut kept: Vec<(&str, &RecipeDesign)> = Vec::new();
+    for pack in packs {
+        for recipe in &pack.recipes {
+            match kept.iter_mut().find(|(_, kept)| kept.id == recipe.id) {
+                Some(slot) => *slot = (pack.id, *recipe),
+                None => kept.push((pack.id, *recipe)),
+            }
+        }
+    }
+    kept
+}
+
+/// The sections the merge keeps, by id, with the pack that set each last.
+fn kept_sections<'p>(packs: &[ItemPack<'p>]) -> BTreeMap<&'p str, (&'p str, &'p SectionConfig)> {
+    let mut sections = BTreeMap::new();
+    for pack in packs {
+        for section in &pack.sections {
+            sections.insert(section.base.id.as_str(), (pack.id, *section));
+        }
+    }
+    sections
+}
+
+/// The research packs the merge keeps, by item, with the pack that set
+/// each, under the item rule.
+fn kept_research_packs<'p>(
+    packs: &[ItemPack<'p>],
+    definers: &BTreeMap<&'p str, BTreeSet<&'p str>>,
+    depends: impl Fn(&str, &str) -> bool,
+) -> BTreeMap<&'p str, (&'p str, &'p ResearchPackDesign)> {
+    let mut kept = BTreeMap::new();
+    for (item, owners) in definers {
+        let owner = kept_owner(owners, &depends);
+        let design = packs.iter().find(|pack| pack.id == owner).and_then(|pack| {
+            pack.research_packs
+                .iter()
+                .rev()
+                .find(|design| design.item.as_str() == *item)
+        });
+        if let Some(design) = design {
+            kept.insert(*item, (owner, *design));
+        }
+    }
+    kept
+}
+
+/// The packs that define each research pack item.
+fn research_pack_definers<'p>(packs: &[ItemPack<'p>]) -> BTreeMap<&'p str, BTreeSet<&'p str>> {
+    let mut definers: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for pack in packs {
+        for research_pack in &pack.research_packs {
+            definers
+                .entry(research_pack.item.as_str())
+                .or_default()
+                .insert(pack.id);
+        }
+    }
+    definers
+}
+
+/// The research node rules of [`item_pack_faults`]: the item rule on node
+/// ids, then the kept tree against the kept recipes, sections and research
+/// packs. A dependency walk fault is [`catalog_faults`]'s.
+fn research_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
+    let mut faults: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut fault = |pack: &str, message: String| {
+        faults.entry(pack.to_string()).or_default().push(message);
+    };
+    let (reaches, _) = reaches(packs);
+    let depends = |a: &str, b: &str| reaches.get(a).is_some_and(|deps| deps.contains(b));
+
+    let mut definers: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    // Each id in the order it first loads: the tree's row order.
+    let mut order: Vec<&str> = Vec::new();
+    for pack in packs {
+        let mut seen = HashSet::new();
+        for node in &pack.research_nodes {
+            let id = node.id.as_str();
+            if !seen.insert(id) {
+                fault(
+                    pack.id,
+                    format!("the research node '{id}' is defined more than once"),
+                );
+            }
+            if !definers.contains_key(id) {
+                order.push(id);
+            }
+            definers.entry(id).or_default().insert(pack.id);
+        }
+    }
+    for (pack, message) in fight_faults("research node", &definers, depends) {
+        fault(pack, message);
+    }
+    let mut owners: HashMap<&str, &str> = HashMap::new();
+    let mut nodes: Vec<ResearchNodeDesign> = Vec::new();
+    for id in order {
+        let owner = kept_owner(&definers[id], depends);
+        let node = packs
+            .iter()
+            .find(|pack| pack.id == owner)
+            .and_then(|pack| {
+                pack.research_nodes
+                    .iter()
+                    .rev()
+                    .find(|node| node.id.as_str() == id)
+            })
+            .expect("the kept owner defines the node");
+        owners.insert(id, owner);
+        nodes.push((*node).clone());
+    }
+    let tree = GameResearchTree::new(nodes);
+
+    let recipes = kept_recipes(packs);
+    let sections = kept_sections(packs);
+    let research_packs = kept_research_packs(packs, &research_pack_definers(packs), depends);
+    let facts: Vec<ResearchSectionFacts<'_>> = sections
+        .values()
+        .map(|(_, section)| ResearchSectionFacts {
+            id: section.base.id.as_str(),
+            advancement: section.base.advancement,
+            parts: section.base.build.parts.keys().collect(),
+        })
+        .collect();
+    let judged = research_tree_faults(
+        &tree,
+        &GameResearchPacks::new(research_packs.values().map(|(_, pack)| (*pack).clone())),
+        &GameRecipes::new(recipes.iter().map(|(_, recipe)| (*recipe).clone())),
+        &facts,
+    );
+    for judged in judged {
+        let set_by: BTreeSet<&str> = judged
+            .nodes
+            .iter()
+            .filter_map(|node| owners.get(node.as_str()).copied())
+            .chain(
+                judged
+                    .section
+                    .as_deref()
+                    .and_then(|section| sections.get(section))
+                    .map(|(owner, _)| *owner),
+            )
+            .chain(judged.recipe.as_ref().and_then(|recipe| {
+                recipes
+                    .iter()
+                    .find(|(_, kept)| kept.id == *recipe)
+                    .map(|(owner, _)| *owner)
+            }))
+            .collect();
+        if set_by.is_empty() {
+            fault(BASE_MOD_ID, judged.message);
+            continue;
+        }
+        for owner in &set_by {
+            if !set_by.iter().any(|later| depends(later, owner)) {
+                fault(owner, judged.message.clone());
+            }
+        }
+    }
+    faults
+}
+
+/// The item, recipe, consumable, research pack, section part, encounter and
+/// music rules of [`item_pack_faults`]: every rule but the research tree.
+fn catalog_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
+    let mut faults: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut fault = |pack: &str, message: String| {
+        faults.entry(pack.to_string()).or_default().push(message);
+    };
+
+    let (reaches, walk_faults) = reaches(packs);
+    for (pack, message) in walk_faults {
+        fault(pack, message);
     }
 
     let mut definers: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
@@ -157,20 +395,8 @@ pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>>
     // Only a walked pack can be judged; a pack whose walk failed is refused
     // above already.
     let depends = |a: &str, b: &str| reaches.get(a).is_some_and(|deps| deps.contains(b));
-    for (id, owners) in &definers {
-        let owners: Vec<&str> = owners.iter().copied().collect();
-        for (at, a) in owners.iter().enumerate() {
-            for b in &owners[at + 1..] {
-                let reason = match (depends(a, b), depends(b, a)) {
-                    (true, false) | (false, true) => continue,
-                    (true, true) => "they depend on each other",
-                    (false, false) => "neither depends on the other",
-                };
-                let message = format!("item '{id}' is defined by '{a}' and '{b}', and {reason}");
-                fault(a, message.clone());
-                fault(b, message);
-            }
-        }
+    for (pack, message) in fight_faults("item", &definers, depends) {
+        fault(pack, message);
     }
 
     // The catalog the merge keeps: the one definition of each id, or the
@@ -180,15 +406,7 @@ pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>>
     let effective: BTreeMap<&str, (&str, &ItemDesign)> = definers
         .iter()
         .filter_map(|(id, owners)| {
-            let owner = owners
-                .iter()
-                .copied()
-                .find(|owner| {
-                    owners.iter().all(|other| {
-                        other == owner || (depends(owner, other) && !depends(other, owner))
-                    })
-                })
-                .or_else(|| owners.first().copied())?;
+            let owner = kept_owner(owners, depends);
             let pack = packs.iter().find(|pack| pack.id == owner)?;
             let item = pack
                 .items
@@ -199,13 +417,7 @@ pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>>
         })
         .collect();
     let catalog = GameItems::new(effective.values().map(|(_, item)| (*item).clone()));
-    // The sections the merge keeps, by id, with the pack that set each.
-    let mut sections: BTreeMap<&str, (&str, &SectionConfig)> = BTreeMap::new();
-    for pack in packs {
-        for section in &pack.sections {
-            sections.insert(section.base.id.as_str(), (pack.id, section));
-        }
-    }
+    let sections = kept_sections(packs);
     for pack in packs {
         for recipe in &pack.recipes {
             let firing: Vec<(&str, f32)> = sections
@@ -262,18 +474,7 @@ pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>>
     // The recipes the merge keeps, in the order each id first loads: a
     // later recipe that makes an earlier one's output refuses the pack that
     // set it, since a Make picks its sub-craft by output.
-    let mut kept_recipes: Vec<(&str, &RecipeDesign)> = Vec::new();
-    for pack in packs {
-        for recipe in &pack.recipes {
-            match kept_recipes
-                .iter_mut()
-                .find(|(_, kept)| kept.id == recipe.id)
-            {
-                Some(slot) => *slot = (pack.id, *recipe),
-                None => kept_recipes.push((pack.id, *recipe)),
-            }
-        }
-    }
+    let kept_recipes = kept_recipes(packs);
     for (id, message) in recipe_output_faults(kept_recipes.iter().map(|(_, recipe)| *recipe)) {
         if let Some((owner, _)) = kept_recipes.iter().find(|(_, recipe)| recipe.id == id) {
             fault(owner, message);
@@ -292,21 +493,6 @@ pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>>
     for (low, high, message) in recipe_tier_faults(kept_recipes.iter().map(|(_, recipe)| *recipe)) {
         let set_by = [&low, &high].into_iter().filter_map(owner_of).collect();
         tier_faults.push((set_by, message));
-    }
-    for (owner, section) in sections.values() {
-        for part in section.base.build.parts.keys() {
-            let Some((recipe_owner, recipe)) = kept_recipes
-                .iter()
-                .find(|(_, recipe)| recipe.output_item() == part)
-            else {
-                continue;
-            };
-            if let Some(message) =
-                build_part_tier_fault(&section.base.id, section.base.advancement, recipe)
-            {
-                tier_faults.push(([*owner, *recipe_owner].into_iter().collect(), message));
-            }
-        }
     }
     for (set_by, message) in tier_faults {
         for owner in &set_by {
@@ -341,7 +527,6 @@ pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>>
     // Research packs follow the item rule: two packs may define one only
     // along a dependency chain, and the pack that depends on the others
     // sets the one the merge keeps.
-    let mut research_definers: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for pack in packs {
         let mut seen = HashSet::new();
         for research_pack in &pack.research_packs {
@@ -352,44 +537,13 @@ pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>>
                     format!("the research pack '{item}' is defined more than once"),
                 );
             }
-            research_definers.entry(item).or_default().insert(pack.id);
         }
     }
-    let mut kept: BTreeMap<&str, (&str, &ResearchPackDesign)> = BTreeMap::new();
-    for (item, owners) in &research_definers {
-        let owners: Vec<&str> = owners.iter().copied().collect();
-        for (at, a) in owners.iter().enumerate() {
-            for b in &owners[at + 1..] {
-                let reason = match (depends(a, b), depends(b, a)) {
-                    (true, false) | (false, true) => continue,
-                    (true, true) => "they depend on each other",
-                    (false, false) => "neither depends on the other",
-                };
-                let message =
-                    format!("research pack '{item}' is defined by '{a}' and '{b}', and {reason}");
-                fault(a, message.clone());
-                fault(b, message);
-            }
-        }
-        let owner = owners
-            .iter()
-            .copied()
-            .find(|owner| {
-                owners.iter().all(|other| {
-                    other == owner || (depends(owner, other) && !depends(other, owner))
-                })
-            })
-            .unwrap_or(owners[0]);
-        let design = packs.iter().find(|pack| pack.id == owner).and_then(|pack| {
-            pack.research_packs
-                .iter()
-                .rev()
-                .find(|design| design.item.as_str() == *item)
-        });
-        if let Some(design) = design {
-            kept.insert(item, (owner, *design));
-        }
+    let research_definers = research_pack_definers(packs);
+    for (pack, message) in fight_faults("research pack", &research_definers, depends) {
+        fault(pack, message);
     }
+    let kept = kept_research_packs(packs, &research_definers, depends);
     for (owner, research_pack) in kept.values() {
         for message in research_pack_faults(research_pack, &catalog) {
             fault(owner, message);
@@ -561,8 +715,10 @@ fn item_faults(item: &ItemDesign) -> Vec<String> {
 mod tests {
     use nova_gameplay::prelude::{
         ConsumableType, CraftSiteType, CraftTierType, ItemCategoryType, ItemDesignId,
-        RecipeDesignId,
+        RecipeDesignId, ResearchEffectType, ResearchGenerationType, ResearchNodeDesignId,
+        ResearchStatType,
     };
+    use nova_ship::prelude::BaseSectionConfig;
 
     use super::*;
 
@@ -610,6 +766,7 @@ mod tests {
             recipes: Vec::new(),
             consumables: Vec::new(),
             research_packs: Vec::new(),
+            research_nodes: Vec::new(),
             encounters: Vec::new(),
             music_tracks: Vec::new(),
             sections: Vec::new(),
@@ -655,12 +812,12 @@ mod tests {
         let core = [item("deep-salvage/reactor_core", 80_000)];
         let rival = [item("deep-salvage/reactor_core", 1_000)];
         let none: [String; 0] = [];
-        let forward = item_pack_faults(&[
+        let forward = catalog_faults(&[
             pack(BASE_MOD_ID, &none, &base),
             pack("deep-salvage", &none, &core),
             pack("ore-rush", &none, &rival),
         ]);
-        let backward = item_pack_faults(&[
+        let backward = catalog_faults(&[
             pack("ore-rush", &none, &rival),
             pack("deep-salvage", &none, &core),
             pack(BASE_MOD_ID, &none, &base),
@@ -692,7 +849,7 @@ mod tests {
         let core = [item("deep-salvage/reactor_core", 80_000)];
         let none: [String; 0] = [];
         let on_salvage = ["deep-salvage".to_string()];
-        assert!(item_pack_faults(&[
+        assert!(catalog_faults(&[
             pack(BASE_MOD_ID, &none, &base),
             pack("heavy-plates", &none, &plate),
             pack("deep-salvage", &none, &core),
@@ -703,7 +860,7 @@ mod tests {
         rations.category = ItemCategoryType::Parts;
         let refiled = [rations];
         assert_eq!(
-            item_pack_faults(&[
+            catalog_faults(&[
                 pack(BASE_MOD_ID, &none, &base),
                 pack("cheap-rations", &none, &refiled),
             ]),
@@ -714,7 +871,7 @@ mod tests {
         );
 
         let on_plus = ["salvage-plus".to_string()];
-        let faults = item_pack_faults(&[
+        let faults = catalog_faults(&[
             pack(BASE_MOD_ID, &none, &base),
             pack("deep-salvage", &on_plus, &core),
             pack("salvage-plus", &on_salvage, &core),
@@ -748,7 +905,7 @@ mod tests {
         base.push(item("Scrap", 0));
         base.push(item("Scrap", 2_000));
         let none: [String; 0] = [];
-        let faults = item_pack_faults(&[pack(BASE_MOD_ID, &none, &base)]);
+        let faults = catalog_faults(&[pack(BASE_MOD_ID, &none, &base)]);
         assert_eq!(
             faults[BASE_MOD_ID],
             [
@@ -800,7 +957,7 @@ mod tests {
         let mut mod_pack = pack("lab", &none, &lab);
         mod_pack.research_packs = designs.iter().collect();
         mod_pack.recipes = vec![&makes_pack];
-        let faults = item_pack_faults(&[pack(BASE_MOD_ID, &none, &base), mod_pack]);
+        let faults = catalog_faults(&[pack(BASE_MOD_ID, &none, &base), mod_pack]);
         assert_eq!(faults.keys().collect::<Vec<_>>(), ["lab"]);
         assert_eq!(
             faults["lab"]
@@ -860,11 +1017,11 @@ mod tests {
         let mut base_pack = pack(BASE_MOD_ID, &none, &base);
         base_pack.recipes = vec![&makes_pack];
         base_pack.research_packs = vec![&t2];
-        assert!(item_pack_faults(std::slice::from_ref(&base_pack)).is_empty());
+        assert!(catalog_faults(std::slice::from_ref(&base_pack)).is_empty());
 
         base_pack.research_packs = vec![&t1];
         assert_eq!(
-            item_pack_faults(std::slice::from_ref(&base_pack)),
+            catalog_faults(std::slice::from_ref(&base_pack)),
             BTreeMap::from([(
                 BASE_MOD_ID.to_string(),
                 vec![
@@ -876,13 +1033,13 @@ mod tests {
 
         base_pack.research_packs = vec![&t2];
         let on_a = ["a".to_string()];
-        assert!(item_pack_faults(&[
+        assert!(catalog_faults(&[
             base_pack.clone(),
             with("a", &none, &t2),
             with("b", &on_a, &t2),
         ])
         .is_empty());
-        let faults = item_pack_faults(&[base_pack, with("a", &none, &t2), with("b", &none, &t2)]);
+        let faults = catalog_faults(&[base_pack, with("a", &none, &t2), with("b", &none, &t2)]);
         let message = "research pack 'lab/pack' is defined by 'a' and 'b', and neither depends \
                        on the other";
         assert_eq!(
@@ -904,8 +1061,8 @@ mod tests {
         let none: [String; 0] = [];
         let mut base = pack(BASE_MOD_ID, &none, &base_items);
         base.recipes = vec![&alloy_recipe];
-        assert!(item_pack_faults(std::slice::from_ref(&base)).is_empty());
-        let faults = item_pack_faults(&[base, pack("cheap-ore", &none, &cheap)]);
+        assert!(catalog_faults(std::slice::from_ref(&base)).is_empty());
+        let faults = catalog_faults(&[base, pack("cheap-ore", &none, &cheap)]);
         assert_eq!(faults.keys().collect::<Vec<_>>(), ["cheap-ore"]);
         assert!(
             faults["cheap-ore"][0].starts_with("the recipe 'base/alloy'"),
@@ -922,7 +1079,7 @@ mod tests {
         let none: [String; 0] = [];
         let mut odd = pack("odd", &none, &[]);
         odd.recipes = vec![&broken];
-        let faults = item_pack_faults(&[pack(BASE_MOD_ID, &none, &base_items), odd]);
+        let faults = catalog_faults(&[pack(BASE_MOD_ID, &none, &base_items), odd]);
         assert_eq!(
             faults,
             BTreeMap::from([(
@@ -948,7 +1105,7 @@ mod tests {
         );
         let mut twin_pack = pack("twin", &none, &[]);
         twin_pack.recipes = vec![&twin];
-        let faults = item_pack_faults(&[base.clone(), twin_pack]);
+        let faults = catalog_faults(&[base.clone(), twin_pack]);
         assert_eq!(faults.keys().collect::<Vec<_>>(), ["twin"]);
         assert!(
             faults["twin"][0].contains("one recipe per output"),
@@ -956,7 +1113,7 @@ mod tests {
         );
         let mut replace = pack("replace", &none, &[]);
         replace.recipes = vec![&alloy_recipe];
-        assert!(item_pack_faults(&[base, replace]).is_empty());
+        assert!(catalog_faults(&[base, replace]).is_empty());
     }
 
     /// A railgun section `id` at `advancement` that reloads rail slugs from
@@ -1003,7 +1160,7 @@ mod tests {
         let mut base = pack(BASE_MOD_ID, &[], &base_items);
         base.recipes = vec![&low];
         base.sections = vec![&lance, &heavy];
-        let faults = item_pack_faults(&[base.clone()]);
+        let faults = catalog_faults(&[base.clone()]);
         assert_eq!(faults.len(), 1, "{faults:?}");
         assert!(
             faults[BASE_MOD_ID][0].contains("at T2 (station advancement 0.25), below 0.5"),
@@ -1012,12 +1169,12 @@ mod tests {
 
         let floor = slugs(CraftTierType::T3);
         base.recipes = vec![&floor];
-        assert!(item_pack_faults(&[base.clone()]).is_empty());
+        assert!(catalog_faults(&[base.clone()]).is_empty());
 
         let raised = railgun("lance", 0.7);
         let mut late = pack("late-lance", &[], &[]);
         late.sections = vec![&raised];
-        let faults = item_pack_faults(&[base, late]);
+        let faults = catalog_faults(&[base, late]);
         assert_eq!(
             faults.keys().collect::<Vec<_>>(),
             ["late-lance"],
@@ -1047,12 +1204,12 @@ mod tests {
         };
         let mut base = pack(BASE_MOD_ID, &[], &items);
         base.recipes = vec![&plate, &bolt];
-        assert!(item_pack_faults(&[base.clone()]).is_empty());
+        assert!(catalog_faults(&[base.clone()]).is_empty());
 
         let low_bolt = recipe("base/bolt", &[("Plate", 1)], "Bolt", 10);
         let mut cheap = pack("cheap", &[], &[]);
         cheap.recipes = vec![&low_bolt];
-        let faults = item_pack_faults(&[base.clone(), cheap]);
+        let faults = catalog_faults(&[base.clone(), cheap]);
         assert_eq!(faults.keys().collect::<Vec<_>>(), ["cheap"], "{faults:?}");
         assert!(
             faults["cheap"][0].contains("which the T2 recipe 'base/plate' makes"),
@@ -1065,39 +1222,8 @@ mod tests {
         };
         let mut raise = pack("raise", &[], &[]);
         raise.recipes = vec![&high_plate];
-        let faults = item_pack_faults(&[base, raise]);
+        let faults = catalog_faults(&[base, raise]);
         assert_eq!(faults.keys().collect::<Vec<_>>(), ["raise"], "{faults:?}");
-    }
-
-    /// A section that opens below the floor of a part's recipe refuses the
-    /// pack that set it; at the floor it loads.
-    #[test]
-    fn a_section_below_a_part_recipe_floor_refuses_the_pack_that_broke_it() {
-        let mut items = base_items();
-        items.push(item("Mark", 1_000));
-        let mark = RecipeDesign {
-            tier: CraftTierType::T2,
-            ..recipe("base/mark", &[(ItemRoleType::IronOre.id(), 2)], "Mark", 10)
-        };
-        let hull = |advancement| {
-            let mut section = railgun("marked", advancement);
-            section.base.build.parts = [(ItemDesignId::from("Mark"), 1)].into();
-            section
-        };
-        let mut base = pack(BASE_MOD_ID, &[], &items);
-        base.recipes = vec![&mark];
-        let (low, floor) = (hull(0.2), hull(0.25));
-        let mut early = pack("early", &[], &[]);
-        early.sections = vec![&low];
-        let faults = item_pack_faults(&[base.clone(), early]);
-        assert_eq!(faults.keys().collect::<Vec<_>>(), ["early"], "{faults:?}");
-        assert!(
-            faults["early"][0].contains("section 'marked' opens at advancement 0.2"),
-            "{faults:?}"
-        );
-        let mut level = pack("level", &[], &[]);
-        level.sections = vec![&floor];
-        assert!(item_pack_faults(&[base, level]).is_empty());
     }
 
     fn kit(item: &str, health: f32) -> ConsumableDesign {
@@ -1121,16 +1247,16 @@ mod tests {
         let none: [String; 0] = [];
         let mut base = pack(BASE_MOD_ID, &none, &base_items);
         base.consumables = vec![&base_kit];
-        assert!(item_pack_faults(std::slice::from_ref(&base)).is_empty());
+        assert!(catalog_faults(std::slice::from_ref(&base)).is_empty());
 
         let bigger = kit("Kit", 120.0);
         let mut replace = pack("bigger", &none, &[]);
         replace.consumables = vec![&bigger];
-        assert!(item_pack_faults(&[base.clone(), replace]).is_empty());
+        assert!(catalog_faults(&[base.clone(), replace]).is_empty());
 
         let mut twice = pack("twice", &none, &[]);
         twice.consumables = vec![&bigger, &bigger];
-        let faults = item_pack_faults(&[base.clone(), twice]);
+        let faults = catalog_faults(&[base.clone(), twice]);
         assert_eq!(faults.keys().collect::<Vec<_>>(), ["twice"]);
         assert!(
             faults["twice"][0].contains("defined more than once"),
@@ -1140,7 +1266,7 @@ mod tests {
         let empty = kit("Kit", 0.0);
         let mut broken = pack("broken", &none, &[]);
         broken.consumables = vec![&empty];
-        let faults = item_pack_faults(&[base, broken]);
+        let faults = catalog_faults(&[base, broken]);
         assert_eq!(faults.keys().collect::<Vec<_>>(), ["broken"]);
         assert!(faults["broken"][0].contains("heals 0"), "{faults:?}");
     }
@@ -1166,20 +1292,20 @@ mod tests {
         let base_call = encounter("base/distress_call", 3, "Mayday.");
         let mut base = pack(BASE_MOD_ID, &none, &items);
         assert!(
-            item_pack_faults(std::slice::from_ref(&base)).is_empty(),
+            catalog_faults(std::slice::from_ref(&base)).is_empty(),
             "an empty encounter set is valid"
         );
         base.encounters = vec![&base_call];
-        assert!(item_pack_faults(std::slice::from_ref(&base)).is_empty());
+        assert!(catalog_faults(std::slice::from_ref(&base)).is_empty());
 
         let rarer = encounter("base/distress_call", 1, "Mayday.");
         let mut replace = pack("rarer", &none, &[]);
         replace.encounters = vec![&rarer];
-        assert!(item_pack_faults(&[base.clone(), replace]).is_empty());
+        assert!(catalog_faults(&[base.clone(), replace]).is_empty());
 
         let mut twice = pack("twice", &none, &[]);
         twice.encounters = vec![&rarer, &rarer];
-        let faults = item_pack_faults(&[base.clone(), twice]);
+        let faults = catalog_faults(&[base.clone(), twice]);
         assert_eq!(faults.keys().collect::<Vec<_>>(), ["twice"]);
         assert_eq!(
             faults["twice"],
@@ -1189,7 +1315,7 @@ mod tests {
         let never = encounter("broken/never", 0, "");
         let mut broken = pack("broken", &none, &[]);
         broken.encounters = vec![&never];
-        let faults = item_pack_faults(&[base, broken]);
+        let faults = catalog_faults(&[base, broken]);
         assert_eq!(faults.keys().collect::<Vec<_>>(), ["broken"]);
         assert_eq!(
             faults["broken"],
@@ -1198,5 +1324,193 @@ mod tests {
                 "the encounter 'broken/never' hails with an empty line",
             ]
         );
+    }
+
+    /// A research node: `needs` empty makes it the root, which costs nothing.
+    fn node(
+        id: &str,
+        tier: CraftTierType,
+        needs: &[&str],
+        effects: Vec<ResearchEffectType>,
+        threshold: f32,
+    ) -> ResearchNodeDesign {
+        let root = needs.is_empty();
+        ResearchNodeDesign {
+            id: ResearchNodeDesignId::from(id),
+            name: id.to_string(),
+            about: format!("{id} for tests."),
+            tier,
+            needs: needs
+                .iter()
+                .map(|need| ResearchNodeDesignId::from(*need))
+                .collect(),
+            units: if root { 0 } else { 1 },
+            unit_secs: if root { 0.0 } else { 1.0 },
+            packs: if root {
+                BTreeMap::new()
+            } else {
+                BTreeMap::from([(ItemDesignId::from("lab/pack"), 1)])
+            },
+            effects,
+            generation: ResearchGenerationType::Always { threshold },
+        }
+    }
+
+    /// The base game's research: a T1 pack the root's recipe makes, and a
+    /// root, a T2 and a T3 node.
+    struct BaseResearch {
+        items: Vec<ItemDesign>,
+        recipe: RecipeDesign,
+        pack: ResearchPackDesign,
+        nodes: Vec<ResearchNodeDesign>,
+    }
+
+    impl BaseResearch {
+        fn new() -> Self {
+            let mut items = base_items();
+            items.push(ItemDesign {
+                category: ItemCategoryType::Research,
+                market: ItemMarketType::CraftOnly,
+                ..item("lab/pack", 1_000)
+            });
+            Self {
+                items,
+                recipe: recipe(
+                    "lab/pack",
+                    &[(ItemRoleType::IronOre.id(), 1)],
+                    "lab/pack",
+                    5,
+                ),
+                pack: ResearchPackDesign {
+                    item: ItemDesignId::from("lab/pack"),
+                    tier: CraftTierType::T1,
+                },
+                nodes: vec![
+                    node(
+                        "base/core",
+                        CraftTierType::T1,
+                        &[],
+                        vec![
+                            ResearchEffectType::UnlockTier(CraftTierType::T1),
+                            ResearchEffectType::UnlockRecipe(RecipeDesignId::from("lab/pack")),
+                        ],
+                        0.0,
+                    ),
+                    node(
+                        "base/t2",
+                        CraftTierType::T2,
+                        &["base/core"],
+                        vec![ResearchEffectType::UnlockTier(CraftTierType::T2)],
+                        0.25,
+                    ),
+                    node(
+                        "base/t3",
+                        CraftTierType::T3,
+                        &["base/t2"],
+                        vec![ResearchEffectType::UnlockTier(CraftTierType::T3)],
+                        0.5,
+                    ),
+                ],
+            }
+        }
+
+        fn pack<'a>(&'a self, none: &'a [String]) -> ItemPack<'a> {
+            let mut base = pack(BASE_MOD_ID, none, &self.items);
+            base.recipes = vec![&self.recipe];
+            base.research_packs = vec![&self.pack];
+            base.research_nodes = self.nodes.iter().collect();
+            base
+        }
+    }
+
+    fn with_nodes<'a>(
+        id: &'a str,
+        deps: &'a [String],
+        nodes: &'a [ResearchNodeDesign],
+    ) -> ItemPack<'a> {
+        let mut pack = pack(id, deps, &[]);
+        pack.research_nodes = nodes.iter().collect();
+        pack
+    }
+
+    #[test]
+    fn the_base_research_tree_fixture_is_clean() {
+        let base = BaseResearch::new();
+        let none: [String; 0] = [];
+        assert_eq!(item_pack_faults(&[base.pack(&none)]), BTreeMap::new());
+    }
+
+    /// Two packs define one research node only along a dependency chain;
+    /// two unrelated packs that do are both refused, in any order, and an
+    /// override along a chain loads.
+    #[test]
+    fn two_unrelated_packs_that_define_one_node_are_both_refused() {
+        let base = BaseResearch::new();
+        let none: [String; 0] = [];
+        let plating = [node(
+            "lab/plating",
+            CraftTierType::T1,
+            &["base/core"],
+            vec![ResearchEffectType::Bonus {
+                stat: ResearchStatType::RefitCost,
+                percent: -5,
+            }],
+            0.1,
+        )];
+        let message = "research node 'lab/plating' is defined by 'a' and 'b', and neither \
+                       depends on the other";
+        for order in [["a", "b"], ["b", "a"]] {
+            let faults = item_pack_faults(&[
+                base.pack(&none),
+                with_nodes(order[0], &none, &plating),
+                with_nodes(order[1], &none, &plating),
+            ]);
+            assert_eq!(
+                faults,
+                BTreeMap::from([
+                    ("a".to_string(), vec![message.to_string()]),
+                    ("b".to_string(), vec![message.to_string()]),
+                ])
+            );
+        }
+        let on_a = ["a".to_string()];
+        assert_eq!(
+            item_pack_faults(&[
+                base.pack(&none),
+                with_nodes("a", &none, &plating),
+                with_nodes("b", &on_a, &plating),
+            ]),
+            BTreeMap::new()
+        );
+    }
+
+    /// Every section a station may build is opened by a node: a mod that
+    /// adds a section and no node that opens it is the pack refused, and the
+    /// same section opened by its own node loads.
+    #[test]
+    fn a_mod_section_that_no_node_opens_refuses_its_mod() {
+        let base = BaseResearch::new();
+        let none: [String; 0] = [];
+        let plate = SectionConfig {
+            base: BaseSectionConfig {
+                id: "lab_plate".to_string(),
+                ..Default::default()
+            },
+            kind: nova_ship::prelude::SectionKind::Hull(Default::default()),
+        };
+        let mut lab = pack("lab", &none, &[]);
+        lab.sections = vec![&plate];
+        let faults = item_pack_faults(&[base.pack(&none), lab.clone()]);
+        assert_eq!(faults.keys().collect::<Vec<_>>(), ["lab"], "{faults:?}");
+
+        let opens = [node(
+            "lab/plating",
+            CraftTierType::T1,
+            &["base/core"],
+            vec![ResearchEffectType::UnlockSection("lab_plate".to_string())],
+            0.1,
+        )];
+        lab.research_nodes = opens.iter().collect();
+        assert_eq!(item_pack_faults(&[base.pack(&none), lab]), BTreeMap::new());
     }
 }

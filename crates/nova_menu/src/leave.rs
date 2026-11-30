@@ -166,6 +166,7 @@ pub(crate) fn drive_pending_leave(
                         let recipes = world.resource::<GameRecipes>();
                         let consumables = world.resource::<GameConsumables>();
                         let encounters = world.resource::<GameEncounters>();
+                        let research = world.resource::<GameResearchTree>();
                         open_world(
                             root,
                             &slug,
@@ -178,6 +179,7 @@ pub(crate) fn drive_pending_leave(
                             recipes,
                             consumables,
                             encounters,
+                            research,
                         )
                         .map_err(|refusal| refusal.to_string())
                     }

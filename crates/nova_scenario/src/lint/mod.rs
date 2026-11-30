@@ -13,6 +13,7 @@
 
 use std::collections::HashMap;
 
+use nova_gameplay::prelude::GameResearchTree;
 use nova_ship::prelude::{GameSections, SectionConfig};
 
 use crate::prelude::*;
@@ -112,21 +113,36 @@ impl KnownShipDesigns {
 }
 
 /// Last-wins station-design view for scenario lint: what each visible station
-/// id resolves to, so a `Station` spawn's design reference can be checked.
+/// id resolves to, so a `Station` spawn's design reference can be checked,
+/// and the merged research tree an inline design's research set is judged
+/// against.
 #[derive(Clone, Debug, Default)]
 pub struct KnownStationDesigns {
     entries: HashMap<StationDesignId, StationDesign>,
+    research: GameResearchTree,
 }
 
 impl KnownStationDesigns {
     /// Resolve full station designs in iterator order; later duplicate ids
-    /// replace earlier ones.
-    pub fn from_configs<'a>(configs: impl IntoIterator<Item = &'a StationDesignPrototype>) -> Self {
+    /// replace earlier ones. `research` is the merged tree the same
+    /// content loads.
+    pub fn from_configs<'a>(
+        configs: impl IntoIterator<Item = &'a StationDesignPrototype>,
+        research: &GameResearchTree,
+    ) -> Self {
         let mut entries = HashMap::new();
         for config in configs {
             entries.insert(config.id.clone(), config.design.clone());
         }
-        Self { entries }
+        Self {
+            entries,
+            research: research.clone(),
+        }
+    }
+
+    /// The merged research tree a station's research set is judged against.
+    pub fn research(&self) -> &GameResearchTree {
+        &self.research
     }
 
     /// The design one id resolves to, or `None` if nothing authored it.

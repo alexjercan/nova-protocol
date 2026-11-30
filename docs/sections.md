@@ -200,8 +200,9 @@ of a second recipe for an output another recipe makes
 `T3`, floors 0, 0.25 and 0.5): `recipe_shape_faults` refuses a `Ship` recipe
 above `T1` or one that takes a `Raw` item, `recipe_tier_faults` a recipe below
 the tier of an input's recipe, `recipe_floor_fault` a station ammo recipe
-below the lowest section that fires it, and `build_part_tier_fault` a section
-whose `advancement` is below the floor of a part's recipe. The two-sided
+below the lowest section that fires it, and `research_tree_faults` a
+research node whose threshold is below the floor of a recipe it opens or the
+advancement of a section it opens. The two-sided
 rules refuse the pack that last set either definition. The Craft view (`nova_interface/src/craft.rs`)
 lists every recipe; one that does not run where the ship is (`runs_here`)
 is dim, after the live rows, with Make disabled. It queues a chain: `apply_craft_start_commands` plans it by `plan_craft`
@@ -294,8 +295,9 @@ take it. Credits do not mute: a part the ship cannot pay for keeps its full
 ink with the credits it needs (`400 cr`) on its tile and as its note, both in
 Danger (`GalleryEntry.short`), and Place on its card is disabled
 (`VerbGate::Disabled`), so Enter and Q do not take it either
-(`GalleryEntry::ready`). A station `builds` id that `GameSections` lacks panics
-when the catalogue opens; station lint refuses it first. Every tile's label
+(`GalleryEntry::ready`). A section a station's research opens that `GameSections`
+lacks panics when the catalogue opens; the research tree lint refuses it
+first. Every tile's label
 strip is a fixed height (`LABEL_H`): the name sits left on one clipped line,
 with the `GalleryEntry.tile` line (a price, or the credits a short ship
 needs, such as `300 cr`) right-aligned beside it when the part has one, and the category sits

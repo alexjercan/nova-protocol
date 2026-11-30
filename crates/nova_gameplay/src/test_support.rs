@@ -226,6 +226,76 @@ pub fn test_research_pack_recipes() -> Vec<crate::crafting::RecipeDesign> {
     .collect()
 }
 
+/// The smallest research tree the merge accepts over [`test_items`],
+/// [`test_research_packs`] and [`test_research_pack_recipes`]: a root that
+/// opens T1 and `sections` (each must open at advancement 0), a T2 node
+/// that opens the Advanced research pack recipe and a T3 node that opens
+/// the Expert one, each spending one Research pack per unit.
+pub fn test_research_tree(sections: &[&str]) -> Vec<crate::research::ResearchNodeDesign> {
+    use crate::{
+        crafting::{CraftTierType, RecipeDesignId},
+        inventory::ItemDesignId,
+        research::{
+            ResearchEffectType, ResearchGenerationType, ResearchNodeDesign, ResearchNodeDesignId,
+        },
+    };
+    let node = |id: &str,
+                tier: CraftTierType,
+                needs: &[&str],
+                effects: Vec<ResearchEffectType>,
+                threshold: f32| ResearchNodeDesign {
+        id: ResearchNodeDesignId::from(id),
+        name: id.to_string(),
+        about: format!("{id} for tests."),
+        tier,
+        needs: needs
+            .iter()
+            .map(|need| ResearchNodeDesignId::from(*need))
+            .collect(),
+        units: if needs.is_empty() { 0 } else { 1 },
+        unit_secs: if needs.is_empty() { 0.0 } else { 1.0 },
+        packs: if needs.is_empty() {
+            Default::default()
+        } else {
+            [(ItemDesignId::from("ResearchPack"), 1)].into()
+        },
+        effects,
+        generation: ResearchGenerationType::Always { threshold },
+    };
+    let root = std::iter::once(ResearchEffectType::UnlockTier(CraftTierType::T1))
+        .chain(
+            sections
+                .iter()
+                .map(|section| ResearchEffectType::UnlockSection(section.to_string())),
+        )
+        .collect();
+    vec![
+        node("base/t1_core", CraftTierType::T1, &[], root, 0.0),
+        node(
+            "base/t2",
+            CraftTierType::T2,
+            &["base/t1_core"],
+            vec![
+                ResearchEffectType::UnlockTier(CraftTierType::T2),
+                ResearchEffectType::UnlockRecipe(RecipeDesignId::from(
+                    "base/advanced_research_pack",
+                )),
+            ],
+            0.25,
+        ),
+        node(
+            "base/t3",
+            CraftTierType::T3,
+            &["base/t2"],
+            vec![
+                ResearchEffectType::UnlockTier(CraftTierType::T3),
+                ResearchEffectType::UnlockRecipe(RecipeDesignId::from("base/expert_research_pack")),
+            ],
+            0.5,
+        ),
+    ]
+}
+
 /// Show every interface feature, as a generated world does, in a test app
 /// that never runs the scenario loader. The loader inserts
 /// [`InterfaceFeatures`](crate::interface_features::InterfaceFeatures) at

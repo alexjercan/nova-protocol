@@ -12,8 +12,8 @@
 //! Cargo feature unification carries it here.
 
 use nova_gameplay::prelude::{
-    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchPackDesign,
-    TradeProfileDesign,
+    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchNodeDesign,
+    ResearchPackDesign, TradeProfileDesign,
 };
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
@@ -35,11 +35,12 @@ pub mod prelude {
         build_encounter_content, build_encounters, build_item_content, build_items,
         build_lesson_content, build_lessons, build_palette_content, build_palettes,
         build_price_table, build_price_table_content, build_recipe_content, build_recipes,
-        build_research_pack_content, build_research_packs, build_scenario_contents,
-        build_scenarios, build_section_catalog, build_section_content, build_ship_content,
-        build_ships, build_start_role_content, build_start_roles, build_station_content,
-        build_stations, build_style_content, build_styles, build_trade_profile_content,
-        build_trade_profiles, content_files, serialize_content, spawned_ship_sections,
+        build_research_content, build_research_nodes, build_research_packs,
+        build_scenario_contents, build_scenarios, build_section_catalog, build_section_content,
+        build_ship_content, build_ships, build_start_role_content, build_start_roles,
+        build_station_content, build_stations, build_style_content, build_styles,
+        build_trade_profile_content, build_trade_profiles, content_files, serialize_content,
+        spawned_ship_sections,
     };
 }
 
@@ -230,13 +231,23 @@ pub fn build_research_packs() -> Vec<ResearchPackDesign> {
     base_content::build().research_packs
 }
 
-/// The research pack catalog wrapped as `Content::ResearchPack` items - the
-/// shape the committed `assets/base/research/base.content.ron` file
-/// carries.
-pub fn build_research_pack_content() -> Vec<Content> {
+/// The base game's research tree, in row order.
+pub fn build_research_nodes() -> Vec<ResearchNodeDesign> {
+    base_content::build().research_nodes
+}
+
+/// The research packs wrapped as `Content::ResearchPack` items, then the
+/// research tree as `Content::ResearchNode` items - the shape the committed
+/// `assets/base/research/base.content.ron` file carries.
+pub fn build_research_content() -> Vec<Content> {
     build_research_packs()
         .into_iter()
         .map(Content::ResearchPack)
+        .chain(
+            build_research_nodes()
+                .into_iter()
+                .map(Content::ResearchNode),
+        )
         .collect()
 }
 
@@ -362,7 +373,7 @@ pub fn content_files() -> Vec<(String, String)> {
         ),
         (
             "base/research/base.content.ron".to_string(),
-            serialize_content(&build_research_pack_content()),
+            serialize_content(&build_research_content()),
         ),
         (
             "base/encounters/base.content.ron".to_string(),

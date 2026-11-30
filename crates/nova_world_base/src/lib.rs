@@ -54,8 +54,8 @@ use bevy::prelude::*;
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::{GeneratedBodyId, Meters};
 use nova_gameplay::prelude::{
-    Chart, GameConsumables, GameItems, GameRecipes, GameTradeProfiles, JobPostings, Jobs,
-    PlayerSpaceshipMarker, PresentationClock, StationVisits,
+    Chart, GameConsumables, GameItems, GameRecipes, GameResearchTree, GameTradeProfiles,
+    JobPostings, Jobs, PlayerSpaceshipMarker, PresentationClock, StationVisits,
 };
 use nova_scenario::prelude::{
     thaw_fleet_escort, CurrentScenario, MusicSystems, OpenWorldSession, ResumedStationControl,
@@ -160,7 +160,7 @@ pub use crate::{
     },
     ship_parts::{
         ShipPart, ShipPartExclusionType, ShipPartFamilyType, ShipPartFault, ShipPartPack,
-        ShipPartSnapshot, KNOWN_CHANCE,
+        ShipPartSnapshot,
     },
     stance::{
         apply_offence, ceasefire, ceasefire_cr, civilization_hostility, enemy_neighbours,
@@ -688,6 +688,12 @@ fn sync_open_world(world: &mut World) {
              content merge refused the catalog and logged why"
         );
     };
+    let Some(research) = world.get_resource::<GameResearchTree>() else {
+        panic!(
+            "nova_world_base: a generated-world scenario is live with no GameResearchTree; the \
+             content merge refused the catalog and logged why"
+        );
+    };
     let armed = world.get_resource::<WorldConfig<NovaLayeredWorld>>();
     let generator = match armed {
         Some(armed) if armed.generator.catalog() != loaded.digest => panic!(
@@ -703,6 +709,7 @@ fn sync_open_world(world: &mut World) {
             items,
             consumables,
             recipes,
+            research,
             profiles,
             extent,
         )

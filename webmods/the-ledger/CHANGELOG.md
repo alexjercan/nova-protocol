@@ -26,6 +26,8 @@ in `the-ledger.bundle.ron`; the portal keeps every published version.
   content fails to load.
 - **(breaking)** Every mod section now carries a `build` recipe from the base
   parts, so a station can rebuild it. Needs a base game that requires one.
+- **(breaking)** Four research nodes open the 25 mod sections. Needs a base game
+  that refuses a section no research node opens.
 
 ### Balance
 

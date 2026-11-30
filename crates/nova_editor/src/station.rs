@@ -3,8 +3,8 @@
 //!
 //! The builder authors only the hull and the mark. Everything else a
 //! [`StationDesignPrototype`] states is a sandbox default, chosen to match what the
-//! generated stations offer: the four dock services, every non-hidden
-//! catalog part as what it builds, the waystation's storage cap and credits,
+//! generated stations offer: the four dock services, every node of the
+//! research tree, so it builds every part a node opens, the waystation's storage cap and credits,
 //! the waystation's role goods cut to the hull's hold, and the hull's first
 //! docking port, in design order, as the port it keeps for the player. The
 //! editor has no panel for those; a save rewrites them from these defaults
@@ -15,7 +15,9 @@
 //! controller, or a hull whose sections do not make one connected ship.
 
 use bevy::{ecs::system::SystemParam, prelude::*};
-use nova_gameplay::prelude::{GameItems, ItemDesignId, ItemRoleType, ShipInventoryStock};
+use nova_gameplay::prelude::{
+    GameItems, GameResearchTree, ItemDesignId, ItemRoleType, ShipInventoryStock,
+};
 use nova_scenario::prelude::{
     lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
     ShipDesign, ShipDesignSource, ShipIntegrityConfig, StationDesign, StationDesignId,
@@ -78,7 +80,7 @@ pub(crate) fn station_design_id(ship: &LoweredShip, form: HullForm) -> StationDe
 /// The station design a marked ship spawns as, under the id `form` names.
 ///
 /// `sections` resolves the hull to measure its hold; `items` weighs the
-/// stock. A stock line whose item the catalog lacks is left out, and a line
+/// stock; the station holds every node of `research`. A stock line whose item the catalog lacks is left out, and a line
 /// is cut to the whole items that still fit, so the spawn never overfills the
 /// hold the lint checks it against.
 pub(crate) fn station_design(
@@ -86,6 +88,7 @@ pub(crate) fn station_design(
     form: HullForm,
     sections: &GameSections,
     items: &GameItems,
+    research: &GameResearchTree,
 ) -> StationDesignPrototype {
     let hull = ShipDesign {
         integrity: ShipIntegrityConfig {
@@ -105,14 +108,9 @@ pub(crate) fn station_design(
         design: StationDesign {
             hull,
             services: SERVICES.to_vec(),
-            // The sandbox builds every part its palette shows: a station
-            // built here has no civilization to know a subset.
-            builds: sections
-                .0
-                .iter()
-                .filter(|section| !section.base.hide_in_editor)
-                .map(|section| section.base.id.clone())
-                .collect(),
+            // The whole tree: a station built here has no civilization to
+            // draw a subset, and it builds every part a node opens.
+            research: research.iter().map(|node| node.id.clone()).collect(),
             // Every part it builds may be fired from its hold, so it crafts
             // every station recipe.
             advancement: 1.0,
@@ -178,6 +176,7 @@ pub(crate) fn station_faults(
     sections: &GameSections,
     items: &GameItems,
     styles: &GameStyles,
+    research: &GameResearchTree,
 ) -> Vec<String> {
     let lead = format!("station '{}': ", design.id);
     lint_station_design(
@@ -186,6 +185,7 @@ pub(crate) fn station_faults(
         &KnownSections::from_configs(&sections.0),
         items,
         styles,
+        research,
         LINT_SOURCE,
     )
     .into_iter()
@@ -205,7 +205,7 @@ pub(crate) fn short_fault(fault: &str) -> &str {
     fault.split_once("; ").map_or(fault, |(clause, _)| clause)
 }
 
-/// The two catalogs a station design is built and checked against.
+/// The catalogs a station design is built and checked against.
 ///
 /// Optional because a rig that merged no content still runs the editor: with
 /// no sections every catalog part is unknown and every station is refused,
@@ -215,21 +215,27 @@ pub(crate) struct StationCatalogs<'w> {
     sections: Option<Res<'w, GameSections>>,
     items: Option<Res<'w, GameItems>>,
     styles: Option<Res<'w, GameStyles>>,
+    research: Option<Res<'w, GameResearchTree>>,
 }
 
 impl StationCatalogs<'_> {
-    /// Hand `read` the section, item and style catalogs, or empty ones in a
-    /// rig that merged none.
-    fn with<R>(&self, read: impl FnOnce(&GameSections, &GameItems, &GameStyles) -> R) -> R {
-        let (no_sections, no_items, no_styles) = (
+    /// Hand `read` the section, item and style catalogs and the research
+    /// tree, or empty ones in a rig that merged none.
+    fn with<R>(
+        &self,
+        read: impl FnOnce(&GameSections, &GameItems, &GameStyles, &GameResearchTree) -> R,
+    ) -> R {
+        let (no_sections, no_items, no_styles, no_research) = (
             GameSections::default(),
             GameItems::default(),
             GameStyles::default(),
+            GameResearchTree::default(),
         );
         read(
             self.sections.as_deref().unwrap_or(&no_sections),
             self.items.as_deref().unwrap_or(&no_items),
             self.styles.as_deref().unwrap_or(&no_styles),
+            self.research.as_deref().unwrap_or(&no_research),
         )
     }
 
@@ -240,12 +246,12 @@ impl StationCatalogs<'_> {
         fleet: &LoweredFleet,
         form: HullForm,
     ) -> Vec<(StationDesignPrototype, Vec<String>)> {
-        self.with(|sections, items, styles| {
+        self.with(|sections, items, styles, research| {
             fleet
                 .stations()
                 .map(|ship| {
-                    let design = station_design(ship, form, sections, items);
-                    let faults = station_faults(&design, sections, items, styles);
+                    let design = station_design(ship, form, sections, items, research);
+                    let faults = station_faults(&design, sections, items, styles, research);
                     (design, faults)
                 })
                 .collect()
@@ -269,12 +275,13 @@ impl StationCatalogs<'_> {
     /// The faults of ONE lowered ship's station design: what the inspector's
     /// Station Check row reads.
     pub(crate) fn faults_of(&self, ship: &LoweredShip) -> Vec<String> {
-        self.with(|sections, items, styles| {
+        self.with(|sections, items, styles, research| {
             station_faults(
-                &station_design(ship, HullForm::Inline, sections, items),
+                &station_design(ship, HullForm::Inline, sections, items, research),
                 sections,
                 items,
                 styles,
+                research,
             )
         })
     }

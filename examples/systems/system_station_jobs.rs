@@ -1170,6 +1170,7 @@ mod walk {
             world.resource::<GameRecipes>(),
             world.resource::<GameConsumables>(),
             world.resource::<GameEncounters>(),
+            world.resource::<GameResearchTree>(),
         )
         .unwrap_or_else(|refusal| panic!("station jobs: cannot open the leave save: {refusal}"));
         assert_eq!(

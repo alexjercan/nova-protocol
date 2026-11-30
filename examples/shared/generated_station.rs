@@ -9,7 +9,7 @@ use nova_protocol::prelude::*;
 
 /// The layout and the station design a living Neutral civilization at
 /// `advancement` builds in `archetype` from the parts of `loaded`, as the
-/// open world builds one.
+/// open world builds one, against the loaded `research` tree.
 ///
 /// # Panics
 ///
@@ -17,6 +17,7 @@ use nova_protocol::prelude::*;
 /// the example cannot stand its station.
 pub fn generated_station_design(
     loaded: &LoadedSectionPacks,
+    research: &GameResearchTree,
     items: &GameItems,
     archetype: StationArchetypeType,
     advancement: f32,
@@ -31,10 +32,12 @@ pub fn generated_station_design(
             sections: pack.sections.clone(),
         })
         .collect();
-    let snapshot = ShipPartSnapshot::build(&packs, &nova_authoring::generation::build_palettes())
-        .unwrap_or_else(|faults| {
-            panic!("generated station: the loaded parts are refused: {faults:?}")
-        });
+    let snapshot = ShipPartSnapshot::build(
+        &packs,
+        &nova_authoring::generation::build_palettes(),
+        research,
+    )
+    .unwrap_or_else(|faults| panic!("generated station: the loaded parts are refused: {faults:?}"));
     let civilization = Civilization {
         id: CivilizationId {
             world_seed: seed,

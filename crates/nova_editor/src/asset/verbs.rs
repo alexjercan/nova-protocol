@@ -68,6 +68,7 @@ pub(crate) fn with_id(item: &mut Content, id: &str) {
         Content::Scenario(_)
         | Content::Station(_)
         | Content::Lesson(_)
+        | Content::ResearchNode(_)
         | Content::PriceTable(_) => {}
     }
 }

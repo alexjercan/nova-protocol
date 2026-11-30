@@ -33,8 +33,6 @@ pub(crate) use cargo_intake::CARGO_INTAKE_SECTION_ID;
 pub(crate) use hull::{CARGO_HULL_SECTION_ID, SOLAR_PANEL_SECTION_ID, TANK_HULL_SECTION_ID};
 pub(crate) use mining_beam::MINING_BEAM_SECTION_ID;
 pub(crate) use thruster::VECTOR_THRUSTER_SECTION_ID;
-pub(crate) use torpedo_bay::LANCE_TORPEDO_SECTION_ID;
-pub(crate) use turret::PDC_TWIN_KINETIC_TURRET_SECTION_ID;
 
 /// Complete built-in prototype catalog in stable generated-content order.
 pub(crate) fn section_catalog(assets: &BaseContentAssets) -> Vec<SectionConfig> {
