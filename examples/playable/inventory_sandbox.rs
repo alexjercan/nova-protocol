@@ -589,16 +589,40 @@ mod smoke {
             )
             // Inputs leave at Make, and Max may refine the iron ore the HOME
             // beats move: the wheel over the amount row turns it down to 2.
+            // Max grows the card above the row (a batch's time joins the
+            // recipe card), so the row slides out from under the pointer that
+            // pressed Max: aim at the meter first, as a player does.
+            .step("inventory sandbox: point at the batch meter")
+            .each(|world, _, _| keep_hovering_named(CRAFT_SLIDER)(world))
+            .until(pointer_over_node(CRAFT_SLIDER))
+            .diagnose(pointer_hover_diagnosis(CRAFT_SLIDER))
+            .deadline(BEAT_SECS)
+            .add()
+            // One notch every other frame, so each lands on the frame's hover
+            // and the count is read again before the next.
             .step("inventory sandbox: wheel the batches down to 2")
-            .on_enter(|world: &mut World| {
-                let notches = world.resource::<CraftRuntime>().batches() - 2;
-                for _ in 0..notches {
-                    scroll_lines(-1.0)(world);
+            .each({
+                let over = pointer_over_node(CRAFT_SLIDER);
+                move |world, _, frame| {
+                    keep_hovering_named(CRAFT_SLIDER)(world);
+                    if frame % 2 == 1
+                        && over(world)
+                        && world.resource::<CraftRuntime>().batches() > 2
+                    {
+                        scroll_lines(-1.0)(world);
+                    }
                 }
             })
             .until(when(|world| {
                 world.resource::<CraftRuntime>().batches() == 2
             }))
+            .diagnose(|world| {
+                format!(
+                    "batches {}, meter {:?}",
+                    world.resource::<CraftRuntime>().batches(),
+                    ui_node_rect(world, CRAFT_SLIDER)
+                )
+            })
             .deadline(BEAT_SECS)
             .add()
             .click_named(
