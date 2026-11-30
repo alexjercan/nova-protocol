@@ -49,9 +49,23 @@
   gate, three craft-only tier packs, research in Production slots, four
   bonus stats, no AI research, station Switch as a helm subject, station
   refit paid from the station's books, break-and-migrate formats.
-- Build order: the 8 slices in section 7 of the page.
-- The Research screen placement is designed in the interface page
-  (`tasks/20261126-124741/DESIGN-ui-overhaul.html`) before slice 4.
+- Owner revisions, 2026-11-30, on the interface page: research runs in a
+  per-station queue on its own clock, not in Production slots ("there are
+  no slots, you should be able to just queue them in whatever order you
+  want"); Research queues, Cancel keeps progress; the queue has no limit.
+- Owner, 2026-11-30: "also the research items should be moddable, like
+  the things between tiers, there should be a way to define them the same
+  way we define items" -> `ResearchNode` and `ResearchPack` content kinds.
+- Approved 2026-11-30 ("Yes approved"): spec version 6 decisions 1 to 22,
+  with 6 and 15 as revised (own clock, free order) and 16 to 22 (no bonus
+  on research time, node and pack content forms, layout from data, item
+  duplicate rule, refuse a Load with a missing mod node, no ship recipes
+  in the tree); interface page decisions 37 to 49 (Research tab after
+  Production, station select, queue with Research, Cancel, First, Up,
+  Down, Effects section, prerequisites move with a node).
+- Build order: the 8 slices in section 7 of the page. The Research tab is
+  interface slice 11 (`tasks/20261126-124741/DESIGN-ui-overhaul.html`)
+  and lands with slice 4.
 
 ## Delivery
 1. Map today: civilization advancement (source, saved or derived), what

@@ -28,6 +28,8 @@ version 28).
   labels; theme corners; dense layout, no big buttons.
 
 ## Decisions
+- 2026-11-30, owner approved decisions 37 to 49 (Research tab, version 33
+  and later edits). Slice 11 is built by task 20261130-091537, slice 4.
 - Every recommendation and owner answer in section 7 of the design page
   is approved, 2026-11-26.
 - Seven tabs: Map, Ship, Inventory, Jobs, Ships, Stations, Production.
