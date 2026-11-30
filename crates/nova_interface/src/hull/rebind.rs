@@ -7,7 +7,7 @@ use nova_input::prelude::{
 };
 use nova_ship::prelude::*;
 
-use super::{ShipRuntime, REBIND_IN_USE, REBIND_RESERVED};
+use super::{HullRuntime, REBIND_IN_USE, REBIND_RESERVED};
 
 /// What flying the ship already spends `source` on, read off the LIVE table -
 /// a player who rebinds the main drive frees Space for a section, and one who
@@ -32,11 +32,11 @@ fn or_unbound(
     clippy::type_complexity,
     reason = "one filtered query over the rebind rows"
 )]
-pub(crate) fn apply_ship_rebind(
+pub(crate) fn apply_hull_rebind(
     sources: InputSources,
     keys: Res<ButtonInput<KeyCode>>,
     bindings: Res<InputBindings>,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     mut commands: Commands,
     targets: Query<(
         Entity,
@@ -107,12 +107,12 @@ pub(crate) fn apply_ship_rebind(
         return;
     };
     let ship = parent.parent();
-    // A source flying the ship already spends: `RebindSurface::ShipPanel` is
+    // A source flying the ship already spends: `RebindSurface::HullPanel` is
     // where this panel's refusal stands against the editor's deliberate
     // warn-instead-of-refuse. The capture stays armed under the refusal's tag.
     let held_by = reserved_conflict(&bindings, source);
     let in_use = held_by.is_some();
-    let verdict = rebind_verdict(RebindSurface::ShipPanel, source, held_by);
+    let verdict = rebind_verdict(RebindSurface::HullPanel, source, held_by);
     if let RebindVerdict::Refuse(_) = verdict {
         runtime.rebind_refused = Some(if in_use {
             REBIND_IN_USE
@@ -217,12 +217,12 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
-    use crate::ship::{SectionCode, ShipViewSubject};
+    use crate::hull::{HullViewSubject, SectionCode};
 
     fn rebind_world() -> (World, Entity) {
         let mut world = World::new();
-        world.init_resource::<ShipRuntime>();
-        world.init_resource::<ShipViewSubject>();
+        world.init_resource::<HullRuntime>();
+        world.init_resource::<HullViewSubject>();
         world.init_resource::<ButtonInput<KeyCode>>();
         world.init_resource::<ButtonInput<MouseButton>>();
         world.init_resource::<Messages<SectionInputBindingChanged>>();
@@ -243,7 +243,7 @@ mod tests {
                 ]),
             ))
             .id();
-        world.resource_mut::<ShipRuntime>().rebinding = Some(target);
+        world.resource_mut::<HullRuntime>().rebinding = Some(target);
         (world, target)
     }
 
@@ -257,18 +257,18 @@ mod tests {
             SpaceshipTorpedoInputBinding(vec![MouseButton::Middle.into()]),
         ));
         {
-            let mut runtime = world.resource_mut::<ShipRuntime>();
+            let mut runtime = world.resource_mut::<HullRuntime>();
             runtime.rebinding = Some(target);
         }
         world
             .resource_mut::<ButtonInput<MouseButton>>()
             .press(MouseButton::Middle);
 
-        world.run_system_once(apply_ship_rebind).unwrap();
+        world.run_system_once(apply_hull_rebind).unwrap();
 
         let target_bindings = &world.get::<SpaceshipTurretInputBinding>(target).unwrap().0;
         assert_eq!(target_bindings[0], InputSource::Mouse(MouseButton::Middle));
-        assert!(world.resource::<ShipRuntime>().rebinding.is_none());
+        assert!(world.resource::<HullRuntime>().rebinding.is_none());
     }
 
     /// Left Mouse is the button every shipped turret fires on, so a section
@@ -280,7 +280,7 @@ mod tests {
             .resource_mut::<ButtonInput<MouseButton>>()
             .press(MouseButton::Left);
 
-        world.run_system_once(apply_ship_rebind).unwrap();
+        world.run_system_once(apply_hull_rebind).unwrap();
 
         assert_eq!(
             world.get::<SpaceshipTurretInputBinding>(target).unwrap().0,
@@ -291,7 +291,7 @@ mod tests {
             "the click takes the desk half and the pad half stays"
         );
         assert!(
-            world.resource::<ShipRuntime>().rebinding.is_none(),
+            world.resource::<HullRuntime>().rebinding.is_none(),
             "and the capture closes"
         );
     }
@@ -311,11 +311,11 @@ mod tests {
             .expect("the flight rig reserves a keyboard input");
         world.resource_mut::<ButtonInput<KeyCode>>().press(key);
 
-        world.run_system_once(apply_ship_rebind).unwrap();
+        world.run_system_once(apply_hull_rebind).unwrap();
 
-        assert_eq!(world.resource::<ShipRuntime>().rebinding, Some(target));
+        assert_eq!(world.resource::<HullRuntime>().rebinding, Some(target));
         assert_eq!(
-            world.resource::<ShipRuntime>().rebind_refused,
+            world.resource::<HullRuntime>().rebind_refused,
             Some(REBIND_IN_USE)
         );
     }
@@ -339,18 +339,18 @@ mod tests {
                 SpaceshipMiningInputBinding(vec![KeyCode::KeyB.into()]),
             ))
             .id();
-        world.resource_mut::<ShipRuntime>().rebinding = Some(keel);
+        world.resource_mut::<HullRuntime>().rebinding = Some(keel);
         world
             .resource_mut::<ButtonInput<KeyCode>>()
             .press(KeyCode::KeyV);
 
-        world.run_system_once(apply_ship_rebind).unwrap();
+        world.run_system_once(apply_hull_rebind).unwrap();
 
         assert_eq!(
             world.get::<SpaceshipMiningInputBinding>(keel).unwrap().0,
             vec![InputSource::Keyboard(KeyCode::KeyB)]
         );
-        let runtime = world.resource::<ShipRuntime>();
+        let runtime = world.resource::<HullRuntime>();
         assert_eq!(runtime.rebinding, Some(keel), "the capture stays armed");
         assert_eq!(runtime.rebind_refused, Some(REBIND_IN_USE));
 
@@ -363,13 +363,13 @@ mod tests {
             .resource_mut::<ButtonInput<KeyCode>>()
             .press(KeyCode::KeyF);
 
-        world.run_system_once(apply_ship_rebind).unwrap();
+        world.run_system_once(apply_hull_rebind).unwrap();
 
         assert_eq!(
             world.get::<SpaceshipMiningInputBinding>(keel).unwrap().0,
             vec![InputSource::Keyboard(KeyCode::KeyF)]
         );
-        assert!(world.resource::<ShipRuntime>().rebinding.is_none());
+        assert!(world.resource::<HullRuntime>().rebinding.is_none());
     }
 
     /// A key pressed at this panel says nothing about the controller the
@@ -383,7 +383,7 @@ mod tests {
             .resource_mut::<ButtonInput<KeyCode>>()
             .press(KeyCode::KeyK);
 
-        world.run_system_once(apply_ship_rebind).unwrap();
+        world.run_system_once(apply_hull_rebind).unwrap();
 
         let binding = world
             .get::<SpaceshipTurretInputBinding>(target)
@@ -398,7 +398,7 @@ mod tests {
             ],
             "the key moved and the pad trigger is still there"
         );
-        assert!(world.resource::<ShipRuntime>().rebinding.is_none());
+        assert!(world.resource::<HullRuntime>().rebinding.is_none());
         let messages = world.resource::<Messages<SectionInputBindingChanged>>();
         assert_eq!(messages.len(), 1);
         let sent = messages.iter_current_update_messages().next().unwrap();
@@ -432,13 +432,13 @@ mod tests {
             .id();
 
         for (target, key) in [(added, KeyCode::KeyK), (unmapped, KeyCode::KeyL)] {
-            world.resource_mut::<ShipRuntime>().rebinding = Some(target);
+            world.resource_mut::<HullRuntime>().rebinding = Some(target);
             let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
             keys.release_all();
             keys.clear();
             keys.press(key);
-            world.run_system_once(apply_ship_rebind).unwrap();
-            assert!(world.resource::<ShipRuntime>().rebinding.is_none());
+            world.run_system_once(apply_hull_rebind).unwrap();
+            assert!(world.resource::<HullRuntime>().rebinding.is_none());
         }
 
         assert_eq!(
@@ -475,12 +475,12 @@ mod tests {
             ))
             .id();
         let press = |world: &mut World, key: KeyCode| {
-            world.resource_mut::<ShipRuntime>().rebinding = Some(thruster);
+            world.resource_mut::<HullRuntime>().rebinding = Some(thruster);
             let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
             keys.release_all();
             keys.clear();
             keys.press(key);
-            world.run_system_once(apply_ship_rebind).unwrap();
+            world.run_system_once(apply_hull_rebind).unwrap();
         };
 
         press(&mut world, KeyCode::KeyJ);
@@ -501,13 +501,13 @@ mod tests {
             vec![InputSource::Keyboard(KeyCode::KeyJ)],
             "Space stays the Main Drive's"
         );
-        assert!(world.resource::<ShipRuntime>().rebinding.is_some());
+        assert!(world.resource::<HullRuntime>().rebinding.is_some());
 
         press(&mut world, KeyCode::Backspace);
         assert!(world
             .get::<SpaceshipThrusterInputBinding>(thruster)
             .is_none());
-        assert!(world.resource::<ShipRuntime>().rebinding.is_none());
+        assert!(world.resource::<HullRuntime>().rebinding.is_none());
         let sent: Vec<(String, Vec<InputSource>)> = world
             .resource::<Messages<SectionInputBindingChanged>>()
             .iter_current_update_messages()
@@ -530,7 +530,7 @@ mod tests {
         let mut pad = Gamepad::default();
         pad.digital_mut().press(button);
         world.spawn(pad);
-        world.run_system_once(apply_ship_rebind).unwrap();
+        world.run_system_once(apply_hull_rebind).unwrap();
     }
 
     /// A pad button pressed during a rebind sets the section's pad half and
@@ -547,7 +547,7 @@ mod tests {
                 SpaceshipThrusterInputBinding(vec![KeyCode::KeyJ.into()]),
             ))
             .id();
-        world.resource_mut::<ShipRuntime>().rebinding = Some(thruster);
+        world.resource_mut::<HullRuntime>().rebinding = Some(thruster);
 
         press_pad(&mut world, GamepadButton::RightTrigger2);
 
@@ -562,7 +562,7 @@ mod tests {
                 .0,
             binding
         );
-        assert!(world.resource::<ShipRuntime>().rebinding.is_none());
+        assert!(world.resource::<HullRuntime>().rebinding.is_none());
         let sent: Vec<Vec<InputSource>> = world
             .resource::<Messages<SectionInputBindingChanged>>()
             .iter_current_update_messages()
@@ -584,14 +584,14 @@ mod tests {
                 SectionClass::Thruster,
             ))
             .id();
-        world.resource_mut::<ShipRuntime>().rebinding = Some(thruster);
+        world.resource_mut::<HullRuntime>().rebinding = Some(thruster);
 
         press_pad(&mut world, GamepadButton::RightTrigger);
 
         assert!(world
             .get::<SpaceshipThrusterInputBinding>(thruster)
             .is_none());
-        let runtime = world.resource::<ShipRuntime>();
+        let runtime = world.resource::<HullRuntime>();
         assert_eq!(runtime.rebinding, Some(thruster));
         assert_eq!(runtime.rebind_refused, Some(REBIND_IN_USE));
     }

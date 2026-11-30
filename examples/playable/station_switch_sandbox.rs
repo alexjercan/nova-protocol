@@ -12,7 +12,7 @@
 //!    Confirm: SHOP is yours;
 //! 2. SHOP's detail shows Switch. Press it: your ship stays docked, the
 //!    camera orbits SHOP and `D` (Undock) is gone from the hints;
-//! 3. the Ship tab shows SHOP's sections under a `Station` tag, with no
+//! 3. the Hull tab shows SHOP's sections under a `Station` tag, with no
 //!    edit verbs; the Inventory tab shows SHOP's hold with your ship as
 //!    the partner, Give and Take between them;
 //! 4. the Ships tab lists your ship as `Docked` at SHOP: Switch on its row
@@ -25,7 +25,7 @@
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk buys SHOP through the Stations pane's deal, clicks Switch on its
 //! detail and checks the helm, the camera anchor, the hidden Undock hint
-//! and the Ship pane's subject, clicks Switch on the ship's Ships row and
+//! and the Hull pane's subject, clicks Switch on the ship's Ships row and
 //! checks the helm back on the ship. With `NOVA_CAPTURE=1` it shoots each
 //! stage in both themes: `station-switch-stations-<theme>.png`,
 //! `station-switch-camera-<theme>.png`, `station-switch-ship-<theme>.png`,
@@ -86,8 +86,8 @@ mod smoke {
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
             deals::prelude::StationBuyCommand,
+            hull::{HullSubjectType, HullViewSubject},
             pane::InterfacePaneType,
-            ship::{ShipSubjectType, ShipViewSubject},
             ships::prelude::{ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_SWITCH},
             stations::prelude::{StationPickType, StationsRuntime, STATIONS_SWITCH},
         },
@@ -289,22 +289,22 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shoot_in_themes(script, "station-switch-camera")
-            .step("station switch sandbox: open the Ship tab")
+            .step("station switch sandbox: open the Hull tab")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Ship);
+                station_void::open_pane(world, InterfacePaneType::Hull);
             })
             .until(when(|world| {
-                *world.resource::<ShipViewSubject>()
-                    == ShipViewSubject(ShipSubjectType::Station(shop(world)))
+                *world.resource::<HullViewSubject>()
+                    == HullViewSubject(HullSubjectType::Station(shop(world)))
             }))
             .deadline(BEAT_SECS)
             .add()
-            .step("station switch sandbox: settle the Ship tab")
+            .step("station switch sandbox: settle the Hull tab")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("station switch sandbox: check the Ship tab")
+            .step("station switch sandbox: check the Hull tab")
             .on_enter(|_: &mut World| {
-                info!("station_switch_sandbox: PASS the Ship tab shows SHOP");
+                info!("station_switch_sandbox: PASS the Hull tab shows SHOP");
             })
             .until(frames(1))
             .add();

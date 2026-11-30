@@ -26,7 +26,7 @@
 //!    an inverted `AP`. Press Z to let go;
 //! 3. lock the waystation and dock (D): the chip goes quiet with `DK`, as the
 //!    station holds the helm. Press D to undock;
-//! 4. press Tab, open the Ship tab and Repair the two hurt plates: close Tab
+//! 4. press Tab, open the Hull tab and Repair the two hurt plates: close Tab
 //!    and the chip shows a plus in a filling ring and `+1`;
 //! 5. dock at the wreck, press Tab, and Strip it on the Inventory tab: close
 //!    Tab and the chip shows the strip icon. Fill the hold and the icon turns
@@ -44,7 +44,7 @@
 //! travel lock and the GOTO key, the dock request, the strip command) and
 //! asserts the chip's [`SpeedChipState`] in each. The walk's own fixtures are
 //! disclosed in the walk: it holds the RCS magazine 40 % spent for the manual
-//! frame, puts two plate jobs on the hull as the Ship pane does, and fills the
+//! frame, puts two plate jobs on the hull as the Hull pane does, and fills the
 //! hold with hull plates to hold the strip. `NOVA_CAPTURE=1` shoots each state
 //! in the phosphor and the hardware theme as `speedchip-<state>-<theme>.png`.
 
@@ -394,7 +394,7 @@ mod smoke {
         world.trigger(DockingReleaseRequest { entity: player });
     }
 
-    /// The fixture plate jobs on the hurt sections, as the Ship pane's
+    /// The fixture plate jobs on the hurt sections, as the Hull pane's
     /// Repair queues them.
     fn queue_the_repairs(world: &mut World) {
         let player = player(world).expect("speed_chip_sandbox: a player");
@@ -407,7 +407,7 @@ mod smoke {
         world.entity_mut(player).insert(jobs);
     }
 
-    /// Place an SOS call half run, as the Ship pane's Call SOS places one,
+    /// Place an SOS call half run, as the Hull pane's Call SOS places one,
     /// and hold the game clock so its ring stays put over the shots. Nobody
     /// answers here: the walk cancels it before the clock runs again.
     fn call_an_sos(world: &mut World) {

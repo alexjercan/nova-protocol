@@ -1801,7 +1801,7 @@ type SectionBindings<'w, 's> = Query<
 ///
 /// A section's trigger is not a registry action - it lives on the section
 /// entity, authored per ship - so [`InputBindings::conflict_for`] cannot see
-/// it and the guard was one-directional: the Ship pane refuses a section
+/// it and the guard was one-directional: the Hull pane refuses a section
 /// binding a flight verb holds, and nothing refused a flight verb landing on
 /// a section's trigger. Every base scenario arms its turrets on the right
 /// trigger, so Main Drive could be bound to it and one pull would burn AND

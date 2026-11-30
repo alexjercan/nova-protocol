@@ -1,10 +1,10 @@
-//! The Ship pane's placement ghost: the catalogue part in hand, shown as a
+//! The Hull pane's placement ghost: the catalogue part in hand, shown as a
 //! block at the free socket nearest the pointer, with its price or refusal
 //! in a callout beside it, and the click that adds it.
 //!
-//! One solve a frame ([`update_ship_placement`]) feeds the ghost block, the
+//! One solve a frame ([`update_hull_placement`]) feeds the ghost block, the
 //! callout and the click, so a click adds what is on screen. The pointer's
-//! ray picks the block under it ([`pick_ship_block`]); of that section's
+//! ray picks the block under it ([`pick_hull_block`]); of that section's
 //! targets ([`ghost_targets`]: free sockets open to space where the part
 //! stands clear) the one nearest the hit ([`nearest_link_point`]) is the
 //! point. A block with no target, such as one inside the hull, shows no
@@ -44,18 +44,18 @@ use super::{
     rebuild::StationSite,
     refit::{add_refusal_tag, live_bindings, SectionAddCommand, SectionBindingRow},
     scene::{
-        ShipBlock, ShipCameraMarker, ShipRuntime, ShipTargetFace, ShipViewportMarker,
-        SHIP_BLOCK_FILL_SCALE,
+        HullBlock, HullCameraMarker, HullRuntime, HullTargetFace, HullViewportMarker,
+        HULL_BLOCK_FILL_SCALE,
     },
-    sections::{ShipSectionView, ShipSections},
-    SHIP_LAYER,
+    sections::{HullSectionView, HullSections},
+    HULL_LAYER,
 };
 use crate::{icons::SectionIconType, pane::InterfacePaneType};
 
 /// What a click on the view would add, solved under the pointer. Read by
-/// [`ship_placement`] for a diagnostics overlay.
+/// [`hull_placement`] for a diagnostics overlay.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ShipPlacement {
+pub struct HullPlacement {
     /// The design section id the part mounts on.
     pub section: String,
     /// The socket id of that section the part mates.
@@ -79,31 +79,31 @@ pub struct ShipPlacement {
 }
 
 /// The block under the pointer and the placement a click would add,
-/// rebuilt every frame by [`update_ship_placement`].
+/// rebuilt every frame by [`update_hull_placement`].
 #[derive(Resource, Default, Debug)]
-pub(crate) struct ShipPlacementPreview {
+pub(crate) struct HullPlacementPreview {
     /// The live section whose block the pointer is over.
     pub(crate) hovered: Option<Entity>,
     /// The placement of the part in hand, while one is aimed.
-    pub(crate) placement: Option<ShipPlacement>,
+    pub(crate) placement: Option<HullPlacement>,
 }
 
 /// The ghost block in the schematic scene, for one catalogue part.
 #[derive(Component)]
-pub(crate) struct ShipGhostBlock {
+pub(crate) struct HullGhostBlock {
     prototype: String,
 }
 
 /// The ghost block's outline, in the valid or the refused colour.
 #[derive(Component)]
-pub(crate) struct ShipGhostOutline;
+pub(crate) struct HullGhostOutline;
 
 /// The callout beside the ghost: the price or the refusal.
 #[derive(Component)]
-pub(crate) struct ShipGhostCallout;
+pub(crate) struct HullGhostCallout;
 
 /// The `Name` of the ghost callout, for driven runs.
-pub const SHIP_GHOST_CALLOUT: &str = "ShipGhostCallout";
+pub const HULL_GHOST_CALLOUT: &str = "HullGhostCallout";
 
 /// The callout's offset right of and below the point it names, in logical
 /// pixels: clear of the selected section's code label, which sits level
@@ -124,17 +124,17 @@ pub(crate) struct GhostFitCache {
 }
 
 /// Keep the pointer's place while it is over the view or a badge on it.
-pub(crate) fn on_ship_viewport_enter(enter: On<PointerEnter>, mut runtime: ResMut<ShipRuntime>) {
+pub(crate) fn on_hull_viewport_enter(enter: On<PointerEnter>, mut runtime: ResMut<HullRuntime>) {
     runtime.pointer = Some(enter.pointer.position);
 }
 
 /// Follow the pointer while it moves over the view or a badge on it.
-pub(crate) fn on_ship_viewport_move(moved: On<PointerMove>, mut runtime: ResMut<ShipRuntime>) {
+pub(crate) fn on_hull_viewport_move(moved: On<PointerMove>, mut runtime: ResMut<HullRuntime>) {
     runtime.pointer = Some(moved.pointer.position);
 }
 
 /// Forget the pointer when it leaves the view.
-pub(crate) fn on_ship_viewport_leave(_leave: On<PointerLeave>, mut runtime: ResMut<ShipRuntime>) {
+pub(crate) fn on_hull_viewport_leave(_leave: On<PointerLeave>, mut runtime: ResMut<HullRuntime>) {
     runtime.pointer = None;
 }
 
@@ -144,11 +144,11 @@ pub(crate) fn on_ship_viewport_leave(_leave: On<PointerLeave>, mut runtime: ResM
 /// With a part in hand a click on a badge places too, so the badge under a
 /// small block does not swallow it. With none, a badge click is the badge's
 /// own selection, and only a click on the bare view picks a block.
-pub(crate) fn on_ship_viewport_click(
+pub(crate) fn on_hull_viewport_click(
     click: On<PointerClick>,
-    preview: Res<ShipPlacementPreview>,
+    preview: Res<HullPlacementPreview>,
     held: Res<HeldPart>,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     mut adds: MessageWriter<SectionAddCommand>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
@@ -179,7 +179,7 @@ pub(crate) fn on_ship_viewport_click(
 /// nothing. A click on the view and a click on a section badge, which stops
 /// the click there, both commit here.
 pub(crate) fn commit_placement(
-    preview: &ShipPlacementPreview,
+    preview: &HullPlacementPreview,
     adds: &mut MessageWriter<SectionAddCommand>,
     bank: Option<&SoundBank<UiSfx>>,
     commands: &mut Commands,
@@ -228,7 +228,7 @@ fn view_ray(
 /// Where `ray` enters `view`'s block, in the scene's ship-local space. A
 /// block is its section's full collider box at its local pose, the box its
 /// outline draws. A ray that starts inside the box enters it where it starts.
-fn enter_block(ray: Ray3d, view: &ShipSectionView) -> Option<Vec3> {
+fn enter_block(ray: Ray3d, view: &HullSectionView) -> Option<Vec3> {
     let to_local = view.local.compute_affine().inverse();
     let origin = to_local.transform_point3(ray.origin);
     let direction = Dir3::new(to_local.transform_vector3(*ray.direction)).ok()?;
@@ -240,7 +240,7 @@ fn enter_block(ray: Ray3d, view: &ShipSectionView) -> Option<Vec3> {
 
 /// The block `ray` enters first among `views`, and where it enters it, in
 /// the scene's ship-local space.
-pub(crate) fn pick_ship_block(ray: Ray3d, views: &[ShipSectionView]) -> Option<(Entity, Vec3)> {
+pub(crate) fn pick_hull_block(ray: Ray3d, views: &[HullSectionView]) -> Option<(Entity, Vec3)> {
     views
         .iter()
         .filter_map(|view| {
@@ -273,7 +273,7 @@ pub(crate) fn ghost_targets(
     design: &[RefitPlacedSection<'_>],
     index: usize,
     own: Entity,
-    views: &[ShipSectionView],
+    views: &[HullSectionView],
     offered: &SectionConfig,
 ) -> Vec<usize> {
     let target = &design[index];
@@ -303,7 +303,7 @@ pub fn socket_lane_open(
     anchor: Vec3,
     normal: Vec3,
     own: Entity,
-    views: &[ShipSectionView],
+    views: &[HullSectionView],
 ) -> bool {
     let Ok(direction) = Dir3::new(normal) else {
         return false;
@@ -321,23 +321,23 @@ pub fn socket_lane_open(
     clippy::too_many_arguments,
     reason = "one solve reading the view, the catalogue, both holds and the bindings"
 )]
-pub(crate) fn update_ship_placement(
-    runtime: Res<ShipRuntime>,
+pub(crate) fn update_hull_placement(
+    runtime: Res<HullRuntime>,
     held: Res<HeldPart>,
     items: Option<Res<GameItems>>,
     sections: Option<Res<GameSections>>,
     site: StationSite,
-    views: ShipSections,
+    views: HullSections,
     q_holds: Query<(&ShipInventory, &ShipCredits)>,
     q_bindings: Query<SectionBindingRow, With<SectionMarker>>,
-    q_camera: Query<(&Camera, &GlobalTransform), With<ShipCameraMarker>>,
-    q_viewport: Query<(&ComputedNode, &UiGlobalTransform), With<ShipViewportMarker>>,
-    mut preview: ResMut<ShipPlacementPreview>,
+    q_camera: Query<(&Camera, &GlobalTransform), With<HullCameraMarker>>,
+    q_viewport: Query<(&ComputedNode, &UiGlobalTransform), With<HullViewportMarker>>,
+    mut preview: ResMut<HullPlacementPreview>,
     mut cache: Local<GhostFitCache>,
 ) {
     let mut hovered = None;
     let mut placement = None;
-    let blocks: Vec<ShipSectionView> = if runtime.active {
+    let blocks: Vec<HullSectionView> = if runtime.active {
         views.collect()
     } else {
         Vec::new()
@@ -352,7 +352,7 @@ pub(crate) fn update_ship_placement(
             return None;
         }
         let ray = view_ray(pointer, camera, camera_pose, node, transform)?;
-        pick_ship_block(ray, &blocks)
+        pick_hull_block(ray, &blocks)
     })();
     if let Some((entity, hit)) = hit {
         hovered = Some(entity);
@@ -427,7 +427,7 @@ pub(crate) fn update_ship_placement(
                         Ok(plan) => (Ok(cr_text(plan.payment.price_cr)), Some(plan.payment)),
                         Err(refusal) => (Err(add_refusal_tag(&refusal)), None),
                     };
-                    placement = Some(ShipPlacement {
+                    placement = Some(HullPlacement {
                         section: section.id.clone(),
                         point: sockets[free].id.clone(),
                         prototype: prototype.clone(),
@@ -453,14 +453,14 @@ pub(crate) fn update_ship_placement(
 /// Turn a new part in hand to its default [`MountPose`]: the part as drawn,
 /// on its first socket. The gallery's Place, the pick key and a close all
 /// change the part in hand.
-pub(crate) fn reset_mount_for_new_part(held: Res<HeldPart>, mut runtime: ResMut<ShipRuntime>) {
+pub(crate) fn reset_mount_for_new_part(held: Res<HeldPart>, mut runtime: ResMut<HullRuntime>) {
     if held.is_changed() && runtime.mount != MountPose::default() {
         runtime.mount = MountPose::default();
     }
 }
 
 /// Put the part the section under the pointer was built from in hand on
-/// `ship_pick` (Q), as the editor's pipette does, at the default
+/// `hull_pick` (Q), as the editor's pipette does, at the default
 /// [`MountPose`]. Only at a Refit station, where a part in hand can be
 /// placed; elsewhere it buzzes. Over no section it puts the part
 /// in hand away. Read off the desk only: the pad has no pointer, and its half
@@ -469,23 +469,23 @@ pub(crate) fn reset_mount_for_new_part(held: Res<HeldPart>, mut runtime: ResMut<
     clippy::too_many_arguments,
     reason = "one key read against the pane, the hovered block and the site"
 )]
-pub(crate) fn pick_ship_part(
+pub(crate) fn pick_hull_part(
     pause: Res<State<PauseStates>>,
     pane: Res<InterfacePaneType>,
     bindings: Res<InputBindings>,
     sources: InputSources,
-    preview: Res<ShipPlacementPreview>,
+    preview: Res<HullPlacementPreview>,
     site: StationSite,
-    runtime: Res<ShipRuntime>,
+    runtime: Res<HullRuntime>,
     mut held: ResMut<HeldPart>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
 ) {
     if *pause.get() != PauseStates::Interface
-        || *pane != InterfacePaneType::Ship
+        || *pane != InterfacePaneType::Hull
         || runtime.rebind_armed()
         || !bindings
-            .get("ship_pick")
+            .get("hull_pick")
             .is_some_and(|action| sources.just_pressed_desk(action))
     {
         return;
@@ -527,23 +527,23 @@ const TARGET_FACE_DEPTH: f32 = 0.04;
 /// faces behind it do not show through, and put an opaque plate on the face
 /// the part mounts on: the face whose outward axis is nearest the target
 /// socket's normal. A block a delete of the selection would cut off the dock
-/// ([`ShipRuntime::delete_severed`]) wears the translucent Danger fill. Every
+/// ([`HullRuntime::delete_severed`]) wears the translucent Danger fill. Every
 /// other block keeps its family fill. This system is the block fill's only
 /// writer, so a block goes back to its family fill the frame the part is put
 /// down or the verdict clears.
-pub(crate) fn sync_ship_target_face(
-    runtime: Res<ShipRuntime>,
+pub(crate) fn sync_hull_target_face(
+    runtime: Res<HullRuntime>,
     held: Res<HeldPart>,
-    preview: Res<ShipPlacementPreview>,
+    preview: Res<HullPlacementPreview>,
     mut q_block: Query<
         (
-            &ShipBlock,
+            &HullBlock,
             &Transform,
             &mut MeshMaterial3d<StandardMaterial>,
         ),
-        Without<ShipTargetFace>,
+        Without<HullTargetFace>,
     >,
-    mut q_face: Query<(&mut Transform, &mut Visibility), With<ShipTargetFace>>,
+    mut q_face: Query<(&mut Transform, &mut Visibility), With<HullTargetFace>>,
 ) {
     if !runtime.active {
         return;
@@ -596,7 +596,7 @@ pub(crate) fn sync_ship_target_face(
 pub(crate) fn target_face_pose(block: Transform, full: Vec3, normal: Vec3) -> Transform {
     let local = block.rotation.inverse() * normal;
     let axis = local.abs().max_position();
-    let fill = full * SHIP_BLOCK_FILL_SCALE;
+    let fill = full * HULL_BLOCK_FILL_SCALE;
     let mut offset = Vec3::ZERO;
     offset[axis] = local[axis].signum() * (fill[axis] + TARGET_FACE_DEPTH) * 0.5;
     let mut scale = fill;
@@ -614,17 +614,17 @@ pub(crate) fn target_face_pose(block: Transform, full: Vec3, normal: Vec3) -> Tr
     clippy::too_many_arguments,
     reason = "the ghost reconciles a block, its outline and a callout from one solve"
 )]
-pub(crate) fn sync_ship_ghost(
+pub(crate) fn sync_hull_ghost(
     mut commands: Commands,
-    runtime: Res<ShipRuntime>,
-    preview: Res<ShipPlacementPreview>,
+    runtime: Res<HullRuntime>,
+    preview: Res<HullPlacementPreview>,
     sections: Option<Res<GameSections>>,
     meshes: Option<ResMut<Assets<Mesh>>>,
-    mut q_ghost: Query<(Entity, &ShipGhostBlock, &mut Transform)>,
-    mut q_outline: Query<(&ChildOf, &mut MeshMaterial3d<StandardMaterial>), With<ShipGhostOutline>>,
-    q_camera: Query<(&Camera, &GlobalTransform), With<ShipCameraMarker>>,
-    q_viewport: Query<(Entity, &ComputedNode), With<ShipViewportMarker>>,
-    mut q_callout: Query<(&mut Node, &mut Visibility, &Children), With<ShipGhostCallout>>,
+    mut q_ghost: Query<(Entity, &HullGhostBlock, &mut Transform)>,
+    mut q_outline: Query<(&ChildOf, &mut MeshMaterial3d<StandardMaterial>), With<HullGhostOutline>>,
+    q_camera: Query<(&Camera, &GlobalTransform), With<HullCameraMarker>>,
+    q_viewport: Query<(Entity, &ComputedNode), With<HullViewportMarker>>,
+    mut q_callout: Query<(&mut Node, &mut Visibility, &Children), With<HullGhostCallout>>,
     mut q_text: Query<(&mut Text, &mut ThemedText)>,
 ) {
     let placement = preview.placement.as_ref();
@@ -675,15 +675,15 @@ pub(crate) fn sync_ship_ghost(
                 .aabb_half_extents()
                 * 2.0)
                 .max(Vec3::splat(0.2));
-            let fill = full * SHIP_BLOCK_FILL_SCALE;
+            let fill = full * HULL_BLOCK_FILL_SCALE;
             let mut ghost = commands.spawn((
-                ShipGhostBlock {
+                HullGhostBlock {
                     prototype: prototype.to_string(),
                 },
-                Name::new("ShipGhost"),
+                Name::new("HullGhost"),
                 Mesh3d(meshes.add(Cuboid::new(fill.x, fill.y, fill.z))),
                 pose,
-                RenderLayers::layer(SHIP_LAYER),
+                RenderLayers::layer(HULL_LAYER),
                 ChildOf(root),
             ));
             if let Some(material) = runtime
@@ -695,11 +695,11 @@ pub(crate) fn sync_ship_ghost(
             if let (Some(edges), Some(material)) = (&runtime.edge_mesh, outline(valid)) {
                 ghost.with_children(|ghost| {
                     ghost.spawn((
-                        ShipGhostOutline,
+                        HullGhostOutline,
                         Mesh3d(edges.clone()),
                         MeshMaterial3d(material),
                         Transform::from_scale(full),
-                        RenderLayers::layer(SHIP_LAYER),
+                        RenderLayers::layer(HULL_LAYER),
                     ));
                 });
             }
@@ -711,8 +711,8 @@ pub(crate) fn sync_ship_ghost(
     };
     let Ok((mut callout, mut visibility, children)) = q_callout.single_mut() else {
         commands.spawn((
-            ShipGhostCallout,
-            Name::new(SHIP_GHOST_CALLOUT),
+            HullGhostCallout,
+            Name::new(HULL_GHOST_CALLOUT),
             Node {
                 position_type: PositionType::Absolute,
                 padding: UiRect::axes(Val::Px(metrics::GAP), Val::Px(metrics::GAP_S)),
@@ -773,15 +773,15 @@ pub(crate) fn sync_ship_ghost(
 }
 
 /// Where ship-local point `point` shows in the window, in logical pixels,
-/// while the Ship pane draws its view: the pixel a driven run points at to
+/// while the Hull pane draws its view: the pixel a driven run points at to
 /// aim the ghost there. `None` when the view or its camera is not up yet or
 /// the point is behind the camera.
-pub fn ship_view_window_px(world: &World, point: Vec3) -> Option<Vec2> {
+pub fn hull_view_window_px(world: &World, point: Vec3) -> Option<Vec2> {
     let mut cameras =
-        world.try_query_filtered::<(&Camera, &GlobalTransform), With<ShipCameraMarker>>()?;
+        world.try_query_filtered::<(&Camera, &GlobalTransform), With<HullCameraMarker>>()?;
     let (camera, camera_pose) = cameras.single(world).ok()?;
     let mut viewports = world
-        .try_query_filtered::<(&ComputedNode, &UiGlobalTransform), With<ShipViewportMarker>>()?;
+        .try_query_filtered::<(&ComputedNode, &UiGlobalTransform), With<HullViewportMarker>>()?;
     let (node, transform) = viewports.single(world).ok()?;
     let local = camera.world_to_viewport(camera_pose, point).ok()?;
     let min = transform.translation - node.size() * 0.5;
@@ -790,25 +790,25 @@ pub fn ship_view_window_px(world: &World, point: Vec3) -> Option<Vec2> {
 
 /// The placement the ghost shows this frame, while a part in hand is aimed
 /// over the view: what a diagnostics overlay draws and prints.
-pub fn ship_placement(world: &World) -> Option<&ShipPlacement> {
+pub fn hull_placement(world: &World) -> Option<&HullPlacement> {
     world
-        .get_resource::<ShipPlacementPreview>()?
+        .get_resource::<HullPlacementPreview>()?
         .placement
         .as_ref()
 }
 
 /// The section block under the pointer this frame, while the pointer is over
-/// the view: what `ship_pick` takes the part of.
-pub fn ship_hovered_section(world: &World) -> Option<Entity> {
-    world.get_resource::<ShipPlacementPreview>()?.hovered
+/// the view: what `hull_pick` takes the part of.
+pub fn hull_hovered_section(world: &World) -> Option<Entity> {
+    world.get_resource::<HullPlacementPreview>()?.hovered
 }
 
 /// The design section id and socket id the ghost is aimed at, and whether a
 /// click there would add, while a part is in hand over the view: what a
 /// driven run checks before it clicks. `None` while no placement is aimed.
-pub fn ship_ghost_aim(world: &World) -> Option<(String, String, bool)> {
+pub fn hull_ghost_aim(world: &World) -> Option<(String, String, bool)> {
     let placement = world
-        .get_resource::<ShipPlacementPreview>()?
+        .get_resource::<HullPlacementPreview>()?
         .placement
         .as_ref()?;
     Some((
@@ -822,8 +822,8 @@ pub fn ship_ghost_aim(world: &World) -> Option<(String, String, bool)> {
 mod tests {
     use super::*;
 
-    fn block(entity: Entity, at: Vec3, half: Vec3) -> ShipSectionView {
-        ShipSectionView {
+    fn block(entity: Entity, at: Vec3, half: Vec3) -> HullSectionView {
+        HullSectionView {
             entity,
             code: String::new(),
             kind: SectionClass::Hull,
@@ -853,22 +853,22 @@ mod tests {
             block(near, Vec3::ZERO, Vec3::new(4.0, 1.0, 1.0)),
         ];
         let along_x = Ray3d::new(Vec3::new(-20.0, 0.0, 0.0), Dir3::X);
-        let (entity, hit) = pick_ship_block(along_x, &views).expect("the ray enters a block");
+        let (entity, hit) = pick_hull_block(along_x, &views).expect("the ray enters a block");
         assert_eq!(entity, near);
         assert!(hit.distance(Vec3::new(-1.0, 0.0, 0.0)) < 1e-4, "hit {hit}");
 
         let past_the_turned_box = Ray3d::new(Vec3::new(-20.0, 0.0, 3.0), Dir3::X);
         let (entity, hit) =
-            pick_ship_block(past_the_turned_box, &views).expect("the ray enters a block");
+            pick_hull_block(past_the_turned_box, &views).expect("the ray enters a block");
         assert_eq!(entity, near, "the turned box reaches 4 along Z");
         assert!(hit.distance(Vec3::new(-1.0, 0.0, 3.0)) < 1e-4, "hit {hit}");
 
         let wide = Ray3d::new(Vec3::new(-20.0, 0.0, 6.0), Dir3::X);
-        assert!(pick_ship_block(wide, &views).is_none());
+        assert!(pick_hull_block(wide, &views).is_none());
     }
 
-    fn cube_view(entity: Entity, at: Vec3, half: Vec3) -> ShipSectionView {
-        ShipSectionView {
+    fn cube_view(entity: Entity, at: Vec3, half: Vec3) -> HullSectionView {
+        HullSectionView {
             local: Transform::from_translation(at),
             ..block(entity, at, half)
         }
@@ -914,7 +914,7 @@ mod tests {
             })
             .collect();
         let entity = |index: usize| Entity::from_raw_u32(index as u32 + 1).expect("a valid index");
-        let views: Vec<ShipSectionView> = design
+        let views: Vec<HullSectionView> = design
             .iter()
             .enumerate()
             .map(|(index, section)| {
@@ -924,7 +924,7 @@ mod tests {
             .collect();
 
         let past_the_tank = Ray3d::new(Vec3::new(5.0, 0.4, 0.0), Dir3::NEG_X);
-        let (inner, _) = pick_ship_block(past_the_tank, &views).expect("the ray enters a block");
+        let (inner, _) = pick_hull_block(past_the_tank, &views).expect("the ray enters a block");
         assert_eq!(inner, entity(0), "the ray slips past the tank");
         assert_eq!(free_link_points(&design, 0).len(), 1, "only +X is free");
         assert!(
@@ -933,7 +933,7 @@ mod tests {
         );
 
         let onto_the_top = Ray3d::new(Vec3::new(0.0, 5.0, 0.0), Dir3::NEG_Y);
-        let (top, hit_top) = pick_ship_block(onto_the_top, &views).expect("the ray enters a block");
+        let (top, hit_top) = pick_hull_block(onto_the_top, &views).expect("the ray enters a block");
         assert_eq!(top, entity(2));
         let targets = ghost_targets(&design, 2, top, &views, &cube);
         let aimed = nearest_link_point(

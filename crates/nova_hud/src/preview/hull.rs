@@ -37,12 +37,12 @@ pub const SHIP_RADIUS_MIN: f32 = 3.0;
 pub const SHIP_RADIUS_MAX: f32 = 400.0;
 
 /// The camera's bearing about the hull and its height above it, radians:
-/// the Ship pane's opening view, bow to the left.
+/// the Hull pane's opening view, bow to the left.
 const HULL_PREVIEW_THETA: f32 = 0.7;
 const HULL_PREVIEW_PHI: f32 = 0.5;
 
 /// The eye's distance from the hull's centre over the hull's reach. 2.6
-/// fits the reach's whole sphere in the height of a square view, as the Ship
+/// fits the reach's whole sphere in the height of a square view, as the Hull
 /// pane does; a hull fills well under that sphere, so the wide view comes in
 /// closer.
 const HULL_PREVIEW_FIT: f32 = 2.2;
@@ -75,7 +75,7 @@ pub fn orbit_eye(radius: f32, theta: f32, phi: f32) -> Vec3 {
 pub enum HullPreviewOwnerType {
     /// The main menu's New Game role step.
     Menu,
-    /// The Ship pane's Catalogue part preview.
+    /// The Hull pane's Catalogue part preview.
     ShipCatalogue,
 }
 
@@ -109,7 +109,7 @@ pub struct HullPreviewScene {
 
 /// Where a hull's view looks from and at, in the hull's own frame: the
 /// centre of its sections and an eye far enough out to fit the furthest
-/// one, as the Ship pane frames a ship.
+/// one, as the Hull pane frames a ship.
 pub fn hull_preview_framing(sections: &[DesignSection]) -> (Vec3, f32) {
     let centroid = if sections.is_empty() {
         Vec3::ZERO

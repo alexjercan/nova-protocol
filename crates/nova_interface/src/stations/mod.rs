@@ -29,7 +29,7 @@
 //!   the Jobs pane.
 //! - Switch, docked there while it lives: the player takes its helm
 //!   ([`StationHelmCommand`](crate::deals::StationHelmCommand)). The ship
-//!   stays docked; the camera, the Ship page and the Inventory show the
+//!   stays docked; the camera, the Hull page and the Inventory show the
 //!   station. Switch on the ship's row in the Ships pane hands it back.
 //!
 //! The docked station the player does not own shows its civilization and

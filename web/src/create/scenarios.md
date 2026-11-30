@@ -19,7 +19,7 @@ A scenario can have its own content file:
         name: "Freight Wars: Arrival",
         description: "Clear the shipping lane.",
         cubemap: "dep://base/textures/cubemap.png",
-        world: Void((interface: [Map, Ship, Inventory])),
+        world: Void((interface: [Map, Hull, Inventory])),
         events: [
             (
                 name: OnStart,
@@ -116,7 +116,7 @@ writes it; a scenario with no `world` line does not load.
 
 | world | what it is | who starts it |
 |---|---|---|
-| `Void((interface: [Map, Ship, Inventory]))` | No streamed world: the objects your handlers spawn are the whole scene. `interface` lists the interface parts it shows - see [Interface](#interface). | Whatever the role says. |
+| `Void((interface: [Map, Hull, Inventory]))` | No streamed world: the objects your handlers spawn are the whole scene. `interface` lists the interface parts it shows - see [Interface](#interface). | Whatever the role says. |
 | `Generated((seed: None, bounds: None, extent: Unbounded))` | The generated open world, streamed around the one player ship your `OnStart` spawns, from the seed the player typed on New Game. Only this world may use [`SpawnStartRole`](../actions/#spawnstartrole), which spawns the start role the player picked beside the seed's starting station, the nearest allied one, where the world docks it. | New Game and Load only: the Scenarios list hides it, a campaign may not list it, and `--scenario` refuses it. The base `open_world` start. |
 | `Generated((seed: Some(42), bounds: Some(..), extent: Sectors([(x: 0, y: 0, z: 0)])))` | The same generator on a fixed seed: a bounded world that always comes up the same. Session-only: it makes no saved world, Retry reloads it, and Load last save is not offered. | The Scenarios list and campaigns, like any chapter. |
 
@@ -183,13 +183,13 @@ leaves out is gone: no tab, no <kbd>M</kbd> stop, no link or hint to it.
 | id | what it shows |
 |---|---|
 | `Map` | The Map tab, Local view. |
-| `Ship` | The Ship tab: repair, rebind, and rebuild of a lost section in its own slot. |
+| `Hull` | The Hull tab: repair, rebind, and rebuild of a lost section in its own slot. |
 | `Inventory` | The Inventory tab, Items view. |
 | `Craft` | The Inventory tab's Craft view. |
 
 The other parts read sectors, stations, jobs or civilizations, which only a
 generated world has, so only a generated world shows them: the Map's Sectors
-view, the Ship's Catalogue (Refit), and the Jobs, Ships, Stations, Production
+view, the Hull tab's Catalogue (Refit), and the Jobs, Ships, Stations, Production
 and Factions tabs. Their ids are `Sectors`, `Refit`, `Jobs`, `Ships`,
 `Stations`, `Production` and `Factions`.
 
@@ -197,7 +197,7 @@ and Factions tabs. Their ids are `Sectors`, `Refit`, `Jobs`, `Ships`,
 hints and the objective list do not name it. A menu backdrop writes `[]`.
 
 ```ron
-world: Void((interface: [Map, Ship, Inventory, Craft])),
+world: Void((interface: [Map, Hull, Inventory, Craft])),
 ```
 
 Rules the content lint checks, each an Error that also stops the scenario at

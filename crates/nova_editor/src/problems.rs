@@ -632,7 +632,7 @@ mod tests {
         let mut app = project_app();
         open_a_job_scenario(
             &mut app,
-            "world: Void((interface: [Map, Ship, Inventory])),",
+            "world: Void((interface: [Map, Hull, Inventory])),",
         );
 
         let found = world_findings(&mut app);

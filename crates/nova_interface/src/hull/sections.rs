@@ -1,11 +1,11 @@
-//! What the Ship pane knows about a section: its stable code, its
-//! description, and the [`ShipSectionView`] that renders integrity and status
+//! What the Hull pane knows about a section: its stable code, its
+//! description, and the [`HullSectionView`] that renders integrity and status
 //! from live components.
 //!
 //! Codes are assigned per damage class and held stable so a typed code keeps
 //! meaning the same section.
 //!
-//! Touch this module when adding a section fact the Ship pane displays.
+//! Touch this module when adding a section fact the Hull pane displays.
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::EntityId;
@@ -17,22 +17,22 @@ use nova_ui::theme::UiColorType;
 use crate::terminal::section_kind_from_markers;
 
 /// A short, stable, human-readable handle for a ship section (`HULL-3`, `PDC-1`),
-/// the label identity the Ship pane uses.
+/// the label identity the Hull pane uses.
 /// Assigned per session by `assign_section_codes` from the section kind + a
 /// stable index; the underlying grid `EntityId` stays the section's real identity.
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub struct SectionCode(pub String);
 
-/// What the Ship view shows: the player ship, a hull the Ships pane's Info
+/// What the Hull view shows: the player ship, a hull the Ships pane's Info
 /// shows read-only, or the owned station whose helm the player holds.
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShipSubjectType {
+pub enum HullSubjectType {
     /// The player ship, with every edit.
     #[default]
     Player,
     /// A hull for hire the Ships pane's Info shows read-only. Info sets it
     /// and the Ships pane's `end_hull_info` ends it when the
-    /// Ship pane closes. The view turns, zooms and selects as usual, and
+    /// Hull pane closes. The view turns, zooms and selects as usual, and
     /// every edit is off: no Catalogue, no part in hand, no Delete, Rebind
     /// or Repair, no rebuild list and no station outlines.
     Info(Entity),
@@ -45,42 +45,42 @@ pub enum ShipSubjectType {
     Station(Entity),
 }
 
-/// The Ship view's subject ([`ShipSubjectType`]).
+/// The Hull view's subject ([`HullSubjectType`]).
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ShipViewSubject(pub ShipSubjectType);
+pub struct HullViewSubject(pub HullSubjectType);
 
-impl ShipViewSubject {
+impl HullViewSubject {
     /// The subject the helm gives when no Info shows: its station, else the
     /// player ship.
     pub fn of_helm(helm: &StationHelm) -> Self {
         Self(
             helm.0
-                .map_or(ShipSubjectType::Player, ShipSubjectType::Station),
+                .map_or(HullSubjectType::Player, HullSubjectType::Station),
         )
     }
 
     /// The hull shown in place of the player ship, if any.
     pub fn hull(&self) -> Option<Entity> {
         match self.0 {
-            ShipSubjectType::Player => None,
-            ShipSubjectType::Info(hull) | ShipSubjectType::Station(hull) => Some(hull),
+            HullSubjectType::Player => None,
+            HullSubjectType::Info(hull) | HullSubjectType::Station(hull) => Some(hull),
         }
     }
 }
 
-/// Run condition: the Ship view shows the player ship, so its edits apply.
-pub(crate) fn ship_view_editable(subject: Res<ShipViewSubject>) -> bool {
-    subject.0 == ShipSubjectType::Player
+/// Run condition: the Hull view shows the player ship, so its edits apply.
+pub(crate) fn hull_view_editable(subject: Res<HullViewSubject>) -> bool {
+    subject.0 == HullSubjectType::Player
 }
 
-/// Keep the Ship view's subject on the helm's: the station while the player
+/// Keep the Hull view's subject on the helm's: the station while the player
 /// holds its helm, else the player ship. An Info subject stays until its
 /// pane closes.
-pub(crate) fn follow_station_helm(helm: Res<StationHelm>, mut subject: ResMut<ShipViewSubject>) {
-    if matches!(subject.0, ShipSubjectType::Info(_)) {
+pub(crate) fn follow_station_helm(helm: Res<StationHelm>, mut subject: ResMut<HullViewSubject>) {
+    if matches!(subject.0, HullSubjectType::Info(_)) {
         return;
     }
-    subject.set_if_neq(ShipViewSubject::of_helm(&helm));
+    subject.set_if_neq(HullViewSubject::of_helm(&helm));
 }
 
 /// The code prefix for a section kind (`HULL`, `THR`, `CTL`, `PDC` for turrets,
@@ -130,7 +130,7 @@ pub fn design_section_code(design: &ShipDesignSections, id: &str) -> Option<Stri
 }
 
 /// Assign a stable [`SectionCode`] to every section of the player ship, and of
-/// the [`ShipViewSubject`] while there is one, that lacks one.
+/// the [`HullViewSubject`] while there is one, that lacks one.
 /// Runs as a system (not an `Add` observer) so it sees sections inserted by the
 /// deferred spawn inside the ship-root `Add` observer
 /// (`require-default-lands-after-root-add-observer`). Existing codes are never
@@ -148,7 +148,7 @@ pub(crate) fn assign_section_codes(
         (Entity, Option<&ShipDesignSections>),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
-    subject: Res<ShipViewSubject>,
+    subject: Res<HullViewSubject>,
     q_subject: Query<(Entity, Option<&ShipDesignSections>), With<SpaceshipRootMarker>>,
     q_sections: Query<
         (
@@ -169,7 +169,7 @@ pub(crate) fn assign_section_codes(
     let player = q_player.single().ok();
     let shown = subject.hull().and_then(|hull| q_subject.get(hull).ok());
     for (ship, design) in player.into_iter().chain(shown) {
-        assign_ship_codes(&mut commands, ship, design, &q_sections);
+        assign_hull_codes(&mut commands, ship, design, &q_sections);
     }
 }
 
@@ -179,7 +179,7 @@ pub(crate) fn assign_section_codes(
     clippy::type_complexity,
     reason = "one query term per section kind the code assignment reads"
 )]
-fn assign_ship_codes(
+fn assign_hull_codes(
     commands: &mut Commands,
     ship: Entity,
     design: Option<&ShipDesignSections>,
@@ -251,13 +251,13 @@ fn assign_ship_codes(
     }
 }
 
-/// A live player-ship section resolved for the Ship pane: its code, kind, name,
+/// A live player-ship section resolved for the Hull pane: its code, kind, name,
 /// placement (its LOCAL transform relative to the ship root - the schematic scene
 /// is anchored at the origin, so blocks AND their projected blips both live in
 /// this local/scene space, independent of where the ship is flying in world
 /// space), authored half-extents and integrity.
 #[derive(Clone)]
-pub struct ShipSectionView {
+pub struct HullSectionView {
     /// The section's entity.
     pub entity: Entity,
     /// The section's [`SectionCode`] (`HULL-3`).
@@ -283,7 +283,7 @@ pub struct ShipSectionView {
     pub(crate) disabled: bool,
 }
 
-impl ShipSectionView {
+impl HullSectionView {
     /// The section's player binding as the panel's Control row reads it:
     /// its sources, the live Main Drive keys in `bindings` for a thruster
     /// with no key of its own (`Main Drive: W / Space`), `UNBOUND` for a
@@ -343,17 +343,17 @@ impl ShipSectionView {
 }
 
 /// System-param that enumerates the live sections of the player ship, or of
-/// the [`ShipViewSubject`] while there is one, into [`ShipSectionView`]s.
-/// Shared by the Ship pane's scene builder, panel and interaction systems.
+/// the [`HullViewSubject`] while there is one, into [`HullSectionView`]s.
+/// Shared by the Hull pane's scene builder, panel and interaction systems.
 #[derive(SystemParam)]
-pub struct ShipSections<'w, 's> {
+pub struct HullSections<'w, 's> {
     pub(crate) player: Query<
         'w,
         's,
         (Entity, Option<&'static Name>),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
-    subject: Res<'w, ShipViewSubject>,
+    subject: Res<'w, HullViewSubject>,
     roots: Query<'w, 's, (Entity, Option<&'static Name>), With<SpaceshipRootMarker>>,
     pub(crate) sections: Query<
         'w,
@@ -399,7 +399,7 @@ pub(crate) type SectionKindQuery = (
     Has<TorpedoSectionMarker>,
 );
 
-impl ShipSections<'_, '_> {
+impl HullSections<'_, '_> {
     pub(crate) fn ship(&self) -> Option<(Entity, Option<String>)> {
         let ship = match self.subject.hull() {
             Some(hull) => self.roots.get(hull).ok(),
@@ -409,13 +409,13 @@ impl ShipSections<'_, '_> {
     }
 
     /// Whether the view takes no edit: it shows a hull other than the
-    /// player ship ([`ShipSubjectType`]).
+    /// player ship ([`HullSubjectType`]).
     pub fn read_only(&self) -> bool {
-        self.subject.0 != ShipSubjectType::Player
+        self.subject.0 != HullSubjectType::Player
     }
 
     /// The view's subject.
-    pub(crate) fn subject(&self) -> ShipSubjectType {
+    pub(crate) fn subject(&self) -> HullSubjectType {
         self.subject.0
     }
 
@@ -425,11 +425,11 @@ impl ShipSections<'_, '_> {
     }
 
     /// Collect the live sections, sorted by code for a stable order.
-    pub fn collect(&self) -> Vec<ShipSectionView> {
+    pub fn collect(&self) -> Vec<HullSectionView> {
         let Some((ship, _)) = self.ship() else {
             return Vec::new();
         };
-        let mut views: Vec<ShipSectionView> = self
+        let mut views: Vec<HullSectionView> = self
             .sections
             .iter()
             .filter(|(_, child, ..)| child.0 == ship)
@@ -456,7 +456,7 @@ impl ShipSections<'_, '_> {
                     let kind = section_kind_from_markers(
                         class, hull, controller, thruster, turret, torpedo,
                     )?;
-                    Some(ShipSectionView {
+                    Some(HullSectionView {
                         entity,
                         code: code.0.clone(),
                         kind,
@@ -494,7 +494,7 @@ impl ShipSections<'_, '_> {
 
     /// Resolve a code (case-insensitive) to its section view, for the tests.
     #[cfg(test)]
-    pub(crate) fn resolve(&self, code: &str) -> Option<ShipSectionView> {
+    pub(crate) fn resolve(&self, code: &str) -> Option<HullSectionView> {
         let wanted = code.to_ascii_uppercase();
         self.collect()
             .into_iter()
@@ -551,7 +551,7 @@ pub(crate) fn plate_repair_limit(health: Option<&Health>, disabled: bool, stock:
 
 /// The panel state for a selected whole-plate request against live stock.
 pub(crate) fn panel_action_state(
-    view: &ShipSectionView,
+    view: &HullSectionView,
     requested_plates: u32,
     stock: u32,
 ) -> PanelActions {

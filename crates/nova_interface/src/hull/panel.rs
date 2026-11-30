@@ -1,7 +1,7 @@
-//! The Ship page's side column: the Ship panel's hull summary, and the
+//! The Hull page's side column: the Hull panel's hull summary, and the
 //! Section panel for the picked section.
 //!
-//! The Ship panel names the flown ship (or the hull an offer's Info shows,
+//! The Hull panel names the flown ship (or the hull an offer's Info shows,
 //! read-only) with its section count, the hull's integrity, how many
 //! sections are damaged and how many are missing. Its In progress table
 //! (`super::repair_jobs`) and Missing table (`super::rebuild`) follow.
@@ -28,8 +28,8 @@ use nova_ship::prelude::{section_mass, DesignSection, RepairJobKey, ShipRepairJo
 use nova_ui::{prelude::*, theme::UiColorType};
 
 use super::{
-    delete::on_ship_delete_button,
-    rebuild::{ShipRebuildCard, StationSite},
+    delete::on_hull_delete_button,
+    rebuild::{HullRebuildCard, StationSite},
     scene::*,
     sections::*,
 };
@@ -40,19 +40,19 @@ use crate::{
     pane::gated_verb,
 };
 
-/// The name of the Ship panel's summary, for driven runs.
-pub const SHIP_SUMMARY: &str = "ShipSummary";
+/// The name of the Hull panel's summary, for driven runs.
+pub const HULL_SUMMARY: &str = "HullSummary";
 /// The name of the Section panel's head, for driven runs.
-pub const SHIP_SECTION_HEAD: &str = "ShipSectionHead";
+pub const HULL_SECTION_HEAD: &str = "HullSectionHead";
 /// The name of the Repair block's recipe card, for driven runs.
-pub const SHIP_REPAIR_CARD: &str = "ShipRepairCard";
+pub const HULL_REPAIR_CARD: &str = "HullRepairCard";
 
-/// The Ship panel's summary, with what it last drew so it rebuilds only on
+/// The Hull panel's summary, with what it last drew so it rebuilds only on
 /// a change.
 #[derive(Component, Default)]
-pub(crate) struct ShipSummary(Option<SummaryView>);
+pub(crate) struct HullSummary(Option<SummaryView>);
 
-/// What the Ship panel's summary shows.
+/// What the Hull panel's summary shows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SummaryView {
     /// The head tag: Station for the station helm, else Ship.
@@ -68,7 +68,7 @@ pub(crate) struct SummaryView {
 
 /// The Section panel's head, with what it last drew.
 #[derive(Component, Default)]
-pub(crate) struct ShipSectionHead(Option<SectionHeadView>);
+pub(crate) struct HullSectionHead(Option<SectionHeadView>);
 
 /// What the Section panel's head shows: a live section, or a lost one.
 #[derive(Clone, Debug, PartialEq)]
@@ -85,7 +85,7 @@ pub(crate) struct SectionHeadView {
 
 /// The Repair block's recipe card, with what it last drew.
 #[derive(Component, Default)]
-pub(crate) struct ShipRepairCard(Option<RepairCardView>);
+pub(crate) struct HullRepairCard(Option<RepairCardView>);
 
 /// What the Repair card shows.
 #[derive(Clone, Debug, PartialEq)]
@@ -114,7 +114,7 @@ pub(crate) enum SalvageShown {
 /// The Remove block's table, with what it last drew: `None` while it draws
 /// nothing.
 #[derive(Component, Default)]
-pub(crate) struct ShipSalvageRows(Option<SalvageShown>);
+pub(crate) struct HullSalvageRows(Option<SalvageShown>);
 
 /// The Remove block's table columns.
 const SALVAGE_COLUMNS: &[TableColumn] = &[
@@ -122,11 +122,11 @@ const SALVAGE_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Count", ColumnWidthType::Px(72.0)).end(),
 ];
 
-/// Build the Ship panel's summary: [`update_ship_summary`] fills it.
-pub(crate) fn spawn_ship_summary(panel: &mut ChildSpawnerCommands) {
+/// Build the Hull panel's summary: [`update_hull_summary`] fills it.
+pub(crate) fn spawn_hull_summary(panel: &mut ChildSpawnerCommands) {
     panel.spawn((
-        ShipSummary::default(),
-        Name::new(SHIP_SUMMARY),
+        HullSummary::default(),
+        Name::new(HULL_SUMMARY),
         Node {
             flex_direction: FlexDirection::Column,
             row_gap: Val::Px(metrics::GAP),
@@ -137,13 +137,13 @@ pub(crate) fn spawn_ship_summary(panel: &mut ChildSpawnerCommands) {
 }
 
 /// Build the Section panel's selection content: the head and the Controls,
-/// Repair, Rebuild and Remove blocks. [`update_ship_panel`] shows the
-/// blocks and gates their verbs; [`update_ship_section_views`] and
-/// `super::rebuild::update_ship_rebuild_card` fill them.
-pub(crate) fn spawn_ship_section_panel(panel: &mut ChildSpawnerCommands) {
+/// Repair, Rebuild and Remove blocks. [`update_hull_panel`] shows the
+/// blocks and gates their verbs; [`update_hull_section_views`] and
+/// `super::rebuild::update_hull_rebuild_card` fill them.
+pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
     panel.spawn((
-        ShipSectionHead::default(),
-        Name::new(SHIP_SECTION_HEAD),
+        HullSectionHead::default(),
+        Name::new(HULL_SECTION_HEAD),
         Node {
             flex_direction: FlexDirection::Column,
             row_gap: Val::Px(metrics::GAP),
@@ -151,26 +151,26 @@ pub(crate) fn spawn_ship_section_panel(panel: &mut ChildSpawnerCommands) {
             ..default()
         },
     ));
-    spawn_block(panel, "Controls", ShipPanelField::Control).with_children(|block| {
+    spawn_block(panel, "Controls", HullPanelField::Control).with_children(|block| {
         block.spawn((
-            ShipPanelField::Control,
-            Name::new("ShipControl"),
+            HullPanelField::Control,
+            Name::new("HullControl"),
             text("", TextRole::Value),
         ));
         block.spawn(verb_row(RowAlign::End)).with_children(|row| {
             row.spawn((
-                ShipPanelButton::Rebind,
-                Name::new("ShipRebind"),
+                HullPanelButton::Rebind,
+                Name::new("HullRebind"),
                 button(ButtonSpec::control("Rebind")),
                 VerbGate::Hidden,
             ))
-            .observe(on_ship_rebind_button);
+            .observe(on_hull_rebind_button);
         });
     });
-    spawn_block(panel, "Repair", ShipPanelField::RepairForm).with_children(|form| {
+    spawn_block(panel, "Repair", HullPanelField::RepairForm).with_children(|form| {
         form.spawn((
-            ShipRepairCard::default(),
-            Name::new(SHIP_REPAIR_CARD),
+            HullRepairCard::default(),
+            Name::new(HULL_REPAIR_CARD),
             Node {
                 flex_direction: FlexDirection::Column,
                 flex_shrink: 0.0,
@@ -186,10 +186,10 @@ pub(crate) fn spawn_ship_section_panel(panel: &mut ChildSpawnerCommands) {
         })
         .with_children(|line| {
             line.spawn((
-                ShipRepairQuantity,
-                amount_row(AmountSpec::new("ShipRepair").start(craft_amount(0, 0))),
+                HullRepairQuantity,
+                amount_row(AmountSpec::new("HullRepair").start(craft_amount(0, 0))),
             ))
-            .observe(on_ship_repair_amount)
+            .observe(on_hull_repair_amount)
             .entry::<Node>()
             .and_modify(|mut node| {
                 node.flex_grow = 1.0;
@@ -198,17 +198,17 @@ pub(crate) fn spawn_ship_section_panel(panel: &mut ChildSpawnerCommands) {
             // The repair job's start plays the cue.
             gated_verb(
                 line,
-                "ShipRepair".to_string(),
+                "HullRepair".to_string(),
                 ButtonSpec::control("Repair").primary(),
                 VerbGate::Disabled,
             )
-            .insert(ShipPanelButton::Repair)
-            .observe(on_ship_repair_button);
+            .insert(HullPanelButton::Repair)
+            .observe(on_hull_repair_button);
         });
     });
-    spawn_block(panel, "Rebuild", ShipPanelField::Rebuild).with_children(|block| {
+    spawn_block(panel, "Rebuild", HullPanelField::Rebuild).with_children(|block| {
         block.spawn((
-            ShipRebuildCard::default(),
+            HullRebuildCard::default(),
             Node {
                 flex_direction: FlexDirection::Column,
                 row_gap: Val::Px(metrics::GAP),
@@ -221,11 +221,11 @@ pub(crate) fn spawn_ship_section_panel(panel: &mut ChildSpawnerCommands) {
     spawn_block(
         panel,
         "Remove",
-        (ShipPanelField::Salvage, Name::new("ShipSalvage")),
+        (HullPanelField::Salvage, Name::new("HullSalvage")),
     )
     .with_children(|block| {
         block.spawn((
-            ShipSalvageRows::default(),
+            HullSalvageRows::default(),
             Node {
                 flex_direction: FlexDirection::Column,
                 flex_shrink: 0.0,
@@ -234,12 +234,12 @@ pub(crate) fn spawn_ship_section_panel(panel: &mut ChildSpawnerCommands) {
         ));
         block.spawn(verb_row(RowAlign::End)).with_children(|row| {
             row.spawn((
-                ShipPanelButton::Delete,
-                Name::new("ShipDelete"),
+                HullPanelButton::Delete,
+                Name::new("HullDelete"),
                 button(ButtonSpec::control("Remove section").danger()),
                 VerbGate::Hidden,
             ))
-            .observe(on_ship_delete_button);
+            .observe(on_hull_delete_button);
         });
     });
 }
@@ -270,14 +270,14 @@ fn sections_unit(count: usize) -> &'static str {
     }
 }
 
-/// Rebuild the Ship panel's summary when the ship, its integrity or its
+/// Rebuild the Hull panel's summary when the ship, its integrity or its
 /// damaged or missing count change.
-pub(crate) fn update_ship_summary(
+pub(crate) fn update_hull_summary(
     mut commands: Commands,
-    runtime: Res<ShipRuntime>,
-    sections: ShipSections,
+    runtime: Res<HullRuntime>,
+    sections: HullSections,
     site: StationSite,
-    mut q_summary: Query<(Entity, &mut ShipSummary)>,
+    mut q_summary: Query<(Entity, &mut HullSummary)>,
 ) {
     if !runtime.active {
         return;
@@ -292,8 +292,8 @@ pub(crate) fn update_ship_summary(
     });
     let view = SummaryView {
         kind: match sections.subject() {
-            ShipSubjectType::Station(_) => "Station",
-            ShipSubjectType::Player | ShipSubjectType::Info(_) => "Ship",
+            HullSubjectType::Station(_) => "Station",
+            HullSubjectType::Player | HullSubjectType::Info(_) => "Ship",
         },
         name: name.unwrap_or_default(),
         sections: views.len(),
@@ -345,7 +345,7 @@ pub(crate) fn update_ship_summary(
 
 /// The head chip of a live section: Disabled while it does nothing,
 /// Critical at a quarter or less, Damaged under full, none at full.
-fn status_chip(view: &ShipSectionView) -> Option<(&'static str, StateChipType)> {
+fn status_chip(view: &HullSectionView) -> Option<(&'static str, StateChipType)> {
     match view.status() {
         "neutralized" => Some(("Disabled", StateChipType::Off)),
         "critical" => Some(("Critical", StateChipType::Fault)),
@@ -442,7 +442,7 @@ pub(crate) fn spawn_section_head(parent: &mut ChildSpawnerCommands, view: &Secti
 }
 
 /// The head of the live section `view`.
-fn live_head(view: &ShipSectionView) -> SectionHeadView {
+fn live_head(view: &HullSectionView) -> SectionHeadView {
     SectionHeadView {
         code: view.code.clone(),
         name: view.name.clone(),
@@ -485,15 +485,15 @@ pub(crate) fn lost_head(code: String, section: &DesignSection) -> SectionHeadVie
     clippy::too_many_arguments,
     reason = "one system writing every gate of the panel"
 )]
-pub(crate) fn update_ship_panel(
+pub(crate) fn update_hull_panel(
     mut commands: Commands,
-    mut runtime: ResMut<ShipRuntime>,
-    sections: ShipSections,
+    mut runtime: ResMut<HullRuntime>,
+    sections: HullSections,
     input_bindings: Res<InputBindings>,
-    mut q_text: Query<(&ShipPanelField, &mut Text)>,
-    mut q_part: Query<(&ShipPanelField, &mut Node), Without<Text>>,
-    mut q_verb: Query<(Entity, &ShipPanelButton, &mut VerbGate, Has<Selected>)>,
-    mut q_amount: Query<(Entity, &mut Amount), With<ShipRepairQuantity>>,
+    mut q_text: Query<(&HullPanelField, &mut Text)>,
+    mut q_part: Query<(&HullPanelField, &mut Node), Without<Text>>,
+    mut q_verb: Query<(Entity, &HullPanelButton, &mut VerbGate, Has<Selected>)>,
+    mut q_amount: Query<(Entity, &mut Amount), With<HullRepairQuantity>>,
     q_children: Query<&Children>,
     q_focused: Query<(), (With<AmountField>, With<TextFieldFocused>)>,
     q_inventory: Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
@@ -517,7 +517,7 @@ pub(crate) fn update_ship_panel(
     let stock = inventory.map_or(0, |(inventory, jobs)| free_plates(inventory, jobs));
     // A section under repair takes no second job: its Repair block hides
     // and the In progress row shows the running one.
-    let busy = |view: &ShipSectionView| {
+    let busy = |view: &HullSectionView| {
         inventory
             .and_then(|(_, jobs)| jobs)
             .is_some_and(|jobs| jobs.get(&RepairJobKey::Section(view.entity)).is_some())
@@ -579,12 +579,12 @@ pub(crate) fn update_ship_panel(
 
     for (field, mut node) in &mut q_part {
         let shown = match field {
-            ShipPanelField::Control => control.is_some(),
-            ShipPanelField::RepairForm => repairable,
-            ShipPanelField::Rebuild => lost,
-            ShipPanelField::Salvage => delete_gate != VerbGate::Hidden,
-            // `update_ship_rebind_prompt` owns the banner.
-            ShipPanelField::RebindPrompt => continue,
+            HullPanelField::Control => control.is_some(),
+            HullPanelField::RepairForm => repairable,
+            HullPanelField::Rebuild => lost,
+            HullPanelField::Salvage => delete_gate != VerbGate::Hidden,
+            // `update_hull_rebind_prompt` owns the banner.
+            HullPanelField::RebindPrompt => continue,
         };
         let display = if shown { Display::Flex } else { Display::None };
         if node.display != display {
@@ -593,7 +593,7 @@ pub(crate) fn update_ship_panel(
     }
 
     for (field, mut text) in &mut q_text {
-        if *field != ShipPanelField::Control {
+        if *field != HullPanelField::Control {
             continue;
         }
         let value = control.as_deref().unwrap_or_default();
@@ -604,14 +604,14 @@ pub(crate) fn update_ship_panel(
 
     for (entity, button, mut gate, lit) in &mut q_verb {
         let wanted = match button {
-            ShipPanelButton::Repair if actions.repair_enabled => VerbGate::Ready,
-            ShipPanelButton::Repair => VerbGate::Disabled,
-            ShipPanelButton::Rebind if rebind => VerbGate::Ready,
-            ShipPanelButton::Rebind => VerbGate::Hidden,
-            ShipPanelButton::Delete => delete_gate.clone(),
+            HullPanelButton::Repair if actions.repair_enabled => VerbGate::Ready,
+            HullPanelButton::Repair => VerbGate::Disabled,
+            HullPanelButton::Rebind if rebind => VerbGate::Ready,
+            HullPanelButton::Rebind => VerbGate::Hidden,
+            HullPanelButton::Delete => delete_gate.clone(),
         };
         gate.set_if_neq(wanted);
-        if *button == ShipPanelButton::Rebind {
+        if *button == HullPanelButton::Rebind {
             // Lit while the capture waits, so the panel shows what owns the keys.
             let armed = runtime.rebinding.is_some();
             if armed && !lit {
@@ -645,17 +645,17 @@ pub(crate) fn update_ship_panel(
     clippy::too_many_arguments,
     reason = "the head, the card and the table each read the selection and the hold"
 )]
-pub(crate) fn update_ship_section_views(
+pub(crate) fn update_hull_section_views(
     mut commands: Commands,
-    runtime: Res<ShipRuntime>,
-    sections: ShipSections,
+    runtime: Res<HullRuntime>,
+    sections: HullSections,
     site: StationSite,
     items: Option<Res<GameItems>>,
     icons: Res<InterfaceIcons>,
     q_inventory: Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
-    mut q_head: Query<(Entity, &mut ShipSectionHead)>,
-    mut q_card: Query<(Entity, &mut ShipRepairCard)>,
-    mut q_salvage: Query<(Entity, &mut ShipSalvageRows)>,
+    mut q_head: Query<(Entity, &mut HullSectionHead)>,
+    mut q_card: Query<(Entity, &mut HullRepairCard)>,
+    mut q_salvage: Query<(Entity, &mut HullSalvageRows)>,
 ) {
     if !runtime.active {
         return;

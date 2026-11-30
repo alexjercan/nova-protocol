@@ -196,7 +196,7 @@ fn mirror_hover_serves_content_but_never_clobbers_window_ui() {
 /// 1280x720 screen the worst-case miss was 27.1 px in x / 15.3 px in y at the
 /// corners and still ~8 px only a tenth of the way out from centre - both far
 /// wider than the 12 px blips, which is why map contacts spread across the
-/// viewport were unclickable while the Ship pane's centre-clustered ones were
+/// viewport were unclickable while the Hull pane's centre-clustered ones were
 /// not.
 ///
 /// Swept at several power levels, not just a full raster: at a settled raster

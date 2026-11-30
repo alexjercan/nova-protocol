@@ -298,15 +298,15 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Calling SOS",
             still(
                 "world_sos",
-                "the Distress block in the Ship pane: NO DRIVE, the Fee, Rebuilds and Time, and \
+                "the Distress block in the Hull pane: NO DRIVE, the Fee, Rebuilds and Time, and \
                  Call SOS",
             ),
             "With no working drive, flight computer or free port, your ship is stranded. Press \
-             Call SOS in the Ship pane. A station rebuilds what you need to fly and takes the \
+             Call SOS in the Hull pane. A station rebuilds what you need to fly and takes the \
              fee.",
             &["interface_toggle"],
-            "wiki/interface#the-ship",
-            &["Stranded? Call SOS in the Ship pane and a station rebuilds you."],
+            "wiki/interface#the-hull",
+            &["Stranded? Call SOS in the Hull pane and a station rebuilds you."],
         ),
         world_lesson(
             "world_craft",
@@ -1325,17 +1325,17 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
             "Repair a section",
             looping(
                 "interface_ship_service",
-                "the Ship pane's inspector on PDC-1 after its repair job ran in flight: the \
+                "the Hull pane's inspector on PDC-1 after its repair job ran in flight: the \
                  integrity meter is full again",
             ),
-            "The Ship pane shows your hull. Sections use short codes such as `THR-1` and `PDC-1`. \
+            "The Hull pane shows your hull. Sections use short codes such as `THR-1` and `PDC-1`. \
              Select a damaged section to repair it with hull plates from your inventory: one \
              plate fits every 4 s in flight, up to 20 HP.",
-            &["viewer_next", "viewer_prev", "ship_repair"],
-            "wiki/interface#the-ship",
+            &["viewer_next", "viewer_prev", "hull_repair"],
+            "wiki/interface#the-hull",
             None,
             &[],
-            &["Select a section in the Ship pane to repair it with hull plates."],
+            &["Select a section in the Hull pane to repair it with hull plates."],
         ),
         lesson(
             "interface_wreck_take",
@@ -1364,17 +1364,17 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
             "Rebinding a section",
             looping(
                 "interface_rebind_section",
-                "the Ship pane's inspector on PDC-1: arming the rebind asks for a key, and the \
+                "the Hull pane's inspector on PDC-1: arming the rebind asks for a key, and the \
                  next key takes the trigger",
             ),
             "Thrusters, turrets, and torpedo bays have per-ship controls that do not appear in \
              Settings. Select a section and start rebind, then press the new key or mouse button. \
              Reserved flight controls cannot be used.",
-            &["ship_rebind", "viewer_next", "viewer_prev"],
+            &["hull_rebind", "viewer_next", "viewer_prev"],
             "wiki/interface#rebinding-a-section",
             None,
             &[],
-            &["Section controls are set per ship in the Ship pane."],
+            &["Section controls are set per ship in the Hull pane."],
         ),
         lesson(
             "interface_cargo_transfer",

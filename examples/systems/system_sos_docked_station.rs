@@ -14,7 +14,7 @@
 //!   port clear of every other body each frame until the dock takes
 //!   (`berth_and_dock_clear`), as a worker docked home stands;
 //! - the SOS call is placed straight on the ship (`ShipRescueCall`, what
-//!   the Ship pane's Call SOS inserts) to the station `find_rescue_station`
+//!   the Hull pane's Call SOS inserts) to the station `find_rescue_station`
 //!   names, with no rebuild chain: the ship is not stranded, so the pane
 //!   would not offer the call. The answer runs as it does for a stranded
 //!   ship: the fee, the move beside the station and the berth.

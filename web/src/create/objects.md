@@ -278,7 +278,7 @@ field is required; write `inventory: {}` for an empty hold. A count of `0` or
 the same item listed twice fails lint and load. An item id no loaded mod
 defines fails lint, then load. The design sets the hold: 100 kg per
 hull section. Stock heavier than the hold fails lint, then load. Stock shows
-in the TAB interface's Inventory pane. A Ship pane repair spends hull plates,
+in the TAB interface's Inventory pane. A Hull pane repair spends hull plates,
 and every weapon's idle reload draws its matching round from this same stock
 - see [Turret `reload`](../sections/#turret). A docked player can
 Give items to any ship and Take them from a neutralized or `lootable: true`

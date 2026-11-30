@@ -1,9 +1,9 @@
-//! The Ship page's layout: the Sections view (the 3D view, its overlays and
+//! The Hull page's layout: the Sections view (the 3D view, its overlays and
 //! the side column) and the Catalogue view's page, the view switch, and the
 //! handler that starts a plate repair job from the `SectionRepairCommand`
 //! its key and the Repair verb raise.
 //!
-//! Touch this module when changing where the Ship page's parts stand or how
+//! Touch this module when changing where the Hull page's parts stand or how
 //! a repair starts.
 
 use bevy::{
@@ -23,17 +23,17 @@ use nova_ui::{
 };
 
 #[cfg(not(target_arch = "wasm32"))]
-use super::rescue::spawn_ship_rescue;
+use super::rescue::spawn_hull_rescue;
 use super::{
-    catalogue::spawn_ship_catalogue,
+    catalogue::spawn_hull_catalogue,
     ghost::{
-        on_ship_viewport_click, on_ship_viewport_enter, on_ship_viewport_leave,
-        on_ship_viewport_move,
+        on_hull_viewport_click, on_hull_viewport_enter, on_hull_viewport_leave,
+        on_hull_viewport_move,
     },
-    held::{spawn_ship_held_block, ShipSelectionBlock},
-    panel::{spawn_ship_section_panel, spawn_ship_summary},
-    rebuild::{spawn_ship_missing, StationSite},
-    repair_jobs::spawn_ship_repair_jobs,
+    held::{spawn_hull_held_block, HullSelectionBlock},
+    panel::{spawn_hull_section_panel, spawn_hull_summary},
+    rebuild::{spawn_hull_missing, StationSite},
+    repair_jobs::spawn_hull_repair_jobs,
     scene::*,
     sections::*,
 };
@@ -46,19 +46,19 @@ use crate::{
     },
 };
 
-/// Marks a Ship page node the wheel scrolls while the pointer is over it:
+/// Marks a Hull page node the wheel scrolls while the pointer is over it:
 /// the side column, the parts table and the part detail.
 #[derive(Component)]
-pub(crate) struct ShipScrollMarker;
+pub(crate) struct HullScrollMarker;
 
-/// Wheel-scroll the Ship page node under the pointer, through the shared
-/// driver; `ship_input` leaves the camera zoom alone then. A wheel notch
+/// Wheel-scroll the Hull page node under the pointer, through the shared
+/// driver; `hull_input` leaves the camera zoom alone then. A wheel notch
 /// over the Sections view, off the panel, is the camera's.
-pub(crate) fn scroll_ship_panel(
+pub(crate) fn scroll_hull_panel(
     mut wheel: MessageReader<MouseWheel>,
     q_panel: Query<
         (&mut ScrollPosition, Option<&ComputedNode>, Option<&Hovered>),
-        With<ShipScrollMarker>,
+        With<HullScrollMarker>,
     >,
 ) {
     if !q_panel
@@ -73,23 +73,23 @@ pub(crate) fn scroll_ship_panel(
 
 /// The name of the Sections view's side column, the viewport the wheel
 /// scrolls, for driven runs.
-pub const SHIP_SIDE_COLUMN: &str = "ShipSideColumn";
+pub const HULL_SIDE_COLUMN: &str = "HullSideColumn";
 
 /// The name prefix of the Sections and Catalogue options of the view switch:
 /// `ShipView-Sections`, `ShipView-Catalogue`.
-pub const SHIP_VIEW_PREFIX: &str = "ShipView-";
+pub const HULL_VIEW_PREFIX: &str = "HullView-";
 
 /// The Sections view's page: the 3D view beside the side column.
 #[derive(Component)]
-pub(crate) struct ShipSectionsPage;
+pub(crate) struct HullSectionsPage;
 
 /// The Catalogue view's page: the parts table beside the part detail.
 #[derive(Component)]
-pub(crate) struct ShipCataloguePage;
+pub(crate) struct HullCataloguePage;
 
 /// The view switch over the 3D view, shown only at a station that refits.
 #[derive(Component)]
-pub(crate) struct ShipViewSwitch;
+pub(crate) struct HullViewSwitch;
 
 /// The overlay corners of the 3D view, [`metrics::GAP_L`] in from its edges.
 #[derive(Clone, Copy)]
@@ -129,14 +129,14 @@ fn overlay(corner: OverlayCornerType) -> impl Bundle {
 
 /// The Sections and Catalogue switch: the option of `view` selected. Both
 /// views' heads carry one.
-pub(crate) fn spawn_ship_view_switch(parent: &mut ChildSpawnerCommands, view: ShipViewType) {
+pub(crate) fn spawn_hull_view_switch(parent: &mut ChildSpawnerCommands, view: HullViewType) {
     parent.spawn(segmented_container()).with_children(|seg| {
         for (label, option) in [
-            ("Sections", ShipViewType::Sections),
-            ("Catalogue", ShipViewType::Catalogue),
+            ("Sections", HullViewType::Sections),
+            ("Catalogue", HullViewType::Catalogue),
         ] {
             let mut entity = seg.spawn((
-                Name::new(format!("{SHIP_VIEW_PREFIX}{label}")),
+                Name::new(format!("{HULL_VIEW_PREFIX}{label}")),
                 segmented_option_fit(label),
                 ButtonCueType::Owned,
             ));
@@ -145,11 +145,11 @@ pub(crate) fn spawn_ship_view_switch(parent: &mut ChildSpawnerCommands, view: Sh
             }
             entity.observe(
                 move |_activate: On<Activate>,
-                      mut runtime: ResMut<ShipRuntime>,
+                      mut runtime: ResMut<HullRuntime>,
                       bank: Option<Res<SoundBank<UiSfx>>>,
                       mut commands: Commands| {
                     if runtime.view == option
-                        || (!runtime.refits && option == ShipViewType::Catalogue)
+                        || (!runtime.refits && option == HullViewType::Catalogue)
                     {
                         return;
                     }
@@ -161,28 +161,28 @@ pub(crate) fn spawn_ship_view_switch(parent: &mut ChildSpawnerCommands, view: Sh
     });
 }
 
-/// The Ship page: the Sections view and the Catalogue view, one shown at a
-/// time ([`update_ship_view`]).
+/// The Hull page: the Sections view and the Catalogue view, one shown at a
+/// time ([`update_hull_view`]).
 ///
 /// Sections is the 3D view beside a side column. Over the view stand the
 /// view switch (top left), the section legend (bottom left), and the key
-/// hints with Fit and Reset (bottom right). The column holds the Ship panel
+/// hints with Fit and Reset (bottom right). The column holds the Hull panel
 /// (the hull summary, In progress, Missing, Distress) over the Section
 /// panel (the picked section: its head, Controls, Repair, Rebuild, Remove;
 /// or the Placing block while a part is in hand). The panels' systems fill
 /// them (`super::panel`, `super::rebuild`, `super::repair_jobs`).
 ///
 /// Catalogue is the parts table beside the part detail (`super::catalogue`).
-pub(crate) fn ship_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
+pub(crate) fn hull_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
     body.spawn((
-        ShipSectionsPage,
-        Name::new("ShipSectionsPage"),
+        HullSectionsPage,
+        Name::new("HullSectionsPage"),
         view_split(),
     ))
     .with_children(|split| {
         split
             .spawn((
-                Name::new("ShipViewArea"),
+                Name::new("HullViewArea"),
                 Node {
                     border: UiRect::all(Val::Px(BORDER_W)),
                     ..viewport_node()
@@ -194,8 +194,8 @@ pub(crate) fn ship_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                 // The overlays are the view's siblings, not its children: a
                 // click on Fit must not bubble into the view's place click.
                 area.spawn((
-                    ShipViewportMarker,
-                    Name::new("ShipViewport"),
+                    HullViewportMarker,
+                    Name::new("HullViewport"),
                     Node {
                         position_type: PositionType::Absolute,
                         top: Val::Px(0.0),
@@ -207,19 +207,19 @@ pub(crate) fn ship_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                     },
                     ImageNode::default(),
                 ))
-                .with_children(spawn_ship_rebind_prompt)
-                .observe(on_ship_viewport_enter)
-                .observe(on_ship_viewport_move)
-                .observe(on_ship_viewport_leave)
-                .observe(on_ship_viewport_click);
+                .with_children(spawn_hull_rebind_prompt)
+                .observe(on_hull_viewport_enter)
+                .observe(on_hull_viewport_move)
+                .observe(on_hull_viewport_leave)
+                .observe(on_hull_viewport_click);
                 area.spawn((
-                    ShipViewSwitch,
-                    Name::new("ShipViewSwitch"),
+                    HullViewSwitch,
+                    Name::new("HullViewSwitch"),
                     overlay(OverlayCornerType::TopLeft),
                 ))
-                .with_children(|corner| spawn_ship_view_switch(corner, ShipViewType::Sections));
+                .with_children(|corner| spawn_hull_view_switch(corner, HullViewType::Sections));
                 area.spawn((
-                    Name::new("ShipLegend"),
+                    Name::new("HullLegend"),
                     overlay(OverlayCornerType::BottomLeft),
                 ))
                 .with_children(|legend| {
@@ -235,17 +235,17 @@ pub(crate) fn ship_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                     }
                 });
                 area.spawn((
-                    Name::new("ShipViewControls"),
+                    Name::new("HullViewControls"),
                     overlay(OverlayCornerType::BottomRight),
                 ))
                 .with_children(|corner| {
                     spawn_pane_hints(corner, SHIP_KEY_HINTS, SHIP_POINTER_HINTS);
                     corner
-                        .spawn((button(ButtonSpec::control("Fit")), Name::new("ShipFit")))
-                        .observe(on_ship_fit_button);
+                        .spawn((button(ButtonSpec::control("Fit")), Name::new("HullFit")))
+                        .observe(on_hull_fit_button);
                     corner
-                        .spawn((button(ButtonSpec::control("Reset")), Name::new("ShipReset")))
-                        .observe(on_ship_reset_button);
+                        .spawn((button(ButtonSpec::control("Reset")), Name::new("HullReset")))
+                        .observe(on_hull_reset_button);
                 });
             });
         // One viewport, as every page's detail panel: the Missing and In
@@ -253,8 +253,8 @@ pub(crate) fn ship_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
         // each run past a short window, and the column scrolls them all.
         split
             .spawn((
-                ShipScrollMarker,
-                Name::new(SHIP_SIDE_COLUMN),
+                HullScrollMarker,
+                Name::new(HULL_SIDE_COLUMN),
                 Node {
                     width: Val::Px(metrics::SIDE_PANEL_W),
                     flex_shrink: 0.0,
@@ -269,21 +269,21 @@ pub(crate) fn ship_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
             ))
             .with_children(|column| {
                 column
-                    .spawn((Name::new("ShipSummaryPanel"), side_panel(false)))
+                    .spawn((Name::new("HullSummaryPanel"), side_panel(false)))
                     .with_children(|panel| {
-                        spawn_ship_summary(panel);
-                        spawn_ship_repair_jobs(panel);
-                        spawn_ship_missing(panel);
+                        spawn_hull_summary(panel);
+                        spawn_hull_repair_jobs(panel);
+                        spawn_hull_missing(panel);
                         #[cfg(not(target_arch = "wasm32"))]
-                        spawn_ship_rescue(panel);
+                        spawn_hull_rescue(panel);
                     });
                 column
-                    .spawn((ShipPanelMarker, Name::new("ShipPanel"), side_panel(true)))
+                    .spawn((HullPanelMarker, Name::new("HullPanel"), side_panel(true)))
                     .with_children(|panel| {
-                        spawn_ship_held_block(panel, icons);
+                        spawn_hull_held_block(panel, icons);
                         panel
                             .spawn((
-                                ShipSelectionBlock,
+                                HullSelectionBlock,
                                 Node {
                                     flex_direction: FlexDirection::Column,
                                     row_gap: Val::Px(metrics::GAP_L),
@@ -291,36 +291,36 @@ pub(crate) fn ship_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                                     ..default()
                                 },
                             ))
-                            .with_children(spawn_ship_section_panel);
+                            .with_children(spawn_hull_section_panel);
                     });
             });
     });
-    spawn_ship_catalogue(body);
+    spawn_hull_catalogue(body);
 }
 
 /// Cache whether the ship is docked at a living station that refits and
-/// the view shows the player ship, not a [`ShipViewSubject`]
-/// (`ShipRuntime::refits`). Show the page of the current view, and the
+/// the view shows the player ship, not a [`HullViewSubject`]
+/// (`HullRuntime::refits`). Show the page of the current view, and the
 /// switch only while it refits: away from a refit the view is Sections. The
 /// ship camera renders only while its view shows.
-pub(crate) fn update_ship_view(
-    mut runtime: ResMut<ShipRuntime>,
-    subject: Res<ShipViewSubject>,
+pub(crate) fn update_hull_view(
+    mut runtime: ResMut<HullRuntime>,
+    subject: Res<HullViewSubject>,
     site: StationSite,
-    mut q_sections: Query<&mut Node, (With<ShipSectionsPage>, Without<ShipCataloguePage>)>,
-    mut q_catalogue: Query<&mut Node, (With<ShipCataloguePage>, Without<ShipSectionsPage>)>,
+    mut q_sections: Query<&mut Node, (With<HullSectionsPage>, Without<HullCataloguePage>)>,
+    mut q_catalogue: Query<&mut Node, (With<HullCataloguePage>, Without<HullSectionsPage>)>,
     mut q_switch: Query<
         &mut Node,
         (
-            With<ShipViewSwitch>,
-            Without<ShipSectionsPage>,
-            Without<ShipCataloguePage>,
+            With<HullViewSwitch>,
+            Without<HullSectionsPage>,
+            Without<HullCataloguePage>,
         ),
     >,
-    mut q_camera: Query<&mut Camera, With<ShipCameraMarker>>,
+    mut q_camera: Query<&mut Camera, With<HullCameraMarker>>,
 ) {
     let refits = runtime.active
-        && subject.0 == ShipSubjectType::Player
+        && subject.0 == HullSubjectType::Player
         && site.gate(StationServiceType::Refit);
     if runtime.refits != refits {
         runtime.refits = refits;
@@ -328,11 +328,11 @@ pub(crate) fn update_ship_view(
     if !runtime.active {
         return;
     }
-    if !runtime.refits && runtime.view != ShipViewType::Sections {
-        runtime.view = ShipViewType::Sections;
+    if !runtime.refits && runtime.view != HullViewType::Sections {
+        runtime.view = HullViewType::Sections;
     }
     let shown = |on: bool| if on { Display::Flex } else { Display::None };
-    let sections = runtime.view == ShipViewType::Sections;
+    let sections = runtime.view == HullViewType::Sections;
     for mut node in &mut q_sections {
         let display = shown(sections);
         if node.display != display {
@@ -360,11 +360,11 @@ pub(crate) fn update_ship_view(
 
 /// The banner across the top of the view while a rebind is armed, hidden
 /// until then: `Bind` and the section, the keys that end the capture, and
-/// the tag of a refused source. [`update_ship_rebind_prompt`] fills it.
-pub(crate) fn spawn_ship_rebind_prompt(view: &mut ChildSpawnerCommands) {
+/// the tag of a refused source. [`update_hull_rebind_prompt`] fills it.
+pub(crate) fn spawn_hull_rebind_prompt(view: &mut ChildSpawnerCommands) {
     view.spawn((
-        ShipPanelField::RebindPrompt,
-        Name::new("ShipRebindPrompt"),
+        HullPanelField::RebindPrompt,
+        Name::new("HullRebindPrompt"),
         Node {
             display: Display::None,
             position_type: PositionType::Absolute,
@@ -394,31 +394,31 @@ pub(crate) fn spawn_ship_rebind_prompt(view: &mut ChildSpawnerCommands) {
         ))
         .with_children(|banner| {
             banner.spawn((
-                ShipPanelField::RebindPrompt,
+                HullPanelField::RebindPrompt,
                 text_toned("", TextRole::Value, UiColorType::Accent),
             ));
             for word in [REBIND_IN_USE, REBIND_RESERVED] {
-                banner.spawn((ShipRebindRefusal(word), tag(word, UiColorType::Danger)));
+                banner.spawn((HullRebindRefusal(word), tag(word, UiColorType::Danger)));
             }
-            banner.spawn((ShipRebindDriveKey, key_chip("Backspace")));
+            banner.spawn((HullRebindDriveKey, key_chip("Backspace")));
             banner.spawn(key_chip("Esc"));
         });
     });
 }
 
 /// The invisible cover over the whole interface while a section rebind owns the
-/// mouse. Bevy picking sends a click to the panel whatever `apply_ship_rebind`
+/// mouse. Bevy picking sends a click to the panel whatever `apply_hull_rebind`
 /// reads off `ButtonInput`, so without it the click that binds Left Mouse would
 /// also fire the Delete button, tab or blip under the pointer on its release.
 #[derive(Component, Debug)]
-pub(crate) struct ShipRebindClickGuard;
+pub(crate) struct HullRebindClickGuard;
 
-/// Spawn the [`ShipRebindClickGuard`] under the interface root, above the card.
+/// Spawn the [`HullRebindClickGuard`] under the interface root, above the card.
 /// It takes no hover, so a blocked click has no target at all.
-pub(crate) fn spawn_ship_rebind_click_guard(root: &mut ChildSpawnerCommands) {
+pub(crate) fn spawn_hull_rebind_click_guard(root: &mut ChildSpawnerCommands) {
     root.spawn((
-        ShipRebindClickGuard,
-        Name::new("ShipRebindClickGuard"),
+        HullRebindClickGuard,
+        Name::new("HullRebindClickGuard"),
         Node {
             position_type: PositionType::Absolute,
             top: Val::Px(0.0),
@@ -436,7 +436,7 @@ pub(crate) fn spawn_ship_rebind_click_guard(root: &mut ChildSpawnerCommands) {
     ));
 }
 
-/// Show the [`ShipRebindClickGuard`] for as long as [`ShipRuntime::rebind_armed`]
+/// Show the [`HullRebindClickGuard`] for as long as [`HullRuntime::rebind_armed`]
 /// holds. That covers the release of the captured click: `rebind_swallow` holds
 /// until every button is up, and picking reads that release first.
 ///
@@ -445,10 +445,10 @@ pub(crate) fn spawn_ship_rebind_click_guard(root: &mut ChildSpawnerCommands) {
 /// later still reaches that button, and a later release reaches nothing and
 /// leaves the button pressed. Taking [`Pressed`] off answers both: a click on a
 /// button without it does not activate.
-pub(crate) fn sync_ship_rebind_click_guard(
-    runtime: Res<ShipRuntime>,
+pub(crate) fn sync_hull_rebind_click_guard(
+    runtime: Res<HullRuntime>,
     mut commands: Commands,
-    mut q_guard: Query<&mut Visibility, With<ShipRebindClickGuard>>,
+    mut q_guard: Query<&mut Visibility, With<HullRebindClickGuard>>,
     q_pressed: Query<Entity, (With<Button>, With<Pressed>)>,
 ) {
     let armed = runtime.rebind_armed();
@@ -477,7 +477,7 @@ pub(crate) fn sync_ship_rebind_click_guard(
     clippy::type_complexity,
     reason = "the player ship's hold and jobs beside the section reads"
 )]
-pub(crate) fn apply_ship_section_commands(
+pub(crate) fn apply_hull_section_commands(
     mut messages: MessageReader<SectionRepairCommand>,
     mut q_player: Query<
         (Entity, Option<&ShipInventory>, Option<&mut ShipRepairJobs>),

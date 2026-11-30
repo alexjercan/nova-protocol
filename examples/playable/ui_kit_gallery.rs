@@ -337,7 +337,7 @@ fn top_row(c: &mut ChildSpawnerCommands) {
         row.spawn(tab_strip()).with_children(|strip| {
             for label in [
                 "Map",
-                "Ship",
+                "Hull",
                 "Inventory",
                 "Jobs",
                 "Ships",

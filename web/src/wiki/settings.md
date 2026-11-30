@@ -169,7 +169,7 @@ a browser tab.
 </figure>
 
 The **Controls** tab is where you REBIND. It shows one binding group at a time -
-FLIGHT, TARGETING, CAMERA, SCENARIO, SYSTEM, INTERFACE, MAP, SHIP and
+FLIGHT, TARGETING, CAMERA, SCENARIO, SYSTEM, INTERFACE, MAP, HULL and
 INVENTORY -
 with the keyboard and gamepad columns side by side, drawn as the keycaps and pad
 glyphs you actually press. The same table is laid out on the
@@ -187,14 +187,14 @@ A press something else could answer at the same instant is refused with a deny
 buzz: the chip that holds the key turns red, and so does its group's tab when
 that row is in another group. The armed chip stays armed for another try.
 Sharing a key across screens is fine and deliberate: <kbd>G</kbd> is GO TO in
-flight and the mates overlay on the interface's Ship pane, and only one of them is ever
+flight and the mates overlay on the interface's Hull pane, and only one of them is ever
 listening.
 
 Two rows are read-only, drawn greyed: <kbd>Esc</kbd> and the pad's pause chord.
 They are the way out of every other screen, including this one.
 
 A section's weapon, thruster or mining beam key is not here - that is per
-ship, assigned in the editor or on the interface's Ship pane. From the pause
+ship, assigned in the editor or on the interface's Hull pane. From the pause
 menu, a flight row cannot take a key that a section of your ship holds: the
 armed chip turns red instead. So does a chip offered <kbd>Left Mouse</kbd>,
 which stays the pointer.

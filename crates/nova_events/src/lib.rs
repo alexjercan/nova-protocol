@@ -1229,7 +1229,7 @@ impl Default for CreditsChangedEventInfo {
     }
 }
 
-/// A Ship pane repair job fitted hull plates on a section (`onrepaired`).
+/// A Hull pane repair job fitted hull plates on a section (`onrepaired`).
 ///
 /// One event when the job ends, stops or is cancelled, if it fitted at least
 /// one plate, naming every plate it fitted. A repair the rule refuses (no
@@ -1264,7 +1264,7 @@ pub struct RepairedEventInfo {
     pub count: u32,
 }
 
-/// A Ship pane rebuild at a docked station, or a field rebuild job at its
+/// A Hull pane rebuild at a docked station, or a field rebuild job at its
 /// end, put a lost section back (`onrebuilt`).
 ///
 /// One event per rebuild the rule allows; a refused rebuild fires nothing.
@@ -1303,7 +1303,7 @@ pub struct RebuiltEventInfo {
     pub price_cr: u32,
 }
 
-/// A Ship pane swap at a docked station replaced a live section with a part
+/// A Hull pane swap at a docked station replaced a live section with a part
 /// of the same family and footprint (`onswapped`).
 ///
 /// One event per swap the rule allows; a refused swap fires nothing. The
@@ -1344,7 +1344,7 @@ pub struct SwappedEventInfo {
     pub price_cr: u32,
 }
 
-/// A Ship pane add at a docked station mounted a new section at a free
+/// A Hull pane add at a docked station mounted a new section at a free
 /// socket of a live section (`onadded`).
 ///
 /// One event per add the rule allows; a refused add fires nothing. The
@@ -1700,7 +1700,7 @@ pub struct ActionRefusedEventInfo {
     pub reason: String,
 }
 
-/// A Ship pane buy at a docked station made the station the player's
+/// A Hull pane buy at a docked station made the station the player's
 /// (`onstationbought`).
 ///
 /// One event per buy the rule allows; a refused buy fires nothing. The
@@ -1731,7 +1731,7 @@ pub struct StationBoughtEventInfo {
 }
 
 /// An Inventory pane strip took one section off the docked lootable partner and
-/// put its parts in the ship's hold, or a Ship pane delete took one section
+/// put its parts in the ship's hold, or a Hull pane delete took one section
 /// off the ship itself while docked at a station that refits (`onstripped`).
 ///
 /// One event per section a whole-hull strip takes, the berth port last, and

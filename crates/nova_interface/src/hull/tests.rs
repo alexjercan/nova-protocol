@@ -1,4 +1,4 @@
-//! Live-tree tests for the Ship pane: section codes, the repair message
+//! Live-tree tests for the Hull pane: section codes, the repair message
 //! path, the scene's local-space placement and orbit input, and window-space
 //! picking.
 
@@ -95,7 +95,7 @@ fn spawn_scripted_ship(world: &mut World) -> (Entity, Entity, Entity, Entity) {
 fn section_codes_assigned_and_resolve() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullViewSubject>();
     let (_ship, hull, turret, thruster) = spawn_scripted_ship(app.world_mut());
 
     app.world_mut()
@@ -110,7 +110,7 @@ fn section_codes_assigned_and_resolve() {
     // A code resolves back to its section, case-insensitively.
     let resolved = app
         .world_mut()
-        .run_system_once(|s: ShipSections| s.resolve("pdc-1").map(|v| v.entity))
+        .run_system_once(|s: HullSections| s.resolve("pdc-1").map(|v| v.entity))
         .unwrap();
     assert_eq!(resolved, Some(turret));
 
@@ -130,14 +130,14 @@ fn ship_repair_starts_a_plate_job_that_spends_nothing_up_front() {
     let items = test_items();
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.add_message::<SectionRepairCommand>();
     app.add_message::<SectionDeleteCommand>();
     // A scheduled system keeps one reader cursor, so each frame reads only its
     // own commands; a `run_system_once` reader would replay older ones.
-    app.add_systems(Update, apply_ship_section_commands);
+    app.add_systems(Update, apply_hull_section_commands);
     let (ship, hull, turret, thruster) = spawn_scripted_ship(app.world_mut());
     app.world_mut()
         .run_system_once(assign_section_codes)
@@ -248,7 +248,7 @@ fn ship_repair_starts_a_plate_job_that_spends_nothing_up_front() {
 #[test]
 fn scene_blocks_use_local_space_when_ship_off_origin() {
     // Regression: the schematic scene is anchored at the origin and blocks sit
-    // at each section's LOCAL offset; `project_ship_blips` projects that SAME
+    // at each section's LOCAL offset; `project_hull_blips` projects that SAME
     // local offset, so blocks and blips stay aligned no matter where the ship
     // flies. Build the scene with the ship root far from the world origin and
     // assert the block sits at the local offset (not the off-origin world
@@ -260,13 +260,13 @@ fn scene_blocks_use_local_space_when_ship_off_origin() {
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
     app.insert_resource(InterfaceIcons::blank());
     app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
+    app.insert_resource(InterfacePaneType::Hull);
 
     let ship_world = Vec3::new(500.0, -200.0, 900.0);
     let ship = app
@@ -301,12 +301,12 @@ fn scene_blocks_use_local_space_when_ship_off_origin() {
     app.world_mut()
         .run_system_once(assign_section_codes)
         .unwrap();
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
 
     // The block is placed at the LOCAL offset, not the off-origin world pos.
     let block_pos = app
         .world_mut()
-        .query_filtered::<(&ShipBlock, &Transform), With<ShipBlock>>()
+        .query_filtered::<(&HullBlock, &Transform), With<HullBlock>>()
         .iter(app.world())
         .find(|(block, _)| block.section == turret)
         .map(|(_, t)| t.translation);
@@ -317,27 +317,27 @@ fn scene_blocks_use_local_space_when_ship_off_origin() {
     );
 }
 
-/// The scene lives while the Ship pane is shown and goes with a switch to Map.
+/// The scene lives while the Hull pane is shown and goes with a switch to Map.
 #[test]
 fn ship_scene_follows_the_ship_pane() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, StatesPlugin));
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
+    app.insert_resource(InterfacePaneType::Hull);
     app.update();
 
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
-    assert!(app.world().resource::<ShipRuntime>().active);
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
+    assert!(app.world().resource::<HullRuntime>().active);
 
     *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Map;
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
-    assert!(!app.world().resource::<ShipRuntime>().active);
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
+    assert!(!app.world().resource::<HullRuntime>().active);
 }
 
 #[test]
@@ -354,12 +354,12 @@ fn ship_pane_renders_blocks_and_selects_section() {
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
+    app.insert_resource(InterfacePaneType::Hull);
     app.add_message::<SectionRepairCommand>();
     app.add_message::<SectionDeleteCommand>();
 
@@ -369,9 +369,9 @@ fn ship_pane_renders_blocks_and_selects_section() {
         .unwrap();
 
     // Build the scene from the live section colliders.
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
     {
-        let runtime = app.world().resource::<ShipRuntime>();
+        let runtime = app.world().resource::<HullRuntime>();
         assert!(runtime.active);
         assert!(runtime.scene_root.is_some(), "scene root spawned");
         assert!(runtime.image.is_some(), "RTT image created");
@@ -382,7 +382,7 @@ fn ship_pane_renders_blocks_and_selects_section() {
     }
     let blocks = app
         .world_mut()
-        .query_filtered::<(), With<ShipBlock>>()
+        .query_filtered::<(), With<HullBlock>>()
         .iter(app.world())
         .count();
     assert_eq!(blocks, 3, "one proxy block per live section");
@@ -394,7 +394,7 @@ fn ship_pane_renders_blocks_and_selects_section() {
     // real input system through `run_system_once` so the pressed edge is not
     // cleared by InputPlugin's PreUpdate pass before the system reads it
     // (`nextstate-input-test-needs-clear-and-two-updates`).
-    let before = app.world().resource::<ShipRuntime>().selected;
+    let before = app.world().resource::<HullRuntime>().selected;
     // Under the command modal over the pane the key is text, not a cycle.
     app.world_mut()
         .resource_mut::<NextState<PauseStates>>()
@@ -403,9 +403,9 @@ fn ship_pane_renders_blocks_and_selects_section() {
     app.world_mut()
         .resource_mut::<ButtonInput<KeyCode>>()
         .press(KeyCode::BracketRight);
-    app.world_mut().run_system_once(ship_input).unwrap();
+    app.world_mut().run_system_once(hull_input).unwrap();
     assert_eq!(
-        app.world().resource::<ShipRuntime>().selected,
+        app.world().resource::<HullRuntime>().selected,
         before,
         "the modal over the pane takes no selection key"
     );
@@ -418,8 +418,8 @@ fn ship_pane_renders_blocks_and_selects_section() {
         keys.release(KeyCode::BracketRight);
         keys.press(KeyCode::BracketRight);
     }
-    app.world_mut().run_system_once(ship_input).unwrap();
-    let after = app.world().resource::<ShipRuntime>().selected;
+    app.world_mut().run_system_once(hull_input).unwrap();
+    let after = app.world().resource::<HullRuntime>().selected;
     assert!(after.is_some() && after != before, "] cycles the selection");
 }
 
@@ -443,12 +443,12 @@ fn ship_orbit_drag_is_rmb_only() {
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
+    app.insert_resource(InterfacePaneType::Hull);
     app.add_message::<SectionRepairCommand>();
     app.add_message::<SectionDeleteCommand>();
 
@@ -456,11 +456,11 @@ fn ship_orbit_drag_is_rmb_only() {
     app.world_mut()
         .run_system_once(assign_section_codes)
         .unwrap();
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
 
     let orbit_angles = |app: &mut App| {
         app.world_mut()
-            .query_filtered::<&ShipOrbit, With<ShipCameraMarker>>()
+            .query_filtered::<&HullOrbit, With<HullCameraMarker>>()
             .single(app.world())
             .map(|o| (o.theta, o.phi))
             .unwrap()
@@ -474,7 +474,7 @@ fn ship_orbit_drag_is_rmb_only() {
     app.world_mut().write_message(MouseMotion {
         delta: Vec2::new(60.0, 40.0),
     });
-    app.world_mut().run_system_once(ship_input).unwrap();
+    app.world_mut().run_system_once(hull_input).unwrap();
     assert_eq!(
         orbit_angles(&mut app),
         before,
@@ -491,7 +491,7 @@ fn ship_orbit_drag_is_rmb_only() {
     app.world_mut().write_message(MouseMotion {
         delta: Vec2::new(60.0, 40.0),
     });
-    app.world_mut().run_system_once(ship_input).unwrap();
+    app.world_mut().run_system_once(hull_input).unwrap();
     assert_ne!(
         orbit_angles(&mut app),
         before,
@@ -499,7 +499,7 @@ fn ship_orbit_drag_is_rmb_only() {
     );
 }
 
-/// The Ship view turns as the editor's camera looks, by the right-button
+/// The Hull view turns as the editor's camera looks, by the right-button
 /// drag: Q, E, R and F pick, roll and mate parts there, so held at the desk
 /// they leave the orbit alone.
 #[test]
@@ -516,35 +516,35 @@ fn the_desk_turn_keys_do_not_turn_the_ship_view() {
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
+    app.insert_resource(InterfacePaneType::Hull);
     app.add_message::<SectionRepairCommand>();
     app.add_message::<SectionDeleteCommand>();
     spawn_scripted_ship(app.world_mut());
     app.world_mut()
         .run_system_once(assign_section_codes)
         .unwrap();
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
     let before = ship_orbit(&mut app);
 
     let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
     for key in [KeyCode::KeyQ, KeyCode::KeyE, KeyCode::KeyR, KeyCode::KeyF] {
         keys.press(key);
     }
-    app.world_mut().run_system_once(ship_input).unwrap();
+    app.world_mut().run_system_once(hull_input).unwrap();
 
     let after = ship_orbit(&mut app);
     assert_eq!((after.theta, after.phi), (before.theta, before.phi));
 }
 
-/// The wheel that zooms the Map leaves the Ship view's zoom alone. The
+/// The wheel that zooms the Map leaves the Hull view's zoom alone. The
 /// interface pauses `Time<Virtual>`, so the fixed step that ages messages
-/// stops, and wheel travel the Ship pane did not read under the Map would
-/// zoom it the moment its tab opens. On the Ship tab the wheel zooms only
+/// stops, and wheel travel the Hull pane did not read under the Map would
+/// zoom it the moment its tab opens. On the Hull tab the wheel zooms only
 /// while the pointer is off the side column, which it scrolls.
 #[test]
 fn the_wheel_zooms_the_ship_view_only_on_its_tab_off_the_side_column() {
@@ -565,20 +565,20 @@ fn the_wheel_zooms_the_ship_view_only_on_its_tab_off_the_side_column() {
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
+    app.insert_resource(InterfacePaneType::Hull);
     app.add_message::<SectionRepairCommand>();
     app.add_message::<SectionDeleteCommand>();
-    app.add_systems(Update, ship_input);
+    app.add_systems(Update, hull_input);
     spawn_scripted_ship(app.world_mut());
     app.world_mut()
         .run_system_once(assign_section_codes)
         .unwrap();
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
     app.world_mut().resource_mut::<Time<Virtual>>().pause();
     app.update();
     let before = ship_orbit(&mut app).radius;
@@ -594,18 +594,18 @@ fn the_wheel_zooms_the_ship_view_only_on_its_tab_off_the_side_column() {
         });
         app.update();
     }
-    *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Ship;
+    *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Hull;
     app.update();
 
     assert_eq!(
         ship_orbit(&mut app).radius,
         before,
-        "the Map's wheel must not zoom the Ship view"
+        "the Map's wheel must not zoom the Hull view"
     );
 
     let column = app
         .world_mut()
-        .spawn((ShipScrollMarker, bevy::picking::hover::Hovered(false)))
+        .spawn((HullScrollMarker, bevy::picking::hover::Hovered(false)))
         .id();
     let notch = |app: &mut App| {
         app.world_mut().write_message(MouseWheel {
@@ -628,7 +628,7 @@ fn the_wheel_zooms_the_ship_view_only_on_its_tab_off_the_side_column() {
     assert_eq!(
         ship_orbit(&mut app).radius,
         zoomed,
-        "the wheel over the side column must not zoom the Ship view"
+        "the wheel over the side column must not zoom the Hull view"
     );
 }
 
@@ -655,30 +655,30 @@ fn a_captured_rebind_key_does_nothing_else() {
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
+    app.insert_resource(InterfacePaneType::Hull);
     app.add_message::<SectionRepairCommand>();
     app.add_message::<SectionDeleteCommand>();
     app.add_message::<SectionInputBindingChanged>();
-    app.add_systems(Update, (apply_ship_rebind, ship_input).chain());
+    app.add_systems(Update, (apply_hull_rebind, hull_input).chain());
     let (_, _, turret, _) = spawn_scripted_ship(app.world_mut());
     app.world_mut()
         .run_system_once(assign_section_codes)
         .unwrap();
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
     app.update();
     {
-        let mut runtime = app.world_mut().resource_mut::<ShipRuntime>();
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
         runtime.selected = Some(turret);
         runtime.rebinding = Some(turret);
     }
-    let turned = SHIP_THETA_DEFAULT + 1.0;
+    let turned = HULL_THETA_DEFAULT + 1.0;
     app.world_mut()
-        .query_filtered::<&mut ShipOrbit, With<ShipCameraMarker>>()
+        .query_filtered::<&mut HullOrbit, With<HullCameraMarker>>()
         .single_mut(app.world_mut())
         .unwrap()
         .theta = turned;
@@ -785,7 +785,7 @@ fn spawn_offset_ship(world: &mut World) -> (Entity, Entity, Entity) {
     (hull, turret, thruster)
 }
 
-/// A Ship pane fixture built from [`spawn_offset_ship`], with the scene already
+/// A Hull pane fixture built from [`spawn_offset_ship`], with the scene already
 /// managed. Returns the app plus (hull, turret, thruster).
 fn offset_ship_app() -> (App, Entity, Entity, Entity) {
     let mut app = App::new();
@@ -800,12 +800,12 @@ fn offset_ship_app() -> (App, Entity, Entity, Entity) {
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
+    app.insert_resource(InterfacePaneType::Hull);
     app.add_message::<SectionRepairCommand>();
     app.add_message::<SectionDeleteCommand>();
 
@@ -813,7 +813,7 @@ fn offset_ship_app() -> (App, Entity, Entity, Entity) {
     app.world_mut()
         .run_system_once(assign_section_codes)
         .unwrap();
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
     (app, hull, turret, thruster)
 }
 
@@ -843,11 +843,11 @@ fn a_section_added_or_swapped_while_the_pane_is_open_gets_its_block() {
     app.world_mut()
         .run_system_once(assign_section_codes)
         .unwrap();
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
 
     let blocks: Vec<Entity> = app
         .world_mut()
-        .query::<&ShipBlock>()
+        .query::<&HullBlock>()
         .iter(app.world())
         .map(|block| block.section)
         .collect();
@@ -862,9 +862,9 @@ fn a_section_added_or_swapped_while_the_pane_is_open_gets_its_block() {
     assert_eq!(blocks.len(), 3, "one block per live section: {blocks:?}");
 }
 
-fn ship_orbit(app: &mut App) -> ShipOrbit {
+fn ship_orbit(app: &mut App) -> HullOrbit {
     *app.world_mut()
-        .query_filtered::<&ShipOrbit, With<ShipCameraMarker>>()
+        .query_filtered::<&HullOrbit, With<HullCameraMarker>>()
         .single(app.world())
         .unwrap()
 }
@@ -880,12 +880,12 @@ fn drive_frames(app: &mut App, frames: usize, dt: f32) {
         app.world_mut()
             .resource_mut::<Time<Real>>()
             .update_with_duration(std::time::Duration::from_secs_f32(dt));
-        app.world_mut().run_system_once(drive_ship_camera).unwrap();
+        app.world_mut().run_system_once(drive_hull_camera).unwrap();
     }
 }
 
 /// Selecting a non-default section retargets the orbit center to that section's
-/// LOCAL position, and `drive_ship_camera` eases the live center onto it. The
+/// LOCAL position, and `drive_hull_camera` eases the live center onto it. The
 /// pane still OPENS framed on the whole-ship centroid. Fails if the ease is a
 /// no-op (`test-the-wiring-system-not-just-its-pure-helpers`).
 #[test]
@@ -901,7 +901,7 @@ fn ship_orbit_recenters_on_selected_section() {
 
     // Idling with no selection change must NOT drift off the whole-ship view
     // (the default selection is treated as already centered at home).
-    app.world_mut().run_system_once(ship_input).unwrap();
+    app.world_mut().run_system_once(hull_input).unwrap();
     drive_frames(&mut app, 30, 1.0 / 60.0);
     let orbit = ship_orbit(&mut app);
     assert!(
@@ -913,8 +913,8 @@ fn ship_orbit_recenters_on_selected_section() {
     // Select the turret and reconcile: the center RETARGETS to the turret's
     // LOCAL translation (9,2,-1), not its world pose.
     let turret_local = Vec3::new(9.0, 2.0, -1.0);
-    app.world_mut().resource_mut::<ShipRuntime>().selected = Some(turret);
-    app.world_mut().run_system_once(ship_input).unwrap();
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(turret);
+    app.world_mut().run_system_once(hull_input).unwrap();
     let orbit = ship_orbit(&mut app);
     assert_eq!(
         orbit.centered_on,
@@ -948,7 +948,7 @@ fn ship_orbit_recenters_on_selected_section() {
 }
 
 /// Selecting a section with no `ShipInventory` on the player ship (mid
-/// transition, same window `update_ship_panel` already guards) must not panic
+/// transition, same window `update_hull_panel` already guards) must not panic
 /// a `single().expect(..)` on the missing inventory; it treats stock as empty
 /// and starts the draft at All once the inventory arrives.
 #[test]
@@ -962,10 +962,10 @@ fn ship_input_selection_repair_reset_survives_a_missing_player_inventory() {
         .unwrap();
     app.world_mut().entity_mut(ship).remove::<ShipInventory>();
 
-    app.world_mut().resource_mut::<ShipRuntime>().selected = Some(hull);
-    app.world_mut().run_system_once(ship_input).unwrap();
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(hull);
+    app.world_mut().run_system_once(hull_input).unwrap();
 
-    let runtime = app.world().resource::<ShipRuntime>();
+    let runtime = app.world().resource::<HullRuntime>();
     assert_eq!(runtime.repair_target, None);
     assert_eq!(
         runtime.requested_plates,
@@ -978,8 +978,8 @@ fn ship_input_selection_repair_reset_survives_a_missing_player_inventory() {
         400_000,
         [(ItemDesignId::from(ItemRoleType::HullPlate), 10)],
     ));
-    app.world_mut().run_system_once(ship_input).unwrap();
-    let runtime = app.world().resource::<ShipRuntime>();
+    app.world_mut().run_system_once(hull_input).unwrap();
+    let runtime = app.world().resource::<HullRuntime>();
     assert_eq!(runtime.repair_target, Some(hull));
     assert_eq!(
         runtime.requested_plates,
@@ -998,8 +998,8 @@ fn ship_reset_reframes_whole_ship_and_sticks() {
     let turret_local = Vec3::new(9.0, 2.0, -1.0);
 
     // Select the turret and ease the center onto it.
-    app.world_mut().resource_mut::<ShipRuntime>().selected = Some(turret);
-    app.world_mut().run_system_once(ship_input).unwrap();
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(turret);
+    app.world_mut().run_system_once(hull_input).unwrap();
     drive_frames(&mut app, 60, 1.0 / 60.0);
     assert!(
         ship_orbit(&mut app).center.abs_diff_eq(turret_local, 1e-2),
@@ -1012,7 +1012,7 @@ fn ship_reset_reframes_whole_ship_and_sticks() {
     {
         let mut orbit = app
             .world_mut()
-            .query_filtered::<&mut ShipOrbit, With<ShipCameraMarker>>()
+            .query_filtered::<&mut HullOrbit, With<HullCameraMarker>>()
             .single_mut(app.world_mut())
             .unwrap();
         orbit.theta += 0.5;
@@ -1024,7 +1024,7 @@ fn ship_reset_reframes_whole_ship_and_sticks() {
     app.world_mut()
         .resource_mut::<ButtonInput<KeyCode>>()
         .press(KeyCode::KeyT);
-    app.world_mut().run_system_once(ship_input).unwrap();
+    app.world_mut().run_system_once(hull_input).unwrap();
     let orbit = ship_orbit(&mut app);
     assert!(
         orbit.center_target.abs_diff_eq(centroid, 1e-4),
@@ -1037,8 +1037,8 @@ fn ship_reset_reframes_whole_ship_and_sticks() {
         "T consumes the selection so the reframe is not chased back"
     );
     assert!(
-        (orbit.theta - SHIP_THETA_DEFAULT).abs() < 1e-4
-            && (orbit.phi - SHIP_PHI_DEFAULT).abs() < 1e-4,
+        (orbit.theta - HULL_THETA_DEFAULT).abs() < 1e-4
+            && (orbit.phi - HULL_PHI_DEFAULT).abs() < 1e-4,
         "T restores the default orbit angles"
     );
     assert!(
@@ -1052,7 +1052,7 @@ fn ship_reset_reframes_whole_ship_and_sticks() {
     app.world_mut()
         .resource_mut::<ButtonInput<KeyCode>>()
         .release(KeyCode::KeyT);
-    app.world_mut().run_system_once(ship_input).unwrap();
+    app.world_mut().run_system_once(hull_input).unwrap();
     drive_frames(&mut app, 60, 1.0 / 60.0);
     let orbit = ship_orbit(&mut app);
     assert!(
@@ -1066,9 +1066,9 @@ fn ship_reset_reframes_whole_ship_and_sticks() {
     );
 }
 
-/// A bare [`ShipSectionView`] for the pure-helper tests.
-fn view_fixture(kind: SectionClass, health: Option<Health>) -> ShipSectionView {
-    ShipSectionView {
+/// A bare [`HullSectionView`] for the pure-helper tests.
+fn view_fixture(kind: SectionClass, health: Option<Health>) -> HullSectionView {
+    HullSectionView {
         entity: Entity::PLACEHOLDER,
         code: "PDC-1".to_string(),
         kind,
@@ -1112,12 +1112,12 @@ fn block_fill_follows_family_not_status() {
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
+    app.insert_resource(InterfacePaneType::Hull);
 
     // Off-origin root (spatial-fixture-off-the-trivial-point).
     let ship_world = Vec3::new(500.0, -200.0, 900.0);
@@ -1190,11 +1190,11 @@ fn block_fill_follows_family_not_status() {
     app.world_mut()
         .run_system_once(assign_section_codes)
         .unwrap();
-    app.world_mut().run_system_once(manage_ship_scene).unwrap();
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
 
     let fill_of = |app: &mut App, sect: Entity| -> Handle<StandardMaterial> {
         app.world_mut()
-            .query::<(&ShipBlock, &MeshMaterial3d<StandardMaterial>)>()
+            .query::<(&HullBlock, &MeshMaterial3d<StandardMaterial>)>()
             .iter(app.world())
             .find(|(b, _)| b.section == sect)
             .map(|(_, m)| m.0.clone())
@@ -1217,12 +1217,12 @@ fn block_fill_follows_family_not_status() {
 #[test]
 fn a_held_part_draws_its_target_block_and_face_opaque() {
     let (mut app, hull, turret, _thruster) = offset_ship_app();
-    app.world_mut().init_resource::<ShipPlacementPreview>();
+    app.world_mut().init_resource::<HullPlacementPreview>();
     app.world_mut()
         .insert_resource(HeldPart(Some("pdc".to_string())));
-    *app.world_mut().resource_mut::<ShipPlacementPreview>() = ShipPlacementPreview {
+    *app.world_mut().resource_mut::<HullPlacementPreview>() = HullPlacementPreview {
         hovered: Some(hull),
-        placement: Some(ShipPlacement {
+        placement: Some(HullPlacement {
             section: "cube_a".to_string(),
             point: "east".to_string(),
             prototype: "pdc".to_string(),
@@ -1235,12 +1235,12 @@ fn a_held_part_draws_its_target_block_and_face_opaque() {
         }),
     };
     app.world_mut()
-        .run_system_once(sync_ship_target_face)
+        .run_system_once(sync_hull_target_face)
         .unwrap();
 
     let fill_of = |app: &mut App, section: Entity| {
         app.world_mut()
-            .query::<(&ShipBlock, &MeshMaterial3d<StandardMaterial>)>()
+            .query::<(&HullBlock, &MeshMaterial3d<StandardMaterial>)>()
             .iter(app.world())
             .find(|(block, _)| block.section == section)
             .map(|(_, material)| material.0.clone())
@@ -1255,7 +1255,7 @@ fn a_held_part_draws_its_target_block_and_face_opaque() {
     };
     let face = |app: &mut App| {
         app.world_mut()
-            .query_filtered::<(&Transform, &Visibility), With<ShipTargetFace>>()
+            .query_filtered::<(&Transform, &Visibility), With<HullTargetFace>>()
             .single(app.world())
             .map(|(pose, visibility)| (*pose, *visibility))
             .expect("one target face plate")
@@ -1268,7 +1268,7 @@ fn a_held_part_draws_its_target_block_and_face_opaque() {
     let (pose, visibility) = face(&mut app);
     assert_eq!(visibility, Visibility::Inherited, "the plate shows");
     // The hull's unit block, east face: flush on the fill, half a plate out.
-    let east = 3.0 + (SHIP_BLOCK_FILL_SCALE + 0.04) * 0.5;
+    let east = 3.0 + (HULL_BLOCK_FILL_SCALE + 0.04) * 0.5;
     assert!(
         pose.translation.distance(Vec3::new(east, 2.0, -1.0)) < 1e-4,
         "the plate is on the east face: {pose:?}"
@@ -1281,14 +1281,14 @@ fn a_held_part_draws_its_target_block_and_face_opaque() {
     assert!(
         plate
             .translation
-            .distance(Vec3::X * (2.0 * SHIP_BLOCK_FILL_SCALE + 0.04) * 0.5)
+            .distance(Vec3::X * (2.0 * HULL_BLOCK_FILL_SCALE + 0.04) * 0.5)
             < 1e-4,
         "the plate is on the turned block's long axis: {plate:?}"
     );
 
     app.world_mut().insert_resource(HeldPart(None));
     app.world_mut()
-        .run_system_once(sync_ship_target_face)
+        .run_system_once(sync_hull_target_face)
         .unwrap();
     let hull_fill = fill_of(&mut app, hull);
     assert_eq!(alpha_mode(&app, &hull_fill), AlphaMode::Blend);
@@ -1302,10 +1302,10 @@ fn a_held_part_draws_its_target_block_and_face_opaque() {
 #[test]
 fn a_split_delete_paints_the_cut_off_blocks_danger_and_restores_them() {
     let (mut app, hull, turret, _thruster) = offset_ship_app();
-    app.world_mut().init_resource::<ShipPlacementPreview>();
+    app.world_mut().init_resource::<HullPlacementPreview>();
     let fill_of = |app: &mut App, section: Entity| {
         app.world_mut()
-            .query::<(&ShipBlock, &MeshMaterial3d<StandardMaterial>)>()
+            .query::<(&HullBlock, &MeshMaterial3d<StandardMaterial>)>()
             .iter(app.world())
             .find(|(block, _)| block.section == section)
             .map(|(_, material)| material.0.clone())
@@ -1315,7 +1315,7 @@ fn a_split_delete_paints_the_cut_off_blocks_danger_and_restores_them() {
     let hull_family = fill_of(&mut app, hull);
     let danger = app
         .world()
-        .resource::<ShipRuntime>()
+        .resource::<HullRuntime>()
         .mat_fill_severed
         .clone()
         .expect("the scene built the severed fill");
@@ -1324,14 +1324,14 @@ fn a_split_delete_paints_the_cut_off_blocks_danger_and_restores_them() {
         "the family fill is not the Danger fill"
     );
 
-    app.world_mut().resource_mut::<ShipRuntime>().delete_verdict =
+    app.world_mut().resource_mut::<HullRuntime>().delete_verdict =
         Some(Err(SectionDeleteRefusal {
             gate: VerbGate::Disabled,
             severed: vec![turret],
             hold: None,
         }));
     app.world_mut()
-        .run_system_once(sync_ship_target_face)
+        .run_system_once(sync_hull_target_face)
         .unwrap();
     assert_eq!(
         fill_of(&mut app, turret),
@@ -1344,10 +1344,10 @@ fn a_split_delete_paints_the_cut_off_blocks_danger_and_restores_them() {
         "a block that keeps the dock keeps its family fill"
     );
 
-    app.world_mut().resource_mut::<ShipRuntime>().delete_verdict =
+    app.world_mut().resource_mut::<HullRuntime>().delete_verdict =
         Some(Ok(std::collections::BTreeMap::new()));
     app.world_mut()
-        .run_system_once(sync_ship_target_face)
+        .run_system_once(sync_hull_target_face)
         .unwrap();
     assert_eq!(
         fill_of(&mut app, turret),
@@ -1376,7 +1376,7 @@ fn badge_shows_family_icon_status_pip_and_code() {
     let blip = app
         .world_mut()
         .run_system_once(move |mut commands: Commands| {
-            spawn_ship_blip(&mut commands, viewport, &view, &InterfaceIcons::blank())
+            spawn_hull_blip(&mut commands, viewport, &view, &InterfaceIcons::blank())
         })
         .unwrap();
 
@@ -1397,7 +1397,7 @@ fn badge_shows_family_icon_status_pip_and_code() {
     );
     let pip = children
         .iter()
-        .filter(|child| app.world().get::<ShipStatusPip>(**child).is_some())
+        .filter(|child| app.world().get::<HullStatusPip>(**child).is_some())
         .find_map(|child| app.world().get::<ThemedFill>(*child))
         .expect("the badge has a status pip");
     assert_eq!(
@@ -1501,14 +1501,14 @@ fn panel_buttons_raise_section_repair_command() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, StatesPlugin, AssetPlugin::default()));
     app.insert_state(PauseStates::Interface);
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.add_message::<SectionRepairCommand>();
     app.add_message::<SectionDeleteCommand>();
     // A scheduled handler keeps one reader cursor, so a spent repair is never
     // replayed by a later step.
-    app.add_systems(Update, apply_ship_section_commands);
+    app.add_systems(Update, apply_hull_section_commands);
     hear_ui_cues(&mut app);
     let (ship, hull, turret, _thruster) = spawn_scripted_ship(app.world_mut());
     app.world_mut()
@@ -1524,15 +1524,15 @@ fn panel_buttons_raise_section_repair_command() {
     let repair = app
         .world_mut()
         .spawn((
-            ShipPanelButton::Repair,
+            HullPanelButton::Repair,
             Button,
             ButtonCueType::Owned,
             InteractionDisabled,
         ))
-        .observe(on_ship_repair_button)
+        .observe(on_hull_repair_button)
         .id();
     {
-        let mut runtime = app.world_mut().resource_mut::<ShipRuntime>();
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
         runtime.selected = Some(hull);
         runtime.repair_target = Some(hull);
         runtime.requested_plates = Some(1);
@@ -1551,7 +1551,7 @@ fn panel_buttons_raise_section_repair_command() {
     );
 
     app.world_mut()
-        .resource_mut::<ShipRuntime>()
+        .resource_mut::<HullRuntime>()
         .panel_repair_enabled = true;
     app.world_mut()
         .entity_mut(repair)
@@ -1570,14 +1570,14 @@ fn panel_buttons_raise_section_repair_command() {
     // --- Rebind button on the turret, the caller that arms a capture. ---
     let rebind = app
         .world_mut()
-        .spawn((ShipPanelButton::Rebind, Button, InteractionDisabled))
-        .observe(on_ship_rebind_button)
+        .spawn((HullPanelButton::Rebind, Button, InteractionDisabled))
+        .observe(on_hull_rebind_button)
         .id();
-    app.world_mut().resource_mut::<ShipRuntime>().selected = Some(turret);
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(turret);
 
     app.world_mut().trigger(Activate { entity: rebind });
     assert_eq!(
-        app.world().resource::<ShipRuntime>().rebinding,
+        app.world().resource::<HullRuntime>().rebinding,
         None,
         "a disabled rebind button arms nothing",
     );
@@ -1588,14 +1588,14 @@ fn panel_buttons_raise_section_repair_command() {
     );
 
     app.world_mut()
-        .resource_mut::<ShipRuntime>()
+        .resource_mut::<HullRuntime>()
         .panel_rebind_enabled = true;
     app.world_mut()
         .entity_mut(rebind)
         .remove::<InteractionDisabled>();
     app.world_mut().trigger(Activate { entity: rebind });
     assert_eq!(
-        app.world().resource::<ShipRuntime>().rebinding,
+        app.world().resource::<HullRuntime>().rebinding,
         Some(turret),
         "an enabled rebind button arms a capture on the selection",
     );
@@ -1623,16 +1623,16 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
     app.init_asset::<StandardMaterial>();
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
+    app.insert_resource(InterfacePaneType::Hull);
     app.insert_resource(InterfaceIcons::blank());
     app.add_message::<SectionRepairCommand>();
     app.add_message::<SectionDeleteCommand>();
-    app.add_systems(Update, update_ship_panel);
+    app.add_systems(Update, update_hull_panel);
     let (_, _, turret, _) = spawn_scripted_ship(app.world_mut());
     app.world_mut()
         .run_system_once(assign_section_codes)
@@ -1647,9 +1647,9 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
         .unwrap();
     let delete = app
         .world_mut()
-        .query::<(Entity, &ShipPanelButton)>()
+        .query::<(Entity, &HullPanelButton)>()
         .iter(app.world())
-        .find(|(_, button)| **button == ShipPanelButton::Delete)
+        .find(|(_, button)| **button == HullPanelButton::Delete)
         .map(|(entity, _)| entity)
         .expect("delete button");
     let commands = |app: &mut App| -> Vec<Entity> {
@@ -1663,19 +1663,19 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
         let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
         keys.release(KeyCode::Delete);
         keys.press(KeyCode::Delete);
-        app.world_mut().run_system_once(ship_input).unwrap();
+        app.world_mut().run_system_once(hull_input).unwrap();
     };
 
     let salvage_display = |app: &mut App| {
         app.world_mut()
-            .query_filtered::<(&ShipPanelField, &Node), Without<Text>>()
+            .query_filtered::<(&HullPanelField, &Node), Without<Text>>()
             .iter(app.world())
-            .find(|(field, _)| **field == ShipPanelField::Salvage)
+            .find(|(field, _)| **field == HullPanelField::Salvage)
             .map(|(_, node)| node.display)
             .expect("salvage block")
     };
     let refuse = |app: &mut App, gate: VerbGate| {
-        let mut runtime = app.world_mut().resource_mut::<ShipRuntime>();
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
         runtime.active = true;
         runtime.selected = Some(turret);
         runtime.delete_verdict = Some(Err(SectionDeleteRefusal {
@@ -1712,7 +1712,7 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
         "away from a refit the Salvage block takes no space"
     );
 
-    app.world_mut().resource_mut::<ShipRuntime>().delete_verdict =
+    app.world_mut().resource_mut::<HullRuntime>().delete_verdict =
         Some(Ok(std::collections::BTreeMap::new()));
     app.update();
     assert_eq!(
@@ -1746,8 +1746,8 @@ fn update_ship_panel_reflects_selection() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.insert_resource(InterfaceIcons::blank());
     app.insert_resource(nova_input::prelude::InputBindings::from_actions(
@@ -1756,7 +1756,7 @@ fn update_ship_panel_reflects_selection() {
     app.insert_resource(test_items());
     app.add_systems(
         Update,
-        (update_ship_panel, update_ship_section_views).chain(),
+        (update_hull_panel, update_hull_section_views).chain(),
     );
     let (ship, hull, turret, thruster) = spawn_scripted_ship(app.world_mut());
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
@@ -1785,7 +1785,7 @@ fn update_ship_panel_reflects_selection() {
         .unwrap();
 
     {
-        let mut runtime = app.world_mut().resource_mut::<ShipRuntime>();
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
         runtime.active = true;
         runtime.selected = Some(hull);
         runtime.repair_target = Some(hull);
@@ -1793,37 +1793,37 @@ fn update_ship_panel_reflects_selection() {
     }
     app.update();
 
-    let field_text = |app: &mut App, want: ShipPanelField| -> String {
+    let field_text = |app: &mut App, want: HullPanelField| -> String {
         app.world_mut()
-            .query::<(&ShipPanelField, &Text)>()
+            .query::<(&HullPanelField, &Text)>()
             .iter(app.world())
             .find(|(field, _)| **field == want)
             .map(|(_, text)| text.0.clone())
             .expect("panel field text")
     };
-    let shown = |app: &mut App, want: ShipPanelField| -> bool {
+    let shown = |app: &mut App, want: HullPanelField| -> bool {
         app.world_mut()
-            .query_filtered::<(&ShipPanelField, &Node), Without<Text>>()
+            .query_filtered::<(&HullPanelField, &Node), Without<Text>>()
             .iter(app.world())
             .find(|(field, _)| **field == want)
             .map(|(_, node)| node.display != Display::None)
             .expect("panel part")
     };
     assert!(
-        texts_under::<ShipSectionHead>(&mut app).contains(&"HULL-1".to_string()),
+        texts_under::<HullSectionHead>(&mut app).contains(&"HULL-1".to_string()),
         "the head names the code"
     );
     assert!(
-        !shown(&mut app, ShipPanelField::Control),
+        !shown(&mut app, HullPanelField::Control),
         "a hull has no control row"
     );
     assert!(
-        shown(&mut app, ShipPanelField::RepairForm),
+        shown(&mut app, HullPanelField::RepairForm),
         "a damaged hull shows the repair form"
     );
     let amount = |app: &mut App| -> Amount {
         *app.world_mut()
-            .query_filtered::<&Amount, With<ShipRepairQuantity>>()
+            .query_filtered::<&Amount, With<HullRepairQuantity>>()
             .single(app.world())
             .unwrap()
     };
@@ -1838,40 +1838,40 @@ fn update_ship_panel_reflects_selection() {
     );
 
     // A damaged hull with plates caches repair ENABLED for the observer.
-    let runtime = app.world().resource::<ShipRuntime>();
+    let runtime = app.world().resource::<HullRuntime>();
     assert!(
         runtime.panel_repair_enabled,
         "a damaged hull with plates is repairable -> repair enabled",
     );
 
     // The turret's binding takes its labelled row.
-    app.world_mut().resource_mut::<ShipRuntime>().selected = Some(turret);
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(turret);
     app.update();
-    assert_eq!(field_text(&mut app, ShipPanelField::Control), "K / LMB");
-    assert!(shown(&mut app, ShipPanelField::Control));
+    assert_eq!(field_text(&mut app, HullPanelField::Control), "K / LMB");
+    assert!(shown(&mut app, HullPanelField::Control));
 
     // A move of the amount row is the draft; one past the free plates drops
     // to the most the row shows, so Repair asks what the row reads.
     let row = app
         .world_mut()
-        .query_filtered::<Entity, With<ShipRepairQuantity>>()
+        .query_filtered::<Entity, With<HullRepairQuantity>>()
         .single(app.world())
         .unwrap();
     let repair = app
         .world_mut()
-        .query_filtered::<(Entity, &ShipPanelButton), Without<Text>>()
+        .query_filtered::<(Entity, &HullPanelButton), Without<Text>>()
         .iter(app.world())
-        .find(|(_, button)| **button == ShipPanelButton::Repair)
+        .find(|(_, button)| **button == HullPanelButton::Repair)
         .map(|(entity, _)| entity)
         .expect("repair button");
-    app.world_mut().resource_mut::<ShipRuntime>().selected = Some(hull);
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(hull);
     app.update();
     app.world_mut()
-        .resource_mut::<ShipRuntime>()
+        .resource_mut::<HullRuntime>()
         .requested_plates = Some(2);
     app.update();
     assert_eq!(
-        app.world().resource::<ShipRuntime>().requested_plates,
+        app.world().resource::<HullRuntime>().requested_plates,
         Some(1)
     );
     app.world_mut().trigger(AmountChanged {
@@ -1880,12 +1880,12 @@ fn update_ship_panel_reflects_selection() {
     });
     app.update();
     assert_eq!(
-        app.world().resource::<ShipRuntime>().requested_plates,
+        app.world().resource::<HullRuntime>().requested_plates,
         Some(1)
     );
-    assert!(app.world().resource::<ShipRuntime>().panel_repair_enabled);
+    assert!(app.world().resource::<HullRuntime>().panel_repair_enabled);
     assert_eq!(app.world().get::<VerbGate>(repair), Some(&VerbGate::Ready));
-    let card = texts_under::<ShipRepairCard>(&mut app);
+    let card = texts_under::<HullRepairCard>(&mut app);
     assert!(
         ["1", "4 s", "80%", "100%"]
             .iter()
@@ -1901,18 +1901,18 @@ fn update_ship_panel_reflects_selection() {
         400_000,
         [(ItemDesignId::from(ItemRoleType::HullPlate), 10)],
     ));
-    app.world_mut().resource_mut::<ShipRuntime>().selected = Some(thruster);
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(thruster);
     app.update();
-    assert!(!shown(&mut app, ShipPanelField::RepairForm));
+    assert!(!shown(&mut app, HullPanelField::RepairForm));
     app.world_mut().get_mut::<Health>(thruster).unwrap().current = 8.0;
     app.update();
     assert_eq!(
-        app.world().resource::<ShipRuntime>().requested_plates,
+        app.world().resource::<HullRuntime>().requested_plates,
         Some(5),
         "92 missing HP at 20 HP a plate"
     );
     assert_eq!(amount(&mut app).value, 5);
-    assert!(app.world().resource::<ShipRuntime>().panel_repair_enabled);
+    assert!(app.world().resource::<HullRuntime>().panel_repair_enabled);
 
     // Later damage keeps the player's draft.
     app.world_mut().trigger(AmountChanged {
@@ -1923,7 +1923,7 @@ fn update_ship_panel_reflects_selection() {
     app.world_mut().get_mut::<Health>(thruster).unwrap().current = 4.0;
     app.update();
     assert_eq!(
-        app.world().resource::<ShipRuntime>().requested_plates,
+        app.world().resource::<HullRuntime>().requested_plates,
         Some(2)
     );
     assert_eq!(amount(&mut app).value, 2);
@@ -1931,9 +1931,9 @@ fn update_ship_panel_reflects_selection() {
     // A damaged section selected before the player ship's inventory exists
     // starts at Max once the inventory arrives, then keeps the player's draft.
     app.world_mut().entity_mut(ship).remove::<ShipInventory>();
-    app.world_mut().resource_mut::<ShipRuntime>().selected = Some(turret);
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(turret);
     app.update();
-    assert!(!shown(&mut app, ShipPanelField::RepairForm));
+    assert!(!shown(&mut app, HullPanelField::RepairForm));
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
@@ -1941,12 +1941,12 @@ fn update_ship_panel_reflects_selection() {
     ));
     app.update();
     assert_eq!(
-        app.world().resource::<ShipRuntime>().requested_plates,
+        app.world().resource::<HullRuntime>().requested_plates,
         Some(3),
         "48 missing HP at 20 HP a plate"
     );
     assert_eq!(amount(&mut app).value, 3);
-    assert!(app.world().resource::<ShipRuntime>().panel_repair_enabled);
+    assert!(app.world().resource::<HullRuntime>().panel_repair_enabled);
     app.world_mut().trigger(AmountChanged {
         entity: row,
         value: 1,
@@ -1955,7 +1955,7 @@ fn update_ship_panel_reflects_selection() {
     app.world_mut().get_mut::<Health>(turret).unwrap().current = 6.0;
     app.update();
     assert_eq!(
-        app.world().resource::<ShipRuntime>().requested_plates,
+        app.world().resource::<HullRuntime>().requested_plates,
         Some(1)
     );
 }
@@ -1963,10 +1963,10 @@ fn update_ship_panel_reflects_selection() {
 /// The Section panel as the page builds it: the Placing block over the
 /// selection's blocks.
 fn spawn_ship_panel(parent: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
-    spawn_ship_held_block(parent, icons);
+    spawn_hull_held_block(parent, icons);
     parent
-        .spawn((ShipSelectionBlock, Node::default()))
-        .with_children(spawn_ship_section_panel);
+        .spawn((HullSelectionBlock, Node::default()))
+        .with_children(spawn_hull_section_panel);
 }
 
 /// Every text and text span under the one node carrying `T`, in no order.
@@ -2000,8 +2000,8 @@ fn spawn_ship_panel_app_without_inventory() -> (App, Entity) {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.insert_resource(InterfaceIcons::blank());
     app.insert_resource(nova_input::prelude::InputBindings::from_actions(
@@ -2028,27 +2028,27 @@ fn spawn_ship_panel_app_without_inventory() -> (App, Entity) {
 
 #[test]
 fn update_ship_panel_shows_no_section_without_a_player_inventory() {
-    // Mid-transition the Ship pane can turn active before the player ship's
+    // Mid-transition the Hull pane can turn active before the player ship's
     // ShipInventory lands; the panel must fall back to the no-section state
     // instead of panicking a `single().expect(..)` on the missing inventory.
     let (mut app, hull) = spawn_ship_panel_app_without_inventory();
     {
-        let mut runtime = app.world_mut().resource_mut::<ShipRuntime>();
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
         runtime.active = true;
         runtime.selected = Some(hull);
     }
 
-    app.world_mut().run_system_once(update_ship_panel).unwrap();
+    app.world_mut().run_system_once(update_hull_panel).unwrap();
 
     let form = app
         .world_mut()
-        .query_filtered::<(&ShipPanelField, &Node), Without<Text>>()
+        .query_filtered::<(&HullPanelField, &Node), Without<Text>>()
         .iter(app.world())
-        .find(|(field, _)| **field == ShipPanelField::RepairForm)
+        .find(|(field, _)| **field == HullPanelField::RepairForm)
         .map(|(_, node)| node.display)
         .expect("repair form");
     assert_eq!(form, Display::None, "no hold, no repair form");
-    assert!(!app.world().resource::<ShipRuntime>().panel_repair_enabled);
+    assert!(!app.world().resource::<HullRuntime>().panel_repair_enabled);
 }
 
 /// A section already at full integrity has no repair form. A damaged one
@@ -2060,8 +2060,8 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.insert_resource(InterfaceIcons::blank());
     app.insert_resource(nova_input::prelude::InputBindings::from_actions(
@@ -2088,36 +2088,36 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
         .unwrap();
 
     {
-        let mut runtime = app.world_mut().resource_mut::<ShipRuntime>();
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
         runtime.active = true;
         runtime.selected = Some(thruster);
         runtime.repair_target = Some(thruster);
         runtime.requested_plates = Some(1);
     }
-    app.world_mut().run_system_once(update_ship_panel).unwrap();
+    app.world_mut().run_system_once(update_hull_panel).unwrap();
     let form_display = |app: &mut App| {
         app.world_mut()
-            .query_filtered::<(&ShipPanelField, &Node), Without<Text>>()
+            .query_filtered::<(&HullPanelField, &Node), Without<Text>>()
             .iter(app.world())
-            .find(|(field, _)| **field == ShipPanelField::RepairForm)
+            .find(|(field, _)| **field == HullPanelField::RepairForm)
             .map(|(_, node)| node.display)
             .expect("repair form")
     };
     assert_eq!(form_display(&mut app), Display::None);
 
     {
-        let mut runtime = app.world_mut().resource_mut::<ShipRuntime>();
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
         runtime.selected = Some(hull);
     }
-    app.world_mut().run_system_once(update_ship_panel).unwrap();
+    app.world_mut().run_system_once(update_hull_panel).unwrap();
     app.world_mut()
-        .run_system_once(update_ship_section_views)
+        .run_system_once(update_hull_section_views)
         .unwrap();
     app.world_mut().flush();
     assert_eq!(form_display(&mut app), Display::Flex);
     let amount = *app
         .world_mut()
-        .query_filtered::<&Amount, With<ShipRepairQuantity>>()
+        .query_filtered::<&Amount, With<HullRepairQuantity>>()
         .single(app.world())
         .unwrap();
     assert_eq!(
@@ -2128,14 +2128,14 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
     assert!(amount.is_short());
     let repair = app
         .world_mut()
-        .query::<(&ShipPanelButton, &VerbGate)>()
+        .query::<(&HullPanelButton, &VerbGate)>()
         .iter(app.world())
-        .find(|(button, _)| **button == ShipPanelButton::Repair)
+        .find(|(button, _)| **button == HullPanelButton::Repair)
         .map(|(_, gate)| gate.clone())
         .expect("repair button");
     assert_eq!(repair, VerbGate::Disabled);
-    assert!(!app.world().resource::<ShipRuntime>().panel_repair_enabled);
-    let card = texts_under::<ShipRepairCard>(&mut app);
+    assert!(!app.world().resource::<HullRuntime>().panel_repair_enabled);
+    let card = texts_under::<HullRepairCard>(&mut app);
     assert!(
         ["1", "0", "80%", "100%"]
             .iter()
@@ -2150,10 +2150,10 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
         &ItemDesignId::from(ItemRoleType::HullPlate),
         4,
     );
-    app.world_mut().run_system_once(update_ship_panel).unwrap();
+    app.world_mut().run_system_once(update_hull_panel).unwrap();
     let amount = *app
         .world_mut()
-        .query_filtered::<&Amount, With<ShipRepairQuantity>>()
+        .query_filtered::<&Amount, With<HullRepairQuantity>>()
         .single(app.world())
         .unwrap();
     assert_eq!(
@@ -2162,16 +2162,16 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
         "the amount reads 1 / 1"
     );
     assert_eq!(
-        app.world().resource::<ShipRuntime>().requested_plates,
+        app.world().resource::<HullRuntime>().requested_plates,
         Some(1),
         "the draft is the count the row shows"
     );
-    assert!(app.world().resource::<ShipRuntime>().panel_repair_enabled);
+    assert!(app.world().resource::<HullRuntime>().panel_repair_enabled);
 }
 
 #[test]
 fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
-    // A repair processed by `apply_ship_section_commands` starts a job on the
+    // A repair processed by `apply_hull_section_commands` starts a job on the
     // section but leaves `requested_plates` untouched; the panel hides the
     // form, and its field lets go of the keyboard, while the Repairs block
     // shows the job.
@@ -2179,8 +2179,8 @@ fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.insert_resource(InterfaceIcons::blank());
     app.insert_resource(nova_input::prelude::InputBindings::from_actions(
@@ -2188,7 +2188,7 @@ fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
     ));
     app.add_message::<SectionRepairCommand>();
     app.add_message::<SectionDeleteCommand>();
-    app.add_systems(Update, apply_ship_section_commands);
+    app.add_systems(Update, apply_hull_section_commands);
     let (ship, hull, _turret, _thruster) = spawn_scripted_ship(app.world_mut());
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
@@ -2209,7 +2209,7 @@ fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
         .unwrap();
 
     {
-        let mut runtime = app.world_mut().resource_mut::<ShipRuntime>();
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
         runtime.active = true;
         runtime.selected = Some(hull);
         runtime.repair_target = Some(hull);
@@ -2226,7 +2226,7 @@ fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
         .get::<ShipRepairJobs>(ship)
         .is_some_and(|jobs| jobs.get(&RepairJobKey::Section(hull)).is_some()));
     assert_eq!(
-        app.world().resource::<ShipRuntime>().requested_plates,
+        app.world().resource::<HullRuntime>().requested_plates,
         Some(1),
         "the processed command's quantity is not silently rewritten"
     );
@@ -2239,13 +2239,13 @@ fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
     app.world_mut()
         .entity_mut(field)
         .insert(TextFieldFocused::at_end("1"));
-    app.world_mut().run_system_once(update_ship_panel).unwrap();
+    app.world_mut().run_system_once(update_hull_panel).unwrap();
 
     let form = app
         .world_mut()
-        .query_filtered::<(&ShipPanelField, &Node), Without<Text>>()
+        .query_filtered::<(&HullPanelField, &Node), Without<Text>>()
         .iter(app.world())
-        .find(|(field, _)| **field == ShipPanelField::RepairForm)
+        .find(|(field, _)| **field == HullPanelField::RepairForm)
         .map(|(_, node)| node.display)
         .expect("repair form");
     assert_eq!(
@@ -2258,7 +2258,7 @@ fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
         "a hidden form's field lets go of the keyboard"
     );
     assert_eq!(
-        app.world().resource::<ShipRuntime>().requested_plates,
+        app.world().resource::<HullRuntime>().requested_plates,
         Some(1),
         "the panel refresh must not mutate the outstanding request state"
     );
@@ -2270,7 +2270,7 @@ fn rig_ship_viewport(rig: &mut PanePointerRig) -> Entity {
         .app
         .world_mut()
         .spawn((
-            ShipViewportMarker,
+            HullViewportMarker,
             Node {
                 position_type: PositionType::Absolute,
                 top: Val::Px(0.0),
@@ -2289,8 +2289,8 @@ fn rig_ship_viewport(rig: &mut PanePointerRig) -> Entity {
     viewport
 }
 
-fn rig_section_view(entity: Entity, code: &str) -> ShipSectionView {
-    ShipSectionView {
+fn rig_section_view(entity: Entity, code: &str) -> HullSectionView {
+    HullSectionView {
         entity,
         code: code.to_string(),
         kind: SectionClass::Hull,
@@ -2320,7 +2320,7 @@ fn rig_rect(rig: &PanePointerRig, entity: Entity) -> Rect {
     Rect::from_center_size(xf.translation, node.size())
 }
 
-/// The Ship pane is the OTHER caller of this hit-target shape, so it is
+/// The Hull pane is the OTHER caller of this hit-target shape, so it is
 /// pinned end to end here rather than left to the map's coverage
 /// (`pin-each-caller-not-just-shared-core`). Same three checks: the pill
 /// touches its dot, and dot / seam / label all select the section through
@@ -2328,10 +2328,10 @@ fn rig_rect(rig: &PanePointerRig, entity: Entity) -> Rect {
 #[test]
 fn ship_section_label_and_dot_are_one_unbroken_target() {
     let mut rig = pane_pointer_rig();
-    rig.app.init_resource::<ShipRuntime>();
-    rig.app.init_resource::<ShipViewSubject>();
+    rig.app.init_resource::<HullRuntime>();
+    rig.app.init_resource::<HullViewSubject>();
     rig.app.init_resource::<HeldPart>();
-    rig.app.init_resource::<ShipPlacementPreview>();
+    rig.app.init_resource::<HullPlacementPreview>();
     rig.app.add_message::<SectionAddCommand>();
     hear_ui_cues(&mut rig.app);
     let viewport = rig_ship_viewport(&mut rig);
@@ -2343,9 +2343,9 @@ fn ship_section_label_and_dot_are_one_unbroken_target() {
         .app
         .world_mut()
         .run_system_once_with(
-            |input: In<(Entity, ShipSectionView)>, mut commands: Commands| {
+            |input: In<(Entity, HullSectionView)>, mut commands: Commands| {
                 let (viewport, view) = input.0;
-                spawn_ship_blip(&mut commands, viewport, &view, &InterfaceIcons::blank())
+                spawn_hull_blip(&mut commands, viewport, &view, &InterfaceIcons::blank())
             },
             (viewport, view),
         )
@@ -2356,8 +2356,8 @@ fn ship_section_label_and_dot_are_one_unbroken_target() {
             .world_mut()
             .get_mut::<Node>(dot_entity)
             .expect("the blip has a Node");
-        node.left = Val::Px(at.x - SHIP_BLIP_PX * 0.5);
-        node.top = Val::Px(at.y - SHIP_BLIP_PX * 0.5);
+        node.left = Val::Px(at.x - HULL_BLIP_PX * 0.5);
+        node.top = Val::Px(at.y - HULL_BLIP_PX * 0.5);
         // The projection reveals a badge once it has placed it.
         *rig.app
             .world_mut()
@@ -2368,7 +2368,7 @@ fn ship_section_label_and_dot_are_one_unbroken_target() {
 
     // The code pill exists only for the SELECTION, so select the section the
     // way a click would and let the production system reveal it.
-    rig.app.world_mut().resource_mut::<ShipRuntime>().selected = Some(section);
+    rig.app.world_mut().resource_mut::<HullRuntime>().selected = Some(section);
     rig.app
         .world_mut()
         .run_system_once(label_the_selected_section)
@@ -2382,7 +2382,7 @@ fn ship_section_label_and_dot_are_one_unbroken_target() {
             .expect("the blip has a label child");
         let labels: Vec<Entity> = children
             .iter()
-            .filter(|child| world.get::<ShipBlipLabel>(*child).is_some())
+            .filter(|child| world.get::<HullBlipLabel>(*child).is_some())
             .collect();
         assert_eq!(labels.len(), 1, "the dot carries ONE code pill");
         labels[0]
@@ -2409,10 +2409,10 @@ fn ship_section_label_and_dot_are_one_unbroken_target() {
     for step in 0..steps {
         let x = first + step as f32;
         let window_px = Vec2::new(x, y);
-        rig.app.world_mut().resource_mut::<ShipRuntime>().selected = None;
+        rig.app.world_mut().resource_mut::<HullRuntime>().selected = None;
         click_at(&mut rig, window_px);
         assert_eq!(
-            rig.app.world().resource::<ShipRuntime>().selected,
+            rig.app.world().resource::<HullRuntime>().selected,
             Some(section),
             "clicking window px {window_px:?} - between the dot's centre and 6 px \
              into the pill - must select the section",
@@ -2438,8 +2438,8 @@ fn only_the_selected_section_spells_out_its_code() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
 
     let viewport = app.world_mut().spawn_empty().id();
@@ -2459,7 +2459,7 @@ fn only_the_selected_section_spells_out_its_code() {
         let blip = app
             .world_mut()
             .run_system_once(move |mut commands: Commands| {
-                spawn_ship_blip(&mut commands, viewport, &spawned, &InterfaceIcons::blank())
+                spawn_hull_blip(&mut commands, viewport, &spawned, &InterfaceIcons::blank())
             })
             .unwrap();
         blips.push((view.entity, blip, kind));
@@ -2468,7 +2468,7 @@ fn only_the_selected_section_spells_out_its_code() {
     let labelled = |app: &mut App| -> usize {
         let world = app.world_mut();
         world
-            .query_filtered::<&Visibility, With<ShipBlipLabel>>()
+            .query_filtered::<&Visibility, With<HullBlipLabel>>()
             .iter(world)
             .filter(|visibility| **visibility != Visibility::Hidden)
             .count()
@@ -2486,14 +2486,14 @@ fn only_the_selected_section_spells_out_its_code() {
     );
     let dots = app
         .world_mut()
-        .query_filtered::<(), With<ShipBlip>>()
+        .query_filtered::<(), With<HullBlip>>()
         .iter(app.world())
         .count();
     assert_eq!(dots, blips.len(), "every section keeps its clickable dot");
 
     // Selecting one raises exactly its pill.
     let (section, blip, _) = blips[1];
-    app.world_mut().resource_mut::<ShipRuntime>().selected = Some(section);
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(section);
     app.world_mut()
         .run_system_once(label_the_selected_section)
         .unwrap();
@@ -2506,7 +2506,7 @@ fn only_the_selected_section_spells_out_its_code() {
         .collect();
     assert!(
         children.iter().any(|child| {
-            app.world().get::<ShipBlipLabel>(*child).is_some()
+            app.world().get::<HullBlipLabel>(*child).is_some()
                 && app.world().get::<Visibility>(*child) != Some(&Visibility::Hidden)
         }),
         "the raised pill belongs to the selected section"
@@ -2585,8 +2585,8 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
             },
             IsDefaultUiCamera,
         ));
-        app.init_resource::<ShipRuntime>();
-        app.init_resource::<ShipViewSubject>();
+        app.init_resource::<HullRuntime>();
+        app.init_resource::<HullViewSubject>();
         app.init_resource::<HeldPart>();
         app.insert_resource(InterfaceIcons::blank());
         app.insert_resource(test_items());
@@ -2595,7 +2595,7 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
         ));
         app.add_systems(
             Update,
-            (update_ship_panel, update_ship_section_views).chain(),
+            (update_hull_panel, update_hull_section_views).chain(),
         );
         let (ship, hull, _turret, _thruster) = spawn_scripted_ship(app.world_mut());
         app.world_mut().entity_mut(ship).insert(ShipInventory::new(
@@ -2622,7 +2622,7 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
             })
             .unwrap();
         {
-            let mut runtime = app.world_mut().resource_mut::<ShipRuntime>();
+            let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
             runtime.active = true;
             runtime.selected = Some(hull);
             runtime.delete_verdict = Some(Ok(std::collections::BTreeMap::new()));
@@ -2657,16 +2657,16 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
 
         let row = app
             .world_mut()
-            .query_filtered::<Entity, With<ShipRepairQuantity>>()
+            .query_filtered::<Entity, With<HullRepairQuantity>>()
             .single(app.world())
             .unwrap();
         let row_centre = centre_y(&app, row);
         assert!(size(&app, row).y > 0.0, "{theme}: the repair row shows");
         for name in [
-            "ShipRepairField",
-            "ShipRepairTop",
-            "ShipRepairSlider",
-            "ShipRepairMax",
+            "HullRepairField",
+            "HullRepairTop",
+            "HullRepairSlider",
+            "HullRepairMax",
         ] {
             let part = named(&mut app, name);
             let centre = centre_y(&app, part);
@@ -2694,31 +2694,31 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
                 shown.extend(name);
             }
         }
-        for name in ["ShipRepair", "ShipDelete", "ShipRepairMax"] {
+        for name in ["HullRepair", "HullDelete", "HullRepairMax"] {
             assert!(
                 shown.iter().any(|shown| shown == name),
                 "{theme}: {name} is laid out ({shown:?})"
             );
         }
 
-        let block = |app: &mut App, field: ShipPanelField| {
+        let block = |app: &mut App, field: HullPanelField| {
             app.world_mut()
-                .query_filtered::<(Entity, &ShipPanelField), Without<Text>>()
+                .query_filtered::<(Entity, &HullPanelField), Without<Text>>()
                 .iter(app.world())
                 .find(|(_, shown)| **shown == field)
                 .map(|(entity, _)| entity)
                 .expect("a panel block")
         };
-        let control = block(&mut app, ShipPanelField::Control);
+        let control = block(&mut app, HullPanelField::Control);
         assert_eq!(
             size(&app, control),
             Vec2::ZERO,
             "{theme}: a hull has no Control"
         );
-        let salvage = block(&mut app, ShipPanelField::Salvage);
+        let salvage = block(&mut app, HullPanelField::Salvage);
         assert!(size(&app, salvage).y > 0.0, "{theme}: Remove shows docked");
 
-        app.world_mut().resource_mut::<ShipRuntime>().delete_verdict =
+        app.world_mut().resource_mut::<HullRuntime>().delete_verdict =
             Some(Err(SectionDeleteRefusal {
                 gate: VerbGate::Hidden,
                 severed: Vec::new(),
@@ -2740,31 +2740,31 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
 #[derive(Resource, Default)]
 struct RefitOffered(bool);
 
-/// A run that hides Refit, docked at a living station that refits: the Ship
+/// A run that hides Refit, docked at a living station that refits: the Hull
 /// page stays on Sections with no Catalogue switch, and the station offers
 /// no refit. The same dock in a run that shows Refit shows both, so the
 /// fixture dock is one that refits.
 #[test]
 fn a_run_that_hides_refit_shows_no_catalogue_switch_or_refit_while_docked_at_a_refit() {
-    use InterfaceFeatureType::{Inventory, Map, Ship};
+    use InterfaceFeatureType::{Hull, Inventory, Map};
     for (features, refits) in [
         (InterfaceFeatures::every(), true),
-        (InterfaceFeatures::from_list(&[Map, Ship, Inventory]), false),
+        (InterfaceFeatures::from_list(&[Map, Hull, Inventory]), false),
     ] {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.insert_resource(features);
-        app.insert_resource(ShipRuntime {
+        app.insert_resource(HullRuntime {
             active: true,
-            view: ShipViewType::Catalogue,
+            view: HullViewType::Catalogue,
             ..default()
         });
-        app.init_resource::<ShipViewSubject>();
+        app.init_resource::<HullViewSubject>();
         app.init_resource::<RefitOffered>();
         app.add_systems(
             Update,
             (
-                update_ship_view,
+                update_hull_view,
                 |site: StationSite, mut offered: ResMut<RefitOffered>| {
                     offered.0 = site.gate(StationServiceType::Refit);
                 },
@@ -2807,7 +2807,7 @@ fn a_run_that_hides_refit_shows_no_catalogue_switch_or_refit_while_docked_at_a_r
         // The switch starts the other way, so only the view update shows it.
         let switch = world
             .spawn((
-                ShipViewSwitch,
+                HullViewSwitch,
                 Node {
                     display: if refits { Display::None } else { Display::Flex },
                     ..default()
@@ -2816,12 +2816,12 @@ fn a_run_that_hides_refit_shows_no_catalogue_switch_or_refit_while_docked_at_a_r
             .id();
         app.update();
 
-        let runtime = app.world().resource::<ShipRuntime>();
+        let runtime = app.world().resource::<HullRuntime>();
         assert_eq!(runtime.refits, refits, "Refit shown: {refits}");
         let view = if refits {
-            ShipViewType::Catalogue
+            HullViewType::Catalogue
         } else {
-            ShipViewType::Sections
+            HullViewType::Sections
         };
         assert_eq!(runtime.view, view, "Refit shown: {refits}");
         assert_eq!(

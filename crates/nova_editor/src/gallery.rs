@@ -3,7 +3,7 @@
 //! empty stage while the gallery is up, and the chrome hidden under it.
 //!
 //! The gallery itself - its state, layout, tiles, focus view and keyboard - is
-//! shared with the Ship pane. Change this module when the editor's side of
+//! shared with the Hull pane. Change this module when the editor's side of
 //! the browse changes: where the stage stands, what Tab does, what hides.
 
 use avian3d::prelude::{ColliderAabb, Sensor};

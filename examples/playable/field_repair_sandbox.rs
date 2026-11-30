@@ -15,7 +15,7 @@
 //!
 //! What to do:
 //!
-//! 1. press Tab and open the Ship tab;
+//! 1. press Tab and open the Hull tab;
 //! 2. click a hurt hull plate, press Max, then Repair: In progress shows
 //!    the job, its bar and its time left;
 //! 3. click `DOCK-1` under Missing, then Rebuild: a field rebuild job holds
@@ -33,7 +33,7 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk checks the staging, opens the Ship pane, picks `DOCK-1` under
+//! walk checks the staging, opens the Hull pane, picks `DOCK-1` under
 //! Missing, clicks Rebuild, closes the interface, waits for the port to
 //! come back, checks that the
 //! recipe left the hold, then berths at the waystation and docks on the
@@ -73,7 +73,7 @@ const PORT_PARTS: [(&str, u32); 3] = [("Frame", 1), ("Mechanism", 2), ("Panel", 
 
 /// The intro line.
 const INTRO: &str =
-    "Hurt and portless: Tab, Ship, Repair a plate and Rebuild DOCK-1, then close Tab and fly.";
+    "Hurt and portless: Tab, Hull, Repair a plate and Rebuild DOCK-1, then close Tab and fly.";
 
 fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
@@ -264,7 +264,7 @@ fn draw_the_repairs(
         panel.hint("Ctrl", "hold on the station to lock it");
         panel.hint("D", "dock");
     } else {
-        panel.hint("TAB", "Ship > Repair, Rebuild");
+        panel.hint("TAB", "Hull > Repair, Rebuild");
     }
 }
 
@@ -285,13 +285,13 @@ mod smoke {
     /// Seconds the field rebuild gets: its game time, slowed by a
     /// software-rendered GPU.
     const REBUILD_SECS: f32 = 240.0;
-    /// Frames the Ship pane gets to build its schematic and its lists.
+    /// Frames the Hull pane gets to build its schematic and its lists.
     const SETTLE_FRAMES: u32 = 10;
 
     /// The Missing row of the lost port, and the Rebuild its pick shows in
     /// the Section panel.
-    const MISSING_ROW: &str = "ShipMissing-DOCK-1";
-    const REBUILD_BUTTON: &str = "ShipRebuild-DOCK-1";
+    const MISSING_ROW: &str = "HullMissing-DOCK-1";
+    const REBUILD_BUTTON: &str = "HullRebuild-DOCK-1";
 
     /// The frames the capture path writes.
     const FLIGHT_SHOT: &str = "field-repair-sandbox-flight.png";
@@ -458,9 +458,9 @@ mod smoke {
             .until(shot_written(FLIGHT_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
-            .step("field repair sandbox: open the Ship pane")
+            .step("field repair sandbox: open the Hull pane")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Ship);
+                station_void::open_pane(world, InterfacePaneType::Hull);
             })
             .until(ui_node_present(MISSING_ROW))
             .deadline(BEAT_SECS)

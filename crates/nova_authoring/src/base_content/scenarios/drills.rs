@@ -202,7 +202,7 @@ fn drill(
             cubemap,
             ScenarioWorldType::void(&[
                 InterfaceFeatureType::Map,
-                InterfaceFeatureType::Ship,
+                InterfaceFeatureType::Hull,
                 InterfaceFeatureType::Inventory,
             ]),
         )

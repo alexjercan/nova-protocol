@@ -154,12 +154,12 @@ mod tests {
         Scenario((
             id: "first", name: "First", description: "",
             cubemap: "self://textures/sky.png",
-            world: Void((interface: [Map, Ship, Inventory])),
+            world: Void((interface: [Map, Hull, Inventory])),
         )),
         Scenario((
             id: "second", name: "Second", description: "",
             cubemap: "base/textures/cubemap.png",
-            world: Void((interface: [Map, Ship, Inventory])),
+            world: Void((interface: [Map, Hull, Inventory])),
         )),
     ]"#;
 

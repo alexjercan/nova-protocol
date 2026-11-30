@@ -37,7 +37,7 @@ fn broken_mod() -> (tempfile::TempDir, &'static str) {
         name: "Broken Scene",
         description: "planted findings",
         cubemap: "dep://base/textures/cubemap.png",
-        world: Void((interface: [Map, Ship, Inventory])),
+        world: Void((interface: [Map, Hull, Inventory])),
         events: [
             (
                 name: OnStart,

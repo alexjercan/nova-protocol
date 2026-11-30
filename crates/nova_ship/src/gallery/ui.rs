@@ -784,7 +784,7 @@ fn focus_body(
             width: percent(100),
             flex_grow: 1.0,
             // Shrinks to the host's remaining height instead of growing to the
-            // card, which pushed Place under the Ship pane footer at 640x600.
+            // card, which pushed Place under the Hull pane footer at 640x600.
             min_height: px(0),
             flex_direction: FlexDirection::Row,
             padding: UiRect::all(px(12)),

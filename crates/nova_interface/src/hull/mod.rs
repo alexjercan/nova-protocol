@@ -1,4 +1,4 @@
-//! The TAB interface's Ship pane: the flown ship's sections and the parts
+//! The TAB interface's Hull pane: the flown ship's sections and the parts
 //! the docked station builds.
 //!
 //! Every section is addressed by a short [`SectionCode`] (`HULL-3`, `PDC-1`,
@@ -6,7 +6,7 @@
 //! index - the real ships use auto grid-coord `EntityId`s (`engine_port`,
 //! `fuselage`) that can be long, so the code is the label handle.
 //!
-//! The page has two views, one shown at a time ([`ShipViewType`]); the
+//! The page has two views, one shown at a time ([`HullViewType`]); the
 //! Sections | Catalogue switch over the view shows only while the ship is
 //! docked at a living station that refits.
 //!
@@ -33,7 +33,7 @@
 //! field has the caret, these keys type into it instead. The hints name
 //! only the keys that apply now.
 //!
-//! The side column holds the Ship panel over the Section panel. The Ship
+//! The side column holds the Hull panel over the Section panel. The Hull
 //! panel (`panel`) is the hull summary, the In progress table of running
 //! repair jobs (`repair_jobs`), the Missing table of lost sections
 //! (`rebuild`) and Distress. The Section panel shows the picked section:
@@ -42,7 +42,7 @@
 //! verb cannot work here hides and takes no space; a verb short of a
 //! resource is disabled; another cause tags it with one word
 //! ([`VerbGate`](nova_ui::prelude::VerbGate)). Section verbs never sit in
-//! the Ship panel.
+//! the Hull panel.
 //!
 //! Repair runs as a job on the game clock through a single
 //! `SectionRepairCommand` seam (pane key or Repair -> message), spending
@@ -61,7 +61,7 @@
 //! click on a block selects its section. Esc in Catalogue returns to
 //! Sections.
 //!
-//! While [`ShipViewSubject`] names a hull (an offer's Info on the Ships
+//! While [`HullViewSubject`] names a hull (an offer's Info on the Ships
 //! pane, or the owned station whose helm the player holds), the view draws
 //! that hull in place of the player ship, read-only: it turns, zooms and
 //! selects, and every edit above is off. The head tag reads Station for the
@@ -79,7 +79,7 @@
 //! | --- | --- |
 //! | `sections` | Section codes, the live section view and the repair seam. |
 //! | `app` | The page layout, the view switch and the repair action handler. |
-//! | `panel` | The Ship panel summary and the Section panel's head, Repair card and Remove table. |
+//! | `panel` | The Hull panel summary and the Section panel's head, Repair card and Remove table. |
 //! | `rebuild` | The Missing table, the Rebuild block and the rebuild action handler. |
 //! | `repair_jobs` | The In progress table: running repair jobs, their bars and Cancel. |
 //! | `rescue` | The Distress block: the SOS call a stranded ship places, its bar and Cancel. |
@@ -124,48 +124,48 @@ pub(crate) use self::{
 pub use self::{
     delete::{delete_yield_lines, SectionDeleteCommand},
     ghost::{
-        ship_ghost_aim, ship_hovered_section, ship_placement, ship_view_window_px,
-        socket_lane_open, ShipPlacement, SHIP_GHOST_CALLOUT,
+        hull_ghost_aim, hull_hovered_section, hull_placement, hull_view_window_px,
+        socket_lane_open, HullPlacement, HULL_GHOST_CALLOUT,
     },
-    held::SHIP_HELD_PANEL,
+    held::HULL_HELD_PANEL,
     refit::{SectionAddCommand, SectionSwapCommand},
     scene::{
-        cuboid_edges, ease_orbit_center, ship_framing, ShipRuntime, ShipViewType,
-        SHIP_BLOCK_FILL_SCALE,
+        cuboid_edges, ease_orbit_center, hull_framing, HullRuntime, HullViewType,
+        HULL_BLOCK_FILL_SCALE,
     },
     sections::{
-        design_section_code, SectionCode, ShipSectionView, ShipSections, ShipSubjectType,
-        ShipViewSubject,
+        design_section_code, HullSectionView, HullSections, HullSubjectType, HullViewSubject,
+        SectionCode,
     },
 };
 
-/// Glob-import surface: `use nova_interface::ship::prelude::*`.
+/// Glob-import surface: `use nova_interface::hull::prelude::*`.
 pub mod prelude {
     // Named by module path: each item is reachable both `pub` (here) and
     // `pub(crate)` (the module glob above), which rustc rejects as an
     // ambiguous import visibility through `super::`.
     pub use super::{
-        app::{SHIP_SIDE_COLUMN, SHIP_VIEW_PREFIX},
+        app::{HULL_SIDE_COLUMN, HULL_VIEW_PREFIX},
         catalogue::{
-            SHIP_BUILD_CARD, SHIP_PART_FILTER_PREFIX, SHIP_PART_PREFIX, SHIP_PART_PREVIEW_SCENE,
+            HULL_BUILD_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX, HULL_PART_PREVIEW_SCENE,
         },
         delete::{delete_yield_lines, SectionDeleteCommand},
         ghost::{
-            ship_ghost_aim, ship_hovered_section, ship_placement, ship_view_window_px,
-            socket_lane_open, ShipPlacement, SHIP_GHOST_CALLOUT,
+            hull_ghost_aim, hull_hovered_section, hull_placement, hull_view_window_px,
+            socket_lane_open, HullPlacement, HULL_GHOST_CALLOUT,
         },
-        held::SHIP_HELD_PANEL,
-        panel::{SHIP_REPAIR_CARD, SHIP_SECTION_HEAD, SHIP_SUMMARY},
-        rebuild::SHIP_MISSING,
+        held::HULL_HELD_PANEL,
+        panel::{HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SUMMARY},
+        rebuild::HULL_MISSING,
         refit::{SectionAddCommand, SectionSwapCommand},
-        repair_jobs::SHIP_REPAIR_JOBS,
+        repair_jobs::HULL_REPAIR_JOBS,
         scene::{
-            cuboid_edges, ease_orbit_center, ship_framing, ShipRuntime, ShipViewType,
-            SHIP_BLOCK_FILL_SCALE,
+            cuboid_edges, ease_orbit_center, hull_framing, HullRuntime, HullViewType,
+            HULL_BLOCK_FILL_SCALE,
         },
         sections::{
-            design_section_code, SectionCode, ShipSectionView, ShipSections, ShipSubjectType,
-            ShipViewSubject,
+            design_section_code, HullSectionView, HullSections, HullSubjectType, HullViewSubject,
+            SectionCode,
         },
         SHIP_RADIUS_MAX, SHIP_RADIUS_MIN,
     };
@@ -173,35 +173,35 @@ pub mod prelude {
 
 /// Render layer the ship schematic scene lives on (isolated from the world on 0
 /// and the map on 21).
-const SHIP_LAYER: usize = 22;
+const HULL_LAYER: usize = 22;
 /// The ship camera renders before the command modal RTT (-20); distinct from
 /// the map camera (-30) so the two never share an order even mid-teardown.
-const SHIP_CAMERA_ORDER: isize = -31;
+const HULL_CAMERA_ORDER: isize = -31;
 
 /// The orbit-radius zoom clamp, shared with the hull views: one section
 /// close up to the fixed reach of a hull.
 pub use nova_hud::prelude::{SHIP_RADIUS_MAX, SHIP_RADIUS_MIN};
-const SHIP_THETA_DEFAULT: f32 = 0.7;
-const SHIP_PHI_DEFAULT: f32 = 0.5;
+const HULL_THETA_DEFAULT: f32 = 0.7;
+const HULL_PHI_DEFAULT: f32 = 0.5;
 /// Exponential ease rate (1/s) for the orbit center chasing the selected
 /// section. Frame-rate independent via `1 - exp(-k*dt)`; higher = snappier.
-const SHIP_CENTER_EASE: f32 = 9.0;
+const HULL_CENTER_EASE: f32 = 9.0;
 
-/// Drives the Ship pane's schematic scene, blips and section actions.
-pub(crate) struct ShipPanePlugin;
+/// Drives the Hull pane's schematic scene, blips and section actions.
+pub(crate) struct HullPanePlugin;
 
-impl Plugin for ShipPanePlugin {
+impl Plugin for HullPanePlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<PreviewPlugin>() {
             app.add_plugins(PreviewPlugin);
         }
         app.init_resource::<HeldPart>();
-        app.init_resource::<ShipRuntime>();
-        app.init_resource::<ShipPartPreview>();
-        app.init_resource::<ShipViewSubject>();
+        app.init_resource::<HullRuntime>();
+        app.init_resource::<HullPartPreview>();
+        app.init_resource::<HullViewSubject>();
         // The subject follows the helm; nova_ship's section plugin keeps it.
         app.init_resource::<StationHelm>();
-        app.init_resource::<ShipPlacementPreview>();
+        app.init_resource::<HullPlacementPreview>();
         app.add_message::<SectionRepairCommand>();
         app.add_message::<SectionRebuildCommand>();
         app.add_message::<SectionSwapCommand>();
@@ -214,62 +214,62 @@ impl Plugin for ShipPanePlugin {
                 (
                     follow_station_helm,
                     assign_section_codes,
-                    apply_ship_section_commands,
-                    apply_ship_rebuild_commands,
-                    apply_ship_swap_commands,
-                    apply_ship_add_commands,
-                    apply_ship_delete_commands,
+                    apply_hull_section_commands,
+                    apply_hull_rebuild_commands,
+                    apply_hull_swap_commands,
+                    apply_hull_add_commands,
+                    apply_hull_delete_commands,
                     reselect_swapped_section,
-                    manage_ship_scene,
-                    update_ship_view,
-                    sync_ship_station_blocks.run_if(ship_view_editable),
-                    reconcile_ship_target,
-                    apply_ship_rebind,
+                    manage_hull_scene,
+                    update_hull_view,
+                    sync_hull_station_blocks.run_if(hull_view_editable),
+                    reconcile_hull_target,
+                    apply_hull_rebind,
                 )
                     .chain(),
                 (
                     reset_mount_for_new_part,
                     // Ungated: it drains the pointer under every input mode
-                    // and acts only under Normal (see `ship_input`).
-                    ship_input,
-                    scroll_ship_panel,
-                    drive_ship_camera,
-                    update_ship_blocks,
-                    update_ship_placement,
-                    update_ship_delete_verdict,
-                    pick_ship_part
+                    // and acts only under Normal (see `hull_input`).
+                    hull_input,
+                    scroll_hull_panel,
+                    drive_hull_camera,
+                    update_hull_blocks,
+                    update_hull_placement,
+                    update_hull_delete_verdict,
+                    pick_hull_part
                         .run_if(in_input_mode(InputMode::Normal))
-                        .run_if(ship_view_editable),
-                    sync_ship_ghost,
-                    sync_ship_target_face,
-                    project_ship_blips,
+                        .run_if(hull_view_editable),
+                    sync_hull_ghost,
+                    sync_hull_target_face,
+                    project_hull_blips,
                     label_the_selected_section,
-                    update_ship_panel,
-                    update_ship_rebind_prompt,
-                    sync_ship_rebind_click_guard,
-                    update_ship_held_block,
+                    update_hull_panel,
+                    update_hull_rebind_prompt,
+                    sync_hull_rebind_click_guard,
+                    update_hull_held_block,
                 )
                     .chain(),
                 (
-                    update_ship_summary,
-                    update_ship_section_views,
-                    update_ship_missing.run_if(ship_view_editable),
-                    update_ship_rebuild_card.run_if(ship_view_editable),
-                    update_ship_repair_jobs.run_if(ship_view_editable),
+                    update_hull_summary,
+                    update_hull_section_views,
+                    update_hull_missing.run_if(hull_view_editable),
+                    update_hull_rebuild_card.run_if(hull_view_editable),
+                    update_hull_repair_jobs.run_if(hull_view_editable),
                     #[cfg(not(target_arch = "wasm32"))]
-                    update_ship_rescue.run_if(ship_view_editable),
-                    update_ship_catalogue,
-                    manage_ship_part_preview,
-                    restyle_ship_cameras,
+                    update_hull_rescue.run_if(hull_view_editable),
+                    update_hull_catalogue,
+                    manage_hull_part_preview,
+                    restyle_hull_cameras,
                 )
                     .chain(),
             )
                 .chain()
-                .in_set(ShipPaneSystems),
+                .in_set(HullPaneSystems),
         );
     }
 }
 
-/// System set for the Ship pane's per-frame work.
+/// System set for the Hull pane's per-frame work.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ShipPaneSystems;
+pub struct HullPaneSystems;

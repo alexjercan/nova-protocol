@@ -1,4 +1,4 @@
-//! The Ship panel's In progress table: one row per running repair job of
+//! The Hull panel's In progress table: one row per running repair job of
 //! the player ship, with its section code, its work, its progress bar, its
 //! time left and Cancel.
 //!
@@ -7,7 +7,7 @@
 //! Cancel raises a [`RepairJobCancelRequest`] and the row goes; plates a
 //! plate job already fitted stay fitted.
 //!
-//! Touch this module when changing how the Ship panel shows or cancels a
+//! Touch this module when changing how the Hull panel shows or cancels a
 //! job.
 
 use bevy::{prelude::*, ui_widgets::Activate};
@@ -19,20 +19,20 @@ use nova_ui::{prelude::*, theme::UiColorType};
 use crate::pane::gated_verb;
 
 /// The name of the In progress block, for driven runs.
-pub const SHIP_REPAIR_JOBS: &str = "ShipRepairJobs";
+pub const HULL_REPAIR_JOBS: &str = "HullRepairJobs";
 
 /// The In progress block: its head and table, and the job keys they were
 /// built for, so they respawn only when a job starts or ends.
 #[derive(Component, Default)]
-pub(crate) struct ShipRepairJobRows(Option<Vec<RepairJobKey>>);
+pub(crate) struct HullRepairJobRows(Option<Vec<RepairJobKey>>);
 
 /// A row's time left, by the index of its job in [`ShipRepairJobs`].
 #[derive(Component, Clone, Copy)]
-pub(crate) struct ShipRepairJobTime(usize);
+pub(crate) struct HullRepairJobTime(usize);
 
 /// A row's progress bar, by the index of its job.
 #[derive(Component, Clone, Copy)]
-pub(crate) struct ShipRepairJobBar(usize);
+pub(crate) struct HullRepairJobBar(usize);
 
 /// The In progress table's columns: the section, the work, the bar, the
 /// seconds left and Cancel.
@@ -44,11 +44,11 @@ const JOB_COLUMNS: &[TableColumn] = &[
     TableColumn::new("", ColumnWidthType::Px(66.0)).end(),
 ];
 
-/// Build the In progress block: [`update_ship_repair_jobs`] fills it.
-pub(crate) fn spawn_ship_repair_jobs(panel: &mut ChildSpawnerCommands) {
+/// Build the In progress block: [`update_hull_repair_jobs`] fills it.
+pub(crate) fn spawn_hull_repair_jobs(panel: &mut ChildSpawnerCommands) {
     panel.spawn((
-        ShipRepairJobRows::default(),
-        Name::new(SHIP_REPAIR_JOBS),
+        HullRepairJobRows::default(),
+        Name::new(HULL_REPAIR_JOBS),
         block(),
     ));
 }
@@ -70,15 +70,15 @@ fn job_left(job: &RepairJob) -> String {
 /// Respawn the In progress block when a job starts or ends, and fill each
 /// row's bar and time left. With no job the table keeps its heads and the
 /// head counts 0.
-pub(crate) fn update_ship_repair_jobs(
+pub(crate) fn update_hull_repair_jobs(
     mut commands: Commands,
     q_player: Query<
         (Entity, Option<&ShipRepairJobs>),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
-    mut q_rows: Query<(Entity, &mut ShipRepairJobRows)>,
-    mut q_time: Query<(&ShipRepairJobTime, &mut Text)>,
-    mut q_bar: Query<(&ShipRepairJobBar, &mut Bar)>,
+    mut q_rows: Query<(Entity, &mut HullRepairJobRows)>,
+    mut q_time: Query<(&HullRepairJobTime, &mut Text)>,
+    mut q_bar: Query<(&HullRepairJobBar, &mut Bar)>,
 ) {
     let Ok((rows_entity, mut shown)) = q_rows.single_mut() else {
         return;
@@ -135,17 +135,17 @@ fn spawn_job_row(table: &mut ChildSpawnerCommands, player: Entity, index: usize,
             .spawn(table_cell(&cols[1]))
             .with_child(cell_text(repair_job_work(job), CellInkType::Body));
         cells.spawn(table_cell(&cols[2])).with_child((
-            ShipRepairJobBar(index),
+            HullRepairJobBar(index),
             bar(job.progress(), UiColorType::Accent),
         ));
         cells.spawn(table_cell(&cols[3])).with_child((
-            ShipRepairJobTime(index),
+            HullRepairJobTime(index),
             cell_text(job_left(job), CellInkType::Body),
         ));
         cells.spawn(table_cell(&cols[4])).with_children(|cell| {
             gated_verb(
                 cell,
-                format!("ShipRepairCancel-{}", job.code),
+                format!("HullRepairCancel-{}", job.code),
                 ButtonSpec::control("Cancel"),
                 VerbGate::Ready,
             )

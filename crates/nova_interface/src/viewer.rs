@@ -26,9 +26,9 @@ const ORBIT_TURN_RATE: f32 = 1.6;
 /// view rolls.
 const ORBIT_PHI_MAX: f32 = 1.45;
 
-/// The Map remains above the focus plane; only Ship needs an underside view.
+/// The Map remains above the focus plane; only Hull needs an underside view.
 const ORBIT_PHI_MIN: f32 = 0.12;
-/// Avoid the opposite look-at pole as the Ship camera moves below the hull.
+/// Avoid the opposite look-at pole as the Hull camera moves below the hull.
 const SHIP_PHI_MIN: f32 = -ORBIT_PHI_MAX;
 
 /// Radians of orbit per pixel of right-button drag. Gentle on purpose, so a
@@ -91,7 +91,7 @@ impl OrbitGesture {
         }
     }
 
-    /// Read this frame's gesture for the Ship view, which turns as the
+    /// Read this frame's gesture for the Hull view, which turns as the
     /// editor's camera looks: the right-button drag at the desk, where Q
     /// picks a part and R and F roll and mate it. The pad keeps its D-pad
     /// orbit.
@@ -128,7 +128,7 @@ impl OrbitGesture {
         self.apply_with_floor(dt, theta, phi, ORBIT_PHI_MIN)
     }
 
-    /// Use the same controls for Ship but let the eye inspect the underside.
+    /// Use the same controls for Hull but let the eye inspect the underside.
     pub fn apply_ship(self, dt: f32, theta: f32, phi: f32) -> (f32, f32) {
         self.apply_with_floor(dt, theta, phi, SHIP_PHI_MIN)
     }

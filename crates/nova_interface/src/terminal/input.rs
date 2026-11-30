@@ -30,9 +30,9 @@ use super::{components::*, sound::*};
 use crate::{
     craft::CraftRuntime,
     deals::DealsRuntime,
+    hull::{HullRuntime, HullSubjectType, HullViewSubject, HullViewType},
     jobs::JobsRuntime,
     pane::InterfacePaneType,
-    ship::{ShipRuntime, ShipSubjectType, ShipViewSubject, ShipViewType},
     ships::close_hull_info,
 };
 
@@ -47,9 +47,9 @@ pub(crate) fn control_held(keys: &ButtonInput<KeyCode>) -> bool {
 pub(crate) struct InterfaceLevels<'w> {
     pane: Option<ResMut<'w, InterfacePaneType>>,
     held: Option<ResMut<'w, HeldPart>>,
-    ship: Option<ResMut<'w, ShipRuntime>>,
+    ship: Option<ResMut<'w, HullRuntime>>,
     jobs: Option<ResMut<'w, JobsRuntime>>,
-    subject: Option<Res<'w, ShipViewSubject>>,
+    subject: Option<Res<'w, HullViewSubject>>,
     craft: Option<ResMut<'w, CraftRuntime>>,
     deals: Option<ResMut<'w, DealsRuntime>>,
 }
@@ -61,7 +61,7 @@ impl InterfaceLevels<'_> {
     }
 
     /// Leave the innermost level the open pane has: a part in hand, the
-    /// Ship page's Catalogue view, a Jobs confirm, the hull Info, the
+    /// Hull page's Catalogue view, a Jobs confirm, the hull Info, the
     /// Inventory's Craft view, or an armed
     /// station buy. Returns whether one was left. Each level
     /// belongs to one pane, so a stale one on another pane does not eat the
@@ -71,7 +71,7 @@ impl InterfaceLevels<'_> {
             return false;
         };
         match pane {
-            InterfacePaneType::Ship => {
+            InterfacePaneType::Hull => {
                 if let Some(held) = self.held.as_mut().filter(|held| held.0.is_some()) {
                     held.0 = None;
                     return true;
@@ -79,15 +79,15 @@ impl InterfaceLevels<'_> {
                 if let Some(ship) = self
                     .ship
                     .as_mut()
-                    .filter(|ship| ship.view == ShipViewType::Catalogue)
+                    .filter(|ship| ship.view == HullViewType::Catalogue)
                 {
-                    ship.view = ShipViewType::Sections;
+                    ship.view = HullViewType::Sections;
                     return true;
                 }
                 if self
                     .subject
                     .as_ref()
-                    .is_some_and(|subject| matches!(subject.0, ShipSubjectType::Info(_)))
+                    .is_some_and(|subject| matches!(subject.0, HullSubjectType::Info(_)))
                 {
                     if let Some(pane) = self.pane.as_mut() {
                         close_hull_info(pane);

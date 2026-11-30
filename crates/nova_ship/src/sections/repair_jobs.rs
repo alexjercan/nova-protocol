@@ -2,7 +2,7 @@
 //! damaged sections and field rebuilds of lost ones.
 //!
 //! [`ShipRepairJobs`] sits on a ship root and holds every running job. The
-//! Ship pane plans a job and pushes it; [`advance_ship_repair_jobs`] runs the
+//! Hull pane plans a job and pushes it; [`advance_ship_repair_jobs`] runs the
 //! jobs on the game clock, so the TAB interface and the pause menu, which
 //! stop `Time<Virtual>`, hold them. A ship flies and fights while its jobs
 //! run.
@@ -64,7 +64,7 @@ pub mod prelude {
 
 /// The running repair jobs of a ship, in start order, on its root.
 ///
-/// Inserted by the Ship pane with the first job. A section has at most one
+/// Inserted by the Hull pane with the first job. A section has at most one
 /// job: [`ShipRepairJobs::push`] refuses a second.
 #[derive(Component, Clone, Debug, Default, PartialEq, Reflect)]
 #[reflect(Component)]

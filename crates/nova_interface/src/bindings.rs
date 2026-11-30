@@ -18,7 +18,7 @@ use nova_input::prelude::*;
 /// The two viewers share the orbit, reframe and cycle verbs deliberately: `map`
 /// and `ship` are the same instrument pointed at different subjects, and a
 /// player who learns to fly one has learned the other. Only the verbs that act
-/// on the subject are per-pane - and `map_goto` and `ship_mates` may share a key
+/// on the subject are per-pane - and `map_goto` and `hull_mates` may share a key
 /// for the same reason, because only one pane is on screen at a time.
 ///
 /// Three firing contexts, and the split is what makes the shared keys legal.
@@ -26,7 +26,7 @@ use nova_input::prelude::*;
 /// the player is. The orbit, cycle and pane-switch verbs are `Viewer`: live
 /// while the interface owns the screen, quiet under the command modal, where
 /// the keyboard is typing. The per-pane verbs are `InterfacePane`, so `map_goto`
-/// and `ship_mates` can both hold `G` without colliding, and `viewer_next` and
+/// and `hull_mates` can both hold `G` without colliding, and `viewer_next` and
 /// a future `map_next` could not.
 ///
 /// # What the pad reaches
@@ -39,8 +39,8 @@ use nova_input::prelude::*;
 ///
 /// A pad runs out before the pane verbs do. `InterfacePane` overlaps `Viewer`, so
 /// only the two face buttons the camera does not use are left: Y switches the
-/// pane, and A goes to what each pane does MOST. `map_chart`, `ship_repair`,
-/// `ship_rebind` and `ship_delete` stay keyboard-only
+/// pane, and A goes to what each pane does MOST. `map_chart`, `hull_repair`,
+/// `hull_rebind` and `hull_delete` stay keyboard-only
 /// rather than take a camera verb's button away.
 pub fn interface_bindings() -> Vec<ActionBinding> {
     use InputSource::{Gamepad, Keyboard};
@@ -119,39 +119,39 @@ pub fn interface_bindings() -> Vec<ActionBinding> {
         ActionBinding::new("map_layer_up", "MAP", "Layer Up")
             .context(ActionContext::InterfacePane("map"))
             .keyboard([Keyboard(KeyCode::KeyX)]),
-        ActionBinding::new("ship_mates", "SHIP", "Mates Overlay")
-            .context(ActionContext::InterfacePane("ship"))
+        ActionBinding::new("hull_mates", "HULL", "Mates Overlay")
+            .context(ActionContext::InterfacePane("hull"))
             .keyboard([Keyboard(KeyCode::KeyG)])
             .gamepad([Gamepad(GamepadButton::South)]),
-        ActionBinding::new("ship_repair", "SHIP", "Repair Section")
-            .context(ActionContext::InterfacePane("ship"))
+        ActionBinding::new("hull_repair", "HULL", "Repair Section")
+            .context(ActionContext::InterfacePane("hull"))
             .keyboard([Keyboard(KeyCode::KeyP)]),
-        ActionBinding::new("ship_rebind", "SHIP", "Rebind Section Key")
-            .context(ActionContext::InterfacePane("ship"))
+        ActionBinding::new("hull_rebind", "HULL", "Rebind Section Key")
+            .context(ActionContext::InterfacePane("hull"))
             .keyboard([Keyboard(KeyCode::KeyB)]),
-        ActionBinding::new("ship_delete", "SHIP", "Delete Section")
-            .context(ActionContext::InterfacePane("ship"))
+        ActionBinding::new("hull_delete", "HULL", "Delete Section")
+            .context(ActionContext::InterfacePane("hull"))
             .keyboard([Keyboard(KeyCode::Delete)]),
         // With a part in hand the tilt keys roll it and cycle its mating
         // socket, as the editor's R and F do. They FOLLOW the tilt keys: the
-        // Ship pane reads one or the other by whether a part is in hand, so
+        // Hull pane reads one or the other by whether a part is in hand, so
         // one rebind moves both and they never need a row of their own.
-        ActionBinding::new("ship_part_roll", "SHIP", "Roll Part")
+        ActionBinding::new("hull_part_roll", "HULL", "Roll Part")
             .follows("viewer_orbit_up")
-            .context(ActionContext::InterfacePane("ship"))
+            .context(ActionContext::InterfacePane("hull"))
             .keyboard([Keyboard(KeyCode::KeyR)])
             .gamepad([Gamepad(GamepadButton::DPadUp)]),
-        ActionBinding::new("ship_part_socket", "SHIP", "Cycle Part Socket")
+        ActionBinding::new("hull_part_socket", "HULL", "Cycle Part Socket")
             .follows("viewer_orbit_down")
-            .context(ActionContext::InterfacePane("ship"))
+            .context(ActionContext::InterfacePane("hull"))
             .keyboard([Keyboard(KeyCode::KeyF)])
             .gamepad([Gamepad(GamepadButton::DPadDown)]),
         // The editor's pipette: the section under the pointer puts its part in
-        // hand. It follows the turn key the Ship pane leaves to the pad, and
+        // hand. It follows the turn key the Hull pane leaves to the pad, and
         // is read off the desk only, as the pad has no pointer to aim with.
-        ActionBinding::new("ship_pick", "SHIP", "Pick Part")
+        ActionBinding::new("hull_pick", "HULL", "Pick Part")
             .follows("viewer_orbit_left")
-            .context(ActionContext::InterfacePane("ship"))
+            .context(ActionContext::InterfacePane("hull"))
             .keyboard([Keyboard(KeyCode::KeyQ)])
             .gamepad([Gamepad(GamepadButton::DPadLeft)]),
     ]

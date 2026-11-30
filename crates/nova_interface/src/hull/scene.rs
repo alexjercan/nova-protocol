@@ -31,7 +31,7 @@ use nova_ui::{
 
 use super::{
     delete::SectionDeleteRefusal,
-    ghost::{commit_placement, ShipPlacementPreview},
+    ghost::{commit_placement, HullPlacementPreview},
     refit::SectionAddCommand,
     sections::*,
     *,
@@ -44,15 +44,15 @@ use crate::{
 };
 
 #[derive(Component)]
-pub(crate) struct ShipViewportMarker;
+pub(crate) struct HullViewportMarker;
 /// The section-panel container.
 #[derive(Component)]
-pub(crate) struct ShipPanelMarker;
+pub(crate) struct HullPanelMarker;
 /// Which live part of the panel a node is, so one system refreshes them all.
 /// On a text node the field is the text it shows; on a node without text it
 /// is the part that holds that text, shown only while the selection has it.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ShipPanelField {
+pub(crate) enum HullPanelField {
     /// The section's input binding.
     Control,
     /// The Repair block, shown only while the selection has repairable damage.
@@ -69,12 +69,12 @@ pub(crate) enum ShipPanelField {
 /// The key chip on the rebind banner that only a thruster's capture takes:
 /// Backspace puts a thruster back on the Main Drive.
 #[derive(Component)]
-pub(crate) struct ShipRebindDriveKey;
+pub(crate) struct HullRebindDriveKey;
 
 /// A tag on the rebind banner, shown while the last source the capture took
 /// was refused for this word.
 #[derive(Component)]
-pub(crate) struct ShipRebindRefusal(pub(crate) &'static str);
+pub(crate) struct HullRebindRefusal(pub(crate) &'static str);
 
 /// The rebind refusal of a source another action already holds.
 pub(crate) const REBIND_IN_USE: &str = "IN USE";
@@ -83,67 +83,67 @@ pub(crate) const REBIND_RESERVED: &str = "RESERVED";
 /// The repair draft's amount row: whole plates, up to what the hold and the
 /// missing integrity allow.
 #[derive(Component)]
-pub(crate) struct ShipRepairQuantity;
+pub(crate) struct HullRepairQuantity;
 /// The status dot in a section badge's corner.
 #[derive(Component)]
-pub(crate) struct ShipStatusPip;
-/// Which action a panel button raises, so `update_ship_panel` can disable it.
+pub(crate) struct HullStatusPip;
+/// Which action a panel button raises, so `update_hull_panel` can disable it.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ShipPanelButton {
+pub(crate) enum HullPanelButton {
     Repair,
     Rebind,
     Delete,
 }
 #[derive(Component)]
-pub(crate) struct ShipCameraMarker;
+pub(crate) struct HullCameraMarker;
 #[derive(Component)]
-pub(crate) struct ShipSceneRoot;
+pub(crate) struct HullSceneRoot;
 /// Default-off structural edge overlay derived from live section sockets.
 #[derive(Component)]
-pub(crate) struct ShipMateOverlay;
+pub(crate) struct HullMateOverlay;
 
 /// A schematic block for one section, filled in its family's tint so the
 /// weapons, thrusters and controller read apart from the hull.
 #[derive(Component)]
-pub(crate) struct ShipBlock {
+pub(crate) struct HullBlock {
     pub(crate) section: Entity,
     /// The section's family, which picks its translucent or solid fill.
     pub(crate) family: SectionIconType,
     /// The section's full collider size; the fill is this times
-    /// [`SHIP_BLOCK_FILL_SCALE`].
+    /// [`HULL_BLOCK_FILL_SCALE`].
     pub(crate) full: Vec3,
 }
 
 /// The opaque plate on the face of the hovered block that the held part
 /// mounts on. One per scene, hidden while no part is aimed.
 #[derive(Component)]
-pub(crate) struct ShipTargetFace;
+pub(crate) struct HullTargetFace;
 
-/// The bright box outline riding on a [`ShipBlock`] (a `LineList` of the cuboid's
+/// The bright box outline riding on a [`HullBlock`] (a `LineList` of the cuboid's
 /// 12 edges) - the separation cue that keeps adjacent sections from merging. Its
 /// material switches to the accent while its section is selected; the section identity lives
-/// on the parent [`ShipBlock`], which the outline derives via [`ChildOf`].
+/// on the parent [`HullBlock`], which the outline derives via [`ChildOf`].
 #[derive(Component)]
-pub(crate) struct ShipBlockOutline;
+pub(crate) struct HullBlockOutline;
 
 /// A projected, clickable section badge over the viewport: the family icon on
 /// a dark tile, a status pip in its corner and a code label. HP and ammo live
 /// in the section panel.
 #[derive(Component)]
-pub(crate) struct ShipBlip {
+pub(crate) struct HullBlip {
     pub(crate) section: Entity,
 }
 
 /// A badge's code label. Shown only for the selected section: a carrier has
 /// two thousand of these, and two thousand labels is a wall, not a label layer.
 #[derive(Component)]
-pub(crate) struct ShipBlipLabel;
+pub(crate) struct HullBlipLabel;
 
 /// The ship camera's orbit state (own spherical math, like `MapOrbit`, because
 /// the shared smoothed orbit does not drive an RTT camera -
 /// `verify-reused-driver-actually-moves`).
 #[derive(Component, Clone, Copy)]
-pub(crate) struct ShipOrbit {
+pub(crate) struct HullOrbit {
     pub(crate) theta: f32,
     pub(crate) phi: f32,
     pub(crate) radius: f32,
@@ -156,20 +156,20 @@ pub(crate) struct ShipOrbit {
     /// retargeting here.
     pub(crate) center_home: Vec3,
     /// The selection `center_target` was last set for. The center only retargets
-    /// when `ShipRuntime.selected` diverges from this, so the home reframe is
+    /// when `HullRuntime.selected` diverges from this, so the home reframe is
     /// not immediately chased back to the still-selected section.
     pub(crate) centered_on: Option<Entity>,
 }
 
-/// Live state of the Ship pane.
+/// Live state of the Hull pane.
 #[derive(Resource, Default)]
-pub struct ShipRuntime {
+pub struct HullRuntime {
     pub(crate) active: bool,
     pub(crate) image: Option<Handle<Image>>,
     pub(crate) scene_root: Option<Entity>,
     pub(crate) blips: bevy::platform::collections::HashMap<Entity, Entity>,
     /// The schematic block per section, kept in step with the live section
-    /// tree by `manage_ship_scene` while the pane is open.
+    /// tree by `manage_hull_scene` while the pane is open.
     pub(crate) blocks: bevy::platform::collections::HashMap<Entity, Entity>,
     /// The structural mate overlay, rebuilt when the section tree changes.
     pub(crate) mate_overlay: Option<Entity>,
@@ -185,7 +185,7 @@ pub struct ShipRuntime {
     pub(crate) mat_mates: Option<Handle<StandardMaterial>>,
     pub(crate) edge_mesh: Option<Handle<Mesh>>,
     /// The box outline, and its accent variant for the selected section;
-    /// swapped per block in `update_ship_blocks`.
+    /// swapped per block in `update_hull_blocks`.
     pub(crate) mat_outline: Option<Handle<StandardMaterial>>,
     pub(crate) mat_outline_selected: Option<Handle<StandardMaterial>>,
     pub(crate) selected: Option<Entity>,
@@ -197,19 +197,19 @@ pub struct ShipRuntime {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) rescue_refused: Option<&'static str>,
     /// Whether Repair is valid for the current selection, cached by
-    /// `update_ship_panel` so the button `Activate` observer can no-op on a
+    /// `update_hull_panel` so the button `Activate` observer can no-op on a
     /// disabled action without re-deriving the section's validity.
     pub(crate) panel_repair_enabled: bool,
     pub(crate) panel_rebind_enabled: bool,
     /// Whether the selection has repairable damage, so the repair form and
-    /// the repair key apply. Cached by `update_ship_panel` for the footer.
+    /// the repair key apply. Cached by `update_hull_panel` for the footer.
     pub(crate) panel_repairable: bool,
     /// Whether the ship is docked at a living station that refits, so the
     /// Catalogue view opens and a picked part can be placed. Cached by
-    /// `update_ship_view` for the switch and the key hints.
+    /// `update_hull_view` for the switch and the key hints.
     pub(crate) refits: bool,
     /// Whether the selection can be deleted now, cached by
-    /// `update_ship_delete_verdict`: `None` while there is no selection,
+    /// `update_hull_delete_verdict`: `None` while there is no selection,
     /// else the parts a delete gives back or the refusal's gate, with the
     /// sections a split would cut off the dock.
     pub(crate) delete_verdict: Option<Result<BTreeMap<ItemDesignId, u32>, SectionDeleteRefusal>>,
@@ -234,7 +234,7 @@ pub struct ShipRuntime {
     /// its new entity is live.
     pub(crate) reselect: Option<String>,
     /// How the part in hand ([`HeldPart`]) mates its socket, stepped by
-    /// `ship_part_roll` and `ship_part_socket`. Back to the part as drawn
+    /// `hull_part_roll` and `hull_part_socket`. Back to the part as drawn
     /// whenever the part in hand changes.
     pub(crate) mount: MountPose,
     /// The pointer over the view, in logical window pixels, while it is
@@ -244,7 +244,7 @@ pub struct ShipRuntime {
     pub(crate) mat_ghost_go: Option<Handle<StandardMaterial>>,
     pub(crate) mat_ghost_no: Option<Handle<StandardMaterial>>,
     /// The translucent Danger fill of a block a delete of the selection would
-    /// cut off the dock; `sync_ship_target_face` swaps it in and back out.
+    /// cut off the dock; `sync_hull_target_face` swaps it in and back out.
     pub(crate) mat_fill_severed: Option<Handle<StandardMaterial>>,
     /// The dim outline of the docked station's sections.
     pub(crate) mat_station: Option<Handle<StandardMaterial>>,
@@ -257,7 +257,7 @@ pub struct ShipRuntime {
     pub(crate) station_colliders: Vec<PlacedSectionCollider>,
     /// Which view of the page shows. Back to Sections when the pane closes
     /// or the ship leaves a station that refits.
-    pub(crate) view: ShipViewType,
+    pub(crate) view: HullViewType,
     /// The lost design section the Section panel shows, picked in the
     /// Missing table. A live selection clears it.
     pub(crate) selected_lost: Option<String>,
@@ -265,20 +265,20 @@ pub struct ShipRuntime {
     pub(crate) catalogue: CatalogueState,
 }
 
-/// Which view the Ship page shows: the ship's sections over its 3D view, or
+/// Which view the Hull page shows: the ship's sections over its 3D view, or
 /// the parts the docked station builds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ShipViewType {
-    /// The 3D view, the Ship panel and the Section panel.
+pub enum HullViewType {
+    /// The 3D view, the Hull panel and the Section panel.
     #[default]
     Sections,
     /// The parts table and the part detail. Only at a station that refits.
     Catalogue,
 }
 
-impl ShipRuntime {
+impl HullRuntime {
     /// Which view of the page shows.
-    pub fn view(&self) -> ShipViewType {
+    pub fn view(&self) -> HullViewType {
         self.view
     }
 
@@ -315,7 +315,7 @@ impl ShipRuntime {
     }
 
     /// The docked station's colliders near the ship, in ship-local space,
-    /// as the Ship view draws them and the add fit refuses against them.
+    /// as the Hull view draws them and the add fit refuses against them.
     /// Empty while undocked or while the pane is closed.
     pub fn station_colliders(&self) -> &[PlacedSectionCollider] {
         &self.station_colliders
@@ -351,7 +351,7 @@ impl ShipRuntime {
     }
 }
 
-/// Build the schematic block scene + camera when the Ship pane opens, tear it down on
+/// Build the schematic block scene + camera when the Hull pane opens, tear it down on
 /// close, and keep one block per live section while it is open.
 ///
 /// A station add, swap or rebuild changes the section tree under an open
@@ -361,24 +361,24 @@ impl ShipRuntime {
     clippy::too_many_arguments,
     reason = "one system reading the panel, its camera and the ship it draws"
 )]
-pub(crate) fn manage_ship_scene(
+pub(crate) fn manage_hull_scene(
     mut commands: Commands,
     pause: Res<State<PauseStates>>,
     close: Res<NovaOsCloseTransition>,
     pane: Res<InterfacePaneType>,
     theme: Res<ActiveUiTheme>,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     mut held: ResMut<HeldPart>,
     images: Option<ResMut<Assets<Image>>>,
     meshes: Option<ResMut<Assets<Mesh>>>,
     materials: Option<ResMut<Assets<StandardMaterial>>>,
-    sections: ShipSections,
+    sections: HullSections,
     q_coded: Query<(), Added<SectionCode>>,
     mut removed: RemovedComponents<SectionMarker>,
 ) {
     // Shown, not active: the scene, camera and selection survive the command
     // modal over the pane. Input gates on the pane owning the screen instead.
-    let active = interface_shown(&pause, &close) && *pane == InterfacePaneType::Ship;
+    let active = interface_shown(&pause, &close) && *pane == InterfacePaneType::Hull;
     // Read every frame, so a despawn from before the pane opened is not
     // taken for a change to the open scene.
     let tree_changed = removed.read().count() > 0 || !q_coded.is_empty();
@@ -388,7 +388,7 @@ pub(crate) fn manage_ship_scene(
     if active == runtime.active && !resubject {
         if active && tree_changed {
             if let Some(mut meshes) = meshes {
-                reconcile_ship_blocks(&mut commands, &mut runtime, &mut meshes, &sections);
+                reconcile_hull_blocks(&mut commands, &mut runtime, &mut meshes, &sections);
             }
         }
         return;
@@ -425,7 +425,7 @@ pub(crate) fn manage_ship_scene(
         runtime.station_blocks.clear();
         runtime.station_drawn = None;
         runtime.station_colliders.clear();
-        runtime.view = ShipViewType::Sections;
+        runtime.view = HullViewType::Sections;
         runtime.selected_lost = None;
         runtime.catalogue.picked = None;
         if !active {
@@ -440,7 +440,7 @@ pub(crate) fn manage_ship_scene(
 
     let views = sections.collect();
     runtime.show_mates = false;
-    let (centroid, radius) = ship_framing(&views);
+    let (centroid, radius) = hull_framing(&views);
 
     let image = images.add(new_render_target_image(UVec2::splat(64)));
     runtime.image = Some(image.clone());
@@ -473,7 +473,7 @@ pub(crate) fn manage_ship_scene(
 
     let scene_root = commands
         .spawn((
-            ShipSceneRoot,
+            HullSceneRoot,
             Name::new("NovaOsShipScene"),
             Transform::default(),
             Visibility::Visible,
@@ -481,11 +481,11 @@ pub(crate) fn manage_ship_scene(
         .id();
 
     commands.spawn((
-        ShipCameraMarker,
+        HullCameraMarker,
         Name::new("NovaOsShipCamera"),
         Camera3d::default(),
         Camera {
-            order: SHIP_CAMERA_ORDER,
+            order: HULL_CAMERA_ORDER,
             clear_color: ClearColorConfig::Custom(theme.color(UiColorType::Surface)),
             is_active: true,
             ..default()
@@ -495,13 +495,13 @@ pub(crate) fn manage_ship_scene(
             scale_factor: 1.0,
         }),
         Transform::from_translation(
-            centroid + orbit_eye(radius, SHIP_THETA_DEFAULT, SHIP_PHI_DEFAULT),
+            centroid + orbit_eye(radius, HULL_THETA_DEFAULT, HULL_PHI_DEFAULT),
         )
         .looking_at(centroid, Vec3::Y),
-        RenderLayers::layer(SHIP_LAYER),
-        ShipOrbit {
-            theta: SHIP_THETA_DEFAULT,
-            phi: SHIP_PHI_DEFAULT,
+        RenderLayers::layer(HULL_LAYER),
+        HullOrbit {
+            theta: HULL_THETA_DEFAULT,
+            phi: HULL_PHI_DEFAULT,
             radius,
             center: centroid,
             center_target: centroid,
@@ -517,20 +517,20 @@ pub(crate) fn manage_ship_scene(
     runtime.edge_mesh = Some(meshes.add(cuboid_edges()));
     runtime.scene_root = Some(scene_root);
     for view in &views {
-        let block = spawn_ship_block(&mut commands, &runtime, &mut meshes, view);
+        let block = spawn_hull_block(&mut commands, &runtime, &mut meshes, view);
         runtime.blocks.insert(view.entity, block);
     }
     runtime.mate_overlay = spawn_mate_overlay(&mut commands, &runtime, &mut meshes, &views);
     if let Some(material) = runtime.mat_target_face.clone() {
         let face = commands
             .spawn((
-                ShipTargetFace,
-                Name::new("ShipTargetFace"),
+                HullTargetFace,
+                Name::new("HullTargetFace"),
                 Mesh3d(meshes.add(Cuboid::new(1.0, 1.0, 1.0))),
                 MeshMaterial3d(material),
                 Transform::default(),
                 Visibility::Hidden,
-                RenderLayers::layer(SHIP_LAYER),
+                RenderLayers::layer(HULL_LAYER),
                 ChildOf(scene_root),
             ))
             .id();
@@ -558,7 +558,7 @@ pub(crate) fn manage_ship_scene(
                 bow - gap - length * 0.35,
             ))
             .with_rotation(point_back),
-            RenderLayers::layer(SHIP_LAYER),
+            RenderLayers::layer(HULL_LAYER),
             ChildOf(scene_root),
         ));
         commands.spawn((
@@ -573,7 +573,7 @@ pub(crate) fn manage_ship_scene(
                 bow - gap - length * 0.85,
             ))
             .with_rotation(point_back),
-            RenderLayers::layer(SHIP_LAYER),
+            RenderLayers::layer(HULL_LAYER),
             ChildOf(scene_root),
         ));
     }
@@ -584,11 +584,11 @@ pub(crate) fn manage_ship_scene(
 
 /// Despawn the blocks of sections that are gone, spawn one for each new
 /// section, and rebuild the mate overlay over the new tree.
-fn reconcile_ship_blocks(
+fn reconcile_hull_blocks(
     commands: &mut Commands,
-    runtime: &mut ShipRuntime,
+    runtime: &mut HullRuntime,
     meshes: &mut Assets<Mesh>,
-    sections: &ShipSections,
+    sections: &HullSections,
 ) {
     let views = sections.collect();
     let live: BTreeSet<Entity> = views.iter().map(|view| view.entity).collect();
@@ -601,7 +601,7 @@ fn reconcile_ship_blocks(
     });
     for view in &views {
         if !runtime.blocks.contains_key(&view.entity) {
-            let block = spawn_ship_block(commands, runtime, meshes, view);
+            let block = spawn_hull_block(commands, runtime, meshes, view);
             runtime.blocks.insert(view.entity, block);
         }
     }
@@ -611,19 +611,19 @@ fn reconcile_ship_blocks(
     runtime.mate_overlay = spawn_mate_overlay(commands, runtime, meshes, &views);
 }
 
-/// One docked-station section outline in the Ship view: not a block of the
+/// One docked-station section outline in the Hull view: not a block of the
 /// ship, so it is never picked, selected or placed on.
 #[derive(Component)]
-pub(crate) struct ShipStationBlock;
+pub(crate) struct HullStationBlock;
 
 /// Draw the docked station's sections near the ship
 /// ([`StationSite::partner_colliders`]) as dim outlines in the scene's
 /// ship-local space, so a part the add fit refuses against the station is
 /// seen beside what it hits. Redrawn when the scene opens or the partner
 /// changes; undocked, nothing is drawn.
-pub(crate) fn sync_ship_station_blocks(
+pub(crate) fn sync_hull_station_blocks(
     mut commands: Commands,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     site: StationSite,
 ) {
     let Some(root) = runtime.scene_root else {
@@ -656,7 +656,7 @@ pub(crate) fn sync_ship_station_blocks(
             let full = (placed.collider.aabb_half_extents() * 2.0).max(Vec3::splat(0.2));
             commands
                 .spawn((
-                    ShipStationBlock,
+                    HullStationBlock,
                     Mesh3d(edges.clone()),
                     MeshMaterial3d(material.clone()),
                     Transform {
@@ -664,7 +664,7 @@ pub(crate) fn sync_ship_station_blocks(
                         rotation: placed.rotation,
                         scale: full,
                     },
-                    RenderLayers::layer(SHIP_LAYER),
+                    RenderLayers::layer(HULL_LAYER),
                     ChildOf(root),
                 ))
                 .id()
@@ -681,16 +681,16 @@ pub(crate) fn sync_ship_station_blocks(
 /// One proxy per section: a family-tinted fill shrunk to leave a GAP to its
 /// neighbours, wrapped in a box OUTLINE at the full collider size. The gap
 /// and outline keep adjacent sections from merging.
-fn spawn_ship_block(
+fn spawn_hull_block(
     commands: &mut Commands,
-    runtime: &ShipRuntime,
+    runtime: &HullRuntime,
     meshes: &mut Assets<Mesh>,
-    view: &ShipSectionView,
+    view: &HullSectionView,
 ) -> Entity {
     let full = (view.half_extents * 2.0).max(Vec3::splat(0.2));
-    let fill = full * SHIP_BLOCK_FILL_SCALE;
+    let fill = full * HULL_BLOCK_FILL_SCALE;
     let mut block = commands.spawn((
-        ShipBlock {
+        HullBlock {
             section: view.entity,
             family: SectionIconType::of(view.kind),
             full,
@@ -701,7 +701,7 @@ fn spawn_ship_block(
             rotation: view.local.rotation,
             scale: Vec3::ONE,
         },
-        RenderLayers::layer(SHIP_LAYER),
+        RenderLayers::layer(HULL_LAYER),
     ));
     if let Some(root) = runtime.scene_root {
         block.insert(ChildOf(root));
@@ -715,13 +715,13 @@ fn spawn_ship_block(
     if let (Some(edges), Some(outline)) = (&runtime.edge_mesh, &runtime.mat_outline) {
         block.with_children(|block| {
             block.spawn((
-                ShipBlockOutline,
+                HullBlockOutline,
                 Mesh3d(edges.clone()),
                 MeshMaterial3d(outline.clone()),
                 // Unit edges scaled to the FULL collider size (the fill inside
                 // is smaller, so the outline frames it with a visible gap).
                 Transform::from_scale(full),
-                RenderLayers::layer(SHIP_LAYER),
+                RenderLayers::layer(HULL_LAYER),
             ));
         });
     }
@@ -732,13 +732,13 @@ fn spawn_ship_block(
 /// `None` when no two sections mate.
 fn spawn_mate_overlay(
     commands: &mut Commands,
-    runtime: &ShipRuntime,
+    runtime: &HullRuntime,
     meshes: &mut Assets<Mesh>,
-    views: &[ShipSectionView],
+    views: &[HullSectionView],
 ) -> Option<Entity> {
     let mesh = mate_edges_mesh(views)?;
     let mut overlay = commands.spawn((
-        ShipMateOverlay,
+        HullMateOverlay,
         Mesh3d(meshes.add(mesh)),
         Transform::default(),
         if runtime.show_mates {
@@ -746,7 +746,7 @@ fn spawn_mate_overlay(
         } else {
             Visibility::Hidden
         },
-        RenderLayers::layer(SHIP_LAYER),
+        RenderLayers::layer(HULL_LAYER),
     ));
     if let Some(root) = runtime.scene_root {
         overlay.insert(ChildOf(root));
@@ -759,7 +759,7 @@ fn spawn_mate_overlay(
 
 /// The whole-ship framing in ship-local space: the centroid of the sections
 /// and the orbit radius that fits the furthest one.
-pub fn ship_framing(views: &[ShipSectionView]) -> (Vec3, f32) {
+pub fn hull_framing(views: &[HullSectionView]) -> (Vec3, f32) {
     let centroid = if views.is_empty() {
         Vec3::ZERO
     } else {
@@ -777,11 +777,11 @@ pub fn ship_framing(views: &[ShipSectionView]) -> (Vec3, f32) {
 
 /// Keep the offscreen image sized 1:1 to the viewport node and patch the image
 /// handle onto the viewport.
-pub(crate) fn reconcile_ship_target(
-    runtime: Res<ShipRuntime>,
+pub(crate) fn reconcile_hull_target(
+    runtime: Res<HullRuntime>,
     mut images: Option<ResMut<Assets<Image>>>,
-    mut q_viewport: Query<(&ComputedNode, &mut ImageNode), With<ShipViewportMarker>>,
-    mut q_camera: Query<(&mut Camera, &mut Projection), With<ShipCameraMarker>>,
+    mut q_viewport: Query<(&ComputedNode, &mut ImageNode), With<HullViewportMarker>>,
+    mut q_camera: Query<(&mut Camera, &mut Projection), With<HullCameraMarker>>,
 ) {
     let (Some(image), Some(images)) = (runtime.image.as_ref(), images.as_mut()) else {
         return;
@@ -808,9 +808,9 @@ pub(crate) fn reconcile_ship_target(
 }
 
 /// Drive the ship camera transform from its orbit state.
-pub(crate) fn drive_ship_camera(
+pub(crate) fn drive_hull_camera(
     time: Res<Time<Real>>,
-    mut q_camera: Query<(&mut Transform, &mut ShipOrbit), With<ShipCameraMarker>>,
+    mut q_camera: Query<(&mut Transform, &mut HullOrbit), With<HullCameraMarker>>,
 ) {
     let Ok((mut transform, mut orbit)) = q_camera.single_mut() else {
         return;
@@ -825,11 +825,11 @@ pub(crate) fn drive_ship_camera(
 /// A frame-rate independent exponential ease (`1 - exp(-k * dt)`), so a
 /// selection glides the view onto the section instead of jumping to it.
 pub fn ease_orbit_center(center: Vec3, target: Vec3, dt: f32) -> Vec3 {
-    let alpha = 1.0 - (-SHIP_CENTER_EASE * dt).exp();
+    let alpha = 1.0 - (-HULL_CENTER_EASE * dt).exp();
     center.lerp(target, alpha)
 }
 
-/// Read the keyboard/mouse while the Ship pane is showing: orbit, cycle the
+/// Read the keyboard/mouse while the Hull pane is showing: orbit, cycle the
 /// selection, and raise repair on the selected section. The wheel zooms
 /// only while the pointer is off the side column, which scrolls under it.
 ///
@@ -841,30 +841,30 @@ pub fn ease_orbit_center(center: Vec3, target: Vec3, dt: f32) -> Vec3 {
 /// returns to Sections.
 ///
 /// With a part in hand the tilt keys roll it and cycle its mating socket
-/// instead (`ship_part_roll` and `ship_part_socket` follow them), as the
+/// instead (`hull_part_roll` and `hull_part_socket` follow them), as the
 /// editor's R and F do.
 #[expect(
     clippy::too_many_arguments,
     reason = "the pane input beside the camera, the overlay and the panel hover"
 )]
-pub(crate) fn ship_input(
+pub(crate) fn hull_input(
     mut input: NovaOsAppInput,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     held: Res<HeldPart>,
-    sections: ShipSections,
+    sections: HullSections,
     catalogue: Option<Res<GameSections>>,
     mut commands: MessageWriter<SectionRepairCommand>,
     mut deletes: MessageWriter<SectionDeleteCommand>,
     q_inventory: Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
-    mut q_camera: Query<&mut ShipOrbit, With<ShipCameraMarker>>,
-    mut q_mates: Query<&mut Visibility, With<ShipMateOverlay>>,
-    q_panel: Query<&bevy::picking::hover::Hovered, With<ShipScrollMarker>>,
+    mut q_camera: Query<&mut HullOrbit, With<HullCameraMarker>>,
+    mut q_mates: Query<&mut Visibility, With<HullMateOverlay>>,
+    q_panel: Query<&bevy::picking::hover::Hovered, With<HullScrollMarker>>,
     mode: Option<Res<InputMode>>,
 ) {
-    let Some((motion_delta, wheel_delta)) = input.active_pointer(InterfacePaneType::Ship) else {
+    let Some((motion_delta, wheel_delta)) = input.active_pointer(InterfacePaneType::Hull) else {
         return;
     };
-    if mode.is_some_and(|mode| *mode != InputMode::Normal) || runtime.view != ShipViewType::Sections
+    if mode.is_some_and(|mode| *mode != InputMode::Normal) || runtime.view != HullViewType::Sections
     {
         return;
     }
@@ -881,10 +881,10 @@ pub(crate) fn ship_input(
             .map_or(0, |part| part.base.link_points.len())
     });
     if let Some(sockets) = held_sockets {
-        if input.just_pressed("ship_part_roll") {
+        if input.just_pressed("hull_part_roll") {
             runtime.mount.step_roll(false);
         }
-        if input.just_pressed("ship_part_socket") {
+        if input.just_pressed("hull_part_socket") {
             runtime.mount.step_source(sockets, false);
         }
     }
@@ -909,7 +909,7 @@ pub(crate) fn ship_input(
         }
     }
 
-    if input.just_pressed("ship_mates") {
+    if input.just_pressed("hull_mates") {
         runtime.show_mates = !runtime.show_mates;
         for mut visibility in &mut q_mates {
             *visibility = if runtime.show_mates {
@@ -942,11 +942,11 @@ pub(crate) fn ship_input(
     // chases it here.
     if let Ok(mut orbit) = q_camera.single_mut() {
         if input.just_pressed("viewer_reframe") {
-            reset_ship_orbit(&mut orbit, ship_framing(&list).1, runtime.selected);
+            reset_hull_orbit(&mut orbit, hull_framing(&list).1, runtime.selected);
         } else if runtime.selected != orbit.centered_on {
             // Selection changed: ease the center onto the newly selected section's
             // local position (same scene frame as the blips, so no reprojection).
-            // An added section is selected before `ShipSections` lists it.
+            // An added section is selected before `HullSections` lists it.
             // The selection stays unconsumed until it is listed, so the view
             // still eases onto the placed part.
             match runtime
@@ -994,7 +994,7 @@ pub(crate) fn ship_input(
         return;
     }
     if let Some(sel) = runtime.selected {
-        if input.just_pressed("ship_rebind")
+        if input.just_pressed("hull_rebind")
             && list
                 .iter()
                 .find(|view| view.entity == sel)
@@ -1007,11 +1007,11 @@ pub(crate) fn ship_input(
         }
         // A refused Delete shows its gate on the button; the key does
         // nothing more.
-        if input.just_pressed("ship_delete") && matches!(runtime.delete_verdict, Some(Ok(_))) {
+        if input.just_pressed("hull_delete") && matches!(runtime.delete_verdict, Some(Ok(_))) {
             deletes.write(SectionDeleteCommand { target: sel });
         }
         // A refused draft is sent too: the handler buzzes it.
-        if input.just_pressed("ship_repair") {
+        if input.just_pressed("hull_repair") {
             commands.write(SectionRepairCommand {
                 target: sel,
                 requested_plates: runtime.requested_plates.unwrap_or(0),
@@ -1022,14 +1022,14 @@ pub(crate) fn ship_input(
 
 /// Give the SELECTED section's box outline the accent material, the outline
 /// of every section a delete of the selection would cut off the dock
-/// ([`ShipRuntime::delete_severed`]) the Danger one the refused ghost wears,
+/// ([`HullRuntime::delete_severed`]) the Danger one the refused ghost wears,
 /// and every other block's outline the base one. The fill is
-/// `sync_ship_target_face`'s: the family tint, or the Danger fill on a
+/// `sync_hull_target_face`'s: the family tint, or the Danger fill on a
 /// severed block; status rides the badge pip and the panel condition bar.
-pub(crate) fn update_ship_blocks(
-    runtime: Res<ShipRuntime>,
-    mut q_outline: Query<(&ChildOf, &mut MeshMaterial3d<StandardMaterial>), With<ShipBlockOutline>>,
-    q_block: Query<&ShipBlock>,
+pub(crate) fn update_hull_blocks(
+    runtime: Res<HullRuntime>,
+    mut q_outline: Query<(&ChildOf, &mut MeshMaterial3d<StandardMaterial>), With<HullBlockOutline>>,
+    q_block: Query<&HullBlock>,
 ) {
     if !runtime.active {
         return;
@@ -1066,16 +1066,16 @@ pub(crate) fn update_ship_blocks(
     clippy::too_many_arguments,
     reason = "one system reading the panel, its camera and the ship it draws"
 )]
-pub(crate) fn project_ship_blips(
+pub(crate) fn project_hull_blips(
     mut commands: Commands,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     icons: Res<InterfaceIcons>,
-    sections: ShipSections,
-    q_camera: Query<(&Camera, &GlobalTransform), With<ShipCameraMarker>>,
-    q_viewport: Query<(Entity, &ComputedNode), With<ShipViewportMarker>>,
-    mut q_blip: Query<(&mut Node, &mut Visibility, &mut ThemedBorder, &Children), With<ShipBlip>>,
-    mut q_pip: Query<&mut ThemedFill, With<ShipStatusPip>>,
-    preview: Res<ShipPlacementPreview>,
+    sections: HullSections,
+    q_camera: Query<(&Camera, &GlobalTransform), With<HullCameraMarker>>,
+    q_viewport: Query<(Entity, &ComputedNode), With<HullViewportMarker>>,
+    mut q_blip: Query<(&mut Node, &mut Visibility, &mut ThemedBorder, &Children), With<HullBlip>>,
+    mut q_pip: Query<&mut ThemedFill, With<HullStatusPip>>,
+    preview: Res<HullPlacementPreview>,
     held: Res<HeldPart>,
 ) {
     if !runtime.active {
@@ -1106,7 +1106,7 @@ pub(crate) fn project_ship_blips(
     for view in &list {
         seen.insert(view.entity);
         let Some(&blip) = runtime.blips.get(&view.entity) else {
-            let id = spawn_ship_blip(&mut commands, viewport, view, &icons);
+            let id = spawn_hull_blip(&mut commands, viewport, view, &icons);
             runtime.blips.insert(view.entity, id);
             continue;
         };
@@ -1126,8 +1126,8 @@ pub(crate) fn project_ship_blips(
                 .map(|p| p * to_logical)
                 .filter(|p| p.x >= 0.0 && p.y >= 0.0 && p.x <= size.x && p.y <= size.y);
             if let Some(p) = projected {
-                let left = Val::Px(p.x - SHIP_BLIP_PX * 0.5);
-                let top = Val::Px(p.y - SHIP_BLIP_PX * 0.5);
+                let left = Val::Px(p.x - HULL_BLIP_PX * 0.5);
+                let top = Val::Px(p.y - HULL_BLIP_PX * 0.5);
                 if node.left != left || node.top != top {
                     node.left = left;
                     node.top = top;
@@ -1166,29 +1166,29 @@ pub(crate) fn project_ship_blips(
     }
 }
 
-pub(crate) const SHIP_BLIP_PX: f32 = 24.0;
-pub(crate) const SHIP_BLIP_BORDER_PX: f32 = 2.0;
+pub(crate) const HULL_BLIP_PX: f32 = 24.0;
+pub(crate) const HULL_BLIP_BORDER_PX: f32 = 2.0;
 
 /// Where the label starts, measured from the badge's PADDING edge - which is
 /// where an absolutely-positioned child's `left` is measured from, i.e. already
 /// inside the badge's border. Offsetting by the border width lands the label
 /// exactly on the badge's outer right edge, so badge and label are one
 /// unbroken hit target.
-pub(crate) const SHIP_LABEL_LEFT_PX: f32 = SHIP_BLIP_PX - SHIP_BLIP_BORDER_PX;
+pub(crate) const HULL_LABEL_LEFT_PX: f32 = HULL_BLIP_PX - HULL_BLIP_BORDER_PX;
 /// Fraction of the collider a block's body fills; the remainder is the gap to
 /// its neighbours that the bright outline frames.
-pub const SHIP_BLOCK_FILL_SCALE: f32 = 0.86;
+pub const HULL_BLOCK_FILL_SCALE: f32 = 0.86;
 
-pub(crate) fn spawn_ship_blip(
+pub(crate) fn spawn_hull_blip(
     commands: &mut Commands,
     viewport: Entity,
-    view: &ShipSectionView,
+    view: &HullSectionView,
     icons: &InterfaceIcons,
 ) -> Entity {
     let icon = SectionIconType::of(view.kind);
     let badge = commands
         .spawn((
-            ShipBlip {
+            HullBlip {
                 section: view.entity,
             },
             Button,
@@ -1196,9 +1196,9 @@ pub(crate) fn spawn_ship_blip(
             ButtonCueType::Owned,
             Node {
                 position_type: PositionType::Absolute,
-                width: Val::Px(SHIP_BLIP_PX),
-                height: Val::Px(SHIP_BLIP_PX),
-                border: UiRect::all(Val::Px(SHIP_BLIP_BORDER_PX)),
+                width: Val::Px(HULL_BLIP_PX),
+                height: Val::Px(HULL_BLIP_PX),
+                border: UiRect::all(Val::Px(HULL_BLIP_BORDER_PX)),
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
                 ..default()
@@ -1211,9 +1211,9 @@ pub(crate) fn spawn_ship_blip(
             ThemedBorder::alpha(UiColorType::Accent, 0.0),
             ThemedRadius::control(),
             children![
-                icon_node(icons.section(icon), icon.color(), SHIP_BLIP_PX - 6.0),
+                icon_node(icons.section(icon), icon.color(), HULL_BLIP_PX - 6.0),
                 (
-                    ShipStatusPip,
+                    HullStatusPip,
                     Node {
                         position_type: PositionType::Absolute,
                         right: Val::Px(-4.0),
@@ -1231,18 +1231,18 @@ pub(crate) fn spawn_ship_blip(
         ))
         // Selection through `Activate` (fires on click or keyboard activation),
         // not `Interaction` polling (`rtt-ui-select-via-activate-not-interaction`).
-        .observe(on_ship_blip_click)
+        .observe(on_hull_blip_click)
         .id();
 
     // The code label, hidden until this section is the selection
     // (`label_the_selected_section`). A child, so a click on it bubbles to the
     // badge `Button`.
     commands.spawn((
-        ShipBlipLabel,
+        HullBlipLabel,
         Node {
             position_type: PositionType::Absolute,
-            left: Val::Px(SHIP_LABEL_LEFT_PX),
-            top: Val::Px(SHIP_BLIP_PX * 0.5 - 10.0),
+            left: Val::Px(HULL_LABEL_LEFT_PX),
+            top: Val::Px(HULL_BLIP_PX * 0.5 - 10.0),
             padding: view_label_pad(),
             ..default()
         },
@@ -1264,9 +1264,9 @@ pub(crate) fn spawn_ship_blip(
 /// section keeps its clickable badge; the code appears where the panel is
 /// already pointing.
 pub(crate) fn label_the_selected_section(
-    runtime: Res<ShipRuntime>,
-    q_blip: Query<(&ShipBlip, &Children)>,
-    mut q_label: Query<&mut Visibility, With<ShipBlipLabel>>,
+    runtime: Res<HullRuntime>,
+    q_blip: Query<(&HullBlip, &Children)>,
+    mut q_label: Query<&mut Visibility, With<HullBlipLabel>>,
 ) {
     for (blip, children) in &q_blip {
         let selected = runtime.selected == Some(blip.section);
@@ -1285,12 +1285,12 @@ pub(crate) fn label_the_selected_section(
 
 /// Select a section when its blip is activated, with one click if the
 /// selection changes.
-pub(crate) fn on_ship_blip_click(
+pub(crate) fn on_hull_blip_click(
     activate: On<Activate>,
-    q_blip: Query<&ShipBlip>,
-    preview: Res<ShipPlacementPreview>,
+    q_blip: Query<&HullBlip>,
+    preview: Res<HullPlacementPreview>,
     held: Res<HeldPart>,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     mut adds: MessageWriter<SectionAddCommand>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
@@ -1312,12 +1312,12 @@ pub(crate) fn on_ship_blip_click(
 
 /// Frame the whole ship when Fit is clicked: ease the centre home and set the
 /// radius that fits every section, keeping the current angles.
-pub(crate) fn on_ship_fit_button(
+pub(crate) fn on_hull_fit_button(
     _activate: On<Activate>,
     pause: Res<State<PauseStates>>,
-    runtime: Res<ShipRuntime>,
-    sections: ShipSections,
-    mut q_camera: Query<&mut ShipOrbit, With<ShipCameraMarker>>,
+    runtime: Res<HullRuntime>,
+    sections: HullSections,
+    mut q_camera: Query<&mut HullOrbit, With<HullCameraMarker>>,
 ) {
     if *pause.get() != PauseStates::Interface {
         return;
@@ -1325,7 +1325,7 @@ pub(crate) fn on_ship_fit_button(
     let Ok(mut orbit) = q_camera.single_mut() else {
         return;
     };
-    let (_, radius) = ship_framing(&sections.collect());
+    let (_, radius) = hull_framing(&sections.collect());
     orbit.radius = radius;
     orbit.center_target = orbit.center_home;
     orbit.centered_on = runtime.selected;
@@ -1333,30 +1333,30 @@ pub(crate) fn on_ship_fit_button(
 
 /// Restore the default view when Reset is clicked, the same reframe as the
 /// `viewer_reframe` key.
-pub(crate) fn on_ship_reset_button(
+pub(crate) fn on_hull_reset_button(
     _activate: On<Activate>,
     pause: Res<State<PauseStates>>,
-    runtime: Res<ShipRuntime>,
-    sections: ShipSections,
-    mut q_camera: Query<&mut ShipOrbit, With<ShipCameraMarker>>,
+    runtime: Res<HullRuntime>,
+    sections: HullSections,
+    mut q_camera: Query<&mut HullOrbit, With<HullCameraMarker>>,
 ) {
     if *pause.get() != PauseStates::Interface {
         return;
     }
     if let Ok(mut orbit) = q_camera.single_mut() {
-        let (_, radius) = ship_framing(&sections.collect());
-        reset_ship_orbit(&mut orbit, radius, runtime.selected);
+        let (_, radius) = hull_framing(&sections.collect());
+        reset_hull_orbit(&mut orbit, radius, runtime.selected);
     }
 }
 
 /// Re-frame the whole ship as the pane opened: restore the default angles and
 /// the `radius` that fits every section, and retarget the centre home.
 /// Consuming the current selection (`centered_on = selected`)
-/// makes the reframe STICK - `ship_input` will not chase the still-selected
+/// makes the reframe STICK - `hull_input` will not chase the still-selected
 /// section back.
-fn reset_ship_orbit(orbit: &mut ShipOrbit, radius: f32, selected: Option<Entity>) {
-    orbit.theta = SHIP_THETA_DEFAULT;
-    orbit.phi = SHIP_PHI_DEFAULT;
+fn reset_hull_orbit(orbit: &mut HullOrbit, radius: f32, selected: Option<Entity>) {
+    orbit.theta = HULL_THETA_DEFAULT;
+    orbit.phi = HULL_PHI_DEFAULT;
     orbit.radius = radius;
     orbit.center_target = orbit.center_home;
     orbit.centered_on = selected;
@@ -1364,10 +1364,10 @@ fn reset_ship_orbit(orbit: &mut ShipOrbit, radius: f32, selected: Option<Entity>
 
 /// Raise a Repair on the selected section when the panel button is clicked, unless
 /// the panel marked repair disabled for it. Same seam as the `P` key.
-pub(crate) fn on_ship_repair_button(
+pub(crate) fn on_hull_repair_button(
     _activate: On<Activate>,
     pause: Res<State<PauseStates>>,
-    runtime: Res<ShipRuntime>,
+    runtime: Res<HullRuntime>,
     mut section_commands: MessageWriter<SectionRepairCommand>,
 ) {
     if *pause.get() != PauseStates::Interface
@@ -1386,16 +1386,16 @@ pub(crate) fn on_ship_repair_button(
 
 /// Take the repair amount row's moves as the draft: the field, the slider,
 /// the wheel and Max all land here once per move.
-pub(crate) fn on_ship_repair_amount(changed: On<AmountChanged>, mut runtime: ResMut<ShipRuntime>) {
+pub(crate) fn on_hull_repair_amount(changed: On<AmountChanged>, mut runtime: ResMut<HullRuntime>) {
     runtime.requested_plates = Some(changed.value);
 }
 
 /// Arm a rebind capture on the selected section when the panel button is
 /// clicked, unless the panel hid Rebind for it.
-pub(crate) fn on_ship_rebind_button(
+pub(crate) fn on_hull_rebind_button(
     _activate: On<Activate>,
     pause: Res<State<PauseStates>>,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
 ) {
     if *pause.get() != PauseStates::Interface || !runtime.panel_rebind_enabled {
         return;
@@ -1411,20 +1411,20 @@ pub(crate) fn on_ship_rebind_button(
     clippy::type_complexity,
     reason = "the banner row, its text, its thruster key and its refusal tag"
 )]
-pub(crate) fn update_ship_rebind_prompt(
-    runtime: Res<ShipRuntime>,
-    sections: ShipSections,
+pub(crate) fn update_hull_rebind_prompt(
+    runtime: Res<HullRuntime>,
+    sections: HullSections,
     mut q_row: Query<
-        (&ShipPanelField, &mut Node),
+        (&HullPanelField, &mut Node),
         (
             Without<Text>,
-            Without<ShipRebindDriveKey>,
-            Without<ShipRebindRefusal>,
+            Without<HullRebindDriveKey>,
+            Without<HullRebindRefusal>,
         ),
     >,
-    mut q_text: Query<(&ShipPanelField, &mut Text)>,
-    mut q_key: Query<&mut Node, (With<ShipRebindDriveKey>, Without<ShipRebindRefusal>)>,
-    mut q_refusal: Query<(&ShipRebindRefusal, &mut Node), Without<ShipRebindDriveKey>>,
+    mut q_text: Query<(&HullPanelField, &mut Text)>,
+    mut q_key: Query<&mut Node, (With<HullRebindDriveKey>, Without<HullRebindRefusal>)>,
+    mut q_refusal: Query<(&HullRebindRefusal, &mut Node), Without<HullRebindDriveKey>>,
 ) {
     if !runtime.active {
         return;
@@ -1439,7 +1439,7 @@ pub(crate) fn update_ship_rebind_prompt(
         }
     };
     for (field, mut node) in &mut q_row {
-        if *field == ShipPanelField::RebindPrompt {
+        if *field == HullPanelField::RebindPrompt {
             show(&mut node, armed.is_some());
         }
     }
@@ -1448,12 +1448,12 @@ pub(crate) fn update_ship_rebind_prompt(
     };
     let label = format!("Bind {}", view.code);
     for (field, mut text) in &mut q_text {
-        if *field == ShipPanelField::RebindPrompt && text.0 != label {
+        if *field == HullPanelField::RebindPrompt && text.0 != label {
             text.0.clone_from(&label);
         }
     }
     // Backspace is the thruster's way back to the Main Drive
-    // (`apply_ship_rebind`).
+    // (`apply_hull_rebind`).
     for mut node in &mut q_key {
         show(&mut node, view.kind == SectionClass::Thruster);
     }
@@ -1462,7 +1462,7 @@ pub(crate) fn update_ship_rebind_prompt(
     }
 }
 
-pub(crate) fn mate_edges_mesh(views: &[ShipSectionView]) -> Option<Mesh> {
+pub(crate) fn mate_edges_mesh(views: &[HullSectionView]) -> Option<Mesh> {
     let placed: Vec<_> = views
         .iter()
         .map(|view| PlacedSectionLinkPoints {

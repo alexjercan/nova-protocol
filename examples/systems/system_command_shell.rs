@@ -21,7 +21,7 @@
 //! under it are unreachable until it closes, and reachable again the moment it
 //! does.
 //!
-//! One surface refuses `;` on purpose: over the Ship pane, a section rebind
+//! One surface refuses `;` on purpose: over the Hull pane, a section rebind
 //! that is waiting for its key owns the next key, so a typed `;` goes to the
 //! capture (which binds it) and the modal stays shut. TAB and M are held
 //! back the same way: TAB is refused as the interface toggle and the capture
@@ -48,7 +48,7 @@ use nova_input::prelude::InputSource;
 #[cfg(feature = "debug")]
 use nova_protocol::nova_interface::{
     nova_command::prelude::CommandTerminal,
-    prelude::{InterfacePaneType, ShipRuntime},
+    prelude::{HullRuntime, InterfacePaneType},
 };
 #[cfg(feature = "debug")]
 use nova_protocol::prelude::*;
@@ -273,10 +273,10 @@ fn main() -> bevy::app::AppExit {
             .step("command shell: release TAB")
             .on_enter(release_key(KeyCode::Tab))
             .add()
-            .step("command shell: M switches to the Ship pane")
+            .step("command shell: M switches to the Hull pane")
             .on_enter(press_key(KeyCode::KeyM))
             .until(resource_where::<InterfacePaneType>(|pane| {
-                *pane == InterfacePaneType::Ship
+                *pane == InterfacePaneType::Hull
             }))
             .deadline(BEAT_DEADLINE_SECS)
             .add()
@@ -357,7 +357,7 @@ fn main() -> bevy::app::AppExit {
             .step("command shell: the armed rebind took M, not the pane switch")
             .on_enter(assert_the_armed_rebind_took_m)
             .add()
-            .step("command shell: `;` opens the shell over the Ship pane")
+            .step("command shell: `;` opens the shell over the Hull pane")
             .on_enter(type_text(";"))
             .until(the_pause_axis_is(PauseStates::Commands))
             .deadline(BEAT_DEADLINE_SECS)
@@ -366,12 +366,12 @@ fn main() -> bevy::app::AppExit {
             .on_enter(|world: &mut World| {
                 nova_probe::probe_marker(
                     world,
-                    "outcome: `;` opens the command shell over the Ship pane once the rebind is spent",
+                    "outcome: `;` opens the command shell over the Hull pane once the rebind is spent",
                     serde_json::json!({}),
                 );
             })
             .add()
-            .step("command shell: Escape gives the Ship pane back")
+            .step("command shell: Escape gives the Hull pane back")
             .on_enter(press_key(KeyCode::Escape))
             .until(the_pause_axis_is(PauseStates::Interface))
             .deadline(BEAT_DEADLINE_SECS)
@@ -550,10 +550,10 @@ fn the_pause_axis_is(
     resource_where::<State<PauseStates>>(move |pause| *pause.get() == wanted)
 }
 
-/// Advance once the Ship pane has a section rebind waiting for its key.
+/// Advance once the Hull pane has a section rebind waiting for its key.
 #[cfg(feature = "debug")]
 fn a_ship_rebind_is_armed() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
-    resource_where::<ShipRuntime>(|ship| ship.rebind_armed())
+    resource_where::<HullRuntime>(|ship| ship.rebind_armed())
 }
 
 /// Every bindable section's desk and pad sources, by section.
@@ -650,7 +650,7 @@ fn count_named(world: &mut World, wanted: &str) -> usize {
         .count()
 }
 
-/// TAB over an armed Ship rebind neither closes the interface nor drops the
+/// TAB over an armed Hull rebind neither closes the interface nor drops the
 /// capture: the capture refuses it as the interface toggle and waits on.
 #[cfg(feature = "debug")]
 fn assert_tab_kept_the_armed_rebind(world: &mut World) {
@@ -661,21 +661,21 @@ fn assert_tab_kept_the_armed_rebind(world: &mut World) {
     );
     assert_eq!(
         *world.resource::<InterfacePaneType>(),
-        InterfacePaneType::Ship,
-        "TAB over an armed section rebind must leave the Ship pane up"
+        InterfacePaneType::Hull,
+        "TAB over an armed section rebind must leave the Hull pane up"
     );
     assert!(
-        world.resource::<ShipRuntime>().rebind_armed(),
+        world.resource::<HullRuntime>().rebind_armed(),
         "TAB is refused, so the capture stays armed for the next key"
     );
     nova_probe::probe_marker(
         world,
-        "outcome: an armed Ship rebind keeps the interface open under TAB",
+        "outcome: an armed Hull rebind keeps the interface open under TAB",
         serde_json::json!({}),
     );
 }
 
-/// `;` over an armed Ship rebind goes to the capture: the shell stays shut
+/// `;` over an armed Hull rebind goes to the capture: the shell stays shut
 /// and exactly one section takes the `;` key.
 #[cfg(feature = "debug")]
 fn assert_the_armed_rebind_took_the_key(world: &mut World) {
@@ -687,24 +687,24 @@ fn assert_the_armed_rebind_took_the_key(world: &mut World) {
     assert_the_armed_section_took(world, KeyCode::Semicolon);
     nova_probe::probe_marker(
         world,
-        "outcome: an armed Ship rebind takes `;` as its key and opens no shell",
+        "outcome: an armed Hull rebind takes `;` as its key and opens no shell",
         serde_json::json!({}),
     );
 }
 
-/// M over an armed Ship rebind goes to the capture: the pane stays on Ship and
+/// M over an armed Hull rebind goes to the capture: the pane stays on Hull and
 /// exactly one section takes the M key.
 #[cfg(feature = "debug")]
 fn assert_the_armed_rebind_took_m(world: &mut World) {
     assert_eq!(
         *world.resource::<InterfacePaneType>(),
-        InterfacePaneType::Ship,
+        InterfacePaneType::Hull,
         "M over an armed section rebind must not switch the pane"
     );
     assert_the_armed_section_took(world, KeyCode::KeyM);
     nova_probe::probe_marker(
         world,
-        "outcome: an armed Ship rebind takes M as its key and keeps the pane",
+        "outcome: an armed Hull rebind takes M as its key and keeps the pane",
         serde_json::json!({}),
     );
 }
@@ -714,7 +714,7 @@ fn assert_the_armed_rebind_took_m(world: &mut World) {
 #[cfg(feature = "debug")]
 fn assert_the_armed_section_took(world: &mut World, key: KeyCode) {
     assert!(
-        !world.resource::<ShipRuntime>().rebind_armed(),
+        !world.resource::<HullRuntime>().rebind_armed(),
         "the capture must have taken the key and disarmed"
     );
     let before = world

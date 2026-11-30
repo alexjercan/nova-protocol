@@ -1,21 +1,21 @@
-//! The Ship pane's Delete action: take a selected section off the player
+//! The Hull pane's Delete action: take a selected section off the player
 //! ship for good while it is docked at a station that refits.
 //!
-//! One rule, [`plan_ship_delete`], answers both the panel and the act: the
+//! One rule, [`plan_hull_delete`], answers both the panel and the act: the
 //! dock must offer Refit, the section must not be the port the dock holds
 //! by, [`remove_build_fault`] must find no new fault, and the parts the strip
 //! rule gives back ([`plan_section_yield`] at the section's health share)
-//! must fit in the hold. [`update_ship_delete_verdict`] runs it for the
+//! must fit in the hold. [`update_hull_delete_verdict`] runs it for the
 //! selection every frame, and [`delete_gate`] turns a refusal into the
 //! button's [`VerbGate`]: away from a dock that refits the Salvage block
-//! hides; a split disables Delete and the Ship view outlines the sections
+//! hides; a split disables Delete and the Hull view outlines the sections
 //! that would lose the dock ([`SectionDeleteRefusal::severed`]) in the Danger
 //! colour; a full hold disables it under the hold's free / needed mass in
 //! Danger; every other cause tags it with one word.
 //!
-//! The `ship_delete` key and the enabled button raise a
+//! The `hull_delete` key and the enabled button raise a
 //! [`SectionDeleteCommand`]; a refused key does nothing.
-//! [`apply_ship_delete_commands`] plans it again: the parts go in the hold,
+//! [`apply_hull_delete_commands`] plans it again: the parts go in the hold,
 //! one `Stripped` report names the player ship as the hull, and the
 //! [`SectionRemoveRequest`] takes the section off and re-clads the hull round
 //! the hole.
@@ -32,12 +32,12 @@ use nova_ui::prelude::VerbGate;
 
 use super::{
     rebuild::{ResolvedSite, StationSite},
-    scene::ShipRuntime,
+    scene::HullRuntime,
     sections::design_section_code,
 };
 
 /// A request to delete one live section of the player ship, raised by the
-/// `ship_delete` key or the panel's Delete button.
+/// `hull_delete` key or the panel's Delete button.
 #[derive(Message, Clone, Copy, Debug)]
 pub struct SectionDeleteCommand {
     /// The live section, a child of the player ship's root.
@@ -249,8 +249,8 @@ pub fn delete_yield_lines(items: &GameItems, parts: &BTreeMap<ItemDesignId, u32>
 /// the planned delete, or the refusal with its reason and, for a split, the
 /// sections that would lose the dock. `None` when `target` is not a live
 /// section of this ship. The one rule the panel's Delete button and
-/// [`apply_ship_delete_commands`] both read.
-pub(crate) fn plan_ship_delete(
+/// [`apply_hull_delete_commands`] both read.
+pub(crate) fn plan_hull_delete(
     resolved: &ResolvedSite<'_>,
     items: &GameItems,
     target: Entity,
@@ -289,9 +289,9 @@ pub(crate) fn plan_ship_delete(
 /// Delete button is clicked while the delete holds. A refused delete
 /// disables or hides the button, so this is the backstop for a click in the
 /// same frame the verdict turned.
-pub(crate) fn on_ship_delete_button(
+pub(crate) fn on_hull_delete_button(
     _activate: On<Activate>,
-    runtime: Res<ShipRuntime>,
+    runtime: Res<HullRuntime>,
     mut deletes: MessageWriter<SectionDeleteCommand>,
 ) {
     let Some(target) = runtime.selected else {
@@ -303,13 +303,13 @@ pub(crate) fn on_ship_delete_button(
     deletes.write(SectionDeleteCommand { target });
 }
 
-/// Cache [`plan_ship_delete`] for the selection, for the panel's Delete
-/// button and Salvage block, the Ship view's severed blocks, the
-/// `ship_delete` key and [`ShipRuntime::delete_verdict`]: the parts, or the
+/// Cache [`plan_hull_delete`] for the selection, for the panel's Delete
+/// button and Salvage block, the Hull view's severed blocks, the
+/// `hull_delete` key and [`HullRuntime::delete_verdict`]: the parts, or the
 /// refusal. `None` while there is no selection, a part is in hand or the pane
 /// is closed: the block hides and the key does nothing.
-pub(crate) fn update_ship_delete_verdict(
-    mut runtime: ResMut<ShipRuntime>,
+pub(crate) fn update_hull_delete_verdict(
+    mut runtime: ResMut<HullRuntime>,
     held: Res<HeldPart>,
     items: Option<Res<GameItems>>,
     site: StationSite,
@@ -325,7 +325,7 @@ pub(crate) fn update_ship_delete_verdict(
         let items = items.as_deref()?;
         let own = q_hold.get(resolved.player).ok()?;
         let (_, planned) =
-            plan_ship_delete(&resolved, items, target, q_health.get(target).ok(), own)?;
+            plan_hull_delete(&resolved, items, target, q_health.get(target).ok(), own)?;
         Some(planned.map(|delete| delete.parts))
     })();
     if runtime.delete_verdict != verdict {
@@ -333,7 +333,7 @@ pub(crate) fn update_ship_delete_verdict(
     }
 }
 
-/// Apply [`SectionDeleteCommand`]s by [`plan_ship_delete`]: put the parts in
+/// Apply [`SectionDeleteCommand`]s by [`plan_hull_delete`]: put the parts in
 /// the hold, queue one `Stripped` report with the player ship as the hull,
 /// raise the [`SectionRemoveRequest`] and clear the selection; the hold and
 /// the view show the result. A refused command changes nothing: the key and
@@ -343,9 +343,9 @@ pub(crate) fn update_ship_delete_verdict(
 /// # Panics
 ///
 /// On a player ship with no scenario id: every scenario ship wears one.
-pub(crate) fn apply_ship_delete_commands(
+pub(crate) fn apply_hull_delete_commands(
     mut messages: MessageReader<SectionDeleteCommand>,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     mut commands: Commands,
     items: Option<Res<GameItems>>,
     site: StationSite,
@@ -375,7 +375,7 @@ pub(crate) fn apply_ship_delete_commands(
                 resolved.player
             );
         };
-        let Some((code, Ok(delete))) = plan_ship_delete(
+        let Some((code, Ok(delete))) = plan_hull_delete(
             &resolved,
             &items,
             command.target,
@@ -462,7 +462,7 @@ mod tests {
         app.add_plugins(MinimalPlugins);
         let items = test_items();
         app.insert_resource(items.clone());
-        app.insert_resource(ShipRuntime {
+        app.insert_resource(HullRuntime {
             active: true,
             ..default()
         });
@@ -477,7 +477,7 @@ mod tests {
         );
         app.add_systems(
             Update,
-            (apply_ship_delete_commands, update_ship_delete_verdict).chain(),
+            (apply_hull_delete_commands, update_hull_delete_verdict).chain(),
         );
         let recipe = |circuits: u32, mechanisms: u32| {
             let mut parts = BTreeMap::from([("Circuit".into(), circuits)]);
@@ -624,7 +624,7 @@ mod tests {
     }
 
     fn delete(app: &mut App, target: Entity) {
-        app.world_mut().resource_mut::<ShipRuntime>().selected = Some(target);
+        app.world_mut().resource_mut::<HullRuntime>().selected = Some(target);
         app.world_mut()
             .write_message(SectionDeleteCommand { target });
         app.update();
@@ -635,17 +635,17 @@ mod tests {
         app: &mut App,
         target: Entity,
     ) -> Option<Result<BTreeMap<ItemDesignId, u32>, VerbGate>> {
-        app.world_mut().resource_mut::<ShipRuntime>().selected = Some(target);
+        app.world_mut().resource_mut::<HullRuntime>().selected = Some(target);
         app.update();
         app.world()
-            .resource::<ShipRuntime>()
+            .resource::<HullRuntime>()
             .delete_verdict()
             .map(|verdict| verdict.cloned().map_err(VerbGate::clone))
     }
 
     /// The hold mass the cached refusal paints in Danger.
     fn short_hold(app: &App) -> Option<(u64, u64)> {
-        match &app.world().resource::<ShipRuntime>().delete_verdict {
+        match &app.world().resource::<HullRuntime>().delete_verdict {
             Some(Err(refusal)) => refusal.hold,
             _ => None,
         }
@@ -655,7 +655,7 @@ mod tests {
     fn severed(app: &App) -> Vec<Entity> {
         let mut severed = app
             .world()
-            .resource::<ShipRuntime>()
+            .resource::<HullRuntime>()
             .delete_severed()
             .to_vec();
         severed.sort();
@@ -686,10 +686,10 @@ mod tests {
     #[test]
     fn a_deleted_section_puts_its_strip_yield_in_the_hold_and_reports_it_stripped() {
         let (mut app, ship) = docked_app(1_000_000, vec![StationServiceType::Refit]);
-        app.world_mut().resource_mut::<ShipRuntime>().selected = Some(ship.gun);
+        app.world_mut().resource_mut::<HullRuntime>().selected = Some(ship.gun);
         app.update();
         assert_eq!(
-            app.world().resource::<ShipRuntime>().delete_verdict(),
+            app.world().resource::<HullRuntime>().delete_verdict(),
             Some(Ok(&BTreeMap::from([
                 ("Mechanism".into(), 1),
                 ("Circuit".into(), 3)
@@ -712,7 +712,7 @@ mod tests {
             .collect();
         assert_eq!(stripped, [("player", "PDC-1")]);
         assert_eq!(app.world().resource::<Removed>().0, [ship.gun]);
-        assert_eq!(app.world().resource::<ShipRuntime>().selected(), None);
+        assert_eq!(app.world().resource::<HullRuntime>().selected(), None);
     }
 
     /// A delete that would split the ship, take its last working computer,
@@ -764,7 +764,7 @@ mod tests {
         assert!(severed(&app).is_empty());
         delete(&mut app, ship.port);
         assert_eq!(
-            app.world().resource::<ShipRuntime>().selected(),
+            app.world().resource::<HullRuntime>().selected(),
             Some(ship.port),
             "a refusal leaves its section selected"
         );

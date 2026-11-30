@@ -18,7 +18,7 @@
 //!
 //! 1. fly the role's hull with its bound kit: the trigger fires every
 //!    turret, `R` the railgun, `F` the torpedo bay, `V` the mining beam;
-//! 2. TAB opens the interface: the Ship tab shows the hull, `M` steps to the
+//! 2. TAB opens the interface: the Hull tab shows the hull, `M` steps to the
 //!    Map, and `C` there draws the chart of the cells entered;
 //! 3. `;` opens the shell: `cheats enable`, then `credits give <ship-id>
 //!    1000` or `credits set <ship-id> 0`, with the ship id from the detail
@@ -54,7 +54,7 @@
 //! Jettison applies its plan, waits for the panel to log it, and shoots
 //! `start-role-<role>.png` with `NOVA_CAPTURE=1`. The `military` walk, while
 //! still docked, also prices a kinetic PDC against the station's stock as the
-//! Catalogue does, adds one at a free socket through the Ship pane's add
+//! Catalogue does, adds one at a free socket through the Hull pane's add
 //! command, and checks that the kit's frame and a panel left the hold and
 //! the 348 cr and the two mechanisms moved from the start station: the
 //! station stocks one recipe of every part it builds, and the poorest start
@@ -536,7 +536,7 @@ mod smoke {
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin},
         nova_events::engine::GameEvent,
-        nova_interface::ship::SectionAddCommand,
+        nova_interface::hull::SectionAddCommand,
     };
 
     use super::*;
@@ -567,7 +567,7 @@ mod smoke {
     /// Seconds the add gets to report.
     const ADD_SECS: f32 = 120.0;
     /// Frames an asked add gets to put its section in the design before the
-    /// walk reads it as refused and asks at the next socket: the Ship pane
+    /// walk reads it as refused and asks at the next socket: the Hull pane
     /// applies one add command a frame.
     const ADD_FRAMES: u32 = 5;
 
@@ -686,7 +686,7 @@ mod smoke {
     }
 
     /// Every free socket of a live section the kinetic PDC fits at, by the
-    /// Ship pane's own rule, in design order, as (section id, socket id).
+    /// Hull pane's own rule, in design order, as (section id, socket id).
     fn kinetic_pdc_sockets(
         world: &World,
         player: Entity,
@@ -744,7 +744,7 @@ mod smoke {
         sockets
     }
 
-    /// Ask the Ship pane to add the kinetic PDC at the next socket, as the
+    /// Ask the Hull pane to add the kinetic PDC at the next socket, as the
     /// Add button raises the command, on step frame `frame`.
     fn ask_at_the_next_socket(world: &mut World, frame: u32) {
         let (section, point) = {
@@ -864,7 +864,7 @@ mod smoke {
     }
 
     /// Ask at the first socket, then at the next whenever an ask has put no
-    /// kinetic PDC in the design within `ADD_FRAMES`: the Ship pane refused
+    /// kinetic PDC in the design within `ADD_FRAMES`: the Hull pane refused
     /// it, with the reason on its note line. The station and the hulls parked
     /// at it can crowd a socket the fit alone allows.
     fn add_at_a_free_socket(world: &mut World, _elapsed: f32, frame: u32) {

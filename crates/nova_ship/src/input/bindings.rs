@@ -172,7 +172,7 @@ pub fn flight_rig_reserved_sources() -> Vec<(InputSource, &'static str)> {
 
 /// The desk keys mining emitters take, in order. An emitter takes the first
 /// one no other emitter on its ship holds, so one press never deploys two.
-/// No Flight or Always action holds any of them; `B` is the Ship pane's
+/// No Flight or Always action holds any of them; `B` is the Hull pane's
 /// rebind key, which is never live beside flight.
 pub const MINING_KEYS: [KeyCode; 4] = [KeyCode::KeyV, KeyCode::KeyB, KeyCode::KeyN, KeyCode::KeyC];
 

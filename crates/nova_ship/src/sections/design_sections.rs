@@ -3,12 +3,12 @@
 //!
 //! `nova_scenario`'s section spawn resolves the design and inserts
 //! [`ShipDesignSections`] beside the sections it spawns. A lost section is a
-//! design section with no live child of that id. A Ship pane station
+//! design section with no live child of that id. A Hull pane station
 //! rebuild, or a field rebuild job when it ends, raises a
 //! [`SectionRebuildRequest`], and the scenario crate spawns that design
 //! section again through the same per-section spawn the ship was built with.
 //!
-//! A Ship pane swap replaces a live design section with a catalog part of
+//! A Hull pane swap replaces a live design section with a catalog part of
 //! the same family: the same [`SectionClass`] and the same
 //! [`SectionFootprint`] ([`section_swap_family`]). [`plan_section_swap`]
 //! checks the station and the payment, [`swap_build_fault`] runs the
@@ -78,7 +78,7 @@ impl ShipDesignSections {
 }
 
 /// Asks to spawn design section `section` of ship `entity` again, at full
-/// health with the ship's binding for it. Raised by a Ship pane station
+/// health with the ship's binding for it. Raised by a Hull pane station
 /// rebuild and by a field rebuild job once the rebuild rule took the recipe;
 /// the scenario crate observes it.
 #[derive(EntityEvent, Clone, Debug)]
@@ -129,7 +129,7 @@ pub struct LostSectionFacts {
 
 /// The [`LostSectionFacts`] of design section `section` against the ship's
 /// `live` sections, each its id and placement in ship-root space. The one
-/// reading the Ship pane's station rebuild and the field rebuild job share.
+/// reading the Hull pane's station rebuild and the field rebuild job share.
 pub fn lost_section_facts(
     section: &DesignSection,
     live: &[(&str, PlacedSectionLinkPoints<'_>)],
@@ -225,7 +225,7 @@ pub fn rescue_rebuild_chain(
 
 /// Asks to replace live design section `section` of ship `entity` with the
 /// catalog part `prototype`, at full health with the section's binding.
-/// Raised by a Ship pane swap after the swap rule took the recipe; the
+/// Raised by a Hull pane swap after the swap rule took the recipe; the
 /// scenario crate observes it, saves the ship's design inline with the new
 /// part and respawns that one section under its old id.
 #[derive(EntityEvent, Clone, Debug)]
@@ -239,7 +239,7 @@ pub struct SectionSwapRequest {
 }
 
 /// Asks to take live section `section` off ship `entity` for good. Raised
-/// by a Ship pane delete after the delete rule put the section's parts in
+/// by a Hull pane delete after the delete rule put the section's parts in
 /// the hold; the scenario crate observes it, saves the ship's design inline
 /// without the section and takes the section off, and the skin re-clads
 /// round the hole.

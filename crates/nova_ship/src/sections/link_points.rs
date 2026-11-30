@@ -543,7 +543,7 @@ pub fn natural_link_point(part_link_points: &[LinkPoint], target_normal: Vec3) -
 /// sockets does the mating, and how far the part rolls about the mating axis.
 ///
 /// A mate fixes everything else, since the two sockets become coincident and
-/// their normals opposed. The editor and the Ship pane's placement ghost both
+/// their normals opposed. The editor and the Hull pane's placement ghost both
 /// keep one, step it with the same keys, and solve the mate with
 /// [`MountPose::snap`]. The default mounts a part as it was drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Reflect)]

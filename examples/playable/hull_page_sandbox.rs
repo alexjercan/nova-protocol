@@ -1,5 +1,5 @@
-//! ship_page_sandbox: start docked at a station that refits, with two hurt
-//! plates and no hull plates aboard, and try the Ship page by hand: the
+//! hull_page_sandbox: start docked at a station that refits, with two hurt
+//! plates and no hull plates aboard, and try the Hull page by hand: the
 //! Sections view, Repair as a recipe card, and the Catalogue view.
 //!
 //! The shipped waystation (`block_waystation`) stands in a void; it offers
@@ -15,7 +15,7 @@
 //!
 //! What to do:
 //!
-//! 1. press Tab and open the Ship tab: the Ship panel shows the hull
+//! 1. press Tab and open the Hull tab: the Hull panel shows the hull
 //!    integrity and the damaged count;
 //! 2. click a hurt plate: the Section panel shows its head and Repair as a
 //!    recipe card. With no plates aboard the amount reads `0 / 0` and
@@ -23,7 +23,7 @@
 //! 3. buy hull plates on the Inventory tab, then come back: the amount
 //!    reads `1 / N`; Max, then Repair. The job shows under In progress;
 //! 4. close Tab: the job runs on the game clock and the plate heals;
-//! 5. Tab, Ship, click the plate again, then Catalogue in the switch: the
+//! 5. Tab, Hull, click the plate again, then Catalogue in the switch: the
 //!    parts table with its
 //!    type filter and its Source column; the Light Hull Section reads In
 //!    hold, the rest Buy. Click a row: the detail shows its preview, the
@@ -34,11 +34,11 @@
 //! aboard and the running jobs.
 //!
 //! ```text
-//! nix develop --command cargo run --example ship_page_sandbox --features debug
+//! nix develop --command cargo run --example hull_page_sandbox --features debug
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk checks the staging, opens the Ship tab and checks the Ship panel,
+//! walk checks the staging, opens the Hull tab and checks the Hull panel,
 //! selects the bow plate and checks its head and its Repair at `0 / 0`,
 //! disabled, puts [`PLATES`] hull plates in the hold the way a buy on the
 //! Inventory tab does, presses Max and Repair and checks the job under In
@@ -51,9 +51,9 @@
 //! runs past the side column, and turns the wheel over the column until
 //! the last Missing row is in view.
 //! `NOVA_CAPTURE=1` shoots each view in Phosphor and Hardware:
-//! `ship-sections-*.png`, `ship-repair-zero-*.png`,
-//! `ship-repair-running-*.png`, `ship-catalogue-*.png`,
-//! `ship-scroll-overflow-*.png` and `ship-scroll-end-*.png`.
+//! `hull-sections-*.png`, `hull-repair-zero-*.png`,
+//! `hull-repair-running-*.png`, `hull-catalogue-*.png`,
+//! `hull-scroll-overflow-*.png` and `hull-scroll-end-*.png`.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -90,7 +90,7 @@ const LOST_PLATES: usize = 30;
 
 /// The intro line.
 const INTRO: &str =
-    "Docked and hurt: Tab, Ship, click a hurt plate, Repair; Catalogue in the switch.";
+    "Docked and hurt: Tab, Hull, click a hurt plate, Repair; Catalogue in the switch.";
 
 fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
@@ -136,7 +136,7 @@ fn load_the_void(
 ) {
     let held = sections
         .get_section(HELD_PART)
-        .unwrap_or_else(|| panic!("ship_page_sandbox: the catalog has no '{HELD_PART}'"));
+        .unwrap_or_else(|| panic!("hull_page_sandbox: the catalog has no '{HELD_PART}'"));
     let player = station_void::player(
         PLAYER_NAME,
         station_void::tender_berth(STATION_POSITION),
@@ -149,7 +149,7 @@ fn load_the_void(
         },
     );
     commands.trigger(LoadScenario(station_void::void(
-        "ship_page_sandbox",
+        "hull_page_sandbox",
         "Ship Page Sandbox",
         vec![
             station_void::waystation(STATION_ID, STATION_NAME, STATION_POSITION),
@@ -195,7 +195,7 @@ fn stage_the_dock(world: &mut World) {
         for section in targets {
             let mut health = world
                 .get_mut::<Health>(section)
-                .expect("ship_page_sandbox: a section carries its health");
+                .expect("hull_page_sandbox: a section carries its health");
             health.current = health.max * HURT_SHARE;
         }
         world.resource_mut::<Staging>().damaged = true;
@@ -205,7 +205,7 @@ fn stage_the_dock(world: &mut World) {
     }
     if station_void::berth_and_dock_at(world, STATION_ID) {
         world.resource_mut::<Staging>().docked = true;
-        info!("ship_page_sandbox: hurt {HURT_SECTIONS:?}, docked at {STATION_NAME}; TAB opens the interface");
+        info!("hull_page_sandbox: hurt {HURT_SECTIONS:?}, docked at {STATION_NAME}; TAB opens the interface");
     }
 }
 
@@ -218,11 +218,11 @@ fn draw_the_ship(
     let Ok((hold, jobs)) = q_player.single() else {
         return;
     };
-    // The Ship pane's legend stands where the panel drops to while the
+    // The Hull pane's legend stands where the panel drops to while the
     // interface is up, so the lines show in flight only.
     if station_void::interface_up(pause.as_deref()) {
         panel.hint(
-            "Ship",
+            "Hull",
             "click a hurt plate, Repair; Catalogue in the switch",
         );
         return;
@@ -253,13 +253,13 @@ mod smoke {
             press_action, release_action, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
         },
         nova_interface::{
-            pane::InterfacePaneType,
-            ship::prelude::{
-                design_section_code, SectionCode, ShipRuntime, ShipViewType, SHIP_BUILD_CARD,
-                SHIP_PART_FILTER_PREFIX, SHIP_PART_PREFIX, SHIP_PART_PREVIEW_SCENE,
-                SHIP_REPAIR_CARD, SHIP_REPAIR_JOBS, SHIP_SECTION_HEAD, SHIP_SIDE_COLUMN,
-                SHIP_SUMMARY, SHIP_VIEW_PREFIX,
+            hull::prelude::{
+                design_section_code, HullRuntime, HullViewType, SectionCode, HULL_BUILD_CARD,
+                HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX, HULL_PART_PREVIEW_SCENE,
+                HULL_REPAIR_CARD, HULL_REPAIR_JOBS, HULL_SECTION_HEAD, HULL_SIDE_COLUMN,
+                HULL_SUMMARY, HULL_VIEW_PREFIX,
             },
+            pane::InterfacePaneType,
         },
     };
     use nova_ui::{
@@ -284,8 +284,8 @@ mod smoke {
     /// Frames a theme switch gets to re-tint.
     const THEME_FRAMES: u32 = 30;
     /// The Repair verb, and its amount row's Max.
-    const REPAIR_BUTTON: &str = "ShipRepair";
-    const REPAIR_MAX: &str = "ShipRepairMax";
+    const REPAIR_BUTTON: &str = "HullRepair";
+    const REPAIR_MAX: &str = "HullRepairMax";
     /// The design section the lost plates copy, and the prefix of their ids,
     /// which sort after every live plate's so the live codes hold.
     const LOST_FROM: &str = "shoulder_starboard";
@@ -315,7 +315,7 @@ mod smoke {
     fn bow_share(world: &World) -> f32 {
         let health = bow(world)
             .and_then(|bow| world.get::<Health>(bow))
-            .expect("ship_page_sandbox: the bow carries its health");
+            .expect("hull_page_sandbox: the bow carries its health");
         health.current / health.max
     }
 
@@ -323,7 +323,7 @@ mod smoke {
         bow(world)
             .and_then(|bow| world.get::<SectionCode>(bow))
             .map(|code| code.0.clone())
-            .expect("ship_page_sandbox: the bow has a code")
+            .expect("hull_page_sandbox: the bow has a code")
     }
 
     fn jobs(world: &World) -> Vec<RepairJob> {
@@ -343,7 +343,7 @@ mod smoke {
     /// Every text and span under the UI node named `name`, depth first.
     fn texts_under(world: &World, name: &str) -> Vec<String> {
         let root =
-            named(world, name).unwrap_or_else(|| panic!("ship_page_sandbox: a node named {name}"));
+            named(world, name).unwrap_or_else(|| panic!("hull_page_sandbox: a node named {name}"));
         let mut texts = Vec::new();
         let mut stack = vec![root];
         while let Some(entity) = stack.pop() {
@@ -367,14 +367,14 @@ mod smoke {
     /// The Repair amount row's [`Amount`].
     fn repair_amount(world: &World) -> Amount {
         let mut entity = named(world, &format!("{REPAIR_BUTTON}Field"))
-            .expect("ship_page_sandbox: the repair amount field");
+            .expect("hull_page_sandbox: the repair amount field");
         loop {
             if let Some(amount) = world.get::<Amount>(entity) {
                 return *amount;
             }
             entity = world
                 .get::<ChildOf>(entity)
-                .expect("ship_page_sandbox: the field sits in an amount row")
+                .expect("hull_page_sandbox: the field sits in an amount row")
                 .parent();
         }
     }
@@ -383,81 +383,81 @@ mod smoke {
     /// aboard and no job.
     fn assert_the_staging(world: &mut World) {
         let station = station_void::station_root(world, STATION_ID)
-            .expect("ship_page_sandbox: the waystation is up");
+            .expect("hull_page_sandbox: the waystation is up");
         assert!(
             station_void::docked_at(world, STATION_ID),
-            "ship_page_sandbox: the player starts docked"
+            "hull_page_sandbox: the player starts docked"
         );
         let services = world
             .get::<StationServices>(station)
-            .expect("ship_page_sandbox: a station root carries its services");
+            .expect("hull_page_sandbox: a station root carries its services");
         assert!(
             services.0.contains(&StationServiceType::Refit),
-            "ship_page_sandbox: the waystation must refit: {services:?}"
+            "hull_page_sandbox: the waystation must refit: {services:?}"
         );
-        let player = station_void::player_root(world).expect("ship_page_sandbox: a player");
+        let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
         for id in HURT_SECTIONS {
             let section = section_of(world, player, id)
-                .unwrap_or_else(|| panic!("ship_page_sandbox: {id} is live"));
+                .unwrap_or_else(|| panic!("hull_page_sandbox: {id} is live"));
             let health = world.get::<Health>(section).expect("a section has health");
             assert!(
                 health.current < health.max,
-                "ship_page_sandbox: {id} is hurt: {health:?}"
+                "hull_page_sandbox: {id} is hurt: {health:?}"
             );
         }
         let plates = world
             .get::<ShipInventory>(player)
-            .expect("ship_page_sandbox: a hold")
+            .expect("hull_page_sandbox: a hold")
             .count(&ItemDesignId::from(ItemRoleType::HullPlate));
-        assert_eq!(plates, 0, "ship_page_sandbox: no plates aboard");
+        assert_eq!(plates, 0, "hull_page_sandbox: no plates aboard");
         assert!(
             jobs(world).is_empty(),
-            "ship_page_sandbox: no job at the start"
+            "hull_page_sandbox: no job at the start"
         );
         station_void::assert_at_rest(world, player, station);
-        info!("ship_page_sandbox: PASS staged docked, two plates hurt, no plates aboard");
+        info!("hull_page_sandbox: PASS staged docked, two plates hurt, no plates aboard");
     }
 
-    /// The Ship panel: the hull integrity under 100 % and two sections
+    /// The Hull panel: the hull integrity under 100 % and two sections
     /// damaged; the view switch offers Catalogue.
     fn assert_the_ship_panel(world: &mut World) {
-        let summary = texts_under(world, SHIP_SUMMARY);
+        let summary = texts_under(world, HULL_SUMMARY);
         assert!(
             summary.iter().any(|text| text == "Damaged"),
-            "ship_page_sandbox: the summary counts the damage: {summary:?}"
+            "hull_page_sandbox: the summary counts the damage: {summary:?}"
         );
         assert!(
             summary
                 .windows(2)
                 .any(|pair| pair[0] == "Damaged" && pair[1] == "2"),
-            "ship_page_sandbox: two sections are damaged: {summary:?}"
+            "hull_page_sandbox: two sections are damaged: {summary:?}"
         );
         let hull = summary
             .iter()
             .find_map(|text| text.strip_suffix('%')?.parse::<u32>().ok())
-            .unwrap_or_else(|| panic!("ship_page_sandbox: the summary shows hull %: {summary:?}"));
-        assert!(hull < 100, "ship_page_sandbox: the hull reads {hull}%");
+            .unwrap_or_else(|| panic!("hull_page_sandbox: the summary shows hull %: {summary:?}"));
+        assert!(hull < 100, "hull_page_sandbox: the hull reads {hull}%");
         assert!(
-            ui_node_present(format!("{SHIP_VIEW_PREFIX}Catalogue"))(world),
-            "ship_page_sandbox: a refit dock offers the Catalogue view"
+            ui_node_present(format!("{HULL_VIEW_PREFIX}Catalogue"))(world),
+            "hull_page_sandbox: a refit dock offers the Catalogue view"
         );
-        info!("ship_page_sandbox: PASS the Ship panel: {summary:?}");
+        info!("hull_page_sandbox: PASS the Hull panel: {summary:?}");
     }
 
     /// The bow's head names it at 40 %, and with no plates its Repair reads
     /// `0 / 0`, disabled.
     fn assert_the_zero_repair(world: &mut World) {
         let code = bow_code(world);
-        let head = texts_under(world, SHIP_SECTION_HEAD);
+        let head = texts_under(world, HULL_SECTION_HEAD);
         assert!(
             head.contains(&code) && head.iter().any(|text| text == "40%"),
-            "ship_page_sandbox: the head names {code} at 40%: {head:?}"
+            "hull_page_sandbox: the head names {code} at 40%: {head:?}"
         );
-        let card = texts_under(world, SHIP_REPAIR_CARD);
+        let card = texts_under(world, HULL_REPAIR_CARD);
         assert!(
             card.windows(4)
                 .any(|four| four[0].trim() == "need" && four[3] == "0"),
-            "ship_page_sandbox: the card has no plates: {card:?}"
+            "hull_page_sandbox: the card has no plates: {card:?}"
         );
         assert_eq!(
             repair_amount(world),
@@ -466,24 +466,24 @@ mod smoke {
                 min: 1,
                 max: 0
             },
-            "ship_page_sandbox: no plates reads 0 / 0"
+            "hull_page_sandbox: no plates reads 0 / 0"
         );
         assert_eq!(
             gate(world, REPAIR_BUTTON),
             Some(VerbGate::Disabled),
-            "ship_page_sandbox: Repair is disabled at 0 / 0"
+            "hull_page_sandbox: Repair is disabled at 0 / 0"
         );
-        info!("ship_page_sandbox: PASS {code} reads 0 / 0 with Repair disabled: {card:?}");
+        info!("hull_page_sandbox: PASS {code} reads 0 / 0 with Repair disabled: {card:?}");
     }
 
     /// Put [`PLATES`] hull plates in the hold, as a buy on the Inventory
     /// tab does.
     fn hand_the_plates(world: &mut World) {
-        let player = station_void::player_root(world).expect("ship_page_sandbox: a player");
+        let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
         let items = world.resource::<GameItems>().clone();
         world
             .get_mut::<ShipInventory>(player)
-            .expect("ship_page_sandbox: a hold")
+            .expect("hull_page_sandbox: a hold")
             .add(&items, &ItemRoleType::HullPlate.into(), PLATES);
     }
 
@@ -493,69 +493,69 @@ mod smoke {
         let jobs = jobs(world);
         assert!(
             matches!(jobs.as_slice(), [job] if job.code == code),
-            "ship_page_sandbox: one job runs on {code}: {jobs:?}"
+            "hull_page_sandbox: one job runs on {code}: {jobs:?}"
         );
-        let listed = texts_under(world, SHIP_REPAIR_JOBS);
+        let listed = texts_under(world, HULL_REPAIR_JOBS);
         assert!(
             listed.contains(&code),
-            "ship_page_sandbox: In progress lists {code}: {listed:?}"
+            "hull_page_sandbox: In progress lists {code}: {listed:?}"
         );
-        info!("ship_page_sandbox: PASS the repair runs: {listed:?}");
+        info!("hull_page_sandbox: PASS the repair runs: {listed:?}");
     }
 
     /// Under All, the Light Hull Section's row reads In hold and the PDC,
     /// whose recipe is not aboard, reads Buy.
     fn assert_the_sources(world: &mut World) {
-        let held = texts_under(world, &format!("{SHIP_PART_PREFIX}{HELD_PART}"));
+        let held = texts_under(world, &format!("{HULL_PART_PREFIX}{HELD_PART}"));
         assert!(
             held.iter().any(|text| text == "In hold"),
-            "ship_page_sandbox: the held recipe reads In hold: {held:?}"
+            "hull_page_sandbox: the held recipe reads In hold: {held:?}"
         );
         let bought = texts_under(
             world,
-            &format!("{SHIP_PART_PREFIX}{PDC_KINETIC_TURRET_SECTION_ID}"),
+            &format!("{HULL_PART_PREFIX}{PDC_KINETIC_TURRET_SECTION_ID}"),
         );
         assert!(
             bought.iter().any(|text| text == "Buy"),
-            "ship_page_sandbox: a part with no recipe aboard reads Buy: {bought:?}"
+            "hull_page_sandbox: a part with no recipe aboard reads Buy: {bought:?}"
         );
-        info!("ship_page_sandbox: PASS the Source column: {held:?}, {bought:?}");
+        info!("hull_page_sandbox: PASS the Source column: {held:?}, {bought:?}");
     }
 
     /// The picked Light Hull Section's Build card counts each part from the
     /// hold and the station, and the detail renders one preview.
     fn assert_the_catalogue(world: &mut World) {
-        let card = texts_under(world, SHIP_BUILD_CARD);
+        let card = texts_under(world, HULL_BUILD_CARD);
         assert!(
             card.iter().any(|text| text.trim() == "need")
                 && card.iter().any(|text| text.trim() == "have"),
-            "ship_page_sandbox: the Build card counts each part: {card:?}"
+            "hull_page_sandbox: the Build card counts each part: {card:?}"
         );
         assert!(
-            named(world, SHIP_PART_PREVIEW_SCENE).is_some(),
-            "ship_page_sandbox: the detail renders one preview"
+            named(world, HULL_PART_PREVIEW_SCENE).is_some(),
+            "hull_page_sandbox: the detail renders one preview"
         );
         let code = bow_code(world);
-        let swap = texts_under(world, "ShipSwap");
+        let swap = texts_under(world, "HullSwap");
         assert!(
             swap.iter().any(|text| text.contains(&code)),
-            "ship_page_sandbox: Swap names the selected {code}: {swap:?}"
+            "hull_page_sandbox: Swap names the selected {code}: {swap:?}"
         );
-        info!("ship_page_sandbox: PASS the Build card and Swap {code}: {card:?}");
+        info!("hull_page_sandbox: PASS the Build card and Swap {code}: {card:?}");
     }
 
     /// Add [`LOST_PLATES`] copies of [`LOST_FROM`] to the player's design,
     /// a cell apart past its starboard side, with no live section: the
     /// Missing table lists each.
     fn lose_the_wing(world: &mut World) {
-        let player = station_void::player_root(world).expect("ship_page_sandbox: a player");
+        let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
         let mut design = world
             .get_mut::<ShipDesignSections>(player)
-            .expect("ship_page_sandbox: an authored ship has its design");
+            .expect("hull_page_sandbox: an authored ship has its design");
         let from = design
             .get(LOST_FROM)
             .cloned()
-            .unwrap_or_else(|| panic!("ship_page_sandbox: the design has '{LOST_FROM}'"));
+            .unwrap_or_else(|| panic!("hull_page_sandbox: the design has '{LOST_FROM}'"));
         for index in 0..LOST_PLATES {
             let mut plate = from.clone();
             plate.id = format!("{LOST_PREFIX}{index:02}");
@@ -567,21 +567,21 @@ mod smoke {
 
     /// The Missing row of the last lost plate.
     fn last_lost_row(world: &World) -> String {
-        let player = player(world).expect("ship_page_sandbox: a player");
+        let player = player(world).expect("hull_page_sandbox: a player");
         let design = world
             .get::<ShipDesignSections>(player)
-            .expect("ship_page_sandbox: an authored ship has its design");
+            .expect("hull_page_sandbox: an authored ship has its design");
         let id = format!("{LOST_PREFIX}{:02}", LOST_PLATES - 1);
         let code = design_section_code(design, &id)
-            .unwrap_or_else(|| panic!("ship_page_sandbox: the design has '{id}'"));
-        format!("ShipMissing-{code}")
+            .unwrap_or_else(|| panic!("hull_page_sandbox: the design has '{id}'"));
+        format!("HullMissing-{code}")
     }
 
     /// Whether the last Missing row lies in the side column, to half a pixel.
     fn last_row_shown(world: &World) -> bool {
         match (
             ui_node_rect(world, &last_lost_row(world)),
-            ui_node_rect(world, SHIP_SIDE_COLUMN),
+            ui_node_rect(world, HULL_SIDE_COLUMN),
         ) {
             (Some(row), Some(column)) => {
                 row.min.y >= column.min.y - 0.5 && row.max.y <= column.max.y + 0.5
@@ -595,14 +595,14 @@ mod smoke {
     fn assert_the_overflow(world: &mut World) {
         let name = last_lost_row(world);
         let row = ui_node_rect(world, &name)
-            .unwrap_or_else(|| panic!("ship_page_sandbox: the Missing table has {name}"));
+            .unwrap_or_else(|| panic!("hull_page_sandbox: the Missing table has {name}"));
         let column =
-            ui_node_rect(world, SHIP_SIDE_COLUMN).expect("ship_page_sandbox: the side column");
+            ui_node_rect(world, HULL_SIDE_COLUMN).expect("hull_page_sandbox: the side column");
         assert!(
             row.min.y > column.max.y,
-            "ship_page_sandbox: {name} {row:?} starts below the column {column:?}"
+            "hull_page_sandbox: {name} {row:?} starts below the column {column:?}"
         );
-        info!("ship_page_sandbox: PASS {LOST_PLATES} lost plates run past the column: {name} at {row:?}, the column {column:?}");
+        info!("hull_page_sandbox: PASS {LOST_PLATES} lost plates run past the column: {name} at {row:?}, the column {column:?}");
     }
 
     /// Settle, shoot `{stem}-phosphor.png`, then `{stem}-hardware.png` in
@@ -614,26 +614,26 @@ mod smoke {
         let phosphor: &'static str = Box::leak(format!("{stem}-phosphor.png").into_boxed_str());
         let hardware: &'static str = Box::leak(format!("{stem}-hardware.png").into_boxed_str());
         script
-            .step(format!("ship page sandbox: settle {stem}"))
+            .step(format!("hull page sandbox: settle {stem}"))
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step(format!("ship page sandbox: shoot {stem}"))
+            .step(format!("hull page sandbox: shoot {stem}"))
             .on_enter(move |world: &mut World| shoot(world, phosphor))
             .until(shot_written(phosphor))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
-            .step(format!("ship page sandbox: {stem} in Hardware"))
+            .step(format!("hull page sandbox: {stem} in Hardware"))
             .on_enter(|world: &mut World| {
                 world.resource_mut::<SelectedUiTheme>().0 = HARDWARE_THEME_ID.to_string();
             })
             .until(frames(THEME_FRAMES))
             .add()
-            .step(format!("ship page sandbox: shoot {stem} in Hardware"))
+            .step(format!("hull page sandbox: shoot {stem} in Hardware"))
             .on_enter(move |world: &mut World| shoot(world, hardware))
             .until(shot_written(hardware))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
-            .step(format!("ship page sandbox: {stem} back in Phosphor"))
+            .step(format!("hull page sandbox: {stem} back in Phosphor"))
             .on_enter(|world: &mut World| {
                 world.resource_mut::<SelectedUiTheme>().0 = PHOSPHOR_THEME_ID.to_string();
             })
@@ -647,9 +647,9 @@ mod smoke {
         beat: &str,
     ) -> AutopilotPlugin<GameStates> {
         script
-            .step(format!("ship page sandbox: select {beat}"))
+            .step(format!("hull page sandbox: select {beat}"))
             .each(|world, _, frame| {
-                let selected = world.resource::<ShipRuntime>().selected();
+                let selected = world.resource::<HullRuntime>().selected();
                 if frame % 2 == 0 && selected != bow(world) {
                     press_action("viewer_next")(world);
                 } else {
@@ -657,12 +657,12 @@ mod smoke {
                 }
             })
             .until(when(|world| {
-                world.resource::<ShipRuntime>().selected() == bow(world)
+                world.resource::<HullRuntime>().selected() == bow(world)
             }))
             .deadline(BEAT_SECS)
             .add()
             .step(format!(
-                "ship page sandbox: let the select key up after {beat}"
+                "hull page sandbox: let the select key up after {beat}"
             ))
             .on_enter(release_action("viewer_next"))
             .until(frames(SETTLE_FRAMES))
@@ -672,7 +672,7 @@ mod smoke {
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let script = AutopilotPlugin::<GameStates>::new()
-            .step("ship page sandbox: load the void, hurt the plates and dock")
+            .step("hull page sandbox: load the void, hurt the plates and dock")
             .enter(GameStates::Loading)
             .until(when(|world| {
                 world
@@ -681,40 +681,40 @@ mod smoke {
             }))
             .deadline(LOAD_SECS)
             .add()
-            .step("ship page sandbox: check the staging")
+            .step("hull page sandbox: check the staging")
             .on_enter(assert_the_staging)
             .until(frames(SETTLE_FRAMES))
             .add()
             // The intro fades on the game clock, which the interface holds:
-            // opened first, it would stand over the Ship legend in the shots.
-            .step("ship page sandbox: let the intro fade")
+            // opened first, it would stand over the Hull legend in the shots.
+            .step("hull page sandbox: let the intro fade")
             .until(elapsed(INTRO_GONE_SECS))
             .deadline(BEAT_SECS)
             .add()
-            .step("ship page sandbox: open the Ship tab")
+            .step("hull page sandbox: open the Hull tab")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Ship);
+                station_void::open_pane(world, InterfacePaneType::Hull);
             })
-            .until(ui_node_present(format!("{SHIP_VIEW_PREFIX}Catalogue")))
+            .until(ui_node_present(format!("{HULL_VIEW_PREFIX}Catalogue")))
             .deadline(BEAT_SECS)
             .add()
-            .step("ship page sandbox: settle the Ship tab")
+            .step("hull page sandbox: settle the Hull tab")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("ship page sandbox: check the Ship panel")
+            .step("hull page sandbox: check the Hull panel")
             .on_enter(assert_the_ship_panel)
             .add();
-        let script = select_the_bow(shots(script, "ship-sections"), "the hurt bow");
+        let script = select_the_bow(shots(script, "hull-sections"), "the hurt bow");
         let script = script
-            .step("ship page sandbox: wait for the Repair block")
+            .step("hull page sandbox: wait for the Repair block")
             .until(ui_node_present(REPAIR_BUTTON))
             .deadline(BEAT_SECS)
             .add()
-            .step("ship page sandbox: check the Repair at 0 / 0")
+            .step("hull page sandbox: check the Repair at 0 / 0")
             .on_enter(assert_the_zero_repair)
             .add();
-        let script = shots(script, "ship-repair-zero")
-            .step("ship page sandbox: put plates in the hold")
+        let script = shots(script, "hull-repair-zero")
+            .step("hull page sandbox: put plates in the hold")
             .on_enter(hand_the_plates)
             .until(when(|world| {
                 gate(world, REPAIR_BUTTON) == Some(VerbGate::Ready) && repair_amount(world).max > 0
@@ -722,7 +722,7 @@ mod smoke {
             .deadline(BEAT_SECS)
             .add()
             .click_named(
-                "ship page sandbox: press Max",
+                "hull page sandbox: press Max",
                 REPAIR_MAX,
                 when(|world| {
                     let amount = repair_amount(world);
@@ -731,19 +731,19 @@ mod smoke {
                 BEAT_SECS,
             )
             .click_named(
-                "ship page sandbox: press Repair",
+                "hull page sandbox: press Repair",
                 REPAIR_BUTTON,
                 when(|world| !jobs(world).is_empty()),
                 BEAT_SECS,
             )
-            .step("ship page sandbox: let In progress list the job")
+            .step("hull page sandbox: let In progress list the job")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("ship page sandbox: check the job")
+            .step("hull page sandbox: check the job")
             .on_enter(assert_the_job)
             .add();
-        let script = shots(script, "ship-repair-running")
-            .step("ship page sandbox: close the interface until the job ends")
+        let script = shots(script, "hull-repair-running")
+            .step("hull page sandbox: close the interface until the job ends")
             .on_enter(|world: &mut World| {
                 world
                     .resource_mut::<NextState<PauseStates>>()
@@ -753,89 +753,89 @@ mod smoke {
             .diagnose(|world| format!("jobs {:?}, bow {:.2}", jobs(world), bow_share(world)))
             .deadline(REPAIR_SECS)
             .add()
-            .step("ship page sandbox: check the bow healed")
+            .step("hull page sandbox: check the bow healed")
             .on_enter(|world: &mut World| {
                 info!(
-                    "ship_page_sandbox: PASS the repair ran: the bow went from {HURT_SHARE:.2} to {:.2}",
+                    "hull_page_sandbox: PASS the repair ran: the bow went from {HURT_SHARE:.2} to {:.2}",
                     bow_share(world)
                 );
             })
             .add()
-            .step("ship page sandbox: open the Ship tab again")
+            .step("hull page sandbox: open the Hull tab again")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Ship);
+                station_void::open_pane(world, InterfacePaneType::Hull);
             })
-            .until(ui_node_present(format!("{SHIP_VIEW_PREFIX}Catalogue")))
+            .until(ui_node_present(format!("{HULL_VIEW_PREFIX}Catalogue")))
             .deadline(BEAT_SECS)
             .add();
         let script = select_the_bow(script, "the healed bow")
             .click_named(
-                "ship page sandbox: open the Catalogue",
-                &format!("{SHIP_VIEW_PREFIX}Catalogue"),
+                "hull page sandbox: open the Catalogue",
+                &format!("{HULL_VIEW_PREFIX}Catalogue"),
                 when(|world| {
-                    world.resource::<ShipRuntime>().view() == ShipViewType::Catalogue
-                        && ui_node_present(format!("{SHIP_PART_FILTER_PREFIX}Structure"))(world)
+                    world.resource::<HullRuntime>().view() == HullViewType::Catalogue
+                        && ui_node_present(format!("{HULL_PART_FILTER_PREFIX}Structure"))(world)
                 }),
                 BEAT_SECS,
             )
-            .step("ship page sandbox: let the parts table fill")
+            .step("hull page sandbox: let the parts table fill")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("ship page sandbox: check the Source column")
+            .step("hull page sandbox: check the Source column")
             .on_enter(assert_the_sources)
             .add()
             .click_named(
-                "ship page sandbox: filter to Structure",
-                &format!("{SHIP_PART_FILTER_PREFIX}Structure"),
-                when(|world| ui_node_present(format!("{SHIP_PART_PREFIX}{HELD_PART}"))(world)),
+                "hull page sandbox: filter to Structure",
+                &format!("{HULL_PART_FILTER_PREFIX}Structure"),
+                when(|world| ui_node_present(format!("{HULL_PART_PREFIX}{HELD_PART}"))(world)),
                 BEAT_SECS,
             )
             .click_named(
-                "ship page sandbox: pick the Light Hull Section",
-                &format!("{SHIP_PART_PREFIX}{HELD_PART}"),
+                "hull page sandbox: pick the Light Hull Section",
+                &format!("{HULL_PART_PREFIX}{HELD_PART}"),
                 when(|world| {
-                    world.resource::<ShipRuntime>().catalogue_picked() == Some(HELD_PART)
-                        && ui_node_present(SHIP_BUILD_CARD)(world)
+                    world.resource::<HullRuntime>().catalogue_picked() == Some(HELD_PART)
+                        && ui_node_present(HULL_BUILD_CARD)(world)
                 }),
                 BEAT_SECS,
             )
-            .step("ship page sandbox: let the preview render")
+            .step("hull page sandbox: let the preview render")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("ship page sandbox: check the Catalogue")
+            .step("hull page sandbox: check the Catalogue")
             .on_enter(assert_the_catalogue)
             .add();
-        let script = shots(script, "ship-catalogue")
+        let script = shots(script, "hull-catalogue")
             .click_named(
-                "ship page sandbox: back to Sections",
-                &format!("{SHIP_VIEW_PREFIX}Sections"),
-                when(|world| world.resource::<ShipRuntime>().view() == ShipViewType::Sections),
+                "hull page sandbox: back to Sections",
+                &format!("{HULL_VIEW_PREFIX}Sections"),
+                when(|world| world.resource::<HullRuntime>().view() == HullViewType::Sections),
                 BEAT_SECS,
             )
-            .step("ship page sandbox: lose the wing plates")
+            .step("hull page sandbox: lose the wing plates")
             .on_enter(lose_the_wing)
             .until(when(|world| {
                 ui_node_rect(world, &last_lost_row(world)).is_some()
             }))
             .deadline(BEAT_SECS)
             .add()
-            .step("ship page sandbox: let the Missing table fill")
+            .step("hull page sandbox: let the Missing table fill")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("ship page sandbox: check the column overflows")
+            .step("hull page sandbox: check the column overflows")
             .on_enter(assert_the_overflow)
             .add();
-        let script = shots(script, "ship-scroll-overflow")
+        let script = shots(script, "hull-scroll-overflow")
             // The pointer settles over the column before the first notch, as
             // a player's does: a notch on the frame the pointer arrives finds
             // no hover yet and zooms the view.
-            .step("ship page sandbox: point at the side column")
-            .each(|world, _, _| keep_hovering_named(SHIP_SIDE_COLUMN)(world))
+            .step("hull page sandbox: point at the side column")
+            .each(|world, _, _| keep_hovering_named(HULL_SIDE_COLUMN)(world))
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("ship page sandbox: scroll the column to the last Missing row")
+            .step("hull page sandbox: scroll the column to the last Missing row")
             .each(|world, _, frame| {
-                keep_hovering_named(SHIP_SIDE_COLUMN)(world);
+                keep_hovering_named(HULL_SIDE_COLUMN)(world);
                 if frame % 2 == 1 && !last_row_shown(world) {
                     scroll_lines(-1.0)(world);
                 }
@@ -845,26 +845,26 @@ mod smoke {
                 format!(
                     "row {:?}, column {:?}",
                     ui_node_rect(world, &last_lost_row(world)),
-                    ui_node_rect(world, SHIP_SIDE_COLUMN)
+                    ui_node_rect(world, HULL_SIDE_COLUMN)
                 )
             })
             .deadline(BEAT_SECS)
             .add()
-            .step("ship page sandbox: settle the scroll")
+            .step("hull page sandbox: settle the scroll")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("ship page sandbox: check the last Missing row shows")
+            .step("hull page sandbox: check the last Missing row shows")
             .on_enter(|world: &mut World| {
                 assert!(
                     last_row_shown(world),
-                    "ship_page_sandbox: the last Missing row stays in the column"
+                    "hull_page_sandbox: the last Missing row stays in the column"
                 );
                 info!(
-                    "ship_page_sandbox: PASS the wheel brought {} into the column",
+                    "hull_page_sandbox: PASS the wheel brought {} into the column",
                     last_lost_row(world)
                 );
             })
             .add();
-        shots(script, "ship-scroll-end")
+        shots(script, "hull-scroll-end")
     }
 }

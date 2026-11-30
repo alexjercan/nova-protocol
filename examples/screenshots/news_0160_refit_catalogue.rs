@@ -1,4 +1,4 @@
-//! news_0160_refit_catalogue: the v0.16.0 news Refit loop - the Ship pane's
+//! news_0160_refit_catalogue: the v0.16.0 news Refit loop - the Hull pane's
 //! Catalogue at a docked Refit station, a kinetic PDC taken in hand, the
 //! ghost standing valid on a dorsal socket, a roll, and the fit
 //! (`news-0160-refit-catalogue.webm`).
@@ -18,13 +18,13 @@
 //! both. A balance or a station stock that cannot pay it
 //! mutes Place, and the run stops at the take-in-hand beat's deadline.
 //!
-//! The walk opens the interface with the real key and the Ship tab with a
-//! click, then the loop records, one beat after another: the Ship pane; a
+//! The walk opens the interface with the real key and the Hull tab with a
+//! click, then the loop records, one beat after another: the Hull pane; a
 //! click on the view switch's Catalogue; the Weapons filter; the kinetic
 //! PDC's row and its detail; Place, which puts the part in hand, returns to
 //! the Sections view and shows the panel's Placing block; the pointer over the free
 //! dorsal sockets in turn until the ghost stands valid at one; the real
-//! `ship_part_roll` key (R), the Placing block's roll stepping to 90 deg;
+//! `hull_part_roll` key (R), the Placing block's roll stepping to 90 deg;
 //! the click that fits the part; and, with the pointer moved off the view
 //! onto the Placing block so no second ghost aims, the view easing onto the
 //! new section. Before the loop closes it
@@ -54,11 +54,11 @@ use clap::Parser;
 use nova_protocol::{
     nova_debug::harness::{AutopilotPlugin, LoopCapturePlugin, Predicate},
     nova_interface::{
-        pane::InterfacePaneType,
-        ship::prelude::{
-            ship_ghost_aim, ship_placement, ship_view_window_px, SectionCode, ShipRuntime,
-            ShipViewType, SHIP_HELD_PANEL,
+        hull::prelude::{
+            hull_ghost_aim, hull_placement, hull_view_window_px, HullRuntime, HullViewType,
+            SectionCode, HULL_HELD_PANEL,
         },
+        pane::InterfacePaneType,
     },
     prelude::*,
 };
@@ -98,7 +98,7 @@ const BEAT_SECS: f32 = 60.0;
 /// valid at.
 const AIM_SECS: f32 = 120.0;
 
-/// Frames the Ship pane gets to build its scene and panel before the loop.
+/// Frames the Hull pane gets to build its scene and panel before the loop.
 const PANE_FRAMES: u32 = 10;
 
 /// Frames each recorded state holds on screen, so each reads apart: the
@@ -173,7 +173,7 @@ struct Aim {
     section: String,
     /// The socket id.
     point: String,
-    /// Where the pointer goes, in the Ship pane's ship-local scene.
+    /// Where the pointer goes, in the Hull pane's ship-local scene.
     at: Vec3,
 }
 
@@ -243,7 +243,7 @@ fn pdc(world: &World) -> &SectionConfig {
 
 /// The kinetic PDC's row in the Catalogue view's parts table.
 fn pdc_tile(world: &World) -> String {
-    format!("ShipPart-{}", pdc(world).base.id)
+    format!("HullPart-{}", pdc(world).base.id)
 }
 
 /// The live section `id` of `root`.
@@ -320,7 +320,7 @@ fn texts_under(world: &World, name: &str) -> Vec<String> {
 
 /// Whether the Placing block draws `value` among its texts.
 fn placing_reads(world: &World, value: &str) -> bool {
-    texts_under(world, SHIP_HELD_PANEL)
+    texts_under(world, HULL_HELD_PANEL)
         .iter()
         .any(|text| text == value)
 }
@@ -474,7 +474,7 @@ fn list_the_dorsal_sockets(world: &mut World) {
 fn pdc_in_hand() -> Arc<Predicate> {
     when(|world| {
         world.resource::<HeldPart>().id() == Some(PDC_KINETIC_TURRET_SECTION_ID)
-            && world.resource::<ShipRuntime>().view() == ShipViewType::Sections
+            && world.resource::<HullRuntime>().view() == HullViewType::Sections
     })
 }
 
@@ -483,7 +483,7 @@ fn ghost_on_target(world: &World) -> bool {
     let Some(target) = world.resource::<Aiming>().target.clone() else {
         return false;
     };
-    ship_ghost_aim(world) == Some((target.section, target.point, true))
+    hull_ghost_aim(world) == Some((target.section, target.point, true))
 }
 
 /// Point at the dorsal sockets in turn, [`AIM_FRAMES`] frames each, until
@@ -495,15 +495,15 @@ fn aim_the_ghost(world: &mut World, _elapsed: f32, frame: u32) {
     let index = world.resource::<Aiming>().index.wrapping_add(1);
     let candidates = world.resource::<Aiming>().candidates.clone();
     let aim = candidates.get(index).cloned().unwrap_or_else(|| {
-        let verdict = ship_placement(world).map(|placement| placement.verdict.clone());
+        let verdict = hull_placement(world).map(|placement| placement.verdict.clone());
         panic!(
             "refit catalogue: the ghost stood valid at none of {} dorsal socket(s), last {:?}: \
              {verdict:?}",
             candidates.len(),
-            ship_ghost_aim(world)
+            hull_ghost_aim(world)
         )
     });
-    let Some(pixel) = ship_view_window_px(world, aim.at) else {
+    let Some(pixel) = hull_view_window_px(world, aim.at) else {
         return;
     };
     info!(
@@ -524,7 +524,7 @@ fn aim_the_ghost(world: &mut World, _elapsed: f32, frame: u32) {
 /// is not dorsal.
 fn valid_placement(world: &World, what: &str) -> (Transform, RecipePayment) {
     let placement =
-        ship_placement(world).unwrap_or_else(|| panic!("refit catalogue: {what}: no ghost"));
+        hull_placement(world).unwrap_or_else(|| panic!("refit catalogue: {what}: no ghost"));
     if let Err(refusal) = &placement.verdict {
         panic!("refit catalogue: {what}: the ghost is refused: {refusal}");
     }
@@ -547,7 +547,7 @@ fn valid_placement(world: &World, what: &str) -> (Transform, RecipePayment) {
 /// names the part, its price and 0 deg.
 fn assert_the_ghost(world: &mut World) {
     let (pose, payment) = valid_placement(world, "before the roll");
-    let mount = world.resource::<ShipRuntime>().mount();
+    let mount = world.resource::<HullRuntime>().mount();
     assert_eq!(
         mount.roll % 4,
         0,
@@ -559,12 +559,12 @@ fn assert_the_ghost(world: &mut World) {
         assert!(
             placing_reads(world, value),
             "refit catalogue: the Placing block does not read '{value}': {:?}",
-            texts_under(world, SHIP_HELD_PANEL)
+            texts_under(world, HULL_HELD_PANEL)
         );
     }
     info!(
         "refit catalogue: the ghost stands valid at {:?} for {price}",
-        ship_ghost_aim(world)
+        hull_ghost_aim(world)
     );
     world.insert_resource(Unrolled(pose));
 }
@@ -572,8 +572,8 @@ fn assert_the_ghost(world: &mut World) {
 /// The hand rolled one quarter turn.
 fn rolled() -> Arc<Predicate> {
     when(|world| {
-        world.resource::<ShipRuntime>().mount().roll % 4 == 1
-            && ship_placement(world).is_some_and(|placement| placement.mount.roll % 4 == 1)
+        world.resource::<HullRuntime>().mount().roll % 4 == 1
+            && hull_placement(world).is_some_and(|placement| placement.mount.roll % 4 == 1)
     })
 }
 
@@ -587,12 +587,12 @@ fn assert_the_roll(world: &mut World) {
         .target
         .clone()
         .expect("refit catalogue: a socket is pointed at");
-    let aim = ship_ghost_aim(world);
+    let aim = hull_ghost_aim(world);
     assert_eq!(
         aim,
         Some((target.section.clone(), target.point.clone(), true)),
         "refit catalogue: the rolled ghost left its socket or was refused: {:?}",
-        ship_placement(world).map(|placement| placement.verdict.clone())
+        hull_placement(world).map(|placement| placement.verdict.clone())
     );
     let (pose, payment) = valid_placement(world, "after the roll");
     let unrolled = world.resource::<Unrolled>().0;
@@ -604,7 +604,7 @@ fn assert_the_roll(world: &mut World) {
     assert!(
         placing_reads(world, "90 deg"),
         "refit catalogue: the Placing block does not read 90 deg: {:?}",
-        texts_under(world, SHIP_HELD_PANEL)
+        texts_under(world, HULL_HELD_PANEL)
     );
     let recipe = &pdc(world).base.build;
     assert!(
@@ -651,15 +651,15 @@ fn pdc_added() -> Arc<Predicate> {
     })
 }
 
-/// How far the new PDC sits off the Ship view's centre, in logical pixels.
+/// How far the new PDC sits off the Hull view's centre, in logical pixels.
 fn offset_from_centre(world: &World) -> f32 {
     let ship = the_ship(world);
     let id = &world.resource::<Committed>().id;
     let pdc = section_of(world, ship, id).expect("refit catalogue: the PDC is live");
     let (at, _) = local_pose(world, pdc, ship);
     let pixel =
-        ship_view_window_px(world, at).expect("refit catalogue: the PDC projects into the view");
-    let view = ui_node_rect(world, "ShipViewport").expect("refit catalogue: the Ship view is up");
+        hull_view_window_px(world, at).expect("refit catalogue: the PDC projects into the view");
+    let view = ui_node_rect(world, "HullViewport").expect("refit catalogue: the Hull view is up");
     pixel.distance(view.center())
 }
 
@@ -689,7 +689,7 @@ fn assert_the_fit(world: &mut World) {
         "refit catalogue: the new section is coded '{code}', not PDC-"
     );
     assert_eq!(
-        world.resource::<ShipRuntime>().selected(),
+        world.resource::<HullRuntime>().selected(),
         Some(pdc),
         "refit catalogue: the pane selects the new PDC"
     );
@@ -729,7 +729,7 @@ fn assert_the_fit(world: &mut World) {
     }
 
     assert!(
-        ship_placement(world).is_none(),
+        hull_placement(world).is_none(),
         "refit catalogue: a ghost is still aimed after the pointer left the view"
     );
     let from = world.resource::<EaseFrom>().0;
@@ -748,7 +748,7 @@ fn assert_the_fit(world: &mut World) {
     );
 }
 
-/// The walk: wait at the starting station, open the Ship tab, then the
+/// The walk: wait at the starting station, open the Hull tab, then the
 /// Refit loop.
 fn script() -> AutopilotPlugin<GameStates> {
     AutopilotPlugin::<GameStates>::new()
@@ -781,11 +781,11 @@ fn script() -> AutopilotPlugin<GameStates> {
         .deadline(BEAT_SECS)
         .add()
         .click_named(
-            "refit catalogue: open the Ship tab",
-            "InterfaceTabShip",
+            "refit catalogue: open the Hull tab",
+            "InterfaceTabHull",
             and(
-                the_interface_shows(InterfacePaneType::Ship),
-                ui_node_present("ShipView-Catalogue"),
+                the_interface_shows(InterfacePaneType::Hull),
+                ui_node_present("HullView-Catalogue"),
             ),
             BEAT_SECS,
         )
@@ -798,13 +798,13 @@ fn script() -> AutopilotPlugin<GameStates> {
         .step("refit catalogue: open the loop")
         .on_enter(|world: &mut World| loop_start(world, LOOP_NAME))
         .add()
-        .step("refit catalogue: hold the Ship pane")
+        .step("refit catalogue: hold the Hull pane")
         .until(frames(HOLD_FRAMES))
         .add()
         .click_named(
             "refit catalogue: open the Catalogue",
-            "ShipView-Catalogue",
-            ui_node_present("ShipPartFilter-All"),
+            "HullView-Catalogue",
+            ui_node_present("HullPartFilter-All"),
             BEAT_SECS,
         )
         .step("refit catalogue: hold the catalogue")
@@ -812,9 +812,9 @@ fn script() -> AutopilotPlugin<GameStates> {
         .add()
         .click_named(
             "refit catalogue: the Weapons filter",
-            &format!("ShipPartFilter-{}", GalleryCategory::Weapons.label()),
+            &format!("HullPartFilter-{}", GalleryCategory::Weapons.label()),
             when(|world| {
-                world.resource::<ShipRuntime>().catalogue_filter() == GalleryCategory::Weapons
+                world.resource::<HullRuntime>().catalogue_filter() == GalleryCategory::Weapons
             }),
             BEAT_SECS,
         )
@@ -829,7 +829,7 @@ fn script() -> AutopilotPlugin<GameStates> {
         .step("refit catalogue: let the kinetic PDC's row up")
         .on_enter(release_mouse(MouseButton::Left))
         .until(when(|world| {
-            world.resource::<ShipRuntime>().catalogue_picked()
+            world.resource::<HullRuntime>().catalogue_picked()
                 == Some(PDC_KINETIC_TURRET_SECTION_ID)
         }))
         .deadline(BEAT_SECS)
@@ -841,8 +841,8 @@ fn script() -> AutopilotPlugin<GameStates> {
         // the hand empty, so this beat stalls on a disabled Place and names it.
         .click_named(
             "refit catalogue: take the kinetic PDC in hand",
-            "ShipPlace",
-            and(pdc_in_hand(), ui_node_present(SHIP_HELD_PANEL)),
+            "HullPlace",
+            and(pdc_in_hand(), ui_node_present(HULL_HELD_PANEL)),
             BEAT_SECS,
         )
         .step("refit catalogue: hold the Placing block")
@@ -860,11 +860,11 @@ fn script() -> AutopilotPlugin<GameStates> {
         .on_enter(assert_the_ghost)
         .add()
         .step("refit catalogue: press R")
-        .on_enter(press_action("ship_part_roll"))
+        .on_enter(press_action("hull_part_roll"))
         .until(frames(1))
         .add()
         .step("refit catalogue: let R up")
-        .on_enter(release_action("ship_part_roll"))
+        .on_enter(release_action("hull_part_roll"))
         .until(rolled())
         .deadline(BEAT_SECS)
         .add()
@@ -887,7 +887,7 @@ fn script() -> AutopilotPlugin<GameStates> {
         .on_enter(release_mouse(MouseButton::Left))
         .each(|world: &mut World, _, _| {
             if credits(world, station(world)) != world.resource::<Committed>().station_cr {
-                hover_named(SHIP_HELD_PANEL)(world);
+                hover_named(HULL_HELD_PANEL)(world);
             }
         })
         .until(pdc_added())

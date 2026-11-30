@@ -474,7 +474,7 @@ fn a_nested_dep_ref_is_rewritten() {
         name: "Consumer",
         description: "",
         cubemap: "textures/base.png",
-        world: Void((interface: [Map, Ship, Inventory])),
+        world: Void((interface: [Map, Hull, Inventory])),
         events: [
             (
                 name: OnStart,

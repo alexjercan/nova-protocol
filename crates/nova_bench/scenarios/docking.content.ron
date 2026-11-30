@@ -27,7 +27,7 @@
         name: "Bench: Docking",
         description: "A ported tender and the spar it docks with. No objective; the goal is yours.",
         cubemap: "base/textures/cubemap.png",
-        world: Void((interface: [Map, Ship, Inventory])),
+        world: Void((interface: [Map, Hull, Inventory])),
         events: [
             (
                 name: OnStart,

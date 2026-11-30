@@ -8,7 +8,7 @@
         world: Void((
             interface: [
                 Map,
-                Ship,
+                Hull,
                 Inventory,
             ],
         )),

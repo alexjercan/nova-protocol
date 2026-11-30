@@ -1,4 +1,4 @@
-//! The Ship panel's Placing block: while a part is in hand ([`HeldPart`]),
+//! The Hull panel's Placing block: while a part is in hand ([`HeldPart`]),
 //! the panel shows that part in place of the selection. The block names the
 //! part under its family icon, gives its price (the credits, the parts from
 //! the hold and the parts the station sells into it), the socket it mates by
@@ -17,32 +17,32 @@ use nova_ui::{
 };
 
 use super::{
-    ghost::ShipPlacementPreview,
+    ghost::HullPlacementPreview,
     rebuild::StationSite,
     refit::payment_refusal_tag,
-    scene::ShipRuntime,
-    sections::{ShipSubjectType, ShipViewSubject},
+    scene::HullRuntime,
+    sections::{HullSubjectType, HullViewSubject},
 };
 use crate::icons::{icon_node, InterfaceIcons, SectionIconType};
 
 /// The `Name` of the Placing block, for driven runs.
-pub const SHIP_HELD_PANEL: &str = "ShipHeldPanel";
+pub const HULL_HELD_PANEL: &str = "HullHeldPanel";
 
 /// The panel's selection content, hidden while a part is in hand.
 #[derive(Component)]
-pub(crate) struct ShipSelectionBlock;
+pub(crate) struct HullSelectionBlock;
 
 /// The panel's Placing block, shown while a part is in hand.
 #[derive(Component)]
-pub(crate) struct ShipHeldBlock;
+pub(crate) struct HullHeldBlock;
 
 /// The part in hand's family icon in the Placing block.
 #[derive(Component)]
-pub(crate) struct ShipHeldIcon;
+pub(crate) struct HullHeldIcon;
 
 /// Which value of the part in hand a Placing block text shows.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ShipHeldField {
+pub(crate) enum HullHeldField {
     /// The part's name.
     Name,
     /// The credits, or why the part cannot be paid.
@@ -58,12 +58,12 @@ pub(crate) enum ShipHeldField {
 }
 
 /// Build the Placing block, hidden until a part is in hand:
-/// [`update_ship_held_block`] fills it.
-pub(crate) fn spawn_ship_held_block(panel: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
+/// [`update_hull_held_block`] fills it.
+pub(crate) fn spawn_hull_held_block(panel: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
     let mut block = spawn_block(
         panel,
         "Placing",
-        (ShipHeldBlock, Name::new(SHIP_HELD_PANEL)),
+        (HullHeldBlock, Name::new(HULL_HELD_PANEL)),
     );
     block.entry::<Node>().and_modify(|mut node| {
         node.display = Display::None;
@@ -75,7 +75,7 @@ pub(crate) fn spawn_ship_held_block(panel: &mut ChildSpawnerCommands, icons: &In
     block.with_children(|block| {
         block.spawn(preview_frame()).with_children(|frame| {
             frame.spawn((
-                ShipHeldIcon,
+                HullHeldIcon,
                 icon_node(
                     icons.section(SectionIconType::Hull),
                     SectionIconType::Hull.color(),
@@ -83,13 +83,13 @@ pub(crate) fn spawn_ship_held_block(panel: &mut ChildSpawnerCommands, icons: &In
                 ),
             ));
         });
-        block.spawn((ShipHeldField::Name, text("", TextRole::Title)));
+        block.spawn((HullHeldField::Name, text("", TextRole::Title)));
         for (label, field) in [
-            ("Price", ShipHeldField::Price),
-            ("Hold", ShipHeldField::FromHold),
-            ("Bought", ShipHeldField::Bought),
-            ("Socket", ShipHeldField::Socket),
-            ("Roll", ShipHeldField::Roll),
+            ("Price", HullHeldField::Price),
+            ("Hold", HullHeldField::FromHold),
+            ("Bought", HullHeldField::Bought),
+            ("Socket", HullHeldField::Socket),
+            ("Roll", HullHeldField::Roll),
         ] {
             spawn_kv(block, label, (field, text("", TextRole::Value)));
         }
@@ -98,34 +98,34 @@ pub(crate) fn spawn_ship_held_block(panel: &mut ChildSpawnerCommands, icons: &In
 
 /// Show the Placing block in place of the selection while a part is in hand
 /// on the player's own ship, and fill it: the part, its price at the docked
-/// station, and the socket and roll of [`ShipRuntime::mount`]. The price is
+/// station, and the socket and roll of [`HullRuntime::mount`]. The price is
 /// the aimed placement's when the ghost stands valid, else the part's build
 /// recipe, the price the catalogue gives.
 #[expect(
     clippy::too_many_arguments,
     reason = "one block read from the hand, the mount, the site and the holds"
 )]
-pub(crate) fn update_ship_held_block(
+pub(crate) fn update_hull_held_block(
     held: Res<HeldPart>,
-    runtime: Res<ShipRuntime>,
-    subject: Res<ShipViewSubject>,
-    preview: Res<ShipPlacementPreview>,
+    runtime: Res<HullRuntime>,
+    subject: Res<HullViewSubject>,
+    preview: Res<HullPlacementPreview>,
     items: Option<Res<GameItems>>,
     sections: Option<Res<GameSections>>,
     icons: Res<InterfaceIcons>,
     site: StationSite,
     q_holds: Query<(&ShipInventory, &ShipCredits)>,
     mut q_block: Query<
-        (&mut Node, Has<ShipHeldBlock>),
-        Or<(With<ShipHeldBlock>, With<ShipSelectionBlock>)>,
+        (&mut Node, Has<HullHeldBlock>),
+        Or<(With<HullHeldBlock>, With<HullSelectionBlock>)>,
     >,
-    mut q_text: Query<(&ShipHeldField, &mut Text, &mut ThemedText)>,
-    mut q_icon: Query<(&mut ImageNode, &mut ThemedImageTint), With<ShipHeldIcon>>,
+    mut q_text: Query<(&HullHeldField, &mut Text, &mut ThemedText)>,
+    mut q_icon: Query<(&mut ImageNode, &mut ThemedImageTint), With<HullHeldIcon>>,
 ) {
     let offered = held
         .0
         .as_ref()
-        .filter(|_| runtime.active && subject.0 == ShipSubjectType::Player)
+        .filter(|_| runtime.active && subject.0 == HullSubjectType::Player)
         .zip(sections.as_ref())
         .map(|(prototype, sections)| {
             sections.get_section(prototype).unwrap_or_else(|| {
@@ -204,12 +204,12 @@ pub(crate) fn update_ship_held_block(
 
     for (field, mut text, mut themed) in &mut q_text {
         let (value, color) = match field {
-            ShipHeldField::Name => (&offered.base.name, UiColorType::Text),
-            ShipHeldField::Price => (&price, price_color),
-            ShipHeldField::FromHold => (&from_hold, UiColorType::Text),
-            ShipHeldField::Bought => (&bought, UiColorType::Text),
-            ShipHeldField::Socket => (&socket, UiColorType::Text),
-            ShipHeldField::Roll => (&roll, UiColorType::Text),
+            HullHeldField::Name => (&offered.base.name, UiColorType::Text),
+            HullHeldField::Price => (&price, price_color),
+            HullHeldField::FromHold => (&from_hold, UiColorType::Text),
+            HullHeldField::Bought => (&bought, UiColorType::Text),
+            HullHeldField::Socket => (&socket, UiColorType::Text),
+            HullHeldField::Roll => (&roll, UiColorType::Text),
         };
         if text.0 != *value {
             text.0 = value.clone();

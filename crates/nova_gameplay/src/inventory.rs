@@ -11,7 +11,7 @@
 //! no stock: a code-built ship that never states an inventory carries nothing.
 //! An authored ship states its stock as a [`ShipInventoryStock`] through
 //! `SpaceshipConfig::inventory`, which RON requires; the spawn consumes that
-//! stock into a `ShipInventory` whose capacity its design derives. A Ship pane
+//! stock into a `ShipInventory` whose capacity its design derives. A Hull pane
 //! repair queues [`ItemRoleType::HullPlate`]s by the [`plan_plate_repair`]
 //! rule and fits them one at a time by the [`plan_plate_step`] rule, an
 //! Inventory pane transfer moves items between two docked ships by
@@ -21,7 +21,7 @@
 //! moves items and [`ShipCredits`] together by the [`plan_item_trade`] rule.
 //! A recipe (`crate::crafting`) turns items in the hold into another item
 //! over a timed craft job.
-//! Every section config carries a [`BuildRecipe`]; a Ship pane rebuild or
+//! Every section config carries a [`BuildRecipe`]; a Hull pane rebuild or
 //! swap at a docked station pays it by the [`plan_recipe_payment`] rule, and
 //! a field rebuild away from a station takes its parts from the hold
 //! ([`plan_section_rebuild`] with [`RebuildSiteType::Field`]). A living
@@ -756,7 +756,7 @@ pub enum ShipInventoryReport {
         /// Units that moved.
         count: u32,
     },
-    /// A Ship pane plate repair job ended after it spent hull plates on one
+    /// A Hull pane plate repair job ended after it spent hull plates on one
     /// section: every queued plate went on, or the job stopped or was
     /// cancelled after at least one.
     Repaired {
@@ -768,7 +768,7 @@ pub enum ShipInventoryReport {
         count: u32,
     },
     /// A rebuild spent one section's [`BuildRecipe`] and put the section
-    /// back: a Ship pane rebuild at a docked station, a field rebuild that
+    /// back: a Hull pane rebuild at a docked station, a field rebuild that
     /// ended, or an answered SOS rescue.
     Rebuilt {
         /// Pane code of the rebuilt section (`PDC-1`).
@@ -780,7 +780,7 @@ pub enum ShipInventoryReport {
         /// a rescue, the section's share of the charge after the fee.
         price_cr: u32,
     },
-    /// A Ship pane swap at a docked station spent the offered part's
+    /// A Hull pane swap at a docked station spent the offered part's
     /// [`BuildRecipe`] and replaced a live section with it.
     Swapped {
         /// Pane code of the swapped section (`PDC-1`); a swap keeps the
@@ -795,7 +795,7 @@ pub enum ShipInventoryReport {
         /// Credits the ship paid the station.
         price_cr: u32,
     },
-    /// A Ship pane add at a docked station spent the offered part's
+    /// A Hull pane add at a docked station spent the offered part's
     /// [`BuildRecipe`] and mounted it at a free socket of a live section.
     Added {
         /// Pane code the new section takes (`PDC-3`).
@@ -812,7 +812,7 @@ pub enum ShipInventoryReport {
         price_cr: u32,
     },
     /// An Inventory pane strip took one section off the docked partner, or a
-    /// Ship pane delete took one off this ship, and put its parts in this
+    /// Hull pane delete took one off this ship, and put its parts in this
     /// ship's hold.
     Stripped {
         /// The stripped hull's scenario id: this ship's own for a delete.
@@ -832,7 +832,7 @@ pub enum ShipInventoryReport {
         /// The shift's job fee.
         price_cr: u32,
     },
-    /// A Ship pane buy at a docked station made the station the player's.
+    /// A Hull pane buy at a docked station made the station the player's.
     StationBought {
         /// The station's scenario id.
         station: String,

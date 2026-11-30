@@ -23,10 +23,10 @@ pub enum InterfaceFeatureType {
     Map,
     /// The Map's Sectors view: the chart of a streamed world.
     Sectors,
-    /// The Ship tab, Sections view: repair, rebind, and rebuild of a lost
+    /// The Hull tab, Sections view: repair, rebind, and rebuild of a lost
     /// section in its own slot.
-    Ship,
-    /// The Ship's Catalogue view: a different section, or a free slot.
+    Hull,
+    /// The Hull tab's Catalogue view: a different section, or a free slot.
     Refit,
     /// The Inventory tab, Items view.
     Inventory,
@@ -49,7 +49,7 @@ impl InterfaceFeatureType {
     pub const ALL: [Self; 11] = [
         Self::Map,
         Self::Sectors,
-        Self::Ship,
+        Self::Hull,
         Self::Refit,
         Self::Inventory,
         Self::Craft,
@@ -62,14 +62,14 @@ impl InterfaceFeatureType {
 
     /// Every feature a void world may list. The others read sectors,
     /// stations, jobs or civilizations, which only a generated world has.
-    pub const VOID_WORLD: [Self; 4] = [Self::Map, Self::Ship, Self::Inventory, Self::Craft];
+    pub const VOID_WORLD: [Self; 4] = [Self::Map, Self::Hull, Self::Inventory, Self::Craft];
 
     /// The id as content writes it: `Map`, `Sectors`.
     pub fn name(self) -> &'static str {
         match self {
             Self::Map => "Map",
             Self::Sectors => "Sectors",
-            Self::Ship => "Ship",
+            Self::Hull => "Hull",
             Self::Refit => "Refit",
             Self::Inventory => "Inventory",
             Self::Craft => "Craft",
@@ -81,15 +81,15 @@ impl InterfaceFeatureType {
         }
     }
 
-    /// The tab a view sits in: Sectors in Map, Refit in Ship, Craft in
+    /// The tab a view sits in: Sectors in Map, Refit in Hull, Craft in
     /// Inventory. `None` for a tab.
     pub fn tab(self) -> Option<Self> {
         match self {
             Self::Sectors => Some(Self::Map),
-            Self::Refit => Some(Self::Ship),
+            Self::Refit => Some(Self::Hull),
             Self::Craft => Some(Self::Inventory),
             Self::Map
-            | Self::Ship
+            | Self::Hull
             | Self::Inventory
             | Self::Jobs
             | Self::Ships

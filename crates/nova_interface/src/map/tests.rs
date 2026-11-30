@@ -520,7 +520,7 @@ fn map_scene_lives_while_the_map_pane_is_shown() {
     app.init_resource::<Encounters>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
-    app.insert_resource(InterfacePaneType::Ship);
+    app.insert_resource(InterfacePaneType::Hull);
     app.update();
 
     let active = |app: &mut App| {
@@ -534,7 +534,7 @@ fn map_scene_lives_while_the_map_pane_is_shown() {
         app.update();
     };
 
-    assert!(!active(&mut app), "the Ship pane shows no map scene");
+    assert!(!active(&mut app), "the Hull pane shows no map scene");
     *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Map;
     assert!(active(&mut app), "the Map pane builds the scene");
 
@@ -605,8 +605,8 @@ fn map_scene_builds_and_drives_with_render_assets() {
     app.world_mut().run_system_once(drive_map_camera).unwrap();
     app.world_mut().run_system_once(project_map_blips).unwrap();
 
-    // Switching to the Ship pane tears the scene down.
-    *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Ship;
+    // Switching to the Hull pane tears the scene down.
+    *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Hull;
     app.world_mut().run_system_once(manage_map_scene).unwrap();
     assert!(app.world().resource::<MapRuntime>().scene_root.is_none());
     let remaining = app
@@ -1515,7 +1515,7 @@ fn a_station_pick_builds_no_link_row_to_a_hidden_tab() {
     use InterfaceFeatureType::*;
 
     let keeper = CivilizationField::new(0).civilization([0, 0, 0]).id;
-    let features = InterfaceFeatures::from_list(&[Map, Sectors, Ship, Inventory, Stations]);
+    let features = InterfaceFeatures::from_list(&[Map, Sectors, Hull, Inventory, Stations]);
     let mut rig = docked_station_pick_rig(keeper, features);
     let world = rig.app.world_mut();
     let names: Vec<String> = world
@@ -1748,7 +1748,7 @@ fn the_goto_route_draws_the_predicted_path_from_the_ship_blip() {
     );
 
     // Close and reopen: the selection does not survive, the GOTO does.
-    for pane in [InterfacePaneType::Ship, InterfacePaneType::Map] {
+    for pane in [InterfacePaneType::Hull, InterfacePaneType::Map] {
         *app.world_mut().resource_mut::<InterfacePaneType>() = pane;
         app.world_mut().run_system_once(manage_map_scene).unwrap();
     }
@@ -2596,7 +2596,7 @@ fn rig_label_of(rig: &PanePointerRig, blip: Entity) -> Entity {
 
 /// DoD 3: the label is as clickable as the dot, which means the two targets
 /// TOUCH. The owner's comparison - "on labels, clicks work 99% of the time"
-/// in the Ship pane - is the bar, and the Ship pane's label is a padded backing
+/// in the Hull pane - is the bar, and the Hull pane's label is a padded backing
 /// pill starting 2 px from its dot. The map's bare text node started 4 px out
 /// with no padding of its own, leaving a dead band between dot and label that
 /// selects nothing, and a target tight to the glyph run on every side.
@@ -2626,7 +2626,7 @@ fn map_contact_label_and_dot_are_one_unbroken_target() {
         label_box.min.x - dot.max.x,
     );
 
-    // A solid, padded backing box like the Ship pane's pill, not a box tight to
+    // A solid, padded backing box like the Hull pane's pill, not a box tight to
     // the glyph run: the label must be taller than its own text.
     let label_frame = {
         let computed = rig
@@ -2642,7 +2642,7 @@ fn map_contact_label_and_dot_are_one_unbroken_target() {
     assert!(
         label_frame.x > 0.0 && label_frame.y > 0.0,
         "the label carries no padding of its own ({label_frame:?}) - its hit \
-         target is tight to the glyph run, unlike the Ship pane's pill",
+         target is tight to the glyph run, unlike the Hull pane's pill",
     );
     assert!(
         rig.app.world().get::<BackgroundColor>(label).is_some(),

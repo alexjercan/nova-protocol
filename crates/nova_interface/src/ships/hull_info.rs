@@ -1,13 +1,13 @@
-//! An offer's Info button: the worker for hire shown in the Ship pane's
+//! An offer's Info button: the worker for hire shown in the Hull pane's
 //! view, read-only.
 //!
-//! Info sets [`ShipViewSubject`] to the offer's hull and switches to the Ship
+//! Info sets [`HullViewSubject`] to the offer's hull and switches to the Hull
 //! pane, which then draws that hull's sections in place of the player
 //! ship's: right-drag turns it, the wheel zooms, and a click selects a
-//! section to show its name and condition. The Ship pane takes no edit while
-//! Info is the subject (see [`ShipViewSubject`]). A header over the Ship panel
+//! section to show its name and condition. The Hull pane takes no edit while
+//! Info is the subject (see [`HullViewSubject`]). A header over the Hull panel
 //! holds the offer's line and Close, which goes back to the Ships pane.
-//! Leaving the Ship pane by any way ends Info, so the Ship tab shows the
+//! Leaving the Hull pane by any way ends Info, so the Hull tab shows the
 //! player ship again, or the station whose helm the player holds.
 //!
 //! Touch this module when changing what Info shows or how it closes.
@@ -21,19 +21,19 @@ use nova_ui::{
 };
 
 use crate::{
+    hull::{HullPanelMarker, HullSubjectType, HullViewSubject},
     pane::{interface_shown, InterfacePaneType},
-    ship::{ShipPanelMarker, ShipSubjectType, ShipViewSubject},
     terminal::NovaOsCloseTransition,
 };
 
 /// The name of the header's Close button.
 pub const HULL_INFO_CLOSE: &str = "HullInfoClose";
 
-/// The offer line of the hull Info shows, for the header over the Ship panel.
+/// The offer line of the hull Info shows, for the header over the Hull panel.
 #[derive(Resource, Default, Debug)]
 pub(crate) struct HullInfoLine(String);
 
-/// The header Info puts over the Ship panel.
+/// The header Info puts over the Hull panel.
 #[derive(Component)]
 pub(crate) struct HullInfoHeader;
 
@@ -47,12 +47,12 @@ pub(crate) fn spawn_hull_info_button(
     row.spawn((Name::new(name), button(ButtonSpec::control("Info"))))
         .observe(
             move |_activate: On<Activate>,
-                  mut subject: ResMut<ShipViewSubject>,
+                  mut subject: ResMut<HullViewSubject>,
                   mut shown: ResMut<HullInfoLine>,
                   mut pane: ResMut<InterfacePaneType>| {
-                subject.0 = ShipSubjectType::Info(hull);
+                subject.0 = HullSubjectType::Info(hull);
                 shown.0.clone_from(&line);
-                *pane = InterfacePaneType::Ship;
+                *pane = InterfacePaneType::Hull;
             },
         );
 }
@@ -63,35 +63,35 @@ pub(crate) fn close_hull_info(pane: &mut InterfacePaneType) {
     *pane = InterfacePaneType::Ships;
 }
 
-/// End the Info subject once the Ship pane is not on screen, or once its
+/// End the Info subject once the Hull pane is not on screen, or once its
 /// hull no longer exists: the view goes back to the helm's subject.
 pub(crate) fn end_hull_info(
     pause: Res<State<PauseStates>>,
     close: Res<NovaOsCloseTransition>,
     pane: Res<InterfacePaneType>,
     helm: Res<StationHelm>,
-    mut subject: ResMut<ShipViewSubject>,
+    mut subject: ResMut<HullViewSubject>,
     q_hulls: Query<(), With<SpaceshipRootMarker>>,
 ) {
-    let ShipSubjectType::Info(hull) = subject.0 else {
+    let HullSubjectType::Info(hull) = subject.0 else {
         return;
     };
-    let shown = interface_shown(&pause, &close) && *pane == InterfacePaneType::Ship;
+    let shown = interface_shown(&pause, &close) && *pane == InterfacePaneType::Hull;
     if !shown || !q_hulls.contains(hull) {
-        *subject = ShipViewSubject::of_helm(&helm);
+        *subject = HullViewSubject::of_helm(&helm);
     }
 }
 
-/// Keep the header over the Ship panel while Info shows a hull: the offer's
+/// Keep the header over the Hull panel while Info shows a hull: the offer's
 /// line and Close.
 pub(crate) fn sync_hull_info_header(
     mut commands: Commands,
-    subject: Res<ShipViewSubject>,
+    subject: Res<HullViewSubject>,
     shown: Res<HullInfoLine>,
-    q_panel: Query<Entity, With<ShipPanelMarker>>,
+    q_panel: Query<Entity, With<HullPanelMarker>>,
     q_header: Query<Entity, With<HullInfoHeader>>,
 ) {
-    let wanted = matches!(subject.0, ShipSubjectType::Info(_));
+    let wanted = matches!(subject.0, HullSubjectType::Info(_));
     if !wanted {
         for header in &q_header {
             commands.entity(header).despawn();

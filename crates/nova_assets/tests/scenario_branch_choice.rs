@@ -42,7 +42,7 @@ const SCENARIO_RON: &str = r#"[
         name: "Scenario One",
         description: "Synthetic branching fixture.",
         cubemap: "dep://base/textures/cubemap.png",
-        world: Void((interface: [Map, Ship, Inventory])),
+        world: Void((interface: [Map, Hull, Inventory])),
         watches: [
             (variable: "scenario_elapsed", query: Scenario((property: Elapsed))),
         ],

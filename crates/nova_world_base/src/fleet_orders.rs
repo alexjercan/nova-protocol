@@ -1,4 +1,4 @@
-//! Orders the player gives a fleet escort from the Ship pane's Fleet block,
+//! Orders the player gives a fleet escort from the Hull pane's Fleet block,
 //! from anywhere: follow, hold, and dock at a station the player owns.
 //!
 //! A fleet escort ([`PlayerFleetMarker`] with its [`AIFollow`] slot) flies

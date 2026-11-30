@@ -34,11 +34,11 @@ use nova_protocol::nova_interface::nova_command::prelude::CommandTerminal;
 use nova_protocol::prelude::*;
 
 /// A single named player ship at the origin - enough for the TAB interface to
-/// open (it needs a player ship) and for the Ship pane and `ship` to have real
+/// open (it needs a player ship) and for the Hull pane and `ship` to have real
 /// sections.
 ///
 /// It carries a turret and a torpedo bay on its flanks as well as the spine, so
-/// the Ship pane has something to be a schematic OF and both shots show the
+/// the Hull pane has something to be a schematic OF and both shots show the
 /// weapon section codes the page talks about, not three blocks in a line.
 pub fn interface_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
     let section = |id: &str| {
@@ -59,7 +59,7 @@ pub fn interface_range(game_assets: &GameAssets, sections: &GameSections) -> Sce
         controller: SpaceshipController::Player(PlayerControllerConfig {
             // The turret carries the trigger a player ship's turret carries -
             // the same pair `shared/hollow.rs` writes for every gun it places.
-            // A section with NO binding cannot be rebound: the Ship pane reads
+            // A section with NO binding cannot be rebound: the Hull pane reads
             // the binding component to decide whether its rebind button is
             // live, so a range with an empty mapping is a range where the
             // rebind lesson has nothing to photograph.

@@ -273,21 +273,21 @@ scenario_events! {
     /// `GoalReward`).
     /// Once per ship per change, so a trade raises one for each party.
     OnCreditsChanged => OnCreditsChangedEvent { label: "On Credits Changed", category: Trade },
-    /// A Ship pane repair spent hull plates (`id` = the ship; `section` = the
+    /// A Hull pane repair spent hull plates (`id` = the ship; `section` = the
     /// pane code such as `HULL-3`, `item`, `count` = plates spent). Once per
     /// repair that spends at least one plate.
     OnRepaired => OnRepairedEvent { label: "On Repaired", category: Trade },
-    /// A Ship pane rebuild at a docked station put a lost section back (`id`
+    /// A Hull pane rebuild at a docked station put a lost section back (`id`
     /// = the ship; `section` = the pane code such as `PDC-1`, `parts` = every
     /// part spent, `price_cr` = credits paid). Once per rebuild.
     OnRebuilt => OnRebuiltEvent { label: "On Rebuilt", category: Trade },
-    /// A Ship pane swap at a docked station replaced a live section with a
+    /// A Hull pane swap at a docked station replaced a live section with a
     /// part of the same family and footprint (`id` = the ship; `section` =
     /// the pane code such as `PDC-1`, `from` and `to` = the section prototype
     /// ids, `parts` = every part spent, `price_cr` = credits paid). Once per
     /// swap.
     OnSwapped => OnSwappedEvent { label: "On Swapped", category: Trade },
-    /// A Ship pane add at a docked station mounted a new section at a free
+    /// A Hull pane add at a docked station mounted a new section at a free
     /// socket (`id` = the ship; `section` = the new pane code such as
     /// `PDC-3`, `part` = the section prototype id, `at` and `point` = the
     /// pane code and socket id it was mounted on, `parts` = every part
@@ -342,7 +342,7 @@ scenario_events! {
     /// The player opened the interface from flight. Once per open; a return
     /// to the interface from a modal opened over it and a Load fire none.
     OnInterfaceOpened => OnInterfaceOpenedEvent { label: "On Interface Opened", category: Mission },
-    /// A Ship pane buy at a docked station made the station the player's
+    /// A Hull pane buy at a docked station made the station the player's
     /// (`id` = the buying ship; `station` = the station's scenario id,
     /// `price_cr` = the price). Once per buy.
     OnStationBought => OnStationBoughtEvent { label: "On Station Bought", category: Trade },

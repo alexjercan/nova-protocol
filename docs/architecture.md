@@ -388,7 +388,7 @@ plugin test pins the count at one.
   was last running. An app with no content pipeline (no `GameAssets`) is
   exempt: it has no restart to come back from.
 - `PauseStates { Unpaused, Paused, Interface, Commands }` - the freeze axis.
-  `Paused` is the ESC pause overlay; `Interface` is the TAB pane (Map, Ship
+  `Paused` is the ESC pause overlay; `Interface` is the TAB pane (Map, Hull
   or Inventory, `InterfacePaneType`, a resource that outlives the state);
   `Commands` is the `NOVA COMMANDS` CRT modal (cursor freed, no pause menu).
   The live transitions are `Unpaused <-> Paused`, `Unpaused <-> Interface`,

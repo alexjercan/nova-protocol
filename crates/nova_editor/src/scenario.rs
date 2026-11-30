@@ -746,7 +746,7 @@ impl Default for FileFacts<'_> {
 
 /// The world Play's range runs on, and a new scenario's: a void that shows
 /// every feature a void may. Play flies a ship the builder made, so its
-/// Ship, Inventory and Craft are what the builder tests.
+/// Hull, Inventory and Craft are what the builder tests.
 pub(crate) static EDITOR_WORLD: std::sync::LazyLock<ScenarioWorldType> =
     std::sync::LazyLock::new(|| ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD));
 

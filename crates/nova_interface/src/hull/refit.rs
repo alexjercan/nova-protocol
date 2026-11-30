@@ -1,13 +1,13 @@
-//! The Ship pane's Swap and Add actions and the rules they share.
+//! The Hull pane's Swap and Add actions and the rules they share.
 //!
 //! The station catalogue (`super::catalogue`) raises a [`SectionSwapCommand`]
-//! from a row's Swap button; [`apply_ship_swap_commands`] plans it with
+//! from a row's Swap button; [`apply_hull_swap_commands`] plans it with
 //! [`plan_section_swap`], checks the ship it leaves with [`swap_build_fault`],
 //! takes the parts and the credits, and raises the [`SectionSwapRequest`] the
 //! scenario crate replaces the section from.
 //!
 //! The placement ghost (`super::ghost`) raises a [`SectionAddCommand`] when a
-//! click lands on a valid ghost; [`apply_ship_add_commands`] fits it with
+//! click lands on a valid ghost; [`apply_hull_add_commands`] fits it with
 //! [`section_add_fit`], plans it with [`plan_section_add`], takes the parts
 //! and the credits, and raises the [`SectionAddRequest`] the scenario crate
 //! adds the section from.
@@ -35,7 +35,7 @@ use nova_ui::prelude::VerbGate;
 use super::{
     delete::build_fault_tag,
     rebuild::{ResolvedSite, StationSite},
-    scene::ShipRuntime,
+    scene::HullRuntime,
     sections::{code_prefix, design_section_code},
 };
 
@@ -158,9 +158,9 @@ impl ResolvedSite<'_> {
 /// and raise the [`SectionSwapRequest`] that replaces the section at full
 /// health. The old part is not refunded. A refusal changes nothing and
 /// buzzes.
-pub(crate) fn apply_ship_swap_commands(
+pub(crate) fn apply_hull_swap_commands(
     mut messages: MessageReader<SectionSwapCommand>,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     mut commands: Commands,
     items: Option<Res<GameItems>>,
     sections: Option<Res<GameSections>>,
@@ -265,7 +265,7 @@ pub(crate) fn apply_ship_swap_commands(
 /// Select the section a swap replaced or an add made once its new entity is
 /// live, so the panel shows it.
 pub(crate) fn reselect_swapped_section(
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     q_player: Query<&Children, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     q_sections: Query<&EntityId, With<SectionMarker>>,
 ) {
@@ -468,9 +468,9 @@ impl ResolvedSite<'_> {
     clippy::too_many_arguments,
     reason = "one system reading the catalogue, the site, the bindings and both holds"
 )]
-pub(crate) fn apply_ship_add_commands(
+pub(crate) fn apply_hull_add_commands(
     mut messages: MessageReader<SectionAddCommand>,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     mut commands: Commands,
     items: Option<Res<GameItems>>,
     sections: Option<Res<GameSections>>,

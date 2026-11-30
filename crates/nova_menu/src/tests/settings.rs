@@ -1243,7 +1243,7 @@ fn the_pause_overlay_settings_body_tabs_too() {
 /// flight action, and its owner sat one crate away from the check.
 ///
 /// A key held by two actions is normal and deliberate - `G` is go-to in
-/// flight, GOTO in the Map pane and the mates overlay in the Ship pane,
+/// flight, GOTO in the Map pane and the mates overlay in the Hull pane,
 /// and only one of the three is ever listening. What must not happen is two
 /// actions holding one source INSIDE a live set, because nothing consumes an
 /// input: the key would drive both.
@@ -1486,8 +1486,8 @@ fn only_one_of_the_three_actions_bound_to_g_is_ever_live() {
     assert_eq!(on_g(&active), vec!["map_goto"]);
 
     active.set(ActionContext::InterfacePane("map"), false);
-    active.set(ActionContext::InterfacePane("ship"), true);
-    assert_eq!(on_g(&active), vec!["ship_mates"]);
+    active.set(ActionContext::InterfacePane("hull"), true);
+    assert_eq!(on_g(&active), vec!["hull_mates"]);
 }
 
 /// The detent. A drag emits a `ValueChange` on every frame the pointer moves,

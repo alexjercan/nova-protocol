@@ -13,7 +13,7 @@
 //! at ask and the hold has nothing to pay with. The hold is the
 //! `ShipInventory` on the ship root, sized by the hull sections alone, so an
 //! intake swap has no claim on it. The player berths at the station by the
-//! open world's own berth rule, docks, selects the intake in the Ship pane,
+//! open world's own berth rule, docks, selects the intake in the Hull pane,
 //! opens the Catalogue, narrows it to Structure, clicks the wide intake's
 //! tile and Swap on its card.
 //!
@@ -243,8 +243,8 @@ mod walk {
         nova_debug::harness::{press_action, release_action, AutopilotPlugin, Predicate},
         nova_events::engine::GameEvent,
         nova_interface::{
+            hull::{prelude::HULL_BUILD_CARD, HullRuntime, SectionCode},
             pane::InterfacePaneType,
-            ship::{prelude::SHIP_BUILD_CARD, SectionCode, ShipRuntime},
         },
     };
 
@@ -252,7 +252,7 @@ mod walk {
 
     /// Seconds a load, a pane or a beat gets on a software-rendered GPU.
     const SESSION_SECS: f32 = 120.0;
-    /// Frames the Ship pane gets to build its panel and lists.
+    /// Frames the Hull pane gets to build its panel and lists.
     const SETTLE_FRAMES: u32 = 10;
 
     /// What the run saw and recorded between beats.
@@ -524,7 +524,7 @@ mod walk {
     }
 
     fn intake_selected(world: &World) -> bool {
-        let selected = world.resource::<ShipRuntime>().selected();
+        let selected = world.resource::<HullRuntime>().selected();
         selected.is_some() && selected == intake_of(world)
     }
 
@@ -544,7 +544,7 @@ mod walk {
 
     /// The wide intake's row in the Catalogue view's parts table.
     fn wide_intake_tile() -> String {
-        format!("ShipPart-{WIDE_INTAKE_SECTION_ID}")
+        format!("HullPart-{WIDE_INTAKE_SECTION_ID}")
     }
 
     /// The laid-out node called `name`, if one shows.
@@ -594,7 +594,7 @@ mod walk {
         let quoted = watch
             .quoted_cr
             .expect("station swap intake probe: the price was recorded");
-        let swap = shown_named(world, "ShipSwap")
+        let swap = shown_named(world, "HullSwap")
             .expect("station swap intake probe: the wide intake's detail offers Swap");
         assert!(
             !world
@@ -603,7 +603,7 @@ mod walk {
             "station swap intake probe: Swap is enabled"
         );
         let label = texts_under(world, swap);
-        let card = shown_named(world, SHIP_BUILD_CARD)
+        let card = shown_named(world, HULL_BUILD_CARD)
             .expect("station swap intake probe: the detail has its Build card");
         let card = texts_under(world, card);
         let (swap_label, price) = (format!("Swap {code}"), cr_text(quoted));
@@ -761,9 +761,9 @@ mod walk {
             the_interface_shows(InterfacePaneType::Map),
         )
         .click_named(
-            "station swap intake: open the Ship pane",
-            "InterfaceTabShip",
-            the_interface_shows(InterfacePaneType::Ship),
+            "station swap intake: open the Hull pane",
+            "InterfaceTabHull",
+            the_interface_shows(InterfacePaneType::Hull),
             SESSION_SECS,
         )
         .step("station swap intake: settle the schematic")
@@ -780,15 +780,15 @@ mod walk {
         .add()
         .click_named(
             "station swap intake: open the catalogue",
-            "ShipView-Catalogue",
-            ui_node_present("ShipPartFilter-All"),
+            "HullView-Catalogue",
+            ui_node_present("HullPartFilter-All"),
             SESSION_SECS,
         )
         .click_named(
             "station swap intake: narrow the catalogue to Structure",
-            &format!("ShipPartFilter-{}", GalleryCategory::Structure.label()),
+            &format!("HullPartFilter-{}", GalleryCategory::Structure.label()),
             when(|world| {
-                world.resource::<ShipRuntime>().catalogue_filter() == GalleryCategory::Structure
+                world.resource::<HullRuntime>().catalogue_filter() == GalleryCategory::Structure
                     && ui_node_present(wide_intake_tile())(world)
             }),
             SESSION_SECS,
@@ -800,7 +800,7 @@ mod walk {
             "station swap intake: pick the wide intake",
             &wide_intake_tile(),
             when(|world| {
-                world.resource::<ShipRuntime>().catalogue_picked() == Some(WIDE_INTAKE_SECTION_ID)
+                world.resource::<HullRuntime>().catalogue_picked() == Some(WIDE_INTAKE_SECTION_ID)
             }),
             SESSION_SECS,
         )
@@ -818,7 +818,7 @@ mod walk {
         .add()
         .click_named(
             "station swap intake: swap the intake for the wide intake",
-            "ShipSwap",
+            "HullSwap",
             intake_swapped(),
             SESSION_SECS,
         );
@@ -850,8 +850,8 @@ mod walk {
 
 /// Show every interface feature over the void, as a generated world does.
 ///
-/// DISCLOSED FIXTURE STATE: a void may list only Map, Ship, Inventory and
-/// Craft. The walk opens the Ship's Catalogue, which only a generated world
+/// DISCLOSED FIXTURE STATE: a void may list only Map, Hull, Inventory and
+/// Craft. The walk opens the Hull tab's Catalogue, which only a generated world
 /// shows, on a void because a generated world streams for minutes on a
 /// software GPU.
 fn stand_in_for_the_open_world(features: Option<ResMut<InterfaceFeatures>>) {

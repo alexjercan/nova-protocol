@@ -173,9 +173,9 @@ pub enum RebindSurface {
     /// The settings screen's keybind rows, in the menu and behind the pause
     /// overlay (`nova_menu`). Binds a registry action.
     Settings,
-    /// The Ship pane's section rebind (`nova_interface`). Binds the trigger
+    /// The Hull pane's section rebind (`nova_interface`). Binds the trigger
     /// of a LIVE ship section, which is not a registry action.
-    ShipPanel,
+    HullPanel,
     /// The editor's Rebind action on the selected section (`nova_editor`).
     /// Binds the section NODE's trigger, which the scenario hand-off reads.
     Editor,
@@ -187,7 +187,7 @@ pub enum RebindSurface {
 impl RebindSurface {
     /// Every surface, so a test can drive the whole set rather than carry one
     /// hand-written case per surface - which is how four of these drifted.
-    pub const ALL: [Self; 4] = [Self::Settings, Self::ShipPanel, Self::Editor, Self::Console];
+    pub const ALL: [Self; 4] = [Self::Settings, Self::HullPanel, Self::Editor, Self::Console];
 
     /// What this surface refuses, and what it does about a source something
     /// else already drives.
@@ -202,14 +202,14 @@ impl RebindSurface {
     /// `consume_input: false`, so a shared source fires both things, and
     /// whether that is what you meant is a BUILDER's decision. A player
     /// rebinding a section of the ship they are flying is not making that
-    /// choice knowingly, so the Ship pane still refuses.
+    /// choice knowingly, so the Hull pane still refuses.
     ///
     /// The POINTER is reserved on Settings: an armed capture there would eat
     /// the next click a player made anywhere, and a game whose main drive is
     /// Left Mouse cannot be un-bound, because the row that would fix it needs a
-    /// click. The Ship pane and the editor wait the arming click out and then
+    /// click. The Hull pane and the editor wait the arming click out and then
     /// take a FRESH Left Mouse press on purpose: shipped turrets fire on it, so
-    /// a section moved off it must be able to come back, and the Ship pane's
+    /// a section moved off it must be able to come back, and the Hull pane's
     /// click guard keeps that press from the panel under it. The console is
     /// typed, so it has no click to lose.
     pub fn policy(self) -> RebindPolicy {
@@ -222,7 +222,7 @@ impl RebindSurface {
                 pointer: PointerRule::Bindable,
                 conflict: ConflictRule::Warn,
             },
-            Self::ShipPanel | Self::Console => RebindPolicy {
+            Self::HullPanel | Self::Console => RebindPolicy {
                 pointer: PointerRule::Bindable,
                 conflict: ConflictRule::Refuse,
             },
@@ -946,8 +946,8 @@ mod tests {
             ActionBinding::new("map_goto", "MAP", "Set GOTO")
                 .context(ActionContext::InterfacePane("map")),
             ActionBinding::new("viewer_next", "NOVA OS", "Next").context(ActionContext::Viewer),
-            ActionBinding::new("ship_mates", "SHIP", "Mates")
-                .context(ActionContext::InterfacePane("ship")),
+            ActionBinding::new("hull_mates", "HULL", "Mates")
+                .context(ActionContext::InterfacePane("hull")),
         ]);
         assert_eq!(
             table.contexts(),
@@ -955,7 +955,7 @@ mod tests {
                 ActionContext::Always,
                 ActionContext::InterfacePane("map"),
                 ActionContext::Viewer,
-                ActionContext::InterfacePane("ship"),
+                ActionContext::InterfacePane("hull"),
             ]
         );
     }

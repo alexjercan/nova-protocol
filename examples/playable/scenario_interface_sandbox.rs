@@ -6,14 +6,14 @@
 //!
 //! | Set | `world` | What TAB shows |
 //! | - | - | - |
-//! | `three` (default) | `Void((interface: [Map, Ship, Inventory]))` | three tabs, as the tutorial and the chapters; no Craft switch in Inventory |
-//! | `craft` | `Void((interface: [Map, Ship, Inventory, Craft]))` | three tabs and the Items / Craft switch |
+//! | `three` (default) | `Void((interface: [Map, Hull, Inventory]))` | three tabs, as the tutorial and the chapters; no Craft switch in Inventory |
+//! | `craft` | `Void((interface: [Map, Hull, Inventory, Craft]))` | three tabs and the Items / Craft switch |
 //! | `one` | `Void((interface: [Map]))` | the Map tab alone, with no Next hint |
 //! | `none` | `Void((interface: []))` | nothing: TAB does nothing, and the flight hints do not name it |
 //! | `every` | the `craft` void, then every feature | the eight tabs of a generated world |
 //!
 //! THE `every` SET IS DISCLOSED FIXTURE STATE: a void may list only Map,
-//! Ship, Inventory and Craft, so the staging swaps in every feature after
+//! Hull, Inventory and Craft, so the staging swaps in every feature after
 //! the load, as a generated world shows. A generated world streams for
 //! minutes on a software GPU; this void loads in seconds.
 //!
@@ -78,10 +78,10 @@ impl InterfaceSetType {
 
     /// The list the scenario writes.
     fn list(self) -> &'static [InterfaceFeatureType] {
-        use InterfaceFeatureType::{Craft, Inventory, Map, Ship};
+        use InterfaceFeatureType::{Craft, Hull, Inventory, Map};
         match self {
-            Self::Three => &[Map, Ship, Inventory],
-            Self::Craft | Self::Every => &[Map, Ship, Inventory, Craft],
+            Self::Three => &[Map, Hull, Inventory],
+            Self::Craft | Self::Every => &[Map, Hull, Inventory, Craft],
             Self::One => &[Map],
             Self::Empty => &[],
         }
@@ -214,7 +214,7 @@ mod smoke {
     /// Every tab label, in title-row order.
     const TAB_LABELS: [&str; 8] = [
         "Map",
-        "Ship",
+        "Hull",
         "Inventory",
         "Jobs",
         "Ships",
@@ -343,15 +343,15 @@ mod smoke {
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("scenario interface: three tabs")
-            .on_enter(|world: &mut World| assert_tabs(world, Three, &["Map", "Ship", "Inventory"]))
+            .on_enter(|world: &mut World| assert_tabs(world, Three, &["Map", "Hull", "Inventory"]))
             .until(frames(1))
             .add();
         let script = shots(script, "three");
         let script = tap(
             script,
-            "M to Ship",
+            "M to Hull",
             "interface_next_tab",
-            pane_is(InterfacePaneType::Ship),
+            pane_is(InterfacePaneType::Hull),
         );
         let script = tap(
             script,
@@ -381,7 +381,7 @@ mod smoke {
         )
         .step("scenario interface: M stepped through the three")
         .on_enter(|_: &mut World| {
-            info!("scenario_interface_sandbox: PASS M steps Map, Ship, Inventory, Map");
+            info!("scenario_interface_sandbox: PASS M steps Map, Hull, Inventory, Map");
         })
         .until(frames(1))
         .add();

@@ -9,16 +9,17 @@ use bevy::prelude::*;
 use nova_gameplay::{prelude::InterfaceFeatures, PauseStates};
 use nova_ui::prelude::TableSort;
 use nova_world_base::prelude::{
-    InterfaceRecord, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedInterfaceState,
-    SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
-    SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane,
-    SavedShipJobFilterType, SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotKey,
-    SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
+    InterfaceRecord, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedHullPane,
+    SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
+    SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType,
+    SavedPaneType, SavedProductionPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane,
+    SavedSlotKey, SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
 
 use crate::{
     craft::CraftRuntime,
     factions::{FactionsFilter, FactionsRuntime},
+    hull::{HullRuntime, RESCUE_NO_STATION},
     inventory::{
         InventoryActionType, InventoryDraft, InventoryRuntime, InventorySideType,
         InventoryStoreType,
@@ -26,7 +27,6 @@ use crate::{
     jobs::{JobsPickType, JobsRuntime},
     pane::{interface_shown, InterfacePaneType},
     production::{ProductionFilter, ProductionRuntime, SlotKey, SlotStateType},
-    ship::{ShipRuntime, RESCUE_NO_STATION},
     ships::{ShipFilter, ShipJobFilterType, ShipKeyType, ShipsRuntime},
     stations::{StationPickType, StationsRuntime},
     terminal::NovaOsCloseTransition,
@@ -36,7 +36,7 @@ impl From<InterfacePaneType> for SavedPaneType {
     fn from(pane: InterfacePaneType) -> Self {
         match pane {
             InterfacePaneType::Map => Self::Map,
-            InterfacePaneType::Ship => Self::Ship,
+            InterfacePaneType::Hull => Self::Hull,
             InterfacePaneType::Inventory => Self::Inventory,
             InterfacePaneType::Jobs => Self::Jobs,
             InterfacePaneType::Ships => Self::Ships,
@@ -51,7 +51,7 @@ impl From<SavedPaneType> for InterfacePaneType {
     fn from(pane: SavedPaneType) -> Self {
         match pane {
             SavedPaneType::Map => Self::Map,
-            SavedPaneType::Ship => Self::Ship,
+            SavedPaneType::Hull => Self::Hull,
             SavedPaneType::Inventory => Self::Inventory,
             SavedPaneType::Jobs => Self::Jobs,
             SavedPaneType::Ships => Self::Ships,
@@ -269,7 +269,7 @@ impl From<SavedSlotStateType> for SlotStateType {
 
 /// The panes whose state outlives a close, read.
 type PaneReads<'w> = (
-    Res<'w, ShipRuntime>,
+    Res<'w, HullRuntime>,
     Res<'w, InventoryRuntime>,
     Res<'w, CraftRuntime>,
     Res<'w, ShipsRuntime>,
@@ -280,7 +280,7 @@ type PaneReads<'w> = (
 
 /// The panes whose state outlives a close, to put back.
 type PaneWrites<'w> = (
-    ResMut<'w, ShipRuntime>,
+    ResMut<'w, HullRuntime>,
     ResMut<'w, InventoryRuntime>,
     ResMut<'w, CraftRuntime>,
     ResMut<'w, ShipsRuntime>,
@@ -305,7 +305,7 @@ pub(crate) fn record_interface(
         shown: interface_shown(&pause, &close),
         state: SavedInterfaceState {
             pane: (*pane).into(),
-            ship: SavedShipPane {
+            hull: SavedHullPane {
                 catalogue_filter: ship.catalogue.filter,
                 catalogue_sort: saved_sort(ship.catalogue.sort),
                 rescue_refused: ship.rescue_refused.is_some(),
@@ -389,7 +389,7 @@ pub(crate) fn apply_resumed_interface(
 ) {
     let SavedInterfaceState {
         pane: saved_pane,
-        ship: saved_ship,
+        hull: saved_ship,
         inventory: saved_inventory,
         craft: saved_craft,
         jobs: saved_jobs,

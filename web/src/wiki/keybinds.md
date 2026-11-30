@@ -169,7 +169,7 @@ On a gamepad DOCK and HELM are chords on the RCS button, like MATCH. GOTO and OR
 
 Roll turns the view and the hull together at a quarter turn a second, through the same controller that points the nose, and draws no RCS. <kbd>Q</kbd> rolls left and <kbd>E</kbd> rolls right; holding both holds still. Roll does nothing in free look, with weapons raised, while RCS is held or while an autopilot verb is flying. Roll Left and Roll Right appear in **Settings > Controls > FLIGHT**; no gamepad button is free for them, and a ship's own section keys cannot take <kbd>Q</kbd> or <kbd>E</kbd>.
 
-Mining has no flight key. Each mining beam section has its own key, like a weapon or a thruster: a ship's first beam answers <kbd>V</kbd> and the right trigger on a gamepad, on the mining tug's bow and on a beam placed in the editor alike. A second beam takes <kbd>B</kbd> and no gamepad button. The right trigger is also FIRE: with the weapons cold it only mines, and with them hot it does both. Hold a beam's key with an ore rock travel-locked, in front of that emitter and within 100 m; it opens, runs its tip out and cuts the rock once a second where it hits. Release the key and that beam retracts. Rebind each beam on the [Ship pane](../interface/#rebinding-a-section). See [Mining beam](../sections/mining-beam/).
+Mining has no flight key. Each mining beam section has its own key, like a weapon or a thruster: a ship's first beam answers <kbd>V</kbd> and the right trigger on a gamepad, on the mining tug's bow and on a beam placed in the editor alike. A second beam takes <kbd>B</kbd> and no gamepad button. The right trigger is also FIRE: with the weapons cold it only mines, and with them hot it does both. Hold a beam's key with an ore rock travel-locked, in front of that emitter and within 100 m; it opens, runs its tip out and cuts the rock once a second where it hits. Release the key and that beam retracts. Rebind each beam on the [Hull pane](../interface/#rebinding-a-section). See [Mining beam](../sections/mining-beam/).
 
 RCS is a docking aid on top of standard flight. Every ship has it unless a scenario withholds it: the RCS chip in the keybind dock stays dark while it is withheld, and Basic Training hands it over at the beat that teaches it. See [Flight & autopilot](../flight-autopilot/#rcs-fine-docking-thrusters).
 
@@ -360,7 +360,7 @@ RCS is a docking aid on top of standard flight. Every ship has it unless a scena
 
 One weapon, one button. A gun takes its own key the moment it is placed or generated, so a hull you never drew can be flown as it comes: the thrusters answer <kbd>Space</kbd>, the PDC turrets the left mouse button, the tubes <kbd>F</kbd>, a [railgun](../sections/railgun/) <kbd>R</kbd>, a [mining beam](../sections/mining-beam/) <kbd>V</kbd>. The railgun key is a tap that commits the charge rather than a burst you hold, and a torpedo only launches while you hold a raised (red) combat lock.
 
-On a gamepad the torpedo button is the left bumper and the railgun button is Select, the buttons free look and the HUD toggle use. A torpedo and a railgun only answer while the weapons are hot, so while they are hot the left bumper does not free look and Select does not toggle the HUD; <kbd>Alt</kbd> and <kbd>`</kbd> still do. A ship in a save from an earlier version keeps the bindings it had: rebind it on the [Ship pane](../interface/#rebinding-a-section).
+On a gamepad the torpedo button is the left bumper and the railgun button is Select, the buttons free look and the HUD toggle use. A torpedo and a railgun only answer while the weapons are hot, so while they are hot the left bumper does not free look and Select does not toggle the HUD; <kbd>Alt</kbd> and <kbd>`</kbd> still do. A ship in a save from an earlier version keeps the bindings it had: rebind it on the [Hull pane](../interface/#rebinding-a-section).
 
 None of this is fixed: in the editor, click a section to bind it to any key or mouse button, so a ship's controls are whatever its build assigns.
 
@@ -388,7 +388,7 @@ None of this is fixed: in the editor, click a section to bind it to any key or m
         </tr>
         <tr>
             <td>
-                <a href="../interface/">Interface</a> (Map, Ship, Inventory, Jobs, Ships, Stations and Production panes;
+                <a href="../interface/">Interface</a> (Map, Hull, Inventory, Jobs, Ships, Stations and Production panes;
                 pauses, frees the cursor; <kbd>Esc</kbd> also closes it)
             </td>
             <td><kbd>Tab</kbd></td>
@@ -401,7 +401,7 @@ None of this is fixed: in the editor, click a section to bind it to any key or m
             </td>
         </tr>
         <tr>
-            <td>Next interface pane (Map / Ship / Inventory / Jobs / Ships / Stations / Production)</td>
+            <td>Next interface pane (Map / Hull / Inventory / Jobs / Ships / Stations / Production)</td>
             <td><kbd>M</kbd></td>
             <td>
                 <span
@@ -525,7 +525,7 @@ there. A placed design opens the design. <kbd>Esc</kbd> or **Back to {name}** on
 the bar returns to the document you came from, with its camera, selection and
 view. The Ship editor has no stage tools: parts mate where they go, so
 <kbd>Q</kbd>, <kbd>R</kbd> and <kbd>F</kbd> are part keys there, as in the
-game's Ship pane.
+game's Hull pane.
 
 Keys are verbs only while nothing else has the keyboard. With the parts gallery
 up, the arrow keys move its grid and <kbd>Esc</kbd> closes the gallery rather

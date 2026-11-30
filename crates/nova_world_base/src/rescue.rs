@@ -1,7 +1,7 @@
 //! The world's side of an SOS rescue call: which station answers, and the
 //! answer itself.
 //!
-//! The Ship pane asks [`find_rescue_station`] at the click: the nearest
+//! The Hull pane asks [`find_rescue_station`] at the click: the nearest
 //! living station, of the civilizations in the 3x3x3 lattice block round the
 //! ship, whose civilization is Ally or Neutral to the player now. A hostile
 //! station never answers. `nova_ship` runs the call ([`ShipRescueCall`]);

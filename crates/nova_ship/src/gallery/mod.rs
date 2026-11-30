@@ -2,7 +2,7 @@
 //! preview tiles with labels, a category row, a text filter and a focus
 //! turntable - that puts its pick in hand ([`HeldPart`]).
 //!
-//! Two hosts show it: the editor, full screen over its stage, and the Ship
+//! Two hosts show it: the editor, full screen over its stage, and the Hull
 //! pane, over its view while docked at a refit station. A host spawns a UI
 //! node with a [`GalleryHost`] (and, to price its parts, a [`GalleryListing`]),
 //! and the gallery lays itself out inside that node and draws its tiles
@@ -80,7 +80,7 @@ const GALLERY_CHROME: f32 = 86.0;
 /// The part in hand: the catalog id a click places, or `None` to select.
 ///
 /// One resource for every surface that places parts. The gallery writes it,
-/// the editor's placement tool and the Ship pane's ghost read it, and each
+/// the editor's placement tool and the Hull pane's ghost read it, and each
 /// host clears it when its own view goes away.
 #[derive(Resource, Default, Debug, PartialEq, Eq, Clone, Reflect)]
 #[reflect(Resource)]
@@ -461,7 +461,7 @@ pub struct PartsGallerySystems;
 /// a [`GalleryState::resumed`] browse keeps its page, and the listing can
 /// have shrunk while the gallery was closed (a part bought, the stock spent).
 ///
-/// The opening edge is the open state OR a new host: the Ship pane spawns a
+/// The opening edge is the open state OR a new host: the Hull pane spawns a
 /// host per visit and despawns it on close, and this set does not run
 /// without one, so the closed frame between two visits is never seen.
 fn settle_opened_gallery(
@@ -679,7 +679,7 @@ mod tests {
     }
 
     /// The open gallery claims Browse, so a host's Normal-only keys (the
-    /// interface's close, the Ship pane's verbs, the editor's build keys) go
+    /// interface's close, the Hull pane's verbs, the editor's build keys) go
     /// quiet under it. With no host there is nothing on screen to claim for.
     #[test]
     fn an_open_gallery_with_a_host_claims_browse() {

@@ -63,7 +63,7 @@ use clap::Parser;
 use diagnostics::{palette, DiagnosticsGizmos, DiagnosticsPanel, DiagnosticsSystems};
 use nova_protocol::{
     nova_debug::diagnostics, nova_events::engine::GameEvent,
-    nova_interface::ship::design_section_code, prelude::*,
+    nova_interface::hull::design_section_code, prelude::*,
 };
 use open_world_stage::{
     berth_and_dock, body_by_id, cell_of, free_ports, park_beside, the_player, window_is,

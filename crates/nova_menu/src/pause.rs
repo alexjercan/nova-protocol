@@ -17,7 +17,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 use nova_gameplay::prelude::*;
-use nova_interface::prelude::{NovaOsCloseTransition, ShipRuntime};
+use nova_interface::prelude::{HullRuntime, NovaOsCloseTransition};
 use nova_scenario::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
@@ -178,7 +178,7 @@ pub(crate) fn open_command_shell(
     game_state: Option<Res<State<GameStates>>>,
     current: Res<State<PauseStates>>,
     rebind: Option<Res<crate::settings::PendingRebind>>,
-    ship_rebind: Option<Res<ShipRuntime>>,
+    hull_rebind: Option<Res<HullRuntime>>,
     mut next: ResMut<NextState<PauseStates>>,
     mut close: ResMut<NovaOsCloseTransition>,
 ) {
@@ -200,7 +200,7 @@ pub(crate) fn open_command_shell(
         return;
     }
     if rebind.is_some_and(|rebind| rebind.is_armed())
-        || ship_rebind.is_some_and(|ship| ship.rebind_armed())
+        || hull_rebind.is_some_and(|ship| ship.rebind_armed())
     {
         return;
     }

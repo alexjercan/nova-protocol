@@ -44,7 +44,7 @@
 //! moves to the bottom left with its hint row, clear of the pane's title row
 //! and filter buttons, and the world labels hide:
 //! the flight camera's points do not show through a pane. Gizmos stay: the
-//! world's draw under the pane's card, and an example that draws in the Ship
+//! world's draw under the pane's card, and an example that draws in the Hull
 //! view puts them there with [`draw_on_layers`].
 //!
 //! This layer draws only what one example names, and leaves the cursor and
@@ -117,7 +117,7 @@ pub mod palette {
 pub struct DiagnosticsGizmos;
 
 /// Put the diagnostics gizmos on `layers`, for a view that renders on its
-/// own render layers, such as the Ship pane's schematic camera. `None` puts
+/// own render layers, such as the Hull pane's schematic camera. `None` puts
 /// them back on the world's default layer. The gizmos show on one set of
 /// layers at a time, so an example draws in one such view at a time.
 pub fn draw_on_layers(store: &mut GizmoConfigStore, layers: Option<&RenderLayers>) {

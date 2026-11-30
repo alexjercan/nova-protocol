@@ -6,7 +6,7 @@
         name: "Drift Run",
         description: "A timed Racer slalom through a broken asteroid belt.",
         cubemap: "dep://base/textures/cubemap.png",
-        world: Void((interface: [Map, Ship, Inventory])),
+        world: Void((interface: [Map, Hull, Inventory])),
         thumbnail: Some("self://thumbnails/ledger_01_drift_run.png"),
         watches: [(variable: "elapsed", query: Scenario((property: Elapsed)))],
         events: [

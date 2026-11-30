@@ -440,7 +440,7 @@ pub struct ScenarioConfig {
     pub role: ScenarioRole,
     /// Which world the scenario runs on, and so which interface features it
     /// shows. See [`ScenarioWorldType`]. Required: a scenario writes
-    /// `world: Void((interface: [Map, Ship, Inventory]))` or
+    /// `world: Void((interface: [Map, Hull, Inventory]))` or
     /// `world: Generated((seed: None, bounds: None))`.
     pub world: ScenarioWorldType,
     /// Read-only queries sampled into auto-updating scenario variables.

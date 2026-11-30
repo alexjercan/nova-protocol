@@ -577,7 +577,7 @@ mod tests {
             name: "Example Demo",
             description: "",
             cubemap: "self://textures/nebula.png",
-            world: Void((interface: [Map, Ship, Inventory])),
+            world: Void((interface: [Map, Hull, Inventory])),
             events: [
                 (
                     name: OnStart,
@@ -845,7 +845,7 @@ mod tests {
                 name: "Consumer",
                 description: "",
                 cubemap: "{reference}",
-                world: Void((interface: [Map, Ship, Inventory])),
+                world: Void((interface: [Map, Hull, Inventory])),
                 events: [],
             ))"#
         );
@@ -1008,7 +1008,7 @@ mod tests {
             name: "Comms Icons",
             description: "",
             cubemap: "self://textures/sky.png",
-            world: Void((interface: [Map, Ship, Inventory])),
+            world: Void((interface: [Map, Hull, Inventory])),
             events: [
                 ( name: OnStart, filters: [], actions: [
                     NarrativeCue((
@@ -1176,7 +1176,7 @@ mod tests {
             name: "Shakedown Run",
             description: "a mission with a slash and/or two",
             cubemap: "self://textures/nebula.png",
-            world: Void((interface: [Map, Ship, Inventory])),
+            world: Void((interface: [Map, Hull, Inventory])),
             events: [
                 ( name: OnStart, filters: [], actions: [
                     DebugMessage((message: "hold and/or release; see the readme")),

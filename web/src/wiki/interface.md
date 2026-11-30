@@ -1,6 +1,6 @@
 # Interface
 
-Every ship carries a second seat of control: the **interface**. Press <kbd>Tab</kbd> in flight and a full-screen panel opens over the frozen world with eight panes: **Map**, **Ship**, **Inventory**, **Jobs**, **Ships**, **Stations**, **Production** and **Factions**. Ships lists and orders every ship you own or hire and, docked at a living station, its ships for hire. Stations runs the stations you own from anywhere and, docked, sells the station itself. Production runs every production slot of the stations you own. Factions lists every civilization you have met and sells a Ceasefire with an Enemy. Flight resumes the moment you close it. The open world shows every pane; a [scenario](#in-a-scenario) shows only the ones it uses.
+Every ship carries a second seat of control: the **interface**. Press <kbd>Tab</kbd> in flight and a full-screen panel opens over the frozen world with eight panes: **Map**, **Hull**, **Inventory**, **Jobs**, **Ships**, **Stations**, **Production** and **Factions**. Ships lists and orders every ship you own or hire and, docked at a living station, its ships for hire. Stations runs the stations you own from anywhere and, docked, sells the station itself. Production runs every production slot of the stations you own. Factions lists every civilization you have met and sells a Ceasefire with an Enemy. Flight resumes the moment you close it. The open world shows every pane; a [scenario](#in-a-scenario) shows only the ones it uses.
 
 <figure class="figure">
     <!-- Capture: assets/wiki-interface-map.png -->
@@ -34,9 +34,9 @@ Every ship carries a second seat of control: the **interface**. Press <kbd>Tab</
 | --- | --- |
 | <kbd>Tab</kbd> (or click the right stick) | The interface opens on the Map pane, or on the pane you last used. It needs a live ship, and it does not open over the pause menu. |
 | <kbd>Tab</kbd> again, or click **Close** in the card's head | Close it and return to flight. The **Close** button and the **Next** hint beside it show the keys or pad buttons you would press now. Under 1120 px wide the **Next** hint hides, so the tabs and the docked station's name keep their room. |
-| <kbd>Esc</kbd> or gamepad Start | Back out one level: put away a held part, leave the Ship pane's Catalogue view for Sections, close the hull **Info**, cancel a Jobs confirm, leave the Inventory pane's Craft view for Items or cancel an armed station buy. With none of those open, close the interface. In a text field, <kbd>Esc</kbd> only leaves the field. |
-| <kbd>M</kbd> (or gamepad <kbd>Y</kbd>) | Step to the next pane: Map, Ship, Inventory, Jobs, Ships, Stations, Production, Factions, then Map again. While a text field has the caret, such as the Inventory quantity, <kbd>M</kbd> types instead. |
-| Click **Map**, **Ship**, **Inventory**, **Jobs**, **Ships**, **Stations**, **Production** or **Factions** | Switch to that pane. Every tab shows, docked or not. The lit tab names the open pane. |
+| <kbd>Esc</kbd> or gamepad Start | Back out one level: put away a held part, leave the Hull pane's Catalogue view for Sections, close the hull **Info**, cancel a Jobs confirm, leave the Inventory pane's Craft view for Items or cancel an armed station buy. With none of those open, close the interface. In a text field, <kbd>Esc</kbd> only leaves the field. |
+| <kbd>M</kbd> (or gamepad <kbd>Y</kbd>) | Step to the next pane: Map, Hull, Inventory, Jobs, Ships, Stations, Production, Factions, then Map again. While a text field has the caret, such as the Inventory quantity, <kbd>M</kbd> types instead. |
+| Click **Map**, **Hull**, **Inventory**, **Jobs**, **Ships**, **Stations**, **Production** or **Factions** | Switch to that pane. Every tab shows, docked or not. The lit tab names the open pane. |
 | <kbd>;</kbd> | Open the [command shell](../commands/) over the pane. Close it and you are back on the same pane, with its camera and selection as you left them. |
 
 A saved Open World keeps the interface as you left it: after a Load, <kbd>Tab</kbd> opens the same pane, and every pane but the Map has the picks, filters, sorts, views and drafts it had when you closed it. The Map keeps none of them across a close, saved or not: it opens on the Local view, framed on your ship, with nothing picked, and **Sectors** opens on your own layer.
@@ -47,12 +47,12 @@ A saved Open World keeps the interface as you left it: after a Load, <kbd>Tab</k
      inserted by crates/nova_scenario/src/loader/lifecycle.rs `on_load_scenario`
      from `ScenarioWorldType::interface_features`. Tabs: pane.rs
      `InterfacePaneType::shown`; Sectors: pane.rs `sectors_shown`; Refit:
-     ship/rebuild.rs `StationSite::partner`; Craft: inventory/items.rs
+     hull/rebuild.rs `StationSite::partner`; Craft: inventory/items.rs
      `HeadView`. -->
 
-The open world shows every pane and view. A scenario shows only the parts its author lists, from **Map**, **Ship**, **Inventory** and **Craft**; the tutorial and the chapters show Map, Ship and Inventory. A part the scenario leaves out is gone, not disabled: it has no tab, <kbd>M</kbd> skips it, and no **Open in** row, link or hint leads to it. With one tab the **Next** hint is gone. A scenario that shows nothing has no interface: <kbd>Tab</kbd> does nothing, and the flight hint and the objective list do not name it.
+The open world shows every pane and view. A scenario shows only the parts its author lists, from **Map**, **Hull**, **Inventory** and **Craft**; the tutorial and the chapters show Map, Hull and Inventory. A part the scenario leaves out is gone, not disabled: it has no tab, <kbd>M</kbd> skips it, and no **Open in** row, link or hint leads to it. With one tab the **Next** hint is gone. A scenario that shows nothing has no interface: <kbd>Tab</kbd> does nothing, and the flight hint and the objective list do not name it.
 
-A scenario has no sectors, jobs, stations or civilizations, so its Map has no **Sectors** view and its nothing-picked panel no **Objectives** or **Standing**. Its Ship pane keeps your ship's layout: you repair, rebind and rebuild a lost section in its own slot, and no station refits it, so there is no **Catalogue** view, no part in hand and no **Delete**.
+A scenario has no sectors, jobs, stations or civilizations, so its Map has no **Sectors** view and its nothing-picked panel no **Objectives** or **Standing**. Its Hull pane keeps your ship's layout: you repair, rebind and rebuild a lost section in its own slot, and no station refits it, so there is no **Catalogue** view, no part in hand and no **Delete**.
 
 <details class="explain">
 <summary>Show explanation</summary>
@@ -128,7 +128,7 @@ Docked while you do not fly the pair - the other ship or a living station holds 
 
 </details>
 
-## The ship
+## The hull
 
 <figure class="figure">
     <!-- Capture: assets/wiki-interface-ship.png -->
@@ -140,32 +140,32 @@ Docked while you do not fly the pair - the other ship or a living station holds 
             >assets/wiki-interface-ship.png</span
         >
         <span class="figure__placeholder-note"
-            >The Ship pane's Sections view: family-tinted
+            >The Hull pane's Sections view: family-tinted
             schematic blocks with the bow arrow and section badges,
-            the Ship panel and the Section panel on a damaged
+            the Hull panel and the Section panel on a damaged
             section.</span
         >
     </div>
 </figure>
 
-<!-- Codes: crates/nova_interface/src/ship/sections.rs `code_prefix`. Family
+<!-- Codes: crates/nova_interface/src/hull/sections.rs `code_prefix`. Family
      icons and tints: crates/nova_interface/src/icons.rs `SectionIconType`.
      Blocks do not encode status; badges and the panel do:
-     crates/nova_interface/src/ship/scene.rs. Status words + thresholds:
-     `ShipSectionView::status`. Panels: ship/app.rs, ship/panel.rs. Repair start:
+     crates/nova_interface/src/hull/scene.rs. Status words + thresholds:
+     `HullSectionView::status`. Panels: hull/app.rs, hull/panel.rs. Repair start:
      `start_plate_repair`; plate rules: `plan_plate_repair`, `plan_plate_step`,
      `PLATE_REPAIR_SECS` in crates/nova_gameplay/src/inventory.rs. Jobs and
      their tick: crates/nova_ship/src/sections/repair_jobs.rs; job rows:
-     crates/nova_interface/src/ship/repair_jobs.rs; field rebuild:
-     crates/nova_interface/src/ship/rebuild.rs. SOS: stranded rule and bill in
+     crates/nova_interface/src/hull/repair_jobs.rs; field rebuild:
+     crates/nova_interface/src/hull/rebuild.rs. SOS: stranded rule and bill in
      crates/nova_gameplay/src/rescue.rs; the call in
      crates/nova_ship/src/sections/rescue_call.rs; the answer in
      crates/nova_world_base/src/rescue.rs; the block in
-     crates/nova_interface/src/ship/rescue.rs. Weapon magazines refill on their
+     crates/nova_interface/src/hull/rescue.rs. Weapon magazines refill on their
      own idle timer instead: crates/nova_ship/src/sections/ammo.rs
      `SectionReload::advance`. -->
 
-The Ship pane shows the ship you fly and nothing else. It has two views. **Sections** is a schematic 3D viewer of your hull: one block per section and a badge on each. Over the view stand the **Sections** / **Catalogue** switch at the top left, the section legend at the bottom left, and the keys that apply now with **Fit** and **Reset** at the bottom right. The switch shows only in the open world, docked at a living station that refits; [Catalogue](#swapping-a-section) is the parts table. Beside the view, the **Ship** panel is the hull: its name and section count, **Hull** integrity, **Damaged** and **Missing** counts, **In progress** (each running job by its section code) and **Missing** (each lost section). Under it the **Section** panel names the picked section. Sections carry short codes, stable for the whole session, and a family icon:
+The Hull pane shows the ship you fly and nothing else. It has two views. **Sections** is a schematic 3D viewer of your hull: one block per section and a badge on each. Over the view stand the **Sections** / **Catalogue** switch at the top left, the section legend at the bottom left, and the keys that apply now with **Fit** and **Reset** at the bottom right. The switch shows only in the open world, docked at a living station that refits; [Catalogue](#swapping-a-section) is the parts table. Beside the view, the **Hull** panel is the hull: its name and section count, **Hull** integrity, **Damaged** and **Missing** counts, **In progress** (each running job by its section code) and **Missing** (each lost section). Under it the **Section** panel names the picked section. Sections carry short codes, stable for the whole session, and a family icon:
 
 | Code | Section | Family |
 | --- | --- | --- |
@@ -204,7 +204,7 @@ The blocks are the shape of your ship - a fill in the section family's colour in
 
 Repair is a job, not an instant fix. **Repair** queues the selected plates on the section and spends nothing yet; the job shows as a row under **In progress**. Before you click, the card shows the plates, the seconds they take and the integrity they restore, such as `12 s` and `HULL-3 62% to 100%`. The job then fits one plate every 4 s of game time: the plate leaves your hold and the section gains up to 20 HP. The open interface and the pause menu stop the game clock, so a job only moves while you fly. **In progress** lists each running job with its code, a thin progress bar, the seconds left and **Cancel**. In flight, the [speed chip](../hud/#flight-readouts) shows the first job as a plus in a filling ring, with `+1` for each other job, and a [HUD notice](../hud/#flight-readouts) says how each one ended: `HULL-3 REPAIRED: 2 PLATES`, `HULL-3 REPAIR STOPPED: NO PLATES` or `HULL-3 REPAIR STOPPED: SECTION LOST`. Jobs on different sections run side by side; a section runs one job at a time, and its Repair block hides while it does. Repair works anywhere, docked or not, and part of a plate's worth still costs a whole plate. The count's `/ 3` is the most the repair can use: the plates the damage needs, or your free plates if that is fewer. The plates a running job has still to fit are not free. Selecting a section sets the count to that most. A section at 55/100 with 12 plates starts at 3, which stop at 100; the unused HP of the last plate is lost.
 
-While the count field has focus, keys type into it rather than controlling the Ship pane; leave the field to use pane keys such as <kbd>P</kbd> and <kbd>B</kbd>. A damaged section with no free plates keeps its block: the amount reads `0 / 0` with an empty meter, and **Max** and **Repair** are disabled. A <kbd>P</kbd> press that starts no job buzzes and changes nothing. A destroyed section is one at 0 HP, or one knocked out by a structural collapse with HP left; repair does not bring it back. A saved Open World keeps running jobs, on the desktop build: a Load resumes each job where it stopped, fitted plates stay spent and the plates a job had not fitted are still in your hold. Any other scenario saves nothing: spent plates return when it loads again.
+While the count field has focus, keys type into it rather than controlling the Hull pane; leave the field to use pane keys such as <kbd>P</kbd> and <kbd>B</kbd>. A damaged section with no free plates keeps its block: the amount reads `0 / 0` with an empty meter, and **Max** and **Repair** are disabled. A <kbd>P</kbd> press that starts no job buzzes and changes nothing. A destroyed section is one at 0 HP, or one knocked out by a structural collapse with HP left; repair does not bring it back. A saved Open World keeps running jobs, on the desktop build: a Load resumes each job where it stopped, fitted plates stay spent and the plates a job had not fitted are still in your hold. Any other scenario saves nothing: spent plates return when it loads again.
 
 A section you lost is listed in the **Missing** table by its old code, such as `DOCK-1`. Pick it: the Section panel shows its head and the **Rebuild** block, with its price docked or its time in the field, and **Rebuild**. Docked at a station that rebuilds, **Rebuild** is instant and priced as a [station rebuild](../../create/stations/#rebuild); a price your balance is short of is red and **Rebuild** is disabled. A lost part the station does not build has no **Rebuild**. Undocked, **Rebuild** starts a field rebuild: no station and no credits, only the section's recipe parts from your hold, which the job holds back and takes when its time is up, 5 s per part and at least 20 s of game time. A lost docking port is no longer the end of docking: carry its two mechanisms, frame and panel, or [craft](../crafting/#fixing-the-ship) them, and rebuild it in the field. A part short in the hold shows as its count, such as `Docking collar 0 / 1`, in red, and **Rebuild** is disabled; with no live section left to hold the lost one, **Rebuild** is tagged `NO MOUNT`. A field rebuild checks both again at its end. While a field rebuild runs, the section shows under **In progress**, not under **Missing**. Docked at a hull that does not rebuild, the block is hidden: undock to rebuild in the field. The notice reads `DOCK-1 REBUILT` when the section is back.
 
@@ -218,10 +218,10 @@ There is no manual reload. A weapon's magazine refills on its own from your inve
 
 ## Rebinding a section
 
-<!-- Arm: crates/nova_interface/src/ship/scene.rs (`ship_rebind`, bindable
-     sections only; prompt in `update_ship_rebind_prompt`). Capture one key or
-     button, Esc cancels: ship/rebind.rs `apply_ship_rebind`. Refusal policy:
-     `RebindSurface::ShipPanel` in crates/nova_input/src/registry.rs
+<!-- Arm: crates/nova_interface/src/hull/scene.rs (`hull_rebind`, bindable
+     sections only; prompt in `update_hull_rebind_prompt`). Capture one key or
+     button, Esc cancels: hull/rebind.rs `apply_hull_rebind`. Refusal policy:
+     `RebindSurface::HullPanel` in crates/nova_input/src/registry.rs
      (`rebind_verdict`), against the LIVE table; the captured key replaces the
      half of its own device and keeps the other: `captured_binds`. The command shell
      will not open while a capture is armed: `open_command_shell` in
@@ -229,7 +229,7 @@ There is no manual reload. A weapon's magazine refills on its own from your inve
      `toggle_interface` and `next_interface_pane` in
      crates/nova_interface/src/pane.rs. -->
 
-Your weapon, thruster and mining beam sections answer rebindable keys, and the Ship pane is where you rebind them:
+Your weapon, thruster and mining beam sections answer rebindable keys, and the Hull pane is where you rebind them:
 
 1. Select a thruster, turret, torpedo bay, railgun or mining beam and press <kbd>B</kbd> (or click **Rebind**). A gun, bay, railgun or beam with no key reads `UNBOUND` and **Rebind** gives it one. A thruster with no key of its own reads `Main Drive: W / Space` (your Main Drive keys) and fires with the Main Drive.
 2. The **Rebind** button lights and a banner over the view reads `Bind PDC-1` beside the <kbd>Esc</kbd> key, and for a thruster the <kbd>Backspace</kbd> key.
@@ -241,9 +241,9 @@ A thruster with its own key or button fires on that only: the Main Drive no long
 
 ## Swapping a section
 
-<!-- Catalogue view: crates/nova_interface/src/ship/catalogue.rs (`station_rows`,
-     `part_row`, `shown_rows`); the switch: ship/app.rs. Action:
-     crates/nova_interface/src/ship/refit.rs. Family rule and build checks:
+<!-- Catalogue view: crates/nova_interface/src/hull/catalogue.rs (`station_rows`,
+     `part_row`, `shown_rows`); the switch: hull/app.rs. Action:
+     crates/nova_interface/src/hull/refit.rs. Family rule and build checks:
      crates/nova_ship/src/sections/design_sections.rs
      (`section_swap_family`, `swap_build_fault`). -->
 
@@ -251,14 +251,14 @@ Docked at a living station that offers refit, **Catalogue** in the switch over t
 
 ## Adding a section
 
-<!-- Ghost and click: crates/nova_interface/src/ship/ghost.rs. Free points,
+<!-- Ghost and click: crates/nova_interface/src/hull/ghost.rs. Free points,
      pose, fit and binding: crates/nova_ship/src/sections/section_add.rs. -->
 
 Click a part in the Catalogue, then **Place** in its detail, to take that part in hand; the view goes back to Sections. Move the pointer over the ship: a ghost of the part snaps to the open point nearest the pointer on the section under it. Only a free point on the hull's surface, with room for the part, takes a ghost; a section inside the hull shows none. A green outline and its price beside the pointer mean it fits; a red outline and one tag word mean it does not, such as `BLOCKED` for a part that would block a gun or a drive. The section the ghost aims at turns solid, its badge hides, and the face the part mounts on is lit. <kbd>Q</kbd> over a section of your ship takes that section's part in hand instead, and <kbd>Q</kbd> over empty space puts the part away. <kbd>Esc</kbd> also puts it away and does nothing else: the interface stays open. While a part is in hand, the section panel shows it under **Placing** in place of the selection: its icon and name, its price, the parts from your hold and the parts bought, and the socket and roll. The key hints read Q/Esc Put away. When you put it away, the panel shows the selection again. With a part in hand <kbd>R</kbd> rolls it a quarter turn and <kbd>F</kbd> mates it by its next socket; the ghost, the fit and the price follow. The **Placing** block counts the parts your hold gives and the parts the click buys from the station at its ask. The docked station and the ships at its other docks show as dim outlines, and a part that would hit them is refused. Click to fit it. The new part spawns at full health under the next code of its kind, and the view eases onto it at the same zoom. A gun takes the key of your other guns of its kind, or none until you **Rebind** it; a drive is flown by the computer. The part stays in hand for the next one. With nothing in hand, a click on a section selects it. In a saved Open World the new part stays across a Load. The panels, the parts table and the part detail scroll with the wheel while the pointer is over them.
 
 ## Deleting a section
 
-<!-- Rule and handler: crates/nova_interface/src/ship/delete.rs. Build
+<!-- Rule and handler: crates/nova_interface/src/hull/delete.rs. Build
      checks: crates/nova_ship/src/sections/design_sections.rs
      (`remove_build_fault`). Design and binding:
      crates/nova_scenario/src/objects/spaceship.rs (`remove_design_section`). -->
@@ -305,7 +305,7 @@ A trader's detail lists its station's **Trade targets**, shared by every trader 
 
 No station sells a ship: a hire is the one way a ship joins your fleet. Docked at a living station in an Open World that offers refit, the Ships pane ends its table with the station's own [workers](../ships/) that are free right now, muted, each docked at the station or flying no job within 8 km of it, with an empty hold, with Job `For hire` and the shift fee under Fee. **For hire** in the Job filter shows only these offers. A miner out at its rock or a trader with a load is not free until it is back. Pick one: **Hire** shows one shift's fee, the shift's length, **Info**, **Repeat** and **Hire**. **Hire** pays one shift's fee, a small share of the hull price, to no one: the worker stays on the station's roster and flies for you for one hour of play. It joins your side where it stood, then comes to you. It flies on your starboard side, the second on your port side; with both sides held, **Hire** is greyed behind a `FLEET FULL` tag. A fee your credits cannot cover reads red and Hire is disabled. Each escort then has its own row in the table, Job `Fleet`. A hired one is tagged `Hired`, and its detail shows **Repeat** and **Dismiss**, from anywhere. With **Repeat** lit, each shift's end pays the next fee from your ship; a balance short of it ends the hire. With **Repeat** off the hire ends with its shift, and **Dismiss** ends it at once. A worker whose hire ends goes back to its run. An escort flies on its own drive: while you travel it takes its place 200 m off your side and 100 m behind, and matches your speed; while you stop or turn in place it holds where it is. It follows you across sectors and fights what attacks you. In a saved Open World your escorts, and the shift a hired one is on, stay across a Load. An escort that loses its last flight computer is out of your fleet and stays behind as a wreck.
 
-**Info** on a worker for hire opens that ship in the Ship pane to look at before you pay: turn it with the right mouse button, zoom with the wheel, and click a section to see its name and condition. Nothing can be changed there: no Catalogue, no removal, no rebind, no repair. **Close** takes you back to the Ships pane, and the Ship tab shows your own ship again.
+**Info** on a worker for hire opens that ship in the Hull pane to look at before you pay: turn it with the right mouse button, zoom with the wheel, and click a section to see its name and condition. Nothing can be changed there: no Catalogue, no removal, no rebind, no repair. **Close** takes you back to the Ships pane, and the Hull tab shows your own ship again.
 
 ## Stations
 
@@ -333,9 +333,9 @@ Pick a station you own to run it from anywhere:
      crates/nova_interface/src/stations/detail.rs, ships/detail.rs; action:
      crates/nova_interface/src/deals/switch.rs. -->
 
-Docked at a living station you own, **Switch** on its Stations detail takes the station's helm. Your ship stays docked at its port. The camera orbits the station, the [Ship](#the-ship) pane shows the station's sections under a `Station` tag, and the Inventory pane shows the station's hold with your ship as the partner: Give and Take move stock between them. Undock (<kbd>D</kbd>) is hidden, and the station's guns keep firing on their own. The Ship pane does not edit the station: Catalogue, Delete, Rebind and Repair are off. The Ships pane lists your ship as `Docked` at the station; **Switch** on its row gives the helm back to your ship. A Switch into another ship docked at the station also gives the helm back. The helm returns to your ship by itself if the station is lost or sold. A save keeps the helm.
+Docked at a living station you own, **Switch** on its Stations detail takes the station's helm. Your ship stays docked at its port. The camera orbits the station, the [Hull](#the-hull) pane shows the station's sections under a `Station` tag, and the Inventory pane shows the station's hold with your ship as the partner: Give and Take move stock between them. Undock (<kbd>D</kbd>) is hidden, and the station's guns keep firing on their own. The Hull pane does not edit the station: Catalogue, Delete, Rebind and Repair are off. The Ships pane lists your ship as `Docked` at the station; **Switch** on its row gives the helm back to your ship. A Switch into another ship docked at the station also gives the helm back. The helm returns to your ship by itself if the station is lost or sold. A save keeps the helm.
 
-Docked at a living station you do not own, its detail shows its civilization, your stance with it, its services and its price, then **Buy station** and **Open in**. Open in counts what it offers and jumps to the pane that owns it: **Market** in Inventory, **Jobs here** in Jobs, **For hire** and **Your ships here** in Ships. A row with nothing in it is muted. **Buy station** plays one sound for its result: the interface click, or the deny buzz for a refusal. **Open in** clicks as it jumps. Refit (rebuild, swap and add) stays in the Ship pane, beside the ship it changes. The wreck strip is in the Inventory pane, over its tables. Goods, ammo and hull plates are not sold here: trade them in the [Inventory](#the-inventory) pane against a docked partner that trades (see [Buy and sell](#buy-and-sell)). The Ships, Stations, [Production](#production) and [Jobs](#jobs) buttons have no key or gamepad button of their own, so click them.
+Docked at a living station you do not own, its detail shows its civilization, your stance with it, its services and its price, then **Buy station** and **Open in**. Open in counts what it offers and jumps to the pane that owns it: **Market** in Inventory, **Jobs here** in Jobs, **For hire** and **Your ships here** in Ships. A row with nothing in it is muted. **Buy station** plays one sound for its result: the interface click, or the deny buzz for a refusal. **Open in** clicks as it jumps. Refit (rebuild, swap and add) stays in the Hull pane, beside the ship it changes. The wreck strip is in the Inventory pane, over its tables. Goods, ammo and hull plates are not sold here: trade them in the [Inventory](#the-inventory) pane against a docked partner that trades (see [Buy and sell](#buy-and-sell)). The Ships, Stations, [Production](#production) and [Jobs](#jobs) buttons have no key or gamepad button of their own, so click them.
 
 ### Buying a station
 
@@ -475,7 +475,7 @@ Docked with a derelict wreck or a neutralized ship, the Inventory pane shows a s
      crates/nova_authoring/src/base_content/scenarios/open_world.rs `player`;
      generated stock and credits: crates/nova_world_base/src/sector_ships.rs
      `ship_stock`, `ship_credits`, spawned lootable by
-     crates/nova_world/src/streaming.rs `spawn_sector_ship`. Ship pane repair
+     crates/nova_world/src/streaming.rs `spawn_sector_ship`. Hull pane repair
      jobs fit hull plates: crates/nova_ship/src/sections/repair_jobs.rs
      `advance_ship_repair_jobs`.
      Hold: `HULL_SECTION_CARGO_G` and `ResolvedShipDesign::cargo_capacity_g`
@@ -502,7 +502,7 @@ The Target select lists, in order:
 | A ship's name | That own ship's hold. | One of your ships is docked at the same station, or docked with you. |
 | A station's name | That station's stock. It reads only. | A station you own that you are not docked at. |
 
-In the open world your ship starts with its [start role](../getting-started/)'s kit of credits and cargo; a hull with point-defense mounts carries 3,000 PDC rounds in its hold. A generated ship, intact or a derelict wreck, starts with its own role-specific goods and a credit balance too (see [Generated ships](../ships/#generated-ships)): stop with one of your docking collars beside one of its docking ports to [dock](../sections/docking/), then Take what a neutralized or derelict one carries, or Take credits for its whole balance in one click. Other ships start as their scenario authors them; an AI raider or a tutorial drone carries no reserve of its own, so its magazines do not refill once spent. A [repair](#the-ship) fits hull plates over time, a field rebuild takes recipe parts, and a weapon's idle [reload](../combat-weapons/#magazines) spends matching ammunition. In a saved Open World, spent and moved items and credits persist for your ship and for every ship in the world: a Load brings them back from the last save, on the desktop build (see [Saved worlds](../getting-started/#saved-worlds)); within a session, a retired sector already keeps a generated ship's stock and credits as you left them. Any other scenario saves nothing: items and credits return to their starting values when it loads again. With cheats armed, [`item give`](../commands/#cheats) adds items to a ship's hold, and [`credits give` and `credits set`](../commands/#cheats) change its credits.
+In the open world your ship starts with its [start role](../getting-started/)'s kit of credits and cargo; a hull with point-defense mounts carries 3,000 PDC rounds in its hold. A generated ship, intact or a derelict wreck, starts with its own role-specific goods and a credit balance too (see [Generated ships](../ships/#generated-ships)): stop with one of your docking collars beside one of its docking ports to [dock](../sections/docking/), then Take what a neutralized or derelict one carries, or Take credits for its whole balance in one click. Other ships start as their scenario authors them; an AI raider or a tutorial drone carries no reserve of its own, so its magazines do not refill once spent. A [repair](#the-hull) fits hull plates over time, a field rebuild takes recipe parts, and a weapon's idle [reload](../combat-weapons/#magazines) spends matching ammunition. In a saved Open World, spent and moved items and credits persist for your ship and for every ship in the world: a Load brings them back from the last save, on the desktop build (see [Saved worlds](../getting-started/#saved-worlds)); within a session, a retired sector already keeps a generated ship's stock and credits as you left them. Any other scenario saves nothing: items and credits return to their starting values when it loads again. With cheats armed, [`item give`](../commands/#cheats) adds items to a ship's hold, and [`credits give` and `credits set`](../commands/#cheats) change its credits.
 
 | Filter | Shows |
 | --- | --- |

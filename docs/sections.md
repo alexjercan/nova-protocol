@@ -71,24 +71,24 @@ survives the loss and a save.
 
 A thruster with no `SpaceshipThrusterInputBinding` fires on the Main Drive:
 `manual_burn_system` (`nova_ship/src/flight/manual.rs`) balances only thrusters
-without one. The Ship pane's Control line names the `main_drive` keys from
-`InputBindings` (`ShipSectionView::binding_text`). Rebind gives the thruster
+without one. The Hull pane's Control line names the `main_drive` keys from
+`InputBindings` (`HullSectionView::binding_text`). Rebind gives the thruster
 its own key or pad button, which fires it alone and takes it off the balance;
 reserved flight sources, keys and pad buttons alike, are refused. Backspace
-while rebinding a thruster removes the component (`apply_ship_rebind`), and
+while rebinding a thruster removes the component (`apply_hull_rebind`), and
 `on_thruster_input_binding_removed` despawns its action and zeroes its
 throttle. The save reads live components (`live_input_mapping`), so a load
 keeps an own key, and keeps the Main Drive for a thruster with none.
 The autopilot still flies every thruster.
 
-`apply_ship_rebind` captures a key or mouse button first
+`apply_hull_rebind` captures a key or mouse button first
 (`InputSources::captured_desk`), else a pad button (`captured_pad`), and
 `captured_binds` replaces only the half of that device: a key keeps the pad
 half, a pad button keeps the key. Every common pad button but Right Trigger 2
 (the guns' trigger, which sections may share) belongs to a Flight or Always
 action and is refused.
 
-The Ship pane's Lost block (`nova_interface/src/ship/rebuild.rs`) lists
+The Hull pane's Lost block (`nova_interface/src/hull/rebuild.rs`) lists
 every lost section as one row (code, price or field time, Rebuild), and plans its rebuild by `plan_section_rebuild`
 (`nova_gameplay::inventory`) at the site the ship is at
 (`RebuildSiteType`). Both sites read `lost_section_facts`
@@ -129,7 +129,7 @@ a dock.
 and holds its running jobs, at most one per section. `advance_ship_repair_jobs`
 (`RepairJobSystems`, `Update`) runs them on `Time<Virtual>`, so the TAB
 interface and the pause menu, which pause it, hold every job. A plate job
-(`RepairWorkType::Plates`) is started by the Ship pane's repair against the
+(`RepairWorkType::Plates`) is started by the Hull pane's repair against the
 plates no other job has queued, spends nothing at the start, and at the end of
 each `PLATE_REPAIR_SECS` interval fits one plate by `plan_plate_step`: one
 plate leaves the hold, `HULL_PLATE_HEALTH` is added. It stops when the section
@@ -149,7 +149,7 @@ progress ring, with `+n` for the other running jobs.
 
 ### SOS rescue
 
-The Ship pane offers an SOS call (`nova_interface/src/ship/rescue.rs`) to an
+The Hull pane offers an SOS call (`nova_interface/src/hull/rescue.rs`) to an
 undocked open-world player with no `StationBerth` that `rescue_quote` finds
 stranded: no working thruster, flight computer or free docking port
 (`stranded_reasons`, `nova_gameplay/src/rescue.rs`). A ship that lost only
@@ -232,12 +232,12 @@ keeps the queue.
 
 ### Swapping a section
 
-While docked to a station that offers `Refit`, the Ship pane footer's
+While docked to a station that offers `Refit`, the Hull pane footer's
 Catalogue button, left of Fit and Reset, or the interface toggle key
 (`InterfaceToggleType::Catalogue` in `pane.rs`, `toggle_ship_catalogue`)
 opens the parts gallery
 (`nova_ship::gallery`, the editor's picker) over the pane
-(`nova_interface/src/ship/catalogue.rs`). A placeable part the
+(`nova_interface/src/hull/catalogue.rs`). A placeable part the
 selected live section can be swapped for gets Swap as the focus card's second
 verb (`GalleryAlternate`), labelled with the swap price
 (`Swap PDC-2, 100 cr`), or a second note line with the refusal's tag word
@@ -267,14 +267,14 @@ and a save keep the inline design, so the swap persists.
 ### Adding a section
 
 The catalogue lists each part that is not `hide_in_editor`. A host that
-carries a `GalleryListing` (the Ship pane; the editor's gallery carries none)
+carries a `GalleryListing` (the Hull pane; the editor's gallery carries none)
 also shows one Available chip after the filter box
 (`GalleryState.available_only`, `GalleryAction::Available`,
 `catalog::browsable`'s `available_only` argument): lit, it keeps only the
 listed parts that are ready (`GalleryEntry::ready`: placeable and paid
 for) and resets the selection to the first
 tile; a second click brings every listed part back, and `Open`/`Browse` turn
-it off, while the Ship pane's toggle and Catalogue button resume the last
+it off, while the Hull pane's toggle and Catalogue button resume the last
 browse (`GalleryState::resumed`) with the chip, category, filter and page as
 they were; the count reads `N of M parts` whenever the chip or the filter
 narrows the grid. The header draws its own Close only when
@@ -321,9 +321,9 @@ pointer-only; a keyboard user reads the quantity and total cells, the
 note's tag word and the Swap button's price. Place on the focus
 card puts a part in hand (`HeldPart`, shared with the editor).
 While a part is in hand, the placement ghost
-(`nova_interface/src/ship/ghost.rs`) casts the pointer's ray into the Ship
+(`nova_interface/src/hull/ghost.rs`) casts the pointer's ray into the Hull
 view, takes the nearest block it enters
-(`pick_ship_block`), and snaps to the target of that section nearest the hit
+(`pick_hull_block`), and snaps to the target of that section nearest the hit
 (`nearest_link_point` over `ghost_targets`). A target is a free socket whose
 outward lane leaves the ship without entering another block and where
 `section_add_clear` finds the part clear, so a section inside the hull or a
@@ -332,12 +332,12 @@ socket a part covers is never a target, and a block with none shows no ghost.
 live or lost, so a lost section's socket stays reserved for its rebuild. No
 content marks an attachment point; every hull, base, generated or modded, has
 them. `section_add_pose` places the part by the player's `MountPose`
-(`ShipRuntime::mount`) through `MountPose::snap`: the mating socket is
+(`HullRuntime::mount`) through `MountPose::snap`: the mating socket is
 `MountPose::source` steps on from the part's `natural_link_point` (the socket
 facing most nearly opposite) and the roll is `MountPose::roll` quarter turns
 (`snap_placement`), using `link_point_pose`. The editor's `snap.rs` solver
-and `PlacementPose` use the same `MountPose`, so R (`ship_part_roll`) and F
-(`ship_part_socket`) step it alike; in the Ship pane those actions follow the
+and `PlacementPose` use the same `MountPose`, so R (`hull_part_roll`) and F
+(`hull_part_socket`) step it alike; in the Hull pane those actions follow the
 tilt keys and act only while a part is in hand, and the pose resets when the
 part in hand changes. Targets are chosen at the default pose, so a step never
 moves the ghost to another point. It refuses an occupied point and a part
@@ -346,12 +346,12 @@ with a design section it does not mate (`section_colliders_overlap`), and
 `section_add_fit` adds a post-build fault the add makes (`add_build_fault`:
 the swap's checks through `refit_build_fault`, with `placement_blocks_an_exit`
 for the lanes) and refuses `Obstructed` when the part's collider overlaps a
-collider outside the ship. The Ship pane passes the docked station's
+collider outside the ship. The Hull pane passes the docked station's
 (`StationSite::partner_colliders`: the direct child sections of the partner
 root and of every other ship docked to it, such as its parked hulls, in
 ship-root space, within `PARTNER_REACH_MARGIN` cells of the ship's reach),
-and `sync_ship_station_blocks` draws the same boxes as dim outlines in the
-Ship view, not selectable. A swap does not check the station. The ghost block
+and `sync_hull_station_blocks` draws the same boxes as dim outlines in the
+Hull view, not selectable. A swap does not check the station. The ghost block
 shows at the pose with a Nominal outline for a valid add and a Danger outline
 for a refusal, and its callout beside the pointer shows the price, or the
 refusal's tag word (`add_refusal_tag`: `TAKEN`, `BLOCKED`, `OVERLAP`, ...).
@@ -361,10 +361,10 @@ quick buy. A click with a valid ghost raises
 `SectionAddCommand`; a click with a refused ghost buzzes and changes nothing. A click on a section badge commits the same way (`commit_placement`),
 since the badge stops the click. The part stays in hand for the next add. With
 no part in hand, a click on a block selects its section. While a part is in
-hand, the Ship panel shows the Placing block (`ship/held.rs`) in place of the
+hand, the Hull panel shows the Placing block (`hull/held.rs`) in place of the
 selection: the part's icon and name, its price (the aimed placement's
 `RecipePayment`, else `plan_recipe_payment` of its recipe), the socket and
-roll of `ShipRuntime::mount`; Delete is hidden.
+roll of `HullRuntime::mount`; Delete is hidden.
 Q over empty space or Esc (`close_surface_from_menu_keys`, before it closes
 anything) puts the part away, and the footer names `Q/Esc Put away`.
 `plan_section_add` checks the gate, the fit, the binding and the payment (`plan_recipe_payment`,
@@ -381,18 +381,18 @@ moving another. A confirmed add moves parts and credits (cause `Add`), pushes
 design inline with the section appended, writes the binding into the player's
 `input_mapping`, grows the root's pinned health by the part's pool, and spawns
 the section at full health. `reselect_swapped_section` selects the new section
-once it is live, and `ship_input` eases the orbit pivot onto it at the same
-radius. `ship_input` consumes a selection only when the section is in the pane
-list, because an added section is selected before `ShipSections` lists it.
-The Ship side panel scrolls under the wheel while hovered
-(`scroll_ship_panel`), and the camera zoom yields to it. The pane footer names
+once it is live, and `hull_input` eases the orbit pivot onto it at the same
+radius. `hull_input` consumes a selection only when the section is in the pane
+list, because an added section is selected before `HullSections` lists it.
+The Hull side panel scrolls under the wheel while hovered
+(`scroll_hull_panel`), and the camera zoom yields to it. The pane footer names
 only the keys that apply now (`show_pane_input_hints`).
 
 ### Deleting a section
 
-While docked to a station that offers `Refit`, the Ship pane's `ship_delete`
+While docked to a station that offers `Refit`, the Hull pane's `hull_delete`
 key (Delete) and the panel's Delete button raise `SectionDeleteCommand` for
-the selected live section (`nova_interface/src/ship/delete.rs`).
+the selected live section (`nova_interface/src/hull/delete.rs`).
 `ResolvedSite::plan_delete` refuses, in order: no dock, a dock with no
 Refit, the player's port the dock holds by (`ResolvedSite::port`), a fault
 `remove_build_fault` finds (the swap's checks through `refit_build_fault`,
@@ -405,7 +405,7 @@ counts for nothing, the thrust floor reads working drives only, a ship with
 none working may shed its dead ones, and an unarmed ship has no weapon to
 keep; the mass count is not checked), and a hold too full for the parts.
 The parts are the strip rule's: `plan_section_yield` at the section's health
-share. `plan_ship_delete` is the one rule the button and the act share. A confirmed delete puts them in the hold, pushes
+share. `plan_hull_delete` is the one rule the button and the act share. A confirmed delete puts them in the hold, pushes
 `ShipInventoryReport::Stripped` with the player ship's own id as `hull`
 (`OnStripped`), clears the selection and triggers `SectionRemoveRequest`.
 `remove_design_section` (`nova_scenario/src/objects/spaceship.rs`) makes the
@@ -415,8 +415,8 @@ longer holds), then triggers `SectionStripRequest`, which prunes the section's
 mates, lowers the root's pinned health by its pool and despawns it.
 `reclad_round_removal` (`shell_skin.rs`) observes the same request and
 re-clads only the cells round the hole. No credits move. The per-frame
-`update_ship_delete_verdict` caches what a delete of the selection gives
-back or the refusal (`ShipRuntime::delete_verdict`, a `SectionDeleteRefusal`
+`update_hull_delete_verdict` caches what a delete of the selection gives
+back or the refusal (`HullRuntime::delete_verdict`, a `SectionDeleteRefusal`
 with the Delete's `VerbGate` from `delete_gate`, the hold's free and needed
 grams for a full hold and, for a split, the sections that would lose the
 dock: every piece of `RefitBuildFaultType::Disconnected { pieces }` but the
@@ -428,11 +428,11 @@ When the removal can go, the block lists the parts it gives back as a
 split or a full hold disables it (the full hold shows `Hold` free / need in
 Danger); a last flight computer, last weapon, docked port or other build
 fault tags it (`LAST CONTROLLER`, `LAST WPN`,
-`PORT`, `build_fault_tag`). On a split the Ship view outlines the severed
-sections with the refused ghost's Danger material (`update_ship_blocks`) and
-fills them with a translucent Danger fill (`sync_ship_target_face`, the
+`PORT`, `build_fault_tag`). On a split the Hull view outlines the severed
+sections with the refused ghost's Danger material (`update_hull_blocks`) and
+fills them with a translucent Danger fill (`sync_hull_target_face`, the
 block fill's only writer, which restores the family fill when the verdict
-clears; `ShipRuntime::delete_severed`). The Delete key on a refused delete
+clears; `HullRuntime::delete_severed`). The Delete key on a refused delete
 buzzes and changes nothing.
 
 ### Stripping a docked wreck
@@ -565,12 +565,12 @@ hull parked at a station too, with no price. The picked row's detail
 the player may fly, and Info (`SHIPS_INFO`) for an offer. Switch raises
 `ShipSwitchCommand`, which `deals/switch.rs` applies
 (`apply_ship_switch_commands`). Info (`ships/hull_info.rs`) sets
-`ShipViewSubject` to the row's hull and opens the Ship pane: `ShipSections`
+`HullViewSubject` to the row's hull and opens the Hull pane: `HullSections`
 lists that hull's sections, `assign_section_codes` codes them, and the view
 turns, zooms and selects as for the player ship. Every edit is off while the
 subject is set: Catalogue and the part in hand, Delete, Rebind, Repair, the
-rebuild list and the station outlines. A header over the Ship panel holds the
-hull's line and Close, back to the Ships pane; leaving the Ship pane any
+rebuild list and the station outlines. A header over the Hull panel holds the
+hull's line and Close, back to the Ships pane; leaving the Hull pane any
 other way clears the subject too.
 
 `plan_switch` (`nova_ship/src/sections/ship_switch.rs`) is the one rule for
@@ -622,8 +622,8 @@ The Stations pane offers Switch (`STATIONS_SWITCH`) on the docked station's
 detail only while the rule holds; `apply_station_helm_commands`
 (`nova_interface/src/deals/switch.rs`) panics on a command the rule refuses.
 While the helm holds, the chase camera anchors on the station and scales its
-offset by the station's `HullEnvelopeRadius`; `ShipViewSubject` follows the
-helm as `ShipSubjectType::Station`, read-only until refit takes it;
+offset by the station's `HullEnvelopeRadius`; `HullViewSubject` follows the
+helm as `HullSubjectType::Station`, read-only until refit takes it;
 `InventoryShips::pair` turns the pair round, the station's hold as own side
 and the player ship as an owned partner (Give and Take); the craft queue and
 the strip keep the ship's pair (`ship_pair`); `DockPress` and the dock hint
@@ -2238,14 +2238,14 @@ per contact. A symmetric rule - ram damage - wants both.
   `SectionRebuildRequest`, `rebuild_anchored`, `lost_section_facts` -
   `crates/nova_ship/src/sections/design_sections.rs`; `plan_section_rebuild` -
   `crates/nova_gameplay/src/inventory.rs`; the pane:
-  `crates/nova_interface/src/ship/rebuild.rs`; proof:
+  `crates/nova_interface/src/hull/rebuild.rs`; proof:
   `examples/systems/system_station_rebuild.rs`.
 - Section swap: `section_swap_family`, `plan_section_swap`,
   `swap_build_fault`, `SectionSwapRequest` -
   `crates/nova_ship/src/sections/design_sections.rs`; `ShipMeasure` -
   `crates/nova_ship/src/sections/ship_measure.rs`; `swap_design_section` -
   `crates/nova_scenario/src/objects/spaceship.rs`; the pane:
-  `crates/nova_interface/src/ship/catalogue.rs` and `refit.rs`; proof:
+  `crates/nova_interface/src/hull/catalogue.rs` and `refit.rs`; proof:
   `examples/systems/system_station_swap.rs`.
 - Section add: `free_link_points`, `section_add_pose`, `section_add_clear`,
   `section_add_fit`, `add_build_fault`, `added_section_binds`,
@@ -2253,14 +2253,14 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_ship/src/sections/section_add.rs`; `link_point_pose`,
   `nearest_link_point` - `crates/nova_ship/src/sections/link_points.rs`;
   `add_design_section` - `crates/nova_scenario/src/objects/spaceship.rs`; the
-  pane: `crates/nova_interface/src/ship/catalogue.rs`, `ghost.rs` and
+  pane: `crates/nova_interface/src/hull/catalogue.rs`, `ghost.rs` and
   `refit.rs`; proof:
   `examples/systems/system_station_add.rs`.
 - Section delete: `remove_build_fault`, `SectionRemoveRequest` -
   `crates/nova_ship/src/sections/design_sections.rs`; `reclad_round_removal`
   - `crates/nova_ship/src/sections/shell_skin.rs`; `remove_design_section` -
   `crates/nova_scenario/src/objects/spaceship.rs`; the pane:
-  `crates/nova_interface/src/ship/delete.rs`; proof: its tests and
+  `crates/nova_interface/src/hull/delete.rs`; proof: its tests and
   `examples/playable/station_docked_sandbox.rs`.
 - Parked hulls and Switch: `ParkedHull`, `ParkedHulls`, `hull_price_cr`,
   `outward_berth`, `parked_hull_pose` -

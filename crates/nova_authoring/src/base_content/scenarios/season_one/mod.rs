@@ -715,7 +715,7 @@ pub(crate) fn chapter_one(
             cubemap,
             ScenarioWorldType::void(&[
                 InterfaceFeatureType::Map,
-                InterfaceFeatureType::Ship,
+                InterfaceFeatureType::Hull,
                 InterfaceFeatureType::Inventory,
             ]),
         )

@@ -144,13 +144,13 @@ fn a_pane_switch_keeps_the_top_row_tabs_and_card_and_replaces_only_the_body() {
     settle(&mut rig.app);
     assert_eq!(take_churn(&mut rig.app), NodeChurn::default());
 
-    // A click on the Ship tab: the tick of the pointer arriving, one click cue,
+    // A click on the Hull tab: the tick of the pointer arriving, one click cue,
     // the same card, a new body.
-    let ship = tab_centre(rig.app.world_mut(), InterfacePaneType::Ship);
+    let ship = tab_centre(rig.app.world_mut(), InterfacePaneType::Hull);
     click_at(&mut rig, ship);
     assert_eq!(
         *rig.app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Ship
+        InterfacePaneType::Hull
     );
     assert_eq!(
         take_cues(&mut rig.app),
@@ -158,11 +158,11 @@ fn a_pane_switch_keeps_the_top_row_tabs_and_card_and_replaces_only_the_body() {
     );
     let world = rig.app.world_mut();
     assert_eq!(card_ids(world), before);
-    assert_eq!(shown(world), vec![InterfacePaneType::Ship]);
-    let ship_body = body_children(world);
+    assert_eq!(shown(world), vec![InterfacePaneType::Hull]);
+    let hull_body = body_children(world);
     assert!(
-        ship_body.iter().all(|child| !map_body.contains(child)),
-        "the Ship body must replace the Map body"
+        hull_body.iter().all(|child| !map_body.contains(child)),
+        "the Hull body must replace the Map body"
     );
     take_churn(&mut rig.app);
 
@@ -171,7 +171,7 @@ fn a_pane_switch_keeps_the_top_row_tabs_and_card_and_replaces_only_the_body() {
     assert!(take_cues(&mut rig.app).is_empty());
     let churn = take_churn(&mut rig.app);
     assert_eq!((churn.spawned, churn.despawned), (0, 0), "{churn:?}");
-    assert_eq!(body_children(rig.app.world_mut()), ship_body);
+    assert_eq!(body_children(rig.app.world_mut()), hull_body);
 
     // A keyboard or pad switch writes the resource: the tab follows in place,
     // and no click plays.
@@ -201,19 +201,19 @@ fn tab_panes(world: &mut World) -> Vec<InterfacePaneType> {
     panes
 }
 
-/// A void world that lists Map, Ship and Inventory gets those three tabs and
+/// A void world that lists Map, Hull and Inventory gets those three tabs and
 /// no other, and M steps through the three and back to Map.
 #[test]
 fn a_set_of_three_spawns_three_tabs_and_m_cycles_the_three() {
-    use InterfaceFeatureType::{Inventory, Map, Ship};
+    use InterfaceFeatureType::{Hull, Inventory, Map};
 
-    let three = InterfaceFeatures::from_list(&[Map, Ship, Inventory]);
+    let three = InterfaceFeatures::from_list(&[Map, Hull, Inventory]);
     let mut rig = card_rig_showing(three);
     assert_eq!(
         tab_panes(rig.app.world_mut()),
         [
             InterfacePaneType::Map,
-            InterfacePaneType::Ship,
+            InterfacePaneType::Hull,
             InterfacePaneType::Inventory
         ],
     );
@@ -238,7 +238,7 @@ fn a_set_of_three_spawns_three_tabs_and_m_cycles_the_three() {
     assert_eq!(
         stops,
         [
-            InterfacePaneType::Ship,
+            InterfacePaneType::Hull,
             InterfacePaneType::Inventory,
             InterfacePaneType::Map
         ],
@@ -534,7 +534,7 @@ fn tab_typed_into_a_focused_field_does_not_close_the_interface() {
     );
 }
 
-/// The Ship pane's side column scrolled so its nested rows run up past the
+/// The Hull pane's side column scrolled so its nested rows run up past the
 /// column's top edge, under the tabs. A row nested in a non-clipping wrapper
 /// must stay clipped by the column for picking too: a tab click there that
 /// lands on the hidden row does not switch the pane, the bug the owner saw
@@ -542,15 +542,15 @@ fn tab_typed_into_a_focused_field_does_not_close_the_interface() {
 #[test]
 fn a_tab_click_lands_while_the_ship_column_is_scrolled_under_the_head() {
     let mut rig = card_rig();
-    *rig.app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Ship;
+    *rig.app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Hull;
     settle(&mut rig.app);
     let world = rig.app.world_mut();
     let panel = world
         .query::<(Entity, &Name)>()
         .iter(world)
-        .find(|(_, name)| name.as_str() == crate::ship::prelude::SHIP_SIDE_COLUMN)
+        .find(|(_, name)| name.as_str() == crate::hull::prelude::HULL_SIDE_COLUMN)
         .map(|(entity, _)| entity)
-        .expect("the Ship pane has its side column");
+        .expect("the Hull pane has its side column");
     let row = world
         .spawn((
             Node {
@@ -595,7 +595,7 @@ fn a_tab_click_lands_while_the_ship_column_is_scrolled_under_the_head() {
     );
 }
 
-/// The owner's report: with many sections lost, the Ship page's side column
+/// The owner's report: with many sections lost, the Hull page's side column
 /// ran past the window and the wheel did not move it. The Missing table
 /// here is the real one, drawn from a design whose forty plates are all
 /// lost; the wheel over the column must bring its last row into view.
@@ -610,7 +610,7 @@ fn the_ship_page_column_scrolls_when_its_tables_overflow() {
         ShipDesignSections,
     };
 
-    use crate::ship::{scroll_ship_panel, update_ship_missing, ShipRuntime, ShipViewSubject};
+    use crate::hull::{scroll_hull_panel, update_hull_missing, HullRuntime, HullViewSubject};
 
     /// Lost plates: far more rows than the column holds at the rig's size.
     const LOST: usize = 40;
@@ -619,10 +619,10 @@ fn the_ship_page_column_scrolls_when_its_tables_overflow() {
 
     let mut rig = card_rig();
     let app = &mut rig.app;
-    app.init_resource::<ShipRuntime>();
-    app.init_resource::<ShipViewSubject>();
-    app.add_systems(Update, (update_ship_missing, scroll_ship_panel).chain());
-    app.world_mut().resource_mut::<ShipRuntime>().active = true;
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
+    app.add_systems(Update, (update_hull_missing, scroll_hull_panel).chain());
+    app.world_mut().resource_mut::<HullRuntime>().active = true;
     let design = (0..LOST)
         .map(|index| {
             let id = format!("plate_{index:02}");
@@ -646,12 +646,12 @@ fn the_ship_page_column_scrolls_when_its_tables_overflow() {
         PlayerSpaceshipMarker,
         ShipDesignSections(design),
     ));
-    *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Ship;
+    *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Hull;
     settle(app);
 
-    let last = format!("ShipMissing-HULL-{LOST}");
+    let last = format!("HullMissing-HULL-{LOST}");
     let world = rig.app.world_mut();
-    let column = rect_named(world, crate::ship::prelude::SHIP_SIDE_COLUMN);
+    let column = rect_named(world, crate::hull::prelude::HULL_SIDE_COLUMN);
     let row = rect_named(world, &last);
     assert!(
         row.min.y > column.max.y,
@@ -966,7 +966,7 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_and_the_docked_name_from_1280_px
         for name in [
             "InterfaceClose",
             "InterfaceTabMap",
-            "InterfaceTabShip",
+            "InterfaceTabHull",
             "InterfaceTabInventory",
             "InterfaceTabJobs",
             "InterfaceTabShips",

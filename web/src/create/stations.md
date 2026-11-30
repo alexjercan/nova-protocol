@@ -208,7 +208,7 @@ a `Station` recipe is refused undocked and its step waits, and the
 ## Rebuild
 
 A ship docked to a living station that offers `Rebuild` can rebuild a section
-it lost. The Ship pane lists each lost section under its old code (`PDC-1`)
+it lost. The Hull pane lists each lost section under its old code (`PDC-1`)
 with a price or the reason it cannot be built. A lost section is one the
 ship's design places and the ship no longer has. A station crafts only what
 its `builds` lists, whatever its hold carries: a generated station builds the
@@ -247,7 +247,7 @@ a freeze and thaw.
 ## Swap
 
 A ship docked to a living station that offers `Refit` can swap a live
-section for another part of the same family. Select the section in the Ship
+section for another part of the same family. Select the section in the Hull
 pane: the panel lists each part it can take, with a price or the reason it
 cannot be paid.
 
@@ -271,7 +271,7 @@ the new part keeps its binding and its health across a freeze and thaw.
 A ship docked to a living station that offers `Refit` can add a part at a
 free attachment point. A free point is any socket of a live section that no
 section of the ship's design mates, so every hull has them and no content
-marks them. Select the section in the Ship pane: the panel shows its free
+marks them. Select the section in the Hull pane: the panel shows its free
 points as buttons, the first one chosen, and lists each part that fits at the
 chosen point with a price or the reason it cannot be added.
 
@@ -331,7 +331,7 @@ scenario places keeps no workers, and a station you own offers none: its
 workers are yours. The Ships pane lists them at the end of its table, with
 Job `For hire` and the shift fee under Fee. A picked one shows **Hire** with
 the fee per shift, the shift, **Repeat** and an **Info** button that shows
-the hull in the Ship pane, read-only. Hire is hidden at a station with no
+the hull in the Hull pane, read-only. Hire is hidden at a station with no
 `Refit`, greyed behind an `ALLIES ONLY` or `FLEET FULL` tag, and greyed with
 the fee red while the balance is short.
 

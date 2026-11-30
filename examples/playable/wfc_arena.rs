@@ -65,7 +65,7 @@
 //! A hand-run opens the match configurator: per-side style, seed edit and
 //! reroll, up to four ships a side, at most one player slot. Escape freezes a
 //! live match for Resume, exact Restart, Return to Lobby and Quit. A player can
-//! rebind a bindable section from the interface Ship pane with `B`; conflicts are
+//! rebind a bindable section from the interface Hull pane with `B`; conflicts are
 //! refused and accepted overrides survive restart.
 //!
 //! The lines spawn ~3.05 km apart and fly in COLD: an arrival grace holds both

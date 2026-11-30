@@ -1,7 +1,7 @@
 //! The SOS rescue rules: when a player ship is stranded, how long a rescue
 //! call takes and what its bill is.
 //!
-//! A stranded player in the open world can call for rescue from the Ship
+//! A stranded player in the open world can call for rescue from the Hull
 //! pane. The call runs [`RESCUE_SECS`] of game time; the answer moves the ship
 //! to a station, rebuilds what it needs to dock and fly, and takes the bill
 //! [`plan_rescue_bill`] plans. `nova_ship` owns the call and

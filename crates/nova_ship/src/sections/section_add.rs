@@ -41,7 +41,7 @@ pub mod prelude {
 
 /// Asks to add the catalog part `prototype` to ship `entity` as design
 /// section `section`, posed at `position` and `rotation` in ship-root space,
-/// at full health with `bindings`. Raised by a Ship pane add after the add
+/// at full health with `bindings`. Raised by a Hull pane add after the add
 /// rule took the recipe; the scenario crate observes it, saves the ship's
 /// design inline with the new section and spawns it.
 #[derive(EntityEvent, Clone, Debug)]
@@ -165,7 +165,7 @@ pub enum SectionAddFaultType {
 /// [`section_add_fit`]: the point must be free ([`free_link_points`]) and the
 /// part mates it by `mount` ([`MountPose::snap`]).
 ///
-/// The Ship pane's ghost stands here, so a refused add still shows where it
+/// The Hull pane's ghost stands here, so a refused add still shows where it
 /// would go.
 ///
 /// # Panics
@@ -200,7 +200,7 @@ pub fn section_add_pose(
 /// editor share). It is checked against the whole design, so a lost section
 /// can still be rebuilt.
 ///
-/// The Ship pane's ghost targets only a point where this holds; a point it
+/// The Hull pane's ghost targets only a point where this holds; a point it
 /// refuses is inside the hull or covered by a part.
 ///
 /// # Panics
@@ -300,7 +300,7 @@ pub fn add_build_fault(
 ///
 /// The section joins its kind: it takes the binding of the first live
 /// section of its class, by id, that has one. With none, a weapon takes an
-/// empty binding the Ship pane's Rebind sets, and a thruster takes none, so
+/// empty binding the Hull pane's Rebind sets, and a thruster takes none, so
 /// the flight computer keeps driving it. A mining emitter takes its
 /// [`section_default_bindings`] against the sources the other emitters hold,
 /// since one press must deploy one emitter. A section that takes no input

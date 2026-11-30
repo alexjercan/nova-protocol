@@ -322,7 +322,7 @@ fn press_escape(app: &mut App) {
     app.update();
 }
 
-/// Escape with a part in hand in the Ship pane puts the part away and does
+/// Escape with a part in hand in the Hull pane puts the part away and does
 /// nothing else: the interface stays open. With the hand empty, the next
 /// Escape closes the interface as before.
 #[test]
@@ -332,7 +332,7 @@ fn escape_puts_a_held_part_away_before_it_closes_the_interface() {
         Update,
         close_surface_from_menu_keys.before(toggle_interface),
     );
-    app.insert_resource(crate::pane::InterfacePaneType::Ship);
+    app.insert_resource(crate::pane::InterfacePaneType::Hull);
     app.insert_resource(nova_ship::prelude::HeldPart(Some("pdc".to_string())));
     press_tab(&mut app);
     assert_eq!(pause_state(&app), PauseStates::Interface);
@@ -461,10 +461,10 @@ fn escape_in_a_focused_field_keeps_the_interface_open() {
 /// header's Close does, and only the next Escape closes the interface.
 #[test]
 fn escape_closes_the_hull_info_before_the_interface() {
-    let mut app = escape_rig(crate::pane::InterfacePaneType::Ship);
+    let mut app = escape_rig(crate::pane::InterfacePaneType::Hull);
     let hull = app.world_mut().spawn_empty().id();
-    app.insert_resource(crate::ship::ShipViewSubject(
-        crate::ship::ShipSubjectType::Info(hull),
+    app.insert_resource(crate::hull::HullViewSubject(
+        crate::hull::HullSubjectType::Info(hull),
     ));
 
     press_escape(&mut app);

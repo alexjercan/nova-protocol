@@ -1,4 +1,4 @@
-//! The Ship page's Catalogue view: the parts the docked station builds, as
+//! The Hull page's Catalogue view: the parts the docked station builds, as
 //! a kit table beside the part detail. A view of the page, not an overlay;
 //! it opens only while the ship is docked at a living station that refits.
 //!
@@ -39,11 +39,11 @@ use nova_ui::{
 };
 
 use super::{
-    app::{spawn_ship_view_switch, ShipCataloguePage, ShipScrollMarker},
+    app::{spawn_hull_view_switch, HullCataloguePage, HullScrollMarker},
     panel::{mass_text, size_text, MASS_UNIT},
     rebuild::{ResolvedSite, StationSite},
     refit::{swap_refusal_gate, SectionSwapCommand},
-    scene::{ShipCameraMarker, ShipRuntime, ShipViewType},
+    scene::{HullCameraMarker, HullRuntime, HullViewType},
     sections::design_section_code,
 };
 use crate::{
@@ -67,14 +67,14 @@ const PART_PREVIEW_H: f32 = 180.0;
 const PRICE_COLUMN: usize = 5;
 
 /// The prefix of a part row's name: `ShipPart-<id>`.
-pub const SHIP_PART_PREFIX: &str = "ShipPart-";
+pub const HULL_PART_PREFIX: &str = "HullPart-";
 /// The prefix of a filter option's name: `ShipPartFilter-<label>`.
-pub const SHIP_PART_FILTER_PREFIX: &str = "ShipPartFilter-";
+pub const HULL_PART_FILTER_PREFIX: &str = "HullPartFilter-";
 /// The name of the detail panel's Build card, for driven runs.
-pub const SHIP_BUILD_CARD: &str = "ShipBuildCard";
+pub const HULL_BUILD_CARD: &str = "HullBuildCard";
 /// The name of the part preview's scene root, for driven runs: one while the
 /// Catalogue view shows a part, none once the view or the pane goes.
-pub const SHIP_PART_PREVIEW_SCENE: &str = "ShipPartPreviewScene";
+pub const HULL_PART_PREVIEW_SCENE: &str = "HullPartPreviewScene";
 
 /// The parts table's columns.
 const PART_COLUMNS: &[TableColumn] = &[
@@ -301,11 +301,11 @@ fn station_rows(
 
 /// The parts list panel's head, with what it last drew.
 #[derive(Component, Default)]
-pub(crate) struct ShipCatalogueList(Option<ListView>);
+pub(crate) struct HullCatalogueList(Option<ListView>);
 
 /// The parts table's scroll node, with what it last drew.
 #[derive(Component, Default)]
-pub(crate) struct ShipCatalogueTable(Option<ListView>);
+pub(crate) struct HullCatalogueTable(Option<ListView>);
 
 /// What the list panel shows.
 #[derive(Clone, Debug, PartialEq)]
@@ -319,7 +319,7 @@ pub(crate) struct ListView {
 
 /// The detail panel, with what it last drew.
 #[derive(Component, Default)]
-pub(crate) struct ShipCatalogueDetail(Option<DetailView>);
+pub(crate) struct HullCatalogueDetail(Option<DetailView>);
 
 /// What the detail panel shows.
 #[derive(Clone, Debug, PartialEq)]
@@ -338,23 +338,23 @@ pub(crate) struct AgainstView {
     gate: VerbGate,
 }
 
-/// Marks the detail panel's preview, which shows [`ShipPartPreview`]'s image.
+/// Marks the detail panel's preview, which shows [`HullPartPreview`]'s image.
 #[derive(Component)]
-pub(crate) struct ShipPartPreviewImage;
+pub(crate) struct HullPartPreviewImage;
 
 /// The picked part's 3D preview scene, and the part it shows.
 #[derive(Resource, Default)]
-pub(crate) struct ShipPartPreview {
+pub(crate) struct HullPartPreview {
     part: Option<String>,
     scene: Option<HullPreviewScene>,
 }
 
 /// Build the Catalogue view's page into the pane body, hidden until the
 /// view shows: the list panel beside the detail panel.
-pub(crate) fn spawn_ship_catalogue(body: &mut ChildSpawnerCommands) {
+pub(crate) fn spawn_hull_catalogue(body: &mut ChildSpawnerCommands) {
     body.spawn((
-        ShipCataloguePage,
-        Name::new("ShipCataloguePage"),
+        HullCataloguePage,
+        Name::new("HullCataloguePage"),
         Node {
             display: Display::None,
             ..page_split()
@@ -362,12 +362,12 @@ pub(crate) fn spawn_ship_catalogue(body: &mut ChildSpawnerCommands) {
     ))
     .with_children(|page| {
         page.spawn((
-            Name::new("ShipCatalogueList"),
+            Name::new("HullCatalogueList"),
             page_panel(Val::Auto, Overflow::clip()),
         ))
         .with_children(|panel| {
             panel.spawn((
-                ShipCatalogueList::default(),
+                HullCatalogueList::default(),
                 Node {
                     flex_direction: FlexDirection::Column,
                     flex_shrink: 0.0,
@@ -375,9 +375,9 @@ pub(crate) fn spawn_ship_catalogue(body: &mut ChildSpawnerCommands) {
                 },
             ));
             panel.spawn((
-                ShipCatalogueTable::default(),
-                ShipScrollMarker,
-                Name::new("ShipPartTable"),
+                HullCatalogueTable::default(),
+                HullScrollMarker,
+                Name::new("HullPartTable"),
                 Node {
                     flex_grow: 1.0,
                     min_height: Val::Px(0.0),
@@ -391,9 +391,9 @@ pub(crate) fn spawn_ship_catalogue(body: &mut ChildSpawnerCommands) {
             spawn_source_legend(panel);
         });
         page.spawn((
-            ShipCatalogueDetail::default(),
-            ShipScrollMarker,
-            Name::new("ShipCatalogueDetail"),
+            HullCatalogueDetail::default(),
+            HullScrollMarker,
+            Name::new("HullCatalogueDetail"),
             detail_panel(Overflow::scroll_y()),
             ScrollPosition::default(),
             Hovered::default(),
@@ -449,19 +449,19 @@ fn spawn_source_legend(panel: &mut ChildSpawnerCommands) {
     clippy::too_many_arguments,
     reason = "the listing, both panels and the swap plan"
 )]
-pub(crate) fn update_ship_catalogue(
+pub(crate) fn update_hull_catalogue(
     mut commands: Commands,
-    mut runtime: ResMut<ShipRuntime>,
+    mut runtime: ResMut<HullRuntime>,
     items: Option<Res<GameItems>>,
     sections: Option<Res<GameSections>>,
     icons: Res<InterfaceIcons>,
     site: StationSite,
     q_holds: Query<(&ShipInventory, &ShipCredits)>,
-    mut q_list: Query<(Entity, &mut ShipCatalogueList)>,
-    mut q_table: Query<(Entity, &mut ShipCatalogueTable)>,
-    mut q_detail: Query<(Entity, &mut ShipCatalogueDetail)>,
+    mut q_list: Query<(Entity, &mut HullCatalogueList)>,
+    mut q_table: Query<(Entity, &mut HullCatalogueTable)>,
+    mut q_detail: Query<(Entity, &mut HullCatalogueDetail)>,
 ) {
-    if !runtime.active || runtime.view != ShipViewType::Catalogue {
+    if !runtime.active || runtime.view != HullViewType::Catalogue {
         return;
     }
     let (Some(items), Some(sections)) = (items, sections) else {
@@ -536,7 +536,7 @@ pub(crate) fn update_ship_catalogue(
 /// footprint.
 fn against_view(
     resolved: &ResolvedSite<'_>,
-    runtime: &ShipRuntime,
+    runtime: &HullRuntime,
     items: &GameItems,
     sections: &GameSections,
     row: &PartRow,
@@ -579,7 +579,7 @@ fn spawn_part_head(panel: &mut ChildSpawnerCommands, list: &ListView) {
             ..default()
         })
         .with_children(|head| {
-            spawn_ship_view_switch(head, ShipViewType::Catalogue);
+            spawn_hull_view_switch(head, HullViewType::Catalogue);
             head.spawn(Node {
                 width: Val::Px(metrics::GAP),
                 ..default()
@@ -607,7 +607,7 @@ fn spawn_part_table(panel: &mut ChildSpawnerCommands, list: &ListView, icons: &I
     panel
         .spawn(data_table(cols, list.sort))
         .observe(
-            |changed: On<TableSortChanged>, mut runtime: ResMut<ShipRuntime>| {
+            |changed: On<TableSortChanged>, mut runtime: ResMut<HullRuntime>| {
                 runtime.catalogue.sort = Some(changed.sort);
             },
         )
@@ -624,7 +624,7 @@ fn spawn_part_filter(slot: &mut ChildSpawnerCommands, filter: GalleryCategory) {
     slot.spawn(segmented_container()).with_children(|seg| {
         for category in GalleryCategory::ROW {
             let mut option = seg.spawn((
-                Name::new(format!("{SHIP_PART_FILTER_PREFIX}{}", category.label())),
+                Name::new(format!("{HULL_PART_FILTER_PREFIX}{}", category.label())),
                 segmented_option_fit(category.label()),
                 ButtonCueType::Owned,
             ));
@@ -633,7 +633,7 @@ fn spawn_part_filter(slot: &mut ChildSpawnerCommands, filter: GalleryCategory) {
             }
             option.observe(
                 move |_activate: On<Activate>,
-                      mut runtime: ResMut<ShipRuntime>,
+                      mut runtime: ResMut<HullRuntime>,
                       bank: Option<Res<SoundBank<UiSfx>>>,
                       mut commands: Commands| {
                     runtime.catalogue.filter = category;
@@ -653,7 +653,7 @@ fn spawn_part_row(
 ) {
     let cols = PART_COLUMNS;
     let mut line = table.spawn((
-        Name::new(format!("{SHIP_PART_PREFIX}{}", row.id)),
+        Name::new(format!("{HULL_PART_PREFIX}{}", row.id)),
         table_row(),
         ButtonCueType::Owned,
     ));
@@ -666,7 +666,7 @@ fn spawn_part_row(
     let id = row.id.clone();
     line.observe(
         move |_activate: On<Activate>,
-              mut runtime: ResMut<ShipRuntime>,
+              mut runtime: ResMut<HullRuntime>,
               bank: Option<Res<SoundBank<UiSfx>>>,
               mut commands: Commands| {
             runtime.catalogue.picked = Some(id.clone());
@@ -729,8 +729,8 @@ fn spawn_part_detail(
 ) {
     let row = &detail.row;
     panel.spawn((
-        ShipPartPreviewImage,
-        Name::new("ShipPartPreview"),
+        HullPartPreviewImage,
+        Name::new("HullPartPreview"),
         Node {
             width: Val::Percent(100.0),
             height: Val::Px(PART_PREVIEW_H),
@@ -767,7 +767,7 @@ fn spawn_part_detail(
                 text(row.sockets.to_string(), TextRole::Value),
             );
         });
-    spawn_block(panel, "Build", Name::new(SHIP_BUILD_CARD)).with_children(|block| {
+    spawn_block(panel, "Build", Name::new(HULL_BUILD_CARD)).with_children(|block| {
         block.spawn(recipe_card(RecipeSpec {
             needs: row
                 .needs
@@ -806,7 +806,7 @@ fn spawn_part_detail(
             // The swap's apply plays the cue.
             gated_verb(
                 verbs,
-                "ShipSwap".to_string(),
+                "HullSwap".to_string(),
                 ButtonSpec::control(format!("Swap {}", against.code)),
                 against.gate.clone(),
             )
@@ -822,7 +822,7 @@ fn spawn_part_detail(
         let id = row.id.clone();
         gated_verb(
             verbs,
-            "ShipPlace".to_string(),
+            "HullPlace".to_string(),
             ButtonSpec::control("Place").primary(),
             place,
         )
@@ -830,7 +830,7 @@ fn spawn_part_detail(
             move |activate: On<Activate>,
                   q_gate: Query<&VerbGate>,
                   mut held: ResMut<HeldPart>,
-                  mut runtime: ResMut<ShipRuntime>,
+                  mut runtime: ResMut<HullRuntime>,
                   bank: Option<Res<SoundBank<UiSfx>>>,
                   mut commands: Commands| {
                 if q_gate
@@ -841,7 +841,7 @@ fn spawn_part_detail(
                     return;
                 }
                 held.0 = Some(id.clone());
-                runtime.view = ShipViewType::Sections;
+                runtime.view = HullViewType::Sections;
                 play_menu_select(&mut commands, bank.as_deref());
             },
         );
@@ -890,22 +890,22 @@ fn spawn_against(panel: &mut ChildSpawnerCommands, against: &AgainstView, row: &
     clippy::too_many_arguments,
     reason = "the scene, its lights, its image and the preview node"
 )]
-pub(crate) fn manage_ship_part_preview(
+pub(crate) fn manage_hull_part_preview(
     mut commands: Commands,
-    runtime: Res<ShipRuntime>,
+    runtime: Res<HullRuntime>,
     sections: Option<Res<GameSections>>,
     theme: Res<ActiveUiTheme>,
     images: Option<ResMut<Assets<Image>>>,
-    mut preview: ResMut<ShipPartPreview>,
+    mut preview: ResMut<HullPartPreview>,
     mut q_lights: Query<(Entity, &HullPreviewLight, &mut RenderLayers)>,
-    mut q_node: Query<(&ComputedNode, &mut ImageNode), With<ShipPartPreviewImage>>,
+    mut q_node: Query<(&ComputedNode, &mut ImageNode), With<HullPartPreviewImage>>,
     mut q_projection: Query<&mut Projection, With<HullPreviewCamera>>,
 ) {
     let want = runtime
         .catalogue
         .picked
         .clone()
-        .filter(|_| runtime.active && runtime.view == ShipViewType::Catalogue);
+        .filter(|_| runtime.active && runtime.view == HullViewType::Catalogue);
     // A host with no render assets builds no scene and draws nothing.
     let Some(mut images) = images else {
         return;
@@ -937,12 +937,12 @@ pub(crate) fn manage_ship_part_preview(
             );
             commands
                 .entity(scene.root)
-                .insert(Name::new(SHIP_PART_PREVIEW_SCENE));
+                .insert(Name::new(HULL_PART_PREVIEW_SCENE));
             // The part's meshes arrive as children over the next frames;
             // the propagated layer reaches them when they do.
             commands.entity(scene.model).insert(Propagate(layer));
             let mut entity = commands.spawn((
-                Name::new(format!("Ship Part Preview {}", offered.base.id)),
+                Name::new(format!("Hull Part Preview {}", offered.base.id)),
                 Transform::default(),
                 Visibility::Inherited,
                 ChildOf(scene.model),
@@ -986,11 +986,11 @@ pub(crate) fn manage_ship_part_preview(
 
 /// Repaint the ship camera's and the part preview's ground when the theme
 /// changes. Both read the theme only when they spawn, so a switch with the
-/// Ship pane open kept the old theme's ground behind the blocks.
-pub(crate) fn restyle_ship_cameras(
+/// Hull pane open kept the old theme's ground behind the blocks.
+pub(crate) fn restyle_hull_cameras(
     theme: Res<ActiveUiTheme>,
-    preview: Res<ShipPartPreview>,
-    mut q_camera: Query<(Entity, &mut Camera, Has<ShipCameraMarker>)>,
+    preview: Res<HullPartPreview>,
+    mut q_camera: Query<(Entity, &mut Camera, Has<HullCameraMarker>)>,
 ) {
     if !theme.is_changed() {
         return;

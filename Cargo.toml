@@ -109,8 +109,8 @@ required-features = ["debug"]
 
 # The station UI by hand: New Game on a pinned seed, docked at a living
 # generated station that refits, rich, with recipe parts in the hold and the
-# Ship tab open. Nothing closes it and no deadline ends it;
-# under NOVA_AUTOPILOT a smoke walk shoots the docked Ship tab and ends.
+# Hull tab open. Nothing closes it and no deadline ends it;
+# under NOVA_AUTOPILOT a smoke walk shoots the docked Hull tab and ends.
 [[example]]
 name = "station_docked_sandbox"
 path = "examples/playable/station_docked_sandbox.rs"
@@ -224,9 +224,9 @@ path = "examples/playable/ships_stations_sandbox.rs"
 required-features = ["debug"]
 
 # A station's helm by hand: docked at SHOP, buy it, Switch to its helm, see
-# the camera orbit it and the Ship tab show it, and Switch back on the
+# the camera orbit it and the Hull tab show it, and Switch back on the
 # ship's Ships row. Nothing ends it; under NOVA_AUTOPILOT a smoke walk checks
-# the helm, the camera and the Ship tab and shoots each stage.
+# the helm, the camera and the Hull tab and shoots each stage.
 [[example]]
 name = "station_switch_sandbox"
 path = "examples/playable/station_switch_sandbox.rs"
@@ -369,7 +369,7 @@ path = "examples/playable/ribbon_sandbox.rs"
 required-features = ["debug"]
 
 # SOS rescue by hand: New Game as the bounty hunter, 20 km off the start with
-# the bridge, drives and port collar lost. Call SOS from the Ship pane; the
+# the bridge, drives and port collar lost. Call SOS from the Hull pane; the
 # nearest station that answers takes the bill, rebuilds and docks the ship.
 # Nothing ends it; under NOVA_AUTOPILOT a smoke walk calls SOS and checks the
 # dock.
@@ -414,13 +414,13 @@ name = "crafting_tree"
 path = "examples/playable/crafting_tree.rs"
 required-features = ["debug"]
 
-# The Ship page by hand: the Sections view, Repair as a recipe card and the
+# The Hull page by hand: the Sections view, Repair as a recipe card and the
 # Catalogue view, docked at the waystation with two hurt plates. Nothing ends
-# it; under NOVA_AUTOPILOT a smoke walk checks the Ship panel, a Repair at
+# it; under NOVA_AUTOPILOT a smoke walk checks the Hull panel, a Repair at
 # 0 / 0, a Repair that runs and the Catalogue Build card, in both themes.
 [[example]]
-name = "ship_page_sandbox"
-path = "examples/playable/ship_page_sandbox.rs"
+name = "hull_page_sandbox"
+path = "examples/playable/hull_page_sandbox.rs"
 required-features = ["debug"]
 
 # Consumables by hand: fly with repair kits aboard and a damaged hull, and use
@@ -434,7 +434,7 @@ required-features = ["debug"]
 
 # Second-tier sections by hand: start docked at a generated yard that builds
 # all six, on a shipped hull (--hull picket|tug|warship) with the recipe parts
-# and credits aboard. Swap in the Ship pane, undock and use the part. Nothing
+# and credits aboard. Swap in the Hull pane, undock and use the part. Nothing
 # ends it; under NOVA_AUTOPILOT a smoke walk checks that the hold pays each
 # swap.
 [[example]]
@@ -1193,7 +1193,7 @@ path = "examples/systems/system_generated_stations.rs"
 required-features = ["debug"]
 
 # The six hold events on their production paths in the example mod's berth:
-# a Buy, its two balance moves, a Ship pane repair, a jettison, a pickup and a
+# a Buy, its two balance moves, a Hull pane repair, a jettison, a pickup and a
 # paying mining pulse each fire once and complete their authored objective.
 [[example]]
 name = "system_hold_events"
@@ -1233,7 +1233,7 @@ name = "system_station_docking"
 path = "examples/systems/system_station_docking.rs"
 required-features = ["debug"]
 
-# A section the ship lost, rebuilt at a living station from the Ship pane:
+# A section the ship lost, rebuilt at a living station from the Hull pane:
 # hold parts first, the rest bought at ask, the price paid to the station,
 # the old code and key back, and the rebuild kept through a freeze and thaw.
 [[example]]
@@ -1241,7 +1241,7 @@ name = "system_station_rebuild"
 path = "examples/systems/system_station_rebuild.rs"
 required-features = ["debug"]
 
-# A live PDC swapped at a living station for another PDC from the Ship pane:
+# A live PDC swapped at a living station for another PDC from the Hull pane:
 # a thruster swap refused with its reason, the recipe paid like a rebuild, the
 # old code and key kept, and the swap kept through a freeze and thaw.
 [[example]]
@@ -1257,7 +1257,7 @@ name = "system_station_swap_intake"
 path = "examples/systems/system_station_swap_intake.rs"
 required-features = ["debug"]
 
-# A kinetic PDC added at a free socket of a base hull through the Ship pane
+# A kinetic PDC added at a free socket of a base hull through the Hull pane
 # and of a generated hull: an add at a taken socket refused, the binding
 # taken from the sibling turrets, and each add kept through a freeze and thaw.
 [[example]]
@@ -1350,7 +1350,7 @@ name = "system_ships_stations"
 path = "examples/systems/system_ships_stations.rs"
 required-features = ["debug"]
 
-# An escort hired at a living generated station through the Ship pane: it
+# An escort hired at a living generated station through the Hull pane: it
 # follows the player across a retired cell, through a save and a Load, and a
 # killed escort leaves the fleet for good and its wreck stays in its cell.
 [[example]]
@@ -1358,7 +1358,7 @@ name = "system_station_hire"
 path = "examples/systems/system_station_hire.rs"
 required-features = ["debug"]
 
-# A living generated station bought from its civilization through the Ship
+# A living generated station bought from its civilization through the Hull
 # pane: it stays the player's across a retired cell, a save and a Load, and
 # admits a player ship its side would refuse.
 [[example]]
@@ -1407,7 +1407,7 @@ path = "examples/systems/system_ship_consumables.rs"
 required-features = ["debug"]
 
 # The stations epic end to end on a generated New Game: a section lost and
-# rebuilt at a living generated station from the Ship pane, the station's cell
+# rebuilt at a living generated station from the Hull pane, the station's cell
 # retired and thawed, and the station and the rebuilt section read back from
 # the leave save and from a Load.
 [[example]]
@@ -1645,7 +1645,7 @@ path = "examples/screenshots/screenshot_railgun.rs"
 name = "screenshot_mining_beam"
 path = "examples/screenshots/screenshot_mining_beam.rs"
 
-# The `;` command modal on the CRT, then the TAB interface's Map and Ship panes.
+# The `;` command modal on the CRT, then the TAB interface's Map and Hull panes.
 [[example]]
 name = "screenshot_command_shell"
 path = "examples/screenshots/screenshot_command_shell.rs"

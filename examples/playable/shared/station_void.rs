@@ -257,7 +257,7 @@ pub fn node_disabled(world: &mut World, name: &str) -> Option<bool> {
 
 /// Show every interface feature over the void, as a generated world does.
 ///
-/// DISCLOSED FIXTURE STATE: a void may list only Map, Ship, Inventory and
+/// DISCLOSED FIXTURE STATE: a void may list only Map, Hull, Inventory and
 /// Craft, and the loader gives it that list. These examples stage open-world
 /// panes (Jobs, Ships, Stations, Production, Factions, Sectors, Refit) on a
 /// void because a generated world streams for minutes on a software GPU, so

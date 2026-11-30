@@ -110,7 +110,7 @@ mod walk {
     /// The tab labels the walk clicks at the first size.
     const TABS: [&str; 7] = [
         "Map",
-        "Ship",
+        "Hull",
         "Inventory",
         "Jobs",
         "Ships",

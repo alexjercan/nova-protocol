@@ -66,7 +66,7 @@ it, because a save would otherwise drop the half-built block without a word.
 
 - `Void((interface: [..]))`: the authored objects are the whole scene. Every
   shipped chapter, backdrop and lesson. The field is required; the list
-  names the TAB interface parts the run shows, from Map, Ship, Inventory and
+  names the TAB interface parts the run shows, from Map, Hull, Inventory and
   Craft (`InterfaceFeatureType::VOID_WORLD`). A generated world shows all 11
   (`InterfaceFeatures::every`) and writes no list.
 - `Generated((seed: Option<u32>, bounds: Option<(position, radius)>, extent:

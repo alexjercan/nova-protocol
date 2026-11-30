@@ -6,7 +6,7 @@
         name: "Siege Line",
         description: "A gunship assault on an outpost inside volcanic debris.",
         cubemap: "dep://base/textures/cubemap.png",
-        world: Void((interface: [Map, Ship, Inventory])),
+        world: Void((interface: [Map, Hull, Inventory])),
         thumbnail: Some("self://thumbnails/ledger_06_siege_line.png"),
         watches: [(variable: "elapsed", query: Scenario((property: Elapsed)))],
         events: [

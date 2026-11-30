@@ -60,9 +60,9 @@ use nova_ui::{
 
 use super::{loot_text, take_loot, InventoryShips};
 use crate::{
+    hull::design_section_code,
     icons::InterfaceIcons,
     pane::{card_node, spawn_part_tile},
-    ship::design_section_code,
 };
 
 /// The name of the strip block, shown only while docked with a wreck.

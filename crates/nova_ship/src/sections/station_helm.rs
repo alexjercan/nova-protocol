@@ -3,7 +3,7 @@
 //!
 //! A station Switch moves no body. The player's ship stays docked at its
 //! port and keeps [`PlayerSpaceshipMarker`]; [`StationHelm`] names the
-//! station, and the chase camera, the Ship page and the Inventory take it as
+//! station, and the chase camera, the Hull page and the Inventory take it as
 //! their subject. [`SwitchTargets::plan_station`] is the rule: an owned,
 //! living station the player's ship is docked at. Switch on the docked
 //! ship's row sets the helm back to `None`.

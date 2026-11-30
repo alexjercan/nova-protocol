@@ -1,15 +1,15 @@
-//! screenshot_interface: the TAB interface, Map, Ship, Inventory, then Jobs
+//! screenshot_interface: the TAB interface, Map, Hull, Inventory, then Jobs
 //! panes (`wiki-interface-map.png`, `wiki-interface-ship.png`,
 //! `wiki-interface-inventory.png` and `interface-jobs.png`), and the 0.15.0
 //! news loop of the first three (`news-0150-tab-interface.webm`).
 //!
 //! It boots the range with traffic from `shared/computer.rs`. The loop opens
 //! over live flight, Tab opens the interface on the Map pane, and M steps to
-//! the Ship pane and to Inventory, all through the real keyboard path. Once
+//! the Hull pane and to Inventory, all through the real keyboard path. Once
 //! the loop is written, M steps to Jobs for its still, through Ships and
-//! Stations and back to Map, and the walk steps through Map, Ship and
+//! Stations and back to Map, and the walk steps through Map, Hull and
 //! Inventory again for the stills: no still is shot while the loop records.
-//! The next-pane cycle is Map, Ship, Inventory, Jobs, Ships, then Stations;
+//! The next-pane cycle is Map, Hull, Inventory, Jobs, Ships, then Stations;
 //! the range owns no station or ship, so the Ships and Stations panes get no
 //! still.
 //!
@@ -47,10 +47,10 @@ use computer::press_tab;
 #[derive(Parser)]
 #[command(name = "screenshot_interface")]
 #[command(version = "1.0.0")]
-#[command(about = "Capture the TAB interface Map, Ship, Inventory, and Jobs panes. Autopilot-only: a scripted command walk", long_about = None)]
+#[command(about = "Capture the TAB interface Map, Hull, Inventory, and Jobs panes. Autopilot-only: a scripted command walk", long_about = None)]
 struct Cli;
 
-/// The news loop: Tab over live flight, then Map, Ship and Inventory.
+/// The news loop: Tab over live flight, then Map, Hull and Inventory.
 #[cfg(feature = "debug")]
 const TAB_LOOP: &str = "news-0150-tab-interface";
 
@@ -116,7 +116,7 @@ fn shoot_pane(
         .add()
 }
 
-/// The walk: record the loop through Map, Ship and Inventory, then shoot Jobs
+/// The walk: record the loop through Map, Hull and Inventory, then shoot Jobs
 /// and step through the first three again for the stills.
 #[cfg(feature = "debug")]
 fn interface_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
@@ -143,8 +143,8 @@ fn interface_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Gam
         .step("hold the Map pane in the loop")
         .until(frames(LOOP_HOLD_FRAMES))
         .add();
-    let script = next_pane(script, InterfacePaneType::Ship)
-        .step("hold the Ship pane in the loop")
+    let script = next_pane(script, InterfacePaneType::Hull)
+        .step("hold the Hull pane in the loop")
         .until(frames(LOOP_HOLD_FRAMES))
         .add();
     let script = next_pane(script, InterfacePaneType::Inventory)
@@ -168,10 +168,10 @@ fn interface_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Gam
         next_pane(script, InterfacePaneType::Map),
         "wiki-interface-map.png",
     );
-    // Exercises the real render path for the Ship pane's schematic scene (a
+    // Exercises the real render path for the Hull pane's schematic scene (a
     // wgsl/render panic would fail the run).
     let script = shoot_pane(
-        next_pane(script, InterfacePaneType::Ship),
+        next_pane(script, InterfacePaneType::Hull),
         "wiki-interface-ship.png",
     );
     shoot_pane(

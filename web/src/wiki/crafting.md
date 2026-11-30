@@ -36,7 +36,7 @@ Four ores become materials at a station. Your ship assembles the materials into 
 | Refine | docked at any living station | Station recipes in the [Craft view](../interface/#crafting): ore to materials, for a fee a batch. |
 | Assemble | anywhere, in flight too | Ship recipes: materials to parts, hull plates, PDC rounds, repair kits and medkits. No fee. |
 | Use | the Inventory pane, docked or not | Select your repair kit row and press **Use**. |
-| Repair and rebuild | in flight, or docked | Hull plates, repair kits and [field rebuilds](../interface/#the-ship) from hold parts. |
+| Repair and rebuild | in flight, or docked | Hull plates, repair kits and [field rebuilds](../interface/#the-hull) from hold parts. |
 
 A Make queues the whole chain of what you lack, one step for each recipe in it, up to 12 steps. The steps run one at a time on the game clock.
 
@@ -197,11 +197,11 @@ The kit gives its health evenly over its 10 s. Each moment's share goes to the l
 
 | Fix | Takes | Speed | Where |
 | --- | --- | --- | --- |
-| Plate repair | 1 hull plate for up to 20 HP on the section you pick | 1 plate every 4 s | [Ship pane](../interface/#the-ship), anywhere |
+| Plate repair | 1 hull plate for up to 20 HP on the section you pick | 1 plate every 4 s | [Hull pane](../interface/#the-hull), anywhere |
 | Repair kit | 1 kit for 80 HP, spread to the most damaged sections | 10 s | **Use** in the Inventory pane, anywhere |
-| Field rebuild | the lost section's recipe parts from the hold | 5 s a part, 20 s at least | Ship pane, undocked |
-| Station rebuild | the recipe's credits and parts | at once | Ship pane, docked at a station that rebuilds |
-| SOS | a station's bill | 20 s | Ship pane, when stranded |
+| Field rebuild | the lost section's recipe parts from the hold | 5 s a part, 20 s at least | Hull pane, undocked |
+| Station rebuild | the recipe's credits and parts | at once | Hull pane, docked at a station that rebuilds |
+| SOS | a station's bill | 20 s | Hull pane, when stranded |
 
 A lost docking port rebuilds in the field from 2 mechanisms, 1 frame and 1 panel, in 20 s. Your ship assembles all three in flight from iron plate, graphite and ceramic, but only a station refines those: carry them.
 

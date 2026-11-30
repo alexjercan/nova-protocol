@@ -120,7 +120,7 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
         (
             ItemRoleType::HullPlate.id(),
             "Hull plate",
-            "Structural plating. A Ship pane repair fits one at a time on a damaged section. Lost sections rebuild at a station or in the field from parts.",
+            "Structural plating. A Hull pane repair fits one at a time on a damaged section. Lost sections rebuild at a station or in the field from parts.",
             Repair,
             10_000,
             1,

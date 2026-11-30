@@ -274,10 +274,10 @@
         description: "The example mod's playable scenario: destroy two drifting rocks under a mod-shipped skybox.",
         cubemap: "self://textures/nebula.png",
         // Every scenario writes its world. A `Void` lists the interface tabs
-        // the player gets, from Map, Ship, Inventory and Craft; `[]` shows
+        // the player gets, from Map, Hull, Inventory and Craft; `[]` shows
         // none, so TAB does nothing. A `Generated` world shows every tab and
         // writes no list.
-        world: Void((interface: [Map, Ship, Inventory])),
+        world: Void((interface: [Map, Hull, Inventory])),
         watches: [
             (
                 variable: "scenario_elapsed",
@@ -1141,7 +1141,7 @@
     //   OnCreditsChanged - one ship's balance moved (`id` = that ship;
     //                      `previous_cr`, `current_cr`, `delta_cr`, `cause`).
     //                      A trade raises one per party, so filter on `id`.
-    //   OnRepaired       - a Ship pane repair spent plates (`id` = the ship;
+    //   OnRepaired       - a Hull pane repair spent plates (`id` = the ship;
     //                      `section` = the pane code, `item`, `count`)
     //   OnJettisoned     - the intake dropped a canister (`id` = the ship;
     //                      `canister`, `item`, `count`), one per stack
@@ -1157,7 +1157,7 @@
         name: "Example Prospect Berth",
         description: "Trade, repair, jettison, pick up and mine from a berth: one objective per hold event.",
         cubemap: "self://textures/nebula.png",
-        world: Void((interface: [Map, Ship, Inventory])),
+        world: Void((interface: [Map, Hull, Inventory])),
         events: [
             (
                 name: OnStart,

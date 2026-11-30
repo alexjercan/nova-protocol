@@ -95,7 +95,7 @@ mod tests {
         for feature in [Sectors, Refit, Jobs, Ships, Stations, Production, Factions] {
             let name = feature.name();
             assert_eq!(
-                messages(&void("void", &[Map, Ship, feature])),
+                messages(&void("void", &[Map, Hull, feature])),
                 [format!(
                     "interface lists {name}; {name} needs a generated world"
                 )],
@@ -109,7 +109,7 @@ mod tests {
     fn a_feature_listed_twice_is_an_error() {
         use InterfaceFeatureType::*;
         assert_eq!(
-            messages(&void("void", &[Map, Ship, Map])),
+            messages(&void("void", &[Map, Hull, Map])),
             ["interface lists Map twice"],
         );
     }
@@ -118,7 +118,7 @@ mod tests {
     fn a_list_without_map_is_an_error() {
         use InterfaceFeatureType::*;
         assert_eq!(
-            messages(&void("void", &[Ship, Inventory])),
+            messages(&void("void", &[Hull, Inventory])),
             ["interface leaves out Map; the interface opens on Map first"],
         );
     }
@@ -172,12 +172,12 @@ mod tests {
         );
         refused(", world: Void((interface: [Map, Fleet]))", "Fleet");
         refused(", world: Void", "Expected opening `(`");
-        let parsed = parse(", world: Void((interface: [Map, Ship, Inventory]))").unwrap();
+        let parsed = parse(", world: Void((interface: [Map, Hull, Inventory]))").unwrap();
         assert_eq!(
             parsed.world,
             ScenarioWorldType::void(&[
                 InterfaceFeatureType::Map,
-                InterfaceFeatureType::Ship,
+                InterfaceFeatureType::Hull,
                 InterfaceFeatureType::Inventory,
             ])
         );

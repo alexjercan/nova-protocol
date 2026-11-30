@@ -14,16 +14,16 @@
 //!   the station holds [`STATION_CREDITS`], a fixed balance its price counts;
 //! - the hold carries up to [`PARTS_PER_ITEM`] of every part a catalogue
 //!   section's recipe asks for, as far as the hold has room;
-//! - the TAB interface opens on the Ship tab.
+//! - the TAB interface opens on the Hull tab.
 //!
 //! From there it is yours: nothing closes the interface and nothing ends the
-//! run. On the Ship tab the view switch opens the Catalogue view and Esc
+//! run. On the Hull tab the view switch opens the Catalogue view and Esc
 //! steps back to Sections, then closes the interface; TAB closes it on any
 //! tab. Fly, dock again, or reopen it.
 //!
 //! What to try:
 //!
-//! 1. the Ship tab: rebuild sections, open the Catalogue to swap the
+//! 1. the Hull tab: rebuild sections, open the Catalogue to swap the
 //!    selected section or place a part with the ghost (R rolls it, F cycles
 //!    its mating socket; a click buys the parts the hold lacks at the
 //!    station's ask), pick a part off the ship with Q, drag the view with the
@@ -42,8 +42,8 @@
 //! nix develop --command cargo run --example station_docked_sandbox --features debug
 //! ```
 //!
-//! The key hints over the Ship view name the keys that apply now. The diagnostics
-//! layer (`nova_debug::diagnostics`, F3, on at start) in the Ship view draws the free sockets near the target (green rings,
+//! The key hints over the Hull view name the keys that apply now. The diagnostics
+//! layer (`nova_debug::diagnostics`, F3, on at start) in the Hull view draws the free sockets near the target (green rings,
 //! a grey cross where the lane is closed), the target socket, the part in
 //! hand's bounds (green valid, red refused) with its roll as a cyan arrow,
 //! and the collision volume of the station and the ships at its docks
@@ -54,7 +54,7 @@
 //!
 //! It needs `--features debug`, which owns the diagnostics layer. Under
 //! `NOVA_AUTOPILOT=1` a smoke walk waits for
-//! the docked Ship tab, opens the Catalogue, filters it to the kinetic PDC's
+//! the docked Hull tab, opens the Catalogue, filters it to the kinetic PDC's
 //! type, picks its row and places it in hand,
 //! points at free sockets until the ghost stands valid, rolls the part and
 //! steps its socket, steps the socket back and rolls until it fits, clicks the
@@ -80,9 +80,9 @@
 //! selects the first thruster and checks its Control line names the Main
 //! Drive keys, rebinds it to `J` and checks the binding, closes the
 //! interface, lets go of the dock with `dock`, holds `J` and checks the
-//! thruster's throttle reaches 1, then reopens the Ship tab, rebinds and
+//! thruster's throttle reaches 1, then reopens the Hull tab, rebinds and
 //! presses Backspace and checks the Main Drive line is back. Before the
-//! Ship tab walk it closes the interface, waits for both sleeves of every
+//! Hull tab walk it closes the interface, waits for both sleeves of every
 //! berth to reach out, checks the player stands one cell off its station port
 //! with no two envelopes overlapping, and frames a close-up of the player's
 //! berth. A gap that a station port recessed in a plated surface hides from
@@ -205,7 +205,7 @@ enum SandboxPhaseType {
     Jumped,
     /// The player is put on the berth each frame until the dock takes.
     Docking,
-    /// Docked, fixture set and the Ship tab open. The player has the run.
+    /// Docked, fixture set and the Hull tab open. The player has the run.
     Ready,
 }
 
@@ -577,30 +577,30 @@ fn set_the_fixture(world: &mut World, player: Entity) {
     );
 }
 
-/// Open the TAB interface on the Ship tab, and say how to get back to it.
+/// Open the TAB interface on the Hull tab, and say how to get back to it.
 fn open_the_ship_tab(world: &mut World) {
-    *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Ship;
+    *world.resource_mut::<InterfacePaneType>() = InterfacePaneType::Hull;
     world
         .resource_mut::<NextState<PauseStates>>()
         .set(PauseStates::Interface);
     info!(
-        "station sandbox: the Ship tab is open; the view switch opens the Catalogue, Esc steps back"
+        "station sandbox: the Hull tab is open; the view switch opens the Catalogue, Esc steps back"
     );
 }
 
 /// What the sandbox is for, for the diagnostics intro.
-const INTRO: &str = "Docked at a Refit station: edit the ship on the Ship tab.";
+const INTRO: &str = "Docked at a Refit station: edit the ship on the Hull tab.";
 
-/// The Ship view's diagnostics on the shared layer: the free sockets near the
+/// The Hull view's diagnostics on the shared layer: the free sockets near the
 /// target, the target socket and its roll, the ghost's bounds and the
 /// station's collision volume as gizmos; the part in hand and the verdict as
 /// panel lines, the rest as detail lines; and the keys that apply now as
 /// hints.
 mod ship_overlay {
     use bevy::{camera::visibility::RenderLayers, ecs::system::SystemState};
-    use nova_protocol::nova_interface::ship::{
-        delete_yield_lines, ship_hovered_section, ship_placement, socket_lane_open, ShipPlacement,
-        ShipRuntime, ShipSectionView, ShipSections,
+    use nova_protocol::nova_interface::hull::{
+        delete_yield_lines, hull_hovered_section, hull_placement, socket_lane_open, HullPlacement,
+        HullRuntime, HullSectionView, HullSections,
     };
 
     use super::{diagnostics, diagnostics::palette, *};
@@ -618,13 +618,13 @@ mod ship_overlay {
         /// its lane is open.
         free_points: Vec<(Vec3, Vec3, bool)>,
         /// The ghost's placement and its part's collider half extents.
-        placement: Option<(ShipPlacement, Vec3)>,
+        placement: Option<(HullPlacement, Vec3)>,
         /// The docked station's collision volume as the add fit measures it:
         /// each box's centre and its ship-local half extents.
         station: Vec<(Vec3, Vec3)>,
     }
 
-    /// Reads the Ship pane into [`ShipOverlay`] and the panel, and draws it.
+    /// Reads the Hull pane into [`ShipOverlay`] and the panel, and draws it.
     pub(super) struct ShipOverlayPlugin;
 
     impl Plugin for ShipOverlayPlugin {
@@ -640,7 +640,7 @@ mod ship_overlay {
         }
     }
 
-    /// The Ship view camera's render layers, while it is open.
+    /// The Hull view camera's render layers, while it is open.
     fn ship_view_layers(world: &mut World) -> Option<RenderLayers> {
         world
             .query::<(&Name, &RenderLayers)>()
@@ -651,7 +651,7 @@ mod ship_overlay {
 
     /// Each free socket of each live design section, with whether its lane
     /// is open.
-    fn free_points(world: &mut World, views: &[ShipSectionView]) -> Vec<(Vec3, Vec3, bool)> {
+    fn free_points(world: &mut World, views: &[HullSectionView]) -> Vec<(Vec3, Vec3, bool)> {
         let Some(design) = world
             .query_filtered::<&ShipDesignSections, With<PlayerSpaceshipMarker>>()
             .iter(world)
@@ -691,15 +691,15 @@ mod ship_overlay {
         points
     }
 
-    /// Read the Ship view: put the gizmos on its layers, collect what they
+    /// Read the Hull view: put the gizmos on its layers, collect what they
     /// draw, and write the panel lines.
-    fn read_the_ship(world: &mut World, state: &mut SystemState<ShipSections<'static, 'static>>) {
+    fn read_the_ship(world: &mut World, state: &mut SystemState<HullSections<'static, 'static>>) {
         let layers = ship_view_layers(world);
         diagnostics::draw_on_layers(
             &mut world.resource_mut::<GizmoConfigStore>(),
             layers.as_ref(),
         );
-        let (Some(_), Some(runtime)) = (&layers, world.get_resource::<ShipRuntime>()) else {
+        let (Some(_), Some(runtime)) = (&layers, world.get_resource::<HullRuntime>()) else {
             *world.resource_mut::<ShipOverlay>() = ShipOverlay::default();
             return;
         };
@@ -716,14 +716,14 @@ mod ship_overlay {
             .iter()
             .map(|placed| (placed.position, placed.half_extents()))
             .collect();
-        let views: Vec<ShipSectionView> = state
+        let views: Vec<HullSectionView> = state
             .get(world)
             .map(|sections| sections.collect())
             .unwrap_or_default();
-        let hovered = ship_hovered_section(world)
+        let hovered = hull_hovered_section(world)
             .and_then(|hovered| views.iter().find(|view| view.entity == hovered));
         let free_points = free_points(world, &views);
-        let placement = ship_placement(world).cloned().map(|placement| {
+        let placement = hull_placement(world).cloned().map(|placement| {
             let half = world
                 .get_resource::<GameSections>()
                 .and_then(|sections| sections.get_section(&placement.prototype))
@@ -909,9 +909,9 @@ mod smoke {
         nova_debug::harness::{
             press_action, release_action, shoot, AutopilotPlugin, Predicate, CAPTURE_RESOLUTION,
         },
-        nova_interface::ship::{
-            ship_ghost_aim, ship_hovered_section, ship_placement, ship_view_window_px, SectionCode,
-            ShipRuntime, SHIP_HELD_PANEL,
+        nova_interface::hull::{
+            hull_ghost_aim, hull_hovered_section, hull_placement, hull_view_window_px, HullRuntime,
+            SectionCode, HULL_HELD_PANEL,
         },
         nova_ship::sections::docking_section::GAP_SLACK,
     };
@@ -926,11 +926,11 @@ mod smoke {
     const SETUP_SECS: f32 = 600.0;
     /// Seconds a shot gets to land.
     const SHOT_SECS: f32 = 120.0;
-    /// Frames the Ship pane gets to build its panel and lists.
+    /// Frames the Hull pane gets to build its panel and lists.
     const SETTLE_FRAMES: u32 = 10;
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
-    /// The PNG of the docked Ship tab.
+    /// The PNG of the docked Hull tab.
     const SHIP_SHOT: &str = "sandbox-ship.png";
     /// The PNG of a thruster on the Main Drive, its default.
     const THRUSTER_DEFAULT_SHOT: &str = "sandbox-thruster-default.png";
@@ -950,9 +950,9 @@ mod smoke {
     const AIM_INSET: f32 = 0.15;
     /// The PNG of the ghost rolled a quarter turn and on its next socket.
     const MOUNT_SHOT: &str = "sandbox-mount.png";
-    /// The PNG of the Ship tab after the add.
+    /// The PNG of the Hull tab after the add.
     const PLACED_SHOT: &str = "sandbox-placed.png";
-    /// The PNG of the Ship tab after Esc put the part in hand away: no ghost,
+    /// The PNG of the Hull tab after Esc put the part in hand away: no ghost,
     /// the interface still open.
     const ESC_SHOT: &str = "sandbox-esc-put-away.png";
     /// The PNG of the placed section after its rebind.
@@ -962,15 +962,15 @@ mod smoke {
     /// The PNG of the rebound gun's enabled Delete, the Salvage block under it
     /// naming the parts it gives back.
     const DELETE_YIELD_SHOT: &str = "sandbox-delete-yield.png";
-    /// The PNG of the Ship tab once the rebound gun is deleted: the gun gone
+    /// The PNG of the Hull tab once the rebound gun is deleted: the gun gone
     /// and its parts in the hold.
     const DELETE_SHOT: &str = "sandbox-delete.png";
     /// The PNG of the docked port's muted Delete under Salvage.
     const DELETE_REFUSED_SHOT: &str = "sandbox-delete-refused.png";
-    /// The Ship panel's Delete button, inside the Salvage block.
-    const DELETE_BUTTON: &str = "ShipDelete";
-    /// The Ship panel's Salvage block.
-    const SALVAGE_BLOCK: &str = "ShipSalvage";
+    /// The Hull panel's Delete button, inside the Salvage block.
+    const DELETE_BUTTON: &str = "HullDelete";
+    /// The Hull panel's Salvage block.
+    const SALVAGE_BLOCK: &str = "HullSalvage";
     /// The muted Delete's gate on the port the dock holds by.
     const DOCKED_PORT_GATE: VerbGate = VerbGate::Tagged("PORT");
     /// The PNG of the Catalogue open on the kinetic PDC's category.
@@ -991,7 +991,7 @@ mod smoke {
     /// How far from the station a free socket's aim may be for the walk to
     /// try it: the cargo intake's length end-on.
     const STATION_REACH_CELLS: f32 = 3.0;
-    /// How far the Ship view turns toward the station before the walk aims:
+    /// How far the Hull view turns toward the station before the walk aims:
     /// the camera looks along ship-local +X at least this much.
     const STATION_VIEW_FACING: f32 = 0.5;
     /// Seconds the walk gets to try every free socket against the station.
@@ -1026,13 +1026,13 @@ mod smoke {
     const BERTH_SIGHT_PROBE: f32 = 0.2;
     /// Seconds a click or a key gets to land.
     const BEAT_SECS: f32 = 60.0;
-    /// How far inside the Ship view's top-left corner the walk points at
+    /// How far inside the Hull view's top-left corner the walk points at
     /// empty space, in pixels: clear of the ship, which the view frames in
     /// its middle.
     const EMPTY_INSET_PX: f32 = 24.0;
-    /// The Ship pane's 3D view.
-    const SHIP_VIEWPORT: &str = "ShipViewport";
-    /// The window shapes the split is shot at: the smallest the Ship pane
+    /// The Hull pane's 3D view.
+    const SHIP_VIEWPORT: &str = "HullViewport";
+    /// The window shapes the split is shot at: the smallest the Hull pane
     /// supports, then the editor's stock shape.
     const CARD_SIZES: [(f32, f32); 2] = [(640.0, 600.0), (1024.0, 768.0)];
     /// The themes the split is shot in, with the name their PNGs use.
@@ -1063,7 +1063,7 @@ mod smoke {
     #[derive(Resource, Clone, Copy, Debug)]
     struct SmokeSplit(Entity);
 
-    /// The Ship view's eye and facing when the walk pressed on the ghost.
+    /// The Hull view's eye and facing when the walk pressed on the ghost.
     #[derive(Resource, Clone, Copy, Debug)]
     struct SmokePivot {
         eye: Vec3,
@@ -1074,7 +1074,7 @@ mod smoke {
     /// from the placed section and count as eased onto it.
     const PIVOT_EASED: f32 = 0.5;
 
-    /// The Ship view camera's position and facing, in the ship-local scene.
+    /// The Hull view camera's position and facing, in the ship-local scene.
     fn ship_view_pose(world: &World) -> Option<(Vec3, Vec3)> {
         let mut cameras = world.try_query::<(&Name, &GlobalTransform)>()?;
         cameras
@@ -1094,7 +1094,7 @@ mod smoke {
 
     /// Where the placed kinetic PDC stands, once the add selected it.
     fn placed_position(world: &World) -> Option<Vec3> {
-        let section = world.resource::<ShipRuntime>().selected()?;
+        let section = world.resource::<HullRuntime>().selected()?;
         if built_part(world, section).as_deref() != Some(PDC_KINETIC_TURRET_SECTION_ID) {
             return None;
         }
@@ -1114,7 +1114,7 @@ mod smoke {
         Some((off_sight(pivot.eye, pivot.look), off_sight(eye, look)))
     }
 
-    /// The Ship view's facing and selection when the rebind armed.
+    /// The Hull view's facing and selection when the rebind armed.
     #[derive(Resource, Clone, Copy, Debug)]
     struct SmokeArmed {
         facing: Vec3,
@@ -1135,7 +1135,7 @@ mod smoke {
 
     /// Whether the selected section fires on [`REBIND_KEY`].
     fn rebound(world: &World) -> bool {
-        let Some(runtime) = world.get_resource::<ShipRuntime>() else {
+        let Some(runtime) = world.get_resource::<HullRuntime>() else {
             return false;
         };
         runtime
@@ -1144,12 +1144,12 @@ mod smoke {
             .is_some_and(|binding| binding.0.contains(&InputSource::from(REBIND_KEY)))
     }
 
-    /// The Ship page's view switch option that opens the Catalogue view.
-    const CATALOGUE_BUTTON: &str = "ShipView-Catalogue";
+    /// The Hull page's view switch option that opens the Catalogue view.
+    const CATALOGUE_BUTTON: &str = "HullView-Catalogue";
 
     /// The parts table row of `part`.
     fn part_tile(part: &str) -> String {
-        format!("ShipPart-{part}")
+        format!("HullPart-{part}")
     }
 
     /// The type filter option `part` lives under.
@@ -1193,7 +1193,7 @@ mod smoke {
             .click_named(
                 &format!("station sandbox: open the Catalogue for {part}"),
                 CATALOGUE_BUTTON,
-                ui_node_present("ShipPartFilter-All"),
+                ui_node_present("HullPartFilter-All"),
                 BEAT_SECS,
             );
         let script = match opened_shot {
@@ -1215,7 +1215,7 @@ mod smoke {
         script
             .step(format!("station sandbox: filter the Catalogue to {part}"))
             .on_enter(move |world: &mut World| {
-                let option = format!("ShipPartFilter-{}", part_category(world, part).label());
+                let option = format!("HullPartFilter-{}", part_category(world, part).label());
                 click_named(option)(world);
             })
             .until(pointer_pressed())
@@ -1224,13 +1224,13 @@ mod smoke {
             .step(format!("station sandbox: let the {part} filter up"))
             .on_enter(release_mouse(MouseButton::Left))
             .until(Arc::new(move |world: &World| {
-                world.resource::<ShipRuntime>().catalogue_filter() == part_category(world, part)
+                world.resource::<HullRuntime>().catalogue_filter() == part_category(world, part)
                     && ui_node_present(part_tile(part))(world)
             }))
             .diagnose(move |world| {
                 format!(
                     "filter {:?}, row {}",
-                    world.resource::<ShipRuntime>().catalogue_filter(),
+                    world.resource::<HullRuntime>().catalogue_filter(),
                     part_tile(part)
                 )
             })
@@ -1240,7 +1240,7 @@ mod smoke {
                 &format!("station sandbox: pick the {part} row"),
                 &part_tile(part),
                 Arc::new(move |world: &World| {
-                    world.resource::<ShipRuntime>().catalogue_picked() == Some(part)
+                    world.resource::<HullRuntime>().catalogue_picked() == Some(part)
                 }),
                 BEAT_SECS,
             )
@@ -1254,7 +1254,7 @@ mod smoke {
             .add()
             .click_named(
                 &format!("station sandbox: place {part}"),
-                "ShipPlace",
+                "HullPlace",
                 Arc::new(move |world: &World| world.resource::<HeldPart>().id() == Some(part)),
                 BEAT_SECS,
             )
@@ -1318,7 +1318,7 @@ mod smoke {
         let Some(&aim) = add.aims.get(aiming) else {
             return;
         };
-        let Some(pixel) = ship_view_window_px(world, aim) else {
+        let Some(pixel) = hull_view_window_px(world, aim) else {
             return;
         };
         move_cursor(pixel)(world);
@@ -1357,7 +1357,7 @@ mod smoke {
             {
                 return None;
             }
-            ship_view_window_px(world, section.position)
+            hull_view_window_px(world, section.position)
         });
         let Some(pixel) = pixel else {
             return;
@@ -1381,7 +1381,7 @@ mod smoke {
         held.is_some() && held != pick.before && held == built
     }
 
-    /// Which way the Ship view camera looks, in the ship-local scene.
+    /// Which way the Hull view camera looks, in the ship-local scene.
     fn ship_view_facing(world: &World) -> Vec3 {
         let Some(mut cameras) = world.try_query::<(&Name, &GlobalTransform)>() else {
             return Vec3::ZERO;
@@ -1394,7 +1394,7 @@ mod smoke {
 
     /// Whether the ghost stands refused because it would hit the station.
     fn refused_by_the_station(world: &World) -> bool {
-        ship_placement(world)
+        hull_placement(world)
             .is_some_and(|placement| matches!(&placement.verdict, Err(tag) if tag == "BLOCKED"))
     }
 
@@ -1402,7 +1402,7 @@ mod smoke {
     fn aim_from_the_station(world: &mut World) {
         let mut aims = free_socket_aims(world);
         let station: Vec<(Vec3, Vec3)> = world
-            .resource::<ShipRuntime>()
+            .resource::<HullRuntime>()
             .station_colliders()
             .iter()
             .map(|placed| (placed.position, placed.half_extents()))
@@ -1435,7 +1435,7 @@ mod smoke {
     /// `aiming` stands at the aim count.
     fn aim_into_the_station(world: &mut World, _elapsed: f32, frame: u32) {
         if frame % AIM_FRAMES == 1 {
-            release_action("ship_part_socket")(world);
+            release_action("hull_part_socket")(world);
         }
         if refused_by_the_station(world) || !frame.is_multiple_of(AIM_FRAMES) {
             return;
@@ -1448,7 +1448,7 @@ mod smoke {
             add.aiming,
             add.aims.get(add.aiming),
             add.steps,
-            ship_placement(world).map(|placement| (
+            hull_placement(world).map(|placement| (
                 &placement.section,
                 &placement.point,
                 placement.mount,
@@ -1463,7 +1463,7 @@ mod smoke {
             .map_or(0, |part| part.base.link_points.len());
         if add.aiming < add.aims.len() && (add.steps as usize) < tries {
             world.resource_mut::<SmokeAdd>().steps += 1;
-            press_action("ship_part_socket")(world);
+            press_action("hull_part_socket")(world);
             return;
         }
         let aiming = add.aiming.wrapping_add(1).min(add.aims.len());
@@ -1473,7 +1473,7 @@ mod smoke {
         if let Some(pixel) = add
             .aims
             .get(aiming)
-            .and_then(|&aim| ship_view_window_px(world, aim))
+            .and_then(|&aim| hull_view_window_px(world, aim))
         {
             move_cursor(pixel)(world);
         }
@@ -1486,14 +1486,14 @@ mod smoke {
     }
 
     fn ghost_is_valid(world: &World) -> bool {
-        ship_ghost_aim(world).is_some_and(|(_, _, valid)| valid)
+        hull_ghost_aim(world).is_some_and(|(_, _, valid)| valid)
     }
 
     /// How the part in hand mates its socket.
     fn mount(world: &World) -> MountPose {
         world
-            .get_resource::<ShipRuntime>()
-            .map(ShipRuntime::mount)
+            .get_resource::<HullRuntime>()
+            .map(HullRuntime::mount)
             .unwrap_or_default()
     }
 
@@ -1513,11 +1513,11 @@ mod smoke {
     }
 
     /// Tap `viewer_next` or `viewer_prev`, whichever reaches `target` in
-    /// fewer presses, until the Ship view selects it: press on even frames,
+    /// fewer presses, until the Hull view selects it: press on even frames,
     /// release both on odd ones.
     ///
     /// The view cycles the player's sections in `SectionCode` order
-    /// (`ShipSections::collect`), one section per tap and two frames per
+    /// (`HullSections::collect`), one section per tap and two frames per
     /// tap. After the walk adds parts the hull has over 50 sections, and
     /// forward-only from a new `HULL-` could need most of the list: at
     /// lavapipe frame rates that ran past the beat's deadline.
@@ -1525,7 +1525,7 @@ mod smoke {
         target: fn(&World) -> Option<Entity>,
     ) -> impl Fn(&mut World, f32, u32) + Send + Sync + 'static {
         move |world, _, frame| {
-            let selected = world.resource::<ShipRuntime>().selected();
+            let selected = world.resource::<HullRuntime>().selected();
             let action = target(world)
                 .filter(|goal| selected != Some(*goal))
                 .map(|goal| cycle_action(world, selected, goal));
@@ -1604,12 +1604,12 @@ mod smoke {
             .map(|input| input.0)
     }
 
-    /// The Ship panel's Control row text.
+    /// The Hull panel's Control row text.
     fn control_text(world: &World) -> Option<String> {
         let mut labels = world.try_query::<(&Name, &Text)>()?;
         labels
             .iter(world)
-            .find(|(name, _)| name.as_str() == "ShipControl")
+            .find(|(name, _)| name.as_str() == "HullControl")
             .map(|(_, text)| text.0.clone())
     }
 
@@ -1633,12 +1633,12 @@ mod smoke {
             .each(tap_toward(first_thruster))
             .until(Arc::new(|world: &World| {
                 first_thruster(world).is_some()
-                    && world.resource::<ShipRuntime>().selected() == first_thruster(world)
+                    && world.resource::<HullRuntime>().selected() == first_thruster(world)
             }))
             .diagnose(|world| {
                 format!(
                     "selected {:?}, thruster {:?}",
-                    world.resource::<ShipRuntime>().selected(),
+                    world.resource::<HullRuntime>().selected(),
                     first_thruster(world)
                 )
             })
@@ -1658,16 +1658,16 @@ mod smoke {
     fn arm_the_thruster_rebind(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         script
             .step("station sandbox: arm a rebind on the thruster")
-            .on_enter(press_action("ship_rebind"))
+            .on_enter(press_action("hull_rebind"))
             .until(Arc::new(|world: &World| {
                 world
-                    .get_resource::<ShipRuntime>()
-                    .is_some_and(ShipRuntime::rebind_armed)
+                    .get_resource::<HullRuntime>()
+                    .is_some_and(HullRuntime::rebind_armed)
             }))
             .deadline(BEAT_SECS)
             .add()
             .step("station sandbox: let the thruster rebind key up")
-            .on_enter(release_action("ship_rebind"))
+            .on_enter(release_action("hull_rebind"))
             .until(frames(SETTLE_FRAMES))
             .add()
     }
@@ -1741,7 +1741,7 @@ mod smoke {
 
     /// The selected section's code, for the log.
     fn selected_code(world: &World) -> Option<String> {
-        let selected = world.resource::<ShipRuntime>().selected()?;
+        let selected = world.resource::<HullRuntime>().selected()?;
         world
             .get::<SectionCode>(selected)
             .map(|code| code.0.clone())
@@ -1776,7 +1776,7 @@ mod smoke {
         let mut blocks = world.try_query::<(Entity, &Name, &Node)>()?;
         let (block, _, node) = blocks
             .iter(world)
-            .find(|(_, name, _)| name.as_str() == SHIP_HELD_PANEL)?;
+            .find(|(_, name, _)| name.as_str() == HULL_HELD_PANEL)?;
         if node.display != Display::Flex {
             return None;
         }
@@ -2114,7 +2114,7 @@ mod smoke {
 
     /// The berth close-up: the interface closes so the clocks run and the
     /// sleeves reach out, the player's berth is measured and shot; then the
-    /// camera goes back to its rig and the Ship tab opens again.
+    /// camera goes back to its rig and the Hull tab opens again.
     fn berth_shots(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         script
             // The top bar's Close closes the interface.
@@ -2189,7 +2189,7 @@ mod smoke {
             .until(Arc::new(|world: &World| !camera_pinned(world)))
             .deadline(BEAT_SECS)
             .add()
-            .step("station sandbox: reopen the Ship tab after the berth shots")
+            .step("station sandbox: reopen the Hull tab after the berth shots")
             .on_enter(open_the_ship_tab)
             .until(ready_on_the_ship_tab())
             .deadline(BEAT_SECS)
@@ -2204,7 +2204,7 @@ mod smoke {
                 && world
                     .get_resource::<State<PauseStates>>()
                     .is_some_and(|pause| *pause.get() == PauseStates::Interface)
-                && world.get_resource::<InterfacePaneType>() == Some(&InterfacePaneType::Ship)
+                && world.get_resource::<InterfacePaneType>() == Some(&InterfacePaneType::Hull)
         })
     }
 
@@ -2221,16 +2221,16 @@ mod smoke {
         let mut script = script
             .step("station sandbox: cycle to a delete that would split the ship")
             .each(tap_while("viewer_next", |world| {
-                world.resource::<ShipRuntime>().delete_severed().is_empty()
+                world.resource::<HullRuntime>().delete_severed().is_empty()
             }))
             .until(Arc::new(|world: &World| {
-                !world.resource::<ShipRuntime>().delete_severed().is_empty()
+                !world.resource::<HullRuntime>().delete_severed().is_empty()
             }))
             .diagnose(|world| {
                 format!(
                     "selected {:?}, verdict {:?}",
                     selected_code(world),
-                    world.resource::<ShipRuntime>().delete_verdict()
+                    world.resource::<HullRuntime>().delete_verdict()
                 )
             })
             .deadline(SETUP_SECS)
@@ -2241,7 +2241,7 @@ mod smoke {
             .add()
             .step("station sandbox: the split names the sections that would lose the dock")
             .on_enter(|world: &mut World| {
-                let runtime = world.resource::<ShipRuntime>();
+                let runtime = world.resource::<HullRuntime>();
                 let split = runtime.selected().expect("a section is selected");
                 let severed = runtime.delete_severed().to_vec();
                 let player = player_root(world).expect("the player ship is live");
@@ -2294,7 +2294,7 @@ mod smoke {
                     .add()
                     .step(format!("station sandbox: check the split at {shape}"))
                     .on_enter(|world: &mut World| {
-                        let runtime = world.resource::<ShipRuntime>();
+                        let runtime = world.resource::<HullRuntime>();
                         assert_eq!(
                             runtime.selected(),
                             Some(world.resource::<SmokeSplit>().0),
@@ -2324,13 +2324,13 @@ mod smoke {
             .step("station sandbox: cycle to a delete that holds")
             .each(tap_while("viewer_next", |world| {
                 !world
-                    .resource::<ShipRuntime>()
+                    .resource::<HullRuntime>()
                     .delete_verdict()
                     .is_some_and(|verdict| verdict.is_ok())
             }))
             .until(Arc::new(|world: &World| {
                 world
-                    .resource::<ShipRuntime>()
+                    .resource::<HullRuntime>()
                     .delete_verdict()
                     .is_some_and(|verdict| verdict.is_ok())
             }))
@@ -2338,7 +2338,7 @@ mod smoke {
                 format!(
                     "selected {:?}, verdict {:?}",
                     selected_code(world),
-                    world.resource::<ShipRuntime>().delete_verdict()
+                    world.resource::<HullRuntime>().delete_verdict()
                 )
             })
             .deadline(SETUP_SECS)
@@ -2351,7 +2351,7 @@ mod smoke {
                     selected_code(world)
                 );
                 // Off the button, so the enabled face is shot unhovered.
-                let view = ui_node_rect(world, SHIP_VIEWPORT).expect("the Ship view is laid out");
+                let view = ui_node_rect(world, SHIP_VIEWPORT).expect("the Hull view is laid out");
                 move_cursor(view.min + Vec2::splat(EMPTY_INSET_PX))(world);
             })
             .until(Arc::new(|world: &World| {
@@ -2435,11 +2435,11 @@ mod smoke {
             .set(width, height);
     }
 
-    /// The smoke walk: the setup lands docked on the Ship tab, and a frame of
+    /// The smoke walk: the setup lands docked on the Hull tab, and a frame of
     /// it is shot.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let script = AutopilotPlugin::<GameStates>::new()
-            .step("station sandbox: docked on the Ship tab")
+            .step("station sandbox: docked on the Hull tab")
             .until(ready_on_the_ship_tab())
             .diagnose(|world| format!("{:?}", world.get_resource::<Sandbox>()))
             .deadline(SETUP_SECS)
@@ -2448,7 +2448,7 @@ mod smoke {
             .step("station sandbox: settle the schematic")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("station sandbox: shoot the Ship tab")
+            .step("station sandbox: shoot the Hull tab")
             .on_enter(|world: &mut World| shoot(world, SHIP_SHOT))
             .until(shot_written(SHIP_SHOT))
             .deadline(SHOT_SECS)
@@ -2467,7 +2467,7 @@ mod smoke {
                 format!(
                     "{:?}, aim {:?}",
                     world.get_resource::<SmokeAdd>(),
-                    ship_ghost_aim(world)
+                    hull_ghost_aim(world)
                 )
             })
             .deadline(BEAT_SECS)
@@ -2481,46 +2481,46 @@ mod smoke {
             .deadline(SHOT_SECS)
             .add()
             .step("station sandbox: roll the part a quarter turn")
-            .on_enter(press_action("ship_part_roll"))
+            .on_enter(press_action("hull_part_roll"))
             .until(Arc::new(|world: &World| mount(world).roll == 1))
             .deadline(BEAT_SECS)
             .add()
             .step("station sandbox: let the roll key up")
-            .on_enter(release_action("ship_part_roll"))
+            .on_enter(release_action("hull_part_roll"))
             .until(frames(2))
             .add()
             // The kinetic PDC mounts by one socket, so F leaves it in place;
             // the frame after it shows the view did not tilt.
             .step("station sandbox: press the socket key")
-            .on_enter(press_action("ship_part_socket"))
+            .on_enter(press_action("hull_part_socket"))
             .until(frames(3))
             .add()
             .step("station sandbox: let the socket key up")
-            .on_enter(release_action("ship_part_socket"))
+            .on_enter(release_action("hull_part_socket"))
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("station sandbox: shoot the rolled ghost")
             .on_enter(|world: &mut World| shoot(world, MOUNT_SHOT))
             .until(shot_written(MOUNT_SHOT))
             .deadline(SHOT_SECS)
-            .diagnose(|world| format!("mount {:?}, aim {:?}", mount(world), ship_ghost_aim(world)))
+            .diagnose(|world| format!("mount {:?}, aim {:?}", mount(world), hull_ghost_aim(world)))
             .add()
             .step("station sandbox: cycle the socket back to the drawn one")
-            .each(tap_while("ship_part_socket", |world| {
+            .each(tap_while("hull_part_socket", |world| {
                 mount(world).source != 0
             }))
             .until(Arc::new(|world: &World| mount(world).source == 0))
             .deadline(BEAT_SECS)
             .add()
             .step("station sandbox: roll until the ghost fits")
-            .each(tap_while("ship_part_roll", |world| !ghost_is_valid(world)))
+            .each(tap_while("hull_part_roll", |world| !ghost_is_valid(world)))
             .until(Arc::new(ghost_is_valid))
             .deadline(BEAT_SECS)
             .add()
             .step("station sandbox: let the pose keys up")
             .on_enter(|world: &mut World| {
-                release_action("ship_part_roll")(world);
-                release_action("ship_part_socket")(world);
+                release_action("hull_part_roll")(world);
+                release_action("hull_part_socket")(world);
             })
             .until(frames(SETTLE_FRAMES))
             .add()
@@ -2615,14 +2615,14 @@ mod smoke {
             .on_enter(press_key(KeyCode::Escape))
             .until(Arc::new(|world: &World| {
                 world.resource::<HeldPart>().id().is_none()
-                    && ship_ghost_aim(world).is_none()
+                    && hull_ghost_aim(world).is_none()
                     && held_panel_lines(world).is_none()
             }))
             .diagnose(|world| {
                 format!(
                     "held {:?}, aim {:?}",
                     world.resource::<HeldPart>().id(),
-                    ship_ghost_aim(world)
+                    hull_ghost_aim(world)
                 )
             })
             .deadline(BEAT_SECS)
@@ -2631,8 +2631,8 @@ mod smoke {
             .on_enter(release_key(KeyCode::Escape))
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("station sandbox: the Esc that emptied the hand left the Ship tab open")
-            .until(the_interface_shows(InterfacePaneType::Ship))
+            .step("station sandbox: the Esc that emptied the hand left the Hull tab open")
+            .until(the_interface_shows(InterfacePaneType::Hull))
             .deadline(BEAT_SECS)
             .add()
             .step("station sandbox: shoot the empty hand")
@@ -2649,19 +2649,19 @@ mod smoke {
             .deadline(SHOT_SECS)
             .add()
             .step("station sandbox: arm a rebind on the placed gun")
-            .on_enter(press_action("ship_rebind"))
+            .on_enter(press_action("hull_rebind"))
             .until(Arc::new(|world: &World| {
                 world
-                    .get_resource::<ShipRuntime>()
-                    .is_some_and(ShipRuntime::rebind_armed)
+                    .get_resource::<HullRuntime>()
+                    .is_some_and(HullRuntime::rebind_armed)
             }))
             .deadline(BEAT_SECS)
             .add()
             .step("station sandbox: let the rebind key up")
             .on_enter(|world: &mut World| {
-                release_action("ship_rebind")(world);
+                release_action("hull_rebind")(world);
                 let facing = ship_view_facing(world);
-                let selected = world.resource::<ShipRuntime>().selected();
+                let selected = world.resource::<HullRuntime>().selected();
                 world.insert_resource(SmokeArmed { facing, selected });
             })
             .until(frames(SETTLE_FRAMES))
@@ -2678,8 +2678,8 @@ mod smoke {
                 format!(
                     "rebinding {:?}",
                     world
-                        .get_resource::<ShipRuntime>()
-                        .map(ShipRuntime::rebind_armed)
+                        .get_resource::<HullRuntime>()
+                        .map(HullRuntime::rebind_armed)
                 )
             })
             .deadline(BEAT_SECS)
@@ -2691,13 +2691,13 @@ mod smoke {
             .step("station sandbox: the captured key kept the selection")
             .until(Arc::new(|world: &World| {
                 world.get_resource::<SmokeArmed>().is_some_and(|armed| {
-                    world.resource::<ShipRuntime>().selected() == armed.selected
+                    world.resource::<HullRuntime>().selected() == armed.selected
                 })
             }))
             .diagnose(|world| {
                 format!(
                     "selected {:?}, armed {:?}",
-                    world.resource::<ShipRuntime>().selected(),
+                    world.resource::<HullRuntime>().selected(),
                     world.get_resource::<SmokeArmed>()
                 )
             })
@@ -2712,16 +2712,16 @@ mod smoke {
             .step("station sandbox: the rebound gun can come off")
             .until(Arc::new(|world: &World| {
                 world
-                    .get_resource::<ShipRuntime>()
-                    .and_then(ShipRuntime::delete_verdict)
+                    .get_resource::<HullRuntime>()
+                    .and_then(HullRuntime::delete_verdict)
                     .is_some_and(|verdict| verdict.is_ok())
             }))
             .diagnose(|world| {
                 format!(
                     "verdict {:?}",
                     world
-                        .get_resource::<ShipRuntime>()
-                        .and_then(ShipRuntime::delete_verdict)
+                        .get_resource::<HullRuntime>()
+                        .and_then(HullRuntime::delete_verdict)
                 )
             })
             .deadline(BEAT_SECS)
@@ -2763,10 +2763,10 @@ mod smoke {
             .add()
             .step("station sandbox: delete the rebound gun")
             .on_enter(|world: &mut World| {
-                let gun = world.resource::<ShipRuntime>().selected();
+                let gun = world.resource::<HullRuntime>().selected();
                 let sections = player_sections(world);
                 world.insert_resource(SmokeDelete { gun, sections });
-                press_action("ship_delete")(world);
+                press_action("hull_delete")(world);
             })
             .until(Arc::new(|world: &World| {
                 world.get_resource::<SmokeDelete>().is_some_and(|delete| {
@@ -2784,7 +2784,7 @@ mod smoke {
             .deadline(BEAT_SECS)
             .add()
             .step("station sandbox: let the delete key up")
-            .on_enter(release_action("ship_delete"))
+            .on_enter(release_action("hull_delete"))
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("station sandbox: shoot the deleted gun")
@@ -2796,12 +2796,12 @@ mod smoke {
             .each(tap_toward(docked_port))
             .until(Arc::new(|world: &World| {
                 docked_port(world).is_some()
-                    && world.resource::<ShipRuntime>().selected() == docked_port(world)
+                    && world.resource::<HullRuntime>().selected() == docked_port(world)
             }))
             .diagnose(|world| {
                 format!(
                     "selected {:?}, port {:?}",
-                    world.resource::<ShipRuntime>().selected(),
+                    world.resource::<HullRuntime>().selected(),
                     docked_port(world)
                 )
             })
@@ -2842,12 +2842,12 @@ mod smoke {
                     gun: port,
                     sections,
                 });
-                press_action("ship_delete")(world);
+                press_action("hull_delete")(world);
             })
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("station sandbox: let the refused delete key up")
-            .on_enter(release_action("ship_delete"))
+            .on_enter(release_action("hull_delete"))
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("station sandbox: the Delete key left the docked port on")
@@ -2887,7 +2887,7 @@ mod smoke {
             .on_enter(point_at_a_hull)
             .until(Arc::new(|world: &World| {
                 world.get_resource::<SmokePick>().is_some_and(|pick| {
-                    ship_hovered_section(world)
+                    hull_hovered_section(world)
                         .and_then(|hovered| built_part(world, hovered))
                         .is_some_and(|part| Some(part) != pick.before)
                 })
@@ -2896,18 +2896,18 @@ mod smoke {
                 format!(
                     "{:?}, hovered {:?}",
                     world.get_resource::<SmokePick>(),
-                    ship_hovered_section(world)
+                    hull_hovered_section(world)
                 )
             })
             .deadline(BEAT_SECS)
             .add()
             .step("station sandbox: pick its part with Q")
             .on_enter(|world: &mut World| {
-                let hovered = ship_hovered_section(world);
+                let hovered = hull_hovered_section(world);
                 if let Some(mut pick) = world.get_resource_mut::<SmokePick>() {
                     pick.section = hovered;
                 }
-                press_action("ship_pick")(world);
+                press_action("hull_pick")(world);
             })
             .until(Arc::new(picked_the_hull))
             .diagnose(|world| {
@@ -2922,7 +2922,7 @@ mod smoke {
             .deadline(BEAT_SECS)
             .add()
             .step("station sandbox: let the pick key up")
-            .on_enter(release_action("ship_pick"))
+            .on_enter(release_action("hull_pick"))
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("station sandbox: the pick key did not turn the view")
@@ -2945,28 +2945,28 @@ mod smoke {
                 }
             })
             .until(Arc::new(|world: &World| {
-                pointer_over_node(SHIP_VIEWPORT)(world) && ship_hovered_section(world).is_none()
+                pointer_over_node(SHIP_VIEWPORT)(world) && hull_hovered_section(world).is_none()
             }))
-            .diagnose(|world| format!("hovered {:?}", ship_hovered_section(world)))
+            .diagnose(|world| format!("hovered {:?}", hull_hovered_section(world)))
             .deadline(BEAT_SECS)
             .add()
             .step("station sandbox: Q over empty space puts the part away")
-            .on_enter(press_action("ship_pick"))
+            .on_enter(press_action("hull_pick"))
             .until(Arc::new(|world: &World| {
-                world.resource::<HeldPart>().id().is_none() && ship_ghost_aim(world).is_none()
+                world.resource::<HeldPart>().id().is_none() && hull_ghost_aim(world).is_none()
             }))
             .diagnose(|world| {
                 format!(
                     "held {:?}, aim {:?}",
                     world.resource::<HeldPart>().id(),
-                    ship_ghost_aim(world)
+                    hull_ghost_aim(world)
                 )
             })
             .deadline(BEAT_SECS)
             .add()
             .step("station sandbox: let the put-away key up")
             .on_enter(|world: &mut World| {
-                release_action("ship_pick")(world);
+                release_action("hull_pick")(world);
                 info!(
                     "station sandbox: Q over empty space, held {:?}",
                     world.resource::<HeldPart>().id()
@@ -3017,14 +3017,14 @@ mod smoke {
                 format!(
                     "{:?}, verdict {:?}",
                     world.get_resource::<SmokeAdd>(),
-                    ship_placement(world).map(|placement| &placement.verdict)
+                    hull_placement(world).map(|placement| &placement.verdict)
                 )
             })
             .deadline(STATION_AIM_SECS)
             .add()
             .step("station sandbox: settle the refused ghost")
             .on_enter(|world: &mut World| {
-                let verdict = ship_placement(world).map(|placement| placement.verdict.clone());
+                let verdict = hull_placement(world).map(|placement| placement.verdict.clone());
                 if refused_by_the_station(world) {
                     info!("station sandbox: the station refuses the ghost: {verdict:?}");
                 } else {
@@ -3089,9 +3089,9 @@ mod smoke {
     fn thruster_rebind_walk(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let script = script
             .click_named(
-                "station sandbox: back to the Ship tab",
-                "InterfaceTabShip",
-                the_interface_shows(InterfacePaneType::Ship),
+                "station sandbox: back to the Hull tab",
+                "InterfaceTabHull",
+                the_interface_shows(InterfacePaneType::Hull),
                 BEAT_SECS,
             )
             .step("station sandbox: put away the part in hand before the thruster")
@@ -3107,7 +3107,7 @@ mod smoke {
             .add()
             .step("station sandbox: let Esc up before the thruster")
             .on_enter(release_key(KeyCode::Escape))
-            .until(the_interface_shows(InterfacePaneType::Ship))
+            .until(the_interface_shows(InterfacePaneType::Hull))
             .deadline(BEAT_SECS)
             .add();
         let script = select_the_thruster(script)
@@ -3229,9 +3229,9 @@ mod smoke {
             .until(frames(SETTLE_FRAMES))
             .add()
             .click_named(
-                "station sandbox: the Ship tab again",
-                "InterfaceTabShip",
-                the_interface_shows(InterfacePaneType::Ship),
+                "station sandbox: the Hull tab again",
+                "InterfaceTabHull",
+                the_interface_shows(InterfacePaneType::Hull),
                 BEAT_SECS,
             );
         arm_the_thruster_rebind(select_the_thruster(script))

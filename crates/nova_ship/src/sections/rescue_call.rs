@@ -1,7 +1,7 @@
 //! The SOS rescue call a stranded player ship places, its clock, cancel and
 //! end.
 //!
-//! The Ship pane places the call: it picks the answering station at the
+//! The Hull pane places the call: it picks the answering station at the
 //! click and the lost sections the rescue will rebuild, and inserts
 //! [`ShipRescueCall`] on the ship root. Nothing is spent at the click.
 //! [`advance_ship_rescue_call`] runs the call on the game clock, so the TAB
@@ -106,7 +106,7 @@ impl ShipRescueCall {
     }
 }
 
-/// What the Ship pane offers a stranded ship: why it is stranded, what a
+/// What the Hull pane offers a stranded ship: why it is stranded, what a
 /// rescue would rebuild and the bill it would take now.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RescueQuote {
@@ -219,7 +219,7 @@ pub fn rescue_bill(world: &World, ship: Entity, chain: &[String]) -> RescueBill 
     plan_rescue_bill(world.resource::<GameItems>(), &recipes, &free, credits.0)
 }
 
-/// The rescue the Ship pane offers ship root `ship`, or `None` while it is
+/// The rescue the Hull pane offers ship root `ship`, or `None` while it is
 /// docked or not stranded. The chain reaches a lost port, thruster and
 /// flight computer, each only when the ship has no working one.
 ///

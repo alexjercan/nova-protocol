@@ -53,13 +53,13 @@ use crate::{
 };
 
 /// Rolls the ghost a quarter turn about the mating axis; Shift rolls it back.
-/// The in-game Ship pane's Roll Part key.
+/// The in-game Hull pane's Roll Part key.
 const PLACEMENT_ROLL_KEY: KeyCode = KeyCode::KeyR;
 /// Cycles which socket of the armed part does the mating; Shift steps back.
-/// The in-game Ship pane's Cycle Part Socket key.
+/// The in-game Hull pane's Cycle Part Socket key.
 const PLACEMENT_SOCKET_KEY: KeyCode = KeyCode::KeyF;
 /// Arms whatever section is under the pointer, Factorio-pipette style; over
-/// nothing it puts the part in hand away. The in-game Ship pane's Pick Part
+/// nothing it puts the part in hand away. The in-game Hull pane's Pick Part
 /// key. The Ship editor has no stage tools, so Q is free there.
 const PLACEMENT_PICK_KEY: KeyCode = KeyCode::KeyQ;
 
@@ -708,7 +708,7 @@ pub(crate) fn cycle_placement_pose(
 
 /// Arm whatever prototype the section under the pointer was built from -
 /// Factorio's pipette. Over no section it puts the part in hand away, as the
-/// Ship pane's pick does.
+/// Hull pane's pick does.
 ///
 /// Finding a part you can SEE on the ship meant opening the gallery and
 /// recognising it in a grid; this is the shortcut for "another one of those".
@@ -1864,7 +1864,7 @@ mod tests {
     }
 
     /// The owner's report: the wheel turned the part in hand. R turns it now,
-    /// as in the game's Ship pane, and Shift+R turns it back.
+    /// as in the game's Hull pane, and Shift+R turns it back.
     #[test]
     fn r_rolls_the_part_in_hand_and_shift_r_rolls_it_back() {
         let mut world = World::new();

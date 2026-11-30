@@ -126,10 +126,10 @@ use nova_world_base::prelude::{record_merit, PlayerHull};
 
 use self::page::{spawn_detail, spawn_sections};
 use crate::{
+    hull::StationSite,
     icons::{InterfaceIcons, JobIconType},
     map::{job_cell, MapChartMarkType, MapRuntime},
     pane::{ActionCue, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
-    ship::StationSite,
 };
 
 /// Glob-import surface: `use nova_interface::jobs::prelude::*`.

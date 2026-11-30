@@ -1,10 +1,10 @@
 //! lesson_interface_ship: the two TAB interface demonstrations that are about
-//! the SHIP pane's inspector - `interface_ship_service` (repairing the
+//! the HULL pane's inspector - `interface_ship_service` (repairing the
 //! selected section) and `interface_rebind_section` (arming the rebind and
 //! giving the section a new trigger).
 //!
 //! One producer, two sheets, because they are one session at one keyboard: the
-//! interface comes up once, M switches to the Ship pane, and both
+//! interface comes up once, M switches to the Hull pane, and both
 //! demonstrations are photographed off the same inspector panel.
 //!
 //! ## The rebind sheet is an ACTION loop, the service sheet a POSE loop
@@ -35,9 +35,9 @@
 //! verbs on ONE selected section.
 //!
 //! The selection is reached with two `viewer_next` presses, because
-//! `ShipSections::collect()` sorts by code and the pane opens with the first
+//! `HullSections::collect()` sorts by code and the pane opens with the first
 //! selected - `CTL-1`, `HULL-1`, `PDC-1`. Nothing observable says which section
-//! is selected (`ShipRuntime`'s selection is crate-private), so the walk does
+//! is selected (`HullRuntime`'s selection is crate-private), so the walk does
 //! not assert on the selection: it asserts on the RESULT. The turret is the
 //! only damaged section on the range, so a repair that fills its meter is proof
 //! the selection landed on it, and a walk that cycled wrong stalls on a named
@@ -56,8 +56,8 @@
 //! ## Why the interface is closed and reopened before each sheet
 //!
 //! Leaving the pane clears the selection, the repair draft and any armed
-//! rebind (`manage_ship_scene`'s teardown), so the walk closes the interface
-//! with TAB, reopens it - TAB reopens the last pane, which is Ship - and
+//! rebind (`manage_hull_scene`'s teardown), so the walk closes the interface
+//! with TAB, reopens it - TAB reopens the last pane, which is Hull - and
 //! re-cycles. Each sheet then opens on a panel that says only what it is
 //! about.
 //!
@@ -97,13 +97,13 @@ use lesson::{lesson_profile, LESSON_GRID};
 #[cfg(feature = "debug")]
 use nova_input::prelude::InputSource;
 #[cfg(feature = "debug")]
-use nova_protocol::nova_interface::{pane::InterfacePaneType, prelude::ShipRuntime};
+use nova_protocol::nova_interface::{pane::InterfacePaneType, prelude::HullRuntime};
 use nova_protocol::prelude::*;
 
 #[derive(Parser)]
 #[command(name = "lesson_interface_ship")]
 #[command(version = "1.0.0")]
-#[command(about = "Record the handbook's Ship pane demonstrations", long_about = None)]
+#[command(about = "Record the handbook's Hull pane demonstrations", long_about = None)]
 struct Cli;
 
 /// The sheet for "Repair a section".
@@ -143,7 +143,7 @@ const ARMED_CELLS: u32 = 5;
 /// How far the turret's integrity is knocked down before the sheet opens.
 ///
 /// A third, not a sliver: the meter is ten ASCII cells wide
-/// (`ShipSectionView::meter`), so this reads as `[###-------]` against the
+/// (`HullSectionView::meter`), so this reads as `[###-------]` against the
 /// `[##########]` the repair leaves, and the status line reads `degraded`
 /// rather than `critical` - a section worth repairing, not a wreck.
 #[cfg(feature = "debug")]
@@ -158,7 +158,7 @@ const STOCKED_PLATES: u32 = 10;
 /// The key the rebind sheet gives the turret.
 ///
 /// Free of the flight rig, which is what the panel refuses by name
-/// (`reserved_conflict` in `nova_interface/src/ship/rebind.rs`): the helm holds W,
+/// (`reserved_conflict` in `nova_interface/src/hull/rebind.rs`): the helm holds W,
 /// Space, X, G, O, Z and D, and the interface holds Tab, M, the brackets, WASD,
 /// QERF, T, G, L, P and B. Nothing holds K.
 #[cfg(feature = "debug")]
@@ -279,7 +279,7 @@ fn no_job_runs() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate
 
 /// Advance once the range's turret carries a keyboard or pad trigger at all.
 ///
-/// The precondition the rebind sheet stands on: the Ship pane reads the binding
+/// The precondition the rebind sheet stands on: the Hull pane reads the binding
 /// component to decide whether its rebind button is live, so a turret that
 /// spawned without one would arm nothing and the walk would fail four beats
 /// later on a capture that never happened.
@@ -328,23 +328,23 @@ fn the_interface_shows(
     })
 }
 
-/// Advance once the Ship pane is waiting for a key to bind.
+/// Advance once the Hull pane is waiting for a key to bind.
 ///
 /// The pane's own record that the rebind is armed, not a frame count: the
 /// arming key has to be seen UP before the capture takes anything, so the
 /// amber prompt is the one thing the walk may not press the next key over.
 #[cfg(feature = "debug")]
 fn the_rebind_is_armed() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
-    resource_where::<ShipRuntime>(ShipRuntime::rebind_armed)
+    resource_where::<HullRuntime>(HullRuntime::rebind_armed)
 }
 
-/// Bring the interface up on the Ship pane and cycle the selection onto the
+/// Bring the interface up on the Hull pane and cycle the selection onto the
 /// turret.
 ///
 /// Both sheets need the same opening, and the second one needs it twice - the
 /// interface is closed between them to clear the panel (see the module docs).
 /// The first open lands on Map and M switches over; TAB reopens the last pane,
-/// so every later open lands on Ship already.
+/// so every later open lands on Hull already.
 #[cfg(feature = "debug")]
 fn open_the_ship_pane(
     script: nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates>,
@@ -353,7 +353,7 @@ fn open_the_ship_pane(
     let landing = if first_open {
         InterfacePaneType::Map
     } else {
-        InterfacePaneType::Ship
+        InterfacePaneType::Hull
     };
     let mut script = script
         .step("press the interface key")
@@ -371,9 +371,9 @@ fn open_the_ship_pane(
             .on_enter(press_action("interface_next_tab"))
             .until(frames(1))
             .add()
-            .step("let the key up and wait for the Ship pane")
+            .step("let the key up and wait for the Hull pane")
             .on_enter(release_action("interface_next_tab"))
-            .until(the_interface_shows(InterfacePaneType::Ship))
+            .until(the_interface_shows(InterfacePaneType::Hull))
             .deadline(STEP_DEADLINE_SECS)
             .add();
     }
@@ -397,7 +397,7 @@ fn open_the_ship_pane(
     script
 }
 
-/// Bring the interface up on the Ship pane, service the turret, then give it a
+/// Bring the interface up on the Hull pane, service the turret, then give it a
 /// new trigger.
 #[cfg(feature = "debug")]
 fn ship_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
@@ -433,13 +433,13 @@ fn ship_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStat
         .deadline(STEP_DEADLINE_SECS)
         .add()
         .step("press repair")
-        .on_enter(press_action("ship_repair"))
+        .on_enter(press_action("hull_repair"))
         .until(frames(1))
         .add()
         // The open pane holds the game clock, so the queued job fits nothing
         // while it shows. A plate fitted here fails this beat by name.
         .step("let the key up and hold the queued job")
-        .on_enter(release_action("ship_repair"))
+        .on_enter(release_action("hull_repair"))
         .until(and(the_job_waits_unspent(), frames(HELD_FRAMES)))
         .deadline(STEP_DEADLINE_SECS)
         .add()
@@ -497,13 +497,13 @@ fn ship_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStat
         .until(frames(LEAD_CELLS))
         .add()
         .step("arm the rebind")
-        .on_enter(press_action("ship_rebind"))
+        .on_enter(press_action("hull_rebind"))
         .until(frames(1))
         .add()
         // The arming key has to be UP before the capture will take anything,
         // so this beat is both the release and the hold on the amber prompt.
         .step("let the key up and hold the armed prompt")
-        .on_enter(release_action("ship_rebind"))
+        .on_enter(release_action("hull_rebind"))
         .until(and(the_rebind_is_armed(), frames(ARMED_CELLS)))
         .deadline(STEP_DEADLINE_SECS)
         .add()

@@ -54,8 +54,8 @@ use nova_gameplay::prelude::{
 use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeText, HudNoticeType};
 use nova_interface::{
     deals::StationHelmCommand,
+    hull::{HullSubjectType, HullViewSubject},
     jobs::JobAcceptCommand,
-    ship::{ShipSubjectType, ShipViewSubject},
 };
 use nova_menu::prelude::NewGameScenario;
 use nova_scenario::prelude::{GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession};
@@ -70,11 +70,11 @@ use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
 use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
 use nova_world_base::prelude::{
     create_world, open_world, resume_world, starting_station, InterfaceRecord, NovaLayeredWorld,
-    RegisteredScenarios, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedInterfaceState,
-    SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
-    SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedShipJobFilterType,
-    SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotStateType, SavedStationPickType,
-    SavedStationsPane, SavedTableSort, WorldSaveSession, WorldSaveStatus,
+    RegisteredScenarios, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedHullPane,
+    SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
+    SavedInventorySideType, SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane,
+    SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotStateType,
+    SavedStationPickType, SavedStationsPane, SavedTableSort, WorldSaveSession, WorldSaveStatus,
 };
 
 /// One update: one fixed tick of the default 64 Hz loop, exact in binary.
@@ -394,7 +394,7 @@ fn start_live_play(app: &mut App) {
 
 /// Leave the interface as a player would before closing it, with every pane
 /// off its default: the Jobs tab with the first held job picked; the Map's
-/// Sectors layer at 1; the Ship pane's Catalogue on Weapons with its SOS tag;
+/// Sectors layer at 1; the Hull pane's Catalogue on Weapons with its SOS tag;
 /// the Inventory filtered on repair parts with a hull plate draft and the
 /// Craft view open on the first recipe; Ships, Production and Factions
 /// filtered and sorted, with the own ship and the first met civilization
@@ -434,7 +434,7 @@ fn stage_interface(app: &mut App) {
     app.world_mut()
         .insert_resource(ResumedInterface(SavedInterfaceState {
             pane: SavedPaneType::Jobs,
-            ship: SavedShipPane {
+            hull: SavedHullPane {
                 catalogue_filter: nova_ship::prelude::GalleryCategory::Weapons,
                 catalogue_sort: sort(1),
                 rescue_refused: true,
@@ -498,7 +498,7 @@ fn stage_interface(app: &mut App) {
         app.world()
             .resource::<InterfaceRecord>()
             .state
-            .ship
+            .hull
             .catalogue_filter,
         nova_ship::prelude::GalleryCategory::Weapons,
         "the record reads the staged panes back"
@@ -1231,7 +1231,7 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         HireContract,
         JobBoard,
         nova_gameplay::prelude::MapContactCode,
-        nova_interface::ship::SectionCode,
+        nova_interface::hull::SectionCode,
         // Voices.
         // The HUD and the interface tree.
         nova_ui::widget::prelude::ThemedRadius,
@@ -1289,7 +1289,7 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_interface::terminal::NovaOsFlightLog,
         nova_interface::stations::StationsRuntime,
         nova_interface::ships::ShipsRuntime,
-        nova_interface::ship::ShipViewSubject,
+        nova_interface::hull::HullViewSubject,
         nova_interface::production::ProductionRuntime,
         nova_interface::pane::InterfacePaneType,
         nova_interface::pane::BalanceCountUp,
@@ -1708,7 +1708,7 @@ fn a_loaded_save_plays_on_exactly_as_the_world_that_never_exited() {
     );
 }
 
-/// The station whose helm the player holds, by generated id, with the Ship
+/// The station whose helm the player holds, by generated id, with the Hull
 /// pane's subject and the chase camera's anchor against the station's own.
 fn helm_view(app: &mut App) -> (Option<GeneratedBodyId>, bool, Vec3, Vec3) {
     let helm = app.world().resource::<StationHelm>().0;
@@ -1716,8 +1716,8 @@ fn helm_view(app: &mut App) -> (Option<GeneratedBodyId>, bool, Vec3, Vec3) {
         return (None, false, Vec3::NAN, Vec3::NAN);
     };
     let id = app.world().get::<GeneratedBodyId>(station).cloned();
-    let subject = *app.world().resource::<ShipViewSubject>()
-        == ShipViewSubject(ShipSubjectType::Station(station));
+    let subject = *app.world().resource::<HullViewSubject>()
+        == HullViewSubject(HullSubjectType::Station(station));
     let anchor = app
         .world_mut()
         .query::<&ChaseCameraInput>()
@@ -1769,7 +1769,7 @@ fn branch_a_docked(worlds: &Path, loads: &Path, helm: bool) -> BranchA {
         let (id, subject, anchor, at) = helm_view(&mut a);
         assert!(
             id.as_ref() == Some(&start_id) && subject && anchor.distance(at) < 1e-3,
-            "the helm holds the start station, the Ship pane shows it and the camera orbits \
+            "the helm holds the start station, the Hull pane shows it and the camera orbits \
              it: {id:?}, subject {subject}, anchor {anchor} against {at}"
         );
     }
@@ -1897,7 +1897,7 @@ fn a_loaded_save_keeps_the_station_helm() {
     let (id, subject, anchor, at) = helm_view(&mut b);
     assert!(
         id.as_ref() == Some(&start_id) && subject && anchor.distance(at) < 1e-3,
-        "the Load gives the helm back on the start station, the Ship pane shows it and the \
+        "the Load gives the helm back on the start station, the Hull pane shows it and the \
          camera orbits it: {id:?}, subject {subject}, anchor {anchor} against {at}"
     );
     assert!(

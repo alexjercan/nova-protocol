@@ -8,7 +8,7 @@
 //! - DOCK with the real key and Buy the tender's rations through the
 //!   Inventory pane: `OnTraded` once, with the tender as `id`, and
 //!   `OnCreditsChanged` once per party with the signed delta.
-//! - Hurt the bridge and repair it through the Ship pane: the pane queues a
+//! - Hurt the bridge and repair it through the Hull pane: the pane queues a
 //!   plate job, the job fits the plates once the interface closes and the
 //!   clock runs, and `OnRepaired` fires once, naming the pane code and the
 //!   plates spent.
@@ -89,7 +89,7 @@ mod walk {
     use nova_protocol::{
         nova_debug::harness::{hide_status_bar, AutopilotPlugin, Predicate},
         nova_events::engine::GameEvent,
-        nova_interface::{pane::InterfacePaneType, ship::SectionCode},
+        nova_interface::{hull::SectionCode, pane::InterfacePaneType},
     };
 
     use super::*;
@@ -479,9 +479,9 @@ mod walk {
             the_interface_shows(InterfacePaneType::Inventory),
         )
         .click_named(
-            "hold_events: open the Ship pane",
-            "InterfaceTabShip",
-            the_interface_shows(InterfacePaneType::Ship),
+            "hold_events: open the Hull pane",
+            "InterfaceTabHull",
+            the_interface_shows(InterfacePaneType::Hull),
             SESSION_SECS,
         )
         // The schematic builds and settles over frames before its panel
@@ -491,13 +491,13 @@ mod walk {
         .add()
         .click_named(
             "hold_events: repair: draft max",
-            "ShipRepairMax",
+            "HullRepairMax",
             pointer_released(),
             SESSION_SECS,
         )
         .click_named(
             "hold_events: repair: confirm",
-            "ShipRepair",
+            "HullRepair",
             when(|world| {
                 world
                     .get::<ShipRepairJobs>(root(world, PLAYER_ID))
@@ -527,7 +527,7 @@ mod walk {
             script,
             "the interface key",
             "interface_toggle",
-            the_interface_shows(InterfacePaneType::Ship),
+            the_interface_shows(InterfacePaneType::Hull),
         )
         .click_named(
             "hold_events: open the Inventory pane",
@@ -736,7 +736,7 @@ mod walk {
         assert_eq!(held(world, PLAYER_ID, ItemRoleType::HullPlate.id()), 0);
         nova_probe::probe_marker(
             world,
-            "outcome: a Ship pane repair fires OnRepaired once naming the section code and the plates",
+            "outcome: a Hull pane repair fires OnRepaired once naming the section code and the plates",
             serde_json::json!({ "section": code, "plates": PLAYER_PLATES }),
         );
         info!("hold_events: repaired {code} with {PLAYER_PLATES} plates");

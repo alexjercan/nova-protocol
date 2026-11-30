@@ -2572,7 +2572,7 @@ mod tests {
             name: "Staged Player",
             description: "",
             cubemap: "dep://base/textures/cubemap.png",
-            world: Void((interface: [Map, Ship, Inventory])),
+            world: Void((interface: [Map, Hull, Inventory])),
             events: [
                 (
                     name: OnStart,
@@ -2633,7 +2633,7 @@ mod tests {
             name: "Bound",
             description: "",
             cubemap: "dep://base/textures/cubemap.png",
-            world: Void((interface: [Map, Ship, Inventory])),
+            world: Void((interface: [Map, Hull, Inventory])),
             events: [
                 (
                     name: OnStart,

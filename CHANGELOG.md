@@ -17,8 +17,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Gameplay & Flight
 
-- Ship pane repairs are now timed jobs: one hull plate every 4 s of game time, spent as it is fitted. Jobs on several sections run side by side; Tab and pause hold them; Cancel keeps fitted plates.
-- A ship with no drive, computer or free port can call SOS from the Ship pane. After 20 s of game time the nearest station that admits you bills 200 cr plus parts, rebuilds them and docks you.
+- Hull pane repairs are now timed jobs: one hull plate every 4 s of game time, spent as it is fitted. Jobs on several sections run side by side; Tab and pause hold them; Cancel keeps fitted plates.
+- A ship with no drive, computer or free port can call SOS from the Hull pane. After 20 s of game time the nearest station that admits you bills 200 cr plus parts, rebuilds them and docks you.
 - A saved Open World now keeps running repair jobs, an SOS call, the craft queue and running repair kits, and a Load resumes them.
 - **(breaking)** A v0.18.0 save no longer loads: the base content changed, and a save of another catalog is refused.
 - Crafting: Make queues up to 12 steps on the game clock, one per recipe, missing inputs crafted first. Ship recipes run in flight; Station steps wait for a docked Craft station. Cancel refunds items.
@@ -46,7 +46,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Generated stations have 2 more docking ports, 4 to 10, each at the tip of its own arm, so every port holds a ship at once. One is kept for you; a new game starts docked at it.
 - Generated stations grow to fit their port arms, reaching up to 1.5 km from the centre at the most advanced. An escort's hauler waits 2 km off its station, up from 1 km.
 - **(breaking)** Stations no longer sell ships: a ship joins your fleet only by Hire. Switch flies a fleet ship docked to you or at your station; the ship you leave takes its place.
-- Docked at a station you own, Switch on its Stations detail takes its helm: the camera orbits it, the Ship pane shows it, Inventory moves stock to your ship. Switch on your ship's row ends it.
+- Docked at a station you own, Switch on its Stations detail takes its helm: the camera orbits it, the Hull pane shows it, Inventory moves stock to your ship. Switch on your ship's row ends it.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
 - A station's free workers are on offer: Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
@@ -118,21 +118,22 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A `PriceTable` needs `stations`: run fee share, patrol shift, settle step, mine and unload seconds, worker speed, `unkept_target` and `slot_prices_cr`.
 - Lint refuses a station number that is not finite and above 0, a fee share over 1, and an `unkept` factor under `glut`.
 - A lesson may carry a `cue` (`shown_on`, `done_on`): the signals that show it on a card in the open world and complete it. Lessons gain a seventh category, `OpenWorld`.
-- **(breaking)** Every scenario needs `world`. A void lists its interface tabs, `Void((interface: [Map, Ship, Inventory, Craft]))` or fewer; it hides the rest. A generated world shows all.
+- **(breaking)** Every scenario needs `world`. A void lists its interface tabs, `Void((interface: [Map, Hull, Inventory, Craft]))` or fewer; it hides the rest. A generated world shows all.
 - **(breaking)** An `Item` states `market: Traded(lot, ask_cr, bid_cr)` or `CraftOnly` in place of `price_lot`, `ask_cr` and `bid_cr`. Only a `Research` item is `CraftOnly`.
 - New content kind `ResearchPack`: a Research item's tier, equal to the tier of its recipe. Lint refuses a Research item without one, and a craft-only input, build part, trade or stock.
 - **(breaking)** UiTheme palettes add `research`, the violet of research packs. A root theme sets it.
 
 ### Interface & HUD
 
+- The Ship tab is now Hull, so it no longer reads like Ships. Its keys are `hull_*` and its Controls group HULL; a rebind saved under `ship_*` carries over.
 - Lessons: a click on Basic Training selects it and shows the course; its Start button launches it. Before, one click on the row started the course.
 - The Jobs pane lists every goal step, `GOAL-1`, `GOAL-2`, with meter, reward and Hand in, docked or in flight. The HUD notice posts `GOAL-1 done: hand in`, then `GOAL-1 PAID 3,000 CR`.
-- The Ship pane lists running repairs with a bar, the time left and Cancel. In flight the speed chip shows the first job, and a notice says how each one ends.
-- The Ship pane's Distress block tags why the ship is stranded and shows what a rescue costs, then shows the call with Cancel. The speed chip shows a red SOS icon; a notice says how it ends.
+- The Hull pane lists running repairs with a bar, the time left and Cancel. In flight the speed chip shows the first job, and a notice says how each one ends.
+- The Hull pane's Distress block tags why the ship is stranded and shows what a rescue costs, then shows the call with Cancel. The speed chip shows a red SOS icon; a notice says how it ends.
 - Low-ammo warning: when the hold has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
 - Inventory Craft view: every recipe with its tier, dim above the station tier with Make off; Can make, the In progress queue, and Takes: from the ship, Storage and own ships, then Make and Buy.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
-- The Map, Ship, Jobs and Inventory panes drop lines that repeat what a row, count, badge or bar shows, such as a job's hold count, its hand-in rule and the Inventory result line.
+- The Map, Hull, Jobs and Inventory panes drop lines that repeat what a row, count, badge or bar shows, such as a job's hold count, its hand-in rule and the Inventory result line.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
 - The target inset's two lock lines hold the lock: name, status and a combat hull bar, then range, closing speed and TTI or a GOTO's ETA. The reticle readout, GOTO readout and FLIP chip are gone.
 - The keybind ribbon hides by itself: it shows at a scenario start, 3 s after Tab, for a spotlight, and until a new world's first Tab. Settings > Interface: Auto, Shown, Off. A Q E ROLL chip joins it.
@@ -146,8 +147,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
-- Ship page: the ship you fly. Sections lists Hull %, Damaged, Missing and In progress over the pick's Repair and Remove; the Catalogue view lists parts with one 3D preview, Build, Swap and Place.
-- Section mass reads in tonnes, 1 t per solid 1x1x1 cell, and size in cells as `3x2x1`: Ship page, Catalogue and editor. The editor inspector read kg before.
+- Hull page: the ship you fly. Sections lists Hull %, Damaged, Missing and In progress over the pick's Repair and Remove; the Catalogue view lists parts with one 3D preview, Build, Swap and Place.
+- Section mass reads in tonnes, 1 t per solid 1x1x1 cell, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
 - Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.
 - Repair is a recipe card: plates needed and held, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.

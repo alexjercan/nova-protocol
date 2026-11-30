@@ -20,7 +20,7 @@
 //! keys. The dock is made by the docking verb itself, with the hull put on
 //! the berth until the dock takes. What to do:
 //!
-//! 1. press Tab and open the Ship tab;
+//! 1. press Tab and open the Hull tab;
 //! 2. click a first-tier part on the hull;
 //! 3. open the Catalogue and click the second-tier part of the same kind;
 //! 4. click Swap on its card. The recipe parts leave the hold and the fee
@@ -42,8 +42,8 @@
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk checks the staging: docked and at rest, the yard builds all six
 //! parts and refits, and the hold pays every swap the hull can make. It
-//! opens the Ship pane and exits. `NOVA_CAPTURE=1` shoots the docked flight
-//! view and the Ship pane.
+//! opens the Hull pane and exits. `NOVA_CAPTURE=1` shoots the docked flight
+//! view and the Hull pane.
 
 #[path = "../shared/generated_station.rs"]
 mod generated_station;
@@ -139,7 +139,7 @@ fn main() -> bevy::app::AppExit {
         .build();
     app.insert_resource(cli);
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "Docked at a yard with the parts aboard: Tab, Ship, click a part, Catalogue, Swap.",
+        "Docked at a yard with the parts aboard: Tab, Hull, click a part, Catalogue, Swap.",
     ));
     app.add_systems(
         PostUpdate,
@@ -361,7 +361,7 @@ fn draw_the_swaps(
         let (have, swapped) = (mounted(hull, first), mounted(hull, second));
         left += have;
         done += swapped;
-        // The Ship pane's legend stands where the panel drops to while the
+        // The Hull pane's legend stands where the panel drops to while the
         // interface is up, so the table shows in flight only.
         if have + swapped == 0 || interface {
             continue;
@@ -399,7 +399,7 @@ fn draw_the_swaps(
             "click a part, Catalogue, the second-tier part, Swap",
         );
     } else {
-        panel.hint("TAB", "Ship > a part > Catalogue > Swap");
+        panel.hint("TAB", "Hull > a part > Catalogue > Swap");
         panel.hint("D", "undock");
     }
 }
@@ -541,17 +541,17 @@ mod smoke {
             .until(shot_written(DOCKED_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
-            .step("second tier sandbox: open the Ship pane")
+            .step("second tier sandbox: open the Hull pane")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Ship);
+                station_void::open_pane(world, InterfacePaneType::Hull);
             })
-            .until(ui_node_present("ShipView-Catalogue"))
+            .until(ui_node_present("HullView-Catalogue"))
             .deadline(BEAT_SECS)
             .add()
             .step("second tier sandbox: settle the pane")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("second tier sandbox: shoot the Ship pane")
+            .step("second tier sandbox: shoot the Hull pane")
             .on_enter(|world: &mut World| shoot(world, SHIP_SHOT))
             .until(shot_written(SHIP_SHOT))
             .deadline(SHOT_DEADLINE_SECS)

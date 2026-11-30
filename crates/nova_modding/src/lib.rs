@@ -724,7 +724,7 @@ mod tests {
                 name: "Demo",
                 description: "a tiny scenario",
                 cubemap: "scenarios/space.cube.png",
-                world: Void((interface: [Map, Ship, Inventory])),
+                world: Void((interface: [Map, Hull, Inventory])),
                 events: [],
             )),
             Campaign((

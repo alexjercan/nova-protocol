@@ -520,10 +520,12 @@ impl Plugin for SettingsStorePlugin {
     }
 }
 
-/// Action IDs that v0.14.0 saved and this build renamed, old to new. A saved
-/// row under an old ID moves to its new ID on load, so the next save writes
-/// only the new ID. `apply_overrides` warns and skips every other unknown ID.
-const RENAMED_ACTIONS: [(&str, &str); 12] = [
+/// Action IDs that a release saved and this build renamed, old to new: the
+/// `novaos_*` monitor keys of v0.14.0 and the Hull pane's `ship_*` keys of
+/// v0.18.0, now the Hull pane. A saved row under an old ID moves to its new
+/// ID on load, so the next save writes only the new ID. `apply_overrides`
+/// warns and skips every other unknown ID.
+const RENAMED_ACTIONS: [(&str, &str); 19] = [
     ("novaos_toggle", "interface_toggle"),
     ("novaos_orbit_left", "viewer_orbit_left"),
     ("novaos_orbit_right", "viewer_orbit_right"),
@@ -536,6 +538,13 @@ const RENAMED_ACTIONS: [(&str, &str); 12] = [
     ("novaos_reframe", "viewer_reframe"),
     ("novaos_next", "viewer_next"),
     ("novaos_prev", "viewer_prev"),
+    ("ship_mates", "hull_mates"),
+    ("ship_repair", "hull_repair"),
+    ("ship_rebind", "hull_rebind"),
+    ("ship_delete", "hull_delete"),
+    ("ship_part_roll", "hull_part_roll"),
+    ("ship_part_socket", "hull_part_socket"),
+    ("ship_pick", "hull_pick"),
 ];
 
 /// Load the persisted settings once at startup and write them into the live

@@ -1,5 +1,5 @@
 //! screenshot_ship_repair: the 0.15.0 news still of a hull plate repair
-//! drafted on the Ship pane (`news-0150-ship-repair.png`).
+//! drafted on the Hull pane (`news-0150-ship-repair.png`).
 //!
 //! It boots the interface range from `shared/computer.rs`, knocks the player
 //! hull down and stocks hull plates, then opens the interface with the real
@@ -50,7 +50,7 @@ use nova_protocol::prelude::*;
 #[derive(Parser)]
 #[command(name = "screenshot_ship_repair")]
 #[command(version = "1.0.0")]
-#[command(about = "Capture a hull plate repair drafted on the Ship pane", long_about = None)]
+#[command(about = "Capture a hull plate repair drafted on the Hull pane", long_about = None)]
 struct Cli;
 
 /// The still the walk writes.
@@ -252,7 +252,7 @@ fn check_the_draft(world: &mut World) {
     );
 }
 
-/// The walk: hurt the hull, open the Ship pane on it, draft Max, check the
+/// The walk: hurt the hull, open the Hull pane on it, draft Max, check the
 /// draft and shoot it.
 #[cfg(feature = "debug")]
 fn repair_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
@@ -292,9 +292,9 @@ fn repair_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .on_enter(press_action("interface_next_tab"))
         .until(frames(1))
         .add()
-        .step("let the key up and wait for the Ship pane")
+        .step("let the key up and wait for the Hull pane")
         .on_enter(release_action("interface_next_tab"))
-        .until(the_interface_shows(InterfacePaneType::Ship))
+        .until(the_interface_shows(InterfacePaneType::Hull))
         .deadline(STEP_DEADLINE_SECS)
         .add()
         // Showing the pane is not being STILL: its offscreen schematic builds
@@ -302,7 +302,7 @@ fn repair_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .step("settle the schematic")
         .until(frames(SETTLE_FRAMES))
         .add()
-        // `ShipSections::collect()` sorts by code and the pane opens on the
+        // `HullSections::collect()` sorts by code and the pane opens on the
         // first, `CTL-1`; one step lands on `HULL-1`.
         .step("step the selection onto the hull")
         .on_enter(press_action("viewer_next"))
@@ -315,7 +315,7 @@ fn repair_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .add()
         .click_named(
             "draft max",
-            "ShipRepairMax",
+            "HullRepairMax",
             the_preview_reads_full(),
             STEP_DEADLINE_SECS,
         )

@@ -1,4 +1,4 @@
-//! The Ship panel's Missing table and the Section panel's Rebuild block.
+//! The Hull panel's Missing table and the Section panel's Rebuild block.
 //!
 //! A lost section is a section of the player ship's design with no live
 //! section of that id. The Missing table lists each lost section by its
@@ -10,7 +10,7 @@
 //! short part or balance disables Rebuild; a section with nothing to mount
 //! on tags it `NO MOUNT`; a part the station does not build, a dock that
 //! offers no rebuild and a running field rebuild hide it. A click raises a
-//! [`SectionRebuildCommand`]; [`apply_ship_rebuild_commands`] plans it with
+//! [`SectionRebuildCommand`]; [`apply_hull_rebuild_commands`] plans it with
 //! [`plan_section_rebuild`] at the site the ship is at:
 //!
 //! - Docked: the station rebuilds at once. The handler takes the parts and
@@ -33,8 +33,8 @@ use nova_sound::prelude::*;
 use nova_ui::prelude::*;
 
 use super::{
-    scene::ShipRuntime,
-    sections::{design_section_code, ShipSubjectType, ShipViewSubject},
+    scene::HullRuntime,
+    sections::{design_section_code, HullSubjectType, HullViewSubject},
 };
 use crate::{
     icons::{InterfaceIcons, SectionIconType},
@@ -51,12 +51,12 @@ pub struct SectionRebuildCommand {
 }
 
 /// The name of the Missing block, for driven runs.
-pub const SHIP_MISSING: &str = "ShipMissing";
+pub const HULL_MISSING: &str = "HullMissing";
 
 /// The Missing block: its head and table, with the rows they were built
 /// from, so they respawn only when one changes.
 #[derive(Component, Default)]
-pub(crate) struct ShipMissingRows(Option<Vec<MissingRow>>);
+pub(crate) struct HullMissingRows(Option<Vec<MissingRow>>);
 
 /// One lost section as the Missing table shows it.
 #[derive(Clone, Debug, PartialEq)]
@@ -76,7 +76,7 @@ const MISSING_COLUMNS: &[TableColumn] = &[
 
 /// The Rebuild block's card and verb, with what they last drew.
 #[derive(Component, Default)]
-pub(crate) struct ShipRebuildCard(Option<RebuildCardView>);
+pub(crate) struct HullRebuildCard(Option<RebuildCardView>);
 
 /// What the Rebuild block shows for the picked lost section.
 #[derive(Clone, Debug, PartialEq)]
@@ -166,7 +166,7 @@ pub(crate) struct StationSite<'w, 's> {
 
 /// How far past the player ship's farthest live section origin, in engine
 /// units (cells), a docked partner's section still counts as near: it is
-/// drawn in the Ship view and checked by the add fit. Four cells is 40 m,
+/// drawn in the Hull view and checked by the add fit. Four cells is 40 m,
 /// past the largest catalogue part.
 pub(crate) const PARTNER_REACH_MARGIN: f32 = 4.0;
 
@@ -286,7 +286,7 @@ impl StationSite<'_, '_> {
     /// player ship, in its ship-root space: those whose box comes within
     /// [`PARTNER_REACH_MARGIN`] of the ship's farthest live section origin.
     /// Empty while the ship is not docked. The add fit refuses a part that
-    /// overlaps one, and the Ship view draws them.
+    /// overlaps one, and the Hull view draws them.
     pub(crate) fn partner_colliders(
         &self,
         resolved: &ResolvedSite<'_>,
@@ -419,10 +419,10 @@ pub(crate) fn rebuild_refusal_gate(refusal: &SectionRebuildRefusalType) -> VerbG
 }
 
 /// Build the Missing block, hidden while nothing is lost:
-/// [`update_ship_missing`] fills it.
-pub(crate) fn spawn_ship_missing(panel: &mut ChildSpawnerCommands) {
+/// [`update_hull_missing`] fills it.
+pub(crate) fn spawn_hull_missing(panel: &mut ChildSpawnerCommands) {
     panel
-        .spawn((ShipMissingRows::default(), Name::new(SHIP_MISSING), block()))
+        .spawn((HullMissingRows::default(), Name::new(HULL_MISSING), block()))
         .entry::<Node>()
         .and_modify(|mut node| node.display = Display::None);
 }
@@ -430,20 +430,20 @@ pub(crate) fn spawn_ship_missing(panel: &mut ChildSpawnerCommands) {
 /// Respawn the Missing table when a lost section or the pick changes, and
 /// hide it while nothing is lost or the view shows a hull read-only. A
 /// picked lost section that is lost no more is unpicked.
-pub(crate) fn update_ship_missing(
+pub(crate) fn update_hull_missing(
     mut commands: Commands,
-    mut runtime: ResMut<ShipRuntime>,
-    subject: Res<ShipViewSubject>,
+    mut runtime: ResMut<HullRuntime>,
+    subject: Res<HullViewSubject>,
     icons: Res<InterfaceIcons>,
     site: StationSite,
-    mut q_rows: Query<(Entity, &mut ShipMissingRows, &mut Node)>,
+    mut q_rows: Query<(Entity, &mut HullMissingRows, &mut Node)>,
 ) {
     if !runtime.active {
         return;
     }
     let lost: Vec<(String, String, String, SectionIconType)> = site
         .resolve(StationServiceType::Rebuild)
-        .filter(|_| subject.0 == ShipSubjectType::Player)
+        .filter(|_| subject.0 == HullSubjectType::Player)
         .map(|resolved| {
             resolved
                 .lost()
@@ -497,7 +497,7 @@ pub(crate) fn update_ship_missing(
         block.spawn(data_table(cols, None)).with_children(|table| {
             for row in &drawn {
                 let mut line = table.spawn((
-                    Name::new(format!("ShipMissing-{}", row.code)),
+                    Name::new(format!("HullMissing-{}", row.code)),
                     table_row(),
                     ButtonCueType::Owned,
                 ));
@@ -507,7 +507,7 @@ pub(crate) fn update_ship_missing(
                 let section = row.section.clone();
                 line.observe(
                     move |_activate: On<Activate>,
-                          mut runtime: ResMut<ShipRuntime>,
+                          mut runtime: ResMut<HullRuntime>,
                           bank: Option<Res<SoundBank<UiSfx>>>,
                           mut commands: Commands| {
                         runtime.selected = None;
@@ -532,14 +532,14 @@ pub(crate) fn update_ship_missing(
 
 /// Respawn the Rebuild block's card and verb when the picked lost section,
 /// what its rebuild takes or its gate change.
-pub(crate) fn update_ship_rebuild_card(
+pub(crate) fn update_hull_rebuild_card(
     mut commands: Commands,
-    runtime: Res<ShipRuntime>,
+    runtime: Res<HullRuntime>,
     items: Option<Res<GameItems>>,
     icons: Res<InterfaceIcons>,
     site: StationSite,
     q_holds: Query<(&ShipInventory, &ShipCredits, Option<&ShipRepairJobs>)>,
-    mut q_card: Query<(Entity, &mut ShipRebuildCard)>,
+    mut q_card: Query<(Entity, &mut HullRebuildCard)>,
 ) {
     if !runtime.active {
         return;
@@ -663,7 +663,7 @@ fn spawn_rebuild_card(
         let section = view.section.clone();
         gated_verb(
             row,
-            format!("ShipRebuild-{}", view.code),
+            format!("HullRebuild-{}", view.code),
             ButtonSpec::control("Rebuild").primary(),
             view.gate.clone(),
         )
@@ -683,7 +683,7 @@ fn spawn_rebuild_card(
 /// [`SectionRebuildRequest`] that spawns the section at full health.
 /// Undocked: start a field rebuild [`RepairJob`] on the parts free in the
 /// hold. A refusal changes nothing and buzzes: the row already shows why.
-pub(crate) fn apply_ship_rebuild_commands(
+pub(crate) fn apply_hull_rebuild_commands(
     mut messages: MessageReader<SectionRebuildCommand>,
     mut commands: Commands,
     items: Option<Res<GameItems>>,

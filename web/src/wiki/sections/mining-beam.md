@@ -120,4 +120,4 @@ Every rock in the New Game world holds ore. Ore sells only to a docked ship that
 </table>
 </div>
 
-One emitter ships. The Mining Tug carries it at the tip of its bow boom. Bolt one onto any other hull in the ship editor; it takes neighbours on every face except the emitter face. The Ship pane lists it as `MNG`. See [Ship sections for mods](../../../create/sections/#mining) for the numbers a mod can change.
+One emitter ships. The Mining Tug carries it at the tip of its bow boom. Bolt one onto any other hull in the ship editor; it takes neighbours on every face except the emitter face. The Hull pane lists it as `MNG`. See [Ship sections for mods](../../../create/sections/#mining) for the numbers a mod can change.

@@ -98,10 +98,10 @@ Replace `<kind>` / `<Kind>` below with your section name (e.g. `shield` /
    `Health.max` and never the class. What the section LOOKS like as it is
    damaged is a separate, authored decision - step 8.
 
-   The interface's Ship pane labels sections by this enum: add an arm to the
+   The interface's Hull pane labels sections by this enum: add an arm to the
    exhaustive matches `code_prefix` and `kind_index` in
-   `crates/nova_interface/src/ship/sections.rs`, `class_noun` in
-   `crates/nova_interface/src/ship/refit.rs`, and `SectionIconType::of` in
+   `crates/nova_interface/src/hull/sections.rs`, `class_noun` in
+   `crates/nova_interface/src/hull/refit.rs`, and `SectionIconType::of` in
    `crates/nova_interface/src/icons.rs`.
 
 4. **Wire the section plugin.**
@@ -246,7 +246,7 @@ runnable proof -- so double-check those by hand.
   `crates/nova_ship/src/sections/base_section.rs`; model modules
   `hull_section.rs` (minimal) and `turret_section/` beside it.
 - Class label: `SectionClass` - `crates/nova_gameplay/src/damage.rs`; the
-  interface's label matches - `crates/nova_interface/src/ship/sections.rs`.
+  interface's label matches - `crates/nova_interface/src/hull/sections.rs`.
 - Spawn arm: `insert_spaceship_sections` -
   `crates/nova_scenario/src/objects/spaceship.rs`.
 - Placement and preview arms: `default_binds` -

@@ -9,7 +9,7 @@
 //! HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: 12 iron ore, 4 stone
 //! ore, 2 water ice, 4 carbon ore and 400 cr, no refined goods. THE PANES
 //! ARE DISCLOSED FIXTURE STATE: the void shows every interface feature, as
-//! a generated world does, so the Ship pane offers Refit.
+//! a generated world does, so the Hull pane offers Refit.
 //!
 //! What to do:
 //!
@@ -23,7 +23,7 @@
 //! 4. press D to undock, then G: the staging berths the tender at
 //!    WAYSTATION and docks. There the head reads STATION T2 and Steel is
 //!    live;
-//! 5. open the Ship tab and add a light hull section at a free socket: it
+//! 5. open the Hull tab and add a light hull section at a free socket: it
 //!    takes the Frame and the Panel from the hold and 80 cr.
 //!
 //! ```text
@@ -35,7 +35,7 @@
 //! Steel is dim with Make disabled, makes a Panel and a Frame from ore,
 //! closes the interface until the queue is done, undocks, docks at
 //! WAYSTATION, checks that Steel is live with Make ready, and adds a light
-//! hull section from the crafted parts through the Ship pane's add command.
+//! hull section from the crafted parts through the Hull pane's add command.
 //! `NOVA_CAPTURE=1` shoots the Craft view with Steel picked at T1 and at T2,
 //! each in Phosphor and Hardware.
 
@@ -243,8 +243,8 @@ mod smoke {
     use nova_protocol::{
         nova_debug::harness::{AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
-            craft::prelude::*, inventory::INVENTORY_VIEW_PREFIX, pane::InterfacePaneType,
-            ship::SectionAddCommand,
+            craft::prelude::*, hull::SectionAddCommand, inventory::INVENTORY_VIEW_PREFIX,
+            pane::InterfacePaneType,
         },
     };
     use nova_ui::{
@@ -843,9 +843,9 @@ mod smoke {
             .until(frames(1))
             .add();
         shots(script, "crafting-tree-t2")
-            .step("crafting tree: open the Ship pane")
+            .step("crafting tree: open the Hull pane")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Ship);
+                station_void::open_pane(world, InterfacePaneType::Hull);
             })
             .until(frames(SETTLE_FRAMES))
             .add()

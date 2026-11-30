@@ -5,7 +5,7 @@
 //! owner can judge how the screens look AND react. The Tab interface pages
 //! are not mocked here: the game draws them, and each has its own sandbox
 //! (`job_board_sandbox`, `map_sectors_sandbox`, `inventory_sandbox`,
-//! `ship_page_sandbox`, `ships_stations_sandbox`, `production_sandbox`); the
+//! `hull_page_sandbox`, `ships_stations_sandbox`, `production_sandbox`); the
 //! kit parts are in `ui_kit_gallery`.
 //!
 //! The top bar switches between three pages: `Load` (the menu's LOAD panel

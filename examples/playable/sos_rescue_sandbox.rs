@@ -1,5 +1,5 @@
 //! sos_rescue_sandbox: drift stranded in the open world, call SOS from the
-//! Ship pane, and let the nearest station that answers tow you in.
+//! Hull pane, and let the nearest station that answers tow you in.
 //!
 //! Boots the shipped app and starts New Game on a pinned seed as the bounty
 //! hunter, as the Create World modal does but without a save folder. When
@@ -15,7 +15,7 @@
 //!
 //! What to do:
 //!
-//! 1. press Tab and open the Ship tab: the Distress block tags why the ship
+//! 1. press Tab and open the Hull tab: the Distress block tags why the ship
 //!    is stranded and shows what a rescue charges now;
 //! 2. click Call SOS. The block shows the call, its bar, its time left and
 //!    Cancel;
@@ -32,7 +32,7 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk waits for the staging, opens the Ship pane, clicks Call SOS, closes
+//! walk waits for the staging, opens the Hull pane, clicks Call SOS, closes
 //! the interface and waits for the dock, then checks the bill, the rebuilt
 //! sections and the dock. `NOVA_CAPTURE=1` shoots the pane with the call
 //! and the docked view.
@@ -56,7 +56,7 @@ const SANDBOX_ROLE: &str = "bounty_hunter";
 const DRIFT_DISTANCE: Meters = Meters(20_000.0);
 
 /// The intro line.
-const INTRO: &str = "Stranded 20 km out: Tab, Ship, Call SOS, then close Tab and wait.";
+const INTRO: &str = "Stranded 20 km out: Tab, Hull, Call SOS, then close Tab and wait.";
 
 fn main() -> bevy::app::AppExit {
     open_world_stage::isolate_the_profile(env!("CARGO_CRATE_NAME"));
@@ -275,9 +275,9 @@ fn draw_the_rescue(world: &mut World) {
         panel.line(line);
     }
     if interface {
-        panel.hint("Ship", "Call SOS, then close Tab");
+        panel.hint("Hull", "Call SOS, then close Tab");
     } else {
-        panel.hint("TAB", "Ship: Call SOS");
+        panel.hint("TAB", "Hull: Call SOS");
     }
 }
 
@@ -299,10 +299,10 @@ mod smoke {
     /// Seconds the call, the answer and the dock get: the call's game time,
     /// slowed by a software GPU, and the station's window streaming in.
     const RESCUE_WAIT_SECS: f32 = 600.0;
-    /// Frames the Ship pane and the jump get to settle.
+    /// Frames the Hull pane and the jump get to settle.
     const SETTLE_FRAMES: u32 = 10;
 
-    const SOS_BUTTON: &str = "ShipSosCall";
+    const SOS_BUTTON: &str = "HullSosCall";
 
     /// The frames the capture path writes.
     const PANE_SHOT: &str = "sos-rescue-sandbox-pane.png";
@@ -501,9 +501,9 @@ mod smoke {
             .on_enter(assert_the_staging)
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("sos rescue sandbox: open the Ship pane")
+            .step("sos rescue sandbox: open the Hull pane")
             .on_enter(|world: &mut World| {
-                station_void::open_pane(world, InterfacePaneType::Ship);
+                station_void::open_pane(world, InterfacePaneType::Hull);
             })
             .until(ui_node_present(SOS_BUTTON))
             .deadline(BEAT_SECS)

@@ -1,6 +1,6 @@
 //! The TAB interface and the `;` command modal.
 //!
-//! TAB opens a themed full-screen interface with a Map pane, a Ship pane, an
+//! TAB opens a themed full-screen interface with a Map pane, a Hull pane, an
 //! Inventory pane with its Craft view, a Jobs pane, a Ships pane, a
 //! Stations pane, a Production pane and a Factions pane, over the frozen
 //! world. `;` opens `NOVA COMMANDS`, a
@@ -22,7 +22,7 @@
 //! | `pane` | The TAB interface: open, close, pane switch and layout. |
 //! | `terminal` | The command modal: casing, CRT, prompt, input, sound. |
 //! | `map` | The Map pane: a schematic 3D view of local space. |
-//! | `ship` | The Ship pane: a schematic 3D viewer of the player ship. |
+//! | `ship` | The Hull pane: a schematic 3D viewer of the player ship. |
 //! | `inventory` | The Inventory pane's Items view: the player hold, partner sources and the item detail with its verbs. |
 //! | `craft` | The Inventory pane's Craft view: the recipe table, the running job and the recipe card. |
 //! | `jobs` | The Jobs pane: the held jobs and the docked station's board. |
@@ -40,6 +40,7 @@ pub mod bindings;
 pub mod craft;
 pub mod deals;
 pub mod factions;
+pub mod hull;
 mod icons;
 pub mod inventory;
 pub mod jobs;
@@ -49,12 +50,11 @@ pub mod production;
 #[cfg(not(target_arch = "wasm32"))]
 mod record;
 pub mod sector_notice;
-pub mod ship;
 pub mod ships;
 pub mod stations;
 pub mod terminal;
 
-/// The 3D viewer the Map and Ship panes are two framings of: the orbit
+/// The 3D viewer the Map and Hull panes are two framings of: the orbit
 /// camera's math and feel, the wrapping selection cycle, and the unlit material
 /// their proxy meshes share. Crate-internal - it is how the two panes behave,
 /// not something a consumer configures - except the pure orbit helpers
@@ -81,6 +81,7 @@ pub mod prelude {
         craft::prelude::*,
         deals::prelude::*,
         factions::prelude::*,
+        hull::prelude::*,
         icons::{icon_node, init_interface_icons, InterfaceIcons},
         inventory::prelude::*,
         jobs::prelude::*,
@@ -88,7 +89,6 @@ pub mod prelude {
         pane::{add_interface_clock_hold, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
         production::prelude::*,
         sector_notice::{post_sector_crossing_notice, sector_notice, SectorNoticePlugin},
-        ship::prelude::*,
         ships::prelude::*,
         stations::prelude::*,
         terminal::prelude::*,
@@ -111,6 +111,7 @@ use crate::{
     craft::CraftViewSystems,
     deals::StationDealSystems,
     factions::FactionsPaneSystems,
+    hull::HullPaneSystems,
     inventory::InventoryPaneSystems,
     jobs::JobsPaneSystems,
     map::MapPaneSystems,
@@ -122,7 +123,6 @@ use crate::{
         BalanceCountUp, InterfacePaneType,
     },
     production::ProductionPaneSystems,
-    ship::ShipPaneSystems,
     ships::ShipsPaneSystems,
     stations::StationsPaneSystems,
     terminal::CommandsSystems,
@@ -171,7 +171,7 @@ impl Plugin for InterfacePlugin {
             InterfaceSystems
                 .after(CommandsSystems::Toggle)
                 .before(MapPaneSystems)
-                .before(ShipPaneSystems)
+                .before(HullPaneSystems)
                 .before(InventoryPaneSystems)
                 .before(CraftViewSystems)
                 .before(JobsPaneSystems)
@@ -181,13 +181,13 @@ impl Plugin for InterfacePlugin {
                 .before(ProductionPaneSystems)
                 .before(FactionsPaneSystems),
         );
-        // A hull buy clears the Ship pane's selection before the Ship pane
+        // A hull buy clears the Hull pane's selection before the Hull pane
         // reads it, and every deal lands before the Ships, Stations and
         // Production panes read the world it changed.
         app.configure_sets(
             Update,
             StationDealSystems
-                .before(ShipPaneSystems)
+                .before(HullPaneSystems)
                 .before(ShipsPaneSystems)
                 .before(StationsPaneSystems)
                 .before(ProductionPaneSystems),
@@ -200,7 +200,7 @@ impl Plugin for InterfacePlugin {
             (
                 InterfaceSystems,
                 MapPaneSystems,
-                ShipPaneSystems,
+                HullPaneSystems,
                 InventoryPaneSystems,
                 CraftViewSystems,
                 JobsPaneSystems,
@@ -250,7 +250,7 @@ impl Plugin for InterfacePlugin {
 
         app.add_plugins(terminal::CommandsPlugin);
         app.add_plugins(map::MapPanePlugin);
-        app.add_plugins(ship::ShipPanePlugin);
+        app.add_plugins(hull::HullPanePlugin);
         app.add_plugins(inventory::InventoryPanePlugin);
         app.add_plugins(craft::CraftViewPlugin);
         app.add_plugins(jobs::JobsPanePlugin);

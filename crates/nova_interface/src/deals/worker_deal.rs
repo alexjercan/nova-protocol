@@ -20,8 +20,8 @@ use nova_ui::prelude::VerbGate;
 
 use super::DealsRuntime;
 use crate::{
+    hull::{ResolvedSite, StationSite},
     pane::ActionOutcomeType,
-    ship::{ResolvedSite, StationSite},
 };
 
 /// A request to hire the docked station's worker `worker`, raised by the

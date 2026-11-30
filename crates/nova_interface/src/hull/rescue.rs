@@ -1,4 +1,4 @@
-//! The Ship pane's Distress block: the SOS call a stranded open-world player
+//! The Hull pane's Distress block: the SOS call a stranded open-world player
 //! can place, and the call while it runs.
 //!
 //! The block shows while the player ship flies undocked in the open world,
@@ -35,25 +35,25 @@ use nova_ui::{
 };
 use nova_world_base::prelude::find_rescue_station;
 
-use super::{design_section_code, ShipRuntime};
+use super::{design_section_code, HullRuntime};
 
 /// The Distress block, hidden unless the player ship is stranded or runs a
 /// call.
 #[derive(Component)]
-pub(crate) struct ShipRescueBlock;
+pub(crate) struct HullRescueBlock;
 
-/// A part of [`ShipRescueBlock`] that shows only in one state.
+/// A part of [`HullRescueBlock`] that shows only in one state.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ShipRescuePart {
+pub(crate) enum HullRescuePart {
     /// The SOS offer: why the ship is stranded, the bill and Call SOS.
     Offer,
     /// The running call: its time, bar and Cancel.
     Running,
 }
 
-/// A live text of [`ShipRescueBlock`].
+/// A live text of [`HullRescueBlock`].
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ShipRescueField {
+pub(crate) enum HullRescueField {
     /// The credits the call would take now.
     Fee,
     /// The lost sections the call would rebuild.
@@ -64,26 +64,26 @@ pub(crate) enum ShipRescueField {
 
 /// The tag of one reason the ship is stranded, shown while it holds.
 #[derive(Component)]
-pub(crate) struct ShipRescueReason(StrandedType);
+pub(crate) struct HullRescueReason(StrandedType);
 
 /// The Call SOS button.
 #[derive(Component)]
-pub(crate) struct ShipSosCall;
+pub(crate) struct HullSosCall;
 
 /// The running call's progress bar.
 #[derive(Component)]
-pub(crate) struct ShipRescueBar;
+pub(crate) struct HullRescueBar;
 
 /// Call SOS's tag when no station answers.
 pub(crate) const RESCUE_NO_STATION: &str = "NO STATION";
 
 /// Build the Distress block: the offer and the running call, filled by
-/// [`update_ship_rescue`].
-pub(crate) fn spawn_ship_rescue(panel: &mut ChildSpawnerCommands) {
+/// [`update_hull_rescue`].
+pub(crate) fn spawn_hull_rescue(panel: &mut ChildSpawnerCommands) {
     let mut block = spawn_block(
         panel,
         "Distress",
-        (ShipRescueBlock, Name::new("ShipRescue")),
+        (HullRescueBlock, Name::new("HullRescue")),
     );
     block
         .entry::<Node>()
@@ -91,7 +91,7 @@ pub(crate) fn spawn_ship_rescue(panel: &mut ChildSpawnerCommands) {
     block.with_children(|block| {
         block
             .spawn((
-                ShipRescuePart::Offer,
+                HullRescuePart::Offer,
                 Node {
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(metrics::GAP),
@@ -107,18 +107,18 @@ pub(crate) fn spawn_ship_rescue(panel: &mut ChildSpawnerCommands) {
                             (StrandedType::NoFlightComputer, "NO CONTROLLER"),
                             (StrandedType::NoDockingPort, "NO PORT"),
                         ] {
-                            tags.spawn((ShipRescueReason(reason), tag(word, UiColorType::Danger)));
+                            tags.spawn((HullRescueReason(reason), tag(word, UiColorType::Danger)));
                         }
                     });
                 spawn_kv(
                     offer,
                     "Fee",
-                    (ShipRescueField::Fee, text("", TextRole::Value)),
+                    (HullRescueField::Fee, text("", TextRole::Value)),
                 );
                 spawn_kv(
                     offer,
                     "Rebuilds",
-                    (ShipRescueField::Rebuilds, text("", TextRole::Value)),
+                    (HullRescueField::Rebuilds, text("", TextRole::Value)),
                 );
                 spawn_kv(
                     offer,
@@ -127,8 +127,8 @@ pub(crate) fn spawn_ship_rescue(panel: &mut ChildSpawnerCommands) {
                 );
                 offer.spawn(verb_row(RowAlign::End)).with_children(|row| {
                     row.spawn((
-                        ShipSosCall,
-                        Name::new("ShipSosCall"),
+                        HullSosCall,
+                        Name::new("HullSosCall"),
                         button(ButtonSpec::control("Call SOS")),
                         VerbGate::Ready,
                     ))
@@ -137,7 +137,7 @@ pub(crate) fn spawn_ship_rescue(panel: &mut ChildSpawnerCommands) {
             });
         block
             .spawn((
-                ShipRescuePart::Running,
+                HullRescuePart::Running,
                 Node {
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(metrics::GAP),
@@ -148,12 +148,12 @@ pub(crate) fn spawn_ship_rescue(panel: &mut ChildSpawnerCommands) {
                 spawn_kv(
                     running,
                     "SOS",
-                    (ShipRescueField::Time, text("", TextRole::Value)),
+                    (HullRescueField::Time, text("", TextRole::Value)),
                 );
-                running.spawn((ShipRescueBar, bar(0.0, UiColorType::Accent)));
+                running.spawn((HullRescueBar, bar(0.0, UiColorType::Accent)));
                 running.spawn(verb_row(RowAlign::End)).with_children(|row| {
                     row.spawn((
-                        Name::new("ShipSosCancel"),
+                        Name::new("HullSosCancel"),
                         button(ButtonSpec::control("Cancel").ghost()),
                     ))
                     .observe(on_sos_cancel_button);
@@ -173,7 +173,7 @@ fn player_ship(world: &mut World) -> Option<Entity> {
 /// Show the offer while the open-world player ship is stranded, the running
 /// call while it runs, and nothing otherwise; fill the tags, the texts, Call
 /// SOS's gate and the bar. A `NO STATION` tag lasts while the offer shows.
-pub(crate) fn update_ship_rescue(world: &mut World) {
+pub(crate) fn update_hull_rescue(world: &mut World) {
     let player = player_ship(world);
     let open_world = world.contains_resource::<OpenWorldSession>();
     let mut texts = Vec::new();
@@ -184,39 +184,39 @@ pub(crate) fn update_ship_rescue(world: &mut World) {
         Some(player) => match world.get::<ShipRescueCall>(player) {
             Some(call) => {
                 texts.push((
-                    ShipRescueField::Time,
+                    HullRescueField::Time,
                     format!("{:.0} s", call.remaining_secs().ceil()),
                 ));
                 progress = call.progress();
-                Some(ShipRescuePart::Running)
+                Some(HullRescuePart::Running)
             }
             None => match (open_world && world.get::<StationBerth>(player).is_none())
                 .then(|| rescue_quote(world, player))
                 .flatten()
             {
                 Some(quote) => {
-                    texts.push((ShipRescueField::Fee, cr_text(quote.bill.charged_cr)));
-                    texts.push((ShipRescueField::Rebuilds, quote.chain.len().to_string()));
+                    texts.push((HullRescueField::Fee, cr_text(quote.bill.charged_cr)));
+                    texts.push((HullRescueField::Rebuilds, quote.chain.len().to_string()));
                     reasons.clone_from(&quote.reasons);
                     call_gate = if !quote.unfixed.is_empty() {
                         VerbGate::Tagged("NO FIX")
                     } else {
                         world
-                            .resource::<ShipRuntime>()
+                            .resource::<HullRuntime>()
                             .rescue_refused
                             .map_or(VerbGate::Ready, VerbGate::Tagged)
                     };
-                    Some(ShipRescuePart::Offer)
+                    Some(HullRescuePart::Offer)
                 }
                 None => None,
             },
         },
         None => None,
     };
-    if state != Some(ShipRescuePart::Offer)
-        && world.resource::<ShipRuntime>().rescue_refused.is_some()
+    if state != Some(HullRescuePart::Offer)
+        && world.resource::<HullRuntime>().rescue_refused.is_some()
     {
-        world.resource_mut::<ShipRuntime>().rescue_refused = None;
+        world.resource_mut::<HullRuntime>().rescue_refused = None;
     }
     let show = |node: &mut Node, shown: bool| {
         let display = if shown { Display::Flex } else { Display::None };
@@ -224,19 +224,19 @@ pub(crate) fn update_ship_rescue(world: &mut World) {
             node.display = display;
         }
     };
-    let mut q_block = world.query_filtered::<&mut Node, With<ShipRescueBlock>>();
+    let mut q_block = world.query_filtered::<&mut Node, With<HullRescueBlock>>();
     for mut node in q_block.iter_mut(world) {
         show(&mut node, state.is_some());
     }
-    let mut q_part = world.query::<(&ShipRescuePart, &mut Node)>();
+    let mut q_part = world.query::<(&HullRescuePart, &mut Node)>();
     for (part, mut node) in q_part.iter_mut(world) {
         show(&mut node, state == Some(*part));
     }
-    let mut q_reason = world.query::<(&ShipRescueReason, &mut Node)>();
+    let mut q_reason = world.query::<(&HullRescueReason, &mut Node)>();
     for (reason, mut node) in q_reason.iter_mut(world) {
         show(&mut node, reasons.contains(&reason.0));
     }
-    let mut q_text = world.query::<(&ShipRescueField, &mut Text)>();
+    let mut q_text = world.query::<(&HullRescueField, &mut Text)>();
     for (field, mut text) in q_text.iter_mut(world) {
         if let Some((_, value)) = texts.iter().find(|(shown, _)| shown == field) {
             if text.0 != *value {
@@ -244,11 +244,11 @@ pub(crate) fn update_ship_rescue(world: &mut World) {
             }
         }
     }
-    let mut q_gate = world.query_filtered::<&mut VerbGate, With<ShipSosCall>>();
+    let mut q_gate = world.query_filtered::<&mut VerbGate, With<HullSosCall>>();
     for mut gate in q_gate.iter_mut(world) {
         gate.set_if_neq(call_gate.clone());
     }
-    let mut q_bar = world.query_filtered::<&mut Bar, With<ShipRescueBar>>();
+    let mut q_bar = world.query_filtered::<&mut Bar, With<HullRescueBar>>();
     for mut bar in q_bar.iter_mut(world) {
         if bar.0 != progress {
             bar.0 = progress;
@@ -287,12 +287,12 @@ pub(crate) fn place_rescue_call(world: &mut World, player: Entity) {
     let station = match find_rescue_station(world, from) {
         Ok(Some(station)) => station,
         Ok(None) => {
-            world.resource_mut::<ShipRuntime>().rescue_refused = Some(RESCUE_NO_STATION);
+            world.resource_mut::<HullRuntime>().rescue_refused = Some(RESCUE_NO_STATION);
             return;
         }
         Err(fault) => {
             error!("place_rescue_call: the station search failed: {fault}");
-            world.resource_mut::<ShipRuntime>().rescue_refused = Some(RESCUE_NO_STATION);
+            world.resource_mut::<HullRuntime>().rescue_refused = Some(RESCUE_NO_STATION);
             return;
         }
     };

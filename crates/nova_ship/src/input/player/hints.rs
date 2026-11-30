@@ -445,7 +445,7 @@ pub(super) fn update_flight_verb_hints(
         _ => None,
     };
     // The weapon chips key off the sections' own bindings, so a section
-    // rebound in the Ship pane redraws its chip the way a rig rebind does.
+    // rebound in the Hull pane redraws its chip the way a rig rebind does.
     let section_label = |key: Option<String>| {
         if rig_exists {
             key.unwrap_or_default()

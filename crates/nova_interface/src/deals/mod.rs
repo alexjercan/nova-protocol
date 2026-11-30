@@ -117,8 +117,8 @@ impl Plugin for StationDealsPlugin {
     }
 }
 
-/// System set for the deal handlers. It runs before `ShipPaneSystems`: a
-/// Switch clears the Ship pane's selection, so the Ship pane does not read
+/// System set for the deal handlers. It runs before `HullPaneSystems`: a
+/// Switch clears the Hull pane's selection, so the Hull pane does not read
 /// it back the same frame from sections queued to go.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct StationDealSystems;

@@ -700,7 +700,7 @@ pub fn base_section(config: BaseSectionConfig) -> impl Bundle {
         SectionLinkPoints(config.link_points),
         ConnectedTo::default(),
         collider.to_collider(),
-        // Keep the authored collider shape ON the section so the Ship pane
+        // Keep the authored collider shape ON the section so the Hull pane
         // can build its schematic blocks from exact authored extents
         // (`aabb_half_extents`) without decoding the avian collider.
         collider,
@@ -930,7 +930,7 @@ mod tests {
         );
     }
 
-    /// The mass the Ship page and the thrust floor read is the mass physics
+    /// The mass the Hull page and the thrust floor read is the mass physics
     /// gives the section, for every shape.
     #[test]
     fn a_section_collider_masses_what_avian_gives_it() {

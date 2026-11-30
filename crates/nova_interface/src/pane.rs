@@ -1,5 +1,5 @@
 //! The TAB interface: one themed full-screen surface over the frozen world,
-//! with a Map pane, a Ship pane, an Inventory pane, a Jobs pane, a Ships
+//! with a Map pane, a Hull pane, an Inventory pane, a Jobs pane, a Ships
 //! pane, a Stations pane, a Production pane and a Factions pane. The
 //! Inventory pane's Craft button opens the Craft view over it
 //! (`crate::craft`).
@@ -9,7 +9,7 @@
 //! hidden pane has no tab, no key stop and no link.
 //!
 //! TAB opens it from flight (`Unpaused -> Interface`) and closes it again.
-//! Keyboard M and gamepad Y step Map -> Ship -> Inventory -> Jobs ->
+//! Keyboard M and gamepad Y step Map -> Hull -> Inventory -> Jobs ->
 //! Ships -> Stations -> Production -> Factions -> Map over the shown panes,
 //! and the buttons in the card's title row pick a pane. The first open shows Map; after that TAB reopens the
 //! last pane. The `;` command modal opens over the pane without tearing it
@@ -45,6 +45,7 @@ use nova_ui::{
 
 use crate::{
     factions::factions_body,
+    hull::{hull_body, spawn_hull_rebind_click_guard, HullRuntime},
     icons::{icon_node, InterfaceIcons},
     inventory::{category_color, inventory_body},
     jobs::jobs_body,
@@ -52,7 +53,6 @@ use crate::{
         on_map_viewport_click, spawn_map_overlays, spawn_map_panel, MapRuntime, MapViewportMarker,
     },
     production::production_body,
-    ship::{ship_body, spawn_ship_rebind_click_guard, ShipRuntime},
     ships::ships_body,
     stations::stations_body,
     terminal::NovaOsCloseTransition,
@@ -67,8 +67,8 @@ pub enum InterfacePaneType {
     /// The local-space map: contacts, range and bearing, and GOTO.
     #[default]
     Map,
-    /// The player ship: sections, repair, rebind and mates.
-    Ship,
+    /// The hull the player controls: sections, repair, rebind and mates.
+    Hull,
     /// What the player ship carries, and what a docked ship carries.
     Inventory,
     /// The jobs the player holds, always, and the docked station's board.
@@ -91,7 +91,7 @@ impl InterfacePaneType {
     /// Every pane, in title-row order, with its button label.
     const ALL: [(Self, &'static str); 8] = [
         (Self::Map, "Map"),
-        (Self::Ship, "Ship"),
+        (Self::Hull, "Hull"),
         (Self::Inventory, "Inventory"),
         (Self::Jobs, "Jobs"),
         (Self::Ships, "Ships"),
@@ -104,7 +104,7 @@ impl InterfacePaneType {
     pub(crate) fn context_id(self) -> &'static str {
         match self {
             Self::Map => "map",
-            Self::Ship => "ship",
+            Self::Hull => "hull",
             Self::Inventory => "inventory",
             Self::Jobs => "jobs",
             Self::Ships => "ships",
@@ -118,7 +118,7 @@ impl InterfacePaneType {
     pub(crate) fn feature(self) -> InterfaceFeatureType {
         match self {
             Self::Map => InterfaceFeatureType::Map,
-            Self::Ship => InterfaceFeatureType::Ship,
+            Self::Hull => InterfaceFeatureType::Hull,
             Self::Inventory => InterfaceFeatureType::Inventory,
             Self::Jobs => InterfaceFeatureType::Jobs,
             Self::Ships => InterfaceFeatureType::Ships,
@@ -138,7 +138,7 @@ impl InterfacePaneType {
     }
 
     /// The shown pane `interface_next_tab` steps to, in title-row order and
-    /// back to the first: Map -> Ship -> Inventory -> Jobs -> Ships ->
+    /// back to the first: Map -> Hull -> Inventory -> Jobs -> Ships ->
     /// Stations -> Production -> Factions -> Map when all show.
     fn next(self, features: Option<&InterfaceFeatures>) -> Self {
         let shown: Vec<Self> = Self::shown(features).map(|(pane, _)| pane).collect();
@@ -182,7 +182,7 @@ pub(crate) fn toggle_interface(
     player: Query<(), With<PlayerSpaceshipMarker>>,
     current: Res<State<PauseStates>>,
     mut next: ResMut<NextState<PauseStates>>,
-    ship: Option<Res<ShipRuntime>>,
+    ship: Option<Res<HullRuntime>>,
     features: Option<Res<InterfaceFeatures>>,
 ) {
     let Some(action) = bindings.get("interface_toggle") else {
@@ -244,7 +244,7 @@ pub(crate) fn play_interface_toggle(mut commands: Commands, bank: Option<Res<Sou
 }
 
 /// `interface_next_tab` steps to the next shown pane while the interface owns
-/// the screen. An armed section rebind takes the key instead: leaving the Ship pane
+/// the screen. An armed section rebind takes the key instead: leaving the Hull pane
 /// would drop the capture. The plugin runs it in [`InputMode::Normal`] only, so
 /// a focused text field, such as the Inventory quantity, types the key instead.
 ///
@@ -254,7 +254,7 @@ pub(crate) fn next_interface_pane(
     bindings: Res<InputBindings>,
     current: Res<State<PauseStates>>,
     mut pane: ResMut<InterfacePaneType>,
-    ship: Option<Res<ShipRuntime>>,
+    ship: Option<Res<HullRuntime>>,
     features: Option<Res<InterfaceFeatures>>,
 ) {
     if *current.get() != PauseStates::Interface {
@@ -347,7 +347,7 @@ pub(crate) fn spawn_interface_root(
                     BackgroundColor(Color::NONE),
                     ThemedFill::new(UiColorType::Background),
                 ))
-                .with_children(spawn_ship_rebind_click_guard);
+                .with_children(spawn_hull_rebind_click_guard);
         }
         (false, Some(&root)) => commands.entity(root).despawn(),
         _ => {}
@@ -494,7 +494,7 @@ fn on_interface_close_click(
     _activate: On<Activate>,
     current: Res<State<PauseStates>>,
     mut next: ResMut<NextState<PauseStates>>,
-    ship: Option<Res<ShipRuntime>>,
+    ship: Option<Res<HullRuntime>>,
 ) {
     // Close only closes: the button stands on an open interface.
     toggle_interface_state(
@@ -1100,7 +1100,7 @@ pub(crate) fn card_node() -> Node {
 fn pane_body(body: &mut ChildSpawnerCommands, pane: InterfacePaneType, icons: &InterfaceIcons) {
     match pane {
         InterfacePaneType::Map => map_body(body, icons),
-        InterfacePaneType::Ship => ship_body(body, icons),
+        InterfacePaneType::Hull => hull_body(body, icons),
         InterfacePaneType::Inventory => inventory_body(body, icons),
         InterfacePaneType::Jobs => jobs_body(body),
         InterfacePaneType::Ships => ships_body(body),
@@ -1250,7 +1250,7 @@ pub(crate) enum HintWhenType {
     Placing,
     /// Shown only while no part is in hand.
     Selecting,
-    /// Shown only while the Ship pane's ship is docked at a station that
+    /// Shown only while the Hull pane's ship is docked at a station that
     /// refits, where a picked part can be placed.
     Refitting,
     /// Shown only while the selected section has repairable damage.
@@ -1295,30 +1295,30 @@ const MAP_POINTER_HINTS: &[(&str, HintWhenType)] = &[
     ("Right-drag orbit", HintWhenType::Always),
 ];
 
-/// The keys the Ship pane answers to. Every name must be registered. The
+/// The keys the Hull pane answers to. Every name must be registered. The
 /// view keys, the mate overlay and the reframe stay bound but unlisted: the
 /// hint row names the keys that act on the selection or the part in hand, and
 /// the Fit and Reset buttons sit beside it.
 pub(crate) const SHIP_KEY_HINTS: &[PaneKeyHint] = &[
-    ("Pick part", &["ship_pick"], None, HintWhenType::Refitting),
+    ("Pick part", &["hull_pick"], None, HintWhenType::Refitting),
     (
         "Roll part",
-        &["ship_part_roll"],
+        &["hull_part_roll"],
         None,
         HintWhenType::Placing,
     ),
     (
         "Cycle socket",
-        &["ship_part_socket"],
+        &["hull_part_socket"],
         None,
         HintWhenType::Placing,
     ),
-    // Q over empty space or Esc empties the hand (ghost.rs `pick_ship_part`,
+    // Q over empty space or Esc empties the hand (ghost.rs `pick_hull_part`,
     // terminal/input.rs `close_surface_from_menu_keys`); Esc stays off the
     // registry.
     (
         "Put away",
-        &["ship_pick"],
+        &["hull_pick"],
         Some("Esc"),
         HintWhenType::Placing,
     ),
@@ -1328,13 +1328,13 @@ pub(crate) const SHIP_KEY_HINTS: &[PaneKeyHint] = &[
         None,
         HintWhenType::Always,
     ),
-    ("Repair", &["ship_repair"], None, HintWhenType::Repairable),
-    ("Rebind", &["ship_rebind"], None, HintWhenType::Rebindable),
+    ("Repair", &["hull_repair"], None, HintWhenType::Repairable),
+    ("Rebind", &["hull_rebind"], None, HintWhenType::Rebindable),
     // The keycap already reads `Delete`.
-    ("Remove", &["ship_delete"], None, HintWhenType::Deletable),
+    ("Remove", &["hull_delete"], None, HintWhenType::Deletable),
 ];
 
-/// The pointer gestures the Ship view reads raw, outside [`InputBindings`]:
+/// The pointer gestures the Hull view reads raw, outside [`InputBindings`]:
 /// a left click selects or places the part in hand, the right button drags
 /// the orbit and the wheel zooms.
 pub(crate) const SHIP_POINTER_HINTS: &[(&str, HintWhenType)] = &[
@@ -1382,11 +1382,11 @@ pub(crate) fn refresh_pane_input_hints(
 }
 
 /// Show each view hint by its [`HintWhenType`], from the part in hand,
-/// what the Ship pane cached for its selection and its dock, whether the
+/// what the Hull pane cached for its selection and its dock, whether the
 /// Map shows its chart, and whether it can.
 pub(crate) fn show_pane_input_hints(
     held: Option<Res<HeldPart>>,
-    ship: Option<Res<ShipRuntime>>,
+    ship: Option<Res<HullRuntime>>,
     map: Option<Res<MapRuntime>>,
     (features, edge): (Option<Res<InterfaceFeatures>>, Option<Res<ChartSectorEdge>>),
     mut q_key: Query<(&PaneInputHint, &mut Node), Without<PanePointerHint>>,
@@ -1516,7 +1516,7 @@ pub(crate) fn view_label_pad() -> UiRect {
 }
 
 /// Side of a legend's icon, in logical px: one size in the Map, the chart and
-/// the Ship legend.
+/// the Hull legend.
 pub(crate) const LEGEND_ICON_PX: f32 = 16.0;
 
 /// One icon and its word in a legend.
@@ -1530,7 +1530,7 @@ pub(crate) fn legend_entry() -> Node {
 }
 
 /// One part tile: its category glyph, `count` (`+3`, `2/23` or `23`) and its
-/// name. The Inventory strip block and the Ship Salvage block draw it.
+/// name. The Inventory strip block and the Hull Salvage block draw it.
 ///
 /// # Panics
 ///

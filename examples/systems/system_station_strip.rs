@@ -118,9 +118,9 @@ mod walk {
         },
         nova_events::engine::GameEvent,
         nova_interface::{
+            hull::design_section_code,
             inventory::{HullStripCommand, INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON},
             pane::InterfacePaneType,
-            ship::design_section_code,
         },
         prelude::*,
     };

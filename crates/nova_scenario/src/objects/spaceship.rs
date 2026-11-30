@@ -1363,7 +1363,7 @@ fn keep_lost_bindings<'a>(
 /// Write a player section's binding into its ship's controller table as the
 /// section leaves the world, so a rebind made before the loss is the key a
 /// save keeps and a rebuild restores. A section its ship's design no longer
-/// holds (a Ship pane delete took it out first) keeps no binding.
+/// holds (a Hull pane delete took it out first) keeps no binding.
 fn remember_lost_section_binding(
     remove: On<Remove<SectionMarker>>,
     q_section: Query<(&ChildOf, &EntityId, SectionBindingQuery)>,
@@ -1637,7 +1637,7 @@ pub(crate) fn spawn_design_section(
     section_entity.id()
 }
 
-/// Spawn a lost design section of a ship again, at full health, as a Ship
+/// Spawn a lost design section of a ship again, at full health, as a Hull
 /// pane rebuild asks once the rebuild rule took its recipe. The section is
 /// built by [`spawn_design_section`] with the binding the ship's controller
 /// table keeps for it.
@@ -1740,7 +1740,7 @@ fn owned_ship_design(
     design
 }
 
-/// Replace a live design section of a ship with a catalog part, as a Ship
+/// Replace a live design section of a ship with a catalog part, as a Hull
 /// pane swap asks once the swap rule took the offered part's recipe.
 ///
 /// The ship's design becomes inline (see [`owned_ship_design`]) with the
@@ -1856,7 +1856,7 @@ fn swap_design_section(
     });
 }
 
-/// Add a catalog part to a ship as a new design section, as a Ship pane add
+/// Add a catalog part to a ship as a new design section, as a Hull pane add
 /// asks once the add rule took the part's recipe.
 ///
 /// The ship's design becomes inline (see [`owned_ship_design`]) with the new
@@ -1959,7 +1959,7 @@ fn add_design_section(
     });
 }
 
-/// Take a live design section off a ship for good, as a Ship pane delete
+/// Take a live design section off a ship for good, as a Hull pane delete
 /// asks once the delete rule put the section's parts in the hold.
 ///
 /// The ship's design becomes inline (see [`owned_ship_design`]) without the
@@ -3628,7 +3628,7 @@ mod tests {
         assert_eq!(again, written, "a second freeze writes the same record");
     }
 
-    /// A thruster the player gave its own key in the Ship pane keeps that
+    /// A thruster the player gave its own key in the Hull pane keeps that
     /// key through a save and load; a thruster with no own key loads with no
     /// binding, so it fires on the Main Drive.
     #[test]
@@ -3682,7 +3682,7 @@ mod tests {
                 })
                 .unwrap_or_else(|| panic!("section {id} is live"))
         };
-        // The Ship pane's rebind writes the live section only, not the
+        // The Hull pane's rebind writes the live section only, not the
         // root's authored table.
         let key = vec![InputSource::Keyboard(KeyCode::KeyJ)];
         let port = section(&world, ship, "engine_port");

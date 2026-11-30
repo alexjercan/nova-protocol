@@ -8,7 +8,7 @@
 //! walk lists every free socket of a live section, in design order, that a
 //! kinetic PDC fits at, by the pane's own rule. An add at a mated socket of
 //! the first one's section is refused with its reason and changes nothing.
-//! Then the player opens the Ship pane's Catalogue, narrows it to Weapons,
+//! Then the player opens the Hull pane's Catalogue, narrows it to Weapons,
 //! clicks the kinetic PDC's tile and Place on its card, points at the free
 //! sockets in turn until the ghost stands valid at one, and clicks the view. In the second round the scenario is swapped
 //! for one where the player flies a generated armored hull whose turrets are
@@ -48,7 +48,7 @@ use nova_protocol::prelude::*;
 #[derive(Parser)]
 #[command(name = "system_station_add")]
 #[command(version = "1.0.0")]
-#[command(about = "A kinetic PDC is placed at a free socket of a base hull with the Ship pane's ghost and of a generated hull, an add at a taken socket is refused, and each add survives a freeze and thaw. Autopilot-only correctness range", long_about = None)]
+#[command(about = "A kinetic PDC is placed at a free socket of a base hull with the Hull pane's ghost and of a generated hull, an add at a taken socket is refused, and each add survives a freeze and thaw. Autopilot-only correctness range", long_about = None)]
 struct Cli;
 
 /// The waystation's park, down -Z from the player.
@@ -266,11 +266,11 @@ mod walk {
         },
         nova_events::engine::GameEvent,
         nova_interface::{
-            pane::InterfacePaneType,
-            ship::{
-                ship_ghost_aim, ship_view_window_px, SectionAddCommand, SectionCode, ShipRuntime,
-                SHIP_GHOST_CALLOUT,
+            hull::{
+                hull_ghost_aim, hull_view_window_px, HullRuntime, SectionAddCommand, SectionCode,
+                HULL_GHOST_CALLOUT,
             },
+            pane::InterfacePaneType,
         },
     };
     use nova_world::prelude::{
@@ -282,11 +282,11 @@ mod walk {
 
     /// Seconds a load, a pane or a beat gets on a software-rendered GPU.
     const SESSION_SECS: f32 = 240.0;
-    /// Frames the Ship pane gets to build its panel and lists.
+    /// Frames the Hull pane gets to build its panel and lists.
     const SETTLE_FRAMES: u32 = 10;
     /// Seconds a tab click gets to switch the pane after an add.
     const TAB_SWITCH_SECS: f32 = 30.0;
-    /// The PNG of the Ship pane right after the add.
+    /// The PNG of the Hull pane right after the add.
     const PLACED_SHOT: &str = "station-add-placed.png";
     /// The PNG of the ghost standing valid at the aimed point.
     const GHOST_SHOT: &str = "station-add-ghost.png";
@@ -298,7 +298,7 @@ mod walk {
     const AIM_INSET: f32 = 0.15;
     /// The kinetic PDC's row in the Catalogue view's parts table.
     fn pdc_row() -> String {
-        format!("ShipPart-{PDC_KINETIC_TURRET_SECTION_ID}")
+        format!("HullPart-{PDC_KINETIC_TURRET_SECTION_ID}")
     }
     /// The PNG of the Map pane the tab click opens after the add.
     const MAP_AFTER_SHOT: &str = "station-add-map-after.png";
@@ -824,17 +824,17 @@ mod walk {
             panic!(
                 "station add probe: the ghost stood valid at none of {} free sockets, last aim {:?}",
                 candidates.len(),
-                ship_ghost_aim(world)
+                hull_ghost_aim(world)
             )
         });
-        let Some(pixel) = ship_view_window_px(world, candidate.aim) else {
+        let Some(pixel) = hull_view_window_px(world, candidate.aim) else {
             return;
         };
         info!(
             "station add probe: aiming at {} {} through {pixel:?}, the last aim stood at {:?}",
             candidate.code,
             candidate.point,
-            ship_ghost_aim(world)
+            hull_ghost_aim(world)
         );
         move_cursor(pixel)(world);
         let mut watch = world.resource_mut::<AddWatch>();
@@ -847,7 +847,7 @@ mod walk {
         let Some(target) = world.resource::<AddWatch>().target.clone() else {
             return false;
         };
-        ship_ghost_aim(world) == Some((target.section, target.point, true))
+        hull_ghost_aim(world) == Some((target.section, target.point, true))
     }
 
     /// The callout beside the valid ghost gives the recipe's price alone.
@@ -855,7 +855,7 @@ mod walk {
         let mut callouts = world.query::<(&Name, &Children, &InheritedVisibility)>();
         let (children, visible) = callouts
             .iter(world)
-            .find(|(found, ..)| found.as_str() == SHIP_GHOST_CALLOUT)
+            .find(|(found, ..)| found.as_str() == HULL_GHOST_CALLOUT)
             .map(|(_, children, visible)| (children.to_vec(), visible.get()))
             .expect("station add probe: the ghost callout is up");
         assert!(visible, "station add probe: the ghost callout shows");
@@ -1197,9 +1197,9 @@ mod walk {
             the_interface_shows(InterfacePaneType::Map),
         )
         .click_named(
-            "station add: open the Ship pane",
-            "InterfaceTabShip",
-            the_interface_shows(InterfacePaneType::Ship),
+            "station add: open the Hull pane",
+            "InterfaceTabHull",
+            the_interface_shows(InterfacePaneType::Hull),
             SESSION_SECS,
         )
         .step("station add: settle the schematic")
@@ -1217,8 +1217,8 @@ mod walk {
         .add()
         .click_named(
             "station add: open the catalogue",
-            "ShipView-Catalogue",
-            ui_node_present("ShipPartFilter-All"),
+            "HullView-Catalogue",
+            ui_node_present("HullPartFilter-All"),
             SESSION_SECS,
         )
         .step("station add: settle the catalogue")
@@ -1226,9 +1226,9 @@ mod walk {
         .add()
         .click_named(
             "station add: narrow the catalogue to Weapons",
-            &format!("ShipPartFilter-{}", GalleryCategory::Weapons.label()),
+            &format!("HullPartFilter-{}", GalleryCategory::Weapons.label()),
             when(|world| {
-                world.resource::<ShipRuntime>().catalogue_filter() == GalleryCategory::Weapons
+                world.resource::<HullRuntime>().catalogue_filter() == GalleryCategory::Weapons
             }),
             SESSION_SECS,
         )
@@ -1245,7 +1245,7 @@ mod walk {
                 "station add: pick the kinetic PDC",
                 &pdc_row(),
                 when(|world| {
-                    world.resource::<ShipRuntime>().catalogue_picked()
+                    world.resource::<HullRuntime>().catalogue_picked()
                         == Some(PDC_KINETIC_TURRET_SECTION_ID)
                 }),
                 SESSION_SECS,
@@ -1255,7 +1255,7 @@ mod walk {
             .add()
             .click_named(
                 "station add: take the kinetic PDC in hand",
-                "ShipPlace",
+                "HullPlace",
                 pdc_in_hand(),
                 SESSION_SECS,
             )
@@ -1329,8 +1329,8 @@ mod walk {
 
 /// Show every interface feature over the void, as a generated world does.
 ///
-/// DISCLOSED FIXTURE STATE: a void may list only Map, Ship, Inventory and
-/// Craft. The walk opens the Ship's Catalogue, which only a generated world
+/// DISCLOSED FIXTURE STATE: a void may list only Map, Hull, Inventory and
+/// Craft. The walk opens the Hull tab's Catalogue, which only a generated world
 /// shows, on a void because a generated world streams for minutes on a
 /// software GPU.
 fn stand_in_for_the_open_world(features: Option<ResMut<InterfaceFeatures>>) {

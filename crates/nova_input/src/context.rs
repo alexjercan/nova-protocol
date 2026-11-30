@@ -3,7 +3,7 @@
 //!
 //! This exists because an action resolves to a KEY, and keys are reused across
 //! surfaces on purpose. `G` is `autopilot_goto` in flight, `map_goto` in the
-//! Map pane and `ship_mates` in the Ship pane. So pressing an action that
+//! Map pane and `hull_mates` in the Hull pane. So pressing an action that
 //! is not live does not fail quietly - it presses the key, and whatever IS
 //! live reads it as its own action. A driver has to be told which actions can
 //! fire THIS tick, not which ones exist.
@@ -121,7 +121,7 @@ mod tests {
         use ActionContext::{Always, Flight, InterfacePane, Viewer};
         assert!(Viewer.overlaps(InterfacePane("map")));
         assert!(InterfacePane("map").overlaps(Viewer));
-        assert!(!InterfacePane("map").overlaps(InterfacePane("ship")));
+        assert!(!InterfacePane("map").overlaps(InterfacePane("hull")));
         assert!(InterfacePane("map").overlaps(InterfacePane("map")));
         assert!(!Flight.overlaps(Viewer));
         assert!(Always.overlaps(Flight), "the mode keys reach every rung");

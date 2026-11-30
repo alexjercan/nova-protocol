@@ -33,7 +33,7 @@
 //! | `view` | The rows, read live or frozen, the filter and the pick. |
 //! | `detail` | The picked row's detail panel and its verbs. |
 //! | `targets` | A trader's Trade targets: its station's target list. |
-//! | `hull_info` | An offer's Info: the hull in the Ship pane's view, read-only. |
+//! | `hull_info` | An offer's Info: the hull in the Hull pane's view, read-only. |
 
 mod detail;
 mod hull_info;

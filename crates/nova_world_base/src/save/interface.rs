@@ -1,6 +1,6 @@
 //! The interface the player left, as a save keeps it: the open tab and the
 //! state every pane keeps while the interface is closed. That is the Jobs
-//! pane's pick and asks, the Ship pane's Catalogue filter and sort and its
+//! pane's pick and asks, the Hull pane's Catalogue filter and sort and its
 //! SOS refusal, the Inventory and Craft views' filters, sorts, picks and
 //! drafts, and the picks, filters and sorts of Ships, Stations, Production
 //! and Factions. The Map keeps nothing: a close resets it, and entering
@@ -37,8 +37,8 @@ pub enum SavedPaneType {
     /// The Map.
     #[default]
     Map,
-    /// The player ship.
-    Ship,
+    /// The flown hull.
+    Hull,
     /// The holds.
     Inventory,
     /// The jobs.
@@ -93,11 +93,11 @@ pub enum SavedBodyPickType {
     Body(SavedBodyRef),
 }
 
-/// The Ship pane beyond the ship: the Catalogue view's filter and sort, and
+/// The Hull pane beyond the ship: the Catalogue view's filter and sort, and
 /// the tag a refused SOS call leaves on Call SOS.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SavedShipPane {
+pub struct SavedHullPane {
     /// The Catalogue view's type filter.
     pub catalogue_filter: GalleryCategory,
     /// The Catalogue view's parts table sort.
@@ -111,7 +111,7 @@ pub struct SavedShipPane {
 /// source. `P` is a picked body.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SavedInventorySideType<P> {
-    /// The player ship.
+    /// The flown hull.
     Own,
     /// The hold of the ship or station the player ship is docked with.
     Partner,
@@ -325,8 +325,8 @@ pub struct SavedFactionsPane {
 pub struct SavedInterfaceState<P> {
     /// The tab the interface shows, and opens on next.
     pub pane: SavedPaneType,
-    /// The Ship pane.
-    pub ship: SavedShipPane,
+    /// The Hull pane.
+    pub hull: SavedHullPane,
     /// The Inventory pane's Items view.
     pub inventory: SavedInventoryPane<P>,
     /// The Inventory pane's Craft view.
@@ -398,7 +398,7 @@ impl<P> Default for SavedInterfaceState<P> {
     fn default() -> Self {
         Self {
             pane: SavedPaneType::default(),
-            ship: SavedShipPane::default(),
+            hull: SavedHullPane::default(),
             inventory: SavedInventoryPane::default(),
             craft: SavedCraftPane::default(),
             jobs: SavedJobsPane::default(),
@@ -489,7 +489,7 @@ impl<P> SavedInterfaceState<P> {
     ) -> Result<SavedInterfaceState<Q>, E> {
         let Self {
             pane,
-            ship,
+            hull,
             inventory,
             craft,
             jobs,
@@ -522,7 +522,7 @@ impl<P> SavedInterfaceState<P> {
         };
         Ok(SavedInterfaceState {
             pane,
-            ship,
+            hull,
             inventory: SavedInventoryPane {
                 filter: inventory.filter,
                 source,

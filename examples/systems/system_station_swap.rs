@@ -8,9 +8,9 @@
 //! the controller's top and `pdc_b` on its starboard face. The player rebinds
 //! `pdc_a`, takes damage on it and docks at the living station. A swap of
 //! `pdc_a` for a thruster is refused with its reason and changes nothing.
-//! Then the player selects `pdc_a` in the Ship pane and opens the Catalogue.
+//! Then the player selects `pdc_a` in the Hull pane and opens the Catalogue.
 //! A click on the Map tab closes the catalogue and its camera, and it stays
-//! closed back on the Ship pane. The player selects `pdc_a` again, opens the
+//! closed back on the Hull pane. The player selects `pdc_a` again, opens the
 //! Catalogue, narrows it to Weapons, clicks the twin kinetic PDC's tile and
 //! Swap on its card. The hold covers the recipe's panel and one of its three
 //! mechanisms; the frame and the other two mechanisms are bought from the
@@ -19,7 +19,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 0 | `outcome: a tab switch closes the catalogue and its camera` | on the Map tab and back on the Ship pane: no part preview, and the Ship page is on Sections |
+//! | 0 | `outcome: a tab switch closes the catalogue and its camera` | on the Map tab and back on the Hull pane: no part preview, and the Hull page is on Sections |
 //! | 1 | `outcome: a cross-family swap is refused` | the design, the section, the holds and the balances are as they were |
 //! | 2 | `outcome: a section is swapped at a station` | `pdc_a` is a twin kinetic PDC at full health under its old code and its rebound key; the design is inline and names the new prototype; the parts and the price moved; `OnSwapped` fired once |
 //! | 3 | `outcome: a swapped section survives a freeze and thaw` | the thawed hull has `pdc_a` as a twin kinetic PDC at full health on the same key |
@@ -44,7 +44,7 @@ use nova_protocol::prelude::*;
 #[derive(Parser)]
 #[command(name = "system_station_swap")]
 #[command(version = "1.0.0")]
-#[command(about = "A PDC is swapped for another PDC at a living station from the Ship pane, a thruster swap is refused, and the swap survives a freeze and thaw. Autopilot-only correctness range", long_about = None)]
+#[command(about = "A PDC is swapped for another PDC at a living station from the Hull pane, a thruster swap is refused, and the swap survives a freeze and thaw. Autopilot-only correctness range", long_about = None)]
 struct Cli;
 
 /// The waystation's park, down -Z from the player.
@@ -288,11 +288,11 @@ mod walk {
         },
         nova_events::engine::GameEvent,
         nova_interface::{
-            pane::InterfacePaneType,
-            ship::{
-                prelude::SHIP_PART_PREVIEW_SCENE, SectionCode, SectionSwapCommand, ShipRuntime,
-                ShipViewType,
+            hull::{
+                prelude::HULL_PART_PREVIEW_SCENE, HullRuntime, HullViewType, SectionCode,
+                SectionSwapCommand,
             },
+            pane::InterfacePaneType,
         },
     };
     use nova_world::prelude::{
@@ -307,7 +307,7 @@ mod walk {
     /// How close a teleported hull must settle to its berth, and how slow.
     const BERTH_TOLERANCE: f32 = 0.05;
     const BERTH_REST: f32 = 0.01;
-    /// Frames the Ship pane gets to build its panel and lists.
+    /// Frames the Hull pane gets to build its panel and lists.
     const SETTLE_FRAMES: u32 = 10;
 
     /// What the run saw and recorded between beats.
@@ -635,13 +635,13 @@ mod walk {
         );
     }
 
-    /// The part preview scenes, by name: the Ship pane's resource is crate
+    /// The part preview scenes, by name: the Hull pane's resource is crate
     /// private. A renamed scene fails the open assert, not the closed one.
     fn part_previews(world: &World) -> usize {
         world.try_query::<&Name>().map_or(0, |mut names| {
             names
                 .iter(world)
-                .filter(|name| name.as_str() == SHIP_PART_PREVIEW_SCENE)
+                .filter(|name| name.as_str() == HULL_PART_PREVIEW_SCENE)
                 .count()
         })
     }
@@ -654,12 +654,12 @@ mod walk {
             "station swap probe: the open catalogue has one part preview"
         );
         assert_eq!(
-            world.resource::<ShipRuntime>().view(),
-            ShipViewType::Catalogue
+            world.resource::<HullRuntime>().view(),
+            HullViewType::Catalogue
         );
     }
 
-    /// A tab switch left the Catalogue view: no part preview, and the Ship
+    /// A tab switch left the Catalogue view: no part preview, and the Hull
     /// page back on Sections.
     fn assert_the_catalogue_closed(world: &mut World) {
         let pane = *world.resource::<InterfacePaneType>();
@@ -669,13 +669,13 @@ mod walk {
             "station swap probe: no part preview on the {pane:?} pane"
         );
         assert_eq!(
-            world.resource::<ShipRuntime>().view(),
-            ShipViewType::Sections,
+            world.resource::<HullRuntime>().view(),
+            HullViewType::Sections,
             "station swap probe: the catalogue is closed on the {pane:?} pane"
         );
     }
 
-    /// Claim 0: back on the Ship pane, the catalogue stays closed.
+    /// Claim 0: back on the Hull pane, the catalogue stays closed.
     fn assert_no_reopen(world: &mut World) {
         assert_the_catalogue_closed(world);
         info!("station swap probe: a tab switch closed the catalogue");
@@ -693,14 +693,14 @@ mod walk {
         let twin_kinetic = sections
             .get_section(PDC_TWIN_KINETIC_TURRET_SECTION_ID)
             .expect("station swap: the catalogue lists the twin kinetic PDC");
-        format!("ShipPart-{}", twin_kinetic.base.id)
+        format!("HullPart-{}", twin_kinetic.base.id)
     }
 
     fn pdc_selected(world: &World) -> bool {
         let Some(player) = player_root(world) else {
             return false;
         };
-        let selected = world.resource::<ShipRuntime>().selected();
+        let selected = world.resource::<HullRuntime>().selected();
         selected.is_some() && selected == section_of(world, player, SWAPPED_PDC)
     }
 
@@ -960,9 +960,9 @@ mod walk {
             the_interface_shows(InterfacePaneType::Map),
         )
         .click_named(
-            "station swap: open the Ship pane",
-            "InterfaceTabShip",
-            the_interface_shows(InterfacePaneType::Ship),
+            "station swap: open the Hull pane",
+            "InterfaceTabHull",
+            the_interface_shows(InterfacePaneType::Hull),
             SESSION_SECS,
         )
         .step("station swap: settle the schematic")
@@ -989,8 +989,8 @@ mod walk {
         .add()
         .click_named(
             "station swap: open the catalogue",
-            "ShipView-Catalogue",
-            ui_node_present("ShipPartPreview"),
+            "HullView-Catalogue",
+            ui_node_present("HullPartPreview"),
             SESSION_SECS,
         )
         .step("station swap: settle the catalogue")
@@ -1011,9 +1011,9 @@ mod walk {
         .until(frames(1))
         .add()
         .click_named(
-            "station swap: return to the Ship pane",
-            "InterfaceTabShip",
-            the_interface_shows(InterfacePaneType::Ship),
+            "station swap: return to the Hull pane",
+            "InterfaceTabHull",
+            the_interface_shows(InterfacePaneType::Hull),
             SESSION_SECS,
         )
         .step("station swap: settle the returned schematic")
@@ -1035,15 +1035,15 @@ mod walk {
         .add()
         .click_named(
             "station swap: reopen the catalogue",
-            "ShipView-Catalogue",
-            ui_node_present("ShipPartFilter-All"),
+            "HullView-Catalogue",
+            ui_node_present("HullPartFilter-All"),
             SESSION_SECS,
         )
         .click_named(
             "station swap: narrow the catalogue to Weapons",
-            &format!("ShipPartFilter-{}", GalleryCategory::Weapons.label()),
+            &format!("HullPartFilter-{}", GalleryCategory::Weapons.label()),
             when(|world| {
-                world.resource::<ShipRuntime>().catalogue_filter() == GalleryCategory::Weapons
+                world.resource::<HullRuntime>().catalogue_filter() == GalleryCategory::Weapons
             }),
             SESSION_SECS,
         )
@@ -1057,7 +1057,7 @@ mod walk {
         .add()
         .step("station swap: release the twin kinetic PDC's row")
         .on_enter(release_mouse(MouseButton::Left))
-        .until(ui_node_present("ShipSwap"))
+        .until(ui_node_present("HullSwap"))
         .deadline(SESSION_SECS)
         .add()
         .step("station swap: settle the card")
@@ -1070,7 +1070,7 @@ mod walk {
         .add()
         .click_named(
             "station swap: swap pdc_a for the twin kinetic PDC",
-            "ShipSwap",
+            "HullSwap",
             pdc_swapped(),
             SESSION_SECS,
         );
@@ -1106,8 +1106,8 @@ mod walk {
 
 /// Show every interface feature over the void, as a generated world does.
 ///
-/// DISCLOSED FIXTURE STATE: a void may list only Map, Ship, Inventory and
-/// Craft. The walk opens the Ship's Catalogue, which only a generated world
+/// DISCLOSED FIXTURE STATE: a void may list only Map, Hull, Inventory and
+/// Craft. The walk opens the Hull tab's Catalogue, which only a generated world
 /// shows, on a void because a generated world streams for minutes on a
 /// software GPU.
 fn stand_in_for_the_open_world(features: Option<ResMut<InterfaceFeatures>>) {

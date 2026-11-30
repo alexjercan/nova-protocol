@@ -35,7 +35,7 @@ use crate::{
         LEGEND_ICON_PX,
     },
     terminal::{NovaOsAppInput, NovaOsCloseTransition},
-    // The viewer the Map and Ship panes are two framings of.
+    // The viewer the Map and Hull panes are two framings of.
     viewer::{cycle_index, orbit_eye, unlit, zoom_radius, OrbitGesture},
 };
 

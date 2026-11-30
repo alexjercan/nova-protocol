@@ -24,7 +24,7 @@
 //! each frame until the dock takes; the walk never flies the approach
 //! (`system_station_docking` does).
 //!
-//! The rebuild goes through the Ship pane's Rebuild button, the code path a
+//! The rebuild goes through the Hull pane's Rebuild button, the code path a
 //! player clicks. The player undocks, jumps away until the station's cell
 //! retires, and jumps back until it thaws. Then the player leaves to the main
 //! menu, the leave save is read back off disk through [`open_world`], and the
@@ -59,7 +59,7 @@ use clap::Parser;
 #[command(version = "1.0.0")]
 #[command(
     about = "New Game on a pinned seed: lose a section, dock at a living generated station, \
-             rebuild it from the Ship pane, undock, retire and thaw the station's cell, then check \
+             rebuild it from the Hull pane, undock, retire and thaw the station's cell, then check \
              the station and the section through a save and a Load. Autopilot-only correctness \
              range",
     long_about = None
@@ -109,7 +109,7 @@ mod walk {
     use nova_protocol::{
         nova_debug::harness::{press_action, release_action, AutopilotPlugin, Predicate},
         nova_events::engine::GameEvent,
-        nova_interface::{pane::InterfacePaneType, ship::SectionCode},
+        nova_interface::{hull::SectionCode, pane::InterfacePaneType},
         prelude::*,
     };
     use nova_ui::widget::TextFieldValue;
@@ -168,10 +168,10 @@ mod walk {
     const SESSION_SECS: f32 = 240.0;
     /// Seconds a click gets.
     const BEAT_SECS: f32 = 60.0;
-    /// Frames the Ship pane gets to build its panel and list.
+    /// Frames the Hull pane gets to build its panel and list.
     const SETTLE_FRAMES: u32 = 10;
-    /// The Ship pane's side column, which scrolls under the wheel.
-    const SHIP_PANEL: &str = "ShipSideColumn";
+    /// The Hull pane's side column, which scrolls under the wheel.
+    const SHIP_PANEL: &str = "HullSideColumn";
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
 
@@ -1296,9 +1296,9 @@ mod walk {
             }),
         )
         .click_named(
-            "station round trip: open the Ship pane",
-            "InterfaceTabShip",
-            the_interface_shows(InterfacePaneType::Ship),
+            "station round trip: open the Hull pane",
+            "InterfaceTabHull",
+            the_interface_shows(InterfacePaneType::Hull),
             SESSION_SECS,
         )
         .step("station round trip: settle the schematic")
@@ -1306,15 +1306,15 @@ mod walk {
         .add()
         .click_named(
             "station round trip: pick the lost section",
-            &format!("ShipMissing-{LOST_CODE}"),
-            ui_node_present(format!("ShipRebuild-{LOST_CODE}")),
+            &format!("HullMissing-{LOST_CODE}"),
+            ui_node_present(format!("HullRebuild-{LOST_CODE}")),
             SESSION_SECS,
         )
         // The side column scrolls; should the Rebuild block start below it,
         // the wheel over the column scrolls it into view.
         .step("station round trip: scroll the Rebuild button into view")
         .each(|world, _, frame| {
-            let name = format!("ShipRebuild-{LOST_CODE}");
+            let name = format!("HullRebuild-{LOST_CODE}");
             keep_hovering_named(SHIP_PANEL)(world);
             if frame % 2 == 1 && !in_panel(world, &name) {
                 let lines = if below_panel(world, &name) { -1.0 } else { 1.0 };
@@ -1322,7 +1322,7 @@ mod walk {
             }
         })
         .until(when(|world| {
-            in_panel(world, &format!("ShipRebuild-{LOST_CODE}"))
+            in_panel(world, &format!("HullRebuild-{LOST_CODE}"))
         }))
         .deadline(SESSION_SECS)
         .add()
@@ -1331,7 +1331,7 @@ mod walk {
         .add()
         .click_named(
             "station round trip: rebuild the section",
-            &format!("ShipRebuild-{LOST_CODE}"),
+            &format!("HullRebuild-{LOST_CODE}"),
             section_live(),
             SESSION_SECS,
         );

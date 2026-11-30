@@ -721,7 +721,7 @@ pub(crate) fn tutorial(
             cubemap,
             ScenarioWorldType::void(&[
                 InterfaceFeatureType::Map,
-                InterfaceFeatureType::Ship,
+                InterfaceFeatureType::Hull,
                 InterfaceFeatureType::Inventory,
             ]),
         )

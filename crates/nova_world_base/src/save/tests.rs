@@ -69,11 +69,11 @@ use super::{
     RegisteredScenarios, ResumedInterface, ResumedTransients, SavedAutopilot, SavedAutopilotAction,
     SavedBodyPickType, SavedChart, SavedChartCell, SavedChartMark, SavedChartMarkType,
     SavedComponentLock, SavedControls, SavedCraftPane, SavedDock, SavedDockHelm, SavedFactionsPane,
-    SavedFleet, SavedInterface, SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft,
-    SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
-    SavedJobsPickType, SavedLock, SavedObjective, SavedObjectiveLine, SavedObjectiveType,
-    SavedPaneType, SavedPlayer, SavedProductionPane, SavedScenario, SavedShipJobFilterType,
-    SavedShipKeyType, SavedShipPane, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
+    SavedFleet, SavedHullPane, SavedInterface, SavedInterfaceState, SavedInventoryActionType,
+    SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType,
+    SavedJobsPane, SavedJobsPickType, SavedLock, SavedObjective, SavedObjectiveLine,
+    SavedObjectiveType, SavedPaneType, SavedPlayer, SavedProductionPane, SavedScenario,
+    SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
     SavedStationPickType, SavedStationsPane, SavedTableSort, SavedWaypoint, WorldRefusal,
     WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
     WorldSaveStatus, WORLD_SAVE_VERSION,
@@ -9310,7 +9310,7 @@ fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInt
     let plate: ItemDesignId = ItemRoleType::HullPlate.id().into();
     SavedInterfaceState {
         pane: SavedPaneType::Jobs,
-        ship: SavedShipPane {
+        hull: SavedHullPane {
             catalogue_filter: nova_ship::prelude::GalleryCategory::Weapons,
             catalogue_sort: sort(2),
             rescue_refused: true,
@@ -9374,7 +9374,7 @@ const MET: CivilizationId = CivilizationId {
 };
 
 /// A save keeps the interface as the player left it, and a Load puts it
-/// back on its release frame: the tab, the Map's Sectors layer, the Ship
+/// back on its release frame: the tab, the Map's Sectors layer, the Hull
 /// pane's Catalogue filter, sort and SOS tag, the
 /// Inventory and Craft views, the Jobs pick and ask, and the Ships,
 /// Stations, Production and Factions picks, filters and sorts, with every

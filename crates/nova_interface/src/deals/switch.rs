@@ -21,7 +21,7 @@ use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 
 use super::DealsRuntime;
-use crate::{pane::ActionOutcomeType, ship::ShipRuntime};
+use crate::{hull::HullRuntime, pane::ActionOutcomeType};
 
 /// A request to move the player to the helm of the fleet or owned ship
 /// `target`, raised by the Ships pane's Switch.
@@ -58,7 +58,7 @@ pub(crate) fn hull_length_text(sections: &[DesignSection]) -> String {
 pub(crate) fn apply_ship_switch_commands(
     mut messages: MessageReader<ShipSwitchCommand>,
     mut runtime: ResMut<DealsRuntime>,
-    mut ship: ResMut<ShipRuntime>,
+    mut ship: ResMut<HullRuntime>,
     mut held: ResMut<HeldPart>,
     mut helm: ResMut<StationHelm>,
     mut commands: Commands,
@@ -99,7 +99,7 @@ pub(crate) fn apply_ship_switch_commands(
 
 /// Apply a station Switch: set the [`StationHelm`] to the station by the
 /// [`SwitchTargets::plan_station`] rule, or hand it back to the ship. The
-/// Ship page's selection, rebind, repair target and part in hand clear, as
+/// Hull page's selection, rebind, repair target and part in hand clear, as
 /// its subject changes.
 ///
 /// # Panics
@@ -109,7 +109,7 @@ pub(crate) fn apply_ship_switch_commands(
 pub(crate) fn apply_station_helm_commands(
     mut messages: MessageReader<StationHelmCommand>,
     mut runtime: ResMut<DealsRuntime>,
-    mut ship: ResMut<ShipRuntime>,
+    mut ship: ResMut<HullRuntime>,
     mut held: ResMut<HeldPart>,
     mut helm: ResMut<StationHelm>,
     targets: SwitchTargets,

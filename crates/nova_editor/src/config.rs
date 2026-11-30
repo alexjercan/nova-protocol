@@ -1,7 +1,7 @@
 //! The editor's placement state and screen furniture: what a click would
 //! build (`PlacementPreview`), and the markers the camera, the rail and the
 //! ghost are found by. The part in hand is `nova_ship`'s `HeldPart`, shared
-//! with the parts gallery and the Ship pane.
+//! with the parts gallery and the Hull pane.
 //!
 //! The SHIP is not here. What the player is assembling lives in
 //! [`crate::node`] as a tree of node entities, one config component per node.
@@ -292,7 +292,7 @@ pub(crate) struct SectionPreviewMarker;
 /// normals opposed - so these are the only degrees of freedom left, and
 /// neither can be derived from the ship.
 ///
-/// The pose itself is [`MountPose`], shared with the Ship pane's placement
+/// The pose itself is [`MountPose`], shared with the Hull pane's placement
 /// ghost, so both step and solve it alike.
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq, Reflect, Deref, DerefMut)]
 pub(crate) struct PlacementPose(pub(crate) MountPose);

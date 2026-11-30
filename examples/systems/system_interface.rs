@@ -2,7 +2,7 @@
 //! the way a player drives them - keys only, one walk.
 //!
 //! ONE SUBJECT: the round trip pane -> modal -> pane. TAB opens the themed
-//! interface on its Map pane, M switches to Ship, `;` opens NOVA COMMANDS over
+//! interface on its Map pane, M switches to Hull, `;` opens NOVA COMMANDS over
 //! the pane, and Escape closes the modal back to the SAME pane, with the world
 //! held still the whole way. The parts are unit-tested
 //! (`crates/nova_interface/src/pane.rs` and `terminal/tests/`); what no test
@@ -19,9 +19,9 @@
 //! at the controls, and nothing on screen says so.
 //!
 //! So each claim reads state, not a picture: the pause axis and the recorded
-//! `return_to`, the pane resource, the interface root and Ship camera entities
+//! `return_to`, the pane resource, the interface root and Hull camera entities
 //! (the same ones before and after), `Time<Virtual>` (paused, and its elapsed
-//! time identical before and after), and, for "nothing fired", the Ship camera
+//! time identical before and after), and, for "nothing fired", the Hull camera
 //! pose and the player ship's thruster, weapon and turn inputs and velocities
 //! (unchanged). No timing is asserted.
 //!
@@ -34,7 +34,7 @@
 //! NOVA_AUTOPILOT=1 cargo run --example system_interface --features debug
 //! # named beats, each waiting on the world rather than on a dwell: load the
 //! # range; TAB and wait for the interface and the freeze; M and wait for the
-//! # Ship scene; type `;` and assert the modal covers a KEPT pane; Escape and
+//! # Hull scene; type `;` and assert the modal covers a KEPT pane; Escape and
 //! # assert the same pane is back with the clocks never having run; Escape
 //! # again and assert flight is released. A beat that never resolves inside its
 //! # deadline is an error exit naming it.
@@ -60,7 +60,7 @@ mod computer;
 #[cfg(feature = "debug")]
 const INTERFACE_ROOT: &str = "InterfaceRoot";
 
-/// The Ship pane's orbit camera. It is spawned with the pane's scene and
+/// The Hull pane's orbit camera. It is spawned with the pane's scene and
 /// despawned with it, so the same entity before and after the modal is the proof
 /// the scene was not rebuilt.
 #[cfg(feature = "debug")]
@@ -105,12 +105,12 @@ fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_range);
 }
 
-/// Everything the walk compares across the handoff, taken while the Ship pane
+/// Everything the walk compares across the handoff, taken while the Hull pane
 /// is open and settled.
 #[cfg(feature = "debug")]
 #[derive(Resource, Clone)]
 struct Baseline {
-    /// The interface root and the Ship camera: the surfaces that must survive
+    /// The interface root and the Hull camera: the surfaces that must survive
     /// the modal.
     root: Entity,
     camera: Entity,
@@ -168,11 +168,11 @@ fn interface_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Gam
         .step("interface: press M")
         .on_enter(press_key(KeyCode::KeyM))
         .until(resource_where::<InterfacePaneType>(|pane| {
-            *pane == InterfacePaneType::Ship
+            *pane == InterfacePaneType::Hull
         }))
         .deadline(BEAT_DEADLINE_SECS)
         .add()
-        .step("interface: wait for the Ship scene")
+        .step("interface: wait for the Hull scene")
         .on_enter(release_key(KeyCode::KeyM))
         .until(named_entity_present(SHIP_CAMERA))
         .deadline(BEAT_DEADLINE_SECS)
@@ -180,10 +180,10 @@ fn interface_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Gam
         // The scene is built and the camera has had frames to finish framing
         // the hull; the baseline is taken after that, so a later pose change is
         // the modal's doing and not the pane still settling.
-        .step("interface: let the Ship scene settle")
+        .step("interface: let the Hull scene settle")
         .until(frames(SETTLE_FRAMES))
         .add()
-        .step("interface: M switches to the Ship pane")
+        .step("interface: M switches to the Hull pane")
         .on_enter(assert_m_switched_and_record)
         .add()
         .step("interface: type `;` over the pane")
@@ -348,15 +348,15 @@ fn assert_clocks_held(world: &mut World) {
 fn assert_m_switched_and_record(world: &mut World) {
     assert_eq!(
         *world.resource::<InterfacePaneType>(),
-        InterfacePaneType::Ship,
-        "M must switch the interface to the Ship pane"
+        InterfacePaneType::Hull,
+        "M must switch the interface to the Hull pane"
     );
     assert_eq!(pause_state(world), PauseStates::Interface);
     let root = the_named(world, INTERFACE_ROOT);
     let camera = the_named(world, SHIP_CAMERA);
     let camera_pose = *world
         .get::<Transform>(camera)
-        .expect("the Ship camera has a pose");
+        .expect("the Hull camera has a pose");
     let baseline = Baseline {
         root,
         camera,
@@ -368,7 +368,7 @@ fn assert_m_switched_and_record(world: &mut World) {
     nova_probe::probe_marker(
         world,
         "outcome: m switches the pane",
-        serde_json::json!({ "pane": "Ship" }),
+        serde_json::json!({ "pane": "Hull" }),
     );
 }
 
@@ -391,11 +391,11 @@ fn assert_modal_keeps_pane(world: &mut World) {
     assert_eq!(
         the_named(world, SHIP_CAMERA),
         baseline.camera,
-        "the Ship scene must outlive the modal, not be rebuilt"
+        "the Hull scene must outlive the modal, not be rebuilt"
     );
     assert_eq!(
         *world.resource::<InterfacePaneType>(),
-        InterfacePaneType::Ship
+        InterfacePaneType::Hull
     );
     assert!(
         world
@@ -427,7 +427,7 @@ fn assert_escape_returns_to_pane(world: &mut World) {
     );
     assert_eq!(
         *world.resource::<InterfacePaneType>(),
-        InterfacePaneType::Ship,
+        InterfacePaneType::Hull,
         "Escape must return to the pane the modal covered"
     );
     assert_eq!(the_named(world, INTERFACE_ROOT), baseline.root);
@@ -448,7 +448,7 @@ fn assert_escape_returns_to_pane(world: &mut World) {
     nova_probe::probe_marker(
         world,
         "outcome: escape returns to the same pane",
-        serde_json::json!({ "pane": "Ship" }),
+        serde_json::json!({ "pane": "Hull" }),
     );
 }
 
@@ -459,10 +459,10 @@ fn assert_nothing_fired(world: &mut World) {
     let baseline = world.resource::<Baseline>().clone();
     let pose = *world
         .get::<Transform>(baseline.camera)
-        .expect("the Ship camera survived the round trip");
+        .expect("the Hull camera survived the round trip");
     assert_eq!(
         pose, baseline.camera_pose,
-        "a pane action fired across the modal: the Ship camera moved"
+        "a pane action fired across the modal: the Hull camera moved"
     );
     let flight = flight_inputs(world);
     assert_eq!(
