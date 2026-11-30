@@ -1,6 +1,6 @@
 # Rename ships and stations
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 33
 - TAGS: v0.19.0
 
