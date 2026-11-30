@@ -51,6 +51,7 @@ pub(crate) fn fixture_world() -> NovaLayeredWorld {
         &styles(),
         &nova_gameplay::test_support::test_items(),
         &nova_gameplay::prelude::GameConsumables::default(),
+        &nova_gameplay::prelude::GameRecipes::default(),
         &nova_gameplay::prelude::GameTradeProfiles::default(),
         WorldExtentType::Unbounded,
     )
@@ -103,6 +104,7 @@ fn world(on: ScenarioWorldType) -> World {
     world.insert_resource(styles());
     world.insert_resource(nova_gameplay::test_support::test_items());
     world.init_resource::<nova_gameplay::prelude::GameConsumables>();
+    world.init_resource::<nova_gameplay::prelude::GameRecipes>();
     world.init_resource::<GameTradeProfiles>();
     world
 }
@@ -470,7 +472,7 @@ fn a_pinned_window_generates_the_recorded_bodies() {
         .collect();
     assert_eq!(
         Fnv64::new().write(canonical.as_bytes()).finish(),
-        0xb036_1b98_9cf2_6ad6,
+        0x343a_fa9c_d1e5_e4e6,
         "the pinned window's bodies changed"
     );
 }

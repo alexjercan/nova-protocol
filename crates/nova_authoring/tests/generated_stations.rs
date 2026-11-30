@@ -9,13 +9,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use bevy::math::{Quat, Vec3};
 use nova_authoring::{
     generation::{
-        build_consumables, build_items, build_palettes, build_section_catalog, build_styles,
+        build_consumables, build_items, build_palettes, build_recipes, build_section_catalog,
+        build_styles,
     },
     lint_walk::repo_ship_part_packs,
 };
 use nova_events::prelude::Meters3;
 use nova_gameplay::prelude::{
-    CivilizationId, GameConsumables, GameItems, ItemCategoryType, ItemRoleType, StanceType,
+    CivilizationId, GameConsumables, GameItems, GameRecipes, ItemCategoryType, ItemRoleType,
+    StanceType,
 };
 use nova_scenario::prelude::{
     lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
@@ -92,6 +94,7 @@ fn every_base_station_passes_the_station_lint_at_every_advancement() {
                         &parts,
                         &items,
                         &GameConsumables::new(build_consumables()),
+                        &GameRecipes::new(build_recipes()),
                         &layout,
                         &civilization,
                     )
@@ -159,6 +162,7 @@ fn a_seeded_station_stocks_its_known_weapons_ammunition_within_its_hold() {
                         &parts,
                         &items,
                         &GameConsumables::new(build_consumables()),
+                        &GameRecipes::new(build_recipes()),
                         &layout,
                         &civilization,
                     )
@@ -245,6 +249,7 @@ fn every_base_station_stocks_one_recipe_of_every_part_it_builds() {
                         &parts,
                         &items,
                         &GameConsumables::new(build_consumables()),
+                        &GameRecipes::new(build_recipes()),
                         &layout,
                         &civilization,
                     )
@@ -315,6 +320,7 @@ fn a_generated_station_builds_what_its_civilization_knows_and_no_more() {
             &parts,
             &items,
             &GameConsumables::new(build_consumables()),
+            &GameRecipes::new(build_recipes()),
             &layout,
             &civilization,
         )
@@ -427,6 +433,7 @@ fn generated_stations_build_second_tier_sections_that_swap_for_their_base() {
             &parts,
             &items,
             &GameConsumables::new(build_consumables()),
+            &GameRecipes::new(build_recipes()),
             &layout,
             &civilization,
         )

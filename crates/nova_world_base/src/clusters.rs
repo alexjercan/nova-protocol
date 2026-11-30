@@ -95,8 +95,8 @@ use nova_assets::prelude::ASTEROID_TEXTURE_PATH;
 use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, MetersPerSecondSquared};
 use nova_gameplay::prelude::{
     circular_orbit_speed, seeded_name, station_roster, unit_sphere_point, Allegiance, AssetRef,
-    CivilizationId, ClusterType, Fnv32, GameConsumables, GameItems, GravitySettings, GravityWell,
-    SeedStream, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
+    CivilizationId, ClusterType, Fnv32, GameConsumables, GameItems, GameRecipes, GravitySettings,
+    GravityWell, SeedStream, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
     asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetType,
@@ -431,6 +431,7 @@ pub fn sector_clusters(
         world.parts(),
         world.items(),
         world.consumables(),
+        world.recipes(),
         input,
     )?
     .summary())
@@ -1867,6 +1868,7 @@ pub(crate) fn plan_sector(
     parts: &ShipPartSnapshot,
     items: &GameItems,
     consumables: &GameConsumables,
+    recipes: &GameRecipes,
     input: SectorGenerationInput,
 ) -> Result<SectorPlan, SectorFault> {
     plan_sector_with(
@@ -1874,6 +1876,7 @@ pub(crate) fn plan_sector(
         parts,
         items,
         consumables,
+        recipes,
         input,
         StationWorkersType::Roster,
     )
@@ -1896,13 +1899,14 @@ fn plan_sector_with(
     parts: &ShipPartSnapshot,
     items: &GameItems,
     consumables: &GameConsumables,
+    recipes: &GameRecipes,
     input: SectorGenerationInput,
     workers: StationWorkersType,
 ) -> Result<SectorPlan, SectorFault> {
     let coord = input.coord;
     let edge = input.geometry.sector_edge;
     let civilizations = CivilizationField::new(input.seed);
-    let mut claims = StationClaims::new(parts, items, consumables);
+    let mut claims = StationClaims::new(parts, items, consumables, recipes);
     let mut hosts = |clearance: Meters, node: [i32; 3]| {
         Ok(cluster_at(fields, input.seed, edge, node)?
             .is_some_and(|cluster| station_pose(&cluster, edge, clearance, input.seed).is_some()))
@@ -2574,6 +2578,7 @@ mod tests {
                     config.generator.parts(),
                     config.generator.items(),
                     config.generator.consumables(),
+                    config.generator.recipes(),
                     config.input(coord),
                 )
                 .unwrap_or_else(|fault| panic!("{coord}: {fault}"));
@@ -2638,6 +2643,7 @@ mod tests {
             &unbuildable,
             config().generator.items(),
             config().generator.consumables(),
+            config().generator.recipes(),
             config().input(owner),
         )
         .expect_err("a hull no layout fits must fail its cell");
@@ -2900,6 +2906,7 @@ mod tests {
                     config.generator.parts(),
                     config.generator.items(),
                     config.generator.consumables(),
+                    config.generator.recipes(),
                     config.input(coord),
                     workers,
                 )
@@ -3157,6 +3164,7 @@ mod tests {
                     config.generator.parts(),
                     config.generator.items(),
                     config.generator.consumables(),
+                    config.generator.recipes(),
                     config.input(coord),
                 )
                 .unwrap_or_else(|fault| panic!("{seed} {coord}: {fault}"));
@@ -3407,6 +3415,7 @@ mod tests {
                     config.generator.parts(),
                     config.generator.items(),
                     config.generator.consumables(),
+                    config.generator.recipes(),
                     config.input(SectorCoord::new(x, 0, z)),
                 )
                 .unwrap_or_else(|fault| panic!("[{x}, 0, {z}]: {fault}"));
@@ -3540,6 +3549,7 @@ mod tests {
             world.generator.parts(),
             world.generator.items(),
             world.generator.consumables(),
+            world.generator.recipes(),
             world.input(coord),
         )
         .unwrap();
@@ -3622,6 +3632,7 @@ mod tests {
             world.generator.parts(),
             world.generator.items(),
             world.generator.consumables(),
+            world.generator.recipes(),
             world.input(coord),
         )
         .unwrap();
@@ -3630,6 +3641,7 @@ mod tests {
             world.generator.parts(),
             world.generator.items(),
             world.generator.consumables(),
+            world.generator.recipes(),
             world.input(coord),
         )
         .unwrap();
@@ -3748,6 +3760,7 @@ mod tests {
                     world.generator.parts(),
                     world.generator.items(),
                     world.generator.consumables(),
+                    world.generator.recipes(),
                     world.input(coord),
                 )
                 .unwrap();

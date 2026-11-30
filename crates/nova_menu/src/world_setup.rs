@@ -1071,6 +1071,7 @@ pub(crate) fn refresh_seed_preview(
     styles: Res<GameStyles>,
     items: Res<GameItems>,
     consumables: Res<GameConsumables>,
+    recipes: Res<GameRecipes>,
     profiles: Res<GameTradeProfiles>,
 ) {
     let (Some((seed_field, typed, drawn, drawing)), Ok(preview)) =
@@ -1105,11 +1106,12 @@ pub(crate) fn refresh_seed_preview(
     if drawn.is_some_and(|drawn| drawn.seed == seed) {
         return;
     }
-    let (loaded, styles, items, consumables, profiles) = (
+    let (loaded, styles, items, consumables, recipes, profiles) = (
         loaded.clone(),
         styles.clone(),
         items.clone(),
         consumables.clone(),
+        recipes.clone(),
         profiles.clone(),
     );
     let task = AsyncComputeTaskPool::get().spawn(async move {
@@ -1118,6 +1120,7 @@ pub(crate) fn refresh_seed_preview(
             &styles,
             &items,
             &consumables,
+            &recipes,
             &profiles,
             WorldExtentType::Unbounded,
         )

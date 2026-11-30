@@ -163,6 +163,7 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
         &fixture_styles(),
         &items,
         &nova_gameplay::prelude::GameConsumables::default(),
+        &nova_gameplay::prelude::GameRecipes::default(),
         &GameTradeProfiles::default(),
         WorldExtentType::Unbounded,
     )

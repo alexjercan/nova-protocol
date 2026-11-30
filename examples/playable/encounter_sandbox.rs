@@ -183,6 +183,7 @@ fn start_the_world(
     styles: Res<GameStyles>,
     items: Res<GameItems>,
     consumables: Res<GameConsumables>,
+    recipes: Res<GameRecipes>,
     profiles: Res<GameTradeProfiles>,
     mut mode: ResMut<GameMode>,
     mut pick: ResMut<NewGameScenario>,
@@ -198,6 +199,7 @@ fn start_the_world(
         &styles,
         &items,
         &consumables,
+        &recipes,
         &profiles,
     )
     .unwrap_or_else(|refusal| panic!("encounter sandbox: seed {SANDBOX_SEED} refused: {refusal}"));

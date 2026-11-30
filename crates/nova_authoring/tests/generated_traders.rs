@@ -12,16 +12,16 @@ use std::collections::BTreeMap;
 
 use nova_authoring::{
     generation::{
-        build_consumables, build_items, build_palettes, build_price_table, build_section_catalog,
-        build_trade_profiles,
+        build_consumables, build_items, build_palettes, build_price_table, build_recipes,
+        build_section_catalog, build_trade_profiles,
     },
     lint_walk::repo_ship_part_packs,
 };
 use nova_events::prelude::Meters3;
 use nova_gameplay::prelude::{
-    apply_visit_trades, CivilizationId, ClusterType, GameConsumables, GameItems, GameTradeProfiles,
-    ItemDesignId, ItemTradeType, ShipInventory, ShipInventoryStock, ShipRoleType, StanceType,
-    TraderMarket,
+    apply_visit_trades, CivilizationId, ClusterType, GameConsumables, GameItems, GameRecipes,
+    GameTradeProfiles, ItemDesignId, ItemTradeType, ShipInventory, ShipInventoryStock,
+    ShipRoleType, StanceType, TraderMarket,
 };
 use nova_scenario::prelude::{resolve_ship_design, GameShipDesigns, ShipDesign, ShipDesignSource};
 use nova_ship::prelude::GameSections;
@@ -186,6 +186,7 @@ fn sell_at_a_generated_station(
         &parts,
         &items,
         &GameConsumables::new(build_consumables()),
+        &GameRecipes::new(build_recipes()),
         &layout,
         &civilization,
     )

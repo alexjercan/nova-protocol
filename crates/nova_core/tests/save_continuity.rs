@@ -222,6 +222,7 @@ fn new_game(app: &mut App, worlds: &Path) {
         world.resource::<GameStyles>(),
         world.resource::<GameItems>(),
         world.resource::<GameConsumables>(),
+        world.resource::<GameRecipes>(),
         world.resource::<GameTradeProfiles>(),
         WorldExtentType::Unbounded,
     )

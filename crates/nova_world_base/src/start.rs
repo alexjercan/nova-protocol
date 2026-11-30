@@ -25,7 +25,8 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
-    CivilizationId, ClusterType, GameConsumables, GameItems, GameTradeProfiles, StanceType,
+    CivilizationId, ClusterType, GameConsumables, GameItems, GameRecipes, GameTradeProfiles,
+    StanceType,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use nova_gameplay::prelude::{
@@ -85,6 +86,7 @@ pub(crate) fn block_stations(
         generator.parts(),
         generator.items(),
         generator.consumables(),
+        generator.recipes(),
     );
     let mut hosts = |clearance, node| {
         Ok(cluster_at(&fields, seed, edge, node)?
@@ -284,6 +286,7 @@ pub fn start_session(
     styles: &GameStyles,
     items: &GameItems,
     consumables: &GameConsumables,
+    recipes: &GameRecipes,
     profiles: &GameTradeProfiles,
 ) -> Result<OpenWorldSession, String> {
     let generator = NovaLayeredWorld::from_loaded(
@@ -291,6 +294,7 @@ pub fn start_session(
         styles,
         items,
         consumables,
+        recipes,
         profiles,
         WorldExtentType::Unbounded,
     )

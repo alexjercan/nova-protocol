@@ -54,8 +54,8 @@ use bevy::prelude::*;
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::Meters;
 use nova_gameplay::prelude::{
-    Chart, GameConsumables, GameItems, GameTradeProfiles, JobPostings, Jobs, PlayerSpaceshipMarker,
-    PresentationClock, StationVisits,
+    Chart, GameConsumables, GameItems, GameRecipes, GameTradeProfiles, JobPostings, Jobs,
+    PlayerSpaceshipMarker, PresentationClock, StationVisits,
 };
 use nova_scenario::prelude::{CurrentScenario, OpenWorldSession, ScenarioWorldType};
 use nova_ship::prelude::GameStyles;
@@ -163,7 +163,7 @@ pub use crate::{
     station_layout::{
         generate_station, generated_station, station_archetype, station_ceiling, station_visitor,
         StationArchetypeType, StationLayout, StationLayoutConstraintType, StationLayoutFailure,
-        StationLayoutRequest, CRAFT_ADVANCEMENT,
+        StationLayoutRequest,
     },
     station_ledger::{
         buy_slot, finish_frozen_runs, mine_run, mine_site, ores_in_reach, patrol_run,
@@ -203,8 +203,8 @@ pub mod prelude {
         StationLayoutRequest, StationLedger, StationLedgerCommand, StationLedgerSystems,
         StationLedgers, StationSites, WaypointFault, WaypointPlugin, WaypointSystems, WorkerHire,
         WorkerRecord, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID, CEASEFIRE_CR,
-        CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, CRAFT_ADVANCEMENT, FLEET_DOCK_KEY, FLEET_HOLD_KEY,
-        HAIL_CHIP, HAULER_CRUISE, INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS,
+        CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, FLEET_DOCK_KEY, FLEET_HOLD_KEY, HAIL_CHIP,
+        HAULER_CRUISE, INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS,
         OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID, OPEN_WORLD_SECTOR_EDGE,
         PATROL_STYLE_ID, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP, STANCE_ALLY_SHARE,
         STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS, START_PREVIEW_REACH, STATION_STYLE_ID,
@@ -634,6 +634,12 @@ fn sync_open_world(world: &mut World) {
              content merge refused the catalog and logged why"
         );
     };
+    let Some(recipes) = world.get_resource::<GameRecipes>() else {
+        panic!(
+            "nova_world_base: a generated-world scenario is live with no GameRecipes; the \
+             content merge refused the catalog and logged why"
+        );
+    };
     let Some(profiles) = world.get_resource::<GameTradeProfiles>() else {
         panic!(
             "nova_world_base: a generated-world scenario is live with no GameTradeProfiles; the \
@@ -649,17 +655,25 @@ fn sync_open_world(world: &mut World) {
             loaded.digest.0
         ),
         Some(armed) => armed.generator.over(extent),
-        None => NovaLayeredWorld::from_loaded(loaded, styles, items, consumables, profiles, extent)
-            .unwrap_or_else(|faults| {
-                panic!(
-                    "nova_world_base: the loaded content does not arm the open world:\n  {}",
-                    faults
-                        .iter()
-                        .map(ToString::to_string)
-                        .collect::<Vec<_>>()
-                        .join("\n  ")
-                )
-            }),
+        None => NovaLayeredWorld::from_loaded(
+            loaded,
+            styles,
+            items,
+            consumables,
+            recipes,
+            profiles,
+            extent,
+        )
+        .unwrap_or_else(|faults| {
+            panic!(
+                "nova_world_base: the loaded content does not arm the open world:\n  {}",
+                faults
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join("\n  ")
+            )
+        }),
     };
     let config = WorldConfig {
         seed,

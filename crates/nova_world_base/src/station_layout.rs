@@ -72,8 +72,8 @@ use std::{
 use bevy::prelude::*;
 use nova_events::prelude::Meters;
 use nova_gameplay::prelude::{
-    market_deals_in, CivilizationId, Fnv32, GameConsumables, GameItems, ItemCategoryType,
-    ItemDesign, ItemDesignId, ItemRoleType, SeedStream, ShipInventoryStock,
+    market_deals_in, CivilizationId, Fnv32, GameConsumables, GameItems, GameRecipes,
+    ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType, SeedStream, ShipInventoryStock,
 };
 use nova_scenario::prelude::{
     SectionSource, ShipDesign, ShipIntegrityConfig, ShipPresentationConfig, SpaceshipSectionConfig,
@@ -209,21 +209,16 @@ const STORAGE_CAP_G: (f32, f32) = (1_000_000.0, 4_000_000.0);
 /// advancement 1.
 const CREDITS: (f32, f32) = (10_000.0, 40_000.0);
 
-/// The civilization advancement from which a generated station offers
-/// [`StationServiceType::Craft`]. Station recipes are the first step past
-/// ship recipes, so the starting rings, which read at most 0.15, sell ore
-/// and buy plates; the 0.25 tier that opens the second turret also opens the
-/// station recipes that make alloy plates for second-tier sections.
-pub const CRAFT_ADVANCEMENT: f32 = 0.25;
-
-/// The services every generated station offers. One at or past
-/// [`CRAFT_ADVANCEMENT`] offers Craft too.
-const SERVICES: [StationServiceType; 5] = [
+/// The services every generated station offers. Craft is one at every
+/// advancement: the recipe tier, not the service, sets what a station
+/// crafts (`CraftTierType::reached_by`).
+const SERVICES: [StationServiceType; 6] = [
     StationServiceType::Rebuild,
     StationServiceType::Refit,
     StationServiceType::Trade,
     StationServiceType::Storage,
     StationServiceType::Jobs,
+    StationServiceType::Craft,
 ];
 
 /// The shape a generated station is built in.
@@ -657,17 +652,20 @@ pub fn generate_station(
 }
 
 /// The station design `civilization` keeps, built on `layout`: the dock
-/// services, with Craft from [`CRAFT_ADVANCEMENT`], every section the
-/// civilization knows as what it builds, its advancement as the station's,
-/// storage and credits that rise with advancement, and an opening stock that
-/// fills a share of the hold, half goods and half the parts every section
-/// its civilization knows is built from. The parts hold at least the largest
-/// count any one of those recipes asks of each item, so every listed part
-/// can be built once from the station's own stock. The goods hold at least
-/// one unit of each item a weapon the civilization knows reloads from, at
-/// least [`PDC_OPENING_ROUNDS`] PDC rounds when one reloads from them, and
-/// no other ammunition. Every item of `consumables` is stocked as a good at
-/// [`CONSUMABLE_GOODS_WEIGHT`], whatever its category. A lawful civilization's station stocks no part its
+/// services with Craft, every section the civilization knows as what it
+/// builds, its advancement as the station's, storage and credits that rise
+/// with advancement, and an opening stock that fills a share of the hold,
+/// half goods and half the parts every section its civilization knows is
+/// built from. The parts hold at least the largest count any one of those
+/// recipes asks of each item, so every listed part can be built once from
+/// the station's own stock. The parts half also holds every Material and
+/// Parts item a recipe of `recipes` makes at a tier the station's
+/// advancement reaches, one unit at least, so a Make here can buy a short
+/// input. The goods hold at least one unit of each item a weapon the
+/// civilization knows reloads from, at least [`PDC_OPENING_ROUNDS`] PDC
+/// rounds when one reloads from them, and no other ammunition. Every item of
+/// `consumables` is stocked as a good at [`CONSUMABLE_GOODS_WEIGHT`],
+/// whatever its category. A lawful civilization's station stocks no part its
 /// market does not deal in ([`market_deals_in`]): a contraband recipe part
 /// is left out, and a rebuild there spends the hold's. An extinct
 /// civilization's dead station keeps the same stock and credits as loot.
@@ -683,13 +681,14 @@ pub fn generate_station(
 ///
 /// # Panics
 ///
-/// When a section names no part of `parts`, or a goods role, a recipe part
-/// or a consumable's item is missing from `items`: content lint refuses each
-/// first.
+/// When a section names no part of `parts`, or a goods role, a recipe part,
+/// a recipe output or a consumable's item is missing from `items`: content
+/// lint refuses each first.
 pub fn generated_station(
     parts: &ShipPartSnapshot,
     items: &GameItems,
     consumables: &GameConsumables,
+    recipes: &GameRecipes,
     layout: &StationLayout,
     civilization: &Civilization,
 ) -> Result<StationDesign, StationLayoutConstraintType> {
@@ -761,6 +760,24 @@ pub fn generated_station(
             *most = (*most).max(*count);
         }
     }
+    // The materials and parts of the station's tier: one unit weighs into
+    // the kit's share and one is the floor.
+    for recipe in recipes.iter() {
+        let item = recipe.output_item();
+        let design = items.design(item);
+        let made = matches!(
+            design.category,
+            ItemCategoryType::Material | ItemCategoryType::Parts
+        );
+        if made
+            && recipe.tier.reached_by(advancement)
+            && market_deals_in(design, civilization.lawful)
+        {
+            *kit.entry(item).or_default() += 1;
+            let most = floor.entry(item).or_default();
+            *most = (*most).max(1);
+        }
+    }
     let kit_g: u64 = kit
         .iter()
         .map(|(item, count)| u64::from(items.design(item).mass_g) * u64::from(*count))
@@ -786,10 +803,7 @@ pub fn generated_station(
     }
     Ok(StationDesign {
         hull: layout.design.clone(),
-        services: SERVICES
-            .into_iter()
-            .chain((advancement >= CRAFT_ADVANCEMENT).then_some(StationServiceType::Craft))
-            .collect(),
+        services: SERVICES.to_vec(),
         builds: known.iter().map(|part| part.id().to_string()).collect(),
         advancement,
         storage_cap_g: lerp(STORAGE_CAP_G, advancement).round() as u32,
@@ -2439,6 +2453,7 @@ mod tests {
             &parts,
             &items,
             &GameConsumables::default(),
+            &GameRecipes::default(),
             &layout,
             &living,
         )
@@ -2553,6 +2568,7 @@ mod tests {
             &parts,
             &items,
             &GameConsumables::default(),
+            &GameRecipes::default(),
             &layout,
             &living,
         )
@@ -2648,6 +2664,7 @@ mod tests {
                 &parts,
                 &items,
                 &GameConsumables::default(),
+                &GameRecipes::default(),
                 &layout,
                 &civilization,
             )
@@ -2718,6 +2735,7 @@ mod tests {
             &parts,
             &items,
             &GameConsumables::default(),
+            &GameRecipes::default(),
             &layout,
             &living,
         )
@@ -2789,6 +2807,7 @@ mod tests {
                 &parts,
                 &items,
                 &GameConsumables::default(),
+                &GameRecipes::default(),
                 &layout,
                 &living,
             )
@@ -2809,6 +2828,7 @@ mod tests {
             &parts,
             &items(1_000),
             &GameConsumables::default(),
+            &GameRecipes::default(),
             &layout,
             &living,
         )
@@ -2835,57 +2855,117 @@ mod tests {
         assert!(heavy_g >= u64::from(PDC_OPENING_ROUNDS) * 1_000);
     }
 
-    /// A station offers Craft from [`CRAFT_ADVANCEMENT`] and the five
-    /// dock services alone under it.
-    #[test]
-    fn a_station_offers_craft_from_the_craft_advancement() {
+    /// A living generated station of `advancement` built from the fixture
+    /// snapshot, its goods and `extra` items at 1 kg, with `recipes`.
+    fn tier_station(
+        advancement: f32,
+        extra: &[(&str, ItemCategoryType)],
+        recipes: &GameRecipes,
+    ) -> StationDesign {
         use nova_gameplay::prelude::ItemDesign;
 
         use crate::civilizations::CivilizationStatusType;
 
         let parts = snapshot();
-        let items = GameItems::new(GOODS.map(|(role, _)| ItemDesign {
-            id: role.id().into(),
-            name: role.id().to_string(),
-            about: String::new(),
-            category: role.category(),
-            mass_g: 1_000,
-            price_lot: 1,
-            ask_cr: 10,
-            bid_cr: 5,
-        }));
-        let services = |advancement: f32| {
-            let request = request(1, StationArchetypeType::Ring, advancement);
-            let living = Civilization {
-                id: request.civilization,
-                centroid: nova_events::prelude::Meters3::new(0.0, 0.0, 0.0),
-                status: CivilizationStatusType::Living,
-                advancement,
-                role_preference: [1.0; 4],
-                stance: nova_gameplay::prelude::StanceType::Neutral,
-                lawful: false,
-            };
-            let layout = generate_station(&parts, request).expect("the station generates");
-            generated_station(
-                &parts,
-                &items,
-                &GameConsumables::default(),
-                &layout,
-                &living,
-            )
-            .expect("the stock fits")
-            .services
+        let items = GameItems::new(
+            GOODS
+                .map(|(role, _)| (role.id(), role.category()))
+                .into_iter()
+                .chain(extra.iter().copied())
+                .map(|(id, category)| ItemDesign {
+                    id: id.into(),
+                    name: id.to_string(),
+                    about: String::new(),
+                    category,
+                    mass_g: 1_000,
+                    price_lot: 1,
+                    ask_cr: 10,
+                    bid_cr: 5,
+                }),
+        );
+        let request = request(1, StationArchetypeType::Ring, advancement);
+        let living = Civilization {
+            id: request.civilization,
+            centroid: nova_events::prelude::Meters3::new(0.0, 0.0, 0.0),
+            status: CivilizationStatusType::Living,
+            advancement,
+            role_preference: [1.0; 4],
+            stance: nova_gameplay::prelude::StanceType::Neutral,
+            lawful: false,
         };
-        assert_eq!(services(0.0), SERVICES);
-        assert_eq!(services(CRAFT_ADVANCEMENT - 0.01), SERVICES);
-        for advancement in [CRAFT_ADVANCEMENT, 1.0] {
-            let offered = services(advancement);
-            assert_eq!(offered[..SERVICES.len()], SERVICES, "{advancement}");
-            assert_eq!(
-                offered[SERVICES.len()..],
-                [StationServiceType::Craft],
+        let layout = generate_station(&parts, request).expect("the station generates");
+        generated_station(
+            &parts,
+            &items,
+            &GameConsumables::default(),
+            recipes,
+            &layout,
+            &living,
+        )
+        .expect("the stock fits")
+    }
+
+    /// Every living station offers Craft with the five dock services, at
+    /// every advancement: the recipe tier, not the service, gates a recipe.
+    #[test]
+    fn every_living_station_offers_craft() {
+        for advancement in [0.0, 0.1, 0.25, 0.5, 1.0] {
+            let offered = tier_station(advancement, &[], &GameRecipes::default()).services;
+            assert_eq!(offered, SERVICES, "{advancement}");
+            assert!(
+                offered.contains(&StationServiceType::Craft),
                 "{advancement}"
             );
+        }
+    }
+
+    /// A station stocks the materials whose recipe tier its advancement
+    /// reaches: a T1 station stocks iron plate and no steel, a T2 station
+    /// stocks steel too. A material no recipe makes is not stocked.
+    #[test]
+    fn a_station_stocks_the_materials_of_the_tiers_it_reaches() {
+        use nova_gameplay::prelude::{CraftSiteType, CraftTierType, RecipeDesign};
+
+        let recipe = |id: &str, output: &str, tier| RecipeDesign {
+            id: id.into(),
+            inputs: vec![("IronOre".into(), 2)],
+            output: (output.into(), 1),
+            duration_secs: 6.0,
+            site: CraftSiteType::Station { fee_cr: 2 },
+            tier,
+        };
+        let recipes = GameRecipes::new([
+            recipe("base/iron_plate", "IronPlate", CraftTierType::T1),
+            recipe("base/steel", "Steel", CraftTierType::T2),
+        ]);
+        let extra = [
+            ("IronOre", ItemCategoryType::Raw),
+            ("IronPlate", ItemCategoryType::Material),
+            ("Steel", ItemCategoryType::Material),
+            ("Graphite", ItemCategoryType::Material),
+        ];
+        let stocked = |advancement: f32| {
+            tier_station(advancement, &extra, &recipes)
+                .stock
+                .stacks()
+                .map(|(item, count)| (item.to_string(), count))
+                .collect::<BTreeMap<String, u32>>()
+        };
+        let t1 = stocked(CraftTierType::T2.floor() - 0.01);
+        assert!(
+            t1.get("IronPlate").is_some_and(|count| *count >= 1),
+            "{t1:?}"
+        );
+        assert!(!t1.contains_key("Steel"), "{t1:?}");
+        let t2 = stocked(CraftTierType::T2.floor());
+        assert!(
+            t2.get("IronPlate").is_some_and(|count| *count >= 1),
+            "{t2:?}"
+        );
+        assert!(t2.get("Steel").is_some_and(|count| *count >= 1), "{t2:?}");
+        for stock in [&t1, &t2] {
+            assert!(!stock.contains_key("Graphite"), "{stock:?}");
+            assert!(!stock.contains_key("IronOre"), "{stock:?}");
         }
     }
 

@@ -61,6 +61,7 @@ pub fn generated_station_design(
         &snapshot,
         items,
         &GameConsumables::default(),
+        &GameRecipes::default(),
         &layout,
         &civilization,
     )

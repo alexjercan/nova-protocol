@@ -9,7 +9,9 @@ use std::sync::Arc;
 
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPacks};
 use nova_events::prelude::{Meters, WorldExtentType};
-use nova_gameplay::prelude::{GameConsumables, GameItems, GameTradeProfiles, ShipRoleType};
+use nova_gameplay::prelude::{
+    GameConsumables, GameItems, GameRecipes, GameTradeProfiles, ShipRoleType,
+};
 use nova_ship::prelude::GameStyles;
 use nova_world::prelude::*;
 
@@ -65,6 +67,9 @@ pub struct NovaLayeredWorld {
     catalog: ContentCatalogDigest,
     items: Arc<GameItems>,
     consumables: Arc<GameConsumables>,
+    /// The recipes whose tiers set which materials and parts a generated
+    /// station stocks.
+    recipes: Arc<GameRecipes>,
     profiles: Arc<GameTradeProfiles>,
     extent: WorldExtentType,
 }
@@ -106,6 +111,7 @@ impl NovaLayeredWorld {
         styles: &GameStyles,
         items: &GameItems,
         consumables: &GameConsumables,
+        recipes: &GameRecipes,
         profiles: &GameTradeProfiles,
         extent: WorldExtentType,
     ) -> Result<Self, Vec<ShipPartFault>> {
@@ -149,6 +155,7 @@ impl NovaLayeredWorld {
                         catalog: loaded.digest,
                         items: Arc::new(items.clone()),
                         consumables: Arc::new(consumables.clone()),
+                        recipes: Arc::new(recipes.clone()),
                         profiles: Arc::new(profiles.clone()),
                         extent,
                     })
@@ -182,6 +189,12 @@ impl NovaLayeredWorld {
     /// their items.
     pub fn consumables(&self) -> &GameConsumables {
         &self.consumables
+    }
+
+    /// The recipes this world was armed with: a generated station stocks the
+    /// materials and parts whose recipe tier it reaches.
+    pub fn recipes(&self) -> &GameRecipes {
+        &self.recipes
     }
 
     /// The cells this world fills.
@@ -237,6 +250,7 @@ impl SectorGenerator for NovaLayeredWorld {
             &self.parts,
             &self.items,
             &self.consumables,
+            &self.recipes,
             input,
         )?
         .manifest()?;

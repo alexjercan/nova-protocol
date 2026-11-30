@@ -647,6 +647,7 @@ fn generate_row(
             snapshot,
             items,
             &GameConsumables::default(),
+            &GameRecipes::default(),
             &layout,
             &keeper,
         ) {

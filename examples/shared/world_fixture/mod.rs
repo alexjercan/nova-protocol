@@ -117,6 +117,7 @@ pub fn featured_world_config(
             styles,
             items,
             &GameConsumables::default(),
+            &GameRecipes::default(),
             &GameTradeProfiles::default(),
             WorldExtentType::Unbounded,
         )
@@ -157,6 +158,7 @@ pub fn clustered_world_config(
         styles,
         items,
         &GameConsumables::default(),
+        &GameRecipes::default(),
         &GameTradeProfiles::default(),
         WorldExtentType::Unbounded,
     )

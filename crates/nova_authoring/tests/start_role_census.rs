@@ -39,8 +39,8 @@ use bevy::{
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack, LoadedSectionPacks};
 use nova_authoring::{
     generation::{
-        build_consumables, build_items, build_palettes, build_price_table, build_section_catalog,
-        build_ships, build_start_roles, build_styles, build_trade_profiles,
+        build_consumables, build_items, build_palettes, build_price_table, build_recipes,
+        build_section_catalog, build_ships, build_start_roles, build_styles, build_trade_profiles,
     },
     lint_walk::repo_ship_part_packs,
 };
@@ -48,12 +48,12 @@ use nova_events::prelude::{Meters, WorldExtentType};
 use nova_gameplay::prelude::{
     market_deals_in, plan_board_accept, plan_item_trade, plan_job_hand_in, plan_job_hull_fit,
     price, station_offers, BoardAcceptRefusalType, ClusterType, DerelictShipMarker, Encounters,
-    GameConsumables, GameItems, GamePriceTable, GameTradeProfiles, ItemDesignId, ItemTradeType,
-    ItemTransferType, Job, JobField, JobHandInPartner, JobHullFit, JobId, JobKindType, JobPostings,
-    JobType, Jobs, NeutralizedMarker, PlayerSpaceshipMarker, PriceTable, RailgunSectionMarker,
-    SectionMarker, ShipInventory, SlotDraw, SpaceshipRootMarker, StanceType, StationMarker,
-    StationServiceType, StationServices, TorpedoSectionMarker, TradePriceType, TraderMarket,
-    TurretSectionMarker, WorldClock, JOBS_PER_BOARD, OFFENCE_STEP,
+    GameConsumables, GameItems, GamePriceTable, GameRecipes, GameTradeProfiles, ItemDesignId,
+    ItemTradeType, ItemTransferType, Job, JobField, JobHandInPartner, JobHullFit, JobId,
+    JobKindType, JobPostings, JobType, Jobs, NeutralizedMarker, PlayerSpaceshipMarker, PriceTable,
+    RailgunSectionMarker, SectionMarker, ShipInventory, SlotDraw, SpaceshipRootMarker, StanceType,
+    StationMarker, StationServiceType, StationServices, TorpedoSectionMarker, TradePriceType,
+    TraderMarket, TurretSectionMarker, WorldClock, JOBS_PER_BOARD, OFFENCE_STEP,
 };
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession,
@@ -496,6 +496,7 @@ fn catalog() -> Catalog {
         &GameStyles::new(build_styles(), build_palettes()),
         &items,
         &GameConsumables::new(build_consumables()),
+        &GameRecipes::new(build_recipes()),
         &GameTradeProfiles(
             build_trade_profiles()
                 .into_iter()

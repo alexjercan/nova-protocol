@@ -31,7 +31,7 @@
 use std::collections::BTreeMap;
 
 use nova_events::prelude::{Meters, Meters3};
-use nova_gameplay::prelude::{CivilizationId, GameConsumables, GameItems};
+use nova_gameplay::prelude::{CivilizationId, GameConsumables, GameItems, GameRecipes};
 use nova_scenario::prelude::StationDesign;
 use nova_world::prelude::*;
 
@@ -80,6 +80,7 @@ fn civilization_station(
     parts: &ShipPartSnapshot,
     items: &GameItems,
     consumables: &GameConsumables,
+    recipes: &GameRecipes,
     civilization: &Civilization,
 ) -> Result<CivilizationStation, SectorFault> {
     let request = StationLayoutRequest {
@@ -93,13 +94,12 @@ fn civilization_station(
         field: "station",
         value: failure.to_string(),
     })?;
-    let design = generated_station(parts, items, consumables, &layout, civilization).map_err(
-        |constraint| SectorFault::Generation {
+    let design = generated_station(parts, items, consumables, recipes, &layout, civilization)
+        .map_err(|constraint| SectorFault::Generation {
             id: civilization.id.to_string(),
             field: "station_stock",
             value: constraint.to_string(),
-        },
-    )?;
+        })?;
     Ok(CivilizationStation {
         design,
         clearance: layout.clearance,
@@ -153,22 +153,25 @@ pub(crate) struct StationClaims<'a> {
     parts: &'a ShipPartSnapshot,
     items: &'a GameItems,
     consumables: &'a GameConsumables,
+    recipes: &'a GameRecipes,
     stations: BTreeMap<CivilizationId, CivilizationStation>,
     nodes: BTreeMap<CivilizationId, Vec<[i32; 3]>>,
 }
 
 impl<'a> StationClaims<'a> {
     /// Claims whose stations are laid out from `parts` and stocked from
-    /// `items` and `consumables`.
+    /// `items`, `consumables` and `recipes`.
     pub(crate) fn new(
         parts: &'a ShipPartSnapshot,
         items: &'a GameItems,
         consumables: &'a GameConsumables,
+        recipes: &'a GameRecipes,
     ) -> Self {
         Self {
             parts,
             items,
             consumables,
+            recipes,
             stations: BTreeMap::new(),
             nodes: BTreeMap::new(),
         }
@@ -184,8 +187,13 @@ impl<'a> StationClaims<'a> {
         civilization: &Civilization,
     ) -> Result<&CivilizationStation, SectorFault> {
         if !self.stations.contains_key(&civilization.id) {
-            let station =
-                civilization_station(self.parts, self.items, self.consumables, civilization)?;
+            let station = civilization_station(
+                self.parts,
+                self.items,
+                self.consumables,
+                self.recipes,
+                civilization,
+            )?;
             self.stations.insert(civilization.id, station);
         }
         Ok(&self.stations[&civilization.id])
@@ -315,11 +323,12 @@ mod tests {
             let parts = config.generator.parts();
             let items = config.generator.items();
             let consumables = config.generator.consumables();
+            let recipes = config.generator.recipes();
             let mut hosts = |clearance: Meters, node: [i32; 3]| {
                 Ok(cluster_at(&fields, seed, edge, node)?
                     .is_some_and(|cluster| station_pose(&cluster, edge, clearance, seed).is_some()))
             };
-            let mut claims = StationClaims::new(parts, items, consumables);
+            let mut claims = StationClaims::new(parts, items, consumables, recipes);
             let mut manifests: BTreeMap<SectorCoord, SectorManifest> = BTreeMap::new();
             let mut stems: BTreeSet<String> = BTreeSet::new();
             for x in -1..=1 {
@@ -368,9 +377,16 @@ mod tests {
                                 .expect("a claimed node hosts a station");
                             let coord = SectorCoord::containing(pose.position, edge);
                             let manifest = manifests.entry(coord).or_insert_with(|| {
-                                plan_sector(&fields, parts, items, consumables, config.input(coord))
-                                    .and_then(|plan| plan.manifest())
-                                    .unwrap_or_else(|fault| panic!("{seed} {coord}: {fault}"))
+                                plan_sector(
+                                    &fields,
+                                    parts,
+                                    items,
+                                    consumables,
+                                    recipes,
+                                    config.input(coord),
+                                )
+                                .and_then(|plan| plan.manifest())
+                                .unwrap_or_else(|fault| panic!("{seed} {coord}: {fault}"))
                             });
                             let placed: Vec<&SectorStation> = manifest
                                 .stations

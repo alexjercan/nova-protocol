@@ -3840,6 +3840,7 @@ mod tests {
                 &fixture_styles(),
                 &items,
                 &nova_gameplay::prelude::GameConsumables::default(),
+                &nova_gameplay::prelude::GameRecipes::default(),
                 &GameTradeProfiles::default(),
                 WorldExtentType::Unbounded,
             )
