@@ -240,13 +240,13 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
 
 <header>
   <h1>Research and Station Switch</h1>
-  <p class="lead">Every station owns a research tree: a spine T1 to T2 to T3 with nodes between, and branches that open recipes, sections and bonuses. A generated station starts with a set derived from its seed and advancement; a bought station keeps it. Research packs are craft-only items that an owned station's Production slots spend on nodes. Research changes what a station can do, never how it looks. The player switches to an owned station the way they switch to an owned ship, and then refits the station from the catalog.</p>
+  <p class="lead">Every station owns a research tree: a spine T1 to T2 to T3 with nodes between, and branches that open recipes, sections and bonuses. A generated station starts with a set derived from its seed and advancement; a bought station keeps it. Research packs are craft-only items that an owned station spends on nodes from its hold, one unit at a time on its own research clock, in the order the player sets. Research changes what a station can do, never how it looks. The player switches to an owned station the way they switch to an owned ship, and then refits the station from the catalog.</p>
   <ul class="chips">
-    <li>Status <b>Approved 2026-11-30, revised 2026-11-30 (decision 6)</b></li>
+    <li>Status <b>Approved 2026-11-30, revised 2026-11-30 (decisions 6, 15)</b></li>
     <li>Task <b>20261130-091537</b></li>
     <li>Code at <b>95cf2b6d9</b></li>
     <li>Built <b>Nothing</b></li>
-    <li>Version <b>4</b></li>
+    <li>Version <b>5</b></li>
   </ul>
   <p class="note">Design pass, 2026-11-30. Read-only: no build, no test run, no frame. All paths are under <code>crates/</code> unless they start with <code>assets/</code>, <code>examples/</code> or <code>tasks/</code>. Line numbers are at 95cf2b6d9. Every count, step and price is provisional. Each decision shows the options and one recommendation; no recommendation is approved. A claim marked <b>Unverified</b> was not run.</p>
   <div class="spike"><b>OWNER BRIEF 2026-11-30</b>
@@ -267,8 +267,16 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
   <div class="spike"><b>OWNER REVISION 2026-11-30 (VERSION 4): RESEARCH QUEUE</b>
     <ul class="plain">
       <li>Owner, on the interface page (task 20261126-124741, version 31): "rather than choosing a research to do in the dropdown on the right details panel I would rather have a "research" button or something like in factorio and then the research would queue and you can "cancel" it but it would still stay at whatever percentage it got".</li>
-      <li>Decision 6 changes from B (a slot runs a node picked in the slot) to a research queue per station: Research adds a node, Cancel takes it out and keeps its units, and Research slots run the head (new decision 15). The queue saves exactly (section 5).</li>
-      <li>Changed with it: the Research view mock, the slot model, section 5, sections 6 and 7 (slice 4), section 8 and the widget's Research button, which now queues. The queue rules for the screen are interface page decisions 42 to 48. Every other approved decision stands.</li>
+      <li>Decision 6 changes from B (a slot runs a node picked in the slot) to a research queue per station: Research adds a node, Cancel takes it out and keeps its units (new decision 15 said who runs the head; version 5 changes it). The queue saves exactly (section 5).</li>
+      <li>Changed with it: the Research view mock, the queue model, section 5, sections 6 and 7 (slice 4), section 8 and the widget's Research button, which now queues. The queue rules for the screen are interface page decisions 42 to 48. Every other approved decision stands.</li>
+    </ul>
+  </div>
+  <div class="spike"><b>OWNER REVISION 2026-11-30 (VERSION 5): NO SLOTS, FREE ORDER</b>
+    <ul class="plain">
+      <li>Owner, on "Research slots 2 / 3" (interface page, version 32): "there are no slots, you should be able to just queue them in whatever order you want".</li>
+      <li>Decision 15 changes: research does not use Production slots. Each owned station's queue runs on its own clock, one unit of the head at a time, at the node's unit time, live and frozen, on the settle path the slots use, and it saves exactly. Production slots run recipes only, as today.</li>
+      <li>The queue order is the player's: a Move command (First, Up, Down) with one rule: a node never moves ahead of a queued node it needs (interface page decisions 45 and 49). New decision 16: recipe time bonuses do not change research time.</li>
+      <li>Changed with it: the lead, the tree note, the Research view mock, the queue model graph, "Why units and a station clock", sections 5 to 8 and the widget, which gains First, Up and Down and runs one unit of the head per press.</li>
     </ul>
   </div>
 </header>
@@ -377,7 +385,7 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
 <section id="research" aria-labelledby="h-research">
   <h2 id="h-research">2. Research tree</h2>
   <div class="body">
-    <p>Each station owns its researched set. Pick a station, set the advancement it was generated at, and click a node: the panel shows what it needs, what it costs and what it opens. Research queues the node at that station only, with its missing prerequisites ahead of it; Cancel takes it out. Run the queue stands in for slot time. The other station does not change.</p>
+    <p>Each station owns its researched set. Pick a station, set the advancement it was generated at, and click a node: the panel shows what it needs, what it costs and what it opens. Research queues the node at that station only, with its missing prerequisites ahead of it; Cancel takes it out and keeps its units; First, Up and Down move a queued node and keep its queued prerequisites ahead of it. Run one unit stands in for one unit time of the station's research clock. The other station does not change.</p>
     <div class="wgt" id="rt">
       <div class="row" role="group" aria-label="Station"><span class="lbl">Station</span>
         <button type="button" data-st="0" aria-pressed="true">HOME</button>
@@ -389,14 +397,14 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
       </div>
       <div class="row"><span class="lbl">Station set</span>
         <button type="button" id="rt-reset">Reset to generated</button>
-        <button type="button" id="rt-run">Run the queue</button>
+        <button type="button" id="rt-run">Run one unit</button>
       </div>
       <div class="legend"><span><i class="l-done"></i>researched</span><span><i class="l-open"></i>available</span><span><i class="l-lock"></i>locked</span><span><i class="l-q"></i>queued</span><span><i class="l-spn"></i>spine</span><span><i class="l-in"></i>needs</span><span><i class="l-out"></i>opens</span></div>
       <div class="scroll" style="background: var(--bg)"><svg id="rt-tree" class="tree" role="img" aria-labelledby="rt-tree-t"><title id="rt-tree-t">Research tree: the T1 core, T1 branches, the T2 node, T2 branches, the T3 node and T3 branches, with the selected station's researched set</title></svg></div>
       <div class="rt-info" id="rt-info" aria-live="polite"></div>
       <div class="stats" id="rt-stats"></div>
     </div>
-    <p class="note">Draft tree of 24 nodes from the landed content: every recipe (21 today plus the three pack recipes) and every one of the 26 sections opens at exactly one node. <code>P1</code>, <code>P2</code>, <code>P3</code> are the Research, Advanced and Expert research packs. A cost of <code>10 x (2 P1 + 1 P2), 30 s</code> is ten units, each eating two P1 and one P2 and running 30 s in a Production slot. The whole tree is 330 P1, 325 P2 and 170 P3 (13,765 ore) and about 5 hours of slot time. Generation draws use a stand-in hash, not the game's. Every count, time and bonus is provisional.</p>
+    <p class="note">Draft tree of 24 nodes from the landed content: every recipe (21 today plus the three pack recipes) and every one of the 26 sections opens at exactly one node. <code>P1</code>, <code>P2</code>, <code>P3</code> are the Research, Advanced and Expert research packs. A cost of <code>10 x (2 P1 + 1 P2), 30 s</code> is ten units, each eating two P1 and one P2 at the end of its 30 s on the station's research clock. The whole tree is 330 P1, 325 P2 and 170 P3 (13,765 ore) and about 5 hours of research time at one station. Generation draws use a stand-in hash, not the game's. Every count, time and bonus is provisional.</p>
 
     <h3>The first tree</h3>
     <div class="scroll"><table class="wide">
@@ -439,7 +447,7 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td>Catalogue and stock</td><td>Unchanged by research</td><td>What a station sells, builds and stocks follows its own set</td><td>Catalogue, parts kit and craft gate read the set (decision 1). Generated ships read the same set of their civilization (decision 4), so a ship can be rebuilt where it was made.</td></tr>
         <tr><td>Buying</td><td>-</td><td>A bought station must keep what it knew</td><td>The set is on the station root. A buy changes the side, not the set.</td></tr>
         <tr><td>Packs</td><td>Spent from anywhere</td><td>Packs must reach the right station's hold</td><td>Research eats packs from that station's hold. Give, Production lines there, or a worker run bring them. That logistics is the game the owner asks for: several stations, each with its own progress.</td></tr>
-        <tr><td>Progress</td><td>One timer</td><td>Research runs at many stations, live or frozen</td><td>A research queue per station; Research slots in Production run its head (decisions 6, 15). Slots already settle live and frozen, and the queue saves with the ledger.</td></tr>
+        <tr><td>Progress</td><td>One timer</td><td>Research runs at many stations, live or frozen</td><td>A research queue per station on its own clock, one unit of the head at a time (decisions 6, 15). The clock rides the ledger settle that already runs live and frozen, and the queue saves with the ledger.</td></tr>
         <tr><td>UI</td><td>One screen</td><td>The screen must say which station it shows</td><td>One Research tab with a station select (interface page, decision 37); while switched to a station it opens on it (section 3). The select names the station.</td></tr>
         <tr><td>Bonuses</td><td>Apply everywhere</td><td>Apply only at the station that holds them</td><td>Each bonus reader reads the set of the station it acts at: its lines, its refit, its storage, a Make docked there.</td></tr>
       </tbody>
@@ -519,7 +527,7 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td>Craft gate</td><td><code>RecipeDesign::runs_at(Option&lt;f32&gt;)</code>: a station recipe runs where the advancement reaches its tier floor.</td><td class="bad">Takes the station's researched set: the recipe's node is in it.</td><td class="ev">nova_gameplay/src/crafting.rs:217-228</td></tr>
         <tr><td>Tier from advancement</td><td><code>CraftTierType::reached_by</code>, <code>of</code> turn an advancement into a tier for the gate and the chips.</td><td class="bad">Gate callers go. <code>floor()</code> stays for lint (node thresholds). The chip reads the set's highest tier.</td><td class="ev">crafting.rs:104-129</td></tr>
         <tr><td>Docked Make</td><td><code>CraftStationAt.advancement</code>; the planner and <code>plan_craft</code> call <code>runs_at</code>.</td><td class="bad">Carries the station's set and its bonuses.</td><td class="ev">crafting.rs:572-580, :796-799, :927; nova_ship/src/sections/craft_job.rs:324-337, :430-434</td></tr>
-        <tr><td>Production lines</td><td><code>make_fault</code> refuses a recipe the advancement does not reach; slots run recipes only.</td><td class="bad">Refuses a recipe outside the set; a slot's work may be Research, which runs the station's queue head (decisions 6, 15).</td><td class="ev">nova_world_base/src/station_ledger.rs:252-261, :1411-1458, :2391-2425, :2495-2507</td></tr>
+        <tr><td>Production lines</td><td><code>make_fault</code> refuses a recipe the advancement does not reach; slots run recipes only.</td><td class="bad">Refuses a recipe outside the set. Slots still run recipes only; research runs on the ledger's own clock beside them (decisions 6, 15).</td><td class="ev">nova_world_base/src/station_ledger.rs:252-261, :1411-1458, :2391-2425, :2495-2507</td></tr>
         <tr><td>Views</td><td>Craft and Production dim rows above the tier; Stations shows the tier chip.</td><td class="bad">Dim rows outside the set; chip from the set.</td><td class="ev">nova_interface/src/craft.rs:541, :549; production/view.rs:340-348, :387; stations/view.rs:222-238</td></tr>
         <tr><td>Section part lint</td><td><code>build_part_tier_fault</code>: a section's advancement reaches its parts' recipe tiers.</td><td class="bad">The node that opens a section has the nodes of its station-made parts in its closure.</td><td class="ev">crafting.rs:415-433; nova_assets/src/items.rs:293</td></tr>
         <tr><td>Known parts</td><td><code>known()</code>: every part open at the advancement, kept by a per-part draw at <code>KNOWN_CHANCE</code>, with a turret, a cube hull and one part per family guaranteed.</td><td class="bad">The sections the civilization's generated set opens. The draw moves to nodes; the guarantees become lint on the root.</td><td class="ev">nova_world_base/src/ship_parts.rs:51, :553-609</td></tr>
@@ -534,7 +542,7 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
     <div class="verdict mid">AI STATIONS: a generated station's catalogue, kit and craft gate come from its generated set. At one advancement the spine gives the same tiers as today's floors; branch nodes replace the per-part draw. The same seed therefore makes a different world: some catalogues and kits change. No AI station changes after generation.</div>
 
     <h3 id="research-view">The Research view</h3>
-    <div class="scroll"><div class="screen" aria-label="Research view mock: an owned T2 station, its queue, the head picked">
+    <div class="scroll"><div class="screen" aria-label="Research view mock: an owned T2 station, its queue in the player's order, the head picked">
       <div class="hd">RESEARCH <span class="sel">YARD <span class="chip t2">T2</span> 7 / 24 &nbsp;v</span></div>
       <div class="rgrid">
         <div class="rcol"><span class="chip t1">T1</span>
@@ -544,36 +552,46 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <div class="rcol"><span class="chip t3">T3</span>
           <span class="rn lk">T3 composites</span><span class="rn lk">Railgun</span><span class="rn lk">Capital thrust</span><span class="rn lk">Solar panels</span></div>
       </div>
-      <div class="qrow"><span class="k">QUEUE 3</span><span class="rn sel"><span class="qn" style="margin:0 6px 0 0">1</span>Pierce PDC<span class="pc">40 %</span></span><span class="rn"><span class="qn" style="margin:0 6px 0 0">2</span>Vector thrust<span class="pc">0 %</span></span><span class="rn"><span class="qn" style="margin:0 6px 0 0">3</span>Line speed II<span class="pc">0 %</span></span><span class="r">Slots 2 / 3</span></div>
+      <div class="qrow"><span class="k">QUEUE 3</span><span class="rn sel"><span class="qn" style="margin:0 6px 0 0">1</span>Pierce PDC<span class="pc">40 %</span></span><span class="rn"><span class="qn" style="margin:0 6px 0 0">2</span>Vector thrust<span class="pc">0 %</span></span><span class="rn"><span class="qn" style="margin:0 6px 0 0">3</span>Line speed II<span class="pc">0 %</span></span><span class="r">Time 22:48</span></div>
       <div class="kv">
         <span class="k">Pierce PDC</span><span><span class="chip t2">T2</span> Running</span>
         <span class="k">Research pack</span><span>34 / 12</span>
         <span class="k">Advanced research pack</span><span>14 / 6</span>
+        <span class="k">Effects</span><span>PDC Turret (Pierce), Twin PDC Turret (Pierce) <span class="dim">Section</span></span>
         <span class="k">Units</span><span>4 / 10 &nbsp;<span class="bar"><i style="width: 40%"></i></span> &nbsp;40 % &nbsp;<span class="btn">Cancel</span></span>
-        <span class="k">Queue</span><span>1 of 3, 2 Research slots, 30 s a unit</span>
+        <span class="k">Order</span><span><span class="btn off">First</span> <span class="btn off">Up</span> <span class="btn">Down</span></span>
+        <span class="k">Queue</span><span>1 of 3, 30 s a unit, 2:48 left</span>
       </div>
     </div></div>
-    <p class="note">Mock, not a frame; the screen is drawn on the interface page (task 20261126-124741, Research, version 32). The station select at the left of the head picks one owned station. Researched nodes are bright and filled, available ones plain, locked ones dim and dashed; the selected node has the thick border; a queued node carries its place; a node with units kept after a Cancel has a dim bottom edge (Torpedoes). Pack counts read "in this station's hold / needed for the units left"; a short count turns red. Research adds the node to the end of the station's queue, with its missing prerequisites ahead of it; a queued node shows Cancel instead, which takes it out and keeps its units, so its bar keeps its percentage. Research slots in Production run the head. The panel has no Needs or Opens rows: the tree shows them (owner, 2026-11-30). No sentence states a state.</p>
+    <p class="note">Mock, not a frame; the screen is drawn on the interface page (task 20261126-124741, Research, version 33). The station select at the left of the head picks one owned station. Researched nodes are bright and filled, available ones plain, locked ones dim and dashed; the selected node has the thick border; a queued node carries its place; a node with units kept after a Cancel has a dim bottom edge (Torpedoes). Pack counts read "in this station's hold / needed for the units left"; a short count turns red. Research adds the node to the end of the station's queue, with its missing prerequisites ahead of it; a queued node shows Cancel instead, which takes it out and keeps its units, so its bar keeps its percentage, and First, Up and Down, disabled where the node has no place to go. The station's research clock runs the head, one unit at a time; Time is the whole queue's. Effects lists what the node gives the station (the interface page's section name, owner 2026-11-30). The panel has no Needs or Opens rows: the tree shows them (owner, 2026-11-30). No sentence states a state.</p>
 
-<pre class="graph"><b>StationLedger.research_queue</b>: Vec&lt;ResearchNodeDesignId&gt;   new; in order, each node once; the head runs
+<pre class="graph"><b>StationLedger.research_queue</b>: Vec&lt;ResearchNodeDesignId&gt;   new; in the player's order, each node once; the head runs
    Research(node): its prerequisites not done and not queued, in tree order, then the node, join the end
    Cancel(node):   the node and every queued node that needs it leave; their units stay
+   Move(node, First | Up | Down): the order changes, never a unit             <i>interface page decisions 45, 49</i>
+     Up:    jump the nearest node ahead that the node does not need (its queued prerequisites move with it)
+     Down:  drop behind the nearest node that does not need it (the nodes that need it move with it)
+     First: the node and its queued prerequisites go to the head, in their order
    rule: every queued node's prerequisites are done or ahead of it       <i>Load refuses a queue that breaks it</i>
-<b>StationLedger.research_units</b>: BTreeMap&lt;ResearchNodeDesignId, u32&gt;   units done per node, kept on Cancel
-<b>ProductionSlot.make</b>: Option&lt;SlotWorkType&gt;      <i>today Option&lt;RecipeDesignId&gt;, station_ledger.rs:252-261</i>
-   SlotWorkType::Recipe(RecipeDesignId) | SlotWorkType::Research          <i>decision 15: the slot names no node</i>
-   a Research slot banks time while the hold covers one unit of the head's packs; at the head's unit
-   time it eats them and adds one unit, as a recipe batch (produce_slot, station_ledger.rs:661-693)
-   empty queue, or a hold short of a unit: the slot banks nothing (Idle, Blocked)
+<b>StationLedger.research_units</b>: BTreeMap&lt;ResearchNodeDesignId, u32&gt;   units done per node, kept on Cancel and on a move
+<b>StationLedger.research_banked_seconds</b>: f64   new; the station's research clock: play seconds toward the head's next unit
+   research(ledger, hold, set, dt): banks dt while the hold covers one unit of the head's packs; at the head's
+   unit time it eats them and adds one unit, as produce_slot does a batch           <i>station_ledger.rs:661-693</i>
+   empty queue, or a hold short of a unit: banks nothing and resets to 0 (Idle, Blocked)
+   the head changes (Cancel, Move, done): resets to 0; a unit or a pack is never lost
    units == node.units  ->  node joins StationResearch, leaves the queue; the next node is the head
-   live: the slots run each frame; frozen: settle_ledger runs them on the frozen books, as recipes today</pre>
+<b>settle_ledger</b> runs research after produce, on the same dt              <i>station_ledger.rs:575-606</i>
+   live:   settle_live_ledgers, each frame, dt = now - settled_at          <i>:1329-1362</i>
+   frozen: settle_thawed_ledgers at a thaw, and every command's settle, in whole settle_step_seconds   <i>:1286-1326, :1370-1418</i>
+   Production slots stay recipe only: ProductionSlot.make stays Option&lt;RecipeDesignId&gt;   <i>:252-261</i></pre>
 
     <details><summary>Show explanation</summary><div class="fold">
       <p><b>Why the tree wraps the tiers.</b> Today the craft tier is a band of the station's advancement (<code>crafting.rs:104-129</code>) and the catalogue is what its civilization knew. The tree keeps both ideas and moves them onto one set: the tier nodes are the old floors, and branch nodes open the recipes and sections that each floor opened at once. Advancement keeps every generation job, and seeds the first set.</p>
       <p><b>Why the owned station.</b> The owner wants research to change only what a station can do. Research runs only at a station the player owns (decision 8); an AI station keeps its generated set, so the world gradient from approved crafting decision 5 stays: fly outward to craft more, or research a station you own.</p>
       <p><b>Why the root holds a part of every family.</b> Generation guarantees today that every family has a known part, that every station has a turret and every ship spine a cube hull (<code>ship_parts.rs:563-609</code>). The root is in every set, so those guarantees become lint on the root, and the draw can never leave a station without a gun.</p>
-      <p><b>Why units and slots.</b> A node of 40 units at 30 s is 20 minutes on one slot, 10 on two. A player with three slots chooses between crafting and research, as Factorio labs share a base. Slots already settle while frozen and save per station, so no new clock is needed, and the owner's rule (timed jobs save and resume exactly) holds by the same proof as Production.</p>
-      <p><b>Why a queue (version 4).</b> The owner wants the Factorio verb: press Research and the node waits its turn; Cancel and the progress stays. A queue in the ledger holds the order, and <code>research_units</code> already held units per node, so a Cancel needs no new state. The slot no longer names a node: a Research slot works on whatever heads its station's queue, so more Research slots finish the head sooner, and the player never picks a node in a slot.</p>
+      <p><b>Why units and a station clock (version 5).</b> A node of 40 units at 30 s is 20 minutes at its station, always: the owner removed slots from research ("there are no slots"), so research never competes with a recipe and a node's time is the time the tree shows. Units keep a Cancel cheap and let packs arrive a few at a time. The clock is one field, <code>research_banked_seconds</code>, settled by the same <code>settle_ledger</code> call that runs the slots, live each frame and frozen in whole steps, and saved in the same ledger; so the owner's rule (timed jobs save and resume exactly) holds by the same proof as Production. Stations research in parallel: each has its own clock.</p>
+      <p><b>Why a queue (version 4).</b> The owner wants the Factorio verb: press Research and the node waits its turn; Cancel and the progress stays. A queue in the ledger holds the order, and <code>research_units</code> already held units per node, so a Cancel needs no new state.</p>
+      <p><b>Why the order is free, and why a move takes prerequisites with it (version 5).</b> The owner: "queue them in whatever order you want". Move changes only the order, so it needs no new state. A move keeps the one queue rule (every queued node's prerequisites are done or ahead of it), so the head can always run and Load checks one rule. A move that changes the head drops the time banked toward the old head's next unit, less than one unit's time; the units stay with the node.</p>
       <p><b>Why packs leave at the end of a unit.</b> Version 3 ate a unit's packs at its start. A Cancel mid-unit then had paid packs and no unit. As a recipe batch, a unit eats its packs when its time is done, so a Cancel loses at most the banked time of one unit, never a pack, and the short-hold rule is the recipe rule (<code>station_ledger.rs:676-680</code>).</p>
     </div></details>
 
@@ -583,13 +601,14 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
       <li><span class="q">A generated station's set</span><ul class="opts"><li><b>A threshold only</b>: every node at or below the advancement.</li><li><b>B threshold, spine always, branches drawn</b>: the spine joins at its threshold; a branch node joins with <code>KNOWN_CHANCE</code> drawn from the civilization and the node id; a node joins only after its prerequisites.</li><li><b>C drawn per station</b>: as B, but drawn from the station's body id.</li></ul><span class="rec"><b>Rec</b>B. Deterministic from the seed, prerequisites always hold, and it keeps today's variety between civilizations. A makes every station at one advancement the same. C splits a civilization's ships from its stations, so a ship could not be rebuilt where it was made.</span></li>
       <li><span class="q">Generated ships and known parts</span><ul class="opts"><li><b>A one source</b>: <code>known()</code> returns the sections the civilization's generated set opens.</li><li><b>B stations only</b>: ships keep today's per-part draw.</li></ul><span class="rec"><b>Rec</b>A. Ships and stations of a civilization then agree, which the stock kit relies on (<code>station_layout.rs:745-748</code>). B is smaller but lets a generated ship carry sections no station of its civilization sells or rebuilds.</span></li>
       <li><span class="q">Packs: items, data and price</span><ul class="opts"><li><b>A tier packs with a data block</b>: three authored items in the new Research category with <code>market: CraftOnly</code>, each with <code>ResearchPackDesign { item, tier }</code> in its own catalog, the shape of <code>ConsumableDesign</code>.</li><li><b>B category only</b>: no data block; the node costs hold every number.</li><li><b>C role items</b>: <code>ItemRoleType</code> packs that engine code names.</li></ul><span class="rec"><b>Rec</b>A. The tier is the data a pack needs: lint refuses a node that costs a pack above the node's tier, and the view groups and colors packs by it. A mod adds a pack by authoring an item, its recipe and its data. B cannot check a T1 node against a T3 pack. C fixes the pack list in code. Craft-only as above: no market buys or sells a pack, no station stocks one, the value rule exempts it. <b>(breaking)</b>: every item file writes its price as <code>market: Traded(...)</code>.</span></li>
-      <li><span class="q">How research runs <span class="tag ok">Owner revision 2026-11-30</span></span><span class="rec"><b>Brief</b>Owner, 2026-11-30, on the interface page: "rather than choosing a research to do in the dropdown on the right details panel I would rather have a "research" button or something like in factorio and then the research would queue and you can "cancel" it but it would still stay at whatever percentage it got"</span><ul class="opts"><li><b>A instant</b>: Research takes every pack at once and adds the node.</li><li><b>B Production slot</b>: a slot runs a node picked in the slot, unit by unit, eating packs per unit; units done are kept per node. Approved in version 3.</li><li><b>C a research queue on a clock of its own</b>: one node at a time per station, beside the slots.</li><li><b>D a research queue per station, run by Research slots</b>: Research adds the node to the end of the station's queue; Cancel takes it out and keeps its units, and the node resumes from them when queued again; every Research slot works on the head, unit by unit, eating packs per unit (decision 15).</li></ul><span class="rec"><b>Owner</b>D, revised 2026-11-30 from B. It is the Factorio verb the owner asks for: Research queues, Cancel keeps the percentage. B's reasons stay, because slots still run the work: no new clock, live and frozen settle, saved with the ledger. A needs every pack in the hold at once. C adds a second clock and a second saved job for the same work. Queue rules for the screen (prerequisites first, no cap, first in first out, a short head waits, what Cancel takes, a lost station): interface page decisions 43 to 48.</span></li>
-      <li><span class="q">Bonuses</span><ul class="opts"><li><b>A four stats now</b>: <code>ResearchStatType</code> CraftTime (station recipes here), AmmoTime (time of a recipe whose output is in the Ammo category - PDC round, Torpedo, Rail slug - when it runs in this station's Production slots; a docked Make is not changed), RefitCost (section credits here), StorageCap; percentages add, lint caps each sum.</li><li><b>B unlocks first</b>: ship the tree with unlock nodes only; bonuses later.</li></ul><span class="rec"><b>Rec</b>A. Bonuses make a researched station better at its job, which the owner asks for ("bonus stuff"). Each stat has one reader at one station. B leaves eight of 24 nodes for later and changes the tree's shape twice.</span></li>
+      <li><span class="q">How research runs <span class="tag ok">Owner revision 2026-11-30</span></span><span class="rec"><b>Brief</b>Owner, 2026-11-30, on the interface page: "rather than choosing a research to do in the dropdown on the right details panel I would rather have a "research" button or something like in factorio and then the research would queue and you can "cancel" it but it would still stay at whatever percentage it got"</span><ul class="opts"><li><b>A instant</b>: Research takes every pack at once and adds the node.</li><li><b>B Production slot</b>: a slot runs a node picked in the slot, unit by unit, eating packs per unit; units done are kept per node. Approved in version 3.</li><li><b>C a research queue run by Research slots</b>: version 4; the owner removed the slots in version 5.</li><li><b>D a research queue per station on its own clock</b>: Research adds the node to the end of the station's queue; Cancel takes it out and keeps its units, and the node resumes from them when queued again; the player sets the order; the station's research clock runs the head, unit by unit, eating packs at the end of each unit (decision 15).</li></ul><span class="rec"><b>Owner</b>D, revised 2026-11-30 from B, then from C. It is the Factorio verb the owner asks for: Research queues, Cancel keeps the percentage, the order is the player's. B's reasons stay: units, live and frozen settle, saved with the ledger. A needs every pack in the hold at once. Queue rules for the screen (prerequisites first, no cap, free order, a short head waits, what Cancel takes, a lost station, a move ahead of a prerequisite): interface page decisions 43 to 49.</span></li>
+      <li><span class="q">Bonuses</span><ul class="opts"><li><b>A four stats now</b>: <code>ResearchStatType</code> CraftTime (station recipes here; never research time, decision 16), AmmoTime (time of a recipe whose output is in the Ammo category - PDC round, Torpedo, Rail slug - when it runs in this station's Production slots; a docked Make is not changed), RefitCost (section credits here), StorageCap; percentages add, lint caps each sum.</li><li><b>B unlocks first</b>: ship the tree with unlock nodes only; bonuses later.</li></ul><span class="rec"><b>Rec</b>A. Bonuses make a researched station better at its job, which the owner asks for ("bonus stuff"). Each stat has one reader at one station. B leaves eight of 24 nodes for later and changes the tree's shape twice.</span></li>
       <li><span class="q">Do AI stations research</span><ul class="opts"><li><b>A no</b>: a generated set never changes.</li><li><b>B slow drift</b>: frozen stations gain nodes over play time.</li></ul><span class="rec"><b>Rec</b>A. Drift changes catalogues, stock and prices behind the player and adds saved state for every station touched; the owner asked for nothing that needs it.</span></li>
     </ol>
-    <p class="note">Version 4 adds decision 15, the sub-decision of decision 6. It is the same question as interface page decision 42; this page owns the mechanics.</p>
+    <p class="note">Decision 15 is the sub-decision of decision 6 (version 4, rewritten by the owner in version 5). It is the same question as interface page decision 42; this page owns the mechanics. Decision 16 is new in version 5.</p>
     <ol class="decisions" style="counter-reset: d 14">
-      <li><span class="q">Who runs the queue</span><ul class="opts"><li><b>A Research slots</b>: a slot's work is <code>Recipe(id)</code> or <code>Research</code>, with no node. Every Research slot at a station works on the head of that station's queue, one unit each at a time, from the station's hold. More Research slots, faster research, like more Factorio labs.</li><li><b>B a clock of its own</b>: one unit at a time per station, without slots.</li><li><b>C idle slots research</b>: an empty slot (<code>make: None</code>) works on the head with no setting.</li></ul><span class="rec"><b>Rec</b>A. Slots settle live each frame and frozen in steps (<code>settle_ledger</code>, <code>station_ledger.rs:575-606</code>) and save in the ledger, so research gets no second clock and no second saved job, and the player still chooses each slot for crafting or research. B adds that clock and makes slots irrelevant. C starts eating packs in a slot the player emptied on purpose, with no way to hold a slot idle. Production shows a Research slot as a row: Work reads Research and the head's name; State Running, Blocked (the pack in Missing) or Idle (empty queue); Progress the slot's unit bar and the head's units.</span></li>
+      <li><span class="q">Research runs on its own per-station clock <span class="tag ok">Owner, 2026-11-30</span></span><span class="rec"><b>Brief</b>Owner, 2026-11-30, on "Research slots 2 / 3": "there are no slots, you should be able to just queue them in whatever order you want"</span><ul class="opts"><li><b>A a clock per station</b>: each owned station's queue runs one node at a time, the head, unit by unit at the node's unit time, from the station's hold. <code>StationLedger.research_banked_seconds</code> banks play seconds while the hold covers one unit's packs; at the unit time the unit eats them and counts. <code>settle_ledger</code> (<code>station_ledger.rs:575-606</code>) runs it after <code>produce</code> on the same <code>dt</code>: live each frame through <code>settle_live_ledgers</code> (<code>:1329-1362</code>), frozen in whole <code>settle_step_seconds</code> through <code>settle_thawed_ledgers</code> (<code>:1286-1326</code>) and the settle before each command (<code>apply_station_ledger_commands</code>, <code>:1370-1418</code>). It saves in the ledger.</li><li><b>Was: Research slots</b> (version 4): a slot's work was a recipe or Research, and every Research slot worked on the head; the owner rejected it.</li></ul><span class="rec"><b>Owner</b>A, 2026-11-30. No slot is traded for research, and a queue has one speed: the sum of its nodes' unit times. No second saved job and no second settle path: one field and one call in the settle the slots already use, so live and frozen agree by the rule Production already holds. Production slots stay recipe only: <code>ProductionSlot.make</code> keeps its type (<code>station_ledger.rs:252-261</code>).</span></li>
+      <li><span class="q">Do recipe time bonuses change research time?</span><ul class="opts"><li><b>A no</b>: CraftTime (Line speed I to III) and AmmoTime change recipe batches in this station's Production slots only; a research unit always takes its node's unit time.</li><li><b>B CraftTime also shortens research units</b> at the station.</li><li><b>C a research-speed stat</b> of its own, on new nodes.</li></ul><span class="rec"><b>Rec</b>A. Each stat keeps one reader (decision 7), and the node's time on the tree and in the panel is the time it takes at every station, so the Queue strip's Time needs no bonus sum. B makes Line speed a research node that speeds research, so the cheapest path is always Line speed first, and a frozen settle must reread the bonus at each unit. C adds a stat and nodes the owner did not ask for; it can come later as content.</span></li>
     </ol>
   </div>
 </section>
@@ -689,7 +708,7 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
       <thead><tr><th>State</th><th>Live</th><th>Saved in</th><th>Today</th><th>Proof</th></tr></thead>
       <tbody>
         <tr><td>Researched set</td><td><code>StationResearch(BTreeSet&lt;ResearchNodeDesignId&gt;)</code> on the station root</td><td>New required <code>FrozenStation.research</code>; an unvisited station stores nothing, its set is generated</td><td class="mid">New</td><td>Round trip: research a node, save, Load; same set, tier, catalogue</td></tr>
-        <tr><td>Research queue and progress</td><td><code>StationLedger.research_queue</code>, <code>research_units</code> per node, each slot's <code>SlotWorkType</code> and banked seconds</td><td><code>StationLedger</code> in the save, as Production today</td><td class="mid">New</td><td>Continuity: queue two nodes, run half of the first, Cancel it, save, Load: the same queue (the second node alone), the same units per node (the cancelled one at half), the same slot work and banked seconds; the queue then completes at the same play time</td></tr>
+        <tr><td>Research queue and progress</td><td><code>StationLedger.research_queue</code> in the player's order, <code>research_units</code> per node, <code>research_banked_seconds</code> (the station's research clock)</td><td><code>StationLedger</code> in the save, as Production today</td><td class="mid">New</td><td>Continuity: queue three nodes, run half of the first, move the third First, Cancel the old head, run part of a unit, save, Load: the same order, the same units per node (the cancelled one at half), the same banked seconds; the queue then completes at the same play time, frozen or live</td></tr>
         <tr><td>Generation value</td><td><code>StationAdvancement</code></td><td><code>FrozenStation.advancement</code></td><td class="y">Saved</td><td>Unchanged by Research (unit)</td></tr>
         <tr><td>Packs</td><td>Item stacks in holds</td><td>Holds and storage</td><td class="y">Saved</td><td>Covered by hold round trips</td></tr>
         <tr><td>Catalogue</td><td><code>StationBuilds</code>, derived from the set</td><td>Not saved: <code>FrozenStation.builds</code> dies, the set saves</td><td class="mid">Change</td><td>Round trip after a section node</td></tr>
@@ -700,7 +719,7 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td>Format</td><td>-</td><td><code>WORLD_SAVE_VERSION</code> v0.18.0 bumps</td><td class="mid">Old worlds refused at the header</td><td>Header refusal test</td></tr>
       </tbody>
     </table></div>
-    <p class="note">Evidence: <code>nova_world_base/src/save/mod.rs:146</code>, <code>:336-405</code>, <code>:411-430</code>; <code>nova_scenario/src/objects/station.rs:626-641</code>; <code>save/interface.rs:325-347</code>. The queue and the units live in the ledger and Research slots run them, so they save and settle exactly as Production does. A save during the 30-frame Switch redock already waits (<code>station_hulls.rs:56-57</code>); a station Switch moves no body, so it has no such window.</p>
+    <p class="note">Evidence: <code>nova_world_base/src/save/mod.rs:146</code>, <code>:336-405</code>, <code>:411-430</code>; <code>nova_scenario/src/objects/station.rs:626-641</code>; <code>save/interface.rs:325-347</code>. The queue, the units and the clock live in the ledger, and <code>settle_ledger</code> runs the clock beside the slots, so they save and settle exactly as Production does. A save during the 30-frame Switch redock already waits (<code>station_hulls.rs:56-57</code>); a station Switch moves no body, so it has no such window.</p>
     <ol class="decisions" style="counter-reset: d 13">
       <li><span class="q">Saves and mods</span><ul class="opts"><li><b>A break and migrate</b>: new required fields, format bump, old worlds refused; items write <code>market: Traded(...)</code>, authored stations write <code>research</code> for <code>builds</code>, the example mod migrates; changelog <b>(breaking)</b>.</li><li><b>B optional fields</b> with a default of the generated set and no helm.</li></ul><span class="rec"><b>Rec</b>A. Owner rules: no backwards compatibility, old saves are never a cost, no <code>serde(default)</code>.</span></li>
     </ol>
@@ -720,7 +739,6 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td class="bad">Section part lint</td><td><code>build_part_tier_fault</code>: replaced by the node closure rule.</td><td class="ev">crafting.rs:415-433; nova_assets/src/items.rs:293</td></tr>
         <tr><td class="bad">Required item prices</td><td><code>price_lot</code>, <code>ask_cr</code>, <code>bid_cr</code> on every item become <code>market: Traded(...)</code> or <code>CraftOnly</code>.</td><td class="ev">inventory.rs:197-225</td></tr>
         <tr><td class="bad">Every market deals in every item</td><td><code>market_deals_in</code> refuses a <code>CraftOnly</code> item everywhere.</td><td class="ev">inventory.rs:357-369</td></tr>
-        <tr><td class="bad">Slot runs a recipe only</td><td><code>ProductionSlot.make</code> becomes <code>Option&lt;SlotWorkType&gt;</code>: <code>Recipe(id)</code> or <code>Research</code>.</td><td class="ev">station_ledger.rs:252-261</td></tr>
         <tr><td class="bad">Read-only subject</td><td><code>ShipViewSubject</code> as read-only only: it gains an editable kind for the station helm. Ships page Info keeps the read-only kind.</td><td class="ev">ship/sections.rs:26-37; ships/hull_info.rs</td></tr>
         <tr><td class="bad">Player-only site</td><td><code>StationSite</code>'s player query: refit, rebuild, delete, held part and ghost resolve the subject instead.</td><td class="ev">rebuild.rs:114-125, :436; ship/held.rs:108; ship/refit.rs</td></tr>
         <tr class="group"><td colspan="3">May break</td></tr>
@@ -728,7 +746,9 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td class="mid">Ship generation</td><td>Layouts pick from <code>known()</code> by section advancement; a thinner known list at low rings may fail a role's slot fill. <b>Unverified</b>.</td><td class="ev">ship_layout.rs:1634, :2852, :3415</td></tr>
         <tr><td class="mid">Job pools</td><td>Procure and Supply fall back to every non-Contraband item; without a fix a job asks for a pack.</td><td class="ev">nova_gameplay/src/jobs.rs:2528-2538, :3082-3090</td></tr>
         <tr><td class="mid">Price readers</td><td>13 files read <code>ask_cr</code>, <code>bid_cr</code> or <code>price_lot</code>; the compiler lists them.</td><td class="ev">market.rs:453-462, :505-548; inventory/items.rs:862-867</td></tr>
-        <tr><td class="mid">Several slots on one head</td><td>Slots settle one after another in a step (<code>produce</code>); the slot that ends the head's last unit moves the others to the next head with their banked time. A unit must never count past <code>node.units</code>, live or frozen. <b>Unverified</b>.</td><td class="ev">station_ledger.rs:648-693</td></tr>
+        <tr><td class="mid">Live and frozen agree</td><td>A live settle gives the clock each frame's <code>dt</code>, a frozen one whole steps; one <code>dt</code> may end several units and finish the head, and the rest of it must carry to the next head. A unit must never count past <code>node.units</code>, and both modes must land each unit at the same play second. <b>Unverified</b>.</td><td class="ev">station_ledger.rs:575-606, :648-693</td></tr>
+        <tr><td class="mid">Slots and research share the hold</td><td>A recipe slot that eats a pack or makes one, and the research head, read the same hold in one step. <code>produce</code> runs first, so a pack made in a step can feed a unit in the same step; a slot that eats packs can starve the head. Order must be the same live and frozen.</td><td class="ev">station_ledger.rs:648-659</td></tr>
+        <tr><td class="mid">Banked time on a head change</td><td>Cancel, a Move and a finished node change the head; the clock must reset to 0 then, and only then, or the new head starts with the old head's time.</td><td class="ev">new</td></tr>
         <tr><td class="mid">Settle reads the set</td><td>A finished node joins <code>StationResearch</code>, which lives on the station root or its frozen record, not in the ledger: the settle books gain the set beside the hold and the balance.</td><td class="ev">station_ledger.rs:575-606, :2402-2427</td></tr>
         <tr><td class="mid">Bonus readers</td><td>Each stat must read the set of the station it acts at, never the player's or the docked partner's by mistake.</td><td class="ev">-</td></tr>
         <tr><td class="mid">Camera</td><td>The rig reads the player root's hull envelope; a station is 100 to 1,500 m. Offset from the hull, not a ship value.</td><td class="ev">camera/rig.rs:183-184; memory: camera offset scales with hull</td></tr>
@@ -741,8 +761,8 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td class="y">Lint, then load: tree</td><td>A duplicate or unknown node, recipe, section or pack id; a cycle; not exactly one root (no prerequisites, threshold 0, no cost, opens T1); a non-root node with no prerequisite, zero units, zero seconds or no packs; a threshold below a prerequisite's, below an opened section's advancement or below an opened recipe's tier floor; a station recipe or section opened by no node or by two; a ship recipe outside the root; a recipe whose tier node or whose station-made inputs' nodes are not in its node's closure; a section whose parts' nodes are not in its node's closure; a tier opened twice; a root that opens no part of some family, no turret or no cube hull; a pack above the node's tier; a bonus out of range or a stat sum past its cap.</td><td class="ev">new; crafting.rs:378-410 stays</td></tr>
         <tr><td class="y">Lint, then load: packs</td><td>A Research item without <code>CraftOnly</code> or without a <code>ResearchPackDesign</code>; a pack design on an item outside Research; a <code>CraftOnly</code> item outside Research; a Research item with a market price, or listed in a station stock; a <code>CraftOnly</code> item as a recipe input. The value rule skips a Research output; mass and tier rules stay.</td><td class="ev">crafting.rs:435-532; nova_assets/src/items.rs:370-400</td></tr>
         <tr><td class="y">Lint, then load: stations</td><td>An authored station <code>research</code> list without the root, with an unknown node or not closed under prerequisites.</td><td class="ev">new</td></tr>
-        <tr><td class="y">Load</td><td>An old world: refused at its header. A frozen station without <code>research</code>, a slot in the old form, a ledger without <code>research_queue</code>, a player without the helm field: refused (deny_unknown_fields, required). A saved queue with an unknown, done or twice-listed node, or a node ahead of a prerequisite that is neither done nor before it: refused.</td><td class="ev">save/mod.rs:146</td></tr>
-        <tr><td class="y">Runtime</td><td>Research on a station not owned, on a node done or already queued: refused, queue unchanged, deny cue. Research on a Locked node queues its missing prerequisites first. Cancel on a node not queued: refused. A Research slot with an empty queue is Idle; with the hold short of a unit's packs it waits (Blocked), as a recipe slot short of inputs. A helm on a non-owned or dead station: panic in the handler; the pane offers Switch only where the rule allows.</td><td class="ev">station_ledger.rs:921-1052; :270-288</td></tr>
+        <tr><td class="y">Load</td><td>An old world: refused at its header. A frozen station without <code>research</code>, a ledger without <code>research_queue</code>, <code>research_units</code> or <code>research_banked_seconds</code>, a player without the helm field: refused (deny_unknown_fields, required). A negative or non-finite banked time: refused. A saved queue with an unknown, done or twice-listed node, or a node ahead of a prerequisite that is neither done nor before it: refused.</td><td class="ev">save/mod.rs:146</td></tr>
+        <tr><td class="y">Runtime</td><td>Research on a station not owned, on a node done or already queued: refused, queue unchanged, deny cue. Research on a Locked node queues its missing prerequisites first. Cancel or Move on a node not queued: refused; a Move with no place to go: refused (the pane disables it). An empty queue banks nothing; a head with the hold short of a unit's packs waits (Blocked) and banks nothing, as a recipe slot short of inputs. A helm on a non-owned or dead station: panic in the handler; the pane offers Switch only where the rule allows.</td><td class="ev">station_ledger.rs:921-1052; :270-288</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -757,10 +777,10 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td class="n">1</td><td>Packs and price form: <code>ItemMarketType</code>, <code>ItemCategoryType::Research</code> (filter, color, mask), <code>ResearchPackDesign</code> catalog, three pack items and recipes, the value-rule exemption, <code>market_deals_in</code>, job pools; <code>content gen</code>, lint, example mod.</td><td>Required item prices; every market deals in every item.</td><td>Medium: every price reader.</td><td>Unit: a Research output passes without a bid; Buy and Sell refuse a pack; no job pool holds a pack; lint faults for each pack rule.</td></tr>
         <tr><td class="n">2</td><td>Tree content and generation: <code>ResearchNodeDesign</code>, <code>ResearchEffectType</code>, <code>ResearchStatType</code>, the base tree, tree lint, <code>generated_research</code>, <code>known()</code> from it, <code>StationResearch</code>, frozen field, catalogue and kit from the set, authored <code>research</code>, save bump.</td><td>Per-part draw; stored <code>builds</code>; part tier lint.</td><td>High: world generation.</td><td>Unit: the 0.05 set is the core and Twin PDC; a 0.31 set holds the T2 node; every set is closed under prerequisites; the root guarantees hold. Round trip of a frozen station's set.</td></tr>
         <tr><td class="n">3</td><td>Craft gate from the set: <code>runs_at</code>, <code>CraftStationAt</code>, <code>make_fault</code>, the views, the tier chip.</td><td>Tier by advancement.</td><td>Medium: every craft gate.</td><td>Unit: at one advancement the generated set crafts exactly the recipes today's floors allow, minus undrawn branch recipes.</td></tr>
-        <tr><td class="n">4</td><td>Research runs: <code>SlotWorkType</code> (<code>Recipe</code> or <code>Research</code>), <code>research_queue</code>, <code>research_units</code>, the Research and Cancel ledger commands, settle live and frozen with the set in the books, the Research tab (interface page slice 11), bonuses at their readers.</td><td>Recipe-only slots.</td><td>Medium: several slots on one head; the set in the settle books.</td><td>ECS: a 0.05 station with P1 packs and one Research slot researches a queued Twin PDC and its section joins the catalogue; YARD's set is unchanged; two Research slots end a node in half the play seconds of one; Research on a Locked node queues its prerequisites first; Cancel keeps the units, takes the queued nodes that need it, and Research resumes from the kept units; a short head waits and banks nothing. Continuity: queue two nodes, run half of the first, Cancel it, save, Load; the same queue and units.</td></tr>
+        <tr><td class="n">4</td><td>Research runs: <code>research_queue</code>, <code>research_units</code>, <code>research_banked_seconds</code>, the research step in <code>settle_ledger</code> after <code>produce</code>, live and frozen with the set in the books; the Research, Cancel and Move (First, Up, Down) ledger commands; the Research tab (interface page slice 11); bonuses at their readers.</td><td>Nothing in Production: slots stay recipe only.</td><td>Medium: live and frozen units landing at the same play second; the set in the settle books; the clock reset on a head change.</td><td>Unit: Move keeps every queued node behind its queued prerequisites (Up, Down, First, on the HOME example), and refuses a move with no place to go; a head change resets the clock and keeps units. ECS: a 0.05 station with P1 packs researches a queued Twin PDC on its own clock while its one slot runs a recipe, and the section joins the catalogue; YARD's set is unchanged; a frozen settle and a live one end the node at the same play second; Research on a Locked node queues its prerequisites first; Cancel keeps the units, takes the queued nodes that need it, and Research resumes from the kept units; a short head waits and banks nothing; Line speed I leaves the unit time unchanged. Continuity: queue three nodes, run half of the first, move the third First, Cancel the old head, save, Load; the same order, units and banked seconds.</td></tr>
         <tr><td class="n">5</td><td>Station Switch: <code>StationHelm</code>, Switch on the Docked row and back, camera target, Ship page subject, Undock hidden, save field. Press-Switch step for the ship Switch too.</td><td>Read-only-only subject.</td><td>Medium: camera and pane readers.</td><td>ECS plus continuity: switched, save, Load. Example step presses <code>ShipsSwitch</code>.</td></tr>
         <tr><td class="n">6</td><td>Station refit: subject-aware <code>StationSite</code>; station catalogue; payment from the station's books; station faults; rocks in the fit.</td><td>Player-only site.</td><td>High: refit, rebuild, delete share it.</td><td>Unit: a port into its own corridor refused; a turret in a corridor refused; a turret clear passes. Round trip of a refit station.</td></tr>
-        <tr><td class="n">7</td><td>Playable example <code>station_research_refit</code> (README row): a small owned 0.05 station with P1 packs; queue Twin PDC and set a slot to Research; Switch; add the twin turret; Switch back. Frames in both themes.</td><td>Nothing.</td><td>Low.</td><td>Autopilot smoke: assert steps, PASS lines, frames.</td></tr>
+        <tr><td class="n">7</td><td>Playable example <code>station_research_refit</code> (README row): a small owned 0.05 station with P1 packs; queue Twin PDC, then Torpedo bays, and move Torpedo bays First; Switch; add the twin turret; Switch back. Frames in both themes.</td><td>Nothing.</td><td>Low.</td><td>Autopilot smoke: assert steps, PASS lines, frames.</td></tr>
         <tr><td class="n">8</td><td>Docs and changelog: wiki crafting, research and stations pages; create pages for nodes, packs and the price form; entries under the banner's headings, <b>(breaking)</b> where formats change.</td><td>Old text.</td><td>Low.</td><td>Read the docs back against slices 1 to 6.</td></tr>
       </tbody>
     </table></div>
@@ -782,8 +802,8 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td class="n">3</td><td>Generated set</td><td>Threshold; spine always, branch nodes drawn at 0.5 per civilization; prerequisites first</td></tr>
         <tr><td class="n">4</td><td>Known parts for ships</td><td>From the civilization's generated set</td></tr>
         <tr><td class="n">5</td><td>Packs</td><td>Three craft-only tier packs, <code>ResearchPackDesign { item, tier }</code>, <code>market: CraftOnly</code> <b>(breaking)</b></td></tr>
-        <tr><td class="n">6</td><td>How research runs</td><td>Owner revision 2026-11-30: a research queue per station; Research queues, Cancel keeps the units; saved with the ledger</td></tr>
-        <tr><td class="n">7</td><td>Bonuses</td><td>Four stats now: craft time, ammo time, refit cost, storage</td></tr>
+        <tr><td class="n">6</td><td>How research runs</td><td>Owner revision 2026-11-30: a research queue per station on its own clock; Research queues, Cancel keeps the units, the player sets the order; saved with the ledger</td></tr>
+        <tr><td class="n">7</td><td>Bonuses</td><td>Four stats now: craft time, ammo time, refit cost, storage; none changes research time (decision 16)</td></tr>
         <tr><td class="n">8</td><td>AI stations research</td><td>No</td></tr>
         <tr><td class="n">9</td><td>Switch entry</td><td>Docked at the owned, living station, Stations page</td></tr>
         <tr><td class="n">10</td><td>What Switch moves</td><td>A helm subject; ship stays docked; no swap, no marker move</td></tr>
@@ -791,7 +811,8 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td class="n">12</td><td>Refit payment</td><td>The station's own hold and balance; credits spent</td></tr>
         <tr><td class="n">13</td><td>Placement rules</td><td>Ship rules plus outward ports, every port holds a ship, no drive, kept port, 2 km; new faults only</td></tr>
         <tr><td class="n">14</td><td>Saves and mods</td><td>Break and migrate <b>(breaking)</b></td></tr>
-        <tr><td class="n">15</td><td>Who runs the queue (version 4)</td><td>Research slots: a slot's work is a recipe or Research; every Research slot works on the head</td></tr>
+        <tr><td class="n">15</td><td>Research runs on its own per-station clock (version 5)</td><td>Owner 2026-11-30: no slots; one unit of the head at a time on <code>research_banked_seconds</code>, settled by <code>settle_ledger</code> live and frozen; Production stays recipe only</td></tr>
+        <tr><td class="n">16</td><td>Recipe time bonuses and research (version 5)</td><td>No: CraftTime and AmmoTime change recipe batches only</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -808,8 +829,8 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
   nodes.forEach(function (n) { by[n.id] = n; });
   var order = nodes.slice().sort(function (a, b) { return a.col - b.col || a.row - b.row; });
   var stations = [
-    { name: "HOME", gen: 0.05, civ: "home-civilization", set: null, queue: [] },
-    { name: "YARD", gen: 0.31, civ: "yard-civilization", set: null, queue: [] }
+    { name: "HOME", gen: 0.05, civ: "home-civilization", set: null, queue: [], units: {} },
+    { name: "YARD", gen: 0.31, civ: "yard-civilization", set: null, queue: [], units: {} }
   ];
   var cur = 0, sel = "core";
   var svg = document.getElementById("rt-tree");
@@ -859,6 +880,35 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
   function cancel(st, id) {
     st.queue = st.queue.filter(function (q) { return !closure(q, {})[id]; });
   }
+  // Version 5: the player sets the order; a move never puts a node ahead of a queued node it needs (interface decision 49).
+  function upAt(st, id) {
+    var i = st.queue.indexOf(id), need = closure(id, {});
+    for (var j = i - 1; j >= 0; j--) { if (!need[st.queue[j]]) { return j; } }
+    return -1;
+  }
+  function downAt(st, id) {
+    var i = st.queue.indexOf(id);
+    for (var k = i + 1; k < st.queue.length; k++) { if (!closure(st.queue[k], {})[id]) { return k; } }
+    return -1;
+  }
+  function moveUp(st, id) {
+    var j = upAt(st, id);
+    if (j < 0) { return; }
+    var x = st.queue.splice(j, 1)[0];
+    st.queue.splice(st.queue.indexOf(id) + 1, 0, x);
+  }
+  function moveDown(st, id) {
+    var k = downAt(st, id);
+    if (k < 0) { return; }
+    var y = st.queue.splice(k, 1)[0];
+    st.queue.splice(st.queue.indexOf(id), 0, y);
+  }
+  function moveFirst(st, id) {
+    var need = closure(id, {});
+    st.queue = st.queue.filter(function (q) { return need[q]; }).concat(st.queue.filter(function (q) { return !need[q]; }));
+  }
+  function pct(st, id) { return Math.round(100 * (st.units[id] || 0) / by[id].units); }
+  function left(st, id) { return (by[id].units - (st.units[id] || 0)) * by[id].secs; }
   function tag(s, st, id) {
     if (s === "queued") { return '<span class="tag mid">queued ' + (st.queue.indexOf(id) + 1) + "</span>"; }
     return s === "done" ? '<span class="tag ok">researched</span>' : s === "open" ? '<span class="tag nav">available</span>' : '<span class="tag bad">locked</span>';
@@ -946,17 +996,25 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
 
     var n = by[sel], s = qstate(sel), np = nodePacks(n), o = ore(np);
     var needs = n.req.length ? n.req.map(function (r) { return esc(by[r].name) + " " + tag(qstate(r), st, r); }).join("<br>") : "-";
-    var queue = st.queue.length ? st.queue.map(function (q, i) { return (i + 1) + " " + esc(by[q].name); }).join(", ") : "-";
+    var qsecs = st.queue.reduce(function (t, q) { return t + left(st, q); }, 0);
+    var queue = st.queue.length ? st.queue.map(function (q, i) { return (i + 1) + " " + esc(by[q].name) + " " + pct(st, q) + "%"; }).join(", ") + "; " + mins(qsecs) + " left" : "-";
     var cost = n.units ? Object.keys(np).map(function (p) { return np[p] + " " + esc(packs[p].name) + " " + chip(packs[p].tier); }).join("<br>") : "-";
-    var time = n.units ? n.units + " units x " + n.secs + " s = " + mins(n.units * n.secs) + " on one slot" : "-";
+    var time = n.units ? n.units + " units x " + n.secs + " s = " + mins(n.units * n.secs) + " at this station; " + (st.units[sel] || 0) + " done (" + pct(st, sel) + "%)" : "-";
+    var q = s === "queued", ui = st.queue.indexOf(sel);
+    function mv(idn, label, off) { return ' <button type="button" id="' + idn + '"' + (off ? " disabled" : "") + ">" + label + "</button>"; }
+    var moves = q ? mv("rt-first", "First", upAt(st, sel) < 0) + mv("rt-up", "Up", upAt(st, sel) < 0) + mv("rt-down", "Down", downAt(st, sel) < 0) : "";
     var genTxt = n.thr.toFixed(2) + (spine[n.id] ? " always" : " drawn") + " / " + (draw(st.civ, n.id) < CHANCE || spine[n.id] ? "in" : "out") + " for " + st.name;
     info.innerHTML = '<div class="rt-head"><b>' + esc(n.name) + "</b> " + chip(n.tier) + " " + tag(s, st, sel) +
-      ' <button type="button" id="rt-do"' + (s === "done" ? " disabled" : "") + ">" + (s === "queued" ? "Cancel at " : "Research at ") + st.name + "</button></div>" +
+      ' <button type="button" id="rt-do"' + (s === "done" ? " disabled" : "") + ">" + (q ? "Cancel at " : "Research at ") + st.name + "</button>" + moves + "</div>" +
       '<dl class="rt-dl"><dt>Queue</dt><dd>' + queue + '</dd><dt>Needs</dt><dd>' + needs + "</dd><dt>Cost</dt><dd>" + cost + "</dd><dt>Time</dt><dd>" + time +
       "</dd><dt>Ore</dt><dd>" + (n.units ? oreSum(o) + ": " + oreText(o) : "-") + "</dd><dt>Effect</dt><dd>" + n.eff.map(effText).join("<br>") +
       "</dd><dt>Generation</dt><dd>" + genTxt + "</dd></dl>";
     var btn = document.getElementById("rt-do");
-    btn.addEventListener("click", function () { if (s === "queued") { cancel(st, sel); } else { enqueue(st, sel); } render(); });
+    btn.addEventListener("click", function () { if (q) { cancel(st, sel); } else { enqueue(st, sel); } render(); });
+    [["rt-first", moveFirst], ["rt-up", moveUp], ["rt-down", moveDown]].forEach(function (m) {
+      var b = document.getElementById(m[0]);
+      if (b) { b.addEventListener("click", function () { m[1](st, sel); render(); }); }
+    });
 
     var base = generated(st), spent = { P1: 0, P2: 0, P3: 0 }, slot = 0, count = 0, secN = 0, recN = 0, tier = 1;
     nodes.forEach(function (m) {
@@ -982,7 +1040,7 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
       stat("Station recipes", recN + " / 13", "run here") +
       stat("Packs since generated", spent.P1 + " / " + spent.P2 + " / " + spent.P3, "P1 / P2 / P3") +
       stat("Ore", String(oreSum(so)), oreText(so)) +
-      stat("Slot time", mins(slot), "one slot, research only");
+      stat("Research time", mins(slot), "since generated, one unit at a time");
   }
 
   stButtons.forEach(function (b) {
@@ -993,17 +1051,22 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
     st.gen = parseFloat(gen.value);
     st.set = generated(st);
     st.queue = [];
+    st.units = {};
     render();
   });
   document.getElementById("rt-reset").addEventListener("click", function () {
     stations[cur].set = generated(stations[cur]);
     stations[cur].queue = [];
+    stations[cur].units = {};
     render();
   });
   document.getElementById("rt-run").addEventListener("click", function () {
+    // One unit of the head, as one unit time of the station's research clock.
     var st = stations[cur];
-    st.queue.forEach(function (q) { st.set[q] = true; });
-    st.queue = [];
+    if (!st.queue.length) { return; }
+    var h = st.queue[0];
+    st.units[h] = (st.units[h] || 0) + 1;
+    if (st.units[h] >= by[h].units) { st.set[h] = true; st.queue.shift(); }
     render();
   });
   render();
