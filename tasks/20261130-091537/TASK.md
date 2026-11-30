@@ -1,0 +1,48 @@
+# Research packs raise advancement; Switch to and refit owned stations
+
+- STATUS: OPEN
+- PRIORITY: 0
+- TAGS: backlog
+
+## User facts
+- Owner, 2026-11-30: "how can we "increase" the advancement of a faction?
+  maybe we can do something like "research" and have research packs being
+  craftable and consumed to increase advancement? but what I don't want is
+  modifying the station or the ships, that should probably be done manually
+  or stay the same; start this idea of can we have a consumable crafted
+  (probably from all base resources / or like from plates + ceramic +
+  silicon let's say that increases the advacement, now this doesn't have
+  to modify how the station looks like, only the fact that it will be able
+  to craft more things"
+- Owner, same message: "I haven't checked yet, but you should be able to
+  "swap" to a different ship when you "own" it, I would say that let's do
+  the same with a station, you should be able to "swap" to a station if
+  you own it; that way you should be able to "refit" with catalog items a
+  station (e.g add sections to it)"
+- Design first: a page in this folder. No build before approval.
+- A raised advancement changes only what a station can craft. It does not
+  change the station's look, sections or ships; those change by hand or
+  stay.
+- Earlier owner rules that apply: salvage, not blueprints; no ship Buy,
+  ships join by Hire and the player flies another by dock Switch; UI
+  implies state with no prose; save/load gives the exact state; explicit
+  authoring, no silent defaults; no backwards compatibility.
+
+## Delivery
+1. Map today: civilization advancement (source, saved or derived), what
+   reads it (craft tiers, station stock, known parts, generation), owned
+   stations, the dock Switch for owned ships, and the Refit/Add path.
+   Verify whether Switch to an owned ship works today.
+2. Design page `DESIGN-research-and-station-switch.html`:
+   - Research packs: recipe(s) from the crafting tree, where they are
+     consumed, whose advancement rises (owned station, civilization or
+     player), by how much, caps, and how this stays separate from the
+     advancement that drives generation and looks.
+   - Switch to an owned station and refit it from the catalog (add
+     sections), reusing the ship Switch and Refit paths.
+   - Options with a recommendation per decision; what dies, what may
+     break, what fails loudly; save impact.
+3. Build after approval.
+
+## Done when
+- The owner approves the page. Build tasks follow from it.
