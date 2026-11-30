@@ -319,7 +319,9 @@ pub(crate) fn update_ship_view(
     >,
     mut q_camera: Query<&mut Camera, With<ShipCameraMarker>>,
 ) {
-    let refits = runtime.active && subject.0.is_none() && site.gate(StationServiceType::Refit);
+    let refits = runtime.active
+        && subject.0 == ShipSubjectType::Player
+        && site.gate(StationServiceType::Refit);
     if runtime.refits != refits {
         runtime.refits = refits;
     }

@@ -55,6 +55,8 @@ pub(crate) struct ShipSummary(Option<SummaryView>);
 /// What the Ship panel's summary shows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SummaryView {
+    /// The head tag: Station for the station helm, else Ship.
+    kind: &'static str,
     name: String,
     sections: usize,
     hull_pct: u32,
@@ -289,6 +291,10 @@ pub(crate) fn update_ship_summary(
             .map_or(0, |resolved| resolved.lost().count())
     });
     let view = SummaryView {
+        kind: match sections.subject() {
+            ShipSubjectType::Station(_) => "Station",
+            ShipSubjectType::Player | ShipSubjectType::Info(_) => "Ship",
+        },
         name: name.unwrap_or_default(),
         sections: views.len(),
         hull_pct: hull_percent(views.iter().filter_map(|view| view.health.as_ref())),
@@ -311,7 +317,7 @@ pub(crate) fn update_ship_summary(
                     &format!("{} {}", drawn.sections, sections_unit(drawn.sections)),
                 ))
                 .with_children(|head| {
-                    head.spawn(tag("Ship", UiColorType::TextSecondary))
+                    head.spawn(tag(drawn.kind, UiColorType::TextSecondary))
                         .entry::<Node>()
                         .and_modify(|mut node| node.margin.left = Val::Auto);
                 });

@@ -280,6 +280,7 @@ The **Ships** pane is one table of every ship you own or hire: your fleet, the s
 | A ship homed at a station | **Job**: Mine, Trade, Patrol or Idle, the lit one its job now, with the station's fee per run. Click another to put it on that job: the ship flies home first and the run starts there, paying its fee like every run; Repeat keeps it on runs. Mine cuts at the station's nearest rock of the ship's Ore and is off while none stands in reach. Under Job, a ship on Mine or Idle shows **Ore**: **Nearest**, then each ore with a rock in reach of its station, by name with the raw-goods icon in that ore's own colour. Pick an ore to put the ship on Mine for it. Nearest cuts the nearest rock of any ore; an ore cuts only the nearest rock of that ore, and when its last rock in reach is gone the ship turns Idle. The ship keeps its Ore across Idle and every other job, so Mine again cuts the same ore, and a save keeps it. A patrol flies a loop round its station. Idle costs nothing: the ship docks at its station, hands in what it carries and waits. A trader also shows **Trade targets** (see below). |
 | A hired ship | **Hire**: **Repeat** and **Dismiss** (see [Hiring a worker](#hiring-a-worker)). A hire homed at a station you own keeps its contract: each next shift is paid from your balance, and when the hire ends the ship goes back to the station it was hired from. |
 | A fleet ship, or a ship you own parked at a station, docked to your ship or at your station | **Switch**. |
+| Your ship, while you hold a station's helm | **Switch** gives the helm back to your ship. |
 
 <!-- Switch rule: crates/nova_ship/src/sections/ship_switch.rs; the pane:
      crates/nova_interface/src/deals/switch.rs; swap and bindings:
@@ -323,6 +324,16 @@ Pick a station you own to run it from anywhere:
 | **Production** | Each production slot with its recipe, or `Empty`, and its state: `Running`, `Blocked` or `Idle`. **Show in Production** opens the [Production](#production) pane on this station's slots. Under the slots, **Buy slot** buys the next one for the price on it, from your balance and from anywhere, up to 4 slots: 10,000 cr for the second, 15,000 cr for the third and 25,000 cr for the fourth. It is disabled while your balance is short, and hidden once the station has 4. |
 | **Inventory** | Its load against its hold in tonnes and its three heaviest stacks. **Show in Inventory** opens the Inventory pane on it while you are docked there. |
 | **Ships** | How many of its ships work and idle, and the run fees. **Show in Ships** opens the Ships pane filtered to this station. |
+| **Switch** | Shows while you are docked at the station and it is living. See [Taking a station's helm](#taking-a-stations-helm). |
+
+### Taking a station's helm
+
+<!-- Rule: crates/nova_ship/src/sections/ship_switch.rs (`plan_station_switch`);
+     helm: crates/nova_ship/src/sections/station_helm.rs; verbs:
+     crates/nova_interface/src/stations/detail.rs, ships/detail.rs; action:
+     crates/nova_interface/src/deals/switch.rs. -->
+
+Docked at a living station you own, **Switch** on its Stations detail takes the station's helm. Your ship stays docked at its port. The camera orbits the station, the [Ship](#the-ship) pane shows the station's sections under a `Station` tag, and the Inventory pane shows the station's hold with your ship as the partner: Give and Take move stock between them. Undock (<kbd>D</kbd>) is hidden, and the station's guns keep firing on their own. The Ship pane does not edit the station: Catalogue, Delete, Rebind and Repair are off. The Ships pane lists your ship as `Docked` at the station; **Switch** on its row gives the helm back to your ship. A Switch into another ship docked at the station also gives the helm back. The helm returns to your ship by itself if the station is lost or sold. A save keeps the helm.
 
 Docked at a living station you do not own, its detail shows its civilization, your stance with it, its services and its price, then **Buy station** and **Open in**. Open in counts what it offers and jumps to the pane that owns it: **Market** in Inventory, **Jobs here** in Jobs, **For hire** and **Your ships here** in Ships. A row with nothing in it is muted. **Buy station** plays one sound for its result: the interface click, or the deny buzz for a refusal. **Open in** clicks as it jumps. Refit (rebuild, swap and add) stays in the Ship pane, beside the ship it changes. The wreck strip is in the Inventory pane, over its tables. Goods, ammo and hull plates are not sold here: trade them in the [Inventory](#the-inventory) pane against a docked partner that trades (see [Buy and sell](#buy-and-sell)). The Ships, Stations, [Production](#production) and [Jobs](#jobs) buttons have no key or gamepad button of their own, so click them.
 

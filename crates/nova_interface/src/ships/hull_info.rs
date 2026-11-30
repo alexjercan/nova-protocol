@@ -5,15 +5,16 @@
 //! pane, which then draws that hull's sections in place of the player
 //! ship's: right-drag turns it, the wheel zooms, and a click selects a
 //! section to show its name and condition. The Ship pane takes no edit while
-//! the subject is set (see [`ShipViewSubject`]). A header over the Ship panel
+//! Info is the subject (see [`ShipViewSubject`]). A header over the Ship panel
 //! holds the offer's line and Close, which goes back to the Ships pane.
-//! Leaving the Ship pane by any way clears the subject, so the Ship tab shows
-//! the player ship again.
+//! Leaving the Ship pane by any way ends Info, so the Ship tab shows the
+//! player ship again, or the station whose helm the player holds.
 //!
 //! Touch this module when changing what Info shows or how it closes.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
+use nova_ship::prelude::StationHelm;
 use nova_ui::{
     prelude::{button, control_row, text, TextRole},
     widget::{ButtonCueType, ButtonSpec},
@@ -21,7 +22,7 @@ use nova_ui::{
 
 use crate::{
     pane::{interface_shown, InterfacePaneType},
-    ship::{ShipPanelMarker, ShipViewSubject},
+    ship::{ShipPanelMarker, ShipSubjectType, ShipViewSubject},
     terminal::NovaOsCloseTransition,
 };
 
@@ -49,7 +50,7 @@ pub(crate) fn spawn_hull_info_button(
                   mut subject: ResMut<ShipViewSubject>,
                   mut shown: ResMut<HullInfoLine>,
                   mut pane: ResMut<InterfacePaneType>| {
-                subject.0 = Some(hull);
+                subject.0 = ShipSubjectType::Info(hull);
                 shown.0.clone_from(&line);
                 *pane = InterfacePaneType::Ship;
             },
@@ -57,26 +58,27 @@ pub(crate) fn spawn_hull_info_button(
 }
 
 /// Leave the hull Info for the Ships pane. The header's Close and Escape run
-/// this; [`end_hull_info`] then clears [`ShipViewSubject`].
+/// this; [`end_hull_info`] then ends the Info subject.
 pub(crate) fn close_hull_info(pane: &mut InterfacePaneType) {
     *pane = InterfacePaneType::Ships;
 }
 
-/// Clear [`ShipViewSubject`] once the Ship pane is not on screen, and drop a
-/// subject that no longer exists.
+/// End the Info subject once the Ship pane is not on screen, or once its
+/// hull no longer exists: the view goes back to the helm's subject.
 pub(crate) fn end_hull_info(
     pause: Res<State<PauseStates>>,
     close: Res<NovaOsCloseTransition>,
     pane: Res<InterfacePaneType>,
+    helm: Res<StationHelm>,
     mut subject: ResMut<ShipViewSubject>,
     q_hulls: Query<(), With<SpaceshipRootMarker>>,
 ) {
-    let Some(hull) = subject.0 else {
+    let ShipSubjectType::Info(hull) = subject.0 else {
         return;
     };
     let shown = interface_shown(&pause, &close) && *pane == InterfacePaneType::Ship;
     if !shown || !q_hulls.contains(hull) {
-        subject.0 = None;
+        *subject = ShipViewSubject::of_helm(&helm);
     }
 }
 
@@ -89,7 +91,7 @@ pub(crate) fn sync_hull_info_header(
     q_panel: Query<Entity, With<ShipPanelMarker>>,
     q_header: Query<Entity, With<HullInfoHeader>>,
 ) {
-    let wanted = subject.0.is_some();
+    let wanted = matches!(subject.0, ShipSubjectType::Info(_));
     if !wanted {
         for header in &q_header {
             commands.entity(header).despawn();

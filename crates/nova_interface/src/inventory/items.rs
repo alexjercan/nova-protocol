@@ -681,7 +681,7 @@ fn source_label(
             .iter()
             .find(|stock| stock.id == *id)
             .map_or_else(|| id.to_string(), |stock| stock.name.clone()),
-        InventorySideType::Own => "Your ship".to_string(),
+        InventorySideType::Own => ships.own_label(pair),
     }
 }
 
@@ -909,7 +909,7 @@ pub(crate) fn update_inventory_view(
     // Your ship.
     let own_name = ships.name_or(pair.own, "Your ship");
     let own_view = SectionView {
-        title: "Your ship".to_string(),
+        title: ships.own_label(pair),
         count: items_count(own_rows.len()),
         meter: Some((
             u32::try_from(used * 1000 / capacity.max(1)).unwrap_or(1000),

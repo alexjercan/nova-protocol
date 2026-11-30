@@ -610,6 +610,32 @@ docked ship that is neither the station's own parked hull nor a plain AI
 hull with an id, which freezes inside the station's record, keeps the
 station from retiring, so the player undocks a switched-to hull normally.
 
+### Station helm
+
+A station Switch moves no body. `StationHelm`
+(`nova_ship/src/sections/station_helm.rs`) names the owned station whose helm
+the player holds; the player's ship stays docked and keeps
+`PlayerSpaceshipMarker`. `plan_station_switch` (`ship_switch.rs`) is the
+rule: the station is the player's (`OwnedStationMarker`), not derelict, and
+the player's ship is docked at it, else `NotYours`, `Derelict` or `Apart`.
+The Stations pane offers Switch (`STATIONS_SWITCH`) on the docked station's
+detail only while the rule holds; `apply_station_helm_commands`
+(`nova_interface/src/deals/switch.rs`) panics on a command the rule refuses.
+While the helm holds, the chase camera anchors on the station and scales its
+offset by the station's `HullEnvelopeRadius`; `ShipViewSubject` follows the
+helm as `ShipSubjectType::Station`, read-only until refit takes it;
+`InventoryShips::pair` turns the pair round, the station's hold as own side
+and the player ship as an owned partner (Give and Take); the craft queue and
+the strip keep the ship's pair (`ship_pair`); `DockPress` and the dock hint
+hold off. The Ships pane adds a `Flown` row for the player's ship, whose
+Switch sets the helm to `None`; a ship Switch also clears it.
+`clear_lost_station_helm` sets it to `None` once the rule stops holding
+(station gone, sold, dead, or the ship undocked). The save keeps it as
+`SavedPlayer.station_helm`, the station's `GeneratedBodyId`;
+`resolve_station_helm` (`nova_world_base/src/save/transients.rs`) waits for
+the station to be live and refuses one that is not the player's, is dead, or
+is not the saved dock's partner.
+
 The Ships pane lists the docked station's own workers on offer as rows with
 Job `For hire` (`nova_interface/src/ships/view.rs`; the deal is
 `deals/worker_deal.rs`) (`StationWorkersOnOffer` in

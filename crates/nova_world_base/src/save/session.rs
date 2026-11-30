@@ -20,6 +20,7 @@ use bevy::{
 };
 use bevy_rand::prelude::{GlobalRng, WyRand};
 use nova_assets::prelude::LoadedSectionPacks;
+use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationStances,
     Encounters, GameEncounters, GameTradeProfiles, GoalProgress, GoalRecord, JobPostings, Jobs,
@@ -31,7 +32,7 @@ use nova_scenario::prelude::{
     OpenWorldSession, ResumedScenario, ResumedSpaceship, SavedScenario, ShipDesignSource,
     StartRoleDesignId,
 };
-use nova_ship::prelude::{CameraView, ResumedCameraView};
+use nova_ship::prelude::{CameraView, ResumedCameraView, StationHelm};
 use nova_world::prelude::{
     snapshot_sectors, CurrentSector, FrozenBodyType, FrozenSectors, SectorSnapshotError,
     WorldClock, WorldConfig,
@@ -355,7 +356,7 @@ pub fn resume_world(
     hold_resumed_transients(
         world,
         transients,
-        player.controls,
+        (player.controls, player.station_helm),
         (
             player.fleet_orders,
             (ship_orders, ship_legs),
@@ -466,6 +467,35 @@ pub(crate) fn request_world_save(
 /// stays. A body that cannot freeze yet holds the request to a later frame,
 /// for at most [`SAVE_SETTLING_FRAMES_MAX`] frames on which virtual time
 /// advanced.
+/// The id of the station whose helm the player holds, if any.
+///
+/// # Errors
+///
+/// [`SectorSnapshotError::Unsettled`] while the helm names a station that
+/// is gone: the helm clears on the next frame. [`SectorSnapshotError::InvalidSavedState`]
+/// for a station with no generated id, which no buy sells.
+fn freeze_station_helm(world: &World) -> Result<Option<GeneratedBodyId>, SectorSnapshotError> {
+    let Some(station) = world.resource::<StationHelm>().0 else {
+        return Ok(None);
+    };
+    let Ok(entity) = world.get_entity(station) else {
+        return Err(SectorSnapshotError::Unsettled {
+            label: "the station helm".to_string(),
+            coord: world.resource::<CurrentSector>().0,
+            reason: UnsettledBody {
+                reason: "its station is gone",
+            },
+        });
+    };
+    entity
+        .get::<GeneratedBodyId>()
+        .cloned()
+        .map(Some)
+        .ok_or_else(|| SectorSnapshotError::InvalidSavedState {
+            reason: format!("the station helm's station {station} has no generated id"),
+        })
+}
+
 pub(crate) fn snapshot_world(world: &mut World) {
     // The chain's run condition is read once, before the request. A leave
     // that ends the session queues its removal, and the command flush before
@@ -538,6 +568,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
             let music = save_music(world)
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })?;
             let interface = freeze_interface(world, player)?;
+            let station_helm = freeze_station_helm(world)?;
             Ok((
                 sectors,
                 transients,
@@ -546,7 +577,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 ship,
                 fleet,
                 controls,
-                fleet_orders,
+                (fleet_orders, station_helm),
                 view,
                 (music, interface),
             ))
@@ -559,7 +590,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         ship,
         fleet,
         controls,
-        fleet_orders,
+        (fleet_orders, station_helm),
         view,
         (music, interface),
     ) = match snapshot {
@@ -752,6 +783,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
             fleet,
             controls,
             fleet_orders,
+            station_helm,
         },
         sectors,
         canister_ids_next,

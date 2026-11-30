@@ -374,6 +374,9 @@ pub(crate) enum ShipRowKindType {
         hull: Option<Entity>,
         switch: VerbGate,
     },
+    /// The player's own ship while the player holds a station's helm
+    /// ([`StationHelm`]): Switch hands the helm back to it.
+    Flown,
     /// A worker the docked station offers for hire.
     Hire {
         worker: Entity,
@@ -706,8 +709,43 @@ pub(crate) struct ShipsReads<'w, 's> {
     >,
     station_holds: Query<'w, 's, &'static ShipInventory, With<StationMarker>>,
     offers: OfferReads<'w, 's>,
-    switch: SwitchTargets<'w, 's>,
+    pub(crate) switch: SwitchReads<'w, 's>,
     sites: StationSites<'w, 's>,
+}
+
+/// What a Switch reads: the rule and the station helm.
+#[derive(SystemParam)]
+pub(crate) struct SwitchReads<'w, 's> {
+    targets: SwitchTargets<'w, 's>,
+    helm: Res<'w, StationHelm>,
+}
+
+impl SwitchReads<'_, '_> {
+    /// The station whose helm the player holds, if any.
+    pub(crate) fn helm(&self) -> Option<Entity> {
+        self.helm.0
+    }
+
+    /// Switch to the ship `target` from the player's ship `player`: shown
+    /// while [`SwitchTargets::plan`] allows it.
+    fn ship(&self, player: Entity, target: Entity) -> VerbGate {
+        if self.targets.plan(player, target).is_ok() {
+            VerbGate::Ready
+        } else {
+            VerbGate::Hidden
+        }
+    }
+
+    /// Switch to the helm of `station` from the player's ship `player`:
+    /// shown while [`SwitchTargets::plan_station`] allows it and the helm
+    /// is elsewhere.
+    pub(crate) fn station(&self, player: Entity, station: Entity) -> VerbGate {
+        if self.helm.0 != Some(station) && self.targets.plan_station(player, station).is_ok() {
+            VerbGate::Ready
+        } else {
+            VerbGate::Hidden
+        }
+    }
 }
 
 /// What the docked station's offers read.
@@ -797,15 +835,66 @@ impl ShipsReads<'_, '_> {
     /// may move to it: docked to the player's ship, or at the station the
     /// player is docked at.
     fn switch_gate(&self, target: Entity) -> VerbGate {
-        match self.player.single() {
-            Ok((player, _)) if self.switch.plan(player, target).is_ok() => VerbGate::Ready,
-            _ => VerbGate::Hidden,
-        }
+        self.player
+            .single()
+            .map_or(VerbGate::Hidden, |(player, _)| {
+                self.switch.ship(player, target)
+            })
     }
 
-    /// Every row: the player's ships, then the docked station's offers.
+    /// The Stations pane's Switch to the helm of `station`
+    /// ([`SwitchReads::station`]).
+    pub(crate) fn station_switch(&self, station: Entity) -> VerbGate {
+        self.player
+            .single()
+            .map_or(VerbGate::Hidden, |(player, _)| {
+                self.switch.station(player, station)
+            })
+    }
+
+    /// The player's own ship, listed while the station helm holds: its
+    /// Switch hands the helm back.
+    fn flown_row(&self, rows: &mut Vec<ShipRow>) {
+        let Some(station) = self.switch.helm() else {
+            return;
+        };
+        let Some(ship) = self
+            .player
+            .single()
+            .ok()
+            .and_then(|(player, _)| self.hulls.get(player))
+        else {
+            return;
+        };
+        let (hull, cargo_g, capacity_g, condition) = self.hull_of(&ship);
+        rows.push(ShipRow {
+            key: ShipKeyType::Ship(ship.0),
+            name: ship
+                .1
+                .map_or_else(|| "Ship".to_string(), ToString::to_string),
+            hull,
+            station: None,
+            job: ShipJobType::Fleet,
+            hired: false,
+            state: "Docked",
+            chip: StateChipType::Off,
+            place: self.station_name(station),
+            range: String::new(),
+            from_you: String::new(),
+            cargo_g,
+            capacity_g,
+            condition,
+            fee: None,
+            repeat: None,
+            kind: ShipRowKindType::Flown,
+        });
+    }
+
+    /// Every row: the flown ship while the station helm holds, the player's
+    /// ships, then the docked station's offers.
     pub(crate) fn rows(&self) -> Vec<ShipRow> {
         let mut rows = Vec::new();
+        self.flown_row(&mut rows);
         self.worker_rows(&mut rows);
         self.fleet_rows(&mut rows);
         self.parked_rows(&mut rows);

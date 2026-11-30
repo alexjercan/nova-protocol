@@ -365,7 +365,7 @@ pub(crate) fn plan_strip_press<'a>(
 ) {
     let hull = partner.map(|partner| {
         let own = ships
-            .pair()
+            .ship_pair()
             .expect("a docked partner has a player ship")
             .own;
         partner.hull(ships.loot(items, own, partner.entity))
@@ -833,7 +833,9 @@ pub(crate) fn apply_hull_strip_commands(
     };
     let loot = hull.expect("a planned strip has a docked partner").loot;
     let partner = partner.expect("a planned strip has a docked partner");
-    let pair = ships.pair().expect("a docked partner has a player ship");
+    let pair = ships
+        .ship_pair()
+        .expect("a docked partner has a player ship");
     take_loot(
         &items,
         &mut ships,
@@ -940,7 +942,9 @@ pub(crate) fn advance_hull_strip(
     if step.section == partner.berth {
         let sweep = ships.loot(&items, player, partner.entity);
         if !sweep.is_empty() {
-            let pair = ships.pair().expect("a docked partner has a player ship");
+            let pair = ships
+                .ship_pair()
+                .expect("a docked partner has a player ship");
             take_loot(
                 &items,
                 &mut ships,

@@ -826,6 +826,7 @@ pub(super) struct DockPress<'w, 's> {
     admission: DockAdmission<'w, 's>,
     ports: DockingPorts<'w, 's>,
     refusals: MessageWriter<'w, DockPressRefusal>,
+    station_helm: Res<'w, StationHelm>,
 }
 
 impl DockPress<'_, '_> {
@@ -850,6 +851,12 @@ impl DockPress<'_, '_> {
     /// while a hull is clamped to something must never be able to strand it.
     fn press(&mut self) {
         let (entity, travel, docked) = *self.ship;
+        // The station helm keeps the ship docked at its port: Switch on the
+        // ship's row hands the helm back first.
+        if self.station_helm.0.is_some() {
+            debug!("DockPress: the station helm keeps the ship docked");
+            return;
+        }
         if docked.is_some() {
             debug!("DockPress: undocking");
             self.commands.trigger(DockingReleaseRequest { entity });
@@ -1095,6 +1102,7 @@ mod tests {
         use nova_input::prelude::BindingSpec;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1198,6 +1206,7 @@ mod tests {
         use nova_input::prelude::BindingSpec;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1264,6 +1273,7 @@ mod tests {
         use nova_input::prelude::BindingSpec;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1334,6 +1344,7 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1395,6 +1406,7 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1570,6 +1582,7 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         // The autopilot observers are pause-gated.
         app.add_plugins(bevy::state::app::StatesPlugin);
@@ -1640,6 +1653,7 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1705,6 +1719,7 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1777,6 +1792,7 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1815,6 +1831,7 @@ mod tests {
         use bevy::input::{mouse::MouseMotion, InputPlugin};
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1891,6 +1908,7 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -2006,6 +2024,7 @@ mod tests {
         use nova_input::prelude::{MousePath, MouseSensitivity, MouseSensitivityPlugin};
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.add_plugins(MouseSensitivityPlugin);
@@ -2087,6 +2106,7 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
             std::time::Duration::ZERO,
@@ -2382,6 +2402,7 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();

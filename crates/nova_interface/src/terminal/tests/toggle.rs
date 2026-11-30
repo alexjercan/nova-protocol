@@ -463,7 +463,9 @@ fn escape_in_a_focused_field_keeps_the_interface_open() {
 fn escape_closes_the_hull_info_before_the_interface() {
     let mut app = escape_rig(crate::pane::InterfacePaneType::Ship);
     let hull = app.world_mut().spawn_empty().id();
-    app.insert_resource(crate::ship::ShipViewSubject(Some(hull)));
+    app.insert_resource(crate::ship::ShipViewSubject(
+        crate::ship::ShipSubjectType::Info(hull),
+    ));
 
     press_escape(&mut app);
     assert_eq!(

@@ -304,6 +304,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
             fleet: Vec::new(),
             controls: free_flight(),
             fleet_orders: Vec::new(),
+            station_helm: None,
         },
         sectors: FrozenSectors::default(),
         canister_ids_next: 12,

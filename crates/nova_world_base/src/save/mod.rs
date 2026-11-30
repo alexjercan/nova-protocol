@@ -67,7 +67,7 @@ use std::{
 use bevy::prelude::*;
 use bevy_rand::prelude::WyRand;
 use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
-use nova_events::prelude::EntityId;
+use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::{
     kg_text, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType, Encounters,
     GameConsumables, GameEncounters, GameItems, GameRecipes, GameTradeProfiles, GoalRecord,
@@ -431,6 +431,11 @@ pub struct SavedPlayer {
     /// The Hold and Dock orders of the escorts in `fleet`, in escort id
     /// order. An escort on Follow has none.
     pub fleet_orders: Vec<SavedFleetOrder>,
+    /// The owned station whose helm the player holds while the ship stays
+    /// docked there (`StationHelm`), or `None` while it flies its ship. The
+    /// Load refuses a station that is not live, not the player's, dead, or
+    /// not the ship's dock partner.
+    pub station_helm: Option<GeneratedBodyId>,
 }
 
 /// One world folder under the worlds root.

@@ -35,6 +35,7 @@ fn civilization() -> CivilizationId {
 /// ZULU, live 1.5 km out, and ALPHA, seen docked and not live.
 fn stations_app() -> App {
     let mut app = App::new();
+    app.init_resource::<nova_ship::prelude::StationHelm>();
     let items = test_items();
     app.insert_resource(items.clone());
     app.init_resource::<Seen>();
@@ -143,6 +144,7 @@ fn home_view() -> OwnedView {
         max_slots: 1,
         next_slot_cr: None,
         jobs: None,
+        switch: None,
     }
 }
 
@@ -170,6 +172,7 @@ fn the_credits_slider_ticks_and_in_clicks() {
     app.insert_resource(SelectedUiTheme(PHOSPHOR_THEME_ID.to_string()));
     hear_ui_cues(&mut app);
     app.init_resource::<StationsRuntime>();
+    app.init_resource::<nova_ship::prelude::StationHelm>();
     app.add_message::<StationLedgerCommand>();
     let root = app.world_mut().spawn(Node::default()).id();
     app.world_mut()

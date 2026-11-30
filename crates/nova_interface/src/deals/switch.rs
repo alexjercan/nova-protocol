@@ -7,6 +7,12 @@
 //! scenario crate swaps the hulls from. The ship left takes the target's
 //! place: a fleet escort's id, side and hire, or a parked owned hull's port.
 //!
+//! An owned, living station the player's ship is docked at shows Switch on
+//! the Stations pane ([`SwitchTargets::plan_station`]). It raises a
+//! [`StationHelmCommand`]: [`apply_station_helm_commands`] sets the
+//! [`StationHelm`], which moves no body. Switch on the docked ship's row
+//! hands the helm back.
+//!
 //! Touch this module when changing what Switch moves.
 
 use bevy::prelude::*;
@@ -23,6 +29,15 @@ use crate::{pane::ActionOutcomeType, ship::ShipRuntime};
 pub struct ShipSwitchCommand {
     /// The ship to fly.
     pub target: Entity,
+}
+
+/// A request to take the helm of an owned station or hand it back to the
+/// docked ship, raised by Switch on the Stations pane's docked station or on
+/// the docked ship's row.
+#[derive(Message, Clone, Copy, Debug)]
+pub struct StationHelmCommand {
+    /// The owned station to take the helm of, or `None` for the ship.
+    pub station: Option<Entity>,
 }
 
 /// The hull's length: the span of its section centres along its longest
@@ -45,6 +60,7 @@ pub(crate) fn apply_ship_switch_commands(
     mut runtime: ResMut<DealsRuntime>,
     mut ship: ResMut<ShipRuntime>,
     mut held: ResMut<HeldPart>,
+    mut helm: ResMut<StationHelm>,
     mut commands: Commands,
     targets: SwitchTargets,
     q_player: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
@@ -71,6 +87,50 @@ pub(crate) fn apply_ship_switch_commands(
         target: command.target,
         place,
     });
+    // The redock would lose the helm a frame later; the new ship flies now.
+    helm.0 = None;
+    ship.selected = None;
+    ship.rebinding = None;
+    ship.repair_target = None;
+    held.0 = None;
+    ship.reselect = None;
+    runtime.cue.raise(ActionOutcomeType::Done);
+}
+
+/// Apply a station Switch: set the [`StationHelm`] to the station by the
+/// [`SwitchTargets::plan_station`] rule, or hand it back to the ship. The
+/// Ship page's selection, rebind, repair target and part in hand clear, as
+/// its subject changes.
+///
+/// # Panics
+///
+/// When the station fails the rule: the Stations pane offers Switch only
+/// where it holds, so a refused helm is a pane fault.
+pub(crate) fn apply_station_helm_commands(
+    mut messages: MessageReader<StationHelmCommand>,
+    mut runtime: ResMut<DealsRuntime>,
+    mut ship: ResMut<ShipRuntime>,
+    mut held: ResMut<HeldPart>,
+    mut helm: ResMut<StationHelm>,
+    targets: SwitchTargets,
+    q_player: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
+) {
+    let Some(command) = messages.read().last().copied() else {
+        return;
+    };
+    if let Some(station) = command.station {
+        let player = q_player
+            .single()
+            .expect("station Switch: the Stations pane offers it to a docked player ship");
+        if let Err(refusal) = targets.plan_station(player, station) {
+            panic!("station Switch: the helm of {station} is refused ({refusal:?})");
+        }
+    }
+    if helm.0 == command.station {
+        runtime.cue.raise(ActionOutcomeType::Refused);
+        return;
+    }
+    helm.0 = command.station;
     ship.selected = None;
     ship.rebinding = None;
     ship.repair_target = None;

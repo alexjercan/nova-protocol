@@ -856,7 +856,9 @@ fn player_site(
     q_player: &PlayerCraftQuery,
     stations: &CraftStations,
 ) -> Option<CraftSite> {
-    let pair = ships.pair()?;
+    // The ship's own pair: the craft queue is the player ship's, under the
+    // station helm too.
+    let pair = ships.ship_pair()?;
     let (repairs, queue, docked) = q_player.get(pair.own).ok()?;
     let items = ships.items();
     let (_, hold, _, own_cr) = ships.ship(pair.own);

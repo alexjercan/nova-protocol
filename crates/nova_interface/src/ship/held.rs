@@ -17,8 +17,11 @@ use nova_ui::{
 };
 
 use super::{
-    ghost::ShipPlacementPreview, rebuild::StationSite, refit::payment_refusal_tag,
-    scene::ShipRuntime, sections::ShipViewSubject,
+    ghost::ShipPlacementPreview,
+    rebuild::StationSite,
+    refit::payment_refusal_tag,
+    scene::ShipRuntime,
+    sections::{ShipSubjectType, ShipViewSubject},
 };
 use crate::icons::{icon_node, InterfaceIcons, SectionIconType};
 
@@ -122,7 +125,7 @@ pub(crate) fn update_ship_held_block(
     let offered = held
         .0
         .as_ref()
-        .filter(|_| runtime.active && subject.0.is_none())
+        .filter(|_| runtime.active && subject.0 == ShipSubjectType::Player)
         .zip(sections.as_ref())
         .map(|(prototype, sections)| {
             sections.get_section(prototype).unwrap_or_else(|| {

@@ -138,6 +138,8 @@ impl Plugin for WorldSaveTestPlugin {
         if !app.is_plugin_added::<ChaseCameraPlugin>() {
             app.add_plugins(ChaseCameraPlugin);
         }
+        // The save writes the station helm the section plugin keeps.
+        app.init_resource::<nova_ship::prelude::StationHelm>();
         // The save writes the dock forecasts NovaFlightPlugin keeps, and a
         // fixture without that plugin keeps none.
         if !app.is_plugin_added::<nova_ship::prelude::DockForecastPlugin>() {

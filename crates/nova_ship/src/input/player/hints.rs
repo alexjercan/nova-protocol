@@ -304,7 +304,11 @@ pub(super) fn update_flight_verb_hints(
     ports: DockingPorts,
     admission: DockAdmission,
     sections: SectionHintQuery,
-    (bindings, features): (Option<Res<InputBindings>>, Option<Res<InterfaceFeatures>>),
+    (bindings, features, station_helm): (
+        Option<Res<InputBindings>>,
+        Option<Res<InterfaceFeatures>>,
+        Res<StationHelm>,
+    ),
     device: Res<InputDeviceType>,
 ) {
     // The rig is the gate, not the source: a row is drawn only while the rig
@@ -565,15 +569,17 @@ pub(super) fn update_flight_verb_hints(
             key: dock_key,
             modifier: dock_modifier,
             pair: None,
-            shown: docked.is_some() || lock_has_port,
-            available: docked.is_some()
-                || ship.is_some_and(|ship| {
-                    capabilities.dock_enabled
-                        && travel.is_some_and(|target| {
-                            admission.admits(ship, target)
-                                && ports.best_candidate(ship, target).is_some()
-                        })
-                }),
+            // The station helm keeps the ship docked: no undock to offer.
+            shown: (docked.is_some() || lock_has_port) && station_helm.0.is_none(),
+            available: station_helm.0.is_none()
+                && (docked.is_some()
+                    || ship.is_some_and(|ship| {
+                        capabilities.dock_enabled
+                            && travel.is_some_and(|target| {
+                                admission.admits(ship, target)
+                                    && ports.best_candidate(ship, target).is_some()
+                            })
+                    })),
             anchor: travel,
         },
         rcs: VerbHint {
@@ -1257,6 +1263,7 @@ mod tests {
         };
 
         let mut app = App::new();
+        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();

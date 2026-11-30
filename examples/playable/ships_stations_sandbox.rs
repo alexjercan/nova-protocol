@@ -66,7 +66,8 @@
 //! hire at HOME (`ships-assign-hire-<theme>.png`), takes it back to Follow
 //! under its contract, undocks the player from SHOP,
 //! docks the Hauler to the player's ship, checks that its detail shows Switch
-//! and shoots it in both themes (`ships-switch-<theme>.png`), and exits.
+//! and shoots it in both themes (`ships-switch-<theme>.png`), presses
+//! Switch until the player's root takes the hire's name, and exits.
 //! `system_ships_stations` walks every verb.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -1167,7 +1168,40 @@ mod smoke {
             .until(frames(1))
             .add();
         shoot_in_themes(script, "ships-switch")
+            .step("ships stations sandbox: note the hire's name")
+            .on_enter(|world: &mut World| {
+                let hauler = hired_hauler(world).expect("the Shop Hauler is hired");
+                let name = world
+                    .get::<Name>(hauler)
+                    .expect("the Shop Hauler has a name")
+                    .to_string();
+                world.insert_resource(SwitchTargetName(name));
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "ships stations sandbox: Switch into the hire",
+                SHIPS_SWITCH,
+                when(|world| {
+                    let want = &world.resource::<SwitchTargetName>().0;
+                    player(world)
+                        .and_then(|player| world.get::<Name>(player))
+                        .is_some_and(|name| name.as_str() == want)
+                }),
+                BEAT_SECS,
+            )
+            .step("ships stations sandbox: check the Switch")
+            .on_enter(|_: &mut World| {
+                info!("ships_stations_sandbox: PASS Switch flies the hire under its name");
+            })
+            .until(frames(1))
+            .add()
     }
+
+    /// The hire's name as Switch reads it, before the press: the player's
+    /// root takes it.
+    #[derive(Resource)]
+    struct SwitchTargetName(String);
 
     /// The Home Lighter is on `station`'s books on a Patrol that started at
     /// the gate or waits for it, and its crew's loop circles `at`: every waypoint

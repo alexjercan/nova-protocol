@@ -32,7 +32,7 @@ use crate::{
     deals::DealsRuntime,
     jobs::JobsRuntime,
     pane::InterfacePaneType,
-    ship::{ShipRuntime, ShipViewSubject, ShipViewType},
+    ship::{ShipRuntime, ShipSubjectType, ShipViewSubject, ShipViewType},
     ships::close_hull_info,
 };
 
@@ -87,7 +87,7 @@ impl InterfaceLevels<'_> {
                 if self
                     .subject
                     .as_ref()
-                    .is_some_and(|subject| subject.0.is_some())
+                    .is_some_and(|subject| matches!(subject.0, ShipSubjectType::Info(_)))
                 {
                     if let Some(pane) = self.pane.as_mut() {
                         close_hull_info(pane);

@@ -62,6 +62,9 @@ pub(crate) struct OwnedView {
     /// How far the player ship is from it; empty while frozen.
     pub(crate) range: String,
     pub(crate) docked: bool,
+    /// Its root while Switch to its helm shows: the player's ship is docked
+    /// at it, it lives and the helm is elsewhere.
+    pub(crate) switch: Option<Entity>,
     pub(crate) credits_cr: u32,
     pub(crate) player_cr: u32,
     pub(crate) hold_g: (u64, u64),
@@ -501,6 +504,7 @@ impl StationsReads<'_, '_> {
             sector: sector_text(id),
             range,
             docked: docked.is_some(),
+            switch: docked.filter(|station| self.ships.station_switch(*station) == VerbGate::Ready),
             credits_cr: station.credits_cr,
             player_cr,
             hold_g: (

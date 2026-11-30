@@ -223,6 +223,15 @@ name = "ships_stations_sandbox"
 path = "examples/playable/ships_stations_sandbox.rs"
 required-features = ["debug"]
 
+# A station's helm by hand: docked at SHOP, buy it, Switch to its helm, see
+# the camera orbit it and the Ship tab show it, and Switch back on the
+# ship's Ships row. Nothing ends it; under NOVA_AUTOPILOT a smoke walk checks
+# the helm, the camera and the Ship tab and shoots each stage.
+[[example]]
+name = "station_switch_sandbox"
+path = "examples/playable/station_switch_sandbox.rs"
+required-features = ["debug"]
+
 # The Production tab by hand: two owned stations with four production
 # slots, one Blocked and one empty. Nothing ends it; under NOVA_AUTOPILOT a
 # smoke walk picks and stops a recipe, filters, buys a slot and shoots the

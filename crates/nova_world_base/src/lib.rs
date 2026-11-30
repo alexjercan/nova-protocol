@@ -314,6 +314,8 @@ pub enum NovaWorldBaseSystems {
 impl Plugin for NovaWorldBasePlugin {
     fn build(&self, app: &mut App) {
         trace!("NovaWorldBasePlugin: build");
+        // Owned by `nova_ship`; the save snapshots and restores it.
+        app.init_resource::<nova_ship::prelude::StationHelm>();
 
         app.add_plugins(NovaWorldPlugin::<NovaLayeredWorld>::default());
         app.add_plugins(EncounterPlugin);

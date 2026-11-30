@@ -34,7 +34,7 @@ use nova_ui::prelude::*;
 
 use super::{
     scene::ShipRuntime,
-    sections::{design_section_code, ShipViewSubject},
+    sections::{design_section_code, ShipSubjectType, ShipViewSubject},
 };
 use crate::{
     icons::{InterfaceIcons, SectionIconType},
@@ -443,7 +443,7 @@ pub(crate) fn update_ship_missing(
     }
     let lost: Vec<(String, String, String, SectionIconType)> = site
         .resolve(StationServiceType::Rebuild)
-        .filter(|_| subject.0.is_none())
+        .filter(|_| subject.0 == ShipSubjectType::Player)
         .map(|resolved| {
             resolved
                 .lost()

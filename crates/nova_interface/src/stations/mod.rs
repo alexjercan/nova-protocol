@@ -27,6 +27,10 @@
 //!   the station picked.
 //! - Jobs, docked there: how many jobs its board offers; Show in Jobs opens
 //!   the Jobs pane.
+//! - Switch, docked there while it lives: the player takes its helm
+//!   ([`StationHelmCommand`](crate::deals::StationHelmCommand)). The ship
+//!   stays docked; the camera, the Ship page and the Inventory show the
+//!   station. Switch on the ship's row in the Ships pane hands it back.
 //!
 //! The docked station the player does not own shows its civilization and
 //! services, Buy station while a civilization sells it, and Open in: its
@@ -78,7 +82,7 @@ pub mod prelude {
             STATIONS_BUY_SLOT, STATIONS_CREDITS, STATIONS_IN, STATIONS_OPEN_FOR_HIRE,
             STATIONS_OPEN_JOBS, STATIONS_OPEN_MARKET, STATIONS_OPEN_YOURS, STATIONS_OUT,
             STATIONS_SHOW_INVENTORY, STATIONS_SHOW_JOBS, STATIONS_SHOW_PRODUCTION,
-            STATIONS_SHOW_SHIPS,
+            STATIONS_SHOW_SHIPS, STATIONS_SWITCH,
         },
         view::StationPickType,
         StationsRuntime, STATIONS_DETAIL, STATIONS_PANE, STATIONS_ROW_PREFIX,
@@ -395,6 +399,8 @@ pub(crate) struct StationsPanePlugin;
 impl Plugin for StationsPanePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<StationsRuntime>();
+        // Owned by `nova_ship`: the docked station's Switch reads the helm.
+        app.init_resource::<nova_ship::prelude::StationHelm>();
         app.add_message::<StationLedgerCommand>();
         app.add_systems(
             Update,

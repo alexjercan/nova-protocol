@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, VecDeque};
 use bevy::{ecs::system::SystemParam, prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::{
-    CargoIntakeEjectionQueue, CargoIntakeSectionMarker, DockedShip, DockingConnection,
+    CargoIntakeEjectionQueue, CargoIntakeSectionMarker, DockedShip, DockingConnection, StationHelm,
 };
 use nova_sound::prelude::*;
 use nova_ui::prelude::{AmountChanged, VerbGate};
@@ -75,10 +75,11 @@ pub(crate) struct InventoryShips<'w, 's> {
     /// trader without a market deals at reference.
     price_table: Option<Res<'w, GamePriceTable>>,
     markets: Query<'w, 's, &'static TraderMarket>,
+    helm: Res<'w, StationHelm>,
 }
 
-/// The player ship and its docked partner, both checked to carry a
-/// [`ShipInventory`].
+/// The own side and its docked partner ([`InventoryShips::pair`]), both
+/// checked to carry a [`ShipInventory`].
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct InventoryPair {
     pub(crate) own: Entity,
@@ -86,20 +87,56 @@ pub(crate) struct InventoryPair {
 }
 
 impl InventoryShips<'_, '_> {
-    /// The player ship and its docked partner; `None` with no player ship, or
-    /// more than one as the HUD treats it.
-    ///
-    /// # Panics
-    ///
     /// The loaded item catalog.
     pub(crate) fn items(&self) -> &GameItems {
         &self.items
     }
 
+    /// The own side and its docked partner: the player ship and the root it
+    /// is docked with, or under the [`StationHelm`] the station and the
+    /// player ship. `None` with no player ship, or more than one as the HUD
+    /// treats it.
+    ///
+    /// # Panics
+    ///
     /// On a player ship without its required [`ShipInventory`], or a docked
     /// player whose connection or partner inventory is missing: a broken
     /// record, not a state to draw a guess for.
     pub(crate) fn pair(&self) -> Option<InventoryPair> {
+        let pair = self.ship_pair()?;
+        Some(match (self.helm.0, pair.partner) {
+            (Some(station), Some(partner)) if station == partner => InventoryPair {
+                own: station,
+                partner: Some(pair.own),
+            },
+            _ => pair,
+        })
+    }
+
+    /// Whether `pair` is the station helm's: the station's hold is the own
+    /// side and the docked player ship the partner.
+    fn helm_pair(&self, pair: InventoryPair) -> bool {
+        self.helm.0 == Some(pair.own)
+    }
+
+    /// The own side's label: `Your ship`, or the station's name under the
+    /// station helm.
+    pub(crate) fn own_label(&self, pair: InventoryPair) -> String {
+        if self.helm_pair(pair) {
+            self.name_or(pair.own, "Station")
+        } else {
+            "Your ship".to_string()
+        }
+    }
+
+    /// The player ship and its docked partner, whoever holds the helm: the
+    /// pair the player ship's own work (craft, strip) reads. [`Self::pair`]
+    /// turns it round under the station helm.
+    ///
+    /// # Panics
+    ///
+    /// As [`Self::pair`].
+    pub(crate) fn ship_pair(&self) -> Option<InventoryPair> {
         let (own, docked) = self.players.single().ok()?;
         assert!(
             self.ships.contains(own),
@@ -150,6 +187,9 @@ impl InventoryShips<'_, '_> {
         let Some(partner) = pair.partner else {
             return Vec::new();
         };
+        if self.helm_pair(pair) {
+            return Vec::new();
+        }
         if self.fleet.contains(partner) {
             return vec![partner];
         }
@@ -190,6 +230,18 @@ impl InventoryShips<'_, '_> {
     /// [`station_offers`], the same gate the Rebuild form reads.
     pub(crate) fn partner_terms(&self, pair: InventoryPair) -> Option<PartnerTerms> {
         let partner = pair.partner?;
+        if self.helm_pair(pair) {
+            // The station's hold and the docked player ship: Give and Take
+            // only, both the player's.
+            return Some(PartnerTerms {
+                lootable: false,
+                trades: false,
+                stores: false,
+                owned: true,
+                own: false,
+                holds: Vec::new(),
+            });
+        }
         let lootable = self.ship(partner).2;
         let own = self.fleet.contains(partner);
         let holds = self.own_holds(pair);

@@ -46,6 +46,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Generated stations have 2 more docking ports, 4 to 10, each at the tip of its own arm, so every port holds a ship at once. One is kept for you; a new game starts docked at it.
 - Generated stations grow to fit their port arms, reaching up to 1.5 km from the centre at the most advanced. An escort's hauler waits 2 km off its station, up from 1 km.
 - **(breaking)** Stations no longer sell ships: a ship joins your fleet only by Hire. Switch flies a fleet ship docked to you or at your station; the ship you leave takes its place.
+- Docked at a station you own, Switch on its Stations detail takes its helm: the camera orbits it, the Ship pane shows it, Inventory moves stock to your ship. Switch on your ship's row ends it.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
 - A station's free workers are on offer: Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.

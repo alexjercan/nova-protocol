@@ -20,14 +20,17 @@
 //! the hull left parks there, the player's own.
 
 use bevy::{ecs::system::SystemParam, prelude::*};
-use nova_gameplay::prelude::{HireContract, OwnedShipMarker, StationMarker};
+use nova_gameplay::prelude::{
+    DerelictShipMarker, HireContract, OwnedShipMarker, OwnedStationMarker, StationMarker,
+};
 
 use super::prelude::*;
 
 /// The rule, its reading and the request.
 pub mod prelude {
     pub use super::{
-        plan_switch, ShipSwitchRequest, SwitchPlaceType, SwitchRefusalType, SwitchTargets,
+        plan_station_switch, plan_switch, ShipSwitchRequest, SwitchPlaceType, SwitchRefusalType,
+        SwitchTargets,
     };
 }
 
@@ -49,6 +52,8 @@ pub enum SwitchRefusalType {
     /// The ship is neither docked to the player's ship nor at the station
     /// the player's ship is docked at.
     Apart,
+    /// The station is dead: a derelict holds no helm.
+    Derelict,
 }
 
 /// Asks to move the player from the ship root `entity` to the ship
@@ -93,6 +98,35 @@ pub fn plan_switch(
     }
 }
 
+/// Whether the player may take the helm of `station` while its ship stays
+/// docked ([`StationHelm`](super::station_helm::StationHelm)): the ship
+/// Switch place rule for a station target.
+///
+/// `player_dock` is the root the player's ship is docked with and whether it
+/// is a station. `owned` says the player owns `station`; `derelict` says it
+/// is dead.
+///
+/// # Errors
+///
+/// The first [`SwitchRefusalType`] that holds.
+pub fn plan_station_switch(
+    player_dock: Option<(Entity, bool)>,
+    station: Entity,
+    owned: bool,
+    derelict: bool,
+) -> Result<(), SwitchRefusalType> {
+    if !owned {
+        return Err(SwitchRefusalType::NotYours);
+    }
+    if derelict {
+        return Err(SwitchRefusalType::Derelict);
+    }
+    match player_dock {
+        Some((partner, true)) if partner == station => Ok(()),
+        _ => Err(SwitchRefusalType::Apart),
+    }
+}
+
 /// The world as [`plan_switch`] reads it: each ship's dock partner, whether
 /// a root is a station, and whether a ship is owned or hired.
 #[derive(SystemParam)]
@@ -107,7 +141,8 @@ pub struct SwitchTargets<'w, 's> {
         ),
     >,
     connections: Query<'w, 's, &'static DockingConnection>,
-    stations: Query<'w, 's, (), With<StationMarker>>,
+    stations:
+        Query<'w, 's, (Has<OwnedStationMarker>, Has<DerelictShipMarker>), With<StationMarker>>,
 }
 
 impl SwitchTargets<'_, '_> {
@@ -147,6 +182,22 @@ impl SwitchTargets<'_, '_> {
             self.partner(target),
             owned || hired,
         )
+    }
+
+    /// Whether the player's ship `player` may take the helm of `station`.
+    ///
+    /// # Errors
+    ///
+    /// The first [`SwitchRefusalType`] that holds; a root that is no
+    /// station is [`SwitchRefusalType::NotYours`].
+    pub fn plan_station(&self, player: Entity, station: Entity) -> Result<(), SwitchRefusalType> {
+        let Ok((owned, derelict)) = self.stations.get(station) else {
+            return Err(SwitchRefusalType::NotYours);
+        };
+        let player_dock = self
+            .partner(player)
+            .map(|partner| (partner, self.stations.contains(partner)));
+        plan_station_switch(player_dock, station, owned, derelict)
     }
 }
 
@@ -189,6 +240,35 @@ mod tests {
             plan_switch(player, Some((station, true)), target, Some(station), false),
             Err(SwitchRefusalType::NotYours)
         );
+    }
+
+    #[test]
+    fn an_owned_living_station_the_player_is_docked_at_takes_the_helm() {
+        let (_, _, station, _) = entities();
+        assert_eq!(
+            plan_station_switch(Some((station, true)), station, true, false),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn a_station_not_owned_dead_or_apart_takes_no_helm() {
+        let (_, ship, station, other) = entities();
+        assert_eq!(
+            plan_station_switch(Some((station, true)), station, false, false),
+            Err(SwitchRefusalType::NotYours)
+        );
+        assert_eq!(
+            plan_station_switch(Some((station, true)), station, true, true),
+            Err(SwitchRefusalType::Derelict)
+        );
+        // Docked at another station, docked to a ship, undocked.
+        for dock in [Some((other, true)), Some((ship, false)), None] {
+            assert_eq!(
+                plan_station_switch(dock, station, true, false),
+                Err(SwitchRefusalType::Apart)
+            );
+        }
     }
 
     #[test]

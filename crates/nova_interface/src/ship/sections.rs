@@ -23,17 +23,64 @@ use crate::terminal::section_kind_from_markers;
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub struct SectionCode(pub String);
 
-/// The hull the Ship view shows read-only in place of the player ship. The
-/// Ships pane's Info sets it and clears it when the Ship pane closes. While
-/// it is set, the view turns, zooms and selects as usual, and every edit is
-/// off: no Catalogue, no part in hand, no Delete, Rebind or Repair, no rebuild
-/// list and no station outlines.
+/// What the Ship view shows: the player ship, a hull the Ships pane's Info
+/// shows read-only, or the owned station whose helm the player holds.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShipSubjectType {
+    /// The player ship, with every edit.
+    #[default]
+    Player,
+    /// A hull for hire the Ships pane's Info shows read-only. Info sets it
+    /// and the Ships pane's `end_hull_info` ends it when the
+    /// Ship pane closes. The view turns, zooms and selects as usual, and
+    /// every edit is off: no Catalogue, no part in hand, no Delete, Rebind
+    /// or Repair, no rebuild list and no station outlines.
+    Info(Entity),
+    /// The owned station of the [`StationHelm`]: the subject follows the
+    /// helm ([`follow_station_helm`]).
+    // TODO(20261130-091537): the refit site (catalogue, place, delete,
+    // repair) reads the player ship only, so a station subject edits
+    // nothing yet, as Info. Remove this note and let the Station arm edit
+    // when slice 6 makes the site resolve the subject.
+    Station(Entity),
+}
+
+/// The Ship view's subject ([`ShipSubjectType`]).
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ShipViewSubject(pub Option<Entity>);
+pub struct ShipViewSubject(pub ShipSubjectType);
+
+impl ShipViewSubject {
+    /// The subject the helm gives when no Info shows: its station, else the
+    /// player ship.
+    pub fn of_helm(helm: &StationHelm) -> Self {
+        Self(
+            helm.0
+                .map_or(ShipSubjectType::Player, ShipSubjectType::Station),
+        )
+    }
+
+    /// The hull shown in place of the player ship, if any.
+    pub fn hull(&self) -> Option<Entity> {
+        match self.0 {
+            ShipSubjectType::Player => None,
+            ShipSubjectType::Info(hull) | ShipSubjectType::Station(hull) => Some(hull),
+        }
+    }
+}
 
 /// Run condition: the Ship view shows the player ship, so its edits apply.
 pub(crate) fn ship_view_editable(subject: Res<ShipViewSubject>) -> bool {
-    subject.0.is_none()
+    subject.0 == ShipSubjectType::Player
+}
+
+/// Keep the Ship view's subject on the helm's: the station while the player
+/// holds its helm, else the player ship. An Info subject stays until its
+/// pane closes.
+pub(crate) fn follow_station_helm(helm: Res<StationHelm>, mut subject: ResMut<ShipViewSubject>) {
+    if matches!(subject.0, ShipSubjectType::Info(_)) {
+        return;
+    }
+    subject.set_if_neq(ShipViewSubject::of_helm(&helm));
 }
 
 /// The code prefix for a section kind (`HULL`, `THR`, `CTL`, `PDC` for turrets,
@@ -120,7 +167,7 @@ pub(crate) fn assign_section_codes(
     >,
 ) {
     let player = q_player.single().ok();
-    let shown = subject.0.and_then(|hull| q_subject.get(hull).ok());
+    let shown = subject.hull().and_then(|hull| q_subject.get(hull).ok());
     for (ship, design) in player.into_iter().chain(shown) {
         assign_ship_codes(&mut commands, ship, design, &q_sections);
     }
@@ -354,17 +401,27 @@ pub(crate) type SectionKindQuery = (
 
 impl ShipSections<'_, '_> {
     pub(crate) fn ship(&self) -> Option<(Entity, Option<String>)> {
-        let ship = match self.subject.0 {
+        let ship = match self.subject.hull() {
             Some(hull) => self.roots.get(hull).ok(),
             None => self.player.single().ok(),
         };
         ship.map(|(e, name)| (e, name.map(|n| n.as_str().to_string())))
     }
 
-    /// Whether the view shows the [`ShipViewSubject`] read-only rather than
-    /// the player ship.
+    /// Whether the view takes no edit: it shows a hull other than the
+    /// player ship ([`ShipSubjectType`]).
     pub fn read_only(&self) -> bool {
-        self.subject.0.is_some()
+        self.subject.0 != ShipSubjectType::Player
+    }
+
+    /// The view's subject.
+    pub(crate) fn subject(&self) -> ShipSubjectType {
+        self.subject.0
+    }
+
+    /// Whether the subject changed since this system last ran.
+    pub(crate) fn subject_changed(&self) -> bool {
+        self.subject.is_changed()
     }
 
     /// Collect the live sections, sorted by code for a stable order.

@@ -121,6 +121,8 @@ pub(crate) struct InventoryPanePlugin;
 impl Plugin for InventoryPanePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<InventoryRuntime>();
+        // Owned by `nova_ship`: the pane's own side follows the station helm.
+        app.init_resource::<nova_ship::prelude::StationHelm>();
         app.add_message::<InventoryActionCommand>();
         app.add_message::<CreditTakeCommand>();
         app.add_message::<TakeAllCommand>();

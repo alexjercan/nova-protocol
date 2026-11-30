@@ -382,7 +382,10 @@ pub(crate) fn manage_ship_scene(
     // Read every frame, so a despawn from before the pane opened is not
     // taken for a change to the open scene.
     let tree_changed = removed.read().count() > 0 || !q_coded.is_empty();
-    if active == runtime.active {
+    // A new subject on the open pane (the station helm taken, handed back or
+    // lost) builds the scene afresh, as an open does.
+    let resubject = active && runtime.active && sections.subject_changed();
+    if active == runtime.active && !resubject {
         if active && tree_changed {
             if let Some(mut meshes) = meshes {
                 reconcile_ship_blocks(&mut commands, &mut runtime, &mut meshes, &sections);
@@ -396,7 +399,7 @@ pub(crate) fn manage_ship_scene(
         held.0 = None;
     }
 
-    if !active {
+    if !active || resubject {
         if let Some(root) = runtime.scene_root.take() {
             commands.entity(root).despawn();
         }
@@ -425,7 +428,9 @@ pub(crate) fn manage_ship_scene(
         runtime.view = ShipViewType::Sections;
         runtime.selected_lost = None;
         runtime.catalogue.picked = None;
-        return;
+        if !active {
+            return;
+        }
     }
 
     let (Some(mut images), Some(mut meshes), Some(mut materials)) = (images, meshes, materials)

@@ -62,8 +62,10 @@
 //! Sections.
 //!
 //! While [`ShipViewSubject`] names a hull (an offer's Info on the Ships
-//! pane), the view draws that hull in place of the player ship, read-only:
-//! it turns, zooms and selects, and every edit above is off.
+//! pane, or the owned station whose helm the player holds), the view draws
+//! that hull in place of the player ship, read-only: it turns, zooms and
+//! selects, and every edit above is off. The head tag reads Station for the
+//! station helm.
 //!
 //! The player's fleet and its orders are in the Ships pane (`crate::ships`);
 //! what the station sells as a whole is in the Ships and Stations panes
@@ -110,7 +112,7 @@ mod tests;
 
 use bevy::prelude::*;
 use nova_hud::prelude::PreviewPlugin;
-use nova_ship::prelude::HeldPart;
+use nova_ship::prelude::{HeldPart, StationHelm};
 use nova_ui::input_mode::prelude::{in_input_mode, InputMode};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -131,7 +133,10 @@ pub use self::{
         cuboid_edges, ease_orbit_center, ship_framing, ShipRuntime, ShipViewType,
         SHIP_BLOCK_FILL_SCALE,
     },
-    sections::{design_section_code, SectionCode, ShipSectionView, ShipSections, ShipViewSubject},
+    sections::{
+        design_section_code, SectionCode, ShipSectionView, ShipSections, ShipSubjectType,
+        ShipViewSubject,
+    },
 };
 
 /// Glob-import surface: `use nova_interface::ship::prelude::*`.
@@ -159,7 +164,8 @@ pub mod prelude {
             SHIP_BLOCK_FILL_SCALE,
         },
         sections::{
-            design_section_code, SectionCode, ShipSectionView, ShipSections, ShipViewSubject,
+            design_section_code, SectionCode, ShipSectionView, ShipSections, ShipSubjectType,
+            ShipViewSubject,
         },
         SHIP_RADIUS_MAX, SHIP_RADIUS_MIN,
     };
@@ -193,6 +199,8 @@ impl Plugin for ShipPanePlugin {
         app.init_resource::<ShipRuntime>();
         app.init_resource::<ShipPartPreview>();
         app.init_resource::<ShipViewSubject>();
+        // The subject follows the helm; nova_ship's section plugin keeps it.
+        app.init_resource::<StationHelm>();
         app.init_resource::<ShipPlacementPreview>();
         app.add_message::<SectionRepairCommand>();
         app.add_message::<SectionRebuildCommand>();
@@ -204,6 +212,7 @@ impl Plugin for ShipPanePlugin {
             (
                 // Split in two: one tuple holds at most twenty systems.
                 (
+                    follow_station_helm,
                     assign_section_codes,
                     apply_ship_section_commands,
                     apply_ship_rebuild_commands,

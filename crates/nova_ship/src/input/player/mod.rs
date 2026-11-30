@@ -170,6 +170,8 @@ impl Plugin for SpaceshipPlayerInputPlugin {
 
         app.init_resource::<FlightVerbHints>();
         app.register_type::<FlightVerbHints>();
+        // DOCK reads the station helm: the ship it keeps docked never undocks.
+        app.init_resource::<crate::sections::prelude::StationHelm>();
 
         app.add_systems(
             Update,

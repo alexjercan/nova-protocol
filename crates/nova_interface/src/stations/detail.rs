@@ -12,14 +12,14 @@ use super::{
 };
 use crate::{
     deals::{
-        on_station_buy_button, BUY_BOX_PX, STATION_BUY_ASK, STATION_BUY_BUTTON,
+        on_station_buy_button, StationHelmCommand, BUY_BOX_PX, STATION_BUY_ASK, STATION_BUY_BUTTON,
         STATION_BUY_CANCEL_BUTTON,
     },
     icons::InterfaceIcons,
     inventory::category_color,
     pane::{gated_verb, InterfacePaneType},
     production::{ProductionRuntime, SlotStateType},
-    ships::{mass_text, tonnes, ShipJobFilterType, ShipsRuntime},
+    ships::{mass_text, raise, tonnes, ShipJobFilterType, ShipsRuntime},
 };
 
 /// The name prefix of the Credits amount row's parts.
@@ -38,6 +38,8 @@ pub const STATIONS_SHOW_INVENTORY: &str = "StationsShowInventory";
 pub const STATIONS_SHOW_SHIPS: &str = "StationsShowShips";
 /// The name of the Jobs block's Show in Jobs.
 pub const STATIONS_SHOW_JOBS: &str = "StationsShowJobs";
+/// The name of an owned station's Switch to its helm.
+pub const STATIONS_SWITCH: &str = "StationsSwitch";
 /// The name of the Open in Market row's verb.
 pub const STATIONS_OPEN_MARKET: &str = "StationsOpenMarket";
 /// The name of the Open in Jobs here row's verb.
@@ -186,6 +188,19 @@ fn spawn_owned(
     spawn_ships(panel, view);
     if let Some(jobs) = view.jobs {
         spawn_jobs(panel, jobs);
+    }
+    if let Some(station) = view.switch {
+        panel.spawn(detail_verbs()).with_children(|verbs| {
+            gated_verb(
+                verbs,
+                STATIONS_SWITCH.to_string(),
+                ButtonSpec::control("Switch").primary(),
+                VerbGate::Ready,
+            )
+            .observe(raise(StationHelmCommand {
+                station: Some(station),
+            }));
+        });
     }
 }
 

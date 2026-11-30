@@ -29,7 +29,7 @@ use std::{
     time::Duration,
 };
 
-use avian3d::prelude::{Position, RigidBody};
+use avian3d::prelude::{ComputedCenterOfMass, Position, RigidBody};
 use bevy::{
     ecs::{component::ComponentId, resource::IsResource, system::SystemIdMarker},
     prelude::*,
@@ -49,14 +49,19 @@ use nova_gameplay::prelude::{
     StationMarker, StationVisits,
 };
 use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeText, HudNoticeType};
-use nova_interface::jobs::JobAcceptCommand;
+use nova_interface::{
+    deals::StationHelmCommand,
+    jobs::JobAcceptCommand,
+    ship::{ShipSubjectType, ShipViewSubject},
+};
 use nova_menu::prelude::NewGameScenario;
 use nova_scenario::prelude::{GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession};
 use nova_ship::prelude::{
-    CargoCanisterTaken, CargoIntakeSectionMarker, DockedShip, DockingReleaseRequest,
-    FleetJoinRequest, FlightPrediction, GameStyles, NovaFlightSystems, RadarSlot, RadarState,
-    ShipHelmOrder, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports,
-    SpaceshipSectionSystems, TakenStack, FLEET_SIDES,
+    live_structure_anchor, owned_station, CargoCanisterTaken, CargoIntakeSectionMarker,
+    ChaseCameraInput, DockedShip, DockingReleaseRequest, FleetJoinRequest, FlightPrediction,
+    GameStyles, NovaFlightSystems, RadarSlot, RadarState, ShipHelmOrder, ShipOrderDirective,
+    ShipOrderHelmAuthority, ShipOrderReports, SpaceshipSectionSystems, StationHelm, TakenStack,
+    FLEET_SIDES,
 };
 use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
 use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
@@ -1718,4 +1723,156 @@ fn a_loaded_save_plays_on_exactly_as_the_world_that_never_exited() {
         path.display(),
         text.lines().take(60).collect::<Vec<_>>().join("\n")
     );
+}
+
+/// The station whose helm the player holds, by generated id, with the Ship
+/// pane's subject and the chase camera's anchor against the station's own.
+fn helm_view(app: &mut App) -> (Option<GeneratedBodyId>, bool, Vec3, Vec3) {
+    let helm = app.world().resource::<StationHelm>().0;
+    let Some(station) = helm else {
+        return (None, false, Vec3::NAN, Vec3::NAN);
+    };
+    let id = app.world().get::<GeneratedBodyId>(station).cloned();
+    let subject = *app.world().resource::<ShipViewSubject>()
+        == ShipViewSubject(ShipSubjectType::Station(station));
+    let anchor = app
+        .world_mut()
+        .query::<&ChaseCameraInput>()
+        .single(app.world())
+        .expect("the player has one chase camera")
+        .anchor_pos;
+    let at = live_structure_anchor(
+        app.world().get::<Transform>(station).unwrap(),
+        app.world().get::<ComputedCenterOfMass>(station),
+    );
+    (id, subject, anchor, at)
+}
+
+/// Branch A of the station helm: a New Game docked at its start station,
+/// the station made the player's and its helm taken, a leave save copied to
+/// `loads`, and more play past it.
+fn branch_a_helm(worlds: &Path, loads: &Path) -> BranchA {
+    let mut a = boot();
+    new_game(&mut a, worlds);
+    update_until(&mut a, "the armed world and its board", |app| {
+        armed(app) && player(app).is_some() && start_board_posted(app)
+    });
+    play_to(&mut a, 4.0);
+    let start_id = a.world().resource::<OpenWorldSession>().start.id.clone();
+    let start = a
+        .world_mut()
+        .query_filtered::<(Entity, &GeneratedBodyId), With<StationMarker>>()
+        .iter(a.world())
+        .find(|(_, id)| **id == start_id)
+        .map(|(entity, _)| entity)
+        .expect("the start station is live");
+    // A New Game starts docked at its start station: the helm command
+    // panics on a station the ship is not docked at.
+    // Disclosed fixture state: the buy's world change (`owned_station`); the
+    // price and the sale are the Stations pane's tests'.
+    a.world_mut().entity_mut(start).insert(owned_station());
+    a.update();
+    a.world_mut()
+        .resource_mut::<Messages<StationHelmCommand>>()
+        .write(StationHelmCommand {
+            station: Some(start),
+        });
+    play_to(&mut a, 6.0);
+    let (id, subject, anchor, at) = helm_view(&mut a);
+    assert!(
+        id.as_ref() == Some(&start_id) && subject && anchor.distance(at) < 1e-3,
+        "the helm holds the start station, the Ship pane shows it and the camera orbits it: \
+         {id:?}, subject {subject}, anchor {anchor} against {at}"
+    );
+    pause(&mut a, true);
+    let saved_before = session_saved(&a).unwrap_or(0);
+    a.world_mut()
+        .resource_mut::<WorldSaveSession>()
+        .request_leave();
+    update_until(&mut a, "the leave save", |app| {
+        session_saved(app).is_some_and(|generation| generation > saved_before)
+    });
+    let saved_at = play_seconds(&a);
+    copy_world(&worlds.join("continuity"), &loads.join("continuity"));
+    a.world_mut()
+        .resource_mut::<NextState<PauseStates>>()
+        .set(PauseStates::Unpaused);
+    update_until(&mut a, "the first tick past the save", |app| {
+        play_seconds(app) > saved_at
+    });
+    let first = digest(a.world_mut());
+    play(&mut a, PLAY_AFTER);
+    pause(&mut a, true);
+    let target = play_seconds(&a);
+    let digest = digest(a.world_mut());
+    BranchA {
+        saved_at,
+        target,
+        first,
+        digest,
+    }
+}
+
+#[test]
+fn a_loaded_save_keeps_the_station_helm() {
+    let root = tempfile::tempdir().unwrap();
+    set_env(root.path());
+    let worlds = root.path().join("worlds");
+    let loads = root.path().join("loads");
+
+    let a = branch_a_helm(&worlds, &loads);
+    let own = tempfile::tempdir().unwrap();
+    copy_world(&loads.join("continuity"), &own.path().join("continuity"));
+    let mut b = boot();
+    load_game(&mut b, own.path(), "continuity");
+    update_until(&mut b, "the loaded world playing", |app| {
+        armed(app) && player(app).is_some() && play_seconds(app) > a.saved_at
+    });
+    let first_b = digest(b.world_mut());
+    let last = a.target - STEP.as_secs_f64();
+    update_until(&mut b, "the compare clock", |app| play_seconds(app) >= last);
+    pause(&mut b, true);
+    let start_id = b.world().resource::<OpenWorldSession>().start.id.clone();
+    let (id, subject, anchor, at) = helm_view(&mut b);
+    assert!(
+        id.as_ref() == Some(&start_id) && subject && anchor.distance(at) < 1e-3,
+        "the Load gives the helm back on the start station, the Ship pane shows it and the \
+         camera orbits it: {id:?}, subject {subject}, anchor {anchor} against {at}"
+    );
+    // A docked save differs in keys the helm does not own: the dock joint's
+    // JointComponentId, MusicDirector's wait and a VelocityHUD sphere's
+    // ViewVisibility. A docked save with no helm shows these keys too, so they
+    // go to the report, and only the helm's own keys must match.
+    let digest_b = digest(b.world_mut());
+    for (tick, a_digest, b_digest, name) in [
+        (
+            "one tick past the save",
+            &a.first,
+            &first_b,
+            "helm-first-tick.txt",
+        ),
+        ("at the compare", &a.digest, &digest_b, "helm-diff.txt"),
+    ] {
+        let (count, text) = diff(a_digest, b_digest);
+        let path = write_report(name, &text);
+        eprintln!(
+            "continuity helm: {count} of {} keys differ {tick}; {}",
+            a_digest.len(),
+            path.display()
+        );
+        let (a_helm, b_helm) = (helm_keys(a_digest), helm_keys(b_digest));
+        assert!(
+            a_helm.keys().any(|key| key.contains("StationHelm")) && a_helm == b_helm,
+            "the helm and the Ship pane's subject match {tick}: A {a_helm:?}, B {b_helm:?}"
+        );
+    }
+}
+
+/// The digest keys of the station helm and the Ship pane's subject.
+fn helm_keys(digest: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    digest
+        .iter()
+        .filter(|(key, _)| key.contains("StationHelm") || key.contains("ShipViewSubject"))
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
 }
