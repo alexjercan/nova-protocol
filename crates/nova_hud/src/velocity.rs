@@ -228,7 +228,7 @@ impl Plugin for VelocityHudPlugin {
             Update,
             (
                 update_velocity_hud_input,
-                sync_orbit_state,
+                sync_orbit_state.after(super::hull_shell::sync_shell_radii),
                 sync_velocity_palette,
                 direction_shader_update_system,
             )
@@ -311,26 +311,33 @@ pub(crate) fn update_velocity_hud_input(
 /// is only where a ship's first sections were built, and asymmetric
 /// construction or a lost section moves the hull off it - a shell centred there
 /// would leave the far end of the hull outside the sphere that promises to
-/// contain it. The offset is taken from the orbit's CURRENT radius rather than
-/// the output's own length, because the output is last frame's: a shell that
-/// just resized would otherwise sit off-centre by the difference for a frame,
-/// which is the one frame it had to be right for.
+/// contain it. The offset is taken from the orbit's CURRENT radius, set
+/// earlier this frame by the shell, and the direction from the orbit's state
+/// rather than from its output, because the output is last frame's point at
+/// last frame's radius: a shell that just resized would otherwise sit
+/// off-centre by the difference for a frame, which is the one frame it had to
+/// be right for. A shell measured for the first time had a radius of zero
+/// then, so its output gives no direction at all; on a Load's apply frame
+/// that drew the widget unturned, where the saved world drew it turned.
 fn sync_orbit_state(
     mut q_orbit: Query<
         (
             &mut Transform,
             &DirectionalSphereOrbit,
-            &DirectionalSphereOrbitOutput,
+            &DirectionalSphereOrbitState,
             &VelocityHudTargetEntity,
         ),
         (
-            Changed<DirectionalSphereOrbitOutput>,
+            Or<(
+                Changed<DirectionalSphereOrbitState>,
+                Changed<DirectionalSphereOrbit>,
+            )>,
             With<VelocityHudMarker>,
         ),
     >,
     q_target: Query<(&Transform, Option<&ComputedCenterOfMass>), Without<VelocityHudMarker>>,
 ) {
-    for (mut transform, orbit, output, target) in &mut q_orbit {
+    for (mut transform, orbit, state, target) in &mut q_orbit {
         let Ok((target_transform, center_of_mass)) = q_target.get(**target) else {
             error!(
                 "sync_orbit_state: entity {:?} not found in q_target",
@@ -340,7 +347,7 @@ fn sync_orbit_state(
         };
 
         let origin = live_structure_anchor(target_transform, center_of_mass);
-        let dir = (**output - orbit.center).normalize_or_zero();
+        let dir = state.direction();
         transform.translation = origin + dir * orbit.radius;
         transform.rotation = Quat::from_rotation_arc(Vec3::NEG_Z, dir);
     }
@@ -946,9 +953,11 @@ mod tests {
     }
 
     /// The widget rides the target's LIVE CENTRE OF MASS, not its root origin,
-    /// and the offset comes from the orbit's CURRENT radius rather than from
-    /// last frame's output - so the sphere child, which sits a radius back down
-    /// the same axis, lands exactly on that centre.
+    /// and the offset comes from the orbit's CURRENT radius and state rather
+    /// than from last frame's output - so the sphere child, which sits a radius
+    /// back down the same axis, lands exactly on that centre. Last frame's
+    /// output here stands at radius zero, as a shell's does on the frame it is
+    /// first measured: a Load's apply frame drew that widget unturned.
     #[test]
     fn the_widget_is_centred_on_the_live_centre_of_mass() {
         let mut world = World::new();
@@ -974,9 +983,12 @@ mod tests {
                     direction: Vec3::NEG_Z,
                     smoothing: 0.0,
                 },
-                // Length 5, deliberately NOT the radius: a widget that took its
-                // offset from the output would sit 2 u short.
-                DirectionalSphereOrbitOutput(Vec3::new(0.0, 5.0, 0.0)),
+                // Straight up.
+                DirectionalSphereOrbitState {
+                    theta: 0.0,
+                    phi: std::f32::consts::FRAC_PI_2,
+                },
+                DirectionalSphereOrbitOutput(Vec3::ZERO),
             ))
             .id();
 
@@ -1017,7 +1029,11 @@ mod tests {
                     direction: Vec3::NEG_Z,
                     smoothing: 0.0,
                 },
-                DirectionalSphereOrbitOutput(Vec3::new(1.0, 0.0, 0.0)),
+                // Along +X.
+                DirectionalSphereOrbitState {
+                    theta: std::f32::consts::FRAC_PI_2,
+                    phi: 0.0,
+                },
             ))
             .id();
 

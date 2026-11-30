@@ -59,8 +59,12 @@ pub(crate) fn overlay_on(
 
 /// Write each flag of [`DebugOverlays`] to the switch of its own layer.
 ///
-/// Runs when the record changes, and on its first frame, so the boot state
-/// (all off) reaches avian's physics gizmos, which start on.
+/// Runs in `PreStartup`, so the boot state (all off) reaches avian's physics
+/// gizmos and diagnostics panel, which start on, before either draws, and
+/// again whenever the record changes. Applied on the first `Update` instead,
+/// it raced avian's panel systems: on some boots they filled the panel's rows
+/// in that frame and on others not, so two boots of one world drew different
+/// hidden panels.
 pub fn apply_debug_overlays(
     overlays: Res<DebugOverlays>,
     mut store: ResMut<GizmoConfigStore>,
@@ -113,6 +117,7 @@ pub(crate) fn build(app: &mut App) {
     app.register_type::<DebugOverlays>();
     #[cfg(feature = "debug")]
     app.init_resource::<AmmoReadoutDebug>();
+    app.add_systems(PreStartup, apply_debug_overlays);
     app.add_systems(
         Update,
         apply_debug_overlays.run_if(resource_changed::<DebugOverlays>),

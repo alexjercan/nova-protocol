@@ -51,6 +51,14 @@ pub struct DirectionalSphereOrbitState {
     pub phi: f32,
 }
 
+impl DirectionalSphereOrbitState {
+    /// The unit direction from the sphere's centre to where the orbit stands.
+    /// It holds at any radius, a radius of zero too.
+    pub fn direction(self) -> Vec3 {
+        spherical_to_cartesian(1.0, self.theta, self.phi)
+    }
+}
+
 /// Plugin to manage entities with `DirectionalSphereOrbit` component.
 ///
 /// DirectionalSphereOrbit allows an entity to orbit around a point on the surface of a sphere.

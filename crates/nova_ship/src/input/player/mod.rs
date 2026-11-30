@@ -67,12 +67,19 @@ use crate::{
 /// `SpaceshipPlayerInputPlugin`.
 pub mod prelude {
     pub use super::{
-        resume_player_control, suspend_player_control, FlightVerbHints, PlayerControlSuspended,
-        SectionInputBindingChanged, SpaceshipMiningInputBinding, SpaceshipPlayerInputPlugin,
-        SpaceshipRailgunInputBinding, SpaceshipThrusterInputBinding, SpaceshipTorpedoInputBinding,
-        SpaceshipTurretInputBinding, StopVerbType, VerbHint,
+        resume_player_control, suspend_player_control, FlightVerbHintSystems, FlightVerbHints,
+        PlayerControlSuspended, SectionInputBindingChanged, SpaceshipMiningInputBinding,
+        SpaceshipPlayerInputPlugin, SpaceshipRailgunInputBinding, SpaceshipThrusterInputBinding,
+        SpaceshipTorpedoInputBinding, SpaceshipTurretInputBinding, StopVerbType, VerbHint,
     };
 }
+
+/// The `Update` pass that resolves [`FlightVerbHints`] from the live world,
+/// inside [`SpaceshipInputSystems`](super::SpaceshipInputSystems). A plugin
+/// that changes the player's ship within a frame (a Load putting the dock
+/// back) orders before it, so the HUD draws that frame's verbs.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct FlightVerbHintSystems;
 
 /// Raise the `Flight` context while a flight action can actually be heard.
 ///
@@ -178,7 +185,9 @@ impl Plugin for SpaceshipPlayerInputPlugin {
             (
                 update_controller_target_rotation_torque,
                 update_torpedo_target_input.after(super::targeting::SpaceshipTargetingSystems),
-                update_flight_verb_hints.after(super::targeting::SpaceshipTargetingSystems),
+                update_flight_verb_hints
+                    .after(super::targeting::SpaceshipTargetingSystems)
+                    .in_set(FlightVerbHintSystems),
                 // `drives` is written on the fixed clock, which runs ahead of
                 // `Update` each frame.
                 release_rcs_without_the_helm,

@@ -219,6 +219,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A Load also keeps the predicted path, the ETA and FLIP chips, objective notices, HUD pulses and each world sound's repeat gap, which now counts play time and holds in the pause menu.
 - A Load also keeps HUD grows and spheres mid-ease, objective chip timers, map contact codes, reserve flashes, the camera-kick gap, each body's shown pose and world sounds mid-clip.
 - **(breaking)** A Load also keeps the HUD notice lines in their order at their age, the radar sight and a half-charged lock dwell on its target. Before, each was lost.
+- A Load made while docked shows the docked key dock on its first frame, with the comms cards and skip prompt in place. Before, that frame showed the undocked keys and the cards 2 px low.
 - A GOTO at a moving ship now arrives beside it at its speed. Before, a ship orbiting a planet was trailed 550 to 800 m back and never reached, so the GOTO never ended.
 - A neutralized player ship that is repaired is back in the fight: enemies target it again. Before, it stayed neutralized and was never targeted again. AI ships stay neutralized.
 - A section destroyed in the same frame its ship's section graph was built no longer stops the game with an "Entity despawned" command error.

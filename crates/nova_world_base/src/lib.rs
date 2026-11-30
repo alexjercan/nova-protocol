@@ -57,8 +57,8 @@ use nova_gameplay::prelude::{
     Chart, GameConsumables, GameItems, GameRecipes, GameTradeProfiles, JobPostings, Jobs,
     PlayerSpaceshipMarker, PresentationClock, StationVisits,
 };
-use nova_scenario::prelude::{CurrentScenario, OpenWorldSession, ScenarioWorldType};
-use nova_ship::prelude::GameStyles;
+use nova_scenario::prelude::{CurrentScenario, MusicSystems, OpenWorldSession, ScenarioWorldType};
+use nova_ship::prelude::{FlightVerbHintSystems, GameStyles};
 #[cfg(not(target_arch = "wasm32"))]
 use nova_ship::prelude::{
     RepairJobSystems, RescueSystems, ShipAudioSystems, SpaceshipTargetingSystems,
@@ -342,10 +342,20 @@ impl Plugin for NovaWorldBasePlugin {
                 .before(jobs::mark_held_job_targets),
         );
         // The ship's edge cues latch the restored locks and hulls on the
-        // apply frame, under its hold.
+        // apply frame, under its hold. The dock's verb hints read the restored
+        // dock there too: the comms stack and the skip prompt stand on the
+        // dock row's last layout, so a row laid out from the world before the
+        // Load put them off their saved place on the first tick. The music
+        // director plays the apply frame from its restored gap and pause
+        // duck, as the saved world plays its first unpaused frame; ticked
+        // before the restore, it lost that frame and lifted the duck a frame
+        // late.
         app.configure_sets(
             Update,
-            NovaWorldBaseSystems::Resume.before(ShipAudioSystems),
+            NovaWorldBaseSystems::Resume
+                .before(ShipAudioSystems)
+                .before(FlightVerbHintSystems)
+                .before(MusicSystems),
         );
         // A save carries the HUD's pulse clock; the HUD advances it.
         app.init_resource::<PresentationClock>();

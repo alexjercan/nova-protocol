@@ -29,7 +29,10 @@ use std::{
     time::Duration,
 };
 
-use avian3d::prelude::{ComputedCenterOfMass, Position, RigidBody};
+use avian3d::{
+    dynamics::joints::joint_graph::JointComponentId,
+    prelude::{ComputedCenterOfMass, Position, RigidBody},
+};
 use bevy::{
     ecs::{component::ComponentId, resource::IsResource, system::SystemIdMarker},
     prelude::*,
@@ -977,36 +980,6 @@ fn sorted_list(text: &str) -> String {
     format!("{}{}{}", &text[..=open], items.join(", "), &text[close..])
 }
 
-/// A [`MusicVoice`]'s text with its place in the song read against its age.
-/// The deck counts real time, as the song plays on in the pause menu, so
-/// the never-exited world plays on through the real frames it waits paused
-/// for its save write. Both the age and the place advance by the real
-/// frame, so the place less the age is what a Load must put back exactly;
-/// a voice not built yet keeps its place.
-fn music_text(text: &str) -> String {
-    let field = |name: &str| -> Option<(usize, usize)> {
-        let at = text.find(name)? + name.len();
-        let len = text[at..].find([')', ',', '}'])?;
-        Some((at, at + len))
-    };
-    let seconds = |range: (usize, usize)| -> f64 {
-        let value = text[range.0..range.1].trim();
-        let (number, scale) = [("ns", 1e-9), ("µs", 1e-6), ("ms", 1e-3), ("s", 1.0)]
-            .into_iter()
-            .find_map(|(unit, scale)| value.strip_suffix(unit).map(|number| (number, scale)))
-            .unwrap_or_else(|| panic!("a duration in {text}"));
-        number.trim().parse::<f64>().unwrap() * scale
-    };
-    let (Some(built), Some(place)) = (field("since_built: Some("), field("position: ")) else {
-        return text.to_string();
-    };
-    let start = &text[..text.find("since_built: ").unwrap()];
-    format!(
-        "{start}place less age: {:.9}s }}",
-        seconds(place) - seconds(built)
-    )
-}
-
 /// Components the reflected read skips, by type:
 ///
 /// - [`FlightPrediction`]: the path the HUD and the Map show. Its seed is a
@@ -1118,6 +1091,21 @@ fn components<'w>(
             );
         }
     }
+    // A joint's `JointComponentId` is the id this app gave the joint's
+    // component type, numbered in the order the app registered its types.
+    // The first app this binary boots registers one type more ahead of
+    // avian's joints (the editor's log feed, see [`unread`]), so one joint
+    // type reads one id apart in a later app. It is read by the type it
+    // names. The joint itself, its bodies, frames and compliance, compares
+    // whole on its own component.
+    if let Some(joint) = entity_ref.get::<JointComponentId>() {
+        let named = joint.id().map(|id| type_label(registry, world, id));
+        for (path, value) in &mut out {
+            if *path == "avian3d::dynamics::joints::joint_graph::plugin::JointComponentId" {
+                *value = format!("JointComponentId({named:?})");
+            }
+        }
+    }
     if let Some(path) = entity_ref.get::<FlightPrediction>() {
         let age = world
             .resource::<Time<Fixed>>()
@@ -1155,10 +1143,7 @@ fn components<'w>(
         out.push(("nova_sound::play::LoopVoice", format!("{voice:?}")));
     }
     if let Some(voice) = entity_ref.get::<MusicVoice>() {
-        out.push((
-            "nova_sound::music::MusicVoice",
-            music_text(&format!("{voice:?}")),
-        ));
+        out.push(("nova_sound::music::MusicVoice", format!("{voice:?}")));
     }
     by_value(&entity_ref, &mut out);
     if let Some(queue) = entity_ref
@@ -1284,6 +1269,8 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         // Sound and music.
         nova_sound::prelude::SoundFreeze,
         nova_sound::prelude::HarnessMute,
+        nova_sound::prelude::VoiceMix,
+        nova_sound::prelude::MusicDeck,
         nova_scenario::prelude::ScenarioMusic,
         nova_scenario::prelude::MusicHits,
         nova_scenario::prelude::MusicDirector,
@@ -1341,29 +1328,6 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_assets::prelude::EnabledMods,
         nova_assets::prelude::ModQuarantine,
     );
-    // The music's level is the deck's duck, which ramps on real time as the
-    // song plays on in the pause menu: the never-exited world ramps through
-    // the real frames it waits paused for its save write. The rest of the
-    // mix and the deck compare as they are.
-    if let Some(mix) = entity_ref.get::<nova_sound::prelude::VoiceMix>() {
-        let mut mix = *mix;
-        if entity_ref.contains::<MusicVoice>() {
-            mix.level = 0.0;
-            mix.gain = 0.0;
-            mix.channel_gains = [0.0; 2];
-        }
-        out.push(("nova_sound::voice::VoiceMix", format!("{mix:?}")));
-    }
-    if let Some(deck) = entity_ref.get::<nova_sound::prelude::MusicDeck>() {
-        let text = format!("{deck:?}");
-        let text = match (text.find("duck: MusicDuck {"), text.find("}, status")) {
-            (Some(open), Some(close)) => {
-                format!("{}duck: real time{}", &text[..open], &text[close + 1..])
-            }
-            _ => panic!("a duck in {text}"),
-        };
-        out.push(("nova_sound::music::MusicDeck", text));
-    }
 }
 
 /// The world as both branches are compared: `key -> value`.
@@ -1527,6 +1491,28 @@ struct BranchA {
     digest: BTreeMap<String, String>,
 }
 
+/// Write the leave save of the paused `app` and return the play clock it
+/// saved at.
+///
+/// The real clock holds still while the save writes. The music counts its
+/// gaps, fades, duck and place in the song on the real clock, as it plays on
+/// in the pause menu, and the save copies them on the frame it snapshots the
+/// world. A world that ran its real clock through the frames the write
+/// takes would stand that many real seconds past its own save, a count set
+/// by the disk and no state a Load can carry.
+fn leave_save(app: &mut App) -> f64 {
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+    let saved_before = session_saved(app).unwrap_or(0);
+    app.world_mut()
+        .resource_mut::<WorldSaveSession>()
+        .request_leave();
+    update_until(app, "the leave save", |app| {
+        session_saved(app).is_some_and(|generation| generation > saved_before)
+    });
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(STEP));
+    play_seconds(app)
+}
+
 /// Branch A: a New Game with live play, a leave save copied to `loads`, and
 /// more play past it. Every input lands on a fixed play clock, so two runs
 /// of it see the same inputs on the same fixed tick.
@@ -1575,14 +1561,7 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
         "the save catches the done line in its fade over two pickup lines, the plain line \
          pushed out, and a charging dwell"
     );
-    let saved_before = session_saved(&a).unwrap_or(0);
-    a.world_mut()
-        .resource_mut::<WorldSaveSession>()
-        .request_leave();
-    update_until(&mut a, "the leave save", |app| {
-        session_saved(app).is_some_and(|generation| generation > saved_before)
-    });
-    let saved_at = play_seconds(&a);
+    let saved_at = leave_save(&mut a);
     copy_world(&worlds.join("continuity"), &loads.join("continuity"));
     a.world_mut()
         .resource_mut::<NextState<PauseStates>>()
@@ -1617,8 +1596,11 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
 
 /// Branch B: a fresh shipped app that loads the copy of A's save through
 /// the production Load path and plays to A's compare clock. Returns the
-/// world one tick past the save and at the compare.
-fn branch_b(loads: &Path, a: &BranchA) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
+/// world one tick past the save and at the compare, and the app, paused.
+fn branch_b(
+    loads: &Path,
+    a: &BranchA,
+) -> (BTreeMap<String, String>, BTreeMap<String, String>, App) {
     // Its own copy: the loaded world saves into its folder as it plays.
     let own = tempfile::tempdir().unwrap();
     copy_world(&loads.join("continuity"), &own.path().join("continuity"));
@@ -1643,7 +1625,8 @@ fn branch_b(loads: &Path, a: &BranchA) -> (BTreeMap<String, String>, BTreeMap<St
         "both branches stop on the same fixed tick"
     );
     eprintln!("continuity B at the compare: {}", census(&mut b));
-    (first, digest(b.world_mut()))
+    let digest = digest(b.world_mut());
+    (first, digest, b)
 }
 
 fn write_report(name: &str, text: &str) -> PathBuf {
@@ -1674,7 +1657,7 @@ fn a_loaded_save_plays_on_exactly_as_the_world_that_never_exited() {
 
     let a = branch_a(&worlds, &loads);
 
-    let (first_b, digest_b) = branch_b(&loads, &a);
+    let (first_b, digest_b, _) = branch_b(&loads, &a);
     // `CONTINUITY_DUMP=<text>`: both worlds' whole record one tick past the
     // save, for every key that holds the text.
     if let Ok(filter) = std::env::var("CONTINUITY_DUMP") {
@@ -1697,7 +1680,7 @@ fn a_loaded_save_plays_on_exactly_as_the_world_that_never_exited() {
     if std::env::var_os("CONTINUITY_CONTROL").is_some() {
         // Two Loads of one save: what differs between them is what the
         // Load path itself does not hold fixed.
-        let (first_c, digest_c) = branch_b(&loads, &a);
+        let (first_c, digest_c, _) = branch_b(&loads, &a);
         let (count, text) = diff(&first_b, &first_c);
         write_report("control-first-tick.txt", &text);
         eprintln!("control: {count} keys differ between two Loads one tick on");
@@ -1748,51 +1731,55 @@ fn helm_view(app: &mut App) -> (Option<GeneratedBodyId>, bool, Vec3, Vec3) {
     (id, subject, anchor, at)
 }
 
-/// Branch A of the station helm: a New Game docked at its start station,
-/// the station made the player's and its helm taken, a leave save copied to
-/// `loads`, and more play past it.
-fn branch_a_helm(worlds: &Path, loads: &Path) -> BranchA {
+/// Branch A of a docked save: a New Game docked at its start station, with
+/// `helm` the station made the player's and its helm taken, a leave save
+/// made while the player is still docked and copied to `loads`, and more
+/// play past it.
+fn branch_a_docked(worlds: &Path, loads: &Path, helm: bool) -> BranchA {
     let mut a = boot();
     new_game(&mut a, worlds);
     update_until(&mut a, "the armed world and its board", |app| {
         armed(app) && player(app).is_some() && start_board_posted(app)
     });
     play_to(&mut a, 4.0);
-    let start_id = a.world().resource::<OpenWorldSession>().start.id.clone();
-    let start = a
-        .world_mut()
-        .query_filtered::<(Entity, &GeneratedBodyId), With<StationMarker>>()
-        .iter(a.world())
-        .find(|(_, id)| **id == start_id)
-        .map(|(entity, _)| entity)
-        .expect("the start station is live");
-    // A New Game starts docked at its start station: the helm command
-    // panics on a station the ship is not docked at.
-    // Disclosed fixture state: the buy's world change (`owned_station`); the
-    // price and the sale are the Stations pane's tests'.
-    a.world_mut().entity_mut(start).insert(owned_station());
-    a.update();
-    a.world_mut()
-        .resource_mut::<Messages<StationHelmCommand>>()
-        .write(StationHelmCommand {
-            station: Some(start),
-        });
+    if helm {
+        let start_id = a.world().resource::<OpenWorldSession>().start.id.clone();
+        let start = a
+            .world_mut()
+            .query_filtered::<(Entity, &GeneratedBodyId), With<StationMarker>>()
+            .iter(a.world())
+            .find(|(_, id)| **id == start_id)
+            .map(|(entity, _)| entity)
+            .expect("the start station is live");
+        // A New Game starts docked at its start station: the helm command
+        // panics on a station the ship is not docked at.
+        // Disclosed fixture state: the buy's world change (`owned_station`);
+        // the price and the sale are the Stations pane's tests'.
+        a.world_mut().entity_mut(start).insert(owned_station());
+        a.update();
+        a.world_mut()
+            .resource_mut::<Messages<StationHelmCommand>>()
+            .write(StationHelmCommand {
+                station: Some(start),
+            });
+    }
     play_to(&mut a, 6.0);
-    let (id, subject, anchor, at) = helm_view(&mut a);
+    if helm {
+        let start_id = a.world().resource::<OpenWorldSession>().start.id.clone();
+        let (id, subject, anchor, at) = helm_view(&mut a);
+        assert!(
+            id.as_ref() == Some(&start_id) && subject && anchor.distance(at) < 1e-3,
+            "the helm holds the start station, the Ship pane shows it and the camera orbits \
+             it: {id:?}, subject {subject}, anchor {anchor} against {at}"
+        );
+    }
+    let me = player(&mut a).unwrap();
     assert!(
-        id.as_ref() == Some(&start_id) && subject && anchor.distance(at) < 1e-3,
-        "the helm holds the start station, the Ship pane shows it and the camera orbits it: \
-         {id:?}, subject {subject}, anchor {anchor} against {at}"
+        a.world().get::<DockedShip>(me).is_some(),
+        "the player is still docked at the save"
     );
     pause(&mut a, true);
-    let saved_before = session_saved(&a).unwrap_or(0);
-    a.world_mut()
-        .resource_mut::<WorldSaveSession>()
-        .request_leave();
-    update_until(&mut a, "the leave save", |app| {
-        session_saved(app).is_some_and(|generation| generation > saved_before)
-    });
-    let saved_at = play_seconds(&a);
+    let saved_at = leave_save(&mut a);
     copy_world(&worlds.join("continuity"), &loads.join("continuity"));
     a.world_mut()
         .resource_mut::<NextState<PauseStates>>()
@@ -1800,6 +1787,7 @@ fn branch_a_helm(worlds: &Path, loads: &Path) -> BranchA {
     update_until(&mut a, "the first tick past the save", |app| {
         play_seconds(app) > saved_at
     });
+    assert_eq!(play_seconds(&a), saved_at + STEP.as_secs_f64());
     let first = digest(a.world_mut());
     play(&mut a, PLAY_AFTER);
     pause(&mut a, true);
@@ -1813,6 +1801,89 @@ fn branch_a_helm(worlds: &Path, loads: &Path) -> BranchA {
     }
 }
 
+/// Both branches of a docked save match whole, one tick past the save and
+/// at the compare, and the digest reads the dock joint itself: its bodies,
+/// anchors, bases and compliance on `FixedJoint`, and the joint type
+/// `JointComponentId` names.
+fn assert_docked_match(
+    name: &str,
+    a: &BranchA,
+    first_b: &BTreeMap<String, String>,
+    digest_b: &BTreeMap<String, String>,
+) {
+    // `CONTINUITY_DUMP=<text>`: both worlds' whole record one tick past the
+    // save, for every key that holds the text.
+    if let Ok(filter) = std::env::var("CONTINUITY_DUMP") {
+        for (side, digest) in [("a", &a.first), ("b", first_b)] {
+            let text: String = digest
+                .iter()
+                .filter(|(key, _)| key.contains(&filter))
+                .map(|(key, value)| format!("{key}\n  {value}\n"))
+                .collect();
+            write_report(&format!("{name}-{side}-first.txt"), &text);
+        }
+    }
+    let mut failures = Vec::new();
+    for (tick, a_digest, b_digest, file) in [
+        (
+            "one tick past the save",
+            &a.first,
+            first_b,
+            format!("{name}-first-tick.txt"),
+        ),
+        (
+            "at the compare",
+            &a.digest,
+            digest_b,
+            format!("{name}-diff.txt"),
+        ),
+    ] {
+        let docks = |part: &str| -> Vec<&String> {
+            a_digest
+                .iter()
+                .filter(|(key, _)| key.starts_with("'Docking Connection'") && key.ends_with(part))
+                .map(|(_, value)| value)
+                .collect()
+        };
+        let (joints, types) = (docks("::FixedJoint"), docks("::JointComponentId"));
+        assert!(
+            !joints.is_empty()
+                && joints.len() == types.len()
+                && types.iter().all(|named| named.contains("FixedJoint")),
+            "the digest reads every dock joint and the joint type it holds {tick}: {joints:?}, \
+             {types:?}"
+        );
+        let (count, text) = diff(a_digest, b_digest);
+        let path = write_report(&file, &text);
+        eprintln!(
+            "continuity {name}: {count} of {} keys differ {tick}; {}",
+            a_digest.len(),
+            path.display()
+        );
+        if count > 0 {
+            failures.push(format!(
+                "{count} of {} keys differ {tick} after a docked Load; diff in {}:\n{}",
+                a_digest.len(),
+                path.display(),
+                text.lines().take(60).collect::<Vec<_>>().join("\n")
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn a_loaded_docked_save_plays_on_exactly_as_the_world_that_never_exited() {
+    let root = tempfile::tempdir().unwrap();
+    set_env(root.path());
+    let worlds = root.path().join("worlds");
+    let loads = root.path().join("loads");
+
+    let a = branch_a_docked(&worlds, &loads, false);
+    let (first_b, digest_b, _) = branch_b(&loads, &a);
+    assert_docked_match("docked", &a, &first_b, &digest_b);
+}
+
 #[test]
 fn a_loaded_save_keeps_the_station_helm() {
     let root = tempfile::tempdir().unwrap();
@@ -1820,18 +1891,8 @@ fn a_loaded_save_keeps_the_station_helm() {
     let worlds = root.path().join("worlds");
     let loads = root.path().join("loads");
 
-    let a = branch_a_helm(&worlds, &loads);
-    let own = tempfile::tempdir().unwrap();
-    copy_world(&loads.join("continuity"), &own.path().join("continuity"));
-    let mut b = boot();
-    load_game(&mut b, own.path(), "continuity");
-    update_until(&mut b, "the loaded world playing", |app| {
-        armed(app) && player(app).is_some() && play_seconds(app) > a.saved_at
-    });
-    let first_b = digest(b.world_mut());
-    let last = a.target - STEP.as_secs_f64();
-    update_until(&mut b, "the compare clock", |app| play_seconds(app) >= last);
-    pause(&mut b, true);
+    let a = branch_a_docked(&worlds, &loads, true);
+    let (first_b, digest_b, mut b) = branch_b(&loads, &a);
     let start_id = b.world().resource::<OpenWorldSession>().start.id.clone();
     let (id, subject, anchor, at) = helm_view(&mut b);
     assert!(
@@ -1839,40 +1900,9 @@ fn a_loaded_save_keeps_the_station_helm() {
         "the Load gives the helm back on the start station, the Ship pane shows it and the \
          camera orbits it: {id:?}, subject {subject}, anchor {anchor} against {at}"
     );
-    // A docked save differs in keys the helm does not own: the dock joint's
-    // JointComponentId, MusicDirector's wait and a VelocityHUD sphere's
-    // ViewVisibility. A docked save with no helm shows these keys too, so they
-    // go to the report, and only the helm's own keys must match.
-    let digest_b = digest(b.world_mut());
-    for (tick, a_digest, b_digest, name) in [
-        (
-            "one tick past the save",
-            &a.first,
-            &first_b,
-            "helm-first-tick.txt",
-        ),
-        ("at the compare", &a.digest, &digest_b, "helm-diff.txt"),
-    ] {
-        let (count, text) = diff(a_digest, b_digest);
-        let path = write_report(name, &text);
-        eprintln!(
-            "continuity helm: {count} of {} keys differ {tick}; {}",
-            a_digest.len(),
-            path.display()
-        );
-        let (a_helm, b_helm) = (helm_keys(a_digest), helm_keys(b_digest));
-        assert!(
-            a_helm.keys().any(|key| key.contains("StationHelm")) && a_helm == b_helm,
-            "the helm and the Ship pane's subject match {tick}: A {a_helm:?}, B {b_helm:?}"
-        );
-    }
-}
-
-/// The digest keys of the station helm and the Ship pane's subject.
-fn helm_keys(digest: &BTreeMap<String, String>) -> BTreeMap<String, String> {
-    digest
-        .iter()
-        .filter(|(key, _)| key.contains("StationHelm") || key.contains("ShipViewSubject"))
-        .map(|(key, value)| (key.clone(), value.clone()))
-        .collect()
+    assert!(
+        digest_b.keys().any(|key| key.contains("StationHelm")),
+        "the digest reads the station helm"
+    );
+    assert_docked_match("helm", &a, &first_b, &digest_b);
 }
