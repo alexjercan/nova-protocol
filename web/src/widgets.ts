@@ -13644,16 +13644,16 @@ function initStanceLedger(host: HTMLElement): void {
 // origin (start.rs:48 START_CIVILIZATION_SEARCH). A station offered Refine
 // from REFINE_ADVANCEMENT (station_layout.rs:143 at tag v0.18.0; every
 // living station offers Craft since) and builds the parts
-// its civilization knows (:495, :565): the parts its advancement opens, each
-// part above advancement 0 on one KNOWN_CHANCE draw (ship_parts.rs:51,
-// `known` :524).
+// its civilization knows: the parts its generated research set opens, each
+// `Drawn` node on one KNOWN_CHANCE draw (nova_gameplay research.rs
+// `GameResearchTree::generated`).
 export const ADVANCEMENT_SATURATION_KM = 4000; // civilizations.rs:61
 export const ADVANCEMENT_VARIATION = 0.1; // civilizations.rs:67
 export const CIVILIZATION_LATTICE_KM = 240; // civilizations.rs:42
 export const CIVILIZATION_JITTER_KM = 40; // civilizations.rs:45
 export const INFLUENCE_REACH_KM = 320; // civilizations.rs:51
 export const V0180_REFINE_ADVANCEMENT = 0.25; // station_layout.rs:143 at v0.18.0
-export const PART_KNOWN_CHANCE = 0.5; // ship_parts.rs:51
+export const PART_KNOWN_CHANCE = 0.5; // research.rs KNOWN_CHANCE
 /**
  * The farthest a civilization of the New Game start block can have its
  * centre: one lattice step and the whole jitter on each of the three axes.
@@ -14772,15 +14772,12 @@ function initSoundLevels(host: HTMLElement): void {
 // assets/base/recipes/base.content.ron (from
 // crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`) and the
 // names and categories of their items in assets/base/items/base.content.ron.
-// tests/widgets.test.ts reads both files and checks every field. The queue
-// cap is crates/nova_gameplay/src/crafting.rs CRAFT_QUEUE_MAX. A Make plans
+// tests/widgets.test.ts reads both files and checks every field. A Make plans
 // one step per recipe of its chain, each step after the steps that make its
-// inputs (`plan_craft`).
+// inputs (`plan_craft`); the queue has no cap.
 
 /** A recipe tier: T1, T2 or T3. */
 export type CraftTier = 1 | 2 | 3;
-/** The most steps one ship's craft queue holds. */
-export const CRAFT_QUEUE_MAX = 12;
 
 /** One base recipe. */
 export interface CraftRecipe {
@@ -15361,14 +15358,13 @@ function initCraftingTree(host: HTMLElement): void {
         const blocked = plan.steps.filter(
             (step) => !craftRunsAt(step.recipe, site)
         );
-        const tooLong = plan.steps.length > CRAFT_QUEUE_MAX;
-        stepsStat.textContent = `${plan.steps.length} / ${CRAFT_QUEUE_MAX}`;
+        stepsStat.textContent = `${plan.steps.length}`;
         timeStat.textContent = craftSecsText(plan.secs);
         feeStat.textContent = `${plan.feeCr} cr`;
         oreStat.textContent = plan.raw
             .map(([item, n]) => `${n} ${craftItemName(item)}`)
             .join(", ");
-        const enabled = topRuns && blocked.length === 0 && !tooLong;
+        const enabled = topRuns && blocked.length === 0;
         makeStat.textContent = enabled ? "enabled" : "disabled";
 
         readout.classList.remove("is-warn", "is-fault");
@@ -15395,15 +15391,8 @@ function initCraftingTree(host: HTMLElement): void {
                 `With only ore aboard, ${name} needs ${names} first, and ` +
                 (site === "ship"
                     ? "undocked no station refines it. "
-                    : "this station's tier does not reach it. ") +
+                    : "this station's research does not open it. ") +
                 "Carry it, or buy it at a station that stocks it.";
-            return;
-        }
-        if (tooLong) {
-            readout.classList.add("is-fault");
-            readout.textContent =
-                `The chain is ${plan.steps.length} steps, past the ` +
-                `${CRAFT_QUEUE_MAX} the queue holds: the Make is refused whole.`;
             return;
         }
         readout.textContent =

@@ -2,12 +2,13 @@
 //! materials and credits aboard, and run recipes from the Craft view of the Inventory tab.
 //!
 //! The shipped waystation (`block_waystation`) stands in a void; Craft is
-//! one of its services, so its T1 and T2 Station recipes (its advancement
-//! is 0.25) run here as well as the Ship recipes; rail slugs (T3, 0.5) show
-//! dim with their T3 chip and Can make `-`. The player's hull is the tender from `shared/docking_pair.rs`.
+//! one of its services, so the Station recipes its research opens (T1 core
+//! and T2 metallurgy) run here as well as the Ship recipes; rail slugs (T3,
+//! the railgun node it lacks) show dim with their T3 chip. The player's hull
+//! is the tender from `shared/docking_pair.rs`.
 //! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: 8 iron plate, 4
-//! graphite, 2 ceramic and 300 cr, and no silicon, so the circuit row can
-//! make 0.
+//! graphite, 2 ceramic and 300 cr, and no silicon, so the circuit card reads
+//! `0 / 0`.
 //!
 //! What to do:
 //!
@@ -369,23 +370,10 @@ mod smoke {
             .collect()
     }
 
-    /// The recipe rows: PDC rounds can make 4 batches and circuits 0, for
-    /// want of silicon; every base recipe has a row, live where the docked
+    /// The recipe rows: every base recipe has a row, live where the docked
     /// station's research opens it: the waystation lacks the railgun node,
-    /// so the T3 rail slug is dim with Can make `-`.
+    /// so the T3 rail slug is dim with its T3 chip.
     fn assert_the_rows(world: &mut World) {
-        let rounds = texts_under(world, &row(PDC_RECIPE));
-        assert_eq!(
-            rounds.last().map(String::as_str),
-            Some("4"),
-            "craft_sandbox: the hold covers 4 batches of PDC rounds: {rounds:?}"
-        );
-        let circuit = texts_under(world, &row(CIRCUIT_RECIPE));
-        assert_eq!(
-            circuit.last().map(String::as_str),
-            Some("0"),
-            "craft_sandbox: no silicon, no circuit: {circuit:?}"
-        );
         let research = world
             .query_filtered::<&StationResearch, With<StationMarker>>()
             .single(world)
@@ -406,18 +394,13 @@ mod smoke {
             "craft_sandbox: every base recipe shows, dim where the station cannot run it"
         );
         let slug = texts_under(world, &row(RAIL_SLUG_RECIPE));
-        assert_eq!(
-            slug.last().map(String::as_str),
-            Some("-"),
-            "craft_sandbox: the waystation without the railgun node shows rail slugs dim: {slug:?}"
-        );
         assert!(
             slug.iter().any(|text| text == "T3"),
             "craft_sandbox: the rail slug row carries its T3 chip: {slug:?}"
         );
         let chip = texts_under(world, CRAFT_SITE_CHIP);
         assert_eq!(chip, ["STATION T2"], "craft_sandbox: the head's site chip");
-        info!("craft_sandbox: PASS the rows: {rounds:?}, {circuit:?}, {slug:?}, {chip:?}");
+        info!("craft_sandbox: PASS the rows: {slug:?}, {chip:?}");
     }
 
     /// The batch amount row's [`Amount`], on the row that holds the
@@ -548,8 +531,8 @@ mod smoke {
         move_cursor(Vec2::new(x, rect.center().y))(world);
     }
 
-    /// The card at [`BATCHES`]: the batch field, the total time and the
-    /// time of each batch follow the slider, and Make is ready.
+    /// The card at [`BATCHES`]: the batch field and the total time follow
+    /// the slider, and Make is ready.
     fn assert_the_card(world: &mut World) {
         let field = batch_amount(world);
         assert_eq!(
@@ -558,7 +541,7 @@ mod smoke {
             "craft_sandbox: two of four batches"
         );
         let card = texts_under(world, "CraftCardPanel");
-        for line in ["PDC round", "16 s", "8 s each", "Weight after"] {
+        for line in ["PDC round x150", "16 s"] {
             assert!(
                 card.contains(&line.to_string()),
                 "craft_sandbox: the card reads {line:?}: {card:?}"
@@ -589,23 +572,18 @@ mod smoke {
         info!("craft_sandbox: PASS the view queued 2 batches of PDC rounds");
     }
 
-    /// The repair kit card: the Takes table lists the hull plates and the
-    /// panel made first and the materials they take from the ship.
+    /// The repair kit card: the Recipe chain and the Takes table list the
+    /// hull plates and the panel made first and the materials they take
+    /// from the ship.
     fn assert_the_takes(world: &mut World) {
         let card = texts_under(world, "CraftCardPanel");
-        for line in [
-            "2 crafts first",
-            "Hull plate",
-            "Panel",
-            "Iron plate",
-            "Ceramic",
-        ] {
+        for line in ["Hull plate", "Panel", "Iron plate", "Ceramic"] {
             assert!(
                 card.contains(&line.to_string()),
                 "craft_sandbox: the repair kit card reads {line:?}: {card:?}"
             );
         }
-        info!("craft_sandbox: PASS the repair kit takes 2 crafts first: {card:?}");
+        info!("craft_sandbox: PASS the repair kit takes its plates and panel: {card:?}");
     }
 
     /// One Make queued the repair kit's hull plates and panel before it,

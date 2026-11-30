@@ -10,7 +10,6 @@ import { dirname, join } from "node:path";
 import {
     ADVANCEMENT_GATES,
     CRAFT_ITEMS,
-    CRAFT_QUEUE_MAX,
     CRAFT_RECIPES,
     craftChain,
     craftRunsAt,
@@ -1452,12 +1451,10 @@ console.log("widgets: the corridor scope reproduces the stand bank");
 
 // ---- crafting-tree --------------------------------------------------------
 
-// The tree scope's recipes and items are the generated base content, and its
-// tiers and queue cap are the crafting model's.
+// The tree scope's recipes and items are the generated base content.
 {
     const RECIPES = "assets/base/recipes/base.content.ron";
     const ITEMS = "assets/base/items/base.content.ron";
-    const MODEL = "crates/nova_gameplay/src/crafting.rs";
     const text = readFileSync(join(REPO, RECIPES), "utf8");
     const authored: CraftRecipe[] = [
         ...text.matchAll(/Recipe\(\(([\s\S]*?)\)\),/g),
@@ -1496,10 +1493,6 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     for (const recipe of CRAFT_RECIPES)
         for (const [item] of [...recipe.inputs, recipe.output])
             assert.ok(CRAFT_ITEMS[item], `${item} is named`);
-    assert.equal(
-        CRAFT_QUEUE_MAX,
-        rustNumber(MODEL, /pub const CRAFT_QUEUE_MAX: usize = (\d+);/)
-    );
 }
 
 // A torpedo from ore plans 10 merged steps at a T2 station, one per recipe,
@@ -1574,7 +1567,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     assert.equal(
         PART_KNOWN_CHANCE,
         rustNumber(
-            "crates/nova_world_base/src/ship_parts.rs",
+            "crates/nova_gameplay/src/research.rs",
             /const KNOWN_CHANCE: f32 = ([\d.]+);/
         )
     );

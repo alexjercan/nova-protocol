@@ -16,7 +16,7 @@
 //!
 //! 1. press Tab, open the Inventory tab and click Craft: the head reads
 //!    STATION T1; Steel and every T2 or T3 recipe show dim with the tier
-//!    chip and Can make `-`, and a pick of one leaves Make disabled;
+//!    chip, and a pick of one leaves Make disabled;
 //! 2. pick Panel and Make: the chain refines the iron plate, the water and
 //!    the ceramic at the station first, then assembles the panel; make a
 //!    Frame the same way;
@@ -409,16 +409,16 @@ mod smoke {
         info!("crafting_tree: PASS staged docked at DEPOT (T1) with ore aboard");
     }
 
-    /// At DEPOT the head reads STATION T1, Steel is dim with its T2 chip
-    /// and Can make `-`, and a refining recipe is live.
+    /// At DEPOT the head reads STATION T1, Steel is dim with its T2 chip,
+    /// and a refining recipe is live.
     fn assert_t1_rows(world: &mut World) {
         let chip = texts_under(world, CRAFT_SITE_CHIP);
         assert_eq!(chip, ["STATION T1"], "crafting_tree: the head at DEPOT");
         assert!(dim(world, STEEL_RECIPE), "crafting_tree: Steel dim at T1");
         let steel = texts_under(world, &row(STEEL_RECIPE));
         assert!(
-            steel.iter().any(|text| text == "T2") && steel.last().map(String::as_str) == Some("-"),
-            "crafting_tree: the dim Steel row carries T2 and Can make -: {steel:?}"
+            steel.iter().any(|text| text == "T2"),
+            "crafting_tree: the dim Steel row carries T2: {steel:?}"
         );
         assert!(
             !dim(world, IRON_PLATE_RECIPE),
@@ -495,8 +495,8 @@ mod smoke {
         );
     }
 
-    /// At WAYSTATION the head reads STATION T2, Steel is live with a count,
-    /// and a pick of it leaves Make ready.
+    /// At WAYSTATION the head reads STATION T2 and Steel is live; a pick of
+    /// it leaves Make ready.
     fn assert_t2_rows(world: &mut World) {
         let chip = texts_under(world, CRAFT_SITE_CHIP);
         assert_eq!(
@@ -506,12 +506,6 @@ mod smoke {
         );
         assert!(!dim(world, STEEL_RECIPE), "crafting_tree: Steel live at T2");
         let steel = texts_under(world, &row(STEEL_RECIPE));
-        assert!(
-            steel
-                .last()
-                .is_some_and(|count| count.parse::<u32>().is_ok_and(|count| count > 0)),
-            "crafting_tree: the live Steel row counts what the hold covers: {steel:?}"
-        );
         info!("crafting_tree: PASS at T2 the head reads {chip:?} and Steel is live: {steel:?}");
     }
 
