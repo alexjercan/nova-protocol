@@ -30,6 +30,11 @@
   station refit). Decision 27 is the owner's: one flight path and one RCS
   rate for every hull. The rest awaits approval.
 
+- Approved 2026-11-30 by the owner: "switch hands over full control
+  sounds good", "the rest sounds good" - decisions 23 to 34 of spec
+  version 7, with 27 as the owner decided (one flight path) and 32 as an
+  existing feature.
+
 ## Agent findings
 - Slice 5 landed a "helm" that keeps `PlayerSpaceshipMarker` on the docked
   ship (`StationHelm`, `ShipSubjectType::Station`, `SavedPlayer.

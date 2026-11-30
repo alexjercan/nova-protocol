@@ -25,6 +25,8 @@
   and hulls docked to it, the leader and escorts, torpedoes; live snapshot
   per tick, ballistic hulls in the prediction; wrecks count; a fixed-hand
   side for head-on meetings.
+- Approved 2026-11-30 by the owner ("the rest sounds good"): the
+  proposal above as written.
 
 ## Delivery
 1. One obstacle source for rocks and hulls; one exclusion filter used by

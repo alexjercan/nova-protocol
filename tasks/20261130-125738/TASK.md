@@ -16,6 +16,7 @@
   `tasks/20261130-091537/DESIGN-research-and-station-switch.html`
   (version 7) recommends **Hull**; the interface page
   (`tasks/20261126-124741/DESIGN-ui-overhaul.html`, version 34) shows it.
+- Approved 2026-11-30 by the owner: "the name `Hull` is OK".
 
 ## Delivery
 1. Rename the tab, its key hint, the pane title and every doc, wiki and

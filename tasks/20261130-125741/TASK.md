@@ -15,6 +15,11 @@
   head, kit `text_field`, 1 to 24 characters, unique among the player's
   ships and stations, owned hulls only.
 
+- Approved 2026-11-30 by the owner: "switch hands over full control
+  sounds good", "the rest sounds good" - decisions 23 to 34 of spec
+  version 7, with 27 as the owner decided (one flight path) and 32 as an
+  existing feature.
+
 ## Agent findings
 - `dead_station_name` panics when a station's name is not a generated name
   or "Owned station" (`nova_world/src/streaming.rs:446-462`). Any rename

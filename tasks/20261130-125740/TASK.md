@@ -1,6 +1,6 @@
 # Call owned ships back to dock at a station
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 34
 - TAGS: v0.19.0
 
@@ -14,6 +14,13 @@
   `tasks/20261130-091537/DESIGN-research-and-station-switch.html`
   (version 7) reuses the fleet "Dock at" order and the worker Assignment
   from the Ships detail panel.
+- Owner, 2026-11-30: "this was just an idea of how it works, we already
+  have this feature with the "idle" thing, so no need to implement this".
+- Closed with no change: an owned ship assigned to an owned station with
+  run Idle flies home, docks and hands in its hold
+  (`nova_world_base/src/station_fleet.rs:557-570`, `:744-746`); the Ships
+  detail has Assignment, Hold and the Dock at list
+  (`nova_interface/src/ships/detail.rs:502-560`).
 
 ## Delivery
 1. Confirm what the fleet "Dock at" order and the worker assignment do
