@@ -784,7 +784,7 @@ fn spawn_part_detail(
                     icon: icons.category(*category),
                     tone: category_color(*category),
                     need: *need,
-                    have: *have,
+                    have: Some(*have),
                 })
                 .collect(),
             over: row.price_cr.map_or_else(|| "-".to_string(), cr_text),

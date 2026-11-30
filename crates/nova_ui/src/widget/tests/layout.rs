@@ -274,7 +274,7 @@ fn a_recipe_card_keeps_its_height_with_or_without_an_under_line() {
             icon: Handle::default(),
             tone: UiColorType::Text,
             need: 2,
-            have: 9,
+            have: Some(9),
         }],
         over: "40 s".to_string(),
         under: under.to_string(),

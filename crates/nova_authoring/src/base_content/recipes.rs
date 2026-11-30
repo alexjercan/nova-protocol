@@ -318,7 +318,6 @@ mod tests {
             market: BTreeMap::new(),
             station_cr: Some(0),
             own_cr: 1_000,
-            queued: 0,
         };
         let torpedo = recipes.design(&RecipeDesignId::from("base/torpedo"));
         let plan = plan_craft(&recipes, torpedo, 1, &stocks).expect("the ore covers a torpedo");

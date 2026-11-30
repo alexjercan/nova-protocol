@@ -180,7 +180,7 @@ fn spawn_recipe(
                     icon: icons.category(need.category),
                     tone: category_color(need.category),
                     need: need.need,
-                    have: need.have,
+                    have: Some(need.have),
                 })
                 .collect(),
             over,

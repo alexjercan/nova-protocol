@@ -213,8 +213,7 @@ pushes the steps onto the `ShipCraftQueue`
 (`nova_ship/src/sections/craft_job.rs`) on the ship root. An input no stock
 covers is made by the one recipe that outputs it where the ship is
 (`RecipeDesign::runs_at`), one step per recipe in the chain, child steps
-first; the queue holds at most `CRAFT_QUEUE_MAX` (12) steps and a Make that
-passes it is refused whole. `advance_ship_craft_queues` (`CraftJobSystems`, after
+first; the queue holds any number of steps. `advance_ship_craft_queues` (`CraftJobSystems`, after
 `RepairJobSystems`, `Update`) runs only the front step on `Time<Virtual>`,
 so the TAB interface holds it. A step turns its held inputs into output per
 batch; the output gives each step it feeds (`CraftQueueStep::feeds`) the

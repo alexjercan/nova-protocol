@@ -8,6 +8,10 @@
 //! A repair's out tile carries a gain bar: what the part has, and what the
 //! repair adds.
 //!
+//! A [`recipe_chain`] is the count-only form: one row per craft step, each
+//! tile reading only `xN`, what the step uses or makes, with the step's time
+//! over its arrow and no side labels.
+//!
 //! The card owns no amount: a caller that makes N puts an
 //! [`amount_row`](super::amount_row) under it, with its confirm verb.
 
@@ -50,14 +54,27 @@ pub struct RecipeNeed {
     pub tone: UiColorType,
     /// How many one run takes.
     pub need: u32,
-    /// How many the player has.
-    pub have: u32,
+    /// How many the player has; `None` on a [`recipe_chain`] tile, which
+    /// reads only `xN`.
+    pub have: Option<u32>,
 }
 
 impl RecipeNeed {
-    /// The player has fewer than one run takes.
+    /// A chain input: `count` of the item, with no held count.
+    pub fn count(name: &str, icon: Handle<Image>, tone: UiColorType, count: u32) -> Self {
+        Self {
+            name: name.to_string(),
+            icon,
+            tone,
+            need: count,
+            have: None,
+        }
+    }
+
+    /// The player has fewer than one run takes. A chain input is never
+    /// short.
     pub fn is_short(&self) -> bool {
-        self.have < self.need
+        self.have.is_some_and(|have| have < self.need)
     }
 }
 
@@ -89,6 +106,17 @@ impl RecipeOut {
             gain: None,
         }
     }
+
+    /// A chain output: `xN`.
+    pub fn count(name: &str, icon: Handle<Image>, tone: UiColorType, count: u32) -> Self {
+        Self {
+            name: name.to_string(),
+            icon,
+            tone,
+            line: vec![("x".to_string(), false), (count.to_string(), true)],
+            gain: None,
+        }
+    }
 }
 
 /// What a [`recipe_card`] shows.
@@ -107,6 +135,17 @@ pub struct RecipeSpec {
     pub out_label: &'static str,
     /// The outputs.
     pub outs: Vec<RecipeOut>,
+}
+
+/// One row of a [`recipe_chain`]: one craft step.
+#[derive(Clone, Debug)]
+pub struct RecipeChainStep {
+    /// What the step uses, each [`RecipeNeed::count`].
+    pub needs: Vec<RecipeNeed>,
+    /// The step's time over its arrow: `92 s`.
+    pub over: String,
+    /// What the step makes, a [`RecipeOut::count`].
+    pub out: RecipeOut,
 }
 
 /// A recipe card's arrow and its run. Write `progress` to move the fill;
@@ -176,12 +215,12 @@ pub fn recipe_card(spec: RecipeSpec) -> impl Bundle {
             },
             Children::spawn((
                 Spawn(side(
-                    "Needs",
+                    Some("Needs"),
                     needs.into_iter().map(need_tile).collect::<Vec<_>>(),
                 )),
-                Spawn(arrow(over, under, progress)),
+                Spawn(arrow(over, under, progress, ARROW_DROP)),
                 Spawn(side(
-                    out_label,
+                    Some(out_label),
                     outs.into_iter().map(out_tile).collect::<Vec<_>>(),
                 )),
             )),
@@ -189,8 +228,53 @@ pub fn recipe_card(spec: RecipeSpec) -> impl Bundle {
     )
 }
 
-/// A card side: its dim label, then its tiles, [`SIDE_GAP`] apart.
-fn side<B: Bundle>(label: &str, tiles: Vec<B>) -> impl Bundle {
+/// A recipe chain: the framed dark well of a [`recipe_card`] holding one
+/// row per step in the order given, each its inputs, an arrow with the
+/// step's time and its output. The arrow stands at the middle of the row's
+/// height.
+pub fn recipe_chain(steps: Vec<RecipeChainStep>) -> impl Bundle {
+    (
+        Node {
+            flex_direction: FlexDirection::Column,
+            padding: UiRect::all(px(8)),
+            row_gap: px(8),
+            border: UiRect::all(px(BORDER_W)),
+            min_width: px(0),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        BorderColor::all(Color::NONE),
+        BackgroundColor(Color::NONE),
+        ThemedSurface(UiSurfaceType::RecipeCard),
+        Children::spawn(SpawnIter(steps.into_iter().map(chain_row))),
+    )
+}
+
+/// One [`recipe_chain`] row: its inputs, the arrow, its output.
+fn chain_row(step: RecipeChainStep) -> impl Bundle {
+    let RecipeChainStep { needs, over, out } = step;
+    (
+        Node {
+            flex_direction: FlexDirection::Row,
+            align_items: AlignItems::Center,
+            column_gap: px(TILE_GAP),
+            min_width: px(0),
+            ..default()
+        },
+        Pickable::IGNORE,
+        Children::spawn((
+            Spawn(side(
+                None,
+                needs.into_iter().map(need_tile).collect::<Vec<_>>(),
+            )),
+            Spawn(arrow(over, String::new(), None, 0.0)),
+            Spawn(side(None, vec![out_tile(out)])),
+        )),
+    )
+}
+
+/// A card side: its dim label, if any, then its tiles, [`SIDE_GAP`] apart.
+fn side<B: Bundle>(label: Option<&str>, tiles: Vec<B>) -> impl Bundle {
     (
         Node {
             flex_direction: FlexDirection::Column,
@@ -202,10 +286,12 @@ fn side<B: Bundle>(label: &str, tiles: Vec<B>) -> impl Bundle {
         },
         Pickable::IGNORE,
         Children::spawn((
-            Spawn((
-                text(label.to_string(), TextRole::Label),
-                TextLayout::new(Justify::Left, LineBreak::NoWrap),
-            )),
+            SpawnIter(label.map(str::to_string).into_iter().map(|label| {
+                (
+                    text(label, TextRole::Label),
+                    TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                )
+            })),
             SpawnIter(tiles.into_iter()),
         )),
     )
@@ -288,7 +374,8 @@ fn count_span(run: String, tone: UiColorType) -> impl Bundle {
     )
 }
 
-/// A need tile: `need N have M`, framed red when short.
+/// A need tile: `need N have M`, framed red when short; `xN` on a chain
+/// input.
 fn need_tile(need: RecipeNeed) -> impl Bundle {
     let short = need.is_short();
     let have_tone = if short {
@@ -301,12 +388,18 @@ fn need_tile(need: RecipeNeed) -> impl Bundle {
     } else {
         UiSurfaceType::RecipeNeed
     });
-    let line = vec![
-        ("need ".to_string(), UiColorType::TextSecondary),
-        (need.need.to_string(), UiColorType::TextBody),
-        (" have ".to_string(), UiColorType::TextSecondary),
-        (need.have.to_string(), have_tone),
-    ];
+    let line = match need.have {
+        Some(have) => vec![
+            ("need ".to_string(), UiColorType::TextSecondary),
+            (need.need.to_string(), UiColorType::TextBody),
+            (" have ".to_string(), UiColorType::TextSecondary),
+            (have.to_string(), have_tone),
+        ],
+        None => vec![
+            ("x".to_string(), UiColorType::TextSecondary),
+            (need.need.to_string(), UiColorType::TextBody),
+        ],
+    };
     (
         RecipeNeedTile,
         tile_node(),
@@ -392,8 +485,8 @@ fn gain_bar((base, add): (f32, f32)) -> impl Bundle {
 }
 
 /// The arrow column: the text over it, the line with its head and its run
-/// fill, and the dim text under it.
-fn arrow(over: String, under: String, progress: Option<f32>) -> impl Bundle {
+/// fill, and the dim text under it, `drop` px down from the column's top.
+fn arrow(over: String, under: String, progress: Option<f32>, drop: f32) -> impl Bundle {
     (
         RecipeArrow { progress },
         Node {
@@ -402,7 +495,7 @@ fn arrow(over: String, under: String, progress: Option<f32>) -> impl Bundle {
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
             row_gap: px(SIDE_GAP),
-            padding: UiRect::top(px(ARROW_DROP)),
+            padding: UiRect::top(px(drop)),
             ..default()
         },
         Pickable::IGNORE,
@@ -569,10 +662,12 @@ mod tests {
             icon: Handle::default(),
             tone: UiColorType::Text,
             need,
-            have,
+            have: Some(have),
         };
         assert!(need(1, 0).is_short());
         assert!(!need(2, 2).is_short());
         assert!(!need(2, 60).is_short());
+        let chain = RecipeNeed::count("Carbon ore", Handle::default(), UiColorType::Text, 4);
+        assert!(!chain.is_short());
     }
 }

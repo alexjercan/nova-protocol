@@ -38,7 +38,7 @@ Four ores become materials at a station. Your ship assembles the materials into 
 | Use | the Inventory pane, docked or not | Select your repair kit row and press **Use**. |
 | Repair and rebuild | in flight, or docked | Hull plates, repair kits and [field rebuilds](../interface/#the-hull) from hold parts. |
 
-A Make queues the whole chain of what you lack, one step for each recipe in it, up to 12 steps. The steps run one at a time on the game clock.
+A Make queues the whole chain of what you lack, one step for each recipe in it. The steps run one at a time on the game clock.
 
 | Ore | Mined from | Ask / bid |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ A Make queues the whole chain of what you lack, one step for each recipe in it, 
 | T2 | 0.25 or more | 8 cr | steel, armor plate, torpedo |
 | T3 | 0.5 or more | 20 cr | carbon fibre, composite, rail slug |
 
-Every ship recipe is T1 and runs on your ship with no station. Every living station offers Craft. The Craft view lists every recipe, and its head chip reads `STATION T2` with the tier of the docked station, or `SHIP` undocked. A recipe above the station's tier shows dim, after the live rows, with its tier chip in amber: its **Can make** reads `-`, and you can pick it but **Make** is disabled. Undocked, every station recipe is dim the same way. A station you own takes no fee.
+Every ship recipe is T1 and runs on your ship with no station. Every living station offers Craft. The Craft view lists every recipe, and its head chip reads `STATION T2` with the tier of the docked station, or `SHIP` undocked. A recipe above the station's tier shows dim, after the live rows, with its tier chip in amber, and you can pick it but **Make** is disabled. Undocked, every station recipe is dim the same way. A station you own takes no fee.
 
 A generated station stocks the materials and parts of its tier, so a T1 station sells iron plate and no steel. A **Make** buys an input you lack from the docked market, so you can craft from what the station sells.
 

@@ -772,7 +772,7 @@ fn spawn_rebuild_card(
                 icon: icons.category(*category),
                 tone: category_color(*category),
                 need: *need,
-                have: *have,
+                have: Some(*have),
             })
             .collect(),
         over: view.over.clone(),

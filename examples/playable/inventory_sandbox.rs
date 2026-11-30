@@ -21,7 +21,9 @@
 //!    Give and Take. HOME reads only: its rows offer nothing. A click on a
 //!    table's area under its rows clears the pick;
 //! 3. Craft in the head's switch: the recipe table, In progress and the
-//!    recipe card with its batches and Make;
+//!    Craft panel: Total time, Cost, the batches and Make, then the Recipe
+//!    chain (Hull plate from the hold's ore is two steps) and Takes. Max
+//!    stops at what the hold has room for;
 //! 4. press `D` to undock, fly to HOME and dock: every verb there is Give or
 //!    Take, never Sell or Buy, and no credits move.
 //!
@@ -36,7 +38,8 @@
 //! Storage, a filter, the read-only HOME Target and the Craft view at SHOP, then undocks, docks at HOME and
 //! checks Give and Take with a Give that moves no credits. With
 //! `NOVA_CAPTURE=1` it shoots `hold-empty.png`, `hold-full.png`,
-//! `hold-picked.png`, `inventory-items.png`, `inventory-craft.png` and
+//! `hold-picked.png`, `inventory-items.png`, `inventory-craft-one.png`,
+//! `inventory-craft-max.png`, `inventory-craft.png` and
 //! `inventory-owned.png`, each again in the Hardware theme
 //! (`-hardware.png`), and exits.
 
@@ -67,14 +70,14 @@ use ships_stations_void::{staged, Staging, HOME_ID};
 struct Cli;
 
 /// The fixture hold, put aboard once docked, each stack as far as it fits:
-/// 288 kg of the tender's 300 kg, in every category but Food and
+/// 256 kg of the tender's 300 kg, in every category but Food and
 /// Contraband, so the hold summary's Categories table shows both counts and
 /// dim zero rows. The research pack is craft-only: its row shows no value.
-/// Two Iron plate cover the walk's two Hull plate batches; twelve Iron ore
-/// cover the Give.
-const HOLD: [(&str, u32); 8] = [
+/// No Iron plate is aboard, so a Hull plate refines the Iron ore first: a
+/// two-step Recipe chain. Twelve Iron ore cover the walk's two Hull plate
+/// batches and the Give.
+const HOLD: [(&str, u32); 7] = [
     ("IronOre", 12),
-    ("IronPlate", 2),
     ("WaterIce", 3),
     ("HullPlate", 2),
     ("Medkit", 3),
@@ -581,12 +584,71 @@ mod smoke {
                 }),
                 BEAT_SECS,
             )
+            .step("inventory sandbox: settle one Hull plate")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("inventory sandbox: one Hull plate is a two-step Recipe chain")
+            .on_enter(|world: &mut World| {
+                assert_eq!(world.resource::<CraftRuntime>().batches(), 1);
+                assert_chain(
+                    world,
+                    &["Iron plate", "Hull plate", "Iron ore", "Iron plate"],
+                );
+                let card = texts_under(world, "CraftCardPanel");
+                for gone in ["Weight after", "You have", "Needs", "Can make"] {
+                    assert!(
+                        !card.iter().any(|text| text == gone),
+                        "inventory_sandbox: no {gone} in the Craft panel: {card:?}"
+                    );
+                }
+                for kept in ["Total time", "Cost", "RECIPE", "TAKES", "Hull"] {
+                    assert!(
+                        card.iter().any(|text| text == kept),
+                        "inventory_sandbox: {kept} in the Craft panel: {card:?}"
+                    );
+                }
+                info!("inventory_sandbox: PASS one Hull plate reads its two-step Recipe chain");
+            })
+            .until(frames(1))
+            .add();
+        let script = shots(script, "inventory-craft-one")
             .click_named(
                 "inventory sandbox: Max batches",
                 CRAFT_MAX,
                 when(|world| world.resource::<CraftRuntime>().batches() > 1),
                 BEAT_SECS,
             )
+            .step("inventory sandbox: Max stops at the hold's room")
+            .on_enter(|world: &mut World| {
+                let batches = world.resource::<CraftRuntime>().batches();
+                let player = player(world);
+                let items = world.resource::<GameItems>().clone();
+                let hold = world
+                    .get::<ShipInventory>(player)
+                    .expect("inventory_sandbox: the tender's hold");
+                let free_g = u64::from(hold.free_g(&items));
+                let ore_g = items
+                    .design(&ItemDesignId::from("IronOre"))
+                    .stack_mass_g(hold.count(&ItemDesignId::from("IronOre")));
+                let plate_g = items
+                    .design(&ItemDesignId::from("HullPlate"))
+                    .stack_mass_g(1);
+                // The hold's own ore leaves for the chain; each Hull plate
+                // lands in the hold.
+                assert!(
+                    u64::from(batches) * plate_g <= free_g + ore_g,
+                    "inventory_sandbox: Max {batches} Hull plate fits {free_g} g free and \
+                     {ore_g} g of ore"
+                );
+                assert_chain(
+                    world,
+                    &["Iron plate", "Hull plate", "Iron ore", "Iron plate"],
+                );
+                info!("inventory_sandbox: PASS Max stops at {batches} Hull plate, inside the hold");
+            })
+            .until(frames(1))
+            .add();
+        let script = shots(script, "inventory-craft-max")
             // Inputs leave at Make, and Max may refine the iron ore the HOME
             // beats move: the wheel over the amount row turns it down to 2.
             // The wheel turns the meter under the pointer: aim at it first,
@@ -627,20 +689,31 @@ mod smoke {
             .click_named(
                 "inventory sandbox: make the batches",
                 CRAFT_BUTTON,
-                ui_node_present(craft_step_name(0)),
+                ui_node_present(craft_step_name(1)),
                 BEAT_SECS,
             )
             .step("inventory sandbox: check the Craft view")
             .on_enter(|world: &mut World| {
-                let job = texts_under(world, &craft_step_name(0));
-                assert!(
-                    job.iter().any(|text| text == "Hull plate"),
-                    "inventory_sandbox: In progress holds the Hull plate step: {job:?}"
-                );
+                // The Iron plate step runs first and feeds the Hull plate step.
+                for (index, name) in [(0, "Iron plate"), (1, "Hull plate")] {
+                    let job = texts_under(world, &craft_step_name(index));
+                    assert!(
+                        job.iter().any(|text| text == name),
+                        "inventory_sandbox: In progress step {index} is {name}: {job:?}"
+                    );
+                }
                 let rows = names_with(world, "CraftRow-");
                 assert!(
                     rows.len() > 3,
                     "inventory_sandbox: the recipe table: {rows:?}"
+                );
+                let steps = names_with(world, "CraftStep-").len();
+                let progress = texts_under(world, "CraftProgressPanel");
+                assert_eq!(
+                    progress.get(1),
+                    Some(&steps.to_string()),
+                    "inventory_sandbox: the In progress head counts {steps} steps with no cap: \
+                     {progress:?}"
                 );
                 info!("inventory_sandbox: PASS the Craft view: rows, a queued step and the card");
             })
@@ -778,6 +851,27 @@ mod smoke {
             .until(frames(1))
             .add();
         shots(script, "inventory-owned")
+    }
+
+    /// The Recipe chain's item names, top row first, each row's inputs then
+    /// its output, are `names`.
+    fn assert_chain(world: &mut World, names: &[&str]) {
+        let chain = texts_under(world, CRAFT_CHAIN);
+        let items: Vec<&str> = chain
+            .iter()
+            .map(String::as_str)
+            .filter(|text| names.contains(text))
+            .collect();
+        assert_eq!(
+            items, names,
+            "inventory_sandbox: the Recipe chain: {chain:?}"
+        );
+        assert!(
+            !chain
+                .iter()
+                .any(|text| text.contains("have") || text.contains("need")),
+            "inventory_sandbox: the chain reads counts only: {chain:?}"
+        );
     }
 
     /// The player is docked at HOME.

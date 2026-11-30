@@ -776,7 +776,7 @@ fn need(
         icon: icons.category(category),
         tone: category_color(category),
         need,
-        have,
+        have: Some(have),
     }
 }
 

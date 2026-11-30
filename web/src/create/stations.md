@@ -170,7 +170,7 @@ its fee a batch. A station recipe takes ore or a material; a `Ship` recipe is
 view lists every recipe, and its head chip reads `STATION T1` to `STATION T3`
 for the docked station, or `SHIP`. A recipe that does not run there, above
 the station's tier or a station recipe undocked, shows dim after the live
-rows, with its tier chip, Can make `-` and Make disabled. The Production
+rows, with its tier chip and Make disabled. The Production
 slot select lists the recipes above the station's tier the same way, after
 the live ones, and they cannot be picked.
 
@@ -191,9 +191,9 @@ short input. A `T1` station sells `IronPlate` and no `Steel`.
 
 | rule | what happens |
 |---|---|
-| a Make | the pane plans the chain and checks, in this order: batches outside 1 to 999, a `Station` recipe not docked at a Craft station of its tier, an input no stock, recipe or market covers, a chain past 12 queued steps, too few credits for the fees and the buys. A refused Make is disabled. A Make takes every input and pays every fee and buy at once |
+| a Make | the pane plans the chain and checks, in this order: batches outside 1 to 999, a `Station` recipe not docked at a Craft station of its tier, an input no stock, recipe or market covers, too few credits for the fees and the buys. A refused Make is disabled. A Make takes every input and pays every fee and buy at once |
 | sources | each input comes first from the ship's hold, the docked station's Storage, the hold of a docked station you own and own ships docked there, in that order; then from the one recipe that makes it where the ship is, queued first; then bought from the docked market at its quote. The chain holds one step per recipe, so one torpedo from ore at a `T2` station is 10 steps |
-| the queue | at most 12 steps a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. Only the front step runs. The flight HUD shows `CRAFT <output> <share>%` |
+| the queue | any number of steps a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. Only the front step runs. The flight HUD shows `CRAFT <output> <share>%` |
 | a batch | at the end of each batch the step turns its held inputs into its output. The output feeds the step that asked for it; the rest enters the hold. A batch whose output does not fit the hold waits at its end |
 | a Station step | it waits while the ship is not docked at a Craft station of its tier |
 | a cancel | Cancel on a step the player asked for removes it and the steps that feed it, keeps finished batches and refunds the items they hold, not the fees or the buys |

@@ -1,5 +1,5 @@
-//! The craft queue a ship runs over game time: up to
-//! [`CRAFT_QUEUE_MAX`] steps, each N batches of one recipe.
+//! The craft queue a ship runs over game time: any number of steps, each N
+//! batches of one recipe.
 //!
 //! A Make (the Craft view) plans a chain by [`plan_craft`] and pushes its
 //! steps onto [`ShipCraftQueue`] on the ship root, the craftable
@@ -33,7 +33,6 @@
 //! it names recipes by id and holds no entity.
 //!
 //! [`plan_craft`]: nova_gameplay::prelude::plan_craft
-//! [`CRAFT_QUEUE_MAX`]: nova_gameplay::prelude::CRAFT_QUEUE_MAX
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -42,7 +41,7 @@ use nova_gameplay::prelude::{
     station_offers, CraftPlanStep, CraftSiteType, CraftStationAt, DerelictShipMarker, GameItems,
     GameRecipes, ItemDesignId, OwnedStationMarker, RecipeDesign, RecipeDesignId, ShipInventory,
     SpaceshipRootMarker, StationAdvancement, StationMarker, StationServiceType, StationServices,
-    CRAFT_BATCHES_MAX, CRAFT_QUEUE_MAX,
+    CRAFT_BATCHES_MAX,
 };
 
 use super::prelude::{DockedShip, DockingConnection};
@@ -104,8 +103,7 @@ impl CraftQueueStep {
     }
 }
 
-/// The craft queue on a ship root: at most [`CRAFT_QUEUE_MAX`] steps in run
-/// order, every step after the steps that feed it. Only the front step runs.
+/// The craft queue on a ship root: its steps in run order, every step after the steps that feed it. Only the front step runs.
 /// Removed when its last step leaves.
 #[derive(Component, Clone, Debug, Default, PartialEq, Reflect)]
 #[reflect(Component)]
@@ -124,15 +122,9 @@ impl ShipCraftQueue {
     ///
     /// # Panics
     ///
-    /// When the chain does not fit the free entries or a fed step does not
-    /// stand later in the chain: the planner refuses both.
+    /// When a fed step does not stand later in the chain: the planner never
+    /// orders one so.
     pub fn push(&mut self, chain: &[CraftPlanStep]) {
-        assert!(
-            self.steps.len() + chain.len() <= CRAFT_QUEUE_MAX,
-            "craft queue: {} queued steps and a chain of {} pass {CRAFT_QUEUE_MAX}",
-            self.steps.len(),
-            chain.len()
-        );
         let base = self.next_id;
         for (index, step) in chain.iter().enumerate() {
             let feeds = step
@@ -199,7 +191,7 @@ impl ShipCraftQueue {
     }
 
     /// Every way this queue breaks the rules a Make and the tick keep, for
-    /// the save check: the entry cap, unique ids below `next_id`, a known
+    /// the save check: a step at least, unique ids below `next_id`, a known
     /// recipe and batch range per step, every fed step queued after the
     /// steps that feed it and taking their output, held items that are
     /// inputs, and enough held and owed input for every unfinished batch.
@@ -207,12 +199,6 @@ impl ShipCraftQueue {
         let mut faults = Vec::new();
         if self.steps.is_empty() {
             faults.push("craft queue holds no step".to_string());
-        }
-        if self.steps.len() > CRAFT_QUEUE_MAX {
-            faults.push(format!(
-                "craft queue holds {} steps, above {CRAFT_QUEUE_MAX}",
-                self.steps.len()
-            ));
         }
         let mut seen = BTreeSet::new();
         for (index, step) in self.steps.iter().enumerate() {
@@ -709,16 +695,12 @@ mod tests {
         let world = app.world_mut();
         let recipes = world.resource::<GameRecipes>().clone();
         let hold = world.get::<ShipInventory>(ship).unwrap().clone();
-        let queued = world
-            .get::<ShipCraftQueue>(ship)
-            .map_or(0, |queue| queue.steps.len());
         let stocks = CraftStocks {
             stocks: vec![hold
                 .stacks()
                 .map(|(item, count)| (item.clone(), count))
                 .collect()],
             own_cr: 100,
-            queued,
             ..default()
         };
         let plan = plan_craft(
@@ -1031,6 +1013,25 @@ mod tests {
         app.update();
         assert_eq!(count(&app, ship, "HullPlate"), 1);
         assert!(queue(&app, ship).is_none());
+    }
+
+    /// The queue has no step cap (owner, 2026-11-30): seven Makes of a
+    /// panel from ore queue fourteen steps, the save check passes them, and
+    /// the queue runs every one to its panel.
+    #[test]
+    fn a_craft_queue_holds_more_than_twelve_steps() {
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 28)]);
+        for _ in 0..7 {
+            make(&mut app, ship, "base/panel", 1);
+        }
+        let queued = queue(&app, ship).unwrap().clone();
+        assert_eq!(queued.steps.len(), 14);
+        assert_eq!(queued.faults(&recipes()), Vec::<String>::new());
+        for _ in 0..28 {
+            app.update();
+        }
+        assert!(queue(&app, ship).is_none());
+        assert_eq!(count(&app, ship, "Panel"), 7);
     }
 
     /// The save check's rules: a queue a Make pushed passes; one whose step

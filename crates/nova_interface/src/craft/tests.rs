@@ -153,7 +153,8 @@ fn craft_app() -> App {
     app
 }
 
-/// The Recipes rows of the view as drawn: Makes and Can make.
+/// The Recipes rows of the view as drawn: Makes and the Recipe cell's
+/// first input.
 fn rows(world: &mut World) -> Vec<(String, String)> {
     let table = named(world, CRAFT_RECIPES);
     let mut rows = Vec::new();
@@ -163,7 +164,7 @@ fn rows(world: &mut World) -> Vec<(String, String)> {
             .is_some_and(|name| name.starts_with("CraftRow-"))
         {
             let texts = texts_of(world, child);
-            rows.push((texts[0].clone(), texts.last().unwrap().clone()));
+            rows.push((texts[0].clone(), texts[1].clone()));
         }
     }
     rows
@@ -184,9 +185,9 @@ fn texts_of(world: &mut World, root: Entity) -> Vec<String> {
     texts
 }
 
-/// Undocked, a ship recipe's row reads the batches the hold covers, the
-/// station recipe's row is dim with Can make `-` after them, the head's
-/// chip reads SHIP, and the first row is picked.
+/// Undocked, the ship recipes' rows read their Recipe, the station recipe's
+/// row is dim after them, the head's chip reads SHIP, and the first row is
+/// picked.
 #[test]
 fn undocked_every_station_recipe_is_dim_and_the_first_live_row_is_picked() {
     let mut app = craft_app();
@@ -197,10 +198,10 @@ fn undocked_every_station_recipe_is_dim_and_the_first_live_row_is_picked() {
     assert_eq!(
         rows(world),
         [
-            ("Hull plate".to_string(), "2".to_string()),
-            ("PDC round x100".to_string(), "2".to_string()),
-            ("Panel".to_string(), "1".to_string()),
-            ("Rail slug".to_string(), "-".to_string()),
+            ("Hull plate".to_string(), "Iron ore x2".to_string()),
+            ("PDC round x100".to_string(), "Iron ore x1".to_string()),
+            ("Panel".to_string(), "Hull plate x2".to_string()),
+            ("Rail slug".to_string(), "Iron ore x2".to_string()),
         ]
     );
     assert_eq!(muted(world, &station_slug().id), Some(true));
@@ -271,9 +272,9 @@ fn dock_at_craft_station(world: &mut World, ship: Entity, advancement: f32) -> E
 }
 
 /// Docked at a T1 station with the plates and graphite for steel aboard,
-/// the Steel row is dim with its T2 chip and Can make `-`, the head reads
-/// STATION T1, and a pick of it keeps Make disabled. At a T2 station the
-/// same row is live and Make is ready.
+/// the Steel row is dim with its T2 chip, the head reads STATION T1, and a
+/// pick of it keeps Make disabled. At a T2 station the same row is live and
+/// Make is ready.
 #[test]
 fn a_t1_dock_shows_steel_dim_with_make_disabled_and_a_t2_dock_makes_it() {
     let mut app = craft_app();
@@ -297,7 +298,7 @@ fn a_t1_dock_shows_steel_dim_with_make_disabled_and_a_t2_dock_makes_it() {
     let row = named(world, &craft_row_name(&station_steel().id));
     assert_eq!(
         texts_of(world, row),
-        ["Steel", "2 Iron plate, 1 Graphite", "12", "T2", "8", "-"]
+        ["Steel", "Iron plate x2", "Graphite x1", "12", "T2", "8"]
     );
     let chip = named(world, CRAFT_SITE_CHIP);
     assert_eq!(texts_of(world, chip), ["STATION T1"]);
@@ -315,8 +316,7 @@ fn a_t1_dock_shows_steel_dim_with_make_disabled_and_a_t2_dock_makes_it() {
     app.update();
     let world = app.world_mut();
     assert_eq!(muted(world, &station_steel().id), Some(false));
-    let row = named(world, &craft_row_name(&station_steel().id));
-    assert_eq!(texts_of(world, row).last().map(String::as_str), Some("1"));
+    assert_eq!(world.resource::<CraftRuntime>().max_batches, 1);
     let chip = named(world, CRAFT_SITE_CHIP);
     assert_eq!(texts_of(world, chip), ["STATION T2"]);
     let make = named(world, CRAFT_BUTTON);
@@ -408,7 +408,7 @@ fn one_make_queues_the_craftable_prerequisites_first() {
         texts,
         [
             "Item",
-            "Ship",
+            "Hull",
             "Make",
             "Buy",
             "Hull plate",
@@ -475,7 +475,8 @@ fn ship_kit() -> RecipeDesign {
 /// A kit takes hull plates twice, itself and through its panel: one Make
 /// with only ore aboard queues one plate step of four batches that feeds
 /// both. The Takes table names each item once, the plates made 4, and the
-/// card counts two crafts first.
+/// Recipe chain reads the kit on top, then the panel, then the plates, each
+/// with what it uses and makes.
 #[test]
 fn a_merged_step_reads_once_in_the_takes_table_with_its_summed_make() {
     let mut app = craft_app();
@@ -494,7 +495,7 @@ fn a_merged_step_reads_once_in_the_takes_table_with_its_summed_make() {
         texts_of(app.world_mut(), takes),
         [
             "Item",
-            "Ship",
+            "Hull",
             "Make",
             "Buy",
             "Hull plate",
@@ -511,9 +512,32 @@ fn a_merged_step_reads_once_in_the_takes_table_with_its_summed_make() {
             "-",
         ]
     );
-    let card = named(app.world_mut(), "CraftCardPanel");
-    let card = texts_of(app.world_mut(), card);
-    assert!(card.contains(&"2 crafts first".to_string()), "{card:?}");
+    let chain =
+        |ins: &[(&str, ItemCategoryType, u32)], out: (&str, ItemCategoryType, u32), secs| {
+            ChainStepView {
+                ins: ins
+                    .iter()
+                    .map(|(name, category, count)| (name.to_string(), *category, *count))
+                    .collect(),
+                out: (out.0.to_string(), out.1, out.2),
+                secs,
+            }
+        };
+    use ItemCategoryType::{Parts, Raw, Repair};
+    let card = app.world().resource::<CraftRuntime>().view.card.clone();
+    assert_eq!(
+        card.flatten().map(|card| card.chain),
+        Some(vec![
+            chain(
+                &[("Hull plate", Repair, 2), ("Panel", Parts, 1)],
+                ("Repair kit", Repair, 1),
+                12
+            ),
+            chain(&[("Hull plate", Repair, 2)], ("Panel", Parts, 1), 6),
+            chain(&[("Iron ore", Raw, 8)], ("Hull plate", Repair, 4), 32),
+        ])
+    );
+    named(app.world_mut(), CRAFT_CHAIN);
     app.world_mut().write_message(CraftStartCommand {
         recipe: ship_kit().id,
         batches: 1,
@@ -644,9 +668,7 @@ fn the_batch_amount_sets_the_batches_make_queues() {
     assert_eq!(app.world().resource::<CraftRuntime>().batches(), 2);
     let card = named(app.world_mut(), "CraftCardPanel");
     let texts = texts_of(app.world_mut(), card);
-    for line in ["16 s", "8 s each"] {
-        assert!(texts.contains(&line.to_string()), "{line:?} in {texts:?}");
-    }
+    assert!(texts.contains(&"16 s".to_string()), "16 s in {texts:?}");
     let make = named(app.world_mut(), CRAFT_BUTTON);
     assert_eq!(app.world().get::<VerbGate>(make), Some(&VerbGate::Ready));
 
@@ -697,4 +719,121 @@ fn a_recipe_the_ship_can_make_none_of_reads_zero_of_zero_and_make_is_disabled() 
     assert_eq!(app.world().resource::<CraftRuntime>().batches(), 0);
     let make = named(app.world_mut(), CRAFT_BUTTON);
     assert_eq!(app.world().get::<VerbGate>(make), Some(&VerbGate::Disabled));
+}
+
+/// The amount row stops at what the hold has room for (owner, 2026-11-30):
+/// plates made from ore in SHOP Storage add 10 kg a batch to a hold with
+/// 35 kg free, so three batches fit though the ore covers fifty, and 10 kg
+/// the queue still owes the hold leave two. Plates made from ore in the
+/// hold itself free room, so the hold never stops them.
+#[test]
+fn the_batch_maximum_stops_at_the_holds_free_weight() {
+    let items = test_items();
+    let recipes = GameRecipes::new([ship_plate()]);
+    let ore = ItemDesignId::from(ItemRoleType::IronOre);
+    let site = |hold: u32, storage: u32| CraftSite {
+        ship: Entity::PLACEHOLDER,
+        partner: None,
+        sources: vec![CraftSourceType::Ship, CraftSourceType::Storage],
+        stocks: CraftStocks {
+            stocks: vec![
+                [(ore.clone(), hold)].into_iter().collect(),
+                [(ore.clone(), storage)].into_iter().collect(),
+            ],
+            ..default()
+        },
+        load_g: (u64::from(hold) * 10_000, u64::from(hold) * 10_000 + 35_000),
+        free_g: 35_000,
+    };
+    let plate = ship_plate();
+    let from_storage = site(0, 100);
+    assert_eq!(craft_max(&recipes, &plate, &from_storage.stocks), 50);
+    assert_eq!(batch_max(&recipes, &plate, &items, &from_storage, 0), 3);
+    assert_eq!(
+        batch_max(&recipes, &plate, &items, &from_storage, 10_000),
+        2
+    );
+    assert_eq!(
+        batch_max(&recipes, &plate, &items, &from_storage, 40_000),
+        0
+    );
+    let from_hold = site(100, 0);
+    assert_eq!(batch_max(&recipes, &plate, &items, &from_hold, 0), 50);
+}
+
+/// Each Recipe chain row reads its recipe's inputs and output times the
+/// batches of that step, and the step's own time: 23 hull plates with 2
+/// iron plates aboard read `Iron plate x23 -> 92 s -> Hull plate x23`, then
+/// `Iron ore x42 -> 126 s -> Iron plate x21`, and the Takes row of the ore
+/// reads the 12 aboard and the 30 bought.
+#[test]
+fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
+    let items = test_items();
+    let iron = |id: &str, count| (ItemDesignId::from(id), count);
+    let hull_plate = RecipeDesign {
+        id: RecipeDesignId::from("test/hull_plate"),
+        inputs: vec![iron("IronPlate", 1)],
+        output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
+        duration_secs: 4.0,
+        site: CraftSiteType::Ship,
+        tier: CraftTierType::T1,
+    };
+    let iron_plate = RecipeDesign {
+        id: RecipeDesignId::from("test/iron_plate"),
+        inputs: vec![iron("IronOre", 2)],
+        output: (ItemDesignId::from("IronPlate"), 1),
+        duration_secs: 6.0,
+        site: CraftSiteType::Station { fee_cr: 2 },
+        tier: CraftTierType::T1,
+    };
+    let recipes = GameRecipes::new([hull_plate.clone(), iron_plate]);
+    let ore = ItemDesignId::from("IronOre");
+    let site = CraftSite {
+        ship: Entity::PLACEHOLDER,
+        partner: None,
+        sources: vec![CraftSourceType::Ship],
+        stocks: CraftStocks {
+            station: Some(CraftStationAt {
+                advancement: 0.0,
+                owned: false,
+            }),
+            stocks: vec![[iron("IronPlate", 2), iron("IronOre", 12)]
+                .into_iter()
+                .collect()],
+            market: [(
+                ore.clone(),
+                CraftOffer {
+                    price: items.get(&ore).unwrap().traded_price(),
+                    stock: 100,
+                },
+            )]
+            .into_iter()
+            .collect(),
+            station_cr: Some(0),
+            own_cr: 10_000,
+        },
+        load_g: (0, 10_000_000),
+        free_g: 10_000_000,
+    };
+    let card = card_view(&recipes, &hull_plate, &items, &site, 23);
+    let step = |input: &str, category, used, out: &str, out_category, made, secs| ChainStepView {
+        ins: vec![(input.to_string(), category, used)],
+        out: (out.to_string(), out_category, made),
+        secs,
+    };
+    use ItemCategoryType::{Material, Raw, Repair};
+    assert_eq!(
+        card.chain,
+        [
+            step("Iron plate", Material, 23, "Hull plate", Repair, 23, 92),
+            step("Iron ore", Raw, 42, "Iron plate", Material, 21, 126),
+        ]
+    );
+    let takes = card.takes.expect("the market covers the ore");
+    let ore_row = takes
+        .rows
+        .iter()
+        .find(|row| row.name == "Iron ore")
+        .unwrap();
+    assert_eq!((ore_row.from.clone(), ore_row.bought), (vec![12], 30));
 }

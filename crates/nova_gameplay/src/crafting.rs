@@ -18,7 +18,7 @@
 //! merge and content lint share.
 //!
 //! A Make queues a chain of steps on the ship's craft queue (`nova_ship`'s
-//! `ShipCraftQueue`, at most [`CRAFT_QUEUE_MAX`] entries). [`plan_craft`]
+//! `ShipCraftQueue`, which holds any number of steps). [`plan_craft`]
 //! plans it: each input comes from the own stocks in source order, then
 //! from a step of the recipe that makes it where the ship is (queued
 //! first, as in Factorio), then from the docked market at its quote. The
@@ -47,17 +47,13 @@ pub mod prelude {
         recipe_floor_fault, recipe_output_faults, recipe_shape_faults, recipe_tier_faults,
         recipe_value_faults, CraftOffer, CraftPlan, CraftPlanStep, CraftRefusalType, CraftSiteType,
         CraftStationAt, CraftStocks, CraftTake, CraftTierType, GameRecipes, RecipeDesign,
-        RecipeDesignId, CRAFT_BATCHES_MAX, CRAFT_QUEUE_MAX,
+        RecipeDesignId, CRAFT_BATCHES_MAX,
     };
 }
 
 /// The most batches one Make may queue. Bounds the batch count a player
 /// types or a Max press picks, so a step's totals stay small.
 pub const CRAFT_BATCHES_MAX: u32 = 999;
-
-/// The most entries a ship's craft queue holds: every step of every chain,
-/// the prerequisites a Make queues included.
-pub const CRAFT_QUEUE_MAX: usize = 12;
 
 /// The authored id of a recipe, namespaced like a trade profile:
 /// `base/pdc_round`. A running craft job and a save name it.
@@ -569,13 +565,6 @@ pub enum CraftRefusalType {
         /// What the own stocks and the market still had of it.
         have: u64,
     },
-    /// The chain has more steps than the queue has free entries.
-    QueueFull {
-        /// Steps the chain needs.
-        need: usize,
-        /// Entries free in the queue.
-        free: usize,
-    },
     /// The ship holds fewer credits than the fees and the buys.
     ShortCredits {
         /// The fees and the buys.
@@ -609,7 +598,7 @@ pub struct CraftOffer {
 }
 
 /// Everything a Make reads: the site, the stocks the player owns here, the
-/// docked market, the balances and the queue.
+/// docked market and the balances.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CraftStocks {
     /// The living Craft station the ship is docked at; `None` at none.
@@ -626,8 +615,6 @@ pub struct CraftStocks {
     pub station_cr: Option<u32>,
     /// The ship's balance.
     pub own_cr: u32,
-    /// Entries the ship's queue holds already.
-    pub queued: usize,
 }
 
 /// One step a Make queues: `batches` batches of `recipe`, the only step of
@@ -961,13 +948,6 @@ pub fn plan_craft(
     if steps.iter().any(|step| step.batches > CRAFT_BATCHES_MAX) {
         return Err(CraftRefusalType::BadBatches);
     }
-    let free = CRAFT_QUEUE_MAX.saturating_sub(stocks.queued);
-    if steps.len() > free {
-        return Err(CraftRefusalType::QueueFull {
-            need: steps.len(),
-            free,
-        });
-    }
     let buy_cr: u64 = planner
         .takes
         .values()
@@ -1001,9 +981,8 @@ pub fn plan_craft(
 }
 
 /// The most batches of `recipe` a Make can queue with `stocks`, at most
-/// [`CRAFT_BATCHES_MAX`]: what the own stocks, the sub-crafts, the market,
-/// the balance and the free queue entries cover. Zero when one batch is
-/// refused.
+/// [`CRAFT_BATCHES_MAX`]: what the own stocks, the sub-crafts, the market
+/// and the balance cover. Zero when one batch is refused.
 pub fn craft_max(recipes: &GameRecipes, recipe: &RecipeDesign, stocks: &CraftStocks) -> u32 {
     let passes = |batches| plan_craft(recipes, recipe, batches, stocks).is_ok();
     if !passes(1) {
@@ -1535,7 +1514,6 @@ mod tests {
             market: BTreeMap::from([offer("IronPlate", 3), offer("Graphite", 1)]),
             station_cr: Some(0),
             own_cr: 1_000,
-            queued: 0,
         };
         let plan = plan_craft(&recipes, &steel(), 1, &stocks).unwrap();
         assert_eq!((plan.fee_cr, plan.buy_cr), (8, 20));
@@ -1564,30 +1542,6 @@ mod tests {
             plan_craft(&recipes, &steel(), 1, &full),
             Err(CraftRefusalType::CreditOverflow)
         );
-    }
-
-    /// The queue holds twelve entries: a chain that needs more than the
-    /// free entries is refused whole, and the max counts only what fits.
-    #[test]
-    fn a_make_past_the_twelve_entry_queue_is_refused_whole() {
-        assert_eq!(CRAFT_QUEUE_MAX, 12);
-        let recipes = chain();
-        let kit = recipes.design(&"base/repair_kit".into());
-        let stocks = CraftStocks {
-            stocks: vec![stock(&[("IronPlate", 600), ("Ceramic", 600)])],
-            queued: CRAFT_QUEUE_MAX - 2,
-            ..default()
-        };
-        assert_eq!(
-            plan_craft(&recipes, kit, 1, &stocks),
-            Err(CraftRefusalType::QueueFull { need: 3, free: 2 })
-        );
-        assert_eq!(craft_max(&recipes, kit, &stocks), 0);
-        let room = CraftStocks {
-            queued: CRAFT_QUEUE_MAX - 3,
-            ..stocks
-        };
-        assert_eq!(craft_max(&recipes, kit, &room), 200);
     }
 
     /// A Make checks the batch count and the site before it sources; a

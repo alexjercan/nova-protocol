@@ -781,7 +781,7 @@ fn repair_card_spec(card: &RepairCardView, icons: &InterfaceIcons) -> RecipeSpec
             icon: icons.category(card.category),
             tone: category_color(card.category),
             need: card.need,
-            have: card.have,
+            have: Some(card.have),
         }],
         over: format!("{} s", card.secs),
         under: String::new(),
