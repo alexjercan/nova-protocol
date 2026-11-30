@@ -258,7 +258,7 @@ pub(crate) struct SlotDetail {
     /// The slots the station runs, and the most it may.
     pub(crate) slots: (usize, usize),
     /// Every recipe, by output name: the ones the station runs first, then
-    /// the ones above its tier, each with that tier.
+    /// the ones its research does not open, each with its tier.
     pub(crate) recipes: Vec<(RecipeDesignId, String, Option<CraftTierType>)>,
     pub(crate) needs: Vec<NeedView>,
     /// What one batch makes.
@@ -333,23 +333,32 @@ impl StationsReads<'_, '_> {
             .map_or(1, |table| table.0.stations.max_slots())
     }
 
-    /// Every recipe for a station at `advancement`, by output name: the ones
-    /// it runs first, then the ones above its tier, each with that tier.
+    /// Every recipe for a station that holds `research`, by output name:
+    /// the ones it runs first, then the ones its research does not open,
+    /// each with its tier.
+    ///
+    /// # Panics
+    ///
+    /// On a held node the tree lacks, or any held node with no tree loaded:
+    /// the station lint and Load refuse both.
     pub(crate) fn station_recipes(
         &self,
-        advancement: f32,
+        research: &StationResearch,
     ) -> Vec<(RecipeDesignId, String, Option<CraftTierType>)> {
         let (Some(recipes), Some(items)) = (self.recipes.as_deref(), self.items.as_deref()) else {
             return Vec::new();
         };
+        let no_tree = GameResearchTree::default();
+        let tree = self.research.as_deref().unwrap_or(&no_tree);
+        let station = CraftStationAt::new(tree, research, true);
         let mut list: Vec<(RecipeDesignId, String, Option<CraftTierType>)> = recipes
             .iter()
             .map(|recipe| {
-                let above = (!recipe.runs_at(Some(advancement))).then_some(recipe.tier);
+                let locked = (!recipe.runs_at(Some(&station))).then_some(recipe.tier);
                 (
                     recipe.id.clone(),
                     item_name(items, recipe.output_item()),
-                    above,
+                    locked,
                 )
             })
             .collect();
@@ -384,7 +393,7 @@ impl StationsReads<'_, '_> {
         Some(SlotDetail {
             range: self.range_from_player(station.at),
             slots: (ledger.slots.len(), self.max_slots()),
-            recipes: self.station_recipes(station.advancement),
+            recipes: self.station_recipes(station.research),
             needs,
             makes,
             stock: station.hold.stacks().count(),

@@ -106,15 +106,16 @@ pub(crate) fn armoured_controller() -> BuildRecipe {
 }
 
 /// A PDC mount with one mechanism per muzzle and one more for the traverse,
-/// kinetic or pierce alike. A mount of `tier` T2 or above, the pierce pair,
-/// adds the armor plate mark at the same credits.
-pub(crate) fn pdc_turret(muzzles: u32, tier: CraftTierType) -> BuildRecipe {
+/// kinetic or pierce alike. A mount whose `advancement` reaches the T2
+/// generation floor, the pierce pair, adds the armor plate mark at the same
+/// credits.
+pub(crate) fn pdc_turret(muzzles: u32, advancement: f32) -> BuildRecipe {
     let mut base = recipe(
         100,
         &[(MECHANISM, muzzles + 1), (FRAME, 1), (PANEL, 1)],
         STRIP_YIELD,
     );
-    if tier > CraftTierType::T1 {
+    if advancement >= CraftTierType::T2.floor() {
         *base
             .parts
             .entry(ItemDesignId::from(ARMOR_PLATE))

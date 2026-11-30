@@ -72,6 +72,7 @@ fn stations_app() -> App {
         OwnedStationMarker,
         body("home"),
         Name::new("HOME"),
+        StationResearch::default(),
         ShipCredits(500),
         ShipInventory::new(&items, 100_000, []),
         GlobalTransform::from_translation(Vec3::new(400.0, 0.0, 0.0)),

@@ -22,7 +22,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A saved Open World now keeps running repair jobs, an SOS call, the craft queue and running repair kits, and a Load resumes them.
 - **(breaking)** A v0.18.0 save no longer loads: the base content changed, and a save of another catalog is refused.
 - Crafting: Make queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship recipes run in flight; Station steps wait for a docked Craft station. Cancel refunds items.
-- **(breaking)** Crafting tree: stations refine ore into 7 materials; ships assemble them into 8 parts, ammo and kits. Each recipe is T1, T2 or T3; a station crafts a tier its advancement reaches.
+- **(breaking)** Crafting tree: stations refine ore into 7 materials; ships assemble them into 8 parts, ammo and kits. A station crafts the station recipes its research opens.
 - Repair kit: Use in the Inventory pane heals 80 HP over 10 s, most damaged section first. A refused use keeps the item; a second kit while one runs is refused.
 - Generated stations sell repair kits. Start kits add 3 repair kits, a frame and 2 panels; the transport's also adds 10 hull plates.
 - Refine is replaced by Craft: materials, rail slugs and torpedoes are crafted at a station for a fee a batch. Every living station offers Craft and sells the materials and parts of its tier.
@@ -90,7 +90,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Modding & Mod Portal
 
-- **(breaking)** Stations hold research nodes: a station's `research` set, not `builds`, decides the sections it builds. Every mod section needs a `ResearchNode` that opens it.
+- **(breaking)** Stations hold research nodes: a station's `research` set decides the sections it builds and the station recipes it crafts. Each mod section needs a `ResearchNode` that opens it.
 - **(breaking)** An `OnResume` handler must be `once: true`: lint refuses one that is not. A Load fires it once, so a handler left after it made the loaded world differ.
 - Each item has at most one recipe: lint, then load, refuse a mod recipe for an output another recipe makes. Replace a base recipe by its id.
 - **(breaking)** A `CargoIntake` section replaces `detection_range` with `pull_range` (m) and needs `pull_speed` (m/s). Lint requires `capture_gap < pull_range`.
@@ -104,7 +104,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Recipes are content: `Recipe((id, inputs, output, duration_secs, site, tier))`, with `site: Ship` or `Station(fee_cr: n)`. The item `refine` field is gone.
 - **(breaking)** Recipes need `tier` (T1 to T3) and `Station(fee_cr)` loses `advancement`. A Ship recipe is T1 with no Raw input. New category `Material`; the 11 old part ids are gone.
 - Consumables are content: `Consumable((item, effect))`, effect `Repair`. Lint refuses bad numbers, an unknown or engine item, and a duplicate item.
-- **(breaking)** Station designs need `advancement` in [0, 1]. A station runs a Station recipe whose tier its `advancement` reaches; lint refuses ammo below the weapons that fire it.
+- **(breaking)** Station designs need `advancement` in [0, 1]. Lint refuses a Station ammo recipe whose tier floor is below the weapons that fire it.
 - **(breaking)** Station designs need `kept_port`: the id of the Docking section kept for the player. No AI ship docks there or in its DOCK corridor; lint refuses an id that is no Docking section.
 - **(breaking)** The station service `Refine` is now `Craft`, and the `OnCreditsChanged` cause `Refine` is now `Craft`: one per party for each Station recipe batch.
 - **(breaking)** The `OnCreditsChanged` cause `Settle` is now `Ceasefire`: one per party when you buy a Ceasefire with an Enemy civilization.

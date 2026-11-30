@@ -125,6 +125,8 @@ pub(crate) struct StationsReads<'w, 's> {
     pub(crate) ships: ShipsReads<'w, 's>,
     pub(crate) items: Option<Res<'w, GameItems>>,
     pub(crate) recipes: Option<Res<'w, GameRecipes>>,
+    /// The merged tree; a rig that merged no content has none.
+    pub(crate) research: Option<Res<'w, GameResearchTree>>,
     pub(crate) table: Option<Res<'w, GamePriceTable>>,
     pub(crate) ledgers: Option<Res<'w, StationLedgers>>,
     sectors: Option<Res<'w, FrozenSectors>>,
@@ -149,7 +151,7 @@ pub(crate) struct StationsReads<'w, 's> {
             Option<&'static Name>,
             &'static ShipCredits,
             &'static ShipInventory,
-            Option<&'static StationAdvancement>,
+            &'static StationResearch,
             &'static GlobalTransform,
         ),
         (With<StationMarker>, With<OwnedStationMarker>),
@@ -174,7 +176,7 @@ pub(crate) struct OwnedRead<'a> {
     pub(crate) name: String,
     pub(crate) credits_cr: u32,
     pub(crate) hold: &'a ShipInventory,
-    pub(crate) advancement: f32,
+    pub(crate) research: &'a StationResearch,
     pub(crate) at: Option<Vec3>,
 }
 
@@ -223,14 +225,14 @@ impl StationsReads<'_, '_> {
 
     /// The live or frozen record of the owned station `id`.
     pub(crate) fn owned_station(&self, id: &GeneratedBodyId) -> Option<OwnedRead<'_>> {
-        if let Some((_, _, name, credits, hold, advancement, at)) =
+        if let Some((_, _, name, credits, hold, research, at)) =
             self.owned.iter().find(|(_, station, ..)| *station == id)
         {
             return Some(OwnedRead {
                 name: name.map_or_else(|| id.to_string(), ToString::to_string),
                 credits_cr: credits.0,
                 hold,
-                advancement: advancement.map_or(0.0, |advancement| advancement.0),
+                research,
                 at: Some(at.translation()),
             });
         }
@@ -239,7 +241,7 @@ impl StationsReads<'_, '_> {
             name: body.name().map_or_else(|| id.to_string(), str::to_string),
             credits_cr: station.ship().credits(),
             hold: station.ship().inventory(),
-            advancement: station.advancement(),
+            research: station.research(),
             at: None,
         })
     }

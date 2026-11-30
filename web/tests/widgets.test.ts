@@ -12,7 +12,6 @@ import {
     CRAFT_ITEMS,
     CRAFT_QUEUE_MAX,
     CRAFT_RECIPES,
-    CRAFT_TIER_FLOORS,
     craftChain,
     craftRunsAt,
     type CraftRecipe,
@@ -1497,12 +1496,6 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     for (const recipe of CRAFT_RECIPES)
         for (const [item] of [...recipe.inputs, recipe.output])
             assert.ok(CRAFT_ITEMS[item], `${item} is named`);
-    for (const [tier, floor] of Object.entries(CRAFT_TIER_FLOORS))
-        assert.equal(
-            floor,
-            rustNumber(MODEL, new RegExp(`Self::T${tier} => ([\\d.]+),`)),
-            `T${tier} floor`
-        );
     assert.equal(
         CRAFT_QUEUE_MAX,
         rustNumber(MODEL, /pub const CRAFT_QUEUE_MAX: usize = (\d+);/)

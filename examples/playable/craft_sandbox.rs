@@ -239,7 +239,7 @@ mod smoke {
     /// The id the steel step takes: the done chain left no queue, so the
     /// next Make starts a new one at 0.
     const STEEL_STEP: u32 = 0;
-    /// T3: needs station advancement 0.5, above the waystation's 0.25.
+    /// T3: the railgun node opens it, which the waystation's research lacks.
     const RAIL_SLUG_RECIPE: &str = "base/rail_slug";
 
     /// The frames the capture path writes.
@@ -371,8 +371,8 @@ mod smoke {
 
     /// The recipe rows: PDC rounds can make 4 batches and circuits 0, for
     /// want of silicon; every base recipe has a row, live where the docked
-    /// station's advancement runs it: at the waystation's 0.25 the T3 rail
-    /// slug is dim with Can make `-`.
+    /// station's research opens it: the waystation lacks the railgun node,
+    /// so the T3 rail slug is dim with Can make `-`.
     fn assert_the_rows(world: &mut World) {
         let rounds = texts_under(world, &row(PDC_RECIPE));
         assert_eq!(
@@ -386,18 +386,19 @@ mod smoke {
             Some("0"),
             "craft_sandbox: no silicon, no circuit: {circuit:?}"
         );
-        let advancement = world
-            .query_filtered::<&StationAdvancement, With<StationMarker>>()
+        let research = world
+            .query_filtered::<&StationResearch, With<StationMarker>>()
             .single(world)
             .expect("craft_sandbox: one station")
-            .0;
+            .clone();
+        let station = CraftStationAt::new(world.resource::<GameResearchTree>(), &research, false);
         let recipes = world.resource::<GameRecipes>().clone();
         let mut shown = row_dim(world);
         shown.sort();
         let mut want: Vec<(RecipeDesignId, bool)> = recipes
             .0
             .values()
-            .map(|recipe| (recipe.id.clone(), !recipe.runs_at(Some(advancement))))
+            .map(|recipe| (recipe.id.clone(), !recipe.runs_at(Some(&station))))
             .collect();
         want.sort();
         assert_eq!(
@@ -408,7 +409,7 @@ mod smoke {
         assert_eq!(
             slug.last().map(String::as_str),
             Some("-"),
-            "craft_sandbox: the waystation at {advancement} shows rail slugs dim: {slug:?}"
+            "craft_sandbox: the waystation without the railgun node shows rail slugs dim: {slug:?}"
         );
         assert!(
             slug.iter().any(|text| text == "T3"),

@@ -271,7 +271,7 @@ mod tests {
     use nova_gameplay::{
         prelude::{
             plan_craft, recipe_faults, recipe_output_faults, recipe_tier_faults, CraftStationAt,
-            CraftStocks, GameRecipes,
+            CraftStocks, GameRecipes, GameResearchTree, ResearchNodeDesignId, StationResearch,
         },
         test_support::test_items,
     };
@@ -294,9 +294,9 @@ mod tests {
         assert_eq!(recipe_output_faults(&catalog), Vec::new());
     }
 
-    /// A torpedo from ore at a T2 station queues ten steps, one per recipe
-    /// of the chain, each after the steps that feed it: every iron plate
-    /// and every graphite the chain takes is one step.
+    /// A torpedo from ore at a station that researched torpedoes queues ten
+    /// steps, one per recipe of the chain, each after the steps that feed
+    /// it: every iron plate and every graphite the chain takes is one step.
     #[test]
     fn a_torpedo_from_ore_plans_one_step_per_recipe_inputs_first() {
         let recipes = GameRecipes::new(recipe_catalog());
@@ -306,11 +306,10 @@ mod tests {
             (ItemRoleType::StoneOre, 6),
             (ItemRoleType::WaterIce, 2),
         ];
+        let tree = GameResearchTree::new(crate::base_content::research::research_node_catalog());
+        let held = tree.closure(&ResearchNodeDesignId::from("base/torpedoes"));
         let stocks = CraftStocks {
-            station: Some(CraftStationAt {
-                advancement: CraftTierType::T2.floor(),
-                owned: false,
-            }),
+            station: Some(CraftStationAt::new(&tree, &StationResearch(held), false)),
             stocks: vec![ore
                 .iter()
                 .map(|(role, count)| ((*role).into(), *count))

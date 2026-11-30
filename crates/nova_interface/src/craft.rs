@@ -6,21 +6,21 @@
 //! into the recipe panel and a side column:
 //!
 //! - The recipe panel's head holds the switch, the site chip (`SHIP`, or
-//!   `STATION T1` with the tier the docked station reaches) and the
+//!   `STATION T1` with the highest tier the station's research opens) and the
 //!   category filter (All, then each category a recipe's output is in). A
 //!   filter changes the rows, never the columns.
 //! - The Recipes table lists every recipe. One that does not run where the
 //!   ship is ([`runs_here`]) is dim, after the live rows: a station recipe
 //!   while the ship is not docked at a living station that offers Craft and
-//!   reaches the recipe's tier. Columns: Makes, Recipe (each input's icon,
+//!   whose research opens the recipe. Columns: Makes, Recipe (each input's icon,
 //!   name and count for one batch), Time (of one batch), Tier (the recipe's
 //!   chip) and Cost (the fee of a batch, dim `-` for a ship recipe or at a
 //!   station the player owns). A dim row still picks; its Make is disabled.
 //! - In progress, on top of the side column: the craft queue in run order,
 //!   any number of steps, a step that feeds another indented under the
 //!   steps before it. The front step shows its bar; a step behind it is
-//!   Waiting, and a station step away from a Craft station that reaches its
-//!   floor shows Dock. A step the player asked for carries Cancel, disabled
+//!   Waiting, and a station step away from a Craft station whose research
+//!   opens it shows Dock. A step the player asked for carries Cancel, disabled
 //!   while what it holds would not fit the hold. The head counts the steps
 //!   and shows Done in. A long queue scrolls under its head.
 //! - The Craft panel under it: the picked recipe's head, Total time and
@@ -337,14 +337,15 @@ impl CraftSite {
     /// The ship is docked at a station the player owns: its recipes take no
     /// fee.
     fn owned(&self) -> bool {
-        self.stocks.station.is_some_and(|at| at.owned)
+        self.stocks.station.as_ref().is_some_and(|at| at.owned)
     }
 }
 
 /// The head as built.
 #[derive(Clone, Debug, PartialEq)]
 struct HeadView {
-    /// The tier the docked station reaches; `None` off a Craft station.
+    /// The highest tier the station's research opens; `None` off a Craft
+    /// station.
     station: Option<CraftTierType>,
     categories: Vec<ItemCategoryType>,
     filter: Option<ItemCategoryType>,
@@ -384,7 +385,7 @@ enum StepStateType {
     Run,
     /// A step behind the front.
     Waiting,
-    /// A station step away from a Craft station that reaches its floor.
+    /// A station step away from a Craft station whose research opens it.
     Dock,
 }
 
@@ -537,20 +538,18 @@ pub(crate) struct CraftBatchAmount;
 pub(crate) struct CraftStartButton;
 
 /// Whether `recipe` runs where the ship is, so its row is live: a ship
-/// recipe always; a station recipe only while the ship is docked at a living
-/// station that offers Craft and whose advancement reaches the recipe's
-/// tier. A recipe that does not run here shows dim; a missing input leaves
-/// it at `0 / 0`.
+/// recipe always; a station recipe only while the ship is docked at, or is,
+/// a living station that offers Craft and whose research opens the recipe.
+/// A recipe that does not run here shows dim; a missing input leaves it at
+/// `0 / 0`.
 pub(crate) fn runs_here(recipe: &RecipeDesign, site: &CraftSite) -> bool {
-    recipe.runs_at(site.stocks.station.map(|at| at.advancement))
+    recipe.runs_at(site.stocks.station.as_ref())
 }
 
-/// The tier the docked station reaches, as the head's chip shows it;
-/// `None` off a Craft station.
+/// The highest tier the station's research opens, as the head's chip shows
+/// it; `None` off a Craft station.
 fn station_tier(site: &CraftSite) -> Option<CraftTierType> {
-    site.stocks
-        .station
-        .map(|at| CraftTierType::of(at.advancement))
+    site.stocks.station.as_ref().map(|at| at.tier)
 }
 
 /// The tone of a tier chip: the ink at T1, the accent at T2, the nav tone

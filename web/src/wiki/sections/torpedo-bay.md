@@ -165,7 +165,7 @@ The result scales through geometry rather than a ship-size bonus. A thin small c
 
 ## Variants
 
-All three bays share every number in this table but the torpedo type. Ordnance hp is what point defense has to shoot through per torpedo. The Dart bay opens at advancement 0.25 and costs one armor plate more. Torpedoes are crafted at a T2 station, see [Crafting](../../crafting/#supply).
+All three bays share every number in this table but the torpedo type. Ordnance hp is what point defense has to shoot through per torpedo. The Dart bay opens at advancement 0.25 and costs one armor plate more. Torpedoes are crafted at a station whose research holds the torpedoes node, see [Crafting](../../crafting/#supply).
 
 <div class="catalog">
 <!-- Stats verified against crates/nova_authoring/src/base_content/sections/torpedo_bay.rs: torpedo_bay_prototype (health, blast radius 300 m, blast damage 750, projectile_health 10, rack 6, rearm 10s/1) and the Lance and Dart types there (cruise 350 m/s and 450 m/s, no weave); Serpent defaults crates/nova_ship/src/sections/torpedo_section/mod.rs:395-404 (cruise 320 m/s :401, weave :402-403). -->

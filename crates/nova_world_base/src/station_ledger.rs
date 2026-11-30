@@ -96,13 +96,13 @@ use nova_events::prelude::{
     CreditChangeCauseType, EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent,
 };
 use nova_gameplay::prelude::{
-    apply_visit_trades, keep_shortfall, trade_load, Allegiance, GameItems, GamePriceTable,
-    GameRecipes, HireContract, HireOrderType, ItemDesignId, ItemTradeType, MineOreType,
-    OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable,
-    RecipeDesign, RecipeDesignId, ShipCredits, ShipInventory, ShipInventoryReport,
-    ShipInventoryReports, SpaceshipRootMarker, StationAdvancement, StationAssignment,
-    StationEconomyRule, StationMarker, TradeIntent, TradeKeepType, TraderMarket, WorkerRunType,
-    WorldClock,
+    apply_visit_trades, keep_shortfall, trade_load, Allegiance, CraftStationAt, GameItems,
+    GamePriceTable, GameRecipes, GameResearchTree, HireContract, HireOrderType, ItemDesignId,
+    ItemTradeType, MineOreType, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
+    PlayerSpaceshipMarker, PriceTable, RecipeDesign, RecipeDesignId, ShipCredits, ShipInventory,
+    ShipInventoryReport, ShipInventoryReports, SpaceshipRootMarker, StationAssignment,
+    StationEconomyRule, StationMarker, StationResearch, TradeIntent, TradeKeepType, TraderMarket,
+    WorkerRunType, WorldClock,
 };
 use nova_scenario::prelude::{ore_for_asteroid_kind, AsteroidKind, AsteroidMarker};
 use nova_ship::prelude::{
@@ -959,7 +959,7 @@ pub enum StationLedgerCommand {
         /// A slot the station runs, from 0.
         slot: usize,
         /// A known recipe the station runs: a station recipe needs the
-        /// station's advancement.
+        /// station's research to open it.
         recipe: Option<RecipeDesignId>,
     },
     /// Buy the station's next production slot, empty, at its price
@@ -1130,7 +1130,7 @@ type OwnedStations<'w, 's> = Query<
         &'static GeneratedBodyId,
         &'static mut ShipInventory,
         &'static mut ShipCredits,
-        Option<&'static StationAdvancement>,
+        &'static StationResearch,
     ),
     (With<StationMarker>, With<OwnedStationMarker>),
 >;
@@ -1373,6 +1373,7 @@ pub(crate) fn apply_station_ledger_commands(
     clock: Res<WorldClock>,
     items: Res<GameItems>,
     recipes: Res<GameRecipes>,
+    research: Option<Res<GameResearchTree>>,
     table: Res<GamePriceTable>,
     mut ledgers: ResMut<StationLedgers>,
     mut stations: OwnedStations,
@@ -1390,6 +1391,10 @@ pub(crate) fn apply_station_ledger_commands(
     sites: StationSites,
 ) {
     let recipes = &*recipes;
+    // A rig that merged no content has no tree, and its stations hold no
+    // node.
+    let no_tree = GameResearchTree::default();
+    let tree = research.as_deref().unwrap_or(&no_tree);
     let world = SettleWorld {
         items: &items,
         recipes,
@@ -1408,7 +1413,7 @@ pub(crate) fn apply_station_ledger_commands(
         let Some(StationBooks {
             mut hold,
             mut credits,
-            advancement,
+            research: held,
             mode,
         }) = station_books(&mut stations, frozen.as_deref_mut(), id)
         else {
@@ -1455,7 +1460,7 @@ pub(crate) fn apply_station_ledger_commands(
             } => {
                 let fault = wanted
                     .as_ref()
-                    .and_then(|id| make_fault(recipes, id, advancement));
+                    .and_then(|id| make_fault(recipes, tree, id, &held));
                 match (ledger.slots.get_mut(*slot), fault) {
                     (None, _) => warn!(
                         "station ledger: {command:?} refused: '{id}' runs {} slots",
@@ -2388,12 +2393,12 @@ pub fn ores_in_reach(
         .collect()
 }
 
-/// An owned station's hold, balance and advancement, live or in its frozen
+/// An owned station's hold, balance and research, live or in its frozen
 /// record, and how a settle treats its workers.
 struct StationBooks<'a> {
     hold: Books<'a>,
     credits: CreditsRef<'a>,
-    advancement: Option<f32>,
+    research: StationResearch,
     mode: SettleModeType,
 }
 
@@ -2404,23 +2409,23 @@ fn station_books<'a>(
     frozen: Option<&'a mut FrozenSectors>,
     id: &GeneratedBodyId,
 ) -> Option<StationBooks<'a>> {
-    if let Some((_, hold, credits, advancement)) =
+    if let Some((_, hold, credits, research)) =
         stations.iter_mut().find(|(station, ..)| *station == id)
     {
         return Some(StationBooks {
             hold: Books::Live(hold),
             credits: CreditsRef::Live(credits),
-            advancement: advancement.map(|advancement| advancement.0),
+            research: research.clone(),
             mode: SettleModeType::Live,
         });
     }
     let record = frozen?.station_mut(&id.to_string())?;
-    let advancement = record.advancement();
+    let research = record.research().clone();
     let (hold, credits) = record.ship_mut().books_mut();
     Some(StationBooks {
         hold: Books::Frozen(hold),
         credits: CreditsRef::Frozen(credits),
-        advancement: Some(advancement),
+        research,
         mode: SettleModeType::Frozen,
     })
 }
@@ -2489,18 +2494,24 @@ pub fn transfer_credits(
     Ok(())
 }
 
-/// Why `id` may not run on a line at a station of `advancement`, if it may
-/// not: an unknown recipe, or a station recipe whose tier the station does
-/// not reach.
+/// Why `id` may not run on a line at a station that holds `held` in
+/// `tree`, if it may not: an unknown recipe, or a station recipe the
+/// station's research does not open.
+///
+/// # Panics
+///
+/// On a held node the tree lacks: the station lint and Load refuse it.
 fn make_fault(
     recipes: &GameRecipes,
+    tree: &GameResearchTree,
     id: &RecipeDesignId,
-    advancement: Option<f32>,
+    held: &StationResearch,
 ) -> Option<String> {
+    let station = CraftStationAt::new(tree, held, true);
     match recipes.get(id) {
         None => Some(format!("no recipe '{id}'")),
-        Some(recipe) if !recipe.runs_at(advancement) => Some(format!(
-            "the station's advancement does not reach recipe '{id}'"
+        Some(recipe) if !recipe.runs_at(Some(&station)) => Some(format!(
+            "the station's research does not open recipe '{id}'"
         )),
         Some(_) => None,
     }

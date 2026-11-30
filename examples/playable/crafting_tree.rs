@@ -1,10 +1,11 @@
 //! crafting_tree: refine ore at a T1 station, assemble parts on the ship,
 //! then dock at a T2 station and refit a light hull from the parts.
 //!
-//! Two stations stand in a void: DEPOT, the shipped waystation design at
-//! advancement 0 (T1), and WAYSTATION, the shipped waystation at 0.25 (T2).
-//! DEPOT IS DISCLOSED FIXTURE STATE: the shipped waystation design with its
-//! advancement set to 0, so one hull shape serves both tiers. The player's
+//! Two stations stand in a void: DEPOT, the shipped waystation design that
+//! holds only the research root (T1), and WAYSTATION, the shipped waystation
+//! with its authored research (T2). DEPOT IS DISCLOSED FIXTURE STATE: the
+//! shipped waystation design with its research cut to the root, so one hull
+//! shape serves both tiers. The player's
 //! hull is the tender from `shared/docking_pair.rs`, docked at DEPOT. THE
 //! HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: 12 iron ore, 4 stone
 //! ore, 2 water ice, 4 carbon ore and 400 cr, no refined goods. THE PANES
@@ -60,8 +61,6 @@ const T1_ID: &str = "depot";
 const T1_NAME: &str = "DEPOT";
 const T2_ID: &str = "waystation";
 const T2_NAME: &str = "WAYSTATION";
-/// DEPOT's advancement: the T1 floor.
-const T1_ADVANCEMENT: f32 = 0.0;
 /// The player's ship name.
 const PLAYER_NAME: &str = "Tender";
 /// The fixture hold: ore for a Panel, a Frame and a Steel.
@@ -112,14 +111,18 @@ fn tree_plugin(app: &mut App) {
     );
 }
 
-/// The shipped waystation design at the T1 floor.
-fn depot(stations: &GameStationDesigns) -> StationDesign {
+/// The shipped waystation design that holds only the research root.
+fn depot(stations: &GameStationDesigns, tree: &GameResearchTree) -> StationDesign {
     let mut design = stations
         .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
         .expect("crafting_tree: the base waystation is in the catalog")
         .design
         .clone();
-    design.advancement = T1_ADVANCEMENT;
+    design.research = vec![tree
+        .root()
+        .expect("crafting_tree: the merged tree has a root")
+        .id
+        .clone()];
     design
 }
 
@@ -127,6 +130,7 @@ fn load_the_void(
     mut commands: Commands,
     game_assets: Res<GameAssets>,
     stations: Res<GameStationDesigns>,
+    tree: Res<GameResearchTree>,
 ) {
     let player = station_void::player(
         PLAYER_NAME,
@@ -147,7 +151,7 @@ fn load_the_void(
                 T1_ID,
                 T1_NAME,
                 T1_POSITION,
-                StationDesignSource::Inline(depot(&stations)),
+                StationDesignSource::Inline(depot(&stations, &tree)),
             ),
             station_void::waystation(T2_ID, T2_NAME, T2_POSITION),
             player,
@@ -370,26 +374,30 @@ mod smoke {
             .map(|(_, gate)| gate.clone())
     }
 
-    /// The staging: docked at DEPOT, at the T1 floor, with the ore aboard.
+    /// The staging: docked at DEPOT, whose research opens T1 only, with the
+    /// ore aboard.
     fn assert_the_staging(world: &mut World) {
         let depot = station_void::station_root(world, T1_ID).expect("crafting_tree: DEPOT is up");
         assert!(
             station_void::docked_at(world, T1_ID),
             "crafting_tree: the player starts docked at DEPOT"
         );
-        assert_eq!(
-            world.get::<StationAdvancement>(depot).map(|at| at.0),
-            Some(T1_ADVANCEMENT),
-            "crafting_tree: DEPOT stands at the T1 floor"
-        );
         let waystation =
             station_void::station_root(world, T2_ID).expect("crafting_tree: WAYSTATION is up");
-        assert_eq!(
+        let tier = |world: &World, station: Entity| {
             world
-                .get::<StationAdvancement>(waystation)
-                .map(|at| CraftTierType::of(at.0)),
+                .get::<StationResearch>(station)
+                .map(|held| world.resource::<GameResearchTree>().tier(&held.0))
+        };
+        assert_eq!(
+            tier(world, depot),
+            Some(CraftTierType::T1),
+            "crafting_tree: DEPOT's research opens T1"
+        );
+        assert_eq!(
+            tier(world, waystation),
             Some(CraftTierType::T2),
-            "crafting_tree: WAYSTATION reaches T2"
+            "crafting_tree: WAYSTATION's research opens T2"
         );
         for (id, count) in HOLD {
             assert_eq!(held(world, id), count, "crafting_tree: {id} aboard");

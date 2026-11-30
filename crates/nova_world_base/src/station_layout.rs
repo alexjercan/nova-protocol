@@ -210,7 +210,7 @@ const STORAGE_CAP_G: (f32, f32) = (1_000_000.0, 4_000_000.0);
 const CREDITS: (f32, f32) = (10_000.0, 40_000.0);
 
 /// The services every generated station offers. Craft is one at every
-/// advancement: the recipe tier, not the service, sets what a station
+/// advancement: the station's research, not the service, sets what it
 /// crafts.
 const SERVICES: [StationServiceType; 6] = [
     StationServiceType::Rebuild,
@@ -2952,7 +2952,8 @@ mod tests {
     }
 
     /// Every living station offers Craft with the five dock services, at
-    /// every advancement: the recipe tier, not the service, gates a recipe.
+    /// every advancement: the station's research, not the service, gates a
+    /// recipe.
     #[test]
     fn every_living_station_offers_craft() {
         let parts = snapshot();

@@ -296,6 +296,75 @@ pub fn test_research_tree(sections: &[&str]) -> Vec<crate::research::ResearchNod
     ]
 }
 
+/// The id of each spine node of [`test_spine_tree`], lowest tier first.
+const TEST_SPINE: [&str; 3] = ["base/t1_core", "base/t2", "base/t3"];
+
+/// A research spine over the station recipes of `recipes`, for a fixture
+/// station that crafts by tier: `base/t1_core` opens T1 and every T1
+/// station recipe, `base/t2` opens T2 and every T2 one, `base/t3` opens T3
+/// and every T3 one. A fixture station holds a spine prefix
+/// ([`test_spine_research`]).
+pub fn test_spine_tree(
+    recipes: &crate::crafting::GameRecipes,
+) -> crate::research::GameResearchTree {
+    use crate::{
+        crafting::{CraftSiteType, CraftTierType},
+        research::{
+            GameResearchTree, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
+            ResearchNodeDesignId,
+        },
+    };
+    GameResearchTree::new(
+        CraftTierType::ALL
+            .into_iter()
+            .zip(TEST_SPINE)
+            .enumerate()
+            .map(|(at, (tier, id))| ResearchNodeDesign {
+                id: ResearchNodeDesignId::from(id),
+                name: id.to_string(),
+                about: format!("{id} for tests."),
+                tier,
+                needs: at
+                    .checked_sub(1)
+                    .map(|need| ResearchNodeDesignId::from(TEST_SPINE[need]))
+                    .into_iter()
+                    .collect(),
+                units: u32::from(at > 0),
+                unit_secs: if at > 0 { 1.0 } else { 0.0 },
+                packs: Default::default(),
+                effects: std::iter::once(ResearchEffectType::UnlockTier(tier))
+                    .chain(
+                        recipes
+                            .iter()
+                            .filter(|recipe| {
+                                recipe.tier == tier && recipe.site != CraftSiteType::Ship
+                            })
+                            .map(|recipe| ResearchEffectType::UnlockRecipe(recipe.id.clone())),
+                    )
+                    .collect(),
+                generation: ResearchGenerationType::Always {
+                    threshold: tier.floor(),
+                },
+            }),
+    )
+}
+
+/// The [`test_spine_tree`] nodes a fixture station of `tier` holds: the
+/// spine up to that tier.
+pub fn test_spine_research(
+    tier: crate::crafting::CraftTierType,
+) -> crate::research::StationResearch {
+    use crate::{crafting::CraftTierType, research::StationResearch};
+    StationResearch(
+        CraftTierType::ALL
+            .into_iter()
+            .zip(TEST_SPINE)
+            .filter(|(each, _)| *each <= tier)
+            .map(|(_, id)| id.into())
+            .collect(),
+    )
+}
+
 /// Show every interface feature, as a generated world does, in a test app
 /// that never runs the scenario loader. The loader inserts
 /// [`InterfaceFeatures`](crate::interface_features::InterfaceFeatures) at

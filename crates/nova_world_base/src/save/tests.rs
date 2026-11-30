@@ -1964,10 +1964,13 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
         "the queue resumed as it was saved"
     );
 
-    // The tender stands in for a living Craft station.
+    // The tender stands in for a living Craft station whose research opens
+    // the station recipe, under a spine over the fixture recipes.
+    world.insert_resource(nova_gameplay::test_support::test_spine_tree(&recipes()));
     world.entity_mut(tender).insert((
         StationMarker,
         StationServices(vec![StationServiceType::Craft]),
+        nova_gameplay::test_support::test_spine_research(nova_gameplay::prelude::CraftTierType::T2),
         StationAdvancement(0.25),
         StationKeptPort("port".to_string()),
         ShipCredits(0),

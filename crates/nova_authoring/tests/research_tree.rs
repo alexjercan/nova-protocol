@@ -5,11 +5,12 @@
 use std::collections::BTreeSet;
 
 use nova_authoring::{
-    generation::build_palettes,
+    generation::{build_palettes, build_recipes},
     lint_walk::{repo_research_tree, repo_ship_part_packs},
 };
 use nova_gameplay::prelude::{
-    CivilizationId, CraftTierType, GameResearchTree, ResearchNodeDesignId,
+    CivilizationId, CraftSiteType, CraftStationAt, CraftTierType, GameResearchTree,
+    ResearchGenerationType, ResearchNodeDesignId, StationResearch,
 };
 use nova_world_base::prelude::ShipPartSnapshot;
 
@@ -63,6 +64,53 @@ fn a_station_generated_at_thirty_one_hundredths_holds_t2_metallurgy() {
             "{civilization:?}: {set:?}"
         );
         assert_eq!(tree.tier(&set), CraftTierType::T2, "{civilization:?}");
+    }
+}
+
+/// At every advancement, a generated base station crafts exactly the
+/// station recipes whose tier floor that advancement reaches, less those a
+/// `Drawn` node opens that the set did not draw, and its tier chip reads
+/// the highest tier whose floor it reaches.
+#[test]
+fn a_generated_station_crafts_the_recipes_its_tier_floors_allow_less_undrawn_branches() {
+    let tree = repo_research_tree(&["base"]);
+    let recipes = build_recipes();
+    let tiers = [CraftTierType::T1, CraftTierType::T2, CraftTierType::T3];
+    let floors = tiers.map(CraftTierType::floor);
+    let advancements = (0..=20)
+        .map(|step| step as f32 / 20.0)
+        .chain(floors)
+        .collect::<Vec<_>>();
+    for civilization in CIVILIZATIONS {
+        for &advancement in &advancements {
+            let set = tree.generated(civilization, advancement);
+            let station = CraftStationAt::new(&tree, &StationResearch(set.clone()), false);
+            for recipe in &recipes {
+                let CraftSiteType::Station { .. } = recipe.site else {
+                    continue;
+                };
+                let node = tree
+                    .recipe_node(&recipe.id)
+                    .unwrap_or_else(|| panic!("a base node opens '{}'", recipe.id));
+                let undrawn = matches!(node.generation, ResearchGenerationType::Drawn { .. })
+                    && !set.contains(&node.id);
+                assert_eq!(
+                    recipe.runs_at(Some(&station)),
+                    recipe.tier.floor() <= advancement && !undrawn,
+                    "{civilization:?} at {advancement}: '{}' under {set:?}",
+                    recipe.id
+                );
+            }
+            let reached = tiers
+                .into_iter()
+                .filter(|tier| tier.floor() <= advancement)
+                .max();
+            assert_eq!(
+                Some(station.tier),
+                reached,
+                "{civilization:?} at {advancement}"
+            );
+        }
     }
 }
 

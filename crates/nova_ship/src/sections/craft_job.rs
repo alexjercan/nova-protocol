@@ -16,8 +16,8 @@
 //! the hold. A Make queues one step per recipe, so a step may feed several. A batch whose rest does not fit the
 //! hold waits at its end until room frees. Every hull runs its queue, ship
 //! or station. A station step runs only while the hull is docked at, or is,
-//! a living station that offers Craft and reaches the recipe's advancement
-//! floor ([`CraftStations`]); at any other time it
+//! a living station that offers Craft and whose research opens the recipe
+//! ([`CraftStations`]); at any other time it
 //! waits, and the steps behind it wait with it. A Load spawns the ship
 //! before it rebuilds the dock, so a station step waits over those frames
 //! and runs on once the dock is back.
@@ -38,10 +38,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
-    station_offers, CraftPlanStep, CraftSiteType, CraftStationAt, DerelictShipMarker, GameItems,
-    GameRecipes, ItemDesignId, OwnedStationMarker, RecipeDesign, RecipeDesignId, ShipInventory,
-    SpaceshipRootMarker, StationAdvancement, StationMarker, StationServiceType, StationServices,
-    CRAFT_BATCHES_MAX,
+    station_offers, CraftPlanStep, CraftStationAt, DerelictShipMarker, GameItems, GameRecipes,
+    GameResearchTree, ItemDesignId, OwnedStationMarker, RecipeDesign, RecipeDesignId,
+    ShipInventory, SpaceshipRootMarker, StationMarker, StationResearch, StationServiceType,
+    StationServices, CRAFT_BATCHES_MAX,
 };
 
 use super::prelude::{DockedShip, DockingConnection};
@@ -283,12 +283,15 @@ impl ShipCraftQueue {
 #[derive(SystemParam)]
 pub struct CraftStations<'w, 's> {
     connections: Query<'w, 's, &'static DockingConnection>,
+    /// The merged tree; a rig that merged no content has none, and its
+    /// stations hold no node.
+    tree: Option<Res<'w, GameResearchTree>>,
     stations: Query<
         'w,
         's,
         (
             &'static StationServices,
-            Option<&'static StationAdvancement>,
+            Option<&'static StationResearch>,
             Has<DerelictShipMarker>,
             Has<OwnedStationMarker>,
         ),
@@ -297,15 +300,16 @@ pub struct CraftStations<'w, 's> {
 }
 
 impl CraftStations<'_, '_> {
-    /// The craft site of the hull `ship`, with its advancement and whether
-    /// the player owns it, when it is a living station that offers Craft:
-    /// the root it is docked at, or the hull itself while it is a station.
-    /// `docked` is the hull's [`DockedShip`].
+    /// The craft site of the hull `ship`, with what its research opens and
+    /// whether the player owns it, when it is a living station that offers
+    /// Craft: the root it is docked at, or the hull itself while it is a
+    /// station. `docked` is the hull's [`DockedShip`].
     ///
     /// # Panics
     ///
-    /// When that station carries no [`StationAdvancement`]: every station
-    /// root spawns and thaws with one.
+    /// When that station carries no [`StationResearch`]: every station root
+    /// spawns and thaws with one. On a held node the tree lacks, or any held
+    /// node with no tree loaded: the station lint and Load refuse both.
     pub fn site(
         &self,
         ship: Entity,
@@ -315,20 +319,16 @@ impl CraftStations<'_, '_> {
             Some(docked) => self.partner(ship, docked)?,
             None => ship,
         };
-        let (services, advancement, derelict, owned) = self.stations.get(partner).ok()?;
+        let (services, research, derelict, owned) = self.stations.get(partner).ok()?;
         if !station_offers(Some(services), derelict, StationServiceType::Craft) {
             return None;
         }
-        let Some(advancement) = advancement else {
-            panic!("station {partner:?} offers Craft but carries no StationAdvancement");
+        let Some(research) = research else {
+            panic!("station {partner:?} offers Craft but carries no StationResearch");
         };
-        Some((
-            partner,
-            CraftStationAt {
-                advancement: advancement.0,
-                owned,
-            },
-        ))
+        let no_tree = GameResearchTree::default();
+        let tree = self.tree.as_deref().unwrap_or(&no_tree);
+        Some((partner, CraftStationAt::new(tree, research, owned)))
     }
 
     /// The other root of `ship`'s dock, while its connection exists.
@@ -419,12 +419,11 @@ pub fn advance_ship_craft_queues(
         let items = items
             .as_deref()
             .expect("craft queue: a step runs only after the item catalog loads");
-        let advancement = sites.site(ship, docked).map(|(_, at)| at.advancement);
+        let site = sites.site(ship, docked).map(|(_, at)| at);
         let mut budget = dt;
         while let Some(front) = queue.steps.first() {
             let recipe = recipes.design(&front.recipe);
-            if matches!(recipe.site, CraftSiteType::Station { .. }) && !recipe.runs_at(advancement)
-            {
+            if !recipe.runs_at(site.as_ref()) {
                 break;
             }
             let (step, ended_step) = run_front_step(&mut queue, recipe, items, &mut hold, budget);
@@ -568,8 +567,8 @@ mod tests {
 
     use bevy::{ecs::message::Messages, time::TimeUpdateStrategy};
     use nova_gameplay::{
-        prelude::{plan_craft, CraftStocks, CraftTierType, ShipCredits},
-        test_support::test_items,
+        prelude::{plan_craft, CraftSiteType, CraftStocks, CraftTierType, ShipCredits},
+        test_support::{test_items, test_spine_research, test_spine_tree},
     };
 
     use super::*;
@@ -652,6 +651,7 @@ mod tests {
             .set_max_delta(Duration::from_secs(60));
         app.insert_resource(test_items());
         app.insert_resource(recipes());
+        app.insert_resource(test_spine_tree(&recipes()));
         app.add_message::<CraftJobEnded>();
         app.add_observer(cancel_craft_step);
         app.add_systems(Update, advance_ship_craft_queues);
@@ -907,16 +907,16 @@ mod tests {
         );
     }
 
-    /// Docks `ship` at a new living Craft station of `advancement`; returns
-    /// the station.
-    fn dock_at_craft_station(app: &mut App, ship: Entity, advancement: f32) -> Entity {
+    /// Docks `ship` at a new living Craft station that holds the research
+    /// spine to `tier`; returns the station.
+    fn dock_at_craft_station(app: &mut App, ship: Entity, tier: CraftTierType) -> Entity {
         let station = app
             .world_mut()
             .spawn((
                 SpaceshipRootMarker,
                 StationMarker,
                 StationServices(vec![StationServiceType::Craft]),
-                StationAdvancement(advancement),
+                test_spine_research(tier),
                 ShipCredits(1_000),
             ))
             .id();
@@ -939,11 +939,12 @@ mod tests {
         station
     }
 
-    /// A station step waits while the ship is undocked, docked below its
-    /// floor or docked at a derelict, and runs on from where it was once it
-    /// is docked at a living Craft station that reaches the floor.
+    /// A station step waits while the ship is undocked, docked at a station
+    /// whose research does not open its recipe or docked at a derelict, and
+    /// runs on from where it was once it is docked at a living Craft station
+    /// whose research opens it.
     #[test]
-    fn a_station_step_waits_until_docked_at_a_craft_station_that_reaches_its_floor() {
+    fn a_station_step_waits_until_docked_at_a_craft_station_whose_research_opens_it() {
         let (mut app, ship) = craft_app(4.0, 1_000_000, &[]);
         let held = BTreeMap::from([
             (ItemDesignId::from("IronOre"), 2),
@@ -964,12 +965,12 @@ mod tests {
         let elapsed = |app: &App| queue(app, ship).unwrap().steps[0].elapsed_secs;
         app.update();
         assert_eq!(elapsed(&app), 7.0);
-        let low = dock_at_craft_station(&mut app, ship, 0.2);
+        let low = dock_at_craft_station(&mut app, ship, CraftTierType::T1);
         app.update();
         assert_eq!(elapsed(&app), 7.0);
         app.world_mut().entity_mut(ship).remove::<DockedShip>();
         app.world_mut().despawn(low);
-        let station = dock_at_craft_station(&mut app, ship, 0.25);
+        let station = dock_at_craft_station(&mut app, ship, CraftTierType::T2);
         app.world_mut()
             .entity_mut(station)
             .insert(DerelictShipMarker);

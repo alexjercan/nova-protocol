@@ -24,10 +24,9 @@
 //! format, v0.18.0 included, or of another content catalog is refused at
 //! its header, so no older save reaches a saved ship's repair jobs, rescue call or craft job. A
 //! loaded job is checked like every other record: one naming a section the
-//! ship's design lacks, a recipe the loaded catalog lacks, or a station
-//! recipe on a ship not saved docked, or docked at a station below the
-//! recipe's advancement, refuses the world. Native only: the
-//! web build has no saved worlds.
+//! ship's design lacks or a recipe the loaded catalog lacks refuses the
+//! world. A station step waits for a dock whose research opens its recipe.
+//! Native only: the web build has no saved worlds.
 //!
 //! The state carries the scenario ([`SavedScenario`]) beside the sectors: a
 //! Load resumes the same scenario with its objectives, variables, timers,

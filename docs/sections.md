@@ -213,15 +213,17 @@ input out at Make, pays the fees and the buys to the docked partner, and
 pushes the steps onto the `ShipCraftQueue`
 (`nova_ship/src/sections/craft_job.rs`) on the ship root. An input no stock
 covers is made by the one recipe that outputs it where the ship is
-(`RecipeDesign::runs_at`), one step per recipe in the chain, child steps
+(`RecipeDesign::runs_at`: a ship recipe anywhere, a station recipe where the
+docked station's `StationResearch` opens it, read through
+`CraftStationAt::new` and `GameResearchTree::recipes`), one step per recipe in the chain, child steps
 first; the queue holds any number of steps. `advance_ship_craft_queues` (`CraftJobSystems`, after
 `RepairJobSystems`, `Update`) runs only the front step on `Time<Virtual>`,
 so the TAB interface holds it. A step turns its held inputs into output per
 batch; the output gives each step it feeds (`CraftQueueStep::feeds`) the
 units it owes, the earliest queued first, and the rest enters the hold. A
 batch whose output does not fit waits at its end. A `Station` step waits
-while the ship has no Craft station dock that reaches its tier floor
-(`CraftStations::docked_at`); a Load thaws the ship before it rebuilds the
+while the ship has no dock at a Craft station whose research opens its
+recipe (`CraftStations::docked_at`); a Load thaws the ship before it rebuilds the
 dock, so a waiting step resumes. The step the player asked for writes one
 `CraftJobEnded` (the HUD notice reads it); `CraftJobCancelRequest` names a
 top step, removes it and every step that feeds it, keeps finished batches

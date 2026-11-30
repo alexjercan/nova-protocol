@@ -27,8 +27,9 @@
 //!   [`HOME_KEEP`]: Iron ore over its target, Hull plate under it, Salvaged
 //!   parts on it. The Home Hauler takes a Trade run with Iron ore aboard and
 //!   SHOP takes a civilization's market, so the hauler flies to SHOP to sell;
-//!   the Home Lighter takes a Patrol run round HOME. Both stations stand at
-//!   full advancement, so every station recipe runs there.
+//!   the Home Lighter takes a Patrol run round HOME. Both stations hold the
+//!   waystation's authored research: the T1 and T2 spine, no weapon branch
+//!   recipe and no T3 recipe.
 //!
 //! The player's tender spawns on SHOP's berth and docks. An including
 //! example may insert [`VoidExtras`] before the run: its objects spawn with
@@ -226,7 +227,6 @@ fn waystation(stations: &GameStationDesigns, stock: &[(&str, u32)], credits: u32
         .clone();
     design.stock = station_void::stock(stock);
     design.credits = credits;
-    design.advancement = 1.0;
     design
 }
 

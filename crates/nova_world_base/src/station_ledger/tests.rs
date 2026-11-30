@@ -717,7 +717,7 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
         .spawn((
             station_id(),
             StationMarker,
-            StationAdvancement(0.0),
+            StationResearch::default(),
             market(&[(iron(), 7)]),
             hold(1_000_000, &[(stone(), 3)]),
             ShipCredits(0),
@@ -873,7 +873,7 @@ fn a_bought_station_hands_its_workers_to_its_books_and_the_player() {
         .spawn((
             station_id(),
             StationMarker,
-            StationAdvancement(0.0),
+            StationResearch::default(),
             market(&[]),
             hold(1_000_000, &[]),
             ShipCredits(0),
@@ -1328,7 +1328,7 @@ fn spawn_owned_station(app: &mut App, id: GeneratedBodyId, credits: u32) -> Enti
         .spawn((
             id,
             StationMarker,
-            StationAdvancement(0.0),
+            StationResearch::default(),
             market(&[]),
             hold(1_000_000, &[]),
             ShipCredits(credits),
@@ -1403,7 +1403,8 @@ pub(crate) fn frozen_cell(
     workers: &[(GeneratedBodyId, StationAssignment)],
 ) -> FrozenSectors {
     use nova_gameplay::prelude::{
-        DamageMarks, StationKeptPort, StationResearch, StationServices, StationStorage,
+        DamageMarks, StationAdvancement, StationKeptPort, StationResearch, StationServices,
+        StationStorage,
     };
     use nova_scenario::prelude::{
         freeze_ship, freeze_station, spaceship_scenario_object, SpaceshipConfig,

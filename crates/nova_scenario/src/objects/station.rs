@@ -372,9 +372,10 @@ pub struct StationDesign {
     /// closed under prerequisites. A generated station writes the set its
     /// civilization generates at its advancement.
     pub research: Vec<ResearchNodeDesignId>,
-    /// The station's advancement, in `[0, 1]`: the tier of what it knows.
-    /// It crafts a station recipe only when this reaches the recipe's floor.
-    /// A generated station writes its civilization's advancement.
+    /// The station's advancement, in `[0, 1]`: what generation and the
+    /// credit refill read. Its `research`, not this, decides the station
+    /// recipes it crafts. A generated station writes its civilization's
+    /// advancement.
     pub advancement: f32,
     /// How many grams [`StationStorage`] takes. Above zero exactly when
     /// `services` lists [`StationServiceType::Storage`].

@@ -1,6 +1,6 @@
 # Crafting and consumables
 
-Four ores become materials at a station. Your ship assembles the materials into parts, ammunition and repair stock, anywhere. Parts build and rebuild sections. Each recipe has a tier, T1 to T3, and a station crafts a recipe only when its advancement reaches that tier.
+Four ores become materials at a station. Your ship assembles the materials into parts, ammunition and repair stock, anywhere. Parts build and rebuild sections. Each recipe has a tier, T1 to T3, and a station crafts a station recipe only when its research holds the node that opens it.
 
 <figure class="figure">
     <!-- Capture: assets/wiki-crafting-loop.png -->
@@ -49,28 +49,31 @@ A Make queues the whole chain of what you lack, one step for each recipe in it. 
 
 ## Tiers
 
-<!-- Floors: crates/nova_gameplay/src/crafting.rs `CraftTierType::floor`.
+<!-- Gate: crates/nova_gameplay/src/crafting.rs `RecipeDesign::runs_at`
+     and `CraftStationAt::new`. Nodes: crates/nova_authoring/src/base_content/research.rs.
      Fees: crates/nova_authoring/src/base_content/recipes.rs T1_FEE_CR,
      T2_FEE_CR, T3_FEE_CR. Craft at every station: crates/nova_world_base/src/station_layout.rs
      SERVICES. Stock by tier: station_layout.rs `generated_station` (the
      Material and Parts outputs of each recipe whose tier the station
      reaches). Base waystation: assets/base/stations/base.content.ron
-     (advancement 0.25). -->
+     (T1 core and T2 metallurgy among its research). -->
 
-| Tier | Station advancement | Fee a batch | Station recipes it opens |
-| --- | --- | --- | --- |
-| T1 | 0 or more | 2 cr | iron plate, graphite, water, ceramic, silicon |
-| T2 | 0.25 or more | 8 cr | steel, armor plate, torpedo |
-| T3 | 0.5 or more | 20 cr | carbon fibre, composite, rail slug |
+| Node | Opens | Fee a batch | Station recipes it opens | A generated station holds it |
+| --- | --- | --- | --- | --- |
+| T1 core | T1 | 2 cr | iron plate, graphite, water, ceramic, silicon | always |
+| T2 metallurgy | T2 | 8 cr | steel, armor plate, advanced research pack | from advancement 0.25 |
+| Torpedoes | | 8 cr | torpedo | half of them, from 0.27 |
+| T3 composites | T3 | 20 cr | carbon fibre, composite, expert research pack | from advancement 0.5 |
+| Railgun | | 20 cr | rail slug | half of them, from 0.5 |
 
-Every ship recipe is T1 and runs on your ship with no station. Every living station offers Craft. The Craft view lists every recipe, and its head chip reads `STATION T2` with the tier of the docked station, or `SHIP` undocked. A recipe above the station's tier shows dim, after the live rows, with its tier chip in amber, and you can pick it but **Make** is disabled. Undocked, every station recipe is dim the same way. A station you own takes no fee.
+Every ship recipe is T1 and runs on your ship with no station. Every living station offers Craft. The Craft view lists every recipe, and its head chip reads `STATION T2` with the highest tier the docked station's research opens, or `SHIP` undocked. A station recipe whose node the station lacks shows dim, after the live rows, with its tier chip in amber, and you can pick it but **Make** is disabled. Undocked, every station recipe is dim the same way. A station you own crafts by its own research the same way and takes no fee.
 
 A generated station stocks the materials and parts of its tier, so a T1 station sells iron plate and no steel. A **Make** buys an input you lack from the docked market, so you can craft from what the station sells.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-A station's advancement is its civilization's: it grows with the distance from the world origin, and a New Game starts in the T1 rings. The base waystation is at 0.25, T2.
+A generated station's research is the set its civilization holds at its advancement, which grows with the distance from the world origin; a New Game starts in the T1 rings. A drawn branch, such as torpedoes, is known by about half the civilizations past its threshold, so two T2 stations may differ. The base waystation holds T1 core and T2 metallurgy but no torpedoes: it is T2 and crafts no torpedo.
 
 A recipe is never below the tier of a recipe that makes one of its inputs, so a station that crafts a recipe crafts its whole chain. Ammunition sits at or above the lowest section that fires it: the railgun opens at 0.5, so rail slugs are T3. A section takes only parts that a station which builds it can craft. The second-tier sections, from 0.25 to 0.3, take one armor plate. The third-tier sections, from 0.5, take composite.
 

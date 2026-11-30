@@ -7,12 +7,12 @@
 //!
 //! - HOME, a station you own 4 km off, buys two slots past its first from
 //!   your balance at the price table's first two prices: slot 1 makes
-//!   Graphite, slot 2 Torpedo (its hold has no Steel, so it is Blocked),
-//!   slot 3 is empty;
+//!   Graphite, slot 2 Torpedo (its research takes the torpedoes node, and
+//!   its hold has no Steel, so it is Blocked), slot 3 is empty;
 //! - OUTPOST, a station you own 7 km off, takes [`OUTPOST_IRON`] Iron ore
-//!   into its hold and its one slot makes Iron plate. Its advancement drops
-//!   to [`OUTPOST_ADVANCEMENT`], the T1 floor, so its recipe select shows
-//!   every T2 and T3 recipe dim with its tier chip.
+//!   into its hold and its one slot makes Iron plate. Its research drops to
+//!   the tree's root, which opens T1 only, so its recipe select shows every
+//!   T2 and T3 recipe dim with its tier chip.
 //!
 //! What to try:
 //!
@@ -55,6 +55,8 @@ mod ships_stations_void;
 #[path = "shared/station_void.rs"]
 mod station_void;
 
+use std::collections::BTreeSet;
+
 use bevy::prelude::*;
 use clap::Parser;
 use nova_protocol::prelude::*;
@@ -77,8 +79,8 @@ const OUTPOST_RECIPE: &str = "base/iron_plate";
 const OUTPOST_IRON: u32 = 20;
 /// The slots HOME runs once staged.
 const HOME_SLOTS: usize = 3;
-/// OUTPOST's advancement once staged: the T1 floor.
-const OUTPOST_ADVANCEMENT: f32 = 0.0;
+/// The node HOME's research takes so its line may make [`HOME_BLOCKED_RECIPE`].
+const HOME_TORPEDO_NODE: &str = "base/torpedoes";
 
 /// The slot staging's progress.
 #[derive(Resource, Default, Debug)]
@@ -142,6 +144,28 @@ fn stage_the_slots(world: &mut World) {
         return;
     }
     world.resource_mut::<SlotStaging>().set = true;
+    let tree = world.resource::<GameResearchTree>().clone();
+    // The section list follows the set, as the spawn derives it.
+    let research = |held: BTreeSet<ResearchNodeDesignId>| {
+        (StationBuilds(tree.sections(&held)), StationResearch(held))
+    };
+    if let Some(home) = staged(world, HOME_ID) {
+        let mut held = world
+            .get::<StationResearch>(home)
+            .expect("production_sandbox: HOME holds research")
+            .0
+            .clone();
+        held.extend(tree.closure(&HOME_TORPEDO_NODE.into()));
+        world.entity_mut(home).insert(research(held));
+    }
+    let root = tree
+        .root()
+        .expect("production_sandbox: the merged tree has a root")
+        .id
+        .clone();
+    if let Some(outpost) = staged(world, OUTPOST_ID) {
+        world.entity_mut(outpost).insert(research([root].into()));
+    }
     world.write_message(StationLedgerCommand::Make {
         station: body_id(HOME_ID),
         slot: 1,
@@ -157,9 +181,6 @@ fn stage_the_slots(world: &mut World) {
         if let Some(mut hold) = world.get_mut::<ShipInventory>(outpost) {
             hold.add(&items, &ItemRoleType::IronOre.into(), OUTPOST_IRON);
         }
-        world
-            .entity_mut(outpost)
-            .insert(StationAdvancement(OUTPOST_ADVANCEMENT));
     }
 }
 

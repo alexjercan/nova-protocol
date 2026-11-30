@@ -14772,19 +14772,13 @@ function initSoundLevels(host: HTMLElement): void {
 // assets/base/recipes/base.content.ron (from
 // crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`) and the
 // names and categories of their items in assets/base/items/base.content.ron.
-// tests/widgets.test.ts reads both files and checks every field. The tier
-// floors are crates/nova_gameplay/src/crafting.rs `CraftTierType::floor` and
-// the queue cap its CRAFT_QUEUE_MAX. A Make plans one step per recipe of its
-// chain, each step after the steps that make its inputs (`plan_craft`).
+// tests/widgets.test.ts reads both files and checks every field. The queue
+// cap is crates/nova_gameplay/src/crafting.rs CRAFT_QUEUE_MAX. A Make plans
+// one step per recipe of its chain, each step after the steps that make its
+// inputs (`plan_craft`).
 
 /** A recipe tier: T1, T2 or T3. */
 export type CraftTier = 1 | 2 | 3;
-/** The lowest station advancement that crafts a recipe of each tier. */
-export const CRAFT_TIER_FLOORS: Record<CraftTier, number> = {
-    1: 0,
-    2: 0.25,
-    3: 0.5,
-};
 /** The most steps one ship's craft queue holds. */
 export const CRAFT_QUEUE_MAX = 12;
 
@@ -15089,12 +15083,15 @@ export const CRAFT_ITEMS: Record<string, { name: string; category: string }> = {
     ExpertResearchPack: { name: "Expert research pack", category: "Research" },
 };
 
-/** Where the ship is: undocked, or docked at a station of that tier. */
+/**
+ * Where the ship is: undocked, or docked at a station whose research opens
+ * every station recipe up to that tier, branches such as torpedoes included.
+ */
 export type CraftSite = "ship" | CraftTier;
 
 /**
  * Whether `recipe` runs at `site`: a ship recipe anywhere, a station recipe
- * only docked at a station whose tier reaches the recipe's.
+ * only docked at a station whose research opens it.
  */
 export function craftRunsAt(recipe: CraftRecipe, site: CraftSite): boolean {
     if (recipe.feeCr === null) return true;
@@ -15203,9 +15200,9 @@ function initCraftingTree(host: HTMLElement): void {
     header(
         host,
         "Craft view: the tree from ore",
-        "Pick where the ship is, then a recipe. A recipe above the station's " +
-            "tier stays in the table, dim and after the live rows, and Make is " +
-            "disabled. The chain is what one Make queues when the hold " +
+        "Pick where the ship is, then a recipe. A station recipe the " +
+            "station's research does not open stays in the table, dim and " +
+            "after the live rows, and Make is disabled. The chain is what one Make queues when the hold " +
             "carries only ore."
     );
 
@@ -15382,9 +15379,9 @@ function initCraftingTree(host: HTMLElement): void {
                 site === "ship"
                     ? `${name} is a station recipe. Undocked, every station ` +
                       "row is dim and its Make is disabled."
-                    : `${name} is T${picked.tier}: it needs a station at ` +
-                      `advancement ${CRAFT_TIER_FLOORS[picked.tier]} or more. ` +
-                      "Here its row is dim and Make is disabled.";
+                    : `${name} is T${picked.tier}: it needs a station whose ` +
+                      "research opens it. Here its row is dim and Make is " +
+                      "disabled.";
             return;
         }
         if (blocked.length) {

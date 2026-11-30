@@ -351,8 +351,8 @@ Recipe((
 | `inputs` | `(item, count)` pairs one batch takes, in the order the pane shows them |
 | `output` | the `(item, count)` one batch makes |
 | `duration_secs` | game seconds one batch runs |
-| `site` | `Ship`: runs anywhere, in flight too. `Station(fee_cr: n)`: runs only docked at a living station that offers `Craft` and whose `advancement` reaches the recipe's `tier`, and pays it `n` credits a batch |
-| `tier` | `T1`, `T2` or `T3`: a station crafts the recipe only when its `advancement` is at least 0, 0.25 or 0.5. The Craft view shows a recipe above the docked station's tier dim, with its tier chip and Make disabled. A `Ship` recipe is `T1` |
+| `site` | `Ship`: runs anywhere, in flight too. `Station(fee_cr: n)`: runs only docked at a living station that offers `Craft` and whose `research` holds the [node](#research-nodes) that opens the recipe, and pays it `n` credits a batch |
+| `tier` | `T1`, `T2` or `T3`: the recipe's band, which the Craft view shows as its tier chip. The node that opens a `Station` recipe generates no lower than the tier's floor: 0, 0.25 or 0.5. The Craft view shows a recipe the docked station's research does not open dim, with Make disabled. A `Ship` recipe is `T1` |
 
 Lint, then load, refuse a recipe that:
 

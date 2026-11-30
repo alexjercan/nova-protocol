@@ -123,10 +123,10 @@ fn spawn_recipe(
                     picks.push(None);
                     dimmed.push(None);
                 }
-                for (id, label, above) in &view.recipes {
+                for (id, label, locked) in &view.recipes {
                     options.push(label.clone());
                     picks.push(Some(id.clone()));
-                    dimmed.push(above.map(|tier| tier.tag().to_string()));
+                    dimmed.push(locked.map(|tier| tier.tag().to_string()));
                 }
                 let chosen = picks
                     .iter()

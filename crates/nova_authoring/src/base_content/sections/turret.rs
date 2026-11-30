@@ -403,7 +403,7 @@ fn pdc_turret_prototype(
             health: TURRET_BASE_HEALTH,
             advancement,
             draw_weight: 1.0,
-            build: recipes::pdc_turret(art.muzzles_at.len() as u32, CraftTierType::of(advancement)),
+            build: recipes::pdc_turret(art.muzzles_at.len() as u32, advancement),
             destroy_sound: Some(meshes.section_destroy_sound.clone()),
             // A turret is all function - the barrel has to point and the mount
             // has to turn - so it fails by sparking and never by losing a

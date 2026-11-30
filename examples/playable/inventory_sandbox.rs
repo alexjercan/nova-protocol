@@ -174,7 +174,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{Select, Selected, TableHead, VerbGate},
+        prelude::{Select, Selected, TableHead, TableRow, VerbGate},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -195,6 +195,10 @@ mod smoke {
     const PARTNER_ORE: &str = "InventoryRowPartnerIronOre";
     /// The recipe the walk picks on the Craft view.
     const PICKED_RECIPE: &str = "base/hull_plate";
+    /// A Station recipe SHOP's research opens: T2 metallurgy.
+    const RESEARCHED_RECIPE: &str = "base/steel";
+    /// A Station recipe SHOP's research does not open: the railgun node.
+    const UNRESEARCHED_RECIPE: &str = "base/rail_slug";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -707,6 +711,23 @@ mod smoke {
                     rows.len() > 3,
                     "inventory_sandbox: the recipe table: {rows:?}"
                 );
+                // SHOP holds the waystation's research: steel is live, the
+                // rail slug its research does not open is dim.
+                for (recipe, dim) in [(RESEARCHED_RECIPE, false), (UNRESEARCHED_RECIPE, true)] {
+                    let name = craft_row_name(&RecipeDesignId::from(recipe));
+                    let muted = world
+                        .query::<(&Name, &TableRow)>()
+                        .iter(world)
+                        .find(|(each, _)| each.as_str() == name)
+                        .map(|(_, row)| row.muted);
+                    assert_eq!(muted, Some(dim), "inventory_sandbox: {recipe} dim");
+                }
+                let chip = texts_under(world, CRAFT_SITE_CHIP);
+                assert_eq!(
+                    chip,
+                    ["STATION T2"],
+                    "inventory_sandbox: the head's site chip"
+                );
                 let steps = names_with(world, "CraftStep-").len();
                 let progress = texts_under(world, "CraftProgressPanel");
                 assert_eq!(
@@ -715,7 +736,10 @@ mod smoke {
                     "inventory_sandbox: the In progress head counts {steps} steps with no cap: \
                      {progress:?}"
                 );
-                info!("inventory_sandbox: PASS the Craft view: rows, a queued step and the card");
+                info!(
+                    "inventory_sandbox: PASS the Craft view: rows, steel live, rail slug dim, a \
+                     queued step and the card"
+                );
             })
             .until(frames(1))
             .add();
