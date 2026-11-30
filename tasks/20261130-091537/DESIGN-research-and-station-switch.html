@@ -242,13 +242,13 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
   <h1>Research and Station Switch</h1>
   <p class="lead">Every station owns a research tree: a spine T1 to T2 to T3 with nodes between, and branches that open recipes, sections and bonuses. A generated station starts with a set derived from its seed and advancement; a bought station keeps it. Research packs are craft-only items that an owned station spends on nodes from its hold, one unit at a time on its own research clock, in the order the player sets. Research changes what a station can do, never how it looks. The player switches to an owned station the way they switch to an owned ship, and then refits the station from the catalog.</p>
   <ul class="chips">
-    <li>Status <b>Approved 2026-11-30, revised 2026-11-30 (decisions 6, 15)</b></li>
+    <li>Status <b>Approved 2026-11-30, revised 2026-11-30 (decisions 6, 15; moddable nodes)</b></li>
     <li>Task <b>20261130-091537</b></li>
     <li>Code at <b>95cf2b6d9</b></li>
     <li>Built <b>Nothing</b></li>
-    <li>Version <b>5</b></li>
+    <li>Version <b>6</b></li>
   </ul>
-  <p class="note">Design pass, 2026-11-30. Read-only: no build, no test run, no frame. All paths are under <code>crates/</code> unless they start with <code>assets/</code>, <code>examples/</code> or <code>tasks/</code>. Line numbers are at 95cf2b6d9. Every count, step and price is provisional. Each decision shows the options and one recommendation; no recommendation is approved. A claim marked <b>Unverified</b> was not run.</p>
+  <p class="note">Design pass, 2026-11-30. Read-only: no build, no test run, no frame. All paths are under <code>crates/</code> unless they start with <code>assets/</code>, <code>examples/</code> or <code>tasks/</code>. Line numbers are at 95cf2b6d9; version 6 evidence is at ac2c2c015, and the files it cites did not change between the two. Every count, step and price is provisional. Each decision shows the options and one recommendation; no recommendation is approved. A claim marked <b>Unverified</b> was not run.</p>
   <div class="spike"><b>OWNER BRIEF 2026-11-30</b>
     <ul class="plain">
       <li>"maybe we can do something like "research" and have research packs being craftable and consumed to increase advancement? but what I don't want is modifying the station or the ships".</li>
@@ -277,6 +277,13 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
       <li>Decision 15 changes: research does not use Production slots. Each owned station's queue runs on its own clock, one unit of the head at a time, at the node's unit time, live and frozen, on the settle path the slots use, and it saves exactly. Production slots run recipes only, as today.</li>
       <li>The queue order is the player's: a Move command (First, Up, Down) with one rule: a node never moves ahead of a queued node it needs (interface page decisions 45 and 49). New decision 16: recipe time bonuses do not change research time.</li>
       <li>Changed with it: the lead, the tree note, the Research view mock, the queue model graph, "Why units and a station clock", sections 5 to 8 and the widget, which gains First, Up and Down and runs one unit of the head per press.</li>
+    </ul>
+  </div>
+  <div class="spike"><b>OWNER REVISION 2026-11-30 (VERSION 6): MODDABLE NODES</b>
+    <ul class="plain">
+      <li>Owner: "also the research items should be moddable, like the things between tiers, there should be a way to define them the same way we define items, at some extent".</li>
+      <li>New in section 2: <a href="#research-content">Research content (moddable)</a>. Nodes and pack data are content kinds, <code>ResearchNode((..))</code> and <code>ResearchPack((..))</code>, merged by id as items are; what a mod can and cannot do; lint on the merged tree; layout from data; saves with mods. New decisions 17 to 22.</li>
+      <li>Changed with it: section 5 (one row), section 6 (tree lint, mod lint, Load, may break), section 7 (slices 1, 2 and 8: the example mod's node, the creator page) and section 8. Every other decision stands.</li>
     </ul>
   </div>
 </header>
@@ -436,7 +443,7 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td class="n">24</td><td>Heavy railgun</td><td><span class="tier t3">T3</span></td><td>Railgun</td><td class="n">30 x (1 P2 + 1 P3), 60 s</td><td>Sections: Heavy Lance</td><td class="n">0.60 drawn</td></tr>
       </tbody>
     </table></div>
-    <p class="note">Generation: the authored threshold, then <code>always</code> for the spine (the T2 and T3 nodes and everything they need) or <code>drawn</code> for a branch node (decision 3). A ship recipe runs on any ship, docked or not, so no station tree can gate it; the core lists the ship recipes only so an owned station's Production lines may run them, as today.</p>
+    <p class="note">Generation: the authored threshold, then <code>always</code> for the spine (the T2 and T3 nodes and everything they need) or <code>drawn</code> for a branch node (decision 3). A ship recipe runs on any ship, docked or not, so no station tree can gate it; the core lists the ship recipes only so an owned station's Production lines may run them, as today. Decision 22 (version 6) proposes to take them out of the core, so a mod's ship recipe needs no node.</p>
 
     <h3>Why a station tree is harder than a global one</h3>
     <div class="scroll"><table class="wide">
@@ -610,6 +617,225 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
       <li><span class="q">Research runs on its own per-station clock <span class="tag ok">Owner, 2026-11-30</span></span><span class="rec"><b>Brief</b>Owner, 2026-11-30, on "Research slots 2 / 3": "there are no slots, you should be able to just queue them in whatever order you want"</span><ul class="opts"><li><b>A a clock per station</b>: each owned station's queue runs one node at a time, the head, unit by unit at the node's unit time, from the station's hold. <code>StationLedger.research_banked_seconds</code> banks play seconds while the hold covers one unit's packs; at the unit time the unit eats them and counts. <code>settle_ledger</code> (<code>station_ledger.rs:575-606</code>) runs it after <code>produce</code> on the same <code>dt</code>: live each frame through <code>settle_live_ledgers</code> (<code>:1329-1362</code>), frozen in whole <code>settle_step_seconds</code> through <code>settle_thawed_ledgers</code> (<code>:1286-1326</code>) and the settle before each command (<code>apply_station_ledger_commands</code>, <code>:1370-1418</code>). It saves in the ledger.</li><li><b>Was: Research slots</b> (version 4): a slot's work was a recipe or Research, and every Research slot worked on the head; the owner rejected it.</li></ul><span class="rec"><b>Owner</b>A, 2026-11-30. No slot is traded for research, and a queue has one speed: the sum of its nodes' unit times. No second saved job and no second settle path: one field and one call in the settle the slots already use, so live and frozen agree by the rule Production already holds. Production slots stay recipe only: <code>ProductionSlot.make</code> keeps its type (<code>station_ledger.rs:252-261</code>).</span></li>
       <li><span class="q">Do recipe time bonuses change research time?</span><ul class="opts"><li><b>A no</b>: CraftTime (Line speed I to III) and AmmoTime change recipe batches in this station's Production slots only; a research unit always takes its node's unit time.</li><li><b>B CraftTime also shortens research units</b> at the station.</li><li><b>C a research-speed stat</b> of its own, on new nodes.</li></ul><span class="rec"><b>Rec</b>A. Each stat keeps one reader (decision 7), and the node's time on the tree and in the panel is the time it takes at every station, so the Queue strip's Time needs no bonus sum. B makes Line speed a research node that speeds research, so the cheapest path is always Line speed first, and a frozen settle must reread the bonus at each unit. C adds a stat and nodes the owner did not ask for; it can come later as content.</span></li>
     </ol>
+
+    <h3 id="research-content">Research content (moddable)</h3>
+    <div class="spike"><b>OWNER 2026-11-30 (VERSION 6)</b><span>"also the research items should be moddable, like the things between tiers, there should be a way to define them the same way we define items, at some extent"</span></div>
+    <p>A research node and a pack's data are content, as an item is. Each is one externally tagged entry in a <code>[Content]</code> list (<code>nova_modding/src/lib.rs:89</code>), in any <code>*.content.ron</code> file of any bundle. The merge keys a node by its <code>id</code> and a pack by its <code>item</code>, as a consumable (<code>lib.rs:203-212</code>, <code>:286</code>). A mod bundle loads after base, so a new id adds and a known id replaces the whole entry (<code>assets/mods/example/example.content.ron:4-7</code>). Lint and load judge the merged tree, not one file.</p>
+<pre class="graph"><i>// assets/base/research/base.content.ron: generated. Edit the builder</i>
+<i>// crates/nova_authoring/src/base_content/research.rs, then `content gen`. Never hand-edit.</i>
+[
+    <b>ResearchPack</b>((
+        item: "AdvancedResearchPack",   <i>// a Research item, market: CraftOnly</i>
+        tier: T2,                       <i>// no node below T2 may cost it</i>
+    )),
+    <b>ResearchNode</b>((
+        id: "base/line_speed_1",
+        name: "Line speed I",
+        about: "Station recipes run faster in this station's Production slots.",
+        tier: T1,                       <i>// the band the Research tab shows it in</i>
+        needs: ["base/t1_core"],
+        units: 20,
+        unit_secs: 20.0,                <i>// one unit on the station's research clock</i>
+        packs: {"ResearchPack": 1},     <i>// pack item id: count per unit</i>
+        effects: [Bonus(stat: CraftTime, percent: -10)],
+        generation: Always(threshold: 0.10),
+    )),
+    <b>ResearchNode</b>((
+        id: "base/t2_metallurgy",
+        name: "T2 metallurgy",
+        about: "Steel, and with it the Advanced research pack. The station reaches T2.",
+        tier: T2,
+        needs: ["base/twin_pdc", "base/torpedo_bays", "base/line_speed_1"],
+        units: 40,
+        unit_secs: 30.0,
+        packs: {"ResearchPack": 1},
+        effects: [
+            UnlockTier(T2),
+            UnlockRecipe("base/steel"),
+            UnlockRecipe("base/advanced_research_pack"),
+        ],
+        generation: Always(threshold: 0.25),   <i>// on the spine: joins at its threshold</i>
+    )),
+    <b>ResearchNode</b>((
+        id: "base/pierce_pdc",
+        name: "Pierce PDC",
+        about: "Pierce rounds for the single and the twin PDC mount.",
+        tier: T2,
+        needs: ["base/t2_metallurgy"],
+        units: 10,
+        unit_secs: 30.0,
+        packs: {"ResearchPack": 2, "AdvancedResearchPack": 1},
+        effects: [
+            UnlockSection("pdc_pierce_turret_section"),
+            UnlockSection("pdc_twin_pierce_turret_section"),
+        ],
+        generation: Drawn(threshold: 0.25),    <i>// a branch: KNOWN_CHANCE per civilization</i>
+    )),
+]
+
+<i>// assets/base/items/base.content.ron (generated too): the pack is an ordinary item</i>
+<b>Item</b>((
+    id: "AdvancedResearchPack",
+    name: "Advanced research pack",
+    about: "Spent by research at a station. Craft only: no market buys or sells it.",
+    category: Research,
+    mass_g: 70000,
+    market: CraftOnly,
+)),</pre>
+    <p class="note">Recipe ids (<code>base/steel</code>) and section ids (<code>pdc_pierce_turret_section</code>) are the landed ones (<code>assets/base/recipes/base.content.ron:101</code>; <code>assets/base/sections/base.content.ron:1613</code>, <code>:2015</code>). Pack recipe and node ids are new. Node ids take the recipe style <code>&lt;namespace&gt;/&lt;name&gt;</code>. Content spells seconds <code>_secs</code>, as <code>duration_secs</code> on a recipe. Every count is provisional.</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Field</th><th>Type</th><th>Rule (lint, then load)</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="3">ResearchNode: every field required, no serde default</td></tr>
+        <tr><td><code>id</code></td><td class="n">ResearchNodeDesignId</td><td>Once per pack. The overlay key. Saves and authored stations name it, so an id is a promise, as an item id (<code>lib.rs:151-152</code>).</td></tr>
+        <tr><td><code>name</code>, <code>about</code></td><td class="n">String</td><td>Not empty. The Research tab shows them.</td></tr>
+        <tr><td><code>tier</code></td><td class="n">CraftTierType</td><td><code>T1</code>, <code>T2</code> or <code>T3</code>: the band it shows in. Equals the highest tier its closure opens: T1 at the root, the opened tier at a tier node.</td></tr>
+        <tr><td><code>needs</code></td><td class="n">[ResearchNodeDesignId]</td><td>Known ids, no repeats, no cycle. Empty only at the one root.</td></tr>
+        <tr><td><code>units</code>, <code>unit_secs</code></td><td class="n">u32, f32</td><td>Above 0, finite. 0 and 0.0 only at the root, which costs nothing.</td></tr>
+        <tr><td><code>packs</code></td><td class="n">{ItemDesignId: u32}</td><td>Each key has a <code>ResearchPack</code>; each count above 0; no pack above the node's tier. Empty only at the root.</td></tr>
+        <tr><td><code>effects</code></td><td class="n">[ResearchEffectType]</td><td>At least one. <code>UnlockTier(T2)</code> or <code>UnlockTier(T3)</code>, each tier once in the tree (the root opens T1). <code>UnlockRecipe(id)</code> names a Station recipe (decision 22). <code>UnlockSection(id)</code> names a section. <code>Bonus(stat, percent)</code>: a <code>ResearchStatType</code>, a percent in range, each stat's sum under its cap (decision 7).</td></tr>
+        <tr><td><code>generation</code></td><td class="n">ResearchGenerationType</td><td><code>Always(threshold)</code> or <code>Drawn(threshold)</code>; threshold in [0, 1], at least each need's threshold, each opened section's <code>advancement</code> and each opened recipe's tier floor. Every spine node (the root and everything a tier node needs) is <code>Always</code>; the root is <code>Always(threshold: 0.0)</code>. A branch node may be either.</td></tr>
+        <tr class="group"><td colspan="3">ResearchPack: keyed by item, as Consumable</td></tr>
+        <tr><td><code>item</code></td><td class="n">ItemDesignId</td><td>A known item in the Research category with <code>market: CraftOnly</code>; one <code>ResearchPack</code> per item; some recipe makes it (craft is the only source).</td></tr>
+        <tr><td><code>tier</code></td><td class="n">CraftTierType</td><td>Equals the tier of the recipe that makes it. A node below it may not cost it.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Base: <code>content gen</code> writes <code>assets/base/research/base.content.ron</code> from the builder, beside the other entries of <code>content_files</code> (<code>nova_authoring/src/generation.rs:333-346</code>). <code>base.bundle.ron</code> lists it after <code>sections/base.content.ron</code> and before <code>stations/base.content.ron</code>: a node names recipes and sections, and an authored station names nodes. The list is a reading order, not a load order (<code>assets/base/base.bundle.ron:6-16</code>), but the node order in the file is the row order of the tree (layout, below). Never hand-edit the generated file.</p>
+
+    <h3>What a mod can do</h3>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>#</th><th>A mod wants to</th><th>How</th><th>Lint checks</th></tr></thead>
+      <tbody>
+        <tr><td class="n">a</td><td>Add a node between tiers</td><td>A new node, plus an override of the tier node by id with a longer <code>needs</code>. The override restates the whole node.</td><td>The new node's threshold is at most the tier node's; it is <code>Always</code>, because it is now on the spine.</td></tr>
+        <tr><td class="n">b</td><td>Open its own section or station recipe</td><td>A new node with <code>UnlockSection</code> or <code>UnlockRecipe</code> of its own id. Required: a section or station recipe that no node opens is a lint fault.</td><td>The id is in the merged content; exactly one node opens it.</td></tr>
+        <tr><td class="n">c</td><td>Add a pack</td><td>An <code>Item</code> (Research, <code>CraftOnly</code>), its <code>Recipe</code>, a <code>ResearchPack</code>, and a node that costs it.</td><td>Pack tier equals its recipe's tier; no node below that tier costs it.</td></tr>
+        <tr><td class="n">d</td><td>Change a base node's cost or effects</td><td>An override by id. The whole node is restated.</td><td>The whole merged tree is linted again; the fault goes to the pack that broke it.</td></tr>
+        <tr><td class="n">e</td><td>Remove a node</td><td><span class="tag bad">No form</span> No content kind has a remove today: the merge only adds or replaces by id (<code>nova_assets/src/merge.rs:1235-1242</code>). None is proposed: a remove would have to re-lint every <code>needs</code> list, authored station and save that names the id. A mod moves an effect to its own node by an override, and the old node keeps at least one effect.</td><td>A node with no effect: fault.</td></tr>
+        <tr><td class="n">f</td><td>Author nodes in the mod editor</td><td>Not in this release. The editor has no research kind; recommend <code>KindRow::listed</code>, as lessons are: listed and kept through a save, not opened or made (<code>nova_editor/src/project.rs:68-86</code>, <code>:110-119</code>). Its forms are reflected (<code>asset/blank.rs:1-12</code>), so a node form is small later work; a tree view is the larger part.</td><td>-</td></tr>
+      </tbody>
+    </table></div>
+<pre class="graph"><i>// (a) and (b): the example mod puts a T1 node between T1 and T2 that opens its own section</i>
+<b>ResearchNode</b>((
+    id: "example/plated_hulls",
+    name: "Plated hulls",
+    about: "The example mod's plated hull section.",
+    tier: T1,
+    needs: ["base/t1_core"],
+    units: 15,
+    unit_secs: 20.0,
+    packs: {"ResearchPack": 1},
+    effects: [UnlockSection("example_plated_hull_section")],
+    generation: Always(threshold: 0.10),   <i>// at most 0.25: T2 metallurgy needs it</i>
+)),
+<i>// the same mod overrides the T2 node by id; only `needs` differs from base</i>
+<b>ResearchNode</b>((
+    id: "base/t2_metallurgy",
+    name: "T2 metallurgy",
+    about: "Steel, and with it the Advanced research pack. The station reaches T2.",
+    tier: T2,
+    <em>needs: ["base/twin_pdc", "base/torpedo_bays", "base/line_speed_1", "example/plated_hulls"],</em>
+    units: 40,
+    unit_secs: 30.0,
+    packs: {"ResearchPack": 1},
+    effects: [UnlockTier(T2), UnlockRecipe("base/steel"), UnlockRecipe("base/advanced_research_pack")],
+    generation: Always(threshold: 0.25),
+)),
+
+<i>// (b) a branch node for a mod's own station recipe</i>
+<b>ResearchNode</b>((
+    id: "salvage/scrap_refining",
+    name: "Scrap refining",
+    about: "Refine salvaged parts into iron plate.",
+    tier: T2,
+    needs: ["base/t2_metallurgy"],
+    units: 15,
+    unit_secs: 30.0,
+    packs: {"ResearchPack": 1, "AdvancedResearchPack": 1},
+    effects: [UnlockRecipe("salvage/scrap_to_plate")],
+    generation: Drawn(threshold: 0.30),
+)),
+
+<i>// (c) a new pack: item, recipe, pack data, and a node that costs it</i>
+<b>Item</b>((id: "salvage_field_pack", name: "Field research pack", about: "Research from salvage.",
+      category: Research, mass_g: 50000, market: CraftOnly)),
+<b>Recipe</b>((id: "salvage/field_pack", inputs: [("SalvagedParts", 2), ("Circuit", 1)],
+        output: ("salvage_field_pack", 1), duration_secs: 15.0, site: Station(fee_cr: 3), tier: T2)),
+<b>ResearchPack</b>((item: "salvage_field_pack", tier: T2)),
+<i>// ... and in a node: packs: {"salvage_field_pack": 1}</i>
+
+<i>// (d) a cheaper Twin PDC: the base node restated with new numbers</i>
+<b>ResearchNode</b>((
+    id: "base/twin_pdc", name: "Twin PDC", about: "The twin PDC mount.", tier: T1,
+    needs: ["base/t1_core"], <em>units: 5</em>, unit_secs: 20.0, packs: {"ResearchPack": 1},
+    effects: [UnlockSection("pdc_twin_kinetic_turret_section")],
+    generation: Always(threshold: 0.04),
+)),</pre>
+
+    <h3>What a mod cannot do: closed in code</h3>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Want</th><th>Why it is closed</th><th>What it would take</th></tr></thead>
+      <tbody>
+        <tr><td>A new effect kind</td><td><code>ResearchEffectType</code> is a closed enum. Each variant has a reader in code: the craft gate, the catalogue, the bonus readers.</td><td>A variant, its reader and its lint, in engine code. Then every mod may use it.</td></tr>
+        <tr><td>A new bonus stat</td><td><code>ResearchStatType</code> is a closed enum; each stat has one reader at one station (decision 7).</td><td>A variant, its one reader, its cap and its lint. A research-speed stat is the likely first (decision 16, option C).</td></tr>
+        <tr><td>A tier above T3</td><td><code>CraftTierType</code> is closed: <code>T1</code>, <code>T2</code>, <code>T3</code> (<code>nova_gameplay/src/crafting.rs:93-102</code>). Recipes, the input-tier rule, the chips and the pack tiers read it.</td><td>A <code>T4</code> variant with a floor, a chip color, a column, a pack tier and the recipe tier rule. Engine work; then T4 nodes and packs are content.</td></tr>
+        <tr><td>A second root, or a change to the draw</td><td>One root holds the family guarantees; <code>KNOWN_CHANCE</code> is one constant.</td><td>Not proposed.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Lint runs on the merged tree</h3>
+    <p>Base plus every enabled mod, after overlay, in merge order. Merge order is dependency order, then catalog order (<code>merge.rs:367-374</code>). The rules join <code>item_pack_faults</code>, which both <code>content lint</code> and the runtime merge call (<code>nova_assets/src/items.rs:22-23</code>, <code>:106</code>); <code>ItemPack</code> gains the pack's nodes and pack data (<code>:46-64</code>). A fault in base refuses the load; a fault in a mod quarantines that mod and every mod that depends on it (<code>merge.rs:78-85</code>).</p>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Rule</th><th>Example</th><th>Charged to</th></tr></thead>
+      <tbody>
+        <tr><td>Every tree rule in section 6</td><td>Unknown id, cycle, one root, thresholds, closure, packs, bonuses</td><td>The pack that set the node; for a rule across two nodes, the last pack in merge order that set either, as recipe tier faults (<code>items.rs:299-305</code>)</td></tr>
+        <tr><td>An override breaks a base node's closure</td><td>An override of <code>base/armor_plate</code> drops <code>base/t2_metallurgy</code> from <code>needs</code>: the Armor plate recipe takes Steel, whose node is no longer in its closure, and a T2 node has no T2 node in its closure</td><td>The overriding pack</td></tr>
+        <tr><td>A mod node above a tier node with a lower threshold</td><td><code>example/plated_hulls</code> at 0.30, needed by T2 metallurgy at 0.25: stations from 0.25 to 0.30 would lose T2</td><td>The last pack that set either node</td></tr>
+        <tr><td>A node opens what the merged content does not have</td><td><code>UnlockSection("example_plated_hull_section")</code> while the section's file is not in the bundle</td><td>The pack that set the node</td></tr>
+        <tr><td>Each station recipe and section from exactly one node</td><td>A mod section that no node opens; two nodes that open <code>pdc_pierce_turret_section</code></td><td>None: the pack that set the section or recipe. Two: the pack that set the later node, as a second recipe for one output (<code>items.rs:265-270</code>)</td></tr>
+        <tr><td>Two mods define one node id</td><td>Mods A and B both override <code>base/t2_metallurgy</code></td><td>Both, unless one depends on the other: the item rule (decision 20; <code>items.rs:1-10</code>, <code>:146-160</code>)</td></tr>
+        <tr><td>Packs</td><td>A <code>ResearchPack</code> on an item outside Research or not <code>CraftOnly</code>; a pack item no recipe makes; a pack tier that is not its recipe's tier</td><td>The pack that set the entry</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Tree layout from data</h3>
+<pre class="graph"><b>column</b> = tier band, then depth inside the band          <i>no authored coordinates</i>
+   band(node)  = node.tier                                 T1 | T2 | T3
+   depth(node) = 0 for the root and a tier node (UnlockTier)
+                 else 1 + the largest depth of its needs in the same band (1 if none is)
+<b>row</b>    = merge order inside the column: base file order, then each mod's file order
+   an override keeps the row of the node it replaces    <i>overlay in place, as sections: merge.rs:1235-1242</i>
+<b>edges</b>  = from needs
+   example: Twin PDC T1/1, T2 metallurgy T2/0, Pierce PDC T2/1, Railgun T3/1, Heavy railgun T3/2
+            example/plated_hulls: T1/1, last row (after Truss frames)</pre>
+    <p class="note">This is the column the widget above draws by hand; its coordinates are page data only. The Research view mock is one column per tier; the game view may split a tier by depth as the widget does.</p>
+
+    <h3>Saves with mods</h3>
+    <div class="verdict">RULE: refuse, never drop. A save names node ids in a station's researched set, its queue and its units. Load refuses a save whose content catalog differs, so a world saved with a mod that added a node does not load without that mod. Behind that, Load refuses any node id the merged tree does not hold. This is today's rule for items and sections.</div>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Step</th><th>Today</th><th>For research</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>Catalog digest</td><td>The header holds a digest of every effective content item and the mod that won it, plus every mod's metadata. Disabling, adding or changing a mod changes it.</td><td>Node and pack entries join the digest with no edit: it hashes every <code>Content</code> item.</td><td class="ev">nova_world_base/src/save/mod.rs:170-173; nova_assets/src/merge.rs:1013-1052</td></tr>
+        <tr><td>Header check</td><td>A different digest refuses the Load before the state is read: <code>WorldRefusal::Catalog</code>, with the mods it was saved with for the refusal text.</td><td>Same. The player re-enables the mods the refusal names.</td><td class="ev">save/mod.rs:486-494, :2502-2508</td></tr>
+        <tr><td>Id check</td><td>After the digest matches, every saved item id and every id a ledger names must be in the catalog, or the Load is refused (Unreadable).</td><td>New <code>check_saved_research</code> beside <code>check_saved_ledger_catalogs</code>: every id in <code>FrozenStation.research</code>, <code>research_queue</code> and <code>research_units</code> is a merged node, and each set is closed under the merged <code>needs</code>.</td><td class="ev">save/mod.rs:760, :784, :1206-1237, :1411-1471</td></tr>
+        <tr><td>Unvisited stations</td><td>A generated value is a function of seed and node; nothing is saved.</td><td>A generated set depends on the merged tree too; the digest pin keeps it the same on Load.</td><td class="ev">section 2, generated stations</td></tr>
+      </tbody>
+    </table></div>
+
+    <details><summary>Show explanation</summary><div class="fold">
+      <p><b>Why the item rule for overrides.</b> Today two rules exist. Sections, recipes, consumables and most kinds are last-wins by id in merge order (<code>merge.rs:1086-1143</code>). Items are stricter: only a pack that depends on the owner may define the id again, and two packs without such a chain are both refused (<code>items.rs:1-10</code>). A node id is a promise in saves and stations, as an item id is. Last-wins would let mod B's override of T2 metallurgy drop mod A's node from its <code>needs</code> with no word: A's node would stay in the tree, needed by nothing. The item rule fails loudly, and base is a dependency of every mod (<code>items.rs:10</code>), so every mod may still override a base node.</p>
+      <p><b>The cost.</b> Two mods that each put a node between T1 and T2 both override T2 metallurgy, so they cannot be enabled together unless one depends on the other. If that happens in practice, an additive form (a node that says which nodes need it) can come later; it would be a second way to write one edge.</p>
+      <p><b>Why ship recipes leave the root.</b> The approved tree lists every ship recipe in the root only so an owned station's lines may run them (note under the first tree). A mod that adds a ship recipe, as the example mod does (<code>assets/mods/example/example.content.ron:920-928</code>, <code>site: Ship</code>), would then have to override the root, and two such mods would conflict under the item rule. A ship recipe runs on any ship; no tree can gate it.</p>
+      <p><b>Why the example mod must change in slice 2.</b> Its new section <code>example_plated_hull_section</code> (<code>example.content.ron:164</code>) would be opened by no node once the one-node rule lands, so the example mod fails lint until it adds one. The webmod <code>the-ledger</code> adds 25 sections (<code>webmods/the-ledger/ledger_sections.content.ron</code>) and migrates the same way.</p>
+    </div></details>
+
+    <ol class="decisions" style="counter-reset: d 16">
+      <li><span class="q">Research node content form <span class="tag nav">New, version 6</span></span><ul class="opts"><li><b>A one content kind per node</b>: <code>ResearchNode((..))</code> in any <code>[Content]</code> file, every field explicit, merged by id; <code>generation: Always(threshold)</code> or <code>Drawn(threshold)</code>; <code>tier</code> explicit and checked.</li><li><b>B one tree singleton</b>: <code>ResearchTree((..))</code>, replaced whole, as <code>PriceTable</code>.</li><li><b>C code</b>: nodes in Rust only.</li></ul><span class="rec"><b>Rec</b>A. It is the owner's ask: nodes are defined as items are. B makes every mod restate the whole tree, and two mods can never both add a node. C closes the tree to mods. <code>Always</code> or <code>Drawn</code> is real data: a branch node may be always known, and lint holds the spine to <code>Always</code>.</span></li>
+      <li><span class="q">Pack data form <span class="tag nav">New, version 6</span></span><ul class="opts"><li><b>A a content kind keyed by item</b>: <code>ResearchPack((item, tier))</code>, the shape of <code>Consumable</code>; decision 5 as approved, now named.</li><li><b>B a field on every item</b>: <code>research: Option&lt;CraftTierType&gt;</code>.</li><li><b>C inferred</b>: the pack tier is the tier of the recipe that makes it.</li></ul><span class="rec"><b>Rec</b>A, unchanged from decision 5. B puts an <code>Option</code> on every item for one category. C hides the data the owner asked for ("extra info on them"); lint ties A to the recipe tier instead.</span></li>
+      <li><span class="q">Tree layout <span class="tag nav">New, version 6</span></span><ul class="opts"><li><b>A from data</b>: column by tier, then prerequisite depth in the tier; rows in merge order; an override keeps its row.</li><li><b>B authored x and y</b> on each node.</li><li><b>C a general graph layout</b> that ignores tiers.</li></ul><span class="rec"><b>Rec</b>A. Nothing to collide when two mods add nodes, and nothing to keep in step with <code>needs</code>. B makes each mod find free cells, and a base change moves into mod cells. C mixes tiers in one column. The cost: file order is the only row control, and a mod node goes to the bottom of its column.</span></li>
+      <li><span class="q">Two packs define one node id <span class="tag nav">New, version 6</span></span><ul class="opts"><li><b>A the item rule</b>: only a pack that depends on the owner may define it again; two packs without that chain are both refused.</li><li><b>B last-wins</b> in merge order, as sections and recipes.</li><li><b>C additive edges</b>: a node also says which nodes need it, so a mod inserts without an override.</li></ul><span class="rec"><b>Rec</b>A. A node id is a promise, as an item id; a conflict fails loudly. B drops one mod's edits without a word. C is a second way to write an edge; keep it for later, if two inserting mods meet in practice.</span></li>
+      <li><span class="q">Load with a mod node missing <span class="tag nav">New, version 6</span></span><ul class="opts"><li><b>A refuse</b>: the catalog digest refuses the Load at the header; <code>check_saved_research</code> refuses any unknown node id.</li><li><b>B drop</b> unknown ids from sets, queues and units on Load.</li><li><b>C keep them inert</b>: unknown ids stay in the save and do nothing.</li></ul><span class="rec"><b>Rec</b>A. Owner rules: a Load gives the exact state, invalid state fails loudly, no compatibility. It is today's rule for items (<code>save/mod.rs:2502-2508</code>, <code>:1413-1471</code>). B changes the state on Load; C keeps state the game cannot check.</span></li>
+      <li><span class="q">Ship recipes and the root <span class="tag nav">New, version 6</span></span><ul class="opts"><li><b>A no node opens a ship recipe</b>: <code>UnlockRecipe</code> names Station recipes only; an owned station's line runs any ship recipe, as today.</li><li><b>B the root lists every ship recipe</b>: the version 5 rule.</li></ul><span class="rec"><b>Rec</b>A. B makes a mod with a ship recipe override the root, and under decision 20 two such mods conflict. A ship recipe runs on any ship, so the list in the root gates nothing.</span></li>
+    </ol>
   </div>
 </section>
 
@@ -716,6 +942,7 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td>Station Switch</td><td><code>StationHelm</code></td><td>New required field on <code>SavedPlayer</code>: the station's <code>GeneratedBodyId</code> or none</td><td class="mid">New</td><td>Continuity: switched, save, Load; camera target and Ship page subject match</td></tr>
         <tr><td>Camera while switched</td><td>Chase rig state</td><td><code>SavedPlayer.view</code> (<code>CameraView</code>), now about the subject</td><td class="mid">Extend</td><td>Same continuity test</td></tr>
         <tr><td>Ship page state</td><td>Selection, part in hand</td><td><code>SavedInterface.ship</code></td><td class="y">Saved</td><td>Same continuity test</td></tr>
+        <tr><td>Node ids with mods</td><td>Researched sets, queues and units name node ids, base or mod</td><td>The header's catalog digest: a different mod set refuses the Load; then every node id must be in the merged tree</td><td class="mid">New check</td><td>Unit: a save with a mod node, Load without the mod: refused at the header; a state naming an unknown node: refused (decision 21)</td></tr>
         <tr><td>Format</td><td>-</td><td><code>WORLD_SAVE_VERSION</code> v0.18.0 bumps</td><td class="mid">Old worlds refused at the header</td><td>Header refusal test</td></tr>
       </tbody>
     </table></div>
@@ -756,12 +983,16 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td class="mid">Docking</td><td>An added port while a worker approaches; berth bookkeeping is a relationship and follows sections, but the approach plan is cached per dock. <b>Unverified</b>.</td><td class="ev">docking_section/connection.rs:226-238; flight/dock_corridor.rs</td></tr>
         <tr><td class="mid">Rocks</td><td>Sector clearance is measured at generation only; a grown station can reach a nearby rock unless the fit checks rocks.</td><td class="ev">nova_world/src/generation.rs:449, :598-603</td></tr>
         <tr><td class="mid">Stock lint</td><td>A new category touches every match on <code>ItemCategoryType</code> and the Inventory filter.</td><td class="ev">nova_gameplay/src/inventory.rs:337-355</td></tr>
+        <tr><td class="mid">Mods with sections</td><td>Each mod section and station recipe needs a node. The example mod's <code>example_plated_hull_section</code> and the 25 sections of the webmod <code>the-ledger</code> fail lint until a node opens them. Mods migrate <b>(breaking)</b>.</td><td class="ev">assets/mods/example/example.content.ron:164; webmods/the-ledger/ledger_sections.content.ron</td></tr>
+        <tr><td class="mid">Two inserting mods</td><td>Two mods that each put a node between tiers both override the tier node; under the item rule both are refused unless one depends on the other (decision 20).</td><td class="ev">items.rs:146-160</td></tr>
+        <tr><td class="mid">Content kinds</td><td>Two new <code>Content</code> variants: every match on <code>Content</code> (kind, id, merge, digest, editor <code>with_id</code>) lists them; the editor's <code>KINDS</code> grows to 19.</td><td class="ev">nova_modding/src/lib.rs:246-290; merge.rs:1242; nova_editor/src/asset/verbs.rs:52-72; project.rs:68</td></tr>
         <tr><td class="mid">Worker Switch</td><td>An owned ship on a station's books shows no ship Switch today; the station helm makes that gap more visible.</td><td class="ev">ships/view.rs:339-357</td></tr>
         <tr class="group"><td colspan="3">Fails loudly</td></tr>
-        <tr><td class="y">Lint, then load: tree</td><td>A duplicate or unknown node, recipe, section or pack id; a cycle; not exactly one root (no prerequisites, threshold 0, no cost, opens T1); a non-root node with no prerequisite, zero units, zero seconds or no packs; a threshold below a prerequisite's, below an opened section's advancement or below an opened recipe's tier floor; a station recipe or section opened by no node or by two; a ship recipe outside the root; a recipe whose tier node or whose station-made inputs' nodes are not in its node's closure; a section whose parts' nodes are not in its node's closure; a tier opened twice; a root that opens no part of some family, no turret or no cube hull; a pack above the node's tier; a bonus out of range or a stat sum past its cap.</td><td class="ev">new; crafting.rs:378-410 stays</td></tr>
+        <tr><td class="y">Lint, then load: tree</td><td>A duplicate or unknown node, recipe, section or pack id; a cycle; not exactly one root (no prerequisites, threshold 0, no cost, opens T1); a non-root node with no prerequisite, zero units, zero seconds or no packs; a threshold below a prerequisite's, below an opened section's advancement or below an opened recipe's tier floor; a station recipe or section opened by no node or by two; an <code>UnlockRecipe</code> on a ship recipe (decision 22); a node with no effect; a <code>tier</code> that is not the highest tier of its closure; a spine node that is not <code>Always</code>; a recipe whose tier node or whose station-made inputs' nodes are not in its node's closure; a section whose parts' nodes are not in its node's closure; a tier opened twice; a root that opens no part of some family, no turret or no cube hull; a pack above the node's tier; a bonus out of range or a stat sum past its cap.</td><td class="ev">new; crafting.rs:378-410 stays</td></tr>
         <tr><td class="y">Lint, then load: packs</td><td>A Research item without <code>CraftOnly</code> or without a <code>ResearchPackDesign</code>; a pack design on an item outside Research; a <code>CraftOnly</code> item outside Research; a Research item with a market price, or listed in a station stock; a <code>CraftOnly</code> item as a recipe input. The value rule skips a Research output; mass and tier rules stay.</td><td class="ev">crafting.rs:435-532; nova_assets/src/items.rs:370-400</td></tr>
+        <tr><td class="y">Lint, then load: mods</td><td>On the merged tree, base plus enabled mods: an override that breaks a node's closure; a mod node needed by a tier node with a lower threshold; a node that opens a section or recipe no merged pack has; a mod section or station recipe that no node opens; two packs that define one node id without a dependency chain (decision 20); a <code>ResearchPack</code> on an item outside Research or not <code>CraftOnly</code>, with no recipe, or with a tier that is not its recipe's. Base: load refused. Mod: the mod and its dependents quarantined.</td><td class="ev">nova_assets/src/items.rs:106, :146-160, :265-305; merge.rs:78-85</td></tr>
         <tr><td class="y">Lint, then load: stations</td><td>An authored station <code>research</code> list without the root, with an unknown node or not closed under prerequisites.</td><td class="ev">new</td></tr>
-        <tr><td class="y">Load</td><td>An old world: refused at its header. A frozen station without <code>research</code>, a ledger without <code>research_queue</code>, <code>research_units</code> or <code>research_banked_seconds</code>, a player without the helm field: refused (deny_unknown_fields, required). A negative or non-finite banked time: refused. A saved queue with an unknown, done or twice-listed node, or a node ahead of a prerequisite that is neither done nor before it: refused.</td><td class="ev">save/mod.rs:146</td></tr>
+        <tr><td class="y">Load</td><td>An old world: refused at its header. A frozen station without <code>research</code>, a ledger without <code>research_queue</code>, <code>research_units</code> or <code>research_banked_seconds</code>, a player without the helm field: refused (deny_unknown_fields, required). A negative or non-finite banked time: refused. A saved queue with an unknown, done or twice-listed node, or a node ahead of a prerequisite that is neither done nor before it: refused. A world saved with another mod set: refused at the header by the catalog digest. A researched set, queue or units map that names a node the merged tree lacks, or a set not closed under the merged <code>needs</code>: refused (<code>check_saved_research</code>, decision 21).</td><td class="ev">save/mod.rs:146, :486-494, :1206-1237, :2502-2508</td></tr>
         <tr><td class="y">Runtime</td><td>Research on a station not owned, on a node done or already queued: refused, queue unchanged, deny cue. Research on a Locked node queues its missing prerequisites first. Cancel or Move on a node not queued: refused; a Move with no place to go: refused (the pane disables it). An empty queue banks nothing; a head with the hold short of a unit's packs waits (Blocked) and banks nothing, as a recipe slot short of inputs. A helm on a non-owned or dead station: panic in the handler; the pane offers Switch only where the rule allows.</td><td class="ev">station_ledger.rs:921-1052; :270-288</td></tr>
       </tbody>
     </table></div>
@@ -774,14 +1005,14 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
     <div class="scroll"><table class="wide">
       <thead><tr><th>#</th><th>Slice</th><th>What dies</th><th>Risk</th><th>Proof</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td>Packs and price form: <code>ItemMarketType</code>, <code>ItemCategoryType::Research</code> (filter, color, mask), <code>ResearchPackDesign</code> catalog, three pack items and recipes, the value-rule exemption, <code>market_deals_in</code>, job pools; <code>content gen</code>, lint, example mod.</td><td>Required item prices; every market deals in every item.</td><td>Medium: every price reader.</td><td>Unit: a Research output passes without a bid; Buy and Sell refuse a pack; no job pool holds a pack; lint faults for each pack rule.</td></tr>
-        <tr><td class="n">2</td><td>Tree content and generation: <code>ResearchNodeDesign</code>, <code>ResearchEffectType</code>, <code>ResearchStatType</code>, the base tree, tree lint, <code>generated_research</code>, <code>known()</code> from it, <code>StationResearch</code>, frozen field, catalogue and kit from the set, authored <code>research</code>, save bump.</td><td>Per-part draw; stored <code>builds</code>; part tier lint.</td><td>High: world generation.</td><td>Unit: the 0.05 set is the core and Twin PDC; a 0.31 set holds the T2 node; every set is closed under prerequisites; the root guarantees hold. Round trip of a frozen station's set.</td></tr>
+        <tr><td class="n">1</td><td>Packs and price form: <code>ItemMarketType</code>, <code>ItemCategoryType::Research</code> (filter, color, mask), <code>ResearchPackDesign</code> as the <code>ResearchPack((..))</code> content kind keyed by item, three pack items and recipes, the value-rule exemption, <code>market_deals_in</code>, job pools; <code>content gen</code>, lint, example mod.</td><td>Required item prices; every market deals in every item.</td><td>Medium: every price reader.</td><td>Unit: a Research output passes without a bid; Buy and Sell refuse a pack; no job pool holds a pack; lint faults for each pack rule.</td></tr>
+        <tr><td class="n">2</td><td>Tree content and generation: <code>ResearchNodeDesign</code> as the <code>ResearchNode((..))</code> content kind, <code>ResearchEffectType</code>, <code>ResearchStatType</code>, <code>ResearchGenerationType</code>; the merge registry in file order; the base tree from <code>base_content/research.rs</code> into <code>assets/base/research/base.content.ron</code>, listed in <code>base.bundle.ron</code>; tree and mod lint in <code>item_pack_faults</code>; <code>check_saved_research</code>; editor <code>KindRow::listed</code>; the example mod's tour item 12, <code>example/plated_hulls</code>, a T1 node T2 metallurgy needs that opens <code>example_plated_hull_section</code>; the-ledger's nodes; <code>generated_research</code>, <code>known()</code> from it, <code>StationResearch</code>, frozen field, catalogue and kit from the set, authored <code>research</code>, save bump.</td><td>Per-part draw; stored <code>builds</code>; part tier lint.</td><td>High: world generation.</td><td>Unit: the 0.05 set is the core and Twin PDC; a 0.31 set holds the T2 node; every set is closed under prerequisites; the root guarantees hold. Round trip of a frozen station's set. Unit: the example mod's node lands at T1/1 and T2 metallurgy needs it; two unrelated packs that define one node are both refused; a mod section no node opens refuses its mod; a save with a mod node is refused without the mod.</td></tr>
         <tr><td class="n">3</td><td>Craft gate from the set: <code>runs_at</code>, <code>CraftStationAt</code>, <code>make_fault</code>, the views, the tier chip.</td><td>Tier by advancement.</td><td>Medium: every craft gate.</td><td>Unit: at one advancement the generated set crafts exactly the recipes today's floors allow, minus undrawn branch recipes.</td></tr>
         <tr><td class="n">4</td><td>Research runs: <code>research_queue</code>, <code>research_units</code>, <code>research_banked_seconds</code>, the research step in <code>settle_ledger</code> after <code>produce</code>, live and frozen with the set in the books; the Research, Cancel and Move (First, Up, Down) ledger commands; the Research tab (interface page slice 11); bonuses at their readers.</td><td>Nothing in Production: slots stay recipe only.</td><td>Medium: live and frozen units landing at the same play second; the set in the settle books; the clock reset on a head change.</td><td>Unit: Move keeps every queued node behind its queued prerequisites (Up, Down, First, on the HOME example), and refuses a move with no place to go; a head change resets the clock and keeps units. ECS: a 0.05 station with P1 packs researches a queued Twin PDC on its own clock while its one slot runs a recipe, and the section joins the catalogue; YARD's set is unchanged; a frozen settle and a live one end the node at the same play second; Research on a Locked node queues its prerequisites first; Cancel keeps the units, takes the queued nodes that need it, and Research resumes from the kept units; a short head waits and banks nothing; Line speed I leaves the unit time unchanged. Continuity: queue three nodes, run half of the first, move the third First, Cancel the old head, save, Load; the same order, units and banked seconds.</td></tr>
         <tr><td class="n">5</td><td>Station Switch: <code>StationHelm</code>, Switch on the Docked row and back, camera target, Ship page subject, Undock hidden, save field. Press-Switch step for the ship Switch too.</td><td>Read-only-only subject.</td><td>Medium: camera and pane readers.</td><td>ECS plus continuity: switched, save, Load. Example step presses <code>ShipsSwitch</code>.</td></tr>
         <tr><td class="n">6</td><td>Station refit: subject-aware <code>StationSite</code>; station catalogue; payment from the station's books; station faults; rocks in the fit.</td><td>Player-only site.</td><td>High: refit, rebuild, delete share it.</td><td>Unit: a port into its own corridor refused; a turret in a corridor refused; a turret clear passes. Round trip of a refit station.</td></tr>
         <tr><td class="n">7</td><td>Playable example <code>station_research_refit</code> (README row): a small owned 0.05 station with P1 packs; queue Twin PDC, then Torpedo bays, and move Torpedo bays First; Switch; add the twin turret; Switch back. Frames in both themes.</td><td>Nothing.</td><td>Low.</td><td>Autopilot smoke: assert steps, PASS lines, frames.</td></tr>
-        <tr><td class="n">8</td><td>Docs and changelog: wiki crafting, research and stations pages; create pages for nodes, packs and the price form; entries under the banner's headings, <b>(breaking)</b> where formats change.</td><td>Old text.</td><td>Low.</td><td>Read the docs back against slices 1 to 6.</td></tr>
+        <tr><td class="n">8</td><td>Docs and changelog: wiki crafting, research and stations pages; a creator page <code>web/src/create/research.md</code> for <code>ResearchNode</code> and <code>ResearchPack</code> (fields, what a mod can and cannot do, the merged-tree lint, layout, saves), linked from <code>create/index.md</code> and <code>reference.md</code>; <code>create/mod-files.md</code> lists nineteen kinds, not seventeen, and shows the price form; entries under the banner's headings, <b>(breaking)</b> where formats change.</td><td>Old text.</td><td>Low.</td><td>Read the docs back against slices 1 to 6.</td></tr>
       </tbody>
     </table></div>
     <ul class="plain">
@@ -813,6 +1044,12 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td class="n">14</td><td>Saves and mods</td><td>Break and migrate <b>(breaking)</b></td></tr>
         <tr><td class="n">15</td><td>Research runs on its own per-station clock (version 5)</td><td>Owner 2026-11-30: no slots; one unit of the head at a time on <code>research_banked_seconds</code>, settled by <code>settle_ledger</code> live and frozen; Production stays recipe only</td></tr>
         <tr><td class="n">16</td><td>Recipe time bonuses and research (version 5)</td><td>No: CraftTime and AmmoTime change recipe batches only</td></tr>
+        <tr><td class="n">17</td><td>Node content form (version 6)</td><td>A <code>ResearchNode((..))</code> content kind per node, every field explicit; <code>generation: Always | Drawn(threshold)</code></td></tr>
+        <tr><td class="n">18</td><td>Pack data form (version 6)</td><td><code>ResearchPack((item, tier))</code> keyed by item, as Consumable; decision 5 unchanged</td></tr>
+        <tr><td class="n">19</td><td>Tree layout (version 6)</td><td>From data: tier, then depth in the tier; rows in merge order; no coordinates</td></tr>
+        <tr><td class="n">20</td><td>Two packs define one node (version 6)</td><td>The item rule: only along a dependency chain, else both refused</td></tr>
+        <tr><td class="n">21</td><td>Load with a mod node missing (version 6)</td><td>Refuse: catalog digest at the header, then <code>check_saved_research</code></td></tr>
+        <tr><td class="n">22</td><td>Ship recipes and the root (version 6)</td><td>No node opens a ship recipe; lines run them at any owned station, as today</td></tr>
       </tbody>
     </table></div>
   </div>
