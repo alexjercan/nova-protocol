@@ -59,8 +59,9 @@ use nova_scenario::prelude::{GameScenarios, GameShipDesigns, GameStartRoles, Ope
 use nova_ship::prelude::{
     live_structure_anchor, owned_station, CargoCanisterTaken, CargoIntakeSectionMarker,
     ChaseCameraInput, DockedShip, DockingReleaseRequest, FleetJoinRequest, FlightPrediction,
-    GameStyles, NovaFlightSystems, RadarSlot, RadarState, ShipHelmOrder, ShipOrderDirective,
-    ShipOrderHelmAuthority, ShipOrderReports, SpaceshipSectionSystems, TakenStack, FLEET_SIDES,
+    GameStyles, MiningSectionHeld, NovaFlightSystems, RadarSlot, RadarState, ShipHelmOrder,
+    ShipMining, ShipMiningPhaseType, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports,
+    SpaceshipSectionSystems, TakenStack, FLEET_SIDES,
 };
 use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
 use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
@@ -1531,15 +1532,15 @@ fn ledger_command(app: &mut App, command: StationLedgerCommand) {
 }
 
 /// Queue three nodes the owned start station `start` is ready for, run
-/// [`RESEARCH_RUN_SECS`] of the first, move the third First and Cancel the
-/// old head: the queue the Load must give back, with the new head's banked
-/// seconds. Disclosed fixture state: the Research packs in the station's
-/// hold.
+/// [`RESEARCH_RUN_UNITS`] units of the first, move the third First and
+/// Cancel the old head: the queue the Load must give back, with the whole
+/// unit the old head keeps and the new head's banked seconds. Disclosed
+/// fixture state: the Research packs in the station's hold.
 ///
-/// The run is shorter than a unit: saved past about 25 s of play, this
-/// branch differs after a Load with no research at all, at the start
-/// station's miner and the rock it works (`PositionCarry`), so a kept unit
-/// across Cancel is proven by the ledger tests and not here.
+/// Half a node is ten units or more, minutes of play; a unit and a quarter
+/// keep a whole unit across the Cancel and bank part of the next, and save
+/// at about 31 s, before the miner bumps its rock (see the save notes in
+/// [`STATION_SAVE_AT`]).
 fn queue_research(app: &mut App, start: Entity) {
     let id = app.world().resource::<OpenWorldSession>().start.id.clone();
     let pack = ItemDesignId::from("ResearchPack");
@@ -1578,12 +1579,13 @@ fn queue_research(app: &mut App, start: Entity) {
         nodes,
         "Research queues in press order"
     );
-    let ran = play_seconds(app) + RESEARCH_RUN_SECS;
+    let unit = f64::from(ready[0].1);
+    let ran = play_seconds(app) + RESEARCH_RUN_UNITS * unit;
     play_to(app, ran);
-    let banked = research_books(app).2;
+    let (_, units, banked) = research_books(app);
     assert!(
-        banked > 0.0 && banked < f64::from(ready[0].1),
-        "the head banks part of a unit: {banked}"
+        units.get(&nodes[0]) == Some(&1) && banked > 0.0 && banked < unit,
+        "the head runs one whole unit and banks part of the next: {units:?}, {banked}"
     );
     ledger_command(
         app,
@@ -1605,13 +1607,45 @@ fn queue_research(app: &mut App, start: Entity) {
             node: nodes[0].clone(),
         },
     );
-    let (queue, _, _) = research_books(app);
+    let (queue, units, _) = research_books(app);
     assert_eq!(queue, [nodes[2].clone(), nodes[1].clone()]);
+    assert_eq!(
+        units.get(&nodes[0]),
+        Some(&1),
+        "Cancel keeps the unit the old head ran"
+    );
 }
 
-/// Play seconds the start station runs its first queued node before the
-/// move: part of one unit.
-const RESEARCH_RUN_SECS: f64 = 0.5;
+/// Units of its first queued node the start station runs before the move.
+const RESEARCH_RUN_UNITS: f64 = 1.25;
+
+/// The play clock the controlled-station branch saves at, at the earliest:
+/// its start station's miner holds its beam on a carved rock mid-job.
+///
+/// The compare must also end before the miner's hull first touches the
+/// rock, at about 36.5 s. A save does not carry avian's contact pairs:
+/// which collider of a pair is first, and the impulses that warm-start a
+/// touching pair. A Load builds them again, so a contact across the save
+/// solves in another order and differs in the last bits.
+// TODO: a contact across the save differs after a Load. Remove the window when a save
+// carries avian's contact pairs or the solve no longer depends on them.
+const STATION_SAVE_AT: f64 = 30.0;
+
+/// Whether a ship holds a MINE order's beam on its rock: the order in its
+/// Hold leg and a mining section held.
+fn mining_mid_job(app: &mut App) -> bool {
+    let world = app.world_mut();
+    let holding: Vec<Entity> = world
+        .query::<(Entity, &ShipMining)>()
+        .iter(world)
+        .filter(|(_, mining)| mining.phase == ShipMiningPhaseType::Hold)
+        .map(|(ship, _)| ship)
+        .collect();
+    world
+        .query::<(&ChildOf, &MiningSectionHeld)>()
+        .iter(world)
+        .any(|(ChildOf(ship), held)| held.0 && holding.contains(ship))
+}
 
 /// Write the leave save of the paused `app` and return the play clock it
 /// saved at.
@@ -1879,8 +1913,9 @@ const SHIP_NAME: &str = "Kestrel";
 /// `station` the station made the player's, the control switched onto it,
 /// the station and the ship renamed, research queued, moved and cancelled
 /// at the station ([`queue_research`]) and the station pushed off its post, a
-/// leave save made while the ship is still docked and copied to `loads`,
-/// and more play past it.
+/// leave save made while the ship is still docked (with `station`, at
+/// [`STATION_SAVE_AT`] or later, while a miner holds its beam on its rock)
+/// and copied to `loads`, and more play past it.
 fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
     let mut a = boot();
     new_game(&mut a, worlds);
@@ -1932,9 +1967,14 @@ fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
             a.world_mut().entity_mut(root).insert(LinearVelocity(drift));
         }
     }
-    let save_at = (play_seconds(&a) + 1.0).max(6.0);
+    let earliest = if station { STATION_SAVE_AT } else { 6.0 };
+    let save_at = (play_seconds(&a) + 1.0).max(earliest);
     play_to(&mut a, save_at);
     if station {
+        assert!(
+            mining_mid_job(&mut a),
+            "the save lands while a miner holds its beam on its rock"
+        );
         let start_id = a.world().resource::<OpenWorldSession>().start.id.clone();
         let (id, anchor, at) = control_view(&mut a);
         assert!(

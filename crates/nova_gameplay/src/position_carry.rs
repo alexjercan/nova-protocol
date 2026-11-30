@@ -23,17 +23,21 @@
 //! [`FrozenPhysicsBody`]: the carry, the sleep timer, whether the body
 //! sleeps and avian's computed mass, centre of mass and inertia. Its thaw
 //! also writes the saved pose into `Position` and `Rotation` bit for bit,
-//! places the body's colliders before the first fixed tick and holds the
-//! saved mass through the first step. Left to avian, a spawned body takes
+//! places the body's colliders, with their scale, pose and bounds in the
+//! spatial query tree, before the first fixed tick and holds the saved mass
+//! through the first step. Left to avian, a spawned body takes
 //! its rotation from the `GlobalTransform` matrix, which rounds it and can
 //! flip the quaternion's sign, and its first tick reads a mass that has its
 //! colliders at the body's origin. avian's own weighing then sums the
 //! colliders in the order they attached, which differs from the order of
 //! the saved world, and rounds the sum differently; the loaded world then
-//! drifts off the world that was saved.
+//! drifts off the world that was saved. A ray cast in the first tick, such as
+//! a mining beam's, would read colliders avian had not yet scaled or posed,
+//! with their bounds from the spawn: a beam held on a rock missed it.
 
 use avian3d::{
-    collision::collider::collider_transform::ColliderTransform,
+    collider_tree::{ColliderTreeProxyKey, ColliderTreeType, ColliderTrees},
+    collision::collider::{collider_transform::ColliderTransform, EnlargedAabb},
     dynamics::{
         rigid_body::mass_properties::MassPropertySystems,
         solver::{
@@ -89,6 +93,7 @@ impl Plugin for PositionCarryPlugin {
             FixedFirst,
             (
                 place_thawed_colliders,
+                settle_thawed_colliders,
                 weigh_thawed_bodies,
                 restore_thawed_sleep,
             )
@@ -370,6 +375,134 @@ fn place_thawed_colliders(
     }
 }
 
+/// Bring each collider of a thawed body to the state avian's last step left
+/// it in, in the saved world, before the first fixed tick casts a ray or a
+/// shape: a child collider's scale and pose from its placed
+/// [`ColliderTransform`] and its body's pose, and every collider's bounds and
+/// its proxy in the spatial query tree.
+///
+/// avian computes a collider's bounds when the collider attaches, before its
+/// scale and pose are in place, and scales, poses and bounds it again only in
+/// the physics step, after `FixedUpdate`. A loaded world's first tick then
+/// cast rays against unscaled bounds and a pose rounded through the
+/// `GlobalTransform` matrix: a miner's beam held on a carved rock missed it,
+/// released the beam and flew another hold. The same arithmetic as avian's
+/// `update_collider_scale`, `update_child_collider_position` and
+/// `update_moved_collider_aabbs` keeps the two worlds equal bit for bit.
+#[expect(
+    clippy::type_complexity,
+    reason = "a collider's shape, pose, bounds and tree proxy are settled together"
+)]
+fn settle_thawed_colliders(
+    q_thawed: Query<
+        (&Position, &Rotation, &RigidBodyColliders),
+        (With<ThawedSleep>, With<RigidBody>),
+    >,
+    mut q_children: Query<
+        (
+            &ColliderTransform,
+            &mut Collider,
+            &mut Position,
+            &mut Rotation,
+            &mut ColliderAabb,
+            &mut EnlargedAabb,
+            &mut ColliderAabbMargin,
+            Option<&CollisionMargin>,
+            &ColliderTreeProxyKey,
+        ),
+        (Without<RigidBody>, Without<ColliderDisabled>),
+    >,
+    mut q_roots: Query<
+        (
+            &Collider,
+            &Position,
+            &Rotation,
+            &mut ColliderAabb,
+            &mut EnlargedAabb,
+            &mut ColliderAabbMargin,
+            Option<&CollisionMargin>,
+            &ColliderTreeProxyKey,
+        ),
+        (
+            With<ThawedSleep>,
+            With<RigidBody>,
+            Without<ColliderDisabled>,
+        ),
+    >,
+    mut trees: ResMut<ColliderTrees>,
+    narrow_phase: Res<NarrowPhaseConfig>,
+    length_unit: Res<PhysicsLengthUnit>,
+) {
+    let tolerance = length_unit.0 * narrow_phase.contact_tolerance;
+    let mut bound = |collider: &Collider,
+                     (position, rotation): (Vec3, Rotation),
+                     (mut aabb, mut enlarged, mut margin): (
+        Mut<ColliderAabb>,
+        Mut<EnlargedAabb>,
+        Mut<ColliderAabbMargin>,
+    ),
+                     collision_margin: Option<&CollisionMargin>,
+                     key: ColliderTreeProxyKey| {
+        let growth = tolerance + collision_margin.map_or(0.0, |margin| margin.0);
+        *aabb = collider.aabb(position, rotation, growth);
+        *margin =
+            ColliderAabbMargin::from_bounding_radius(collider.bounding_radius(), length_unit.0);
+        let grow_by = match key.tree_type() {
+            ColliderTreeType::Dynamic | ColliderTreeType::Kinematic => margin.0,
+            ColliderTreeType::Static | ColliderTreeType::Standalone => tolerance,
+        };
+        if enlarged.update(&aabb, grow_by) {
+            let tree = trees.tree_for_type_mut(key.tree_type());
+            tree.bvh.init_primitives_to_nodes_if_uninit();
+            tree.resize_proxy_aabb(key.id(), enlarged.get().into());
+        }
+    };
+    for (&body_position, &body_rotation, colliders) in &q_thawed {
+        for collider in colliders {
+            if let Ok((shape, position, rotation, aabb, enlarged, margin, collision_margin, key)) =
+                q_roots.get_mut(collider)
+            {
+                bound(
+                    shape,
+                    (position.0, *rotation),
+                    (aabb, enlarged, margin),
+                    collision_margin,
+                    *key,
+                );
+                continue;
+            }
+            let Ok((
+                placed,
+                mut shape,
+                mut position,
+                mut rotation,
+                aabb,
+                enlarged,
+                margin,
+                collision_margin,
+                key,
+            )) = q_children.get_mut(collider)
+            else {
+                continue;
+            };
+            if placed.scale != shape.scale() {
+                shape.set_scale(placed.scale, 10);
+            }
+            position.set_if_neq(Position(
+                body_position.0 + body_rotation * placed.translation,
+            ));
+            rotation.set_if_neq(Rotation((body_rotation.0 * placed.rotation).normalize()));
+            bound(
+                &shape,
+                (position.0, *rotation),
+                (aabb, enlarged, margin),
+                collision_margin,
+                *key,
+            );
+        }
+    }
+}
+
 /// Put each thawed body's saved mass back, before the first fixed tick
 /// reads it.
 fn weigh_thawed_bodies(
@@ -544,6 +677,12 @@ fn carry_out_of_the_step(
         let motion = body.delta_position + (old_world_com - new_world_com);
         carry.remainder = rounded_away(motion, carry.start, position.0);
         carry.written = position.0;
+        // Between steps the start is the pose this step wrote, so a body
+        // that sleeps after a move does not keep the pose it moved from: a
+        // thaw builds the carry from the saved pose
+        // ([`PositionCarry::thawed`]).
+        carry.start = position.0;
+        carry.start_rotation = *rotation;
     }
 }
 
@@ -671,6 +810,60 @@ mod tests {
                 physics.still_for
             );
         }
+    }
+
+    /// A ray cast in a thawed body's first tick finds its scaled child
+    /// collider where the saved world had it: a mining beam held on a loaded
+    /// rock reads the same hit as the world that never exited.
+    #[test]
+    fn a_first_tick_ray_finds_a_thawed_scaled_collider() {
+        #[derive(Resource, Default)]
+        struct Hits(Vec<Option<f32>>);
+        let mut app = integrity_physics_app();
+        app.init_resource::<Hits>();
+        let pose = Transform::from_xyz(40.0, -12.0, 7.0).with_rotation(Quat::from_rotation_y(0.6));
+        let local = Transform::from_xyz(0.0, 0.0, 3.0).with_scale(Vec3::splat(4.0));
+        let target = pose.transform_point(local.translation);
+        let origin = target - Vec3::X * 20.0;
+        app.add_systems(
+            FixedUpdate,
+            move |spatial: SpatialQuery, mut hits: ResMut<Hits>| {
+                let hit =
+                    spatial.cast_ray(origin, Dir3::X, 40.0, true, &SpatialQueryFilter::default());
+                hits.0.push(hit.map(|hit| hit.distance));
+            },
+        );
+        let spawn = |app: &mut App, pose: Transform| {
+            app.world_mut()
+                .spawn((RigidBody::Dynamic, pose))
+                .with_child((Collider::sphere(1.0), local))
+                .id()
+        };
+        let body = spawn(&mut app, pose);
+        settle(&mut app);
+        let saved = *app.world().resource::<Hits>().0.last().unwrap();
+        assert!(
+            saved.is_some_and(|distance| (distance - 16.0).abs() < 1e-3),
+            "the settled ray meets the scaled sphere: {saved:?}"
+        );
+        let frozen = {
+            let world = app.world();
+            (
+                *world.get::<Transform>(body).unwrap(),
+                FrozenPhysicsBody::of(world.entity(body)).unwrap(),
+            )
+        };
+        app.world_mut().entity_mut(body).despawn();
+
+        let thawed = spawn(&mut app, frozen.0);
+        app.world_mut()
+            .commands()
+            .entity(thawed)
+            .queue(frozen.1.thaw());
+        app.world_mut().flush();
+        app.world_mut().resource_mut::<Hits>().0.clear();
+        app.update();
+        assert_eq!(app.world().resource::<Hits>().0.first(), Some(&saved));
     }
 
     /// A position written outside the solver drops the carry: the body

@@ -766,8 +766,9 @@ struct FrozenShipState {
     consumable: Option<ShipConsumableEffect>,
 }
 
-/// The RCS magazine a ship root froze with: delta-v spent and seconds idle,
-/// engine units and seconds. The magazine's capacity is not saved: a thaw
+/// The RCS magazine a ship root froze with: delta-v spent, seconds idle and
+/// the push of the last fixed tick, engine units and seconds. The magazine's
+/// capacity is not saved: a thaw
 /// computes it fresh from the resolved design's section count, so a design
 /// change between freeze and thaw changes the ceiling, not the fill.
 #[derive(Clone, Copy, Debug)]
@@ -778,6 +779,11 @@ struct FrozenRcs {
     spent: f32,
     /// Seconds since the last nonzero RCS command.
     idle: f32,
+    /// [`RcsBudget::applied`]: the share of a full push the last fixed tick
+    /// delivered. The hiss eases toward it on every frame, the paused frames
+    /// of a Load before its first tick included; a thaw that zeroed it
+    /// silenced a ship that froze mid-push.
+    applied: f32,
     /// The held [`RcsIntent`]: the player's decays from it, and an
     /// autopilot leg's stays after the leg ends; `None` on a root that never
     /// held one.
@@ -1084,6 +1090,7 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
                 FrozenRcs {
                     spent: rcs.spent,
                     idle: rcs.idle,
+                    applied: rcs.applied,
                     intent: root.get::<RcsIntent>().map(|intent| intent.0),
                     hum: frozen_hum(world, ship),
                 }
@@ -2030,18 +2037,19 @@ fn insert_spaceship_sections(
         }
     });
     let section_count = design_sections.len();
-    // A thaw keeps the magazine's fill; the capacity is always fresh, off
-    // THIS spawn's resolved section count, not the one the record froze with.
-    let (spent, idle) = thawing
-        .as_ref()
-        .map_or((0.0, 0.0), |state| (state.rcs.spent, state.rcs.idle));
+    // A thaw keeps the magazine's fill and its last push; the capacity is
+    // always fresh, off THIS spawn's resolved section count, not the one the
+    // record froze with.
+    let (spent, idle, applied) = thawing.as_ref().map_or((0.0, 0.0, 0.0), |state| {
+        (state.rcs.spent, state.rcs.idle, state.rcs.applied)
+    });
     commands.entity(entity).insert((
         ShipDesignSections(design_sections),
         RcsBudget {
             capacity: RcsBudget::capacity_for_sections(section_count),
             spent,
             idle,
-            ..default()
+            applied,
         },
     ));
 
@@ -3317,8 +3325,9 @@ mod tests {
         }
     }
 
-    /// A frozen ship keeps its RCS magazine's spent and idle readings, and
-    /// the terminal state its own neutralized brake reached, through freeze
+    /// A frozen ship keeps its RCS magazine's spent and idle readings and
+    /// the push of its last fixed tick, which the hiss eases toward before
+    /// a Load's first tick, and the terminal state its own neutralized brake reached, through freeze
     /// and thaw: the thaw inserts the brake before `NeutralizedMarker` in
     /// the same command sequence, so `nova_ship`'s real
     /// `Add<NeutralizedMarker>` observer's `try_insert_if_new` sees it
@@ -3362,6 +3371,7 @@ mod tests {
             let mut rcs = entity.get_mut::<RcsBudget>().unwrap();
             rcs.spent = 42.0;
             rcs.idle = 7.5;
+            rcs.applied = 0.5;
         }
 
         let frozen = freeze_ship(world, ship).expect("a settled ship freezes");
@@ -3373,7 +3383,7 @@ mod tests {
         world.flush();
 
         let rcs = world.entity(thawed).get::<RcsBudget>().unwrap();
-        assert_eq!((rcs.spent, rcs.idle), (42.0, 7.5));
+        assert_eq!((rcs.spent, rcs.idle, rcs.applied), (42.0, 7.5, 0.5));
         assert_eq!(
             world.entity(thawed).get::<NeutralizedBrakeType>(),
             Some(&NeutralizedBrakeType::RcsEmpty),
