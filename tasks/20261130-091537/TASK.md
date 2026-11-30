@@ -1,8 +1,8 @@
 # Station research tree; Switch to and refit owned stations
 
 - STATUS: OPEN
-- PRIORITY: 0
-- TAGS: backlog
+- PRIORITY: 35
+- TAGS: v0.19.0
 
 ## User facts
 - Owner, 2026-11-30: "how can we "increase" the advancement of a faction?
