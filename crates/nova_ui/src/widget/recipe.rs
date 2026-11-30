@@ -99,7 +99,7 @@ pub struct RecipeSpec {
     /// The time (`10 s`) or the cost (`1,200 cr`) over the arrow.
     pub over: String,
     /// The dim line under the arrow: `of 10 s` while it runs, `20 s each`.
-    /// Empty for none.
+    /// Empty for none; the card keeps the line's height either way.
     pub under: String,
     /// The share of the run done, while it runs.
     pub progress: Option<f32>,
@@ -465,16 +465,47 @@ fn arrow(over: String, under: String, progress: Option<f32>) -> impl Bundle {
                     })),
                 )),
             )),
+            Spawn(under_line(under)),
+        )),
+    )
+}
+
+/// The dim line under the arrow. An empty text measures no height, so a
+/// blank line of no width beside it holds the row: the card keeps one height
+/// whether the line reads `20 s each`, `of 10 s` or nothing, and a control
+/// under the card never moves.
+fn under_line(under: String) -> impl Bundle {
+    let line = |words: String| {
+        (
+            UiText,
+            Text::new(words),
+            TextLayout::new(Justify::Center, LineBreak::NoWrap),
+            TextFont {
+                font_size: FontSize::Px(TEXT_LABEL),
+                ..default()
+            },
+            TextColor(Color::NONE),
+            Pickable::IGNORE,
+        )
+    };
+    (
+        Node {
+            flex_direction: FlexDirection::Row,
+            justify_content: JustifyContent::Center,
+            ..default()
+        },
+        Pickable::IGNORE,
+        Children::spawn((
             Spawn((
-                RecipeArrowUnder,
-                UiText,
-                Text::new(under),
-                TextLayout::new(Justify::Center, LineBreak::NoWrap),
-                TextFont {
-                    font_size: FontSize::Px(TEXT_LABEL),
+                line(" ".to_string()),
+                Node {
+                    width: px(0),
                     ..default()
                 },
-                TextColor(Color::NONE),
+            )),
+            Spawn((
+                RecipeArrowUnder,
+                line(under),
                 ThemedText::new(UiColorType::TextSecondary),
             )),
         )),
@@ -487,8 +518,7 @@ fn fill_width(progress: Option<f32>) -> Val {
 }
 
 /// Move each arrow whose run moved: the fill's width, and the head lit
-/// while it runs. Hide an empty under line. Put the theme's glow on run fills
-/// on a theme change.
+/// while it runs. Put the theme's glow on run fills on a theme change.
 #[expect(clippy::type_complexity, reason = "one query per part of the arrow")]
 pub(super) fn sync_recipe_arrows(
     theme: Res<crate::theme::ActiveUiTheme>,
@@ -497,7 +527,6 @@ pub(super) fn sync_recipe_arrows(
     q_children: Query<&Children>,
     mut q_fill: Query<&mut Node, With<RecipeArrowFill>>,
     mut q_head: Query<&mut ThemedRoleFill, With<RecipeArrowHead>>,
-    mut q_under: Query<(&Text, &mut Node), (With<RecipeArrowUnder>, Without<RecipeArrowFill>)>,
     q_glow: Query<Entity, With<RecipeArrowFill>>,
     added_glow: Query<(), Added<RecipeArrowFill>>,
 ) {
@@ -522,16 +551,6 @@ pub(super) fn sync_recipe_arrows(
             }
             if let Ok(mut fill) = q_head.get_mut(node) {
                 fill.set_if_neq(head);
-            }
-            if let Ok((text, mut under)) = q_under.get_mut(node) {
-                let display = if text.0.is_empty() {
-                    Display::None
-                } else {
-                    Display::Flex
-                };
-                if under.display != display {
-                    under.display = display;
-                }
             }
         }
     }

@@ -26,10 +26,13 @@
 //!   counts the steps of the cap and shows Done in.
 //! - The Craft panel under it: the picked recipe's card for the batch count
 //!   (the same card the Production page shows, its needs counting every own
-//!   stock), the Takes table of where each input comes from (one column per
-//!   own stock, then Make and Buy), Time, Weight after, Cost (fees and
-//!   buys) and You have, then the amount row (field, "/ most", meter, Max)
-//!   with Make. A recipe the ship can make none of reads `0 / 0`: a short
+//!   stock), Time, Weight after, Cost (fees and buys) and You have, the
+//!   amount row (field, "/ most", meter, Max) with Make, then the Takes
+//!   table of where each input comes from (one column per own stock, then
+//!   Make and Buy). The Takes table gains rows as the batches need crafts
+//!   first, so it sits under the amount row: every part above the row keeps
+//!   its height at any batch count, and Max never moves from under the
+//!   pointer. A recipe the ship can make none of reads `0 / 0`: a short
 //!   row with an empty meter, Max and Make disabled. Make is disabled while
 //!   [`plan_craft`] would refuse the batches.
 //!
@@ -512,7 +515,8 @@ pub(crate) enum JobFieldType {
 #[derive(Component)]
 pub(crate) struct CardHead;
 
-/// The Craft panel's rebuilt Takes block.
+/// The Craft panel's rebuilt Takes block, under the amount line: its rows
+/// grow with the batches.
 #[derive(Component)]
 pub(crate) struct CardTakes;
 
@@ -1036,14 +1040,6 @@ pub(crate) fn craft_body(pane: &mut ChildSpawnerCommands, icons: &InterfaceIcons
                             },
                         ));
                         panel.spawn((
-                            CardTakes,
-                            Node {
-                                flex_direction: FlexDirection::Column,
-                                flex_shrink: 0.0,
-                                ..default()
-                            },
-                        ));
-                        panel.spawn((
                             CardFoot,
                             Node {
                                 flex_direction: FlexDirection::Column,
@@ -1083,6 +1079,14 @@ pub(crate) fn craft_body(pane: &mut ChildSpawnerCommands, icons: &InterfaceIcons
                                 .insert(CraftStartButton)
                                 .observe(on_craft_start);
                             });
+                        panel.spawn((
+                            CardTakes,
+                            Node {
+                                flex_direction: FlexDirection::Column,
+                                flex_shrink: 0.0,
+                                ..default()
+                            },
+                        ));
                     });
             });
     });
@@ -1382,7 +1386,6 @@ fn spawn_takes(block: &mut ChildSpawnerCommands, takes: &TakesView, icons: &Inte
                 });
             }
         });
-    block.spawn(divider());
 }
 
 /// Spawn the Craft panel's foot: Time, Weight after, Cost (the fees and the

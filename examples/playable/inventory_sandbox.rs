@@ -589,9 +589,8 @@ mod smoke {
             )
             // Inputs leave at Make, and Max may refine the iron ore the HOME
             // beats move: the wheel over the amount row turns it down to 2.
-            // Max grows the card above the row (a batch's time joins the
-            // recipe card), so the row slides out from under the pointer that
-            // pressed Max: aim at the meter first, as a player does.
+            // The wheel turns the meter under the pointer: aim at it first,
+            // as a player does.
             .step("inventory sandbox: point at the batch meter")
             .each(|world, _, _| keep_hovering_named(CRAFT_SLIDER)(world))
             .until(pointer_over_node(CRAFT_SLIDER))

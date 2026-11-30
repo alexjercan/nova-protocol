@@ -27,9 +27,9 @@ use crate::{
         amount_row, button, chip,
         fixtures::themed_app,
         metrics::{CONTROL_H, ROW_H, TAG_H},
-        tag, text_field, verb_row, Amount, AmountChanged, AmountField, AmountMax, AmountSlider,
-        AmountSpec, AmountTop, ButtonSpec, GateTagOf, RowAlign, Short, TextFieldSpec,
-        TextFieldValue, Tooltip, VerbGate,
+        recipe_card, tag, text_field, verb_row, Amount, AmountChanged, AmountField, AmountMax,
+        AmountSlider, AmountSpec, AmountTop, ButtonSpec, GateTagOf, RecipeNeed, RecipeOut,
+        RecipeSpec, RowAlign, Short, TextFieldSpec, TextFieldValue, Tooltip, VerbGate,
     },
     NovaUiPlugin,
 };
@@ -260,6 +260,59 @@ fn amount_row_parts_share_one_centre_line() {
                 "{theme}: {name} centres at {centre}, the row at {row_centre}"
             );
         }
+    }
+}
+
+/// A recipe card holds one height whatever its under line says: the Craft
+/// card shows `20 s each` only past one batch, and Max moved the amount row
+/// under it out from under the pointer when the card grew.
+#[test]
+fn a_recipe_card_keeps_its_height_with_or_without_an_under_line() {
+    let spec = |under: &str| RecipeSpec {
+        needs: vec![RecipeNeed {
+            name: "Iron ore".to_string(),
+            icon: Handle::default(),
+            tone: UiColorType::Text,
+            need: 2,
+            have: 9,
+        }],
+        over: "40 s".to_string(),
+        under: under.to_string(),
+        progress: None,
+        out_label: "Makes",
+        outs: vec![RecipeOut::make(
+            "Steel",
+            Handle::default(),
+            UiColorType::Text,
+            1,
+        )],
+    };
+    for theme in [PHOSPHOR_THEME_ID, HARDWARE_THEME_ID] {
+        let mut app = laid_out_app(theme);
+        let root = app
+            .world_mut()
+            .spawn(Node {
+                width: px(360),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexStart,
+                ..default()
+            })
+            .id();
+        let bare = app
+            .world_mut()
+            .spawn((recipe_card(spec("")), ChildOf(root)))
+            .id();
+        let each = app
+            .world_mut()
+            .spawn((recipe_card(spec("20 s each")), ChildOf(root)))
+            .id();
+        settle(&mut app);
+        let (bare, each) = (rect(&app, bare).height(), rect(&app, each).height());
+        assert!(bare > 0.0, "{theme}: the card is laid out");
+        assert!(
+            (bare - each).abs() < 0.01,
+            "{theme}: the card is {bare} high bare and {each} high with its under line"
+        );
     }
 }
 
