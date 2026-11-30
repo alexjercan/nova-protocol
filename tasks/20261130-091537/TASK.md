@@ -1,4 +1,4 @@
-# Research packs raise advancement; Switch to and refit owned stations
+# Station research tree; Switch to and refit owned stations
 
 - STATUS: OPEN
 - PRIORITY: 0
@@ -32,6 +32,8 @@
   but not T2 yet"; "research packs unlock these T's and skills". Same
   design document.
 - Design first: a page in this folder. No build before approval.
+- Owner, 2026-11-30, on design page version 3: "yes, the design looks
+  good I agree with it".
 - A raised advancement changes only what a station can craft. It does not
   change the station's look, sections or ships; those change by hand or
   stay.
@@ -39,6 +41,17 @@
   ships join by Hire and the player flies another by dock Switch; UI
   implies state with no prose; save/load gives the exact state; explicit
   authoring, no silent defaults; no backwards compatibility.
+
+## Decisions
+- Approved 2026-11-30: all 14 recommendations in section 8 of
+  `DESIGN-research-and-station-switch.html` (version 3). The page is the
+  spec: a per-station research tree that replaces the advancement craft
+  gate, three craft-only tier packs, research in Production slots, four
+  bonus stats, no AI research, station Switch as a helm subject, station
+  refit paid from the station's books, break-and-migrate formats.
+- Build order: the 8 slices in section 7 of the page.
+- The Research screen placement is designed in the interface page
+  (`tasks/20261126-124741/DESIGN-ui-overhaul.html`) before slice 4.
 
 ## Delivery
 1. Map today: civilization advancement (source, saved or derived), what
@@ -57,4 +70,6 @@
 3. Build after approval.
 
 ## Done when
-- The owner approves the page. Build tasks follow from it.
+- The owner approves the page (done 2026-11-30).
+- Slices 1 to 8 land with their proofs; the playable example runs in
+  both themes; docs and changelog ship with the code.
