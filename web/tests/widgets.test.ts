@@ -1736,13 +1736,20 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         return { desk: at(0), pad: at(1) };
     };
     const rcs = action("rcs_modifier").pad;
-    for (const { verb, from, desk, pad } of KEY_ROW_VERBS) {
+    for (const { verb, from, desk, pair, pad } of KEY_ROW_VERBS) {
         const game = /^[a-z]/.test(from) ? action(from) : section(from);
         assert.equal(desk, game.desk, `${verb} desk source`);
         // DOCK and HELM hold no pad button: the chord is RCS plus the
         // button of the verb each rides.
         const rides = { DOCK: "autopilot_goto", HELM: "autopilot_orbit" }[verb];
-        if (rides) {
+        if (pair) {
+            // A split verb holds no pad button on either key.
+            const second = action(pair.from);
+            assert.equal(pair.desk, second.desk, `${verb} second desk source`);
+            assert.equal(game.pad, undefined, `${verb} has no pad button`);
+            assert.equal(second.pad, undefined, `${verb} has no pad button`);
+            assert.deepEqual(pad, []);
+        } else if (rides) {
             assert.equal(game.pad, undefined, `${verb} has no pad button`);
             assert.deepEqual(pad, [rcs, action(rides).pad]);
         } else {
@@ -1769,10 +1776,10 @@ console.log("widgets: the corridor scope reproduces the stand bank");
                     { Dim: "-", Available: "", Hot: "+" }[chip.state]
             )
             .join(" ");
-    assert.equal(row(cold), "INTERFACE DRIVE STOP RCS RADAR AIM");
+    assert.equal(row(cold), "INTERFACE DRIVE ROLL STOP RCS RADAR AIM");
     assert.equal(
         row({ ...cold, armed: false }),
-        "INTERFACE DRIVE STOP RCS RADAR"
+        "INTERFACE DRIVE ROLL STOP RCS RADAR"
     );
     // The post's fullest row: a lock with a port out of reach, a gravity
     // well, a mining beam and hot weapons.
@@ -1784,26 +1791,26 @@ console.log("widgets: the corridor scope reproduces the stand bank");
             mining: true,
             weaponsHot: true,
         }),
-        "INTERFACE DRIVE STOP RCS RADAR GOTO ORBIT DOCK- MINE AIM+ FIRE " +
+        "INTERFACE DRIVE ROLL STOP RCS RADAR GOTO ORBIT DOCK- MINE AIM+ FIRE " +
             "TORPEDO RAILGUN"
     );
     assert.equal(
         row({ ...cold, lock: "PortReady" }),
-        "INTERFACE DRIVE STOP RCS RADAR GOTO DOCK AIM"
+        "INTERFACE DRIVE ROLL STOP RCS RADAR GOTO DOCK AIM"
     );
     // A held hull flies nothing; HELM takes the pair from a ship, never
     // from a living station.
     assert.equal(
         row({ ...cold, lock: "DockedShip", well: true }),
-        "INTERFACE DRIVE- STOP- RCS- RADAR ORBIT- DOCK+ HELM AIM"
+        "INTERFACE DRIVE- ROLL- STOP- RCS- RADAR ORBIT- DOCK+ HELM AIM"
     );
     assert.equal(
         row({ ...cold, lock: "DockedHeld", well: true }),
-        "INTERFACE DRIVE STOP RCS RADAR ORBIT DOCK+ HELM+ AIM"
+        "INTERFACE DRIVE ROLL STOP RCS RADAR ORBIT DOCK+ HELM+ AIM"
     );
     assert.equal(
         row({ ...cold, lock: "DockedStation" }),
-        "INTERFACE DRIVE- STOP- RCS- RADAR DOCK+ HELM- AIM"
+        "INTERFACE DRIVE- ROLL- STOP- RCS- RADAR DOCK+ HELM- AIM"
     );
     // On a pad DOCK and HELM draw two caps.
     const pad = keyRowChips({ ...cold, pad: true, lock: "DockedShip" });
@@ -1817,8 +1824,15 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     ]);
     assert.deepEqual(
         keyRowChips(cold).map((chip) => chip.caps[0]),
-        ["Tab", "W", "X", "Shift", "Ctrl", "RMB"]
+        ["Tab", "W", "Q", "X", "Shift", "Ctrl", "RMB"]
     );
+    // ROLL draws Q then E, and keeps its keys on a pad.
+    for (const context of [cold, { ...cold, pad: true }]) {
+        assert.deepEqual(
+            keyRowChips(context).find((chip) => chip.verb === "ROLL")?.caps,
+            ["Q", "E"]
+        );
+    }
 }
 
 // ---- sound-levels ---------------------------------------------------------

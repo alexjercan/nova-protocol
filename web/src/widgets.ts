@@ -14087,11 +14087,15 @@ function initAdvancementGates(host: HTMLElement): void {
 // crates/nova_ship/src/input/bindings.rs, and interface_toggle at
 // crates/nova_interface/src/bindings.rs :50. DOCK and HELM hold no pad button:
 // on a pad each is the RCS button plus the GOTO or ORBIT button
-// (crates/nova_ship/src/input/player/hints.rs `chord` :322).
+// (crates/nova_ship/src/input/player/hints.rs `chord` :335). ROLL is one chip
+// over two actions: `from` is roll_left and `pair` roll_right. Neither holds a
+// pad button, so on a pad the chip keeps its keys (crates/nova_input/src/
+// device.rs `hint_source` :36).
 export const KEY_ROW_VERBS: {
     verb: string;
     from: string;
     desk: string;
+    pair?: { from: string; desk: string };
     pad: string[];
 }[] = [
     {
@@ -14101,6 +14105,13 @@ export const KEY_ROW_VERBS: {
         pad: ["RightThumb"],
     },
     { verb: "DRIVE", from: "main_drive", desk: "KeyW", pad: ["RightTrigger"] },
+    {
+        verb: "ROLL",
+        from: "roll_left",
+        desk: "KeyQ",
+        pair: { from: "roll_right", desk: "KeyE" },
+        pad: [],
+    },
     { verb: "STOP", from: "autopilot_stop", desk: "KeyX", pad: ["East"] },
     {
         verb: "RCS",
@@ -14235,6 +14246,9 @@ export function keyRowChips(context: KeyRowContext): KeyChip[] {
         DRIVE: lit(flies),
         STOP: lit(flies),
         RCS: lit(flies),
+        // :496 ROLL is dark on a held hull too; the scope holds no RCS key
+        // and flies no autopilot, which also dim it.
+        ROLL: lit(flies),
         // :494 on the row while a lock is not the docked partner.
         GOTO: lock !== "None" && !docked ? "Available" : null,
         // :508 on the row near a dominant well; :414 dark on a held hull.
@@ -14265,10 +14279,11 @@ export function keyRowChips(context: KeyRowContext): KeyChip[] {
         TORPEDO: weapon,
         RAILGUN: weapon,
     };
-    return KEY_ROW_VERBS.flatMap(({ verb, desk, pad }) => {
+    return KEY_ROW_VERBS.flatMap(({ verb, desk, pair, pad }) => {
         const state = states[verb];
         if (!state) return [];
-        const caps = (context.pad ? pad : [desk]).map(
+        const keys = pair ? [desk, pair.desk] : [desk];
+        const caps = (context.pad && pad.length > 0 ? pad : keys).map(
             (name) => KEY_ROW_CAPS[name] ?? name.replace(/^Key/, "")
         );
         return [{ verb, caps, state }];
@@ -14388,7 +14403,7 @@ function initKeyRow(host: HTMLElement): void {
                 "key held and no autopilot maneuver. It draws the default " +
                 "keys; the game draws the keys you bound. Not shown: CANCEL " +
                 "joins the row while the autopilot is engaged, and RADAR, " +
-                "DRIVE, RCS, STOP, GOTO, ORBIT and FIRE invert while their " +
+                "DRIVE, ROLL, RCS, STOP, GOTO, ORBIT and FIRE invert while their " +
                 "state is live. A new dock on a living ship leaves the " +
                 "partner flying the pair, so your flight chips go dark " +
                 "until you take the helm."
