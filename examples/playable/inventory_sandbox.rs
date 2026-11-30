@@ -20,9 +20,10 @@
 //!    Market an own row sells and a Market row buys; at SHOP Storage they
 //!    Give and Take. HOME reads only: its rows offer nothing. A click on a
 //!    table's area under its rows clears the pick;
-//! 3. Craft in the head's switch: the recipe table, In progress and the
-//!    Craft panel: Total time, Cost, the batches and Make, then the Recipe
-//!    chain (Hull plate from the hold's ore is two steps) and Takes. Max
+//! 3. Craft in the head's switch: the recipes SHOP's research opens, In
+//!    progress and the Craft panel: Total time, Cost, the batches and Make,
+//!    then the step chain (Hull plate from the hold's ore is two steps) and
+//!    Raw, the Hull plate asked for over where each input comes from. Max
 //!    stops at what the hold has room for;
 //! 4. press `D` to undock, fly to HOME and dock: every verb there is Give or
 //!    Take, never Sell or Buy, and no credits move.
@@ -74,7 +75,7 @@ struct Cli;
 /// Contraband, so the hold summary's Categories table shows both counts and
 /// dim zero rows. The research pack is craft-only: its row shows no value.
 /// No Iron plate is aboard, so a Hull plate refines the Iron ore first: a
-/// two-step Recipe chain. Twelve Iron ore cover the walk's two Hull plate
+/// two-step chain. Twelve Iron ore cover the walk's three Hull plate
 /// batches and the Give.
 const HOLD: [(&str, u32); 7] = [
     ("IronOre", 12),
@@ -174,7 +175,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{Select, Selected, TableHead, TableRow, VerbGate},
+        prelude::{Select, Selected, TableHead, VerbGate},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -591,27 +592,47 @@ mod smoke {
             .step("inventory sandbox: settle one Hull plate")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("inventory sandbox: one Hull plate is a two-step Recipe chain")
+            // One Hull plate queued first, so every Craft shot shows the
+            // queue and its Cancel.
+            .click_named(
+                "inventory sandbox: make one Hull plate",
+                CRAFT_BUTTON,
+                ui_node_present(craft_step_name(1)),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: settle the queued Hull plate")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("inventory sandbox: one Hull plate is a two-step chain")
             .on_enter(|world: &mut World| {
                 assert_eq!(world.resource::<CraftRuntime>().batches(), 1);
                 assert_chain(
                     world,
                     &["Iron plate", "Hull plate", "Iron ore", "Iron plate"],
                 );
+                assert_raw_asks(world, 1);
                 let card = texts_under(world, "CraftCardPanel");
-                for gone in ["Weight after", "You have", "Needs", "Can make"] {
+                for gone in [
+                    "Weight after",
+                    "You have",
+                    "Needs",
+                    "Can make",
+                    "RECIPE",
+                    "TAKES",
+                ] {
                     assert!(
                         !card.iter().any(|text| text == gone),
                         "inventory_sandbox: no {gone} in the Craft panel: {card:?}"
                     );
                 }
-                for kept in ["Total time", "Cost", "RECIPE", "TAKES", "Hull"] {
+                for kept in ["Total time", "Cost", "RAW", "Hull"] {
                     assert!(
                         card.iter().any(|text| text == kept),
                         "inventory_sandbox: {kept} in the Craft panel: {card:?}"
                     );
                 }
-                info!("inventory_sandbox: PASS one Hull plate reads its two-step Recipe chain");
+                assert_cancel_whole(world, 1);
+                info!("inventory_sandbox: PASS one Hull plate reads its two-step chain and Raw");
             })
             .until(frames(1))
             .add();
@@ -648,6 +669,7 @@ mod smoke {
                     world,
                     &["Iron plate", "Hull plate", "Iron ore", "Iron plate"],
                 );
+                assert_raw_asks(world, batches);
                 info!("inventory_sandbox: PASS Max stops at {batches} Hull plate, inside the hold");
             })
             .until(frames(1))
@@ -693,34 +715,40 @@ mod smoke {
             .click_named(
                 "inventory sandbox: make the batches",
                 CRAFT_BUTTON,
-                ui_node_present(craft_step_name(1)),
+                ui_node_present(craft_step_name(3)),
                 BEAT_SECS,
             )
             .step("inventory sandbox: check the Craft view")
             .on_enter(|world: &mut World| {
-                // The Iron plate step runs first and feeds the Hull plate step.
-                for (index, name) in [(0, "Iron plate"), (1, "Hull plate")] {
+                // Each Make queues an Iron plate step that feeds its Hull
+                // plate step.
+                for (index, name) in [
+                    (0, "Iron plate"),
+                    (1, "Hull plate"),
+                    (2, "Iron plate"),
+                    (3, "Hull plate"),
+                ] {
                     let job = texts_under(world, &craft_step_name(index));
                     assert!(
                         job.iter().any(|text| text == name),
                         "inventory_sandbox: In progress step {index} is {name}: {job:?}"
                     );
                 }
+                assert_cancel_whole(world, 3);
                 let rows = names_with(world, "CraftRow-");
                 assert!(
                     rows.len() > 3,
                     "inventory_sandbox: the recipe table: {rows:?}"
                 );
-                // SHOP holds the waystation's research: steel is live, the
-                // rail slug its research does not open is dim.
-                for (recipe, dim) in [(RESEARCHED_RECIPE, false), (UNRESEARCHED_RECIPE, true)] {
-                    let name = craft_row_name(&RecipeDesignId::from(recipe));
-                    let muted = world
-                        .query::<(&Name, &TableRow)>()
-                        .iter(world)
-                        .find(|(each, _)| each.as_str() == name)
-                        .map(|(_, row)| row.muted);
-                    assert_eq!(muted, Some(dim), "inventory_sandbox: {recipe} dim");
+                // SHOP holds the waystation's research: steel is listed, the
+                // rail slug its research does not open is not.
+                for (recipe, listed) in [(RESEARCHED_RECIPE, true), (UNRESEARCHED_RECIPE, false)] {
+                    let row = craft_row_name(&RecipeDesignId::from(recipe));
+                    assert_eq!(
+                        node(world, &row).is_some(),
+                        listed,
+                        "inventory_sandbox: {recipe} listed"
+                    );
                 }
                 let chip = texts_under(world, CRAFT_SITE_CHIP);
                 assert_eq!(
@@ -728,17 +756,15 @@ mod smoke {
                     ["STATION T2"],
                     "inventory_sandbox: the head's site chip"
                 );
-                let steps = names_with(world, "CraftStep-").len();
                 let progress = texts_under(world, "CraftProgressPanel");
-                assert_eq!(
-                    progress.get(1),
-                    Some(&steps.to_string()),
-                    "inventory_sandbox: the In progress head counts {steps} steps with no cap: \
-                     {progress:?}"
+                assert!(
+                    progress.first().is_some_and(|head| head == "IN PROGRESS")
+                        && progress.get(1).is_some_and(String::is_empty),
+                    "inventory_sandbox: the In progress head shows no count: {progress:?}"
                 );
                 info!(
-                    "inventory_sandbox: PASS the Craft view: rows, steel live, rail slug dim, a \
-                     queued step and the card"
+                    "inventory_sandbox: PASS the Craft view: rows, steel listed, rail slug not, \
+                     queued steps and the card"
                 );
             })
             .until(frames(1))
@@ -877,7 +903,7 @@ mod smoke {
         shots(script, "inventory-owned")
     }
 
-    /// The Recipe chain's item names, top row first, each row's inputs then
+    /// The step chain's item names, top row first, each row's inputs then
     /// its output, are `names`.
     fn assert_chain(world: &mut World, names: &[&str]) {
         let chain = texts_under(world, CRAFT_CHAIN);
@@ -886,15 +912,63 @@ mod smoke {
             .map(String::as_str)
             .filter(|text| names.contains(text))
             .collect();
-        assert_eq!(
-            items, names,
-            "inventory_sandbox: the Recipe chain: {chain:?}"
-        );
+        assert_eq!(items, names, "inventory_sandbox: the step chain: {chain:?}");
         assert!(
             !chain
                 .iter()
                 .any(|text| text.contains("have") || text.contains("need")),
             "inventory_sandbox: the chain reads counts only: {chain:?}"
+        );
+    }
+
+    /// The Raw table's first row is the Hull plate the Make asks for, its
+    /// Make column `batches`.
+    fn assert_raw_asks(world: &mut World, batches: u32) {
+        // Each head cell carries an empty sort mark after its word.
+        let raw: Vec<String> = texts_under(world, CRAFT_RAW)
+            .into_iter()
+            .filter(|text| !text.is_empty())
+            .collect();
+        let columns = raw
+            .iter()
+            .position(|text| text == "Buy")
+            .map(|buy| buy + 1)
+            .unwrap_or_else(|| panic!("inventory_sandbox: the Raw head: {raw:?}"));
+        let row = &raw[columns..2 * columns];
+        assert!(
+            row[0] == "Hull plate" && row[columns - 2] == batches.to_string(),
+            "inventory_sandbox: Raw asks {batches} Hull plate first: {raw:?}"
+        );
+    }
+
+    /// The Cancel of queue step `step` lies inside its cell's content box,
+    /// so the cell's clip cuts none of it (owner, 2026-11-30: its left edge
+    /// was cut off).
+    fn assert_cancel_whole(world: &mut World, step: u32) {
+        let name = craft_cancel_name(step);
+        let cancel =
+            node(world, &name).unwrap_or_else(|| panic!("inventory_sandbox: {name} is drawn"));
+        let cell = world
+            .get::<ChildOf>(cancel)
+            .map(ChildOf::parent)
+            .expect("inventory_sandbox: Cancel sits in its cell");
+        let rect = |entity: Entity, content: bool| {
+            let node = world.get::<ComputedNode>(entity).expect("a laid-out node");
+            let center = world
+                .get::<UiGlobalTransform>(entity)
+                .expect("a laid-out node")
+                .translation;
+            let local = if content {
+                node.content_box()
+            } else {
+                node.border_box()
+            };
+            Rect::from_corners(center + local.min, center + local.max)
+        };
+        let (verb, room) = (rect(cancel, false), rect(cell, true));
+        assert!(
+            verb.width() > 0.0 && verb.min.x >= room.min.x - 0.5 && verb.max.x <= room.max.x + 0.5,
+            "inventory_sandbox: {name} {verb:?} lies inside its cell {room:?}"
         );
     }
 

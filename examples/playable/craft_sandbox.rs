@@ -4,8 +4,8 @@
 //! The shipped waystation (`block_waystation`) stands in a void; Craft is
 //! one of its services, so the Station recipes its research opens (T1 core
 //! and T2 metallurgy) run here as well as the Ship recipes; rail slugs (T3,
-//! the railgun node it lacks) show dim with their T3 chip. The player's hull
-//! is the tender from `shared/docking_pair.rs`.
+//! the railgun node it lacks) are not listed. The player's hull is the
+//! tender from `shared/docking_pair.rs`.
 //! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: 8 iron plate, 4
 //! graphite, 2 ceramic and 300 cr, and no silicon, so the circuit card reads
 //! `0 / 0`.
@@ -14,9 +14,9 @@
 //!
 //! 1. press Tab, open the Inventory tab and click Craft in the Items / Craft
 //!    switch at the left of its head;
-//! 2. click a recipe row: the Craft panel shows the recipe card with what
-//!    the own stocks have of each input, the Takes table of where each input
-//!    comes from, the time and the cost;
+//! 2. click a recipe row: the Craft panel shows the time, the cost, the
+//!    step chain and the Raw table: the item asked for, then where each
+//!    input comes from;
 //! 3. set the batches under the card, or Max for every batch the stocks and
 //!    the balance cover; click Make: the inputs leave the hold and the chain
 //!    joins In progress, the crafts it needs first above it;
@@ -27,8 +27,8 @@
 //! A recipe the stocks cannot cover, the circuit here, reads `0 / 0` with
 //! an empty meter, and Max and Make are disabled. A repair kit with only
 //! materials aboard queues its hull plates and panel first. Press D to
-//! undock: the head's chip reads SHIP, every Station recipe row goes dim,
-//! and a queued Station step waits and shows Dock. Cancel on a step the player asked for refunds what
+//! undock: the head's chip reads SHIP, every Station recipe leaves the
+//! list, and a queued Station step waits and shows Dock. Cancel on a step the player asked for refunds what
 //! its chain holds, not the fee. The diagnostics layer (F3) is on at start:
 //! a panel line with the hold and the balance, and the queue.
 //!
@@ -41,10 +41,10 @@
 //! the recipe rows, sets two batches of PDC rounds on the slider and makes
 //! them, picks the repair kit and makes it, presses Esc back to the Items
 //! view, closes the interface until the whole chain is done, reopens the
-//! Craft view, makes a steel, undocks, checks that every Station recipe row
-//! is dim and the steel step shows Dock, and cancels it. `NOVA_CAPTURE=1`
+//! Craft view, makes a steel, undocks, checks that only the Ship recipes
+//! are listed and the steel step shows Dock, and cancels it. `NOVA_CAPTURE=1`
 //! shoots the Items view, then in Phosphor and Hardware the circuit at
-//! `0 / 0`, the repair kit card with its Takes, the queued chain and the
+//! `0 / 0`, the repair kit card with its Raw table, the queued chain and the
 //! undocked view.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -198,7 +198,7 @@ fn draw_the_craft(
         panel.hint("TAB", "Inventory, Craft");
         panel.hint("D", "undock");
     } else {
-        panel.hint("TAB", "Inventory, Craft: undocked, Station recipes dim");
+        panel.hint("TAB", "Inventory, Craft: undocked, Ship recipes only");
     }
 }
 
@@ -213,7 +213,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{Amount, TableRow, VerbGate},
+        prelude::{Amount, VerbGate},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -358,21 +358,24 @@ mod smoke {
         info!("craft_sandbox: PASS staged docked with the fixture hold");
     }
 
-    /// The Recipes rows by recipe id: whether each is dim.
-    fn row_dim(world: &mut World) -> Vec<(RecipeDesignId, bool)> {
-        world
-            .query::<(&Name, &TableRow)>()
+    /// The Recipes rows' recipe ids, sorted.
+    fn listed_rows(world: &mut World) -> Vec<RecipeDesignId> {
+        let mut listed: Vec<RecipeDesignId> = world
+            .query::<&Name>()
             .iter(world)
-            .filter_map(|(name, row)| {
+            .filter_map(|name| {
                 let id = name.as_str().strip_prefix("CraftRow-")?;
-                Some((RecipeDesignId::from(id), row.muted))
+                Some(RecipeDesignId::from(id))
             })
-            .collect()
+            .collect();
+        listed.sort();
+        listed
     }
 
-    /// The recipe rows: every base recipe has a row, live where the docked
-    /// station's research opens it: the waystation lacks the railgun node,
-    /// so the T3 rail slug is dim with its T3 chip.
+    /// The recipe rows: exactly the base recipes the docked station's
+    /// research opens and every Ship recipe, the circuit among them though
+    /// no silicon is aboard; the waystation lacks the railgun node, so the
+    /// T3 rail slug is not listed.
     fn assert_the_rows(world: &mut World) {
         let research = world
             .query_filtered::<&StationResearch, With<StationMarker>>()
@@ -381,26 +384,35 @@ mod smoke {
             .clone();
         let station = CraftStationAt::new(world.resource::<GameResearchTree>(), &research, false);
         let recipes = world.resource::<GameRecipes>().clone();
-        let mut shown = row_dim(world);
-        shown.sort();
-        let mut want: Vec<(RecipeDesignId, bool)> = recipes
+        let shown = listed_rows(world);
+        let mut want: Vec<RecipeDesignId> = recipes
             .0
             .values()
-            .map(|recipe| (recipe.id.clone(), !recipe.runs_at(Some(&station))))
+            .filter(|recipe| recipe.runs_at(Some(&station)))
+            .map(|recipe| recipe.id.clone())
             .collect();
         want.sort();
         assert_eq!(
             shown, want,
-            "craft_sandbox: every base recipe shows, dim where the station cannot run it"
+            "craft_sandbox: the rows are the recipes the station can run"
         );
-        let slug = texts_under(world, &row(RAIL_SLUG_RECIPE));
-        assert!(
-            slug.iter().any(|text| text == "T3"),
-            "craft_sandbox: the rail slug row carries its T3 chip: {slug:?}"
-        );
+        for (recipe, listed) in [
+            (PDC_RECIPE, true),
+            (CIRCUIT_RECIPE, true),
+            (RAIL_SLUG_RECIPE, false),
+        ] {
+            assert_eq!(
+                shown.contains(&RecipeDesignId::from(recipe)),
+                listed,
+                "craft_sandbox: {recipe} listed"
+            );
+        }
         let chip = texts_under(world, CRAFT_SITE_CHIP);
         assert_eq!(chip, ["STATION T2"], "craft_sandbox: the head's site chip");
-        info!("craft_sandbox: PASS the rows: {slug:?}, {chip:?}");
+        info!(
+            "craft_sandbox: PASS the rows: {} recipes the station runs, {chip:?}",
+            shown.len()
+        );
     }
 
     /// The batch amount row's [`Amount`], on the row that holds the
@@ -449,28 +461,27 @@ mod smoke {
         info!("craft_sandbox: PASS the circuit reads 0 / 0 with Make disabled");
     }
 
-    /// Undocked, the head's chip reads SHIP and every Station recipe row is
-    /// dim; the Ship recipe rows stay live.
+    /// Undocked, the head's chip reads SHIP and only the Ship recipes are
+    /// listed.
     fn assert_undocked_rows(world: &mut World) {
         let recipes = world.resource::<GameRecipes>().clone();
-        let shown = row_dim(world);
+        let shown = listed_rows(world);
+        let mut ship: Vec<RecipeDesignId> = recipes
+            .0
+            .values()
+            .filter(|recipe| recipe.site == CraftSiteType::Ship)
+            .map(|recipe| recipe.id.clone())
+            .collect();
+        ship.sort();
         assert_eq!(
-            shown.len(),
-            recipes.0.len(),
-            "craft_sandbox: every recipe shows undocked"
+            shown, ship,
+            "craft_sandbox: undocked, the rows are the Ship recipes"
         );
-        for (id, dim) in &shown {
-            let ship = recipes.design(id).site == CraftSiteType::Ship;
-            assert_eq!(
-                *dim, !ship,
-                "craft_sandbox: undocked, {id} is dim exactly when it is a Station recipe"
-            );
-        }
         let chip = texts_under(world, CRAFT_SITE_CHIP);
         assert_eq!(chip, ["SHIP"], "craft_sandbox: the undocked head's chip");
         info!(
-            "craft_sandbox: PASS undocked, {} Station recipe rows are dim and the head reads SHIP",
-            shown.iter().filter(|(_, dim)| *dim).count()
+            "craft_sandbox: PASS undocked, {} Ship recipes listed and the head reads SHIP",
+            shown.len()
         );
     }
 
@@ -572,18 +583,18 @@ mod smoke {
         info!("craft_sandbox: PASS the view queued 2 batches of PDC rounds");
     }
 
-    /// The repair kit card: the Recipe chain and the Takes table list the
-    /// hull plates and the panel made first and the materials they take
-    /// from the ship.
-    fn assert_the_takes(world: &mut World) {
-        let card = texts_under(world, "CraftCardPanel");
-        for line in ["Hull plate", "Panel", "Iron plate", "Ceramic"] {
+    /// The repair kit card: the Raw table lists the kit asked for, the hull
+    /// plates and the panel made first and the materials they take from the
+    /// ship.
+    fn assert_the_raw(world: &mut World) {
+        let raw = texts_under(world, CRAFT_RAW);
+        for line in ["Repair kit", "Hull plate", "Panel", "Iron plate", "Ceramic"] {
             assert!(
-                card.contains(&line.to_string()),
-                "craft_sandbox: the repair kit card reads {line:?}: {card:?}"
+                raw.contains(&line.to_string()),
+                "craft_sandbox: the repair kit's Raw table reads {line:?}: {raw:?}"
             );
         }
-        info!("craft_sandbox: PASS the repair kit takes its plates and panel: {card:?}");
+        info!("craft_sandbox: PASS the repair kit's Raw table: {raw:?}");
     }
 
     /// One Make queued the repair kit's hull plates and panel before it,
@@ -816,7 +827,7 @@ mod smoke {
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("craft sandbox: check the repair kit takes")
-            .on_enter(assert_the_takes)
+            .on_enter(assert_the_raw)
             .until(frames(1))
             .add();
         let script = shots(script, "craft-takes")

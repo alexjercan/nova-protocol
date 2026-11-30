@@ -66,7 +66,7 @@ A Make queues the whole chain of what you lack, one step for each recipe in it. 
 | T3 composites | T3 | 20 cr | carbon fibre, composite, expert research pack | from advancement 0.5 |
 | Railgun | | 20 cr | rail slug | half of them, from 0.5 |
 
-Every ship recipe is T1 and runs on your ship with no station. Every living station offers Craft. The Craft view lists every recipe, and its head chip reads `STATION T2` with the highest tier the docked station's research opens, or `SHIP` undocked. A station recipe whose node the station lacks shows dim, after the live rows, with its tier chip in amber, and you can pick it but **Make** is disabled. Undocked, every station recipe is dim the same way. A station you own crafts by its own research the same way and takes no fee. A station you own adds nodes to its research with Research packs, on the [Research](../interface/#research) pane.
+Every ship recipe is T1 and runs on your ship with no station. Every living station offers Craft. The Craft view lists the recipes that run where you are, and its head chip reads `STATION T2` with the highest tier the docked station's research opens, or `SHIP` undocked. A station recipe whose node the station lacks is not listed. Undocked, no station recipe is listed. A station you own crafts by its own research the same way and takes no fee. A station you own adds nodes to its research with Research packs, on the [Research](../interface/#research) pane.
 
 A generated station stocks the materials and parts of its tier, so a T1 station sells iron plate and no steel. A **Make** buys an input you lack from the docked market, so you can craft from what the station sells.
 

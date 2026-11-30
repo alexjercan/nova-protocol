@@ -133,7 +133,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Hull pane lists running repairs with a bar, the time left and Cancel. In flight the speed chip shows the first job, and a notice says how each one ends.
 - The Hull pane's Distress block tags why the ship is stranded and shows what a rescue costs, then shows the call with Cancel. The speed chip shows a red SOS icon; a notice says how it ends.
 - Low-ammo warning: when the hold has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- Inventory Craft view: recipes with icons, tiers and costs; a Recipe chain of every step; an amount capped by the hold's weight; the In progress queue; Takes from Hull, Storage, Make and Buy.
+- Inventory Craft view: the recipes the site runs, with icons, tiers and costs; a step chain; an amount capped by hold weight; the In progress queue; Raw: the item asked, Hull, Storage, Make and Buy.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Hull, Jobs and Inventory panes drop lines that repeat what a row, count, badge or bar shows, such as a job's hold count, its hand-in rule and the Inventory result line.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.

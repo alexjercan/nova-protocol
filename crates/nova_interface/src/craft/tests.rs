@@ -37,12 +37,12 @@ fn spine() -> GameResearchTree {
     test_spine_tree(&GameRecipes::new([station_slug(), station_steel()]))
 }
 
-/// Craft lists every recipe, the ones that run where the ship is first: a
-/// ship recipe always runs; a station recipe only docked at a Craft station
-/// whose research opens it. Unopened and undocked it is a dim row after the
-/// live ones.
+/// Craft lists only the recipes that run where the ship is (owner,
+/// 2026-11-30): a ship recipe always; a station recipe only docked at a
+/// Craft station whose research opens it. Unopened or undocked it is not
+/// listed, and its category is not a filter.
 #[test]
-fn a_station_recipe_its_research_does_not_open_or_undocked_is_dim_after_the_live_rows() {
+fn a_station_recipe_its_research_does_not_open_is_not_listed() {
     let items = test_items();
     let recipes = GameRecipes::new([ship_rounds(), station_slug()]);
     let site = |station: Option<CraftTierType>| CraftSite {
@@ -59,18 +59,25 @@ fn a_station_recipe_its_research_does_not_open_or_undocked_is_dim_after_the_live
         load_g: (0, 400_000),
         free_g: 400_000,
     };
-    let ids = |site: &CraftSite| -> Vec<(RecipeDesignId, bool)> {
+    let ids = |site: &CraftSite| -> Vec<RecipeDesignId> {
         shown_recipes(&recipes, &items, site, None)
             .into_iter()
-            .map(|recipe| (recipe.id.clone(), runs_here(recipe, site)))
+            .map(|recipe| recipe.id.clone())
             .collect()
     };
     let (rounds, slug) = (ship_rounds().id, station_slug().id);
-    let dim = [(rounds.clone(), true), (slug.clone(), false)];
-    let live = [(rounds, true), (slug, true)];
-    assert_eq!(ids(&site(Some(CraftTierType::T2))), dim);
-    assert_eq!(ids(&site(Some(CraftTierType::T3))), live);
-    assert_eq!(ids(&site(None)), dim);
+    assert_eq!(ids(&site(Some(CraftTierType::T2))), [rounds.clone()]);
+    assert_eq!(ids(&site(Some(CraftTierType::T3))), [rounds.clone(), slug]);
+    assert_eq!(ids(&site(None)), [rounds]);
+    let recipes = GameRecipes::new([ship_plate(), station_slug()]);
+    assert_eq!(
+        craft_categories(&recipes, &items, &site(Some(CraftTierType::T2))),
+        [ItemCategoryType::Repair]
+    );
+    assert_eq!(
+        craft_categories(&recipes, &items, &site(Some(CraftTierType::T3))),
+        [ItemCategoryType::Repair, ItemCategoryType::Ammo]
+    );
 }
 
 /// An undocked player ship with 4 iron ore, 2 stone ore and 100 cr.
@@ -188,11 +195,10 @@ fn texts_of(world: &mut World, root: Entity) -> Vec<String> {
     texts
 }
 
-/// Undocked, the ship recipes' rows read their Recipe, the station recipe's
-/// row is dim after them, the head's chip reads SHIP, and the first row is
-/// picked.
+/// Undocked, the ship recipes' rows read their Recipe, no station recipe
+/// is listed, the head's chip reads SHIP, and the first row is picked.
 #[test]
-fn undocked_every_station_recipe_is_dim_and_the_first_live_row_is_picked() {
+fn undocked_only_ship_recipes_are_listed_and_the_first_row_is_picked() {
     let mut app = craft_app();
     spawn_player(app.world_mut());
     app.update();
@@ -204,11 +210,8 @@ fn undocked_every_station_recipe_is_dim_and_the_first_live_row_is_picked() {
             ("Hull plate".to_string(), "Iron ore x2".to_string()),
             ("PDC round x100".to_string(), "Iron ore x1".to_string()),
             ("Panel".to_string(), "Hull plate x2".to_string()),
-            ("Rail slug".to_string(), "Iron ore x2".to_string()),
         ]
     );
-    assert_eq!(muted(world, &station_slug().id), Some(true));
-    assert_eq!(muted(world, &ship_plate().id), Some(false));
     let chip = named(world, CRAFT_SITE_CHIP);
     assert_eq!(texts_of(world, chip), ["SHIP"]);
     assert_eq!(
@@ -217,14 +220,13 @@ fn undocked_every_station_recipe_is_dim_and_the_first_live_row_is_picked() {
     );
 }
 
-/// Whether the Recipes row of `recipe` is dim; `None` with no row.
-fn muted(world: &mut World, recipe: &RecipeDesignId) -> Option<bool> {
+/// Whether the Recipes table lists `recipe`.
+fn listed(world: &mut World, recipe: &RecipeDesignId) -> bool {
     let name = craft_row_name(recipe);
     world
-        .query::<(&Name, &TableRow)>()
+        .query::<&Name>()
         .iter(world)
-        .find(|(each, _)| each.as_str() == name)
-        .map(|(_, row)| row.muted)
+        .any(|each| each.as_str() == name)
 }
 
 /// A T2 station recipe: 2 iron plates and 1 graphite make 1 steel in 12 s
@@ -276,12 +278,12 @@ fn dock_at_craft_station(world: &mut World, ship: Entity, tier: CraftTierType) -
 }
 
 /// Docked at a station on the T1 spine with the plates and graphite for
-/// steel aboard, the Steel row is dim with its T2 chip, the head reads
-/// STATION T1, and a pick of it keeps Make disabled. Once the station's
-/// research holds the T2 node that opens steel, the same row is live, the
-/// head reads STATION T2 and Make is ready.
+/// steel aboard, Steel is not listed, the head reads STATION T1, and a pick
+/// of it falls to the first listed row. Once the station's research holds
+/// the T2 node that opens steel, Steel is listed with its T2 chip, the head
+/// reads STATION T2, and Make on it is ready.
 #[test]
-fn steel_is_dim_with_make_disabled_until_the_docked_station_researches_its_node() {
+fn steel_is_listed_once_the_docked_station_researches_its_node() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([ship_plate(), station_steel()]));
     let ship = spawn_player(app.world_mut());
@@ -299,28 +301,27 @@ fn steel_is_dim_with_make_disabled_until_the_docked_station_researches_its_node(
     app.update();
     app.update();
     let world = app.world_mut();
-    assert_eq!(muted(world, &station_steel().id), Some(true));
-    let row = named(world, &craft_row_name(&station_steel().id));
-    assert_eq!(
-        texts_of(world, row),
-        ["Steel", "Iron plate x2", "Graphite x1", "12", "T2", "8"]
-    );
+    assert!(!listed(world, &station_steel().id));
     let chip = named(world, CRAFT_SITE_CHIP);
     assert_eq!(texts_of(world, chip), ["STATION T1"]);
     assert_eq!(
         world.resource::<CraftRuntime>().selected(),
-        Some(&station_steel().id)
+        Some(&ship_plate().id)
     );
-    let make = named(world, CRAFT_BUTTON);
-    assert_eq!(world.get::<VerbGate>(make), Some(&VerbGate::Disabled));
 
     app.world_mut()
         .entity_mut(station)
         .insert(test_spine_research(CraftTierType::T2));
     app.update();
+    app.world_mut().resource_mut::<CraftRuntime>().selected = Some(station_steel().id);
+    app.update();
     app.update();
     let world = app.world_mut();
-    assert_eq!(muted(world, &station_steel().id), Some(false));
+    let row = named(world, &craft_row_name(&station_steel().id));
+    assert_eq!(
+        texts_of(world, row),
+        ["Steel", "Iron plate x2", "Graphite x1", "12", "T2", "8"]
+    );
     assert_eq!(world.resource::<CraftRuntime>().max_batches, 1);
     let chip = named(world, CRAFT_SITE_CHIP);
     assert_eq!(texts_of(world, chip), ["STATION T2"]);
@@ -397,8 +398,8 @@ fn make_queues_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() {
 }
 
 /// One Make of a panel with only ore aboard queues the plates first, the
-/// panel after them, and the Takes table reads the ore from the ship and
-/// the plates made first.
+/// panel after them, and the Raw table reads the panel asked for, the ore
+/// from the ship and the plates made first.
 #[test]
 fn one_make_queues_the_craftable_prerequisites_first() {
     let mut app = craft_app();
@@ -407,8 +408,8 @@ fn one_make_queues_the_craftable_prerequisites_first() {
     app.world_mut().resource_mut::<CraftRuntime>().selected = Some(ship_panel().id);
     app.update();
     app.update();
-    let takes = named(app.world_mut(), CRAFT_TAKES);
-    let texts = texts_of(app.world_mut(), takes);
+    let raw = named(app.world_mut(), CRAFT_RAW);
+    let texts = texts_of(app.world_mut(), raw);
     assert_eq!(
         texts,
         [
@@ -416,6 +417,10 @@ fn one_make_queues_the_craftable_prerequisites_first() {
             "Hull",
             "Make",
             "Buy",
+            "Panel",
+            "-",
+            "1",
+            "-",
             "Hull plate",
             "-",
             "2",
@@ -479,11 +484,11 @@ fn ship_kit() -> RecipeDesign {
 
 /// A kit takes hull plates twice, itself and through its panel: one Make
 /// with only ore aboard queues one plate step of four batches that feeds
-/// both. The Takes table names each item once, the plates made 4, and the
-/// Recipe chain reads the kit on top, then the panel, then the plates, each
+/// both. The Raw table names the kit, then each input once, the plates made
+/// 4, and the step chain reads the kit on top, then the panel, then the plates, each
 /// with what it uses and makes.
 #[test]
-fn a_merged_step_reads_once_in_the_takes_table_with_its_summed_make() {
+fn a_merged_step_reads_once_in_the_raw_table_with_its_summed_make() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([ship_plate(), ship_panel(), ship_kit()]));
     let ship = spawn_player(app.world_mut());
@@ -495,14 +500,18 @@ fn a_merged_step_reads_once_in_the_takes_table_with_its_summed_make() {
     app.world_mut().resource_mut::<CraftRuntime>().selected = Some(ship_kit().id);
     app.update();
     app.update();
-    let takes = named(app.world_mut(), CRAFT_TAKES);
+    let raw = named(app.world_mut(), CRAFT_RAW);
     assert_eq!(
-        texts_of(app.world_mut(), takes),
+        texts_of(app.world_mut(), raw),
         [
             "Item",
             "Hull",
             "Make",
             "Buy",
+            "Repair kit",
+            "-",
+            "1",
+            "-",
             "Hull plate",
             "-",
             "4",
@@ -705,7 +714,7 @@ fn a_recipe_the_ship_can_make_none_of_reads_zero_of_zero_and_make_is_disabled() 
         .world_mut()
         .query::<&Name>()
         .iter(app.world())
-        .all(|name| name.as_str() != CRAFT_TAKES));
+        .all(|name| name.as_str() != CRAFT_RAW));
     let row = app
         .world_mut()
         .query_filtered::<Entity, With<CraftBatchAmount>>()
@@ -766,11 +775,12 @@ fn the_batch_maximum_stops_at_the_holds_free_weight() {
     assert_eq!(batch_max(&recipes, &plate, &items, &from_hold, 0), 50);
 }
 
-/// Each Recipe chain row reads its recipe's inputs and output times the
+/// Each step chain row reads its recipe's inputs and output times the
 /// batches of that step, and the step's own time: 23 hull plates with 2
 /// iron plates aboard read `Iron plate x23 -> 92 s -> Hull plate x23`, then
-/// `Iron ore x42 -> 126 s -> Iron plate x21`, and the Takes row of the ore
-/// reads the 12 aboard and the 30 bought.
+/// `Iron ore x42 -> 126 s -> Iron plate x21`. The Raw table reads the 23
+/// hull plates asked for first, and its ore row the 12 aboard and the 30
+/// bought.
 #[test]
 fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
     let items = test_items();
@@ -835,11 +845,21 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
             step("Iron ore", Raw, 42, "Iron plate", Material, 21, 126),
         ]
     );
-    let takes = card.takes.expect("the market covers the ore");
-    let ore_row = takes
-        .rows
-        .iter()
-        .find(|row| row.name == "Iron ore")
-        .unwrap();
+    let raw = card.raw.expect("the market covers the ore");
+    assert_eq!(
+        (raw.rows[0].name.as_str(), raw.rows[0].made),
+        ("Hull plate", 23)
+    );
+    let ore_row = raw.rows.iter().find(|row| row.name == "Iron ore").unwrap();
     assert_eq!((ore_row.from.clone(), ore_row.bought), (vec![12], 30));
+}
+
+/// The Cost names each non-zero part of its split, fees then buy, even when
+/// only one part is non-zero (owner, 2026-11-30), and skips a zero part.
+#[test]
+fn the_cost_lists_each_non_zero_part_and_skips_zero_parts() {
+    assert_eq!(cost_unit(2, 0), "cr, fees 2");
+    assert_eq!(cost_unit(0, 288), "cr, buy 288");
+    assert_eq!(cost_unit(210, 288), "cr, fees 210, buy 288");
+    assert_eq!(cost_unit(0, 0), "cr");
 }

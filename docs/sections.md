@@ -204,8 +204,7 @@ below the lowest section that fires it, and `research_tree_faults` a
 research node whose threshold is below the floor of a recipe it opens or the
 advancement of a section it opens. The two-sided
 rules refuse the pack that last set either definition. The Craft view (`nova_interface/src/craft.rs`)
-lists every recipe; one that does not run where the ship is (`runs_here`)
-is dim, after the live rows, with Make disabled. It queues a chain: `apply_craft_start_commands` plans it by `plan_craft`
+lists only the recipes that run where the ship is (`runs_here`). It queues a chain: `apply_craft_start_commands` plans it by `plan_craft`
 against the live stocks (the hold less what repair jobs hold back, the
 docked station's Storage, the hold of a docked station the player owns, own
 ships docked with it, then the docked market at its quote), takes every

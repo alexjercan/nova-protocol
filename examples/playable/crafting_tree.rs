@@ -15,15 +15,14 @@
 //! What to do:
 //!
 //! 1. press Tab, open the Inventory tab and click Craft: the head reads
-//!    STATION T1; Steel and every T2 or T3 recipe show dim with the tier
-//!    chip, and a pick of one leaves Make disabled;
+//!    STATION T1; Steel and every T2 or T3 recipe are not listed;
 //! 2. pick Panel and Make: the chain refines the iron plate, the water and
 //!    the ceramic at the station first, then assembles the panel; make a
 //!    Frame the same way;
 //! 3. close Tab: the queue runs only while you fly;
 //! 4. press D to undock, then G: the staging berths the tender at
 //!    WAYSTATION and docks. There the head reads STATION T2 and Steel is
-//!    live;
+//!    listed;
 //! 5. open the Hull tab and add a light hull section at a free socket: it
 //!    takes the Frame and the Panel from the hold and 80 cr.
 //!
@@ -33,12 +32,12 @@
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk checks the staging, opens the Craft view at DEPOT, checks that
-//! Steel is dim with Make disabled, makes a Panel and a Frame from ore,
-//! closes the interface until the queue is done, undocks, docks at
-//! WAYSTATION, checks that Steel is live with Make ready, and adds a light
-//! hull section from the crafted parts through the Hull pane's add command.
-//! `NOVA_CAPTURE=1` shoots the Craft view with Steel picked at T1 and at T2,
-//! each in Phosphor and Hardware.
+//! Steel is not listed, makes a Panel and a Frame from ore, closes the
+//! interface until the queue is done, undocks, docks at WAYSTATION, checks
+//! that Steel is listed with Make ready, and adds a light hull section from
+//! the crafted parts through the Hull pane's add command. `NOVA_CAPTURE=1`
+//! shoots the Craft view at T1 and with Steel picked at T2, each in
+//! Phosphor and Hardware.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -252,7 +251,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{TableRow, VerbGate},
+        prelude::VerbGate,
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -269,9 +268,9 @@ mod smoke {
     /// Frames one add attempt waits for the section before the next socket.
     const ADD_FRAMES: u32 = 20;
 
-    /// T2: dim at DEPOT, live at WAYSTATION.
+    /// T2: not listed at DEPOT, listed at WAYSTATION.
     const STEEL_RECIPE: &str = "base/steel";
-    /// A T1 Station recipe: live at both.
+    /// A T1 Station recipe: listed at both.
     const IRON_PLATE_RECIPE: &str = "base/iron_plate";
     const PANEL_RECIPE: &str = "base/panel";
     const FRAME_RECIPE: &str = "base/frame";
@@ -355,15 +354,13 @@ mod smoke {
         texts
     }
 
-    /// Whether the Recipes row of `recipe` is dim.
-    fn dim(world: &mut World, recipe: &str) -> bool {
+    /// Whether the Recipes table lists `recipe`.
+    fn listed(world: &mut World, recipe: &str) -> bool {
         let name = row(recipe);
         world
-            .query::<(&Name, &TableRow)>()
+            .query::<&Name>()
             .iter(world)
-            .find(|(each, _)| each.as_str() == name)
-            .map(|(_, row)| row.muted)
-            .unwrap_or_else(|| panic!("crafting_tree: a row for {recipe}"))
+            .any(|each| each.as_str() == name)
     }
 
     fn make_gate(world: &mut World) -> Option<VerbGate> {
@@ -409,32 +406,20 @@ mod smoke {
         info!("crafting_tree: PASS staged docked at DEPOT (T1) with ore aboard");
     }
 
-    /// At DEPOT the head reads STATION T1, Steel is dim with its T2 chip,
-    /// and a refining recipe is live.
+    /// At DEPOT the head reads STATION T1, Steel is not listed, and a
+    /// refining recipe is.
     fn assert_t1_rows(world: &mut World) {
         let chip = texts_under(world, CRAFT_SITE_CHIP);
         assert_eq!(chip, ["STATION T1"], "crafting_tree: the head at DEPOT");
-        assert!(dim(world, STEEL_RECIPE), "crafting_tree: Steel dim at T1");
-        let steel = texts_under(world, &row(STEEL_RECIPE));
         assert!(
-            steel.iter().any(|text| text == "T2"),
-            "crafting_tree: the dim Steel row carries T2: {steel:?}"
+            !listed(world, STEEL_RECIPE),
+            "crafting_tree: Steel not listed at T1"
         );
         assert!(
-            !dim(world, IRON_PLATE_RECIPE),
-            "crafting_tree: Iron plate live at T1"
+            listed(world, IRON_PLATE_RECIPE),
+            "crafting_tree: Iron plate listed at T1"
         );
-        info!("crafting_tree: PASS at T1 the head reads {chip:?} and Steel is dim: {steel:?}");
-    }
-
-    /// A pick of the dim Steel keeps Make disabled.
-    fn assert_t1_steel_make(world: &mut World) {
-        assert_eq!(
-            make_gate(world),
-            Some(VerbGate::Disabled),
-            "crafting_tree: Make on the dim Steel"
-        );
-        info!("crafting_tree: PASS at T1 the picked Steel leaves Make disabled");
+        info!("crafting_tree: PASS at T1 the head reads {chip:?} and Steel is not listed");
     }
 
     /// One Panel from ore queues one step per recipe, the refining first.
@@ -495,8 +480,8 @@ mod smoke {
         );
     }
 
-    /// At WAYSTATION the head reads STATION T2 and Steel is live; a pick of
-    /// it leaves Make ready.
+    /// At WAYSTATION the head reads STATION T2 and Steel is listed with its
+    /// T2 chip.
     fn assert_t2_rows(world: &mut World) {
         let chip = texts_under(world, CRAFT_SITE_CHIP);
         assert_eq!(
@@ -504,16 +489,23 @@ mod smoke {
             ["STATION T2"],
             "crafting_tree: the head at WAYSTATION"
         );
-        assert!(!dim(world, STEEL_RECIPE), "crafting_tree: Steel live at T2");
+        assert!(
+            listed(world, STEEL_RECIPE),
+            "crafting_tree: Steel listed at T2"
+        );
         let steel = texts_under(world, &row(STEEL_RECIPE));
-        info!("crafting_tree: PASS at T2 the head reads {chip:?} and Steel is live: {steel:?}");
+        assert!(
+            steel.iter().any(|text| text == "T2"),
+            "crafting_tree: the Steel row carries its T2 chip: {steel:?}"
+        );
+        info!("crafting_tree: PASS at T2 the head reads {chip:?} and Steel is listed: {steel:?}");
     }
 
     fn assert_t2_steel_make(world: &mut World) {
         assert_eq!(
             make_gate(world),
             Some(VerbGate::Ready),
-            "crafting_tree: Make on the live Steel"
+            "crafting_tree: Make on the listed Steel"
         );
         info!("crafting_tree: PASS at T2 the picked Steel leaves Make ready");
     }
@@ -719,7 +711,7 @@ mod smoke {
                 BEAT_SECS,
             )
             .step(format!("crafting tree: the Craft view shows at {at}"))
-            .until(ui_node_present(row(STEEL_RECIPE)))
+            .until(ui_node_present(row(IRON_PLATE_RECIPE)))
             .deadline(BEAT_SECS)
             .add()
             .step(format!("crafting tree: settle the Craft view at {at}"))
@@ -767,11 +759,6 @@ mod smoke {
         let script = open_craft(script, T1_NAME)
             .step("crafting tree: check the T1 rows")
             .on_enter(assert_t1_rows)
-            .until(frames(1))
-            .add();
-        let script = pick(script, STEEL_RECIPE)
-            .step("crafting tree: the dim Steel leaves Make disabled")
-            .on_enter(assert_t1_steel_make)
             .until(frames(1))
             .add();
         let script = shots(script, "crafting-tree-t1");
@@ -840,7 +827,7 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = pick(script, STEEL_RECIPE)
-            .step("crafting tree: the live Steel leaves Make ready")
+            .step("crafting tree: the listed Steel leaves Make ready")
             .on_enter(assert_t2_steel_make)
             .until(frames(1))
             .add();

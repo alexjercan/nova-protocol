@@ -167,11 +167,10 @@ the ship is docked to a living station whose `services` list `Craft` and whose
 `research` holds the node that opens the recipe, and pays that station its fee
 a batch. A station you own crafts by its own `research` the same way. A station recipe takes ore or a material; a `Ship` recipe is
 `T1` and takes no `Raw` item, so ore always refines at a station. The Craft
-view lists every recipe, and its head chip reads `STATION T1` to `STATION T3`,
-the highest tier the docked station's research opens, or `SHIP`. A recipe that
-does not run there, a station recipe its research does not open or a station
-recipe undocked, shows dim after the live rows, with its tier chip and Make
-disabled. The Production slot select lists the recipes the station's research
+view lists only the recipes that run there, and its head chip reads `STATION
+T1` to `STATION T3`, the highest tier the docked station's research opens, or
+`SHIP`. A station recipe its research does not open, or any station recipe
+undocked, is not listed. The Production slot select lists the recipes the station's research
 does not open the same way, after the live ones, and they cannot be picked.
 
 | base node | opens | base station recipes | base fee a batch |
